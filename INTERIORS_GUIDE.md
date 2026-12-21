@@ -91,6 +91,10 @@ Two kinds of rule appear below:
 | Japan toilet room, minimum | 0.9 × 1.2 m |
 | Japan toilet room, ideal | 1.2 × 1.5 m |
 
+- **As built (the user's choice, 2026-12-18):** US rooms are 1.7 × 2.2 m (`REST_W/D`) or, where
+  space is tight, 1.6 × 1.9 m (`WC_W/D`), a little under the ADA door-out minimum above; Japan's are
+  1.05 × 1.45 m. The user found code-size rooms too big for the game; don't grow them back.
+
 - A Japanese toilet room has a door of 0.75–0.8 m and **its own small hand basin inside**: the basin on
   top of the tank doesn't count (prefectural code).
 
@@ -244,7 +248,7 @@ shelf, often with the water heater.
   to fix in that layout.
 - **Size first.** Before filling a room, check the building is the real size for its business
   (REGION_PACK_GUIDE.md 5a, its size table). A room too big for its business can't be filled
-  honestly. Shrink the type, or split it into storefronts.
+  honestly. Shrink the type to its real sourced size (never below it), or split it into storefronts.
 - **Big rooms are partitioned the way real ones are.** More staff means private offices (a bank's
   bankers), not more open desks spread across the hall.
 - **As built (interiors.js `fillOpen`, after the walls are filled):** the largest open patch of a
@@ -790,7 +794,7 @@ sit behind or at one end.
 - Hotel lobby (49): the front desk across the back (a marble or granite top), seating groups before it (a sofa, a coffee table 0.4 m in front of it and two club chairs facing it), club chairs and benches along the walls, plants; stone, terrazzo or carpet floors.
 - Banquet hall (45): round tables in a grid with chairs all round, about 3 m between centers (60-inch rounds on 10-foot centers); a band stand at the back of a big room; buffet tables down one wall.
 - Theatre lobby (48): the box office by the door, the concession stand across the back with its popcorn machine and register, high-top tables with stools in the middle, vending machines and benches along the walls, posters.
-- Not yet: karaoke (27), whose private rooms need walls inside the room (INTERIORS_PLAN.md item 1).
+- Not yet: karaoke (27), whose private rooms need walls inside the room (INTERIORS_PLAN.md item 5).
 
 **Civic and industrial (rooms 3, 4, 5; 2026-12-20; RECIPES.civic)**
 - Chapel (5): the altar (a table under a cloth) across the far end with the lectern before it and chairs behind it; pews in two banks with a center aisle of about 1.5 m and rows about 0.95 m apart (36-39 inch pew spacing); wood floors.
@@ -798,6 +802,8 @@ sit behind or at one end.
 - Warehouse (3): a shipping desk by the door, pallets across the back, boltless racks back to back in pairs with aisles of about 2.4 m (a hand-truck and walking aisle, not a forklift aisle), shelving along the walls, a hand truck; polished concrete.
 
 **Homes (room 8; the ground floor; researched 2026-12-20)**
+- Research only: homes are not walk-in (`K.recipeOf` returns null for room 8; HOUSES_PLAN.md). Kept for
+  that project.
 - US house, open plan (most built since about 1990; older center-hall houses split the same rooms with walls):
   - entry: the front door into a foyer or straight into the living room; a mat, a coat closet or hooks; the stairs up face the door or run along a side wall (0.9 m wide, rise 0.196 m max and tread 0.254 m min, IRC R311.7).
   - living room at the front: the sofa facing the TV wall or the fireplace, the coffee table 0.4-0.45 m before it, one or two armchairs, an end table and a lamp, a rug under the front legs; walkways 0.9 m.
@@ -809,7 +815,7 @@ sit behind or at one end.
   - LDK: the kitchen facing the dining room (taimen, a counter kitchen) or an I-type run on the wall (2.4-2.7 m, counters 0.85 m high, JIS 0.80/0.85/0.90, 0.65 m deep); a dining table for four; the living room with a sofa, a low table and a TV board; often a tatami room (washitsu, 6 mats) off the living room. A newer LDK often has a koagari instead: a raised tatami corner of 3 or 4.5 mats (1.8 or 2.7 x 2.7 m), 0.3-0.45 m up (sat on at its edge, drawers under it), a low table on it.
   - air: a wall-mounted split high on a wall in each room (its condenser outside), never ceiling cassettes.
   - the toilet apart from the bath; the bath with its wash room (senmenjo, the washing machine); steep stairs (rise up to 0.23 m, tread 0.15 m, Building Standards Act for houses).
-- Not yet: rooms with walls of their own (bedrooms, the bath, a closed kitchen) wait for walls inside the room (INTERIORS_PLAN.md item 1); upstairs floors.
+- Not yet: rooms with walls of their own (bedrooms, the bath, a closed kitchen) wait for walls inside the room (INTERIORS_PLAN.md item 5); upstairs floors.
 
 **Laundromat**
 - **Machines:**
@@ -827,77 +833,9 @@ sit behind or at one end.
 
 ## 5. Objects these rules need
 
-See [section 6](#6-object-plan-modular-families) for the plan. In short: overhead screens and video
-walls; service, condiment and coffee stations; basement stairs and cellar hatches; door and wayfinding
-signs; a pub cook line (charbroiler, pass shelf, dish tables); bar service wells; bottle-keep shelves;
-karaoke; Japanese toilet hand basins; a walk-in's glass-door front; universal-banker pods; dry-cleaning
-machines and finishing forms; laundry carts and washer bulkheads.
-
-## 6. Object plan (modular families)
-
-What the guide asks for that the catalog (FURNITURE_GUIDE.md) lacks, grouped by where the same object
-serves several trades.
-
-### New families
-
-1. **screen**: a flat panel by size (32–100 in) and mount.
-   - **Mounts:** wall flush, wall tilt, ceiling drop pole, corner swivel arm, back-bar row of 2–4 on
-     one rail, video wall (2×2, 1×3), projector with a drop screen.
-   - **What it shows** (picked per trade): sports, menu boards, rates and queue numbers, karaoke lyrics,
-     news.
-   - **Crossover:**
-     - sports bars, pubs, diners: game TVs;
-     - fast food and cafes: digital menu boards;
-     - banks: rate and queue displays;
-     - laundromats and waiting areas: TVs;
-     - snack bars: the karaoke monitor;
-     - konbini: signage.
-   - Replaces walldecor's single `tv`.
-2. **station**: a service counter unit, modular by top kit.
-   - **Kinds:**
-     - server station: POS, cutlery bins, glass rack, bus tub shelf;
-     - condiment bar: lids, sleeves, milk carafes, sweeteners, trash slot;
-     - self-serve coffee: brewers, cup towers, creamer, hot case;
-     - water/tea station: Japan, a jug, cups, a hot-water urn;
-     - host stand.
-   - **Crossover:** bars (the service well's POS), restaurants, diners, cafes, convenience stores,
-     konbini, shokudo.
-3. **stair**: a stair down with its enclosure (walls or a rail), a basement door, and a cellar hatch (a
-   floor trapdoor with a rail) for pubs.
-   - **Crossover:** every freestanding building (basement), pub cellars, a bank's lower floor,
-     Japanese multi-tenant buildings (the shared core).
-4. **sign** (grows js/furnish-signs.js beside exitsign).
-   - **Kinds:**
-     - restroom door signs: men, women, all-gender, accessible;
-     - employees only, office, kitchen;
-     - a hall arrow ("restrooms");
-     - Japanese pictograms (トイレ, 従業員専用);
-     - an "open" sign; hours.
-   - **Crossover:** every trade.
-
-### New kinds on existing families
-
-| Family | New kinds |
-|---|---|
-| **kitchen** | `charbroiler`, `pass` (a heat-lamp shelf with a ticket rail, on the pass window), `dishtable` (soiled and clean, either side of the dish machine), `overshelf` (wall shelving above equipment). Pub kitchens, diners, restaurants, izakaya. |
-| **bar** | A `well` option: a rail gap with a service mat and POS at one end. All bars. |
-| **cellar** | `kegbox` (a direct-draw keg cooler under a tower); `cooler` (a keg walk-in with a glass door). Bars, taprooms. |
-| **liquor** | `keep` (bottle-keep shelves of named bottles). Snack bars, izakaya. |
-| **restroom** | Lavatory `basin: corner` (a small corner hand basin). Japan's toilet rooms and tight US ones. |
-| **cooler** | `walkin-front` (a run of glass doors fronting a walk-in, its box behind). Convenience stores, konbini, liquor stores, taprooms. |
-| **bank** | `pod` (a universal-banker standing pod with a screen); `coin` (a coin counter). |
-| **pressing** | `form` (shirt and finishing forms); `bagger` (a bagging station). Dry cleaners. |
-| **laundry** | `drycleaner` (an enclosed solvent machine); `cart` (a rolling basket with a hanger rack); `bulkhead` (a washer island base and chase). Dry cleaners, laundromats. |
-| **lounge / table** | A low box-seat table for the snack-bar banquette, if the table family lacks one. |
-
-### Order
-
-1. Build the families above and run them through the catalog checker (FURNITURE_GUIDE.md section 9)
-   and the review sheets.
-2. Then rework the recipes against sections 1–4:
-   - the back hall;
-   - venue-scaled back rooms;
-   - restroom counts by occupant load;
-   - kitchens in food bars;
-   - sports bars;
-   - janitor closets and basement stairs in freestanding buildings.
+All built (2026-12-18 to 12-20). The families this guide asked for are in the catalog:
+FURNITURE_GUIDE.md 6.36 stairs and hatches, 6.37 door and wayfinding signs, 6.38 screens, 6.39 service
+stations, 6.40 building services; and the new kinds on existing families (charbroiler, pass, dish
+tables, overshelf, bar wells, keg box, walk-in front, bottle keep, corner basin, banker pod, coin
+counter, finishing forms, bagger, dry-cleaning machine, carts, washer bulkhead). A rule here that needs
+a piece the catalog lacks: add the piece there first (FURNITURE_GUIDE.md section 12), then the rule.

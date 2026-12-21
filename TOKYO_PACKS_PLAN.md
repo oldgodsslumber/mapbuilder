@@ -15,7 +15,7 @@ it.
 Generic throughout: no real buildings or businesses are modelled or named. Landmarks are "in the
 manner of" a type.
 
-Status: **plan**, not built. To show the user before building (REGION_PACK_GUIDE.md step 2).
+Status: **built**: the Japan foundation and all five packs are in js/defaults.js; see Order (section "Order") and the As built notes.
 
 ## The packs, and why these five
 

@@ -7,7 +7,8 @@ with no modelling of its own.
 Read this before adding or changing any catalog family. Tick the checklist (section 12) for every
 family.
 
-**Status (2026-12-17):** guide, checker, materials, chairs, tables and floors done; counters next (section 13).
+**Status (2026-12-21):** the catalog is built (section 13) and rolled into rooms by js/interiors.js
+(INTERIORS_GUIDE.md, INTERIORS_PLAN.md). A new family or kind follows sections 3–12.
 
 ## 1. The order of work
 
@@ -20,8 +21,8 @@ family.
    Then doors (**E** opens; glass and automatic doors open by themselves), then sitting, then the
    engine export, then (eventually) an interior designer.
 
-Homes, offices and upper floors keep the painted rooms behind the glass (INTERIORS_AUDIT.md). Only
-restaurants and shops with big windows and counters become enterable.
+Commercial ground floors are enterable (INTERIORS_GUIDE.md). Homes and upper floors keep the painted
+rooms behind the glass (HOUSES_PLAN.md).
 
 ## 2. Files
 
@@ -1581,7 +1582,7 @@ on any sign, so Japanese signs have no kanji.
 
 ### 6.38 Screens
 
-As built (js/furnish-screens.js), INTERIORS_GUIDE.md section 6, family 1. In recipes it replaces
+As built (js/furnish-screens.js), asked for by INTERIORS_GUIDE.md section 5. In recipes it replaces
 walldecor's `tv`.
 
 Mounting:
@@ -1663,7 +1664,7 @@ need no grid.
 
 ### 6.39 Service stations
 
-As built (js/furnish-stations.js, id `station`); new family 2 from INTERIORS_GUIDE.md section 6. A
+As built (js/furnish-stations.js, id `station`); asked for by INTERIORS_GUIDE.md section 5. A
 floor-standing service unit, modular by the kit on its top. Its back faces the wall at +y and its
 user stands at -y. Loads after js/furnish-equipment.js (F.kitTools).
 
@@ -1907,7 +1908,10 @@ views of the review protocol: straight on, oblique, raking light, close. A conta
 section 8 and the defect list: floating, clipping, missing sides, hard edges, wrong scale, texture
 stretching, flat-looking normals, wrong grain direction.
 
-## 11. From catalog to interiors (after the catalog)
+## 11. From catalog to interiors
+
+Built; INTERIORS_PLAN.md Status says what is left. The original outline:
+
 
 - **Recipes** per trade (diner, cafe, konbini, ramen, fast food, bar, pizzeria, takeout, ice cream,
   donuts, izakaya, and more): the floor, the wall finish, the counter run along the back, the seating
@@ -1968,7 +1972,8 @@ stretching, flat-looking normals, wrong grain direction.
 | 26 | Cellar and pressing room | Done: cellar (kegs, CO2; 626 specs) and pressing (press, spotter; 606 specs) |
 | 27 | Exit signs | Done: US and Japan, wall or hung (629 specs); placed over every way out |
 | 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
-| — | Everything after the sets | The 14.2 data fixes, then interiors |
+| 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
+| — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)
 
@@ -1984,7 +1989,7 @@ The regional pieces are mostly new options on shared families (a log bar front, 
 rattan chairs, an awamori bottle), plus a handful of single-place families (slot machines,
 pachinko islands, a bandstand).
 
-### 14.1 Build order (replaces section 13's order after counters)
+### 14.1 Build order (done; kept as the record of what each pack asked for)
 
 | # | Family | Packs (US + JP) | Notes |
 |---|---|---|---|

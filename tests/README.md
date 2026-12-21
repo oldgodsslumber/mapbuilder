@@ -28,6 +28,14 @@ node scooter-ride.mjs         # one test
 QUICK=1 node scooter-stance.mjs   # 3 riders instead of 6
 ```
 
+Before a push, run the whole suite from a snapshot, so the working tree stays free:
+`git archive HEAD | tar -x -C ../mb-snap` (overwrite it; never delete it, its node_modules is a
+junction), then `cd ../mb-snap && node tests/run.mjs` in the background. Each test prints its own
+`N FAILED` line; the run is over only at the final summary. Commit nothing to main while it runs.
+Known flakes (re-run alone before chasing them): okinawa-coast, rj-snow, designer-curves,
+determinism, designer-floors. After narrow fixes, re-run only the failed tests
+(`MB_TEST_PORT=845x node tests/<name>.mjs`).
+
 Screenshots, browser profiles and exported files go to `tests/out/`, which git ignores. Some
 tests are mostly screenshots for a person to look at; their checks only cover what can be
 measured.
@@ -40,10 +48,10 @@ harness.
 
 | Test | Covers |
 | --- | --- |
-| `room-fill` | Rooms that read as furnished: every interior recipe across three sizes and four seeds has no front-room wall bare for more than 2.5 m (`I.bareWalls`), no layout problems, a konbini's ATM and service terminal, a bar's booths, games and a seat per 3.2 sq m, and none of the customers' pieces on the staff's floor behind a counter. |
+| `room-fill` | Rooms that read as furnished: every interior recipe across three sizes and four seeds has no front-room wall bare for more than 2.5 m (`I.bareWalls`), no layout problems, a konbini's ATM and service terminal, a bar's booths, games and a seat per 3.2 sq m, and none of the customers' pieces on the staff's floor behind a counter. Open floor (fillOpen, INTERIORS_GUIDE.md 1.7c): no front room with an empty square over 3.8 m (a hall 4.8, a salon 4.2), no stock room over 3.0 m. |
 | `kitchen-fill` | Back of house that works (Node, no browser): every food-serving restaurant kind, diner and pub kitchen, US and Japan, across sizes, ceilings and seeds lays out clean; from 15 sq m it has a dish pit (soiled dishtable, door-type machine, clean dishtable; or a three-compartment sink and a drying rack) with the soiled end nearest the door from the floor, and cold storage (walk-in or reach-in; the line's refrigerated prep table under 22 sq m); from 20 sq m dry-goods and produce racks (or one pantry rack); big kitchens mostly a walk-in; a sit-down dining room of 60 sq m mostly (90%) has a bus station or bus cart within 5 m of the kitchen door, counter kinds none; deterministic. `--n N` seeds per size, `--verbose`. |
 | `back-hall` | The back zone round a back hall (Node, no browser; INTERIORS_GUIDE.md 1.2). Over five trades and a size grid: the rear exit at the hall leg's end, the restrooms and closet opening off the hall, the trade's room its own door, the hall 0.9 m wide or 1.1 at 50 occupants. A konbini keeps its walk-in, and every back has a service sink (the closet's or a mop sink in the trade's room). Rooms 8 m wide and up have a hall. The back's share: a bar's under a diner's. Big bars and diners get two restrooms. The building's back door pinned near either end of the back wall (`room.backAt`, seven trades with the restaurant and the bank): the back exit there (the hall's leg moved to take it), no new problems, its own spot (locked) in at most 10%. |
-| `freestanding` | A building of its own (Node, no browser; INTERIORS_GUIDE.md 1.4, RECIPE_REWORK.md stage 3). `I.freestanding`: a footprint alone is, one within 0.3 m of another or a row of shops is not. Over six trades and a size grid, a freestanding room's back always has a utility closet, a way down (basement stairs or a bar's cellar hatch) or else the water heater and panel in the trade's room; no problems; Japan gets no way down; a room not freestanding is laid out exactly as before. The way down stays in its room, its entry reached, its opening guarded on both sides and the far end, the floor cut under it in I.shell and I.solids (whole under a shut hatch). |
+| `freestanding` | A building of its own (Node, no browser; INTERIORS_GUIDE.md 1.4, RECIPE_REWORK.md stage 3). `I.freestanding`: a footprint alone is, one within 0.3 m of another or a row of shops is not. Over six trades and a size grid, a freestanding room's back always has a utility closet, a way down (basement stairs, or a cellar hatch when no flight fits) to a walkable cellar (`meta.below`) or else the water heater and panel in the trade's room; no problems; Japan gets no way down; a room not freestanding is laid out exactly as before. The way down stays in its room, its entry reached, its opening guarded on both sides and the far end, the floor cut under it in I.shell and I.solids (whole under a shut hatch). |
 | `sports-bar` | The sports bar (Node, no browser; INTERIORS_GUIDE.md 6.38). Over sizes, ceilings and seeds: three screens or more, a row over the back bar in most, ceiling sets in most; every screen clear of the ceiling and of what stands below it; US sports bars serve food; the room checks pass. |
 | `shop-fill` | Shop walls merchandised (Node, no browser; INTERIORS_GUIDE.md 4, "Filling the sales floor" and "Dry cleaner"): konbini (Japan and the US, 5 m wide up), dry cleaners and laundromats over sizes, seeds and door sides have no layout problems; no customer-side wall bare over 0.6 m (`I.bareWalls` at 0.3 m reach, the staff's floor and the ways to doors aside; a laundromat's 0.8 m, a cleaner's staff walls 1.3 m past the way round its counter); a konbini's front glass past the door and the queue merchandised to within 0.6 m, its magazine racks filling their run, every konbini (a 5 m one too) with its magazine run and ATM, a candy rack by the register, manga racks in Japan and a news rack in the US; a cleaner with its counter, register, tag station, conveyor and press (finished-order racks, spotting board and bagger in every one 8 m wide or more, most smaller ones) and its retail racks; no loose filler (plant, bins, gumball, fan, water cooler) away from the door and the register; same seed, same pieces. `--verbose`. |
 | `venues` | Venue kinds (Node, no browser; js/interiors.js I.VENUES, I.venueOf, RECIPE_REWORK.md "Venue kinds"). 2000 seeds a look: no sports bar in jp-old, okinawa, jp-snow or onsen, no Japanese small bar in an American look, each kind's share within 4 points of the odds table; the area rules kinds out; every kind laid out over six sizes and seeds (US and Japan) has no layout problems and what its kind needs (I.venueLacks); the layouts differ (a lounge's sofa groups, a beer hall's butted long tables and benches, a tachinomi's standing places and no stools, a snack bar's box seats and karaoke, a counter bar's no booths or games, a pub's chairs); none of the small Japanese kinds has a cook line or zashiki; a named kind (id, alias, old barStyle, a building's trade `bar/beerhall`) is honored; the same seed gives the same kind and pieces. `--n N` seeds a size, `--verbose`. |
@@ -108,12 +116,6 @@ harness.
 | `scooter-carry` | E picks up a folded scooter onto the back, it follows walking and running, E puts it down unfolded. |
 | `scooter-spawn` | Test phase settings: Walk Around starts with a scooter on your back, and the boosted speed. |
 
-## Known gaps
-
-- Maps are flat test maps: no hills, ramps or slopes under the scooter.
-- Feel is not tested: camera smoothness, mouse look and how riding feels need a person.
-- The stance check is at bone level (hand and foot joints against the grips and deck), not
-  mesh contact, so a hand mesh can still clip through a grip.
 | boston-packs | The Boston packs: every zone of Brick Rows, Three-Deckers and Downtown & Waterfront builds the pack's own types at real heights; rows wall to wall; three-deckers with stacked porches; iron and chain-link front fences; granite; the new trees; bowfronts; three-decker bays beside the porch stack; gas and acorn lamps and brick sidewalks by pack; the statehouse, obelisk, meeting house and market hall landmarks; migrations. Shots `boston-*`. |
 | dc-packs | The Washington, DC packs: every zone of DC Rowhouse, DC Downtown and DC Federal City builds the pack's own types; bay-front rows wall to wall with projecting bays (mostly square); porch-front rows; downtown under the 39.6 m height limit; limestone on the federal blocks; iron front-yard fences; globe lamps and brick sidewalks; the new trees; migration. Shots `dc-*`. |
 | chicago-packs | The Chicago packs: every zone of Chicago Flats, Bungalow Belt and Loop & Lakefront builds the pack's own types; flats apart across gangways with angled bays; bungalows with front bays on one storey; greystone and terra-cotta; the Loop past 120 m; cobra-head lamps and no wires; the new trees; migration. Shots `chi-*`. |
@@ -190,6 +192,27 @@ harness.
 | tokyo-bayside | Tokyo Bayside & Works (phase 5): every zone builds from the pack's own or recycled types, under the plan's height caps; the machi-koba stand wall to wall; the logistics centres carry a spiral truck ramp, drawn inside the footprint up to the roof; north-light roofs on the sawtooth factories, stacks on the incinerators; tower mansions on a podium; the clash audit; migration 72 -> 73. |
 | tokyo-business | Tokyo Business Core (phase 4): every zone builds from the pack's own or recycled types, under the plan's height caps; the 31 m blocks line up at 29-32 m; the podium towers stand on a stone podium topping out near 31 m with the glass tower set back (r.podium, and the 3D view builds every cut); pavers on the arterials; the clash audit; migration 71 -> 72. |
 | tokyo-station | Tokyo Station Fronts (phase 3b): an elevated line in a Tokyo pack is the concrete rigid-frame viaduct with shops in its bays (none over the road it crosses); no street pole under the deck and the wires break across it; the scramble crossing's arm zebras, diagonals and stop lines, and its walks in the export; video screens on the big stores, on a stepped tower's podium front; an American elevated line keeps its style and has no shops; the clash audit; migration 70 -> 71. |
+| close-cells | The close level built a square at a time (js/closeup.js cells): every kind the old one-circle build drew is in the squares (Manhattan, brownstones, Tokyo); moving the camera builds only new squares, none twice. |
+| drive-thru | Drive-throughs (DRIVE_THRU_PLAN.md): which pads get one is rolled once on the building's seed at each kind's odds; the lane and window are identical on every load and stand where `K.drivePlan` puts them. |
+| empty-floor | Wasted floor (INTERIORS_GUIDE.md 1.7c; Node): every commercial recipe over seeds and sizes, each room's largest empty square on a 10 cm grid. `--recipe=bank`, `--verbose`. |
+| interior-edit | The interior designer (I.editRoom, B.setEdits, IL.design): pieces named the same every time; moves, turns, removals, restyles and additions laid over the plan, one undo step each, saved and kept through a re-resolve; G in Walk Around. |
+| interior-walk | Walking up to a coffee shop and a konbini builds the room behind the glass; the door opens by itself, you walk in and bump the furniture, E shuts and opens it, walking away puts the painted room back. Shots: gfx-iw-*. |
+| interiors-check | Every recipe rolled on many rooms (widths, depths, ceilings, door positions): no piece outside the room, no overlaps, every seat and counter reachable from the door. `[recipe] --rolls N --verbose`. |
+| room-sheet | Review shots of a recipe's rooms (furniture.html?room=...): from the door, overhead, the back corner, close at the counter, into tests/out/room-<recipe>.png. Flags in its header (`--venue`, `--region jp`, `--free`, ...). |
+| trade-rooms | Walk-in bars, dry cleaners, coin laundries and banking halls: the teller line, the vault as its own room with its door to the staff strip, the glass partition, the office and staff restroom. Shots: gfx-bank-*. |
+| zone-mix | An audit that prints, per pack and commercial zone, what share of rooms roll which recipe (and "closed"). Runs in the suite but only fails on errors. `[pack ...] --json out.json`. |
+
+## Known gaps (scooter tests)
+
+- Maps are flat test maps: no hills, ramps or slopes under the scooter.
+- Feel is not tested: camera smoothness, mouse look and how riding feels need a person.
+- The stance check is at bone level (hand and foot joints against the grips and deck), not
+  mesh contact, so a hand mesh can still clip through a grip.
+
+Run by hand, never by run.mjs (its `HAND` list): `harness.mjs` (shared boot code), `run.mjs`,
+`pack-review.mjs`, `rooms-sample.mjs`, `ext-light.mjs`, `ext-light-probe.mjs`, `perf-probe.mjs`,
+`probe-room.mjs` (a room's plan piece by piece: `<recipe> <venue> W D [seed] [doorX]`) and
+`ascii-plan.mjs` (one room as text, 0.25 m a character: `recipe W D seed [freestanding]`).
 
 Review shots (not part of the suite): `node pack-review.mjs` builds a sample neighbourhood per regional pack (the West ten by default, `all`, or the packs named) and writes an aerial, a street shot and a close-up sidewalk shot (Better GFX) of each to `out/review/`, with `out/review/index.html` to look through them.
 

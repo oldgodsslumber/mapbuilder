@@ -211,10 +211,10 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
       the card and party shop has card spinners, a balloon bunch by the counter and gondolas of party
       goods. Not yet: big gallery art.
    5. Offices: **DONE (2026-12-20)**: RECIPES.office, kinds realtor (16), tax (37), open (2), jp (28).
-      Not yet: private offices and a conference room (needs walls inside the room: see item 1).
+      Not yet: private offices and a conference room (needs walls inside the room: see item 5).
    6. Hospitality and entertainment: **DONE (2026-12-20)** except karaoke: RECIPES.hall (49 hotel
       lobby, 45 banquet hall, 48 theatre lobby) and RECIPES.gaming (26 pachinko, 47 casino).
-      Still to do: 27 karaoke (private rooms need walls inside the room: item 1).
+      Still to do: 27 karaoke (private rooms need walls inside the room: item 5).
    7. Civic and industrial: **DONE (2026-12-20)**: RECIPES.civic, kinds chapel (5), classroom (4),
       warehouse (3). Not yet: a forklift warehouse with pallet racking (needs a big box), a stage.
    8. Homes (8): **TURNED OFF (2026-12-20): houses are their own project, HOUSES_PLAN.md.** The first pass (kept for the probe tools, not walk-in): RECIPES.home, open plan (the kitchen run on the
@@ -228,7 +228,7 @@ Steps 1 and 2 for the diner, cafe and konbini, then step 3 for those trades, the
       The powder room is a house's (restroom style home: a pedestal or a vanity, no grab bars,
       dispensers or changer). Japan's 1.65 m sliding genkan doors count as a way in: every Tokyo house
       in the probe walks in.
-      Not yet: bedrooms and the upper floor (need walls inside the room, item 1, and floors above);
+      Not yet: bedrooms and the upper floor (need walls inside the room, item 5, and floors above);
       Japan's genkan step (needs a floor level change inside the room).
    Each one: research the real layout first (INTERIORS_GUIDE.md style, sources), the recipe, its
    services plan entries, fill and lights, a test, review sheets, then add its number to B.WALKIN.

@@ -41,7 +41,8 @@ What to find, for each pack:
   as a table, set every type's `floors` x `floorHeight` inside them, and make the pack's test check
   them: the tallest building per zone at or under the cap, and the common storeys in range. A pack
   that came out too low (Jackson, before its fix) or too high is caught here, not by the user.
-- **Lot sizes** from the real platting (feet → metres), then see section 5: we scale them down.
+- **Lot sizes** from the real platting (feet → metres), used at true size (section 5: real-size
+  buildings, fewer of them).
 - **Every building type, by zone** (section 4), with construction years for time periods.
 - **The icons:** landmarks, transport, signature props, the one thing a local would say is missing.
 - **Fences, surfaces, street furniture** (buck-and-rail, boardwalks, picket fences, areaways).
@@ -313,7 +314,8 @@ shots and catches every gap:
 - **Save version** (`VERSION` in doc.js): bump it for every phase that adds types, lots, flags or
   landmarks, and add a migration so saved maps get the new pack data (reuse the pattern in the
   existing migrations: add types and lots, re-type buildings, add landmarks).
-- **Cache bust:** bump `?v=` on every script tag in index.html whenever any JS changes. A new JS
+- **Cache bust:** bump `?v=` whenever any JS changes, everywhere it appears: index.html,
+  furniture.html, js/furnish-worker.js and js/interiors-live.js (one number in all four). A new JS
   file gets its own script tag in the right order.
 - **WORLD_FORMAT_V1.md:** update it for anything that shows in the export (new resolved fields,
   `worldVersion`).
@@ -519,10 +521,14 @@ shots and catches every gap:
   - Farms need a lone street long enough for the farm depth (FARM_DEPTH 180).
   - One test per port at a time (`MB_TEST_PORT`, default 8443); never run a test next to the suite on
     the same port.
-  - Don't edit JS while the suite runs.
+  - Run the full suite from a snapshot so the working tree stays free:
+    `git archive HEAD | tar -x -C ../mb-snap` (overwrite it; never delete it, its node_modules is a
+    junction), then `cd ../mb-snap && node tests/run.mjs`. Commit nothing to main while it runs;
+    batch what is ready and run one suite for the batch.
   - Stub `requestPointerLock` in every harness (it traps the user's real cursor).
-  - A test that fails once in the suite but passes alone several times is flaky; re-run the suite.
-- **Full suite** (`cd tests && node run.mjs`) must pass before pushing.
+  - A test that fails once in the suite but passes alone several times is flaky (tests/README.md
+    lists the known ones). After narrow fixes, re-run only the failed tests, not the whole suite.
+- **Full suite** (`node tests/run.mjs`, from the snapshot) must pass before pushing.
 
 ## 11. Docs and push
 

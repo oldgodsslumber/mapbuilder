@@ -1,6 +1,6 @@
 # Drive-throughs as a module: banks and pharmacies (and the fast-food lane brought inside)
 
-Status: PLAN, approved 2026-12-20. Nothing built yet.
+Status: approved 2026-12-20. Steps 1, 2 and 5 (fast food) built; donut shops and steps 3–4 open. See Progress.
 
 ## What exists today
 
