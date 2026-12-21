@@ -81,16 +81,21 @@ on its pack's own shop-row build, filling low, medium and high:
   barbers.
 - **The Loop** `chl-loop-eateries`: lunch places, coffee, taverns, a steakhouse, pharmacies.
 
-### Still to do (batches 3–5)
+### New Orleans, DC and Jackson (batch 3, DONE: migration 113 -> 114)
 
-- **New Orleans.**
-  - The Quarter has gifts, antiques and galleries, but few restaurants, no oyster bars and no cafes.
-  - Garden District has boutiques and antiques, but no restaurants, cafes or bars.
-  - Shotgun streets are good (corner bars, po-boy takeout).
-- **DC.** Rowhouse and downtown have no cafes or bars; federal is fine.
-- **Jackson.**
-  - The village is 61% outfitters, with no restaurants, cafes or apres-ski bars.
-  - The town has no cafes, bakery or sit-down restaurants.
+- **French Quarter** `nfq-eatery-townhouse`: Creole dining rooms, oyster bars
+  (`restaurant/seafood`), coffee and beignets, bars and jazz under a double gallery.
+- **Garden District** `ngd-magazine-street-row`: Magazine Street's cafes, restaurants, oyster bars,
+  bars, a bakery, a grocer and a barber beside the boutiques.
+- **Shotgun streets**: left as they were (corner bars and po-boy takeout already).
+- **DC rowhouse** `dcr-avenue-eateries`: U Street's coffee, bars, restaurants, bakeries, barbers.
+  **DC downtown** `dcd-lunch-row`: lunch places, coffee, bars, pharmacies.
+- **Jackson town** `jht-eatery-front`: saloons, a steakhouse, coffee and a bakery behind false
+  fronts. **Teton Village** `jtv-apres-row`: apres-ski bars, restaurants, coffee; outfitters
+  drop from 61% to under half of low.
+
+### Still to do (batches 4–5)
+
 - **West Coast.**
   - LA: no taquerias in the flats, no bars.
   - SF rows: no bars or bakeries.
@@ -115,7 +120,7 @@ on its pack's own shop-row build, filling low, medium and high:
 
 1. New England (done).
 2. New York and Chicago (done).
-3. New Orleans, DC, Jackson.
+3. New Orleans, DC, Jackson (done).
 4. West Coast and Honolulu, the suburban packs, rural farmland, the espresso stand fix.
 5. Japan's trade fixes and kissaten.
 
