@@ -855,6 +855,74 @@
       }
       return out;
     };
+    // ---- a warehouse club's floor (research/bigbox-interiors.md 5; the department order
+    // UNSOURCED): exposed concrete; "the steel", pallet racks to ~5 m in double rows with 3.7 m
+    // aisles, shoppable pallets low and wrapped overstock above; the walk-in coolers' glass fronts
+    // along the back partition; the big-ticket things by the way in (jewelry cases, laptop tables),
+    // the coffin freezers behind them; low tables of folded apparel and books across the middle's
+    // front; a rack row down the far wall
+    const clubFloor = () => {
+      frontEnd({});
+      out.floor = L.roll('floor', 'konbini', { pattern: ['polished-concrete'] });
+      const RT = 3.7, yC0 = 10.4, rkH = +Math.min(5.0, H - 1.3).toFixed(2), fin = R() < 0.7 ? 'orange' : 'blue';
+      const rack = (goods) => L.roll('rack', 'bigbox', { kind: ['pallet'], goods: [goods], finish: [fin] }, { w: 2.74, d: 1.07, h: rkH });
+      let nRk = 0;
+      const bay = (sp, x, y, a, role) => L.put(Object.assign({}, sp, { colors: Object.assign({}, sp.colors, { stock: ((sp.colors.stock | 0) + ++nRk * 7919) >>> 0 }) }), x, y, a, 0, { role });
+      const r0 = rack('boxes'), rf = L.fp(r0), rW = rf.mx[0] - rf.mn[0], rD = rf.mx[1] - rf.mn[1];
+      const wk0 = L.roll('cooler', 'grocery', { kind: ['walkin-front'], goods: ['dairy'] }), wkf = L.fp(wk0), wkW = wkf.mx[0] - wkf.mn[0], wkD = wkf.mx[1] - wkf.mn[1];
+      const yB1 = +(Ds - 0.05 - Math.max(wkD, rD) - RT).toFixed(3);
+      if (yB1 - yC0 < 12) return { misfit: true };
+      // the back partition: the walk-in coolers' fronts (dairy on the door's half, frozen beyond)
+      let nW = 0;
+      for (const [ua, ub, gd] of [[1.2, W / 2 - 1.6, 'dairy'], [W / 2 + 1.6, rU0 - 1.0, 'frozen']]) {
+        const wk = gd === 'dairy' ? wk0 : Object.assign({}, wk0, { goods: 'frozen' });
+        for (let u = ua; u + wkW <= ub; u += wkW + 0.02) { L.put(wk, X(u + wkW / 2), Ds - 0.05 - wkf.mx[1], 0, 0, { role: 'cooler front' }); nW++; }
+      }
+      if (nW) out.targets.push({ what: 'the coolers', p: [X(W / 4), yB1 + RT / 2], r: 0.4 });
+      // the far wall: a rack row
+      const rF = rack('mixed');
+      for (let y = yC0 - 0.6; y + rW <= yB1; y += rW + 0.02) bay(rF, X(W - 0.05 - rf.mx[1]), y + rW / 2, -inward, 'pallet rack');
+      // the door's side (ZA): the jewelry cases and the laptop tables by the way in, the coffin
+      // freezers behind
+      const ZA = +Math.max(9, Math.min(12, 0.22 * W)).toFixed(3);
+      const jw = L.roll('display', 'jeweler', { kind: ['jewelry'], goods: ['jewelry'], base: ['black', 'white'] }, { w: 1.5 }), jf = L.fp(jw), jW = jf.mx[0] - jf.mn[0], jD = jf.mx[1] - jf.mn[1];
+      const tL = L.roll('apparel', null, { kind: ['table'], goods: ['gifts'], demo: ['laptops'], finish: ['black'] }, { w: 1.8, d: 0.9 }), tf = L.fp(tL), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
+      let nJ = 0;
+      for (let u = 1.2; u + jW <= ZA - 0.6; u += jW + 0.02) { L.put(jw, X(u + jW / 2), yC0 + jD / 2, 0, 0, { role: 'jewelry case' }); nJ++; }
+      if (nJ) out.targets.push({ what: 'the jewelry', p: [X(1.2 + jW / 2), yC0 - 0.6], r: 0.4 });
+      const yL = yC0 + jD + 1.5;
+      for (let u = 1.2; u + tW <= ZA - 0.6; u += tW + 1.2) L.put(tL, X(u + tW / 2), yL + tD / 2, 0, 0, { role: 'demo table' });
+      const ch = L.roll('cooler', 'grocery', { kind: ['chest'], goods: ['frozen'] }), cf = L.fp(ch), cW = cf.mx[0] - cf.mn[0], cD = cf.mx[1] - cf.mn[1];
+      let nC = 0;
+      for (let u = 1.2; u + 2 * cD <= ZA - 0.6; u += 2 * cD + 1.8) for (let y = yL + tD + 1.8; y + cW <= yB1 - 0.3; y += cW + 0.01) {
+        L.put(ch, X(u + cD / 2), y + cW / 2, -inward, 0, { role: 'coffin freezer' });
+        L.put(ch, X(u + cD + cD / 2), y + cW / 2, inward, 0, { role: 'coffin freezer' });
+        nC++;
+      }
+      if (nC) out.targets.push({ what: 'the freezers', p: [X(1.2 + 2 * cD + 0.9), yL + tD + 1.8 + cW], r: 0.4 });
+      // the middle: low tables (folded apparel, books) across the front, the rack rows behind
+      const cu0 = ZA + RT, cu1 = W - 0.05 - rD - RT;
+      const tA = L.roll('apparel', null, { kind: ['table'], goods: ['folded'], demo: ['none'], finish: ['wood', 'black'] }, { w: 1.8, d: 1.0, h: 0.76 }), tB = L.roll('apparel', null, { kind: ['table'], goods: ['gifts'], demo: ['none'], finish: ['wood', 'black'] }, { w: 1.8, d: 1.0, h: 0.76 });
+      const af = L.fp(tA), aW = af.mx[0] - af.mn[0], aD = af.mx[1] - af.mn[1];
+      let yT = yC0 + 0.3;
+      for (let j = 0; j < 2; j++, yT += aD + 1.2) for (let u = cu0 + 0.3, i = 0; u + aW <= cu1; u += aW + 1.2, i++) L.put((i + j) % 2 ? tB : tA, X(u + aW / 2), yT + aD / 2, 0, 0, { role: 'pallet table' });
+      out.targets.push({ what: 'the tables', p: [X(cu0 + 0.3 + aW / 2), yC0 - 0.3], r: 0.4 });
+      const ry0 = yT + 0.3 + RT - 1.2, nB = Math.floor((yB1 - ry0) / (rW + 0.02));
+      if (nB >= 1) {
+        const GOODS = ['boxes', 'mixed', 'cans', 'crates', 'boxes', 'sacks'], dbl = 2 * rD + 0.15, specs = {};
+        for (let u = cu0, ri = 0; u + dbl <= cu1; u += dbl + RT, ri++) {
+          const gd = GOODS[ri % GOODS.length], sp = specs[gd] || (specs[gd] = rack(gd));
+          for (let k = 0; k < nB; k++) {
+            const y = ry0 + k * (rW + 0.02) + rW / 2;
+            bay(sp, X(u + rD / 2), y, -inward, 'pallet rack');
+            bay(sp, X(u + rD + 0.15 + rD / 2), y, inward, 'pallet rack');
+          }
+          if (ri === 0) out.targets.push({ what: 'a rack aisle', p: [X(u + dbl + RT / 2), (ry0 + yB1) / 2], r: 0.4 });
+        }
+      }
+      return out;
+    };
+    if (room.venue === 'club') return clubFloor();
     if (room.venue === 'homecenter') return homeFloor();
     if (room.venue === 'discount') return discountFloor();
     if (room.venue === 'electronics') return electronicsFloor();

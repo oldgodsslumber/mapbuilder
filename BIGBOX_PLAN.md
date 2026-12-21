@@ -1,6 +1,6 @@
 # Big-box interiors
 
-Status: supermarket, discount, electronics and home center built 2026-12-21; the warehouse club next. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
+Status: all five kinds built 2026-12-21 (supermarket, discount, electronics, home center, warehouse club). Waiting: the home center's fenced garden center outside, Japan's own big boxes. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
 
 ## The user's direction (2026-12-21)
 
@@ -108,6 +108,11 @@ Target small, DOE's stand-alone retail reference building at 2,319 m2).
   back corner, the restrooms' doors); the appliances along the door's wall; a band of hardware
   gondolas (shelf goods `hardware`) across the front. The fenced garden center (outside the box,
   research 4) is not drawn yet: it needs the lot (inside = outside).
+- **Warehouse club built (2026-12-21)**, the fifth kind, only on boxes of 1,800 m2 or more (odds 5-12).
+  Polished concrete; pallet racks to 5 m in double rows with 3.7 m aisles; the walk-in coolers'
+  glass fronts along the back partition (dairy, frozen); jewelry cases and laptop tables by the
+  way in, island rows of coffin freezers behind them; low tables of folded apparel and books across
+  the middle's front; a rack row down the far wall. Department order UNSOURCED.
 - **The look:** the deck and joists painted white, cool-white strips, a department color round
   the walls to 4.2 m.
 - **The airlock (js/interiors-live.js, js/view3d.js V3.setWorldHidden):** a big box's room is
