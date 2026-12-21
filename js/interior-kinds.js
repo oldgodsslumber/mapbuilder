@@ -162,6 +162,12 @@
     },
   };
   // general shops (rooms 1, 9, 14; INTERIORS_GUIDE.md 4, "General shops"): what stands on the floor
+  // (js/interiors.js RECIPES.bigbox, BIGBOX_PLAN.md: a supermarket most often, a discount general
+  // store (a racetrack, apparel, a furniture and bedding corner, a small grocery wall) some)
+  I.VENUES.bigbox = {
+    supermarket: { label: 'Supermarket' },
+    discount: { label: 'Discount store' },
+  };
   // (js/interiors.js RECIPES.shop)
   I.VENUES.shop = {
     variety: { label: 'Variety store', minArea: 25 },
@@ -225,10 +231,12 @@
   };
   // the odds of each kind by the room's regional look (I.lookOfRoom; weights, 0 = never there).
   // A room with no look takes its country's everyday one (us: suburban, jp: jp-urban).
-  const VENUE_COLS = { bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'], salon: ['hair', 'barber'], office: ['open'], gaming: ['pachinko'], hall: ['lobby'], civic: ['chapel'] };
+  const VENUE_COLS = { bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'], salon: ['hair', 'barber'], office: ['open'], gaming: ['pachinko'], hall: ['lobby'], civic: ['chapel'], bigbox: ['supermarket', 'discount'] };
   const VENUE_ODDS = {
     //                   hair barber
     office: { suburban: [1], 'jp-urban': [1] },
+    //              supermarket discount
+    bigbox: { suburban: [64, 36], urban: [72, 28], southwest: [60, 40], gulf: [60, 40], 'jp-urban': [1, 0] },
     gaming: { suburban: [1], 'jp-urban': [1] },
     hall: { suburban: [1], 'jp-urban': [1] },
     civic: { suburban: [1], 'jp-urban': [1] },

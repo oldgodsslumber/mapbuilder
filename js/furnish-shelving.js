@@ -41,6 +41,11 @@
     // (detergent jugs, spray bottles)
     cleaning: (p, R, hM, dA) => (p.f > 0.5 ? { w: 0.16, h: Math.min(hM, 0.28), d: 0.11, deep: dA - 0.01, r: 0.02, mat: 'plastic', bandAt: 0.35, bandH: 0.3 } : { w: 0.075, h: Math.min(hM, 0.27), d: 0.075, spray: true }),
     // (dry food sacks standing, small cans)
+    // (a discount store's (BIGBOX_PLAN.md): toys in big window boxes; housewares, small appliances
+    // and cookware boxed; linens, towels folded in stacks)
+    toys: (p, R, hM, dA) => ({ w: 0.2 + p.f * 0.2, h: Math.min(hM, 0.24 + p.h * 0.16), d: Math.min(dA - 0.01, 0.12 + p.f * 0.14), deep: dA - 0.01, bandAt: 0.25, bandH: 0.5, gap: 0.01 }),
+    housewares: (p, R, hM, dA) => (p.f > 0.45 ? { w: 0.28 + p.h * 0.08, h: Math.min(hM, 0.3), d: Math.min(dA - 0.01, 0.28), deep: dA - 0.01, bandAt: 0.12, bandH: 0.3, gap: 0.01 } : { w: 0.22, h: Math.min(hM, 0.16), d: Math.min(dA - 0.01, 0.22), deep: dA - 0.01, bandAt: 0.5, bandH: 0.3 }),
+    linens: (p, R, hM, dA) => ({ w: 0.3 + p.f * 0.06, h: Math.min(hM, 0.22 + p.h * 0.1), d: Math.min(dA - 0.01, 0.34), r: 0.03, mat: 'paper', band: PAPER[Math.floor(R() * PAPER.length)], bandAt: 0.5, bandH: 0.1, gap: 0.01 }),
     pet: (p, R, hM, dA) => (p.f > 0.35 ? { w: 0.34, h: Math.min(hM, 0.42), d: 0.12, deep: dA - 0.01, mat: 'plastic', bandAt: 0.3, bandH: 0.35, gap: 0.012 } : { w: 0.085, h: Math.min(hM, 0.045 * 3), d: 0.085, deep: dA - 0.01 }),
   };
   const GONDOLA = ['wall', 'island', 'endcap'];
@@ -49,7 +54,7 @@
   const faceBays = (s) => nBays(s) * (s.kind === 'island' ? 2 : 1);
   // stocked levels: a gondola's deck and shelves on every face of every bay, a display's tiers
   // (a gondola's shelf pitch by what it holds: a grocery aisle's bulky goods want taller openings)
-  const PITCH = { cereal: 0.4, paper: 0.5, pet: 0.5, cleaning: 0.37, baking: 0.36 };
+  const PITCH = { cereal: 0.4, paper: 0.5, pet: 0.5, cleaning: 0.37, baking: 0.36, toys: 0.48, housewares: 0.4, linens: 0.36 };
   const pitchOf = (g) => PITCH[g] || 0.33;
   const levels = (s) => (GONDOLA.includes(s.kind) ? faceBays(s) * Math.max(3, Math.round((s.height - 0.13) / pitchOf(s.goods))) : s.kind === 'platform' ? 2 : nBays(s) * (s.kind === 'magazine' ? (s.depth < 0.34 ? 2 : 3) : s.depth < 0.75 ? 3 : 4));
 
@@ -64,7 +69,7 @@
       back: ['pegboard', 'solid', 'slatwall'],
       module: ['90', '120'],
       strip: ['white', 'yellow', 'none'],
-      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'magazines', 'gifts', 'bread', 'cereal', 'canned', 'pasta', 'baking', 'paper', 'cleaning', 'pet'],
+      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'magazines', 'gifts', 'bread', 'cereal', 'canned', 'pasta', 'baking', 'paper', 'cleaning', 'pet', 'toys', 'housewares', 'linens'],
       topper: ['none', 'header'],
       ends: ['panel', 'open'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],

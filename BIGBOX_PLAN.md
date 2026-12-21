@@ -1,6 +1,6 @@
 # Big-box interiors
 
-Status: step 1 and the supermarket (step 2) built 2026-12-21; discount general merchandise next. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
+Status: the supermarket and the discount store built 2026-12-21; electronics and appliances next. Research: research/bigbox-interiors.md (sourced; UNSOURCED items marked there).
 
 ## The user's direction (2026-12-21)
 
@@ -86,6 +86,17 @@ Target small, DOE's stand-alone retail reference building at 2,319 m2).
   racks, a pallet jack, the manager's office, a break room (kitchenette, lockers, vending, table),
   two unisex restrooms. Open steel deck, joists, girders, linear lights; window film.
   About 800 pieces; it builds in ~4.3 s spread over frames (longest frame ~33 ms).
+- **Discount store built (2026-12-21)**, a kind of `RECIPES.bigbox` (js/interior-kinds.js
+  I.VENUES.bigbox: supermarket 64 / discount 36 in most US looks, rolled once from the seed). The
+  same front end and back of house; a 3.2 m racetrack round the middle's 1.8 m gondolas (toys,
+  housewares, linens, health and beauty, snacks, drinks, paper, cleaning, pet); outside it on the
+  door's side apparel (wall bays, round and four-way racks) at the front and the furniture corner
+  behind (sofas against the wall with coffee tables and floor lamps, queen beds with nightstands
+  facing the racetrack: the homes' own families as stock); health and beauty then the freezers on
+  the far wall; dry grocery and the drink coolers along the back partition. New shelf goods:
+  toys, housewares, linens.
+- **The look:** the deck and joists painted white, cool-white strips, a department color round
+  the walls to 4.2 m.
 - **The airlock (js/interiors-live.js, js/view3d.js V3.setWorldHidden):** a big box's room is
   built only once you reach its walls (4 m) and let go once you step 6 m away; past the vestibule
   (3 m in, 5 m clear of every exit) the world outside is hidden, shown again as you come back.
