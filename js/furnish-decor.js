@@ -322,6 +322,169 @@
     return Object.assign({ wall: true, mount: 'wall', probes: [{ name: 'height', size: 'h', value: H, range: WK[s.kind].h }], clearance: { front: 0, back: 0, side: 0 } }, meta);
   }
 
+  // ---- realty --------------------------------------------------------------------------------------
+  // What a real estate office hangs up. `areamap`: a framed line drawing of the district (streets, a
+  // river or a shore, a park, blocks of houses) with a pin at every listing. `homepic`: a framed
+  // picture of a house, one of five kinds. `listings`: cards on wires inside the front window, facing
+  // the street (its front, -y), each a house over its details (`photo`) or a floor plan (`plan`,
+  // Japan's). No words: headings and prices are strips. The map and the pictures are wall pieces like
+  // walldecor's; the listings hang on their own.
+  const RK = {
+    areamap: { w: [1.0, 1.9], d: [0.04, 0.05], h: [0.8, 1.2] },
+    homepic: { w: [0.5, 1.1], d: [0.03, 0.045], h: [0.4, 0.75] },
+    listings: { w: [0.44, 2.6], d: [0.012, 0.012], h: [0.38, 1.3] },
+  };
+  const HOMES = ['gable', 'twostory', 'modern', 'bungalow', 'townhouse'];
+  F.family({
+    id: 'realty', name: 'Real estate office wall and window pieces', kind: 'walldecor',
+    budget: (s) => ({ l0: { areamap: 5000, homepic: 1200, listings: 7000 }[s.kind], l1: { areamap: 400, homepic: 120, listings: 1200 }[s.kind] }),
+    slots: { kind: Object.keys(RK), home: HOMES, card: ['photo', 'plan'] },
+    dims: { w: (s) => RK[s.kind].w, d: (s) => RK[s.kind].d, h: (s) => RK[s.kind].h },
+    rules() { return []; },
+    styles: { realtor: { card: ['photo'] }, realtorjp: { card: ['plan'], home: ['modern', 'twostory'] } },
+    palette(s, r) { return { frame: pick([0x1e1e20, 0x6a4a2a, 0xb89a5a, 0xe8e4dc], r), brand: pick([0x1f3050, 0x9e2620, 0x2f4a3a], r), seed: Math.floor(r() * 1e9) }; },
+    details(s) {
+      if (s.kind === 'areamap') return ['frame', 'sheet', 'street', 'pin', 'header'];
+      if (s.kind === 'homepic') return ['frame', 'sheet', 'house', 'roof', 'door'];
+      return ['wire', 'card', s.card === 'plan' ? 'room' : 'photo'];
+    },
+    build: (s, lod, m) => buildRealty(s, lod, m),
+  });
+
+  function buildRealty(s, lod, m) {
+    const hi = lod === 0, T = F.kitTools(m, hi), sharp = { as: { sharp: true } };
+    // (what is drawn: each copy its own, colors.stock)
+    const st = s.colors.stock, R = F.rng((st === undefined ? s.colors.seed : st) | 0), home0 = st === undefined ? s.home : HOMES[st % HOMES.length];
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yb = D / 2;
+    const kInk = lin(0x34383c), kBrand = lin(s.colors.brand), kFrame = lin(s.colors.frame);
+    // print: a flat shape on the sheet whose face is y = yp, `up` off it (0.5-1.5 mm: what lies over
+    // what), seen from the front only
+    const poly = (name, yp, up, pts, k) => {
+      let ar = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; ar += p[0] * q[1] - q[0] * p[1]; });
+      const P = (ar < 0 ? pts.slice().reverse() : pts).map(([x, z]) => [x, yp - up, z]);
+      m.as(name, 'paper', () => { for (let i = 1; i < P.length - 1; i++) m.tri(P[0], P[i], P[i + 1], [0, -1, 0], k); }, { joint: true, sharp: true, solid: false });
+    };
+    const flat = (name, yp, up, a, b, c, d, k) => poly(name, yp, up, [[a, c], [b, c], [b, d], [a, d]], k);
+    // a line from p to q, w wide, in lengths of up to 30 times that (no slivers)
+    const line = (name, yp, up, p, q, w, k) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (-(q[1] - p[1]) / L) * w / 2, nz = ((q[0] - p[0]) / L) * w / 2; k3 = Math.max(1, Math.ceil(L / (w * 30))), at = (i, s2) => [p[0] + ((q[0] - p[0]) * i) / k3 + s2 * nx, yp - up, p[1] + ((q[1] - p[1]) * i) / k3 + s2 * nz];
+      m.as(name, 'paper', () => { for (let i = 0; i < k3; i++) m.quad(at(i, 1), at(i, -1), at(i + 1, -1), at(i + 1, 1), [0, -1, 0], k); }, { joint: true, sharp: true, solid: false });
+    };
+    // (from afar the frame is one box, the sheet on its front: the sheet's face comes back)
+    const framed = (t, k) => {
+      if (!hi) { T.box('frame', 'oak', x0, x1, yb - D, yb, 0, H, 0, kFrame, WALL); flat('sheet', yb - D, 0.0005, x0 + t, x1 - t, t, H - t, k); return yb - D - 0.0004; }
+      const o = { as: { wall: true, sharp: true } };
+      T.box('frame.b', 'oak', x0, x1, yb - D, yb, 0, t, hi ? 0.004 : 0, kFrame, WALL); T.box('frame.t', 'oak', x0, x1, yb - D, yb, H - t, H, hi ? 0.004 : 0, kFrame, WALL);
+      T.box('frame.l', 'oak', x0, x0 + t, yb - D, yb, t, H - t, 0, kFrame, o); T.box('frame.r', 'oak', x1 - t, x1, yb - D, yb, t, H - t, 0, kFrame, o);
+      T.box('sheet', 'paper', x0 + t - 0.0002, x1 - t + 0.0002, yb - 0.012, yb, t, H - t, 0, k, { as: { wall: true, sharp: true } });
+      return yb - 0.012;
+    };
+    // a house in its yard, in the box [a, b] x [c, d]: `more` for its windows, path and tree
+    const scene = (pre, yp, a, b, c, d, home, more) => {
+      const w = b - a, h = d - c, X = (u) => a + u * w, Z = (v) => c + v * h;
+      const wall = lin(pick([0xf0ebe0, 0xc8d4dc, 0xd8c8a0, 0xa8503c, 0xb8c4a8, 0xe0d0c0, 0x8a96a0], R)), roof = lin(pick([0x4a4640, 0x6a3a2a, 0x5a6068, 0x3a3a3c], R)), dr = lin(pick([0x9e2620, 0x24405a, 0x3a5a3a, 0x3a2a1e], R)), gl = lin(0x4a6478);
+      const P = (n) => pre + n;
+      flat(P('sky'), yp, 0.0005, a, b, Z(0.3), d, lin(pick([0x94bcdc, 0xb0cce0, 0xe8c8a0], R)));
+      flat(P('lawn'), yp, 0.0005, a, b, c, Z(0.3), lin(pick([0x6a9a4a, 0x7aa454, 0x88a060], R)));
+      const F1 = (n, u0, u1, v0, v1, k, up = 0.0009) => flat(P(n), yp, up, X(u0), X(u1), Z(v0), Z(v1), k), Pg = (n, pts, k, up = 0.0009) => poly(P(n), yp, up, pts.map(([u, v]) => [X(u), Z(v)]), k);
+      let dx = 0.5, wins = [];
+      if (home === 'twostory') { F1('house', 0.22, 0.78, 0.2, 0.68, wall); Pg('roof', [[0.17, 0.68], [0.83, 0.68], [0.72, 0.88], [0.28, 0.88]], roof); wins = [[0.27, 0.5], [0.46, 0.5], [0.65, 0.5], [0.27, 0.27], [0.65, 0.27]]; }
+      else if (home === 'modern') { F1('house', 0.14, 0.62, 0.2, 0.52, wall); F1('house.up', 0.38, 0.86, 0.52, 0.78, lin(0xf4f2ee)); F1('roof', 0.35, 0.89, 0.78, 0.82, roof); F1('roof.low', 0.11, 0.38, 0.52, 0.56, roof); dx = 0.52; wins = [[0.2, 0.28], [0.32, 0.28], [0.45, 0.59], [0.58, 0.59], [0.71, 0.59]]; }
+      else if (home === 'bungalow') { F1('house', 0.14, 0.86, 0.2, 0.48, wall); Pg('roof', [[0.08, 0.48], [0.92, 0.48], [0.74, 0.7], [0.26, 0.7]], roof); wins = [[0.2, 0.28], [0.32, 0.28], [0.64, 0.28], [0.75, 0.28]]; }
+      else if (home === 'townhouse') { F1('house', 0.1, 0.366, 0.2, 0.8, wall); F1('house.mid', 0.366, 0.633, 0.2, 0.84, lin(0xa8503c)); F1('house.far', 0.633, 0.9, 0.2, 0.8, lin(0xd8c8a0)); F1('roof', 0.08, 0.366, 0.8, 0.84, roof); F1('roof.mid', 0.366, 0.633, 0.84, 0.88, roof); F1('roof.far', 0.633, 0.92, 0.8, 0.84, roof); wins = [[0.14, 0.62], [0.25, 0.62], [0.41, 0.64], [0.52, 0.64], [0.68, 0.62], [0.79, 0.62], [0.14, 0.42], [0.41, 0.44], [0.68, 0.42]]; }
+      else { F1('house', 0.24, 0.76, 0.2, 0.54, wall); Pg('roof', [[0.18, 0.54], [0.82, 0.54], [0.5, 0.86]], roof); wins = [[0.3, 0.32], [0.62, 0.32]]; }
+      F1('door', dx - 0.04, dx + 0.04, 0.2, 0.4, dr, 0.0013);
+      if (!more) return;
+      wins.forEach(([u, v], i) => F1('window.' + i, u, u + 0.08, v, v + 0.12, gl, 0.0013));
+      Pg('path', [[dx - 0.04, 0.2], [dx + 0.04, 0.2], [dx + 0.1, 0], [dx - 0.02, 0]], lin(0xd0c8bc));
+      const tx = R() < 0.5 ? 0.07 : 0.93, tr = 0.06;
+      F1('tree.trunk', tx - 0.01, tx + 0.01, 0.22, 0.42, lin(0x5a4030));
+      Pg('tree', Array.from({ length: 10 }, (_, i) => { const t = (i / 10) * Math.PI * 2; return [tx + tr * Math.cos(t), 0.52 + 0.14 * Math.sin(t)]; }), lin(pick([0x3e6a34, 0x5a8040, 0xa86a30], R)), 0.0013);
+    };
+    const meta = { wall: true, mount: 'wall', probes: [{ name: 'height', size: 'h', value: H, range: RK[s.kind].h }], clearance: { front: 0, back: 0, side: 0 } };
+    if (s.kind === 'homepic') {
+      const t = 0.028, mt = t + 0.045;
+      const yp = framed(t, lin(0xf6f4ee));
+      scene('', yp, x0 + mt, x1 - mt, mt, H - mt, home0, hi);
+      return meta;
+    }
+    if (s.kind === 'areamap') {
+      const t = 0.03, a = x0 + t + 0.03, b = x1 - t - 0.03, c = t + 0.03, d = H - t - 0.13, w = b - a, h = d - c;
+      const yp = framed(t, lin(0xf4f0e2));
+      flat('header', yp, 0.0005, a, a + w * 0.45, H - t - 0.09, H - t - 0.045, kBrand);
+      // the border of the drawing, its water (a shore down one side, or a river across), its park
+      const lw = 0.004, X = (u) => a + u * w, Z = (v) => c + v * h;
+      const shore = R() < 0.5, side = R() < 0.5 ? 0 : 1, m1 = (u) => X(side ? 1 - u : u), kWater = lin(0xb4d0dc);
+      const e = Array.from({ length: 7 }, (_, i) => 0.14 + 0.05 * Math.sin(i * 1.3 + R() * 1.5)), rz = 0.35 + R() * 0.3, rv = e.map((q, i) => rz + (q - 0.14) * 2);
+      if (shore) for (let i = 0; i < 6; i++) poly('water.' + i, yp, 0.0004, [[m1(0), Z(i / 6)], [m1(e[i]), Z(i / 6)], [m1(e[i + 1]), Z((i + 1) / 6)], [m1(0), Z((i + 1) / 6)]], kWater);
+      else for (let i = 0; i < 6; i++) poly('water.' + i, yp, 0.0004, [[X(i / 6), Z(rv[i] - 0.035)], [X((i + 1) / 6), Z(rv[i + 1] - 0.035)], [X((i + 1) / 6), Z(rv[i + 1] + 0.035)], [X(i / 6), Z(rv[i] + 0.035)]], kWater);
+      if (!hi) for (const [i, u] of [0.3, 0.5, 0.7].entries()) { flat('street.v' + i, yp, 0.0009, m1(u) - 0.004, m1(u) + 0.004, c, d, kInk); }
+      else for (const [n, p] of [['b', [[a, c], [b, c]]], ['t', [[a, d], [b, d]]], ['l', [[a, c + lw], [a, d - lw]]], ['r', [[b, c + lw], [b, d - lw]]]]) line('border.' + n, yp, 0.00148, ...p, lw, kInk);
+      // streets: avenues up the sheet and cross streets, a little off square, every third one wide; a
+      // boulevard cut across them
+      const u0 = shore ? 0.24 : 0.03, nv = 6 + Math.floor(R() * 3), nh = 5 + Math.floor(R() * 2), us = [], vs = [];
+      for (let i = 0; i < nv; i++) us.push(u0 + ((0.97 - u0) * (i + 0.3 + R() * 0.4)) / nv);
+      for (let j = 0; j < nh; j++) vs.push((j + 0.3 + R() * 0.4) / nh);
+      const pk = [Math.floor(R() * (nv - 1)), Math.floor(R() * (nh - 1))], wet = (v, o = 0.13) => !shore && Math.abs(v - rz) < o;
+      if (hi) {
+        us.forEach((u, i) => line('street.v' + i, yp, 0.00075, [m1(u), c + lw], [m1(u + (R() - 0.5) * 0.02), d - lw], i % 3 === 1 ? 0.009 : 0.0035, kInk));
+        vs.forEach((v, j) => { if (!wet(v)) line('street.h' + j, yp, 0.0011, [m1(u0), Z(v)], [m1(0.995), Z(v)], j % 3 === 1 ? 0.009 : 0.0035, kInk); });
+        line('street.d', yp, 0.00148, [m1(u0 + 0.02), Z(0.02 + R() * 0.2)], [m1(0.98), Z(0.75 + R() * 0.2)], 0.007, kInk);
+        const [i, j] = pk;
+        if (shore || vs[j + 1] < rz - 0.12 || vs[j] > rz + 0.12) flat('park', yp, 0.0005, Math.min(m1(us[i] + 0.015), m1(us[i + 1] - 0.015)), Math.max(m1(us[i] + 0.015), m1(us[i + 1] - 0.015)), Z(vs[j] + 0.02), Z(vs[j + 1] - 0.02), lin(0xb8d0a0));
+        // the houses: small outlines' worth of gray along the cross streets
+        let n = 0;
+        for (let q = 0; q < nv - 1; q++) for (let r = 0; r < nh; r++) for (const f of [0.3, 0.7]) {
+          if (R() < 0.35 || wet(vs[r] + 0.03, 0.19) || (q === pk[0] && (r === pk[1] || r === pk[1] + 1))) continue;
+          const cx = m1(us[q] + (us[q + 1] - us[q]) * f), cz = Z(vs[r]) + 0.02;
+          if (cz + 0.02 < d - lw) flat('house.' + n++, yp, 0.0005, cx - 0.009, cx + 0.009, cz - 0.007, cz + 0.008, lin(0xb0aca0));
+        }
+      }
+      // the pins: for sale red, sold blue; each head on its point beside a street
+      const np = 6 + Math.floor(R() * 5), pins = [];
+      for (let i = 0; i < np; i++) {
+        const u = us[Math.floor(R() * nv)] + 0.02, v = vs[Math.floor(R() * nh)] + 0.03, k = lin(R() < 0.7 ? 0xc82a22 : 0x2f5fa8), px = m1(Math.min(0.96, u)), pz = Z(Math.min(0.93, v));
+        if (pins.some(([x, z]) => Math.hypot(x - px, z - pz) < 0.07)) continue;
+        pins.push([px, pz]);
+        if (hi) T.lathe('pin.' + i, 'plastic', [px, yp + 0.0005, pz], [0, -1, 0], [[0, 0.003], [0.008, 0.004], [0.009, 0.015], [0.016, 0.018], [0.023, 0.012]], 10, k);
+        else flat('pin.' + i, yp, 0.00148, px - 0.017, px + 0.017, pz - 0.017, pz + 0.017, k);
+      }
+      return meta;
+    }
+    // ---- the window's cards
+    const plan = s.card === 'plan', cw = plan ? 0.31 : 0.36, ch = plan ? 0.24 : 0.33, px = cw + (plan ? 0.03 : 0.12), pz = ch + (plan ? 0.03 : 0.07);
+    const nx = Math.max(1, Math.floor((W + px - cw) / px)), nz = Math.max(1, Math.floor((H + pz - ch) / pz)), yp = yb - 0.0035;
+    const xa = -(nx * px - (px - cw)) / 2, za = H - (nz * pz - (pz - ch));
+    for (let i = 0; i < nx; i++) {
+      const a = xa + i * px, b = a + cw;
+      if (hi) for (const [q, x] of [a + 0.03, b - 0.03].entries()) T.box('wire.' + i + '.' + q, 'iron', x - 0.0016, x + 0.0016, yp - 0.0012, yp + 0.002, za + 0.02, H - 0.02, 0, lin(0x909498), { as: { wall: true, sharp: true } });
+      for (let j = 0; j < nz; j++) {
+        const c = za + j * pz, d = c + ch, id = i + '.' + j;
+        if (!hi) {
+          // (from afar: the card's two faces and its picture)
+          m.as('card.' + id, 'paper', () => { const k = lin(0xf6f5f0); m.quad([a, yp, c], [b, yp, c], [b, yp, d], [a, yp, d], [0, -1, 0], k); m.quad([a, yb, d], [b, yb, d], [b, yb, c], [a, yb, c], [0, 1, 0], k); }, { wall: true, sharp: true, solid: false });
+          flat((plan ? 'room.' : 'photo.') + id, yp, 0.0005, a + 0.02, plan ? a + cw * 0.62 : b - 0.02, plan ? c + 0.03 : c + ch * 0.36, d - 0.045, lin(plan ? 0xf0dcc0 : pick([0x9ab0a0, 0xa8b8c0, 0xb0a890], R)));
+          continue;
+        }
+        T.box('card.' + id, 'paper', a, b, yp, yb, c, d, 0, lin(0xf6f5f0), { as: { wall: true, sharp: true } });
+        flat('band.' + id, yp, 0.0005, a, b, d - (plan ? 0.02 : 0.03), d, kBrand);
+        if (plan) {
+          // a floor plan: its outline and two walls; a strip of details beside it
+          const f0 = a + 0.02, f1 = a + cw * 0.62, g0 = c + 0.03, g1 = d - 0.04, kR = lin(pick([0xf0dcc0, 0xd8e4c8, 0xf4e8b0], R));
+          flat('room.' + id, yp, 0.0005, f0, f1, g0, g1, kR);
+          if (hi) {
+            const t = 0.004, vx = f0 + (f1 - f0) * (0.35 + R() * 0.3), vz = g0 + (g1 - g0) * (0.35 + R() * 0.3);
+            [[f0, f1, g0, g0 + t], [f0, f1, g1 - t, g1], [f0, f0 + t, g0 + t, g1 - t], [f1 - t, f1, g0 + t, g1 - t], [vx, vx + t, g0 + t, g1 - t], [f0 + t, vx, vz, vz + t]].forEach((r, q) => flat('room.wall.' + id + '.' + q, yp, 0.0009, ...r, kInk));
+          }
+        } else scene('photo.' + id + '.', yp, a + 0.02, b - 0.02, c + ch * 0.36, d - 0.045, HOMES[Math.floor(R() * HOMES.length)], false);
+        if (hi) {
+          const t0 = plan ? a + cw * 0.67 : a + 0.02, tw = plan ? cw * 0.27 : cw - 0.04, n = plan ? 5 : 3, zt = plan ? d - 0.06 : c + ch * 0.36 - 0.03, st = plan ? 0.03 : 0.028;
+          for (let q = 0; q < n; q++) flat('text.' + id + '.' + q, yp, 0.0005, t0, t0 + tw * (q ? 0.55 + R() * 0.4 : 0.45), zt - q * st - (q ? 0.007 : 0.012), zt - q * st, q ? kInk : lin(0xb82a22));
+        }
+      }
+    }
+    return meta;
+  }
+
   // ---- ceiling fixtures ---------------------------------------------------------------------------
   const CK = {
     fan: { w: [1.07, 1.42], d: [1.07, 1.42], h: [0.3, 0.6] },

@@ -753,6 +753,11 @@ and mark the mounting part `wall`, so F6 grounds through it; `meta.mount` is `wa
   apart, each touching the wall), guitar and sanshin (hung by the head on a hook), clock (a back,
   a bezel ring, the face inside it), frame (a print with blocks of color on a grid). Round pieces take
   their height from their width.
+- **`realty`** (js/furnish-decor.js; a real estate office's): areamap (a framed line drawing of a
+  district, a pin at each listing), homepic (a framed house, five kinds), listings (cards on wires
+  inside the front glass, facing the street; `card` photo, or plan for Japan). The print is
+  one-sided shapes 0.4-1.5 mm off the sheet, each layer 0.35 mm or more over the last (F7);
+  `colors.stock` draws each copy its own map, house or listings.
 - **`ceiling`** (top on the plane z = h, the ceiling; z = 0 its lowest point): fan, chandelier
   (antlers with candle lights), lantern (a ribbed paper lantern), billiard (a bar on two cords, three
   shades), pendant (`shade` dome, cone, globe, cage). Round fixtures take their depth from their width.

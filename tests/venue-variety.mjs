@@ -18,7 +18,7 @@ const I = ctx.MB.interiors;
 // roles that may differ piece to piece (loose decor, plants, people's own things)
 const LOOSE = /plant|frame|art|picture|poster|decor|rug|lamp|light|sign|clock|head|neon|bin|trash|mat|vignette|stock|curio|signature|pendant|sconce|candle|book|dart|game|cushion|toilet|sink|restroom|locker|appliance|duct|pinball|glass|partition/i;
 // roles whose copies hold goods (their contents should differ copy to copy)
-const STOCKED = /brochure|(?<!check )desk|back ?bar|shel|case|cooler|display|rack|crate|taps|keep|liquor|hutch|dresser|cabinet/i;
+const STOCKED = /brochure|(?<!check )desk(?! chair)|back ?bar|shel|case|cooler|display|rack|crate|taps|keep|liquor|hutch|dresser|cabinet/i;
 // families counted as the room's millwork (one species per room)
 const MILL = new Set(['bank', 'bar', 'backbar', 'booth', 'counter', 'display', 'shelving', 'table', 'casegoods']);
 
@@ -47,6 +47,12 @@ const GATED = {
   'shop:antiques': { models: 0, contents: 0.1, woods: 5, layouts: 0.3, cover: 0.14 },
   'shop:books': { models: 0, contents: 0.1, woods: 3, layouts: 0.4, cover: 0.14 },
 };
+// (offices: a storefront's rows, walls, stations or bullpen, VENUE_FIXTURES_PLAN.md 6; the stations'
+// screens are under the layout signature's 0.5 m2, so rows and stations count as one)
+for (const v of ['open', 'realtor', 'tax', 'jp']) {
+  VENUES['office:' + v] = { sizes: [[7, 11, 2], [10, 14, 3]], looks: ['suburban', 'urban'], room: (W, D, dx) => ({ recipe: 'office', venue: v, H: 3.3, door: { x: dx, w: 1.0 } }) };
+  GATED['office:' + v] = { models: 0, contents: 0.1, woods: 1.5, layouts: 0.3, cover: 0.09 };
+}
 // (every restaurant kind: its own layout per place, one model per role; woods still mixed, a
 // table's, a booth's and a counter's each their own: VENUE_FIXTURES_PLAN.md §6)
 for (const v of ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'takeout', 'fastfood', 'soba', 'yakiniku', 'ramen', 'gyudon', 'kaiten']) {

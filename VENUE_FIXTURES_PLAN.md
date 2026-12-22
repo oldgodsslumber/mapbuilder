@@ -444,7 +444,30 @@ Every step includes:
 - The layout scorer rejects a layout missing its kind's must-haves (a small buffet's drink station).
 - Picnic-table benches are role `table bench`.
 - Gated in venue-variety: models ≤ 0.1, contents ≤ 0.1, layouts ≥ 0.45.
-- **Left:** unique pieces per kind (host bench, dessert case, fish tank, sake shelf); woods still mixed (2–3 species a room: table, booth, counter).
+- Extras per kind (`EXTRA` in the recipe), rolled once a place from the room's seed and placed when a wall has room:
+  - dessert case: family, steakhouse, Italian, bistro, buffet
+  - capsule toys: family, pizzeria, Mexican, fast food, kaiten, shokudo
+  - claw machine: US family, pizzeria, fast food, buffet
+  - arcade cabinet: pizzeria (it was always there before)
+  - glass-door sake fridge: sushi, yakiniku, ramen, soba
+
+  Over 40 rooms each: dessert cases 8–16, sake fridges 5–14, capsule toys 2–15.
+- **Left:** woods are still mixed (2–3 species a room: table, booth, counter).
+
+**Offices: done (2026-12-22).**
+- A realtor's or tax preparer's office is laid out by priority (INTERIORS_GUIDE.md 1.7i, `I.TIERS`):
+  - **Wishes:** a private office, a closing room and a second office are rolled by odds, and a waiting area (a sofa set down to chairs).
+  - **Fitting:** a room must leave at least one more open desk than there are rooms, and rooms take 35% of the floor at most. Otherwise the waiting area shrinks first, then the last room goes.
+  - **Open desks:** rows, walls, stations (half walls or glass between desks) or a bullpen with a meeting table.
+- New family `realty` (js/furnish-decor.js): the realtor's area map, home pictures and window listings.
+- `fill.art` hangs a trade's own pictures before the general decor; `fill.window` hangs things inside the front glass.
+- tests/priority.mjs checks the tiers.
+- Each desk has its own stock (the user's things); the filing cabinets are one model, each stocked.
+- The waiting chairs, when there is no sofa, are the client chair's model.
+- Extras: a brochure stand (realtor 60%, tax 20%) and a coffee station (45%).
+- Gated: layouts ≥ 0.3. The metric can't see the stations' screens (under 0.5 m²), so rows and stations count as one layout; realtor and tax measure 0.31, open 0.41, Japan 0.31.
+- venue-variety's stocked-goods pattern no longer matches "desk chair".
+- An office's back room racks hold boxes only (they had a shop's bottled goods).
 
 **The other numbers:** mixed models (two fixture models for one role in a room) in almost every venue not yet fixed: filler shelves, gondolas, produce stands, tables, chairs. Same contents (every copy stocked alike) is 1 in konbini, cleaners, every office, boutique, outfitter, liquor, sakaya, discount and warehouse club.
 

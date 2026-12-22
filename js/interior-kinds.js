@@ -249,6 +249,22 @@
     tax: { label: 'Tax office', minArea: 15 },
     jp: { label: 'Office (Japan)', minArea: 20 },
   };
+  // ---- what each kind puts first (INTERIORS_GUIDE.md 1.7i). must: it isn't that place without it, at
+  // any size (a list inside the list: any one of them will do); expected: most have it, once the front
+  // room is `from` sq m (and `wide` m across: a narrow front has its door and little else); roomy: only in a room of `from` sq m or more, and then by the roll; flavor: by
+  // the roll, wherever there is space. The recipe gives up from the bottom, and shrinks before it drops.
+  // Held by I.tierLacks and tests/priority.mjs.
+  const storefrontOffice = {
+    must: ['desk', 'desk chair', 'client chair'],
+    expected: [{ any: ['front desk'], from: 45, wide: 4.5 }, { any: ['sofa', 'chair'], from: 45, wide: 5.5 }],
+    roomy: [{ role: 'private office', from: 60 }, { role: 'closing room', from: 60 }, { role: 'second office', from: 90 }],
+    flavor: ['brochures', 'coffee', 'plant'],
+  };
+  I.TIERS = {
+    'office:realtor': storefrontOffice,
+    'office:tax': storefrontOffice,
+    'shop:books': { must: [['counter', 'checkout'], ['wall shelves', 'shelves']], expected: [], roomy: [], flavor: [] },
+  };
   // salons (rooms 30, 31; INTERIORS_GUIDE.md 4, "Salons"): a hair salon or a barbershop by the look's
   // odds, room 31 (or a nails trade) a nail salon (js/interiors.js RECIPES.salon)
   I.VENUES.salon = {
