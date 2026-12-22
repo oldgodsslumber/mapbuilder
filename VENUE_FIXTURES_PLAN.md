@@ -390,6 +390,7 @@ Baseline in venue-variety (`shop:books`): multi-model 1, layouts 0.17–0.22, co
   - Shopfront palette inside (oxblood, bottle green, cream, old gold), pendants and a chandelier, a wood counter, a back room of boxes with no bottles. The filler shelf of candy and sundries is gone.
   - Wall shelves now retry shorter (`step`), so a staff door at a wall's end no longer leaves the whole wall bare.
   - venue-variety `shop:books`: models 1 → 0, layouts 0.17 → 0.58, cover 0.16. Gated.
+  - More packs (doc migration 117 → 118): books added to the suburban strips (all four suburban packs), Chicago's shop rows, River North and its loft stores, Teton Village, Portland's mixed-use row, LA's Broadway, SF Chinatown, San Diego, Honolulu. 35 of 52 packs now roll bookshops. Left out on purpose: Las Vegas, dc-federal, the rural packs, and Japan (until its own bookshop interior).
   - Still to do: the rolling ladder, the bargain cart outside, floor piles, a kids' corner, Japan's bookshops.
 
 ## 4. Build order
@@ -433,6 +434,17 @@ Every step includes:
 | **0.17, every copy the same** | diner; restaurant: family, steakhouse, bistro, shokudo, sushi, italian, buffet, plate-lunch, soba, yakiniku, ramen, gyudon, kaiten; bigbox electronics; civic chapel, classroom; theatre lobby; pachinko; office open, realtor, tax; shop liquor, sakaya, fishmonger, gallery |
 | **0.2–0.33, a couple of variants** | books (0.22); seafood; boutique, outfitter; supermarket, home center; beer hall, counter bar, tavern, dive; bbq, mexican, pizzeria, fast food; coffee, kissaten; cards, marine, mattress, grocer; konbini, cleaners, laundromat; **home**; hotel lobby, banquet, casino; barber; office jp |
 | **≥ 0.4, varied** | bank, pub, lounge, taproom, sports, snack bar; antiques; espresso, bakery, chain, tearoom, donuts, icecream; izakaya; discount, club; warehouse; hair, nails; countershop; variety, general, pharmacy, gifts, phones, grocery; takeout |
+
+**Correction (2026-12-22, later):** the table above overstates sameness. The layout signature counted only pieces of 1.2 m² and up, so booths, tables and four-tops never counted and a restaurant's seating was invisible. At 0.5 m² (the threshold now) the old restaurants already measured 0.33–0.79. The re-run at 0.5 m² (partial: it timed out before most shops) puts these lowest: civic chapel, cleaners, realtor, tax 0.17; theatre lobby 0.29; electronics, supermarket, warehouse, countershop, banquet, konbini 0.33; office jp, open 0.38; classroom, diner, barber 0.42. Those lead the order now.
+
+**Restaurants: done (2026-12-22).**
+- Layouts per kind: `layouts` in `I.VENUES.restaurant` (2–6 per kind), one rolled per place. A rolled layout is kept only when it seats the room within 10% of the kind's own; otherwise the kind's first layout is used (a sushi counter with no tables is for a small room).
+- Floor fields: `stagger` (alternate rows offset half a table), `angled` (four-tops at 45°).
+- One model per role (`L.rolled`): kitchen gear, stations, display cases and counters are rolled once a place and sized per run, each copy with its own stock. Also one per place: the banquette uses the floor's table and chair, one bud vase or tent card, one candle, one wine rack model, one register, one waiting bench (`bench`, shared with halls and gaming).
+- The layout scorer rejects a layout missing its kind's must-haves (a small buffet's drink station).
+- Picnic-table benches are role `table bench`.
+- Gated in venue-variety: models ≤ 0.1, contents ≤ 0.1, layouts ≥ 0.45.
+- **Left:** unique pieces per kind (host bench, dessert case, fish tank, sake shelf); woods still mixed (2–3 species a room: table, booth, counter).
 
 **The other numbers:** mixed models (two fixture models for one role in a room) in almost every venue not yet fixed: filler shelves, gondolas, produce stands, tables, chairs. Same contents (every copy stocked alike) is 1 in konbini, cleaners, every office, boutique, outfitter, liquor, sakaya, discount and warehouse club.
 

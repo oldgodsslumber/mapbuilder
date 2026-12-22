@@ -47,6 +47,12 @@ const GATED = {
   'shop:antiques': { models: 0, contents: 0.1, woods: 5, layouts: 0.3, cover: 0.14 },
   'shop:books': { models: 0, contents: 0.1, woods: 3, layouts: 0.4, cover: 0.14 },
 };
+// (every restaurant kind: its own layout per place, one model per role; woods still mixed, a
+// table's, a booth's and a counter's each their own: VENUE_FIXTURES_PLAN.md §6)
+for (const v of ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'takeout', 'fastfood', 'soba', 'yakiniku', 'ramen', 'gyudon', 'kaiten']) {
+  VENUES['restaurant:' + v] = { sizes: [[7, 11, 2], [10, 14, 3]], looks: ['suburban', 'urban'], room: (W, D, dx) => ({ recipe: 'restaurant', venue: v, H: 3.3, door: { x: dx, w: 1.0 } }) };
+  GATED['restaurant:' + v] = { models: 0.1, contents: 0.1, woods: 3.6, layouts: v === 'takeout' ? 0.4 : 0.45, cover: v === 'takeout' ? 0.06 : 0.12 };
+}
 
 const N = +(process.env.N || 8);
 const argv = process.argv.slice(2), all = argv.includes('--all') || argv.includes('--every'), want = argv.filter((a) => !a.startsWith('--'));
@@ -65,7 +71,7 @@ if (argv.includes('--every')) {
 }
 let failed = 0;
 // (a run's length is not its model: a rail, a counter, a shelf run cut to its wall)
-const model = (s) => JSON.stringify(s, (k, v) => (k === 'seed' || k === 'stock' || k === 'handles' || k === 'w' || k === 'length' || k === 'bays' ? undefined : typeof v === 'number' ? +v.toFixed(2) : v));
+const model = (s) => JSON.stringify(s, (k, v) => (k === 'seed' || k === 'stock' || k === 'handles' || k === 'w' || k === 'length' || k === 'bays' || k === 'W' || k === 'D' || k === 'shape' || k === 'leftEnd' || k === 'rightEnd' ? undefined : typeof v === 'number' ? +v.toFixed(2) : v));
 const fmt = (x) => (typeof x === 'number' ? +x.toFixed(2) : x);
 for (const [key, V] of Object.entries(VENUES)) {
   if (want.length ? !want.some((w) => key === w || key.startsWith(w + ':')) : !all && !GATED[key]) continue;
@@ -100,8 +106,9 @@ for (const [key, V] of Object.entries(VENUES)) {
     let a = 0;
     for (const p of P) if (!p.flat && p.z0 < 0.5 && p.z1 > 0.3) a += (p.rect[2] - p.rect[0]) * (p.rect[3] - p.rect[1]);
     coverSum += a / (W * D);
-    // (the layout's shape, not its exact positions: each big fixture role's thirds of the room, as a set)
-    const sig = [...new Set(P.filter((p) => p.role && !LOOSE.test(p.role) && (p.rect[2] - p.rect[0]) * (p.rect[3] - p.rect[1]) >= 1.2).map((p) => `${p.role}@${Math.min(2, Math.floor((3 * p.x) / W))},${Math.min(2, Math.floor((3 * p.y) / D))}`))].sort().join('|');
+    // (the layout's shape, not its exact positions: each fixture role's thirds of the room, as a set;
+    // 0.5 m2 and up, so a booth or a four-top counts: a restaurant's seating is its layout)
+    const sig = [...new Set(P.filter((p) => p.role && !LOOSE.test(p.role) && (p.rect[2] - p.rect[0]) * (p.rect[3] - p.rect[1]) >= 0.5).map((p) => `${p.role}@${Math.min(2, Math.floor((3 * p.x) / W))},${Math.min(2, Math.floor((3 * p.y) / D))}`))].sort().join('|');
     const g = `${W}x${D}/${look}`;
     (sigs[g] = sigs[g] || new Set()).add(sig);
   }

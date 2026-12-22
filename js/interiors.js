@@ -63,6 +63,16 @@
       }
       return s;
     };
+    // (the same piece rolled once a place, sized again for each run it stands in: one model, a
+    // cook line's worktables or a counter's neta cases at their own lengths)
+    const rzOnce = {};
+    L.rolled = (fid, style, fix, dims) => {
+      const k = fid + '|' + style + '|' + JSON.stringify(fix || null), s0 = rzOnce[k] || (rzOnce[k] = L.roll(fid, style, fix, dims)), def = F.families[fid], s = Object.assign({}, s0);
+      for (const d in dims || {}) { const r = typeof def.dims[d] === 'function' ? def.dims[d](s) : def.dims[d]; s[d] = +Math.max(r[0], Math.min(r[1], dims[d])).toFixed(3); }
+      // (each copy its own stock: the second neta case its own fish, I.stocked)
+      rzOnce[k + '#n'] = (rzOnce[k + '#n'] || 0) + 1;
+      return s.colors && rzOnce[k + '#n'] > 1 ? stocked(L, s, rzOnce[k + '#n']) : s;
+    };
     // place spec at (x, y) turned a; z: its base height (wall and ceiling pieces, things on a top);
     // group: pieces of one group may overlap (a booth and its table)
     L.put = (spec, x, y, a = 0, z = 0, o = {}) => {
@@ -1895,6 +1905,8 @@
   // row of matching washers); a run of wall shelving fitted to the wall left (whole bays of about
   // 0.95 m, up to four, one look all through the room)
   const one = (L, fid, style, fix, dims) => () => L.roll(fid, style, fix, dims);
+  // (one bench a place: the first rolled, wherever else one stands)
+  const bench = (L, style, fix) => () => L.bench0 || (L.bench0 = L.roll('lounge', style, fix));
   const same = (L, fid, style, fix, dims) => { let s0 = null; return () => s0 || (s0 = L.roll(fid, style, fix, dims)); };
   // the same piece every time, each copy with its own stock (colors.stock: what its shelves, racks
   // and pockets hold; the families draw it before their own seed): INTERIORS_GUIDE.md 1.7d
@@ -2877,8 +2889,13 @@
   //     ends to the belt), stools along the other, tables beyond.
   RECIPES.restaurant = (L, room, R) => {
     const { W, D, H } = room, door = room.doors[0], out = { targets: [] };
-    const vid = I.venueId('restaurant', room.venue) || 'family', V = I.VENUES.restaurant[vid];
-    const jp = isJP(room), look = I.lookOfRoom(room), scheme = room.scheme || (V.schemes ? V.schemes[0] : null);
+    const vid = I.venueId('restaurant', room.venue) || 'family', V0 = I.VENUES.restaurant[vid];
+    // (a table's dressing rolled once a place: every table carries the same caddy, VENUE_FIXTURES_PLAN.md 6)
+    // (the dressing rolled once a place: the same caddy on every table, whichever call asks first)
+    const dzOnce = {}, dz = (st, fx) => { const k = st + JSON.stringify(fx || null); if (dzOnce[k]) return dzOnce[k]; const s0 = L.roll('dressing', st, fx), kk = st + '#' + s0.kind; return (dzOnce[k] = dzOnce[kk] || (dzOnce[kk] = s0)); };
+    const jp = isJP(room), look = I.lookOfRoom(room), scheme = room.scheme || (V0.schemes ? V0.schemes[0] : null);
+    // (the kind's layout this place rolled: its side, far, front and floor; VENUE_FIXTURES_PLAN.md 6)
+    const V = V0.layouts && V0.layouts[scheme] ? Object.assign({}, V0, V0.layouts[scheme]) : V0;
     // (Okinawa's taco rice: a counter, never a seated Mexican restaurant)
     if (vid === 'mexican' && scheme === 'booths' && look === 'okinawa') return { misfit: true };
     const sit = V.sit || (vid === 'mexican' && scheme === 'booths'), back = vid === 'mexican' && scheme === 'booths' ? 'pass' : V.back;
@@ -2913,8 +2930,8 @@
       const top = topOf(t);
       let c = [(t.rect[0] + t.rect[2]) / 2, (t.rect[1] + t.rect[3]) / 2];
       if (t.spec.top === 'grill') { const ex = t.rect[2] - t.rect[0], ey = t.rect[3] - t.rect[1]; if (Math.max(ex, ey) < 1.05) return; c = ex >= ey ? [t.rect[2] - 0.15, c[1]] : [c[0], t.rect[3] - 0.15]; }
-      putAt(L.roll('dressing', caddyStyle, caddyStyle === 'famires' ? { kind: ['caddy', 'menu', 'tissue'] } : null), c[0], c[1], t.a + (R() - 0.5) * 0.6, top, { role: 'caddy', on: t, group: grp });
-      if (caddyStyle === 'famires') putAt(L.roll('dressing', 'famires', { kind: ['call'] }), c[0] + 0.16, c[1] + 0.12, t.a, top, { role: 'call button', on: t, group: grp });
+      putAt(dz(caddyStyle, caddyStyle === 'famires' ? { kind: ['caddy', 'menu', 'tissue'] } : null), c[0], c[1], t.a + (R() - 0.5) * 0.6, top, { role: 'caddy', on: t, group: grp });
+      if (caddyStyle === 'famires') putAt(dz('famires', { kind: ['call'] }), c[0] + 0.16, c[1] + 0.12, t.a, top, { role: 'call button', on: t, group: grp });
     };
 
     // ---- across the back: the open line and its counter -----------------------------------------
@@ -2930,20 +2947,20 @@
       const x0 = right ? mR : mK, x1 = right ? W - mK : W - mR;
       if (x1 - x0 < 1.8) return false;
       const lo = Math.max(x0, right ? 0 : kx + 0.6) + 0.02, hi = Math.min(x1, right ? kx - 0.6 : W) - 0.02;
-      const wt = (w) => L.roll('kitchen', back === 'pass' ? 'diner' : 'noodle', { kind: ['worktable'], splash: ['splash'] }, { w, d: 0.76 });
-      const reach = () => L.roll('kitchen', 'diner', { kind: ['reachin'] }, { w: 0.72 });
-      const list = back === 'order' && vid === 'pizzeria' ? [L.roll('equipment', 'pizzeria', { kind: ['deck-oven'] }), wt(1.5), L.roll('kitchen', 'diner', { kind: ['prepfridge'] }, { w: 1.2 }), hi - lo >= 5.2 ? L.roll('equipment', 'pizzeria', { kind: ['deck-oven'] }) : null]
+      const wt = (w) => L.rolled('kitchen', back === 'pass' ? 'diner' : 'noodle', { kind: ['worktable'], splash: ['splash'] }, { w, d: 0.76 });
+      const reach = () => L.rolled('kitchen', 'diner', { kind: ['reachin'] }, { w: 0.72 });
+      const list = back === 'order' && vid === 'pizzeria' ? [L.rolled('equipment', 'pizzeria', { kind: ['deck-oven'] }), wt(1.5), L.rolled('kitchen', 'diner', { kind: ['prepfridge'] }, { w: 1.2 }), hi - lo >= 5.2 ? L.rolled('equipment', 'pizzeria', { kind: ['deck-oven'] }) : null]
         // (a barbecue joint's smoker on the line in sight, the cutting block beside it; fast food's
         // fryers either side of the griddle's table; plate lunch's range and the rice on a table)
-        : back === 'order' && vid === 'bbq' ? [L.roll('equipment', 'bbq', { kind: ['smoker'] }), wt(1.5), reach()]
-          : back === 'order' && vid === 'fastfood' ? [L.roll('equipment', 'diner', { kind: ['fryer'] }), wt(1.5), reach(), hi - lo >= 5.0 ? L.roll('equipment', 'diner', { kind: ['fryer'] }) : null]
-            : back === 'order' && vid === 'takeout' ? [L.roll('kitchen', 'takeout', { kind: ['wok'] }), wt(1.5), reach()]
-            : back === 'order' && vid === 'platelunch' ? [L.roll('kitchen', 'diner', { kind: ['range'] }, { w: 0.9 }), wt(1.5), reach()]
+        : back === 'order' && vid === 'bbq' ? [L.rolled('equipment', 'bbq', { kind: ['smoker'] }), wt(1.5), reach()]
+          : back === 'order' && vid === 'fastfood' ? [L.rolled('equipment', 'diner', { kind: ['fryer'] }), wt(1.5), reach(), hi - lo >= 5.0 ? L.rolled('equipment', 'diner', { kind: ['fryer'] }) : null]
+            : back === 'order' && vid === 'takeout' ? [L.rolled('kitchen', 'takeout', { kind: ['wok'] }), wt(1.5), reach()]
+            : back === 'order' && vid === 'platelunch' ? [L.rolled('kitchen', 'diner', { kind: ['range'] }, { w: 0.9 }), wt(1.5), reach()]
               : back === 'order' ? [wt(1.5), wt(1.2), reach()]
-                : back === 'counter' && vid === 'soba' ? [wt(1.2), L.roll('equipment', 'ramen', { kind: ['noodle-boiler'] }), reach()]
-                : back === 'counter' && vid === 'ramen' ? [L.roll('equipment', 'ramen', { kind: ['noodle-boiler'] }), L.roll('kitchen', 'noodle', { kind: ['stockpot'] }, { w: 0.55 }), wt(1.2), reach()]
-                  : back === 'counter' ? [wt(1.5), L.roll('kitchen', 'noodle', { kind: ['stockpot'] }, { w: 0.55 }), reach()]
-            : [L.roll('kitchen', 'diner', { kind: ['range'] }, { w: 0.9 }), wt(1.2), L.roll('kitchen', 'diner', { kind: ['reachin'] }, { w: 0.72 })];
+                : back === 'counter' && vid === 'soba' ? [wt(1.2), L.rolled('equipment', 'ramen', { kind: ['noodle-boiler'] }), reach()]
+                : back === 'counter' && vid === 'ramen' ? [L.rolled('equipment', 'ramen', { kind: ['noodle-boiler'] }), L.rolled('kitchen', 'noodle', { kind: ['stockpot'] }, { w: 0.55 }), wt(1.2), reach()]
+                  : back === 'counter' ? [wt(1.5), L.rolled('kitchen', 'noodle', { kind: ['stockpot'] }, { w: 0.55 }), reach()]
+            : [L.rolled('kitchen', 'diner', { kind: ['range'] }, { w: 0.9 }), wt(1.2), L.rolled('kitchen', 'diner', { kind: ['reachin'] }, { w: 0.72 })];
       let u = lo;
       const line = [];
       // (a shokudo with its kitchen behind: its counter before the partition, the staff's aisle behind
@@ -2997,7 +3014,7 @@
       const onWt = (p, kinds, style) => {
         let a = p.rect[0] + 0.08;
         for (const k of kinds) {
-          const e = L.roll('equipment', style, { kind: [k] }), ef = L.fp(e), ew = ef.mx[0] - ef.mn[0];
+          const e = L.rolled('equipment', style, { kind: [k] }), ef = L.fp(e), ew = ef.mx[0] - ef.mn[0];
           if (a + ew > p.rect[2] - 0.06) break;
           putAt(e, a + ew / 2, (p.rect[1] + p.rect[3]) / 2 + 0.03, 0, p.spec.h, { role: k, on: p });
           a += ew + 0.08;
@@ -3013,7 +3030,7 @@
         const tall = line.filter((q) => q !== hot && q.z1 > 1.9), gl = Math.max(lo, ...tall.filter((q) => q.rect[2] <= hot.rect[0] + 0.05).map((q) => q.rect[2] + 0.01)), gr = Math.min(hi, ...tall.filter((q) => q.rect[0] >= hot.rect[2] - 0.05).map((q) => q.rect[0] - 0.01));
         // (its 0.15 m overhang each side where the line goes on, none past the line's end)
         const ha = Math.max(gl, hot.rect[0] - 0.15), hb = Math.min(gr, hot.rect[2] + 0.15);
-        const hood = L.roll('equipment', 'diner', { kind: ['hood'] }, { w: Math.max(Math.min(1.2, gr - gl), Math.min(1.8, hb - ha, gr - gl)), d: 0.9 }), hf = L.fp(hood);
+        const hood = L.rolled('equipment', 'diner', { kind: ['hood'] }, { w: Math.max(Math.min(1.2, gr - gl), Math.min(1.8, hb - ha, gr - gl)), d: 0.9 }), hf = L.fp(hood);
         const hx = Math.max(gl + (hf.mx[0] - hf.mn[0]) / 2, Math.min(gr - (hf.mx[0] - hf.mn[0]) / 2, (ha + hb) / 2));
         const p = L.put(hood, hx, D - hf.mx[1], 0, 0, { role: 'hood' });
         if (L.pieces.some((q) => q !== p && !q.on && q.zone === p.zone && q.z1 > p.z0 - 0.05 && rectHit(q.rect, p.rect))) L.pieces.pop();
@@ -3022,7 +3039,7 @@
       // the counter: the order counter (fast food), the shokudo's (wood, its stools before it), the pass
       const cStyle = back === 'counter' ? 'ramen' : 'fastfood', role = back === 'order' ? 'order counter' : back === 'counter' ? 'counter' : 'pass counter';
       const span = x1 - x0, nC = Math.ceil(span / 3.6 - 1e-9), cl = span / nC;
-      const ct0 = L.roll('counter', cStyle, { shape: ['straight'], front: ['plain', 'panelled', 'tile'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: cl, depth: 0.65 });
+      const ct0 = L.rolled('counter', cStyle, { shape: ['straight'], front: ['plain', 'panelled', 'tile'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: cl, depth: 0.65 });
       const cf = L.fp(ct0), cW = cf.mx[0] - cf.mn[0], cy = lineFront - (line.length ? 0.95 : 0.9) - cf.mx[1];
       const segs = [];
       for (let i = 0; i < nC; i++) {
@@ -3045,13 +3062,13 @@
       // the register at the end nearer the door, its keys to the staff; the slice warmer by it
       if (back === 'order') {
         out.targets.push({ what: 'the order counter', p: [(cr[0] + cr[2]) / 2, cr[1] - 0.45], r: 0.35 });
-        const rg = L.roll('equipment', vid === 'pizzeria' ? 'pizzeria' : 'taqueria', { kind: ['register'] }), rw = widthOf(L, rg), nearLo = door.x < (cr[0] + cr[2]) / 2;
+        const rg = L.rolled('equipment', vid === 'pizzeria' ? 'pizzeria' : 'taqueria', { kind: ['register'] }), rw = widthOf(L, rg), nearLo = door.x < (cr[0] + cr[2]) / 2;
         const rx = nearLo ? cr[0] + 0.15 + rw / 2 : cr[2] - 0.15 - rw / 2, rs = segAt(rx, rw / 2);
         if (rs) putAt(rg, rx, (cr[1] + cr[3]) / 2 + 0.05, Math.PI, top, { role: 'register', on: rs });
         // (fast food: a register every 0.9 m on from the first, two or three)
-        if (vid === 'fastfood') for (let k = 1; k <= (cr[2] - cr[0] >= 4.0 ? 2 : 1); k++) { const x2 = nearLo ? rx + k * 0.9 : rx - k * 0.9, s2 = segAt(x2, rw / 2); if (s2) putAt(L.roll('equipment', 'taqueria', { kind: ['register'] }), x2, (cr[1] + cr[3]) / 2 + 0.05, Math.PI, top, { role: 'register', on: s2 }); }
+        if (vid === 'fastfood') for (let k = 1; k <= (cr[2] - cr[0] >= 4.0 ? 2 : 1); k++) { const x2 = nearLo ? rx + k * 0.9 : rx - k * 0.9, s2 = segAt(x2, rw / 2); if (s2) putAt(rg, x2, (cr[1] + cr[3]) / 2 + 0.05, Math.PI, top, { role: 'register', on: s2 }); }
         if (vid === 'pizzeria') {
-          const sv = L.roll('equipment', 'pizzeria', { kind: ['slice-warmer'] }), svw = widthOf(L, sv), sx = nearLo ? rx + rw / 2 + 0.2 + svw / 2 : rx - rw / 2 - 0.2 - svw / 2, ss = segAt(sx, svw / 2);
+          const sv = L.rolled('equipment', 'pizzeria', { kind: ['slice-warmer'] }), svw = widthOf(L, sv), sx = nearLo ? rx + rw / 2 + 0.2 + svw / 2 : rx - rw / 2 - 0.2 - svw / 2, ss = segAt(sx, svw / 2);
           if (ss) putAt(sv, sx, (cr[1] + cr[3]) / 2, 0, top, { role: 'slice warmer', on: ss });
         }
       }
@@ -3062,7 +3079,7 @@
           const x = (cr[0] + cr[2]) / 2 + (i - (ns - 1) / 2) * 0.62;
           out.targets.push(...seatTargets(L.put(st, x, sy, Math.PI, 0, { role: 'counter stool', group: 'counter' }), 'a stool'));
           const sg = segAt(x + 0.31, 0.12);
-          if (i % 2 === 0 && i + 1 < ns && sg) putAt(L.roll('dressing', 'shokudo', { kind: ['caddy', 'chopsticks'] }), x + 0.31, (cr[1] + cr[3]) / 2 - 0.08, 0, top, { role: 'caddy', on: sg });
+          if (i % 2 === 0 && i + 1 < ns && sg) putAt(dz('shokudo', { kind: ['caddy', 'chopsticks'] }), x + 0.31, (cr[1] + cr[3]) / 2 - 0.08, 0, top, { role: 'caddy', on: sg });
         }
         zy1 = Math.min(zy1, sy + sf.mn[1] - 0.95);
       } else zy1 = Math.min(zy1, cr[1] - (back === 'order' ? 1.25 : 1.0));
@@ -3094,7 +3111,7 @@
     // the back wall (or the kitchen's door with a kitchen behind), stools round its outside 0.62 m
     // apart; a room under 6.2 m wide takes the straight counter across the back instead)
     const uBlock = () => {
-      const ct = (len) => L.roll('counter', 'ramen', { shape: ['straight'], front: ['plain', 'panelled'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: len, depth: 0.6 });
+      const ct = (len) => L.rolled('counter', 'ramen', { shape: ['straight'], front: ['plain', 'panelled'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: len, depth: 0.6 });
       const cd = depthOf(L, ct(2.0)), ww = 1.1, Uw = 2 * cd + ww, n0 = L.pieces.length, t0 = out.targets.length;
       // (a wide shop, 10.8 m or more, two Us side by side, the line between them on the back wall)
       const st = L.roll('chair', 'ramen', { kind: ['stool'], height: ['counter'] }), sf = L.fp(st), Fw = Uw + 2 * (0.06 + sf.mx[1] - sf.mn[1]);
@@ -3105,14 +3122,14 @@
       if (!room.hasBack) {
         const mR = room.wc ? wcW + T + 0.35 : 1.0, mK = 1.2, x0 = right ? mR : mK, x1 = right ? W - mK : W - mR;
         const lo = Math.max(x0, right ? 0 : kx + 0.6) + 0.02, hi = Math.min(x1, right ? kx - 0.6 : W) - 0.02;
-        const list = [L.roll('kitchen', 'noodle', { kind: ['worktable'], splash: ['splash'] }, { w: 1.2, d: 0.76 }), L.roll('kitchen', 'noodle', { kind: ['stockpot'] }, { w: 0.55 }), L.roll('kitchen', 'diner', { kind: ['reachin'] }, { w: 0.72 })];
+        const list = [L.rolled('kitchen', 'noodle', { kind: ['worktable'], splash: ['splash'] }, { w: 1.2, d: 0.76 }), L.rolled('kitchen', 'noodle', { kind: ['stockpot'] }, { w: 0.55 }), L.rolled('kitchen', 'diner', { kind: ['reachin'] }, { w: 0.72 })];
         const tot = list.reduce((a, sp) => a + widthOf(L, sp) + 0.03, -0.03);
         let u = Math.max(lo, Math.min(hi - tot, uc - tot / 2));
         for (const sp of list) {
           const f = L.fp(sp), w = f.mx[0] - f.mn[0];
           if (u + w > hi) continue;
           const p = putAt(sp, u + w / 2, D - 0.02 - (f.mx[1] - f.mn[1]) / 2, 0, 0, { role: 'cook line' });
-          if (sp.kind === 'worktable') { const rc = L.roll('equipment', 'ramen', { kind: ['rice-cooker'] }), rw = widthOf(L, rc); if (rw < w - 0.12) putAt(rc, p.rect[0] + 0.08 + rw / 2, (p.rect[1] + p.rect[3]) / 2 + 0.03, 0, sp.h, { role: 'rice-cooker', on: p }); }
+          if (sp.kind === 'worktable') { const rc = L.rolled('equipment', 'ramen', { kind: ['rice-cooker'] }), rw = widthOf(L, rc); if (rw < w - 0.12) putAt(rc, p.rect[0] + 0.08 + rw / 2, (p.rect[1] + p.rect[3]) / 2 + 0.03, 0, sp.h, { role: 'rice-cooker', on: p }); }
           u += w + 0.03;
         }
         const lp = L.pieces.slice(n0);
@@ -3122,7 +3139,7 @@
       const yF = 2.3, yB = room.hasBack ? D - 1.25 : lineFront - 0.95, aL = yB - (yF + cd + 0.002);
       const undo = () => { L.pieces.length = n0; out.targets.length = t0; return false; };
       if (aL < 1.8) return undo();
-      const caddy = (seg, x, y, a) => putAt(L.roll('dressing', 'shokudo', { kind: ['caddy', 'chopsticks'] }), x, y, a, topOf(seg), { role: 'caddy', on: seg });
+      const caddy = (seg, x, y, a) => putAt(dz('shokudo', { kind: ['caddy', 'chopsticks'] }), x, y, a, topOf(seg), { role: 'caddy', on: seg });
       out.staff = [];
       for (const uc of ucs) {
       // the front run across the U's closed end, its stools before it
@@ -3153,7 +3170,7 @@
       // a wall counter down a side wall the U leaves room beside (the chains' solo diners' seats, facing
       // the wall), from past the entry to the back aisle: a counter at the U's height and its stools
       // where the aisle allows one, else a ledge at standing height and bar stools
-      const wct = (len) => L.roll('counter', 'ramen', { shape: ['straight'], front: ['plain', 'panelled'], base: ['toe-kick'], back: ['shelves'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: len, depth: 0.6 });
+      const wct = (len) => L.rolled('counter', 'ramen', { shape: ['straight'], front: ['plain', 'panelled'], base: ['toe-kick'], back: ['shelves'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: len, depth: 0.6 });
       const lg0 = L.roll('fixture', 'bar', null), cw0 = wct(2.0), cwD = depthOf(L, cw0), sD = sf.mx[1] - sf.mn[1], bs0 = L.roll('chair', 'ramen', { kind: ['stool'], height: ['bar'] }), bf = L.fp(bs0);
       for (const [wx, gap] of [[0, Math.min(...ucs) - Fw / 2], [W, W - Math.max(...ucs) - Fw / 2]]) {
         const low = gap >= 0.05 + cwD + 0.12 + sD + 1.0, lD = low ? cwD : depthOf(L, lg0), bs = low ? st : bs0, bD = low ? sD : bf.mx[1] - bf.mn[1];
@@ -3186,7 +3203,7 @@
       const out = [];
       let run = glassEnd(sw.wx) - s0;
       if (run <= 0 || sill < 0.93) return out;
-      while (run > 0.05) { const w = Math.min(2.4, Math.max(1.0, run + 0.05)); out.push(L.roll('kitchen', 'noodle', { kind: ['worktable'], splash: ['none'] }, { w, d })); run -= w + 0.03; }
+      while (run > 0.05) { const w = Math.min(2.4, Math.max(1.0, run + 0.05)); out.push(L.rolled('kitchen', 'noodle', { kind: ['worktable'], splash: ['none'] }, { w, d })); run -= w + 0.03; }
       return out;
     };
     const sy0 = Math.max(V.side === 'sushi' ? 1.0 : 1.6, (V.side === 'rawbar' || V.side === 'sushi') && sill >= 0.93 ? 0 : glassEnd(sw.wx)), sy1 = Math.min(zy1 + (back === 'counter' || back === 'order' ? 0 : room.hasBack ? 0.35 : -0.2), D - 1.25);
@@ -3238,7 +3255,7 @@
       const len = Math.min(7.2, sy1 - sy0);
       if (len >= 2.0) {
         const n = Math.ceil((len - 0.9) / 3.6 - 1e-6), rb = L.roll('market', 'rawbar', null, { w: Math.max(1.8, (len - 0.9) / n - 0.01) }), rf = L.fp(rb), rbW = rf.mx[0] - rf.mn[0], rbD = rf.mx[1] - rf.mn[1];
-        const wall = alongWall([...underGlass(sy0, 0.61), L.roll('kitchen', 'bar', { kind: ['icemaker'] }), L.roll('kitchen', 'bar', { kind: ['worktable'], splash: ['splash'] }, { w: Math.min(2.4, Math.max(1.2, len - 1.8)), d: 0.61 }), L.roll('kitchen', 'bar', { kind: ['sink3'] }, { w: 1.5 })], sy0, sy0 + len, 'shuckers line');
+        const wall = alongWall([...underGlass(sy0, 0.61), L.rolled('kitchen', 'bar', { kind: ['icemaker'] }), L.rolled('kitchen', 'bar', { kind: ['worktable'], splash: ['splash'] }, { w: Math.min(2.4, Math.max(1.2, len - 1.8)), d: 0.61 }), L.rolled('kitchen', 'bar', { kind: ['sink3'] }, { w: 1.5 })], sy0, sy0 + len, 'shuckers line');
         const wD = Math.max(0.61, ...wall.map((p) => Math.abs(p.rect[2] - p.rect[0])));
         const runs = [];
         for (let i = 0; i < n; i++) if (sy0 + rbW * (i + 1) + 0.01 * i <= sy0 + len - 0.9 + 1e-6) runs.push(putAt(rb, sw.wx + inX * (0.02 + wD + 0.9 + rbD / 2), sy0 + rbW * (i + 0.5) + 0.01 * i, sw.a, 0, { role: 'raw bar', group: 'rawbar' }));
@@ -3258,12 +3275,12 @@
       // stools before it; the chefs in at its back end
       const len = Math.min(9.6, sy1 - sy0);
       if (len >= 2.4) {
-        const wt = (w) => L.roll('kitchen', 'noodle', { kind: ['worktable'], splash: ['splash'] }, { w, d: 0.7 });
-        const wall = alongWall([...underGlass(sy0, 0.7), wt(Math.min(2.4, Math.max(1.2, len * 0.45))), L.roll('kitchen', 'diner', { kind: ['reachin'], doors: ['half'] }, { w: 0.72, d: 0.78 }), wt(Math.min(2.4, Math.max(1.0, len * 0.35))), L.roll('kitchen', 'diner', { kind: ['handsink'] }, { w: 0.4 })], sy0, sy0 + len, 'cook line');
+        const wt = (w) => L.rolled('kitchen', 'noodle', { kind: ['worktable'], splash: ['splash'] }, { w, d: 0.7 });
+        const wall = alongWall([...underGlass(sy0, 0.7), wt(Math.min(2.4, Math.max(1.2, len * 0.45))), L.rolled('kitchen', 'diner', { kind: ['reachin'], doors: ['half'] }, { w: 0.72, d: 0.78 }), wt(Math.min(2.4, Math.max(1.0, len * 0.35))), L.rolled('kitchen', 'diner', { kind: ['handsink'] }, { w: 0.4 })], sy0, sy0 + len, 'cook line');
         const w0 = wall.find((p) => p.spec.kind === 'worktable');
-        if (w0) { const rc = L.roll('equipment', 'izakaya', { kind: ['rice-cooker'] }), rw = widthOf(L, rc); if (rw < w0.rect[3] - w0.rect[1] - 0.12) putAt(rc, (w0.rect[0] + w0.rect[2]) / 2, w0.rect[1] + 0.06 + rw / 2, sw.a, w0.spec.h, { role: 'rice-cooker', on: w0 }); }
+        if (w0) { const rc = L.rolled('equipment', 'izakaya', { kind: ['rice-cooker'] }), rw = widthOf(L, rc); if (rw < w0.rect[3] - w0.rect[1] - 0.12) putAt(rc, (w0.rect[0] + w0.rect[2]) / 2, w0.rect[1] + 0.06 + rw / 2, sw.a, w0.spec.h, { role: 'rice-cooker', on: w0 }); }
         const wD = Math.max(0.7, ...wall.map((p) => Math.abs(p.rect[2] - p.rect[0]))), cLen = len - 0.9, nC = Math.ceil(cLen / 3.6 - 1e-9), cl = cLen / nC;
-        const ct0 = L.roll('counter', 'ramen', { shape: ['straight'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: cl, depth: 0.78 }), cf = L.fp(ct0), cD = cf.mx[1] - cf.mn[1];
+        const ct0 = L.rolled('counter', 'ramen', { shape: ['straight'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: cl, depth: 0.78 }), cf = L.fp(ct0), cD = cf.mx[1] - cf.mn[1];
         const segs = [], cxm = sw.wx + inX * (0.02 + wD + 0.85 + cD / 2);
         for (let i = 0; i < nC; i++) {
           const lowEnd = right ? 'rightEnd' : 'leftEnd', highEnd = right ? 'leftEnd' : 'rightEnd';
@@ -3272,7 +3289,7 @@
         }
         // (the neta case on each length, on the chefs' half of its top)
         for (const sg of segs) {
-          const ne = L.roll('display', 'sushi', null, { w: Math.min(2.4, sg.rect[3] - sg.rect[1] - 0.3) }), nf = L.fp(ne), nD = nf.mx[1] - nf.mn[1];
+          const ne = L.rolled('display', 'sushi', null, { w: Math.min(2.4, sg.rect[3] - sg.rect[1] - 0.3) }), nf = L.fp(ne), nD = nf.mx[1] - nf.mn[1];
           putAt(ne, cxm - inX * (cD / 2 - 0.04 - nD / 2), (sg.rect[1] + sg.rect[3]) / 2, sw.a, topOf(sg), { role: 'neta case', on: sg });
         }
         const edge = right ? segs[0].rect[0] : segs[0].rect[2];
@@ -3318,7 +3335,7 @@
     // wall for it, below)
     let hostRec = null;
     const hostAt = (hs, h) => { hostSide = h.sg; hostP = h.p; const tg = { what: "the host's place", p: [h.x + h.sg * (h.ex / 2 + 0.4), h.y], r: 0.3 }; out.targets.push(tg); hostRec = { hs, h, tg }; };
-    if (sit && W >= 5.5) { const hs = L.roll('station', 'restaurant', { kind: ['host'] }), h = (D >= 7 && vid !== 'buffet' && entryPiece(hs, 'host stand', true, 1.5)) || entryPiece(hs, 'host stand', true, 0.9) || entryPiece(hs, 'host stand', true, 0.35); if (h) hostAt(hs, h); }
+    if (sit && W >= 5.5) { const hs = L.rolled('station', 'restaurant', { kind: ['host'] }), h = (D >= 7 && vid !== 'buffet' && entryPiece(hs, 'host stand', true, 1.5)) || entryPiece(hs, 'host stand', true, 0.9) || entryPiece(hs, 'host stand', true, 0.35); if (h) hostAt(hs, h); }
     // ---- the waiting nook (some sit-down rooms; rolled once, on the room's own seed) ------------------
     // beside the way in (away from the host, else past the host's place): a bench on the front wall, a partition 1.1 m before it
     // closing the nook off from the dining room, open toward the door (to the side wall when that is
@@ -3334,7 +3351,7 @@
         let len = avail - 0.3 <= 3.9 ? avail - 0.02 : 3.6;
         while (len >= 2.0 && hitAny([Math.min(xa, xa + sg * len), 0, Math.max(xa, xa + sg * len), bnY], 0.02)) len -= 0.4;
         if (len < 2.0) continue;
-        const bn = L.roll('lounge', null, { kind: ['bench'], back: ['none'], cover: ['fabric', 'vinyl'] }, { w: Math.min(1.8, len - 0.5) }), bf = L.fp(bn), bD = bf.mx[1] - bf.mn[1], bW = bf.mx[0] - bf.mn[0];
+        const bn = L.bench0 = L.roll('lounge', null, { kind: ['bench'], back: ['none'], cover: ['fabric', 'vinyl'] }, { w: Math.min(1.8, len - 0.5) }), bf = L.fp(bn), bD = bf.mx[1] - bf.mn[1], bW = bf.mx[0] - bf.mn[0];
         const k0 = L.roll('partition', 'restaurant'), maxW = { halfwall: 3.0, glasswall: 2.4, slats: 2.4, planter: 2.0, lattice: 1.8 }[k0.kind] || 1.8;
         const n = Math.ceil(len / maxW), pw = (len - (n - 1) * 0.004) / n;
         const ps = L.roll('partition', 'restaurant', { kind: [k0.kind] }, { w: pw, h: Math.min(k0.h, H - 0.3) }), pf = L.fp(ps), pd = pf.mx[1] - pf.mn[1];
@@ -3402,7 +3419,7 @@
       for (const sg of door.x < W / 2 ? [1, -1] : [-1, 1]) {
         const room0 = sg > 0 ? W - 0.1 - (door.x + door.w / 2 + 0.3) : door.x - door.w / 2 - 0.3 - 0.1;
         if (room0 < 0.9) continue;
-        const sc = L.roll('display', 'shokudo', { kind: ['sample'] }, { w: Math.min(want, room0) }), f = L.fp(sc), hw = (f.mx[0] - f.mn[0]) / 2;
+        const sc = L.rolled('display', 'shokudo', { kind: ['sample'] }, { w: Math.min(want, room0) }), f = L.fp(sc), hw = (f.mx[0] - f.mn[0]) / 2;
         const x = door.x + sg * (door.w / 2 + 0.3 + hw);
         if (x - hw < 0.1 || x + hw > W - 0.1) continue;
         const r = [x - hw, 0.05, x + hw, 0.05 + f.mx[1] - f.mn[1]];
@@ -3428,7 +3445,7 @@
       for (let len = Math.min(9.6, ly1 - ly0); len >= 2.4 && !lane; len -= 0.6) {
         const r = [lx - lD / 2, ly0, lx + lD / 2, ly0 + len];
         if (hitAny(r, 0.05)) continue;
-        lane = putAt(L.roll('display', 'kaiten', null, { w: len, d: lD }), lx, ly0 + len / 2, Math.PI / 2, 0, { role: 'sushi lane' });
+        lane = putAt(L.rolled('display', 'kaiten', null, { w: len, d: lD }), lx, ly0 + len / 2, Math.PI / 2, 0, { role: 'sushi lane' });
       }
       if (lane) {
         const len = lane.rect[3] - lane.rect[1], ns = Math.max(1, Math.floor((len - 0.1) / 0.62)), yS = (i) => lane.rect[1] + (len - 0.62 * ns) / 2 + 0.62 * (i + 0.5);
@@ -3456,7 +3473,7 @@
           const ty = -Dz / 2 + 0.15 + zD + 0.04 + tD / 2, off = tD / 2 + 0.04, span = n * bay + (n - 1) * 0.05;
           for (let i = 0; i < n; i++) {
             const x = -span / 2 + bay / 2 + i * (bay + 0.05), grp = 'zashiki' + i, t = putAt(tbl, ...at(x, ty), fw.a, h, { role: 'low table', on: P, group: grp });
-            putAt(L.roll('dressing', 'shokudo', { kind: ['caddy', 'jug'] }), ...at(x - 0.25, ty), fw.a, t.z1, { role: 'caddy', on: t, group: grp });
+            putAt(dz('shokudo', { kind: ['caddy', 'jug'] }), ...at(x - 0.25, ty), fw.a, t.z1, { role: 'caddy', on: t, group: grp });
             for (let k = 0; k < ns; k++) {
               const lx = x + (k - (ns - 1) / 2) * 0.62;
               putAt(zab, ...at(lx, ty - off - zD / 2), fw.a + Math.PI, h, { role: 'zabuton', on: P, group: grp });
@@ -3480,10 +3497,27 @@
     if (V.far === 'booths' && W >= 4.5 && zx1 - zx0 >= bLen + 0.05 + 0.9) farBooths(fw, fy0, (room.wc ? D - wcD - T - 1.2 : zy1) - 0.1);
     // (a taqueria's service wall kept clear by the way in for its salsa bar)
     if ((V.side === 'booths' || (V.side === 'bar' && vid === 'italian')) && !sideDone && W >= 6.4) farBooths(sw, Math.max(zy0, vid === 'mexican' && !jp ? 3.0 : 0, Math.abs(door.x - sw.wx) < bLen + 0.9 + door.w / 2 ? 1.75 : zy0), zy1 - (sit ? 1.7 : 0.1));
+    // (the floor's set, rolled before the banquette so its two-tops take the same table and chair)
+    const fl = V.floor === 'four' && vid === 'mexican' && scheme === 'booths' ? 'four-wood' : V.floor;
+    const mk = {
+      four: () => [L.roll('table', jp && vid === 'family' ? 'diner' : 'fastfood', { shape: ['square'] }, { W: 0.76 }), L.roll('chair', 'fastfood', { kind: ['side-chair'] }), 4, 0.65],
+      'four-wood': () => [L.roll('table', 'dining', { shape: ['square'] }, { W: 0.8 }), L.roll('chair', 'dining', { kind: ['side-chair'] }), 4, 0.7],
+      cloth: () => [L.roll('table', 'restaurant', { shape: ['square', 'round'] }, { W: 0.9 }), L.roll('chair', 'dining', { kind: ['side-chair', 'armchair'], back: ['upholstered', 'solid'] }), 4, 0.85],
+      two: () => [L.roll('table', 'bistro', null), L.roll('chair', 'cafe', { kind: ['side-chair'], height: ['low'] }), 2, 0.7],
+      high: () => [L.roll('table', 'bar', { height: ['bar'], shape: ['square', 'round'] }, { W: 0.76 }), stool, 4, 0.7],
+      rect: () => [L.roll('table', 'izakaya', { shape: ['rectangle'] }, { W: 1.2, D: 0.75 }), L.roll('chair', jp ? 'dining' : 'fastfood', { kind: ['side-chair'] }), 'rect', 0.7],
+      // (phase 3: a trattoria's checked cloths, a barbecue joint's picnic tables and benches, yakiniku's grill tables)
+      checked: () => [L.roll('table', 'trattoria', { shape: ['square'] }, { W: 0.8 }), L.roll('chair', 'dining', { kind: ['side-chair'] }), 4, 0.75],
+      picnic: () => [L.roll('table', 'dining', { shape: ['rectangle'] }, { W: 1.8, D: 0.8 }), L.roll('lounge', null, { kind: ['bench'], back: ['none'], finish: ['natural'], cover: ['fabric'] }, { w: 1.7, d: 0.36 }), 'bench', 0.95],
+      grill: () => [L.roll('table', 'yakiniku', { shape: ['rectangle'] }, { W: 1.2, D: 0.8 }), L.roll('chair', 'dining', { kind: ['side-chair'] }), 'rect', 0.75],
+    }[fl] || (() => null);
+    const m0 = mk();
     // a bistro's banquette: benches down the far wall, a small table before each, a chair across it
     if (V.far === 'banquette') {
       const bq = L.roll('booth', 'cafe', { layout: ['single'], people: ['2'], cover: ['leather', 'fabric'] }), bqf = L.fp(bq), bqL = bqf.mx[0] - bqf.mn[0], bqD = bqf.mx[1] - bqf.mn[1];
-      const tb = L.roll('table', 'bistro', null), tf = L.fp(tb), tw = tf.mx[0] - tf.mn[0], ch = L.roll('chair', 'cafe', { kind: ['side-chair'], height: ['low'] }), chf = L.fp(ch);
+      // (the house table and chair when the floor's are a chair's and small enough for a two-top)
+      const fm = m0 && typeof m0[2] === 'number' && m0[1] !== stool && widthOf(L, m0[0]) <= 1.05 ? m0 : null;
+      const tb = fm ? fm[0] : L.roll('table', 'bistro', null), tf = L.fp(tb), tw = tf.mx[0] - tf.mn[0], ch = fm ? fm[1] : L.roll('chair', 'cafe', { kind: ['side-chair'], height: ['low'] }), chf = L.fp(ch);
       const d = tw / 2 + chf.mx[1] - 0.1, bxA = Math.min(fw.wx, fw.wx + fw.inX * (0.05 + bqD + 0.08 + tw + d + chf.mx[1])), bxB = Math.max(fw.wx, fw.wx + fw.inX * (0.05 + bqD + 0.08 + tw + d + chf.mx[1]));
       // (below the waiting nook, or whatever else is kept clear at the front of the run)
       const b0 = Math.max(zy0, Math.abs(door.x - fw.wx) < 1.6 + door.w / 2 ? 1.75 : 0.4, ...keep.filter((k) => k[1] < 1 && k[0] < bxB && k[2] > bxA).map((k) => k[3] + 0.1)), b1 = (room.wc ? D - wcD - T - 1.2 : zy1) - 0.05;
@@ -3553,7 +3587,7 @@
     // (a piece the kind must have that finds no wall with the bus station standing: the bus station
     // taken up, that piece put, the bus station tried again)
     let bus = null;
-    const placeBus = () => { bus = sit && W * D >= 60 ? wallTry((w) => L.roll('station', jp ? 'wagon' : 'bus', jp ? null : { kind: R() < 0.7 ? ['bus'] : ['buscart'] }, { w }), jp ? [1.0, 0.85] : [1.4, 1.1, 0.9], 'bus station', true, 0, true) : null; };
+    const placeBus = () => { bus = sit && W * D >= 60 ? wallTry((w) => L.rolled('station', jp ? 'wagon' : 'bus', jp ? null : { kind: R() < 0.7 ? ['bus'] : ['buscart'] }, { w }), jp ? [1.0, 0.85] : [1.4, 1.1, 0.9], 'bus station', true, 0, true) : null; };
     // (and then, still none: the waiting nook taken up; then the host stand moved up by the door, side-on)
     const must = (put) => {
       if (put()) return;
@@ -3581,12 +3615,12 @@
       }
     };
     placeBus();
-    if (vid === 'steakhouse') must(() => wallTry((w) => L.roll('display', 'steakhouse', null, { w }), [1.5, 1.2], 'meat case', false));
+    if (vid === 'steakhouse') must(() => wallTry((w) => L.rolled('display', 'steakhouse', null, { w }), [1.5, 1.2], 'meat case', false));
     if (vid === 'family' && jp) must(() => wallTry((w) => L.roll('station', 'drinkbar', null, { w }), [1.8, 1.3], 'drink bar', false));
-    if (vid === 'mexican' && !jp) must(() => wallTry((w) => L.roll('station', 'taqueria', { kind: ['salsa'] }, { w }), [1.2, 0.95], 'salsa bar', !sit));
-    if (vid === 'fastfood') { wallTry((w) => L.roll('station', 'drinkbar', null, { w }), [1.8, 1.3], 'drink fountain', false, 1.2); wallTry((w) => L.roll('station', 'fastfood', { kind: ['trayreturn'] }, { w }), [1.2, 0.8, 0.6], 'tray return', false, 1.2); }
-    if (vid === 'bbq') wallTry((w) => L.roll('station', 'taqueria', { kind: ['salsa'] }, { w }), [1.2, 0.95], 'fixings bar', true);
-    if (sit && W * D >= 35) must(() => wallTry((w) => L.roll('station', jp && vid === 'family' ? 'famires' : 'restaurant', { kind: ['server'] }, { w }), [1.2, 0.95], 'server station', true));
+    if (vid === 'mexican' && !jp) must(() => wallTry((w) => L.rolled('station', 'taqueria', { kind: ['salsa'] }, { w }), [1.2, 0.95], 'salsa bar', !sit));
+    if (vid === 'fastfood') { wallTry((w) => L.roll('station', 'drinkbar', null, { w }), [1.8, 1.3], 'drink fountain', false, 1.2); wallTry((w) => L.rolled('station', 'fastfood', { kind: ['trayreturn'] }, { w }), [1.2, 0.8, 0.6], 'tray return', false, 1.2); }
+    if (vid === 'bbq') wallTry((w) => L.rolled('station', 'taqueria', { kind: ['salsa'] }, { w }), [1.2, 0.95], 'fixings bar', true);
+    if (sit && W * D >= 35) must(() => wallTry((w) => L.rolled('station', jp && vid === 'family' ? 'famires' : 'restaurant', { kind: ['server'] }, { w }), [1.2, 0.95], 'server station', true));
     // ---- a buffet's steam-table islands ------------------------------------------------------------
     // (INTERIORS_GUIDE.md 3: two or three steam tables end to end down the middle of the floor, the
     // guests round them on both sides, 1.2 m kept clear all round; two islands in a floor 11 m wide)
@@ -3605,7 +3639,7 @@
           for (const w of [2.4, 1.8, 1.5]) if (w < tries[tries.length - 1][1] - 0.01) tries.push([1, w]);
           for (const [n, tw] of tries) {
             if (done) break;
-            const st = L.roll('station', 'buffet', { kind: ['steam'] }, { w: tw }), sf = L.fp(st), sW = sf.mx[0] - sf.mn[0], sD = sf.mx[1] - sf.mn[1];
+            const st = L.rolled('station', 'buffet', { kind: ['steam'] }, { w: tw }), sf = L.fp(st), sW = sf.mx[0] - sf.mn[0], sD = sf.mx[1] - sf.mn[1];
             const runL = n * sW + (n - 1) * 0.01;
             for (const yc of [(zy0 + zy1) / 2, zy1 - 1.2 - runL / 2]) {
               if (yc - runL / 2 - 1.2 < zy0 - 0.01 && yc !== (zy0 + zy1) / 2) continue;
@@ -3624,28 +3658,15 @@
     // (a floor too small for an island: the steam tables against a wall, then the drink station and
     // the soft-serve machine)
     if (V.buffet) {
-      if (!isle) must(() => wallTry((w) => L.roll('station', 'buffet', { kind: ['steam'] }, { w }), [3.0, 2.4, 1.8, 1.5], 'steam table', false));
+      if (!isle) must(() => wallTry((w) => L.rolled('station', 'buffet', { kind: ['steam'] }, { w }), [3.0, 2.4, 1.8, 1.5], 'steam table', false));
       must(() => wallTry((w) => L.roll('station', 'drinkbar', null, { w }), [2.4, 1.8, 1.3, 1.0], 'drink station', false, isle ? 0 : 1.0));
-      wallTry(() => L.roll('equipment', 'icecream', { kind: ['soft-serve'] }), [0], 'soft-serve', false);
+      wallTry(() => L.rolled('equipment', 'icecream', { kind: ['soft-serve'] }), [0], 'soft-serve', false);
     }
     // ---- the table sets on the floor --------------------------------------------------------------
     // four-tops (a chair a side), close two-tops (a chair either side, 0.6 m between: a bistro's),
     // tablecloth four-tops (a steakhouse's, 1.0 m between), high-tops with four stools (a raw bar's
     // floor), rectangular tables for four (two chairs a long side: Japan's); on a grid over the floor
     // left, none where it would stand in what is kept or stood
-    const fl = V.floor === 'four' && vid === 'mexican' && scheme === 'booths' ? 'four-wood' : V.floor;
-    const mk = {
-      four: () => [L.roll('table', jp && vid === 'family' ? 'diner' : 'fastfood', { shape: ['square'] }, { W: 0.76 }), L.roll('chair', 'fastfood', { kind: ['side-chair'] }), 4, 0.65],
-      'four-wood': () => [L.roll('table', 'dining', { shape: ['square'] }, { W: 0.8 }), L.roll('chair', 'dining', { kind: ['side-chair'] }), 4, 0.7],
-      cloth: () => [L.roll('table', 'restaurant', { shape: ['square', 'round'] }, { W: 0.9 }), L.roll('chair', 'dining', { kind: ['side-chair', 'armchair'], back: ['upholstered', 'solid'] }), 4, 0.85],
-      two: () => [L.roll('table', 'bistro', null), L.roll('chair', 'cafe', { kind: ['side-chair'], height: ['low'] }), 2, 0.7],
-      high: () => [L.roll('table', 'bar', { height: ['bar'], shape: ['square', 'round'] }, { W: 0.76 }), stool, 4, 0.7],
-      rect: () => [L.roll('table', 'izakaya', { shape: ['rectangle'] }, { W: 1.2, D: 0.75 }), L.roll('chair', jp ? 'dining' : 'fastfood', { kind: ['side-chair'] }), 'rect', 0.7],
-      // (phase 3: a trattoria's checked cloths, a barbecue joint's picnic tables and benches, yakiniku's grill tables)
-      checked: () => [L.roll('table', 'trattoria', { shape: ['square'] }, { W: 0.8 }), L.roll('chair', 'dining', { kind: ['side-chair'] }), 4, 0.75],
-      picnic: () => [L.roll('table', 'dining', { shape: ['rectangle'] }, { W: 1.8, D: 0.8 }), L.roll('lounge', null, { kind: ['bench'], back: ['none'], finish: ['natural'], cover: ['fabric'] }, { w: 1.7, d: 0.36 }), 'bench', 0.95],
-      grill: () => [L.roll('table', 'yakiniku', { shape: ['rectangle'] }, { W: 1.2, D: 0.8 }), L.roll('chair', 'dining', { kind: ['side-chair'] }), 'rect', 0.75],
-    }[fl] || (() => null);
     // (a square four-top's floor seated as the same table's oblong for four, two a side, when that
     // seats more: a narrow floor's)
     const geom = (made) => {
@@ -3656,7 +3677,6 @@
       const fit = Math.floor((zx1 - zx0 + ai - 0.4) / (setW + ai)) * Math.floor((zy1 - zy0 + ai - 0.4) / (setD + ai)) * (n === 2 ? 2 : 4);
       return { tb, ch, n, ai, tf, cf, tw, tdp, bar, d, setW, setD, fit };
     };
-    const m0 = mk();
     let made = m0 ? geom(m0) : null;
     if (made && made.n === 4 && !made.bar) {
       const alt = geom([Object.assign({}, made.tb, { shape: 'rectangle', W: 1.2, D: 0.76 }), made.ch, 'rect', made.ai]);
@@ -3665,9 +3685,14 @@
     // (none fit: the same table for two, a chair either side)
     if (made && !made.fit && made.n !== 2 && made.n !== 'bench') { const two = geom([made.n === 'rect' ? Object.assign({}, made.tb, { shape: 'square', W: 0.76, D: 0.76 }) : made.tb, made.ch, 2, made.ai]); if (two.fit) made = two; }
     if (made && zx1 - zx0 > 1.2 && zy1 - zy0 > 1.2) {
-      const { tb, ch, n, ai, tw, cf, bar, d, setW, setD } = made;
+      const { tb, ch, n, ai, tw, cf, bar, d } = made;
+      const { setW, setD } = made;
       const SIDES = n === 4 ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : n === 2 ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]] : n === 'bench' ? [[0, -1, 0], [0, 1, Math.PI]] : [[-0.25, -1, Math.PI], [0.25, -1, Math.PI], [-0.25, 1, 0], [0.25, 1, 0]];
-      const seatRole = bar ? 'stool' : n === 'bench' ? 'bench' : 'chair';
+      const seatRole = bar ? 'stool' : n === 'bench' ? 'table bench' : 'chair';
+      // (the layout's field, VENUE_FIXTURES_PLAN.md 6: rows staggered half a pitch, or square
+      // four-tops turned 45 degrees: a turned set's chairs move in to the diagonals, so it fits the
+      // same square)
+      const ang = V.field === 'angled' && n === 4 && !bar ? Math.PI / 4 : 0, stag = V.field === 'stagger';
       const px = setW + ai, py = setD + ai, m = 0.2;
       let ng = 0, rows = null, cols = null;
       const sets = [];
@@ -3686,8 +3711,8 @@
         // (the grid's slack: centered, or pushed to an end of the floor, whichever keeps more sets clear
         // of the way in and what stands)
         const sx = (gx1 - gx0 - 2 * m) - (nx * px - (px - setW)), sy = (gy1 - gy0 - 2 * m) - (ny * py - (py - setD));
-        const at = (i, j, fx, fy) => [gx0 + m + setW / 2 + i * px + sx * fx, ys ? ys[j] : gy0 + m + setD / 2 + j * py + sy * fy];
-        const clear = (x, y) => !hitAny([x - setW / 2, y - setD / 2, x + setW / 2, y + setD / 2], near);
+        const at = (i, j, fx, fy) => [gx0 + m + setW / 2 + i * px + sx * fx + (stag && j % 2 ? px / 2 : 0), ys ? ys[j] : gy0 + m + setD / 2 + j * py + sy * fy];
+        const clear = (x, y) => (!stag || x + setW / 2 <= gx1 - m + 1e-6) && !hitAny([x - setW / 2, y - setD / 2, x + setW / 2, y + setD / 2], near);
         let best = null;
         for (const [fx, fy] of [[0.5, 0.5], [0.5, 1], [0.5, 0], [0, 0.5], [1, 0.5], [1, 1], [0, 1]]) {
           let c = 0;
@@ -3697,10 +3722,10 @@
         for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const [x, y] = at(i, j, best.fx, best.fy);
         if (!clear(x, y)) continue;
-        const grp = 'table' + ng++, t = L.put(tb, x, y, 0, 0, { role: 'table', group: grp }), tg = [];
+        const grp = 'table' + ng++, t = L.put(tb, x, y, ang, 0, { role: 'table', group: grp }), tg = [], ca = Math.cos(ang), sa = Math.sin(ang);
         for (const [dx, dy, a] of SIDES) {
-          const cx = n === 'rect' ? x + dx * tw : x + dx * d, cy = n === 'rect' ? y + dy * d : y + dy * d;
-          tg.push(...seatTargets(L.put(ch, cx, cy, a, 0, { role: seatRole, group: grp }), bar ? 'a stool' : 'a chair'));
+          const ox = n === 'rect' ? dx * tw : dx * d, oy = dy * d, cx = x + ox * ca - oy * sa, cy = y + ox * sa + oy * ca;
+          tg.push(...seatTargets(L.put(ch, cx, cy, a + ang, 0, { role: seatRole, group: grp }), bar ? 'a stool' : 'a chair'));
         }
         out.targets.push(...tg); sets.push({ grp, tg });
         dress(t, grp);
@@ -3749,7 +3774,7 @@
           const n0 = L.pieces.length, t0 = out.targets.length, grp = 'table' + ng++, t = L.put(g.tb, x, y, 0, 0, { role: 'table', group: grp }); t.gap = rot ? 'rot' : 'gap';
           for (const [dx, dy, a] of S) {
             const cx = g.n === 'rect' ? x + dx * g.tw : x + dx * g.d, cy = y + dy * g.d;
-            out.targets.push(...seatTargets(L.put(g.ch, cx, cy, a, 0, { role: g.bar ? 'stool' : g.n === 'bench' ? 'bench' : 'chair', group: grp }), g.bar ? 'a stool' : 'a chair'));
+            out.targets.push(...seatTargets(L.put(g.ch, cx, cy, a, 0, { role: g.bar ? 'stool' : g.n === 'bench' ? 'table bench' : 'chair', group: grp }), g.bar ? 'a stool' : 'a chair'));
           }
           const reach = I.flood(I.grid({ room: { W, D }, pieces: L.pieces, walls: [], doors: room.doors }), door);
           const ways = [...out.targets.map((q) => [q.p[0], q.p[1], q.r || 0.2]), [kx, D - 0.45, 0.3], ...(room.hasBack ? [[right ? 0.6 : W - 0.6, D - 0.45, 0.3]] : [])];
@@ -3770,7 +3795,7 @@
     // yakiniku: a drop hood over every grill, from the ceiling, its rim 1.3 m over the floor
     if (vid === 'yakiniku' && H - 1.3 >= 0.9) {
       for (const t of L.pieces.filter((q) => q.spec.family === 'table' && q.spec.top === 'grill')) {
-        const hd = L.roll('equipment', 'yakiniku', { kind: ['drophood'] }, { h: Math.min(2.9, H - 1.3) });
+        const hd = L.rolled('equipment', 'yakiniku', { kind: ['drophood'] }, { h: Math.min(2.9, H - 1.3) });
         L.put(hd, (t.rect[0] + t.rect[2]) / 2, (t.rect[1] + t.rect[3]) / 2, 0, H - hd.h, { role: 'grill hood', group: t.group });
       }
     }
@@ -3780,10 +3805,10 @@
     if (room.hasBack) out.restroom = { x: right ? 0.6 : W - 0.6, side: right ? 'left' : 'right', pair: W >= 9.5 };
     const big = W * D >= 100;
     // (fitted to the run left: as long as it allows, within the kind's sizes)
-    const station = (style, kind, role, max = 1) => ({ make: (len) => (len >= { drinkbar: 1.25, salsa: 0.95, water: 0.65, server: 0.95 }[kind] ? L.roll('station', style, { kind: [kind] }, { w: Math.min({ drinkbar: 2.4, salsa: 1.5, water: 1.0, server: 1.5 }[kind], len - 0.05) }) : null), role, max });
+    const station = (style, kind, role, max = 1) => ({ make: (len) => (len >= { drinkbar: 1.25, salsa: 0.95, water: 0.65, server: 0.95 }[kind] ? L.rolled('station', style, { kind: [kind] }, { w: Math.min({ drinkbar: 2.4, salsa: 1.5, water: 1.0, server: 1.5 }[kind], len - 0.05) }) : null), role, max });
     const plant = { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 2 };
     const cooler = { make: one(L, 'cooler', 'cafe', { kind: ['upright'], goods: ['drinks'] }, { units: 1.5 }), role: 'drinks cooler', max: 1 };
-    const wine = { make: one(L, 'liquor', 'wineshop', { kind: ['rack'] }), role: 'wine rack', max: 2 };
+    const wine = { make: varied(L, 'liquor', 'wineshop', { kind: ['rack'] }), role: 'wine rack', max: 2 };
     const FLOOR = {
       family: [...(big ? [station(jp ? 'famires' : 'restaurant', 'server', 'server station')] : []), ...(jp ? [station('famires', 'water', 'water station')] : []), plant],
       pizzeria: [cooler, { make: one(L, 'arcade', 'bar', { kind: ['upright'] }), role: 'arcade game', max: 1 }, plant],
@@ -3795,15 +3820,15 @@
       sushi: [jp ? station('shokudo', 'water', 'water station') : station('restaurant', 'server', 'server station'), plant],
       italian: [wine, ...(big ? [station('restaurant', 'server', 'server station')] : []), plant],
       buffet: [...(big ? [station('restaurant', 'server', 'server station')] : []), plant],
-      bbq: [cooler, { make: one(L, 'lounge', null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 }, plant],
-      platelunch: [cooler, { make: one(L, 'lounge', 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1 }, plant],
+      bbq: [cooler, { make: bench(L, null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 }, plant],
+      platelunch: [cooler, { make: bench(L, 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1 }, plant],
       fastfood: [{ make: one(L, 'station', 'fastfood', { kind: ['trayreturn'] }), role: 'trash station', max: 1 }, plant],
-      takeout: [cooler, { make: one(L, 'lounge', 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1 }, plant],
+      takeout: [cooler, { make: bench(L, 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1 }, plant],
       soba: [station('shokudo', 'water', 'water station'), ...(L.pieces.some((p) => p.role === 'zashiki') ? [{ make: one(L, 'lockers', 'genkan', { kind: ['getabako'] }), role: 'getabako', max: 1 }] : []), plant],
       yakiniku: [jp ? station('shokudo', 'water', 'water station') : station('restaurant', 'server', 'server station'), plant],
       gyudon: [station('shokudo', 'water', 'water station'), plant],
-      ramen: [station('shokudo', 'water', 'water station'), { make: one(L, 'lounge', null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 }, plant],
-      kaiten: [station('shokudo', 'water', 'water station'), { make: one(L, 'lounge', null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 }, plant],
+      ramen: [station('shokudo', 'water', 'water station'), { make: bench(L, null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 }, plant],
+      kaiten: [station('shokudo', 'water', 'water station'), { make: bench(L, null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 }, plant],
     };
     const tags = (i) => (i % 3 !== 2 ? L.roll('menutags', 'izakaya', null, { w: 1.2 + 0.6 * R() }) : null);
     // (the newer kinds' boards and frames rolled 1.0 to 1.4 m wide, so a 1.6 m slot of the fill's
@@ -3958,7 +3983,7 @@
         { make: same(L, 'fixture', 'cleaners', null), role: 'garment rail', repeat: true, max: 4, staffOk: true, staffOnly: true },
         { make: shelfRun(L, null, { frame: ['white', 'gray'], back: ['solid'], goods: ['packaged'], strip: ['none'], topper: ['none'] }), role: 'shelves', max: 1, staffOk: true, staffOnly: true },
         { make: rackRun(L, 'store', { frame: ['white', 'black'], goods: ['sundries'], header: ['none'] }, 'filler', { depth: 0.3, height: 1.4 }), role: 'retail rack', repeat: true, max: 6, step: 0.1 },
-        { make: one(L, 'lounge', 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1, near: 'door|counter' },
+        { make: bench(L, 'diner', { kind: ['bench'] }), role: 'bench', seat: true, max: 1, near: 'door|counter' },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1 },
       ],
       decor: { fix: { kind: ['frame', 'clock'] } },
@@ -4475,7 +4500,7 @@
       floor: [
         ...(kind === 'theatre' ? [{ make: one(L, 'vending', null, { kind: ['drinks', 'snacks'] }), role: 'vending machine', max: 2 }] : []),
         ...(kind === 'lobby' ? [{ make: same(L, 'lounge', null, { kind: ['club'] }), role: 'club chair', seat: true, max: 6 }] : []),
-        ...(kind !== 'banquet' ? [{ make: one(L, 'lounge', null, { kind: ['bench'], back: ['none', 'slat'], cover: ['fabric', 'leather'] }), role: 'bench', seat: true, max: 3 }] : []),
+        ...(kind !== 'banquet' ? [{ make: bench(L, null, { kind: ['bench'], back: ['none', 'slat'], cover: ['fabric', 'leather'] }), role: 'bench', seat: true, max: 3 }] : []),
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: kind === 'lobby' ? 4 : 2 },
       ],
       decor: { fix: { kind: ['frame', 'clock'] } },
@@ -4578,9 +4603,9 @@
       reach: 0.3, minRun: 0.3, minLeft: 0.28, slide: true,
       floor: [
         { make: one(L, 'vending', null, { kind: ['drinks'] }), role: 'drinks machine', max: kind === 'pachinko' ? 3 : 2 },
-        { make: one(L, 'lounge', null, { kind: ['bench'], cover: ['vinyl', 'leather'] }), role: 'bench', seat: true, max: 1, near: 'door' },
+        { make: bench(L, null, { kind: ['bench'], cover: ['vinyl', 'leather'] }), role: 'bench', seat: true, max: 1, near: 'door' },
         // (a parlor's rest benches along its walls, between the islands' ends)
-        ...(kind === 'pachinko' ? [{ make: one(L, 'lounge', null, { kind: ['bench'], cover: ['vinyl', 'leather'] }), role: 'bench', seat: true, max: 3 }] : []),
+        ...(kind === 'pachinko' ? [{ make: bench(L, null, { kind: ['bench'], cover: ['vinyl', 'leather'] }), role: 'bench', seat: true, max: 3 }] : []),
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 2, near: 'door|counter' },
       ],
       decor: { fix: { kind: ['frame', 'clock'] } },
@@ -4834,7 +4859,7 @@
         // (a salon's color bar, the mixing sink and the tubes, and its hood dryers on the walls first)
         ...(kind === 'hair' ? [{ make: one(L, 'salon', 'salon', { kind: ['colorbar'] }), role: 'color bar', max: 1, near: 'back' }, { make: one(L, 'salon', 'salon', { kind: ['hooddryer'] }), role: 'hood dryer', seat: true, max: 2, near: 'back' }] : []),
         { make: shelfRun(L, 'drugstore', { module: ['90'], goods: kind === 'nails' ? ['sundries'] : ['packaged', 'sundries'], frame: ['white', 'black', 'wood'], strip: ['none'], topper: ['none'] }), role: kind === 'nails' ? 'polish rack' : 'retail shelves', repeat: true, max: kind === 'barber' ? 1 : 3 },
-        { make: one(L, 'lounge', null, { kind: ['bench'], back: ['slat', 'none'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1, near: 'door' },
+        { make: bench(L, null, { kind: ['bench'], back: ['slat', 'none'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1, near: 'door' },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 2, near: 'door|counter' },
       ],
       decor: { fix: { kind: ['frame', 'clock'] } },
@@ -4878,7 +4903,7 @@
       reach: 0.3, minRun: 0.3, minLeft: 0.28, skipStaff: true, slide: true,
       floor: [
         { make: shelfRun(L, 'drugstore', { module: ['90'], goods: ['packaged'], frame: ['wood', 'white'], strip: ['none'] }), role: 'wall shelves', repeat: true },
-        { make: one(L, 'lounge', null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 },
+        { make: bench(L, null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1, near: 'door' },
       ],
       decor: { fix: { kind: ['frame', 'clock'] } },
@@ -5506,7 +5531,7 @@
       : beds
       ? [{ make: shelves, role: 'pillow shelves', max: 2 }, { make: one(L, 'lounge', null, { kind: ['club'] }), role: 'chair', seat: true, max: 2 }]
       : gallery
-      ? [{ make: one(L, 'lounge', null, { kind: ['bench'], back: ['none'] }), role: 'bench', seat: true, max: 1 }, { make: one(L, 'display', 'gallery', { kind: ['plinth'] }), role: 'plinth', max: 4 }]
+      ? [{ make: bench(L, null, { kind: ['bench'], back: ['none'] }), role: 'bench', seat: true, max: 1 }, { make: one(L, 'display', 'gallery', { kind: ['plinth'] }), role: 'plinth', max: 4 }]
       : antiques
       ? [
           { make: (() => { const c = same(L, 'display', 'antiques', { kind: ['wall'] }); let n = 0; return () => stocked(L, c(), 900 + n++); })(), role: 'antiques case', repeat: true, max: 3 },
@@ -7184,11 +7209,17 @@
       return p;
     };
     const fk = lookKinds('floorkit');
+    // (one table piece a place, a bud vase or a tent card on every table, the same one: rolled once)
+    let tt0;
+    const tablePiece = () => {
+      if (tt0 === undefined) { const k = fk.includes('vase') && rr() < 0.6 ? 'vase' : fk.includes('tentcard') ? 'tentcard' : null; tt0 = k ? [k, L.roll('floorkit', look, k === 'vase' ? { kind: ['vase'], vase: ['bud'] } : { kind: [k] })] : null; }
+      return tt0;
+    };
     for (const t of L.pieces.slice()) {
       if (t.zone || t.on) continue;
       if (t.role === 'table' && (recipe === 'cafe' || recipe === 'diner' || recipe === 'restaurant') && !L.pieces.some((q) => q.on === t)) {
-        const k = fk.includes('vase') && rr() < 0.6 ? 'vase' : fk.includes('tentcard') ? 'tentcard' : null;
-        if (k) onTop(t, L.roll('floorkit', look, k === 'vase' ? { kind: ['vase'], vase: ['bud'] } : { kind: [k] }), 'mid', k);
+        const tp = tablePiece();
+        if (tp) onTop(t, tp[1], 'mid', tp[0]);
       } else if (t.role === 'counter' && recipe === 'cafe' && fk.includes('tipjar')) onTop(t, L.roll('floorkit', look, { kind: ['tipjar'] }), 'end', 'tip jar');
       else if (t.role === 'counter' && recipe === 'konbini') {
         if (fk.includes('cashtray')) onTop(t, L.roll('floorkit', look, { kind: ['cashtray'] }), 'mid', 'cash tray');
@@ -7585,15 +7616,16 @@
       if (!n) grid(rm.rect, { kind: 'downlight', step: 2.0 });
     });
     L.zone = 0;
-    // on the tables: a candle on a bar's; a banker's lamp on a banker's desk
+    // on the tables: a candle on a bar's; a banker's lamp on a banker's desk (one candle a place, the same jar on every table)
+    let candle0 = null;
     for (const t of L.pieces.slice()) {
       if (t.zone) continue;
       const top = t.surfaces && t.surfaces[0];
       if (!top) continue;
       let spec = null;
-      if (plan.room.recipe === 'bar' && !['tachinomi', 'beerhall'].includes(plan.room.venue) && (t.role === 'table' || t.role === 'lounge table')) spec = roll('candle', ['jar']);
+      if (plan.room.recipe === 'bar' && !['tachinomi', 'beerhall'].includes(plan.room.venue) && (t.role === 'table' || t.role === 'lounge table')) spec = candle0 || (candle0 = roll('candle', ['jar']));
       // (a steakhouse's and a bistro's candle on every table: their one accent)
-      else if (plan.room.recipe === 'restaurant' && ['steakhouse', 'bistro', 'italian'].includes(plan.room.venue) && (t.role === 'table' || t.role === 'booth table')) spec = roll('candle', ['jar']);
+      else if (plan.room.recipe === 'restaurant' && ['steakhouse', 'bistro', 'italian'].includes(plan.room.venue) && (t.role === 'table' || t.role === 'booth table')) spec = candle0 || (candle0 = roll('candle', ['jar']));
       else if (t.role === 'banker desk') spec = roll('banker');
       if (!spec) continue;
       const f = L.fp(spec), [a0, b0, a1, b1] = top.rect, r = Math.max(f.mx[0] - f.mn[0], f.mx[1] - f.mn[1]) / 2 + 0.03;
@@ -7739,7 +7771,7 @@
     const nOf = (q) => roles.filter((r) => r === q).length, W = plan.room.W;
     if (v.id === 'italian') need('booth', area >= 60);
     if (v.id === 'buffet') { need('steam table', area >= 45); need('drink station', area >= 45); }
-    if (v.id === 'bbq') { need('order counter'); need('smoker'); need('bench', area >= 40); }
+    if (v.id === 'bbq') { need('order counter'); need('smoker'); need('table bench', area >= 40 && plan.scheme !== 'tables'); }
     if (v.id === 'platelunch') { need('order counter'); need('register'); need('menu board'); }
     if (v.id === 'takeout') { need('order counter'); need('register'); need('menu board'); }
     if (v.id === 'fastfood') { need('order counter'); need('register'); need('drink fountain', area >= 25); need('tray return', area >= 35); }
@@ -7797,6 +7829,9 @@
     const probs = I.problems(plan).filter((t) => !/exit sign/.test(t));
     if (probs.length && G.__schemeDebug) G.__schemeDebug(c, probs);
     if (probs.length) return -1000 - probs.length;
+    // (a restaurant without what its kind must have, a small buffet's drink station crowded out by its
+    // booths: behind every one that has it)
+    if (r.recipe === 'restaurant') { const lacks = I.restaurantLacks(Object.assign(plan, { scheme: c.scheme })).filter((q) => q !== 'kitchen').length; if (lacks) return -900 - lacks; }
     const seats = L.pieces.filter((p) => !p.zone).reduce((n, p) => n + p.seats.length, 0) + (extra.targets || []).filter((t) => t.what === 'a standing place').length;
     const keyLost = lost.filter((p) => KEY_ROLES.test(p.role || '')).length;
     const runs = I.bareWalls(plan), bare = runs.reduce((n, w) => n + (w.len > 1.5 ? w.len - 1.5 : 0), 0);
@@ -8282,7 +8317,14 @@
       scores = cands.map((c) => ({ c, s: tryLayout(r, front, c) }));
       // (the kind's rolled scheme whenever it fits at all: the one behind it only when it does not)
       const vr = I.venue(r);
-      if (r.recipe === 'restaurant' && vr && vr.schemes && !r.schemes) { const own = scores.filter((o) => o.c.scheme === cands[0].scheme && o.s > -500); if (own.length) scores = own; }
+      // (and seats the room near as well as the kind's own does: a sushi bar's counter alone is for a
+      // small room, not a big one left bare)
+      if (r.recipe === 'restaurant' && vr && vr.schemes && !r.schemes) {
+        const own = scores.filter((o) => o.c.scheme === cands[0].scheme && o.s > -500), base = scores.filter((o) => o.c.scheme !== cands[0].scheme && o.s > -500);
+        const ob = Math.max(...own.map((o) => o.s)), bb = Math.max(...base.map((o) => o.s));
+        if (own.length && (!base.length || ob >= bb - Math.max(3, 0.1 * Math.abs(bb)))) scores = own;
+        else if (base.length) scores = base;
+      }
       const best = Math.max(...scores.map((o) => o.s));
       const near = scores.filter((o) => o.s > -500 && o.s >= best - Math.max(2, 0.2 * Math.abs(best)));
       // (a bar's pick salted by its kind: a pub and a tavern of one seed are not one plan,

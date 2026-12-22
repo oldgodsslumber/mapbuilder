@@ -161,6 +161,30 @@
       kaiten: { label: 'Conveyor-belt sushi', sit: false, back: 'pass', side: 'kaiten', far: null, front: null, floor: 'rect', minArea: 45, perSeat: 1.3, floorFix: { pattern: ['wood-strip', 'vct', 'tile'], species: ['maple', 'oak'] }, walls: [0xf0e8d8, 0xe8dcc0, 0xd8e0e4, 0x2a3a4a] },
     },
   };
+  // a restaurant kind's layouts (VENUE_FIXTURES_PLAN.md 6): owners lay a room out their own way, so
+  // each kind has a few, rolled once a place (field: the floor's table sets, 'stagger' or 'angled') (its schemes; the first, the kind's own, is the fallback
+  // when the rolled one won't fit). Each overrides the kind's side, far, front and floor (and a gyudon
+  // shop's U); only values RECIPES.restaurant knows
+  const RL = {
+    family: { classic: {}, wallbooths: { front: null, far: 'banquette', field: 'stagger' }, window: { side: null, floor: 'two' } },
+    pizzeria: { classic: {}, front: { far: null, field: 'stagger' }, hall: { side: null, front: null, floor: 'picnic' } },
+    steakhouse: { classic: {}, banquette: { side: 'booths', far: 'banquette', field: 'angled' }, room: { far: 'banquette', field: 'stagger' }, angled: { field: 'angled' } },
+    seafood: { classic: {}, bistro: { far: 'banquette', floor: 'two' }, bar: { side: 'bar', floor: 'two' } },
+    bistro: { classic: {}, booths: { side: 'booths' }, cloth: { far: 'booths', floor: 'cloth', field: 'angled' } },
+    shokudo: { classic: {}, plain: { front: null }, zashiki: { far: 'zashiki' } },
+    sushi: { classic: {}, zashiki: { far: 'zashiki' }, counter: { floor: null }, booths: { far: 'booths' }, twos: { floor: 'two' }, stagger: { field: 'stagger' } },
+    italian: { classic: {}, banquette: { side: 'booths', far: 'banquette', field: 'angled' }, cloth: { side: null, front: 'booths', floor: 'cloth' } },
+    buffet: { classic: {}, open: { front: null, floor: 'rect' }, banquette: { far: 'banquette' } },
+    bbq: { classic: {}, tables: { floor: 'four', field: 'stagger' }, booths: { far: 'booths' } },
+    platelunch: { classic: {}, twos: { floor: 'two' }, booths: { far: 'booths' } },
+    fastfood: { classic: {}, twos: { far: null, floor: 'two' }, high: { side: null, front: null, floor: 'high' } },
+    soba: { classic: {}, tables: { far: null }, plain: { front: null, floor: 'rect' } },
+    yakiniku: { classic: {}, open: { far: null }, zashiki: { far: 'zashiki' } },
+    ramen: { classic: {}, counter: { floor: null }, twos: { floor: 'two' } },
+    gyudon: { classic: {}, straight: { u: false, floor: 'rect' } },
+    kaiten: { classic: {}, booths: { far: 'booths' } },
+  };
+  for (const [k, ls] of Object.entries(RL)) if (I.VENUES.restaurant[k] && !I.VENUES.restaurant[k].schemes) Object.assign(I.VENUES.restaurant[k], { layouts: ls, schemes: Object.keys(ls) });
   // general shops (rooms 1, 9, 14; INTERIORS_GUIDE.md 4, "General shops"): what stands on the floor
   // (js/interiors.js RECIPES.bigbox, BIGBOX_PLAN.md: a supermarket most often, a discount general
   // store (a racetrack, apparel, a furniture and bedding corner, a small grocery wall) some)

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 117;
+  const VERSION = 118;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -249,6 +249,21 @@
         if (!t || !n) continue;
         if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
         if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
+      }
+    },
+    // 117 -> 118: bookshops in more packs (VENUE_FIXTURES_PLAN.md 3b): the suburban strips, Chicago's
+    // shop rows, River North and its loft stores, Teton Village, Portland's mixed-use row, LA's
+    // Broadway, SF Chinatown, San Diego, Honolulu. The map's own copies of those types get the books
+    // trade (unless they have it); shops already standing keep what they rolled
+    117(w) {
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const d = MB.defaults.styleLibrary();
+      for (const id of ['sub-plaza', 'sub-small-strip', 'jtv-village-shops', 'chf-store-and-flats', 'chf-taxpayer-row', 'chf-streetcar-block', 'chf-terra-cotta-block', 'chb-taxpayer-row', 'chb-shops-and-offices', 'chb-commercial-block', 'chl-river-north-shops', 'chl-loft-store', 'pnw-mixed-use', 'lad-broadway-shop', 'sfd-chinatown-shop', 'sdb-surf-town-block', 'sdd-gaslamp-block', 'hnw-shopping-arcade', 'hnn-shop-block']) {
+        const mine = lib.buildingTypes.find((t) => t.id === id), def = d.buildingTypes.find((t) => t.id === id);
+        const bk = def && (def.trades || []).find((x) => x.v === 'books');
+        if (!mine || !bk || !Array.isArray(mine.trades) || mine.trades.some((x) => x.v === 'books')) continue;
+        mine.trades.push(Object.assign({}, bk));
       }
     },
     // 116 -> 117: coastal New England's roadside pads (DRIVE_THRU_PLAN.md step 4): banks with
