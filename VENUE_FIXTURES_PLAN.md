@@ -272,6 +272,31 @@ Also shared:
     - lighter accent colors.
   - Still to do for banks: the new signature pieces (lit "next teller" sign, rate board, safe-deposit booth), the enclosed and sneeze-guard line styles, and the banker office and lounge group as sets in `furnish-sets.js`.
 
+- **2026-12-21: bars, steps (a) and (b).**
+  - One palette per bar: the kind's woods (`woods` in `I.VENUES.bar`), one stone for bar and back bar.
+  - One stool per bar (`stoolFix` per kind; no hinoki outside Japan) at the bar, the rail and the high tables.
+  - One rail per room (`L.rail`), cut to each length.
+  - One lounge suite: club chair, low table, sofas in its cover.
+  - Back bars and island pairs stocked per copy.
+  - Far wall rolled per room (`wallOdds`: booths or a drink rail, `I.barWall`).
+  - Bar side rolled when the door is central.
+  - The near-best scheme pick salted by kind, so pub and tavern differ.
+  - Pubs limited to side, back and L layouts (an island bar cost them their dining floor).
+  - Pub walls of its own.
+  - Light per kind in the plain looks (`BAR_LIGHT`):
+
+    | Kind | Light |
+    |---|---|
+    | pub | schoolhouse globes |
+    | dive | cages |
+    | tavern | tin pendants with an iron chandelier |
+    | taproom | string lights |
+    | sports | cans |
+
+  - Decor per kind (`KIND_DECOR`; neon only in dives, taprooms and sports bars).
+  - All bar kinds are gated in venue-variety.
+  - Still to do: step (c), the new bar objects.
+
 ## 4. Build order
 
 Each step is one commit with narrow tests. One full suite per batch.

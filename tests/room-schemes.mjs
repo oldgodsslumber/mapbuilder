@@ -66,7 +66,8 @@ check('every konbini has its ATM', !noATM.length, noATM.slice(0, 6));
 const SMALL = [[6, 6], [6, 7], [7, 8]];
 const rate = (recipe, region) => {
   let n = 0, wc = 0;
-  for (const [W, D] of SMALL) for (let seed = 1; seed <= 12; seed++) { n++; if (restrooms(plan({ recipe, region, W, D, seed })).length) wc++; }
+  // (24 seeds a size: at 12 one room either way moved the share past its line)
+  for (const [W, D] of SMALL) for (let seed = 1; seed <= 24; seed++) { n++; if (restrooms(plan({ recipe, region, W, D, seed })).length) wc++; }
   return wc / n;
 };
 const us = { bar: rate('bar', 'us'), diner: rate('diner', 'us'), cafe: rate('cafe', 'us') }, jp = { bar: rate('bar', 'jp'), diner: rate('diner', 'jp'), cafe: rate('cafe', 'jp') };

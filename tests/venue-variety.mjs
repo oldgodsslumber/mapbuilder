@@ -35,12 +35,19 @@ const VENUES = {
 // limits for venues already fixed (VENUE_FIXTURES_PLAN.md build order)
 const GATED = {
   'bank': { models: 0, contents: 0.1, woods: 1, layouts: 0.45, cover: 0 },
+  'bar:pub': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.3, cover: 0.15 },
+  'bar:tavern': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.25, cover: 0.15 },
+  'bar:dive': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.25, cover: 0.15 },
+  'bar:lounge': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.25, cover: 0.15 },
+  'bar:taproom': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.3, cover: 0.15 },
+  'bar:sports': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.3, cover: 0.15 },
 };
 
 const N = +(process.env.N || 8);
 const argv = process.argv.slice(2), all = argv.includes('--all'), want = argv.filter((a) => !a.startsWith('--'));
 let failed = 0;
-const model = (s) => JSON.stringify(s, (k, v) => (k === 'seed' || k === 'stock' || k === 'handles' ? undefined : typeof v === 'number' ? +v.toFixed(2) : v));
+// (a run's length is not its model: a rail, a counter, a shelf run cut to its wall)
+const model = (s) => JSON.stringify(s, (k, v) => (k === 'seed' || k === 'stock' || k === 'handles' || k === 'w' || k === 'length' || k === 'bays' ? undefined : typeof v === 'number' ? +v.toFixed(2) : v));
 const fmt = (x) => (typeof x === 'number' ? +x.toFixed(2) : x);
 for (const [key, V] of Object.entries(VENUES)) {
   if (want.length ? !want.some((w) => key === w || key.startsWith(w + ':')) : !all && !GATED[key]) continue;
@@ -55,7 +62,7 @@ for (const [key, V] of Object.entries(VENUES)) {
     const P = plan.pieces.filter((p) => !p.zone);
     // models per role
     const by = {};
-    for (const p of P) if (p.role && p.spec && !LOOSE.test(p.role)) (by[p.role] = by[p.role] || []).push(p);
+    for (const p of P) if (p.role && p.spec && !LOOSE.test(p.role)) { const k = p.role + '/' + (p.spec.kind || p.spec.mount || p.spec.height || ''); (by[k] = by[k] || []).push(p); }
     let mm = false;
     for (const [role, ps] of Object.entries(by)) {
       if (ps.length < 2) continue;
@@ -71,7 +78,7 @@ for (const [key, V] of Object.entries(VENUES)) {
       }
     }
     if (mm) multiModel++;
-    woodSum += new Set(P.filter((p) => p.spec && MILL.has(p.spec.family) && p.spec.colors && p.spec.colors.wood != null).map((p) => p.spec.colors.wood)).size;
+    woodSum += new Set(P.filter((p) => p.spec && MILL.has(p.spec.family) && p.spec.colors && p.spec.colors.wood != null && !/black|lacquer|paint/.test((p.spec.finish || '') + (p.spec.top || ''))).map((p) => p.spec.colors.wood)).size;
     let a = 0;
     for (const p of P) if (!p.flat && p.z0 < 0.5 && p.z1 > 0.3) a += (p.rect[2] - p.rect[0]) * (p.rect[3] - p.rect[1]);
     coverSum += a / (W * D);

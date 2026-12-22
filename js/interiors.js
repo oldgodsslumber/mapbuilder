@@ -55,7 +55,8 @@
       if (typeof style === 'string') s.style = style;
       // (the room's own palette, L.paint: one wood, stone and metal for every fixture in it, whatever
       // each family would roll alone: INTERIORS_GUIDE.md 1.7h)
-      if (L.paint && s.colors) for (const k in L.paint) if (k in s.colors && L.paint[k] != null) s.colors[k] = L.paint[k];
+      // (a black or lacquered piece keeps its own: the room's wood is for its wood)
+      if (L.paint && s.colors) for (const k in L.paint) if (k in s.colors && L.paint[k] != null && typeof s.colors[k] === typeof L.paint[k] && !(k === 'wood' && /black|lacquer|paint/.test((s.finish || '') + (s.top || '')))) s.colors[k] = L.paint[k];
       for (const k in dims || {}) {
         const r = typeof def.dims[k] === 'function' ? def.dims[k](s) : def.dims[k];
         s[k] = +Math.max(r[0], Math.min(r[1], dims[k])).toFixed(3);
@@ -1935,17 +1936,20 @@
   // door (the way in kept clear 0.7 m either side of it), stools before it facing the street; the y
   // the floor behind their sitters starts at, or null when none fit
   // (standing: no stools, a standing place every 0.6 m before it)
-  const frontLedge = (L, room, lo, hi, out, style, standing) => {
-    const door = room.doors[0], lg0 = L.roll('fixture', 'bar', null), lD = depthOf(L, lg0);
-    const st0 = L.roll('chair', style, { kind: ['stool'], height: ['bar'] }), sf = L.fp(st0);
+  // (one rail for the room, L.rail, cut to each length; st0: the caller's stool, else the style's:
+  // INTERIORS_GUIDE.md 1.7d)
+  const frontLedge = (L, room, lo, hi, out, style, standing, st0 = null) => {
+    const door = room.doors[0], lg0 = L.rail || (L.rail = L.roll('fixture', 'bar', null)), lD = depthOf(L, lg0);
+    st0 = st0 || L.roll('chair', style, { kind: ['stool'], height: ['bar'] });
+    const sf = L.fp(st0);
     const dA = door.x - door.w / 2 - 0.7, dB = door.x + door.w / 2 + 0.7;
     let k = 0;
     for (const [a, b] of [[lo, Math.min(hi, dA)], [Math.max(lo, dB), hi]]) {
       if (b - a < 1.4) continue;
       const n = Math.ceil((b - a) / 3.6), w = (b - a) / n;
       for (let i = 0; i < n; i++) {
-        const lg = L.roll('fixture', 'bar', null, { w: w - 0.04 }), lf = L.fp(lg), lw = lf.mx[0] - lf.mn[0], x = a + w * (i + 0.5), grp = 'ledge' + k++;
-        const ledge = L.put(Object.assign(lg, { colors: lg0.colors }), x, 0.05 + lf.mx[1], Math.PI, 0, { role: 'drink rail', group: grp, atWindow: true });
+        const lg = Object.assign({}, lg0, { w: +(w - 0.04).toFixed(3) }), lf = L.fp(lg), lw = lf.mx[0] - lf.mn[0], x = a + w * (i + 0.5), grp = 'ledge' + k++;
+        const ledge = L.put(lg, x, 0.05 + lf.mx[1], Math.PI, 0, { role: 'drink rail', group: grp, atWindow: true });
         const ns = Math.floor((lw - 0.1) / 0.6);
         for (let j = 0; j < ns; j++) {
           const sx = x - lw / 2 + 0.05 + (lw - 0.1) * (j + 0.5) / ns, sy = ledge.rect[3] + 0.12 + sf.mx[1];
@@ -1964,6 +1968,7 @@
   I.venueId = K.venueId;
   I.venueOf = K.venueOf;
   I.venue = K.venue;
+  I.barWall = K.barWall;
 
   // The bar: the back bar along the side wall away from the door, the bar itself parallel to it with
   // the bartenders' aisle (0.9 m) between, stools down its front; high tables and stools (or a pool
@@ -1975,17 +1980,27 @@
     // (glass on a wall between a and b along it, z0 to z1 up: a building's side windows, js/interiors.js
     // I.fromBuilding; the bar goes down the side without them when one has none)
     const glassOn = (wall, a, b, z0 = 0, z1 = H) => (room.windows || []).some((w) => w.wall === wall && b > w.a - 0.05 && a < w.b + 0.05 && w.head > z0 && w.sill < z1);
-    let right = door.x < W / 2;
+    // (a door near the middle: the bar down either side, the owner's choice)
+    let right = Math.abs(door.x - W / 2) < 0.15 * W ? F.rng(((room.seed | 0) + 47) >>> 0)() < 0.5 : door.x < W / 2;
     if (glassOn(right ? 'right' : 'left', 0, D) && !glassOn(right ? 'left' : 'right', 0, D)) right = !right;
     const sw = sideWall(W, right), scheme = room.scheme || 'side', swName = right ? 'right' : 'left';
     // (a back bar's run on the side wall from y0 to y1 started past the glass in its first len: or
     // where it was, when that leaves too little)
     const pastGlass = (y0, y1, len) => { let y = y0; for (const w of (room.windows || []).filter((q) => q.wall === swName).sort((p, q) => p.a - q.a)) if (w.b + 0.1 > y && w.a - 0.1 < y + len) y = w.b + 0.1; return y1 - y >= Math.min(len, 2.4) ? y : y0; };
     // the venue's kind (I.VENUES.bar): its pieces' styles, its seating, its games
-    const st = I.venueId('bar', room.venue) || I.venueId('bar', room.barStyle) || pick(['tavern', 'pub', 'dive', 'sports'], R), V = I.VENUES.bar[st];
+    const st = I.venueId('bar', room.venue) || I.venueId('bar', room.barStyle) || pick(['tavern', 'pub', 'dive', 'sports'], R), V = Object.assign({}, I.VENUES.bar[st], { wall: I.barWall(room, st) });
     const bst = V.bar, bbst = V.backbar, stand = !!V.standing;
     const barRoll = (fix, dims) => L.roll('bar', bst, Object.assign({}, V.barFix || {}, fix), dims);
-    const stool = L.roll('chair', 'bar', { kind: ['stool'], height: ['bar'] }), sf = L.fp(stool), sD = sf.mx[1] - sf.mn[1];
+    // (one bar, one wood: the bar, the back bar, its booths, tables and stools, the kind's own
+    // stains; one stone on the bar and the back bar's counter: INTERIORS_GUIDE.md 1.7h)
+    L.paint = { wood: F.STAIN[pick(V.woods || ['walnut', 'espresso', 'cherry', 'honey'], R)], stone: pick([0x3a3836, 0x8a8580, 0x5a4a3e, 0x2a2a2c], R) };
+    // (one stool for the whole bar, the kind's: at the bar, the rail and the high tables; no
+    // hinoki outside Japan)
+    const jpBar = isJP(room);
+    const stool = L.roll('chair', 'bar', Object.assign({ kind: ['stool'], height: ['bar'] }, jpBar ? {} : { species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech'] }, V.stoolFix || {})), sf = L.fp(stool), sD = sf.mx[1] - sf.mn[1];
+    // (the lounge's seating, one suite: one club chair, one low table, the sofas in its cover)
+    const club = same(L, 'lounge', 'lounge', { kind: ['club'], cover: ['velvet', 'leather'] });
+    const lowTable = same(L, 'table', 'snack', { height: ['coffee'], shape: ['rectangle'] }, { W: 1.0 });
     // a back bar of the style, a low stepped one when it would not stand under the ceiling
     const backbar = (dims) => { const b = L.roll('backbar', bbst, V.bbFix || null, dims); return b.height > H - 0.2 ? L.roll('backbar', bbst, Object.assign({}, V.bbFix || {}, { kind: ['stepped'] }), dims) : b; };
     // stools along a bar's edge: from s0 to s1 along x (alongX) or y, at t across, turned a
@@ -2039,7 +2054,7 @@
           if (best) { bA = best[0]; bL = best[1] - best[0]; }
         }
         const nB = runs(bL), bb = backbar({ length: bL / nB }), bbD = depthOf(L, bb), bbW = widthOf(L, bb);
-        for (let i = 0; i < nB; i++) { const p = L.put(bb, sw.at(L.fp(bb).mx[1]), bA + bbW * (i + 0.5), sw.a, 0, { role: 'back bar' }); if (!i) bbP = p; }
+        for (let i = 0; i < nB; i++) { const p = L.put(stocked(L, bb, i + 1), sw.at(L.fp(bb).mx[1]), bA + bbW * (i + 0.5), sw.a, 0, { role: 'back bar' }); if (!i) bbP = p; }
         const fbLen = Math.min(bbLen - 0.9, stand ? 9.6 : 5.5);
         if (fbLen >= 1.6) {
           const nF = runs(fbLen), well = served && nF === 1 && fbLen >= WELL_MIN ? wellSide(sw.a, true, 1) : 'none';
@@ -2157,9 +2172,10 @@
     // 2: low tables, lounge chairs, lower density); 0.6 m between groups, clear of the front door
     const loungeWall = () => {
       const fw = sideWall(W, !right), nearDoor = Math.abs(door.x - fw.wx) < 3.0 + 0.6 + door.w / 2;
-      const so = L.roll('lounge', 'lounge', { kind: ['sofa'], cover: ['velvet', 'leather'] }), sof = L.fp(so), sLen = sof.mx[0] - sof.mn[0], sDp = sof.mx[1] - sof.mn[1];
-      const ch = L.roll('lounge', 'lounge', { kind: ['club'], cover: [so.cover] }), cf = L.fp(ch), cW = cf.mx[0] - cf.mn[0], cD = cf.mx[1] - cf.mn[1];
-      const tb = L.roll('table', 'snack', { height: ['coffee'], shape: ['rectangle'] }, { W: Math.max(0.9, Math.min(1.2, sLen - 0.6)) }), tf = L.fp(tb), tD = tf.mx[1] - tf.mn[1];
+      const ch = club(), so = L.roll('lounge', 'lounge', { kind: ['sofa'], cover: [ch.cover] }, null), sof = L.fp(so), sLen = sof.mx[0] - sof.mn[0], sDp = sof.mx[1] - sof.mn[1];
+      so.colors = Object.assign({}, so.colors, { cover: ch.colors.cover });
+      const cf = L.fp(ch), cW = cf.mx[0] - cf.mn[0], cD = cf.mx[1] - cf.mn[1];
+      const tb = lowTable(), tf = L.fp(tb), tD = tf.mx[1] - tf.mn[1];
       // (a narrow room: the sofa and its table alone, a banquette group)
       const t0 = 0.05 + sDp + 0.32 + tD + 0.32, chairs = zx1 - zx0 >= t0 + cD + 1.4, deep = chairs ? t0 + cD : t0 - 0.32, span = chairs ? Math.max(sLen, 2 * cW + 0.1) : sLen;
       const s0 = zy0 + (nearDoor ? 1.6 : 0), s1 = zy1 - 0.1, cnt = Math.floor((s1 - s0 + 0.6) / (span + 0.6));
@@ -2180,8 +2196,9 @@
       const fw = sideWall(W, !right), nearDoor = Math.abs(door.x - fw.wx) < 1.2 + door.w / 2;
       const s0 = zy0 + (nearDoor ? 1.6 : 0.1), s1 = zy1 - 0.1;
       if (s1 - s0 < 1.2) return false;
+      // (the room's one rail, L.rail, its module set by the first run laid: INTERIORS_GUIDE.md 1.7d)
       const n = Math.ceil((s1 - s0) / 3.6), w = (s1 - s0) / n;
-      const lg0 = L.roll('fixture', 'bar', null, { w: Math.min(3.6, w - 0.04) }), lf = L.fp(lg0), lD = lf.mx[1] - lf.mn[1];
+      const base = L.rail || (L.rail = L.roll('fixture', 'bar', null)), lg0 = Object.assign({}, base, { w: +Math.min(3.6, w - 0.04).toFixed(3) }), lf = L.fp(lg0), lD = lf.mx[1] - lf.mn[1];
       if (zx1 - zx0 < lD + 0.5 + 1.2) return false;
       for (let i = 0; i < n; i++) {
         const c = s0 + w * (i + 0.5), grp = 'rail' + i;
@@ -2220,7 +2237,7 @@
     // either side of it), stools before it facing the street; the tables start behind their sitters
     {
       const lo = railLo != null ? railLo : right ? zx0 : 0.35, hi = railHi != null ? railHi : right ? W - 0.35 : zx1;
-      const y = V.rail ? frontLedge(L, room, lo, hi, out, 'bar', V.rail === 'standing') : null;
+      const y = V.rail ? frontLedge(L, room, lo, hi, out, 'bar', V.rail === 'standing', stool) : null;
       if (y != null) zy0 = y;
     }
     // the island: in the middle of what is left, as big as leaves an aisle round its stools; its hatch
@@ -2248,8 +2265,8 @@
         if (bl < 1.8) return { misfit: true };
         const bb = L.roll('backbar', bbst, { kind: ['stepped'] }, { length: bl, depth: 0.5 }), bm = L.fp(bb).mx[1], my = (y0 + y1) / 2;
         if ((y1 - y0) / 2 - 0.95 - bm < 0.8) return { misfit: true };
-        L.put(bb, cx, my - bm, 0, 0, { role: 'back bar', group: 'liquor' });
-        L.put(bb, cx, my + bm, Math.PI, 0, { role: 'back bar', group: 'liquor' });
+        L.put(stocked(L, bb, 1), cx, my - bm, 0, 0, { role: 'back bar', group: 'liquor' });
+        L.put(stocked(L, bb, 2), cx, my + bm, Math.PI, 0, { role: 'back bar', group: 'liquor' });
       }
       pendants(x0 + 0.5, (y0 + y1) / 2, x1 - 0.5, (y0 + y1) / 2);
       keep = [x0 - t - sD / 2 - 0.9, y0 - t - sD / 2 - 0.9, x1 + t + sD / 2 + 0.9, y1 + t + sD / 2 + 0.9];
@@ -2313,7 +2330,7 @@
       }
       const dining = kind === 'dining';
       const tb = dining ? L.roll('table', 'dining', { shape: ['square'] }, { W: 0.8 }) : L.roll('table', 'bar', { height: ['bar'], shape: ['square', 'round'] });
-      const ch = dining ? L.roll('chair', 'dining', { kind: ['side-chair'] }) : L.roll('chair', 'bar', { kind: ['stool'], height: ['bar'] });
+      const ch = dining ? L.roll('chair', 'dining', Object.assign({ kind: ['side-chair'] }, jpBar ? {} : { species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech'] })) : stool;
       const tf = L.fp(tb), cf2 = L.fp(ch), tw = tf.mx[0] - tf.mn[0], d = tw / 2 + cf2.mx[1] - (dining ? 0.12 : 0.06), four = tw >= 0.6;
       const setW = 2 * (d + cf2.mx[1]) + 0.1, setD = four ? setW : Math.max(tw, cf2.mx[0] - cf2.mn[0]);
       const SIDES = four ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];
@@ -2335,9 +2352,10 @@
     } else if (V.floor === 'lounge') {
       // a lounge's groups on the floor: a loveseat facing the front, the low table before it, two
       // club chairs facing it across the table; 0.9 m between groups
-      const so = L.roll('lounge', 'lounge', { kind: ['loveseat'], cover: ['velvet', 'leather'] }), sof = L.fp(so), sLen = sof.mx[0] - sof.mn[0], sDp = sof.mx[1] - sof.mn[1];
-      const ch = L.roll('lounge', 'lounge', { kind: ['club'], cover: [so.cover] }), cf = L.fp(ch), cW = cf.mx[0] - cf.mn[0], cD = cf.mx[1] - cf.mn[1];
-      const tb = L.roll('table', 'snack', { height: ['coffee'], shape: ['rectangle'] }, { W: Math.max(0.9, Math.min(1.2, sLen - 0.4)) }), tf = L.fp(tb), tD = tf.mx[1] - tf.mn[1];
+      const ch = club(), so = L.roll('lounge', 'lounge', { kind: ['loveseat'], cover: [ch.cover] }), sof = L.fp(so), sLen = sof.mx[0] - sof.mn[0], sDp = sof.mx[1] - sof.mn[1];
+      so.colors = Object.assign({}, so.colors, { cover: ch.colors.cover });
+      const cf = L.fp(ch), cW = cf.mx[0] - cf.mn[0], cD = cf.mx[1] - cf.mn[1];
+      const tb = lowTable(), tf = L.fp(tb), tD = tf.mx[1] - tf.mn[1];
       const setW = Math.max(sLen, 2 * cW + 0.1), setD = sDp + 0.32 + tD + 0.32 + cD;
       grid(setW, setD, 0.9, (x, y, k) => {
         const grp = 'group' + k, yb = y + setD / 2, yt = yb - sDp - 0.32 - tD / 2, yc = yt - tD / 2 - 0.32;
@@ -2432,8 +2450,9 @@
         L.put(s, fw.wx + fw.inX * f.mx[1], y, fw.a, z, { role: 'karaoke' });
         break;
       }
-    } else if (V.decor === 'tavern') {
-      // a neon sign high on the far wall
+    } else if (V.decor === 'tavern' && st !== 'pub' && st !== 'tavern') {
+      // a neon sign high on the far wall (a dive's, a taproom's; a pub and a tavern keep to prints,
+      // boards and heads)
       // (clear of a snack bar's bottle keep on that wall: beside it)
       const ne = L.roll('walldecor', 'tavern', { kind: ['neon'] }), nf = L.fp(ne), nW = nf.mx[0] - nf.mn[0], z = Math.min(H - 0.25 - nf.mx[2], 2.0);
       const kp = L.pieces.find((p) => p.role === 'bottle keep');
@@ -2466,7 +2485,7 @@
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1 },
       ],
       lounge: [
-        { make: same(L, 'lounge', 'lounge', { kind: ['club'], cover: ['velvet', 'leather'] }), role: 'armchair', seat: true, max: 4, repeat: true },
+        { make: club, role: 'armchair', seat: true, max: 4, repeat: true },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 3 },
       ],
       beerhall: [
@@ -2494,7 +2513,15 @@
       lounge: { fix: { kind: ['frame'] } },
       izakaya: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] } },
     };
-    out.fill = { floor: V.games ? FLOOR.games : FLOOR[st] || FLOOR.jp, decor: DECOR[V.decor] || DECOR.tavern };
+    // (a bar's kind its own walls, VENUE_FIXTURES_PLAN.md 2: a pub's prints, chalk board and clock;
+    // a tavern's deer heads; a dive's neon and photos; a taproom's chalk beer list)
+    const KIND_DECOR = {
+      pub: { style: 'tavern', fix: { kind: ['frame', 'menuboard', 'clock'], board: ['chalk'] } },
+      tavern: { style: 'tavern', fix: { kind: ['head', 'frame', 'clock'], head: ['deer'] } },
+      dive: { style: 'tavern', fix: { kind: ['neon', 'frame', 'menuboard'], board: ['letter'] } },
+      taproom: { style: 'tavern', fix: { kind: ['menuboard', 'neon', 'frame'], board: ['chalk'] } },
+    };
+    out.fill = { floor: V.games ? FLOOR.games : FLOOR[st] || FLOOR.jp, decor: (!isJP(room) && KIND_DECOR[st]) || DECOR[V.decor] || DECOR.tavern };
     // (a tachinomi's paper menu tags on the walls between its boards)
     if (st === 'tachinomi') out.fill.decor = Object.assign({}, DECOR.izakaya, { make: (i) => (i % 3 !== 2 ? L.roll('menutags', 'izakaya', null, { w: 1.2 + 0.6 * R() }) : null) });
     out.floor = L.roll('floor', 'bar', V.floorFix || null);
@@ -7162,6 +7189,16 @@
       (zi ? (plan.openBack = plan.openBack || {}) : plan)[zi ? plan.rooms[zi].id : 'openLeft'] = [+((i0 + bi - best + 1) * G).toFixed(1), +((j0 + bj - best + 1) * G).toFixed(1), +(best * G).toFixed(1)];
     }
   };
+  // (a bar's kind its own light in the plain looks, VENUE_FIXTURES_PLAN.md 2: a pub's schoolhouse
+  // globes, a dive's cages, a tavern's iron chandeliers over tin pendants, a taproom's string
+  // lights, a sports bar's bright cans; the old towns', the coasts' and Japan's looks keep theirs)
+  const BAR_LIGHT = {
+    pub: { kind: 'pendant', forms: ['schoolhouse', 'globe'], step: 2.2 },
+    dive: { kind: 'pendant', forms: ['cage', 'cone'], step: 2.2 },
+    tavern: { kind: 'pendant', forms: ['tin', 'bell'], step: 2.2, feature: ['chandelier', ['wagon', 'arms']] },
+    taproom: { kind: 'festoon', step: 2.4 },
+    sports: { kind: 'downlight', step: 1.8 },
+  };
   const generalLight = (recipe, look) => {
     const jp = JP_LOOKS.includes(look), has = (...l) => l.includes(look);
     switch (recipe) {
@@ -7276,7 +7313,7 @@
       icecream: hasL('gulf', 'tropical', 'okinawa') ? { kind: 'fan', forms: ['cane', 'wood', 'metal'], step: 3.0 } : { kind: 'pendant', forms: ['globe', 'schoolhouse'], step: 2.2 },
     };
     // (a big box: linear strips hung under the deck in rows, BIGBOX_PLAN.md)
-    const g = plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : generalLight(plan.room.recipe, look);
+    const g = plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look);
     // (a feature fixture first, over the middle of the floor: a lobby's chandelier)
     if (g.feature && Z[2] - Z[0] > 4 && Z[3] - Z[1] > 4) {
       const sp = specFor(g.feature[0], g.feature[1]);
@@ -7523,7 +7560,9 @@
     if (r.recipe === 'bar') {
       const area = r.W * front.D - (wc ? (wcSize(r).w + WALL_T) * (wcSize(r).d + WALL_T) : 0), pool = L.pieces.some((p) => p.role === 'pool table') ? 25 : 0;
       const per = (I.venue(r) || I.VENUES.bar.tavern).perSeat;
-      if (seats < (area - pool) / (area < 50 ? Math.max(4.5, per) : per)) score -= 6;
+      // (a big room under-seated out of the running, not merely behind: the near-best pick never takes
+      // it; a small one keeps its restroom first)
+      if (seats < (area - pool) / (area < 50 ? Math.max(4.5, per) : per)) score -= r.W * r.D >= 100 ? 12 : 6;
       if (!runs.some((w) => w.len >= 1.4)) score -= 4;
       // (a layout that keeps the kind's own seating first: its box seats, its sofa groups, its long
       // tables; the bar's other seating behind)
@@ -7992,7 +8031,10 @@
       if (r.recipe === 'restaurant' && vr && vr.schemes && !r.schemes) { const own = scores.filter((o) => o.c.scheme === cands[0].scheme && o.s > -500); if (own.length) scores = own; }
       const best = Math.max(...scores.map((o) => o.s));
       const near = scores.filter((o) => o.s > -500 && o.s >= best - Math.max(2, 0.2 * Math.abs(best)));
-      if (near.length) pc = near[Math.floor(F.rng((room.seed | 0) + 13)() * near.length)].c;
+      // (a bar's pick salted by its kind: a pub and a tavern of one seed are not one plan,
+      // VENUE_FIXTURES_PLAN.md 2)
+      const salt = r.recipe === 'bar' && vr ? [...vr.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) : 0;
+      if (near.length) pc = near[Math.floor(F.rng((((room.seed | 0) + 13) ^ salt) >>> 0)() * near.length)].c;
       else pc = scores.find((o) => o.s === best).c;
     }
     const L = Layout(r);
