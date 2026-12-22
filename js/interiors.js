@@ -4894,10 +4894,44 @@
   // 0.9 m aisles between and a cross aisle through a long row. Each kind of piece rolled once a shop
   // (L.antique) and every copy its own things on top (stocked); the shop's signature piece (a tall
   // clock, a carousel horse, a suit of armor, an anchor, a ship model) first, facing the door.
+  // an antiques shop's set (antiqueRows): its pieces and rug, how much of the row it takes (span) and
+  // place(o, u, yc): standing from u along the row, centered on the row's line yc. The dining chairs
+  // face the table (merchandise, no seat targets); the club chairs face the door.
+  function antiqueSet(L, kind, i) {
+    const inward = (o) => (o.sd > 0 ? Math.PI / 2 : -Math.PI / 2);
+    if (kind === 'dining') {
+      const tb = L.antique('dtable'), ch = L.antique('chair'), tf = L.fp(tb), cf = L.fp(ch), tw = tf.mx[0] - tf.mn[0], cd = cf.mx[1] - cf.mn[1];
+      const span = Math.max(tw + 2 * cd + 0.04, 1.6);
+      return {
+        span,
+        place(o, u, yc) {
+          const uc = u + span / 2, rg = L.roll('homegoods', 'home', { kind: ['rug'] }, { w: Math.max(1.6, Math.min(2.7, span)), d: 1.2 });
+          L.put(rg, o.X(uc), yc, 0, 0, { role: 'rug' });
+          L.put(stocked(L, tb, i), o.X(uc), yc - (tf.mn[1] + tf.mx[1]) / 2, 0, 0, { role: 'dining table' });
+          for (const sg of [-1, 1]) L.put(ch, o.X(uc + sg * (tw / 2 + cd / 2 + 0.02)), yc, inward(o) + (sg > 0 ? Math.PI : 0), 0, { role: 'chair' });
+        },
+      };
+    }
+    const cl = L.antique('club'), et = L.antique('endtable'), cf = L.fp(cl), ef = L.fp(et), cw = cf.mx[0] - cf.mn[0], ew = ef.mx[0] - ef.mn[0];
+    const span = Math.max(2 * cw + ew + 0.1, 1.6);
+    return {
+      span,
+      place(o, u, yc, out) {
+        const uc = u + span / 2, rg = L.roll('homegoods', 'home', { kind: ['rug'] }, { w: Math.max(1.6, Math.min(2.7, span)), d: 1.2 });
+        L.put(rg, o.X(uc), yc, 0, 0, { role: 'rug' });
+        L.put(et, o.X(uc), yc - (ef.mn[1] + ef.mx[1]) / 2, 0, 0, { role: 'end table' });
+        for (const sg of [-1, 1]) {
+          const pp = L.put(cl, o.X(uc + sg * (ew / 2 + 0.05 + cw / 2)), yc - (cf.mn[1] + cf.mx[1]) / 2, 0, 0, { role: 'armchair' });
+          if (pp.seats && pp.seats.length) out.targets.push(...seatTargets(pp, 'a chair'));
+        }
+      },
+    };
+  }
+
   function antiqueRows(L, R, out, o) {
     const { X, u0, u1, uL, y0, y1, yQ } = o, AI = 0.9, HD = 0.6, G = 0.06;
-    const POOL = ['dresser', 'hutch', 'washstand', 'trunk', 'wardrobe', 'rolltop', 'tower', 'club', 'table', 'trunk', 'dresser', 'jewelry'];
-    const ROLE = { tower: 'antiques case', jewelry: 'antiques case', club: 'armchair', table: 'table', rolltop: 'rolltop desk' };
+    const POOL = ['dresser', 'hutch', 'washstand', 'trunk', 'wardrobe', 'rolltop', 'tower', 'dining', 'parlor', 'quiltrack', 'dresser', 'jewelry', 'table', 'club'];
+    const ROLE = { tower: 'antiques case', jewelry: 'antiques case', club: 'armchair', table: 'table', rolltop: 'rolltop desk', quiltrack: 'quilt rack' };
     const sig = ['clock', 'carousel', 'armor', 'anchor', 'ship'][Math.floor(R() * 5)];
     const sigSpec = sig === 'clock' ? L.antique('clock') : L.roll('curio', 'antiques', { kind: [sig] });
     const ny = Math.floor((y1 - y0 + AI) / (2 * HD + AI)), off = (y1 - y0 - (ny * (2 * HD + AI) - AI)) / 2;
@@ -4906,11 +4940,20 @@
       const yc = y0 + off + j * (2 * HD + AI) + HD, start = yc - HD < yQ ? u0 : uL;
       // (two cursors, the row's front half (facing the door) and its back half: a piece goes to the
       // shorter; a deep one (a table, a club chair, a rolltop) stands across both)
-      const cur = [start, start];
+      const cur = [start, start], miss = [0, 0];
       let crossed = false;
       for (let tries = 0; tries < 60 && Math.min(...cur) < u1 - 0.4; tries++) {
         const side = cur[0] <= cur[1] ? 0 : 1, first = !sigDone && side === 0;
         const kk = POOL[hash(L.room.seed ^ 0xa17, n * 31 + tries) % POOL.length];
+        // (a set on its rug across the row: a dining table between two chairs, or two club chairs either
+        // side of an end table)
+        if (!first && (kk === 'dining' || kk === 'parlor')) {
+          const u = Math.max(...cur), set = antiqueSet(L, kk, n + 1);
+          if (u + set.span > u1) continue;
+          set.place(o, u, yc, out);
+          cur[0] = cur[1] = u + set.span + G; n++;
+          continue;
+        }
         const s0 = first ? sigSpec : L.antique(kk), sp = first ? s0 : stocked(L, s0, n + 1), f = L.fp(sp);
         const w = f.mx[0] - f.mn[0], d = f.mx[1] - f.mn[1], deep = d > HD;
         if (first) sigDone = true;
@@ -4918,7 +4961,8 @@
         // (a long row breaks for a cross aisle, so no aisle runs 6 m to a dead end)
         if (!crossed && Math.min(...cur) - start > 4.2 && u1 - Math.max(...cur) > 2.4) { cur[0] = cur[1] = Math.max(...cur) + AI; crossed = true; continue; }
         const u = deep ? Math.max(...cur) : cur[side];
-        if (u + w > u1) { if (!deep) cur[side] = u1 - 0.4 + 1e-3 + (u + 0.45 > u1 ? 0.4 : 0); if (tries > 50) break; continue; }
+        // (a piece too long for what is left: another tried; six misses close that half)
+        if (u + w > u1) { if (!deep && ++miss[side] >= 6) cur[side] = u1; continue; }
         const rot = deep || !side ? 0 : Math.PI, y = deep ? yc - (f.mn[1] + f.mx[1]) / 2 : side ? yc + f.mx[1] : yc - f.mx[1];
         const pp = L.put(sp, X(u + w / 2), y, rot, 0, { role: first ? 'signature piece' : ROLE[kk] || kk });
         if (pp.seats && pp.seats.length) out.targets.push(...seatTargets(pp, 'a chair'));
@@ -4946,7 +4990,7 @@
     // (an antiques shop's pieces: each kind rolled once, so its dressers are one dresser, its things each their own)
     if (antiques) {
       const pool = {};
-      L.antique = (k) => pool[k] || (pool[k] = k === 'tower' ? L.roll('display', 'antiques', { kind: ['tower'] }) : k === 'club' ? L.roll('lounge', null, { kind: ['club'], legs: ['taper', 'bun', 'skirt'] }) : k === 'table' ? L.roll('table', 'restaurant', { shape: ['round', 'square'], top: ['wood'] }, { W: 0.9 }) : k === 'jewelry' ? L.roll('display', 'antiques', { kind: ['jewelry'] }) : L.roll('casegoods', 'antiques', { kind: [k] }));
+      L.antique = (k) => pool[k] || (pool[k] = k === 'tower' ? L.roll('display', 'antiques', { kind: ['tower'] }) : k === 'club' ? L.roll('lounge', null, { kind: ['club'], legs: ['taper', 'bun', 'skirt'] }) : k === 'table' ? L.roll('table', 'restaurant', { shape: ['round', 'square'], top: ['wood'] }, { W: 0.9 }) : k === 'jewelry' ? L.roll('display', 'antiques', { kind: ['jewelry'] }) : k === 'dtable' ? L.roll('table', 'dining', { shape: ['rectangle'] }, { W: 1.2 }) : k === 'chair' ? L.roll('chair', 'dining', { kind: ['side-chair'] }) : k === 'endtable' ? L.roll('homegoods', 'home', { kind: ['endtable'] }) : L.roll('casegoods', k === 'wrapped' ? null : 'antiques', { kind: [k] }));
     }
     const grid = apparel || kind === 'gifts' || market || phones || gallery || antiques || beds;
     const lStyle = kind === 'sakaya' ? 'sakaya' : 'liquorstore', lMix = kind === 'sakaya' ? ['sake'] : ['liquor'];
@@ -5341,7 +5385,7 @@
         { make: rackRun(L, 'store', { frame: ['white', 'black'], goods: ['sundries', 'candy'] }, 'filler', { depth: 0.32, height: 1.35 }), role: 'filler shelf', repeat: true, step: 0.1 },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1, near: 'door' },
       ],
-      decor: antiques ? { fix: { kind: ['frame', 'frame', 'clock', 'wheel', 'head'] }, make: (() => { let done = false; return () => (done || R() < 0.6 ? null : ((done = true), L.roll('curio', 'antiques', { kind: ['figurehead'] }))); })() } : { fix: { kind: gallery ? ['frame'] : ['frame', 'clock'] } },
+      decor: antiques ? { fix: { kind: ['frame', 'frame', 'clock', 'wheel', 'head'] }, make: (() => { const left = ['clocks', 'mirrors', 'platerail', 'figurehead'].filter((k) => k !== 'figurehead' || R() < 0.4); return () => { const k = left.shift(); return !k ? null : k === 'figurehead' ? L.roll('curio', 'antiques', { kind: [k] }) : stocked(L, L.roll('antwall', 'antiques', { kind: [k] }), 970); }; })() } : { fix: { kind: gallery ? ['frame'] : ['frame', 'clock'] } },
     };
     if (gallery || antiques || beds) out.fill.floor.splice(out.fill.floor.findIndex((f) => f.role === 'filler shelf'), 1);
     out.floor = market ? L.roll('floor', 'store', { pattern: ['polished-concrete', 'sheet-vinyl', 'tile'], level: ['flush'] }) : L.roll('floor', 'store', antiques ? { pattern: ['wood-strip'], level: ['flush'] } : beds ? { pattern: ['wood-strip', 'polished-concrete', 'carpet'], level: ['flush'] } : apparel || ['gifts', 'sakaya', 'books', 'gallery'].includes(kind) ? { pattern: ['wood-strip', 'polished-concrete', 'carpet-tile'], level: ['flush'] } : { pattern: ['sheet-vinyl', 'polished-concrete', 'tile'], level: ['flush'] });
@@ -5857,9 +5901,9 @@
       }
     }
     // (an antiques shop's back room is its workshop: the repair bench and pieces waiting their turn, no bottles)
-    const anti = L.room && L.room.venue === 'antiques' && L.antique;
+    const anti = !!L.antique;
     const rack = () => L.roll('rack', st, { kind: ['boltless'], goods: anti ? ['boxes', 'crates', 'mixed'] : ['boxes', 'crates', 'bottles', 'mixed'] }, { w: 1.2, d: 0.46 });
-    runAlong(L, Z, 'n', 0.05, len - 0.05, [rack(), rack()], avoidN);
+    runAlong(L, Z, 'n', 0.05, len - 0.05, [rack(), anti ? L.antique('wrapped') : rack()], avoidN);
     // (no closet off the hall: the mop sink and its bucket on the back wall, first)
     // (beside a walk-in front the mop sink goes down the far side instead)
     const back = runAlong(L, Z, 's', 0.05, len - 0.05, [...(c.closet === false && !wf ? [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', st, { kind: ['bucket'] })] : []), rack(), rack(), rack(), rack()], wf && Z[3] - wf.y1 < 0.95 + 0.5 ? c.avoidS.concat([[wf.x0 - Z[0] - 0.05, wf.x1 - Z[0] + 0.95]]) : c.avoidS);
@@ -5875,7 +5919,7 @@
     const mopAt = wf && c.closet === false ? (lenOf(backNear) > lenOf(far0) ? backNear : far0) : null, mop = () => [L.roll('restroom', 'staff', { kind: ['mopsink'] }), L.roll('stock', st, { kind: ['bucket'] })];
     runAlong(L, Z, backNear, startOf(backNear), endOf(c, backNear, dep, deepS), [...(mopAt === backNear ? mop() : []), L.roll('stock', st, { kind: ['cage'] }), L.roll('stock', 'stockroom', { kind: ['handtruck'] }), L.roll('stock', st, { kind: ['totes'] })], [], { space: 0.08 });
     const far = backNear === 'w' ? 'e' : 'w';
-    runAlong(L, Z, far, startOf(far), endOf(c, far, dep, deepS), [...(mopAt === far ? mop() : c.closet !== undefined ? [] : mop()), ...(anti ? [L.roll('table', null, { shape: ['rectangle'], height: ['dining'], top: ['wood'] }, { W: 1.2, D: 0.76 }), L.antique('trunk'), L.antique('washstand')] : [L.roll('kitchen', st, { kind: ['worktable'], splash: ['none'] }, { w: 0.9, d: 0.61 }), L.roll('stock', st, { kind: ['cartons'] })])], [], { space: 0.06 });
+    runAlong(L, Z, far, startOf(far), endOf(c, far, dep, deepS), [...(mopAt === far ? mop() : c.closet !== undefined ? [] : mop()), ...(anti ? [L.roll('table', null, { shape: ['rectangle'], height: ['dining'], top: ['wood'] }, { W: 1.2, D: 0.76 }), L.antique('trunk')] : [L.roll('kitchen', st, { kind: ['worktable'], splash: ['none'] }, { w: 0.9, d: 0.61 }), L.roll('stock', st, { kind: ['cartons'] })])], [], { space: 0.06 });
     // (the walk-in's clerk aisle kept: nothing within 0.95 m of its right side, nothing behind it
     // within 0.95 m)
     if (wf) {

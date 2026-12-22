@@ -1,4 +1,4 @@
-# Venue fixtures plan: banks, bars, antique shops
+# Venue fixtures plan: banks, bars, antique shops, bookshops
 
 Written 2026-12-21 from three read-only audits (renders in `tests/out/room-bank*.png`,
 `room-bar-*.png`, `room-antiques*.png`). The rules come from INTERIORS_GUIDE §1.7d–h:
@@ -244,6 +244,50 @@ Also shared:
 - A dealer-booth partition (pegboard or lattice, with a number card).
 - Stock seeds (G3): display, shelving, case-goods tops.
 
+## 3b. Bookshops (planned 2026-12-22, not built)
+
+**Where they come from:** trade `books` → use 35 → shop kind `books`. They appear in nec-village-row (books:1), cne-village-shop, cne-brick-block, cne-main-street-row and nyt-cast-iron-store, so they're part of the colonial and Coastal NE look. Japan rolls trade 35 too (`JP_TRADE.books`); like the banks, that stays on hold.
+
+**What the exterior promises:** an oxblood, bottle-green or black front with cream or old-gold lettering, and a sign reading BOOKS, BOOKSHOP or USED BOOKS. That's two shops: a new-books shop and a used or antiquarian one.
+
+**Audit (render `tests/out/room-shop-books-vintage.png`, 8×12, seeds 1–3):**
+- The floor is the generic gondola grid: `bookstore` islands with colored plastic header toppers (blue, green, red) and `bookstore` island end caps. It reads as a chain store, not a village bookshop.
+- Wall shelving is the 2 m `bookstore` run at one height. Nothing reaches the ceiling, and there's no ladder.
+- Every book is a spine. No face-outs, no stacks, no tables of new releases.
+- One club chair is the only furniture. No reading nook, no kids' corner, no section signs.
+- The counter is the generic shop counter, sometimes with a red laminate top.
+- Office troffers and gray or white walls. The exterior's oxblood, green and gold never come inside (the same gap antiques had).
+- The back room is stocked like a drugstore: sundries and bottles on wire racks, not boxes of books.
+- Positive: the 1.0 m aisles, the 0.4 m deep shelving and the bookcase role are all right, and the books goods on the shelves look good.
+
+**Recipe changes:**
+1. **Two sub-kinds, rolled once a shop** (per the venue-kinds rule):
+   - **New books:** low wood tables of new releases at the front, face-out bays, wood gondolas without plastic headers, section signs.
+   - **Used and antiquarian:** floor-to-ceiling wall cases, a rolling library ladder, tight 0.9 m aisles, piles on the floor at the ends of runs, a glass case of rare books by the counter, a bargain cart out front.
+   - Odds: the colonial and Coastal NE packs lean used (about 60/40); NYC cast-iron leans new.
+2. **One shelving model a shop** (G2): wood, solid back, no topper. Contents vary per bay through stock seeds (G3).
+3. **Full-height walls:** bookcases at room height less a cornice, so a 3.3 m room gets about 2.9 m of books. Where a run passes 2.4 m, add a rolling ladder on a rail (used shops always, new shops 30%).
+4. **Tables at the front:** 1–3 low tables of face-up books and stacks with a shelf talker card. They sit between the door and the first gondola, the way the antique sets do.
+5. **A reading nook:** a club chair, a floor lamp and a side table on a rug, as a set (`antiqueSet` parlor pattern). One per shop; two in rooms over 120 m².
+6. **Kids' corner** (new books, rooms over 80 m²): a low bookcase, a small rug, beanbags or a low bench.
+7. **Inside = outside:** the walls take the shopfront palette (oxblood, bottle green, cream). Wood floor or carpet. Pendants and downlights; no troffers.
+8. **Counter:** wood with a glass case front (used: rare books; new: bookmarks and cards), a bell, a stack of bags.
+9. **Back room:** steel shelving of cartons of books, a sorting table with stacks, and a book cart. No sundries.
+
+**New objects and variants:**
+- `shelving` style `bookshop`: wood, no header, full height (a `height` option), `goods: ['books']` with a face-out mix (one bay in four turns its middle shelf face-out).
+- `shelving` goods `books` variants: `faceout` and `used` (mixed spine heights, stacks laid flat on top of the rows).
+- `display` kind `booktable`: a low wood table with stacks and face-up books, plus a talker card; stock seed per copy.
+- `rolling ladder`: a ladder on a top rail (kitTools rods, hooks over the rail). Wall item; placed against a run.
+- `book cart`: two- or three-shelf wood or steel cart (back room and by the counter).
+- `bargain cart`: an outdoor cart with a sloped tray of spines, placed on the sidewalk if the frontage allows, so inside = outside.
+- `floor piles`: stacks of 6–15 books, as L0-only stock near run ends (used shops only).
+- `section sign`: a small hanging or shelf-top board with a title band (no text; colored band).
+- `shipping cartons` goods for steel shelving (`goods: ['cartons']`), if the existing `packaged` goods can't be steered to plain brown boxes.
+- Reused, no new model: `lounge` club, a homegoods rug, end table and floor lamp, `display` jewelry case for rare books.
+
+**Measure:** venue-variety gates `shop:books` after the build: models 0 (one shelving and one table model), same-contents ≤ 0.1, layouts ≥ 0.3, cover ≥ 0.25.
+
 ---
 
 ## Progress
@@ -310,7 +354,14 @@ Also shared:
   - Walls in the shopfront palette (sage, brick, old gold, cream, slate blue) unless the look sets its own; pendants and an arms chandelier, no troffers.
   - Back room: a repair bench and pieces waiting their turn, no bottles.
   - Gated in venue-variety: models 0, same contents 0, woods 3.3 (mixed by nature; limit 5), layouts 0.63.
-  - Still to do: the wall kit (clock and mirror clusters, plate rail, quilt rack), wrapped furniture in the back room, the vignette sets with rugs.
+  - ~~Still to do: the wall kit (clock and mirror clusters, plate rail, quilt rack), wrapped furniture in the back room, the vignette sets with rugs.~~ Done 2026-12-22, see below.
+- **2026-12-22: antique shops, the leftovers.**
+  - `antwall` family (wall): clock clusters, gilt-mirror clusters, and a plate rail with plates on edge. Each shop's walls take them in turn alongside the frames; a figurehead 40% of the time.
+  - `casegoods` kinds `quiltrack` (ladder ends with quilts over the rails) and `wrapped` (furniture in moving blankets with straps), the latter for the back room only.
+  - Vignette sets on rugs in the floor pool: dining (a table with a chair at each end) and parlor (two club chairs flanking an end table, seated).
+  - Back room: a wrapped piece on the back wall run where it fits (7 of 9 probe rooms), the repair bench and a trunk down the far side. (The old check read `L.room.venue`, which is never set, so the antiques back room had been plain stock until now.)
+  - venue-variety `shop:antiques`: models 0, same contents 0, woods 3.8, layouts 0.49, cover 0.16.
+  - Still to do: (c) the antique mall, on hold.
 
 ## 4. Build order
 

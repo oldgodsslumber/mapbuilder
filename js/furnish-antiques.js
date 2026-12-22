@@ -47,7 +47,11 @@
     clock: { w: [0.45, 0.55], d: [0.25, 0.32], h: [1.9, 2.2] },
     wardrobe: { w: [1.0, 1.4], d: [0.5, 0.6], h: [1.9, 2.2] },
     rolltop: { w: [1.2, 1.5], d: [0.7, 0.8], h: [1.1, 1.25] },
+    quiltrack: { w: [0.8, 1.0], d: [0.35, 0.45], h: [0.8, 1.0] },
+    // (a piece under a moving blanket, strapped: the back room's, waiting its turn)
+    wrapped: { w: [0.8, 1.4], d: [0.5, 0.7], h: [0.8, 1.6] },
   };
+  const SHOWN = Object.keys(CK).filter((k) => k !== 'wrapped');
   const PAINT = [0x6a8a7a, 0x8a2e24, 0xe0d8c0, 0x2a3a4a, 0x3a4a2e];
   F.family({
     id: 'casegoods', name: 'Antique case goods', kind: 'storage',
@@ -56,7 +60,7 @@
     dims: { w: (s) => CK[s.kind].w, d: (s) => CK[s.kind].d, h: (s) => CK[s.kind].h },
     rules: (s) => (s.finish === 'painted' && ['clock', 'rolltop'].includes(s.kind) ? ['a tall clock and a rolltop are never painted'] : []),
     styles: {
-      antiques: { kind: Object.keys(CK), finish: ['stain', 'stain', 'painted'] },
+      antiques: { kind: SHOWN, finish: ['stain', 'stain', 'painted'] },
       // (a farmhouse look: painted more often, no rolltop)
       farm: { kind: ['dresser', 'hutch', 'washstand', 'trunk', 'wardrobe'], finish: ['painted', 'stain'] },
     },
@@ -72,6 +76,8 @@
         clock: ['plinth', 'waist', 'hood', 'dial'],
         wardrobe: ['case', 'door', 'crown'],
         rolltop: ['pedestal', 'top', 'roll'],
+        quiltrack: ['end', 'rail', 'quilt'],
+        wrapped: ['body', 'strap'],
       }[s.kind];
     },
     build: (s, lod, m) => buildCase(s, lod, m),
@@ -224,8 +230,117 @@
         clr = { front: 0.9, back: 0, side: 0 };
         break;
       }
+      case 'quiltrack': {
+        // two end boards, two rails (the front one lower), a quilt over each, hanging both sides
+        // (each end a foot runner and two posts, the front one lower: the rails between their tops)
+        const t = 0.035, rails = [[-D / 2 + 0.1, H * 0.62], [D / 2 - 0.1, H - 0.04]];
+        for (const [i, a] of [[0, x0], [1, x1 - t]]) {
+          box('end.' + i, mat, a, a + t, yf, yb, 0, 0.04, N(0.006, 0), kW);
+          rails.forEach(([y, z], j) => box('end.' + i + '.post.' + j, mat, a, a + t, y - t / 2, y + t / 2, 0.04, z + 0.03, N(0.005, 0), kW));
+        }
+        rails.forEach(([y, z], j) => {
+          rod('rail.' + j, mat, [x0 + t - 0.01, y, z], [x1 - t + 0.01, y, z], 0.015, kW, { n: N(12, 6) });
+          const kq = lin(pick([0x8a2e24, 0x2a4a8a, 0xe8dcc0, 0x3a6a4a, 0xc89a3a, 0x6a3a5a], RS)), qa = x0 + t + 0.03, qb = x1 - t - 0.03, zt = z + 0.015, zl = Math.max(0.12, z - 0.5);
+          box('quilt.' + j, 'fabric', qa, qb, y - 0.03, y + 0.03, zt, zt + 0.012, N(0.004, 0), kq);
+          box('quilt.' + j + '.front', 'fabric', qa, qb, y - 0.042, y - 0.03, zl, zt + 0.012, N(0.004, 0), kq);
+          box('quilt.' + j + '.back', 'fabric', qa, qb, y + 0.03, y + 0.042, zl + 0.08, zt + 0.012, N(0.004, 0), kq);
+        });
+        clr = { front: 0.6, back: 0.3, side: 0 };
+        break;
+      }
+      case 'wrapped': {
+        // a moving blanket over whatever it is, two straps round it
+        const kb = lin(pick([0x3a4a6a, 0x5a5e66, 0x2a3a5a, 0x6a5a4a], F.rng(s.colors.seed | 0)));
+        box('body', 'fabric', x0 + 0.004, x1 - 0.004, yf + 0.004, yb - 0.004, 0, H - 0.004, N(0.06, 0), kb);
+        // (each strap four bands, 4 mm into the blanket, the side ones a hair lower so no faces share a plane)
+        if (hi) for (const [i, z] of [[0, H * 0.3], [1, H * 0.7]]) {
+          const kS = lin(0x1e1e20), nm = 'strap.' + i;
+          box(nm, 'plastic', x0 + 0.004, x1 - 0.004, yf, yf + 0.008, z, z + 0.035, 0, kS);
+          box(nm + '.back', 'plastic', x0 + 0.004, x1 - 0.004, yb - 0.008, yb, z, z + 0.035, 0, kS);
+          box(nm + '.l', 'plastic', x0, x0 + 0.008, yf + 0.004, yb - 0.004, z + 0.001, z + 0.034, 0, kS);
+          box(nm + '.r', 'plastic', x1 - 0.008, x1, yf + 0.004, yb - 0.004, z + 0.001, z + 0.034, 0, kS);
+        }
+        clr = { front: 0.3, back: 0, side: 0 };
+        break;
+      }
     }
     return { mount: 'floor', clearance: clr, surfaces, probes: [{ name: 'height', size: 'h', value: H, range: CK[s.kind].h }] };
+  }
+
+  // ---- antwall: what hangs on an antiques shop's walls in a crowd -------------------------------------
+  // `clocks`: three to six wall clocks of their own sizes, round and square; `mirrors`: gilt mirrors,
+  // round and oblong; `platerail`: a shelf on brackets with plates standing on it. The back against the
+  // wall (y = d/2), the bottom z = 0.
+  const AK = {
+    clocks: { w: [0.9, 1.4], d: [0.08, 0.12], h: [0.8, 1.1] },
+    mirrors: { w: [1.0, 1.6], d: [0.05, 0.07], h: [0.9, 1.3] },
+    platerail: { w: [1.2, 2.4], d: [0.12, 0.15], h: [0.32, 0.4] },
+  };
+  F.family({
+    id: 'antwall', name: 'Antiques wall groups', kind: 'walldecor',
+    budget: (s) => ({ l0: 9000, l1: 900 }),
+    slots: { kind: Object.keys(AK) },
+    dims: { w: (s) => AK[s.kind].w, d: (s) => AK[s.kind].d, h: (s) => AK[s.kind].h },
+    rules: () => [],
+    styles: { antiques: { kind: Object.keys(AK) } },
+    palette(s, r) { return { frame: pick([0xb8923a, 0x3a2418, 0x6a4a2e, 0x1e1e20], r), seed: Math.floor(r() * 1e9) }; },
+    details(s) { return { clocks: ['case', 'face', 'hand'], mirrors: ['frame', 'glass'], platerail: ['shelf', 'bracket', 'plate'] }[s.kind]; },
+    build: (s, lod, m) => buildAntWall(s, lod, m),
+  });
+
+  function buildAntWall(s, lod, m) {
+    const hi = lod === 0, N = (a, b) => (hi ? a : b);
+    const T = F.kitTools(m, hi), { box, lathe } = T, kDark = T.kDark, WL = F.WALL;
+    const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yb = D / 2;
+    const RS = F.rng((s.colors.stock ?? s.colors.seed) | 0), kGilt = lin(0xc9a14a);
+    // (cells of a loose grid, each piece inside its own cell, so no two touch; at least three)
+    const cells = (nx, nz) => {
+      const out = [], cw = W / nx, ch = H / nz;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push({ i, j, x: x0 + cw * (i + 0.5), z: ch * (j + 0.5), cw, ch });
+      // (the first cell's piece fills its cell to the edges, so the group is its full size at both levels)
+      return out;
+    };
+    if (s.kind === 'platerail') {
+      const zs = 0.08, zt = zs + 0.02;
+      box('shelf', 'walnut', x0, x1, yb - D, yb, zs, zt, N(0.004, 0), lin(s.colors.frame === 0xb8923a ? 0x6a4a2e : s.colors.frame), WL);
+      for (const [i, x] of [[0, x0 + 0.12], [1, x1 - 0.12]]) box('bracket.' + i, 'walnut', x - 0.015, x + 0.015, yb - D + 0.03, yb, 0, zs, N(0.003, 0), lin(0x3a2418), WL);
+      box('shelf.lip', 'walnut', x0, x1, yb - D, yb - D + 0.012, zt, zt + 0.03, 0, lin(0x3a2418));
+      const rMax = (H - zt) / 2 - 0.004;
+      let x = x0 + 0.04, i = 0;
+      while (x < x1 - 0.1) {
+        const r = i === 0 ? rMax : rMax * (0.65 + 0.35 * RS());
+        if (x + 2 * r > x1 - 0.02) break;
+        lathe('plate.' + i, 'china', [x + r, yb - 0.004, zt + r - 0.003], [0, -1, 0], [[0, r * 0.97], [0.004, r], [0.01, r * 0.9]], N(40, 8), lin(pick(CHINA, RS)), WL);
+        x += 2 * r + 0.02; i++;
+      }
+      return { wall: true, mount: 'wall', probes: [{ name: 'height', size: 'h', value: H, range: AK[s.kind].h }], clearance: { front: 0, back: 0, side: 0 } };
+    }
+    const nx = W > 1.2 ? 3 : 2, list = cells(nx, 2).filter((c, k) => k === 0 || k === nx * 2 - 1 || RS() > 0.25);
+    list.forEach((c, k) => {
+      // (the first and last fill their cells' outer edges: the group spans its full size)
+      const full = k === 0 || k === list.length - 1, sz = full ? Math.min(c.cw, c.ch) : Math.min(c.cw, c.ch) * (0.6 + 0.35 * RS());
+      const nm = (s.kind === 'clocks' ? 'case.' : 'frame.') + k, round = k === 0 || RS() < 0.55;
+      const cx = full ? (c.i === 0 ? x0 + sz / 2 : c.i === nx - 1 ? x1 - sz / 2 : c.x) : c.x, cz = full ? (c.j === 0 ? sz / 2 : H - sz / 2) : c.z;
+      const d = full ? D : D * (0.6 + 0.4 * RS()), r = sz / 2;
+      if (s.kind === 'clocks') {
+        const kc = lin(pick([0x3a2418, 0x6a4a2e, 0xb8923a, 0x1e1e20, 0xe8dcc0], RS));
+        if (round) lathe(nm, 'walnut', [cx, yb, cz], [0, -1, 0], [[0, r], [d * 0.7, r], [d, r * 0.9]], N(40, 10), kc, WL);
+        else box(nm, 'walnut', cx - r, cx + r, yb - d, yb, cz - r, cz + r, N(0.006, 0), kc, WL);
+        if (hi) lathe('face.' + k, 'paper', [cx, yb - d, cz], [0, -1, 0], [[0, r * 0.78], [0.004, r * 0.78]], 32, lin(0xf2ece0));
+        if (hi) {
+          const a = RS() * Math.PI * 2;
+          box('hand.' + k + '.0', 'powder', cx - 0.004, cx + 0.004, yb - d - 0.007, yb - d - 0.004, cz, cz + r * 0.45, 0, kDark, F.SHARP);
+          T.rod('hand.' + k + '.1', 'powder', [cx, yb - d - 0.0102, cz], [cx + Math.cos(a) * r * 0.65, yb - d - 0.0102, cz + Math.sin(a) * r * 0.65], 0.003, kDark, { n: 6 });
+        }
+      } else {
+        const kf = k % 2 ? kGilt : lin(s.colors.frame), w = round ? r : r * (0.7 + 0.25 * RS()), hgt = r;
+        if (round) lathe(nm, 'brass', [cx, yb, cz], [0, -1, 0], [[0, r], [d * 0.6, r], [d, r * 0.9]], N(40, 10), kf, WL);
+        else box(nm, 'brass', cx - w, cx + w, yb - d, yb, cz - hgt, cz + hgt, N(0.006, 0), kf, WL);
+        if (round) { if (hi) lathe('glass.' + k, 'mirror', [cx, yb - d, cz], [0, -1, 0], [[0, r * 0.78], [0.004, r * 0.78]], 32, lin(0xc8d0d4)); }
+        else if (hi) box('glass.' + k, 'mirror', cx - w + 0.05, cx + w - 0.05, yb - d - 0.004, yb - d, cz - hgt + 0.05, cz + hgt - 0.05, 0, lin(0xc8d0d4), F.SHARP);
+      }
+    });
+    return { wall: true, mount: 'wall', probes: [{ name: 'height', size: 'h', value: H, range: AK[s.kind].h }], clearance: { front: 0, back: 0, side: 0 } };
   }
 
   // ---- curios -------------------------------------------------------------------------------------
