@@ -1,0 +1,273 @@
+# Venue fixtures plan: banks, bars, antique shops
+
+Written 2026-12-21 from three read-only audits (renders in `tests/out/room-bank*.png`,
+`room-bar-*.png`, `room-antiques*.png`). The rules come from INTERIORS_GUIDE §1.7d–h:
+one fixture model per venue with varied contents, same kind in different places,
+measure what was rolled, big-room palettes, and groupings as sets.
+
+**Status: proposal, not started.** Nothing gets built until it's approved.
+
+---
+
+## 0. Shared groundwork (do first; all three venues use it)
+
+The audits found the same four faults in every venue. Fixing them once in shared code
+fixes them everywhere, not just in these three.
+
+| # | Fault the audits found | Shared fix |
+|---|---|---|
+| G1 | Every `L.roll` call rolls its own wood, stone and metal, so the bank teller line doesn't match its desks, and the bar doesn't match its back bar. | **Venue palette:** roll `{wood, stone, metal, fabric}` once per room at the top of the recipe and pass it to every fixture roll in that room. Fixtures keep their own fallbacks. |
+| G2 | `one(...)` re-rolls each copy, so the same room gets 2 brochure stands, 3 stools, 4 wall cases and 3 club chairs, all different models. | **`same(role)`:** roll a fixture once per role per room and reuse it. Audit every `one()` call in these recipes and switch the fixtures. Loose decor like plants and frames can stay `one`. |
+| G3 | When one spec is reused, its contents repeat too: identical bottle rows, identical teller desks, identical leaflets. | **Per-instance stock override:** generalize the big-box `bay()` pattern, passing `colors.stock = hash(roomSeed, i)` on each placement. Families that need it: backbar, liquor `keep`, drinks cooler, beer crates, wallkit shelves, tap handles (split `colors.handles` from the fixture), fixture/brochure, teller station items, office desk gear, check-desk slips, display (antiques), and shelving (antiques). |
+| G4 | The layout is fixed by the door and the "best score", so every seed gives the same plan. | **Roll the layout scheme from the seed** among the schemes that fit, as restaurants already do (interiors.js ~7287). The best score is only a tie-break. |
+
+Also shared:
+- **Sets** in `furnish-sets.js`:
+  - banker office (desk, task chair, 2 guest chairs, glass walls);
+  - lounge group (sofa, 2 armchairs, table);
+  - booth dining set;
+  - bar millwork (bar plus back bar: species, front, top);
+  - restroom pair (one toilet, sink and grab-bar model for both rooms);
+  - antiques vignettes (dining, parlor, bedroom, desk).
+- **Per-kind wall, accent and ceiling palettes.** No near-black full walls in a dark-floored room. Each kind gets a lighter or wainscot option.
+- **A personality probe**, `tests/venue-variety.mjs`, that rolls 40 seeds per kind and reports:
+  - distinct layouts;
+  - distinct fixture models per role (must be 1);
+  - distinct stock hashes per role (must be > 1);
+  - floor coverage.
+
+  This turns 1.7d/1.7e/1.7f into a test that fails instead of a rule I have to remember.
+
+---
+
+## 1. Banks
+
+**What's wrong:**
+- Modern banks get both a teller line and 2–4 universal-banker pods.
+- The line, pods, check desk and stanchions roll separate stone and wood.
+- There are two brochure-stand models per bank.
+- Every teller station and banker desk has the same gear on it.
+- The floor plan never changes. Same-size banks differ only in floor and rope color.
+- Japan gets US brass grilles and velvet ropes.
+- Accent walls are near-black.
+- The office set is coded by hand three times.
+
+**Recipe changes:**
+1. **Teller style rolled once per bank:**
+   - classic teller line;
+   - modern teller line;
+   - pods only (a "universal banker" branch);
+   - enclosed bullet-resistant line (urban).
+
+   Never two kinds in one bank. Every teller style gets one ADA section at 0.86 m.
+2. **One palette per bank** (G1), shared by the line, pods, check desk and stanchions.
+3. **Layout variants:**
+   - tellers on the back wall or a side wall;
+   - offices down the door side, the far side or across the back;
+   - check desk as an island or a wall ledge;
+   - queue as a serpentine or a single line;
+   - ATM vestibule on or off.
+4. **Japan branch:**
+   - two-tier counter (low seated windows);
+   - a ticket dispenser plus a "now serving" display;
+   - rows of waiting benches;
+   - no ropes and no brass.
+5. **Accent:** a brand color band, or a wainscot. Drop the full near-black walls.
+6. **Sets:** banker office and lounge group, from `furnish-sets.js`.
+
+**New objects and variants:**
+- `bank` teller line, 3 new styles:
+  - an open counter with sneeze-guard posts;
+  - an enclosed bullet-resistant line with pass-through drawers;
+  - a JP two-tier counter.
+- `bank` signature pieces:
+  - a lit "next teller" sign;
+  - a rate board or digital sign;
+  - a velvet serpentine with an entrance post;
+  - a safe-deposit viewing booth;
+  - a cash recycler under each station.
+- `bank` JP: a ticket dispenser, a "now serving" display and waiting benches.
+- Stock seeds (G3):
+  - brochure leaflets;
+  - teller-station items (nameplate, receipt printer, "closed" sign);
+  - desk gear (papers, photo frame, nameplate);
+  - check-desk slips.
+
+---
+
+## 2. Bars
+
+**What's wrong:**
+- The bar always goes on the wall away from the door.
+- The scheme isn't rolled.
+- The far wall is always 3 pub booths, in every kind.
+- Pub and tavern are seed-identical twins.
+- Every kind except lounge uses the same tavern decor: neon mid-wall, a longhorn or deer head, and frames.
+- Every US bar has dome pendants over near-black walls.
+- There are three stool models in one bar, and drink-rail segments that differ from each other.
+- Lounges use dive stools.
+- Woods don't match across the millwork.
+- The two restrooms get different toilets.
+- Reused back bars repeat their bottles exactly.
+- Taprooms are a dive with taps.
+- Pool tables never fit.
+- Pub floors are sparse.
+
+**Recipe changes:**
+1. **Roll the scheme from the seed (G4).** The bar can go on the door side, the far side or across the back. The far wall becomes a per-kind weighted pick:
+   - booths;
+   - banquette;
+   - games corner;
+   - high-top rail;
+   - raised platform.
+2. **One stool per venue**, rolled at the top of `RECIPES.bar` and used by the bar, the rail and the high-tops. Fix per kind:
+
+   | Kind | Stool |
+   |---|---|
+   | dive | vinyl/chrome |
+   | pub | wood ladder-back |
+   | lounge | low-back upholstered |
+   | taproom | steel |
+   | sports | swivel |
+
+   Hinoki stays in Japan.
+3. **Drink rail rolled once**, then fitted by width, as `rackRun` does.
+4. **Bar millwork set:** the bar, back bar, booths and tables share one species. Fix the booth table's null style.
+5. **Kinds split apart:**
+   - pub gets its own walls, decor and seed salt, separate from tavern;
+   - each kind gets its own decor list, ceiling and lighting:
+
+   | Kind | Ceiling and lighting |
+   |---|---|
+   | pub | tin ceiling plus globe pendants |
+   | dive | drop tile plus beer signs |
+   | lounge | low warm cove light plus a lit back bar |
+   | taproom | exposed ceiling plus Edison strings |
+   | sports | TVs plus bright cans |
+6. **Floors filled** (the "rooms full" rule): pubs get more tables or a snug. The pool table fits as a 7 ft table, or the booth row drops out when the games corner is chosen.
+7. **Stock per back bar instance (G3).**
+
+**New objects and variants:**
+- Bar plans:
+  - a horseshoe/U bar;
+  - a corner bar.
+- Bar fronts:
+  - beadboard;
+  - brick;
+  - reclaimed wood;
+  - quilted steel;
+  - a brass foot rail option.
+- Back-bar kinds:
+  - a gantry or overhead glass rack;
+  - an arched mirrored "saloon";
+  - open steel shelving;
+  - a lit onyx back bar (lounge);
+  - a **tap wall** with a glazed cold room or brewhouse window (taproom).
+- Signature pieces, one per kind:
+
+  | Kind | Signature piece |
+  |---|---|
+  | dive | a photo or dollar-bill wall, a chalkboard |
+  | pub | a snug partition screen, a dartboard cabinet |
+  | tavern | a stone hearth or fireplace |
+  | lounge | a piano |
+  | taproom | a chalk beer list |
+  | sports | a pennant and jersey wall |
+- `walldecor`:
+  - beer mirrors;
+  - license plates;
+  - more `head` subjects;
+  - more `neon` subjects.
+- Wall and ceiling treatments:
+  - wainscot plus paint;
+  - exposed brick;
+  - tin ceiling;
+  - a ceiling-color option.
+- Stock seeds (G3): backbar, liquor keep, drinks cooler, beer crates, wallkit shelves, tap handles.
+
+---
+
+## 3. Antique shops
+
+**What's wrong:**
+- It reads as a sparse café or hotel lounge:
+  - floor coverage is 22–37%;
+  - 6×10 rooms are empty;
+  - the floor is a 0.9 m grid of 3 repeating specs: a club chair, a tablecloth table and a floor case.
+- The four wall cases come out as four different sizes and woods.
+- The display style `antiques` has no goods of its own, so it rolls video games.
+- Every shelf holds books.
+- There's a gift table at the door and sundries in the back room.
+- Walls are generic white, and the lighting is office troffers.
+- The exterior's green/oxblood/old-gold walls and gallery wall never make it inside.
+
+**Recipe changes:**
+1. **Crowded, not gridded.** Lay out aisles and vignettes:
+   - a loop aisle;
+   - packed edges;
+   - 6–10 distinct pieces drawn from a pool;
+   - a small-room loop so a 6×10 shop is still full.
+2. **Vignette sets** (dining, parlor, bedroom, desk) with stock on top. Each set is dressed in one style and one period.
+3. **One wall case model** (G2) with varied contents (G3).
+4. **Counter:** wood with a glass front. Show jewelry and small silver in the counter case.
+5. **Inside = outside:** use the exterior's palette for the walls. The gallery wall becomes the frame and mirror cluster.
+6. **Light:** downlights and pendants, plus lit table lamps among the stock. No troffers.
+7. **One signature piece per shop:**
+   - a tall-case clock;
+   - a carved bar back;
+   - a carousel horse;
+   - a suit of armor;
+   - a chandelier cluster.
+8. **Back room:** a repair bench, plus furniture wrapped in blankets and stacked chairs. No sundries.
+9. **Variant: antique mall** (larger rooms only). Pegboard and lattice dealer booths, each with its own stock seed and a booth number.
+
+**New objects and variants:**
+- `display` goods `antiques`: china, silver, glass, small curios.
+- `shelving` goods `curios`: crowded mixed old things, not books.
+- New case-goods family, each with a stock slot on top:
+  - dresser with mirror;
+  - hutch with crockery;
+  - washstand;
+  - trunk;
+  - tall-case clock;
+  - wardrobe;
+  - rolltop desk.
+- Wall kit:
+  - a clock cluster;
+  - a gilt-mirror cluster;
+  - a plate rail;
+  - a quilt rack;
+  - a hanging-chandelier group.
+- A dealer-booth partition (pegboard or lattice, with a number card).
+- Stock seeds (G3): display, shelving, case-goods tops.
+
+---
+
+## 4. Build order
+
+Each step is one commit with narrow tests. One full suite per batch.
+
+1. **G1–G4 plus `tests/venue-variety.mjs`.** Run it on the current code to get baseline numbers.
+2. **Banks.** This is the smallest new-object list and fixes your teller complaint first.
+3. **Bars:**
+   - (a) recipe fixes and the stool, rail and millwork sets;
+   - (b) kinds split, with palettes and decor;
+   - (c) new bar plans, back bars and signature pieces.
+4. **Antiques:**
+   - (a) display/shelving goods and recipe crowding;
+   - (b) case-goods family and vignettes;
+   - (c) the antique mall variant.
+5. **Docs:** INTERIORS_GUIDE gets per-venue notes, and FURNITURE_GUIDE gets the new families and goods.
+
+Every step includes:
+- a headed check with 4 views per kind, seeded before and after;
+- `interiors-check`;
+- `furniture-check` for any touched family;
+- `venue-variety` showing the numbers moving.
+
+## 5. Decisions for you
+
+- **Bank teller mix:** should pods-only branches exist at all (they're real in modern US branches), or should every bank have a teller line?
+- **Japan banks:** do them now with the bank pass, or with the Japan big-box pass?
+- **Antique mall variant:** include it now, or after single-dealer shops look right?
+- **Bar kinds:** keep tavern as a separate kind from pub (it'd get the hearth, beams and darker look), or merge it into pub?
