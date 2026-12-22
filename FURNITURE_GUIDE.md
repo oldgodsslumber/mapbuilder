@@ -80,6 +80,16 @@ F.family({
   the stock seed per instance: one uniform fixture, different contents every bay. The rack family
   does this; shelving, coolers and display cases should follow (today some take their goods'
   order from the spec's seed, so a reused spec repeats its contents exactly).
+  A family reads the stock seed first and its own seed second: `F.rng((s.colors.stock ?? s.colors.seed) | 0)`,
+  so a spec without a stock seed builds as before. Families that do this so far: rack, fixture
+  (brochure leaflets, plant leaves), office desk (its user's things: photo, nameplate, mug, files),
+  bank teller line (each station's printer, nameplate, pen cup, "next window" tent).
+  In a recipe, `varied(L, family, style, fix, dims)` is the maker for this: one roll, a fresh stock
+  seed every call. `stocked(L, spec, i)` (also `I.stocked`) gives one spec a stock seed by hand.
+- **Room palette** (INTERIORS_GUIDE.md 1.7h): a recipe sets `L.paint = { wood, stone, belt, ... }`
+  before its rolls; every `L.roll` in that room then takes those colors for any `colors` key it
+  has, so the counter, its desks and its stands are one wood and one stone whatever each family
+  would roll alone. The bank does this.
 
 A **spec** is the plain record of every choice: `{family, style, back, frame, seat, footrest, seatH,
 seatW, colors: {...}, seed}`. The same spec always builds the same mesh, to the vertex. Specs are what

@@ -5,7 +5,7 @@ Written 2026-12-21 from three read-only audits (renders in `tests/out/room-bank*
 one fixture model per venue with varied contents, same kind in different places,
 measure what was rolled, big-room palettes, and groupings as sets.
 
-**Status: proposal, not started.** Nothing gets built until it's approved.
+**Status: approved 2026-12-21, building.** Decisions are in §5.
 
 ---
 
@@ -217,7 +217,10 @@ Also shared:
    - a carved bar back;
    - a carousel horse;
    - a suit of armor;
-   - a chandelier cluster.
+   - a chandelier cluster;
+   - nautical: an anchor, a carved ship model, a ship's wheel or a figurehead.
+
+   Beyond the signature piece, the stock is wide and odd: paintings, nautical salvage, carved ships, taxidermy, signs, and old tools. Antique shops are the one venue where weird is right.
 8. **Back room:** a repair bench, plus furniture wrapped in blankets and stacked chairs. No sundries.
 9. **Variant: antique mall** (larger rooms only). Pegboard and lattice dealer booths, each with its own stock seed and a booth number.
 
@@ -243,6 +246,32 @@ Also shared:
 
 ---
 
+## Progress
+
+- **2026-12-21: groundwork G1–G3 and banks.**
+  - `L.paint` (room palette), `varied()` and `stocked()` (per-copy stock) are in js/interiors.js.
+  - `tests/venue-variety.mjs` measures every venue in this plan and gates the ones that are done.
+  - **Banks** (gated) went from baseline to now:
+
+    | Measure | Baseline | Now |
+    |---|---|---|
+    | Rooms with two models of one fixture | 75% | 0 |
+    | Copies with the same contents | 92% | 0 |
+    | Woods per room | 2.8 | 1 |
+    | Layouts per 8 seeds | 2.7 | 4.3 |
+
+  - What changed in banks:
+    - one teller style per branch (line or pods, pods more often with a drive-up ATM);
+    - the low 0.86 m window on every line of two or more stations;
+    - a cash recycler in each pod;
+    - a waiting group before the pods;
+    - check desk as an island or a front-wall ledge;
+    - open-plan branches;
+    - vault on either side when the door is central;
+    - per-desk and per-station things;
+    - lighter accent colors.
+  - Still to do for banks: the new signature pieces (lit "next teller" sign, rate board, safe-deposit booth), the enclosed and sneeze-guard line styles, and the banker office and lounge group as sets in `furnish-sets.js`.
+
 ## 4. Build order
 
 Each step is one commit with narrow tests. One full suite per batch.
@@ -265,9 +294,10 @@ Every step includes:
 - `furniture-check` for any touched family;
 - `venue-variety` showing the numbers moving.
 
-## 5. Decisions for you
+## 5. Decisions (2026-12-21)
 
-- **Bank teller mix:** should pods-only branches exist at all (they're real in modern US branches), or should every bank have a teller line?
-- **Japan banks:** do them now with the bank pass, or with the Japan big-box pass?
-- **Antique mall variant:** include it now, or after single-dealer shops look right?
-- **Bar kinds:** keep tavern as a separate kind from pub (it'd get the hearth, beams and darker look), or merge it into pub?
+- **Bank teller mix: yes, pods-only branches exist.** They're most likely when the exterior has an ATM out front. Every bank rolls one teller style; it never mixes two.
+- **Japan banks: wait.** Leave the recipe as it is for Japan.
+- **Antique mall: wait.** Build single-dealer shops only.
+- **Tavern (my call): keep it as a separate kind.** It gets the hearth, beams, darker wood and plank floor. Pub gets the tin ceiling, the gantry and the snug. They stop sharing a seed stream.
+- **Antique stock: go wide and weird.** Paintings, anchors, carved ships, figureheads, taxidermy, signs and old tools. Add these to the case-goods and wall-kit lists.

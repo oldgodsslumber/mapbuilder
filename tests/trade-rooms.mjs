@@ -50,14 +50,15 @@ const got = await W(async () => {
     out.push({ id: b.id, door, type: b.buildingType, recipe: at.room.recipe, W: at.room.W, D: at.room.D, rooms: (plan.rooms || []).map((r) => r.kind), vault: !!vault, vaultDoor: !!(vd && !vd.fixed && vd.leaf && plan.doors.some((d) => d.kind === 'daygate' && d.wi === vd.wi) && plan.pieces.some((p) => p.role === 'vault door')),
       // (the vault door's wall well behind the hall's back wall: out of the customers' sight)
       hidden: !!(vd && vd.wi !== 0 && plan.walls[vd.wi].y0 >= plan.walls[0].y1 + 1.5),
-      shut: plan.pieces.some((p) => p.role === 'teller partition') && plan.doors.some((d) => d.kind === 'staff' && d.wi === 0), inVault, teller: plan.pieces.some((p) => p.role === 'teller line'), probs });
+      shut: plan.pieces.some((p) => p.role === 'teller partition') && plan.doors.some((d) => d.kind === 'staff' && d.wi === 0), inVault, teller: plan.pieces.some((p) => p.role === 'teller line'), pods: plan.pieces.some((p) => p.role === 'banker pod'), probs });
   }
   return out;
 });
 console.log('banks', got.length, JSON.stringify(got.slice(0, 6).map((g) => [g.type, g.recipe, g.W, g.D, g.rooms, g.inVault])));
 const rooms = got.filter((g) => !g.none);
 check('banking halls in the city', rooms.length >= 2, [...new Set(got.map((g) => g.type))]);
-check('every banking hall is the bank recipe, with its teller line', rooms.every((g) => g.recipe === 'bank' && g.teller), rooms.filter((g) => !(g.recipe === 'bank' && g.teller)).map((g) => [g.type, g.recipe]));
+// (one way of serving a branch: a teller line or a row of bankers' pods, never both: VENUE_FIXTURES_PLAN.md 1)
+check('every banking hall is the bank recipe, with its teller line or its pods, never both', rooms.every((g) => g.recipe === 'bank' && g.teller !== g.pods), rooms.filter((g) => !(g.recipe === 'bank' && g.teller !== g.pods)).map((g) => [g.type, g.recipe, g.teller, g.pods]));
 check('no layout problems', rooms.every((g) => !g.probs.length), rooms.filter((g) => g.probs.length).map((g) => [g.type, g.probs]));
 const vaults = rooms.filter((g) => g.vault);
 check('a deep bank has the vault as its own room, its door a working door with its day gate', vaults.length >= 1 && vaults.every((g) => g.vaultDoor), { vaults: vaults.length, without: vaults.filter((g) => !g.vaultDoor).map((g) => g.type) });

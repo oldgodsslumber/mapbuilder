@@ -67,7 +67,7 @@
 
   function buildFixture(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
-    const T = F.kitTools(m, hi), { box, lathe, rod, kDark, kRub } = T, R = F.rng(s.colors.seed | 0);
+    const T = F.kitTools(m, hi), { box, lathe, rod, kDark, kRub } = T, R = F.rng((s.colors.stock ?? s.colors.seed) | 0);
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kC = lin(F.CHROME), kWhite = lin(0xf2f0ea);
     const probes = [];

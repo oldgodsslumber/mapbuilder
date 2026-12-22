@@ -677,7 +677,7 @@
       if (s.kind === 'coin') return ['base', 'cabinet', 'tray', 'hopper', 'tower', 'screen', 'sign', 'cup', 'slot'];
       if (s.kind === 'tube') return ['base', 'cabinet', 'top', 'housing', 'door', 'carrier', 'panel', 'tube'];
       return ({
-        teller: ['base', 'body', 'panel', 'top', 'desk', 'drawer', 'monitor', 'tray'].concat(s.screen === 'glass' ? ['screen.post', 'screen.pane', 'screen.rail'] : s.screen === 'grille' ? ['screen.post', 'screen.bar', 'screen.rail'] : []),
+        teller: ['base', 'body', 'panel', 'top', 'desk', 'drawer', 'monitor', 'tray'].concat(Math.round(s.w / 1.5) >= 2 ? ['top.low'] : []).concat(s.screen === 'glass' ? ['screen.post', 'screen.pane', 'screen.rail'] : s.screen === 'grille' ? ['screen.post', 'screen.bar', 'screen.rail'] : []),
         checkdesk: ['foot', 'column', 'top', 'rack', 'pen'],
         stanchion: ['post', 'post.0.base', 'post.0.cap'].concat(s.line === 'belt' ? ['belt'] : ['rope']),
       })[s.kind];
@@ -698,14 +698,22 @@
       // the teller line: a run of stations (about 1.5 m each), the customers' side panelled under a
       // stone top; on the tellers' side (+y) a work desk a step lower with a cash drawer and a monitor
       // at each station; a deal tray at each window; glass or a brass grille between posts above
-      const n = Math.max(1, Math.round(W / 1.5)), sw = W / n, zt = TOP, yDesk = yb - 0.5;
+      // (two stations or more: the last one lowered to 0.86 m, the window a wheelchair user reaches:
+      // INTERIORS_GUIDE.md 4, one section at 0.91 m or lower)
+      const n = Math.max(1, Math.round(W / 1.5)), sw = W / n, zt = TOP, yDesk = yb - 0.5, zl = 0.86, xL = n >= 2 ? x1 - sw : x1;
+      const zAt = (x) => (x > xL - 0.001 ? zl : zt);
       box('base', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.06, yDesk, 0, 0.1, N(0.004, 0), kDark);
-      box('body', wMat, x0, x1, yf + 0.03, yDesk, 0.1, zt - 0.04, N(0.008, 0), kW);
-      box('top', sMat, x0, x1, yf, yDesk + 0.02, zt - 0.04, zt, N(0.008, 0), kSt);
+      box('body', wMat, x0, xL, yf + 0.03, yDesk, 0.1, zt - 0.04, N(0.008, 0), kW);
+      box('top', sMat, x0, xL, yf, yDesk + 0.02, zt - 0.04, zt, N(0.008, 0), kSt);
+      if (n >= 2) {
+        box('body.low', wMat, xL, x1, yf + 0.03, yDesk, 0.1, zl - 0.04, N(0.008, 0), kW);
+        box('top.low', sMat, xL, x1, yf, yDesk + 0.02, zl - 0.04, zl, N(0.008, 0), kSt);
+      }
       // the tellers' desk and its legs (a knee space under, the drawers hung from it)
       const zd = 0.9;
       box('desk', 'plyedge', x0, x1, yDesk + 0.02, yb, zd - 0.035, zd, N(0.004, 0), lin(0xd8d0c0));
-      box('desk.back', wMat, x0, x1, yDesk - 0.0, yDesk + 0.02, 0.1, zd - 0.035, N(0.004, 0), kW);
+      box('desk.back', wMat, x0, xL, yDesk - 0.0, yDesk + 0.02, 0.1, zd - 0.035, N(0.004, 0), kW);
+      if (n >= 2) box('desk.back.low', wMat, xL, x1, yDesk - 0.0, yDesk + 0.02, 0.1, zl - 0.04, N(0.004, 0), kW);
       for (let i = 0; i <= n; i++) {
         const x = Math.min(x1 - 0.04, Math.max(x0, x0 + i * sw - 0.02));
         box('desk.leg.' + i, 'powder', x, x + 0.04, yb - 0.06, yb - 0.02, 0, zd - 0.035, N(0.004, 0), kDark);
@@ -713,7 +721,8 @@
       for (let i = 0; i < n; i++) {
         const cx = x0 + sw * (i + 0.5);
         // two raised panels a station on the customers' face
-        for (const [a, b, j] of [[cx - sw / 2 + 0.08, cx - 0.04, 0], [cx + 0.04, cx + sw / 2 - 0.08, 1]]) box('panel.' + i + '.' + j, wMat, a, b, yf + 0.018, yf + 0.03, 0.2, zt - 0.14, N(0.006, 0), kW);
+        const zs = zAt(cx);
+        for (const [a, b, j] of [[cx - sw / 2 + 0.08, cx - 0.04, 0], [cx + 0.04, cx + sw / 2 - 0.08, 1]]) box('panel.' + i + '.' + j, wMat, a, b, yf + 0.018, yf + 0.03, 0.2, zs - 0.14, N(0.006, 0), kW);
         // the cash drawer under the desk (its front toward the teller), and the monitor on the desk
         box('drawer.' + i, 'powder', cx - 0.22, cx + 0.22, yDesk + 0.06, yb - 0.08, zd - 0.17, zd - 0.035, N(0.004, 0), lin(0x3a3c40));
         box('drawer.' + i + '.pull', 'chrome', cx - 0.06, cx + 0.06, yb - 0.08, yb - 0.065, zd - 0.11, zd - 0.095, 0, lin(F.CHROME), SHARP);
@@ -722,7 +731,16 @@
         box('monitor.' + i, 'plastic', cx - 0.27, cx + 0.27, yDesk + 0.17, yDesk + 0.2, zd + 0.1, zd + 0.42, N(0.004, 0), kDark);
         box('monitor.' + i + '.screen', 'screen', cx - 0.25, cx + 0.25, yDesk + 0.2, yDesk + 0.203, zd + 0.12, zd + 0.4, 0, lin(0x2a4a6a), { as: { sharp: true, solid: false } });
         // the deal tray: a brass dish let into the top at the window
-        box('tray.' + i, 'brass', cx - 0.15, cx + 0.15, yf + 0.13, yf + 0.27, zt, zt + 0.008, N(0.002, 0), lin(0xc9a14a));
+        box('tray.' + i, 'brass', cx - 0.15, cx + 0.15, yf + 0.13, yf + 0.27, zs, zs + 0.008, N(0.002, 0), lin(0xc9a14a));
+        // each station's own few things (its teller's: colors.stock, else the line's seed): a
+        // receipt printer, a nameplate at the window, a pen cup, now and then a "next window" tent
+        if (hi) {
+          const rr = F.rng((((s.colors.stock ?? s.colors.seed) | 0) + i * 7919) >>> 0);
+          box('item.' + i + '.printer', 'plastic', cx + 0.3, cx + 0.46, yDesk + 0.1, yDesk + 0.3, zd, zd + 0.12, 0.004, lin(pick([0x2a2a2c, 0xd8d8d4], rr)));
+          if (rr() < 0.7) box('item.' + i + '.name', 'brass', cx - 0.4, cx - 0.22, yf + 0.04, yf + 0.06, zs, zs + 0.05, 0.002, lin(pick([0xc9a14a, 0x2a2420, 0xd8d8d4], rr)));
+          if (rr() < 0.5) lathe('item.' + i + '.cup', 'plastic', [cx - 0.35, yDesk + 0.25, zd], [0, 0, 1], [[0, 0.035], [0.1, 0.035]], N(8, 6), lin(pick([0x2a2a2c, 0x2a4a8a, 0xc83a32], rr)));
+          if (rr() < 0.2) { box('item.' + i + '.tent', 'paper', cx + 0.17, cx + 0.37, yf + 0.06, yf + 0.1, zs, zs + 0.11, 0, lin(0xf2f0ea), SHARP); box('item.' + i + '.tent.band', 'paper', cx + 0.17, cx + 0.37, yf + 0.057, yf + 0.06, zs + 0.06, zs + 0.09, 0, lin(0xc83a32), SHARP); }
+        }
       }
       if (s.screen !== 'none') {
         // posts at each station's ends from the top up, a rail over them; glass panes between (a
@@ -730,12 +748,12 @@
         const ys = yf + 0.2, zr = H - 0.03;
         for (let i = 0; i <= n; i++) {
           const x = Math.min(x1 - 0.025, Math.max(x0 + 0.025, x0 + i * sw));
-          rod('screen.post.' + i, mMat, [x, ys, zt], [x, ys, zr], 0.02, kM, { n: N(12, 6) });
+          rod('screen.post.' + i, mMat, [x, ys, zAt(x - 0.002)], [x, ys, zr], 0.02, kM, { n: N(12, 6) });
         }
         box('screen.rail', mMat, x0, x1, ys - 0.03, ys + 0.03, zr, H, N(0.008, 0), kM);
         for (let i = 0; i < n; i++) {
           // (each pane or grille between its posts' middles, into them)
-          const a = Math.max(x0 + 0.025, x0 + i * sw) + 0.01, b = Math.min(x1 - 0.025, x0 + (i + 1) * sw) - 0.01, cx = (a + b) / 2;
+          const a = Math.max(x0 + 0.025, x0 + i * sw) + 0.01, b = Math.min(x1 - 0.025, x0 + (i + 1) * sw) - 0.01, cx = (a + b) / 2, zt = zAt(cx);
           if (s.screen === 'glass') box('screen.pane.' + i, 'glass', a, b, ys - 0.004, ys + 0.004, zt + 0.1, zr - 0.02, 0, lin(0xd8e8e8), { as: { sharp: true, solid: false } });
           else {
             // the station's window: a frame round a clear opening 0.5 wide, bars either side and over it
@@ -748,7 +766,7 @@
           }
         }
       }
-      return { mount: 'floor', clearance: { front: 1.2, back: 0.9, side: 0 }, probes: [{ name: 'top', size: 'h', value: zt, range: [1.0, 1.1] }], surfaces: [{ rect: [x0 + 0.05, yf + 0.03, x1 - 0.05, yf + 0.12], z: zt }] };
+      return { mount: 'floor', clearance: { front: 1.2, back: 0.9, side: 0 }, probes: [{ name: 'top', size: 'h', value: zt, range: [1.0, 1.1] }, ...(n >= 2 ? [{ name: 'low window', x: (xL + x1) / 2, y: yf + 0.08, range: [0.8, 0.91] }] : [])], surfaces: [{ rect: [x0 + 0.05, yf + 0.03, xL - 0.05, yf + 0.12], z: zt }, ...(n >= 2 ? [{ rect: [xL + 0.05, yf + 0.03, x1 - 0.05, yf + 0.12], z: zl }] : [])] };
     }
     if (s.kind === 'checkdesk') {
       // the check-writing stand: a stone top on a panelled column over a plinth, a slip rack down its
@@ -825,7 +843,12 @@
     // the banker's cupboard under the high top, two doors with pulls
     if (hi) {
       const xm = (x0 + 0.06 + xL - 0.04) / 2;
-      for (const [a, b, j] of [[x0 + 0.06, xm - 0.003, 0], [xm + 0.003, xL - 0.04, 1]]) {
+      // (the right half the banker's cash recycler: a steel safe front, its screen and note slot;
+      // the pod hands out cash, so a branch of pods needs no teller line)
+      box('recycler', 'stainless', xm + 0.003, xL - 0.04, yb - 0.03, yb - 0.01, 0.14, TOP - 0.1, 0.003, lin(0x8a8e92));
+      box('recycler.screen', 'screen', xm + 0.05, xm + 0.2, yb - 0.01, yb - 0.006, TOP - 0.3, TOP - 0.18, 0, lin(0x2a4a6a), SHARP);
+      box('recycler.slot', 'plastic', xm + 0.05, xL - 0.09, yb - 0.01, yb - 0.004, TOP - 0.42, TOP - 0.38, 0, kDark, SHARP);
+      for (const [a, b, j] of [[x0 + 0.06, xm - 0.003, 0]]) {
         box('body.door.' + j, 'walnut', a, b, yb - 0.03, yb - 0.014, 0.16, TOP - 0.12, 0.003, kW);
         box('body.door.' + j + '.pull', mMat, j ? a + 0.03 : b - 0.042, j ? a + 0.042 : b - 0.03, yb - 0.014, yb - 0.004, TOP - 0.34, TOP - 0.2, 0.002, kM);
       }

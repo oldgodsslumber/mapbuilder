@@ -158,6 +158,22 @@
           }
           box('papers.binder', 'plastic', x1 - 0.35, x1 - 0.05, yb - 0.3, yb - 0.04, H, H + 0.05, N(0.004, 0), lin(pick([0x2a3a6a, 0x8a2a2a, 0x1e1e20], R)));
         }
+        // (a desk of its own, colors.stock: its user's things at the left end, a photo, a nameplate, a
+        // mug, a stack of files, a plant: each desk its own few, the desk itself the room's one model)
+        if (hi && s.colors.stock != null && W >= 1.1) {
+          const RS = F.rng(s.colors.stock | 0), xa = x0 + 0.08;
+          const things = ['photo', 'nameplate', 'mug', 'files', 'plant', 'tray'].filter(() => RS() < 0.55);
+          let y = yb - 0.1;
+          for (const t of things.slice(0, 3)) {
+            if (t === 'photo') { box('own.photo', 'walnut', xa, xa + 0.13, y - 0.03, y - 0.015, H, H + 0.18, 0.002, lin(pick([0x2a2420, 0xc8b8a0, 0x8a6a4a, 0x1e1e20], RS))); box('own.photo.pic', 'paper', xa + 0.015, xa + 0.115, y - 0.032, y - 0.03, H + 0.02, H + 0.16, 0, lin(pick([0x8aa0b8, 0xb8a080, 0x7a9a6a], RS)), SHARP); y -= 0.1; }
+            else if (t === 'nameplate') { box('own.nameplate', 'walnut', xa, xa + 0.24, yf + 0.06, yf + 0.11, H, H + 0.05, 0.002, lin(pick([0x2a2420, 0x4a3426], RS))); box('own.nameplate.plate', 'brass', xa + 0.02, xa + 0.22, yf + 0.058, yf + 0.06, H + 0.012, H + 0.04, 0, lin(0xc9a14a), SHARP); }
+            else if (t === 'mug') { lathe('own.mug', 'china', [xa + 0.3, yf + 0.2, H], [0, 0, 1], [[0, 0.04], [0.1, 0.04]], N(10, 6), lin(pick([0xf2f0ea, 0x2a4a8a, 0xc83a32, 0x3a3a3c], RS))); }
+            else if (t === 'files') { const n = 1 + Math.floor(RS() * 3); for (let i = 0; i < n; i++) box('own.files.' + i, 'paper', xa, xa + 0.24, y - 0.32, y, H + i * 0.02, H + (i + 1) * 0.02 - 0.002, 0, lin(pick([0xe8c040, 0xf2f0ea, 0x8ab0d8, 0xe8a0a0], RS)), SHARP); y -= 0.34; }
+            else if (t === 'plant') { lathe('own.pot', 'china', [xa + 0.07, y - 0.07, H], [0, 0, 1], [[0, 0.05], [0.1, 0.06]], N(10, 6), lin(pick([0xf2f0ea, 0xa85a3a, 0x3a3a3c], RS))); lathe('own.plant', 'fabric', [xa + 0.07, y - 0.07, H + 0.09], [0, 0, 1], [[0, 0.03], [0.05, 0.07], [0.12, 0.04], [0.14, 0]], N(10, 6), lin(0x4a7a3a)); y -= 0.16; }
+            else { box('own.tray', 'plastic', xa, xa + 0.26, y - 0.34, y, H, H + 0.06, 0.003, lin(0x2a2a2c)); y -= 0.36; }
+            if (y < yf + 0.3) break;
+          }
+        }
         probes.push({ name: 'top height', x: (ka + kb) / 2, y: yf + 0.08, range: [0.72, 0.77] });
         meta = { mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 }, surfaces: [{ rect: [x0 + 0.05, yf + 0.05, x0 + 0.4, yb - 0.3], z: H }] };
         break;
