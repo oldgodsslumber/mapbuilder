@@ -31,6 +31,7 @@ const VENUES = {
   'bar:taproom': { sizes: [[9, 14, 2], [12, 16, 3]], looks: ['suburban', 'urban'], room: () => ({ recipe: 'bar', venue: 'taproom', H: 3.4, door: { x: 2, w: 1.0 } }) },
   'bar:sports': { sizes: [[10, 14, 2], [12, 16, 3]], looks: ['suburban', 'urban'], room: () => ({ recipe: 'bar', venue: 'sports', H: 3.2, door: { x: 2, w: 1.0 } }) },
   'shop:antiques': { sizes: [[6, 10, 2], [8, 12, 2], [10, 14, 3]], looks: ['colonial', 'vintage', 'farm'], room: () => ({ recipe: 'shop', venue: 'antiques', H: 3.3, door: { x: 2, w: 0.95 } }) },
+  'shop:books': { sizes: [[6, 10, 2], [8, 12, 2], [10, 14, 3]], looks: ['colonial', 'vintage', 'urban'], room: () => ({ recipe: 'shop', venue: 'books', H: 3.3, door: { x: 2, w: 0.95 } }) },
 };
 // limits for venues already fixed (VENUE_FIXTURES_PLAN.md build order)
 const GATED = {
@@ -47,7 +48,20 @@ const GATED = {
 };
 
 const N = +(process.env.N || 8);
-const argv = process.argv.slice(2), all = argv.includes('--all'), want = argv.filter((a) => !a.startsWith('--'));
+const argv = process.argv.slice(2), all = argv.includes('--all') || argv.includes('--every'), want = argv.filter((a) => !a.startsWith('--'));
+// --every: every recipe and every venue kind it rolls (I.VENUES), at a small and a big size, so a
+// venue that lays every copy out the same way shows up (VENUE_FIXTURES_PLAN.md §6)
+if (argv.includes('--every')) {
+  const BIG = { bigbox: [[40, 50, 8], [60, 70, 12]], hall: [[12, 16, 3], [18, 22, 4]], gaming: [[12, 16, 3], [18, 22, 4]], home: [[8, 10, 2], [11, 13, 3]] };
+  for (const recipe of Object.keys(I.RECIPES)) {
+    const kinds = I.VENUES && I.VENUES[recipe] ? Object.keys(I.VENUES[recipe]) : [null];
+    for (const v of kinds) {
+      const key = v ? recipe + ':' + v : recipe;
+      if (VENUES[key]) continue;
+      VENUES[key] = { sizes: BIG[recipe] || [[7, 11, 2], [10, 14, 3]], looks: ['suburban', 'urban'], room: (W, D, dx) => Object.assign({ recipe, H: 3.3, door: { x: dx, w: 1.0 } }, v ? { venue: v } : {}, recipe === 'bank' ? { hasBack: true, backD: 5 } : {}) };
+    }
+  }
+}
 let failed = 0;
 // (a run's length is not its model: a rail, a counter, a shelf run cut to its wall)
 const model = (s) => JSON.stringify(s, (k, v) => (k === 'seed' || k === 'stock' || k === 'handles' || k === 'w' || k === 'length' || k === 'bays' ? undefined : typeof v === 'number' ? +v.toFixed(2) : v));

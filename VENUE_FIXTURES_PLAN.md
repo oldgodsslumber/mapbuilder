@@ -260,6 +260,22 @@ Also shared:
 - The back room is stocked like a drugstore: sundries and bottles on wire racks, not boxes of books.
 - Positive: the 1.0 m aisles, the 0.4 m deep shelving and the bookcase role are all right, and the books goods on the shelves look good.
 
+**Layouts (each shop rolls one, once):**
+- **Aisles:** wood gondolas down the depth, tables at the front (today's grid, fixed up).
+- **Alcoves:** tall bookcases out from the side walls every 2–2.5 m, making bays, with a table or chair in each bay and an open middle. This is the classic used bookshop.
+- **Open floor:** full walls of books around the room, the middle all tables, low cases and stands. This is a new-books shop.
+- **Warren** (used only): runs of different lengths at odd breaks, dead ends, piles at the ends.
+- **Front and back:** tables and stands in the front half, a block of stacks in the back half.
+
+Baseline in venue-variety (`shop:books`): multi-model 1, layouts 0.17–0.22, cover 0.19. Target: models 0, layouts ≥ 0.5, cover ≥ 0.25.
+
+**Optional pieces (a few a shop, rolled from this list, not all of them):**
+- a display stand: a pyramid table, a spinner or an easel of face-outs;
+- a sale rack or bargain cart (inside by the door, or outside if the frontage allows);
+- a plush chair or two in some layouts (in a bay, by a window, or as the reading nook);
+- a **board-game and TTRPG section** in some shops: game shelving of boxes (square boxes on edge and stacked) and rulebooks face-out, sometimes a demo table with two chairs;
+- a kids' corner, a rolling ladder, a rare-book case by the counter.
+
 **Recipe changes:**
 1. **Two sub-kinds, rolled once a shop** (per the venue-kinds rule):
    - **New books:** low wood tables of new releases at the front, face-out bays, wood gondolas without plastic headers, section signs.
@@ -284,6 +300,8 @@ Also shared:
 - `floor piles`: stacks of 6–15 books, as L0-only stock near run ends (used shops only).
 - `section sign`: a small hanging or shelf-top board with a title band (no text; colored band).
 - `shipping cartons` goods for steel shelving (`goods: ['cartons']`), if the existing `packaged` goods can't be steered to plain brown boxes.
+- `shelving` goods `games`: board-game boxes (square, on edge and stacked flat), TTRPG rulebooks face-out, dice tins. Used for the games section.
+- A display stand: `display` kind `bookstand` (pyramid of face-up books or a spinner).
 - Reused, no new model: `lounge` club, a homegoods rug, end table and floor lamp, `display` jewelry case for rare books.
 
 **Measure:** venue-variety gates `shop:books` after the build: models 0 (one shelving and one table model), same-contents ≤ 0.1, layouts ≥ 0.3, cover ≥ 0.25.
@@ -392,3 +410,27 @@ Every step includes:
 - **Antique mall: wait.** Build single-dealer shops only.
 - **Tavern (my call): keep it as a separate kind.** It gets the hearth, beams, darker wood and plank floor. Pub gets the tin ceiling, the gantry and the snug. They stop sharing a seed stream.
 - **Antique stock: go wide and weird.** Paintings, anchors, carved ships, figureheads, taxidermy, signs and old tools. Add these to the case-goods and wall-kit lists.
+
+## 6. Every venue: layouts and unique pieces (2026-12-22)
+
+**The rule (user, 2026-12-22):** nearly every venue lays itself out its own way: shops, homes, karaoke, salons, realtors, everything, with rare exceptions (restrooms, code-driven rooms). Each venue also gets a few unique pieces from a short list, rolled per place; a few, not endless. The bookshop list in §3b is the model: a display stand, a sale rack, a plush chair or two in some layouts, a special section (board games and TTRPGs).
+
+**Baseline:** `node tests/venue-variety.mjs --every` (N=6; layouts 0.17 = all six seeds laid out the same).
+
+| Layouts | Venues |
+|---|---|
+| **0.17, every copy the same** | diner; restaurant: family, steakhouse, bistro, shokudo, sushi, italian, buffet, plate-lunch, soba, yakiniku, ramen, gyudon, kaiten; bigbox electronics; civic chapel, classroom; theatre lobby; pachinko; office open, realtor, tax; shop liquor, sakaya, fishmonger, gallery |
+| **0.2–0.33, a couple of variants** | books (0.22); seafood; boutique, outfitter; supermarket, home center; beer hall, counter bar, tavern, dive; bbq, mexican, pizzeria, fast food; coffee, kissaten; cards, marine, mattress, grocer; konbini, cleaners, laundromat; **home**; hotel lobby, banquet, casino; barber; office jp |
+| **≥ 0.4, varied** | bank, pub, lounge, taproom, sports, snack bar; antiques; espresso, bakery, chain, tearoom, donuts, icecream; izakaya; discount, club; warehouse; hair, nails; countershop; variety, general, pharmacy, gifts, phones, grocery; takeout |
+
+**The other numbers:** mixed models (two fixture models for one role in a room) in almost every venue not yet fixed: filler shelves, gondolas, produce stands, tables, chairs. Same contents (every copy stocked alike) is 1 in konbini, cleaners, every office, boutique, outfitter, liquor, sakaya, discount and warehouse club.
+
+**Karaoke** isn't a venue yet (the nearest is the snack bar). It should become one: private rooms off a corridor, or an open stage room.
+
+**How:**
+1. **One layout roll per recipe, shared by its venue kinds**, like the bar's `schemes`: 3–5 named arrangements per recipe, each venue kind weighting them. A recipe fix lifts all its kinds at once. The restaurant recipe alone covers 13 of the all-identical venues.
+2. **Unique pieces per venue:** a short `extras` list on each `I.VENUES` entry (2–6 items, each with odds), rolled once a place.
+3. **G2/G3 everywhere:** one model per role, contents stocked per copy.
+4. **Gate each venue in venue-variety as it's fixed:** models 0, contents ≤ 0.1, layouts ≥ 0.4.
+
+**Order:** bookshop (§3b) first, then the all-identical row by recipe: restaurant, office (realtor, tax, open), shop (liquor/sakaya, fishmonger, gallery), diner, civic, hall, gaming. Then the 0.2–0.33 row, with homes and karaoke early in it.
