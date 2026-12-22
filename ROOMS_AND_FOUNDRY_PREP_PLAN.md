@@ -7,7 +7,65 @@ played in Foundry VTT (Outgunned). The Foundry side itself is described in the u
 **Status (2026-12-22): recorded, not started.** The venue priority batch (INTERIORS_GUIDE.md 1.7i)
 is finished first. Then step 1. The steps after it wait for the user's go-ahead.
 
+## Decided by the user (2026-12-22): these win over anything below that differs
+
+1. **Baked when placed.** What a place holds is finished and saved the moment it is placed, and stays
+   exactly so until it is bulldozed, rezoned or rerolled. A code change never alters it. **Not so
+   today:** the map saves the building's seed, trade and kind (`b.interior`), and js/interiors.js works
+   the furniture out again on every visit with whatever the code is then (js/buildings.js, the note over
+   `B.rollInterior`: "the furniture's layout still follows the code"). This is now step 0.
+2. **Players never see through walls.** Not by orbiting, zooming, or the camera passing into a wall, a
+   floor or a roof; nor people behind them. What a player sees is what their character could see: open
+   doors and windows count. Rooms and people they can't see aren't drawn, and aren't sent.
+3. **The GM sees everything, and from overhead.** Hiding roofs and upper floors is the GM's only.
+4. **A Beat saves only what the GM picks for it.** Ninjas come in through a window: the Beat holds the
+   ninjas, nothing else. Loading it changes only what it holds; everything else stays as it is at that
+   moment (furniture, people, doors, the boundary). Furniture is in a Beat only when the GM picks
+   it, whole room or single pieces, and then loading recreates picked pieces moved or gone since.
+   Things to pick from: people (new ones coming in, or ones already there), furniture, doors, seats,
+   the boundary. This replaces the Foundry plan's fixed list of what a Beat captures.
+5. **The graphics card does the work** wherever it can; the processor only where it can't.
+
+6. **Foundry's pause works in the 3D view.** Space, the GM's pause, pauses the 3D map as well, by Foundry's
+   own pause state (check in 14.364: `game.paused`, the `pauseGame` hook, the core Pause keybinding);
+   no second pause of ours.
+   - Paused: players' characters stop where they are, routes and door swings hold, seat claims keep
+     their time, and new moves, seats and poses from players are refused by the GM's client too.
+     Unpaused: routes go on.
+   - Still working: each player's camera, sheets, chat and rolls. The GM can still move people, open
+     doors and load Beats, to set things up.
+   - Space by who you are: the GM's is Foundry's pause (it must reach Foundry while the 3D view has the
+     keyboard); a player's is jump, as in Walk Around (js/walk.js). Players can't pause. No jumping
+     while paused.
+   - Someone joining during a pause comes in paused.
+
+### Step 0. Bake when placed
+
+- Saved in the map: the finished layout (each piece with a fixed id, its spec, place and turn; rooms,
+  walls, doors, stairs, seats, lamps). Measured over 154 rooms, 8 x 12 m: 18.1 KB a room, 4.8 KB
+  zipped.
+- The built shapes are saved too, one copy of each however many rooms use it, or a change to the chair
+  code would still change a placed chair. Ready to hand to the graphics card, both detail levels.
+- Built in the background when a place is zoned, not when someone walks up.
+- Maps made before this: frozen as they are the first time they open.
+- The interior designer edits the baked room. Reroll is the only way to get the newer code's layout.
+- Why it also helps the pop-in: today each visit costs the processor about 270 ms to work out the
+  layout and 570 ms to build the shapes (same 154 rooms, with the full suite running alongside, so
+  slower than usual). Baked, both are gone.
+- The same check for everything else placed (building outsides, yards, props): list what is still
+  worked out from code at load, and bake it.
+
+### The graphics card
+
+- Today it draws everything (WebGL, high-performance adapter asked for), lamps included. The processor
+  still builds every shape and paints the catalog's materials, in js/furnish-worker.js and on the page.
+- Move to the card: which rooms and pieces are in view, detail switching and fades, painting materials,
+  posing people. Look at WebGPU, with WebGL as the fallback.
+- Show which graphics card is in use, and warn when the browser has fallen back to software.
+
 ## Order
+
+0. Bake when placed (above)
 
 1. Several rooms at once (fixes the pop-in; Foundry needs it too)
 2. The baked format, with permanent ids, seats, doors and floors
@@ -70,6 +128,25 @@ in the city (a stall of ten seconds and more, js/interiors-live.js `lightRoom`).
   in the reverse order.
 - js/walk.js holds the user's uncommitted changes: commit only the lines this work touches.
 
+### Detail by distance (the user, 2026-12-22: far rooms don't need the lamps and the full detail)
+
+Every catalog piece already builds at lod 1 (`F.build(spec, 1)`), and `I.threeSteps` and the worker
+take a lod; the live rooms always ask for 0. Measured, 8 x 12 m rooms, seed 5, triangles at lod 0 and 1:
+coffee shop 130,548 / 15,640; bookstore 154,392 / 12,456; pub 131,744 / 13,940; realtor 89,730 /
+9,635. Lamps: 15 to 25 a room.
+
+| Distance (to be tuned by measuring) | Room |
+|---|---|
+| beyond about 40 m | the painted window |
+| about 12-40 m | lod 1, one simple overall light, no back rooms |
+| under about 12 m, or inside | lod 0, every lamp |
+
+- lod 0 is loaded a little ahead and faded in; different distances up and down, so it doesn't flicker
+  at the edge.
+- The simple light's brightness and color come from the room's own lamps, so the change isn't seen.
+- In Foundry each player's own viewer picks the level from their own camera, with a quality setting.
+  Nothing of it is synced: movement, doors and seats use the shared walkable map.
+
 First measure: distance to the door when a room appears, build time, and frame time and graphics
 memory with several rooms standing. Set the limit on rooms from that. Reproduce in headed Chrome
 (`MB_HEADED=1`) on the user's own map.
@@ -88,6 +165,7 @@ close up, and none turns back to painted while still near.
 - Seats: position, facing and height are already worked out (`p.seats`).
 - Doors: open, closed or locked as shared state. Today it is in the live room only.
 - Several floors allowed for from the first version, though the second floor is step 5.
+- Both detail levels of every piece; the light one loads first.
 - Versioned: a reader refuses a version it does not know.
 - **Open, for the user:** is the baked copy saved inside the `.mappy`? Recommended: yes. The GM
   opens one file and the map can't change under a saved Beat; the file is bigger and is exported
@@ -109,8 +187,8 @@ tied to the editor). Smallest proof: one furnished one-story cafe on its street.
 
 The largest job, and the first Foundry milestone (a two-story cafe) needs it. Upstairs is painted on
 the windows today; the only stairs go down to cellars. Needs: layouts for upper floors, stairs up,
-the hole in the floor above, walking between them, and hiding the roof and upper floors for an
-orbiting camera.
+the hole in the floor above, walking between them, and hiding the roof and upper floors for the
+GM's overhead camera only.
 
 ## 6. People
 
@@ -122,3 +200,36 @@ export only the pieces in use.
 
 The 31 sample rooms are 25.7 MB packed, 434 MB unpacked, about 3 million triangles. A cafe should be
 fine; a whole town needs loading by area.
+
+## Found on a second look (2026-12-22)
+
+### Bug, fix first: the walker is wider than the rooms are checked for
+
+`I.grid` checks rooms for a walker of 0.25 m radius; js/walk.js `RADIUS` is 0.3. At 0.3, 96 of 462
+rooms (every recipe but homes and big boxes, 7 x 11 and 10 x 14 m, 3 seeds a kind) had a target out of
+reach: 811 of 11,202 targets, none at 0.25. Worst: restaurants (623), cleaners (58), diners (36). The
+grid takes pieces as boxes, so the real number may be lower. Likely fix: 0.25 m indoors, and one
+shared number for the walker, the room checks and the Foundry walkable map.
+
+### Step 1 also needs
+
+- The painted window shows the kind of room, not its actual furniture: match colors, brightness and
+  the big shapes, or a fade still swaps one room for another.
+- Loading ahead by speed: a scooter covers 40 m much faster than a walker.
+- Checked at night as well as by day.
+- A cap on graphics memory, and a rule for which room goes first.
+
+### The Foundry steps also need
+
+- **What players can see (decide before the baked format).** Free cameras could look into locked rooms
+  or find hidden NPCs. The GM controls which rooms and NPCs each player gets; anything sent to a
+  player's computer can be found there, so hidden things are not sent. Decided: players never see
+  through walls; the GM sees everything.
+- Outdoors baked and walkable too: streets, sidewalks, steps, trees, parked cars.
+- Beats hold only what the GM picks (decided above): each thing in one is saved by its fixed id.
+- The GM's upload speed: every player downloads from the GM's computer. The active area first.
+- Foundry's own 2D canvas goes on using the graphics card behind the 3D view.
+- Characters: lighter versions far off, and a rule for passing in narrow aisles.
+- Credits and licenses of the assets in use go with the exported map (CREDITS.md).
+- Ids: pieces have a key (`chair#3`), numbered in order, so a layout change shifts them. Fix them at
+  the bake.

@@ -3958,7 +3958,7 @@
       const cv = L.roll('laundry', 'cleaners', { kind: ['conveyor'] }, { w: cvLen }), vf = L.fp(cv);
       const conv = L.put(cv, cvX, D - 0.05 - vf.mx[1], 0, 0, { role: 'conveyor' });
       // (a very shallow shop: no tag station where the conveyor has to stand)
-      const tgP = L.pieces.find((p) => p.role === 'tag station' && p.rect[2] > conv.rect[0] && p.rect[0] < conv.rect[2] && p.rect[3] > conv.rect[1] - 0.6);
+      const tgP = L.pieces.find((p) => p.role === 'tag station' && p.rect[2] > conv.rect[0] && p.rect[0] < conv.rect[2] && p.rect[3] > conv.rect[1] - 0.02);
       if (tgP) { L.pieces.splice(L.pieces.indexOf(tgP), 1); out.targets = out.targets.filter((q) => q.what !== 'the tag station'); }
       out.targets.push({ what: 'the conveyor', p: [cvX, conv.rect[1] - 0.45], r: 0.35 });
       // the folding table between the counter and the conveyor, when there is room for it
