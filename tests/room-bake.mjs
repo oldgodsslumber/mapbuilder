@@ -3,7 +3,12 @@
 // one worked out; the .mappy carries it; and once saved it stays, whatever the layout code becomes,
 // through a reopening, a move, an undo and hand edits, until the building is rerolled. A map saved
 // before this is baked when it is opened. Walk Around stands you in the saved room.
+// Its furniture is its own catalog version's (js/catalogs.js), whatever today's makes.
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { boot } from './harness.mjs';
+import { filesOf } from '../tools/catalog-version.mjs';
 const t = await boot('room-bake');
 const { page, open, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
@@ -110,4 +115,30 @@ const e = await W(async () => {
   return out;
 }).catch((err) => ({ err: err.message }));
 check('Walk Around uses the saved room, nothing laid out again', e.cur && e.same, e);
+
+// 6: the same room as an older catalog version made it (its files kept beside today's: here today's
+// and one more that makes every piece twice as tall)
+const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), KEPT = path.join(APP, 'js/catalog/files');
+const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8'), made = [];
+fs.mkdirSync(KEPT, { recursive: true });
+const keep = (name, src) => { const f = 'testing-' + name + '.0.js'; fs.writeFileSync(path.join(KEPT, f), src); made.push(f); };
+let g;
+try {
+  for (const f of filesOf(read)) keep(path.basename(f, '.js'), read(f));
+  keep('taller', '(function () { const F = window.MB.furnish, real = F.grouped; F.older = true; F.grouped = (...a) => { const g = real(...a); for (let i = 1; i < g.pos.length; i += 3) g.pos[i] *= 2; return g; }; })();'.replace('window.MB', '(typeof window !== "undefined" ? window : self).MB'));
+  g = await W(async (files) => {
+    // (settled: the walker may stand nearer the next shop, whose room then takes over)
+    for (let i = 0, last = null, k = 0; i < 120 && k < 12; i++) { await new Promise((r) => setTimeout(r, 250)); const c = MB.interiorsLive.current(), n = c && c.id + '/' + c.unit; k = n && n === last ? k + 1 : 0; last = n; }
+    const id = MB.interiorsLive.current().id, unit = MB.interiorsLive.current().unit;
+    const tall = () => { let n = 0, sum = 0; const grp = MB.view3d.walkHost().scene.getObjectByName('interior:' + id); if (!grp) return ['no room', id, MB.interiorsLive.current(), MB.view3d.walkHost().scene.children.map((q) => q.name).filter(Boolean)]; grp.traverse((o) => { if (o.isMesh && o.userData.spec) { o.geometry.computeBoundingBox(); sum += o.geometry.boundingBox.max.y; n++; } }); return [n, +sum.toFixed(3)]; };
+    const now = tall(), old0 = MB.interiorsLive.enabled;
+    MB.catalogVersions.old[77] = files;
+    MB.roomBake.entry(MB.doc.get('buildings', id), unit).cv = 77;
+    MB.interiorsLive.enabled = false; await MB.interiorsLive.check(); MB.interiorsLive.enabled = old0;
+    for (let i = 0; i < 120; i++) { await new Promise((r) => setTimeout(r, 250)); if (MB.interiorsLive.current()) break; }
+    const C = await MB.catalogs.get(77);
+    return { same: MB.interiorsLive.current() && MB.interiorsLive.current().id === id, now, then: tall(), older: !!C.F.older, today: !!MB.furnish.older, cv: MB.interiorsLive.plan().cv };
+  }, made).catch((err) => ({ err: err.message }));
+} finally { for (const f of made) fs.unlinkSync(path.join(KEPT, f)); }
+check('a room of an older catalog version is built by that version, today\'s untouched', g.same && g.cv === 77 && g.older && !g.today && g.now[0] > 3 && g.then[0] === g.now[0] && Math.abs(g.then[1] / g.now[1] - 2) < 0.01, g);
 await t.done();

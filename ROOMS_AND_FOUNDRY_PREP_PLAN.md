@@ -41,11 +41,16 @@ is finished first. Then step 1. The steps after it wait for the user's go-ahead.
 
 ### Step 0. Bake when placed
 
+**Built 2026-12-22 for rooms** (js/room-bake.js, js/room-flat.js, js/catalogs.js): layouts, hand edits
+over them, furniture versions. Still to do: the outsides (last point below).
+
 - Saved in the map: the finished layout (each piece with a fixed id, its spec, place and turn; rooms,
   walls, doors, stairs, seats, lamps). Measured over 154 rooms, 8 x 12 m: 18.1 KB a room, 4.8 KB
   zipped.
-- The built shapes are saved too, one copy of each however many rooms use it, or a change to the chair
-  code would still change a placed chair. Ready to hand to the graphics card, both detail levels.
+- The shapes: not saved (31 rooms' came to 434 MB). Each baked room records the furniture catalog's
+  version that made it, and the app keeps every older version's code (js/catalogs.js, js/catalog/), so
+  a change to the chair code leaves a placed chair alone. A test fails when shapes change without a
+  new version: `node tools/catalog-version.mjs --freeze`, before committing the change.
 - Built in the background when a place is zoned, not when someone walks up.
 - Maps made before this: frozen as they are the first time they open.
 - The interior designer edits the baked room. Reroll is the only way to get the newer code's layout.

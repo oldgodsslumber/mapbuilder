@@ -540,7 +540,8 @@ Trees
       try {
         const t = MB.buildings.type(b.buildingType) || {};
         const fh = b.resolved.floorHeight || t.floorHeight || 3.6, at = MB.interiors.fromBuilding(b, wins, fh);
-        const r = at && MB.interiors.record(b, wins, fh, MB.roomBake ? await MB.roomBake.plan(b, null, at) : null);
+        const plan = at && MB.roomBake ? await MB.roomBake.plan(b, null, at) : null, C = plan && (await MB.catalogs.get(plan.cv));
+        const r = at && (C ? C.I : MB.interiors).record(b, wins, fh, plan);
         if (r) out.set(b.id, r);
       } catch (e) { console.warn('interior of', b.id, e); }
     }

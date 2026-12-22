@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=506';
+        s.src = 'js/' + n + '.js?v=507';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -125,43 +125,48 @@
   // (No three.js lights: the six-light pool this replaced was kept in the scene at zero, and adding
   // it with the first room changed the scene's light count, so every material in the city was
   // compiled again: a stall of ten seconds and more the first time you walked near a shop.)
-  function lightRoom(plan, fr, grp) {
+  // (the walker is lit by today's catalog's uniforms, js/walk.js: both, for a room of an older one)
+  const both = (C) => (C.F === MB.furnish ? [C.F] : [C.F, MB.furnish]);
+  function lightRoom(C, grp) {
     const THREE = MB.view3d.walkHost().THREE;
     grp.updateMatrixWorld(true);
-    MB.furnish.setRoomLights(THREE, grp.userData.roomLights || [], grp.matrixWorld, grp.userData.roomLevel);
+    for (const F of both(C)) F.setRoomLights(THREE, grp.userData.roomLights || [], grp.matrixWorld, grp.userData.roomLevel);
   }
 
   // ---- building one ------------------------------------------------------------------------------
   // The pieces built and the materials' maps painted in a worker first (a big shelf takes the main
   // thread 70 ms to build, a big map half a second); without workers (a page opened from a file) the
   // pieces are built here, a frame's share at a time, and the maps painted as they are used.
-  let worker = null, noWorker = false;
-  const waiting = new Map();
-  const startWorker = () => {
-    if (worker || noWorker) return !!worker;
+  // (a worker a catalog version: a room baked by an older one is built by that one's files, js/catalogs.js)
+  const workers = new Map();
+  const startWorker = (C) => {
+    if (workers.has(C.cv)) return workers.get(C.cv);
+    let w = null;
     try {
-      worker = new Worker('js/furnish-worker.js?v=506');
+      const waiting = new Map(), worker = new Worker('js/furnish-worker.js?v=507' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : ''));
+      w = { ask: (key, msg) => new Promise((res) => { waiting.set(key, res); worker.postMessage(msg); }) };
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
-        if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
+        if (d.build == null && !d.error) C.FM.prime(d.id, d);
         const r = waiting.get(key);
         waiting.delete(key);
         if (r) r(d.error ? null : d);
       };
-      worker.onerror = () => { noWorker = true; worker = null; for (const r of waiting.values()) r(null); waiting.clear(); };
-      return true;
-    } catch (e) { noWorker = true; return false; }
+      worker.onerror = () => { workers.set(C.cv, null); for (const r of waiting.values()) r(null); waiting.clear(); };
+    } catch (e) { w = null; }
+    workers.set(C.cv, w);
+    return w;
   };
-  const ask = (key, msg) => new Promise((res) => { waiting.set(key, res); worker.postMessage(msg); });
   // each spec's L0 build, by its JSON (F.grouped's from the worker, else F.build's), for the room's
   // meshes; the materials they use painted
-  async function prepare(plan) {
-    const FM = MB.furnishMaterials, F = MB.furnish, ids = new Set(), built = new Map();
+  async function prepare(plan, C) {
+    const { FM, F } = C, ids = new Set(), built = new Map();
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
     const keys = [...new Set([...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])].map((p) => JSON.stringify(p.spec)))];
-    if (startWorker()) {
-      const got = await Promise.all(keys.map((k) => ask('b:' + k, { build: k, lod: 0 })));
+    const w = startWorker(C);
+    if (w) {
+      const got = await Promise.all(keys.map((k) => w.ask('b:' + k, { build: k, lod: 0 })));
       keys.forEach((k, i) => { if (got[i]) { built.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
     }
     // (what the worker could not build, built here)
@@ -174,7 +179,7 @@
       if (performance.now() - t0 > BUDGET) { await nextFrame(); t0 = performance.now(); }
     }
     const need = [...ids].filter((id) => FM.lib[id] && !FM.has(id));
-    if (need.length && startWorker()) await Promise.all(need.map((id) => ask(id, { id })));
+    if (need.length && startWorker(C)) await Promise.all(need.map((id) => startWorker(C).ask(id, { id })));
     return built;
   }
   // (a frame's share of the building, ms)
@@ -191,6 +196,9 @@
     const T = [performance.now()];
     // (the layout saved when the building was placed, js/room-bake.js)
     const plan = MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
+    // (the furniture catalog that made it: the shapes, the materials, the walls)
+    const C = await MB.catalogs.get(plan.cv);
+    if (!C) return null;
     // a back door to the outside: the building's own (drawn on its back wall, js/yard.js storeDoor; the
     // room's back exit put there, room.backAt, I.fromBuilding), that wall cut and carved at the door
     // (you see out through it, and walk out); any other back door (no door outside there: a row's
@@ -222,12 +230,12 @@
       at.cuts.splice(1, 0, { cx: c[0], cy: c[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 + 0.02, hd: 0.45, z0: fr.z - 0.05, z1: fr.z + top }); // (after the front door's: before the windows, which may run past the shader's 16)
       at.carves.push({ cx: m[0], cy: m[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 - 0.03, hd: (at.backY - plan.room.D) / 2 + 0.6, z0: fr.z - 0.6, z1: fr.z + top });
     }
-    const built = await prepare(plan);
+    const built = await prepare(plan, C);
     // (the pieces' reflections: made once, in a frame of its own)
-    if (!IL.envDone) { MB.furnish.envMap(host.THREE, host.renderer); IL.envDone = true; await nextFrame(); }
+    if (!C.envDone) { C.F.envMap(host.THREE, host.renderer); C.envDone = true; await nextFrame(); }
     if (MB.walk.state !== 'walking') return null;
     T.push(performance.now());
-    const it = I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built });
+    const it = C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built });
     let r, t0 = performance.now(), work = 0, longest = 0;
     const slow = [];
     for (;;) {
@@ -252,7 +260,7 @@
     grp.traverse((o) => { if (o.isMesh) { o.userData.interior = true; o.castShadow = false; } });
     host.scene.add(grp);
     backSteps(plan, at, grp, host.THREE);
-    lightRoom(plan, at.frame, grp);
+    lightRoom(C, grp);
     // (the back rooms' pieces, hidden until a door to them opens, compiled now while you are still
     // out on the street, else the moment a door swings, when they popped in late: shown for the
     // call, which takes only what is visible; the scene's, for its lights and environment)
@@ -263,7 +271,7 @@
       for (const z of zs) z.visible = false;
     }
     T.push(performance.now());
-    const room = { id: b.id, unit, b, ivKey: JSON.stringify(b.interior || null), at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
+    const room = { id: b.id, unit, b, ivKey: JSON.stringify(b.interior || null), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
     V3.setCuts(at.cuts);
     if (V3.setPits) V3.setPits(at.pits);
     V3.hideWins(at.wins);
@@ -310,7 +318,7 @@
   // the walker's collision: the room's own, the city's wall carved at the front door (and a back door
   // to the outside, with its sill and steps)
   function solids(room) {
-    const I = MB.interiors, fr = room.at.frame, t0 = I.solids(room.plan, room.open, { leaves: true });
+    const I = MB.interiors, fr = room.at.frame, t0 = room.C.I.solids(room.plan, room.open, { leaves: true });
     const st = [];
     for (const [x0, y0, x1, y1, z] of room.at.stepTops || []) st.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
     const t = st.length ? [...t0, ...st] : t0, out = new Float32Array(t.length);
@@ -341,9 +349,9 @@
     V3.setCuts([]);
     if (V3.setPits) V3.setPits([]);
     V3.hideWins([]);
-    MB.furnish.setRoomLights(MB.view3d.walkHost().THREE, null);
+    for (const F of both(cur.C)) F.setRoomLights(MB.view3d.walkHost().THREE, null);
     V3.walkHost().setIndoor(0);
-    MB.furnish.envDiffuse.value = 1;
+    for (const F of both(cur.C)) F.envDiffuse.value = 1;
     MB.walk.setRoom(null, []);
     if (V3.setWorldHidden) V3.setWorldHidden(false);
     cur = null;
@@ -397,7 +405,7 @@
     if (DZ.on) designTick();
     const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
     lastT = now;
-    const I = MB.interiors, me = MB.walk.where(), recs = cur.grp.userData.doors;
+    const I = cur.C.I, me = MB.walk.where(), recs = cur.grp.userData.doors;
     if (cur.big) airlock(me);
     let changed = false;
     recs.forEach((rec, i) => {
@@ -431,7 +439,7 @@
       if (cur.indoor > 0.5 && !cur.named) cur.named = performance.now();
       else if (cur.indoor < 0.1 && cur.named && performance.now() - cur.named > 3000) cur.named = 0;
       (cur.host || (cur.host = MB.view3d.walkHost())).setIndoor(cur.indoor);
-      MB.furnish.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
+      for (const F of both(cur.C)) F.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
     }
     raf = requestAnimationFrame(animate);
   }
@@ -468,7 +476,7 @@
   const vol = (p) => (p.rect[2] - p.rect[0]) * (p.rect[3] - p.rect[1]) * (p.z1 - p.z0);
   // the piece the crosshair is on (the nearest; of two at once, the smaller: a glass on the bar)
   function aimed() {
-    const r = viewRay(), I = MB.interiors, zones = cur.grp.userData.zones || {};
+    const r = viewRay(), I = cur.C.I, zones = cur.grp.userData.zones || {};
     let best = null, bt = Infinity;
     for (const p of cur.plan.pieces) {
       if (p.zone && zones[p.zone] && !zones[p.zone].visible) continue;
@@ -542,7 +550,7 @@
   }
   // another look: a new roll of the same family and style, its sizes kept
   function anotherLook(p) {
-    const F = MB.furnish, s = p.spec, def = F.families[s.family];
+    const F = cur.C.F, s = p.spec, def = F.families[s.family];
     for (let k = 1; k < 8; k++) {
       const n = F.roll(s.family, ((s.seed | 0) * 31 + 7919 * k) % 1000000007, s.style || undefined);
       for (const d in def.dims) if (s[d] != null) n[d] = s[d];
@@ -581,7 +589,7 @@
     if (p) return `${label(p)} · Del: remove · [ ]: turn · M: move · C: another look · Esc: options · G: done`;
     return 'Designing: click a piece · Esc: the panel · G: done';
   }
-  const label = (p) => { const def = MB.furnish.families[p.family] || {}; return (p.role && p.role !== 'added' ? p.role : def.name || p.family).replace(/^./, (c) => c.toUpperCase()); };
+  const label = (p) => { const def = cur.C.F.families[p.family] || {}; return (p.role && p.role !== 'added' ? p.role : def.name || p.family).replace(/^./, (c) => c.toUpperCase()); };
   // the panel (shown while designing; used with the mouse freed): the picked piece's options, sizes,
   // Remove, Back to how it was; Add from the catalog
   function panel() {
@@ -592,7 +600,7 @@
       DZ.panel.style.cssText = 'position:fixed;right:12px;top:80px;width:260px;max-height:70vh;overflow:auto;background:rgb(20,22,26);color:#eee;font:12px sans-serif;padding:10px;border-radius:6px;z-index:50';
       document.body.append(DZ.panel);
     }
-    const P = DZ.panel, F = MB.furnish, p = byKey(DZ.sel);
+    const P = DZ.panel, F = cur.C.F, p = byKey(DZ.sel);
     P.style.display = '';
     P.textContent = '';
     const row = (el) => { const d = document.createElement('div'); d.style.margin = '4px 0'; d.append(el); P.append(d); return el; };
