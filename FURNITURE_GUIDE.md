@@ -83,7 +83,8 @@ F.family({
   A family reads the stock seed first and its own seed second: `F.rng((s.colors.stock ?? s.colors.seed) | 0)`,
   so a spec without a stock seed builds as before. Families that do this so far: rack, fixture
   (brochure leaflets, plant leaves), office desk (its user's things: photo, nameplate, mug, files),
-  bank teller line (each station's printer, nameplate, pen cup, "next window" tent).
+  bank teller line (each station's printer, nameplate, pen cup, "next window" tent), display
+  cases, shelving (every `shelfRun` run its own goods), antique case goods (what stands on top).
   In a recipe, `varied(L, family, style, fix, dims)` is the maker for this: one roll, a fresh stock
   seed every call. `stocked(L, spec, i)` (also `I.stocked`) gives one spec a stock seed by hand.
 - **Room palette** (INTERIORS_GUIDE.md 1.7h): a recipe sets `L.paint = { wood, stone, belt, ... }`

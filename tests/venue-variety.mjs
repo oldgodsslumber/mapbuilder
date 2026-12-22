@@ -41,6 +41,9 @@ const GATED = {
   'bar:lounge': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.25, cover: 0.15 },
   'bar:taproom': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.3, cover: 0.15 },
   'bar:sports': { models: 0.1, contents: 0.1, woods: 1, layouts: 0.3, cover: 0.15 },
+  // (an antiques shop's woods mixed by nature, each kind of piece its own: the limit is one wall case
+  // model and per-copy stock, VENUE_FIXTURES_PLAN.md 3)
+  'shop:antiques': { models: 0, contents: 0.1, woods: 5, layouts: 0.3, cover: 0.14 },
 };
 
 const N = +(process.env.N || 8);

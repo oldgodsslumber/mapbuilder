@@ -74,7 +74,7 @@
       back: ['pegboard', 'solid', 'slatwall'],
       module: ['90', '120'],
       strip: ['white', 'yellow', 'none'],
-      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'magazines', 'gifts', 'bread', 'cereal', 'canned', 'pasta', 'baking', 'paper', 'cleaning', 'pet', 'toys', 'housewares', 'linens', 'electronics', 'hardware'],
+      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'curios', 'magazines', 'gifts', 'bread', 'cereal', 'canned', 'pasta', 'baking', 'paper', 'cleaning', 'pet', 'toys', 'housewares', 'linens', 'electronics', 'hardware'],
       topper: ['none', 'header'],
       ends: ['panel', 'open'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],
@@ -106,6 +106,7 @@
       grocery: { kind: ['wall', 'island', 'endcap'], frame: ['gray', 'white'], back: ['solid', 'pegboard'], module: ['120'], strip: ['white'], goods: ['packaged', 'cans', 'snacks', 'drinks'] },
       liquor: { kind: ['wall', 'island'], frame: ['wood', 'black'], back: ['solid', 'slatwall'], goods: ['drinks'], strip: ['none', 'white'], topper: ['none'] },
       bookstore: { kind: ['wall', 'island', 'platform'], frame: ['wood'], back: ['solid'], goods: ['books'], strip: ['none'], topper: ['none', 'header'] },
+      antiques: { kind: ['wall', 'island'], frame: ['wood'], back: ['solid'], goods: ['curios'], strip: ['none'], topper: ['none'] },
       giftshop: { kind: ['stepped', 'platform'], frame: ['wood'], goods: ['gifts', 'packaged'], strip: ['none'] },
     },
     palette(s, r) {
@@ -212,6 +213,42 @@
           // (a second, deeper row behind a small sundry, so the shelf reads full)
           if (goods === 'sundries' && dAv - d > 0.08) { const xx = x; put(xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, k, () => box(name, 'carton', xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, 0, k, { as: { sharp: true } })); }
           x += w + 0.004;
+        } else if (goods === 'curios') {
+          // an antiques shop's shelf (VENUE_FIXTURES_PLAN.md 3): a jug, a box, a plate on edge, a brass
+          // candlestick, an old bottle, a stack of books lying flat; each its own size and color
+          const t = Math.floor(R() * 6), xx = x, S = { as: { sharp: true } };
+          const kc = lin(pick([0xf2f0ea, 0x2a4a8a, 0x6a8a7a, 0xc8b88a, 0x8a3a2a, 0x3a5a3a, 0xe0c8a0], R));
+          if (t === 0) {
+            const r = 0.04 + R() * 0.025, h = Math.min(hMax, 0.12 + R() * 0.1), c = [xx + r, yAt(0.006 + r), z];
+            if (x + 2 * r > gx1 - 0.006 || h < 0.08 || 2 * r > dAv - 0.01) break;
+            put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, kc, () => m.as(name, 'china', () => revolve(m, c, [0, 0, 1], [[0, r * 0.7], [h * 0.45, r], [h * 0.85, r * 0.55], [h, r * 0.65]], 12, kc), { joint: true }));
+            x += 2 * r + 0.012;
+          } else if (t === 1) {
+            const w = 0.1 + R() * 0.12, h = Math.min(hMax, 0.05 + R() * 0.07), d = Math.min(dAv - 0.012, 0.08 + R() * 0.08), kw = lin(pick([0x3a2418, 0x6a4a2e, 0x8a5a32, 0x2a2a2c], R));
+            if (x + w > gx1 - 0.006) break;
+            put(xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, kw, () => box(name, 'walnut', xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, 0.003, kw));
+            x += w + 0.012;
+          } else if (t === 2) {
+            const r = Math.min(hMax / 2 - 0.004, 0.06 + R() * 0.05), yc = yAt(Math.min(dAv - 0.012, 0.04));
+            if (x + 2 * r > gx1 - 0.006 || r < 0.05) break;
+            put(xx, xx + 2 * r, yc - 0.006, yc + 0.006, z, z + 2 * r, kc, () => m.as(name, 'china', () => revolve(m, [xx + r, yc - 0.006, z + r], [0, 1, 0], [[0, r], [0.012, r]], 20, kc), { joint: true }));
+            x += 2 * r + 0.01;
+          } else if (t === 3) {
+            const h = Math.min(hMax, 0.18 + R() * 0.1), c = [xx + 0.035, yAt(0.04), z], kb = lin(0xc9a14a);
+            if (x + 0.07 > gx1 - 0.006 || h < 0.12 || dAv < 0.08) break;
+            put(xx, xx + 0.07, c[1] - 0.035, c[1] + 0.035, z, z + h, kb, () => m.as(name, 'brass', () => revolve(m, c, [0, 0, 1], [[0, 0.035], [0.015, 0.035], [0.025, 0.01], [h - 0.02, 0.01], [h, 0.018]], 10, kb), { joint: true }));
+            x += 0.08;
+          } else if (t === 4) {
+            const r = 0.03 + R() * 0.015, h = Math.min(hMax, 0.2 + R() * 0.1), c = [xx + r, yAt(0.006 + r), z], kg = lin(pick([0x6a8a5a, 0x8aa0a8, 0x5a3a2a, 0x2a4a6a], R));
+            if (x + 2 * r > gx1 - 0.006 || h < 0.14) break;
+            put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, kg, () => m.as(name, 'glass', () => revolve(m, c, [0, 0, 1], [[0, r], [h * 0.6, r], [h * 0.75, r * 0.35], [h, r * 0.3]], 10, kg), { joint: true }));
+            x += 2 * r + 0.01;
+          } else {
+            const w = 0.17 + R() * 0.06, d = Math.min(dAv - 0.012, 0.13 + R() * 0.05), n = Math.max(1, Math.min(4, Math.floor(Math.min(hMax, 0.14) / 0.032)));
+            if (x + w > gx1 - 0.006) break;
+            for (let j = 0; j < n; j++) { const kb = lin(pick(SPINE, R)), a = xx + 0.004 * (j % 2); put(a, a + w - 0.008, ...ys(0.006, 0.006 + d), z + j * 0.032, z + (j + 1) * 0.032, kb, () => box(name, 'paper', a, a + w - 0.008, ...ys(0.006, 0.006 + d), z + j * 0.032, z + (j + 1) * 0.032, 0, kb, S)); }
+            x += w + 0.012;
+          }
         } else if (GROCERY[goods]) {
           // a grocery aisle's goods (BIGBOX_PLAN.md): each facing its front item drawn, the rows
           // behind it one block (the shelf reads full, the triangles stay few)

@@ -297,6 +297,21 @@ Also shared:
   - All bar kinds are gated in venue-variety.
   - Still to do: step (c), the new bar objects.
 
+- **2026-12-21: antique shops, steps (a) and (b).**
+  - New file `js/furnish-antiques.js`:
+    - `casegoods`: dresser with mirror, hutch with plates, washstand with bowl and pitcher, trunk, tall-case clock, wardrobe, rolltop; each top dressed from its own stock seed.
+    - `curio`: anchor, carved ship model, figurehead (wall), suit of armor, carousel horse.
+  - `display` goods `antiques` (china, silver, cut glass, figures, teapots) and `shelving` goods `curios` (jugs, boxes, plates on edge, candlesticks, bottles, books lying flat); display reads `colors.stock`.
+  - `shelfRun` now stocks each run on its own (every shop's wall shelves, not just antiques).
+  - The floor: no grid. Rows of furniture back to back, 0.9 m aisles, a cross aisle in a long row, each kind rolled once a shop (`L.antique`) and stocked per copy; deep pieces (a table, a club chair, a rolltop) across both halves of a row.
+  - One signature piece by the door: a tall clock, a carousel horse, a suit of armor, an anchor or a ship model; sometimes a figurehead on the wall.
+  - Walls: one wall case model, a hutch, a wardrobe, a tall clock, a dresser, curio shelves; decor adds ship's wheels and mounted heads to the frames and clocks.
+  - A 1.5 m wood counter with a stone top; a low jewelry case of small silver in the floor pool.
+  - Walls in the shopfront palette (sage, brick, old gold, cream, slate blue) unless the look sets its own; pendants and an arms chandelier, no troffers.
+  - Back room: a repair bench and pieces waiting their turn, no bottles.
+  - Gated in venue-variety: models 0, same contents 0, woods 3.3 (mixed by nature; limit 5), layouts 0.63.
+  - Still to do: the wall kit (clock and mirror clusters, plate rail, quilt rack), wrapped furniture in the back room, the vignette sets with rugs.
+
 ## 4. Build order
 
 Each step is one commit with narrow tests. One full suite per batch.

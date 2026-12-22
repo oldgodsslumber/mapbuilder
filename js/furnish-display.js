@@ -15,9 +15,9 @@
 
   const KIND = {
     sample: { w: [0.9, 1.8], d: [0.4, 0.6], h: [1.3, 1.5], goods: ['food'] },
-    jewelry: { w: [1.2, 1.8], d: [0.5, 0.56], h: [0.95, 1.05], goods: ['jewelry'] },
-    tower: { w: [0.45, 0.9], d: [0.4, 0.5], h: [1.6, 2.0], goods: ['figurines', 'crafts', 'jewelry', 'games'] },
-    wall: { w: [0.9, 2.0], d: [0.35, 0.5], h: [1.8, 2.1], goods: ['crafts', 'figurines', 'games'] },
+    jewelry: { w: [1.2, 1.8], d: [0.5, 0.56], h: [0.95, 1.05], goods: ['jewelry', 'antiques'] },
+    tower: { w: [0.45, 0.9], d: [0.4, 0.5], h: [1.6, 2.0], goods: ['figurines', 'crafts', 'jewelry', 'games', 'antiques'] },
+    wall: { w: [0.9, 2.0], d: [0.35, 0.5], h: [1.8, 2.1], goods: ['crafts', 'figurines', 'games', 'antiques'] },
     plinth: { w: [0.3, 0.6], d: [0.3, 0.6], h: [0.8, 1.1], goods: ['art', 'crafts'] },
     neta: { w: [1.2, 2.4], d: [0.3, 0.35], h: [0.25, 0.3], goods: ['fish'] },
     meat: { w: [1.2, 2.4], d: [0.8, 0.95], h: [1.2, 1.35], goods: ['meat'] },
@@ -49,7 +49,7 @@
       kind: Object.keys(KIND),
       base: ['wood', 'black', 'white', 'steel', 'stone'],
       front: ['box', 'sloped'],
-      goods: ['food', 'jewelry', 'figurines', 'crafts', 'art', 'fish', 'meat', 'games'],
+      goods: ['food', 'jewelry', 'figurines', 'crafts', 'art', 'fish', 'meat', 'games', 'antiques'],
       vitrine: ['none', 'acrylic'],
       species: ['oak', 'walnut', 'maple', 'cherry'],
     },
@@ -76,7 +76,7 @@
       // (an electronics store's locked cases of video games, BIGBOX_PLAN.md)
       games: { kind: ['wall', 'tower'], base: ['black', 'white'], goods: ['games'] },
       crafts: { kind: ['wall', 'tower', 'plinth'], base: ['wood'], goods: ['crafts'] },
-      antiques: { kind: ['tower', 'wall', 'jewelry'], base: ['wood'] },
+      antiques: { kind: ['tower', 'wall', 'jewelry'], base: ['wood'], goods: ['antiques'] },
       gallery: { kind: ['plinth'], base: ['white'], goods: ['art'] },
       sushi: { kind: ['neta'], base: ['steel', 'wood'], goods: ['fish'], species: ['oak', 'maple'] },
       kaiten: { kind: ['conveyor'], base: ['wood', 'white', 'black'], goods: ['fish'], species: ['oak', 'maple'] },
@@ -92,7 +92,7 @@
 
   function buildCase(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
-    const T = F.kitTools(m, hi), { box, lathe, rod, corners } = T, rnd = F.rng(s.colors.seed | 0);
+    const T = F.kitTools(m, hi), { box, lathe, rod, corners } = T, rnd = F.rng((s.colors.stock ?? s.colors.seed) | 0);
     const W = s.w, D = s.kind === 'plinth' ? s.w : s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const wood = s.base === 'wood', bMat = wood ? s.species : s.base === 'steel' ? 'stainless' : s.base === 'stone' ? 'granite' : 'powder', kB = lin(s.colors.base);
     const kAl = lin(0xc8ccd0), kGlass = lin(0xd8e8e8), kDark = lin(0x1e1e20), kLight = lin(0xf4f8ff), kWhite = lin(0xf2f0ea);
@@ -218,6 +218,23 @@
           const big = rnd() < 0.08 && x + 0.1 <= xb, w = big ? 0.1 : 0.016, h = big ? Math.min(hG, 0.17) : hG * (0.92 + rnd() * 0.08);
           box('goods.' + tag + '.' + i++, 'plastic', x, x + w - 0.002, ya, ya + (big ? Math.min(dG, 0.12) : dG), z, z + h, 0, shade(pick(big ? [0xe8e8ec, 0x1e1e22] : GAME)), sharp);
           x += w;
+        }
+        return;
+      }
+      if (goods === 'antiques') {
+        // (an antiques case: china on stands, silver, cut glass, a figure, a teapot; each slot its own)
+        const n = Math.max(1, Math.floor((xb - xa) / 0.15));
+        for (let i = 0; i < n; i++) {
+          const cx = xa + ((xb - xa) * (i + 0.5)) / n, wide = Math.min((xb - xa) / n - 0.03, deep - 0.03, 0.18), hgt = Math.min(room - 0.02, 0.3), nm = 'goods.' + tag + '.' + i, what = Math.floor(rnd() * 5);
+          if (what === 0) plateOnStand(nm, cx, cy, z, hgt, wide, shade(pick(GLAZE)));
+          else if (what === 1) vase(nm, cx, cy, z, hgt * (0.6 + rnd() * 0.4), wide * 0.8, lin(0xd0d4d8), 'chrome');
+          else if (what === 2) lathe(nm, 'glass', [cx, cy, z], [0, 0, 1], [[0, wide * 0.3], [hgt * 0.08, wide * 0.42], [hgt * 0.45, wide * 0.4], [hgt * 0.62, wide * 0.12], [hgt * 0.85, wide * 0.1], [hgt, wide * 0.16]], N(16, 6), lin(0xc8dcd8));
+          else if (what === 3) figurine(nm, cx, cy, z, hgt * (0.6 + rnd() * 0.3), wide, shade(pick(GLAZE)));
+          else {
+            const r = wide * 0.42, h = Math.min(hgt, r * 2.2);
+            lathe(nm, 'chrome', [cx, cy, z], [0, 0, 1], [[0, r * 0.6], [h * 0.1, r * 0.75], [h * 0.45, r], [h * 0.8, r * 0.7], [h * 0.86, r * 0.3], [h, r * 0.2]], N(16, 6), lin(0xd0d4d8));
+            if (hi) rod(nm + '.spout', 'chrome', [cx + r * 0.7, cy, z + h * 0.3], [cx + r * 1.15, cy, z + h * 0.7], 0.005, lin(0xd0d4d8), { n: 6 });
+          }
         }
         return;
       }

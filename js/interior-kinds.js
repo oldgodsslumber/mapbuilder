@@ -519,6 +519,9 @@
     // door's side), the other way when the building's back door is near that end (the hall's leg moved
     // to it)
     let right = doorX < W / 2;
+    // (a bar with its door near the middle: its side rolled as js/interiors.js RECIPES.bar rolls it, the
+    // hall and the kitchen across from the bar)
+    if (r.recipe === 'bar' && Math.abs(doorX - W / 2) < 0.15 * W) right = F.rng(((r.seed | 0) + 47) >>> 0)() < 0.5;
     const kitchenBack = !!bz && (r.recipe === 'diner' || r.recipe === 'restaurant' || (r.recipe === 'bar' && food));
     if (kitchenBack && r.backAt != null) { const s = right ? W - r.backAt : r.backAt; if (s >= 0.5 && s <= 2.1) right = !right; }
     // the hoods: the kitchen's on its back wall, a counter-service line's against the partition (or the
