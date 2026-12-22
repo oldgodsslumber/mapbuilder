@@ -13,6 +13,7 @@ const W = (fn, arg) => page.evaluate(fn, arg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const settle = async () => { for (let i = 0; i < 80; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; } await sleep(700); };
 await open();
+await W(() => { MB.roomBake.enabled = false; }); // (baking loads the interiors: here the name must come without them)
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 await W(() => {
   const w = MB.doc.newWorld('interior roll'); w.meta.baseBiome = 'northeast-colonial'; MB.doc.load(w);

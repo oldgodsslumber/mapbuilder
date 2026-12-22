@@ -539,7 +539,8 @@ Trees
     for (const [b, wins] of want) {
       try {
         const t = MB.buildings.type(b.buildingType) || {};
-        const r = MB.interiors.record(b, wins, b.resolved.floorHeight || t.floorHeight || 3.6);
+        const fh = b.resolved.floorHeight || t.floorHeight || 3.6, at = MB.interiors.fromBuilding(b, wins, fh);
+        const r = at && MB.interiors.record(b, wins, fh, MB.roomBake ? await MB.roomBake.plan(b, null, at) : null);
         if (r) out.set(b.id, r);
       } catch (e) { console.warn('interior of', b.id, e); }
     }

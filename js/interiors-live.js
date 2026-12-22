@@ -23,7 +23,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=505';
+        s.src = 'js/' + n + '.js?v=506';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -140,7 +140,7 @@
   const startWorker = () => {
     if (worker || noWorker) return !!worker;
     try {
-      worker = new Worker('js/furnish-worker.js?v=505');
+      worker = new Worker('js/furnish-worker.js?v=506');
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
         if (d.build == null && !d.error) MB.furnishMaterials.prime(d.id, d);
@@ -189,7 +189,8 @@
     const at = I.fromBuilding(b, wins, fh, unit);
     if (!at) return null;
     const T = [performance.now()];
-    const plan = I.plan(at.room);
+    // (the layout saved when the building was placed, js/room-bake.js)
+    const plan = MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
     // a back door to the outside: the building's own (drawn on its back wall, js/yard.js storeDoor; the
     // room's back exit put there, room.backAt, I.fromBuilding), that wall cut and carved at the door
     // (you see out through it, and walk out); any other back door (no door outside there: a row's

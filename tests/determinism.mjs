@@ -71,7 +71,7 @@ async function fingerprint() {
     const put = (k, v) => { out[k] = h32(js(v)); };
     for (const z of D.list('zones')) put('zone ' + z.id, z);
     for (const l of D.list('lots')) put('lot ' + l.id, l);
-    for (const b of D.list('buildings')) put('building ' + b.id, b);
+    for (const b of D.list('buildings')) put('building ' + b.id, Object.assign({}, b, { baked: undefined })); // (its rooms saved in the background, sooner or later: compared below as rooms)
     for (const s of D.list('roads.segments')) {
       const tr = (f) => { try { return f(); } catch (e) { return 'ERR ' + e.message; } };
       put('street ' + s.id, [tr(() => F.polesOn(s)), tr(() => F.streetPropsOn(s)), tr(() => F.roadFixturesOn(s)), tr(() => TG.forSeg(s)), tr(() => F.cornerPropsOn(s.id)), tr(() => F.signName(s))]);
@@ -160,6 +160,7 @@ await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 
 await build();
 await start3d();
 const A = await fingerprint();
+await W(() => MB.roomBake.all()); // (every room baked first: js/room-bake.js)
 const saved = await W(() => JSON.stringify(MB.doc.world));
 console.log('first build:', A['#lots'], 'lots,', A['#buildings'], 'buildings,', A['#rooms'], 'rooms,', A['#tris'], 'triangles');
 check('the map builds lots, buildings and rooms', +A['#lots'] > 300 && +A['#buildings'] > 200 && +A['#rooms'] > 0, [A['#lots'], A['#buildings'], A['#rooms']]);

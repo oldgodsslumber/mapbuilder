@@ -8876,6 +8876,12 @@
     for (const p of P) for (const sf of p.surfaces || []) sf.of = p;
   };
 
+  // a finished plan (a baked one, js/room-bake.js) with the hand edits laid over it
+  I.withEdits = (plan, edits) => {
+    if (Array.isArray(edits) && edits.length) { const L = Layout(plan.room); L.pieces = plan.pieces; I.editRoom(L, plan, edits); plan.room.edits = edits; }
+    return plan;
+  };
+
   // ---- the room's lights ---------------------------------------------------------------------------
   // I.planLights(plan): each light fixture's own (family light, meta.lights) and one under each
   // ceiling piece, in three's axes (the room's frame: x, up, -y): {at, warm, color, power, range,
@@ -9639,10 +9645,11 @@
   // inward, the floor's height: map space), its size, doors and windows (in the room's frame: x along
   // the front, y in, z up), and the pieces placed, each piece's catalog spec shared through specs
   // (js/furnish.js F.build(spec) makes it).
-  I.record = (b, wins, fh) => {
+  // (baked: the building's own saved layout, js/room-bake.js, else laid out now)
+  I.record = (b, wins, fh, baked) => {
     const at = I.fromBuilding(b, wins, fh);
     if (!at) return null;
-    const plan = I.plan(at.room), specs = [], seen = new Map(), r4 = (v) => +(+v).toFixed(4);
+    const plan = baked || I.plan(at.room), specs = [], seen = new Map(), r4 = (v) => +(+v).toFixed(4);
     const hex = (c) => (typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c);
     return {
       recipe: at.room.recipe, seed: at.room.seed,
@@ -9682,10 +9689,10 @@
   //    axes: the leaves collide on their own), pieces [{spec (key into specs), x, y, z, a, zone}], specs,
   //    rooms [{kind, rect}], doorZones (each door's back room: an index into rooms, 0 for none),
   //    holes (the floor's: stairs down, an open hatch; [{rect, entry}])}
-  I.engineRoom = (b, wins, fh) => {
+  I.engineRoom = (b, wins, fh, baked) => {
     const at = I.fromBuilding(b, wins, fh);
     if (!at) return null;
-    const plan = I.plan(at.room), specs = {}, keys = new Map();
+    const plan = baked || I.plan(at.room), specs = {}, keys = new Map();
     const pieces = plan.pieces.map((p) => {
       const j = JSON.stringify(p.spec);
       if (!keys.has(j)) { keys.set(j, 's' + keys.size); specs['s' + (keys.size - 1)] = p.spec; }

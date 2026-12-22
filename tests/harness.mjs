@@ -59,7 +59,7 @@ export async function boot(name, { fresh = true } = {}) {
   });
   const errors = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    if (m.type() === 'error') errors.push(m.text() + (/^Failed to load resource/.test(m.text()) && m.location().url ? " " + m.location().url : ""));
   });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + ' @ ' + String(e.stack).split('\n').slice(1, 5).join(' | ')));
   const results = [];

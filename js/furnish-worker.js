@@ -3,16 +3,29 @@
 //   {build, lod}   -> catalog spec `build` (its JSON) built and grouped by material (furnish.js
 //                     F.grouped): {build, pos, nrm, col, uv, groups, meta, tris, mats}, the arrays
 //                     transferred. The whole catalog is loaded the first time one is asked for.
+//   {plan, id}     -> the room `plan` (js/interiors.js I.plan's room) laid out: {id, json}, its layout
+//                     as js/room-bake.js keeps it (Bk.flat's list)
 /* global importScripts */
 // (the floors' materials are defined with the floor family, which needs the catalog's core)
-importScripts('meshkit.js?v=505', 'furnish-materials.js?v=505', 'furnish.js?v=505', 'furnish-floors.js?v=505');
+importScripts('meshkit.js?v=506', 'furnish-materials.js?v=506', 'furnish.js?v=506', 'furnish-floors.js?v=506');
 const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-antiques'];
-let catalog = false;
+let catalog = false, rooms = false;
+const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=506')); catalog = true; } };
 self.onmessage = (e) => {
   const q = e.data;
+  if (q.plan) {
+    try {
+      whole();
+      if (!rooms) { importScripts('interior-kinds.js?v=506', 'interiors.js?v=506', 'room-flat.js?v=506'); rooms = true; }
+      self.postMessage({ id: q.id, json: self.MB.roomFlat.json(self.MB.interiors.plan(q.plan)) });
+    } catch (err) {
+      self.postMessage({ id: q.id, error: String(err) });
+    }
+    return;
+  }
   if (q.build != null) {
     try {
-      if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=505')); catalog = true; }
+      whole();
       const F = self.MB.furnish, G = F.grouped(JSON.parse(q.build), q.lod || 0);
       const mats = G.groups.map((g) => g[2]);
       self.postMessage({ build: q.build, pos: G.pos, nrm: G.nrm, col: G.col, uv: G.uv, groups: G.groups, meta: JSON.parse(JSON.stringify(G.meta)), tris: G.tris, mats }, [G.pos.buffer, G.nrm.buffer, G.col.buffer, G.uv.buffer]);
