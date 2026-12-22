@@ -262,6 +262,54 @@ shelf, often with the water heater.
   rooms to a 3.8 m open square (a building lobby 4.8, a salon's working floor 4.2) and stock rooms
   to 3 m.
 
+### 1.7d Uniform fixtures, varied contents (the user's rule, 2026-12-21)
+
+- **One venue, one model of each fixture.** A store's gondolas, its racks, its checkstands, a
+  bank's teller stations, a bar's stools: each is one rolled model, repeated. A real place buys its
+  fixtures as a set. Two kinds of teller station in one bank reads as a mistake, not variety.
+  Known defect: banks currently mix teller station types (fix pending).
+- **What is on the fixtures varies, every instance.** The same rack holds its goods in a different
+  order bay by bay; the same gondola faces different products aisle by aisle. A family that carries
+  goods takes them from a stock seed separate from the fixture (FURNITURE_GUIDE.md 3, "Stock"); a
+  recipe rolls the fixture once and changes only the stock seed per instance. Identical contents
+  repeated down an aisle look fake.
+- This is the modularity rule: build one good object, reuse it, vary its contents. It also keeps
+  the object budget down.
+
+### 1.7e Same kind, different place (the user's note, 2026-12-21)
+
+- **Two venues of one kind must not look like copies.** Bars and restaurants have drifted into the
+  same layout over and over, with no personality. A shared layout kit (BIGBOX_PLAN.md "Next") makes
+  this worse unless variation is part of the kit.
+- Each venue rolls once, from its seed, the things that give it character: which zone goes on
+  which wall, the department order, the mirror, the fixture style and palette (uniform within the
+  venue, 1.7d), the accent and floor, and one or two signature pieces. Hold every kind to it: lay
+  out several of one kind side by side and check they read as different places.
+
+### 1.7f Measure what was rolled (2026-12-21)
+
+- **Place pieces by their rolled footprint, never by the size asked for.** A roll can come out
+  larger than requested (a cooler run of n units plus its ends; a range clamped to its family's
+  dims). Every run is checked against its slot from `L.fp` of the actual spec, shortened a unit at
+  a time until it fits, or dropped.
+- **Runs stop short of what they must not block:** doors (the back-room double doors, the restrooms'
+  doors), corners where two runs meet, and the aisles that reach them. Two big-box bugs were this:
+  a dairy run overran its slot into the double doors, and lumber racks ran into the corner and
+  shut off the restrooms.
+
+### 1.7g Big rooms: paint and light by scale (2026-12-21)
+
+- In a tall room (a big box, 6-8 m to the deck) the lights hang high and the walls below them get
+  little light. Mid-value colors that work in a shop read nearly black there. Big rooms take lighter
+  wall and accent palettes, light ceilings and decks (a big box's deck is painted white), and
+  cool-white light where the trade uses it (a supermarket). Pick palettes by the room's size.
+
+### 1.7h Furniture groupings are sets (2026-12-21)
+
+- A sofa with its coffee table and lamp, a bed with its nightstands: arranged by hand in a big
+  box's showroom, they are exactly the groupings homes will need. Build them once as reusable sets
+  (js/furnish-sets.js) and use them in both places.
+
 ### 1.8 Building services in the room and outside (researched; js/interiors.js `services`)
 
 **One plan for both sides.** js/interior-kinds.js `K.servicesPlan(room)` decides once, from the room's

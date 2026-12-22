@@ -74,6 +74,13 @@ F.family({
 });
 ```
 
+- **Stock** (INTERIORS_GUIDE.md 1.7d): a family that carries goods (shelving, racks, coolers,
+  display cases) draws them from a stock seed kept apart from the fixture's own choices
+  (`colors.stock` in the rack family). A recipe rolls the fixture once and reuses it, changing only
+  the stock seed per instance: one uniform fixture, different contents every bay. The rack family
+  does this; shelving, coolers and display cases should follow (today some take their goods'
+  order from the spec's seed, so a reused spec repeats its contents exactly).
+
 A **spec** is the plain record of every choice: `{family, style, back, frame, seat, footrest, seatH,
 seatW, colors: {...}, seed}`. The same spec always builds the same mesh, to the vertex. Specs are what
 interiors and maps save.

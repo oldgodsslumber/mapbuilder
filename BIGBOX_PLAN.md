@@ -122,6 +122,26 @@ Target small, DOE's stand-alone retail reference building at 2,319 m2).
 - Scratch check: tests/walk-bigbox.mjs (not committed); interiors-check rolls big boxes at their
   own sizes, 40 rolls.
 
+## Next (agreed 2026-12-21)
+
+0. **Before more kinds (the lessons, INTERIORS_GUIDE.md 1.7d-1.7h):**
+   - **A shared layout kit.** All five kinds are the same zones (the front end, the back
+     partition, two side walls, a department zone on the door's side, rows of runs in the middle,
+     the racetrack round them); the gondola-row loop is copied four times and the rack-row loop
+     twice. Pull those into helpers so a kind is mostly a list of what goes in each zone, with the
+     per-store variation (1.7e: zone order, mirror, department order, fixture style) rolled in the
+     kit, so two stores of one kind never look like copies.
+   - **Stock seeds** for shelving, coolers and display cases (FURNITURE_GUIDE.md 3, "Stock"), so
+     one rolled fixture is reused with different contents per bay.
+   - **A headed performance walk through the biggest home center** (~95 pallet-rack bays): measure
+     before adding content. The supermarket walk only showed the refresh cap.
+1. **The home center's garden center:** a fenced yard outside one end wall with its own checkout
+   (research 4: 15-20% of the footprint), drawn on the lot so inside = outside (its door through
+   the end wall, the fence and canopy in js/view3d.js / the pad).
+2. **Japan's big boxes:** their own kinds (the roadside drug store, the home centre, the roadside
+   supermarket, the bowling and karaoke box), researched first; until then a non-US big box has no
+   room.
+
 ## Open questions for the user
 
 - Approve the four kinds (or fewer: supermarket + discount only first)?
