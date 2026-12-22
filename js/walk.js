@@ -23,7 +23,8 @@
   const set = Object.assign({ view: 'third', sens: 1, invert: false, arm: 4 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(set)); } catch (e) { /* private mode */ } };
 
-  const RADIUS = 0.3; // the walker's body, metres
+  const RADIUS = 0.25; // the walker's body, meters (as the rooms are checked for: js/interiors.js I.grid)
+  W.RADIUS = RADIUS;
   const WALK = 1.45, RUN = 4.2; // wanted ground speeds, m/s (the clip rate bends to fit)
   const STEP = 0.45; // highest step climbed without jumping
   const GRAVITY = 18;

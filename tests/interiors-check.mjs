@@ -58,5 +58,11 @@ for (const recipe of Object.keys(I.RECIPES)) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${recipe.padEnd(10)} ${nR} rooms, ${bad} with problems, ${(pieces / nR).toFixed(1)} pieces a room`);
   for (const [k, v] of seen) console.log(`  x${v.n}  ${verbose ? v.eg + '  ' + JSON.stringify(v.room) : k}`);
 }
+// the walker (js/walk.js) is as wide as the rooms are checked for (I.grid): wider, it can't reach what passed here
+{
+  const at = (file, re) => +(re.exec(fs.readFileSync(path.join(APP, file), 'utf8')) || [])[1];
+  const walker = at('js/walk.js', /const RADIUS = ([0-9.]+)/), grid = at('js/interiors.js', /I\.grid = \(plan, step = [0-9.]+, r = ([0-9.]+)\)/);
+  if (!(walker > 0) || walker !== grid) { failed++; console.log('FAIL  the walker is ' + walker + ' m in radius, the rooms are checked for ' + grid); }
+}
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED');
 process.exitCode = failed ? 1 : 0;
