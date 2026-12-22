@@ -381,6 +381,17 @@ Baseline in venue-variety (`shop:books`): multi-model 1, layouts 0.17–0.22, co
   - venue-variety `shop:antiques`: models 0, same contents 0, woods 3.8, layouts 0.49, cover 0.16.
   - Still to do: (c) the antique mall, on hold.
 
+- **2026-12-22: bookshops, built.**
+  - Each shop rolls new or used (colonial and vintage looks lean used) and one of five layouts: aisles, frontback, alcoves, open, warren.
+  - One shelving model a shop (`shelving` style `bookshop`: wood, no plastic headers), each copy its own stock. Wall cases go to 2.9 m in used shops and alcove shops.
+  - New: `shelving` goods `games` (board-game boxes on edge and stacked, rulebook runs) and `apparel` style `books` (a new-releases table: stacks and face-up copies on stands).
+  - A reading nook in every shop: a club chair, an end table and a floor lamp on a rug, against a side wall.
+  - Optional pieces, rolled per shop: a display stand, a sale rack, one or two plush chairs, and a games section (wall shelves, sometimes a table with two chairs). Out of 120 rooms: stands 69, sale racks 57, games 42, armchairs 24.
+  - Shopfront palette inside (oxblood, bottle green, cream, old gold), pendants and a chandelier, a wood counter, a back room of boxes with no bottles. The filler shelf of candy and sundries is gone.
+  - Wall shelves now retry shorter (`step`), so a staff door at a wall's end no longer leaves the whole wall bare.
+  - venue-variety `shop:books`: models 1 → 0, layouts 0.17 → 0.58, cover 0.16. Gated.
+  - Still to do: the rolling ladder, the bargain cart outside, floor piles, a kids' corner, Japan's bookshops.
+
 ## 4. Build order
 
 Each step is one commit with narrow tests. One full suite per batch.

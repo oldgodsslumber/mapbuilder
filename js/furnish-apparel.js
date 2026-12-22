@@ -38,7 +38,7 @@
       kind: Object.keys(AK),
       finish: ['chrome', 'black', 'brass', 'wood'],
       hang: ['single', 'double'],
-      goods: ['clothes', 'folded', 'gifts'],
+      goods: ['clothes', 'folded', 'gifts', 'books'],
       // (a phone shop's demo table: the handsets on their stands, each on a security cable)
       demo: ['none', 'phones', 'laptops'],
     },
@@ -48,7 +48,7 @@
       const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
       if (def('hang') && s.kind !== 'wall' && s.hang !== 'single') out.push('only a wall bay hangs double (single as a placeholder)');
       if (def('goods')) {
-        const ok = { round: ['clothes'], fourway: ['clothes'], wall: ['clothes', 'folded'], table: ['folded', 'gifts'], fitting: ['clothes'], mirror: ['clothes'] }[s.kind];
+        const ok = { round: ['clothes'], fourway: ['clothes'], wall: ['clothes', 'folded'], table: ['folded', 'gifts', 'books'], fitting: ['clothes'], mirror: ['clothes'] }[s.kind];
         if (!ok.includes(s.goods)) out.push(`a ${s.kind} holds ${ok.join(' or ')}`);
       }
       if (def('finish') && ['round', 'fourway'].includes(s.kind) && s.finish === 'wood') out.push('a clothes rack is metal');
@@ -61,6 +61,8 @@
       boutique: { finish: ['brass', 'black', 'chrome', 'wood'] },
       outfitter: { finish: ['black', 'wood'] },
       gifts: { kind: ['table', 'wall'], goods: ['gifts', 'folded'], finish: ['wood', 'black'] },
+      // (a bookshop's new-releases table: stacks and face-up copies on little stands; VENUE_FIXTURES_PLAN.md 3b)
+      books: { kind: ['table'], goods: ['books'], finish: ['wood'] },
     },
     palette(s, r) {
       return { wood: F.STAIN[pick(['natural', 'honey', 'walnut', 'whiteoak', 'espresso'], r)], panel: pick(PANEL, r), curtain: pick(CURTAIN, r), seed: Math.floor(r() * 1e9) };
@@ -70,7 +72,7 @@
         round: ['base', 'post', 'ring', 'arm', 'garment'],
         fourway: ['foot', 'post', 'arm', 'cap', 'garment'],
         wall: ['panel', 'bracket', 'rail', 'garment', ...(s.goods === 'folded' ? ['shelf', 'stack'] : [])],
-        table: ['top', 'leg', ...(s.demo === 'phones' ? ['stand', 'phone', 'screen', 'cable'] : s.demo === 'laptops' ? ['laptop', 'lid', 'screen', 'cable'] : [s.goods === 'gifts' ? 'gift' : 'stack'])],
+        table: ['top', 'leg', ...(s.demo === 'phones' ? ['stand', 'phone', 'screen', 'cable'] : s.demo === 'laptops' ? ['laptop', 'lid', 'screen', 'cable'] : (s.goods === 'books' ? ['book', 'stand'] : [s.goods === 'gifts' ? 'gift' : 'stack']))],
         fitting: ['wall', 'rod', 'curtain', 'bench', 'hook', 'mirror'],
         mirror: ['frame', 'glass', 'leg'],
       })[s.kind];
@@ -191,6 +193,7 @@
       case 'table': {
         // a wood (or black) top on four square legs, an apron under it; folded stacks or boxed gifts
         // spread on the top
+        let bTop = 0;
         const kT = s.finish === 'wood' ? kW : lin(0x26272a), mT = s.finish === 'wood' ? 'oak' : 'powder', tt = 0.035, lg = 0.05;
         box('top', mT, x0, x1, yf, yb, H - tt, H, N(0.006, 0), kT);
         for (const [x, y, i] of T.corners(x0 + 0.05, x1 - 0.05 - lg, yf + 0.05, yb - 0.05 - lg)) box('leg.' + i, mT, x, x + lg, y, y + lg, 0, H - tt + 0.002, N(0.004, 0), kT);
@@ -221,15 +224,30 @@
             box('cable.' + k, 'powder', cx + lw / 2, Math.min(x1 - 0.03, cx + lw / 2 + 0.05), cy - 0.004, cy + 0.004, H, H + 0.008, 0, kC);
           }
         } else {
-        const gp = s.goods === 'gifts' ? [0.26, 0.24] : [0.38, 0.36], nx = Math.max(1, Math.floor((W - 0.1) / gp[0])), ny = Math.max(1, Math.floor((D - 0.1) / gp[1]));
+        const gp = s.goods === 'gifts' ? [0.26, 0.24] : s.goods === 'books' ? [0.19, 0.25] : [0.38, 0.36], nx = Math.max(1, Math.floor((W - 0.1) / gp[0])), ny = Math.max(1, Math.floor((D - 0.1) / gp[1]));
         for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
           const cx = x0 + 0.05 + ((W - 0.1) * (i + 0.5)) / nx, cy = yf + 0.05 + ((D - 0.1) * (j + 0.5)) / ny, k = i * ny + j;
-          if (s.goods === 'gifts') {
+          if (s.goods === 'books') {
+            // a stack of one title (same cover), or a copy standing face-up on a little wire easel
+            const BK = [0x8a2020, 0x1e3a6a, 0x2a5a3a, 0xe8e0c8, 0x1e1e20, 0xc89a30, 0x6a4a8a, 0xd06030, 0x4a6a8a], St = F.rng((s.colors.stock ?? s.colors.seed) + k * 13), kb = lin(pick(BK, St)), bw = 0.14 + 0.03 * St(), bd = 0.19 + 0.03 * St();
+            if ((i + j) % 3 === 1) {
+              const yb0 = cy + 0.03, a = 0.3;
+              if (hi) box('stand.' + k, 'powder', cx - 0.05, cx + 0.05, yb0 - 0.004, yb0 + 0.06, H, H + 0.006, 0, lin(0x26272a), SHARP);
+              const ca = Math.cos(a), sa = Math.sin(a), bh = Math.min(bd, 0.24), yc = yb0 + 0.012 + sa * bh / 2;
+              bTop = Math.max(bTop, H + 0.006 + ca * bh + sa * 0.01);
+              if (hi) m.as('book.' + k, 'paper', () => K.rbox(m, [cx, yc, H + 0.006 + ca * bh / 2], [1, 0, 0], bw / 2, [0, ca, -sa], 0.01, [0, sa, ca], bh / 2, 0, kb), { joint: true });
+            } else {
+              const n = 3 + Math.floor(St() * 6), hh = 0.022 + 0.012 * St();
+              bTop = Math.max(bTop, H + n * hh);
+              if (hi) for (let q = 0; q < n; q++) box('book.' + k, 'paper', cx - bw / 2 + (St() - 0.5) * 0.008, cx + bw / 2 + (St() - 0.5) * 0.008, cy - bd / 2, cy + bd / 2, H + q * hh, H + (q + 1) * hh + (q < n - 1 ? 0.001 : 0), 0, kb, SHARP);
+            }
+          } else if (s.goods === 'gifts') {
             const bw = 0.1 + 0.12 * R(), bd = 0.08 + 0.1 * R(), bh = 0.06 + 0.16 * R();
             box('gift.' + k, 'carton', cx - bw / 2, cx + bw / 2, cy - bd / 2, cy + bd / 2, H, H + bh, N(0.004, 0), lin(pick(GIFT, R)));
           } else stack('stack.' + k, cx, cy, H, 0.15, 0.13, 0.08 + 0.14 * R(), cloth());
         }
         }
+        if (s.goods === 'books' && !hi && s.demo !== 'phones' && s.demo !== 'laptops') if (bTop > H) box('book', 'paper', x0 + 0.05, x1 - 0.05, yf + 0.05, yb - 0.05, H, bTop, 0, lin(0x8a6a5a));
         probes.push({ name: 'height', size: 'h', value: H, range: AK.table.h });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0.9 } };
         break;

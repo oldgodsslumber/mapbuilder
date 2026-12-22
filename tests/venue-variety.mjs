@@ -45,6 +45,7 @@ const GATED = {
   // (an antiques shop's woods mixed by nature, each kind of piece its own: the limit is one wall case
   // model and per-copy stock, VENUE_FIXTURES_PLAN.md 3)
   'shop:antiques': { models: 0, contents: 0.1, woods: 5, layouts: 0.3, cover: 0.14 },
+  'shop:books': { models: 0, contents: 0.1, woods: 3, layouts: 0.4, cover: 0.14 },
 };
 
 const N = +(process.env.N || 8);

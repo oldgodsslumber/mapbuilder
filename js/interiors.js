@@ -4928,6 +4928,159 @@
     };
   }
 
+  // a bookshop (VENUE_FIXTURES_PLAN.md 3b): new or used, and one of five layouts, rolled once; one
+  // shelving model a shop (each copy its own stock); a reading nook; a few pieces of its own (a
+  // display stand, a sale rack, a plush chair or two, a games section)
+  const BOOK_LAYOUTS = { new: ['aisles', 'aisles', 'frontback', 'frontback', 'alcoves', 'open', 'open'], used: ['aisles', 'frontback', 'alcoves', 'alcoves', 'warren', 'warren'] };
+  function bookShop(L, R, H) {
+    const used = R() < (K.OLD_LOOKS.includes(I.lookOfRoom(L.room)) ? 0.6 : 0.4);
+    const layout = BOOK_LAYOUTS[used ? 'used' : 'new'][Math.floor(R() * (used ? 6 : 7))];
+    const species = ['oak', 'walnut', 'cherry', 'maple', 'pine'][Math.floor(R() * 5)];
+    const wallH = used || layout === 'alcoves' ? Math.min(2.9, H - 0.4) : Math.min(2.4, H - 0.6), islH = used ? 1.8 : 1.5;
+    const ex = new Set();
+    if (R() < 0.7) ex.add('stand');
+    if (R() < 0.6) ex.add('sale');
+    if (R() < 0.5) ex.add('chairs');
+    if (R() < 0.35) ex.add('games');
+    const base = {}, master = () => base.wall || (base.wall = L.roll('shelving', 'bookshop', { kind: ['wall'], module: ['90'], species: [species] }, { bays: 4.5, depth: 0.4, height: wallH }));
+    const spec = (kind) => base[kind] || (base[kind] = Object.assign(L.roll('shelving', 'bookshop', { kind: [kind], module: ['90'], species: [species] }, kind === 'wall' ? { bays: 4.5, depth: 0.4, height: wallH } : kind === 'island' || kind === 'endcap' ? { bays: 4.5, depth: 0.4, height: islH } : kind === 'stepped' ? { bays: 1.5, depth: 0.7 } : { bays: 1, depth: 0.8 }), { colors: Object.assign({}, master().colors) }));
+    let i = 0;
+    return {
+      used, layout, ex,
+      shelf: (kind, bays, goods) => stocked(L, Object.assign({}, spec(kind), { bays }, goods ? { goods } : {}), ++i),
+      table: (() => { let t = null; return () => stocked(L, (t = t || L.roll('apparel', 'books', { kind: ['table'] }, { w: 1.4, d: 0.8, h: 0.76 })), ++i); })(),
+    };
+  }
+
+  function bookFloor(L, R, out, o) {
+    const { X, u0, u1, uL, y0, y1, yQ, W } = o, B = L.book, AI = 1.0, A = 0.9;
+    const xs = (a, b) => [Math.min(X(a), X(b)), Math.max(X(a), X(b))];
+    let n = 0, first = true;
+    const solid = () => L.pieces.filter((q) => !q.on && !q.flat && q.z0 < 1.5).map((q) => q.rect).concat(((out.inset && out.inset.rooms) || []).map((z) => z.rect));
+    const clear = (r, m) => !solid().some((b) => b[0] < r[2] + m && b[2] > r[0] - m && b[1] < r[3] + m && b[3] > r[1] - m);
+    const tgt = (p) => { if (first) { out.targets.push({ what: 'the floor fixtures', p, r: 0.3 }); first = false; } };
+    // (a run of island shelving along the depth at u, ya to yb, in parts of up to four bays)
+    const runY = (ua, ya, yb, goods, role) => {
+      const nb = Math.min(8, Math.floor((yb - ya) / 0.95));
+      if (nb < 1) return 0;
+      const parts = nb > 4 ? [Math.ceil(nb / 2), Math.floor(nb / 2)] : [nb], gs = parts.map((b) => B.shelf('island', b + 0.5, goods)), lens = gs.map((g) => widthOf(L, g)), gl = lens.reduce((a, b) => a + b, 0), grp = 'isl' + n++;
+      let yy = (ya + yb) / 2 - gl / 2;
+      gs.forEach((g, k) => { L.put(g, X(ua), yy + lens[k] / 2, Math.PI / 2, 0, { role, group: grp }); yy += lens[k]; });
+      tgt([X(ua + 0.4 + A / 2), (ya + yb) / 2]);
+      return gl;
+    };
+    // (a run across the room at yc, ua to ub)
+    const runX = (ua, ub, yc, goods, role, wallEnd = false) => {
+      const nb = Math.min(8, Math.floor((ub - ua) / 0.95));
+      if (nb < 1) return 0;
+      const parts = nb > 4 ? [Math.ceil(nb / 2), Math.floor(nb / 2)] : [nb], gs = parts.map((b) => B.shelf('island', b + 0.5, goods)), lens = gs.map((g) => widthOf(L, g)), gl = lens.reduce((a, b) => a + b, 0), grp = 'isl' + n++;
+      let uu = wallEnd ? ub - gl : (ua + ub) / 2 - gl / 2;
+      gs.forEach((g, k) => { L.put(g, X(uu + lens[k] / 2), yc, 0, 0, { role, group: grp }); uu += lens[k]; });
+      tgt([X((ua + ub) / 2), yc - 0.4 - A / 2]);
+      return gl;
+    };
+    // (tables in a row across ua..ub at yc, as many as fit with an aisle between)
+    const tables = (ua, ub, yc, max = 4) => {
+      const c = Math.min(max, Math.floor((ub - ua + A) / (1.4 + A)));
+      for (let k = 0; k < c; k++) { const u = ua + (ub - ua - (c * (1.4 + A) - A)) / 2 + k * (1.4 + A) + 0.7; L.put(B.table(), X(u), yc, 0, 0, { role: 'book table' }); tgt([X(u), yc - 0.4 - A / 2]); }
+      return c;
+    };
+    // (the first clear spot for a footprint w x d, an aisle round it, scanning from the front or the back)
+    // (wide: anywhere in the room up to its walls, a narrower margin; a corner for the reading nook)
+    const spot = (w, d, back, wide = false) => {
+      const [xa, xb] = wide ? [0.05, W - 0.05] : xs(u0, u1), ya = y0, yb = y1, m = A;
+      for (let s = 0; s <= 200; s++) {
+        const y = back ? yb - d / 2 - s * 0.1 : ya + d / 2 + s * 0.1;
+        if (y - d / 2 < ya - 1e-6 || y + d / 2 > yb + 1e-6) break;
+        for (let x = xa + w / 2; x + w / 2 <= xb + 1e-6; x += 0.1) { const r = [x - w / 2, y - d / 2, x + w / 2, y + d / 2]; if (clear(r, m)) return [x, y]; }
+      }
+      return null;
+    };
+    // (back to a side wall, facing in: the left wall's or the right's first clear stretch)
+    const wallAt = (sp, role, back) => {
+      const f = L.fp(sp), w = f.mx[0] - f.mn[0], d = f.mx[1] - f.mn[1];
+      for (let s = 0; s <= 200; s++) {
+        const y = back ? y1 - w / 2 - s * 0.1 : y0 + w / 2 + s * 0.1;
+        if (y - w / 2 < y0 - 1e-6 || y + w / 2 > y1 + 1e-6) break;
+        for (const left of [true, false]) {
+          const x = left ? 0.03 + d / 2 : W - 0.03 - d / 2, r = [x - d / 2, y - w / 2, x + d / 2, y + w / 2];
+          if (clear(r, A)) return L.put(sp, x, y, left ? Math.PI / 2 : -Math.PI / 2, 0, { role });
+        }
+      }
+      return null;
+    };
+    const putAt = (sp, role, back, a = 0) => { const f = L.fp(sp), w = f.mx[0] - f.mn[0], d = f.mx[1] - f.mn[1], s = spot(a ? d : w, a ? w : d, back); return s ? L.put(sp, s[0] - (a ? 0 : (f.mn[0] + f.mx[0]) / 2), s[1] - (a ? 0 : (f.mn[1] + f.mx[1]) / 2), a, 0, { role }) : null; };
+    const span = y1 - y0;
+    if (B.layout === 'aisles' || B.layout === 'warren') {
+      // gondolas down the depth (tables across the front when it's deep enough); a used shop's warren:
+      // runs of different lengths, some from the front, some from the back, a cross aisle in a long room
+      const yT = B.layout === 'aisles' && span >= 5 ? y0 + 0.8 + AI : y0;
+      if (yT > y0) tables(u0, u1, y0 + 0.4);
+      const pitch = 0.8 + (B.layout === 'warren' ? A : AI), ni = Math.floor((u1 - u0 + A) / pitch);
+      for (let k = 0; k < ni; k++) {
+        const ua = u0 + (u1 - u0 - (ni * pitch - A)) / 2 + k * pitch + 0.4;
+        if (B.layout === 'aisles') { runY(ua, yT, y1, 'books', 'gondola'); continue; }
+        const h = hash(L.room.seed ^ 0xb00c, k), f = 0.55 + ((h % 1000) / 1000) * 0.45, len = (y1 - yT) * f, fromBack = (h >> 10) & 1;
+        if (span > 7 && (h >> 11) & 1) { const ym = yT + (y1 - yT) * (0.35 + ((h >> 12) % 30) / 100); runY(ua, yT, ym - A / 2, 'books', 'gondola'); runY(ua, ym + A / 2, y1, 'books', 'gondola'); }
+        else runY(ua, fromBack ? y1 - len : yT, fromBack ? y1 : yT + len, 'books', 'gondola');
+      }
+    } else if (B.layout === 'frontback') {
+      // tables and stands in the front, a block of runs across the back
+      const ym = y0 + span * 0.45, rows = Math.max(1, Math.floor((ym - y0 + A) / (0.8 + A)));
+      for (let r = 0; r < rows; r++) tables(u0, u1, y0 + 0.4 + r * (0.8 + A), 3);
+      for (let yc = y0 + rows * (0.8 + A) + 0.4; yc + 0.4 <= y1 + 1e-6; yc += 0.8 + A) runX(yc - 0.4 < yQ ? u0 : uL, u1, yc, 'books', 'gondola');
+    } else if (B.layout === 'alcoves') {
+      // bookcases out from the far wall every 2.6 m, bays between them; tables down the middle
+      const Ls = Math.max(2.0, Math.min(2.9, (u1 - u0) * 0.45)), uS = W - Ls - 0.02;
+      for (let yc = y0 + 0.4; yc + 0.4 <= y1 + 0.9 + 1e-6; yc += 2.6) runX(uS, W - 0.02, yc, 'books', 'alcove', true);
+      const um = Math.min(u1, uS - A);
+      if (um - u0 >= 1.4) for (let yc = y0 + 0.4; yc + 0.4 <= y1 + 1e-6; yc += 0.8 + AI + 0.4) tables(u0, um, yc, 2);
+    } else {
+      // open floor: tables and low platforms of books in a grid
+      const pf = B.shelf('platform', 1), pw = widthOf(L, pf), pd = depthOf(L, pf), cols = Math.floor((u1 - u0 + A) / (1.4 + A)), rows = Math.floor((span + AI) / (Math.max(0.8, pd) + AI));
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const u = u0 + (u1 - u0 - (cols * (1.4 + A) - A)) / 2 + c * (1.4 + A) + 0.7, y = y0 + (span - (rows * (Math.max(0.8, pd) + AI) - AI)) / 2 + r * (Math.max(0.8, pd) + AI) + Math.max(0.8, pd) / 2;
+        if ((r + c) % 2) L.put(B.shelf('platform', 1), X(u), y, 0, 0, { role: 'book platform' });
+        else L.put(B.table(), X(u), y, 0, 0, { role: 'book table' });
+        tgt([X(u), y - Math.max(0.8, pd) / 2 - A / 2]);
+      }
+      void pw;
+    }
+    // the reading nook: a club chair, an end table and a floor lamp on a rug (at the back)
+    {
+      const cl = B.club || (B.club = L.roll('lounge', null, { kind: ['club'] })), et = L.roll('homegoods', 'home', { kind: ['endtable'] }), lp = L.roll('homegoods', 'home', { kind: ['floorlamp'] });
+      const cf = L.fp(cl), ef = L.fp(et), lf = L.fp(lp), cw = cf.mx[0] - cf.mn[0], cd = cf.mx[1] - cf.mn[1], ew = ef.mx[0] - ef.mn[0], lw = lf.mx[0] - lf.mn[0];
+      const w = cw + ew + lw + 0.1, d = Math.max(cd, 0.6), s = spot(w, d, true) || spot(w, d, true, true);
+      if (s) {
+        const xa = s[0] - w / 2, rg = L.roll('homegoods', 'home', { kind: ['rug'] }, { w: Math.max(1.6, Math.min(2.4, w)), d: 1.2 });
+        L.put(rg, s[0], s[1], 0, 0, { role: 'rug' });
+        const pc = L.put(cl, xa + cw / 2 - (cf.mn[0] + cf.mx[0]) / 2, s[1] - (cf.mn[1] + cf.mx[1]) / 2, 0, 0, { role: 'reading chair' });
+        if (pc.seats && pc.seats.length) out.targets.push(...seatTargets(pc, 'a chair'));
+        L.put(et, xa + cw + 0.05 + ew / 2 - (ef.mn[0] + ef.mx[0]) / 2, s[1] - (ef.mn[1] + ef.mx[1]) / 2, 0, 0, { role: 'end table' });
+        L.put(lp, xa + cw + ew + 0.1 + lw / 2 - (lf.mn[0] + lf.mx[0]) / 2, s[1] - (lf.mn[1] + lf.mx[1]) / 2, 0, 0, { role: 'floor lamp' });
+      }
+    }
+    // a few pieces of its own
+    if (B.ex.has('games')) {
+      // the games section: a run of board games and rulebooks, sometimes a table to try one at
+      wallAt(B.shelf('wall', 2.5, 'games'), 'game shelves', true);
+      if (R() < 0.5) {
+        const tb = L.roll('table', 'restaurant', { shape: ['square'], top: ['wood'] }, { W: 0.9 }), ch = B.club2 || (B.club2 = L.roll('chair', 'dining', { kind: ['side-chair'] })), tf = L.fp(tb), cf = L.fp(ch), tw = tf.mx[0] - tf.mn[0], cd = cf.mx[1] - cf.mn[1];
+        const w = tw + 2 * cd + 0.04, s = spot(w, Math.max(tf.mx[1] - tf.mn[1], 0.6), true) || spot(w, Math.max(tf.mx[1] - tf.mn[1], 0.6), true, true);
+        if (s) {
+          L.put(tb, s[0], s[1] - (tf.mn[1] + tf.mx[1]) / 2, 0, 0, { role: 'game table' });
+          for (const sg of [-1, 1]) { const ra = sg > 0 ? -Math.PI / 2 : Math.PI / 2, ccy = (cf.mn[1] + cf.mx[1]) / 2, ccx = (cf.mn[0] + cf.mx[0]) / 2, pc = L.put(ch, s[0] + sg * (tw / 2 + cd / 2 + 0.02) + ccy * Math.sin(ra), s[1] - ccx * Math.sin(ra), ra, 0, { role: 'chair' }); if (pc.seats && pc.seats.length) out.targets.push(...seatTargets(pc, 'a chair')); }
+        }
+      }
+    }
+    if (B.ex.has('stand')) putAt(B.shelf('stepped', 1.5), 'display stand', false) || wallAt(B.shelf('stepped', 1.5), 'display stand', false);
+    if (B.ex.has('sale')) putAt(B.shelf('endcap', 1), 'sale rack', false) || wallAt(B.shelf('endcap', 1), 'sale rack', false);
+    if (B.ex.has('chairs')) {
+      const cl = B.club || (B.club = L.roll('lounge', null, { kind: ['club'] }));
+      for (let k = 0; k < 1 + (R() < 0.5 ? 1 : 0); k++) { const pc = wallAt(cl, 'armchair', k === 0); if (pc && pc.seats && pc.seats.length) out.targets.push(...seatTargets(pc, 'a chair')); }
+    }
+  }
+
   function antiqueRows(L, R, out, o) {
     const { X, u0, u1, uL, y0, y1, yQ } = o, AI = 0.9, HD = 0.6, G = 0.06;
     const POOL = ['dresser', 'hutch', 'washstand', 'trunk', 'wardrobe', 'rolltop', 'tower', 'dining', 'parlor', 'quiltrack', 'dresser', 'jewelry', 'table', 'club'];
@@ -4992,15 +5145,16 @@
       const pool = {};
       L.antique = (k) => pool[k] || (pool[k] = k === 'tower' ? L.roll('display', 'antiques', { kind: ['tower'] }) : k === 'club' ? L.roll('lounge', null, { kind: ['club'], legs: ['taper', 'bun', 'skirt'] }) : k === 'table' ? L.roll('table', 'restaurant', { shape: ['round', 'square'], top: ['wood'] }, { W: 0.9 }) : k === 'jewelry' ? L.roll('display', 'antiques', { kind: ['jewelry'] }) : k === 'dtable' ? L.roll('table', 'dining', { shape: ['rectangle'] }, { W: 1.2 }) : k === 'chair' ? L.roll('chair', 'dining', { kind: ['side-chair'] }) : k === 'endtable' ? L.roll('homegoods', 'home', { kind: ['endtable'] }) : L.roll('casegoods', k === 'wrapped' ? null : 'antiques', { kind: [k] }));
     }
-    const grid = apparel || kind === 'gifts' || market || phones || gallery || antiques || beds;
+    if (books) L.book = bookShop(L, R, room.H || 3.3);
+    const grid = apparel || kind === 'gifts' || market || phones || gallery || antiques || beds || books;
     const lStyle = kind === 'sakaya' ? 'sakaya' : 'liquorstore', lMix = kind === 'sakaya' ? ['sake'] : ['liquor'];
     const stand = (w) => L.roll('market', kind === 'grocer' || grocery ? 'grocer' : 'fishmonger', { kind: [kind === 'grocer' || grocery ? 'produce' : 'fish'] }, { w });
     // the cash wrap: along the door's side wall from 1.4 m in, the staff aisle (0.9 m) and a wall of
     // shelves behind it (none in a narrow shop: the aisle against the wall)
-    const ct = L.roll('counter', 'store', Object.assign({ shape: ['straight'], leftEnd: ['finished'], rightEnd: ['finished'] }, antiques ? { body: ['wood'], front: ['panelled'], top: ['granite'] } : {}), { length: antiques ? 1.5 : Math.max(1.4, Math.min(2.4, (D - 2.4) * 0.4)) });
+    const ct = L.roll('counter', 'store', Object.assign({ shape: ['straight'], leftEnd: ['finished'], rightEnd: ['finished'] }, antiques || books ? { body: ['wood'], front: ['panelled'], top: ['granite'] } : {}), { length: antiques ? 1.5 : Math.max(1.4, Math.min(2.4, (D - 2.4) * 0.4)) });
     const cf = L.fp(ct), cLen = cf.mx[0] - cf.mn[0], cDeep = cf.mx[1] - cf.mn[1];
     // (a clothing shop's: a wall bay of folded goods)
-    const back = narrow || kind === 'gallery' ? null : kind === 'books' ? L.roll('shelving', 'bookstore', { kind: ['wall'], goods: ['books'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 }) : kind === 'antiques' ? L.roll('shelving', 'antiques', { kind: ['wall'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 }) : drink ? L.roll('liquor', lStyle, { kind: ['wall'], mix: lMix }, { w: Math.max(0.9, Math.min(2.4, cLen)), d: 0.35 }) : apparel ? L.roll('apparel', aStyle, { kind: ['wall'], goods: ['folded'] }, { w: Math.max(0.9, Math.min(2.4, cLen)), d: 0.5 }) : L.roll('shelving', 'drugstore', { kind: ['wall'], goods: ['sundries', 'packaged'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 });
+    const back = narrow || kind === 'gallery' ? null : kind === 'books' ? L.book.shelf('wall', Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5) : kind === 'antiques' ? L.roll('shelving', 'antiques', { kind: ['wall'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 }) : drink ? L.roll('liquor', lStyle, { kind: ['wall'], mix: lMix }, { w: Math.max(0.9, Math.min(2.4, cLen)), d: 0.35 }) : apparel ? L.roll('apparel', aStyle, { kind: ['wall'], goods: ['folded'] }, { w: Math.max(0.9, Math.min(2.4, cLen)), d: 0.5 }) : L.roll('shelving', 'drugstore', { kind: ['wall'], goods: ['sundries', 'packaged'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 });
     const bkDeep = back ? depthOf(L, back) : 0, cy = 1.4 + cLen / 2, ce = 0.05 + bkDeep + 0.9; // (ce: the counter's back, from its wall)
     const counter = L.put(ct, X(ce + cf.mx[1]), cy, inward, 0, { role: 'counter' });
     if (back) L.put(back, X(0.05 + L.fp(back).mx[1]), cy, inward, 0, { role: 'back shelves' });
@@ -5296,19 +5450,19 @@
       // and four-way in turn) on a grid, 0.9 m aisles; a gift shop: tables and stepped displays
       const tb = L.roll('apparel', apparel ? aStyle : 'gifts', { kind: ['table'], goods: apparel ? ['folded'] : ['gifts'], demo: [phones ? 'phones' : 'none'] }, { w: phones ? (W < 7 ? 1.2 : 1.6) : 1.4, d: phones ? (W < 7 ? 0.75 : 0.9) : 0.8 }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
       let yA = y0;
-      if (!market && !gallery && !beds && !antiques && span >= tW && y1 - y0 >= tD + 1.0) {
+      if (!market && !gallery && !beds && !antiques && !books && span >= tW && y1 - y0 >= tD + 1.0) {
         L.put(tb, X(u0 + span / 2), y0 + tD / 2 + 0.2, 0, 0, { role: 'display table' });
         out.targets.push({ what: 'the display table', p: [X(u0 + span / 2), y0 + 0.2 + tD + 0.45], r: 0.35 });
         yA = y0 + 0.2 + tD + 0.9;
       }
-            const make = (i) => (market ? stand(Math.max(1.4, Math.min(1.8, u1 - u0 - 0.05))) : beds ? L.roll('bed', 'showroom', { size: [['queen', 'full', 'king', 'twin'][i % 4]] }) : phones ? tb : gallery || antiques ? L.roll('display', 'gallery', { kind: ['plinth'] }) : kind === 'gifts'
+            const make = (i) => (market ? stand(Math.max(1.4, Math.min(1.8, u1 - u0 - 0.05))) : beds ? L.roll('bed', 'showroom', { size: [['queen', 'full', 'king', 'twin'][i % 4]] }) : phones ? tb : gallery || antiques || books ? L.roll('display', 'gallery', { kind: ['plinth'] }) : kind === 'gifts'
         ? (i % 2 ? L.roll('shelving', 'giftshop', { kind: ['stepped'] }, { bays: 1.5 }) : tb)
         : L.roll('apparel', aStyle, { kind: [i % 2 ? 'fourway' : 'round'] }, i % 2 ? { w: 1.3, d: 1.3 } : { w: 1.45 }));
       const s0 = make(0), s1 = make(1), sx = Math.max(widthOf(L, s0), widthOf(L, s1)), sy = Math.max(depthOf(L, s0), depthOf(L, s1)), AI = gallery ? 1.8 : (phones && W >= 7) || beds ? 1.1 : 0.9, AX = beds ? 0.6 : AI, px = sx + AX, py = sy + AI;
       // (the grid across the whole floor past the cash wrap's queue: the counter's wall's stock, an
       // aisle off it, beyond the counter's far end)
       const uL = market ? u0 : WALL_D + 0.9, yQ = cy + cLen / 2 + 0.3 + 1.2, spanL = u1 - uL;
-      const nx = Math.floor((spanL + AX) / px), ny = antiques ? 0 : Math.floor((y1 - yA + AI) / py);
+      const nx = Math.floor((spanL + AX) / px), ny = antiques || books ? 0 : Math.floor((y1 - yA + AI) / py);
       let k = 0;
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
         const sp = beds ? make(i + j) : (i + j) % 2 ? s1 : s0, ua = uL + (spanL - (nx * px - AX)) / 2 + px * i + sx / 2, y = yA + (y1 - yA - (ny * py - AI)) / 2 + py * j + sy / 2;
@@ -5324,6 +5478,7 @@
         if (k++ === 0) out.targets.push({ what: 'the floor fixtures', p: [X(ua - sx / 2 - AI / 2), y], r: 0.3 });
       }
       if (antiques) antiqueRows(L, R, out, { X, u0, u1, uL, y0, y1, yQ, sd });
+      if (books) bookFloor(L, R, out, { X, u0, u1, uL, y0, y1, yQ, sd, W });
       // (a phone shop shows its phones on two tables at least: more where the grid left floor free,
       // 0.9 m round each and 1.4 m off the side walls for their stock)
       if (phones) {
@@ -5339,11 +5494,11 @@
       }
     }
     // the walls: every metre of the customers' side carries stock (INTERIORS_GUIDE.md 4)
-    const shelves = books ? shelfRun(L, 'bookstore', { goods: ['books'] }) : antiques ? shelfRun(L, 'antiques', { kind: ['wall'] }) : shelfRun(L, kind === 'general' || kind === 'marine' || grocery ? 'grocery' : 'drugstore', { module: ['90'], ...(apparel || kind === 'gifts' || cards ? { frame: ['wood', 'black'], strip: ['none'], back: ['solid', 'slatwall'] } : {}), goods: kind === 'gifts' ? ['gifts', 'packaged'] : kind === 'pharmacy' ? ['sundries', 'packaged'] : kind === 'general' || grocery ? ['packaged', 'cans', 'snacks'] : ['packaged', 'sundries', 'snacks'] });
+    const shelves = books ? (len) => { const b = Math.min(4, Math.floor((len - 0.05) / 0.95)); return b < 1 ? null : L.book.shelf('wall', b + 0.5); } : antiques ? shelfRun(L, 'antiques', { kind: ['wall'] }) : shelfRun(L, kind === 'general' || kind === 'marine' || grocery ? 'grocery' : 'drugstore', { module: ['90'], ...(apparel || kind === 'gifts' || cards ? { frame: ['wood', 'black'], strip: ['none'], back: ['solid', 'slatwall'] } : {}), goods: kind === 'gifts' ? ['gifts', 'packaged'] : kind === 'pharmacy' ? ['sundries', 'packaged'] : kind === 'general' || grocery ? ['packaged', 'cans', 'snacks'] : ['packaged', 'sundries', 'snacks'] });
     const bay = (goods) => (len) => (len - 0.03 >= 0.9 ? L.roll('apparel', aStyle, { kind: ['wall'], goods }, { w: Math.min(2.4, len - 0.03) }) : null);
     const lWall = (mix, k = 'wall', hi = 2.4) => (len) => (len - 0.03 >= 0.9 ? L.roll('liquor', kind === 'sakaya' ? 'sakaya' : mix[0] === 'wine' ? 'wineshop' : 'liquorstore', { kind: [k], mix }, { w: Math.min(hi, len - 0.03) }) : null);
     const floor = books
-      ? [{ make: shelves, role: 'bookcases', repeat: true }, { make: one(L, 'lounge', null, { kind: ['club'] }), role: 'reading chair', seat: true, max: 1 }]
+      ? [{ make: shelves, role: 'wall shelves', repeat: true, step: 0.95 }]
       : cards
       ? [{ make: one(L, 'gearwall', 'party', { kind: ['balloons'] }), role: 'balloons', max: 1, near: 'counter' }, { make: one(L, 'gearwall', 'party', { kind: ['spinner'] }), role: 'card spinner', max: 2 }, { make: rackRun(L, 'store', { frame: ['wire', 'white'] }, 'magazine', { depth: 0.35, height: 1.6 }), role: 'card rack', repeat: true, max: 6, step: 0.1 }, { make: shelves, role: 'wall shelves', repeat: true }]
       : phones
@@ -5387,10 +5542,11 @@
       ],
       decor: antiques ? { fix: { kind: ['frame', 'frame', 'clock', 'wheel', 'head'] }, make: (() => { const left = ['clocks', 'mirrors', 'platerail', 'figurehead'].filter((k) => k !== 'figurehead' || R() < 0.4); return () => { const k = left.shift(); return !k ? null : k === 'figurehead' ? L.roll('curio', 'antiques', { kind: [k] }) : stocked(L, L.roll('antwall', 'antiques', { kind: [k] }), 970); }; })() } : { fix: { kind: gallery ? ['frame'] : ['frame', 'clock'] } },
     };
-    if (gallery || antiques || beds) out.fill.floor.splice(out.fill.floor.findIndex((f) => f.role === 'filler shelf'), 1);
+    if (gallery || antiques || beds || books) out.fill.floor.splice(out.fill.floor.findIndex((f) => f.role === 'filler shelf'), 1);
     out.floor = market ? L.roll('floor', 'store', { pattern: ['polished-concrete', 'sheet-vinyl', 'tile'], level: ['flush'] }) : L.roll('floor', 'store', antiques ? { pattern: ['wood-strip'], level: ['flush'] } : beds ? { pattern: ['wood-strip', 'polished-concrete', 'carpet'], level: ['flush'] } : apparel || ['gifts', 'sakaya', 'books', 'gallery'].includes(kind) ? { pattern: ['wood-strip', 'polished-concrete', 'carpet-tile'], level: ['flush'] } : { pattern: ['sheet-vinyl', 'polished-concrete', 'tile'], level: ['flush'] });
     out.wall = [0xf4f4f0, 0xeee8dc, 0xe8ecee, 0xf0ebe2][Math.floor(R() * 4)];
     if (kind === 'gallery') out.wall = 0xf8f8f6;
+    if (books) out.wall = [0xe8dcc0, 0x8a4a42, 0x5a7a62, 0xf0e8d4, 0xd8c8a0][Math.floor(R() * 5)]; // (the shopfront's oxblood, bottle green, cream, old gold)
     if (antiques) out.wall = [0x7a9478, 0x9a5a4e, 0xd0b478, 0xece2c8, 0x6a8a9a][Math.floor(R() * 5)]; // (the shopfront's green, oxblood, old gold; cream; a deep blue)
     // (no rug laid on a carpet)
     if (/carpet/.test(out.floor.pattern)) for (let i = L.pieces.length - 1; i >= 0; i--) if (L.pieces[i].role === 'rug') L.pieces.splice(i, 1);
@@ -5901,8 +6057,8 @@
       }
     }
     // (an antiques shop's back room is its workshop: the repair bench and pieces waiting their turn, no bottles)
-    const anti = !!L.antique;
-    const rack = () => L.roll('rack', st, { kind: ['boltless'], goods: anti ? ['boxes', 'crates', 'mixed'] : ['boxes', 'crates', 'bottles', 'mixed'] }, { w: 1.2, d: 0.46 });
+    const anti = !!L.antique, quiet = anti || !!L.book;
+    const rack = () => L.roll('rack', st, { kind: ['boltless'], goods: quiet ? ['boxes', 'crates', 'mixed'] : ['boxes', 'crates', 'bottles', 'mixed'] }, { w: 1.2, d: 0.46 });
     runAlong(L, Z, 'n', 0.05, len - 0.05, [rack(), anti ? L.antique('wrapped') : rack()], avoidN);
     // (no closet off the hall: the mop sink and its bucket on the back wall, first)
     // (beside a walk-in front the mop sink goes down the far side instead)
@@ -7410,7 +7566,7 @@
     };
     // (a big box: linear strips hung under the deck in rows, BIGBOX_PLAN.md)
     // (an antiques shop: warm pendants and a chandelier over the middle, VENUE_FIXTURES_PLAN.md 3; no troffers)
-    const ant = plan.room.recipe === 'shop' && plan.room.venue === 'antiques' && !jpL ? { kind: 'pendant', forms: ['schoolhouse', 'bell', 'tin', 'dome'], step: 2.4, feature: ['chandelier', ['arms']] } : null;
+    const ant = plan.room.recipe === 'shop' && (plan.room.venue === 'antiques' || plan.room.venue === 'books') && !jpL ? { kind: 'pendant', forms: ['schoolhouse', 'bell', 'tin', 'dome'], step: 2.4, feature: ['chandelier', ['arms']] } : null;
     const g = ant || (plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look));
     // (a feature fixture first, over the middle of the floor: a lobby's chandelier)
     if (g.feature && Z[2] - Z[0] > 4 && Z[3] - Z[1] > 4) {

@@ -19,6 +19,7 @@
   const WINE = [0x1e3a1e, 0x4a2a10, 0xd8e0d0, 0x2a2a2a, 0x6a3a10];
   const CRUST = [0xb07838, 0xc08848, 0x9a6230, 0xd0a060, 0x8a5428];
   const SPINE = [0x8a2020, 0x1e3a6a, 0x2a5a3a, 0xe8e0c8, 0x1e1e20, 0xc89a30, 0x6a4a8a, 0xd06030, 0x4a6a8a];
+  const GAME = [0xc83a2a, 0x2a6ac8, 0xe8b020, 0x2a8a4a, 0x1e1e22, 0xf2ecdc, 0x7a3a9a, 0xe07a2a, 0x3aa0b0, 0x8a2a3a];
   // a package's printed band (wordless), and candy wrappers
   const LABEL = [0xf4f2ea, 0xf4f2ea, 0xf4f2ea, 0x1e1e20, 0xd02a2a, 0xf0d020];
   const CANDY = [0xd8342c, 0xf0c020, 0x2a6ad0, 0x8a3ab0, 0xe87a20, 0x2a9a4a, 0xf090b0, 0x5a3020, 0xf4f0e8, 0x20a0c0];
@@ -59,7 +60,7 @@
   const faceBays = (s) => nBays(s) * (s.kind === 'island' ? 2 : 1);
   // stocked levels: a gondola's deck and shelves on every face of every bay, a display's tiers
   // (a gondola's shelf pitch by what it holds: a grocery aisle's bulky goods want taller openings)
-  const PITCH = { cereal: 0.4, paper: 0.5, pet: 0.5, cleaning: 0.37, baking: 0.36, toys: 0.48, housewares: 0.4, linens: 0.36, electronics: 0.34, hardware: 0.3 };
+  const PITCH = { games: 0.38, cereal: 0.4, paper: 0.5, pet: 0.5, cleaning: 0.37, baking: 0.36, toys: 0.48, housewares: 0.4, linens: 0.36, electronics: 0.34, hardware: 0.3 };
   const pitchOf = (g) => PITCH[g] || 0.33;
   const levels = (s) => (GONDOLA.includes(s.kind) ? faceBays(s) * Math.max(3, Math.round((s.height - 0.13) / pitchOf(s.goods))) : s.kind === 'platform' ? 2 : nBays(s) * (s.kind === 'magazine' ? (s.depth < 0.34 ? 2 : 3) : s.depth < 0.75 ? 3 : 4));
 
@@ -74,14 +75,14 @@
       back: ['pegboard', 'solid', 'slatwall'],
       module: ['90', '120'],
       strip: ['white', 'yellow', 'none'],
-      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'curios', 'magazines', 'gifts', 'bread', 'cereal', 'canned', 'pasta', 'baking', 'paper', 'cleaning', 'pet', 'toys', 'housewares', 'linens', 'electronics', 'hardware'],
+      goods: ['packaged', 'snacks', 'drinks', 'cans', 'sundries', 'books', 'games', 'curios', 'magazines', 'gifts', 'bread', 'cereal', 'canned', 'pasta', 'baking', 'paper', 'cleaning', 'pet', 'toys', 'housewares', 'linens', 'electronics', 'hardware'],
       topper: ['none', 'header'],
       ends: ['panel', 'open'],
       species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech', 'hinoki'],
     },
     dims: {
       bays: (s) => (['endcap', 'platform'].includes(s.kind) ? [1, 1] : [1, 4.99]),
-      height: (s) => ({ wall: [1.35, 2.1], island: s.module === '120' ? [1.35, 2.15] : [1.35, 1.8], endcap: s.module === '120' ? [1.35, 2.15] : [1.35, 1.8], magazine: [0.9, 1.2], stepped: [0.8, 1.3], platform: [0.4, 0.6] })[s.kind],
+      height: (s) => ({ wall: s.goods === 'books' || s.goods === 'games' ? [1.35, 2.9] : [1.35, 2.1], island: s.module === '120' ? [1.35, 2.15] : [1.35, 1.8], endcap: s.module === '120' ? [1.35, 2.15] : [1.35, 1.8], magazine: [0.9, 1.2], stepped: [0.8, 1.3], platform: [0.4, 0.6] })[s.kind],
       depth: (s) => ({ wall: [0.35, 0.55], island: [0.35, 0.5], endcap: [0.35, 0.5], magazine: [0.3, 0.4], stepped: [0.6, 0.9], platform: [0.6, 1.0] })[s.kind],
     },
     rules(s) {
@@ -92,6 +93,7 @@
       if (def('goods')) {
         if ((s.goods === 'magazines') !== (s.kind === 'magazine')) out.push('magazines go in a magazine rack, and it holds only magazines');
         if (s.goods === 'gifts' && gond) out.push('gift boxes sit on stepped displays and platforms');
+        if (s.goods === 'games' && !['wall', 'island'].includes(s.kind)) out.push('board games stand on wall or island shelves');
         if ((s.kind === 'stepped' || s.kind === 'platform') && !['gifts', 'packaged', 'books', 'bread'].includes(s.goods)) out.push('a display holds gift boxes, packaged goods, books or bread');
       }
       if (def('topper') && s.topper === 'header' && !['wall', 'island'].includes(s.kind)) out.push('a header sign tops a wall or island run');
@@ -107,6 +109,8 @@
       liquor: { kind: ['wall', 'island'], frame: ['wood', 'black'], back: ['solid', 'slatwall'], goods: ['drinks'], strip: ['none', 'white'], topper: ['none'] },
       bookstore: { kind: ['wall', 'island', 'platform'], frame: ['wood'], back: ['solid'], goods: ['books'], strip: ['none'], topper: ['none', 'header'] },
       antiques: { kind: ['wall', 'island'], frame: ['wood'], back: ['solid'], goods: ['curios'], strip: ['none'], topper: ['none'] },
+      // (a village bookshop: wood, no plastic headers, walls of books to the cornice; VENUE_FIXTURES_PLAN.md 3b)
+      bookshop: { kind: ['wall', 'island', 'endcap', 'stepped', 'platform'], frame: ['wood'], back: ['solid'], goods: ['books'], strip: ['none'], topper: ['none'], ends: ['panel'] },
       giftshop: { kind: ['stepped', 'platform'], frame: ['wood'], goods: ['gifts', 'packaged'], strip: ['none'] },
     },
     palette(s, r) {
@@ -371,6 +375,36 @@
           if (x + w > gx1 - 0.006 || h < 0.05) break;
           put(xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, kb, () => box(name, 'food', xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, h * 0.45, kb));
           x += w + 0.012;
+        } else if (goods === 'games') {
+          // a games section (VENUE_FIXTURES_PLAN.md 3b): board-game boxes on edge, a stack of them
+          // lying flat, a run of rulebooks
+          const t = R(), xx = x, S = { as: { sharp: true } }, kg = lin(pick(GAME, R));
+          if (t < 0.45 && hMax >= 0.22) {
+            const w = 0.06 + R() * 0.04, h = Math.min(hMax - 0.004, 0.27 + R() * 0.03), d = Math.min(dAv - 0.01, 0.27);
+            if (x + w > gx1 - 0.006) break;
+            put(xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, kg, () => box(name, 'carton', xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, 0, kg, S));
+            x += w + 0.003;
+          } else if (t < 0.7) {
+            const w = Math.min(0.3, 0.24 + R() * 0.06), d = Math.min(dAv - 0.01, w), n = 2 + Math.floor(R() * 3);
+            if (x + w > gx1 - 0.006) break;
+            let zz = z;
+            for (let q = 0; q < n; q++) {
+              const hh = 0.05 + R() * 0.04, kq = lin(pick(GAME, R)), ins = q * 0.004, z0 = zz;
+              if (zz + hh > z + hMax - 0.004) break;
+              put(xx + ins, xx + w - ins, ...ys(0.006, 0.006 + d), z0, z0 + hh, kq, () => box(name, 'carton', xx + ins, xx + w - ins, ...ys(0.006, 0.006 + d - ins), z0, z0 + hh, 0, kq, S));
+              zz += hh;
+            }
+            x += w + 0.01;
+          } else {
+            const n = 3 + Math.floor(R() * 4);
+            for (let q = 0; q < n; q++) {
+              const w = 0.018 + R() * 0.02, h = Math.min(hMax - 0.004, 0.27 + R() * 0.02), d = Math.min(dAv - 0.01, 0.21), kb = lin(pick(GAME, R)), xb = x;
+              if (x + w > gx1 - 0.006) break;
+              put(xb, xb + w, ...ys(0.006, 0.006 + d), z, z + h, kb, () => box(name, 'paper', xb, xb + w, ...ys(0.006, 0.006 + d), z, z + h, 0, kb, S));
+              x += w + 0.0015;
+            }
+            x += 0.008;
+          }
         } else if (goods === 'books') {
           const w = 0.016 + R() * 0.03, h = Math.min(hMax, 0.17 + R() * 0.09), d = Math.min(dAv - 0.01, 0.15 + R() * 0.05), kb = lin(pick(SPINE, R)), xx = x;
           if (x + w > gx1 - 0.006) break;
@@ -525,7 +559,7 @@
           }
         }
       }
-      probes.push({ name: 'height', x: pc(0), y: ys, range: s.topper === 'header' ? [1.55, 2.4] : [1.35, 2.2] });
+      probes.push({ name: 'height', x: pc(0), y: ys, range: s.goods === 'books' || s.goods === 'games' ? [1.35, 3.1] : s.topper === 'header' ? [1.55, 2.4] : [1.35, 2.2] });
       probes.push({ name: 'shelf depth', size: 'depth', value: s.depth, range: [0.35, 0.55] });
       return { clearance: { front: 0.9, back: island ? 0.9 : 0, side: 0 } };
     }
