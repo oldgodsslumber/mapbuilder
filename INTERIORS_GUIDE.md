@@ -317,7 +317,7 @@ Every kind has a list in four tiers (`I.TIERS`, js/interior-kinds.js):
 1. **Must:** it isn't that place without it, at any size. A bookshop: a checkout, however small, and
    a shelf of books. A bar: a bar, of any kind and shape. A realtor: a desk, its agent's chair and a
    client's chair.
-2. **Expected:** most have it once there is room (`from` sq m of front room, `wide` m across). A bar's tables; a
+2. **Expected:** most have it once there is room (`from` sq m of front room, `wide` m across, `deep` m back). A bar's tables; a
    realtor's front desk and somewhere to wait.
 3. **Roomy:** only in a place big enough, and still by the roll. A realtor's private office, the
    closing room, a second office.
@@ -335,7 +335,9 @@ How a recipe uses it:
   yet: `minArea` is all that keeps a kind out of a small room.)
 
 `I.tierLacks(plan)` names what a room is missing; tests/priority.mjs builds every listed kind from
-tiny to large. Listed so far: the realtor, the tax preparer, the bookshop.
+tiny to large (`--wide` for every size). Listed: every office, shop, salon, civic room, hall and
+gaming hall, the counter shop, the cleaners and the laundromat. Bars, cafes, restaurants and izakaya have checks of their own
+(`I.venueLacks`, `I.restaurantLacks`). Not listed yet: banks, diners, konbini, big boxes, homes.
 
 ### 1.8 Building services in the room and outside (researched; js/interiors.js `services`)
 
@@ -858,7 +860,7 @@ sit behind or at one end.
 **Offices (rooms 2, 16, 28, 37; researched 2026-12-20; RECIPES.office)**
 - Storefront offices: a realtor (16) or a tax preparer (37), laid out by priority (1.7i). Always: an agent's desk with a client's chair. With some room: a front desk, more desks, and a waiting area at the window (a sofa with a coffee table before it, often an armchair; else a few chairs). In a bigger place, by the roll: a private office (a desk, two client chairs), a closing room (a table for six where papers are signed), a second office, across the back; never over 35% of the floor. The open desks stand in rows, along the walls, in stations or in a bullpen (the user's note, 2026-12-22: not a whole office of open desks).
 - A realtor's walls and window (family `realty`; the user's note, 2026-12-22): a framed line drawing of the district with a pin at each listing, two to four pictures of homes, no two alike, and listing cards on wires across the front glass (a photo over its details; in Japan, sheets of floor plans).
-- Open office (2): desks back to back in islands down the room (benching), a task chair outside each; pulling a chair out takes 0.45-0.5 m, and an aisle behind seated people is 1.0 m, better 1.2 m; filing on the walls, a kitchenette with its coffee.
+- Open office (2): desks back to back in islands down the room (benching), a task chair outside each; pulling a chair out takes 0.45-0.5 m, and an aisle behind seated people is 1.0 m, better 1.2 m; filing on the walls, a kitchenette with its coffee. Many keep a table to meet at in place of part of an island (or, beside another island, all of one), by the door or at the back; Japan's offices too.
 - Japan's office (28): the island layout (shima-gata), facing desks pushed together by section so the group can talk without standing; the section chief's desk across the head of the island facing down it (traditional firms seat staff where the manager can see them). Steel filing along the walls, a reception counter at the door, carpet tile. [O1]
   - [O1] japanintercultural.com "ogata heya or cubicles"; kddi.com smart-office column 09 (island layouts, 1,000-1,200 mm behind seats); japantimes.co.jp 2020/05/30 (managers watching rows).
 

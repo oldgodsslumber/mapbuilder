@@ -251,7 +251,7 @@
   };
   // ---- what each kind puts first (INTERIORS_GUIDE.md 1.7i). must: it isn't that place without it, at
   // any size (a list inside the list: any one of them will do); expected: most have it, once the front
-  // room is `from` sq m (and `wide` m across: a narrow front has its door and little else); roomy: only in a room of `from` sq m or more, and then by the roll; flavor: by
+  // room is `from` sq m (and `wide` m across, `deep` m back: a narrow or shallow one has little past its door); roomy: only in a room of `from` sq m or more, and then by the roll; flavor: by
   // the roll, wherever there is space. The recipe gives up from the bottom, and shrinks before it drops.
   // Held by I.tierLacks and tests/priority.mjs.
   const storefrontOffice = {
@@ -263,7 +263,41 @@
   I.TIERS = {
     'office:realtor': storefrontOffice,
     'office:tax': storefrontOffice,
-    'shop:books': { must: [['counter', 'checkout'], ['wall shelves', 'shelves']], expected: [], roomy: [], flavor: [] },
+'office:open': { must: ['desk', 'desk chair'], expected: [{ any: ['front desk', 'kitchenette'], from: 60, wide: 6 }] },
+    'office:jp': { must: ['desk', 'desk chair', 'filing cabinet'], expected: [{ any: ['front desk'], from: 60, wide: 6, deep: 10 }], roomy: [{ role: "chief's desk", from: 50 }] },
+    // the shops: a counter to pay at, and the goods the shop is named for
+    'shop:variety': { must: ['counter', ['wall shelves', 'filler shelf', 'gondola']], expected: [{ any: ['gondola'], from: 60, wide: 6 }] },
+    'shop:general': { must: ['counter', ['wall shelves', 'filler shelf', 'gondola']], expected: [{ any: ['gondola'], from: 60, wide: 6 }] },
+    'shop:pharmacy': { must: ['counter', ['wall shelves', 'filler shelf']], expected: [{ any: ['gondola'], from: 60, wide: 6, deep: 9 }], roomy: [{ role: 'pharmacy counter', from: 54 }] },
+    'shop:boutique': { must: ['counter', 'wall bay'], expected: [{ any: ['fitting room'], from: 45, wide: 6, deep: 7 }, { any: ['display table', 'four-way rack', 'round rack'], from: 45, wide: 6, deep: 9 }] },
+    'shop:outfitter': { must: ['counter', 'wall bay'], expected: [{ any: ['fitting room'], from: 45, wide: 6, deep: 7 }, { any: ['display table', 'four-way rack', 'round rack'], from: 45, wide: 6, deep: 9 }] },
+    'shop:gifts': { must: ['counter', ['wall shelves', 'wall bay', 'filler shelf']], expected: [{ any: ['display table', 'stepped display'], from: 45, wide: 6 }] },
+    'shop:liquor': { must: ['counter', 'bottle shelves'], expected: [{ any: ['coolers'], from: 60, wide: 6 }] },
+    'shop:sakaya': { must: ['counter', 'bottle shelves'], expected: [{ any: ['coolers'], from: 60, wide: 6 }] },
+    'shop:grocer': { must: ['counter', 'produce stand'] },
+    'shop:fishmonger': { must: ['counter', 'fish case'] },
+    'shop:books': { must: ['counter', ['wall shelves', 'shelves']], expected: [{ any: ['gondola', 'book table', 'book platform', 'alcove', 'display stand'], from: 60, wide: 6 }] },
+    'shop:cards': { must: ['counter', ['card rack', 'card spinner']], expected: [{ any: ['gondola'], from: 60, wide: 6 }] },
+    'shop:phones': { must: ['counter', ['demo table', 'display table', 'accessory wall']], expected: [{ any: ['demo table', 'display table'], from: 45, wide: 6 }] },
+    'shop:gallery': { must: ['counter', 'plinth'] },
+    'shop:antiques': { must: ['counter', ['antiques case', 'hutch', 'dresser', 'tall clock']], expected: [{ any: ['dresser', 'hutch', 'washstand', 'wardrobe', 'rolltop desk'], from: 60, wide: 6 }] },
+    'shop:marine': { must: ['counter', ['rope rack', 'parts board', 'rod rack']] },
+    'shop:mattress': { must: ['counter', 'mattress'], expected: [{ any: ['pillow shelves'], from: 60, wide: 6 }] },
+    'shop:grocery': { must: ['counter', 'produce stand', ['wall shelves', 'filler shelf', 'gondola', 'coolers']], expected: [{ any: ['gondola'], from: 60, wide: 7, deep: 14 }] },
+    countershop: { must: ['counter', 'stock shelves'] },
+    'salon:hair': { must: ['station', 'styling chair'], expected: [{ any: ['shampoo unit'], from: 45, wide: 5 }, { any: ['front desk'], from: 60, wide: 6 }] },
+    'salon:barber': { must: ['station', 'barber chair'], expected: [{ any: ['chair', 'bench'], from: 45, wide: 5 }] },
+    'salon:nails': { must: [['manicure table', 'pedicure chair']], expected: [{ any: ['manicure table'], from: 45, wide: 6 }] },
+    cleaners: { must: ['counter', 'conveyor'], expected: [{ any: ['tag station'], from: 45, wide: 5 }] },
+    laundromat: { must: ['washer', 'dryer'], expected: [{ any: ['folding table', 'washer island'], from: 45, wide: 6, deep: 7 }, { any: ['chair'], from: 45, wide: 7 }] },
+    'civic:chapel': { must: ['altar', 'pew'] },
+    'civic:classroom': { must: ['board', "teacher's desk", 'table'] },
+    'civic:warehouse': { must: ['shipping desk', 'shelving'] },
+    'hall:lobby': { must: ['front desk', ['club chair', 'sofa', 'bench']], roomy: [{ role: 'sofa', from: 65 }] },
+    'hall:banquet': { must: ['table', 'chair'], roomy: [{ role: 'band stand', from: 80 }] },
+    'hall:theatre': { must: ['concession stand', 'popcorn machine'], expected: [{ any: ['box office'], from: 60, wide: 6 }] },
+    'gaming:pachinko': { must: ['pachinko island', 'chair', 'prize counter'] },
+    'gaming:casino': { must: ['cage', 'slot bank', 'stool'], expected: [{ any: ['blackjack table', 'roulette table'], from: 120, wide: 9, deep: 9 }] },
   };
   // salons (rooms 30, 31; INTERIORS_GUIDE.md 4, "Salons"): a hair salon or a barbershop by the look's
   // odds, room 31 (or a nails trade) a nail salon (js/interiors.js RECIPES.salon)

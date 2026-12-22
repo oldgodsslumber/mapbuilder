@@ -480,3 +480,18 @@ Every step includes:
 4. **Gate each venue in venue-variety as it's fixed:** models 0, contents ≤ 0.1, layouts ≥ 0.4.
 
 **Order:** bookshop (§3b) first, then the all-identical row by recipe: restaurant, office (realtor, tax, open), shop (liquor/sakaya, fishmonger, gallery), diner, civic, hall, gaming. Then the 0.2–0.33 row, with homes and karaoke early in it.
+
+## Bigger restrooms (asked for by the user, 2026-12-22; not started)
+
+The small single-user rooms stay as they are for small places (the user: "that size is fine").
+Busy places get a men's and a women's room with several places in each:
+
+- **Where:** big boxes, theaters, banquet halls, casinos, and the largest bars and restaurants, by
+  floor area and by the trade. Never small shops, cafes or small places in Japan.
+- **Women's:** two to four stalls, one of them accessible, two or three lavatories in a row.
+- **Men's:** one or two stalls, two or three urinals with screens between them, two lavatories.
+- **Entry:** no straight view of the stalls or urinals from the hall.
+- The stall is modeled (js/furnish-restroom.js) but no room uses it; the urinal only fits a men's
+  room larger than the ones built now.
+- Counts from the codes, INTERIORS_GUIDE.md 1.3 (one place per 40 a sex in bars, 75 in restaurants).
+- Research multi-user layouts first; the number of toilets shows outside too (vents, meters).
