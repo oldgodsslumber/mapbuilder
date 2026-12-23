@@ -36,7 +36,7 @@ const TRADES = ['bar', 'diner', 'cafe', 'konbini', 'cleaners'];
 const SIZES = [[6, 12], [7, 13], [8, 14], [9, 15], [10, 16], [12, 18], [14, 20]];
 const stat = {}, bad = [];
 for (const recipe of TRADES) {
-  stat[recipe] = { back: 0, hall: 0, closet: 0, pair: 0, share: [], back8: 0, hall8: 0, food: 0, kitchen: 0, pass: 0 };
+  stat[recipe] = { back: 0, hall: 0, closet: 0, stalls: 0, pair: 0, share: [], back8: 0, hall8: 0, food: 0, kitchen: 0, pass: 0 };
   for (const [W, D] of SIZES) for (let seed = 1; seed <= 6; seed++) {
     const p = plan({ recipe, W, D, seed });
     const rooms = p.rooms || [];
@@ -74,6 +74,7 @@ for (const recipe of TRADES) {
     const hw = hallR[3] - hallR[1];
     if (hw < 0.89 || hw > 1.11) bad.push(`${tag}: the hall is ${hw.toFixed(2)} wide`);
     if (recipe === 'konbini' && !p.pieces.some((q) => q.role === 'walk-in' || q.role === 'walk-in front')) bad.push(`${tag}: the konbini lost its walk-in`);
+    if (p.pieces.some((q) => q.role === 'stall')) S.stalls += rooms.some((q) => q.kind === 'closet') ? 0 : 1; // (stalls in the closet's place)
     if (rooms.some((q) => q.kind === 'closet')) S.closet++;
     // (a service sink in every back: the closet's, or a mop sink in the trade's room)
     else if (!p.pieces.some((q) => q.spec && q.spec.kind === 'mopsink')) bad.push(`${tag}: no closet and no mop sink`);
@@ -86,8 +87,9 @@ if (verbose) console.log(JSON.stringify(Object.fromEntries(Object.entries(stat).
 check('every hall checks out (exit at its end, rooms off it, the trade room its own door, width by load)', !bad.length, bad.slice(0, 6));
 // (8 m and wider: a narrower room may keep the old layout, a konbini its walk-in)
 check('back zones 8 m wide or more have a hall', TRADES.every((t) => stat[t].hall8 >= 0.9 * stat[t].back8), Object.fromEntries(TRADES.map((t) => [t, `${stat[t].hall8}/${stat[t].back8}`])));
-// (a closet often; when a second restroom took its place, the mop sink is in the trade's room)
-check('a closet in many halls', TRADES.every((t) => stat[t].closet >= 0.4 * stat[t].hall), Object.fromEntries(TRADES.map((t) => [t, `${stat[t].closet}/${stat[t].hall}`])));
+// (a closet often; when a second restroom or a busy place's stalls took its place, the mop sink is in
+// the trade's room, checked above)
+check('a closet in many halls', TRADES.every((t) => stat[t].closet >= 0.4 * (stat[t].hall - stat[t].stalls) && stat[t].stalls <= 0.25 * stat[t].hall), Object.fromEntries(TRADES.map((t) => [t, `${stat[t].closet}/${stat[t].hall}, stalls instead ${stat[t].stalls}`])));
 // (the back's share of the floor: a bar's small, a diner's kitchen big; the hall layout needs 3.5 m
 // so a small bar runs over its 20%)
 const shares = Object.fromEntries(TRADES.map((t) => [t, +avg(stat[t].share).toFixed(2)]));

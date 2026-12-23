@@ -71,8 +71,8 @@ Two kinds of rule appear below:
   - two rooms per sex only past about 80 per sex.
 
 **A busy place's rooms (`BACK.restrooms`, js/interiors.js):** at 100 people or more (by the dining or
-hall floor above), where the back zone is at least 3 m deep past the hall and the trade's room keeps 45%
-of the width, and in every big box store: a women's and a men's room 2.5–3.4 m wide. A row of 0.92 m
+hall floor above), where the back zone is at least 3 m deep past the hall and the trade's room keeps 39%
+of the width (a kitchen 7 m), and in every big box store: a women's and a men's room 2.5–3.4 m wide. A row of 0.92 m
 stalls on the back wall, a 1.54 m one with grab bars at the end; the men's has urinals (0.78 m each) in
 place of the others; one to three basins under a long mirror on the door's wall. One partition, toilet,
 vanity and floor through the pair. Everywhere smaller keeps its single rooms.
