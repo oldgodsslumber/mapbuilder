@@ -87,7 +87,17 @@ What was found, and the order:
 3. The street's and the parks', small lists: street trees, poles, lamps, signals, signs, corner props,
    park layouts. Trees need permanent ids (`treeRemovals` is by index).
 4. Each building's finished shape (facade, roof, signs, windows): the output of `V3.buildingParts`, not
-   its code (tangled in js/view3d.js). Measure the size first.
+   its code (tangled in js/view3d.js).
+   Measured 2026-12-22 (303 buildings, 7 packs): 2,279 triangles on average, 213 KB raw, about 3.3 KB
+   saved with the painted openings (corners shared, millimeters, 8-bit colors, deflated; read back to
+   within 0.5 mm). About 3 MB for 1,000 buildings. The simple far-off shape, the smooth normals and the
+   close-level records were not in that count.
+   How: hold what `addBuilding` gives for a whole building (triangles, openings, `cityOut`, `stepsOut`,
+   `foldOut`, `facadeRec`, near and far), heights measured from its pad, by the same rule as
+   js/lot-bake.js. The callers (the chunks, facadeOf, openingsOf, buildingParts, cityRecsOf) read that.
+   To decide first: a frozen shape also freezes its mistakes. A drawing fix would reach a placed
+   building only when it is rerolled, rezoned or bulldozed, or by a "Redraw with today's version"
+   command.
 5. Versions, as js/catalogs.js does, for the drawing code that stands alone: plants, close-up props,
    openings, assets, vehicles, texture sheets.
 
