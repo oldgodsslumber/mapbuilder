@@ -105,8 +105,8 @@ const d = await W(() => {
     // (a row of shops: its first)
     const at = I.fromBuilding(b, wins, 3.6, b.resolved.shops && b.resolved.shops.length > 1 ? 0 : undefined);
     if (!at) continue;
-    const d0 = at.wins[0];
-    return { id: b.id, door: [d0.x, d0.y, d0.nx, d0.ny], fr: at.frame, W: at.room.W, D: at.room.D };
+    const d0 = I.toMap(at.frame, at.room.door.x, 0, 0), n = at.frame.n; // (in front of its door)
+    return { id: b.id, door: [d0[0], d0[1], -n[0], -n[1]], fr: at.frame, W: at.room.W, D: at.room.D };
   }
   return null;
 });
@@ -121,8 +121,8 @@ if (d) {
   const f = d.fr, m = (x, y) => [f.o[0] + f.u[0] * x + f.n[0] * y, f.o[1] + f.u[1] * x + f.n[1] * y], yawIn = Math.atan2(f.n[0], f.n[1]);
   await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [d.door[0] + d.door[2] * 2.5, d.door[1] + d.door[3] * 2.5, yawIn]);
   let cur = null;
-  for (let i = 0; i < 60; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.id === d.id) break; }
-  check('its room is built', cur && cur.id === d.id);
+  for (let i = 0; i < 60; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.id === d.id && !cur.unit) break; }   // (a row: its first shop)
+  check('its room is built', cur && cur.id === d.id && !cur.unit);
   // stand inside, look down and in at the floor's pieces until the crosshair finds one
   let picked = null;
   await W(() => MB.interiorsLive.design());

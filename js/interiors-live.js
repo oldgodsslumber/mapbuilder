@@ -20,7 +20,7 @@
   const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-antiques', 'interiors'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
-  let loading = null, cur = null, busy = false, gen = 0, timer = 0, raf = 0, lastT = 0;
+  let loading = null, cur = null, gen = 0, timer = 0, raf = 0, lastT = 0;
   IL.enabled = true;
   // the room codes (view3d roomUse, whole numbers) that have a recipe (js/interiors.js RECIPE_BY_USE)
   IL.CODES = MB.buildings.WALKIN; // (js/buildings.js: the same list draws a shop's back door)
@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=508';
+        s.src = 'js/' + n + '.js?v=509';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -171,34 +171,61 @@
   // pieces are built here, a frame's share at a time, and the maps painted as they are used.
   // (a worker a catalog version: a room baked by an older one is built by that one's files, js/catalogs.js)
   const workers = new Map();
+  // (several of them, sharing one list of jobs: the room nearest you is always served first)
+  const HANDS = Math.max(1, Math.min(4, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >> 1));
+  const rank = (key) => { const i = order.indexOf(key); return i < 0 ? 999 : i; };
   const startWorker = (C) => {
     if (workers.has(C.cv)) return workers.get(C.cv);
-    let w = null;
+    const jobs = new Map(), hands = []; // jobs: key -> {msg, room (whose), done: [resolve]}, taken by a hand or waiting for one
+    let dead = false;
+    const give = () => {
+      for (const h of hands) {
+        if (h.job) continue;
+        let best = null, br = Infinity;
+        for (const j of jobs.values()) if (!j.taken) { const r = Math.min(...[...j.rooms].map(rank)); if (r < br) { br = r; best = j; } }
+        if (!best) return;
+        best.taken = true; h.job = best;
+        h.worker.postMessage(best.msg);
+      }
+    };
+    const end = (j, d) => { jobs.delete(j.key); for (const r of j.done) r(d); };
+    const w = {
+      ask: (key, msg, room) => new Promise((res) => {
+        if (dead) { res(null); return; }
+        const j = jobs.get(key);
+        if (j) { j.done.push(res); j.rooms.add(room); return; }
+        jobs.set(key, { key, msg, rooms: new Set([room]), done: [res], taken: false });
+        give();
+      }),
+    };
     try {
-      const waiting = new Map(), worker = new Worker('js/furnish-worker.js?v=508' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : ''));
-      w = { ask: (key, msg) => new Promise((res) => { waiting.set(key, res); worker.postMessage(msg); }) };
-      worker.onmessage = (e) => {
-        const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
-        if (d.build == null && !d.error) C.FM.prime(d.id, d);
-        const r = waiting.get(key);
-        waiting.delete(key);
-        if (r) r(d.error ? null : d);
-      };
-      worker.onerror = () => { workers.set(C.cv, null); for (const r of waiting.values()) r(null); waiting.clear(); };
-    } catch (e) { w = null; }
+      for (let i = 0; i < HANDS; i++) {
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=509' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        h.worker.onmessage = (e) => {
+          const d = e.data, j = h.job;
+          h.job = null;
+          if (d.build == null && !d.error) C.FM.prime(d.id, d);
+          if (j) end(j, d.error ? null : d);
+          give();
+        };
+        h.worker.onerror = () => { dead = true; workers.set(C.cv, null); for (const j of [...jobs.values()]) end(j, null); };
+        hands.push(h);
+      }
+    } catch (e) { workers.set(C.cv, null); return null; }
     workers.set(C.cv, w);
     return w;
   };
   // each spec's build at lod, by its JSON (F.grouped's from the worker, else F.build's), for the room's
   // meshes; the materials they use painted
-  async function prepare(plan, C, lod) {
+  async function prepare(plan, C, lod, key, pt) {
     const { FM, F } = C, ids = new Set(), built = new Map();
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
     const keys = [...new Set(C.I.piecesFor(plan, lod > 0).map((p) => JSON.stringify(p.spec)))];
-    const w = startWorker(C);
+    const w = startWorker(C), p0 = performance.now();
+    pt.n = keys.length;
     if (w) {
-      const got = await Promise.all(keys.map((k) => w.ask('b:' + k, { build: k, lod })));
+      const got = await Promise.all(keys.map((k) => w.ask('b' + lod + ':' + k, { build: k, lod }, key)));
       keys.forEach((k, i) => { if (got[i]) { built.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
     }
     // (what the worker could not build, built here)
@@ -210,14 +237,17 @@
       for (const id of b.mesh.mats) ids.add(id);
       if (performance.now() - t0 > BUDGET) { await nextFrame(); t0 = performance.now(); }
     }
+    pt.shapes = Math.round(performance.now() - p0);
     const need = [...ids].filter((id) => FM.lib[id] && !FM.has(id));
-    if (need.length && startWorker(C)) await Promise.all(need.map((id) => startWorker(C).ask(id, { id })));
+    if (need.length && startWorker(C)) await Promise.all(need.map((id) => startWorker(C).ask(id, { id }, key)));
+    pt.mats = need.length; pt.paint = Math.round(performance.now() - p0) - pt.shapes;
     return built;
   }
   // (a frame's share of the building, ms)
   const BUDGET = 8;
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
   // (lod 0: in full; 1: the simple room of a shop down the street. Nothing is shown yet: `show`.)
+  let bench = Promise.resolve();
   async function build(b, unit = null, lod = 0) {
     const mine = gen, gone = () => gen !== mine || MB.walk.state !== 'walking';
     const V3 = MB.view3d, host = V3.walkHost(), I = MB.interiors, B = MB.buildings;
@@ -227,12 +257,13 @@
     const fh = b.resolved.floorHeight || type.floorHeight || 3.6;
     const at = I.fromBuilding(b, wins, fh, unit);
     if (!at) return null;
-    const T = [performance.now()];
+    const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0 });
     // (the layout saved when the building was placed, js/room-bake.js)
     const plan = MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
     // (the furniture catalog that made it: the shapes, the materials, the walls)
     const C = await MB.catalogs.get(plan.cv);
     if (!C) return null;
+    pt.plan = Math.round(performance.now() - T[0]);
     // a back door to the outside: the building's own (drawn on its back wall, js/yard.js storeDoor; the
     // room's back exit put there, room.backAt, I.fromBuilding), that wall cut and carved at the door
     // (you see out through it, and walk out); any other back door (no door outside there: a row's
@@ -250,8 +281,8 @@
       at.cuts.splice(1, 0, Object.assign({}, bx, { z0: fr.z + plan.cellar.z - 1, z1: fr.z - 0.03 }));
     }
     for (const d of plan.doors) {
-      if (d.wall !== 'back' || d.kind !== 'back') continue;
-      if (plan.room.backAt == null || Math.abs(d.x - plan.room.backAt) > 0.05 || !backOut(at, plan.room.D, d, host)) { d.locked = true; continue; }
+      if (d.wall !== 'back' || d.fixed) continue;
+      if (d.kind !== 'back' || plan.room.backAt == null || Math.abs(d.x - plan.room.backAt) > 0.05 || !backOut(at, plan.room.D, d, host)) { d.locked = true; continue; }
       d.out = true;
       at.exits.push(I.toMap(at.frame, d.x, at.backY + 0.3, 0));
       // (the facade's own door there, and anything else on the wall over the doorway: hidden, the room's door stands in it)
@@ -264,15 +295,23 @@
       at.cuts.splice(1, 0, { cx: c[0], cy: c[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 + 0.02, hd: 0.45, z0: fr.z - 0.05, z1: fr.z + top }); // (after the front door's: before the windows, which may run past the shader's 16)
       at.carves.push({ cx: m[0], cy: m[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 - 0.03, hd: (at.backY - plan.room.D) / 2 + 0.6, z0: fr.z - 0.6, z1: fr.z + top });
     }
-    const built = await prepare(plan, C, lod);
+    const built = await prepare(plan, C, lod, keyOf(b.id, unit), pt);
     // (the pieces' reflections: made once, in a frame of its own)
     if (!C.envDone) { C.F.envMap(host.THREE, host.renderer); C.envDone = true; await nextFrame(); }
     if (gone()) return null;
     T.push(performance.now());
     const set = takeSet(C);
     const it = C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0 });
-    let r, t0 = performance.now(), work = 0, longest = 0;
     const slow = [];
+    let r, work = 0, longest = 0;
+    // (rooms are got ready together, but put together one at a time: a frame's share is one room's)
+    const before = bench;
+    let free;
+    bench = new Promise((q) => { free = q; });
+    await before;
+    try {
+    if (gone()) { giveSet(C, set); return null; }
+    let t0 = performance.now();
     for (;;) {
       const ts = performance.now();
       r = it.next();
@@ -282,6 +321,7 @@
     }
     work += performance.now() - t0;
     longest = Math.max(longest, performance.now() - t0);
+    } finally { free(); }
     IL.longest = Math.round(longest);
     IL.slow = slow.filter((q) => typeof q[0] === 'string').sort((a, b) => b[1] - a[1]).slice(0, 5);
     IL.buildWork = Math.round(work);
@@ -481,6 +521,7 @@
     if (Object.keys(zones).length) {
       const fr = room.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
       for (const zi in zones) {
+        if (!room.plan.rooms[zi]) { zones[zi].visible = true; continue; }   // (a piece marked for a room the plan hasn't got: always shown)
         const Z = room.plan.rooms[zi].rect, inside = rx > Z[0] - 0.3 && rx < Z[2] + 0.3 && ry > Z[1] - 0.3 && ry < Z[3] + 0.3;
         const vis = inside || recs.some((rec) => rec.zone === +zi && rec.t > 0.001);
         if (zones[zi].visible !== vis) zones[zi].visible = vis;
@@ -727,18 +768,33 @@
 
   // ---- the watch ---------------------------------------------------------------------------------
   // which room you are at: the one you stand in; else the one whose door (or back exit) is nearest, the
-  // one before keeping its place until another's is a metre nearer
+  // one before keeping its place until another's is 0.3 m nearer (two shops' doors may stand side by side)
   function atRoom(list, me) {
     for (const q of cur ? [cur, ...standing.values()] : standing.values()) if (inRoom(q, me.x, me.y)) return q;
     if (cur && standing.has(cur.key) && insideFp(cur.b.resolved.footprint, me.x, me.y)) return cur;
     const dist = (q) => { const e = list.find((w) => w.key === q.key), sd = q.unit != null ? shopDoors(q.b)[q.unit] : null, s = sd ? Math.hypot(sd.x - me.x, sd.y - me.y) : nearness(q.b, me.x, me.y); return e ? Math.min(s, ...(q.at.exits || []).map((x) => Math.hypot(x[0] - me.x, x[1] - me.y))) : Infinity; };
-    let best = cur && standing.has(cur.key) ? cur : null, bd = best ? dist(best) - 1 : Infinity;
+    let best = cur && standing.has(cur.key) ? cur : null, bd = best ? dist(best) - 0.3 : Infinity;
     for (const q of standing.values()) { const d = dist(q); if (d < bd) { bd = d; best = q; } }
     return best;
   }
   const failed = new Map(); // room key -> when to try again (a building not drawn yet, or with no room)
+  // the rooms being got ready, up to TOGETHER at once, and NEAR_TOO more for one close by (a far room's
+  // floors still being painted never hold up the shop you are walking into)
+  const TOGETHER = 3, NEAR_TOO = 2, busy = new Set();
+  // while you are still choosing where to land: the catalog loaded, the workers started and theirs too
+  let warmed = false;
+  async function warm() {
+    if (warmed) return;
+    warmed = true;
+    try {
+      if (!(await load())) { warmed = false; return; }
+      const C = await MB.catalogs.get(MB.catalogs.now), w = startWorker(C);
+      if (w) { const k = JSON.stringify(C.F.roll('chair', 1)); for (let i = 0; i < HANDS; i++) w.ask('warm' + i, { build: k, lod: 1 }, ''); }
+    } catch (e) { console.warn('interior', e); }
+  }
   async function check() {
     const W = MB.walk;
+    if (IL.enabled && W && W.state === 'placing' && MB.view3d && MB.view3d.ready) warm();
     if (!IL.enabled || !W || W.state !== 'walking' || !MB.view3d || !MB.view3d.ready) { teardown(); last = null; return; }
     const me = W.where(), list = around(me), now = performance.now();
     order = list.map((q) => q.key);
@@ -752,16 +808,17 @@
     if (at !== cur) enter(at);
     if (standing.size) hideAll();
     if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
-    if (busy || !list.length) return;
+    if (busy.size >= TOGETHER + NEAR_TOO || !list.length) return;
     // the next to build: the nearest one missing, too simple for how near it is, or changed
     const want = (e) => (e.big || e.s < FULL_IN || (e.s < FULL_OUT && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
     const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).slice(0, MAX).filter((e) => !((failed.get(e.key) || 0) > now));
     const changed = (e) => standing.get(e.key).ivKey !== JSON.stringify(e.b.interior || null);
-    const job = near.find((e) => !standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e))
+    const job = near.find((e) => !busy.has(e.key) && (busy.size < TOGETHER || e.s < FULL_IN) && (!standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e)))
       // (nothing else to do: the ones passed made simple again)
-      || near.find((e) => standing.get(e.key).lod < want(e));
+      || (busy.size ? null : near.find((e) => standing.get(e.key).lod < want(e)));
     if (!job) return;
-    busy = true;
+    busy.add(job.key);
+    if (busy.size < TOGETHER + NEAR_TOO) setTimeout(check, 0); // (another alongside)
     const mine = gen;
     try {
       if (!(await load())) return;
@@ -783,7 +840,7 @@
     } catch (e) {
       console.warn('interior', e);
       failed.set(job.key, performance.now() + 3000);
-    } finally { busy = false; }
+    } finally { busy.delete(job.key); }
     // (and the next one straight away)
     if (gen === mine) setTimeout(check, 0);
   }

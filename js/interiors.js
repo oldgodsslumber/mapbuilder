@@ -7316,7 +7316,7 @@
       const fix = region === 'jp' ? { face: ['door'], arrow: ['none'] } : { face: ['red', 'red', 'green'], arrow: ['none'] };
       // (a back door's sign in the room it opens from: the back hall's leg, or the trade's room)
       const zi = d.kind === 'back' && rooms ? rooms.findIndex((q, i) => i > 0 && d.x > q.rect[0] && d.x < q.rect[2] && q.rect[3] >= r.D - 0.01) : -1;
-      L.zone = d.kind === 'back' ? (zi > 0 ? zi : 1) : 0;
+      L.zone = d.kind === 'back' && rooms && rooms.length > 1 ? (zi > 0 ? zi : 1) : 0;
       if (!glassOver && H - 0.05 - top - 0.06 >= (region === 'jp' ? 0.21 : 0.33)) {
         const sg = L.roll('exitsign', region, Object.assign({ mount: ['wall'] }, fix)), fp = L.fp(sg);
         const z = top + 0.06;
@@ -7508,7 +7508,8 @@
       // (a mat just inside, as wide as the door)
       // (a walk-off mat: 0.9 x 1.5 m to 1.2 x 1.8 m in a shop, wider than its door; smaller in Japan's)
       const mat = L.roll('floorkit', look, { kind: ['mat'], mat: ['entry'] }, { w: Math.min(2.4, Math.max(1.2, door.w + 0.5)), d: jp ? 0.9 : Math.min(1.5, Math.max(0.9, (Z[3] - Z[1]) * 0.12)) }), mf = L.fp(mat);
-      L.put(mat, door.x, Z[1] + 0.05 - mf.mn[1], 0, 0, { role: 'entry mat' });
+      // (square with the door, slid clear of the side wall a door in a corner is against)
+      L.put(mat, Math.max(Z[0] + 0.02 - mf.mn[0], Math.min(Z[2] - 0.02 - mf.mx[0], door.x)), Z[1] + 0.05 - mf.mn[1], 0, 0, { role: 'entry mat' });
       // (an umbrella stand beside it, a Japanese shop's locking rack; an Okinawan shop's shisa pair)
       const sides = door.x > (Z[0] + Z[2]) / 2 ? [-1, 1] : [1, -1];
       if (look === 'okinawa') {
@@ -8695,6 +8696,37 @@
     L.zone = zl;
     return { rect: rc, z: +z.toFixed(3), zone, pieces };
   };
+  const frontX = (door, dw, W) => { const own = door && door.x != null, m = dw / 2 + (own && door.w ? 0.06 : 0.3); return Math.max(m, Math.min(W - m, own ? door.x : W / 2)); };
+  // a room with no back rooms: the door on its back wall is the building's own back door (room.backAt),
+  // where nothing stands before it; true when it is. (elsewhere it stays a door kept shut)
+  const backToBuilding = (doors, pieces, r) => {
+    if (r.backAt == null || r.backPin !== 'no back zone') return false;
+    const x = r.backAt, w = 0.9, box = [x - 0.55, r.D - 1.05, x + 0.55, r.D + 0.1];
+    if (x < w / 2 + 0.06 || x > r.W - w / 2 - 0.06) return false;
+    if (pieces.some((p) => !p.zone && !p.on && !p.flat && p.z0 < 2.1 && pieceRects(p).some((q) => rectHit(q, box)))) return false;
+    let d = doors.find((q) => q.wall === 'back');
+    if (!d) doors.push((d = { wall: 'back', w }));
+    Object.assign(d, { x, w, kind: 'back' });
+    d.at = [x, r.D];
+    return true;
+  };
+  // I.fitDoors(plan, room): a saved room's doorways (js/room-bake.js) brought into line with the
+  // building's, room as I.fromBuilding reads it now; the rest of the room as it was saved
+  I.fitDoors = (plan, room) => {
+    const f = plan.doors.find((d) => d.wall === 'front');
+    if (f && room && room.door && room.door.x != null && Math.abs(room.W - plan.room.W) < 0.01) {
+      const x = frontX(room.door, f.w, room.W);
+      if (Math.abs(x - f.x) > 0.001 && Math.abs(x - f.x) < 0.7) {
+        f.x = x;
+        if (f.at) f.at = [x, f.at[1]];
+        const mine = (plan.windows || []).filter((w) => w.wall === 'front'), now = (room.windows || []).filter((w) => w.wall === 'front');
+        if (mine.length === now.length) mine.forEach((w, i) => { w.a = now[i].a; w.b = now[i].b; });
+      }
+    }
+    const b = plan.doors.find((d) => d.wall === 'back');
+    if (!b || b.kind !== 'back') backToBuilding(plan.doors, plan.pieces, plan.room);
+    return plan;
+  };
   I.plan = (room) => {
     const R = F.rng((room.seed | 0) + 7);
     const fr = FRONTS[room.recipe] || FRONTS.shop, rr = F.rng((room.seed | 0) + 3);
@@ -8713,10 +8745,12 @@
       r.food = K.barFood(r);
     }
     // the front door: the trade's kind (a pair of glass doors, one, or automatic sliders), its width
-    // from the building when it has one; kept 0.3 m inside the wall's ends
+    // from the building when it has one; kept 0.3 m inside the wall's ends (the building's own is where
+    // the building has it, frontX: a room's doorway a step along from the building's shows the ground
+    // and the wall between the two)
     const leaves = room.door && room.door.leaves ? room.door.leaves : fr.leaves === 'either' ? (rr() < 0.5 ? 1 : 2) : fr.leaves;
     const dw = room.door && room.door.w ? room.door.w : leaves === 2 ? 1.8 : 0.95;
-    const dx = Math.max(dw / 2 + 0.3, Math.min(r.W - dw / 2 - 0.3, room.door && room.door.x != null ? room.door.x : r.W / 2));
+    const dx = frontX(room.door, dw, r.W);
     r.doors = [{ wall: 'front', kind: 'front', x: dx, w: dw, leaves: dw >= 1.5 ? 2 : 1, open: (room.door && room.door.open) || fr.open, glass: !fr.solid, top: (room.door && room.door.top) || 2.2 }];
     // the building's services (K.servicesPlan, INTERIORS_GUIDE.md 1.8): the building's own (I.fromBuilding,
     // the plan its roof and walls are drawn from), else planned here from the room's seed
@@ -8802,6 +8836,8 @@
       doors.push(...ex2.inset.doors.map((d) => Object.assign({}, d, { wi: d.wi + base })));
       for (const p of ex2.inset.pieces) { const zi = rooms.findIndex((z) => z.id === p.inRoom); if (zi > 0) p.zone = zi; }
     }
+    // (no back rooms: the staff's back door the building's own, where the layout leaves it clear)
+    if (!bz) backToBuilding(doors, L.pieces, r);
     exitSigns(L, r, doors, rooms);
     // (a door into a hall hinged at the end nearer the hall's own end: open, its leaf folds back
     // against that wall, not across the hall; the leaf's side, d.hinge)
@@ -8832,6 +8868,16 @@
     // (the staff's floor behind the counters: plan.staff, rects)
     out.staff = ex2.staff || [];
     if (ex2.fill) ex2.fill.staff = out.staff;
+    // (a door between rooms swings back against the side wall nearer it, not out across the way in:
+    // hinged at its high end where that wall is that way and nothing stands in the swing)
+    for (const d of out.doors) {
+      if (d.wall !== 'inner' || d.hinge || d.leaf || d.fixed || d.open === 'slide' || (d.leaves || 1) > 1 || d.kind === 'restroom') continue;
+      const z = out.rooms[I.doorZone(out, d)], Z = z && z.rect;
+      if (!Z || Z[2] - d.x - d.w / 2 > d.x - d.w / 2 - Z[0] - 0.3) continue;
+      const n0 = I.problems(out).length;
+      d.hinge = 'end';
+      if (I.problems(out).length > n0) delete d.hinge;
+    }
     doorSigns(L, out);
     lightRoom(L, out, ex2.fill, R);
     fillRoom(L, out, ex2.fill);
@@ -9143,7 +9189,7 @@
       const fbar = iw ? (u0, u1, z0, z1, t = 0.07) => box(parts, 'frame', [(u0 + u1) / 2, (z0 + z1) / 2, zc], [u1 - u0, z1 - z0, t]) : (u0, u1, z0, z1, t) => bar(parts, 'frame', d.wall, u0, u1, z0, z1, t);
       fbar(a - 0.05, a, 0, top + 0.05); fbar(b, b + 0.05, 0, top + 0.05); fbar(a, b, top, top + 0.05, d.open === 'slide' ? 0.22 : 0.07);
       for (let k = 0; k < n; k++) {
-        const u0 = a + k * lw, u1 = u0 + lw, hingeAtEnd = k === n - 1 && n > 1, hu = hingeAtEnd ? u1 : u0;
+        const u0 = a + k * lw, u1 = u0 + lw, hingeAtEnd = n > 1 ? k === n - 1 : !iw && d.x > W / 2, hu = hingeAtEnd ? u1 : u0;
         // (the leaf drawn from its hinge: +x for a hinge at its left, -x at its right)
         const s = hingeAtEnd ? -1 : 1, lp = {}, L = (x0, x1, z0, z1, key, t) => box(lp, key, [(s * (x0 + x1)) / 2, (z0 + z1) / 2, 0], [Math.max(0.001, x1 - x0), z1 - z0, t]);
         const gx0 = s > 0 ? 0.05 : -(lw - 0.05), gx1 = s > 0 ? lw - 0.05 : -0.05;
@@ -9698,7 +9744,7 @@
       size: { width: at.room.W, depth: at.room.D, height: at.room.H },
       // (revision 4: every door's kind and middle (at: x, y); a door between rooms is on wall 'inner',
       // walls[wall index] its wall)
-      doors: plan.doors.map((d) => Object.assign({ wall: d.wall, kind: d.kind || d.wall, x: r4(d.x), width: r4(d.w), height: d.wall === 'front' ? d.top || 2.2 : d.top || 2.1, leaves: d.fixed ? 0 : d.leaves || 1, open: d.open || 'swing', auto: d.wall === 'front' && d.open === 'slide', at: d.at.map(r4) }, d.wall === 'inner' ? { wallIndex: d.wi, swing: d.swing || 1 } : {}, d.fixed ? { fixed: true } : {})),
+      doors: plan.doors.map((d) => Object.assign({ wall: d.wall, kind: d.kind || d.wall, x: r4(d.x), width: r4(d.w), height: d.wall === 'front' ? d.top || 2.2 : d.top || 2.1, leaves: d.fixed ? 0 : d.leaves || 1, open: d.open || 'swing', auto: d.wall === 'front' && d.open === 'slide', at: d.at.map(r4) }, d.wall === 'inner' ? { wallIndex: d.wi, swing: d.swing || 1 } : {}, d.hinge === 'end' || (d.wall === 'front' && (d.leaves || 1) === 1 && d.open !== 'slide' && d.x > at.room.W / 2) ? { hinge: 'end' } : {}, d.fixed ? { fixed: true } : {})),
       windows: (plan.windows || []).map((w) => ({ wall: w.wall, from: w.a, to: w.b, sill: w.sill, head: w.head })),
       transom: plan.transom ? { bottom: plan.transom.z0, top: plan.transom.z1 } : null,
       wallColor: hex(plan.wall), floorMaterial: plan.floorMat,

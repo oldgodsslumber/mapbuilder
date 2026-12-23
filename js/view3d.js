@@ -5478,7 +5478,7 @@
     const n = shops.length, uw = len / n;
     return shops.map((s, k) => {
       const x0 = k * uw + (k ? PILASTER / 2 : PILASTER), x1 = (k + 1) * uw - (k < n - 1 ? PILASTER / 2 : PILASTER);
-      const dw = 1.05, left = s.door !== 'right', dc = left ? x0 + 0.1 + dw / 2 : x1 - 0.1 - dw / 2;
+      const dw = 1.05, left = s.door !== 'right', dc = left ? x0 + 0.25 + dw / 2 : x1 - 0.25 - dw / 2; // (clear of the wall between the shops)
       return { k, trade: s.trade, x0, x1, dw, dc, g0: left ? dc + dw / 2 + 0.12 : x0 + 0.06, g1: left ? x1 - 0.06 : dc - dw / 2 - 0.12, left, s };
     });
   }

@@ -62,7 +62,7 @@
   // (the room without its hand edits: those are laid over it each time)
   const bare = (room) => { const q = Object.assign({}, room); delete q.edits; return q; };
   // the room's plan, knowing its catalog version (plan.cv), the hand edits laid over it by that version
-  const dress = async (plan, cv, edits) => { const C = await MB.catalogs.get(cv); plan.cv = cv; return C.I.withEdits(plan, edits); };
+  const dress = async (plan, cv, room) => { const C = await MB.catalogs.get(cv); plan.cv = cv; if (room && MB.interiors.fitDoors) MB.interiors.fitDoors(plan, room); return C.I.withEdits(plan, room && room.edits); };
   // building b's saved layout with its edits on it, or null when it has none (or this browser lost it)
   Bk.load = async function (b, unit, room) {
     const e = Bk.entry(b, unit);
@@ -70,7 +70,7 @@
     try {
       const rec = await MB.media.get(e.r);
       if (!rec) return null;
-      return await dress(await Bk.unpacked(rec.bytes), e.cv || 1, room && room.edits);
+      return await dress(await Bk.unpacked(rec.bytes), e.cv || 1, room);
     } catch (err) { console.warn('the baked room of', b.id, err); return null; }
   };
   // the same, baked first when it has none. at: I.fromBuilding(b, wins, fh, unit)
@@ -79,7 +79,7 @@
     if (got) return got;
     const k = Bk.keyOf(b, unit), fp = outline(b), json = await laidOut(bare(at.room));
     if (await keep(b, unit, k, fp, json)) changed();
-    return dress(Fl.plan(JSON.parse(json)), MB.catalogs.now, at.room.edits);
+    return dress(Fl.plan(JSON.parse(json)), MB.catalogs.now, at.room);
   };
 
   // ---- laying out, off the page's thread -------------------------------------------------------
@@ -91,7 +91,7 @@
   function laidOut(room) {
     if (!worker && !noWorker) {
       try {
-        worker = new Worker('js/furnish-worker.js?v=508');
+        worker = new Worker('js/furnish-worker.js?v=509');
         worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (w) { if (e.data.error) { console.warn('baking a room', e.data.error); fallBack(w); } else w.ok(e.data.json); } };
         worker.onerror = () => { noWorker = true; worker = null; const all = [...waiting.values()]; waiting.clear(); all.forEach(fallBack); };
       } catch (e) { noWorker = true; }

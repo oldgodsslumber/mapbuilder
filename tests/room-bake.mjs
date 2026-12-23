@@ -135,7 +135,7 @@ try {
     MB.catalogVersions.old[77] = files;
     MB.roomBake.entry(MB.doc.get('buildings', id), unit).cv = 77;
     MB.interiorsLive.enabled = false; await MB.interiorsLive.check(); MB.interiorsLive.enabled = old0;
-    for (let i = 0; i < 120; i++) { await new Promise((r) => setTimeout(r, 250)); if (MB.interiorsLive.current()) break; }
+    for (let i = 0; i < 120; i++) { await new Promise((r) => setTimeout(r, 250)); const c = MB.interiorsLive.current(); if (c && c.id === id && c.unit === unit) break; }
     const C = await MB.catalogs.get(77);
     return { same: MB.interiorsLive.current() && MB.interiorsLive.current().id === id, now, then: tall(), older: !!C.F.older, today: !!MB.furnish.older, cv: MB.interiorsLive.plan().cv };
   }, made).catch((err) => ({ err: err.message }));
