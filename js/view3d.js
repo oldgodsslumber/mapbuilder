@@ -7877,8 +7877,10 @@
           else if (xd.store) {
             // a shop's back door: hollow-metal steel, painted grays (never wood, nothing that reads as wood)
             const sk = col([0x6c7075, 0x55595e, 0x7d858c, 0x9a9c98][seed % 4]);
-            at(xd.d, part.base + dh / 2, 0.92, dh, sk, sk, true, 2.0);
-            wins[wins.length - 1].steel = 1;
+            at(xd.d, part.base + dh / 2, 0.92, dh, sk, shadeRgb(sk, 0.72), true, 2.0);
+            // (its pressed-steel frame, narrow and a shade darker, drawn in front of the base course, which
+            // stands 5 cm out: behind it the door looked pressed into the wall)
+            Object.assign(wins[wins.length - 1], { steel: 1, fg: 0.12, fo: 0.06 });
           } else at(xd.d, part.base + dh / 2, 0.92, dh, doorK, null, true, 2.2);
           keepOut.push([xd.d, 0.46 + 0.45]);
         }
@@ -13484,7 +13486,7 @@
       for (const w of wins) {
         q.setFromAxisAngle(yAxis, Math.atan2(w.nx, -w.ny)); // plane faces +Z by default; outward is (nx, 0, -ny)
         const seed = Math.floor(Math.abs(Math.sin(w.x * 12.9898 + w.y * 78.233 + w.z * 37.719) * 43758.5453) % 1 * 4095 + 0.5) / 4096;
-        for (const [grow, out, k, role] of [[w.fg != null ? w.fg : 0.22, 0.04, w.frame, 0], [0, 0.07, w.k, w.role != null ? w.role : w.solid ? 2.2 : w.up ? 1.25 : 1]]) {
+        for (const [grow, out, k, role] of [[w.fg != null ? w.fg : 0.22, w.fo || 0.04, w.frame, 0], [0, 0.07, w.k, w.role != null ? w.role : w.solid ? 2.2 : w.up ? 1.25 : 1]]) {
           wi[n * 3] = role; wi[n * 3 + 1] = seed; wi[n * 3 + 2] = w.use || 0;
           wf[n * 3] = w.frame[0]; wf[n * 3 + 1] = w.frame[1]; wf[n * 3 + 2] = w.frame[2];
           if (role && w.pn) { wp[n * 3] = w.pn[0]; wp[n * 3 + 1] = w.pn[1]; wp[n * 3 + 2] = w.pn[2]; }
@@ -19332,18 +19334,30 @@
   // set by js/interiors-live.js through walkHost().setIndoor)
   let indoorK = 0;
   const U3 = { uSea: { value: 0 } }; // uniforms shared by the sky, the water, the ground and the lights
-  // Openings cut in the buildings (a room walked into, js/interiors-live.js): up to 8 boxes, each two
-  // vec4s in three's frame: (centre x, centre z, axis x, axis z) and (half width, half depth, y0, y1).
-  // Every building fragment inside one is not drawn, so the modelled room shows through.
-  U3.uCut = { value: new Float32Array(128) };
+  // Openings cut in the buildings (the rooms standing, js/interiors-live.js): boxes, each two vec4s in
+  // three's frame: (centre x, centre z, axis x, axis z) and (half width, half depth, y0, y1). Every
+  // building fragment inside one is not drawn, so the modelled room shows through. The boxes go room
+  // by room, each room first a circle round all of its own (uCutR: centre x, centre z, radius squared,
+  // one past its last box), so a wall away from every room costs one test a room.
+  const CUT_ROOMS = 24;
+  let CUT_MAX = 128; // (16 on a card with room for few uniforms, a phone's: set with the renderer)
+  U3.uCut = { value: new Float32Array(CUT_MAX * 8) };
+  U3.uCutR = { value: new Float32Array(CUT_ROOMS * 4) };
   U3.uCutN = { value: 0 };
-  const CUT_DECL = `uniform vec4 uCut[32]; uniform int uCutN;
+  const cutDecl = () => `uniform vec4 uCut[${CUT_MAX * 2}]; uniform vec4 uCutR[${CUT_ROOMS}]; uniform int uCutN;
     bool cutHere(vec3 p) {
-      for (int i = 0; i < 16; i++) {
-        if (i >= uCutN) break;
+      int i = 0;
+      for (int r = 0; r < ${CUT_ROOMS}; r++) {
+       if (r >= uCutN) break;
+       vec4 R = uCutR[r];
+       vec2 q = p.xz - R.xy;
+       int e = int(R.w);
+       if (dot(q, q) > R.z) { i = e; continue; }
+       for (; i < e; i++) {
         vec4 a = uCut[i * 2], b = uCut[i * 2 + 1];
         vec2 d = p.xz - a.xy;
         if (p.y > b.z && p.y < b.w && abs(dot(d, a.zw)) < b.x && abs(dot(d, vec2(-a.w, a.z))) < b.y) return true;
+       }
       }
       return false;
     }`;
@@ -19368,15 +19382,23 @@
     for (let i = 0; i < n; i++) { const c = list[i]; a.set([c.cx, -c.cy, c.ux, -c.uy, c.hu, c.hd, c.z0, c.z1], i * 8); }
     U3.uPitN.value = n;
   };
-  V3.setCuts = (list) => {
-    const a = U3.uCut.value;
+  // rooms: each room's list of boxes, the nearest room first (at most 16 of one room's: the doors
+  // first, then the windows)
+  V3.setCuts = (rooms) => {
+    const a = U3.uCut.value, R = U3.uCutR.value;
     a.fill(0);
-    const n = Math.min(16, (list || []).length); // (16: the doors first, then the windows)
-    for (let i = 0; i < n; i++) {
-      const c = list[i];
-      a.set([c.cx, -c.cy, c.ux, -c.uy, c.hu, c.hd, c.z0, c.z1], i * 8);
+    let n = 0, k = 0;
+    for (const list of rooms || []) {
+      if (k >= CUT_ROOMS || !list.length) continue;
+      const own = list.slice(0, 16);
+      if (n + own.length > CUT_MAX) break;
+      const x0 = Math.min(...own.map((c) => c.cx)), x1 = Math.max(...own.map((c) => c.cx)), y0 = Math.min(...own.map((c) => c.cy)), y1 = Math.max(...own.map((c) => c.cy)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const r = Math.max(...own.map((c) => Math.hypot(c.cx - cx, c.cy - cy) + Math.hypot(c.hu, c.hd)));
+      for (const c of own) a.set([c.cx, -c.cy, c.ux, -c.uy, c.hu, c.hd, c.z0, c.z1], n++ * 8);
+      R.set([cx, -cy, r * r, n], k++ * 4);
     }
-    U3.uCutN.value = n;
+    U3.uCutN.value = k;
+    return k;
   };
   let shadeGroup = null;
   // The patch under a tree, soft-edged (a round fade, no rim) and neutral dark. With sun shadows on
@@ -19871,8 +19893,9 @@
         }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF_NORMAL)
         .replace('#include <map_fragment>', sharpChunk('map_fragment', 'texture2D( map, vMapUv )', 'textureGrad( map, sharpUv( vMapUv ), dFdx( vMapUv ), dFdy( vMapUv ) )'));
       sh.uniforms.uCut = U3.uCut;
+      sh.uniforms.uCutR = U3.uCutR;
       sh.uniforms.uCutN = U3.uCutN;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + CUT_DECL).replace('void main() {', 'void main() {\n  if (cutHere(vBW)) discard;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + cutDecl()).replace('void main() {', 'void main() {\n  if (cutHere(vBW)) discard;');
     };
   }
   // one of three's shader chunks with a texture read swapped (buildingDetail's sharpUv); the chunk as
@@ -21986,6 +22009,7 @@
       } else {
         await loadThree();
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        if (renderer.capabilities.maxFragmentUniforms < 1000) { CUT_MAX = 16; U3.uCut.value = new Float32Array(CUT_MAX * 8); }
         renderer.domElement.tabIndex = 0;
         renderer.domElement.className = 'v3-canvas';
         host.prepend(renderer.domElement);

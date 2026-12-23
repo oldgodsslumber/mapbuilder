@@ -82,6 +82,30 @@ if (verbose) for (const [k, v] of Object.entries(bad)) for (const b of v.slice(0
 check('every izakaya has its counter, counter stools and cook line', !bad.counter.length, bad.counter.slice(0, 6));
 check('counter stools 0.6 m apart or more', !bad.pitch.length, bad.pitch.slice(0, 6));
 check("the staff's aisle 0.8 m or more (0.7 in a yokocho's)", !bad.aisle.length, bad.aisle.slice(0, 6));
+// (at 8.4 m deep a zashiki is a tight fit: where none fits, the counter alone, never no room at all)
+const tight = [];
+for (const W of [4.6, 4.7, 5.0, 5.3]) for (const D of [8.4, 8.45, 8.5, 8.6]) for (const x of [1, W / 2, W - 1]) for (const seed of [1024, 2001, 2978]) {
+  try {
+    const p = I.plan({ recipe: 'izakaya', region: 'jp', seed, W, D, H: 3, door: { x, w: 1.6, leaves: 1, open: 'swing', top: 2.2 }, windows: [] }), pr = I.problems(p);
+    if (!p.pieces.some((q) => q.role === 'counter stool') || pr.length) tight.push([W, D, x, seed, ...pr.slice(0, 2)].join(' '));
+  } catch (e) { tight.push([W, D, x, seed, e.message].join(' ')); }
+}
+check('a room where a zashiki only just fails to fit still gets its counter', !tight.length, tight.slice(0, 4));
+// (Tokyo's alley pubs, 3 m wide: a counter down the room and half a dozen stools at it, nothing else to sit on)
+const alley = [];
+for (const W of [2.9, 3.0, 3.1]) for (const D of [6.5, 7, 7.5, 8, 9]) for (const x of [0.3, 0.5, 0.7]) {
+  const p = I.plan({ recipe: 'izakaya', region: 'jp', seed: 11 + D * 10, W, D, H: 2.6, door: { x: W * x, w: 0.9 }, windows: [] }), pr = I.problems(p), n = p.pieces.filter((q) => q.role === 'counter stool').length;
+  if (p.scheme !== 'counter' || n < 5 || n > 10 || pr.length) alley.push([W, D, x, p.scheme, n, ...pr.slice(0, 2)].join(' '));
+}
+check("an alley pub 3 m wide seats its half dozen along the counter", !alley.length, alley.slice(0, 5));
+// (a long counter is lengths end to end: one wood and one top the whole way, whoever's it is)
+const woods = [];
+for (const [recipe, venue, W, D] of [['izakaya', null, 3, 7.5], ['izakaya', null, 6, 11], ['cafe', 'espresso', 9, 14], ['cafe', 'chain', 9, 14], ['cafe', 'bakery', 9, 14], ['shop', 'fishmonger', 5, 9]]) for (let seed = 1; seed <= 12; seed++) {
+  const p = I.plan(Object.assign({ recipe, seed: seed * 37, W, D, H: 3, door: { x: W * 0.3, w: 1 }, windows: [] }, venue ? { venue } : null));
+  const look = (q) => { const c = Object.assign({}, q.spec.colors); delete c.seed; return JSON.stringify([q.spec.body, q.spec.species, q.spec.top, q.spec.topH, q.spec.d, q.spec.h, c]); };
+  if (new Set(p.pieces.filter((q) => q.role === (venue === 'fishmonger' ? 'fish case' : 'counter') && !q.zone).map(look)).size > 1) woods.push([recipe, venue, seed].join(' '));
+}
+check('a counter in several lengths is one counter: the same wood and top', !woods.length, woods.slice(0, 6));
 check('a zashiki in every front room 4.5 m x 8.4 m or more', !bad.zashiki.length, bad.zashiki.slice(0, 6));
 check('no zashiki in the narrowest (under 3.5 m)', st.narrowZash === 0, st.narrowZash);
 check('everything on the zashiki sits on its top, nothing stands inside it', !bad.onTop.length, bad.onTop.slice(0, 6));

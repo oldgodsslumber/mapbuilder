@@ -102,7 +102,8 @@ const d = await W(() => {
   for (const b of MB.doc.list('buildings')) {
     const wins = MB.view3d.buildingWins(b.id);
     if (!b.interior || !wins || !wins.length) continue;
-    const at = I.fromBuilding(b, wins, 3.6);
+    // (a row of shops: its first)
+    const at = I.fromBuilding(b, wins, 3.6, b.resolved.shops && b.resolved.shops.length > 1 ? 0 : undefined);
     if (!at) continue;
     const d0 = at.wins[0];
     return { id: b.id, door: [d0.x, d0.y, d0.nx, d0.ny], fr: at.frame, W: at.room.W, D: at.room.D };

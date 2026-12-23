@@ -1,7 +1,10 @@
-// Rooms you can walk into (INTERIORS_PLAN.md steps 3 and 4). In Walk Around, the nearest building
-// within 40 m whose ground floor has a recipe (a diner, a cafe, a konbini: js/interiors.js) gets its
-// room built: the furniture catalog's pieces, laid out from the building's seed, behind the
-// building's own front door and windows. The window shader stops painting those windows and the
+// Rooms you can walk into (INTERIORS_PLAN.md steps 3 and 4; ROOMS_AND_FOUNDRY_PREP_PLAN.md 1). In Walk
+// Around, the nearest shops within 40 m (a diner, a cafe, a konbini: js/interiors.js) have their rooms
+// standing, up to MAX of them: the furniture catalog's pieces, as laid out when the building was placed
+// (js/room-bake.js), behind the building's own front door and windows. A room down the street is a
+// simple one (few triangles, a few lamps for all of its own, no back rooms); the one you come up to is
+// built in full before you are at its door, and swapped in once it is ready. `cur` is the room you are
+// at: the walker collides with it, its doors and the designer are its own. The window shader stops painting those windows and the
 // building's walls are cut there (view3d.js V3.setCuts, V3.hideWins), so you look through clear
 // glass into the modelled room; the walker collides with the room (walk.js W.setRoom) and passes
 // through the front door's gap. Glass front doors open by themselves as you walk up; E opens and
@@ -12,8 +15,12 @@
   const MB = window.MB;
   const IL = (MB.interiorsLive = {});
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
+  // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
+  const MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
   const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-antiques', 'interiors'];
-  let loading = null, cur = null, busy = false, timer = 0, raf = 0, lastT = 0;
+  const standing = new Map(); // building/unit -> its room
+  const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
+  let loading = null, cur = null, busy = false, gen = 0, timer = 0, raf = 0, lastT = 0;
   IL.enabled = true;
   // the room codes (view3d roomUse, whole numbers) that have a recipe (js/interiors.js RECIPE_BY_USE)
   IL.CODES = MB.buildings.WALKIN; // (js/buildings.js: the same list draws a shop's back door)
@@ -23,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=507';
+        s.src = 'js/' + n + '.js?v=508';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -64,8 +71,7 @@
     const d = frontDoor(b);
     return d ? Math.min(Math.hypot(d[0] - x, d[1] - y), e + 3) : e + 3;
   }
-  // a row of shops' doors (js/interiors.js I.shopDoors: each its own room), and which of them (x, y)
-  // is nearest (null: a building of one shop)
+  // a row of shops' doors (js/interiors.js I.shopDoors: each its own room)
   const shopCache = new WeakMap();
   function shopDoors(b) {
     const r = b.resolved;
@@ -75,13 +81,6 @@
     const wins = MB.view3d.buildingWins(b.id) || [], sd = MB.interiors.shopDoors(b, wins);
     if (wins.length) shopCache.set(r, sd);
     return sd;
-  }
-  function unitAt(b, x, y) {
-    const sd = shopDoors(b);
-    if (!sd.length) return null;
-    let k = 0;
-    sd.forEach((w, i) => { if (Math.hypot(w.x - x, w.y - y) < Math.hypot(sd[k].x - x, sd[k].y - y)) k = i; });
-    return k;
   }
   const insideFp = (fp, x, y) => { let c = false; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) if ((fp[i][1] > y) !== (fp[j][1] > y) && x < ((fp[j][0] - fp[i][0]) * (y - fp[i][1])) / (fp[j][1] - fp[i][1]) + fp[i][0]) c = !c; return c; };
   // A big box (BIGBOX_PLAN.md): its room, hundreds of pieces, built only once you reach its walls and
@@ -101,36 +100,69 @@
     V3.setWorldHidden(hide);
   }
   IL.airlock = () => !!(MB.view3d && MB.view3d.worldHidden && MB.view3d.worldHidden());
-  function candidate(x, y, r) {
-    const V3 = MB.view3d, codes = IL.CODES;
-    let best = null, bs = Infinity;
+  // the rooms round the walker, nearest first: [{key, b, unit, d (to the building's walls), s (how near:
+  // to its door; nearer when you walk toward it)}]
+  let vel = [0, 0], last = null;
+  function around(me) {
+    const V3 = MB.view3d, codes = IL.CODES, out = [], now = performance.now();
+    // (where you will be in a second and a half: the rooms ahead come first)
+    if (last && now - last.t > 50) { const dt = (now - last.t) / 1000, vx = (me.x - last.x) / dt, vy = (me.y - last.y) / dt; vel = Math.hypot(vx, vy) < 15 ? [vx, vy] : [0, 0]; }
+    if (!last || now - last.t > 50) last = { x: me.x, y: me.y, t: now };
+    const ax = me.x + vel[0] * 1.5, ay = me.y + vel[1] * 1.5;
     for (const b of MB.doc.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
-      if (!fp || fp.length < 3) continue;
-      if (edgeDist(fp, x, y) > r) continue;
-      if (isBig(b) && !insideFp(fp, x, y) && edgeDist(fp, x, y) > BIG_NEAR) continue;
+      if (!fp || fp.length < 3 || Math.abs(fp[0][0] - me.x) > 400 || Math.abs(fp[0][1] - me.y) > 400) continue;
+      const d = edgeDist(fp, me.x, me.y), big = isBig(b), inside = insideFp(fp, me.x, me.y); // (however deep in: the middle of a big store is far from its walls)
+      if (d > (big ? BIG_NEAR + 2 : LEAVE) && !inside) continue;
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k))) continue;
-      const sc = nearness(b, x, y);
-      if (sc < bs) { bs = sc; best = b; }
+      const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });
+      if (sd.length) sd.forEach((w, k) => add(k, (x, y) => Math.hypot(w.x - x, w.y - y)));
+      else add(null, (x, y) => (inside ? 0 : nearness(b, x, y)));
     }
-    return best;
+    return out.sort((p, q) => p.s - q.s);
   }
+  // is (x, y) in a standing room
+  const inRoom = (room, x, y) => {
+    const fr = room.at.frame, rx = (x - fr.o[0]) * fr.u[0] + (y - fr.o[1]) * fr.u[1], ry = (x - fr.o[0]) * fr.n[0] + (y - fr.o[1]) * fr.n[1], { W, D } = room.plan.room;
+    return rx > -0.3 && rx < W + 0.3 && ry > -0.3 && ry < D + 0.3;
+  };
 
   // ---- the lights -------------------------------------------------------------------------------
   // (indoors the furniture's reflected room lights it this much less as fill)
   const INDOOR_ENV = 0.85;
   // The room's lamps, every one, lit in the catalog's and the shell's shaders (js/furnish.js
-  // F.setRoomLights: shared uniforms, loaded here once the room stands in the city, out at teardown).
-  // (No three.js lights: the six-light pool this replaced was kept in the scene at zero, and adding
-  // it with the first room changed the scene's light count, so every material in the city was
-  // compiled again: a stall of ten seconds and more the first time you walked near a shop.)
-  // (the walker is lit by today's catalog's uniforms, js/walk.js: both, for a room of an older one)
-  const both = (C) => (C.F === MB.furnish ? [C.F] : [C.F, MB.furnish]);
-  function lightRoom(C, grp) {
-    const THREE = MB.view3d.walkHost().THREE;
+  // F.setRoomLights), each standing room by its own set of uniforms and materials (F.roomSet), the sets
+  // used again room after room. (No three.js lights: the six-light pool this replaced was kept in the
+  // scene at zero, and adding it with the first room changed the scene's light count, so every material
+  // in the city was compiled again: a stall of ten seconds and more the first time you walked near a shop.)
+  const takeSet = (C) => { C.sets = C.sets || []; const set = C.sets.pop() || C.F.roomSet(MB.view3d.walkHost().THREE); set.env.value = 1; return set; };
+  const giveSet = (C, set) => { if (set) C.sets.push(set); };
+  // a simple room's lamps: all of the front room's as at most four, their light added up
+  function fewLamps(list) {
+    const front = list.filter((l) => !l.zone);
+    if (front.length < 5) return front;
+    const b = front[0].box, long = b[2] - b[0] > b[3] - b[1] ? 0 : 2, lo = long ? b[1] : b[0], len = (long ? b[3] : b[2]) - lo, out = [];
+    for (let k = 0; k < 4; k++) {
+      const own = front.filter((l) => Math.max(0, Math.min(3, Math.floor(((l.at[long] - lo) / len) * 4))) === k);
+      if (!own.length) continue;
+      const power = own.reduce((a, l) => a + l.power, 0), at = [0, 1, 2].map((q) => own.reduce((a, l) => a + l.at[q] * l.power, 0) / power);
+      const ch = (sh) => Math.round(own.reduce((a, l) => a + ((l.color >> sh) & 255) * l.power, 0) / power);
+      const reach = Math.max(...own.map((l) => (l.range || 6) + Math.hypot(l.at[0] - at[0], l.at[2] - at[2])));
+      out.push({ at, power, color: (ch(16) << 16) | (ch(8) << 8) | ch(0), range: reach, box: b });
+    }
+    return out;
+  }
+  function lightRoom(C, grp, set, lod) {
     grp.updateMatrixWorld(true);
-    for (const F of both(C)) F.setRoomLights(THREE, grp.userData.roomLights || [], grp.matrixWorld, grp.userData.roomLevel);
+    const L = grp.userData.roomLights || [];
+    C.F.setRoomLights(MB.view3d.walkHost().THREE, lod ? fewLamps(L) : L, grp.matrixWorld, grp.userData.roomLevel, set);
+  }
+  // (the walker is lit by today's catalog's shared uniforms, js/walk.js: the lamps of the room you are at)
+  function lightWalker(room) {
+    const THREE = MB.view3d.walkHost().THREE;
+    if (room) MB.furnish.setRoomLights(THREE, room.grp.userData.roomLights || [], room.grp.matrixWorld, room.grp.userData.roomLevel);
+    else { MB.furnish.setRoomLights(THREE, null); MB.furnish.envDiffuse.value = 1; }
   }
 
   // ---- building one ------------------------------------------------------------------------------
@@ -143,7 +175,7 @@
     if (workers.has(C.cv)) return workers.get(C.cv);
     let w = null;
     try {
-      const waiting = new Map(), worker = new Worker('js/furnish-worker.js?v=507' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : ''));
+      const waiting = new Map(), worker = new Worker('js/furnish-worker.js?v=508' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : ''));
       w = { ask: (key, msg) => new Promise((res) => { waiting.set(key, res); worker.postMessage(msg); }) };
       worker.onmessage = (e) => {
         const d = e.data, key = d.build != null ? 'b:' + d.build : d.id;
@@ -157,23 +189,23 @@
     workers.set(C.cv, w);
     return w;
   };
-  // each spec's L0 build, by its JSON (F.grouped's from the worker, else F.build's), for the room's
+  // each spec's build at lod, by its JSON (F.grouped's from the worker, else F.build's), for the room's
   // meshes; the materials they use painted
-  async function prepare(plan, C) {
+  async function prepare(plan, C, lod) {
     const { FM, F } = C, ids = new Set(), built = new Map();
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
-    const keys = [...new Set([...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])].map((p) => JSON.stringify(p.spec)))];
+    const keys = [...new Set(C.I.piecesFor(plan, lod > 0).map((p) => JSON.stringify(p.spec)))];
     const w = startWorker(C);
     if (w) {
-      const got = await Promise.all(keys.map((k) => w.ask('b:' + k, { build: k, lod: 0 })));
+      const got = await Promise.all(keys.map((k) => w.ask('b:' + k, { build: k, lod })));
       keys.forEach((k, i) => { if (got[i]) { built.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
     }
     // (what the worker could not build, built here)
     let t0 = performance.now();
     for (const k of keys) {
       if (built.has(k)) continue;
-      const b = F.build(JSON.parse(k), 0);
+      const b = F.build(JSON.parse(k), lod);
       built.set(k, b);
       for (const id of b.mesh.mats) ids.add(id);
       if (performance.now() - t0 > BUDGET) { await nextFrame(); t0 = performance.now(); }
@@ -185,7 +217,9 @@
   // (a frame's share of the building, ms)
   const BUDGET = 8;
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
-  async function build(b, unit = null) {
+  // (lod 0: in full; 1: the simple room of a shop down the street. Nothing is shown yet: `show`.)
+  async function build(b, unit = null, lod = 0) {
+    const mine = gen, gone = () => gen !== mine || MB.walk.state !== 'walking';
     const V3 = MB.view3d, host = V3.walkHost(), I = MB.interiors, B = MB.buildings;
     const wins = V3.buildingWins(b.id);
     if (!wins || !wins.length) return null;
@@ -230,12 +264,13 @@
       at.cuts.splice(1, 0, { cx: c[0], cy: c[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 + 0.02, hd: 0.45, z0: fr.z - 0.05, z1: fr.z + top }); // (after the front door's: before the windows, which may run past the shader's 16)
       at.carves.push({ cx: m[0], cy: m[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 - 0.03, hd: (at.backY - plan.room.D) / 2 + 0.6, z0: fr.z - 0.6, z1: fr.z + top });
     }
-    const built = await prepare(plan, C);
+    const built = await prepare(plan, C, lod);
     // (the pieces' reflections: made once, in a frame of its own)
     if (!C.envDone) { C.F.envMap(host.THREE, host.renderer); C.envDone = true; await nextFrame(); }
-    if (MB.walk.state !== 'walking') return null;
+    if (gone()) return null;
     T.push(performance.now());
-    const it = C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built });
+    const set = takeSet(C);
+    const it = C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0 });
     let r, t0 = performance.now(), work = 0, longest = 0;
     const slow = [];
     for (;;) {
@@ -243,7 +278,7 @@
       r = it.next();
       slow.push([r.value, Math.round(performance.now() - ts)]);
       if (r.done) break;
-      if (performance.now() - t0 > BUDGET) { const dt = performance.now() - t0; work += dt; longest = Math.max(longest, dt); await nextFrame(); t0 = performance.now(); if (MB.walk.state !== 'walking') return null; }
+      if (performance.now() - t0 > BUDGET) { const dt = performance.now() - t0; work += dt; longest = Math.max(longest, dt); await nextFrame(); t0 = performance.now(); if (gone()) { giveSet(C, set); return null; } }
     }
     work += performance.now() - t0;
     longest = Math.max(longest, performance.now() - t0);
@@ -255,31 +290,63 @@
     const fr = at.frame;
     grp.position.set(fr.o[0], fr.z, -fr.o[1]);
     grp.rotation.y = Math.atan2(fr.u[1], fr.u[0]);
-    grp.name = 'interior:' + b.id;
+    grp.name = 'interior:' + b.id + (unit == null ? '' : '/' + unit);
     // (under the roof: the sun's shadow map need not draw the room's pieces)
     grp.traverse((o) => { if (o.isMesh) { o.userData.interior = true; o.castShadow = false; } });
-    host.scene.add(grp);
     backSteps(plan, at, grp, host.THREE);
-    lightRoom(C, grp);
-    // (the back rooms' pieces, hidden until a door to them opens, compiled now while you are still
-    // out on the street, else the moment a door swings, when they popped in late: shown for the
-    // call, which takes only what is visible; the scene's, for its lights and environment)
-    const zs = Object.values(grp.userData.zones || {});
-    if (zs.length && host.renderer.compileAsync) {
-      for (const z of zs) z.visible = true;
-      try { host.renderer.compileAsync(host.scene, host.camera).catch(() => {}); } catch (e) { /* compiled on sight */ }
-      for (const z of zs) z.visible = false;
+    lightRoom(C, grp, set, lod);
+    // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
+    // swung; in the scene's lights and environment)
+    if (host.renderer.compileAsync) {
+      try { await Promise.race([host.renderer.compileAsync(grp, host.camera, host.scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
+      if (gone()) { drop(grp); giveSet(C, set); return null; }
     }
-    T.push(performance.now());
-    const room = { id: b.id, unit, b, ivKey: JSON.stringify(b.interior || null), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
-    V3.setCuts(at.cuts);
-    if (V3.setPits) V3.setPits(at.pits);
-    V3.hideWins(at.wins);
-    T.push(performance.now());
-    solids(room);
+    for (const z of Object.values(grp.userData.zones || {})) z.visible = false;
     T.push(performance.now());
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
-    return room;
+    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: isBig(b), ivKey: JSON.stringify(b.interior || null), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
+  }
+  // (geometry only: the materials are the set's, used again)
+  const drop = (grp) => { if (grp.parent) grp.parent.remove(grp); grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); };
+  // the walls cut, the cellars dug and the painted windows hidden for every room standing, nearest first
+  let order = [];
+  function openings() {
+    const V3 = MB.view3d, rs = [...standing.values()].sort((p, q) => (q === cur) - (p === cur) || order.indexOf(p.key) - order.indexOf(q.key));
+    V3.setCuts(rs.map((q) => q.at.cuts));
+    if (V3.setPits) V3.setPits(rs.flatMap((q) => q.at.pits || []));
+    hideAll();
+  }
+  // a room built put up, in place of the one that stood there (a simple one, or before an edit): in one go
+  function show(room) {
+    const old = standing.get(room.key);
+    MB.view3d.walkHost().scene.add(room.grp);
+    standing.set(room.key, room);
+    if (old) {
+      room.named = old.named; room.indoor = old.indoor;
+      // (its doors as they stood)
+      if (old.plan.doors.length === room.plan.doors.length) old.grp.userData.doors.forEach((rec, i) => { if (rec.t > 0 && !rec.fixed) room.C.I.setDoor(room.grp.userData.doors[i], rec.t); room.open[i] = old.open[i]; room.hold[i] = old.hold[i]; });
+      drop(old.grp); giveSet(old.C, old.set);
+    }
+    if (old && old === cur) { cur = null; enter(room); if (DZ.sel && !byKey(DZ.sel)) DZ.sel = null; if (DZ.on) panel(); }
+    openings();
+  }
+  // the room you are at changes: its collision, its lamps on the walker
+  function enter(room) {
+    if (cur === room) return;
+    if (cur) { cur.set.env.value = 1; designOff(); }
+    cur = room;
+    if (room) { solids(room); lightWalker(room); return; }
+    lightWalker(null);
+    MB.view3d.walkHost().setIndoor(0);
+    MB.walk.setRoom(null, []);
+    if (MB.view3d.setWorldHidden) MB.view3d.setWorldHidden(false);
+  }
+  function remove(room) {
+    if (room === cur) enter(null);
+    standing.delete(room.key);
+    openings();
+    drop(room.grp);
+    giveSet(room.C, room.set);
   }
   // A back door to the outside: the sill across the wall's thickness, and steps down to the ground
   // when the floor stands above it (a riser of at most 0.18 m, treads 0.3 m deep). Drawn in the
@@ -337,25 +404,19 @@
   }
 
   // (the windows the room stands in for: hidden while it stands; again each check, as the city redraws)
-  const hideAll = () => MB.view3d.hideWins(cur ? cur.at.wins : []);
+  const hideAll = () => MB.view3d.hideWins([...standing.values()].flatMap((q) => q.at.wins));
 
   function teardown() {
-    if (!cur) return;
-    designOff();
-    const V3 = MB.view3d;
-    cur.grp.parent && cur.grp.parent.remove(cur.grp);
-    // (geometry only: the catalog's materials are cached and shared between rooms)
-    cur.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-    V3.setCuts([]);
-    if (V3.setPits) V3.setPits([]);
-    V3.hideWins([]);
-    for (const F of both(cur.C)) F.setRoomLights(MB.view3d.walkHost().THREE, null);
-    V3.walkHost().setIndoor(0);
-    for (const F of both(cur.C)) F.envDiffuse.value = 1;
-    MB.walk.setRoom(null, []);
-    if (V3.setWorldHidden) V3.setWorldHidden(false);
-    cur = null;
+    gen++;
+    if (cur) enter(null);
+    if (!standing.size) return;
+    const all = [...standing.values()];
+    standing.clear();
+    openings();
+    for (const q of all) { drop(q.grp); giveSet(q.C, q.set); }
   }
+  // every room standing, nearest first (for tests and measuring)
+  IL.rooms = () => [...standing.values()].sort((p, q) => order.indexOf(p.key) - order.indexOf(q.key)).map((q) => ({ id: q.id, unit: q.unit, lod: q.lod, recipe: q.plan.room.recipe, cur: q === cur }));
   IL.current = () => (cur ? { id: cur.id, unit: cur.unit, recipe: cur.plan.room.recipe, venue: cur.plan.room.venue || null, label: (MB.interiors.venue(cur.plan.room) || {}).label || null, room: cur.plan.room, pieces: cur.plan.pieces.length, doors: cur.grp.userData.doors.map((d) => +d.t.toFixed(2)), open: cur.open.slice() } : null);
   IL.plan = () => (cur ? cur.plan : null);
   // the room's frame in map space ({o, u, n, z}: js/interiors.js I.toMap)
@@ -399,37 +460,42 @@
     const what = { vault: 'the vault door', daygate: 'the day gate' }[cur.plan.doors[i].kind] || 'the door';
     return (shut ? 'E: open ' : 'E: shut ') + what;
   };
+  // a room's doors, the one you are at (another's, left open, swing shut), and its back rooms' pieces
+  function doorsTick(room, me, dt) {
+    const I = room.C.I, recs = room.grp.userData.doors;
+    let changed = false;
+    recs.forEach((rec, i) => {
+      const p = doorAt(room, rec.door), near = Math.hypot(p[0] - me.x, p[1] - me.y) < AUTO;
+      const want = rec.fixed ? true : room.hold[i] != null ? room.hold[i] : rec.auto && near;
+      // (an auto door let go of once you are clear of it)
+      if (room.hold[i] != null && rec.auto && !near && room.hold[i] === true && Math.hypot(p[0] - me.x, p[1] - me.y) > AUTO * 2.5) room.hold[i] = null;
+      const t = rec.t + (want ? 1 : -1) * dt * (rec.door.open === 'slide' ? 1.8 : 1.4);
+      if (Math.abs(t - rec.t) > 1e-4 && ((want && rec.t < 1) || (!want && rec.t > 0))) I.setDoor(rec, t);
+      // collision follows the door: open once it is half open, shut once it is nearly shut
+      const open = rec.t > 0.5;
+      if (open !== room.open[i]) { room.open[i] = open; changed = true; }
+    });
+    if (changed && room === cur) solids(room);
+    // a back room's pieces drawn only while one of its doors is open or you are in it
+    const zones = room.grp.userData.zones || {};
+    if (Object.keys(zones).length) {
+      const fr = room.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
+      for (const zi in zones) {
+        const Z = room.plan.rooms[zi].rect, inside = rx > Z[0] - 0.3 && rx < Z[2] + 0.3 && ry > Z[1] - 0.3 && ry < Z[3] + 0.3;
+        const vis = inside || recs.some((rec) => rec.zone === +zi && rec.t > 0.001);
+        if (zones[zi].visible !== vis) zones[zi].visible = vis;
+      }
+    }
+  }
   function animate(now) {
     raf = 0;
     if (!cur) return;
     if (DZ.on) designTick();
     const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
     lastT = now;
-    const I = cur.C.I, me = MB.walk.where(), recs = cur.grp.userData.doors;
+    const me = MB.walk.where();
     if (cur.big) airlock(me);
-    let changed = false;
-    recs.forEach((rec, i) => {
-      const p = doorAt(cur, rec.door), near = Math.hypot(p[0] - me.x, p[1] - me.y) < AUTO;
-      const want = rec.fixed ? true : cur.hold[i] != null ? cur.hold[i] : rec.auto && near;
-      // (an auto door let go of once you are clear of it)
-      if (cur.hold[i] != null && rec.auto && !near && cur.hold[i] === true && Math.hypot(p[0] - me.x, p[1] - me.y) > AUTO * 2.5) cur.hold[i] = null;
-      const t = rec.t + (want ? 1 : -1) * dt * (rec.door.open === 'slide' ? 1.8 : 1.4);
-      if (Math.abs(t - rec.t) > 1e-4 && ((want && rec.t < 1) || (!want && rec.t > 0))) I.setDoor(rec, t);
-      // collision follows the door: open once it is half open, shut once it is nearly shut
-      const open = rec.t > 0.5;
-      if (open !== cur.open[i]) { cur.open[i] = open; changed = true; }
-    });
-    if (changed) solids(cur);
-    // a back room's pieces drawn only while one of its doors is open or you are in it
-    const zones = cur.grp.userData.zones || {};
-    if (Object.keys(zones).length) {
-      const fr = cur.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
-      for (const zi in zones) {
-        const Z = cur.plan.rooms[zi].rect, inside = rx > Z[0] - 0.3 && rx < Z[2] + 0.3 && ry > Z[1] - 0.3 && ry < Z[3] + 0.3;
-        const vis = inside || recs.some((rec) => rec.zone === +zi && rec.t > 0.001);
-        if (zones[zi].visible !== vis) zones[zi].visible = vis;
-      }
-    }
+    for (const room of standing.values()) if (room === cur || room.grp.userData.doors.some((rec) => rec.t > 0 && !rec.fixed)) doorsTick(room, me, dt);
     // indoors: the sky's fill light eased down while you stand inside the room's walls, back up as
     // you leave (the room's own lamps then light it)
     {
@@ -439,7 +505,7 @@
       if (cur.indoor > 0.5 && !cur.named) cur.named = performance.now();
       else if (cur.indoor < 0.1 && cur.named && performance.now() - cur.named > 3000) cur.named = 0;
       (cur.host || (cur.host = MB.view3d.walkHost())).setIndoor(cur.indoor);
-      for (const F of both(cur.C)) F.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
+      cur.set.env.value = MB.furnish.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
     }
     raf = requestAnimationFrame(animate);
   }
@@ -660,60 +726,66 @@
   }
 
   // ---- the watch ---------------------------------------------------------------------------------
+  // which room you are at: the one you stand in; else the one whose door (or back exit) is nearest, the
+  // one before keeping its place until another's is a metre nearer
+  function atRoom(list, me) {
+    for (const q of cur ? [cur, ...standing.values()] : standing.values()) if (inRoom(q, me.x, me.y)) return q;
+    if (cur && standing.has(cur.key) && insideFp(cur.b.resolved.footprint, me.x, me.y)) return cur;
+    const dist = (q) => { const e = list.find((w) => w.key === q.key), sd = q.unit != null ? shopDoors(q.b)[q.unit] : null, s = sd ? Math.hypot(sd.x - me.x, sd.y - me.y) : nearness(q.b, me.x, me.y); return e ? Math.min(s, ...(q.at.exits || []).map((x) => Math.hypot(x[0] - me.x, x[1] - me.y))) : Infinity; };
+    let best = cur && standing.has(cur.key) ? cur : null, bd = best ? dist(best) - 1 : Infinity;
+    for (const q of standing.values()) { const d = dist(q); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
+  const failed = new Map(); // room key -> when to try again (a building not drawn yet, or with no room)
   async function check() {
-    if (busy) return;
     const W = MB.walk;
-    if (!IL.enabled || !W || W.state !== 'walking' || !MB.view3d || !MB.view3d.ready) { if (cur) teardown(); return; }
-    const me = W.where();
-    if (cur) {
-      // still near it, and it is still the same building (not rebuilt, not removed)
-      const b = MB.doc.get('buildings', cur.id), fp = b && b.resolved && b.resolved.footprint;
-      const sameB = b && b.resolved === cur.b.resolved;
-      const d = fp ? edgeDist(fp, me.x, me.y) : Infinity;
-      // (another building's room takes over when its front door is clearly nearer than this one's,
-      // never while you stand inside this one)
-      const inside = fp && insideFp(fp, me.x, me.y);
-      if (cur.big && !inside && d > BIG_NEAR + 2) { teardown(); return; }
-      const other = sameB && !inside ? candidate(me.x, me.y, NEAR) : null;
-      if (d < LEAVE && other && other.id !== cur.id && nearness(other, me.x, me.y) > Math.min(nearness(b, me.x, me.y), ...(cur.at.exits || []).map((e) => Math.hypot(e[0] - me.x, e[1] - me.y))) - 1.5) { hideAll(); return; }
-      // (what is inside changed: the interior designer's edit, a pick: the room built again and
-      // swapped in for the one standing, which stays until then)
-      if (sameB && d < LEAVE && cur.ivKey !== JSON.stringify(b.interior || null)) {
-        busy = true;
-        try {
-          const old = cur, next = await build(b, old.unit);
-          if (!next) { teardown(); return; }
-          old.grp.parent && old.grp.parent.remove(old.grp);
-          old.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-          next.named = old.named;
-          next.big = old.big;
-          cur = next;
-          if (DZ.sel && !byKey(DZ.sel)) DZ.sel = null;
-          panel();
-        } finally { busy = false; }
-        return;
-      }
-      // (a row of shops: the next shop's door clearly nearer than this one's, outside: its room instead)
-      const sd = sameB && !inside && cur.unit != null ? shopDoors(b) : [], k2 = sd.length ? unitAt(b, me.x, me.y) : null, dd = (k) => Math.hypot(sd[k].x - me.x, sd[k].y - me.y);
-      const switchUnit = k2 != null && k2 !== cur.unit && sd[cur.unit] && dd(k2) < dd(cur.unit) - 1;
-      if (sameB && d < LEAVE && !switchUnit && (!other || other.id === cur.id)) { hideAll(); return; }
-      teardown();
+    if (!IL.enabled || !W || W.state !== 'walking' || !MB.view3d || !MB.view3d.ready) { teardown(); last = null; return; }
+    const me = W.where(), list = around(me), now = performance.now();
+    order = list.map((q) => q.key);
+    // gone, rebuilt, or left well behind: removed
+    let kept = 0;
+    for (const q of [...standing.values()].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))) {
+      const w = list.find((e) => e.key === q.key);
+      if (!w || w.b.resolved !== q.b.resolved || (kept >= MAX + SPARE && q !== cur)) remove(q); else { kept++; q.b = w.b; }
     }
-    const b = candidate(me.x, me.y, NEAR);
-    if (!b) return;
+    const at = atRoom(list, me);
+    if (at !== cur) enter(at);
+    if (standing.size) hideAll();
+    if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
+    if (busy || !list.length) return;
+    // the next to build: the nearest one missing, too simple for how near it is, or changed
+    const want = (e) => (e.big || e.s < FULL_IN || (e.s < FULL_OUT && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
+    const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).slice(0, MAX).filter((e) => !((failed.get(e.key) || 0) > now));
+    const changed = (e) => standing.get(e.key).ivKey !== JSON.stringify(e.b.interior || null);
+    const job = near.find((e) => !standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e))
+      // (nothing else to do: the ones passed made simple again)
+      || near.find((e) => standing.get(e.key).lod < want(e));
+    if (!job) return;
     busy = true;
+    const mine = gen;
     try {
       if (!(await load())) return;
       if (W.state !== 'walking') return;
-      const t0 = performance.now();
-      cur = await build(b, unitAt(b, me.x, me.y));
-      if (cur) cur.big = isBig(b);
-      IL.lastBuildMs = Math.round(performance.now() - t0);
+      const t0 = performance.now(), b = MB.doc.get('buildings', job.b.id);
+      // (the shops of a row are known only once the catalog is loaded)
+      if (!b || (job.unit == null && shopDoors(b).length)) return;
+      const lod = want(job), room = await build(b, job.unit, lod);
+      if (!room) { failed.set(job.key, performance.now() + 3000); const q = standing.get(job.key); if (q && gen === mine && q.ivKey !== JSON.stringify(b.interior || null)) remove(q); return; }
+      // (changed or left while it was being built: not shown)
+      const now2 = MB.doc.get('buildings', b.id);
+      if (gen !== mine || !now2 || now2.resolved !== b.resolved) { drop(room.grp); giveSet(room.C, room.set); return; }
+      show(room);
+      const m2 = W.where(), at2 = atRoom(around(m2), m2);
+      if (at2 !== cur) enter(at2);
+      if (lod === 0) IL.lastBuildMs = Math.round(performance.now() - t0);
+      if (IL.onBuilt) IL.onBuilt({ key: room.key, lod, ms: Math.round(performance.now() - t0), s: job.s, timing: IL.timing });
       if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
     } catch (e) {
       console.warn('interior', e);
-      teardown();
+      failed.set(job.key, performance.now() + 3000);
     } finally { busy = false; }
+    // (and the next one straight away)
+    if (gen === mine) setTimeout(check, 0);
   }
   IL.check = check;
   IL.stop = () => teardown();

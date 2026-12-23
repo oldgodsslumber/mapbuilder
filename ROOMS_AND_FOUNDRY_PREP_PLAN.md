@@ -60,6 +60,28 @@ over them, furniture versions. Still to do: the outsides (last point below).
 - The same check for everything else placed (building outsides, yards, props): list what is still
   worked out from code at load, and bake it.
 
+### Step 0b. Bake the outsides (audited 2026-12-22, read from the code; not built)
+
+Only rooms are baked. Saved finished today: a building's choices (`resolved`), hand-placed trees,
+objects, painted ground. Everything else outside is worked out again by today's code. In order:
+
+1. Freeze `resolved`: an edit to a building works all of it out again (js/buildings.js, the precommit
+   hook), so one changed color can bring in newer results for the rest; and some migrations relook a
+   whole map. Change only what was edited; never relook a placed building on opening.
+2. What stands on each lot, small lists: driveways and walks (`F.dress`), work yards (`F.yard`), business
+   lots (`F.pad`, `F.club`), gardens (`Gd.of`), porches, decks and extra doors (`Y.*`), yard trees, pad
+   height, and the services plan. `K.servicesOf` plans again with today's code and never reads
+   `b.baked`: a hood's fan on the roof can drift from the baked kitchen.
+3. The street's and the parks', small lists: street trees, poles, lamps, signals, signs, corner props,
+   park layouts. Trees need permanent ids (`treeRemovals` is by index).
+4. Each building's finished shape (facade, roof, signs, windows): the output of `V3.buildingParts`, not
+   its code (tangled in js/view3d.js). Measure the size first.
+5. Versions, as js/catalogs.js does, for the drawing code that stands alone: plants, close-up props,
+   openings, assets, vehicles, texture sheets.
+
+1 to 3 keep what is there and where; 4 and 5 how it looks. Roads, rail and the ground's drawing come
+last: their neighbours' edits rightly reshape them.
+
 ### The graphics card
 
 - Today it draws everything (WebGL, high-performance adapter asked for), lamps included. The processor

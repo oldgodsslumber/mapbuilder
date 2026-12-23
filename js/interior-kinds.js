@@ -567,13 +567,13 @@
   // K.izakayaLine({W, D, right, back}): where an izakaya's cook line puts its hood, decided here for
   // the services plan (the exhaust outside) and js/interiors.js RECIPES.izakaya (the grill table under
   // it) alike. D the front room's depth, right: the cook's wall the right one (the door left of the
-  // middle), back: a back zone behind the front room. A room under 3.2 m wide is the 'end' scheme's
+  // middle), back: a back zone behind the front room. A room under 2.85 m wide is the 'end' scheme's
   // (its cook line across the back wall, its worktable from the corner 0.05 m off the cook's side:
   // {end: true, x, y, w}); else the line runs down the cook's wall from the front, the sake shelf
   // first, the grill's worktable centered at y: 3.13 m in (the door's kept floor, 1.6 m, a 0.9 m
   // shelf, half a 1.2 m table), less where the shortest kitchen the room can have (a corner restroom
   // or a back zone's doors on the cook's side, a zashiki across the back) ends sooner ({end: false, y})
-  K.IZAKAYA_END_W = 3.2;
+  K.IZAKAYA_END_W = 2.85;
   K.izakayaLine = ({ W, D, right, back }) => {
     const rd = (v) => +v.toFixed(3);
     if (W < K.IZAKAYA_END_W) { const w = rd(Math.min(2.44, W - 0.85)); return { end: true, w, x: rd(right ? 0.05 + w / 2 : W - 0.05 - w / 2), y: rd(D - 0.45) }; }

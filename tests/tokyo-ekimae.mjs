@@ -93,6 +93,27 @@ check('and the office towers reach well up (over 120 m)', hi > 120, hi);
 const sum = (k) => got.reduce((s, g) => s + g[k], 0);
 check('pencil and zakkyo buildings: a sign on every floor, most a tall sign board up the front', sum('pencils') > 8 && sum('signs') >= sum('pencils') * 0.8 && sum('tate') >= sum('pencils') * 0.5, { pencils: sum('pencils'), signs: sum('signs'), tate: sum('tate') });
 check('yokocho bar rows: noren and lanterns at their doors', sum('yokocho') > 2 && sum('noren') >= sum('yokocho') && sum('chochin') > 0, { yokocho: sum('yokocho'), noren: sum('noren'), chochin: sum('chochin') });
+// (the alley pubs: three to a double lot, each its own door and its own room of half a dozen seats or so)
+const alley = await W(async () => {
+  await MB.interiorsLive.load();
+  const I = MB.interiors, out = { rows: 0, pubs: 0, few: 99, many: 0, off: [] };
+  for (const b of MB.doc.list('buildings')) {
+    if (b.buildingType !== 'tke-alley-row') continue;
+    out.rows++;
+    const got = MB.view3d.openingsOf(b);
+    for (const [u, s] of b.resolved.shops.entries()) {
+      const at = got && I.fromBuilding(b, got.wins, b.resolved.floorHeight, u);
+      if (!at) { out.off.push(b.id + ' ' + u + ' no room'); continue; }
+      if (s.trade !== 'izakaya') continue;
+      const p = I.plan(at.room), n = p.pieces.reduce((k, q) => k + q.seats.length, 0), pr = I.problems(p);
+      out.pubs++; out.few = Math.min(out.few, n); out.many = Math.max(out.many, n);
+      if (pr.length || n < 4 || n > 10) out.off.push([b.id, u, at.room.W, at.room.D, n, ...pr.slice(0, 1)].join(' '));
+    }
+  }
+  out.off = out.off.slice(0, 5);
+  return out;
+});
+check('alley pubs three in a row, each with its own door and four to ten seats', alley.pubs > 3 && !alley.off.length, alley);
 check('signs on frames on the roofs', sum('roof') > 5, sum('roof'));
 const pach = await W(() => MB.doc.list('buildings').filter((b) => b.buildingType === 'tke-pachinko' && b.resolved).map((b) => b.resolved.features.includes('big-fascia')));
 const pachType = await W(() => ((MB.buildings.type('tke-pachinko') || {}).odds || {}).bigFascia);

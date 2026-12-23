@@ -161,6 +161,10 @@
     if (cands.some((c) => !!(D.get(TYPES, c.v) || {}).bigLot)) {
       const want = cands.filter((c) => !!(D.get(TYPES, c.v) || {}).bigLot === !!lot.big);
       if (want.length) cands = want;
+    } else if (lot.big) {
+      // (nor does a run of row houses take it, when the zone has a type made for one)
+      const want = whole.filter((c) => !!(D.get(TYPES, c.v) || {}).bigLot);
+      if (want.length) cands = want;
     }
     // a type that needs a bigger lot than this one (a drive-through on a main-street plot) sits out
     if (lot.front && lot.front.length === 2) {

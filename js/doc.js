@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 118;
+  const VERSION = 119;
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -250,6 +250,17 @@
         if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
         if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
       }
+    },
+    // 118 -> 119: Northeast Colonial's shops: fewer antiques, clothes and realtors, with cafes, bakeries
+    // and gifts among them (the map's own copy of the type, unless its trades were changed by hand;
+    // shops already standing keep what they are)
+    // And Tokyo's station fronts get the alley pubs, three in a row on a double lot (what stands stays)
+    118(w) {
+      const lb = w.styleLibrary;
+      if (lb && Array.isArray(lb.buildingTypes) && Array.isArray(lb.biomes) && lb.biomes.some((q) => q.id === 'tky-ekimae') && !lb.buildingTypes.some((t) => t.id === 'tke-alley-row')) lb.buildingTypes.push(JSON.parse(JSON.stringify(MB.defaults.styleLibrary().buildingTypes.find((t) => t.id === 'tke-alley-row'))));
+      const lib = w.styleLibrary, id = 'northeast-colonial-shop', mine = lib && Array.isArray(lib.buildingTypes) && lib.buildingTypes.find((t) => t.id === id);
+      if (!mine || !Array.isArray(mine.trades) || mine.trades.map((x) => x.v + ':' + (x.w == null ? 1 : x.w)).join() !== 'antique:3,boutique:3,marine:1.6,realtor:1.6') return;
+      mine.trades = JSON.parse(JSON.stringify(MB.defaults.styleLibrary().buildingTypes.find((t) => t.id === id).trades));
     },
     // 117 -> 118: bookshops in more packs (VENUE_FIXTURES_PLAN.md 3b): the suburban strips, Chicago's
     // shop rows, River North and its loft stores, Teton Village, Portland's mixed-use row, LA's

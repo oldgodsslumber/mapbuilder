@@ -5,7 +5,8 @@
 // two, on brackets and the garments side by side along it; a shelf of folded stacks over the top
 // one), the display table (a wood top on four legs, folded stacks or boxed gifts on it), the fitting
 // room (a three-sided booth, its curtain half drawn on a rod across the front, a bench, a hook and a
-// mirror inside) and the floor mirror (a framed glass on a hinged back leg). Unnamed brands only.
+// mirror inside), the floor mirror (a framed glass on a hinged back leg) and the mannequin (a plain
+// egg-headed figure on a round steel base, a rod into its calf, dressed in what the shop sells). Unnamed brands only.
 // Back toward +y, front toward -y. Loads after js/furnish-equipment.js (F.kitTools).
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
@@ -23,6 +24,7 @@
     table: { w: [0.9, 1.8], d: [0.6, 0.9], h: [0.72, 0.9] },
     fitting: { w: [0.9, 1.2], d: [1.0, 1.4], h: [2.1, 2.4] },
     mirror: { w: [0.5, 0.8], d: [0.35, 0.45], h: [1.6, 1.9] },
+    mannequin: { w: [0.5, 0.56], d: [0.36, 0.4], h: [1.74, 1.86] },
   };
   const dim = (k) => (s) => (s.kind === 'round' && k === 'd' ? [0, 0] : AK[s.kind][k]);
   // (clothes: denim, black, gray, cream, rust, olive, navy, plum, a print's blush; gift boxes)
@@ -33,7 +35,7 @@
 
   F.family({
     id: 'apparel', name: 'Clothes and gift fixtures', kind: 'shelving',
-    budget: (s) => ({ l0: { round: 26000, fourway: 22000, wall: 30000, table: 14000, fitting: 16000, mirror: 5000 }[s.kind], l1: { round: 2600, fourway: 2200, wall: 2600, table: 1200, fitting: 1400, mirror: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { round: 26000, fourway: 22000, wall: 30000, table: 14000, fitting: 16000, mirror: 5000, mannequin: 5000 }[s.kind], l1: { round: 2600, fourway: 2200, wall: 2600, table: 1200, fitting: 1400, mirror: 400, mannequin: 700 }[s.kind] }),
     slots: {
       kind: Object.keys(AK),
       finish: ['chrome', 'black', 'brass', 'wood'],
@@ -48,7 +50,7 @@
       const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
       if (def('hang') && s.kind !== 'wall' && s.hang !== 'single') out.push('only a wall bay hangs double (single as a placeholder)');
       if (def('goods')) {
-        const ok = { round: ['clothes'], fourway: ['clothes'], wall: ['clothes', 'folded'], table: ['folded', 'gifts', 'books'], fitting: ['clothes'], mirror: ['clothes'] }[s.kind];
+        const ok = { round: ['clothes'], fourway: ['clothes'], wall: ['clothes', 'folded'], table: ['folded', 'gifts', 'books'], fitting: ['clothes'], mirror: ['clothes'], mannequin: ['clothes'] }[s.kind];
         if (!ok.includes(s.goods)) out.push(`a ${s.kind} holds ${ok.join(' or ')}`);
       }
       if (def('finish') && ['round', 'fourway'].includes(s.kind) && s.finish === 'wood') out.push('a clothes rack is metal');
@@ -75,6 +77,7 @@
         table: ['top', 'leg', ...(s.demo === 'phones' ? ['stand', 'phone', 'screen', 'cable'] : s.demo === 'laptops' ? ['laptop', 'lid', 'screen', 'cable'] : (s.goods === 'books' ? ['book', 'stand'] : [s.goods === 'gifts' ? 'gift' : 'stack']))],
         fitting: ['wall', 'rod', 'curtain', 'bench', 'hook', 'mirror'],
         mirror: ['frame', 'glass', 'leg'],
+        mannequin: ['base', 'rod', 'figure'],
       })[s.kind];
     },
     build: (s, lod, m) => buildApparel(s, lod, m),
@@ -268,6 +271,58 @@
         box('mirror', 'mirror', x1 - t - 0.008, x1 - t + 0.001, yf + 0.25, Math.min(yb - t - 0.15, yf + 0.25 + 0.45), 0.55, 1.95, 0, lin(0xe8eef0), SHARP);
         probes.push({ name: 'height', size: 'h', value: H, range: AK.fitting.h });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
+        break;
+      }
+      case 'mannequin': {
+        // A figure standing with its weight on one leg, facing front (-y), scaled to its height: the
+        // skin parts one matte color, the clothes a cm over the body. Its outfits: a tee and trousers,
+        // a dress, a long-sleeved top. Each limb and garment a loft of oval
+        // rings, the figure one part (its clothes run into each other as clothes do).
+        const n = N(18, 6), k0 = H / 1.8, skin = lin(pick([0xf0eee9, 0xf0eee9, 0xd9d4ca, 0x2a2b2d, 0x9a9c9e], R)), fit = pick(['tee', 'dress', 'long', 'tee'], R), kTop = cloth(), kBot = lin(pick([0x2a3a5a, 0x1e1e22, 0x6a6c70, 0x5a6034, 0xb8b0a0], J));
+        // rings: [x, y, z, half width, half depth], bottom to top; both ends closed
+        const loft = (name, mat, all, k) => m.as('figure', mat, () => {
+          const rings = hi || all.length < 4 ? all : all.filter((q, j) => j === 0 || j === all.length - 1 || j % 2 === 1);
+          const P = rings.map(([x, y, z, rx, ry]) => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return [(x + rx * Math.cos(a)) * k0, (y + ry * Math.sin(a)) * k0, z * k0]; }));
+          const NR = rings.map(([, , , rx, ry], j) => { const p = rings[Math.max(0, j - 1)], q = rings[Math.min(rings.length - 1, j + 1)], sl = (p[3] + p[4] - q[3] - q[4]) / 2 / Math.max(1e-4, q[2] - p[2]); return Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return K.unit([Math.cos(a) / rx, Math.sin(a) / ry, sl / Math.sqrt(rx * ry)]); }); });
+          for (let j = 0; j + 1 < P.length; j++) for (let i = 0; i < n; i++) {
+            const h = (i + 1) % n, nm = K.unit(K.add(NR[j][i], NR[j + 1][h]));
+            const u0 = i * 0.05, u1 = u0 + 0.05, v0 = rings[j][2], v1 = rings[j + 1][2];
+            m.triUV(P[j][i], P[j][h], P[j + 1][h], nm, k, NR[j][i], NR[j][h], NR[j + 1][h], [u0, v0], [u1, v0], [u1, v1]);
+            m.triUV(P[j][i], P[j + 1][h], P[j + 1][i], nm, k, NR[j][i], NR[j + 1][h], NR[j + 1][i], [u0, v0], [u1, v1], [u0, v1]);
+          }
+          for (const [j, dir] of [[0, -1], [P.length - 1, 1]]) { const c = [rings[j][0] * k0, rings[j][1] * k0, rings[j][2] * k0]; for (let i = 0; i < n; i++) m.triUV(c, P[j][i], P[j][(i + 1) % n], [0, 0, dir], k, null, null, null, [0, 0], [0.05, 0], [0, 0.05]); }
+        }, { joint: true });
+        const ell = (name, mat, x, y, z, rx, ry, rz, k) => loft(name, mat, (hi ? [-0.97, -0.8, -0.5, -0.15, 0.2, 0.55, 0.82, 0.97] : [-0.97, 0, 0.97]).map((t) => [x, y, z + rz * t, rx * Math.sqrt(1 - t * t), ry * Math.sqrt(1 - t * t)]), k);
+        lathe('base', 'chrome', [0, 0.02, 0], [0, 0, 1], [[0, 0.17], [0.008, 0.17], [0.014, 0.16]], N(28, 10), lin(F.CHROME));
+        rod('rod', 'chrome', [0.088 * k0, 0.1, 0.01], [0.086 * k0, (fit === 'dress' ? 0.062 : 0.078) * k0, 0.3 * k0], 0.006, lin(F.CHROME), { n: N(8, 4) });
+        // (the legs: the left straight under it, the right a little forward and out)
+        const legs = [[0.085, 0.02, 0.085, 0.0], [-0.12, -0.045, -0.085, -0.01]];
+        legs.forEach(([fx, fy, hx, hy], i) => {
+          const L = (t) => [fx + (hx - fx) * t, fy + (hy - fy) * t];
+          const g = (z, r, rd = r) => [...L(z / 0.86), z, r, rd];
+          ell('foot.' + i, 'powder', fx * 1.05, fy - 0.045, 0.0455, 0.043, 0.1, 0.035, skin);
+          if (fit === 'dress') loft('foot.leg.' + i, 'powder', [g(0.05, 0.034), g(0.12, 0.034), g(0.33, 0.054, 0.057), g(0.47, 0.05), g(0.62, 0.062)], skin);
+          else { loft('foot.ankle.' + i, 'powder', [g(0.05, 0.034), g(0.16, 0.036)], skin); loft('trouser.' + i, 'fabric', [g(0.095, 0.06, 0.068), g(0.3, 0.064, 0.07), g(0.5, 0.07, 0.074), g(0.74, 0.088, 0.094), g(0.87, 0.09, 0.1)], kBot); }
+        });
+        if (fit === 'dress') loft('top', 'fabric', [[0, 0, 0.5, 0.235, 0.16], [0, 0, 0.7, 0.205, 0.142], [0, 0, 0.93, 0.172, 0.122], [0, 0, 1.12, 0.128, 0.092], [0, -0.004, 1.3, 0.16, 0.116], [0, 0, 1.39, 0.17, 0.1], [0, 0, 1.44, 0.135, 0.084], [0, 0, 1.485, 0.07, 0.066]], kTop);
+        else {
+          loft('trouser.hip', 'fabric', [[0, 0, 0.75, 0.1, 0.07], [0, 0, 0.81, 0.15, 0.104], [0, 0, 0.88, 0.17, 0.115], [0, 0, 0.94, 0.172, 0.118], [0, 0, 1.06, 0.142, 0.1]], kBot);
+          const o = fit === 'long' ? 0.005 : 0;
+          loft('top', 'fabric', [[0, 0, fit === 'long' ? 0.88 : 0.92, 0.184 + o, 0.128 + o], [0, 0, 1.1, 0.158 + o, 0.114 + o], [0, -0.004, 1.3, 0.176 + o, 0.126 + o], [0, 0, 1.39, 0.182 + o, 0.106 + o], [0, 0, 1.44, 0.145 + o, 0.088 + o], [0, 0, 1.49, 0.072 + o, 0.068 + o]], kTop);
+        }
+        loft('head.neck', 'powder', [[0, 0, 1.44, 0.062, 0.058], [0, -0.004, 1.52, 0.05, 0.052], [0, -0.01, 1.6, 0.05, 0.054]], skin);
+        ell('head', 'powder', 0, -0.018, 1.683, 0.073, 0.092, 0.117, skin);
+        // (the arms: from the shoulder down, the elbow out, the hand in front of the thigh)
+        for (const sg of [-1, 1]) {
+          const S = [sg * 0.168, 0, 1.385], E = [sg * 0.222, 0.03, 1.12], Hn = [sg * 0.212, -0.055, 0.9], q = (A, B, t, r) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t, r, r * 1.05], i = sg > 0 ? 1 : 0;
+          // (the shoulder rounded over into the body)
+          const cap = (r) => [[S[0] - sg * 0.006, 0, S[2] + r * 0.45, r * 0.86, r * 0.92], [S[0] - sg * 0.02, 0, S[2] + r * 0.82, r * 0.55, r * 0.66], [S[0] - sg * 0.03, 0, S[2] + r, r * 0.15, r * 0.25]];
+          loft('arm.' + i, 'powder', [q(Hn, E, 0, 0.024), q(Hn, E, 0.5, 0.035), q(Hn, E, 1, 0.038), q(E, S, 0.5, 0.044), q(E, S, 1, 0.052), ...cap(0.052)], skin);
+          if (hi) ell('arm.hand.' + i, 'powder', Hn[0], Hn[1] - 0.012, Hn[2] - 0.055, 0.022, 0.04, 0.075, skin);
+          if (fit !== 'dress') loft('sleeve.' + i, 'fabric', fit === 'long' ? [q(Hn, E, 0.12, 0.036), q(Hn, E, 1, 0.05), q(E, S, 0.6, 0.057), q(E, S, 1, 0.062), ...cap(0.062)] : [q(E, S, 0.3, 0.062), q(E, S, 0.65, 0.06), q(E, S, 1, 0.062), ...cap(0.062)], kTop);
+        }
+        probes.push({ name: 'height', size: 'h', value: 1.8 * k0, range: AK.mannequin.h });
+        meta = { mount: 'floor', clearance: { front: 0, back: 0.5, side: 0.1 } };
         break;
       }
       case 'mirror': {

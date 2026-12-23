@@ -30,7 +30,7 @@ const dims = (q) => [q.rect[2] - q.rect[0], q.rect[3] - q.rect[1]];
 // every scheme picked somewhere over the grid
 const SIZES = [[6, 6], [6, 7], [7, 8], [8, 11], [10, 12], [11, 14], [13, 17]];
 // (an izakaya's: a yokocho's 3 m, Tokyo's 5 x 10, wider shop rows)
-const SZ = (recipe) => (recipe === 'izakaya' ? [[3, 7.5], [3.5, 8], [4.5, 9], [5, 10], [6, 11], [8, 11], [10, 12]] : SIZES);
+const SZ = (recipe) => (recipe === 'izakaya' ? [[2.7, 7], [3, 7.5], [3.5, 8], [4.5, 9], [5, 10], [6, 11], [8, 11], [10, 12]] : SIZES);
 const picked = {}, probs = [];
 for (const recipe of Object.keys(I.SCHEMES)) {
   picked[recipe] = {};

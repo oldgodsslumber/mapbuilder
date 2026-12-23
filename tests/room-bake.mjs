@@ -141,4 +141,7 @@ try {
   }, made).catch((err) => ({ err: err.message }));
 } finally { for (const f of made) fs.unlinkSync(path.join(KEPT, f)); }
 check('a room of an older catalog version is built by that version, today\'s untouched', g.same && g.cv === 77 && g.older && !g.today && g.now[0] > 3 && g.then[0] === g.now[0] && Math.abs(g.then[1] / g.now[1] - 2) < 0.01, g);
+// 7: a room that can't be laid out is an error for whoever asked, never a wait without end
+const h = await W(() => Promise.race([MB.roomBake.laidOut({ recipe: 'no such trade', seed: 1, W: 6, D: 9, H: 3, windows: [] }).then(() => 'laid out', () => 'error'), new Promise((r) => setTimeout(() => r('still waiting'), 20000))]));
+check('a room that can\'t be laid out fails instead of holding up the rest', h === 'error', h);
 await t.done();

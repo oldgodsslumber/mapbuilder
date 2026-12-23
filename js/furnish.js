@@ -308,8 +308,8 @@
   // it; the reflections themselves stay): 1 for the catalog's shots, eased down indoors (the room's
   // own lamps light it then: js/interiors-live.js, furniture.html's dim)
   F.envDiffuse = { value: 1 };
-  const envDiffuseShader = (THREE, sh) => {
-    sh.uniforms.uEnvDiffuse = F.envDiffuse;
+  const envDiffuseShader = (THREE, sh, set) => {
+    sh.uniforms.uEnvDiffuse = set ? set.env : F.envDiffuse;
     sh.fragmentShader = 'uniform float uEnvDiffuse;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += uEnvDiffuse * getIBLIrradiance( geometryNormal );'));
   };
   // The room's own lamps, every one of them (up to F.ROOM_LIGHTS), lit in the shader as real lights
@@ -329,20 +329,30 @@
   // mid red no brighter for it): dark paint reads as paint, not a hole; never on the pieces, a
   // booth would wash out)
   F.roomWall = { value: 0.03 };
-  const roomLightUniforms = (THREE) => {
-    if (F.roomLights) return F.roomLights;
+  const lampUniforms = (THREE, bounce, wall) => {
     const v4 = () => Array.from({ length: F.ROOM_LIGHTS }, () => new THREE.Vector4());
-    return (F.roomLights = {
+    return {
       uRLCount: { value: 0 }, uRLPos: { value: v4() }, uRLCol: { value: v4() }, uRLDir: { value: v4() }, uRLBox: { value: v4() },
-      uRLRoom: { value: new THREE.Matrix4() }, uRLInv: { value: new THREE.Matrix4() }, uRLBounce: F.roomBounce, uRLWall: F.roomWall,
-    });
+      uRLRoom: { value: new THREE.Matrix4() }, uRLInv: { value: new THREE.Matrix4() }, uRLBounce: bounce, uRLWall: wall,
+    };
+  };
+  const roomLightUniforms = (THREE, set) => (set ? set.lamps : F.roomLights || (F.roomLights = lampUniforms(THREE, F.roomBounce, F.roomWall)));
+  // Several rooms standing at once, each lit by its own lamps (js/interiors-live.js): a room's set, its
+  // own uniforms and its own copies of the materials it uses (F.material, F.three, I.threeSteps o.set).
+  // The copies share their textures, and their shaders are the same program: a new room compiles
+  // nothing. A set is used again by a later room, never thrown away: the last material of a program
+  // gone, three drops the program, and the next room would wait for it to be compiled.
+  F.roomSet = (THREE) => {
+    const bounce = { value: 0.09 }, wall = { value: 0.03 };
+    return { env: { value: 1 }, lamps: lampUniforms(THREE, bounce, wall), mats: new Map(), shell: new Map() };
   };
   // F.setRoomLights(THREE, lights, matrixWorld, level): lights [{at: [x, y, z], color, power, range,
   // dir? (the cone's axis), angle? (its half angle), pen? (the soft edge, a share of the cone: a can's
   // crisp, a panel's broad), spill? (the share outside it), box: [x0, z0, x1, z1]}] in the room
-  // frame; level {bounce, wall} the room's fill; none (or an empty list) puts them out
-  F.setRoomLights = (THREE, lights, matrixWorld, level) => {
-    const U = roomLightUniforms(THREE), c = new THREE.Color();
+  // frame; level {bounce, wall} the room's fill; none (or an empty list) puts them out. set: that
+  // room's own (F.roomSet), else the shared ones
+  F.setRoomLights = (THREE, lights, matrixWorld, level, set) => {
+    const U = roomLightUniforms(THREE, set), c = new THREE.Color();
     const n = Math.min(F.ROOM_LIGHTS, (lights || []).length);
     for (let i = 0; i < n; i++) {
       const l = lights[i];
@@ -356,14 +366,14 @@
       U.uRLBox.value[i].set(...l.box);
     }
     U.uRLCount.value = n;
-    F.roomBounce.value = level && level.bounce != null ? level.bounce : 0.09;
-    F.roomWall.value = level && level.wall != null ? level.wall : 0.03;
+    U.uRLBounce.value = level && level.bounce != null ? level.bounce : 0.09;
+    U.uRLWall.value = level && level.wall != null ? level.wall : 0.03;
     if (matrixWorld) { U.uRLRoom.value.copy(matrixWorld); U.uRLInv.value.copy(matrixWorld).invert(); }
     else { U.uRLRoom.value.identity(); U.uRLInv.value.identity(); }
   };
   // o.wall: a wall of the room's shell (its uniform its own: the program is shared)
   F.roomLightShader = (THREE, sh, o = {}) => {
-    Object.assign(sh.uniforms, roomLightUniforms(THREE));
+    Object.assign(sh.uniforms, roomLightUniforms(THREE, o.set));
     sh.uniforms.uRLWallOn = { value: o.wall ? 1 : 0 };
     sh.vertexShader = 'varying vec3 vRLWorld;\n' + sh.vertexShader.replace('#include <project_vertex>', [
       '#include <project_vertex>',
@@ -422,7 +432,12 @@
       '#endif',
     ].join('\n'));
   };
-  F.material = (THREE, id, renderer) => {
+  // (set: a room's own copy of it, lit by that room's lamps)
+  F.material = (THREE, id, renderer, set) => {
+    if (set) {
+      if (!set.mats.has(id)) { const src = F.material(THREE, id, renderer), m = src.clone(); lit(THREE, m, MB.furnishMaterials.lib[id].finish, set); set.mats.set(id, m); }
+      return set.mats.get(id);
+    }
     if (matCache.has(id)) return matCache.get(id);
     const M = MB.furnishMaterials.lib[id], cv = MB.furnishMaterials.canvases(id), f = M.finish;
     const tex = (c, srgb) => {
@@ -438,15 +453,20 @@
       envMap: F.envMap(THREE, renderer), envMapIntensity: f.env != null ? f.env : 0.3,
     });
     if (f.normal) { mat.normalMap = tex(cv.normal, false); mat.normalScale = new THREE.Vector2(1, 1); }
-    mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh); F.roomLightShader(THREE, sh); };
+    lit(THREE, mat, f, null);
     if (f.glass) { mat.transparent = true; mat.opacity = f.opacity || 0.25; mat.depthWrite = false; mat.side = THREE.DoubleSide; }
     if (f.lit) {
       mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveMap = mat.map; mat.emissiveIntensity = f.lit;
-      // (the glow takes each part's own color: a dark screen stays dark, a pink tube glows pink)
-      mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh); F.roomLightShader(THREE, sh); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif'); };
     }
     matCache.set(id, mat);
     return mat;
+  };
+  // (the shader's additions; the text of these functions is three's key to a program: the same for all sets)
+  const lit = (THREE, mat, f, set) => {
+    if (f.lit) {
+      // (the glow takes each part's own color: a dark screen stays dark, a pink tube glows pink)
+      mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif'); };
+    } else mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); };
   };
   // A built spec's triangles grouped by material, as plain arrays (no three.js: the interiors' worker
   // makes these off the main thread): {pos, nrm, col, uv, groups: [[first, count, material]], meta,
@@ -473,7 +493,7 @@
   };
   // A built spec as a THREE.Mesh: one geometry, a group per material. built: F.build's result, or
   // F.grouped's (from the worker), when the caller has it already.
-  F.three = (THREE, spec, lod = 0, renderer = null, built = null) => {
+  F.three = (THREE, spec, lod = 0, renderer = null, built = null, set = null) => {
     const G = built && built.groups ? built : F.grouped(spec, lod, built);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(G.pos, 3));
@@ -481,7 +501,7 @@
     g.setAttribute('color', new THREE.BufferAttribute(G.col, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(G.uv, 2));
     G.groups.forEach(([s, c], i) => g.addGroup(s * 3, c * 3, i));
-    const mesh = new THREE.Mesh(g, G.groups.map(([, , id]) => F.material(THREE, id, renderer)));
+    const mesh = new THREE.Mesh(g, G.groups.map(([, , id]) => F.material(THREE, id, renderer, set)));
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData = { spec, meta: G.meta, tris: G.tris };
     return mesh;

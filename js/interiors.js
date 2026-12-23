@@ -198,7 +198,7 @@
       if (p.on || p.atWindow || p.z1 <= w.sill + 0.05 || p.z0 >= w.head) continue;
       const [x0, y0, x1, y1] = p.rect, near = { front: y0 < 0.25, back: y1 > D - 0.25, left: x0 < 0.25, right: x1 > W - 0.25 }[w.wall];
       const a = w.wall === 'front' || w.wall === 'back' ? x0 : y0, b = w.wall === 'front' || w.wall === 'back' ? x1 : y1;
-      if (near && Math.min(b, w.b) - Math.max(a, w.a) > 0.05) out.push(`${p.family}${p.role ? ' ' + p.role : ''} blocks a window on the ${w.wall} wall`);
+      if (near && p.role !== 'mannequin' && Math.min(b, w.b) - Math.max(a, w.a) > 0.05) out.push(`${p.family}${p.role ? ' ' + p.role : ''} blocks a window on the ${w.wall} wall`);
     }
     // reach: a walker 0.5 m across, on a 0.1 m grid, from inside the front door to a point in front of
     // every seat and to the counter's front
@@ -1257,7 +1257,7 @@
         return len - dw(n) >= 1.2 ? [[ctRoll(len - dw(n) - 0.01), 'counter'], [dc, 'dipping cabinet']] : [[dc, 'dipping cabinet']];
       }
       // (a run longer than one counter's 3.6 m: two butted, the pastry case and a plain length)
-      if (len > 3.6) { const a = ctRoll(len / 2), b = ctRoll(len / 2); if (a.front === 'case') Object.assign(b, ctRoll(len / 2), { front: 'plain', length: a.length }); return [[a, 'counter'], [b, 'counter']]; }
+      if (len > 3.6) { const a = ctRoll(len / 2), b = ctRoll(len / 2); if (a.front === 'case') Object.assign(b, ctRoll(len / 2), { front: 'plain', length: a.length }); for (const k of ['body', 'top', 'base', 'species', 'depth', 'topH', 'colors']) b[k] = a[k]; /* (one counter in two lengths: one wood, one top) */ return [[a, 'counter'], [b, 'counter']]; }
       return [[ctRoll(len), 'counter']];
     };
     let blLen, bl, back, lineB, run, runLen = 0, mbAt = null, zx0 = 0.35, zx1 = W - 0.35, zy0 = 0.05, zy1;
@@ -2580,9 +2580,13 @@
     const stool = L.roll('chair', 'izakaya', { height: ['counter'], footrest: ['rungs'] }), sf = L.fp(stool), sD = sf.mx[1] - sf.mn[1];
     const lowStool = L.roll('chair', 'izakaya', { height: ['low'] }), lf = L.fp(lowStool);
     const zab = L.roll('lounge', 'washitsu', { kind: ['zabuton'] }), zf = L.fp(zab), zD = zf.mx[1] - zf.mn[1];
-    const narrow = W < 3.7, wt0 = L.roll('kitchen', null, { kind: ['worktable'], splash: ['splash'] }, { d: narrow ? 0.61 : 0.7, w: 1.2 }), kd = depthOf(L, wt0);
+    // (a room 2.85 to 3.2 m wide, a Tokyo alley's: half a dozen stools along a counter down its length,
+    // the bench and the counter a hand shallower than a bigger place's)
+    const narrow = W < 3.7, slim = W < 3.2 && !line.end, wt0 = L.roll('kitchen', null, { kind: ['worktable'], splash: ['splash'] }, { d: narrow ? 0.61 : 0.7, w: 1.2 });
+    if (slim) wt0.d = 0.45;
+    const kd = depthOf(L, wt0);
     const aisle = narrow ? 0.7 : 0.85;
-    const ctRoll = (len) => L.roll('counter', 'ramen', { shape: ['straight'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: len, depth: 0.6 });
+    const ctRoll = (len) => Object.assign(L.roll('counter', 'ramen', { shape: ['straight'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: len, depth: 0.6 }), slim ? { depth: 0.4 } : null);
     const cD = depthOf(L, ctRoll(2.0));
     // (across from the cook's wall: the cook line's front, the counter's back and front, the stools' backs)
     const uK = 0.02 + kd, uC0 = uK + aisle, uC1 = uC0 + cD, uS = uC1 + 0.12 + sD;
@@ -2676,6 +2680,9 @@
       if (wA < 0.9 - 1e-6) return false;
       const a1 = hy + wA / 2 + 0.03, gap = hy - wA / 2 - 0.03 - y0;
       let list = [['pot', 0.55], ['wtB', 0.76], ['reach', 0.72], ['sink', 0.4]];
+      // (no upright refrigerator or stockpot range in the narrowest: they would stand out into the
+      // cook's aisle)
+      if (slim) list = list.filter(([q]) => q !== 'reach' && q !== 'pot');
       const sum = () => list.reduce((s, [, w]) => s + w + 0.03, 0);
       for (const k of ['sink', 'pot', 'wtB', 'reach']) if (sum() > y1 - a1) list = list.filter(([q]) => q !== k);
       // (what is left over widens the second worktable)
@@ -2729,10 +2736,14 @@
       // (a counter of five stools or more beside a zashiki: the counter is what an izakaya is)
       if (len < 1.2 || (plat && Math.floor((len - 0.18) / 0.62) < 5)) return false;
       const nC = Math.ceil(len / 3.6 - 1e-9), cl = len / nC, segs = [];
+      // (one counter, however many lengths: the first's wood and top for them all)
+      let ct0 = null;
       for (let i = 0; i < nC; i++) {
+        const own = ctRoll(2.0);
+        ct0 = ct0 || own;
         // (its own +x end is the room's -y on the right wall, +y on the left)
         const lowEnd = right ? 'rightEnd' : 'leftEnd', highEnd = right ? 'leftEnd' : 'rightEnd';
-        const sp = Object.assign({}, ctRoll(2.0), { length: +cl.toFixed(3) }, i > 0 ? { [lowEnd]: 'wall' } : {}, i < nC - 1 ? { [highEnd]: 'wall' } : {});
+        const sp = Object.assign({}, ct0, { length: +cl.toFixed(3) }, i > 0 ? { [lowEnd]: 'wall' } : {}, i < nC - 1 ? { [highEnd]: 'wall' } : {});
         const f = L.fp(sp);
         segs.push(L.put(sp, sw.at(f.mx[1], uC0), y0 + cl * (i + 0.5) + i * 0.002, sw.a, 0, { role: 'counter', group: 'counter' }));
       }
@@ -2822,7 +2833,8 @@
         if (!plat) return { misfit: true };
         getabako(z0);
       } else if (scheme === 'counter') {
-        if (zCapable) return { misfit: true };
+        // (when no zashiki fits after all, the counter alone rather than no room)
+        if (zCapable && !room._fallback) return { misfit: true };
       } else return { misfit: true };
       const yk1 = Math.min(stopAt(0, uK, plat) - 0.03, D - 0.05), cy1 = Math.min(yk1 - 0.85, stopAt(uC0, uS, plat) - 0.9);
       if (!kitchen(yk0, yk1, cy1, plat)) return { misfit: true };
@@ -5493,7 +5505,13 @@
     if (books) L.book = bookShop(L, R, room.H || 3.3);
     const grid = apparel || kind === 'gifts' || market || phones || gallery || antiques || beds || books;
     const lStyle = kind === 'sakaya' ? 'sakaya' : 'liquorstore', lMix = kind === 'sakaya' ? ['sake'] : ['liquor'];
-    const stand = (w) => L.roll('market', kind === 'grocer' || grocery ? 'grocer' : 'fishmonger', { kind: [kind === 'grocer' || grocery ? 'produce' : 'fish'] }, { w });
+    // (the shop's stands all of one make: the first's size and paint, each its own goods)
+    let std0 = null;
+    const stand = (w) => {
+      const s = L.roll('market', kind === 'grocer' || grocery ? 'grocer' : 'fishmonger', { kind: [kind === 'grocer' || grocery ? 'produce' : 'fish'] }, { w });
+      std0 = std0 || s;
+      return Object.assign(s, { d: std0.d, h: std0.h, colors: Object.assign({}, std0.colors, s.colors && s.colors.seed != null ? { seed: s.colors.seed } : null) });
+    };
     // the cash wrap: along the door's side wall from 1.4 m in, the staff aisle (0.9 m) and a wall of
     // shelves behind it (none in a narrow shop: the aisle against the wall)
     const ct = L.roll('counter', 'store', Object.assign({ shape: ['straight'], leftEnd: ['finished'], rightEnd: ['finished'] }, antiques || books ? { body: ['wood'], front: ['panelled'], top: ['granite'] } : {}), { length: antiques ? 1.5 : Math.max(1.4, Math.min(2.4, (D - 2.4) * 0.4)) });
@@ -5516,6 +5534,20 @@
     // aisle off it), from past the decompression zone to the back's line
     const WALL_D = apparel ? 0.6 : market ? 1.05 : 0.45;
     let u0 = counterEdge + 1.2, u1 = W - WALL_D - 0.9, y0 = 1.6, y1 = D - WALL_D - 0.9;
+    // a clothing shop's mannequins in its front windows, in the free strip inside the glass (nothing
+    // else stands there), clear of the door: a group of two or three in one window, or a few spread
+    // along the front, facing the street
+    if (apparel) {
+      const dk = door.w / 2 + 0.4, free = [];
+      const wins = (room.windows || []).filter((w) => w.wall === 'front').map((w) => [w.a, w.b]), spans = wins.length ? wins : [[0.2, W - 0.2]];
+      for (const [a, b] of spans) for (const [p, q] of [[Math.max(a, 0.1), Math.min(b, door.x - dk)], [Math.max(a, door.x + dk), Math.min(b, W - 0.1)]]) if (q - p >= 0.62) free.push([p, q]);
+      const mix = R() < 0.55 ? 'group' : 'spread', most = Math.max(1, Math.min(W < 6 ? 2 : 4, 1 + Math.floor(R() * 4))), at = [];
+      if (mix === 'group' && free.length) {
+        const [p, q] = free.reduce((m, f) => (f[1] - f[0] > m[1] - m[0] ? f : m)), n = Math.min(3, Math.max(2, most), Math.floor((q - p) / 0.62)), mid = p + 0.31 * n + R() * (q - p - 0.62 * n);
+        for (let i = 0; i < n; i++) at.push([mid + (i - (n - 1) / 2) * 0.62, i % 2 ? 0.1 : 0]);
+      } else for (const [p, q] of free) { const n = Math.min(most, Math.max(1, Math.floor((q - p) / 1.3))); for (let i = 0; i < n && at.length < most; i++) at.push([p + ((q - p) * (i + 0.5)) / n, 0]); }
+      for (const [x, back] of at) { const mq = L.roll('apparel', aStyle, { kind: ['mannequin'] }), mf = L.fp(mq); L.put(mq, x, 0.1 + back - mf.mn[1], 0, 0, { role: 'mannequin' }); }
+    }
     const yAll = y1; // (the floor's own depth, before a back counter or a dispensary takes some)
     // the staff door, on the back wall at the counter's side (a pharmacy's in its dispensary)
     let staffU = 0.6;
@@ -8125,7 +8157,8 @@
     izakaya: (plan) => {
       const roles = plan.pieces.filter((p) => !p.zone).map((p) => p.role || '');
       if (!roles.includes('counter') || !roles.includes('cook line') || !roles.includes('counter stool')) return false;
-      return !(plan.room.W >= 4.5 && plan.rooms[0].rect[3] >= 8.4) || roles.includes('zashiki');
+      // (none asked of a room no zashiki fits after all: I.plan's last try)
+      return !!plan.room._fallback || !(plan.room.W >= 4.5 && plan.rooms[0].rect[3] >= 8.4) || roles.includes('zashiki');
     },
     bar: (plan) => !I.venueLacks(plan).length,
     cafe: (plan) => !I.venueLacks(plan).length,
@@ -9267,6 +9300,8 @@
   // group.userData.doors[i] = {door, leaves: [{obj, kind, sign, lw}], t (0 shut .. 1 open), auto};
   // I.setDoor(d, t) swings or slides its leaves.
   const WALLS = (W, D) => ({ front: [[0, 0], [1, 0], W], back: [[0, D], [1, 0], W], left: [[0, 0], [0, 1], D], right: [[W, 0], [0, 1], D] });
+  // the pieces a room is built of (front: without the back rooms' and the cellar's)
+  I.piecesFor = (plan, front) => (front ? plan.pieces.filter((p) => !p.zone) : [...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])]);
   I.three = (THREE, plan, o = {}) => {
     const it = I.threeSteps(THREE, plan, o);
     let r;
@@ -9275,19 +9310,25 @@
   };
   // the same, a step at a time (a generator: each piece one step; the group its return value), for
   // building a room over several frames. The shell comes from I.shell, a mesh per material.
+  // o.set: the room's own lamps and materials (js/furnish.js F.roomSet). o.front: only the front room's
+  // pieces (a room seen from down the street: its back rooms' doors are shut).
   I.threeSteps = function* (THREE, plan, o = {}) {
     const grp = new THREE.Group(), lod = o.lod || 0, sh = I.shell(plan), mats = {};
     const mat = (key) => {
       if (mats[key]) return mats[key];
-      if (key === 'floor' && plan.floorMat) return (mats[key] = F.material(THREE, plan.floorMat, o.renderer));
-      if (key.startsWith('floor:')) return (mats[key] = F.material(THREE, key.slice(6), o.renderer));
+      if (key === 'floor' && plan.floorMat) return (mats[key] = F.material(THREE, plan.floorMat, o.renderer, o.set));
+      if (key.startsWith('floor:')) return (mats[key] = F.material(THREE, key.slice(6), o.renderer, o.set));
       // (a big box's ceiling is its roof's painted deck)
       const m = I.SHELL_MATS[key === 'ceiling' && plan.room && plan.room.recipe === 'bigbox' ? 'deck' : key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
-      if (m.unlit) return (mats[key] = new THREE.MeshBasicMaterial({ color: m.color, side }));
-      if (key === 'frame' && plan.room && Array.isArray(plan.room.frame)) {
+      const ownFrame = key === 'frame' && plan.room && Array.isArray(plan.room.frame);
+      // (a set's shell materials are used again by its next room, in that one's colors)
+      const kept = o.set && o.set.shell, name = ownFrame ? 'frame:own' : m === I.SHELL_MATS.deck ? 'deck' : key;
+      const made = (sm) => { if (kept) { if (kept.has(name)) { const q = kept.get(name); q.color.copy(sm.color); sm = q; } else kept.set(name, sm); } return (mats[key] = sm); };
+      if (m.unlit) return made(new THREE.MeshBasicMaterial({ color: m.color, side }));
+      if (ownFrame) {
         const fc = new THREE.Color().setRGB(plan.room.frame[0], plan.room.frame[1], plan.room.frame[2]), sm = new THREE.MeshStandardMaterial({ color: fc, roughness: 0.4, metalness: 0.25 });
-        sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: false });
-        return (mats[key] = sm);
+        sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: false, set: o.set });
+        return made(sm);
       }
       const col = key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : key === 'accent' ? new THREE.Color(plan.accent ? plan.accent.color : plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
       const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
@@ -9296,8 +9337,8 @@
       // (a metal with nothing to reflect draws black: the door pulls, the vault's steel take the
       // furniture's reflected room, js/furnish.js F.envMap)
       if ((m.metal || 0) > 0.2) { sm.envMap = F.envMap(THREE, o.renderer); sm.envMapIntensity = 0.7; }
-      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall });
-      return (mats[key] = sm);
+      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall, set: o.set });
+      return made(sm);
     };
     const meshes = (parts, parent) => {
       for (const key in parts) {
@@ -9340,9 +9381,9 @@
     const zones = (grp.userData.zones = {});
     grp.userData.doors.forEach((rec) => { const zi = I.doorZone(plan, rec.door); if (zi) rec.zone = zi; });
     const made = new Map(), at = new Map();
-    for (const p of [...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])]) {
+    for (const p of I.piecesFor(plan, o.front)) {
       const key = JSON.stringify(p.spec);
-      if (!made.has(key)) { made.set(key, F.three(THREE, p.spec, lod, o.renderer, o.built ? o.built.get(key) : null)); yield p.spec.family; }
+      if (!made.has(key)) { made.set(key, F.three(THREE, p.spec, lod, o.renderer, o.built ? o.built.get(key) : null, o.set)); yield p.spec.family; }
       // (the copies of a spec in one room drawn together: an InstancedMesh, one draw a material)
       const k2 = key + '|' + (p.zone || 0);
       if (!at.has(k2)) at.set(k2, { key, zone: p.zone || 0, ps: [] });

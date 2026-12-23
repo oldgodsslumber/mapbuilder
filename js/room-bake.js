@@ -86,16 +86,18 @@
   let worker = null, noWorker = false, n = 0;
   const waiting = new Map();
   const here = (room) => Fl.json(MB.interiors.plan(room));
+  // (laid out on the page after all; one that can't be is an error for whoever asked, never a wait without end)
+  const fallBack = (w) => { try { w.ok(here(w.room)); } catch (e) { w.no(e); } };
   function laidOut(room) {
     if (!worker && !noWorker) {
       try {
-        worker = new Worker('js/furnish-worker.js?v=507');
-        worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (w) { if (e.data.error) { console.warn('baking a room', e.data.error); w.ok(here(w.room)); } else w.ok(e.data.json); } };
-        worker.onerror = () => { noWorker = true; worker = null; for (const w of waiting.values()) w.ok(here(w.room)); waiting.clear(); };
+        worker = new Worker('js/furnish-worker.js?v=508');
+        worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (w) { if (e.data.error) { console.warn('baking a room', e.data.error); fallBack(w); } else w.ok(e.data.json); } };
+        worker.onerror = () => { noWorker = true; worker = null; const all = [...waiting.values()]; waiting.clear(); all.forEach(fallBack); };
       } catch (e) { noWorker = true; }
     }
-    if (noWorker) return Promise.resolve(here(room));
-    return new Promise((ok) => { const id = ++n; waiting.set(id, { ok, room }); worker.postMessage({ plan: room, id }); });
+    if (noWorker) return new Promise((ok, no) => fallBack({ ok, no, room }));
+    return new Promise((ok, no) => { const id = ++n; waiting.set(id, { ok, no, room }); worker.postMessage({ plan: room, id }); });
   }
   Bk.laidOut = laidOut;
 
