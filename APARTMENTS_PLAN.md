@@ -1,7 +1,8 @@
 # Apartments over shops: the plan
 
 Status 2026-12-23: **steps 1 to 4 done and approved by the user: the stairs, and the flats' walls and
-doors, are in the app.** Next is furnishing (step 5): HOME_FURNITURE_AUDIT.md says what there is to do it with.
+doors, are in the app.** Next is furnishing (step 5): HOME_FURNITURE_AUDIT.md says what there is to do it with,
+HOME_FURNITURE_LIST.md every piece and version wanted.
 
 The user's decisions:
 - Every apartment can be walked into. No fake doors, none locked for lack of a room.
