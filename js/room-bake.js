@@ -34,7 +34,7 @@
   // The stored facts that make it this place: not one of them worked out by code that may change.
   Bk.keyOf = function (b, unit) {
     const r = b.resolved, iv = b.interior || {}, s = unit != null && r.shops ? r.shops[unit] : null;
-    return JSON.stringify([b.id, b.seed | 0, b.buildingType || '', b.designId || '', unit == null ? null : unit, s ? [r.shops.length, s.trade || '', s.venue || ''] : [iv.recipe || '', iv.venue || '', r.trade || ''], +(+(r.floorHeight || 0)).toFixed(2)]);
+    return JSON.stringify([b.id, b.seed | 0, b.buildingType || '', b.designId || '', unit == null ? null : unit, s ? [r.shops.length, s.trade || '', s.venue || ''] : [iv.recipe || '', iv.venue || '', r.trade || ''], +(+(r.floorHeight || 0)).toFixed(2), ...(r.stair ? [[r.stair.x, r.stair.w, r.stair.k]] : [])]);
   };
   // the outline in the building's own frame (its front down), so moving or turning it changes nothing
   const outline = (b) => {
@@ -91,7 +91,7 @@
   function laidOut(room) {
     if (!worker && !noWorker) {
       try {
-        worker = new Worker('js/furnish-worker.js?v=512');
+        worker = new Worker('js/furnish-worker.js?v=513');
         worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (w) { if (e.data.error) { console.warn('baking a room', e.data.error); fallBack(w); } else w.ok(e.data.json); } };
         worker.onerror = () => { noWorker = true; worker = null; const all = [...waiting.values()]; waiting.clear(); all.forEach(fallBack); };
       } catch (e) { noWorker = true; }

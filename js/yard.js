@@ -197,9 +197,11 @@
       if (back >= 0 && frontLen <= 20.4) {
         const rng = U.mulberry32(B.hash('backdoor|' + b.seed)), len = L(back), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5;
         // (where = 'lo' | 'hi' | 'mid': set by hand, B.applyPick: near the wall's start, its end, or its middle)
-        if (where === 'mid') return { i: back, d: +(len / 2).toFixed(3) };
+        // (clear of the strip the stair up stands in)
+        const s = r.stair, a = s && s.x > len / 2 ? len - s.x : 0, c = s && s.x <= len / 2 ? len - s.x - s.w : len;
+        if (where === 'mid') return { i: back, d: +((a + c) / 2).toFixed(3) };
         const atLo = where ? where === 'lo' : lo;
-        return { i: back, d: +U.clamp(atLo ? inset : len - inset, 0.9, len - 0.9).toFixed(3) };
+        return { i: back, d: +U.clamp(atLo ? a + inset : c - inset, a + 0.9, c - 0.9).toFixed(3) };
       }
     }
     return null;
@@ -208,6 +210,8 @@
   Y.storeFits = function (b, fp, k) {
     if (!k || !b.resolved || !b.resolved.frontDir || !fp || k.i >= fp.length) return false;
     const q = fp[(k.i + 1) % fp.length], len = Math.hypot(q[0] - fp[k.i][0], q[1] - fp[k.i][1]);
+    const s = b.resolved.stair, u = len - k.d;
+    if (s && !(b.resolved.shops && b.resolved.shops.length > 1) && u > s.x - 0.6 && u < s.x + s.w + 0.6) return false;
     return len >= 3.0 && k.d >= 0.9 - 1e-6 && k.d <= len - 0.9 + 1e-6 && Y.sides(fp, b.resolved.frontDir)[k.i] === 'rear';
   };
   // A building's front door on an anticlockwise outline fp: {i, d} (the hand-placed one, Y.door; else
@@ -237,11 +241,12 @@
     let back = -1;
     for (let i = 0; i < fp.length; i++) if (sides[i] === 'rear' && L(i) >= 3.0 && (back < 0 || L(i) > L(back))) back = i;
     if (back < 0) return [];
-    const n = r.shops.length, uw = L(back) / n, out = [];
-    if (uw < 2.2) return [];
+    // (the back wall runs the other way: its k-th shop from this end is the front's last but k)
+    const n = r.shops.length, len = L(back), out = [], spans = r.stair ? B.shopSpans(r, len).map(([a, c]) => [len - c, len - a]).reverse() : null;
+    if (len / n < 2.2) return [];
     for (let k = 0; k < n; k++) {
-      const rng = U.mulberry32(B.hash('backdoor|' + b.seed + '|' + k)), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5;
-      out.push({ i: back, d: +(k * uw + U.clamp(lo ? inset : uw - inset, 0.9, uw - 0.9)).toFixed(3), side: 'rear', glass: false, store: true });
+      const rng = U.mulberry32(B.hash('backdoor|' + b.seed + '|' + k)), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5, a = spans ? spans[k][0] : (k * len) / n, uw = spans ? spans[k][1] - a : len / n;
+      out.push({ i: back, d: +(a + U.clamp(lo ? inset : uw - inset, 0.9, uw - 0.9)).toFixed(3), side: 'rear', glass: false, store: true });
     }
     return out;
   };

@@ -128,7 +128,9 @@ Each step is shown before the next begins.
    for the user to look at. The cheapest place to get the layouts right. **Drawn:** js/flats.js
    (not loaded by the app), tools/flat-shells.mjs, tools/flat-plans.mjs. Over 120 buildings: 325 flats, all
    passing its rules, 258 arrangements, 7% of the floor in halls. A window in a hall is fine (user, 2026-12-23).
-3. **The way up:** the street door and stair, an empty upper floor, walking up and down.
+3. **The way up:** the street door and stair, an empty upper floor, walking up and down. Built (js/upstairs.js,
+   `resolved.stair`, tests/upstairs.mjs) for buildings placed or rolled again from now on. The ground floor
+   behind the flight is closed off for now, no shop's.
 4. **Walls and doors of the flats,** every one walkable, bare.
 5. **Furnishing,** module by module: bath and kitchen, bedroom, living, the rest.
 6. **The other US packs' flats,** then Japan's, with each type marked for what is over its shop: flats,

@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=512';
+        s.src = 'js/' + n + '.js?v=513';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -56,7 +56,7 @@
   function frontDoor(b) {
     const r = b.resolved;
     if (doorCache.has(r)) return doorCache.get(r);
-    const wins = (MB.view3d.buildingWins(b.id) || []).filter((w) => w.role !== 2.6), fd = r.frontDir || [0, -1]; // (not a garage door)
+    const wins = (MB.view3d.buildingWins(b.id) || []).filter((w) => w.role !== 2.6 && !w.stair), fd = r.frontDir || [0, -1]; // (not a garage door)
     const zLow = Math.min(...wins.map((w) => w.z - w.h / 2));
     const w = wins.filter((q) => q.h >= 2 && q.z - q.h / 2 < zLow + 0.3 && q.nx * fd[0] + q.ny * fd[1] > 0.9).sort((p, q) => q.h - p.h || q.w - p.w)[0];
     const d = w ? [w.x, w.y] : null;
@@ -82,6 +82,9 @@
     if (wins.length) shopCache.set(r, sd);
     return sd;
   }
+  // the street door up to the flats (resolved.stair, js/upstairs.js: its own room, unit 'up')
+  const stairDoor = (b) => (b.resolved.stair && MB.upstairs ? (MB.view3d.buildingWins(b.id) || []).find((w) => w.stair === 1) || null : null);
+  const doorOf = (b, unit) => (unit === 'up' ? stairDoor(b) : unit != null ? shopDoors(b)[unit] : null);
   const insideFp = (fp, x, y) => { let c = false; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) if ((fp[i][1] > y) !== (fp[j][1] > y) && x < ((fp[j][0] - fp[i][0]) * (y - fp[i][1])) / (fp[j][1] - fp[i][1]) + fp[i][0]) c = !c; return c; };
   // A big box (BIGBOX_PLAN.md): its room, hundreds of pieces, built only once you reach its walls and
   // let go as soon as you step away (BIG_NEAR); its vestibule the airlock: past it, BIG_DEEP into the
@@ -119,11 +122,15 @@
       const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });
       if (sd.length) sd.forEach((w, k) => add(k, (x, y) => Math.hypot(w.x - x, w.y - y)));
       else add(null, (x, y) => (inside ? 0 : nearness(b, x, y)));
+      const up = stairDoor(b);
+      if (up) add('up', (x, y) => (cur && cur.b === b && cur.unit === 'up' && inside ? 0 : Math.hypot(up.x - x, up.y - y)));
     }
     return out.sort((p, q) => p.s - q.s);
   }
   // is (x, y) in a standing room
   const inRoom = (room, x, y) => {
+    const z = MB.walk.where().z - room.at.frame.z;
+    if (room.plan.up) { const c = room.at.core.stair, f = room.at.frame, sx = (x - f.o[0]) * f.u[0] + (y - f.o[1]) * f.u[1], sy = (x - f.o[0]) * f.n[0] + (y - f.o[1]) * f.n[1]; if (z < 2.6 && !(sx > c.x0 && sx < c.x1 && sy > -0.25 && sy < c.yT + 0.3)) return false; } else if (z > 2.6 && room.b.resolved.stair) return false; // (over a shop: the flats' floors)
     const fr = room.at.frame, rx = (x - fr.o[0]) * fr.u[0] + (y - fr.o[1]) * fr.u[1], ry = (x - fr.o[0]) * fr.n[0] + (y - fr.o[1]) * fr.n[1], { W, D } = room.plan.room;
     return rx > -0.3 && rx < W + 0.3 && ry > -0.3 && ry < D + 0.3;
   };
@@ -200,7 +207,7 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=512' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=513' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null;
@@ -255,11 +262,11 @@
     if (!wins || !wins.length) return null;
     const type = B.type(b.buildingType) || {};
     const fh = b.resolved.floorHeight || type.floorHeight || 3.6;
-    const at = I.fromBuilding(b, wins, fh, unit);
+    const up = unit === 'up', at = up ? MB.upstairs.at(b, wins, fh) : I.fromBuilding(b, wins, fh, unit);
     if (!at) return null;
     const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0 });
     // (the layout saved when the building was placed, js/room-bake.js)
-    const plan = MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
+    const plan = up ? MB.upstairs.plan(b, at) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
     // (the furniture catalog that made it: the shapes, the materials, the walls)
     const C = await MB.catalogs.get(plan.cv);
     if (!C) return null;
@@ -352,7 +359,8 @@
   let order = [];
   function openings() {
     const V3 = MB.view3d, rs = [...standing.values()].sort((p, q) => (q === cur) - (p === cur) || order.indexOf(p.key) - order.indexOf(q.key));
-    V3.setCuts(rs.map((q) => q.at.cuts));
+    // (the stair's: the windows of the floor you are on too, at most 16 to a list)
+    V3.setCuts(rs.flatMap((q) => { const c = q.plan.up && q === cur && q.floor ? [...q.at.cuts, ...q.at.floors[q.floor].cuts] : q.at.cuts, out = []; for (let i = 0; i < c.length; i += 16) out.push(c.slice(i, i + 16)); return out; }));
     if (V3.setPits) V3.setPits(rs.flatMap((q) => q.at.pits || []));
     hideAll();
   }
@@ -374,7 +382,9 @@
   function enter(room) {
     if (cur === room) return;
     if (cur) { cur.set.env.value = 1; designOff(); }
+    const was = cur;
     cur = room;
+    if ((was && was.floor) || (room && room.plan.up)) { if (was) was.floor = 0; if (room && room.plan.up) room.floor = MB.upstairs.floorAt(room.at, MB.walk.where().z); openings(); }
     if (room) { solids(room); lightWalker(room); return; }
     lightWalker(null);
     MB.view3d.walkHost().setIndoor(0);
@@ -425,7 +435,7 @@
   // the walker's collision: the room's own, the city's wall carved at the front door (and a back door
   // to the outside, with its sill and steps)
   function solids(room) {
-    const I = MB.interiors, fr = room.at.frame, t0 = room.C.I.solids(room.plan, room.open, { leaves: true });
+    const I = MB.interiors, fr = room.at.frame, t0 = room.plan.up ? MB.upstairs.solids(room.plan, room.open) : room.C.I.solids(room.plan, room.open, { leaves: true });
     const st = [];
     for (const [x0, y0, x1, y1, z] of room.at.stepTops || []) st.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
     const t = st.length ? [...t0, ...st] : t0, out = new Float32Array(t.length);
@@ -444,7 +454,7 @@
   }
 
   // (the windows the room stands in for: hidden while it stands; again each check, as the city redraws)
-  const hideAll = () => MB.view3d.hideWins([...standing.values()].flatMap((q) => q.at.wins));
+  const hideAll = () => MB.view3d.hideWins([...standing.values()].flatMap((q) => (q.plan.up && q === cur && q.floor ? [...q.at.wins, ...q.at.floors[q.floor].wins] : q.at.wins)));
 
   function teardown() {
     gen++;
@@ -474,6 +484,7 @@
   };
   function nearestDoor(room, x, y) {
     let best = -1, bd = REACH;
+    if (room.plan.up && MB.walk.where().z - room.at.frame.z > 1.5) return -1; // (up the stair from it)
     room.plan.doors.forEach((d, i) => { if (d.fixed || d.locked) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
     return best;
   }
@@ -488,7 +499,7 @@
     return true;
   };
   // the room's name: its kind's label (a sports bar, a takeout counter), else its trade's
-  const RECIPE_NAME = { diner: 'Diner', cafe: 'Cafe', konbini: 'Convenience store', bank: 'Bank', bar: 'Bar', cleaners: 'Dry cleaners', izakaya: 'Izakaya', restaurant: 'Restaurant', laundromat: 'Laundromat', shop: 'Shop', countershop: 'Counter shop', salon: 'Salon', office: 'Office', gaming: 'Gaming hall', hall: 'Hall', civic: 'Hall', home: 'Home' };
+  const RECIPE_NAME = { diner: 'Diner', cafe: 'Cafe', konbini: 'Convenience store', bank: 'Bank', bar: 'Bar', cleaners: 'Dry cleaners', izakaya: 'Izakaya', restaurant: 'Restaurant', laundromat: 'Laundromat', shop: 'Shop', countershop: 'Counter shop', salon: 'Salon', office: 'Office', flats: 'Apartments', gaming: 'Gaming hall', hall: 'Hall', civic: 'Hall', home: 'Home' };
   IL.nameOf = (room) => (MB.interiorKinds.venue(room) || {}).label || RECIPE_NAME[room.recipe] || room.recipe;
   IL.prompt = () => {
     if (!cur || MB.walk.state !== 'walking') return '';
@@ -536,6 +547,7 @@
     lastT = now;
     const me = MB.walk.where();
     if (cur.big) airlock(me);
+    if (cur.plan.up) { const f = MB.upstairs.floorAt(cur.at, me.z); if (f !== cur.floor) { cur.floor = f; openings(); } }
     for (const room of standing.values()) if (room === cur || room.grp.userData.doors.some((rec) => rec.t > 0 && !rec.fixed)) doorsTick(room, me, dt);
     // indoors: the sky's fill light eased down while you stand inside the room's walls, back up as
     // you leave (the room's own lamps then light it)
@@ -631,7 +643,7 @@
   }
   // G: start or stop
   IL.design = () => {
-    if (!cur || MB.walk.state !== 'walking') return false;
+    if (!cur || cur.plan.up || MB.walk.state !== 'walking') return false;
     if (DZ.on) designOff();
     else { DZ.on = true; panel(); }
     return true;
@@ -772,7 +784,7 @@
   function atRoom(list, me) {
     for (const q of cur ? [cur, ...standing.values()] : standing.values()) if (inRoom(q, me.x, me.y)) return q;
     if (cur && standing.has(cur.key) && insideFp(cur.b.resolved.footprint, me.x, me.y)) return cur;
-    const dist = (q) => { const e = list.find((w) => w.key === q.key), sd = q.unit != null ? shopDoors(q.b)[q.unit] : null, s = sd ? Math.hypot(sd.x - me.x, sd.y - me.y) : nearness(q.b, me.x, me.y); return e ? Math.min(s, ...(q.at.exits || []).map((x) => Math.hypot(x[0] - me.x, x[1] - me.y))) : Infinity; };
+    const dist = (q) => { const e = list.find((w) => w.key === q.key), sd = doorOf(q.b, q.unit), s = sd ? Math.hypot(sd.x - me.x, sd.y - me.y) : nearness(q.b, me.x, me.y); return e ? Math.min(s, ...(q.at.exits || []).map((x) => Math.hypot(x[0] - me.x, x[1] - me.y))) : Infinity; };
     let best = cur && standing.has(cur.key) ? cur : null, bd = best ? dist(best) - 0.3 : Infinity;
     for (const q of standing.values()) { const d = dist(q); if (d < bd) { bd = d; best = q; } }
     return best;
@@ -810,8 +822,8 @@
     if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
     if (busy.size >= TOGETHER + NEAR_TOO || !list.length) return;
     // the next to build: the nearest one missing, too simple for how near it is, or changed
-    const want = (e) => (e.big || e.s < FULL_IN || (e.s < FULL_OUT && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
-    const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).slice(0, MAX).filter((e) => !((failed.get(e.key) || 0) > now));
+    const want = (e) => (e.unit === 'up' || e.big || e.s < FULL_IN || (e.s < FULL_OUT && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
+    const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).filter((e) => e.unit !== 'up' || standing.has(e.key) || e.s < FULL_OUT).slice(0, MAX).filter((e) => !((failed.get(e.key) || 0) > now));
     const changed = (e) => standing.get(e.key).ivKey !== JSON.stringify(e.b.interior || null);
     const job = near.find((e) => !busy.has(e.key) && (busy.size < TOGETHER || e.s < FULL_IN) && (!standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e)))
       // (nothing else to do: the ones passed made simple again)

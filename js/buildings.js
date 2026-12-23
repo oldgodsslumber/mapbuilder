@@ -1742,6 +1742,41 @@
     if (old.length) D.transact(old.length === 1 ? 'Redraw building' : `Redraw ${old.length} buildings`, () => old.forEach((b) => D.update(BUILD, b.id, { redraw: v })));
     return old.length;
   };
+  // The way up to the flats over a shop (APARTMENTS_PLAN.md): a strip of the front with a street door of its
+  // own and a straight stair behind it, resolved.stair = {x (m along the front wall to the strip), w, k (the
+  // shops before it), h (the width of the hall beside it upstairs, where a floor is above)}, or null where it can't be; the shops share the rest of the front (B.shopSpans).
+  // Kept as placed: a building from before there were any (no `stair` at all) has none until it is
+  // rolled again.
+  B.UPSTAIRS = ['northeast-colonial-shop', 'nec-village-row', 'nec-tavern'];
+  B.stairOf = function (b, r) {
+    const V3 = MB.view3d, Fl = MB.flats;
+    if (!V3 || !V3.frontBays || !Fl || r.floors < 2 || !r.footprint || r.footprint.length !== 4 || r.massing || r.sections) return null;
+    const E = 0.25, f = V3.frontBays(Object.assign({}, b, { resolved: r }));
+    if (!f) return null;
+    const wins = f.cols.map((c) => ({ wall: 'front', a: c - f.ww / 2 - E, b: c + f.ww / 2 - E })), n = r.shops ? r.shops.length : 1, W = f.len - 2 * E;
+    const s = Fl.spot({ W, D: f.depth - 2 * E, fh: r.floorHeight || (B.type(b.buildingType) || {}).floorHeight || 3.6, floors: r.floors, shops: n, seed: B.hash('stair|' + b.seed) >>> 0, wins: Array.from({ length: r.floors - 1 }, () => wins) });
+    if (!s) return null;
+    const at = s.x + E, k = Math.round(((at + Fl.BAND / 2) / f.len) * n);
+    return { x: +at.toFixed(3), w: +Fl.BAND.toFixed(3), k: n > 1 ? Math.max(1, Math.min(n - 1, k)) : at < 1 ? 0 : 1, h: s.h };
+  };
+  // each shop's stretch of a front len long, [from, to]: equal shares, less the stair's strip
+  B.shopSpans = function (r, len) {
+    const n = r.shops && r.shops.length ? r.shops.length : 1, s = r.stair, out = [];
+    for (let k = 0; k < n; k++) {
+      if (!s) out.push([(k * len) / n, ((k + 1) * len) / n]);
+      else if (k < s.k) out.push([(k * s.x) / s.k, ((k + 1) * s.x) / s.k]);
+      else { const a = s.x + s.w, u = (len - a) / (n - s.k); out.push([a + (k - s.k) * u, a + (k - s.k + 1) * u]); }
+    }
+    return out;
+  };
+  // (an edited building's stair: where it stood while it still fits, none where it had none)
+  const keepStair = (old, now) => {
+    if (!old || !now) return now;
+    if (!('stair' in old)) { delete now.stair; return now; }
+    const s = old.stair, q = now.stair, N = (r) => (r.shops ? r.shops.length : 1), F = (r) => { const p = r.footprint; return p && p.length === 4 ? [0, 1].map((i) => Math.round(Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) * 20)).join() : ''; };
+    if (s && q && N(old) === N(now) && F(old) === F(now)) now.stair = s;
+    return now;
+  };
   // (an edit to these makes it another building: rolled again, moved to another pack or design)
   const ANOTHER = ['seed', 'buildingType', 'designId'];
   B.resolve = function (b) {
@@ -2517,6 +2552,7 @@
     if (!design && !custom && fp && lot && type.torii) shrineTorii(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'plaza' || ch === 'mall')) retailCenter(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'apartments' || ch === 'townhomes')) homesComplex(r, lot, fp, type, seed);
+    if (!design && !custom && fp && B.UPSTAIRS.includes(type.id)) r.stair = B.stairOf(b, r);
     if (made()) r.made = made();
     return r;
   };
@@ -2833,6 +2869,7 @@
       if (!lot) continue;
       let resolved = B.resolve(b);
       const was = kept.get(id), old = b.resolved;
+      if (!added.has(id) && !another.has(id)) { keepStair(old, resolved); keepStair(old, was); }
       if (was && resolved && was.biome === resolved.biome) {
         resolved = B.edited(old, was, resolved, b.overrides);
         // (only its look changed, or nothing: what it is inside stays too)
@@ -2889,7 +2926,7 @@
       for (const b of D.list(BUILD).slice()) {
         const lot = D.get(LOTS, b.lot);
         if (!lot) continue;
-        const resolved = B.resolve(b);
+        const resolved = keepStair(b.resolved, B.resolve(b));
         D.update(BUILD, b.id, { resolved, flag: flagFor(b, lot, resolved) || undefined });
       }
     });

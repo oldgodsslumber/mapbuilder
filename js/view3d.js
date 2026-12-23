@@ -5474,14 +5474,25 @@
   // pilasters (0.34 m wide), its door (centre dc, width dw) at the end r.shops says, and its glass
   // [g0, g1] filling the rest. Distances along the wall from its start.
   const PILASTER = 0.34;
-  function shopBays(shops, len) {
-    const n = shops.length, uw = len / n;
+  // (st: the stair's strip up to the flats, resolved.stair: a whole pilaster each side of it)
+  function shopBays(shops, len, st) {
+    const n = shops.length, spans = B.shopSpans({ shops, stair: st }, len);
     return shops.map((s, k) => {
-      const x0 = k * uw + (k ? PILASTER / 2 : PILASTER), x1 = (k + 1) * uw - (k < n - 1 ? PILASTER / 2 : PILASTER);
+      const x0 = spans[k][0] + (k && !(st && k === st.k) ? PILASTER / 2 : PILASTER), x1 = spans[k][1] - (k < n - 1 && !(st && k === st.k - 1) ? PILASTER / 2 : PILASTER);
       const dw = 1.05, left = s.door !== 'right', dc = left ? x0 + 0.25 + dw / 2 : x1 - 0.25 - dw / 2; // (clear of the wall between the shops)
       return { k, trade: s.trade, x0, x1, dw, dc, g0: left ? dc + dw / 2 + 0.12 : x0 + 0.06, g1: left ? x1 - 0.06 : dc - dw / 2 - 0.12, left, s };
     });
   }
+  // The street's windows on the floors over the ground one, for where a stair may go (js/buildings.js
+  // B.stairOf): the front wall's length, the depth behind it, the columns (as addBuilding sets them)
+  V3.frontBays = function (b) {
+    const r = b.resolved, type = B.type(b.buildingType) || {}, fp = ccw(r.footprint), fh = r.floorHeight || type.floorHeight || 3.2, i = frontWallOf(fp, r.frontDir);
+    if (i < 0) return null;
+    const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (q[1] - p[1]) / len, ny = -(q[0] - p[0]) / len;
+    const spot = MB.yard ? MB.yard.door(b, fp) : null, doorI = spot ? spot.i : i, spec = WINDOWS[r.windowStyle] || WINDOWS['double-hung-1over1'];
+    const pl = wallColumns({ len, role: 'front', kind: facadeKind(r, type, fp, fh), spacing: spec[2], door: doorI === i && Math.abs((spot ? spot.d : len / 2) - len / 2) < 0.3, party: !!(type.setbacks && type.setbacks.side === 0), seed: (B_hash(b.seed | 0) % 9973) + 1, wall: i });
+    return { i, len, depth: Math.max(...fp.map((c) => (p[0] - c[0]) * nx + (p[1] - c[1]) * ny)), cols: pl.cols, ww: Math.min(spec[0], pl.pitch - 0.35) };
+  };
   // What sort of front a building wears, read from its look so that edited and added types work:
   // industrial (high bands, loading doors), hall (a church: tall windows), band (offices: ribbons
   // and glass), shop (glazed ground floor only), house, or block (everything else of size).
@@ -5685,7 +5696,8 @@
       const i = frontWallOf(fp, r.frontDir);
       if (i < 0) return out;
       const w = side(i);
-      for (const u of shopBays(r.shops, w.len)) out.push({ x: w.p[0] + w.tx * u.dc, y: w.p[1] + w.ty * u.dc, nx: w.ty, ny: -w.tx });
+      for (const u of shopBays(r.shops, w.len, r.stair)) out.push({ x: w.p[0] + w.tx * u.dc, y: w.p[1] + w.ty * u.dc, nx: w.ty, ny: -w.tx });
+      if (r.stair) { const d = r.stair.x + r.stair.w / 2; out.push({ x: w.p[0] + w.tx * d, y: w.p[1] + w.ty * d, nx: w.ty, ny: -w.tx, stair: true }); }
       return out;
     }
     if (!rules) {
@@ -7228,14 +7240,24 @@
           if (!lowDetail && MIST_RE.test(r.biome || '') && len > 6) cityRec({ k: 'misting', x: mx + nx * (d - 0.12), y: my + ny * (d - 0.12), z: zc - 0.14, t: [tx, ty], n: [nx, ny], L: len - 0.6, wall: [mx + nx * 0.02, my + ny * 0.02], g: z0 });
           if (r.floors === 1 && fh >= 4) geo.box(mx + nx * 0.06, z0 + fh - 0.45, -(my + ny * 0.06), len / 2 - 0.4, 0.38, 0.06, ang, shadeRgb(trim, 0.92));
         }
-        const bays = r.shops && r.shops.length ? shopBays(r.shops, len) : null;
+        const bays = r.shops && r.shops.length ? shopBays(r.shops, len, r.stair) : null;
         if (bays) {
           // the shops' fronts: pilasters between them, a painted name board over each (its lettering
           // a lighter band), and an awning in its colours over some
           const zt = z0 + fh - 0.1, top = Math.min(fh - 0.6, 3.0);
           const along = (d, out) => [p[0] + tx * d + nx * out, p[1] + ty * d + ny * out];
-          for (let k = 0; k <= bays.length; k++) {
-            const x = U.clamp(k * (len / bays.length), PILASTER / 2, len - PILASTER / 2), c = along(x, 0.07);
+          // (a pilaster at each end and between two shops; one each side of the stair's door)
+          const st = r.stair, posts = bays.slice(1).filter((u) => !(st && u.k === st.k)).map((u) => u.x0 - PILASTER / 2);
+          if (!st || st.k > 0) posts.unshift(PILASTER / 2);
+          if (!st || st.k < bays.length) posts.push(len - PILASTER / 2);
+          if (st) {
+            if (st.k > 0) posts.push(st.x - PILASTER / 2);
+            if (st.k < bays.length) posts.push(st.x + st.w + PILASTER / 2);
+            const c = along(st.x + st.w / 2, 0.05);
+            geo.box(c[0], (z0 + 2.74 + zt) / 2, -c[1], st.w / 2, (zt - z0 - 2.74) / 2, 0.05, ang, trim); // the panel over its door
+          }
+          for (const x of posts) {
+            const c = along(x, 0.07);
             geo.box(c[0], (z0 + zt) / 2, -c[1], PILASTER / 2, (zt - z0) / 2, 0.07, ang, trim);
             const cb = along(x, 0.1);
             geo.box(cb[0], z0 + 0.25, -cb[1], PILASTER / 2 + 0.04, 0.25, 0.1, ang, shadeRgb(trim, 0.85)); // its base
@@ -7749,7 +7771,7 @@
         // A row of shops along the front (Northeast Colonial's): between pilasters, each shop is glass from a
         // low stall riser to its name board, wall to wall, a glass door at one end, a transom of
         // small lights across the top. What is behind each one's glass is its own trade.
-        const shopRow = isFront && r.shops && r.shops.length ? shopBays(r.shops, len) : null;
+        const shopRow = isFront && r.shops && r.shops.length ? shopBays(r.shops, len, r.stair) : null;
         if (shopRow) {
           const top = Math.min(fh - 0.6, 3.0), dh = Math.min(2.3, top - 0.05);
           for (const [k, u] of shopRow.entries()) {
@@ -7884,6 +7906,17 @@
           } else at(xd.d, part.base + dh / 2, 0.92, dh, doorK, null, true, 2.2);
           keepOut.push([xd.d, 0.46 + 0.45]);
         }
+        // the street door up to the flats over the shops (r.stair), a painted panel door under a transom
+        if (isFront && r.stair && !rules) {
+          const d = r.stair.x + r.stair.w / 2, sk = col(SHOP_DOOR_PAINT[(seed + 11) % SHOP_DOOR_PAINT.length]);
+          at(d, part.base + 1.05, 0.86, 2.1, sk, trim, true, 2.2);
+          wins[wins.length - 1].stair = 1;
+          at(d, part.base + 2.42, 0.86, 0.4, glass, trim, false, undefined, [3, 0, 0]);
+          Object.assign(wins[wins.length - 1], { stair: 2, use: 0 });
+          keepOut.push([d, r.stair.w / 2 + 0.1]);
+        }
+        // (no ground-floor window on the side wall the stair runs along)
+        const besideStair = r.stair && lower && !rules && poly.length === 4 && ((r.stair.x < 0.6 && i === (frontI + 3) % 4) || (r.stair.x + r.stair.w > Math.hypot(fp[(frontI + 1) % 4][0] - fp[frontI][0], fp[(frontI + 1) % 4][1] - fp[frontI][1]) - 0.6 && i === (frontI + 1) % 4));
         if (!plan.cols.length || (blank && lower && blank[i])) continue;
         if (kind === 'hall') {
           // one row of tall windows the height of the hall; over the door, one high up
@@ -7897,7 +7930,7 @@
         }
         for (let f = 0; f < part.floors; f++) {
           const ground = f === 0 && lower;
-          if (ground && shopRow) continue; // the shops' fronts, above
+          if (ground && (shopRow || besideStair)) continue; // the shops' fronts, above
           let sp = spec, zc = part.base + f * fh + fh * 0.55;
           if (kind === 'industrial') {
             // a high band of glazing under the eaves of each tall storey

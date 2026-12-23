@@ -681,6 +681,7 @@
     const depth = Math.max(...fp.map((p) => (p[0] - A[0]) * n[0] + (p[1] - A[1]) * n[1]));
     const dAt = fdr ? fdr.d : l / 2;
     let x0 = E, x1 = l - E;
+    if (r.stair && !(r.shops && r.shops.length > 1)) { if (r.stair.k) x1 = r.stair.x - 0.08; else x0 = r.stair.x + r.stair.w + 0.08; } // (the stair up beside it)
     if (x1 - x0 > 20) { x0 = Math.max(x0, Math.min(dAt - 10, x1 - 20)); x1 = x0 + 20; }
     const W = +(x1 - x0).toFixed(3), D = +Math.min(18, depth - 2 * E).toFixed(3), H = +Math.max(2.8, Math.min(4.2, fh - 0.3)).toFixed(3);
     const o = [A[0] + u[0] * x0 + n[0] * E, A[1] + u[1] * x0 + n[1] * E];

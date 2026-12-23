@@ -9362,6 +9362,8 @@
     izakaya: { gain: 0.95, bounce: 0.1, wall: 1.2, spill: 0.6, up: 0.5, tint: [0xffe2b8, 0.3] },
     // (a restaurant warm and even, its kind's dim taking a steakhouse and a bistro down)
     restaurant: { gain: 1.0, bounce: 0.12, wall: 0.6, spill: 0.75, up: 0.6, tint: [0xfff0d8, 0.15] },
+    // (the stair and the floors over a shop: warm white lamps, pale walls, js/upstairs.js)
+    flats: { gain: 1.5, bounce: 0.3, wall: 0.35, spill: 1, up: 1 },
   };
   const tinted = (c, t) => {
     if (!t) return c;
@@ -9378,7 +9380,7 @@
     const lv = I.roomLevel(plan);
     const { W, D } = plan.room, rms = plan.rooms && plan.rooms.length ? plan.rooms : [{ rect: [0, 0, W, D] }], m = 0.08;
     const box = (zi) => { const r = (rms[zi] || rms[0]).rect; return [r[0] - m, -r[3] - m, r[2] + m, -r[1] + m]; };
-    const panels = (shellLights || []).filter((l) => l.panel).map((l) => Object.assign({}, l, { spot: { dir: [0, -1, 0], angle: 1.4, spill: 0, pen: 0.5 } }));
+    const panels = (shellLights || []).filter((l) => l.panel).map((l) => Object.assign({}, l, { spot: l.spot || { dir: [0, -1, 0], angle: 1.4, spill: 0, pen: 0.5 } }));
     const own = I.planLights(plan, { cap: (F.ROOM_LIGHTS || 64) - panels.length });
     // (a bare lamp in a trade that keeps its ceiling dark: a wide cone down, the rest spilled up)
     const bare = lv.up < 1 ? { dir: [0, -1, 0], angle: 1.9, pen: 0.4, spill: lv.up } : null;
@@ -9422,16 +9424,16 @@
   // o.set: the room's own lamps and materials (js/furnish.js F.roomSet). o.front: only the front room's
   // pieces (a room seen from down the street: its back rooms' doors are shut).
   I.threeSteps = function* (THREE, plan, o = {}) {
-    const grp = new THREE.Group(), lod = o.lod || 0, sh = I.shell(plan), mats = {};
+    const grp = new THREE.Group(), lod = o.lod || 0, sh = plan.shell || I.shell(plan), mats = {}; // (plan.shell, plan.mats: a stair and the floors over it, js/upstairs.js)
     const mat = (key) => {
       if (mats[key]) return mats[key];
       if (key === 'floor' && plan.floorMat) return (mats[key] = F.material(THREE, plan.floorMat, o.renderer, o.set));
       if (key.startsWith('floor:')) return (mats[key] = F.material(THREE, key.slice(6), o.renderer, o.set));
       // (a big box's ceiling is its roof's painted deck)
-      const m = I.SHELL_MATS[key === 'ceiling' && plan.room && plan.room.recipe === 'bigbox' ? 'deck' : key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
+      const own = plan.mats && plan.mats[key], m = own || I.SHELL_MATS[key === 'ceiling' && plan.room && plan.room.recipe === 'bigbox' ? 'deck' : key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
       const ownFrame = key === 'frame' && plan.room && Array.isArray(plan.room.frame);
       // (a set's shell materials are used again by its next room, in that one's colors)
-      const kept = o.set && o.set.shell, name = ownFrame ? 'frame:own' : m === I.SHELL_MATS.deck ? 'deck' : key;
+      const kept = o.set && o.set.shell, name = own ? 'own:' + key : ownFrame ? 'frame:own' : m === I.SHELL_MATS.deck ? 'deck' : key;
       const made = (sm) => { if (kept) { if (kept.has(name)) { const q = kept.get(name); q.color.copy(sm.color); sm = q; } else kept.set(name, sm); } return (mats[key] = sm); };
       if (m.unlit) return made(new THREE.MeshBasicMaterial({ color: m.color, side }));
       if (ownFrame) {
@@ -9439,10 +9441,10 @@
         sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: false, set: o.set });
         return made(sm);
       }
-      const col = key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : key === 'accent' ? new THREE.Color(plan.accent ? plan.accent.color : plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
+      const col = own ? (own.rgb ? new THREE.Color().setRGB(...own.rgb) : new THREE.Color(own.color)) : key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : key === 'accent' ? new THREE.Color(plan.accent ? plan.accent.color : plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
       const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
       // (lit by the room's lamps in the shader, as the pieces are: js/furnish.js F.roomLightShader)
-      const isWall = key === 'wall' || key === 'backwall' || key === 'tile' || key === 'accent';
+      const isWall = (own && own.wall) || key === 'wall' || key === 'backwall' || key === 'tile' || key === 'accent';
       // (a metal with nothing to reflect draws black: the door pulls, the vault's steel take the
       // furniture's reflected room, js/furnish.js F.envMap)
       if ((m.metal || 0) > 0.2) { sm.envMap = F.envMap(THREE, o.renderer); sm.envMapIntensity = 0.7; }
@@ -9685,6 +9687,7 @@
     const along = (p) => (p[0] - A[0]) * u[0] + (p[1] - A[1]) * u[1], inn = (p) => (p[0] - A[0]) * n[0] + (p[1] - A[1]) * n[1];
     const a0 = Math.min(along(A), along(B)), a1 = Math.max(along(A), along(B)), depth = Math.max(...fp.map(inn)), dAt = along([door.x, door.y]);
     let x0 = a0 + E, x1 = a1 - E;
+    if (r.stair && !sd.length) { if (r.stair.k) x1 = a0 + r.stair.x - 0.08; else x0 = a0 + r.stair.x + r.stair.w + 0.08; } // (the stair up to the flats beside it)
     // (a big box: one sales floor the whole building, up to 60 x 50 m, its ceiling the roof deck,
     // BIGBOX_PLAN.md; every other room at most 20 x 18 and 4.2 high)
     const B1 = MB.buildings, big = !!(B1 && B1.character && B1.type && B1.character(B1.type(b.buildingType) || {}) === 'bigbox'), capW = big ? 60 : 20;
@@ -9692,9 +9695,10 @@
     // wide between them; its own trade's glass says what it is)
     let shop = null, useU = use;
     if (sd.length) {
-      const n2 = r.shops.length, uw = (a1 - a0) / n2, k = Math.max(0, Math.min(n2 - 1, Math.floor((dAt - a0) / uw)));
+      const n2 = r.shops.length, spans = r.stair ? MB.buildings.shopSpans(r, a1 - a0) : null, uw = (a1 - a0) / n2, k = spans ? Math.max(0, spans.findIndex(([p, q]) => dAt - a0 >= p && dAt - a0 <= q)) : Math.max(0, Math.min(n2 - 1, Math.floor((dAt - a0) / uw)));
       shop = Object.assign({ k }, r.shops[k]);
       x0 = a0 + k * uw + (k > 0 ? 0.17 + E : E); x1 = a0 + (k + 1) * uw - (k < n2 - 1 ? 0.17 + E : E);
+      if (spans) { x0 = a0 + spans[k][0] + (!k ? E : k === r.stair.k ? 0.08 : 0.17 + E); x1 = a0 + spans[k][1] - (k === n2 - 1 ? E : k === r.stair.k - 1 ? 0.08 : 0.17 + E); }
       // (its room number by its shop's trade, as the 2D roll has it: B.roomUser's shop)
       const B2 = MB.buildings, ty = B2 && B2.type ? B2.type(b.buildingType) || {} : {};
       const ru = B2 && B2.roomUser ? B2.roomUser(b, r, ty, fh || 3.6, b.seed | 0) : null, own = ru && shop.trade ? Math.floor(ru.shop(k, shop.trade)) : 0;

@@ -288,34 +288,53 @@
   };
 
   // ---- the building ------------------------------------------------------------------------------
-  Fl.plan = function (sh, opts = {}) {
-    const { W, D, fh } = sh, R = rngOf(sh.seed ^ 0x5f1a), n = sh.floors - 1, st = Fl.stair(fh), band = LANE + 2 * T;
-    if (n < 1) return null;
-    // the stair between two shops (the middle one of an even row; either of an odd), or at one end
-    const uw = W / Math.max(1, sh.shops), spots = [];
+  // Fl.spot(sh): where the stair's band starts, x inside the side walls, or null when the floor is too
+  // shallow for one. Between two shops (the middle one of an even row; either of an odd), or at one end;
+  // moved a little, so that none of its walls, nor the hall's beside it, lands on a street window.
+  const BAND = (Fl.BAND = LANE + 2 * T), H = 1.0 + T;
+  const halls = (x0, W, n) => ({ left: x0 > W - x0 - BAND, two: n > 1 }); // (the hall beside the stair, on the wider side)
+  Fl.spot = function (sh) {
+    const { W, D, fh } = sh, R = rngOf(sh.seed ^ 0x5f1a), n = sh.floors - 1, st = Fl.stair(fh), uw = W / Math.max(1, sh.shops), spots = [];
+    if (n < 1 || D - r2(r2(LOBBY + st.run) + LAND) < 2.4) return null;
     for (let k = 1; k < sh.shops; k++) spots.push(k * uw);
-    let x0 = spots.length ? spots[Math.floor(R() * spots.length)] - band / 2 : R() < 0.5 ? 0 : W - band;
-    const yF = LOBBY, yT = r2(yF + st.run), yL = r2(yT + LAND);
-    if (D - yL < 2.4) return null;
-    // (moved a little, so that none of its walls, nor the hall's beside it, lands on a street window)
-    const H = 1.0 + T, edgesAt = (x) => { const hl = x > W - x - band; return [x, x + band, ...(n > 1 ? [hl ? x - H : x + band + H] : [])]; };
-    const badAt = (x) => edgesAt(x).reduce((q, e) => q + (e > 0.05 && e < W - 0.05 && sh.wins.some((l) => l.some((w) => w.wall === 'front' && e > w.a - 0.12 && e < w.b + 0.12)) ? 1 : 0), 0);
+    const first = spots.length ? Math.floor(R() * spots.length) : R() < 0.5 ? 0 : 1, all = spots.length ? spots.map((s) => s - BAND / 2) : [0, W - BAND];
+    const edgesAt = (x, w) => { const h = halls(x, W, n); return [x, x + BAND, ...(h.two ? [h.left ? x - w : x + BAND + w] : [])]; };
+    const badAt = (x, w) => edgesAt(x, w).reduce((q, e) => q + (e > 0.05 && e < W - 0.05 && sh.wins.some((l) => l.some((w) => w.wall === 'front' && e > w.a - 0.12 && e < w.b + 0.12)) ? 1 : 0), 0);
+    // (and no shop beside it left without its 4 m clear between its walls)
+    const tight = (x) => { if (sh.shops < 2) return 0; const at = x + 0.25, L = W + 0.5, k = Math.max(1, Math.min(sh.shops - 1, Math.round(((at + BAND / 2) / L) * sh.shops))); const m = sh.shops - k, need = (j) => 4.03 + (j > 2 ? 0.64 : j > 1 ? 0.47 : 0.23); return Math.max(0, need(k) - at / k, need(m) - (L - at - BAND) / m); };
     let bx = null;
-    for (let d = 0; d <= 1.4; d += 0.1) for (const g of [1, -1]) { const x = r2(Math.max(0, Math.min(W - band, x0 + g * d))), q = badAt(x) * 10 + d; if (!bx || q < bx[1]) bx = [x, q]; }
-    x0 = bx[0];
-    const plans = [];
-    let below = null, x1 = r2(x0 + band);
-    // (the hall beside the stair on a floor with another over it: on the wider side)
-    const hallLeft = x0 > W - x1;
+    // (the place rolled, the hall beside it up to half a meter wider, or another place, where that
+    // one can't do without crossing a window; at an end, always against the side wall)
+    for (let i = 0; i < all.length; i++) for (let d = 0, x0 = all[(first + i) % all.length]; d <= (spots.length ? 1.4 : 0); d += 0.1) for (const g of [1, -1]) for (let w = H; w <= (n > 1 ? H + 0.51 : H); w += 0.1) { const x = r2(Math.max(0, Math.min(W - BAND, x0 + g * d))), q = badAt(x, w) * 10 + tight(x) * 100 + d + (i ? 3 : 0) + (w - H) * 2; if (!bx || q < bx[1]) bx = [x, q, w]; }
+    return { x: bx[0], h: r2(bx[2]) };
+  };
+  // Fl.core(sh): the stair, and each upper floor's landing and hall. sh.x0: where the band starts, when the
+  // building has it already (resolved.stair)
+  Fl.core = function (sh) {
+    const { W, D, fh } = sh, n = sh.floors - 1, st = Fl.stair(fh), at = sh.x0 != null ? { x: sh.x0, h: sh.hall || H } : Fl.spot(sh), x0 = at && at.x, wh = at && at.h;
+    const yF = LOBBY, yT = r2(yF + st.run), yL = r2(yT + LAND), floors = [];
+    if (n < 1 || x0 == null || D - yL < 2.4) return null;
+    const x1 = r2(x0 + BAND), hallLeft = halls(x0, W, n).left;
     for (let k = 0; k < n; k++) {
-      const top = k === n - 1, c0 = top || !hallLeft ? x0 : r2(x0 - H), c1 = top || hallLeft ? x1 : r2(x1 + H), wins = sh.wins[k] || [];
-      const core = { x0: c0, x1: c1, lane: [x0, yF, x1, yT], landing: [x0, yT, x1, yL], hall: top ? null : hallLeft ? [c0, 0, x0, yL] : [x1, 0, c1, yL], top };
+      const top = k === n - 1, c0 = top || !hallLeft ? x0 : r2(x0 - wh), c1 = top || hallLeft ? x1 : r2(x1 + wh);
+      floors.push({ x0: c0, x1: c1, lane: [x0, yF, x1, yT], landing: [x0, yT, x1, yL], hall: top ? null : hallLeft ? [c0, 0, x0, yL] : [x1, 0, c1, yL], top });
+    }
+    return { W, D, stair: Object.assign({ x0, x1, yF, yT, yL }, st), floors };
+  };
+  Fl.plan = function (sh, opts = {}) {
+    const { W, D } = sh, R = rngOf(sh.seed ^ 0x2c1b), C = Fl.core(sh), n = sh.floors - 1;
+    if (!C) return null;
+    const { x0, x1, yF, yT, yL } = C.stair;
+    const plans = [];
+    let below = null;
+    for (let k = 0; k < n; k++) {
+      const core = C.floors[k], c0 = core.x0, c1 = core.x1, wins = sh.wins[k] || [];
       const sides = [];
       if (c0 > 3.2) sides.push({ main: [0, 0, c0, D], at: c0, left: true });
       if (W - c1 > 3.2) sides.push({ main: [c1, 0, W, D], at: c1, left: false });
       if (!sides.length) return null;
       // what is left over the lobby and behind the landing goes to one of the flats: the narrower
-      const back = [c0, yL, c1, D], front = top ? [x0, 0, x1, yF] : hallLeft ? [x0, 0, x1, yF] : [x0, 0, x1, yF];
+      const back = [c0, yL, c1, D], front = [x0, 0, x1, yF];
       const small = sides.slice().sort((a, b) => (a.main[2] - a.main[0]) - (b.main[2] - b.main[0]));
       if (small.length > 1 && (small[1].main[2] - small[1].main[0]) * D > 112) small.reverse(); // (a very big one takes it, to be two)
       const flats = [];
@@ -338,6 +357,6 @@
       below = got.flatMap((p) => p.rooms.filter((q) => ['bath', 'kitchen', 'great', 'studio'].includes(q.kind)).map((q) => q.rect));
       plans.push({ core, flats: got });
     }
-    return { W, D, stair: Object.assign({ x0, x1, yF, yT, yL }, st), floors: plans, bad: plans.some((p) => p.bad) };
+    return { W, D, stair: C.stair, floors: plans, bad: plans.some((p) => p.bad) };
   };
 })();

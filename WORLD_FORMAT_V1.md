@@ -466,6 +466,7 @@ platforms' height.
 | `elevator` | a grain elevator or rice silo only: `{ bins: [{ c: [x, y], r }], top }` (the bins are sections `elev-bin-N`, the headhouse `elev-head`) |
 | `garage` | `{ kind: "attached" \| "detached", bays, polygon, drive }`, or `null` |
 | `shops` | shopfront rows: `[{ trade, door: "left" \| "right" \| …, awning, sign }]` |
+| `stair` | the way up to the floors over a colonial shop: `{ x, w, k, h }`, the strip of the front it takes, in meters along the front wall (corners counterclockwise) from its start (`x` to `x + w`), `k` shops before it, `h` the width of the hall beside it where there is another floor above; `null` where there is none, absent on a building from before there were any |
 | `trade` | for single shops: what it sells (`realtor`, `antique`, …) |
 | `design` | design id, when built from `designs[]` |
 | `openings` | every door and window, as the editor draws them (revision 1, below) |
