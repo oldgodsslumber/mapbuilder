@@ -1,6 +1,7 @@
 # Apartments over shops: the plan
 
-Status 2026-12-23: **plan only; nothing upstairs is drawn or built until the user okays it.**
+Status 2026-12-23: **steps 1 and 2 done; the floor plans are with the
+user. Nothing upstairs is drawn in 3D or built until they okay them.**
 
 The user's decisions:
 - Every apartment can be walked into. No fake doors, none locked for lack of a room.
@@ -49,7 +50,8 @@ more than 4 a floor.
 
 - The landing splits the floor. Each flat should reach both the front and the back, for light at both
   ends: at 13 m wide, two flats of about 65 m2; at 24 m, two large ones, or four, front and back.
-- Flats are cut from the real windows. A wall never meets a window, and every flat gets enough of them.
+- Flats are cut from the real front and side windows. A wall never meets a window, and every flat gets
+  enough of them. The back wall's windows follow the plan instead.
 - The mix is rolled per building: studio, one, two or three bedrooms, by size. Some are the shopkeeper's
   own, joined to the shop by a back stair.
 
@@ -119,10 +121,13 @@ are more modules, not another system.
 Each step is shown before the next begins.
 
 1. **Finish the research:** real floor plans of flats over New England main-street shops, stair, bath
-   and kitchen clearances. (Confirmed so far: the single-exit rule and the least room sizes. From memory,
-   to be checked: the step sizes, the bath sizes, the older buildings' steeper stairs.)
+   and kitchen clearances. (Confirmed: the single-exit rule, the least room sizes, steps of 7 in at most
+   by 11 in at least, 80 in of headroom, 36 in of width, a toilet's 15 in each side and 21 in front. Not
+   confirmed: the 5 x 8 ft bath and how steep the older stairs are; 0.196 x 0.254 m is used.)
 2. **Floor plans only, on paper:** the generator with no 3D, for the colonial types, drawn as flat plans
-   for the user to look at. The cheapest place to get the layouts right.
+   for the user to look at. The cheapest place to get the layouts right. **Drawn:** js/flats.js
+   (not loaded by the app), tools/flat-shells.mjs, tools/flat-plans.mjs. Over 120 buildings: 325 flats, all
+   passing its rules, 255 arrangements, 7% of the floor in halls. Known: 44 flats spend a window on a hall.
 3. **The way up:** the street door and stair, an empty upper floor, walking up and down.
 4. **Walls and doors of the flats,** every one walkable, bare.
 5. **Furnishing,** module by module: bath and kitchen, bedroom, living, the rest.

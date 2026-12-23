@@ -7110,7 +7110,8 @@
     if (wantsWC(r) && !wcFits) return null;
     const nWC = !wcFits ? 0 : !sz.jp && load >= 50 ? 2 : 1;
     // (a busy place, BUSY people or more: men's and women's rooms with stalls (BACK.restrooms), where the
-    // zone is deep enough and the trade's room keeps 39% of the width, a kitchen 7 m for its stores)
+    // zone is deep enough and the trade's room keeps 39% of the width (45% in a building of its own, whose way down stands
+    // there too), a kitchen 7 m for its stores)
     const busy = (W * bz.Df) / (OCC[r.recipe] || (r.recipe === 'hall' ? 1.4 : 5.6)), big = nWC === 2 && busy >= BUSY && D - ry0 >= 3.0 ? [3.4, 3.0, MULTI.min].filter((w) => busy >= 180 || w < 3.4) : [];
     let bigW = 0;
     // (x from the restroom's side wall: a span a..a+w as room x)
@@ -7123,7 +7124,7 @@
     const pickOf = (legW) => {
       for (const cl of closetFits ? [true, false] : [false]) for (const w of big) { // (a narrower pair before the closet goes)
         const items = ['restroom', 'restroom', ...(cl ? ['closet'] : [])], used = items.reduce((a, k) => a + (k === 'closet' ? CLOSET_W : w) + T, 0) + legW + T;
-        if (W - used >= Math.max(MAIN_MIN[r.recipe] || 3.0, mainKind === 'kitchen' ? 7.0 : 0, 0.39 * W)) { bigW = w; return { items, used, legW }; }
+        if (W - used >= Math.max(MAIN_MIN[r.recipe] || 3.0, mainKind === 'kitchen' ? 7.0 : 0, (r.freestanding ? 0.45 : 0.39) * W)) { bigW = w; return { items, used, legW }; }
       }
       bigW = 0;
       for (const [n, cl] of order) {

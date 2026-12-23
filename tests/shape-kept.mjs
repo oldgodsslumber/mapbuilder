@@ -9,6 +9,8 @@ const src = fs.readFileSync(new URL('./lot-kept.mjs', import.meta.url), 'utf8');
 await page.evaluate(`(() => { const D = MB.doc; ${src.slice(src.indexOf('  const packs ='), src.indexOf("  D.transact('p'"))} ${src.slice(src.indexOf("  D.transact('z'"), src.indexOf('  const K = {'))} })()`);
 const r = await W(async () => {
   const D = MB.doc, SB = MB.shapeBake, V3 = MB.view3d, B = MB.buildings, out = {}, J = JSON.stringify;
+  // (a pass gives way when another starts, the app's own among them: until one is through)
+  const saved = async () => { while (!(await SB.save())) await new Promise((q) => setTimeout(q, 50)); return true; };
   await V3.cookbookReady();
   const bs = () => D.list('buildings'), sheet = V3.sheetSpec;
   const nums = (a) => { let h = 7; for (let i = 0; i < a.length; i++) h = (Math.imul(h, 31) + Math.round(a[i] * 1000)) | 0; return h; };
@@ -28,8 +30,8 @@ const r = await W(async () => {
   out.read = { w, bad, city, steps, fold, smooth, kb: +(len / bs().length / 1024).toFixed(1), encMs: +(encMs / bs().length).toFixed(1) };
   // a pattern sheet with other rows since: each found by its name
   { const c = V3.shapeFor(bs()[0]), s2 = { rows: ['plain', 'new-a', 'new-b', ...sheet.rows.slice(1)], pitch: sheet.pitch, h: sheet.h + 2 * sheet.pitch }, q = SB.decode(SB.encode(c, sheet), s2, sheet.rows), rowOf = (v, s) => s.rows[Math.floor(((1 - v) * s.h) / s.pitch + 1e-6)]; out.rows = true; for (let i = 1; i < c.near.uv.length; i += 2) if (rowOf(c.near.uv[i], sheet) !== rowOf(q.near.uv[i], s2)) out.rows = [rowOf(c.near.uv[i], sheet), rowOf(q.near.uv[i], s2)]; }
-  t0 = performance.now(); out.saved = await SB.save(); out.saveMs = Math.round(performance.now() - t0); out.stats = J(SB.stats); out.chunks = D.world.shapeBake.chunks.length;
-  t0 = performance.now(); await SB.save(); out.againMs = Math.round(performance.now() - t0); out.refs = D.world.shapeBake.chunks.every((c) => MB.mappy.refsOf(D.world).has(c));
+  t0 = performance.now(); out.saved = await saved(); out.saveMs = Math.round(performance.now() - t0); out.stats = J(SB.stats); out.chunks = D.world.shapeBake.chunks.length;
+  t0 = performance.now(); await saved(); out.againMs = Math.round(performance.now() - t0); out.refs = D.world.shapeBake.chunks.every((c) => MB.mappy.refsOf(D.world).has(c));
   const shot = () => { const m = {}; for (const b of bs()) { const p = V3.buildingParts(b), o = V3.openingsOf(b); m[b.id] = [p.pos.length, nums(p.pos.map((q) => Math.round(q * 100) / 100 + 0)), p.wins.length, o.wins.length].join(); } return m; };
   const count = () => { const m = {}; for (const b of bs()) { const p = V3.buildingParts(b); m[b.id] = p.pos.length + ',' + p.wins.length; } return m; };
   const diff = (a, b) => Object.keys(a).filter((k) => a[k] !== b[k]);
@@ -47,7 +49,7 @@ const r = await W(async () => {
   // asked for: one, undone; then the whole map
   const look = J(g.resolved);
   out.one = B.redraw([g]); out.after = [SB.isOld(g), J(g.resolved) === look, SB.old(), diff(first, count()).filter((k) => k !== g.id).length]; D.undo(); out.back = [SB.isOld(g), diff(first, count()).length];
-  B.redraw([g]); await SB.save(); const f2 = J(D.world);
+  B.redraw([g]); await saved(); const f2 = J(D.world);
   // opened by one newer still: the redrawn one as redrawn, the others as placed
   const redrawn = count()[g.id];
   { const m = D.migrate(JSON.parse(f2)); MB.lotBake.made = 'newest'; await SB.open(m); D.load(m); } B.rng = (s, k) => real((s ^ 0x1234567) >>> 0, k);
@@ -78,7 +80,7 @@ await W(async () => {
   for (const [x, y, a] of [[-60, 40, 6], [40, -30, 4], [90, 60, 9]]) for (let i = 0; i < 6; i++) MB.terrain.brush('raise', x, y, 90, a / 6);
   D.transact('m', () => { MB.roads.addRoad({ kind: 'free', x: -120, y: 0 }, { kind: 'free', x: 120, y: 0 }, null, 'residential-street'); });
   D.transact('z', () => { for (const s of D.list('roads.segments')) { MB.zones.setZone(s.id, 1, 'commercial', 'low', { biome: 'northeast-colonial' }); MB.zones.setZone(s.id, -1, 'residential', 'low', { biome: 'northeast-colonial' }); } });
-  await MB.terrain.flush(); await MB.lotBake.save(); await MB.shapeBake.save(); window.FILE = JSON.stringify(D.world);
+  await MB.terrain.flush(); await MB.lotBake.save(); await (async () => { while (!(await MB.shapeBake.save())) await new Promise((q) => setTimeout(q, 50)); })(); window.FILE = JSON.stringify(D.world);
 });
 const view = async (name) => {
   await W(() => { MB.view3d.setHour(14); const b = MB.doc.list('buildings').find((q) => q.interior), c = MB.poly.centroid(b.resolved.footprint); MB.view3d.lookAt(c[0], c[1], 55, 200, -28); });
