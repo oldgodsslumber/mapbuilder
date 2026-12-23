@@ -57,13 +57,16 @@
   // their ranges, then the colours. Tries again (a new draw) if the result breaks a rule.
   F.roll = (fid, seed, style) => {
     const def = F.families[fid], rnd = mulberry((seed * 2654435761) ^ 0x9e3779b9);
-    for (let attempt = 0; attempt < 60; attempt++) {
+    for (let attempt = 0; attempt < (def.spare ? 200 : 60); attempt++) {
       const s = { family: fid, style: typeof style === 'string' ? style : null, seed };
       // (def.late: slots added to a family after its pieces were placed, rolled last so every other
       // slot, size and color rolls as it did before)
       const late = def.late || [], slot = (k) => {
         const opts = allowed(def, k, style).filter((o) => { s[k] = o; return !(def.rules ? def.rules(s, k) : []).length; });
-        const pool = opts.length ? opts : allowed(def, k, style);
+        // (def.spare: a slot that does not apply to this kind takes its placeholder even where the style
+        // never offers it, so a kind can be asked for in any style: after the other ways to roll it have failed)
+        const more = !opts.length && def.spare && attempt >= 160 ? def.slots[k].filter((o) => { s[k] = o; return !(def.rules ? def.rules(s, k) : []).length; }) : [];
+        const pool = opts.length ? opts : more.length ? more : allowed(def, k, style);
         s[k] = pool[Math.floor(rnd() * pool.length)];
       };
       for (const k in def.slots) if (!late.includes(k)) slot(k);

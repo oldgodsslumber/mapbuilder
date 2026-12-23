@@ -224,8 +224,10 @@
     // front(name, a, b, c, d, y, { drawer, hx, hz }): a drawer or a door over x a..b, z c..d, its back at y; face:
     // flat, shaker (a frame proud of it), lip (a thin raised panel), plank (boards). pull: knob, bar, bail
     // (a hung brass handle), cup, wood, mixed (every knob its own), none
-    const caseTools = ({ mat, k, face, pull, kP }) => {
-      const { box, barPull } = T, UP = { grain: [0, 0, 1] }, AL = { grain: [1, 0, 0] }, MIX = [0x2a6a8a, 0xc84a3a, 0xe8c050, 0xf0ece4, 0x4a7a5a, 0xc9a14a];
+    const caseTools = ({ mat, k, face, pull, kP, turn }) => {
+      // (turn: the fronts look toward -x instead: (x, y) here is (y, -x) in the room)
+      const P3 = ([x, y, z]) => (turn ? [y, -x, z] : [x, y, z]), box = !turn ? T.box : (nm, mt, a, b, c, d, e, f, r, kk, o = {}) => T.box(nm, mt, c, d, -b, -a, e, f, r, kk, o.grain && o.grain[0] ? { ...o, grain: [0, 1, 0] } : o), barPull = !turn ? T.barPull : (nm, a, b, s, ...o) => T.barPull(nm, P3(a), P3(b), P3(s), ...o);
+      const UP = { grain: [0, 0, 1] }, AL = { grain: [1, 0, 0] }, MIX = [0x2a6a8a, 0xc84a3a, 0xe8c050, 0xf0ece4, 0x4a7a5a, 0xc9a14a];
       let nth = 0;
       const pullAt = (name, x, y, z, drawer, w) => {
         nth++;
@@ -238,18 +240,30 @@
         }
         if (pull === 'cup' && drawer) { if (hi) loft('pull.' + name, 'brass', [0, 0.35, 0.7, 1].map((f) => { const r = 0.036 * Math.sqrt(1 - f * f * 0.98); return Array.from({ length: 14 }, (_, i) => { const a = Math.PI + (i / 13) * Math.PI; return [x + Math.cos(a) * r, y + 0.001 + Math.sin(a) * r * 0.62, z - 0.012 + f * 0.028]; }); }), kP); else box('pull.' + name, 'brass', x - 0.036, x + 0.036, y - 0.022, y + 0.001, z - 0.012, z + 0.016, 0, kP); return; }
         const wood = pull === 'wood', c = pull === 'mixed' ? K.lin(MIX[(nth * 5 + (nth >> 1)) % MIX.length]) : kP;
-        lathe('pull.' + name, wood ? mat : pull === 'mixed' ? 'china' : 'brass', [x, y + 0.001, z], [0, -1, 0], [[0, 0.007], [0.009, 0.0065], [0.015, wood ? 0.017 : 0.014], [0.022, wood ? 0.015 : 0.011]], N(14, 4), c);
+        lathe('pull.' + name, wood ? mat : pull === 'mixed' ? 'china' : 'brass', P3([x, y + 0.001, z]), P3([0, -1, 0]), [[0, 0.007], [0.009, 0.0065], [0.015, wood ? 0.017 : 0.014], [0.022, wood ? 0.015 : 0.011]], N(14, 4), c);
       };
       const front = (name, a, b, c, d, y, o = {}) => {
         const t = 0.019, dr = !!o.drawer, w = b - a, h = d - c, f = Math.min(0.055, w * 0.22, h * 0.28), framed = hi && ((face === 'shaker' && w > 0.16 && h > 0.12) || (face === 'lip' && w > 0.1 && h > 0.08));
         if (face === 'plank' && !dr && hi) { const n = Math.max(2, Math.round(w / 0.11)), pw = w / n; for (let i = 0; i < n; i++) box(`${name}.${i}`, mat, a + i * pw + (i ? 0.001 : 0), a + (i + 1) * pw - (i < n - 1 ? 0.001 : 0), y - t, y, c, d, 0.0025, k, UP); for (const z of [c + h * 0.12, d - h * 0.12]) box(`${name}.batten.${z > (c + d) / 2 ? 1 : 0}`, mat, a + 0.012, b - 0.012, y - t - 0.012, y - t, z - 0.04, z + 0.04, 0.003, k, AL); }
-        else if (o.mirror && hi) { box(name, mat, a, b, y - t + 0.006, y, c, d, 0.002, k, UP); box(name + '.glass', 'mirror', a + 0.03, b - 0.03, y - t + 0.002, y - t + 0.0062, c + 0.03, d - 0.03, 0, K.lin(0xe8ecee), F.SHARP); }
+        else if (o.glass) { // a frame round a pane, a bar across
+          const q = Math.min(0.05, w * 0.2); for (const [n, a2, b2, c2, d2] of [['t', a, b, d - q, d], ['b', a, b, c, c + q], ['l', a, a + q, c + q, d - q], ['r', b - q, b, c + q, d - q]]) box(`${name}.${n}`, mat, a2, b2, y - t, y - 0.0005, c2, d2, N(0.002, 0), k, n === 't' || n === 'b' ? AL : UP);
+          box(name + '.pane', 'glass', a + q - 0.004, b - q + 0.004, y - 0.011, y - 0.007, c + q - 0.004, d - q + 0.004, 0, K.lin(0xdce8e8), { as: { sharp: true, solid: false } }); if (hi) for (const f2 of [1, 2]) { const z = c + (h * f2) / 3; box(`${name}.bar.${f2}`, mat, a + q - 0.002, b - q + 0.002, y - t + 0.002, y - 0.004, z - 0.008, z + 0.008, 0.002, k, AL); }
+        } else if (o.mirror && hi) { box(name, mat, a, b, y - t + 0.006, y, c, d, 0.002, k, UP); box(name + '.glass', 'mirror', a + 0.03, b - 0.03, y - t + 0.002, y - t + 0.0062, c + 0.03, d - 0.03, 0, K.lin(0xe8ecee), F.SHARP); }
         else box(name, o.mirror ? 'mirror' : mat, a, b, y - t, y, c, d, N(0.003, 0), o.mirror ? K.lin(0xe8ecee) : k, dr ? AL : UP);
         let yy = y - t - (face === 'plank' && !dr && hi && Math.abs((o.hz == null ? (c + d) / 2 : o.hz) - (c + h * 0.12)) < 0.04 ? 0.012 : 0);
         if (framed && !o.mirror) {
           if (face === 'lip') { box(name + '.panel', mat, a + f * 0.5, b - f * 0.5, y - t - 0.007, y - t, c + f * 0.5, d - f * 0.5, 0.0022, k, dr ? AL : UP); yy -= 0.007; } else {
             for (const [q, a2, b2, c2, d2] of [['t', a + 0.003, b - 0.003, d - f, d - 0.003], ['b', a + 0.003, b - 0.003, c + 0.003, c + f], ['l', a + 0.003, a + f, c + f, d - f], ['r', b - f, b - 0.003, c + f, d - f]]) box(name + '.frame.' + q, mat, a2, b2, y - t - 0.006, y - t, c2, d2, 0.002, k, q === 't' || q === 'b' ? AL : UP);
             if (!dr) yy -= 0.006;
+          }
+        }
+        if (hi && !o.glass && !o.mirror && w > 0.16 && h > 0.12 && (face === 'bead' || face === 'arch')) {
+          const q = Math.min(0.055, w * 0.2, h * 0.28); if (face === 'bead') {
+            for (const [n, a2, b2, c2, d2] of [['t', a + 0.003, b - 0.003, d - q, d - 0.003], ['b', a + 0.003, b - 0.003, c + 0.003, c + q], ['l', a + 0.003, a + q, c + q, d - q], ['r', b - q, b - 0.003, c + q, d - q]]) box(name + '.frame.' + n, mat, a2, b2, y - t - 0.006, y - t, c2, d2, 0.002, k, n === 't' || n === 'b' ? AL : UP);
+            const n = Math.max(2, Math.round((w - 2 * q) / 0.042)), pw = (w - 2 * q) / n; for (let i = 0; i < n; i++) box(name + '.bead', mat, a + q + i * pw + 0.0012, a + q + (i + 1) * pw - 0.0012, y - t - 0.0032, y - t + 0.004, c + q - 0.002, d - q + 0.002, 0.0018, k, UP); if (!dr) yy -= 0.006;
+          } else { // a raised panel, its top a cathedral arch
+            const a2 = a + q, b2 = b - q, c2 = c + q, d2 = d - q, rise = dr ? 0 : Math.min(0.055, h * 0.12), p = [[a2, c2], [b2, c2], [b2, d2 - rise]]; if (rise) for (let i = 1; i < 10; i++) { const u = 1 - i / 5; p.push([(a2 + b2) / 2 + ((b2 - a2) / 2) * u, d2 - rise + rise * Math.pow(Math.max(0, Math.cos((u * Math.PI) / 2)), 0.8)]); } p.push([a2, d2 - rise]);
+            m.as(name + '.panel', mat, () => K.wood(m, [0, 0, 1], () => F.slab(m, { o: P3([0, y - t + 0.002, 0]), u: P3([1, 0, 0]), v: [0, 0, 1], w: P3([0, -1, 0]) }, F.densify(p, 0.2), 0, 0.009, 0.0035, k, { nE: 1, nT: 1 })), { joint: true });
           }
         }
         const z = o.hz == null ? (c + d) / 2 : o.hz;
@@ -280,6 +294,8 @@
       while (x < b - 0.02 && i < 40) { const w = hi ? 0.02 + rnd() * 0.026 : 0.09, h = Math.min(room, 0.17 + rnd() * 0.09), w1 = Math.min(w, b - x); T.box(`${name}.${i}`, 'gloss', x, x + w1 - 0.0008, y - dep * (0.8 + rnd() * 0.2), y, z, z + h, N(0.002, 0), K.lin(F.pick(BOOK, rnd))); x += w1; i++; }
       return x;
     };
-    return Object.assign(T, { N, ellipse, rrect, egg, rayRect, loft, lift, sheet, curtain, faucet, drape, pillow, caseTools, legs, books });
+    // a turned outline [[along, radius]...] eased into a curve (off close-ups, left as it is)
+    const ease = (p, n = 3) => { if (!hi) return p; const q = (i) => p[Math.max(0, Math.min(p.length - 1, i))], o = []; for (let i = 0; i + 1 < p.length; i++) for (let j = 0; j < n; j++) { const t = j / n, [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)]; o.push([b[0] + (c[0] - b[0]) * t, Math.max(0.001, Math.min(Math.max(b[1], c[1]) * 1.06, b[1] + 0.5 * t * (c[1] - a[1] + t * (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1] + t * (3 * (b[1] - c[1]) + d[1] - a[1])))))]); } o.push(p[p.length - 1]); return o; };
+    return Object.assign(T, { ease, N, ellipse, rrect, egg, rayRect, loft, lift, sheet, curtain, faucet, drape, pillow, caseTools, legs, books });
   };
 })();

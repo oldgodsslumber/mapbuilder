@@ -2094,6 +2094,10 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
 | | `coffeetable` (12), `sidetable` (11) | js/furnish-hometables.js |
 | | `mediaconsole` (9), `hometv` (3 sizes, on a foot or the wall, off or on), `homebookcase` (10 kinds, 3 heights, 3 widths, 4 fills) | js/furnish-homemedia.js |
 | | `homehearth` (brick, painted, stone, electric), `livinggoods` (22 kinds) | js/furnish-homeliving.js |
+| 4 Kitchen (built) | `kitcab` (13 kinds, 5 fronts, 6 counters, 4 sinks) | js/furnish-homecabinets.js |
+| | `homerange` (8), `homefridge` (6), `homehood` (5), `homedish` (3) | js/furnish-homeappliances.js |
+| | `countermachines` (12), `counterthings` (18: counter, range top, fridge top), `kitchengoods` (11) | js/furnish-homecounter.js |
+| 5 Dining (built) | `diningtable` (13 kinds, 3 sizes), `diningchair` (11, with bench and corner nook), `homehutch` (7), `homeserve` (6), `tablegoods` (8) | js/furnish-homedining.js |
 | 4 Kitchen and dining, 5 Curtains and radiators | to come | |
 
 - `node tests/furniture-stage.mjs bath` (or `bedroom`, `living`) draws the pieces set out in a room, one picture per taste.
@@ -2106,3 +2110,10 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
 - `node tests/furniture-check.mjs <family> --digest` lists each kind of failure once, counted.
 - A built-in tub or a walk-in shower stands between walls: its open end (away from the fittings) and its fittings'
   end both go against a wall, or a stub wall is built there.
+- `spare: true` on a family: a slot that does not apply to the kind asked for takes its placeholder even when the style
+  never offers it, so any kind can be asked for in any style. All the kitchen and dining families have it.
+- `diningtable` gives `meta.places` ([{ p, facing }]): where its chairs go, on the table's edge.
+- A kitchen has one look: roll `face`, `finish`, `pull`, `top` and `colors` (`wood`, `top`, `pull`) once per room and hand the
+  same to every `kitcab`, wall oven, cooktop, wood hood and panel dishwasher (tests/furniture-stage.mjs `kitchen()`).
+- `--digest` on the checker leaves out builds that threw: trust the summary's count, not an empty digest.
+- `T.ease(profile)` rounds a turned outline into a curve close up.
