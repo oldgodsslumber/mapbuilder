@@ -1,6 +1,6 @@
 // The home furniture (HOME_FURNITURE_LIST.md) set out in a room, one picture per taste:
 // furniture.html?stage=1, window.__stage. Writes tests/out/stage-<set>.png, the tastes side by side.
-//   node furniture-stage.mjs [bath]
+//   node furniture-stage.mjs [bath|bedroom]
 // Run by hand: pictures for looking at, not a check of the rooms' layouts (js/interiors.js makes those).
 import path from 'node:path';
 import fs from 'node:fs';
@@ -8,7 +8,35 @@ import { boot, URL_, OUT } from './harness.mjs';
 
 const bath = (style, o, items) => ({ name: style, W: 2.5, D: 2.5, H: 2.6, eye: [-0.95, -3.7, 1.75], at: [0.15, -0.5, 0.95], fov: 52, ...o, items: items.map((i) => ({ style, ...i })) });
 const tub = (slots, seed, w, more = {}) => ({ family: 'hometub', slots: { side: 'right', ...slots }, seed, side: 'right', y: -(w / 2) - 0.002, dims: { w }, ...more });
+const bed = (style, o, items) => ({ name: style, W: 4.3, D: 4.0, H: 2.6, eye: [-0.75, -5.3, 1.85], at: [0.05, -1.0, 0.8], fov: 57, floor: 'floor.wood-strip.0', ...o, items: items.map((i) => ({ style, ...(o.wood && i.slots.finish === 'wood' ? { colors: { wood: o.wood } } : {}), ...i })) });
+// a nightstand h high at x, with things on it: [kind, dx, slots]
+const stand = (x, h, slots, seed, on = []) => [{ family: 'nightstand', slots, seed, side: 'back', x, dims: { h } }, ...on.map(([kind, dx, more]) => ({ family: 'bedgoods', slots: { kind, ...more }, seed: seed + 3, x: x + dx, y: -0.2, z: h }))];
 const SETS = {
+  bedroom: [
+    bed('colonial', { wall: 0xc4ccc2, wood: 0x7a4428, floorTint: 0xb07a4a }, [
+      { family: 'homerug', slots: { kind: 'large', pattern: 'medallion' }, seed: 4, x: 0, y: -1.75, dims: { w: 2.9, d: 2.0 } }, { family: 'homebed', slots: { kind: 'post', size: 'queen', finish: 'wood', bedding: 'quilt', cover: 'patch', pillows: 'shams' }, seed: 3, side: 'back', x: 0 },
+      ...stand(-1.15, 0.64, { kind: 'drawer', finish: 'wood', face: 'lip', pull: 'bail' }, 3, [['clock', 0.1]]), ...stand(1.15, 0.64, { kind: 'round', finish: 'wood', face: 'flat', pull: 'none' }, 5, [['water', 0]]),
+      { family: 'homedresser', slots: { kind: 'double', finish: 'wood', face: 'lip', pull: 'bail' }, seed: 3, side: 'right', y: -1.9 }, { family: 'homewardrobe', slots: { kind: 'crown', finish: 'wood', face: 'lip', pull: 'knob' }, seed: 3, side: 'left', y: -1.35 }, { family: 'bedgoods', slots: { kind: 'cedar', finish: 'wood' }, seed: 3, x: 0, y: -2.65 }]),
+    bed('farmhouse', { wall: 0xe6e2d6, floorTint: 0xd8b078 }, [
+      { family: 'homerug', slots: { kind: 'braided' }, seed: 2, x: 0.1, y: -2.2, dims: { w: 2.3, d: 1.6 } }, { family: 'homebed', slots: { kind: 'iron', size: 'full', bedding: 'duvet', cover: 'check', pillows: 'stacked' }, seed: 5, side: 'back', x: 0.1 },
+      ...stand(-0.95, 0.6, { kind: 'crate', finish: 'wood', face: 'flat', pull: 'none' }, 3, [['frames', 0]]), ...stand(1.15, 0.5, { kind: 'stool', finish: 'wood', face: 'flat', pull: 'none' }, 5, [['books', 0]]),
+      { family: 'homewardrobe', slots: { kind: 'plank', finish: 'painted', face: 'plank', pull: 'knob' }, seed: 4, side: 'left', y: -1.2 }, { family: 'homedresser', slots: { kind: 'tall', finish: 'painted', face: 'shaker', pull: 'mixed' }, seed: 6, side: 'right', y: -1.3 }, { family: 'bedgoods', slots: { kind: 'blanketrack', finish: 'wood' }, seed: 3, side: 'right', y: -2.5 }]),
+    bed('midcentury', { wall: 0xd8d4c0, wood: 0x8a5a34, floorTint: 0xc08a54 }, [
+      { family: 'homerug', slots: { kind: 'large', pattern: 'blocks' }, seed: 4, x: 0, y: -1.9, dims: { w: 2.9, d: 2.0 } }, { family: 'homebed', slots: { kind: 'platform', finish: 'wood', size: 'queen', bedding: 'blanket', cover: 'plain' }, seed: 3, side: 'back', x: 0 },
+      ...stand(-1.15, 0.56, { kind: 'taper', finish: 'wood', face: 'flat', pull: 'wood' }, 3, [['radio', 0]]), ...stand(1.15, 0.56, { kind: 'taper', finish: 'wood', face: 'flat', pull: 'wood' }, 3, [['books', 0]]),
+      { family: 'homedresser', slots: { kind: 'low', finish: 'wood', face: 'flat', pull: 'wood' }, seed: 3, side: 'right', y: -1.75, dims: { h: 0.76 } }, { family: 'bedgoods', slots: { kind: 'roundmirror', finish: 'wood' }, seed: 3, side: 'right', y: -1.75 }, { family: 'homewardrobe', slots: { kind: 'rail', finish: 'wood' }, seed: 4, side: 'left', y: -1.5 }]),
+    bed('modern', { wall: 0xdad9d5, wood: 0xc4a47c, floorTint: 0xe0c8a4 }, [
+      { family: 'homerug', slots: { kind: 'large', pattern: 'lattice' }, seed: 9, x: 0, y: -1.9, dims: { w: 2.9, d: 2.0 } }, { family: 'homebed', slots: { kind: 'tufted', size: 'king', bedding: 'duvet', cover: 'plain', pillows: 'stacked' }, seed: 4, side: 'back', x: 0 },
+      ...stand(-1.32, 0.56, { kind: 'float', finish: 'wood', pull: 'none' }, 3, [['phone', 0]]), ...stand(1.32, 0.56, { kind: 'float', finish: 'wood', pull: 'none' }, 3, [['water', 0]]),
+      { family: 'homewardrobe', slots: { kind: 'sliding', finish: 'wood' }, seed: 3, side: 'left', y: -1.75 }, { family: 'bedgoods', slots: { kind: 'leanmirror', finish: 'black' }, seed: 4, side: 'right', y: -1.4 }, { family: 'bedgoods', slots: { kind: 'bench', finish: 'black' }, seed: 4, x: 0, y: -2.55 }]),
+    bed('dated', { wall: 0xe4d2bc, wood: 0xa8703c, floor: 'floor.wood-strip.0', floorTint: 0xb88850 }, [
+      { family: 'homerug', slots: { kind: 'large', pattern: 'shag' }, seed: 6, x: 0, y: -1.9, dims: { w: 3.0, d: 2.1 } }, { family: 'homebed', slots: { kind: 'sleigh', size: 'queen', finish: 'wood', bedding: 'spread', cover: 'stripe', pillows: 'flat' }, seed: 8, side: 'back', x: 0 },
+      ...stand(-1.2, 0.62, { kind: 'drawers', finish: 'wood', face: 'lip', pull: 'bail' }, 7, [['radio', 0]]), ...stand(1.2, 0.62, { kind: 'drawers', finish: 'wood', face: 'lip', pull: 'bail' }, 7, [['frames', 0]]),
+      { family: 'homedresser', slots: { kind: 'mirror', finish: 'wood', face: 'lip', pull: 'bail' }, seed: 7, side: 'right', y: -1.6 }, { family: 'bedgoods', slots: { kind: 'jewelry', finish: 'wood' }, seed: 7, x: 1.9, y: -2.0, z: 0.84, turn: 3 }, { family: 'homewardrobe', slots: { kind: 'mirrored', finish: 'wood', face: 'flat', pull: 'knob' }, seed: 7, side: 'left', y: -1.4 }]),
+    bed('farmhouse', { name: "children's", wall: 0xc8d6dc, floorTint: 0xd8b078 }, [
+      { family: 'homerug', slots: { kind: 'round', pattern: 'border' }, seed: 5, x: 0.2, y: -2.2, dims: { w: 1.8, d: 1.8 } }, { family: 'kidbed', slots: { kind: 'bunk', finish: 'painted', cover: 'stripe' }, seed: 3, side: 'back', x: -0.9 }, { family: 'kidbed', slots: { kind: 'crib', finish: 'wood' }, seed: 3, side: 'right', y: -1.0 },
+      { family: 'homedresser', slots: { kind: 'small', finish: 'painted', face: 'flat', pull: 'mixed' }, seed: 5, side: 'back', x: 0.45 }, { family: 'kidbed', slots: { kind: 'toddler', finish: 'painted', cover: 'check' }, seed: 5, side: 'right', y: -2.6 }]),
+  ],
   bath: [
     bath('colonial', { wall: 0xc9d3cf, half: 'walltile.subway', floor: 'floor.hex.0' }, [
       { family: 'hometub', slots: { kind: 'claw', metal: 'brass', curtain: 'plain', drawn: 'open' }, seed: 3, side: 'right', y: -1.0 },
