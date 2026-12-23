@@ -158,7 +158,7 @@
         console.warn('Stored draft could not be opened', e);
       }
     }
-    if (world) await MB.lotBake.open(world);
+    if (world) await MB.lotBake.open(world), await MB.shapeBake.open(world);
     D.load(world || D.newWorld());
     if (handle && world) {
       S.state.handle = handle;
@@ -293,6 +293,7 @@
     saveDraft.cancel();
     await saveFile.flush(); // the last edits to the file that was open still go to it
     await MB.lotBake.open(world);
+    await MB.shapeBake.open(world);
     D.load(world);
     await S.kvSet('draft', world).catch(() => {});
     S.state.handle = h;

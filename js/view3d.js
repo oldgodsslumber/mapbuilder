@@ -13280,7 +13280,7 @@
     for (const p of pts) t += Math.round(meshGroundAt(p[0], p[1]) * 100) + ',';
     return t;
   };
-  const bldSig = (b) => idOf(b.resolved) + ':' + b.buildingType + ':' + padOf(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '') + '#' + styleVersion + '#' + Math.round(seaNow() * 100) + '#' + groundSig(b);
+  const bldSig = (b) => idOf(b.resolved) + ':' + (b.redraw || '') + ':' + b.buildingType + ':' + padOf(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '') + '#' + styleVersion + '#' + Math.round(seaNow() * 100) + '#' + groundSig(b);
   // One building's triangles, kept as the typed arrays Geo.build would make (its normals worked
   // out once: each triangle's own, as computeVertexNormals gives unindexed geometry)
   function packGeo(g) {
@@ -13288,8 +13288,45 @@
     bg.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
     bg.computeVertexNormals();
     if (g.sn) layNormals(bg.getAttribute('normal').array, g.sn);
-    return { pos: bg.getAttribute('position').array, nrm: bg.getAttribute('normal').array, col: new Float32Array(g.col), uv: new Float32Array(g.uv) };
+    return { pos: bg.getAttribute('position').array, nrm: bg.getAttribute('normal').array, col: new Float32Array(g.col), uv: new Float32Array(g.uv), sn: g.sn || null };
   }
+  // One building drawn: near and far (plain, for when it is far off), its windows, the close level's
+  // records, the steps before its doors and the pieces that give way to the close level's own.
+  function drawBld(b) {
+    const g1 = new Geo(true, true), w1 = [], g2 = new Geo(true, true), f1 = new Geo();
+    f1.anc = [];
+    archSplit = true;
+    let c1 = [], s1 = [];
+    try {
+      cityOut = c1;
+      stepsOut = s1;
+      foldOut = f1;
+      addBuilding(g1, w1, b);
+      cityOut = null;
+      stepsOut = null;
+      foldOut = null;
+      lowDetail = true;
+      addBuilding(g2, [], b);
+    } finally {
+      lowDetail = false;
+      archSplit = false;
+      cityOut = null;
+      stepsOut = null;
+      foldOut = null;
+    }
+    return { near: packGeo(g1), far: packGeo(g2), wins: w1, city: c1, steps: s1, fold: f1.count ? { pos: f1.pos, col: f1.col, anc: f1.anc } : null };
+  }
+  // The heights a building stands on, in cm (its pad, the ground round it, the sea).
+  const groundNums = (b) => [Math.round(padOf(b) * 100), Math.round(seaNow() * 100), ...groundSig(b).split(',').slice(0, -1).map(Number)];
+  // A building's shape: as it was placed, when an older version of the app drew it (js/shape-bake.js),
+  // else drawn now.
+  const savedBld = (b) => {
+    const q = MB.shapeBake ? MB.shapeBake.shapeOf(b, () => groundNums(b), V3.sheetSpec) : null;
+    return q && Object.assign(q, { near: packGeo(q.near), far: packGeo(q.far) });
+  };
+  V3.sheetSpec = { rows: SHEET_ROWS, pitch: PITCH, h: SHEET_H };
+  V3.groundOf = groundNums;
+  V3.shapeFor = (b) => { const c = bldKeep.get(b.id); return c && c.sig === bldSig(b) ? c : drawBld(b); };
   // a chunk's mesh from its buildings in order, numbered from 1 (the bid colour, as Geo.build)
   function joinPacked(list) {
     let n = 0;
@@ -13361,7 +13398,7 @@
       buildGen++;
     }
     for (const [key, list] of buckets) {
-      const sig = list.map((b) => idOf(b.resolved) + ':' + b.buildingType + ':' + padOf(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '')).join('|') + '#' + styleVersion;
+      const sig = list.map((b) => idOf(b.resolved) + ':' + (b.redraw || '') + ':' + b.buildingType + ':' + padOf(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '')).join('|') + '#' + styleVersion;
       let ch = buildingChunks.get(key);
       if (ch && ch.sig === sig) continue;
       if (ch) drop(ch);
@@ -13372,28 +13409,7 @@
         const bs = bldSig(b);
         let c = bldKeep.get(b.id);
         if (!c || c.sig !== bs) {
-          const g1 = new Geo(true, true), w1 = [], g2 = new Geo(true, true), f1 = new Geo();
-          f1.anc = [];
-          archSplit = true;
-          let c1 = [], s1 = [];
-          try {
-            cityOut = c1;
-            stepsOut = s1;
-            foldOut = f1;
-            addBuilding(g1, w1, b);
-            cityOut = null;
-            stepsOut = null;
-            foldOut = null;
-            lowDetail = true;
-            addBuilding(g2, [], b);
-          } finally {
-            lowDetail = false;
-            archSplit = false;
-            cityOut = null;
-            stepsOut = null;
-            foldOut = null;
-          }
-          bldKeep.set(b.id, (c = { sig: bs, near: packGeo(g1), far: packGeo(g2), wins: w1, city: c1, steps: s1, fold: f1.count ? { pos: f1.pos, col: f1.col, anc: f1.anc } : null }));
+          bldKeep.set(b.id, (c = Object.assign({ sig: bs }, savedBld(b) || drawBld(b))));
           V3.stats.bldDrawn = (V3.stats.bldDrawn || 0) + 1; // (for tests)
         }
         nears.push(c.near);
@@ -22448,8 +22464,8 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   };
   V3.openingsOf = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
-    const wins = [];
-    addBuilding(new Geo(false, false), wins, b);
+    const q = savedBld(b), wins = q ? q.wins : [];
+    if (!q) addBuilding(new Geo(false, false), wins, b);
     return { wins, lift: foundLift(B.type(b.buildingType), b.resolved) };
   };
   // The building "cookbook" for engines (Godot template spike): the editor's own geometry for one
@@ -22464,6 +22480,13 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   };
   V3.buildingParts = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
+    const q = savedBld(b);
+    if (q) {
+      // (with the pieces that fold away, which go in plain)
+      const f = q.fold || { pos: [], col: [] }, uv = Array.from(q.near.uv);
+      for (let i = 0; i < f.pos.length; i += 3) uv.push(0.5, PLAIN_V);
+      return { pos: Array.from(q.near.pos).concat(Array.from(f.pos)), col: Array.from(q.near.col).concat(Array.from(f.col)), uv, wins: q.wins };
+    }
     const geo = new Geo(false, true), wins = [];
     addBuilding(geo, wins, b);
     return { pos: geo.pos, col: geo.col, uv: geo.uv, wins };

@@ -119,6 +119,7 @@ harness.
 | `row-doors` | A row of shops: every room's front door in line with the building's, hinged clear of the way in, back doors the building's own. |
 | `look-kept` | A building placed by another version of the app: an edit changes only what was edited; opening a map rolls nothing over. |
 | `lot-kept` | Gardens, yards, trees, poles, corners and parks saved with the map and shown as placed by a newer version. |
+| `shape-kept` | Each building's finished shape saved with the map: shown by a newer version pixel for pixel, redrawn only when edited or asked to be, and back on undo. |
 
 | boston-packs | The Boston packs: every zone of Brick Rows, Three-Deckers and Downtown & Waterfront builds the pack's own types at real heights; rows wall to wall; three-deckers with stacked porches; iron and chain-link front fences; granite; the new trees; bowfronts; three-decker bays beside the porch stack; gas and acorn lamps and brick sidewalks by pack; the statehouse, obelisk, meeting house and market hall landmarks; migrations. Shots `boston-*`. |
 | dc-packs | The Washington, DC packs: every zone of DC Rowhouse, DC Downtown and DC Federal City builds the pack's own types; bay-front rows wall to wall with projecting bays (mostly square); porch-front rows; downtown under the 39.6 m height limit; limestone on the federal blocks; iron front-yard fences; globe lamps and brick sidewalks; the new trees; migration. Shots `dc-*`. |

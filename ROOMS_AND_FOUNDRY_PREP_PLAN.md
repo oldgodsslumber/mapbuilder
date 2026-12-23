@@ -60,7 +60,7 @@ over them, furniture versions. Still to do: the outsides (last point below).
 - The same check for everything else placed (building outsides, yards, props): list what is still
   worked out from code at load, and bake it.
 
-### Step 0b. Bake the outsides (1 to 3 built 2026-12-22; 4 and 5 not)
+### Step 0b. Bake the outsides (1 to 3 built 2026-12-22, 4 on 2026-12-23; 5 not)
 
 **Built.** One rule for all of it: today's code is only asked what an edit changes; where it changes
 nothing, what was placed stands.
@@ -88,16 +88,12 @@ What was found, and the order:
    park layouts. Trees need permanent ids (`treeRemovals` is by index).
 4. Each building's finished shape (facade, roof, signs, windows): the output of `V3.buildingParts`, not
    its code (tangled in js/view3d.js).
-   Measured 2026-12-22 (303 buildings, 7 packs): 2,279 triangles on average, 213 KB raw, about 3.3 KB
-   saved with the painted openings (corners shared, millimeters, 8-bit colors, deflated; read back to
-   within 0.5 mm). About 3 MB for 1,000 buildings. The simple far-off shape, the smooth normals and the
-   close-level records were not in that count.
-   How: hold what `addBuilding` gives for a whole building (triangles, openings, `cityOut`, `stepsOut`,
-   `foldOut`, `facadeRec`, near and far), heights measured from its pad, by the same rule as
-   js/lot-bake.js. The callers (the chunks, facadeOf, openingsOf, buildingParts, cityRecsOf) read that.
-   To decide first: a frozen shape also freezes its mistakes. A drawing fix would reach a placed
-   building only when it is rerolled, rezoned or bulldozed, or by a "Redraw with today's version"
-   command.
+   Built (js/shape-bake.js; test shape-kept): the near and far triangles, painted windows and
+   close-level records of every building, about 4.2 KB a building. A newer version shows them; an edited
+   building is drawn whole by today's code (undo brings the saved one back). "Redraw with today's
+   version" is on a building's panel and, for every building, on the map's (nothing selected). A version
+   is the `?v=` stamp, so both show after any update, whether or not the drawing changed. Ground moved
+   more than 10 cm under a building redraws it. Not kept: antler arches, parks' fieldhouses, stations.
 5. Versions, as js/catalogs.js does, for the drawing code that stands alone: plants, close-up props,
    openings, assets, vehicles, texture sheets.
 
@@ -238,6 +234,12 @@ The largest job, and the first Foundry milestone (a two-story cafe) needs it. Up
 the windows today; the only stairs go down to cellars. Needs: layouts for upper floors, stairs up,
 the hole in the floor above, walking between them, and hiding the roof and upper floors for the
 GM's overhead camera only.
+
+**Apartments over shops (user, 2026-12-23): plan first, build nothing upstairs yet.** The colonial
+shops, village rows and taverns are 2 to 3 stories (`character: 'shop'`, "Shop with rooms above"), and
+nothing leads up: no street door to a stair, no stair at the back. Other packs' flats over shops likely
+the same. They need a staircase up, and the flats are the place to use what the rooms taught us: a truly
+modular layout, not one recipe per flat.
 
 ## 6. People
 

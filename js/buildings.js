@@ -1734,6 +1734,14 @@
     }
     return out;
   };
+  // Drawn again by this version of the app (js/shape-bake.js: a placed building keeps the shape it was
+  // drawn with): the same building, its look, rooms and lot untouched. Every building of the map without
+  // a list.
+  B.redraw = function (list) {
+    const v = MB.lotBake.made, old = (list || D.list(BUILD)).filter((b) => MB.shapeBake.isOld(b));
+    if (old.length) D.transact(old.length === 1 ? 'Redraw building' : `Redraw ${old.length} buildings`, () => old.forEach((b) => D.update(BUILD, b.id, { redraw: v })));
+    return old.length;
+  };
   // (an edit to these makes it another building: rolled again, moved to another pack or design)
   const ANOTHER = ['seed', 'buildingType', 'designId'];
   B.resolve = function (b) {
@@ -2752,7 +2760,7 @@
         } else lotsTouched.add(op.t === 'upd' ? op.id : op.obj.id);
       } else if (op.path === BUILD) {
         if (op.t === 'add') dirty.add(op.obj.id);
-        else if (op.t === 'upd' && Object.keys(op.after).some((k) => k !== 'resolved' && k !== 'flag')) dirty.add(op.id);
+        else if (op.t === 'upd' && Object.keys(op.after).some((k) => k !== 'resolved' && k !== 'flag' && k !== 'redraw')) dirty.add(op.id);
       } else if (op.path === DESIGNS) {
         const id = op.t === 'upd' ? op.id : op.obj.id;
         for (const b of D.list(BUILD)) {
@@ -3124,6 +3132,8 @@
         h('button', { class: 'mini' + (biomeLocked ? ' on' : ''), title: biomeLocked ? 'Set by hand. Click to inherit the regional pack from the zone or region again.' : 'Inherited from the zone or regional pack region. Click to pin it.', html: ui.icon(biomeLocked ? 'lock' : 'unlock', 16), onclick: () => B.setLock(list, 'biome', !biomeLocked) }))));
       if (one) out.push(ui.field('Seed', ui.num(one.seed, { min: 0, step: 1 }, (v) => v != null && D.transact('Set seed', () => D.update(BUILD, one.id, { seed: Math.round(v) })))));
       out.push(ui.actions([h('button', { class: 'btn primary', title: 'Roll a new seed: new colour, windows, roof, floors and setback. Locked properties stay. (R)', onclick: () => B.randomize(list) }, 'Randomize (R)'), ui.deleteBtn()]));
+      const old = MB.shapeBake ? list.filter(MB.shapeBake.isOld) : [];
+      if (old.length) out.push(ui.actions([h('button', { class: 'btn', id: 'b-redraw', title: 'Drawn as it was when it was placed. Draw it again with this version of the app: the same building, with the fixes made to walls, roofs, windows and doors since.', onclick: () => B.redraw(old) }, "Redraw with today's version")]));
       for (const p of B.PROPS) out.push(propControl(p, list));
       if (one && one.resolved) {
         out.push(ui.readout('Height', one.resolved.height + ' m'));

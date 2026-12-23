@@ -578,7 +578,7 @@
   };
 
   function inspectMap() {
-    const m = D.world.meta, w = D.world;
+    const m = D.world.meta, w = D.world, old = MB.shapeBake ? MB.shapeBake.old() : 0;
     const count = (label, n) => (n ? UI.readout(label, String(n)) : null);
     return [
       UI.title('Map'),
@@ -591,6 +591,7 @@
       count('Zones', w.zones.length),
       count('Lots', w.lots.length),
       count('Buildings', w.buildings.length),
+      old ? UI.actions([h('button', { class: 'btn', id: 'map-redraw', title: 'Placed buildings keep the shape they were drawn with. Draw them all again with this version of the app: the same buildings, with the fixes made to walls, roofs, windows and doors since. Undo takes it back.', onclick: () => { const n = MB.buildings.redraw(); UI.toast(`${n} building${n === 1 ? '' : 's'} redrawn`); } }, "Redraw all buildings with today's version")]) : null,
       count('Greenery areas', w.greenery.length),
       count('Hand-placed trees', w.trees.length),
       count('Footpaths', w.footpaths.length),
