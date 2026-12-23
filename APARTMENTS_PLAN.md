@@ -1,7 +1,7 @@
 # Apartments over shops: the plan
 
-Status 2026-12-23: **steps 1 and 2 done; the floor plans are with the
-user. Nothing upstairs is drawn in 3D or built until they okay them.**
+Status 2026-12-23: **steps 1 to 4 done and approved by the user: the stairs, and the flats' walls and
+doors, are in the app.** Next is furnishing (step 5): HOME_FURNITURE_AUDIT.md says what there is to do it with.
 
 The user's decisions:
 - Every apartment can be walked into. No fake doors, none locked for lack of a room.
@@ -134,7 +134,7 @@ Each step is shown before the next begins.
    **The flats' walls and doors** are built too (js/upstairs.js `dressFloor`): planned round the building's own
    windows at the back as well as the front and sides, saved with the building (js/room-bake.js `Bk.flats`, unit
    `up`), a color a flat, tile in its bath and most kitchens, every door opened with E. No furniture yet.
-4. **Walls and doors of the flats,** every one walkable, bare.
+4. **Walls and doors of the flats,** every one walkable, bare. Done, approved 2026-12-23.
 5. **Furnishing,** module by module: bath and kitchen, bedroom, living, the rest.
 6. **The other US packs' flats,** then Japan's, with each type marked for what is over its shop: flats,
    offices, more store, or the shopkeeper's home.
