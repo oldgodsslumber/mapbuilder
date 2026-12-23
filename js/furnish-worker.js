@@ -11,15 +11,15 @@
 // (an older catalog version, js/catalogs.js: its files, named after the #, all of them at once)
 const OLD = self.location.hash.slice(1).split(',').filter((f) => /^[\w-]+\.[0-9a-f]+\.js$/.test(f));
 if (OLD.length) importScripts(...OLD.map((f) => 'catalog/files/' + f));
-else importScripts('meshkit.js?v=514', 'furnish-materials.js?v=514', 'furnish.js?v=514', 'furnish-floors.js?v=514');
-const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-antiques'];
+else importScripts('meshkit.js?v=515', 'furnish-materials.js?v=515', 'furnish.js?v=515', 'furnish-floors.js?v=515');
+const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-antiques', 'furnish-homekit', 'furnish-homebath'];
 let catalog = OLD.length > 0, rooms = false;
-const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=514')); catalog = true; } };
+const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=515')); catalog = true; } };
 self.onmessage = (e) => {
   const q = e.data;
   if (q.flats) {
     try {
-      if (!self.MB.flats) importScripts('flats.js?v=514', 'room-flat.js?v=514');
+      if (!self.MB.flats) importScripts('flats.js?v=515', 'room-flat.js?v=515');
       self.postMessage({ id: q.id, json: self.MB.roomFlat.json(self.MB.flats.plan(q.flats)) });
     } catch (err) {
       self.postMessage({ id: q.id, error: String(err) });
@@ -29,7 +29,7 @@ self.onmessage = (e) => {
   if (q.plan) {
     try {
       whole();
-      if (!rooms) { importScripts('interior-kinds.js?v=514', 'interiors.js?v=514', 'room-flat.js?v=514'); rooms = true; }
+      if (!rooms) { importScripts('interior-kinds.js?v=515', 'interiors.js?v=515', 'room-flat.js?v=515'); rooms = true; }
       self.postMessage({ id: q.id, json: self.MB.roomFlat.json(self.MB.interiors.plan(q.plan)) });
     } catch (err) {
       self.postMessage({ id: q.id, error: String(err) });

@@ -2078,3 +2078,19 @@ Done 2026-12-17 (js/defaults.js, js/buildings.js, js/view3d.js):
   Boston's shop rows and `jazz` in New Orleans' (bar room 43), `juice` in the West's shop rows (cafe
   50). Each has its sign colors and words. The sento and bowling box keep their painted rooms; their
   recipes will key on the trade.
+
+### 14.3 Home furniture (HOME_FURNITURE_LIST.md; for the flats over the shops, APARTMENTS_PLAN.md step 5)
+
+Five tastes (`F.TASTES`), which are the families' styles: `colonial`, `farmhouse`, `midcentury`, `modern`, `dated`.
+js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with `loft`, `sheet`, `curtain`,
+`faucet` and outlines to loft through) and the wall tiles (`walltile.subway`, `.square`, `.large`).
+
+| Batch | Families | File |
+|---|---|---|
+| 1 Bath (built) | `hometub` (alcove, glass, claw, stall, walkin), `homewc`, `homesink`, `bathgoods` (27 kinds) | js/furnish-homebath.js |
+| 2 Bedroom, 3 Living room, 4 Kitchen and dining, 5 Curtains and radiators | to come | |
+
+- `node tests/furniture-stage.mjs bath` draws the pieces set out in a room, one picture per taste.
+- `node tests/furniture-check.mjs <family> --digest` lists each kind of failure once, counted.
+- A built-in tub or a walk-in shower stands between walls: its open end (away from the fittings) and its fittings'
+  end both go against a wall, or a stub wall is built there.

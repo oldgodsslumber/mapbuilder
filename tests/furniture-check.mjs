@@ -16,18 +16,19 @@ const APP = path.resolve(here, '..');
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Float32Array, Int16Array, Uint16Array, Uint8Array };
 ctx.globalThis = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-antiques.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-antiques.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const ROLLS = flag('--quick') ? 40 : +(args[args.indexOf('--rolls') + 1] || 0) || 200;
-const VERBOSE = flag('--verbose');
+const VERBOSE = flag('--verbose'), DIGEST = flag('--digest'); // (--digest: each kind of failure once, counted, by the spec's kind)
 const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard');
 // (--shard k/n: every n-th family from the k-th, so run.mjs can check the catalog n at a time)
 const shard = flag('--shard') ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;
 const fams = (want.length ? F.list.filter((f) => want.includes(f)) : F.list).filter((f, i) => !shard || i % shard[1] === shard[0]);
 
+const digest = new Map();
 // ---- geometry helpers -------------------------------------------------------------------------
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -423,8 +424,9 @@ for (const fid of fams) {
     try { r = check(s, def); } catch (e) { note('ERR', label, e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
     built++;
     counts0.push(r.t0); counts1.push(r.t1);
-    for (const f of r.fails) { const sp = f.indexOf(' '); note(f.slice(0, sp), label + (VERBOSE ? ' ' + JSON.stringify(s) : ''), f.slice(sp + 1)); }
+    for (const f of r.fails) { const sp = f.indexOf(' '); if (DIGEST) { const k = f.slice(0, sp) + ' ' + (s.kind || '') + ': ' + f.slice(sp + 1).replace(/ (at|near) \([^)]*\)/, '').replace(/-?\d+\.\d+|(?<=L1 |has |: )\d+/g, '#'); if (!digest.has(k)) digest.set(k, [0, f]); digest.get(k)[0]++; } note(f.slice(0, sp), label + (VERBOSE ? ' ' + JSON.stringify(s) : ''), f.slice(sp + 1)); }
   }
+  if (DIGEST) { console.log(`\n=== ${fid}`); for (const [k, [n, f]] of [...digest].sort((x, y) => (x[0] < y[0] ? -1 : 1))) console.log(`${n} x ${k}   e.g. ${(f.match(/-?\d+\.?\d* mm| at .*| near .*|L1 .*/) || [''])[0]}`); digest.clear(); total += [...byCode.values()].reduce((a, l) => a + l.length, 0); continue; }
   const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1] || 0; };
   const nf = [...byCode.values()].reduce((a, l) => a + l.length, 0);
   total += nf;

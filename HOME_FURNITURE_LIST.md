@@ -1,6 +1,7 @@
 # Home furniture list: every room, every piece, every version
 
-Status 2026-12-23: **for the user to look over. Nothing on it is built yet.** What we have today and how good
+Status 2026-12-23: **looked over by the user: no tube, wood-cased or projector TVs (too rare); bookcases in
+several sizes; more coffee and side tables. The bath is built (js/furnish-homebath.js); the bedroom is next.** What we have today and how good
 it is: HOME_FURNITURE_AUDIT.md. The apartments over the shops come first; the houses use the same pieces.
 
 The user's rule: like the stores, everything comes in alternative versions (2026-12-23).
@@ -11,7 +12,7 @@ The user's rule: like the stores, everything comes in alternative versions (2026
 - **Now:** *part* = some versions exist, or what exists needs rework; *new* = nothing yet. Nothing has all its
   versions today.
 - **Versions** are different shapes, separated by semicolons. Colors, woods, fabrics and sizes are rolled on
-  top of them and are not counted. In all: 105 kinds of piece (53 *must*), about 660 versions.
+  top of them and are not counted. In all: 107 kinds of piece (56 *must*), about 680 versions.
 - Letters say which taste a version belongs to. No letters: any home.
 
 | Letter | Taste | What it looks like |
@@ -64,12 +65,14 @@ pieces, metals and woods agree. How tidy it is, how well off and who lives there
 |---|---|---|---|
 | Sofa | must | part | rolled arm [CF]; camelback [C]; slipcovered [F]; low on tapered legs [M]; track arm, block [N]; chesterfield, tufted [C]; overstuffed [D]; plaid with wood arms [D]; sectional with chaise [ND]; loveseat for small rooms; futon |
 | Armchair | often | part | wingback [C]; club [CF]; wood-frame lounge [M]; shell with ottoman [MN]; recliner [D]; swivel barrel [N]; rocker or glider [CF]; papasan [D] |
-| Coffee table | must | part | turned legs with drawer [C]; plank trunk [F]; long oval [M]; glass and metal [ND]; nesting pair [MN]; round pedestal [C]; lift-top box [D]; ottoman with tray [CN] |
-| End table | often | part | square with shelf [CFD]; round pedestal [C]; tapered legs [M]; C-shaped metal [N]; drum [N]; stack of crates or books |
+| Coffee table | must | part | turned legs with drawer [C]; round pedestal [C]; plank trunk [F]; crossed-leg plank [F]; long oval [M]; tapered legs with a shelf under [M]; glass and metal [ND]; block, low [N]; round, drum [N]; nesting pair [MN]; lift-top box [D]; ottoman with tray [CN] |
+| Coffee table sizes | must | new | small round, 0.6-0.75 m; standard, 1.0-1.2 m long; large, 1.3-1.5 m long; square, 0.8-0.95 m |
+| Side table | must | part | square with shelf [CFD]; one drawer [CF]; round pedestal, tilt top [C]; tapered legs [M]; two-tier step table [MD]; C-shaped metal [N]; drum [N]; glass and metal [ND]; narrow, for between seats; nesting set of three [CM]; stool as a table; stack of crates or books |
 | Media console | must | part | cabinet with doors [CFMND]; low open shelves [N]; long on tapered legs, sliding doors [M]; barn doors [F]; tall armoire that hides the TV [CD]; wall unit round the TV [D]; old dresser reused [CF]; corner stand [D]; floating shelf [N] |
-| TV | must | part | large flat on its stand; large flat on the wall; medium flat; small flat; old tube set [D]; wood-cased console set [MD]; projector and screen [N]; none, a bookcase instead |
+| TV | must | part | large flat on its stand; large flat on the wall; medium flat on its stand; medium flat on the wall; small flat; none, a bookcase instead |
 | Under and by the TV | often | new | game console and controllers; cable box and router; sound bar; record player and records [M]; stereo and speakers [D]; disc shelf [D] |
-| Bookcase | must | part | tall wood with crown [CF]; glass-door [C]; low two-shelf; ladder leaning [FN]; cube grid [N]; metal and wood open frame [N]; wall-mounted ledges; tall on tapered legs [M]; corner; laminate, bowed shelves [D] |
+| Bookcase | must | part | tall wood with crown [CF]; glass-door [C]; ladder leaning [FN]; cube grid [N]; metal and wood open frame [N]; wall-mounted ledges; tapered legs [M]; corner; laminate, bowed shelves [D]; plain painted |
+| Bookcase sizes | must | new | small, two shelves, 0.75 m high; middle, three or four shelves, 1.2 m; tall, five or six shelves, 1.8-2.1 m; thin, 0.3-0.45 m wide; standard, 0.6-0.8 m; wide, 0.9-1.2 m; a pair or a run of three; shallow 0.2 m or deep 0.38 m |
 | On the bookcase | must | new | books upright and stacked; books by color [N]; photos and vases; plants; board games; baskets; records; half empty |
 | Fireplace | some | part | brick with wood mantel [CF]; painted wood surround [C]; stone [F]; electric insert [ND]; closed up, candles in it |
 | Second storage | some | part | trunk; bar cart [MN]; liquor cabinet [CD]; sideboard; upright piano; fish tank |
