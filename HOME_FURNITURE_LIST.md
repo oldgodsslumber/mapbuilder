@@ -1,7 +1,7 @@
 # Home furniture list: every room, every piece, every version
 
 Status 2026-12-23: **looked over by the user: no tube, wood-cased or projector TVs (too rare); bookcases in
-several sizes; more coffee and side tables. The bath is built (js/furnish-homebath.js), and the bedroom (js/furnish-homebeds.js, js/furnish-homebedroom.js); the living room is next.** What we have today and how good
+several sizes; more coffee and side tables. The bath is built (js/furnish-homebath.js), and the bedroom (js/furnish-homebeds.js, js/furnish-homebedroom.js), and the living room (js/furnish-homesofas.js, -hometables.js, -homemedia.js, -homeliving.js); kitchen and dining is next.** What we have today and how good
 it is: HOME_FURNITURE_AUDIT.md. The apartments over the shops come first; the houses use the same pieces.
 
 The user's rule: like the stores, everything comes in alternative versions (2026-12-23).

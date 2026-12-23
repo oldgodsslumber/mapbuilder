@@ -117,9 +117,9 @@
 
     // ---- cloth: a sheet t thick, its cross-section along pts [[a, b], ...] (or pts(v), v 0..1 along its
     // length), run out from c0 to c1 in nc rows. axis 'z': a and b are x, y and it hangs; 'x': a and b are
-    // y, z (a towel over its bar). color(i, j): each cell's own
+    // y, z (a towel over its bar); 'y': a and b are z, x (a throw over a sofa's arm). color(i, j): each cell's own
     const sheet = (name, mat, axis, pts, c0, c1, nc, t, color, as) => m.as(name, mat, () => {
-      const put = axis === 'z' ? (a, b, c) => [a, b, c] : (a, b, c) => [c, a, b], pf = typeof pts === 'function' ? pts : () => pts, A = [], B = [], Nn = [];
+      const put = axis === 'z' ? (a, b, c) => [a, b, c] : axis === 'y' ? (a, b, c) => [b, c, a] : (a, b, c) => [c, a, b], pf = typeof pts === 'function' ? pts : () => pts, A = [], B = [], Nn = [];
       for (let j = 0; j <= nc; j++) {
         const p = pf(j / nc), n = p.length, c = c0 + ((c1 - c0) * j) / nc, ra = [], rb = [], rn = [];
         for (let i = 0; i < n; i++) {

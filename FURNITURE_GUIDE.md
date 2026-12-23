@@ -2090,11 +2090,18 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
 | 1 Bath (built) | `hometub` (alcove, glass, claw, stall, walkin), `homewc`, `homesink`, `bathgoods` (27 kinds) | js/furnish-homebath.js |
 | 2 Bedroom (built) | `homebed` (10 kinds, 5 beddings), `kidbed` (bunk, loft, toddler, crib) | js/furnish-homebeds.js |
 | | `nightstand` (7 kinds), `homedresser` (10), `homewardrobe` (6), `bedgoods` (18), `homerug` (7, for any room) | js/furnish-homebedroom.js |
-| 3 Living room, 4 Kitchen and dining, 5 Curtains and radiators | to come | |
+| 3 Living room (built) | `homesofa` (10 kinds, 7 covers), `homechair` (10) | js/furnish-homesofas.js |
+| | `coffeetable` (12), `sidetable` (11) | js/furnish-hometables.js |
+| | `mediaconsole` (9), `hometv` (3 sizes, on a foot or the wall, off or on), `homebookcase` (10 kinds, 3 heights, 3 widths, 4 fills) | js/furnish-homemedia.js |
+| | `homehearth` (brick, painted, stone, electric), `livinggoods` (22 kinds) | js/furnish-homeliving.js |
+| 4 Kitchen and dining, 5 Curtains and radiators | to come | |
 
-- `node tests/furniture-stage.mjs bath` (or `bedroom`) draws the pieces set out in a room, one picture per taste.
+- `node tests/furniture-stage.mjs bath` (or `bedroom`, `living`) draws the pieces set out in a room, one picture per taste.
 - Its `box` gives a deep case truly flat sides. The shared `F.boxer` makes a slab of one, whose sides shade as if
   they were bowed; changing that for the shops' pieces would be a catalog version change.
+- `F.softTools(T, m, hi)` (js/furnish-homesofas.js) is upholstery: `soft`, `cushion`, `lean`, `roll`, `board`, `side`, `folded`.
+  `F.homeSet(s, lod, m)` (js/furnish-hometables.js) gives a case piece all of these, its measures, and `openCase`, whose
+  bays `F.fillShelf` (js/furnish-homemedia.js) fills with books and things.
 - Wood pieces in one room take one `colors.wood`: a room of five different stains looks wrong.
 - `node tests/furniture-check.mjs <family> --digest` lists each kind of failure once, counted.
 - A built-in tub or a walk-in shower stands between walls: its open end (away from the fittings) and its fittings'
