@@ -146,7 +146,7 @@ const hp = await W(() => {
   const id = b0.id, get = () => MB.doc.get('buildings', id);
   B.setPick(b0, { recipe: 'bar', venue: 'sports', back: 'mid' });
   const b1 = get(), fp = Y.ccw(b1.resolved.footprint), q = fp[(b1.interior.back.i + 1) % fp.length], len = Math.hypot(q[0] - fp[b1.interior.back.i][0], q[1] - fp[b1.interior.back.i][1]);
-  const set = { recipe: b1.interior.recipe, venue: b1.interior.venue, mid: Math.abs(b1.interior.back.d - len / 2) < 0.01, drawn: Y.storeDoor(b1, fp)[0] };
+  const set = { recipe: b1.interior.recipe, venue: b1.interior.venue, mid: ((s) => Math.abs(b1.interior.back.d - (s ? (s.x > len / 2 ? len - s.x + len : len - s.x - s.w) / 2 : len / 2)) < 0.01)(b1.resolved.stair), drawn: Y.storeDoor(b1, fp)[0] };
   const at = I.fromBuilding(b1, MB.view3d.buildingWins(id), 3.6);
   set.room = at ? [at.room.recipe, at.room.venue] : null;
   B.randomize([b1]);

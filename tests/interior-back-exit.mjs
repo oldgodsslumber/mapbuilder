@@ -57,7 +57,8 @@ const exits = all.filter((q) => q.reach && q.off != null);
 check('rooms with a back door to the outside', exits.length > 0, all.map((q) => [q.type, q.recipe, q.reach, q.back, q.pin]));
 check("inside and outside, the back door in the same place (within 5 cm)", exits.every((q) => q.off < 0.05), exits.map((q) => [q.type, q.off]));
 
-const d = exits.find((q) => q.recipe === 'bank') || exits[0];
+// (a building of one shop: a row's back wall has every shop's door; its own way up is another room, unit 'up')
+const d = exits.find((q) => q.recipe === 'bank') || exits.find((q) => !q.row) || exits[0];
 await W(() => { MB.walk.spawnScooter = false; });
 await page.click('#v3-walk');
 for (let i = 0; i < 20; i++) { await sleep(250); if (await W(() => MB.walk.state === 'placing')) break; }
@@ -70,8 +71,8 @@ const yawIn = Math.atan2(f.n[0], f.n[1]);
 const [dx, dy, nx, ny] = d.door;
 await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [dx + nx * 2.5, dy + ny * 2.5, yawIn]);
 let cur = null;
-for (let i = 0; i < 60; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.id === d.id) break; }
-check('at its front door, its room is built', cur && cur.id === d.id, { want: d.id, got: cur && cur.id });
+for (let i = 0; i < 60; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.id === d.id && cur.unit !== 'up') break; }
+check('at its front door, its room is built', cur && cur.id === d.id && cur.unit !== 'up', { want: d.id, got: cur && cur.id });
 // the facade's back door hidden while the room stands (its real door stands there); the others' still drawn
 const hid = await W((id) => {
   const fr = MB.interiorsLive.frame(), wins = (bid) => (MB.view3d.buildingWins(bid) || []).filter((w) => w.solid && (w.steel || w.role === 2.2));

@@ -108,7 +108,7 @@ const e = await W(async () => {
   MB.interiors.plan = () => { throw new Error('laid out again'); };
   const b = rooms().find((q) => (MB.view3d.buildingWins(q.id) || []).length && !(q.resolved.shops && q.resolved.shops.length > 1)), w = MB.view3d.buildingWins(b.id).find((q) => q.h >= 2 && !q.solid) || MB.view3d.buildingWins(b.id)[0];
   MB.walk.goTo(w.x + w.nx * 3, w.y + w.ny * 3);
-  for (let i = 0; i < 80; i++) { await new Promise((r) => setTimeout(r, 250)); if (MB.interiorsLive.current()) break; }
+  for (let i = 0; i < 80; i++) { await new Promise((r) => setTimeout(r, 250)); const c = MB.interiorsLive.current(); if (c && c.unit !== 'up') break; }
   const cur = MB.interiorsLive.current(), p = MB.interiorsLive.plan(), q = cur && MB.doc.get('buildings', cur.id);
   const out = { state: MB.walk.state, cur: !!cur, same: !!p && JSON.stringify(JSON.parse(mark(p)).slice(0, 2)) === JSON.stringify(JSON.parse(mark(await MB.roomBake.load(q, cur.unit))).slice(0, 2)), ms: MB.interiorsLive.lastBuildMs };
   MB.interiors.plan = real;
