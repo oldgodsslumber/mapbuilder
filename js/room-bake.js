@@ -91,7 +91,7 @@
   function laidOut(room) {
     if (!worker && !noWorker) {
       try {
-        worker = new Worker('js/furnish-worker.js?v=510');
+        worker = new Worker('js/furnish-worker.js?v=511');
         worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (w) { if (e.data.error) { console.warn('baking a room', e.data.error); fallBack(w); } else w.ok(e.data.json); } };
         worker.onerror = () => { noWorker = true; worker = null; const all = [...waiting.values()]; waiting.clear(); all.forEach(fallBack); };
       } catch (e) { noWorker = true; }

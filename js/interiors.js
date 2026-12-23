@@ -502,19 +502,20 @@
       out.vestibule = [vx0, 0, vx1, vd];
     }
     const bU = room.backAt != null ? (sd > 0 ? room.backAt : W - room.backAt) : null;
-    // (the customers' restrooms at the far end, off the floor: two cells 2.0 x 2.4)
-    const cw = 2.0, cd = 2.4, rU0 = W - 2 * cw - 2 * T;
+    // (the customers' restrooms at the far end, off the floor: a women's and a men's with stalls)
+    const cw = 3.4, cd = MULTI.d, rU0 = W - 2 * cw - 2 * T;
     {
       const wi = walls.length;
       walls.push({ x0: xr(rU0, W)[0], y0: yB + cd, x1: xr(rU0, W)[1], y1: yB + cd + T });
       walls.push({ x0: xr(rU0, rU0 + T)[0], y0: yB, x1: xr(rU0, rU0 + T)[1], y1: yB + cd + T });
       walls.push({ x0: xr(W - cw - T, W - cw)[0], y0: yB, x1: xr(W - cw - T, W - cw)[1], y1: yB + cd });
-      [[rU0 + T, W - cw - T, 'restroom'], [W - cw, W, 'restroom2']].forEach(([a, b, id]) => {
-        const Z = [xr(a, b)[0], yB, xr(a, b)[1], yB + cd], dx = +((Z[0] + Z[2]) / 2).toFixed(3), d = { wall: 'inner', wi: 0, kind: 'restroom', x: dx, w: 0.9, swing: 1 };
+      const set = {};
+      [[rU0 + T, W - cw - T, 'womens'], [W - cw, W, 'mens']].forEach(([a, b, id]) => {
+        const Z = [xr(a, b)[0], yB, xr(a, b)[1], yB + cd], dx = +(Z[0] + 0.53).toFixed(3), d = { wall: 'inner', wi: 0, kind: 'restroom', x: dx, w: 0.9, swing: 1 };
         doors.push(d);
         rooms.push({ id, kind: 'restroom', rect: Z, tile: true });
         const n0 = L.pieces.length;
-        const f = BACK.restroom(L, Z, { avoidN: [[dx - Z[0] - 0.55, dx - Z[0] + 0.55]], avoidS: [], innerX: dx, backX: Z[0], R, H, coldWall: 'e', style: 'staff' });
+        const f = BACK.restrooms(L, Z, { innerX: dx, R, H, set, which: id === 'mens' ? 'men' : 'women' });
         tag(n0, id);
         out.targets.push(...(f.targets || []));
       });
@@ -565,6 +566,19 @@
       if (room.backAt != null) avoid.push([room.backAt - 1.3, room.backAt + 1.3]);
       const oX = xr(oU - (oU > 0 ? T : 0), oU + oW + T + kW + T);
       avoid.push([oX[0] - 0.1, oX[1] + 0.1]);
+      // (the pallet jack beside the back door, toward the middle of the store first; clear of the
+      // office block, and of the way past the restrooms, which reach most of the way to the back wall)
+      let pj = null, pjX = 0;
+      if (room.backAt != null) {
+        pj = L.roll('utility', null, { kind: ['palletjack'] });
+        const pf = L.fp(pj), hw = Math.max(-pf.mn[0], pf.mx[0]), len = pf.mx[1] - pf.mn[1], mid = room.backAt < W / 2 ? 1 : -1, wc = xr(rU0, W);
+        const at = [1.6 * mid, -1.6 * mid, 2.7 * mid, -2.7 * mid].find((q) => {
+          const a = room.backAt + q - hw - 0.1, b = room.backAt + q + hw + 0.1;
+          return a >= 0 && b <= W && (b <= oX[0] || a >= oX[1]) && (b <= wc[0] - 0.9 || a >= wc[1] + 0.9 || D - 0.1 - len - (yB + cd + T) >= 1.0);
+        });
+        if (at == null) pj = null;
+        else { pjX = room.backAt + at; avoid.push([pjX - hw - 0.1, pjX + hw + 0.1]); }
+      }
       const racks = [];
       for (let x = 0.3; x + rkW <= W - 0.3;) {
         const hit = avoid.find(([a, b]) => x < b && x + rkW > a);
@@ -585,8 +599,7 @@
         }
       }
       if (room.backAt != null) {
-        const pj = L.roll('utility', null, { kind: ['palletjack'] }), pf = L.fp(pj), px = room.backAt + (room.backAt < W / 2 ? 1.6 : -1.6);
-        L.put(pj, px, D - 0.1 - pf.mx[1], 0, 0, { role: 'pallet jack' });
+        if (pj) L.put(pj, pjX, D - 0.1 - L.fp(pj).mx[1], 0, 0, { role: 'pallet jack' });
         out.doors.push({ x: +room.backAt.toFixed(3), w: 0.9, wall: 'back', kind: 'back' });
         out.targets.push({ what: 'the back door', p: [room.backAt, D - 0.8], r: 0.3 });
       }
@@ -6657,6 +6670,44 @@
     if (ch) runAlong(L, Z, 'n', 0.05, len - 0.05, [ch], c.avoidN.concat([[doorLow ? len - 0.95 : 0, doorLow ? len : 0.95]]), { gap: 0, role: 'changer' });
     return { targets: t, floor: floorOf(L, ['hex', 'tile']), tile: true };
   };
+  // a busy place's men's or women's room (INTERIORS_GUIDE.md 1.3; c.which): a row of partition stalls
+  // along the back wall, the wide one with grab bars at the end away from the door, the men's with
+  // urinals in place of the others; a vanity of basins under a long mirror on the door's wall, the
+  // door at that wall's low end, its leaf back against the side wall; towels on the far side wall. One
+  // partition, one toilet and one urinal model through both rooms (c.set, shared by the pair).
+  const MULTI = { d: 3.25, stall: 0.92, wide: 1.54, ur: 0.78, min: 2.5 };
+  BACK.restrooms = (L, Z, c) => {
+    const len = Z[2] - Z[0], dep = Z[3] - Z[1], t = [], set = c.set || {};
+    const roll = (k, fix, dims) => Object.assign({}, set[k] || (set[k] = L.roll('restroom', 'diner', Object.assign({ kind: [k] }, fix), dims)));
+    const stall = roll('stall', {}, { w: 0.92, d: 1.5, h: 1.8 }), tl = roll('toilet', { flush: ['valve'] }), tlW = widthOf(L, tl);
+    const men = c.which === 'men', extra = Math.max(0, len - 0.02 - MULTI.wide), n = Math.floor(extra / (men ? MULTI.ur : MULTI.stall) + 1e-6);
+    const putStall = (s1, w) => {
+      const st = onWall(L, Z, 's', s1 - w, Object.assign({}, stall, { w }), { role: 'stall', gap: 0 });
+      onWall(L, Z, 's', w > 1.2 ? s1 - 0.46 - tlW / 2 : s1 - w / 2 - tlW / 2, tl, { role: 'toilet', gap: 0, on: st });
+      t.push({ what: 'a stall', p: before(st, 0.45), r: 0.3 });
+      return st;
+    };
+    // (the wide one: the toilet 0.46 m off the side wall, its bar on that wall)
+    const wide = putStall(len - 0.01, MULTI.wide - 0.035);
+    const gb = roll('grabbars', {}, { w: 1.2 });
+    onWall(L, Z, 'e', dep - 0.1 - widthOf(L, gb), gb, { role: 'grab bar', gap: 0, on: wide });
+    let s = len - MULTI.wide;
+    if (men) {
+      const ur = roll('urinal'), uW = widthOf(L, ur), step = extra / Math.max(1, n);
+      for (let i = 0; i < n; i++) { const u = onWall(L, Z, 's', step * (i + 0.5) - uW / 2, ur, { role: 'urinal', gap: 0 }); t.push({ what: 'a urinal', p: before(u, 0.4), r: 0.3 }); }
+    } else for (let i = 0; i < n; i++) { const w = Math.min(1.1, s / (n - i)); putStall(s, w - 0.025); s -= w; }
+    // (the basins: past the door, two to three of them)
+    const v0 = c.innerX - Z[0] + 0.62, vw = Math.min(2.2, len - v0 - 0.12);
+    if (vw >= 0.6) {
+      const lv = Object.assign(roll('lavatory', { basin: ['vanity'] }, { w: +vw.toFixed(2), d: 0.54 }), { w: +vw.toFixed(2) }), mr = L.roll('restroom', 'diner', { kind: ['mirror'], frame: ['plain'] }, { w: Math.min(1.8, Math.max(0.5, +(vw - 0.1).toFixed(2))), h: 1.9 });
+      const lav = onWall(L, Z, 'n', v0, lv, { role: 'lavatory', gap: 0 });
+      onWall(L, Z, 'n', v0 + vw / 2 - widthOf(L, mr) / 2, mr, { role: 'mirror', gap: 0, on: lav });
+      t.push({ what: 'the basins', p: before(lav, 0.4), r: 0.3 });
+      const ds = roll('dispensers', {}, { w: 0.5, h: 1.45 }), dW = widthOf(L, ds), a = 0.62, b = dep - 1.62;
+      if (b - a >= dW) onWall(L, Z, 'e', a + (b - a - dW) / 2, ds, { role: 'dispensers', gap: 0 });
+    }
+    return { targets: t, floor: set.floor || (set.floor = floorOf(L, ['tile'])), tile: true };
+  };
   // the janitor's and utility closet off the back hall (INTERIORS_GUIDE.md 1.4): the mop basin and the
   // water heater along its back wall, the electrical panel and the broom rack on the side walls past
   // the door's swing; sealed concrete
@@ -7037,6 +7088,7 @@
   // wide there (0.9 under). What does not fit goes in turn: the second restroom, then the closet.
   // null when even one restroom and the leg leave the trade's room under 3 m, a konbini's under 5.2
   // (the old layout then).
+  const BUSY = 100;
   const CLOSET_W = 1.4, LEG_W = 1.1, OCC = { bar: 0.9, diner: 1.4, cafe: 1.4, izakaya: 1.0, restaurant: 1.4 };
   // (the trade's room at least this wide: a konbini keeps the 5.2 m its walk-in needs, the closet
   // going first and its mop sink to the stock room)
@@ -7057,6 +7109,10 @@
     const wcFits = wantsWC(r) && D - ry0 >= (sz.jp ? sz.d - 0.01 : 2.0), closetFits = D - ry0 >= 2.0;
     if (wantsWC(r) && !wcFits) return null;
     const nWC = !wcFits ? 0 : !sz.jp && load >= 50 ? 2 : 1;
+    // (a busy place, BUSY people or more: men's and women's rooms with stalls (BACK.restrooms), where the
+    // zone is deep enough and the trade's room keeps 45% of the width)
+    const busy = (W * bz.Df) / (OCC[r.recipe] || (r.recipe === 'hall' ? 1.4 : 5.6)), big = nWC === 2 && busy >= BUSY && D - ry0 >= 3.0 ? [3.4, 3.0, MULTI.min].filter((w) => busy >= 180 || w < 3.4) : [];
+    let bigW = 0;
     // (x from the restroom's side wall: a span a..a+w as room x)
     const X = (a, w) => (left ? [a, a + w] : [W - a - w, W - a]);
     // (o.closetFirst: a building of its own with no way down keeps its utility closet before a second
@@ -7065,6 +7121,11 @@
     for (const n of nWC === 2 ? [2, 1] : [nWC]) for (const cl of closetFits ? [true, false] : [false]) order.push([n, cl]);
     if (o.closetFirst) order.sort((p, q) => q[1] - p[1]);
     const pickOf = (legW) => {
+      for (const w of big) for (const cl of closetFits ? [true, false] : [false]) {
+        const items = ['restroom', 'restroom', ...(cl ? ['closet'] : [])], used = items.reduce((a, k) => a + (k === 'closet' ? CLOSET_W : w) + T, 0) + legW + T;
+        if (W - used >= Math.max(MAIN_MIN[r.recipe] || 3.0, 0.45 * W)) { bigW = w; return { items, used, legW }; }
+      }
+      bigW = 0;
       for (const [n, cl] of order) {
         const items = [...Array(n).fill('restroom'), ...(cl ? ['closet'] : [])];
         const used = items.reduce((a, k) => a + (k === 'closet' ? CLOSET_W : sz.w) + T, 0) + legW + T;
@@ -7093,7 +7154,7 @@
     const walls = [{ x0: 0, y0: bz.Df, x1: W, y1: y0 }];
     const rooms = [], doors = [], targets = [], chases = [];
     let a = legFirst ? pick.legW + T : 0;
-    const cells = pick.items.map((k) => { const w = k === 'closet' ? CLOSET_W : sz.w, x = X(a, w); a += w + T; return { k, x }; });
+    const cells = pick.items.map((k) => { const w = k === 'closet' ? CLOSET_W : bigW || sz.w, x = X(a, w); a += w + T; return { k, x }; });
     const leg = legFirst ? X(0, pick.legW) : X(a, LEG_W), mainR = left ? [pick.used, y0, W, D] : [0, y0, W - pick.used, D];
     const block = left ? [0, pick.used - T] : [W - pick.used + T, W];
     // the hall's back wall (index 1) over the cells, a wall after each cell, the wall to the trade's room
@@ -7192,14 +7253,15 @@
       doors.push({ wall: 'inner', wi: 0, kind: 'pass', x: +((g0 + g1) / 2).toFixed(3), w: +(g1 - g0).toFixed(3), sill: +pass.win.z0.toFixed(3), top: +pass.win.z1.toFixed(3), swing: 1, fixed: true });
     }
     let nR = 0;
+    const set = {};
     for (const c of cells) {
-      const isWC = c.k === 'restroom', end = isWC ? restEnd(ry0, D, sz.d) : D;
+      const isWC = c.k === 'restroom', multi = isWC && bigW > 0, end = isWC ? (multi && D - ry0 <= 4.7 ? D : restEnd(ry0, D, multi ? 4.4 : sz.d)) : D;
       const Z = [c.x[0], ry0, c.x[1], end];
-      const dw = isWC ? sz.door : 0.8, d = { wall: 'inner', wi: 1, kind: c.k, x: +clampX((c.x[0] + c.x[1]) / 2, Z, dw / 2).toFixed(3), w: dw, swing: 1 };
+      const dw = isWC ? sz.door : 0.8, d = { wall: 'inner', wi: 1, kind: c.k, x: +clampX(multi ? Z[0] : (c.x[0] + c.x[1]) / 2, Z, dw / 2).toFixed(3), w: dw, swing: 1 };
       doors.push(d);
       L.zone = rooms.length + 1;
       const which = nWC === 2 && isWC ? (nR++ === 0 ? { which: 'women' } : { which: 'men' }) : {};
-      const f = BACK[isWC ? 'restroom' : 'closet'](L, Z, zone(Z, d, null, which));
+      const f = BACK[multi ? 'restrooms' : isWC ? 'restroom' : 'closet'](L, Z, zone(Z, d, null, multi ? Object.assign({ set }, which) : which));
       rooms.push({ id: isWC ? (nWC === 2 ? (which.which === 'women' ? 'womens' : 'mens') : 'restroom') : 'closet', kind: c.k, rect: Z, floorMat: fmOf(f.floor), ...(isWC ? { tile: true } : {}) });
       targets.push(...(f.targets || []));
       // (a restroom less deep than its cell: a closed chase behind it, the pipes')

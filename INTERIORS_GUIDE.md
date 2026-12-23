@@ -70,6 +70,13 @@ Two kinds of rule appear below:
   - a 50-person bar has two single-user rooms (or a men's and a women's);
   - two rooms per sex only past about 80 per sex.
 
+**A busy place's rooms (`BACK.restrooms`, js/interiors.js):** at 100 people or more (by the dining or
+hall floor above), where the back zone is at least 3 m deep past the hall and the trade's room keeps 45%
+of the width, and in every big box store: a women's and a men's room 2.5–3.4 m wide. A row of 0.92 m
+stalls on the back wall, a 1.54 m one with grab bars at the end; the men's has urinals (0.78 m each) in
+place of the others; one to three basins under a long mirror on the door's wall. One partition, toilet,
+vanity and floor through the pair. Everywhere smaller keeps its single rooms.
+
 **Who has none:**
 - **Code:** a takeout or pickup counter with 28 m² or less of public floor and no seats needs no public
   toilet, only a staff one in the back (reached through staff space).

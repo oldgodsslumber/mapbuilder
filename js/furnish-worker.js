@@ -10,16 +10,16 @@
 // (an older catalog version, js/catalogs.js: its files, named after the #, all of them at once)
 const OLD = self.location.hash.slice(1).split(',').filter((f) => /^[\w-]+\.[0-9a-f]+\.js$/.test(f));
 if (OLD.length) importScripts(...OLD.map((f) => 'catalog/files/' + f));
-else importScripts('meshkit.js?v=510', 'furnish-materials.js?v=510', 'furnish.js?v=510', 'furnish-floors.js?v=510');
+else importScripts('meshkit.js?v=511', 'furnish-materials.js?v=511', 'furnish.js?v=511', 'furnish-floors.js?v=511');
 const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-antiques'];
 let catalog = OLD.length > 0, rooms = false;
-const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=510')); catalog = true; } };
+const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=511')); catalog = true; } };
 self.onmessage = (e) => {
   const q = e.data;
   if (q.plan) {
     try {
       whole();
-      if (!rooms) { importScripts('interior-kinds.js?v=510', 'interiors.js?v=510', 'room-flat.js?v=510'); rooms = true; }
+      if (!rooms) { importScripts('interior-kinds.js?v=511', 'interiors.js?v=511', 'room-flat.js?v=511'); rooms = true; }
       self.postMessage({ id: q.id, json: self.MB.roomFlat.json(self.MB.interiors.plan(q.plan)) });
     } catch (err) {
       self.postMessage({ id: q.id, error: String(err) });

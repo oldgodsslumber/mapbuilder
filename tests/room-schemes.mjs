@@ -74,15 +74,20 @@ const us = { bar: rate('bar', 'us'), diner: rate('diner', 'us'), cafe: rate('caf
 const r2 = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +v.toFixed(2)]));
 check('a small American bar or diner has a restroom, a cafe about half the time', us.bar >= 0.8 && us.diner >= 0.8 && us.cafe >= 0.25 && us.cafe <= 0.75, r2(us));
 check('a small Japanese place often has no customers\' toilet', Object.values(jp).every((v) => v >= 0.15 && v <= 0.7), r2(jp));
-const big = [];
+// (a room over a single-user one is a busy place's: it has stalls, a men's and a women's, in a building
+// of 100 people or more (INTERIORS_GUIDE.md 1.3), so never in a small one)
+const big = [], stalled = [];
 for (const region of ['us', 'jp']) for (const recipe of ['bar', 'diner', 'cafe', 'konbini', 'bank']) for (const [W, D] of SIZES) for (let seed = 1; seed <= 4; seed++) {
   const p = plan({ recipe, region, W, D, seed });
   for (const q of restrooms(p)) {
     const [w, d] = dims(q), max = region === 'jp' ? [1.1, 1.5] : [1.75, 2.7];
-    if (w > max[0] + 0.01 || d > max[1] + 0.01) big.push([region, recipe, W, D, seed, +w.toFixed(2), +d.toFixed(2)]);
+    const st = p.pieces.some((x) => x.role === 'stall' && x.x > q.rect[0] && x.x < q.rect[2] && x.y > q.rect[1] && x.y < q.rect[3]);
+    if (st) stalled.push([region, recipe, W, D]);
+    if (st && region === 'us' && W * D >= 90 && restrooms(p).length === 2 && w >= 2.45 && d >= 3) continue;
+    if (st || w > max[0] + 0.01 || d > max[1] + 0.01) big.push([region, recipe, W, D, seed, +w.toFixed(2), +d.toFixed(2)]);
   }
 }
-check('no restroom bigger than a single-user room (Japan\'s a toilet room)', !big.length, big.slice(0, 6));
+check('a restroom is a single-user room (Japan\'s a toilet room), or a busy place\'s with stalls', !big.length && stalled.length > 0, [stalled.length, big.slice(0, 6)]);
 const seats = [];
 for (const recipe of ['bar', 'diner', 'cafe']) for (let seed = 1; seed <= 6; seed++) {
   const p = plan({ recipe, region: 'jp', W: 6, D: 7, seed });
