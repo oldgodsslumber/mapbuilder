@@ -9363,7 +9363,7 @@
     // (a restaurant warm and even, its kind's dim taking a steakhouse and a bistro down)
     restaurant: { gain: 1.0, bounce: 0.12, wall: 0.6, spill: 0.75, up: 0.6, tint: [0xfff0d8, 0.15] },
     // (the stair and the floors over a shop: warm white lamps, pale walls, js/upstairs.js)
-    flats: { gain: 1.5, bounce: 0.3, wall: 0.35, spill: 1, up: 1 },
+    flats: { gain: 1.3, bounce: 1.0, wall: 1.2, spill: 1, up: 1 },
   };
   const tinted = (c, t) => {
     if (!t) return c;
@@ -9379,7 +9379,8 @@
   I.roomLights = (plan, shellLights) => {
     const lv = I.roomLevel(plan);
     const { W, D } = plan.room, rms = plan.rooms && plan.rooms.length ? plan.rooms : [{ rect: [0, 0, W, D] }], m = 0.08;
-    const box = (zi) => { const r = (rms[zi] || rms[0]).rect; return [r[0] - m, -r[3] - m, r[2] + m, -r[1] + m]; };
+    // (rm.lit: just how far its lamps reach, where rooms stand wall to wall, js/upstairs.js)
+    const box = (zi) => { const q = rms[zi] || rms[0], r = q.rect; if (q.lit) return [q.lit[0], -q.lit[3], q.lit[2], -q.lit[1]]; return [r[0] - m, -r[3] - m, r[2] + m, -r[1] + m]; };
     const panels = (shellLights || []).filter((l) => l.panel).map((l) => Object.assign({}, l, { spot: l.spot || { dir: [0, -1, 0], angle: 1.4, spill: 0, pen: 0.5 } }));
     const own = I.planLights(plan, { cap: (F.ROOM_LIGHTS || 64) - panels.length });
     // (a bare lamp in a trade that keeps its ceiling dark: a wide cone down, the rest spilled up)

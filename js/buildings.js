@@ -1769,6 +1769,13 @@
     }
     return out;
   };
+  // where the walls round the stair meet the outside walls upstairs, by upper floor (0 the first over the
+  // shops): {x: [m along the front], y: [m in from it, on the side wall the stair stands against]}
+  B.stairLines = function (r, len, depth, fh) {
+    const s = r.stair, E = 0.25, C = s && MB.flats.core({ W: len - 2 * E, D: depth - 2 * E, fh, floors: r.floors, x0: s.x - E, hall: s.h });
+    if (!C) return [];
+    return C.floors.map((f) => ({ x: [f.x0, f.x1].filter((x) => x > 0.1 && x < C.W - 0.1).map((x) => x + E), y: (f.top ? [C.stair.yF, C.stair.yL] : [C.stair.yL]).map((y) => y + E), side: C.stair.x0 < 0.1 ? 'start' : C.stair.x1 > C.W - 0.1 ? 'end' : null }));
+  };
   // (an edited building's stair: where it stood while it still fits, none where it had none)
   const keepStair = (old, now) => {
     if (!old || !now) return now;

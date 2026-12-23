@@ -33,6 +33,8 @@
   // ---- what it was placed as -----------------------------------------------------------------
   // The stored facts that make it this place: not one of them worked out by code that may change.
   Bk.keyOf = function (b, unit) {
+    // (the flats over the shops, unit 'up': whatever is in the shops below them)
+    if (unit === 'up') { const q = b.resolved; return JSON.stringify([b.id, b.seed | 0, b.buildingType || '', 'up', q.floors, fhOf(b), q.windowStyle || '', q.stair && [q.stair.x, q.stair.h], (q.shops || [1]).length]); }
     const r = b.resolved, iv = b.interior || {}, s = unit != null && r.shops ? r.shops[unit] : null;
     return JSON.stringify([b.id, b.seed | 0, b.buildingType || '', b.designId || '', unit == null ? null : unit, s ? [r.shops.length, s.trade || '', s.venue || ''] : [iv.recipe || '', iv.venue || '', r.trade || ''], +(+(r.floorHeight || 0)).toFixed(2), ...(r.stair ? [[r.stair.x, r.stair.w, r.stair.k]] : [])]);
   };
@@ -82,24 +84,40 @@
     return dress(Fl.plan(JSON.parse(json)), MB.catalogs.now, at.room);
   };
 
+  // building b's flats (js/flats.js MB.flats.plan), saved, or planned and saved now. at: MB.upstairs.at
+  Bk.flats = async function (b, at) {
+    const e = Bk.entry(b, 'up');
+    if (e) { try { const rec = await MB.media.get(e.r); if (rec) return await Bk.unpacked(rec.bytes); } catch (err) { console.warn('the saved flats of', b.id, err); } }
+    const k = Bk.keyOf(b, 'up'), fp = outline(b);
+    // (asked for twice, by the queue and by someone at the door: planned once)
+    if (!asked.has(k)) asked.set(k, flatsOut(MB.upstairs.shell(b, at)).finally(() => asked.delete(k)));
+    const json = await asked.get(k);
+    if (!Bk.entry(b, 'up') && (await keep(b, 'up', k, fp, json))) changed();
+    return Fl.plan(JSON.parse(json));
+  };
+  const asked = new Map();
+
   // ---- laying out, off the page's thread -------------------------------------------------------
+  // (a worker for the rooms and one for the flats, a building's taking some seconds)
+  const hand = (what, here) => {
   let worker = null, noWorker = false, n = 0;
   const waiting = new Map();
-  const here = (room) => Fl.json(MB.interiors.plan(room));
   // (laid out on the page after all; one that can't be is an error for whoever asked, never a wait without end)
   const fallBack = (w) => { try { w.ok(here(w.room)); } catch (e) { w.no(e); } };
   function laidOut(room) {
     if (!worker && !noWorker) {
       try {
-        worker = new Worker('js/furnish-worker.js?v=513');
+        worker = new Worker('js/furnish-worker.js?v=514');
         worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (w) { if (e.data.error) { console.warn('baking a room', e.data.error); fallBack(w); } else w.ok(e.data.json); } };
         worker.onerror = () => { noWorker = true; worker = null; const all = [...waiting.values()]; waiting.clear(); all.forEach(fallBack); };
       } catch (e) { noWorker = true; }
     }
     if (noWorker) return new Promise((ok, no) => fallBack({ ok, no, room }));
-    return new Promise((ok, no) => { const id = ++n; waiting.set(id, { ok, no, room }); worker.postMessage({ plan: room, id }); });
+    return new Promise((ok, no) => { const id = ++n; waiting.set(id, { ok, no, room }); worker.postMessage({ [what]: room, id }); });
   }
-  Bk.laidOut = laidOut;
+  return laidOut;
+  };
+  const laidOut = (Bk.laidOut = hand('plan', (room) => Fl.json(MB.interiors.plan(room)))), flatsOut = (Bk.flatsOut = hand('flats', (sh) => Fl.json(MB.flats.plan(sh))));
 
   // ---- the queue ---------------------------------------------------------------------------------
   let timer = 0, running = false, again = false, poke = 0;
@@ -113,7 +131,7 @@
     const out = [];
     for (const b of (D.world && D.world.buildings) || []) {
       if (!b.interior || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) continue;
-      for (const u of unitsOf(b)) if (!Bk.entry(b, u) && !none.has(Bk.keyOf(b, u) + JSON.stringify(outline(b)))) out.push([b, u]);
+      for (const u of [...unitsOf(b), ...(b.resolved.stair && MB.upstairs ? ['up'] : [])]) if (!Bk.entry(b, u) && !none.has(Bk.keyOf(b, u) + JSON.stringify(outline(b)))) out.push([b, u]);
     }
     return out;
   };
@@ -131,17 +149,21 @@
         again = false;
         const world = D.world;
         Bk.stats = { left: list.length, done: 0 };
-        for (const [b, u] of list) {
-          if (D.world !== world || !Bk.enabled) break;
-          if (D.inTx() || D.get('buildings', b.id) !== b || !b.resolved || Bk.entry(b, u)) { Bk.stats.left--; continue; }
+        const one = async ([b, u]) => {
+          if (D.world !== world || !Bk.enabled) return;
+          if (D.inTx() || D.get('buildings', b.id) !== b || !b.resolved || Bk.entry(b, u)) { Bk.stats.left--; return; }
           try {
-            const k = Bk.keyOf(b, u), fp = outline(b), got = MB.view3d.openingsOf(b), at = got && MB.interiors.fromBuilding(b, got.wins, fhOf(b), u);
+            const k = Bk.keyOf(b, u), fp = outline(b), got = MB.view3d.openingsOf(b), at = got && (u === 'up' ? MB.upstairs.at(b, got.wins, fhOf(b)) : MB.interiors.fromBuilding(b, got.wins, fhOf(b), u));
             if (!at) none.add(k + JSON.stringify(fp));
+            else if (u === 'up') { await Bk.flats(b, at); Bk.stats.done++; }
             else if (await keep(b, u, k, fp, await laidOut(bare(at.room)))) { Bk.stats.done++; changed(); }
           } catch (e) { console.warn('baking', b.id, e); none.add(Bk.keyOf(b, u) + JSON.stringify(outline(b))); }
           Bk.stats.left--;
           await quiet();
-        }
+        };
+        // (the shops one after another, and the flats beside them)
+        const run = async (l) => { for (const q of l) await one(q); };
+        await Promise.all([run(list.filter((q) => q[1] !== 'up')), run(list.filter((q) => q[1] === 'up'))]);
         list = missing();
       } while (again && list.length);
     } finally { running = false; Bk.stats.left = 0; }

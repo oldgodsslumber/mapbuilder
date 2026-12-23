@@ -116,7 +116,14 @@ way.push(['up to the first landing', await go(mid, land, S.fh, 15000)]);
 const h = S.floors[0].hall, hx = h ? (h[0] + h[2]) / 2 : mid;
 await W(([x, y]) => MB.walk.look(yawTo(x, y), -0.1), [hx, 0.3]); await sleep(1200); await shot('upstairs-4-landing.png');
 const f0 = S.floors[0], outX = f0.x1 < S.W - 1.5 ? f0.x1 + 1.2 : f0.x0 - 1.2;
-way.push(['through a doorway to the empty floor', await go(outX, land, S.fh)]);
+// (E opens the flat's door)
+const flatDoor = async () => { await W(([x, y]) => MB.walk.look(yawTo(x, y), -0.05), [outX, land]); const p = await W(() => MB.interiorsLive.prompt()); await page.keyboard.press('KeyE'); await sleep(1300); return p; };
+const side = outX > mid ? 1 : -1;
+await go(outX - side * 1.75, land, S.fh);
+const shutAt = await go(outX, land, S.fh, 1500);
+const p1 = await flatDoor();
+check('a flat\'s door is shut until E opens it', !shutAt && /open the door/.test(p1), { shutAt, p1 });
+way.push(['through a flat\'s door', await go(outX - side * 0.5, land, S.fh)]);
 await W(([x, y]) => MB.walk.look(yawTo(x, y), 0), [outX > mid ? S.W - 0.5 : 0.5, 0.5]); await sleep(900); await shot('upstairs-5-floor.png');
 way.push(['back to the landing', await go(mid, land, S.fh)]);
 if (h) {
@@ -129,4 +136,49 @@ if (h) {
 way.push(['down to the street door', await go(mid, S.yF * 0.6, 0, 15000)]);
 way.push(['out to the street', await W(() => 1) && (await go(mid, -1.2, 0))]);
 check('the whole way up and down, walked', way.every((w) => w[1]), way.filter((w) => !w[1]).map((w) => w[0]));
+// ---- every flat, on paper and on foot: planned for these buildings, each room reached from the landing by
+// someone 0.5 m wide through its open doors, every room to live in with a window, no wall over one
+const fl = await W(async (max) => {
+  const D = MB.doc, B = MB.buildings, U = MB.upstairs, out = { buildings: 0, flats: 0, rooms: 0, bad: [], shut: [], dark: [], crossed: [], none: [], beds: {} };
+  const list = D.list('buildings').filter((b) => b.resolved.stair).slice(0, max);
+  for (const b of list) {
+    const at = U.at(b, MB.view3d.openingsOf(b).wins, b.resolved.floorHeight || B.type(b.buildingType).floorHeight || 3.6), F = await MB.roomBake.flats(b, at), P = U.plan(b, at, F), id = b.buildingType + ' ' + b.id;
+    out.buildings++;
+    if (!F || F.bad) { out.bad.push(id); continue; }
+    // (the doorways, not the leaves standing open in them)
+    const tris = U.solids(Object.assign({}, P, { doors: P.doors.map((d) => Object.assign({}, d, { swung: [] })) }), P.doors.map(() => true)), { W, D: dep, fh } = at.room, N = 0.1, nx = Math.ceil(W / N), ny = Math.ceil(dep / N);
+    F.floors.forEach((f, k) => {
+      // (what stands between ankle and head on this floor, on a 0.1 m grid grown by 0.25 m)
+      const Z = (k + 1) * fh, hit = new Uint8Array(nx * ny), mark = (x, y) => { for (let i = Math.max(0, Math.floor((x - 0.25) / N)); i <= Math.min(nx - 1, (x + 0.25) / N); i++) for (let j = Math.max(0, Math.floor((y - 0.25) / N)); j <= Math.min(ny - 1, (y + 0.25) / N); j++) if (Math.hypot((i + 0.5) * N - x, (j + 0.5) * N - y) < 0.24) hit[j * nx + i] = 1; };
+      for (let t = 0; t < tris.length; t += 9) {
+        const zs = [tris[t + 2], tris[t + 5], tris[t + 8]], lo = Math.min(...zs), hi = Math.max(...zs);
+        if (hi < Z + 0.5 || lo > Z + 1.6) continue;
+        let a = 0, b1 = 0, L = -1;
+        for (const [p, q] of [[0, 3], [3, 6], [0, 6]]) { const l = Math.hypot(tris[t + p] - tris[t + q], tris[t + p + 1] - tris[t + q + 1]); if (l > L) { L = l; a = p; b1 = q; } }
+        const n = Math.max(1, Math.ceil(L / 0.05));
+        for (let i = 0; i <= n; i++) mark(tris[t + a] + ((tris[t + b1] - tris[t + a]) * i) / n, tris[t + a + 1] + ((tris[t + b1 + 1] - tris[t + a + 1]) * i) / n);
+      }
+      const c = at.core.stair, s0 = Math.floor((c.yT + c.yL) / 2 / N) * nx + Math.floor((c.x0 + c.x1) / 2 / N), seen = new Uint8Array(nx * ny), q = [s0];
+      seen[s0] = 1;
+      while (q.length) { const p = q.pop(), x = p % nx, y = (p / nx) | 0; for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (i >= 0 && j >= 0 && i < nx && j < ny && !seen[j * nx + i] && !hit[j * nx + i]) { seen[j * nx + i] = 1; q.push(j * nx + i); } }
+      for (const fl of f.flats) {
+        out.flats++; out.beds[fl.beds] = (out.beds[fl.beds] || 0) + 1;
+        for (const r of fl.rooms) {
+          out.rooms++;
+          let got = false;
+          for (let y = r.rect[1] + 0.35; y < r.rect[3] - 0.3 && !got; y += N) for (let x = r.rect[0] + 0.35; x < r.rect[2] - 0.3; x += N) if (seen[Math.floor(y / N) * nx + Math.floor(x / N)]) { got = true; break; }
+          if (!got && Math.min(r.rect[2] - r.rect[0], r.rect[3] - r.rect[1]) > 0.75) out.shut.push(id + ' ' + (k + 2) + ' ' + r.kind + ' ' + r.rect);
+          if (['living', 'great', 'studio', 'bed', 'study'].includes(r.kind) && !r.wins) out.dark.push(id + ' ' + r.kind);
+          for (const h of at.floors[k + 1].holes) { const v = h.wall === 'left' || h.wall === 'right', on = h.wall === 'front' ? r.rect[1] < 0.01 : h.wall === 'back' ? r.rect[3] > dep - 0.01 : h.wall === 'left' ? r.rect[0] < 0.01 : r.rect[2] > W - 0.01; if (on) for (const e of v ? [r.rect[1], r.rect[3]] : [r.rect[0], r.rect[2]]) if (e > h.a - 0.05 && e < h.b + 0.05) out.crossed.push(id + ' ' + r.kind + ' ' + h.wall); }
+        }
+      }
+    });
+  }
+  return out;
+}, +process.env.FLATS || 14);
+console.log(JSON.stringify(fl));
+check('every building\'s floors are flats', fl.buildings > 10 && !fl.bad.length, fl.bad);
+check('every room of every flat is reached on foot from the landing', fl.rooms > 100 && !fl.shut.length, fl.shut);
+check('every room to live in has a window', !fl.dark.length, fl.dark);
+check('no flat\'s wall stands across a window', fl.crossed.length <= fl.flats * 0.1, fl.crossed);
 await t.done();

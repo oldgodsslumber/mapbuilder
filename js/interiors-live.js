@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=513';
+        s.src = 'js/' + n + '.js?v=514';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -165,6 +165,12 @@
     const L = grp.userData.roomLights || [];
     C.F.setRoomLights(MB.view3d.walkHost().THREE, lod ? fewLamps(L) : L, grp.matrixWorld, grp.userData.roomLevel, set);
   }
+  // (over the shops: the stair's lamps, and those of the floor you are on)
+  function upLamps(room) {
+    const grp = room.grp;
+    grp.userData.roomLights = room.C.I.roomLights(room.plan, room.plan.shell.lights.filter((l) => l.fl == null || l.fl === Math.max(1, room.floor || 0)));
+    lightRoom(room.C, grp, room.set, 0);
+  }
   // (the walker is lit by today's catalog's shared uniforms, js/walk.js: the lamps of the room you are at)
   function lightWalker(room) {
     const THREE = MB.view3d.walkHost().THREE;
@@ -207,7 +213,7 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=513' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=514' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null;
@@ -266,7 +272,7 @@
     if (!at) return null;
     const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0 });
     // (the layout saved when the building was placed, js/room-bake.js)
-    const plan = up ? MB.upstairs.plan(b, at) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
+    const plan = up ? MB.upstairs.plan(b, at, MB.roomBake ? await MB.roomBake.flats(b, at) : MB.flats.plan(MB.upstairs.shell(b, at))) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
     // (the furniture catalog that made it: the shapes, the materials, the walls)
     const C = await MB.catalogs.get(plan.cv);
     if (!C) return null;
@@ -384,7 +390,7 @@
     if (cur) { cur.set.env.value = 1; designOff(); }
     const was = cur;
     cur = room;
-    if ((was && was.floor) || (room && room.plan.up)) { if (was) was.floor = 0; if (room && room.plan.up) room.floor = MB.upstairs.floorAt(room.at, MB.walk.where().z); openings(); }
+    if ((was && was.floor) || (room && room.plan.up)) { if (was) was.floor = 0; if (room && room.plan.up) { room.floor = MB.upstairs.floorAt(room.at, MB.walk.where().z); upLamps(room); } openings(); }
     if (room) { solids(room); lightWalker(room); return; }
     lightWalker(null);
     MB.view3d.walkHost().setIndoor(0);
@@ -484,8 +490,8 @@
   };
   function nearestDoor(room, x, y) {
     let best = -1, bd = REACH;
-    if (room.plan.up && MB.walk.where().z - room.at.frame.z > 1.5) return -1; // (up the stair from it)
-    room.plan.doors.forEach((d, i) => { if (d.fixed || d.locked) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
+    const up = room.plan.up ? MB.walk.where().z - room.at.frame.z : 0; // (only the doors of the floor you are on)
+    room.plan.doors.forEach((d, i) => { if (d.fixed || d.locked || (d.z != null && Math.abs(d.z - up) > 1.5)) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
     return best;
   }
   // a door within reach (E is the door's then, not the scooter's)
@@ -547,7 +553,7 @@
     lastT = now;
     const me = MB.walk.where();
     if (cur.big) airlock(me);
-    if (cur.plan.up) { const f = MB.upstairs.floorAt(cur.at, me.z); if (f !== cur.floor) { cur.floor = f; openings(); } }
+    if (cur.plan.up) { const f = MB.upstairs.floorAt(cur.at, me.z); if (f !== cur.floor) { cur.floor = f; openings(); upLamps(cur); lightWalker(cur); } }
     for (const room of standing.values()) if (room === cur || room.grp.userData.doors.some((rec) => rec.t > 0 && !rec.fixed)) doorsTick(room, me, dt);
     // indoors: the sky's fill light eased down while you stand inside the room's walls, back up as
     // you leave (the room's own lamps then light it)

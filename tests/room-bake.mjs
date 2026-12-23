@@ -20,7 +20,8 @@ await W(() => {
   MB.doc.transact('map', () => MB.roads.addRoad({ kind: 'free', x: -120, y: 0 }, { kind: 'free', x: 120, y: 0 }, null, 'residential'));
   MB.doc.transact('zones', () => { for (const s of MB.doc.list('roads.segments')) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'commercial', 'medium', { biome: 'northeast-colonial' }); });
   // (what a plan is, to compare: every piece, wall, door and room)
-  window.mark = (p) => JSON.stringify([p.pieces.map((q) => [q.key, q.x, q.y, q.z, q.a, q.zone, q.spec, q.on ? q.on.key : 0]), p.walls, p.doors, p.rooms, p.floorMat, p.wall]);
+  // (the flats over the shops, unit 'up': their own plan, js/flats.js)
+  window.mark = (p) => p.floors ? JSON.stringify(p) : JSON.stringify([p.pieces.map((q) => [q.key, q.x, q.y, q.z, q.a, q.zone, q.spec, q.on ? q.on.key : 0]), p.walls, p.doors, p.rooms, p.floorMat, p.wall]);
   window.rooms = () => MB.doc.list('buildings').filter((b) => b.interior && b.baked);
   window.marks = async () => { const o = {}; for (const b of rooms()) for (const e of b.baked) o[b.id + '/' + (e.unit == null ? '' : e.unit)] = mark(await MB.roomBake.load(b, e.unit)); return o; };
 });
@@ -29,6 +30,7 @@ for (let i = 0; i < 240; i++) { await sleep(500); if (await W(() => MB.interiors
 const a = await W(async () => {
   const B = MB.buildings, out = { rooms: rooms().length, missing: MB.roomBake.missing().length, same: 0, off: [], bytes: 0 };
   for (const b of rooms()) for (const e of b.baked) {
+    if (e.unit === 'up') { const u = MB.upstairs.at(b, MB.view3d.openingsOf(b).wins, b.resolved.floorHeight || (B.type(b.buildingType) || {}).floorHeight || 3.6); if (JSON.stringify(MB.flats.plan(MB.upstairs.shell(b, u))) === JSON.stringify(await MB.roomBake.unpacked((await MB.media.get(e.r)).bytes))) out.same++; else out.off.push(b.id + '/up'); continue; }
     const at = MB.interiors.fromBuilding(b, MB.view3d.openingsOf(b).wins, b.resolved.floorHeight || (B.type(b.buildingType) || {}).floorHeight || 3.6, e.unit);
     if (mark(MB.interiors.plan(at.room)) === mark(await MB.roomBake.load(b, e.unit))) out.same++; else out.off.push(b.id);
     out.bytes += (await MB.media.get(e.r)).bytes.length;

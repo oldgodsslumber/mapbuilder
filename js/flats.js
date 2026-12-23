@@ -4,7 +4,7 @@
 //
 // shell: { W, D (inside faces, m), fh, floors, seed, shops: how many, wins: [per upper floor: [{ wall:
 // 'front'|'left'|'right', a, b }]] }. The street's windows and the sides' are the building's and the walls
-// give way to them; the back's follow the plan: each room there gets its own (rooms[].back, x spans).
+// give way to them; the back's too where they are given, else each room there gets its own (rooms[].back, x spans).
 // x runs along the front, y from the front to the back.
 //
 // The stair is placed first (between two shops, or at one end), then the landing, then the flats either
@@ -80,6 +80,8 @@
       if (kind < 0.4 && R() < 0.5) at = len - at;
       if (at < 0.75 || len - at < 0.75) continue;
       at = r2((vert ? c[0] : c[1]) + at);
+      // (in line with a wall already there, not less than a wall's thickness off it)
+      for (const l of [...cells.flatMap((q) => (vert ? [q[0], q[2]] : [q[1], q[3]])), ...(vert ? [] : marks)]) if (Math.abs(l - at) < T) { at = l; break; }
       if (!clear(vert, at, vert ? c[1] : c[0], vert ? c[3] : c[2])) continue;
       cells.splice(i, 1, vert ? [c[0], c[1], at, c[3]] : [c[0], c[1], c[2], at], vert ? [at, c[1], c[2], c[3]] : [c[0], at, c[2], c[3]]);
     }
@@ -92,17 +94,20 @@
   // (fewer bedrooms are tried when a flat has no plan with those it rolled, then again on other cuts)
   const programs = (A) => (A < 36 ? [['studio', 0]] : A < 52 ? [['one', 1], ['studio', 0]] : A < 68 ? [['one', 1], ['two', 2]] : A < 92 ? [['two', 2], ['two', 2], ['one', 1]] : A < 112 ? [['two', 2], ['three', 3]] : A < 124 ? [['three', 3]] : [['four', 4], ['three', 3]]);
   Fl.flat = function (f, seed, opts = {}) {
-    for (let k = 0; k < 4; k++) { const p = oneFlat(f, (seed + k * 0x9e3779b1) >>> 0, k > 1 ? Object.assign({ tries: 16000 }, opts) : opts); if (p) return p; }
+    for (let k = 0; k < 4; k++) { const p = oneFlat(f, (seed + k * 0x9e3779b1) >>> 0, k > 1 ? Object.assign({ tries: opts.last ? 6000 : 4000 }, opts) : opts); if (p) return p; if (!opts.last && k) return null; }
     return null;
   };
   const oneFlat = function (f, seed, opts) {
+    if (opts.relax) f = Object.assign({ relax: true }, f);
     const R = rngOf(seed), A = [f.main, ...f.nubs].reduce((s, c) => s + (c[2] - c[0]) * (c[3] - c[1]), 0);
     const progs = programs(A), prog = progs[Math.floor(R() * progs.length)];
-    const has = (c, w) => (w.wall === 'front' ? c[1] < 0.01 && w.a > c[0] - 0.01 && w.b < c[2] + 0.01 : w.wall === 'left' ? c[0] < 0.01 && w.a > c[1] - 0.01 && w.b < c[3] + 0.01 : c[2] > f.W - 0.01 && w.a > c[1] - 0.01 && w.b < c[3] + 0.01);
-    const clear = (vert, at, from, to) => !(f.entry[0] && !vert && at > f.entry[2] - 0.05 && at < f.entry[3] + 0.05 && (Math.abs(from - f.entry[1]) < 1e-6 || Math.abs(to - f.entry[1]) < 1e-6)) && !f.wins.some((w) => (vert ? w.wall === 'front' && from < 0.01 : (w.wall === 'left' && from < 0.01) || (w.wall === 'right' && to > f.W - 0.01)) && at > w.a - 0.16 && at < w.b + 0.16);
+    const has = (c, w) => (w.wall === 'front' ? c[1] < 0.01 && w.a > c[0] - 0.01 && w.b < c[2] + 0.01 : w.wall === 'back' ? c[3] > f.D - 0.01 && w.a > c[0] - 0.01 && w.b < c[2] + 0.01 : w.wall === 'left' ? c[0] < 0.01 && w.a > c[1] - 0.01 && w.b < c[3] + 0.01 : c[2] > f.W - 0.01 && w.a > c[1] - 0.01 && w.b < c[3] + 0.01);
+    const clear = (vert, at, from, to) => !(f.entry[0] && !vert && at > f.entry[2] - 0.05 && at < f.entry[3] + 0.05 && (Math.abs(from - f.entry[1]) < 1e-6 || Math.abs(to - f.entry[1]) < 1e-6)) && !f.wins.some((w) => (vert ? (w.wall === 'front' && from < 0.01) || (w.wall === 'back' && to > f.D - 0.01) : (w.wall === 'left' && from < 0.01) || (w.wall === 'right' && to > f.W - 0.01)) && at > w.a - 0.16 && at < w.b + 0.16);
     const marks = f.nubs.flatMap((n) => [n[1], n[3]]).filter((y) => y > f.main[1] + 1.5 && y < f.main[3] - 1.5);
-    // (light: the building's windows, and the back wall wherever a room meets it)
-    const lit = (c) => f.wins.filter((w) => has(c, w)).length + (c[3] > f.D - 0.01 && c[2] - c[0] > 1.3 ? (c[2] - c[0] > 3.6 ? 2 : 1) : 0);
+    // (light: the building's windows; the back wall wherever a room meets it, where the building's own there
+    // aren't given)
+    const own = f.wins.some((w) => w.wall === 'back');
+    const lit = (c) => f.wins.filter((w) => has(c, w)).length + (!own && c[3] > f.D - 0.01 && c[2] - c[0] > 1.3 ? (c[2] - c[0] > 3.6 ? 2 : 1) : 0);
     const okay = (t, c, l) => { const m = MODULES[t], s = short(c), a = area(c); return s >= m.s[0] - 1e-6 && s <= m.s[1] && long(c) >= m.l - 1e-6 && a >= m.a[0] - 1e-6 && a <= m.a[2] && (!m.light || l > 0) && (t !== 'closet' || !l); };
     const names = Object.keys(MODULES), fine = (c) => { const l = lit(c); return names.some((t) => okay(t, c, l)); };
     const good = [];
@@ -115,14 +120,14 @@
         for (const n of f.nubs) {
           const i = cells.findIndex((c) => Math.abs(c[1] - n[1]) < 1e-6 && Math.abs(c[3] - n[3]) < 1e-6 && (Math.abs(c[2] - n[0]) < 1e-6 || Math.abs(c[0] - n[2]) < 1e-6));
           if (i >= 0 && R() < 0.8) cells[i] = [Math.min(cells[i][0], n[0]), n[1], Math.max(cells[i][2], n[2]), n[3]];
-          else if ((n[3] - n[1]) > 3 && n[2] - n[0] < 1.6) { const y = r2(n[1] + (n[3] - n[1]) * (0.35 + R() * 0.3)); cells.push([n[0], n[1], n[2], y], [n[0], y, n[2], n[3]]); }
+          else if ((n[3] - n[1]) > 3 && n[2] - n[0] < 1.6) { const y = r2(n[1] + (n[3] - n[1]) * (0.35 + R() * 0.3)); if (!clear(false, y, n[0], n[2])) { cells.push(n); continue; } cells.push([n[0], n[1], n[2], y], [n[0], y, n[2], n[3]]); }
           else cells.push(n);
         }
         const p = arrange(cells, beds, f, lit, okay, R);
         if (p) good.push(p);
         if (good.length >= (opts.keep || (A > 100 ? 70 : 36))) break;
       }
-      if (good.length) break;
+      if (good.length >= 5) break; // (too few to choose from: the other sizes of household too)
     }
     if (!good.length) return null;
     good.sort((a, b) => b.score - a.score);
@@ -172,7 +177,7 @@
     const n = cells.length, idx = (t) => as.map((q, i) => (q === t ? i : -1)).filter((i) => i >= 0);
     // the bath and the kitchen back to back
     const wetK = as.findIndex((t) => t === 'kitchen' || t === 'great' || t === 'studio'), baths = idx('bath');
-    if (!baths.some((i) => adj[i].some(([j, s]) => j === wetK && s[0] >= 1.2))) return null;
+    if (!f.relax && !baths.some((i) => adj[i].some(([j, s]) => j === wetK && s[0] >= 1.2))) return null;
     // from the front door in, best ways first; a room you may not pass through is an end
     const from = new Array(n).fill(-1), seen = new Set([door.i]), line = [door.i], steps = new Array(n).fill(0);
     let quality = 0;
@@ -234,7 +239,8 @@
     const spare = (i) => doors.findIndex((d) => d.from >= 0 && (d.from === i || d.to === i) && from[d.to] !== d.from && from[d.from] !== d.to);
     for (let i = 0; i < n; i++) {
       const okay1 = as[i] === 'kitchen' || as[i] === 'great' ? () => clearRun(i) >= 3.3 : as[i] === 'dining' ? () => table(i) : null;
-      while (okay1 && !okay1()) { const k = spare(i); if (k < 0) return null; doors.splice(k, 1); }
+      // (f.relax: a floor nothing else fits, the counter shorter and the table against the wall)
+      while (okay1 && !okay1()) { const k = spare(i); if (k < 0) { if (f.relax && (as[i] === 'dining' || clearRun(i) >= 2.4)) break; return null; } doors.splice(k, 1); }
     }
     // ---- how good
     let score = quality * 1.5, hallA = 0, total = 0;
@@ -257,7 +263,7 @@
     if (as[door.i] === 'hall') score += 1.5;
     // (the wet rooms over the ones below)
     if (f.below && f.below.length) score += [wetK, ...baths].some((i) => f.below.some((q) => near(cells[i], q) === 0)) ? 3 : -8;
-    return { beds, score: r2(score), rooms: cells.map((c, i) => ({ kind: as[i], rect: c.map(r2), wins: wins[i], area: r2(area(c)), ...(c[3] > f.D - 0.01 && wins[i] ? { back: backWins(c) } : {}) })), doors, hallShare: r2(hallA / total) };
+    return { beds, score: r2(score), rooms: cells.map((c, i) => ({ kind: as[i], rect: c.map(r2), wins: wins[i], area: r2(area(c)), ...(c[3] > f.D - 0.01 && wins[i] ? { back: f.wins.some((w) => w.wall === 'back') ? f.wins.filter((w) => w.wall === 'back' && w.a > c[0] - 0.01 && w.b < c[2] + 0.01).map((w) => [w.a, w.b]) : backWins(c) } : {}) })), doors, hallShare: r2(hallA / total) };
   };
 
   // ---- built-in closets ----------------------------------------------------------------------------
@@ -334,26 +340,40 @@
       if (W - c1 > 3.2) sides.push({ main: [c1, 0, W, D], at: c1, left: false });
       if (!sides.length) return null;
       // what is left over the lobby and behind the landing goes to one of the flats: the narrower
-      const back = [c0, yL, c1, D], front = [x0, 0, x1, yF];
+      const back = [c0, yL, c1, D], front = [x0, 0, x1, yF], cut = r2(yL);
       const small = sides.slice().sort((a, b) => (a.main[2] - a.main[0]) - (b.main[2] - b.main[0]));
       if (small.length > 1 && (small[1].main[2] - small[1].main[0]) * D > 112) small.reverse(); // (a very big one takes it, to be two)
-      const flats = [];
-      let nub = back;
-      for (const s of small) {
-        const w = s.main[2] - s.main[0], cut = r2(yL), entry = [true, s.at, yT, yL];
-        const canSplit = nub && w >= 6.4 && D - cut >= 4.4 && w * cut > 40;
-        if (canSplit && (w * D > 118 || R() < 0.4)) {
-          flats.push({ main: [s.main[0], 0, s.main[2], cut], nubs: [], entry, s }, { main: [s.main[0], cut, s.main[2], D], nubs: [nub], entry: [false, cut, c0, c1], s });
-          nub = null;
-        } else { flats.push({ main: s.main, nubs: [], entry, s }); }
+      const wide = (s) => s.main[2] - s.main[0], canSplit = (s) => !wins.some((w) => w.wall === (s.left ? 'left' : 'right') && cut > w.a - 0.16 && cut < w.b + 0.16) && wide(s) >= 6.4 && D - cut >= 4.4 && wide(s) * cut > 40;
+      const splits = canSplit(small[0]) && (wide(small[0]) * D > 118 || R() < 0.4);
+      // (with a street window over the lobby it lights the stair instead, open to it)
+      const lit = wins.some((w) => w.wall === 'front' && w.b > front[0] && w.a < front[2]);
+      const cutUp = (order, split) => {
+        const flats = order.flatMap((s, i) => {
+          const entry = [true, s.at, yT, yL];
+          if (i === 0 && split) return [{ main: [s.main[0], 0, s.main[2], cut], nubs: [], entry, s }, { main: [s.main[0], cut, s.main[2], D], nubs: [back], entry: [false, cut, c0, c1], s }];
+          return [{ main: s.main, nubs: i === 0 ? [back] : [], entry, s }];
+        });
+        // (over the lobby, on the top floor: the flat whose wall it stands against; below it the next flight
+        // starts there)
+        const fs = flats.find((q) => q.main[1] === 0 && (Math.abs(q.main[2] - front[0]) < 1e-6 || Math.abs(q.main[0] - front[2]) < 1e-6));
+        if (fs && !lit && core.top) fs.nubs.push(front); else core.over = front;
+        return flats;
+      };
+      // the way rolled; then, where a flat can't be laid out so, the floor cut up another way
+      const ways = [[small, splits], [small.slice().reverse(), false], [small, !splits && canSplit(small[0])], [small.slice().reverse(), canSplit(small[small.length - 1])]].filter(([o, sp], i, l) => l.findIndex(([p, q]) => p[0] === o[0] && q === sp) === i);
+      let got = null;
+      for (let pass = 0; pass < 2 && !got; pass++) for (const [order, split] of ways) {
+        delete core.over;
+        const list = [];
+        for (const [i, q] of cutUp(order, split).entries()) {
+          const p = Fl.flat({ main: q.main, nubs: q.nubs, entry: q.entry, wins, W, D, below }, (sh.seed * 31 + k * 977 + i * 131) >>> 0, pass ? Object.assign({ last: true, relax: true }, opts) : opts);
+          if (!p) break;
+          list.push(Object.assign(p, { floor: k + 2, no: i + 1 }));
+          if (list.length === cutUp(order, split).length) got = list;
+        }
+        if (got) break;
       }
-      if (nub) { const q = flats[0]; q.nubs.push(nub); nub = null; }
-      // (over the lobby: the flat whose wall it stands against; not across the hall)
-      const fs = flats.find((q) => q.main[1] === 0 && (Math.abs(q.main[2] - front[0]) < 1e-6 || Math.abs(q.main[0] - front[2]) < 1e-6));
-      // (with a street window it lights the stair instead, open to it)
-      if (fs && !wins.some((w) => w.wall === 'front' && w.b > front[0] && w.a < front[2])) fs.nubs.push(front); else core.over = front;
-      const got = flats.map((q, i) => { const p = Fl.flat({ main: q.main, nubs: q.nubs, entry: q.entry, wins, W, D, below }, (sh.seed * 31 + k * 977 + i * 131) >>> 0, opts); return p && Object.assign(p, { floor: k + 2, no: i + 1 }); });
-      if (got.some((p) => !p)) { plans.push({ core, flats: got, bad: true }); continue; }
+      if (!got) { plans.push({ core, flats: [], bad: true }); continue; }
       below = got.flatMap((p) => p.rooms.filter((q) => ['bath', 'kitchen', 'great', 'studio'].includes(q.kind)).map((q) => q.rect));
       plans.push({ core, flats: got });
     }

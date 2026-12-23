@@ -131,6 +131,9 @@ Each step is shown before the next begins.
 3. **The way up:** the street door and stair, an empty upper floor, walking up and down. Built (js/upstairs.js,
    `resolved.stair`, tests/upstairs.mjs) for buildings placed or rolled again from now on. The ground floor
    behind the flight is closed off for now, no shop's.
+   **The flats' walls and doors** are built too (js/upstairs.js `dressFloor`): planned round the building's own
+   windows at the back as well as the front and sides, saved with the building (js/room-bake.js `Bk.flats`, unit
+   `up`), a color a flat, tile in its bath and most kitchens, every door opened with E. No furniture yet.
 4. **Walls and doors of the flats,** every one walkable, bare.
 5. **Furnishing,** module by module: bath and kitchen, bedroom, living, the rest.
 6. **The other US packs' flats,** then Japan's, with each type marked for what is over its shop: flats,

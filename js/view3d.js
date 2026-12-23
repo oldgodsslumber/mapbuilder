@@ -7915,6 +7915,12 @@
           Object.assign(wins[wins.length - 1], { stair: 2, use: 0 });
           keepOut.push([d, r.stair.w / 2 + 0.1]);
         }
+        // (upstairs, no window at the back or the side where a wall round the stair meets that wall)
+        const sideOf = r.stair && lower && !rules && poly.length === 4 && fp.length === 4 ? (i - frontI + 4) % 4 : 0, stairAt = [];
+        if (sideOf) {
+          const E1 = (k) => Math.hypot(fp[(k + 1) % 4][0] - fp[k][0], fp[(k + 1) % 4][1] - fp[k][1]), ln = B.stairLines(r, E1(frontI), E1((frontI + 1) % 4), fh);
+          for (const l of ln) stairAt.push(sideOf === 2 ? l.x.map((x) => len - x) : sideOf === 1 && l.side === 'end' ? l.y : sideOf === 3 && l.side === 'start' ? l.y.map((y) => len - y) : []);
+        }
         // (no ground-floor window on the side wall the stair runs along)
         const besideStair = r.stair && lower && !rules && poly.length === 4 && ((r.stair.x < 0.6 && i === (frontI + 3) % 4) || (r.stair.x + r.stair.w > Math.hypot(fp[(frontI + 1) % 4][0] - fp[frontI][0], fp[(frontI + 1) % 4][1] - fp[frontI][1]) - 0.6 && i === (frontI + 1) % 4));
         if (!plan.cols.length || (blank && lower && blank[i])) continue;
@@ -7968,6 +7974,7 @@
             let w2 = ww;
             if (ground) for (const q of keepOut) if (Math.abs(d - q[0]) < q[1] + w2 / 2) w2 = sp === WINDOWS.storefront ? Math.min(w2, 2 * (Math.abs(d - q[0]) - q[1])) : 0;
             if (w2 < (w2 === ww ? 0 : 0.9)) continue;
+            if (f > 0 && stairAt[f - 1] && stairAt[f - 1].some((q) => Math.abs(d - q) < w2 / 2 + 0.14)) continue;
             at(d, zc, w2, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [w2 > 2.2 ? 2 : 1, 0, 1] : pn);
             if (ground && jpTradF && !type.hisashi) hisashi(d, ww + 0.4, zc + wh / 2 + 0.2);
           }
