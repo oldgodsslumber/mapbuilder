@@ -239,7 +239,7 @@ GM's overhead camera only.
 shops, village rows and taverns are 2 to 3 stories (`character: 'shop'`, "Shop with rooms above"), and
 nothing leads up: no street door to a stair, no stair at the back. Other packs' flats over shops likely
 the same. They need a staircase up, and the flats are the place to use what the rooms taught us: a truly
-modular layout, not one recipe per flat.
+modular layout, not one recipe per flat. Every apartment can be entered. The plan: APARTMENTS_PLAN.md.
 
 ## 6. People
 
