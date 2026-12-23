@@ -205,23 +205,51 @@
     for (let i = 0; i < n; i++) for (const [j] of adj[i]) if (j > i && !pairs.some(([a, b]) => (a === i && b === j) || (a === j && b === i)) && ['living', 'dining', 'kitchen'].includes(as[i]) && ['living', 'dining', 'kitchen'].includes(as[j])) pairs.push([i, j]);
     for (const [i, j] of pairs) {
       const s = adj[i].find((q) => q[0] === j)[1], social = ['living', 'dining', 'kitchen', 'great', 'hall'], wide = social.includes(as[i]) && social.includes(as[j]), w = as[j] === 'closet' || as[i] === 'closet' ? Math.min(0.71, s[0] - 0.1) : wide ? Math.min(as[i] === 'hall' || as[j] === 'hall' ? 0.95 : 1.5, s[0] - 0.12) : 0.76;
+      // (one hall in two pieces: no wall between them)
+      if (as[i] === 'hall' && as[j] === 'hall') { doors.push({ from: i, to: j, vert: s[1], at: s[2], c: r2((s[3] + s[4]) / 2), w: r2(s[0]), open: true, whole: true }); continue; }
       // a door by the corner away from the windows, so a long wall is left whole
       const lo = s[3] + 0.08 + w / 2, hi = s[4] - 0.08 - w / 2;
       const P = (c) => (s[1] ? [s[2], c] : [c, s[2]]), D0 = door.vert ? [door.at, door.c] : [door.c, door.at], dl = Math.hypot(P(lo)[0] - D0[0], P(lo)[1] - D0[1]), dh = Math.hypot(P(hi)[0] - D0[0], P(hi)[1] - D0[1]);
       doors.push({ from: i, to: j, vert: s[1], at: s[2], c: r2(wide && as[i] !== 'hall' && as[j] !== 'hall' ? (lo + hi) / 2 : dl < dh ? lo : hi), w: r2(w), open: wide });
+    }
+    // a kitchen keeps a wall for its counter and refrigerator (3.3 m, clear of the doors on it and beside it), a
+    // dining room the floor for its table: a second way between the open rooms goes first, then the plan
+    const mine = (i) => doors.filter((d) => d.from === i || d.to === i);
+    const clearRun = (i) => {
+      const c = cells[i], ds = mine(i); let m = 0;
+      for (const [v, at, a, b] of [[true, c[0], c[1], c[3]], [true, c[2], c[1], c[3]], [false, c[1], c[0], c[2]], [false, c[3], c[0], c[2]]]) {
+        const cuts = [];
+        for (const d of ds) { const h = d.w / 2 + 0.05; if (d.vert === v && Math.abs(d.at - at) < 0.01) cuts.push([d.c - h, d.c + h]); else if (d.vert !== v && Math.abs(d.c - at) - h < 0.72) { const g = d.open ? 0.75 : d.w + 0.05; cuts.push([d.at - g, d.at + g]); } }
+        let q = a + T / 2;
+        for (const [c0, c1] of cuts.sort((x, y) => x[0] - y[0])) { m = Math.max(m, c0 - q); q = Math.max(q, c1); }
+        m = Math.max(m, b - T / 2 - q);
+      }
+      return m;
+    };
+    const table = (i) => {
+      const c = cells[i], keep = mine(i).map((d) => { const h = d.w / 2 + 0.05, g = d.open ? 0.75 : d.w + 0.05; return d.vert ? [d.at - g, d.c - h, d.at + g, d.c + h] : [d.c - h, d.at - g, d.c + h, d.at + g]; });
+      for (const [a, b] of [[1.5, 0.9], [0.9, 1.5]]) for (let y = c[1] + 0.82; y + b <= c[3] - 0.81; y += 0.1) for (let x = c[0] + 0.82; x + a <= c[2] - 0.81; x += 0.1) if (!keep.some((q) => q[0] < x + a && q[2] > x && q[1] < y + b && q[3] > y)) return true;
+      return false;
+    };
+    const spare = (i) => doors.findIndex((d) => d.from >= 0 && (d.from === i || d.to === i) && from[d.to] !== d.from && from[d.from] !== d.to);
+    for (let i = 0; i < n; i++) {
+      const okay1 = as[i] === 'kitchen' || as[i] === 'great' ? () => clearRun(i) >= 3.3 : as[i] === 'dining' ? () => table(i) : null;
+      while (okay1 && !okay1()) { const k = spare(i); if (k < 0) return null; doors.splice(k, 1); }
     }
     // ---- how good
     let score = quality * 1.5, hallA = 0, total = 0;
     cells.forEach((c, i) => {
       const m = MODULES[as[i]], a = area(c), ratio = long(c) / short(c);
       total += a;
-      if (as[i] === 'hall') { hallA += a; score -= (wins[i] ? 5 : 0) + Math.max(0, a - 5) * 1.5; } // (a window is worth more in a room)
+      if (as[i] === 'hall') { hallA += a; score -= Math.max(0, a - 5) * 1.5; } // (a window in it is fine)
       else { score -= Math.min(6, Math.abs(Math.log(a / m.a[1])) * 6); if (as[i] !== 'closet') score -= Math.max(0, ratio - 1.55) * 5; }
       if ((as[i] === 'living' || as[i] === 'great') && c[1] < 0.01) score += 2.5; // (on the street)
       if (as[i] === 'living' || as[i] === 'great' || as[i] === 'bed') score += Math.min(2, wins[i]) * 0.8;
       if (as[i] === 'kitchen' && wins[i]) score += 1.5;
       if (as[i] === 'bath' && wins[i] > 0) score += 0.4;
     });
+    // (two halls side by side are one too wide; end to end or round a corner they are one hall)
+    for (const i of idx('hall')) for (const [j, s] of adj[i]) if (j > i && as[j] === 'hall') score -= s[0] > 1.55 ? 14 : 1;
     const main = cells[as.findIndex((t) => t === 'living' || t === 'great' || t === 'studio')];
     for (const i of idx('bed')) { if (area(cells[i]) > area(main)) score -= 6; if (line.some((j) => as[j] === 'closet' && from[j] === i)) score += 1.6; if (as[from[i]] === 'hall') score += 1; }
     score -= Math.max(0, hallA / total - 0.06) * 110 + Math.max(0, idx('hall').length - 1) * 1.5;

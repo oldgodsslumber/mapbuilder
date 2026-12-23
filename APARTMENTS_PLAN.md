@@ -127,7 +127,7 @@ Each step is shown before the next begins.
 2. **Floor plans only, on paper:** the generator with no 3D, for the colonial types, drawn as flat plans
    for the user to look at. The cheapest place to get the layouts right. **Drawn:** js/flats.js
    (not loaded by the app), tools/flat-shells.mjs, tools/flat-plans.mjs. Over 120 buildings: 325 flats, all
-   passing its rules, 255 arrangements, 7% of the floor in halls. Known: 44 flats spend a window on a hall.
+   passing its rules, 258 arrangements, 7% of the floor in halls. A window in a hall is fine (user, 2026-12-23).
 3. **The way up:** the street door and stair, an empty upper floor, walking up and down.
 4. **Walls and doors of the flats,** every one walkable, bare.
 5. **Furnishing,** module by module: bath and kitchen, bedroom, living, the rest.
