@@ -445,7 +445,7 @@
     b = b._of || b;
     const c = EXTRAS.get(b);
     if (c && c.version === extrasVersion && c.resolved === b.resolved && c.yard === b.yard) return c.value;
-    const value = makeExtras(Y.built(b));
+    const work = () => makeExtras(Y.built(b)), value = MB.lotBake ? MB.lotBake.hold(b, 'extras', work) : work(); // (as saved with the map: js/lot-bake.js)
     EXTRAS.set(b, { version: extrasVersion, resolved: b.resolved, yard: b.yard, value });
     return value;
   };

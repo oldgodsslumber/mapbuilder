@@ -1710,6 +1710,32 @@
     return (type.wallMaterials || []).filter((v) => KIT_NEUTRAL.includes(v) || wOf(v)).map((v) => ({ v, w: wOf(v) ? 1 + (4 * wOf(v)) / top : 1 }));
   };
   B.kitWalls = kitWalls;
+  // The build of the app that worked a building's look out (r.made, this file's ?v= stamp). A look made
+  // by another build is never worked out afresh for an edit: see B.edited.
+  const made = () => (MB.lotBake ? MB.lotBake.made : null);
+  // An edit to a placed building changes what was edited and nothing else (ROOMS_AND_FOUNDRY_PREP_PLAN.md
+  // 0b). old: its look as placed; was and now: what today's code makes of it before the edit and after.
+  // Where was and now agree, the edit did not touch it, and the look as placed stays. The parts of its
+  // shape (outline, roof lines, sections, shops...) fit each other, so they are kept or taken together.
+  const OWN = ['biome', 'wallMaterial', 'wallColor', 'roofMaterial', 'roofColor', 'roofSkin', 'trimColor', 'windowStyle', 'sunScreen', 'shutters', 'shutterColor', 'foundation', 'piers', 'trade', 'venue', 'features', 'made'];
+  // set: the building's own settings (b.overrides), which always hold.
+  B.edited = function (old, was, now, set) {
+    const eq = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+    const same = (k) => eq(was[k], now[k]) && !(set && set[k] != null && !eq(old[k], now[k]));
+    const out = {}, keys = [...new Set([...Object.keys(old), ...Object.keys(now)])];
+    const put = (k, v) => { if (v !== undefined) out[k] = v; };
+    const shape = keys.concat(Object.keys(was)).some((k) => !OWN.includes(k) && !same(k));
+    for (const k of keys) {
+      if (k === 'made') put(k, old[k]);
+      else if (!OWN.includes(k)) put(k, shape ? now[k] : old[k]);
+      else if (same(k)) put(k, old[k]);
+      else if (k === 'features' && Array.isArray(old[k]) && Array.isArray(was[k]) && Array.isArray(now[k])) put(k, old[k].filter((f) => now[k].includes(f) || !was[k].includes(f)).concat(now[k].filter((f) => !was[k].includes(f) && !old[k].includes(f))));
+      else put(k, now[k]);
+    }
+    return out;
+  };
+  // (an edit to these makes it another building: rolled again, moved to another pack or design)
+  const ANOTHER = ['seed', 'buildingType', 'designId'];
   B.resolve = function (b) {
     const lot = D.get(LOTS, b.lot);
     if (!lot) return null;
@@ -2483,6 +2509,7 @@
     if (!design && !custom && fp && lot && type.torii) shrineTorii(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'plaza' || ch === 'mall')) retailCenter(r, lot, fp, type, seed);
     if (!design && !custom && fp && (ch === 'apartments' || ch === 'townhomes')) homesComplex(r, lot, fp, type, seed);
+    if (made()) r.made = made();
     return r;
   };
 
@@ -2777,11 +2804,36 @@
         }
       }
     }
+    // (a building placed by another build of the app: what today's makes of it without this edit)
+    const added = new Set(), another = new Set(), inside = new Set();
+    for (const op of live) {
+      if (op.path !== BUILD) continue;
+      if (op.t === 'add') added.add(op.obj.id);
+      if (op.t !== 'upd') continue;
+      if (ANOTHER.some((k) => k in op.after)) another.add(op.id);
+      if ('interior' in op.after) inside.add(op.id);
+    }
+    const kept = new Map();
+    for (const id of dirty) {
+      const b = D.get(BUILD, id);
+      if (b && b.resolved && !added.has(id) && !another.has(id) && (!made() || b.resolved.made !== made())) kept.set(id, null);
+    }
+    if (kept.size) D.before(() => { for (const id of kept.keys()) { const b = D.get(BUILD, id); kept.set(id, (b && B.resolve(b)) || null); } });
     for (const id of dirty) {
       const b = D.get(BUILD, id);
       const lot = b && D.get(LOTS, b.lot);
       if (!lot) continue;
-      const resolved = B.resolve(b);
+      let resolved = B.resolve(b);
+      const was = kept.get(id), old = b.resolved;
+      if (was && resolved && was.biome === resolved.biome) {
+        resolved = B.edited(old, was, resolved, b.overrides);
+        // (only its look changed, or nothing: what it is inside stays too)
+        const LOOKS = ['wallMaterial', 'wallColor', 'roofMaterial', 'roofColor', 'trimColor', 'windowStyle', 'shutters', 'shutterColor'];
+        if (b.interior && !inside.has(id) && Object.keys(Object.assign({}, old, resolved)).every((k) => LOOKS.includes(k) || JSON.stringify(old[k]) === JSON.stringify(resolved[k]))) {
+          D.update(BUILD, id, { resolved, flag: flagFor(b, lot, resolved) || undefined });
+          continue;
+        }
+      }
       D.update(BUILD, id, { resolved, flag: flagFor(b, lot, resolved) || undefined });
       // (what it is inside: kept, or rolled again when it became another building, B.keptInterior)
       const iv = resolved ? B.keptInterior(b) : undefined;

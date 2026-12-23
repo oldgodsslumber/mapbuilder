@@ -5,6 +5,7 @@
   const MB = window.MB;
   const U = MB.util;
   const VERSION = 119;
+  const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
   const HISTORY_LIMIT = 300;
@@ -1680,12 +1681,16 @@
   D.migrate = function (w) {
     if (!w || typeof w !== 'object' || typeof w.version !== 'number') throw new Error('Not a world file (no version).');
     if (w.version > VERSION) throw new Error('This world was saved by a newer version of the app (file version ' + w.version + ').');
+    const from = w.version;
     while (w.version < VERSION) {
       const fn = MIGRATIONS[w.version];
       if (!fn) throw new Error('No migration from world version ' + w.version + '.');
       fn(w);
       w.version++;
     }
+    // (what stands on the map stays as it was placed: from file version 119 on, opening a map never
+    // lays its lots out again or rolls its buildings over, whatever a migration asks for)
+    if (from >= KEPT_FROM) for (const k of ['pendingRelot', 'pendingRelook', 'pendingRetype', 'pendingRetypeBiomes']) delete w[k];
     return normalize(w);
   };
 
@@ -1910,6 +1915,17 @@
       apply(op);
       tx.ops.push(op);
     });
+  };
+  // Run fn on the map as it was before the open transaction (every edit so far taken back, then made
+  // again): what a thing would have been without the edit (js/buildings.js, a placed building's look).
+  D.before = function (fn) {
+    const ops = (tx ? tx.ops : []).filter((op) => op.t !== 'fn');
+    for (let i = ops.length - 1; i >= 0; i--) apply(invert(ops[i]));
+    try {
+      return fn();
+    } finally {
+      for (const op of ops) apply(op);
+    }
   };
   // Tell listeners (autosave) that world data changed outside a transaction.
   D.poke = (kind) => em.emit('change', { kind: kind || 'poke' });

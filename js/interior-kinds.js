@@ -705,6 +705,7 @@
     if (!iv || !iv.recipe || iv.recipe === 'home' || !r || !r.footprint) return null; // (a house: no business's services outside)
     const memo = SVC.get(b);
     if (memo && memo.iv === iv && memo.fp === r.footprint) return memo.out;
+    const work = () => {
     let out = null;
     const box = K.roomBox(b), Bm = MB.buildings;
     if (box && !box.unit && box.W >= (iv.recipe === 'izakaya' ? 2.6 : 4) && box.D >= 4) {
@@ -715,6 +716,9 @@
       const f = box.frame, at = (x, y) => [f.o[0] + f.u[0] * x + f.n[0] * y, f.o[1] + f.u[1] * x + f.n[1] * y];
       out = { room, frame: f, box, plan: K.servicesPlan(room), at };
     }
+    return out;
+    };
+    const out = MB.lotBake ? MB.lotBake.hold(b, 'services', work) : work(); // (as saved with the map: js/lot-bake.js)
     SVC.set(b, { iv, fp: r.footprint, out });
     return out;
   };

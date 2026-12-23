@@ -442,6 +442,7 @@ platforms' height.
 | `wallMaterial`, `wallColor` | style name and `#rrggbb` |
 | `trimColor` | `#rrggbb`, for window frames, corner boards and eaves |
 | `windowStyle` | style name (sizes are in `manifest.windowSizes`) |
+| `made` | which build of the editor worked this look out; for the editor only, readers ignore it |
 | `roof`, `roofMaterial`, `roofColor` | roof type (`gable`, `hip`, `flat`, `mansard`, …, `irimoya`: Japanese hip-and-gable, a hip below a break line and small gables over it), material (Japan adds `kawara`, J-tile, and `ryukyu-tile`, red tile in white mortar), colour. Japanese walls: `tile-cladding`, `alc-panel`, `copper-front`, `weathered-concrete`; window `sliding-sash` (two aluminium leaves; `panes` `[1, 1, 4]`). Traditional: walls `jp-plaster-timber`, `jp-cedar-board`; windows `jp-lattice` (`[9, 1, 0]`), `jp-shoji` (`[4, 2, 0]`) |
 | `ridge` | `[[x, y], [x, y]]` the ridge line for ridged roofs, or `null` |
 | (roof pitch) | not in `resolved`: a pitched roof's height follows the building type's `roofPitch` in `styleLibrary.buildingTypes` (1 = a house's; rural Japan's minka 1.25–1.4, the gassho house 2.4) |

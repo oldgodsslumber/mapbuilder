@@ -109,9 +109,13 @@
       const dj = dressSig(dr);
       if (dj === c.dj) return (c.dr = dr), c.value;
     }
-    let value = null;
-    try { value = make(b); } catch (e) { value = null; }
-    if (value) try { value.props = offSteps(b, value); } catch (e) { /* (keep the garden as made) */ }
+    const work = () => {
+      let out = null;
+      try { out = make(b); } catch (e) { out = null; }
+      if (out) try { out.props = offSteps(b, out); } catch (e) { /* (keep the garden as made) */ }
+      return out;
+    };
+    const value = MB.lotBake ? MB.lotBake.hold(b, 'garden', work) : work(); // (as saved with the map: js/lot-bake.js)
     Gd.stats.made++;
     cache.set(b.id, { version, resolved: b.resolved, yard: b.yard, lotEdit, lp, dr, dj: dressSig(dr), value });
     if (cache.size > 20000) cache.clear();

@@ -60,10 +60,22 @@ over them, furniture versions. Still to do: the outsides (last point below).
 - The same check for everything else placed (building outsides, yards, props): list what is still
   worked out from code at load, and bake it.
 
-### Step 0b. Bake the outsides (audited 2026-12-22, read from the code; not built)
+### Step 0b. Bake the outsides (1 to 3 built 2026-12-22; 4 and 5 not)
 
-Only rooms are baked. Saved finished today: a building's choices (`resolved`), hand-placed trees,
-objects, painted ground. Everything else outside is worked out again by today's code. In order:
+**Built.** One rule for all of it: today's code is only asked what an edit changes; where it changes
+nothing, what was placed stands.
+- `resolved` (js/buildings.js `B.edited`, js/doc.js `D.before`; test look-kept): a building placed by
+  another version of the app (`resolved.made`) is worked out as it was before the edit and after it,
+  and only the difference is put on it. Rolled again or rezoned is a new building.
+- Opening a map from file version 119 on never lays out or rolls anything again (`D.migrate`).
+- Lots, streets, corners and parks (js/lot-bake.js; test lot-kept): driveways, yards, business lots,
+  gardens, porches, yard and street trees, poles, lamps, signals, signs, corner props, park layouts and
+  the services plan, saved with the map (about 1.2 KB a building, deflated) and shown as saved until an
+  edit changes today's answer for them.
+- Not kept yet: a forest's fill (from its saved seed and numbers), pad heights and the ground's grading,
+  names on street signs, Okinawa's ishiganto.
+
+What was found, and the order:
 
 1. Freeze `resolved`: an edit to a building works all of it out again (js/buildings.js, the precommit
    hook), so one changed color can bring in newer results for the rest; and some migrations relook a

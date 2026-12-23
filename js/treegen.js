@@ -209,6 +209,8 @@
     const gone = D.list(REMOVALS).filter((r) => r.source === source && r.id === id);
     D.removeItems(REMOVALS, gone);
   };
+  // (the trees saved with the map for this lot or street, js/lot-bake.js, or those worked out now)
+  const held = (o, kind, list, path) => (MB.lotBake ? MB.lotBake.hold(o, kind, () => list, path) : list) || [];
   const keep = (list, source, id) => {
     const gone = removedSet(source, id);
     return gone ? list.filter((t) => !gone.has(t.src.index)) : list;
@@ -427,7 +429,7 @@
       }
     }
     TG.stats.streets++;
-    c = { version, type, fv, side, cutSig, wallSig: walls.sig, trees: keep(out, 'road', seg.id) };
+    c = { version, type, fv, side, cutSig, wallSig: walls.sig, trees: keep(held(seg, 'trees', out, R.SEGS), 'road', seg.id) };
     segCache.set(g, c);
     return c.trees;
   };
@@ -601,7 +603,7 @@
         i++;
       }
     }
-    c = { version, trees: keep(out.filter(offPoles), 'lot', b.lot) }; // (yard, pad and windbreak trees clear of the poles and wires)
+    c = { version, trees: keep(held(b, 'trees', out.filter(offPoles)), 'lot', b.lot) }; // (yard, pad and windbreak trees clear of the poles and wires)
     lotCache.set(r, c);
     return c.trees;
   };

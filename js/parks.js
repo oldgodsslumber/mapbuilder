@@ -40,7 +40,8 @@
 
   // the layout of one park: {paths: [shapes], plaza: {c, r}, bandstand: {c, r}, pond: {poly, c} | null,
   // statue: {c, dir} | null, gates: [[x, y]], fence: [[points]]}, or null (no layout, too small)
-  Pk.layout = function (g) {
+  Pk.layout = (g) => (MB.lotBake && g ? MB.lotBake.hold(g, 'layout', () => layout(g), 'greenery') : layout(g)); // (as saved with the map: js/lot-bake.js)
+  function layout(g) {
     const kind = Pk.kindOf(g);
     if (!kind) return null;
     const c0 = cache.get(g), des = kind === 'fieldhouse' && MB.buildings ? MB.buildings.design(FIELDHOUSE) : null;

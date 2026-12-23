@@ -5,6 +5,8 @@
   const MB = window.MB;
   const U = MB.util, G = MB.geom, D = MB.doc, V = MB.view, R = MB.roads, B = MB.buildings;
   const F = (MB.furniture = {});
+  // (what was saved with the map for this lot, js/lot-bake.js, or f(), worked out now)
+  const held = (b, kind, f, path) => (MB.lotBake ? MB.lotBake.hold(b, kind, f, path) : f());
 
   // version: anything that can change what is dressed, but for buildings. base: the same, leaving
   // out water and terrain. An edit to a building is told apart by its own resolved shape; what
@@ -56,7 +58,7 @@
     if (F.yard(b) || F.pad(b)) return null; // a works yard or a business lot is paved its own way (see F.yard, F.pad)
     const c = cache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved && c.yard === b.yard) return c.value;
-    let value = dress(b);
+    let value = held(b, 'dress', () => dress(b));
     // worked out again (any road or lot edit does that) and just the same: the same object, so what
     // is kept by it (the 3D paving, the garden) stays
     const lot = D.get('lots', b.lot), sig = value ? JSON.stringify(value) + JSON.stringify(lot && [lot.polygon, lot.front]) : '';
@@ -302,7 +304,7 @@
     const c = ycache.get(b.id);
     // (version, not base: the fence depends on what the neighbours are)
     if (c && c.version === version && c.resolved === b.resolved) return c.value;
-    const value = yard(b), lot = D.get('lots', b.lot);
+    const value = held(b, 'yard', () => yard(b)), lot = D.get('lots', b.lot);
     F.stats.yards++;
     ycache.set(b.id, { version, resolved: b.resolved, value, box: lot && lot.polygon ? G.bbox(lot.polygon, 0) : null });
     if (ycache.size > 20000) ycache.clear();
@@ -1388,7 +1390,7 @@
     if (!b || !b.resolved || B.character(B.type(b.buildingType)) !== 'clubhouse') return null;
     const c = ccache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
-    const value = club(b);
+    const value = held(b, 'club', () => club(b));
     ccache.set(b.id, { version: base, resolved: b.resolved, value });
     return value;
   };
@@ -1436,9 +1438,12 @@
     if (!F.isPad(b)) return null;
     const c = pcache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
-    const value = pad(b);
-    if (value) shadeRows(b, value);
-    if (value) routedSigns(b, value);
+    const value = held(b, 'pad', () => {
+      const out = pad(b);
+      if (out) shadeRows(b, out);
+      if (out) routedSigns(b, out);
+      return out;
+    });
     pcache.set(b.id, { version: base, resolved: b.resolved, value });
     if (pcache.size > 20000) pcache.clear();
     return value;
@@ -2050,7 +2055,8 @@
   // and a street light on every other one; wide roads get light poles down both sides. A pack with
   // Japanese poles (biome.poles 'jp-concrete') gets tall concrete poles closer together, on the lot
   // edge where the street has no sidewalk, every one of them wired (p.jp; i counts along the street).
-  F.polesOn = function (seg) {
+  F.polesOn = (seg) => held(seg, 'poles', () => polesOn(seg), R.SEGS) || [];
+  function polesOn(seg) {
     const t = R.type(seg);
     if (t.service || t.ring || t.surface === 'dirt' || t.noCars || t.snowShed) return []; // (a snow shed's road: no poles under its roof)
     const g = R.geo(seg), d = R.dims(seg, t);
@@ -2118,7 +2124,8 @@
   // sides, staggered, on the streets that are not shopping streets; never in a driveway, at a pole
   // or a street tree. [{x, y, nx, ny (to the road), s, side}]
   const arrowCache = new Map();
-  F.arrowPolesOn = function (seg) {
+  F.arrowPolesOn = (seg) => held(seg, 'arrows', () => arrowPolesOn(seg), R.SEGS) || [];
+  function arrowPolesOn(seg) {
     const t = R.type(seg);
     if (t.service || t.ring || t.noCars || t.arcade || t.snowShed) return [];
     const pack = MB.zones && B ? B.biome(MB.zones.streetPack(seg.id)) || {} : {};
@@ -2160,7 +2167,8 @@
   // water, and at the junctions. [{n: [nx, ny] (to the road), posts: [[x, y], ...]}] (runs of 3+ posts)
   const SNOW_FENCE_PACKS = new Set(['rj-snow']);
   const fenceCache = new Map();
-  F.snowFencesOn = function (seg) {
+  F.snowFencesOn = (seg) => held(seg, 'snow', () => snowFencesOn(seg), R.SEGS) || [];
+  function snowFencesOn(seg) {
     const t = R.type(seg);
     if (t.service || t.ring || t.noCars || t.arcade || t.snowShed || t.rail) return [];
     const pack = MB.zones ? MB.zones.streetPack(seg.id) : null;
@@ -2221,7 +2229,8 @@
     galleryPts = V3 && V3.galleryPosts ? D.list('buildings').flatMap((b) => V3.galleryPosts(b)) : [];
     return galleryPts;
   };
-  F.streetPropsOn = function (seg) {
+  F.streetPropsOn = (seg) => held(seg, 'props', () => streetPropsOn(seg), R.SEGS) || [];
+  function streetPropsOn(seg) {
     const t = R.type(seg);
     if (t.service || t.ring || t.surface === 'dirt' || t.noCars) return [];
     const pack = MB.zones && B ? B.biome(MB.zones.streetPack(seg.id)) || {} : {};
@@ -2243,7 +2252,8 @@
   // off any curb cut, and a manhole cover down the middle of a lane every 40-60 m.
   // [{k: 'drain' | 'manhole', x, y, nx, ny (to the kerb), tx, ty}]
   const fixCache = new Map();
-  F.roadFixturesOn = function (seg) {
+  F.roadFixturesOn = (seg) => held(seg, 'fixtures', () => roadFixturesOn(seg), R.SEGS) || [];
+  function roadFixturesOn(seg) {
     const t = R.type(seg);
     if (t.service || t.ring || t.surface === 'dirt' || t.noCars || t.arcade) return [];
     const d = R.dims(seg, t);
@@ -2482,7 +2492,7 @@
     if (cornerCache && cornerKey === key) return cornerCache;
     galleryPosts();
     const all = [], bySeg = new Map();
-    for (const nd of D.list(R.NODES)) for (const o of cornersAt(nd)) {
+    for (const nd of D.list(R.NODES)) for (const o of held(nd, 'corner', () => cornersAt(nd), R.NODES) || []) {
       all.push(o);
       if (!bySeg.has(o.seg)) bySeg.set(o.seg, []);
       bySeg.get(o.seg).push(o);
