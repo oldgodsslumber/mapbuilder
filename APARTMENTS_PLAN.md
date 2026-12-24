@@ -1,8 +1,7 @@
 # Apartments over shops: the plan
 
-Status 2026-12-23: **steps 1 to 4 done and approved by the user: the stairs, and the flats' walls and
-doors, are in the app.** Next is furnishing (step 5): HOME_FURNITURE_AUDIT.md says what there is to do it with,
-HOME_FURNITURE_LIST.md every piece and version wanted.
+Status 2026-12-24: **steps 1 to 5 built: the stairs, the flats' walls and doors, and their furniture are in the
+app.** (Steps 1 to 4 approved by the user.) The pieces: HOME_FURNITURE_LIST.md. How a flat is furnished: section 9.
 
 The user's decisions:
 - Every apartment can be walked into. No fake doors, none locked for lack of a room.
@@ -148,3 +147,21 @@ The stair takes a strip of a shop, so it cannot be slipped into a building alrea
 to be laid out again. New, rerolled and rezoned buildings get an upstairs. For those standing, an "Add
 the upstairs" button on the building's panel would lay out its ground floor again and keep its look
 outside but for the new door. "Redraw with today's version" would not do it: that changes only the drawing.
+
+## 9. How a flat is furnished (step 5)
+
+js/flat-furnish.js is the engine, js/flat-rooms.js one function a kind of room. `MB.flatFurnish.floors(flats, sh)`
+adds to each flat its `home` (who lives there: taste, household, how tidy, how rich, woods, metal, cloths), its
+`pieces` and the short walls a built-in tub needs. It runs once, in the worker, when the building is placed, and is
+saved with the plan (js/room-bake.js); flats saved before there was furniture get theirs inside the same walls.
+
+- **Order:** bath, kitchen, living, bedrooms, dining, study, closets, hall; then every room's lights, curtains,
+  switches, heat and walls. In a room: what it can't do without, then what goes with that, then the small things.
+- **Every piece is tried on the room's own plan** (`free`, `joined`): no door blocked, no glass covered, and someone
+  0.5 m wide still gets from every door to everything used.
+- **Lights:** each room has its own, always on: no daylight comes in from the map.
+- **Walking in:** js/interiors-live.js builds the floor you are on in the background, then the ones next to it, one
+  mesh a material per flat, and lets go of floors two away.
+- **To add a kind of piece:** its family in the catalog, then a line in the room's function in js/flat-rooms.js.
+- **To add a kind of room:** a module in js/flats.js, its function in `FF.rooms`, its place in `ORDER`.
+- **Checked by** tests/flat-furniture.mjs (no browser, about a minute) and tests/upstairs.mjs (walked).

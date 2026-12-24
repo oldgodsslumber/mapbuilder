@@ -5,22 +5,26 @@
 //                     transferred. The whole catalog is loaded the first time one is asked for.
 //   {plan, id}     -> the room `plan` (js/interiors.js I.plan's room) laid out: {id, json}, its layout
 //                     as js/room-bake.js keeps it (Bk.flat's list)
-//   {flats, id}    -> the flats over a building's shops (js/flats.js), from their shell: {id, json}
+//   {flats, id}    -> the flats over a building's shops (js/flats.js) furnished (js/flat-furnish.js), from
+//                     {sh: their shell, have: them as saved without furniture, or null}: {id, json}
 /* global importScripts */
 // (the floors' materials are defined with the floor family, which needs the catalog's core)
 // (an older catalog version, js/catalogs.js: its files, named after the #, all of them at once)
 const OLD = self.location.hash.slice(1).split(',').filter((f) => /^[\w-]+\.[0-9a-f]+\.js$/.test(f));
 if (OLD.length) importScripts(...OLD.map((f) => 'catalog/files/' + f));
 else importScripts('meshkit.js?v=515', 'furnish-materials.js?v=515', 'furnish.js?v=515', 'furnish-floors.js?v=515');
-const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps'];
+const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy'];
 let catalog = OLD.length > 0, rooms = false;
 const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=515')); catalog = true; } };
+const layouts = () => { if (!rooms) { importScripts('venue-defs.js?v=515', 'interior-kinds.js?v=515', 'interiors.js?v=515', 'venue-rules.js?v=515', 'venue-carve.js?v=515', 'venue-furnish.js?v=515', 'venue-check.js?v=515', 'room-flat.js?v=515'); rooms = true; } };
 self.onmessage = (e) => {
   const q = e.data;
   if (q.flats) {
     try {
-      if (!self.MB.flats) importScripts('flats.js?v=515', 'room-flat.js?v=515');
-      self.postMessage({ id: q.id, json: self.MB.roomFlat.json(self.MB.flats.plan(q.flats)) });
+      whole(); layouts();
+      if (!self.MB.flatFurnish) importScripts('flats.js?v=515', 'flat-furnish.js?v=515', 'flat-rooms.js?v=515');
+      const { sh, have } = q.flats, M = self.MB;
+      self.postMessage({ id: q.id, json: M.roomFlat.json(M.flatFurnish.floors(have || M.flats.plan(sh), sh)) });
     } catch (err) {
       self.postMessage({ id: q.id, error: String(err) });
     }
@@ -28,8 +32,7 @@ self.onmessage = (e) => {
   }
   if (q.plan) {
     try {
-      whole();
-      if (!rooms) { importScripts('venue-defs.js?v=515', 'interior-kinds.js?v=515', 'interiors.js?v=515', 'venue-rules.js?v=515', 'venue-carve.js?v=515', 'venue-furnish.js?v=515', 'venue-check.js?v=515', 'room-flat.js?v=515'); rooms = true; }
+      whole(); layouts();
       self.postMessage({ id: q.id, json: self.MB.roomFlat.json(self.MB.interiors.plan(q.plan)) });
     } catch (err) {
       self.postMessage({ id: q.id, error: String(err) });

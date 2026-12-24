@@ -11,7 +11,7 @@
   F.homeWood = (s, r) => (s.finish === 'painted' ? pick(F.HOMEPAINT, r) : s.finish === 'black' ? 0x232426 : F.STAIN[pick(WOOD[s.style] || ['walnut', 'cherry', 'honey', 'espresso', 'whiteoak', 'natural'], r)]);
   F.homeSet = (s, lod, m) => {
     const hi = lod === 0, T = F.homeTools(m, hi), U = F.softTools(T, m, hi), kW = lin(s.colors.wood), wm = s.finish === 'painted' ? 'gloss' : s.finish === 'black' ? 'powder' : 'oak';
-    const e = Object.assign({}, T, U, { hi, T, kW, wm, W: s.w, D: s.d, H: s.h, x0: -s.w / 2, x1: s.w / 2, yf: -s.d / 2, yb: s.d / 2, rnd: F.rng(s.colors.seed | 0) });
+    const e = Object.assign({}, T, U, { mesh: m, hi, T, kW, wm, W: s.w, D: s.d, H: s.h, x0: -s.w / 2, x1: s.w / 2, yf: -s.d / 2, yb: s.d / 2, rnd: F.rng(s.colors.seed | 0) });
     const { box, N } = e;
     // an open case x a..b, z c..d (its top laid over, ov proud), y yA..yB: divided at xs, shelves in each
     // column at zs[i] (their tops). Gives back its bays [{ a, b, z, room }]

@@ -17,7 +17,7 @@
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
   // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
   const MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check'];
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
   let loading = null, cur = null, gen = 0, timer = 0, raf = 0, lastT = 0;
@@ -168,8 +168,99 @@
   // (over the shops: the stair's lamps, and those of the floor you are on)
   function upLamps(room) {
     const grp = room.grp;
-    grp.userData.roomLights = room.C.I.roomLights(room.plan, room.plan.shell.lights.filter((l) => l.fl == null || l.fl === Math.max(1, room.floor || 0)));
+    // (a floor's furniture not built yet: its shell's lamps alone)
+    const k = Math.max(1, room.floor || 0), on = room.fitted && room.fitted.get(k), plan = on ? Object.assign({}, room.plan, { pieces: room.plan.furniture[k] }) : room.plan;
+    grp.userData.roomLights = room.C.I.roomLights(plan, room.plan.shell.lights.filter((l) => l.fl == null || l.fl === k));
     lightRoom(room.C, grp, room.set, 0);
+  }
+  // ---- the flats' furniture --------------------------------------------------------------------
+  // A floor's furniture (js/upstairs.js plan.furniture) is built once you are at the stair, the floor you
+  // are on first and then the next ones, and let go with the stair or two floors away. A flat's pieces
+  // are drawn together, one mesh a material (some thirty draws for its hundred and fifty pieces). Only
+  // the floor you are on is shown, and the next one while you are on the stair between them: a floor
+  // and a ceiling always stand between you and the rest.
+  // One flat's pieces as one mesh a material, a step at a time (built: prepare's).
+  function* merged(THREE, C, list, built, set) {
+    const F = C.F, host = MB.view3d.walkHost(), G = list.map((p) => { const b = built.get(JSON.stringify(p.spec)); return b.groups ? b : F.grouped(p.spec, 0, b); }), n = new Map();
+    for (const g of G) for (const [, c, id] of g.groups) n.set(id, (n.get(id) || 0) + c);
+    const out = new Map();
+    for (const [id, c] of n) out.set(id, { o: 0, pos: new Float32Array(c * 9), nrm: new Int16Array(c * 9), col: new Uint16Array(c * 9), uv: new Float32Array(c * 6) });
+    yield 0;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i], g = G[i], ca = Math.cos(p.a), sa = Math.sin(p.a);
+      for (const [start, c, id] of g.groups) {
+        const q = out.get(id), { pos, nrm, col, uv } = q, P = g.pos, N = g.nrm, K = g.col;
+        for (let v = 0, a = start * 9, b = q.o * 3; v < c * 3; v++, a += 3, b += 3) {
+          pos[b] = p.x + ca * P[a] + sa * P[a + 2]; pos[b + 1] = p.z + P[a + 1]; pos[b + 2] = -p.y - sa * P[a] + ca * P[a + 2];
+          nrm[b] = 32767 * (ca * N[a] + sa * N[a + 2]); nrm[b + 1] = 32767 * N[a + 1]; nrm[b + 2] = 32767 * (-sa * N[a] + ca * N[a + 2]);
+          col[b] = Math.min(1, K[a]) * 65535 + 0.5; col[b + 1] = Math.min(1, K[a + 1]) * 65535 + 0.5; col[b + 2] = Math.min(1, K[a + 2]) * 65535 + 0.5;
+        }
+        uv.set(g.uv.subarray(start * 6, (start + c) * 6), q.o * 2);
+        q.o += c * 3;
+      }
+      yield i;
+    }
+    const grp = new THREE.Group();
+    for (const [id, q] of out) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nrm, 3, true));
+      g.setAttribute('color', new THREE.BufferAttribute(q.col, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, F.material(THREE, id, host.renderer, set));
+      m.name = id; m.receiveShadow = true; m.castShadow = false; m.userData.interior = true;
+      grp.add(m);
+      yield id;
+    }
+    return grp;
+  }
+  const alive = (room) => standing.get(room.key) === room && MB.walk.state === 'walking';
+  async function fitFloor(room, k) {
+    const { THREE, renderer, camera, scene } = MB.view3d.walkHost(), C = room.C, list = room.plan.furniture[k], t0 = performance.now();
+    const built = await prepare({ pieces: list }, C, 0, room.key, {});
+    if (!alive(room)) return;
+    const floor = new THREE.Group();
+    floor.name = 'furniture:' + k;
+    let t = performance.now();
+    const pause = async () => { if (performance.now() - t > BUDGET) { await nextFrame(); t = performance.now(); } return alive(room); };
+    // (its lamps' own shapes, measured for their light: kept by the catalog)
+    for (const p of list) if (/lamp$/.test(p.family)) { C.I.footprint(p.spec); if (!(await pause())) return; }
+    for (const f of new Set(list.map((p) => p.flat))) {
+      const it = merged(THREE, C, list.filter((p) => p.flat === f), built, room.set);
+      let r;
+      while (!(r = it.next()).done) if (!(await pause())) { drop(floor); return; }
+      floor.add(r.value);
+    }
+    floor.position.copy(room.grp.position); floor.rotation.copy(room.grp.rotation);
+    if (renderer.compileAsync) try { await Promise.race([renderer.compileAsync(floor, camera, scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
+    if (!alive(room)) { drop(floor); return; }
+    floor.position.set(0, 0, 0); floor.rotation.set(0, 0, 0);
+    // (sent to the graphics card a few meshes a frame, before you are up there: a floor all at once is a jolt)
+    const parts = floor.children.flatMap((g) => g.children);
+    parts.forEach((m) => { m.visible = false; });
+    room.grp.add(floor);
+    for (let i = 0; i < parts.length; i++) { parts[i].visible = true; parts[i].frustumCulled = false; if (i % 6 === 5) { await nextFrame(); if (!alive(room)) return; } }
+    await nextFrame(); await nextFrame();
+    if (!alive(room)) return;
+    parts.forEach((m) => { m.frustumCulled = true; });
+    room.fitted.set(k, floor);
+    IL.fitMs = Math.round(performance.now() - t0);
+    if (room === cur) { showFloors(room); upLamps(room); lightWalker(room); }
+  }
+  function showFloors(room) {
+    const z = (MB.walk.where().z - room.at.frame.z) / room.at.room.fh;
+    for (const [k, g] of room.fitted) g.visible = Math.abs(z - k) < 0.95;
+  }
+  // the floors you are near built, one at a time; those far off let go
+  function fitFloors(room) {
+    const all = room.plan.furniture;
+    if (!all) return;
+    if (!room.fitted) room.fitted = new Map();
+    const at = Math.max(1, room.floor || 0);
+    for (const [k, g] of room.fitted) if (Math.abs(k - at) > 1) { drop(g); room.fitted.delete(k); }
+    if (room.fitting) return;
+    const next = [at, at + 1, at - 1].find((k) => all[k] && all[k].length && !room.fitted.has(k));
+    if (next == null) return;
+    room.fitting = fitFloor(room, next).catch((e) => { console.warn('the furniture of', room.key, e); room.fitted.set(next, new (MB.view3d.walkHost().THREE).Group()); }).finally(() => { room.fitting = null; if (alive(room) && room === cur) fitFloors(room); });
   }
   // (the walker is lit by today's catalog's shared uniforms, js/walk.js: the lamps of the room you are at)
   function lightWalker(room) {
@@ -390,7 +481,7 @@
     if (cur) { cur.set.env.value = 1; designOff(); }
     const was = cur;
     cur = room;
-    if ((was && was.floor) || (room && room.plan.up)) { if (was) was.floor = 0; if (room && room.plan.up) { room.floor = MB.upstairs.floorAt(room.at, MB.walk.where().z); upLamps(room); } openings(); }
+    if ((was && was.floor) || (room && room.plan.up)) { if (was) was.floor = 0; if (room && room.plan.up) { room.floor = MB.upstairs.floorAt(room.at, MB.walk.where().z); upLamps(room); fitFloors(room); } openings(); }
     if (room) { solids(room); lightWalker(room); return; }
     lightWalker(null);
     MB.view3d.walkHost().setIndoor(0);
@@ -472,7 +563,7 @@
     for (const q of all) { drop(q.grp); giveSet(q.C, q.set); }
   }
   // every room standing, nearest first (for tests and measuring)
-  IL.rooms = () => [...standing.values()].sort((p, q) => order.indexOf(p.key) - order.indexOf(q.key)).map((q) => ({ id: q.id, unit: q.unit, lod: q.lod, recipe: q.plan.room.recipe, cur: q === cur }));
+  IL.rooms = () => [...standing.values()].sort((p, q) => order.indexOf(p.key) - order.indexOf(q.key)).map((q) => ({ id: q.id, unit: q.unit, lod: q.lod, recipe: q.plan.room.recipe, cur: q === cur, floors: q.fitted ? [...q.fitted.keys()] : undefined }));
   IL.current = () => (cur ? { id: cur.id, unit: cur.unit, recipe: cur.plan.room.recipe, venue: cur.plan.room.venue || null, label: (MB.interiors.venue(cur.plan.room) || {}).label || null, room: cur.plan.room, pieces: cur.plan.pieces.length, doors: cur.grp.userData.doors.map((d) => +d.t.toFixed(2)), open: cur.open.slice() } : null);
   IL.plan = () => (cur ? cur.plan : null);
   // the room's frame in map space ({o, u, n, z}: js/interiors.js I.toMap)
@@ -543,7 +634,7 @@
     lastT = now;
     const me = MB.walk.where();
     if (cur.big) airlock(me);
-    if (cur.plan.up) { const f = MB.upstairs.floorAt(cur.at, me.z); if (f !== cur.floor) { cur.floor = f; openings(); upLamps(cur); lightWalker(cur); } }
+    if (cur.plan.up) { const f = MB.upstairs.floorAt(cur.at, me.z); if (f !== cur.floor) { cur.floor = f; openings(); upLamps(cur); lightWalker(cur); fitFloors(cur); } if (cur.fitted) showFloors(cur); }
     for (const room of standing.values()) if (room === cur || room.grp.userData.doors.some((rec) => rec.t > 0 && !rec.fixed)) doorsTick(room, me, dt);
     // indoors: the sky's fill light eased down while you stand inside the room's walls, back up as
     // you leave (the room's own lamps then light it)

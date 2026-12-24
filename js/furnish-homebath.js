@@ -317,7 +317,7 @@
   };
   const CABS = ['doors', 'drawers', 'double'], TOPS = { marble: [0xf0eeea, 'marble'], granite: [0x5a5450, 'granite'], quartz: [0xe8e6e0, 'gloss'], laminate: [0xd8ccb0, 'plastic'], wood: [0xb57d3e, 'oak'] };
   F.family({
-    id: 'homesink', name: 'Home bath sink', kind: 'fixture',
+    id: 'homesink', name: 'Home bath sink', kind: 'fixture', spare: true,
     budget: (s) => ({ l0: s.kind === 'double' ? 11000 : 7000, l1: s.kind === 'double' ? 1200 : 700 }),
     slots: { kind: Object.keys(SK), china: Object.keys(CHINA), metal: Object.keys(METAL), tap: ['low', 'goose', 'cross'], finish: ['painted', 'wood'], face: ['shaker', 'slab'], top: Object.keys(TOPS) },
     dims: { w: (s) => SK[s.kind].w, d: (s) => SK[s.kind].d, h: (s) => SK[s.kind].h },
@@ -448,7 +448,7 @@
   };
   const WOODY = ['medicine', 'medlights', 'overtoilet', 'tallcab', 'wallcab', 'ladder', 'towelhooks', 'towelrack', 'matslat'], METALLY = ['medlights', 'overtoilet', 'towelbar', 'towelring', 'towelhooks', 'towelrack', 'paper', 'paperstand', 'basket', 'medicine'], CLOTHS = ['towelbar', 'towelring', 'towelhooks', 'towelrack', 'towels', 'matplain', 'matround', 'ladder'];
   F.family({
-    id: 'bathgoods', name: 'Home bath goods', kind: 'decor',
+    id: 'bathgoods', name: 'Home bath goods', kind: 'decor', spare: true,
     budget: (s) => ({ l0: 6000, l1: 500 }),
     slots: { kind: Object.keys(BG), finish: ['painted', 'wood'], metal: Object.keys(METAL), weave: ['plain', 'bands', 'hem'] },
     dims: { w: (s) => BG[s.kind].w, d: (s) => (typeof BG[s.kind].d === 'function' ? BG[s.kind].d(s) : BG[s.kind].d), h: (s) => BG[s.kind].h },

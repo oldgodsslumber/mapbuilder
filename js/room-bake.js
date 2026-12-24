@@ -129,16 +129,19 @@
     return dress(Fl.plan(JSON.parse(json)), MB.catalogs.now, at.room);
   };
 
-  // building b's flats (js/flats.js MB.flats.plan), saved, or planned and saved now. at: MB.upstairs.at
+  // building b's flats (js/flats.js MB.flats.plan) with their furniture (js/flat-furnish.js), saved, or
+  // planned, furnished and saved now (saved before there was furniture: those same rooms, furnished; a floor that had no plan then, planned again).
+  // at: MB.upstairs.at. (.cv: the furniture catalog's version that made them)
   Bk.flats = async function (b, at) {
-    const e = Bk.entry(b, 'up');
-    if (e) { try { const rec = await MB.media.get(e.r); if (rec) return await Bk.unpacked(rec.bytes); } catch (err) { console.warn('the saved flats of', b.id, err); } }
+    const e = Bk.entry(b, 'up'), told = (F, cv) => { if (F) F.cv = cv; return F; };
+    let have = null;
+    if (e) { try { const rec = await MB.media.get(e.r); if (rec) { have = await Bk.unpacked(rec.bytes); if (!have || have.furnished) return told(have, e.cv || 1); if (have.bad) have = null; } } catch (err) { console.warn('the saved flats of', b.id, err); } }
     const k = Bk.keyOf(b, 'up'), fp = outline(b);
     // (asked for twice, by the queue and by someone at the door: planned once)
-    if (!asked.has(k)) asked.set(k, flatsOut(MB.upstairs.shell(b, at)).finally(() => asked.delete(k)));
+    if (!asked.has(k)) asked.set(k, flatsOut({ sh: MB.upstairs.shell(b, at), have }).finally(() => asked.delete(k)));
     const json = await asked.get(k);
-    if (!Bk.entry(b, 'up') && (await keep(b, 'up', k, fp, json))) changed();
-    return Fl.plan(JSON.parse(json));
+    if (Bk.entry(b, 'up') === e && (await keep(b, 'up', k, fp, json))) changed();
+    return told(Fl.plan(JSON.parse(json)), MB.catalogs.now);
   };
   const asked = new Map();
 
@@ -162,7 +165,7 @@
   }
   return laidOut;
   };
-  const laidOut = (Bk.laidOut = hand('plan', (room) => Fl.json(MB.interiors.plan(room)))), flatsOut = (Bk.flatsOut = hand('flats', (sh) => Fl.json(MB.flats.plan(sh))));
+  const laidOut = (Bk.laidOut = hand('plan', (room) => Fl.json(MB.interiors.plan(room)))), flatsOut = (Bk.flatsOut = hand('flats', (q) => Fl.json(MB.flatFurnish.floors(q.have || MB.flats.plan(q.sh), q.sh))));
 
   // ---- the queue ---------------------------------------------------------------------------------
   let timer = 0, running = false, again = false, poke = 0;

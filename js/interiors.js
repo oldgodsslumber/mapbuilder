@@ -9504,7 +9504,7 @@
     // (a restaurant warm and even, its kind's dim taking a steakhouse and a bistro down)
     restaurant: { gain: 1.0, bounce: 0.12, wall: 0.6, spill: 0.75, up: 0.6, tint: [0xfff0d8, 0.15] },
     // (the stair and the floors over a shop: warm white lamps, pale walls, js/upstairs.js)
-    flats: { gain: 1.3, bounce: 1.0, wall: 1.2, spill: 1, up: 1 },
+    flats: { gain: 2.1, bounce: 1.3, wall: 1.2, spill: 1, up: 1, tint: [0xfff6ea, 0.45] },
   };
   const tinted = (c, t) => {
     if (!t) return c;

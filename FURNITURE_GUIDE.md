@@ -2109,6 +2109,8 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
 | 5 Dining (built) | `diningtable` (13 kinds, 3 sizes), `diningchair` (11, with bench and corner nook), `homehutch` (7), `homeserve` (6), `tablegoods` (8) | js/furnish-homedining.js |
 | 6 Windows and heat (built) | `windowdress` (10 kinds: drapes, drapes over sheers, sheers, cafe curtains, wood, metal and vertical blinds, roller and roman shades, shutters; 5 rods, 3 valances), `homeheat` (9), `homecool` (6), `homeplate` (12: switches, outlets, thermostats, intercom, smoke alarm) | js/furnish-homewindows.js, js/furnish-homeheat.js |
 | 7 Lamps (built) | `ceilinglamp` (16 kinds), `floorlamp` (10), `tablelamp` (14), `walllamp` (10); five cloth shades (drum, empire, cone, bell, pleated); each on or off (`lit`: only one that is on has meta.lights, read by I.planLights) | js/furnish-homelamps.js |
+| 8 Walls and entry (built) | `homeart` (16 kinds: painted scenes, photos, maps, posters, samplers, textiles, plates, a sunburst), `homeentry` (12: coats, shoes, consoles, umbrellas, keys), `homecloset` (7: rods, linen, pantry) | js/furnish-homewalls.js |
+| 9 Study and play (built) | `homedesk` (7), `deskchair` (6), `homeoffice` (8), `homeplay` (15: hobbies, toys, pets) | js/furnish-homestudy.js |
 
 - `node tests/furniture-stage.mjs bath` (or `bedroom`, `living`) draws the pieces set out in a room, one picture per taste.
 - Its `box` gives a deep case truly flat sides. The shared `F.boxer` makes a slab of one, whose sides shade as if

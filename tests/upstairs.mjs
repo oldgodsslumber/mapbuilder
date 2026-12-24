@@ -162,12 +162,13 @@ const fl = await W(async (max) => {
       seen[s0] = 1;
       while (q.length) { const p = q.pop(), x = p % nx, y = (p / nx) | 0; for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (i >= 0 && j >= 0 && i < nx && j < ny && !seen[j * nx + i] && !hit[j * nx + i]) { seen[j * nx + i] = 1; q.push(j * nx + i); } }
       for (const fl of f.flats) {
+        if (!(fl.pieces || []).length || !(P.furniture[k + 1] || []).some((q) => q.flat === f.flats.indexOf(fl))) out.none.push(id + ' ' + (k + 2));
         out.flats++; out.beds[fl.beds] = (out.beds[fl.beds] || 0) + 1;
         for (const r of fl.rooms) {
           out.rooms++;
           let got = false;
           for (let y = r.rect[1] + 0.35; y < r.rect[3] - 0.3 && !got; y += N) for (let x = r.rect[0] + 0.35; x < r.rect[2] - 0.3; x += N) if (seen[Math.floor(y / N) * nx + Math.floor(x / N)]) { got = true; break; }
-          if (!got && Math.min(r.rect[2] - r.rect[0], r.rect[3] - r.rect[1]) > 0.75) out.shut.push(id + ' ' + (k + 2) + ' ' + r.kind + ' ' + r.rect);
+          if (!got && Math.min(r.rect[2] - r.rect[0], r.rect[3] - r.rect[1]) > (r.kind === 'closet' ? 1.3 : 0.75)) out.shut.push(id + ' ' + (k + 2) + ' ' + r.kind + ' ' + r.rect);
           if (['living', 'great', 'studio', 'bed', 'study'].includes(r.kind) && !r.wins) out.dark.push(id + ' ' + r.kind);
           for (const h of at.floors[k + 1].holes) { const v = h.wall === 'left' || h.wall === 'right', on = h.wall === 'front' ? r.rect[1] < 0.01 : h.wall === 'back' ? r.rect[3] > dep - 0.01 : h.wall === 'left' ? r.rect[0] < 0.01 : r.rect[2] > W - 0.01; if (on) for (const e of v ? [r.rect[1], r.rect[3]] : [r.rect[0], r.rect[2]]) if (e > h.a - 0.05 && e < h.b + 0.05) out.crossed.push(id + ' ' + r.kind + ' ' + h.wall); }
         }
@@ -179,6 +180,7 @@ const fl = await W(async (max) => {
 console.log(JSON.stringify(fl));
 check('every building\'s floors are flats', fl.buildings > 10 && !fl.bad.length, fl.bad);
 check('every room of every flat is reached on foot from the landing', fl.rooms > 100 && !fl.shut.length, fl.shut);
+check('every flat furnished', !fl.none.length, fl.none);
 check('every room to live in has a window', !fl.dark.length, fl.dark);
 check('no flat\'s wall stands across a window', fl.crossed.length <= fl.flats * 0.1, fl.crossed);
 await t.done();

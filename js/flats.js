@@ -343,14 +343,14 @@
       const back = [c0, yL, c1, D], front = [x0, 0, x1, yF], cut = r2(yL);
       const small = sides.slice().sort((a, b) => (a.main[2] - a.main[0]) - (b.main[2] - b.main[0]));
       if (small.length > 1 && (small[1].main[2] - small[1].main[0]) * D > 112) small.reverse(); // (a very big one takes it, to be two)
-      const wide = (s) => s.main[2] - s.main[0], canSplit = (s) => !wins.some((w) => w.wall === (s.left ? 'left' : 'right') && cut > w.a - 0.16 && cut < w.b + 0.16) && wide(s) >= 6.4 && D - cut >= 4.4 && wide(s) * cut > 40;
-      const splits = canSplit(small[0]) && (wide(small[0]) * D > 118 || R() < 0.4);
+      const wide = (s) => s.main[2] - s.main[0], canSplit = (s, cut) => !wins.some((w) => w.wall === (s.left ? 'left' : 'right') && cut > w.a - 0.16 && cut < w.b + 0.16) && wide(s) >= 6.4 && D - cut >= 4.4 && wide(s) * cut > 40;
+      const splits = canSplit(small[0], cut) && (wide(small[0]) * D > 118 || R() < 0.4);
       // (with a street window over the lobby it lights the stair instead, open to it)
       const lit = wins.some((w) => w.wall === 'front' && w.b > front[0] && w.a < front[2]);
-      const cutUp = (order, split) => {
+      const cutUp = (order, split, cut) => {
         const flats = order.flatMap((s, i) => {
           const entry = [true, s.at, yT, yL];
-          if (i === 0 && split) return [{ main: [s.main[0], 0, s.main[2], cut], nubs: [], entry, s }, { main: [s.main[0], cut, s.main[2], D], nubs: [back], entry: [false, cut, c0, c1], s }];
+          if (i === 0 && split) return [{ main: [s.main[0], 0, s.main[2], cut], nubs: [], entry, s }, { main: [s.main[0], cut, s.main[2], D], nubs: [back], entry: [false, r2(yL), c0, c1], s }];
           return [{ main: s.main, nubs: i === 0 ? [back] : [], entry, s }];
         });
         // (over the lobby, on the top floor: the flat whose wall it stands against; below it the next flight
@@ -360,16 +360,18 @@
         return flats;
       };
       // the way rolled; then, where a flat can't be laid out so, the floor cut up another way
-      const ways = [[small, splits], [small.slice().reverse(), false], [small, !splits && canSplit(small[0])], [small.slice().reverse(), canSplit(small[small.length - 1])]].filter(([o, sp], i, l) => l.findIndex(([p, q]) => p[0] === o[0] && q === sp) === i);
+      const ways = [[small, splits], [small.slice().reverse(), false], [small, !splits && canSplit(small[0], cut)], [small.slice().reverse(), canSplit(small[small.length - 1], cut)]].filter(([o, sp], i, l) => l.findIndex(([p, q]) => p[0] === o[0] && q === sp) === i);
+      // (and where a side window stands where a floor is cut in two: the cut moved past it)
+      for (const o of [small, small.slice().reverse()]) if (!canSplit(o[0], cut)) for (let c = r2(cut + 0.1); c < cut + 1.3; c = r2(c + 0.1)) if (canSplit(o[0], c)) { ways.push([o, true, c]); break; }
       let got = null;
-      for (let pass = 0; pass < 2 && !got; pass++) for (const [order, split] of ways) {
+      for (let pass = 0; pass < 2 && !got; pass++) for (const [order, split, at = cut] of ways) {
         delete core.over;
         const list = [];
-        for (const [i, q] of cutUp(order, split).entries()) {
+        for (const [i, q] of cutUp(order, split, at).entries()) {
           const p = Fl.flat({ main: q.main, nubs: q.nubs, entry: q.entry, wins, W, D, below }, (sh.seed * 31 + k * 977 + i * 131) >>> 0, pass ? Object.assign({ last: true, relax: true }, opts) : opts);
           if (!p) break;
           list.push(Object.assign(p, { floor: k + 2, no: i + 1 }));
-          if (list.length === cutUp(order, split).length) got = list;
+          if (list.length === cutUp(order, split, at).length) got = list;
         }
         if (got) break;
       }

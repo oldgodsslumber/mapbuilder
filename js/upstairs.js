@@ -1,12 +1,13 @@
 // The way up over a shop (APARTMENTS_PLAN.md step 3): the street door between the shops (resolved.stair,
 // js/buildings.js B.stairOf), the lobby and the straight stair behind it, the landings, and the flats over
-// the shops (js/flats.js), their walls and doors, no furniture yet. One walk-in "room" of its own (js/interiors-live.js, unit 'up'), standing in the
+// the shops (js/flats.js), their walls and doors, and their furniture (js/flat-furnish.js). One walk-in "room" of its own (js/interiors-live.js, unit 'up'), standing in the
 // building beside its shops' rooms: its floors at every level, its walls cut at the building's own windows.
 //
 //   Up.at(b, wins, fh)      where it stands: {room, frame, cuts, carve, wins, frontY, floors: [{wins, cuts}]}, or null
 //   Up.shell(b, at)         the floors as js/flats.js MB.flats.plan takes them
 //   Up.plan(b, at, flats)   (flats: that plan, as saved when the building was placed; none: bare floors)
-//                           what js/interiors.js I.threeSteps draws: {room, doors, rooms, pieces, shell, mats, ...}
+//                           what js/interiors.js I.threeSteps draws: {room, doors, rooms, pieces, shell, mats, ...};
+//                           furniture: a list a floor (js/interiors-live.js builds the floor you come to)
 //   Up.solids(plan, open)   what the walker bumps into and stands on (room frame, 9 numbers a triangle)
 //   Up.floorAt(at, z)       the floor (0 the street's) someone at map height z is on
 //
@@ -50,8 +51,8 @@
   Up.floorAt = (at, z) => Math.max(0, Math.min(at.floors.length - 1, Math.floor((z - at.frame.z + 1.2) / at.room.fh)));
 
   Up.shell = (b, at) => ({
-    W: at.room.W, D: at.room.D, fh: at.room.fh, floors: at.floors.length, shops: (b.resolved.shops || [1]).length, seed: MB.buildings.hash('flats|' + b.seed) >>> 0,
-    x0: at.core.stair.x0, hall: b.resolved.stair.h, wins: at.floors.slice(1).map((f) => f.holes.map((h) => ({ wall: h.wall, a: h.a, b: h.b }))),
+    W: at.room.W, D: at.room.D, fh: at.room.fh, H: at.room.H, floors: at.floors.length, shops: (b.resolved.shops || [1]).length, seed: MB.buildings.hash('flats|' + b.seed) >>> 0,
+    x0: at.core.stair.x0, hall: b.resolved.stair.h, wins: at.floors.slice(1).map((f, k) => f.holes.map((h) => ({ wall: h.wall, a: h.a, b: h.b, z0: r3(h.z0 - (k + 1) * at.room.fh), z1: r3(h.z1 - (k + 1) * at.room.fh) }))),
   });
 
   // ---- the shape -----------------------------------------------------------------------------------
@@ -187,10 +188,10 @@
     // ---- the flats of a floor: the walls between their rooms, the doors in them, what each room is painted
     // (a room's lamps light it to the middle of its walls, never the next room's; an outside wall's reveals too)
     const litOf = (q) => [q[0] < 0.02 ? -0.4 : q[0], q[1] < 0.02 ? -0.4 : q[1], q[2] > W - 0.02 ? W + 0.4 : q[2], q[3] > D - 0.02 ? D + 0.4 : q[3]];
-    const plan = { doors: [], leaves: [], rooms: [] }, h32 = (s) => MB.buildings.hash(s + '|' + b.seed) >>> 0;
+    const plan = { doors: [], leaves: [], rooms: [], furniture: {} },  h32 = (s) => MB.buildings.hash(s + '|' + b.seed) >>> 0;
     const flatsOf = (k) => { const F = flats && flats.floors && flats.floors[k - 1]; return F && !F.bad && F.flats.length ? F : null; };
     const dressFloor = (k, FL, Z) => {
-      const c = core.floors[k - 1], segs = [], holes = [], rooms = [], add = (v, pos, a, b1) => {
+      const Zs = Z + H, c = core.floors[k - 1], segs = [], holes = [], rooms = [], add = (v, pos, a, b1) => {
         const s = segs.find((q) => q.v === v && Math.abs(q.pos - pos) < 0.02);
         if (s) s.runs.push([a, b1]); else segs.push({ v, pos, runs: [[a, b1]] });
       };
@@ -251,12 +252,31 @@
         // (an end that meets no outside wall runs to the far face of the wall it meets)
         for (const [p, q] of runs) wall(s.v, s.pos, p > 0.02 ? p - T / 2 : 0, q < end - 0.02 ? q + T / 2 : end, Z, Z + H, { holes: holes.filter((h) => h.v === s.v && Math.abs(h.pos - s.pos) < 0.02), cuts: s.v ? ys : xs, paint });
       }
+      // the furniture, a piece's zone its room's place in the plan's list; and what of it a walker bumps into
+      const first = 1 + plan.rooms.length, lamped = new Set(), list = (plan.furniture[k] = []);
+      FL.flats.forEach((f, fi) => {
+        const base = rooms.findIndex((r) => r.flat === fi);
+        for (const p of f.pieces || []) {
+          list.push({ spec: p.spec, family: p.spec.family, role: p.role, x: p.x, y: p.y, z: r3(p.z + Z), a: p.a, zone: first + base + p.room, flat: fi });
+          if (p.spec.family === 'ceilinglamp') lamped.add(base + p.room);
+          for (const [bx0, by0, bx1, by1, bz0, bz1] of p.bx) {
+            const za = Z + bz0, zb = Z + bz1, c = [[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]];
+            for (let i = 0; i < 4; i++) { const A = c[i], B = c[(i + 1) % 4]; solid([...A, za], [...B, za], [...B, zb], [...A, zb]); }
+            stand(bx0, by0, bx1, by1, zb);
+          }
+        }
+        // (the short walls built for a tub's open end)
+        for (const [sx0, sy0, sx1, sy1, ri] of f.stubs || []) {
+          box(rooms[base + ri].paint, sx0, sy0, Z, sx1, sy1, Zs); const c = [[sx0, sy0], [sx1, sy0], [sx1, sy1], [sx0, sy1]];
+          for (let i = 0; i < 4; i++) { const A = c[i], B = c[(i + 1) % 4]; solid([...A, Z], [...B, Z], [...B, Zs], [...A, Zs]); }
+        }
+      });
       // the floors and the lamps, by room
-      for (const r of rooms) {
+      for (const [i0, r] of rooms.entries()) {
         flat(r.floorMat ? 'floor:' + r.floorMat : 'floor', ...r.rect, Z);
         const zone = 1 + plan.rooms.length, [p0, q0, p1, q1] = r.rect, rw = p1 - p0, rd = q1 - q0, A = rw * rd;
         plan.rooms.push({ rect: r.rect, lit: litOf(r.rect), kind: r.kind, flat: r.flat, fl: k, floorMat: r.floorMat || 'floor.wood-strip.0' });
-        if (r.kind === 'closet' && A < 1.1) continue;
+        if ((r.kind === 'closet' && A < 1.1) || lamped.has(i0)) continue; // (its own ceiling light)
         const n = A > 17 ? 2 : 1;
         for (let i = 0; i < n; i++) lamp(rw > rd ? p0 + (rw * (i + 0.5)) / n : (p0 + p1) / 2, rw > rd ? (q0 + q1) / 2 : q0 + (rd * (i + 0.5)) / n, Z + H, r.kind === 'closet' ? 2.4 : A < 6 ? 3.6 : A < 11 ? 5 : n > 1 ? 5.5 : 6.5, 8, zone, k);
       }
@@ -326,7 +346,7 @@
     const doors = [{ door, auto: false, leaves: [{ kind: 'swing', sign: 1, rot0: 0, lw, at: [sx, 0, 0.1], parts: leaf(lw, dr.top, 'streetdoor', 'street') }] }, ...plan.leaves];
     const kP = PAINT[(b.seed >>> 0) % PAINT.length], rgb = (c, f = 1) => (Array.isArray(c) ? c.map((v) => v * f) : null);
     return {
-      room, up: true, doors: [door, ...plan.doors], pieces: [], walls: [], rooms: [{ rect: [x0, 0, x1, yL], lit: litOf([x0, 0, x1, yL]), floorMat: 'floor.hex.0' }, ...plan.rooms], flats: flats || null, floorMat: 'floor.wood-strip.0', floor: { colors: { floor: ['#ac8c64', '#977752', '#bb9d74', '#8c704c'][(b.seed >>> 3) % 4] } },
+      room, up: true, doors: [door, ...plan.doors], pieces: [], furniture: plan.furniture, cv: flats && flats.cv, walls: [], rooms: [{ rect: [x0, 0, x1, yL], lit: litOf([x0, 0, x1, yL]), floorMat: 'floor.hex.0' }, ...plan.rooms], flats: flats || null, floorMat: 'floor.wood-strip.0', floor: { colors: { floor: ['#ac8c64', '#977752', '#bb9d74', '#8c704c'][(b.seed >>> 3) % 4] } },
       hard: new Float32Array(hard), shell: { parts, doors, lights },
       mats: {
         plaster: { color: kP, rough: 0.9, double: true, wall: true }, ceiling: { color: 0xf1efe8, rough: 0.92, double: true }, trim: { color: 0xeeebe2, rough: 0.55, double: true }, sash: Array.isArray(at.trim) ? { rgb: rgb(at.trim), rough: 0.5, double: true } : { color: 0xf0eee8, rough: 0.5, double: true },
