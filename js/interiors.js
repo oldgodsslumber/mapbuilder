@@ -9038,7 +9038,7 @@
     const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
     for (const p of [...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])]) {
       if (p.family === 'ceiling') { raw.push({ at: [p.x, p.z0 - 0.05, -p.y], warm: true, color: 0xffe6c0, power: 4, range: 6, zone: p.zone || 0, spot: { dir: [0, -1, 0], angle: 1.35, spill: 0.05, pen: 0.5 } }); continue; }
-      const fl = p.family === 'light' && footprint(p.spec).lights;
+      const fl = ['light', 'ceilinglamp', 'floorlamp', 'tablelamp', 'walllamp'].includes(p.family) && footprint(p.spec).lights;
       if (!fl) continue;
       for (const l of fl) {
         const q = toRoom(l.p, p.x, p.y, p.a), c = rgb(l.color);

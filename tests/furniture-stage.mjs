@@ -1,6 +1,6 @@
 // The home furniture (HOME_FURNITURE_LIST.md) set out in a room, one picture per taste:
 // furniture.html?stage=1, window.__stage. Writes tests/out/stage-<set>.png, the tastes side by side.
-//   node furniture-stage.mjs [bath|bedroom|living|kitchen|dining|windows]
+//   node furniture-stage.mjs [bath|bedroom|living|kitchen|dining|windows|lamps]
 // Run by hand: pictures for looking at, not a check of the rooms' layouts (js/interiors.js makes those).
 import path from 'node:path';
 import fs from 'node:fs';
@@ -27,7 +27,30 @@ const dine = (t, x, y, w, d, chairs, on = [], h = 0.75) => [{ family: 'diningtab
 // a wall with two windows (1.0 m wide, sill 1.15, head 2.7: the flats' own); win: what hangs at the one at x
 const room = (style, o, items) => ({ name: style, W: 4.3, D: 3.4, H: 3.2, eye: [0.5, -4.4, 1.75], at: [0, 0, 1.42], fov: 50, floor: 'floor.wood-strip.0', windows: [{ side: 'back', at: -1.1 }, { side: 'back', at: 1.1 }], ...o, items: items.map((i) => ({ style, ...i })) });
 const win = (x, kind, slots, seed, cloth, cloth2) => ({ family: 'windowdress', slots: { kind, ...slots }, seed, side: 'back', x, dims: 'window', colors: { ...(cloth ? { cloth } : {}), ...(cloth2 ? { cloth2 } : {}) } });
+// a room in the evening, lit by its own lamps
+const eve = (style, o, items) => room(style, { dim: 1, sky: 0x0c1220, fov: 56, at: [0, 0, 1.5], ...o }, items);
+const lamp = (family, kind, finish, seed, at, shade, more) => ({ family, slots: { kind, finish, lit: 'on', ...(shade ? { shade } : {}) }, seed, ...at, ...more });
 const SETS = {
+  lamps: [
+    eve('colonial', { wall: 0xc8cfc4, floorTint: 0xb07a4a }, [
+      { family: 'homerug', slots: { kind: 'large', pattern: 'medallion' }, seed: 4, x: 0, y: -1.8, dims: { w: 2.8, d: 1.9 } }, { family: 'homechair', slots: { kind: 'wing', cover: 'leather' }, seed: 5, x: -1.35, y: -1.0, turn: 1 }, { family: 'sidetable', slots: { kind: 'tilt', finish: 'wood' }, seed: 3, x: 1.45, y: -0.5, dims: { h: 0.68 } },
+      lamp('ceilinglamp', 'chandelier', 'brass', 5, { side: 'top', x: 0, y: -1.7 }), lamp('floorlamp', 'pharmacy', 'brass', 3, { x: -1.75, y: -0.35 }), lamp('tablelamp', 'jar', 'wood', 6, { x: 1.45, y: -0.5, z: 0.68 }, 'bell', { colors: { body: 0x2f4a78, cloth: 0xf4ead4 } }), lamp('walllamp', 'candles', 'brass', 3, { side: 'back', x: 0 })]),
+    eve('farmhouse', { wall: 0xe6e2d6, floorTint: 0xd8b078 }, [
+      { family: 'homerug', slots: { kind: 'braided' }, seed: 2, x: 0, y: -1.8, dims: { w: 2.3, d: 1.6 } }, { family: 'homechair', slots: { kind: 'rocker' }, seed: 4, x: 1.0, y: -1.1, turn: 3 }, { family: 'sidetable', slots: { kind: 'drawer', finish: 'painted' }, seed: 5, x: -1.5, y: -0.4, dims: { h: 0.6 } },
+      lamp('ceilinglamp', 'hoop', 'black', 4, { side: 'top', x: 0, y: -1.7 }), lamp('floorlamp', 'turned', 'wood', 3, { x: 1.72, y: -0.45 }, 'empire', { colors: { cloth: 0xf0e8d4 } }), lamp('tablelamp', 'jug', 'black', 6, { x: -1.5, y: -0.4, z: 0.6 }, 'empire', { colors: { cloth: 0xe4d8be, body: 0xe8e2d4 } }), lamp('walllamp', 'barn', 'black', 3, { side: 'back', x: 0 })]),
+    eve('midcentury', { wall: 0xd8d4c0, floorTint: 0xc08a54 }, [
+      { family: 'homerug', slots: { kind: 'large', pattern: 'blocks' }, seed: 4, x: 0, y: -1.8, dims: { w: 2.8, d: 1.9 } }, { family: 'homechair', slots: { kind: 'lounge', cover: 'leather' }, seed: 4, x: -1.0, y: -1.1, turn: 1 }, { family: 'sidetable', slots: { kind: 'taper', finish: 'wood' }, seed: 3, x: 1.4, y: -0.5, dims: { h: 0.55 } },
+      lamp('ceilinglamp', 'sputnik', 'brass', 4, { side: 'top', x: 0, y: -1.7 }), lamp('floorlamp', 'tree', 'brass', 3, { x: -1.75, y: -0.45 }), lamp('tablelamp', 'gourd', 'wood', 6, { x: 1.4, y: -0.5, z: 0.55 }, 'drum', { colors: { cloth: 0xf0e6cc, body: 0xd0742e } }), lamp('walllamp', 'globe', 'brass', 3, { side: 'back', x: 0 })]),
+    eve('modern', { wall: 0xdad9d5, floorTint: 0xe0c8a4 }, [
+      { family: 'homerug', slots: { kind: 'large', pattern: 'lattice' }, seed: 9, x: 0.1, y: -1.8, dims: { w: 2.8, d: 1.9 } }, { family: 'homesofa', slots: { kind: 'taper', size: 'loveseat', cover: 'fabric', dressed: 'pillows' }, seed: 3, side: 'back', x: 0.1 }, { family: 'sidetable', slots: { kind: 'taper', finish: 'wood' }, seed: 3, x: 1.45, y: -0.45, dims: { h: 0.55 } },
+      lamp('ceilinglamp', 'drum', 'black', 4, { side: 'top', x: 0.1, y: -1.9 }, 'drum', { colors: { cloth: 0xf4f2ec } }), lamp('floorlamp', 'arc', 'nickel', 3, { x: -1.25, y: -0.75 }), lamp('tablelamp', 'mushroom', 'white', 8, { x: 1.45, y: -0.45, z: 0.55 }), lamp('walllamp', 'updown', 'black', 3, { side: 'back', x: 0 })]),
+    eve('dated', { wall: 0xe4d2bc, floorTint: 0xb88850 }, [
+      { family: 'homerug', slots: { kind: 'large', pattern: 'shag' }, seed: 6, x: 0.1, y: -1.8, dims: { w: 2.8, d: 1.9 } }, { family: 'homechair', slots: { kind: 'recliner', cover: 'cord' }, seed: 4, x: 0.0, y: -0.75 }, { family: 'sidetable', slots: { kind: 'step', finish: 'wood' }, seed: 3, x: -1.5, y: -0.5, dims: { h: 0.56 } }, { family: 'sidetable', slots: { kind: 'step', finish: 'wood' }, seed: 3, x: 0.9, y: -0.55, dims: { h: 0.56 } },
+      lamp('ceilinglamp', 'swag', 'brass', 4, { side: 'top', x: -1.35, y: -1.9 }), lamp('floorlamp', 'torchiere', 'black', 3, { x: 1.8, y: -0.4 }), lamp('tablelamp', 'stained', 'bronze', 6, { x: -1.5, y: -0.6, z: 0.56 }), lamp('tablelamp', 'lava', 'nickel', 6, { x: 0.9, y: -0.65, z: 0.56 })]),
+    eve('modern', { name: 'studio', wall: 0xc8d0d4, floorTint: 0xd0b088 }, [
+      { family: 'homesofa', slots: { kind: 'futon', size: 'sofa', cover: 'cord', dressed: 'pillows' }, seed: 5, side: 'back', x: 0.3 }, { family: 'coffeetable', slots: { kind: 'cross', size: 'standard', finish: 'wood' }, seed: 5, x: 0.3, y: -1.9, dims: { h: 0.43 } },
+      lamp('ceilinglamp', 'paper', 'white', 4, { side: 'top', x: 0, y: -1.7 }), lamp('floorlamp', 'paper', 'black', 3, { x: -1.7, y: -0.45 }), lamp('tablelamp', 'globe', 'brass', 6, { x: 0.65, y: -1.9, z: 0.43 }), lamp('walllamp', 'string', 'black', 3, { side: 'back', x: 0 }, null, { dims: { w: 2.8, h: 3.0 } }), lamp('floorlamp', 'shelf', 'wood', 3, { x: 1.85, y: -0.3 })]),
+  ],
   windows: [
     room('colonial', { wall: 0xc4ccc2, floorTint: 0xb07a4a }, [
       win(-1.1, 'drapes', { drawn: 'tied', length: 'floor', pattern: 'edge', rod: 'brass', valance: 'none' }, 3, 0x8a3a34, 0xd8c08a), win(1.1, 'layered', { drawn: 'open', length: 'floor', pattern: 'edge', rod: 'brass', valance: 'cornice' }, 3, 0x8a3a34, 0xd8c08a),

@@ -102,6 +102,7 @@
 <script src="js/furnish-homedining.js?v=515"></script>
 <script src="js/furnish-homewindows.js?v=515"></script>
 <script src="js/furnish-homeheat.js?v=515"></script>
+<script src="js/furnish-homelamps.js?v=515"></script>
 <script src="js/interior-kinds.js?v=515"></script>
 <script src="js/interiors.js?v=515"></script>
 <script type="module">
@@ -357,7 +358,7 @@ if (q.get('stage')) {
     if (group) scene.remove(group);
     group = new THREE.Group(); scene.add(group);
     const W = o.W, D = o.D, H = o.H || 2.6, px = o.px || [900, 700];
-    const T = (mat, k, w, d, h, x, y, z) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), F.material(THREE, mat, renderer).clone()); me.material.vertexColors = false; me.material.color = new THREE.Color(k); const u = me.geometry.attributes.uv, n = me.geometry.attributes.normal; for (let i = 0; i < u.count; i++) { const a = Math.abs(n.getX(i)) > 0.5 ? d : w, b = Math.abs(n.getY(i)) > 0.5 ? d : h; u.setXY(i, u.getX(i) * a, u.getY(i) * b); } me.position.set(x, z + h / 2, -y); me.receiveShadow = true; group.add(me); };
+    const T = (mat, k, w, d, h, x, y, z) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), F.material(THREE, mat, renderer).clone()); me.material.vertexColors = false; if (o.dim) { const m0 = F.material(THREE, mat, renderer); me.material.onBeforeCompile = m0.onBeforeCompile; me.material.customProgramCacheKey = m0.customProgramCacheKey; if (mat === 'gloss') me.material.roughness = 1; } me.material.color = new THREE.Color(k); const u = me.geometry.attributes.uv, n = me.geometry.attributes.normal; for (let i = 0; i < u.count; i++) { const a = Math.abs(n.getX(i)) > 0.5 ? d : w, b = Math.abs(n.getY(i)) > 0.5 ? d : h; u.setXY(i, u.getX(i) * a, u.getY(i) * b); } me.position.set(x, z + h / 2, -y); me.receiveShadow = true; group.add(me); };
     T(o.floor || 'floor.hex.0', o.floorTint || 0xffffff, W, D, 0.1, 0, -D / 2, -0.1);
     // a wall, with holes for its windows (o.windows: { side, at (x, or y on a side wall), w, sill, head }) and their trim
     const wins = o.windows || [], wall = (side, len, B) => {
@@ -367,14 +368,15 @@ if (q.get('stage')) {
         G(o.wall, p, a, 0, 0.25, 0, H); G(o.wall, a, b, 0, 0.25, 0, s); G(o.wall, a, b, 0, 0.25, h, H); p = b;
         G(trim, a - 0.09, a, -0.022, 0, s - 0.02, h); G(trim, b, b + 0.09, -0.022, 0, s - 0.02, h); G(trim, a - 0.1, b + 0.1, -0.028, 0, h, h + 0.11); G(trim, a - 0.12, b + 0.12, -0.06, 0.1, s - 0.05, s - 0.0); G(trim, a - 0.09, b + 0.09, -0.02, 0, s - 0.13, s - 0.05);
         for (const [z0, z1, d] of [[s, mid + 0.02, 0.125], [mid - 0.02, h, 0.155]]) { G(trim, a, a + 0.045, d, d + 0.03, z0, z1); G(trim, b - 0.045, b, d, d + 0.03, z0, z1); G(trim, a, b, d, d + 0.03, z0, z0 + 0.05); G(trim, a, b, d, d + 0.03, z1 - 0.045, z1); G(trim, g.c - 0.01, g.c + 0.01, d + 0.005, d + 0.025, z0, z1); }
-        G(0xdff0ff, a - 0.6, b + 0.6, 0.5, 0.52, s - 0.6, h + 0.6, 'bulb');
+        G(o.sky || 0xdff0ff, a - 0.6, b + 0.6, 0.5, 0.52, s - 0.6, h + 0.6, o.dim ? 'gloss' : 'bulb');
       }
       B('gloss', o.wall, p, len / 2, 0, 0.1, 0, H);
     };
     wall('back', W, (mat, k, a, b, d0, d1, z0, z1) => T(mat, k, b - a, d1 - d0, z1 - z0, (a + b) / 2, (d0 + d1) / 2, z0));
     for (const q of [-1, 1]) wall(q < 0 ? 'left' : 'right', D, (mat, k, a, b, d0, d1, z0, z1) => T(mat, k, d1 - d0, b - a, z1 - z0, q * (W / 2 + (d0 + d1) / 2), (a + b) / 2 - D / 2, z0));
     if (o.half) { T(o.half, o.halfTint || 0xf4f3ee, W, 0.012, 1.1, 0, -0.006, 0); T(o.half, o.halfTint || 0xf4f3ee, 0.012, D, 1.1, -W / 2 + 0.006, -D / 2, 0); T(o.half, o.halfTint || 0xf4f3ee, 0.012, D, 1.1, W / 2 - 0.006, -D / 2, 0); }
-    const bad = [];
+    if (o.dim) T('gloss', 0xf2f0ea, W, D, 0.1, 0, -D / 2, H);
+    const bad = [], lamps = [];
     for (const it of o.items) {
       const def = F.families[it.family], s = F.roll(it.family, it.seed || 1, Object.assign({}, it.style ? def.styles[it.style] : {}, it.slots ? Object.fromEntries(Object.entries(it.slots).map(([k, v]) => [k, [v]])) : {}));
       if (it.dims === 'window') { Object.assign(s, { ow: 1, sill: 1.15, head: 2.7 }); for (const k of ['w', 'd', 'h']) s[k] = def.dims[k](s)[0]; } else Object.assign(s, it.dims || {}); if (it.style) s.style = it.style; if (it.colors) Object.assign(s.colors, it.colors);
@@ -383,11 +385,16 @@ if (q.get('stage')) {
       if (it.side === 'back') { y = -s.d / 2 - off; t = 0; }
       if (it.side === 'left') { x = -W / 2 + s.d / 2 + off; t = 1; }
       if (it.side === 'right') { x = W / 2 - s.d / 2 - off; t = 3; }
-      me.position.set(x, it.z || 0, -y); me.rotation.y = (t * Math.PI) / 2; group.add(me);
+      // (side 'top': hung from the ceiling)
+      const z = it.side === 'top' ? H - s.h : it.z || 0, a = (t * Math.PI) / 2, turn = (p) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a), p[2]];
+      for (const l of (o.dim && F.build(s, 0).meta.lights) || []) { const p = turn(l.p), v = l.spot && turn(l.spot.dir); lamps.push({ at: [x + p[0], z + p[2], -(y + p[1])], color: l.color, power: l.power, range: l.range, box: [-W / 2 - 0.3, -0.3, W / 2 + 0.3, D + 0.3], ...(v ? { dir: [v[0], v[2], -v[1]], angle: l.spot.angle, pen: 0.4 } : {}) }); }
+      me.position.set(x, z, -y); me.rotation.y = a; group.add(me);
     }
     renderer.setPixelRatio(1); renderer.setSize(px[0], px[1]); camera.aspect = px[0] / px[1]; camera.fov = o.fov || 50; camera.near = 0.05; camera.updateProjectionMatrix();
     camera.position.set(o.eye[0], o.eye[2], -o.eye[1]); camera.lookAt(o.at[0], o.at[2], -o.at[1]);
     sun.position.set(o.eye[0] + 1.6, H + 2.4, -o.eye[1] + 1.2); sun.target.position.set(0, 0.4, D / 2); scene.add(sun.target); Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); sun.shadow.camera.updateProjectionMatrix(); sun.intensity = 1.5; hemi.intensity = 1.6;
+    // (o.dim: evening, the room lit by its own lamps)
+    F.setRoomLights(THREE, lamps); scene.environmentIntensity = o.dim ? 0.06 : 0.35; F.envDiffuse.value = o.dim ? 0.2 : 1; if (o.dim) { sun.intensity = 0; hemi.intensity = 0.22; }
     renderer.render(scene, camera);
     return bad;
   };
