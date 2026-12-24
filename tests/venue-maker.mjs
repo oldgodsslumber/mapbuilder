@@ -51,7 +51,7 @@ const { all, broken } = venues();
 check('every type can be read', !Object.keys(broken).length, JSON.stringify(broken));
 for (const id in all) { const e = R.check(all[id], all); check(`${id} keeps every rule`, !e.length, e.map((x) => x.msg).join('; ')); }
 const defs = path.join(APP, 'js/venue-defs.js');
-if (fs.existsSync(defs)) { const had = JSON.parse(fs.readFileSync(defs, 'utf8').match(/venueDefs = (.*);\n/)[1]); for (const id in had) check(`${id} in the app is the one in venues/`, !!all[id] && JSON.stringify(had[id]) === JSON.stringify(R.resolve(all[id], all))); }
+if (fs.existsSync(defs)) { const had = JSON.parse(fs.readFileSync(defs, 'utf8').match(/venueDefs = (.*);\r?\n/)[1]); for (const id in had) check(`${id} in the app is the one in venues/`, !!all[id] && JSON.stringify(had[id]) === JSON.stringify(R.resolve(all[id], all))); }
 
 // each rule refuses what breaks it
 const good = () => ({

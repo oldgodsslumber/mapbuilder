@@ -229,7 +229,7 @@ async function main(argv) {
     must();
     const st = steps(R, all, id), left = st.filter((s) => s.errs.length);
     if (left.length) { console.error(`Refused: "${id}" is not finished.\n` + left.map((s) => `  ${s.name}: ${s.errs[0]}${s.errs.length > 1 ? ` (and ${s.errs.length - 1} more)` : ''}`).join('\n')); return 1; }
-    const had = fs.existsSync(DEFS) ? JSON.parse(fs.readFileSync(DEFS, 'utf8').match(/venueDefs = (.*);\n/)[1]) : {};
+    const had = fs.existsSync(DEFS) ? JSON.parse(fs.readFileSync(DEFS, 'utf8').match(/venueDefs = (.*);\r?\n/)[1]) : {};
     had[id] = R.resolve(all[id], all);
     fs.writeFileSync(DEFS, `// Written by tools/venue.mjs add. Never edit it by hand: change venues/<id>.json and add it again.\n(function (g) { (g.MB = g.MB || {}).venueDefs = ${JSON.stringify(had)};\n})(typeof window !== 'undefined' ? window : globalThis);\n`);
     console.log(`"${id}" is in the app.`);
