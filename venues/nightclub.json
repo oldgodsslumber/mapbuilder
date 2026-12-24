@@ -1,0 +1,32 @@
+{
+  "id": "nightclub",
+  "label": "Nightclub",
+  "signs": ["NIGHTCLUB", "CLUB", "DANCE CLUB"],
+  "research": [
+    { "fact": "The DJ stands raised and centered on the dance floor; about 10 sq ft (0.9 m²) of dance floor a person; 8-10% of the floor to the way in, security and coat check.", "source": "https://pos.toasttab.com/blog/on-the-line/nightclub-floor-plans" },
+    { "fact": "Where the bars, restrooms and DJ stand round the dance floor matters more than the lights and the sound.", "source": "https://www.archdaily.com/973008" },
+    { "fact": "VIP booths surround the dance floor, or stand raised along the edge of the room.", "source": "https://taogroup.com/venues/hakkasan-nightclub-las-vegas/special-events/" }
+  ],
+  "size": { "us": [70, 360], "jp": [40, 260] },
+  "areas": [
+    { "type": "dance floor", "must": true, "repeat": { "from": 260, "max": 2 } },
+    { "type": "bar", "must": true, "repeat": { "from": 220, "max": 2 } },
+    { "type": "tables", "must": true, "layouts": ["high tables", "booths on the wall"] },
+    { "type": "dj booth", "must": true },
+    { "type": "storage", "must": true },
+    { "type": "coat check", "from": 100, "odds": 0.75 },
+    { "type": "lounge", "from": 110, "odds": 0.6 },
+    { "type": "vip", "from": 180, "odds": 0.8 },
+    { "type": "office", "from": 150, "odds": 0.5 }
+  ],
+  "restroom": true,
+  "must": ["bar", "back bar", "dj desk", "speaker stack", "dance floor lights"],
+  "moods": "club",
+  "style": {
+    "light": "dim",
+    "floor": ["polished-concrete", "sealed-concrete", "checker", "parquet", "vct", "terrazzo"],
+    "wood": ["ebony", "espresso", "walnut", "cherry"]
+  },
+  "extras": { "disco ball": 0.6, "party lights": 0.5 },
+  "where": { "colonial": 4, "nautical": 3, "urban": 8, "vintage": 5, "suburban": 2, "farm": 0, "gulf": 5, "lodge": 1, "southwest": 3, "vegas": 10, "socal": 7, "tropical": 6, "jp-urban": 6, "jp-old": 0, "okinawa": 4, "jp-snow": 2, "onsen": 0 }
+}

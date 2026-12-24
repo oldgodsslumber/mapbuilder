@@ -1,0 +1,23 @@
+{
+  "id": "upscale-bar",
+  "label": "Upscale bar",
+  "signs": ["COCKTAILS", "COCKTAIL BAR", "LOUNGE"],
+  "like": "bar",
+  "research": [
+    { "fact": "Marble or quartzite tops read as refined; deep greens, navy, charcoal and rich browns close a room in and suit a cocktail bar.", "source": "https://www.blockrenovation.com/guides/bar-design-ideas-commercial" },
+    { "fact": "A Ginza cocktail bar is small and built round its counter: 21 seats, 11 of them at the counter.", "source": "https://www.enprimeurclub.com/restaurants/bar-opa-ginza" },
+    { "fact": "A Ginza bar's counter is a show of wood (one in pale cherry), often with nothing but counter seats.", "source": "https://www.timeout.com/tokyo/bars-and-pubs/shusendo" }
+  ],
+  "size": { "us": [45, 300], "jp": [20, 140] },
+  "dropAreas": ["games", "lounge"],
+  "addAreas": [{ "type": "lounge", "from": 60, "odds": 0.9 }],
+  "must": ["bar", "back bar", "bar stool"],
+  "moods": "upscale",
+  "style": {
+    "light": "dim",
+    "floor": ["marble", "parquet", "wood-strip", "carpet", "terrazzo", "checker"],
+    "wood": ["walnut", "ebony", "cherry", "whiteoak", "hinoki"]
+  },
+  "extras": { "piano": 0.4, "fireplace": 0.4, "liquor cabinet": 0.45 },
+  "where": { "colonial": 6, "nautical": 4, "urban": 9, "vintage": 6, "suburban": 3, "farm": 0, "gulf": 4, "lodge": 4, "southwest": 4, "vegas": 10, "socal": 7, "tropical": 5, "jp-urban": 7, "jp-old": 2, "okinawa": 3, "jp-snow": 2, "onsen": 3 }
+}

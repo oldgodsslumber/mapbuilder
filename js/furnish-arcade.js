@@ -21,15 +21,18 @@
     pusher: { w: [1.2, 2.0], d: [1.0, 1.15], h: [1.8, 2.0] },
     jukebox: { w: [0.85, 0.95], d: [0.6, 0.7], h: [1.4, 1.55] },
     rhythm: { w: [1.8, 2.1], d: [2.0, 2.3], h: [2.1, 2.25] },
+    jukewall: { w: [0.56, 0.66], d: [0.12, 0.15], h: [0.95, 1.1] },
   };
   const ART = [0xd83a3a, 0x3a7ad8, 0xf0c83a, 0x3ac87a, 0xb84ad8, 0xf08a2a, 0x1e1e20, 0xf0eee8];
   const GLOW = [0xff4a6a, 0x4ad8ff, 0xffd84a, 0x7aff5a, 0xd86aff, 0xff9a3a];
   F.family({
     id: 'arcade', name: 'Arcade machines', kind: 'arcade',
-    budget: (s) => ({ l0: { upright: 4000, candy: 3000, driving: 5000, crane: 6000, pinball: 4000, purikura: 3000, pusher: 6000, jukebox: 5000, rhythm: 5000 }[s.kind], l1: { upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
-    slots: { kind: Object.keys(AK), players: ['one', 'two'] },
+    budget: (s) => ({ l0: { upright: 4000, candy: 3000, driving: 5000, crane: 6000, pinball: 4000, purikura: 3000, pusher: 6000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
+    // look: a jukebox's whole design (late: every piece placed before it was added rolls as it did)
+    slots: { kind: Object.keys(AK), players: ['one', 'two'], look: ['plain', 'bubbler', 'console', 'cd'] },
+    late: ['look'],
     dims: { w: (s) => AK[s.kind].w, d: (s) => AK[s.kind].d, h: (s) => AK[s.kind].h },
-    rules(s) { return s.players === 'two' && s.kind !== undefined && !['upright', 'candy', 'driving', 'rhythm'].includes(s.kind) ? ['player counts are for video cabinets'] : []; },
+    rules(s) { return s.players === 'two' && s.kind !== undefined && !['upright', 'candy', 'driving', 'rhythm'].includes(s.kind) ? ['player counts are for video cabinets'] : s.look !== undefined && s.kind !== undefined && (s.kind === 'jukebox') === (s.look === 'plain') ? ['a design is a jukebox\'s'] : []; },
     styles: {
       arcade: { kind: ['upright', 'driving', 'crane', 'pinball', 'rhythm'], players: ['one', 'two'] },
       gamecenter: { kind: ['candy', 'crane', 'purikura', 'pusher', 'rhythm'], players: ['one', 'two'] },
@@ -46,7 +49,8 @@
         pinball: ['cabinet', 'leg', 'glass', 'backbox', 'translite', 'plunger', 'coin', 'bumper', 'flipper', 'sling'],
         purikura: ['booth', 'curtain', 'header', 'art', 'station'],
         pusher: ['body', 'glass', 'canopy', 'dome', 'tray'],
-        jukebox: ['body', 'tube', 'window', 'grille', 'select'],
+        jukebox: ({ bubbler: ['body', 'tube', 'bubble', 'window', 'record', 'title', 'select', 'grille'], console: ['body', 'deck', 'title', 'select', 'back', 'grille', 'leg'], cd: ['body', 'tube', 'window', 'disc', 'page', 'key', 'speaker'] })[s.look] || ['body', 'tube', 'window', 'grille', 'select'],
+        jukewall: ['body', 'light', 'screen', 'reader', 'slot'],
         rhythm: ['stage', 'pad', 'bar', 'body', 'screen', 'speaker', 'marquee'],
       })[s.kind];
     },
@@ -71,6 +75,137 @@
     };
     // the normal of a plate leaning from A to B (across x): toward -y
     const nrm = (A, B) => { const v = unit(sub(B, A)); return cross([1, 0, 0], v); };
+    // the jukeboxes (a piece saved before there were designs has none: it is drawn as it was)
+    function jukebox() {
+      const art = F.faceArt(m), kCream = lin(0xfff0cc), kRed = lin(0xc8282a), kCard = lin(0xf4f0e2);
+      const wood = R() < 0.6 ? 'walnut' : 'cherry', kWood = lin(F.STAIN[wood]);
+      // title cards on a face: white strips in columns, each with its red band
+      const cards = (tag, u0, u1, v0, v1, nc, nr, fr, fr2) => {
+        const w = (u1 - u0) / nc, h = (v1 - v0) / nr, L = [], B = [];
+        for (let c = 0; c < nc; c++) for (let r = 0; r < nr; r++) { const a = u0 + c * w + 0.004, b = u0 + (c + 1) * w - 0.004, z = v0 + r * h; L.push([a, b, z + 0.0035, z + h - 0.0035]); B.push([a, b, z + h * 0.44, z + h * 0.56]); }
+        art.flat(tag + '.card', 'paper', kCard, L, fr); art.flat(tag + '.card.band', 'paper', kRed, B, fr2);
+      };
+      if (s.look === 'bubbler') {
+        // the arched classic: a wood body, fat lit columns up both sides meeting over the top, chrome
+        // collars, the record turning in a glowing window, title cards, a chrome grille over amber light
+        const yF = yf + 0.095, ra = W / 2, zs = H - ra, na = N(20, 6), set = [[0xffa028, 0xff4a1e], [0xffb030, 0x38c060], [0xff7a28, 0xd83a6a], [0xffc040, 0x3a8ae0]][Math.floor(R() * 4)], kT = lin(set[0]), kT2 = lin(set[1]);
+        const arch = [[x0, 0], [x1, 0]];
+        for (let i = 0; i <= na; i++) { const a = (Math.PI * i) / na; arch.push([ra * Math.cos(a), zs + ra * Math.sin(a)]); }
+        m.as('body', wood, () => K.wood(m, [0, 0, 1], () => F.slab(m, { o: [0, yb, 0], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, hi ? F.densify(arch, 0.25) : arch, 0, yb - yF, hi ? 0.015 : 0, kWood, { nE: hi ? 2 : 1, nT: 1 })), { joint: true });
+        const rt = 0.046, rr = ra - 0.056, yt = yF - 0.036, zc = zs - 0.02, z0 = 0.17;
+        for (const [sx, j] of [[-1, 0], [1, 1]]) {
+          const pts = []; const n = N(6, 1); for (let i = 0; i <= n; i++) pts.push([sx * rr, yt, z0 + ((zc - z0) * i) / n]);
+          m.as('tube.' + j, 'lamp', () => K.sweepPath(m, pts, K.circle(rt, N(14, 5)), kT, [1, 0, 0]), { joint: true });
+          if (hi) {
+            for (const [z, q] of [[z0 - 0.004, 0], [(z0 + zc) / 2, 1], [zc, 2]]) for (const d of [-0.012, 0.012]) m.as('collar.' + j + '.' + q + (d > 0 ? 'b' : 'a'), 'chrome', () => K.torus(m, [sx * rr, yt, z + d], [0, 0, 1], rt, 0.008, 20, 6, kSteel), { joint: true });
+            for (let i = 0; i < 9; i++) { const z = z0 + 0.05 + i * (zc - z0 - 0.1) / 8 + (R() - 0.5) * 0.02; if (Math.abs(z - (z0 + zc) / 2) < 0.035) continue; lathe('bubble.' + j + '.' + i, 'bulb', [sx * rr + (R() - 0.5) * 0.03, yt - rt + 0.006, z], [0, -1, 0], [[0, 0.007], [0.004, 0.0068], [0.009, 0.0022]], 8, kCream); }
+          }
+        }
+        const top = []; for (let i = 0; i <= N(18, 4); i++) { const a = Math.PI - (Math.PI * i) / N(18, 4); top.push([rr * Math.cos(a), yt, zc + 0.012 + rr * Math.sin(a)]); }
+        m.as('tube.top', 'lamp', () => K.sweepPath(m, top, K.circle(rt, N(14, 5)), kT2, [0, -1, 0]), { joint: true });
+        const ri = rr - rt - 0.012;
+        // the window: a glowing arch, the record on its spindle, the arm over it
+        const wz = zs - 0.06, win = [[-ri + 0.02, wz], [ri - 0.02, wz]], rw = ri - 0.02;
+        for (let i = 0; i <= N(16, 5); i++) { const a = (Math.PI * i) / N(16, 5); win.push([rw * Math.cos(a), zs + rw * Math.sin(a)]); }
+        m.as('window', 'lamp', () => F.slab(m, { o: [0, yF + 0.004, 0], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, hi ? F.densify(win, 0.25) : win, 0, 0.012, 0, kCream.map((v) => v * 0.85), { nE: 1, nT: 1 }), { joint: true, sharp: true });
+        if (hi) {
+          m.as('window.trim', 'chrome', () => K.sweepPath(m, [...win.slice(1), win[0]].map(([x, z]) => [x, yF - 0.01, z]), K.circle(0.008, 8), kSteel, [0, -1, 0]), { joint: true });
+          const rz = zs + 0.075;
+          lathe('record', 'gloss', [0, yF - 0.007, rz], [0, -1, 0], [[0, 0.132], [0.004, 0.132]], 32, kBlack);
+          lathe('record.label', 'paper', [0, yF - 0.0105, rz], [0, -1, 0], [[0, 0.046], [0.003, 0.046]], 20, kT2);
+          lathe('record.pin', 'chrome', [0, yF - 0.012, rz], [0, -1, 0], [[0, 0.007], [0.012, 0.005]], 10, kSteel);
+          rod('arm', 'chrome', [0.17, yF - 0.02, rz + 0.1], [0.075, yF - 0.02, rz - 0.02], 0.005, kSteel, { n: 6 });
+          lathe('arm.post', 'chrome', [0.17, yF - 0.006, rz + 0.1], [0, -1, 0], [[0, 0.014], [0.02, 0.012]], 12, kSteel);
+        }
+        // the title deck and its row of buttons, standing out from the front
+        const xd = ri - 0.03, d1 = wz - 0.025, d0 = d1 - 0.17;
+        box('title', 'chrome', -xd, xd, yF - 0.045, yF + 0.004, d0, d1, N(0.006, 0), kSteel);
+        if (hi) { art.flat('title.lit', 'lamp', kCream, [[-xd + 0.012, xd - 0.012, d0 + 0.012, d1 - 0.012]], art.front(yF - 0.046)); cards('title', -xd + 0.018, xd - 0.018, d0 + 0.018, d1 - 0.018, 5, 5, art.front(yF - 0.047), art.front(yF - 0.048)); }
+        box('select', 'plastic', -xd, xd, yF - 0.055, yF + 0.004, d0 - 0.05, d0 - 0.004, N(0.004, 0), kDark);
+        if (hi) for (let i = 0; i < 12; i++) { const x = -xd + 0.03 + ((2 * xd - 0.06) * i) / 11; box('select.' + i, 'plastic', x - 0.011, x + 0.011, yF - 0.064, yF - 0.053, d0 - 0.042, d0 - 0.014, 0.003, i % 6 === 5 ? kRed : kCard); }
+        // the grille: amber light behind fanned chrome bars, a medallion at their meeting
+        const g1 = d0 - 0.075, g0 = 0.13;
+        box('grille', 'lamp', -xd, xd, yF - 0.01, yF + 0.004, g0, g1, 0, kT.map((v) => v * 0.75), sharp);
+        if (hi) {
+          for (const [a, b, c, d, j] of [[-xd - 0.008, xd + 0.008, g1 - 0.004, g1 + 0.012, 0], [-xd - 0.008, xd + 0.008, g0 - 0.012, g0 + 0.004, 1], [-xd - 0.008, -xd + 0.008, g0 + 0.004, g1 - 0.004, 2], [xd - 0.008, xd + 0.008, g0 + 0.004, g1 - 0.004, 3]]) box('grille.frame.' + j, 'chrome', a, b, yF - 0.024, yF + 0.002, c, d, 0.003, kSteel);
+          for (let i = -4; i <= 4; i++) rod('grille.bar.' + (i + 4), 'chrome', [i * xd * 0.055, yF - 0.016, g0 + 0.02], [i * xd * 0.215, yF - 0.016, g1 - 0.006], 0.0055, kSteel, { n: 6 });
+          lathe('grille.medal', 'chrome', [0, yF - 0.008, g0 + 0.045], [0, -1, 0], [[0, 0.07], [0.02, 0.066], [0.028, 0.045]], 24, kSteel);
+          lathe('grille.medal.gem', 'bulb', [0, yF - 0.034, g0 + 0.045], [0, -1, 0], [[0, 0.036], [0.008, 0.03], [0.013, 0.014]], 18, kT2);
+        }
+        box('plinth', 'chrome', x0 - 0.001, x1 + 0.001, yF - 0.03, yF + 0.01, 0.035, 0.085, N(0.006, 0), kSteel);
+        return;
+      }
+      if (s.look === 'console') {
+        // the console of the 1960s: a wide low body on short legs, ribbed chrome over a dark cloth, a
+        // sloping deck of title cards, a lit panel standing at the back
+        const yF = yf + 0.03, zb = 0.09, zd = 0.88, yk = yb - 0.24, zk = 1.08, kBody = R() < 0.5 ? kWood : kDark, bm = kBody === kWood ? wood : 'gloss', set = [[0x38b0e0, 0xf06a3a], [0xf0b030, 0xd8402a], [0x48c8a0, 0xf0d060], [0xe85a8a, 0x5a8af0]][Math.floor(R() * 4)], kP = lin(set[0]), kQ = lin(set[1]);
+        for (const [x, y, j] of T.corners(x0 + 0.09, x1 - 0.09, yF + 0.08, yb - 0.08)) lathe('leg.' + j, 'chrome', [x, y, 0], [0, 0, 1], [[0, 0.014], [zb + 0.004, 0.024]], N(12, 5), kSteel);
+        box('body', bm, x0 + 0.012, x1 - 0.012, yF, yb, zb, zd, N(0.01, 0), kBody);
+        T.prism('deck', bm, [[yF, zd - 0.004], [yb, zd - 0.004], [yb, zk], [yk, zk], [yF, zd + 0.03]], x0 + 0.012, x1 - 0.012, N(0.006, 0), kBody, { axis: 'x' });
+        // the deck's slope: a glass plate over the cards, buttons along its foot
+        const A0 = [0, yF, zd + 0.03], A1 = [0, yk, zk], L = Math.hypot(A1[1] - A0[1], A1[2] - A0[2]), v = unit(sub(A1, A0)), n = [0, -v[2], v[1]], fr = (d) => ({ o: add(A0, scl(n, d)), u: [1, 0, 0], v, w: n });
+        const xe = W / 2 - 0.05;
+        m.as('title', 'lamp', () => F.slab(m, { o: add(add(A0, scl(v, L * 0.6)), scl(n, -0.003)), u: [1, 0, 0], v, w: n }, hi ? F.densify([[-xe, -L * 0.34], [xe, -L * 0.34], [xe, L * 0.34], [-xe, L * 0.34]], 0.25) : [[-xe, -L * 0.34], [xe, -L * 0.34], [xe, L * 0.34], [-xe, L * 0.34]], 0, 0.009, 0, kCream.map((q) => q * 0.8), { nE: 1, nT: 1 }), { joint: true, sharp: true });
+        if (hi) {
+          cards('title', -xe + 0.012, xe - 0.012, L * 0.28, L * 0.92, 8, 7, fr(0.007), fr(0.008));
+          for (let i = 0; i < 20; i++) { const x = -xe + 0.02 + ((2 * xe - 0.04) * i) / 19; m.as('select.' + i, 'plastic', () => K.rbox(m, add(add(add(A0, scl(v, L * 0.15)), scl(n, 0.004)), [x, 0, 0]), [1, 0, 0], 0.012, v, 0.016, n, 0.008, 0.003, i % 10 === 9 ? kRed : kCard), { joint: true }); }
+        } else m.as('select', 'plastic', () => K.rbox(m, add(A0, scl(v, L * 0.15)), [1, 0, 0], xe, v, 0.016, n, 0.01, 0, kCard), { joint: true, sharp: true });
+        // the lit panel at the back: bands of color stepping in to a sun, chrome round it
+        const p0 = zk - 0.004, p1 = H, yp = yb - 0.12;
+        box('back', bm, x0 + 0.012, x1 - 0.012, yp, yb, p0, p1, N(0.008, 0), kBody);
+        box('back.panel', 'lamp', -xe, xe, yp - 0.006, yp + 0.004, p0 + 0.03, p1 - 0.03, 0, kP, sharp);
+        if (hi) {
+          const pz = (p0 + p1) / 2, ph = p1 - p0 - 0.06, f1 = art.front(yp - 0.007);
+          art.flat('back.band', 'lamp', kQ, [-1, 1].flatMap((sg) => [0, 1, 2, 3].map((i) => { const a = sg * (0.14 + i * 0.07), b = a + sg * 0.035, h = ph * (0.42 - i * 0.08); return [Math.min(a, b), Math.max(a, b), pz - h, pz + h]; })), f1);
+          lathe('back.sun', 'bulb', [0, yp - 0.004, pz], [0, -1, 0], [[0, Math.min(0.1, ph * 0.42)], [0.008, Math.min(0.095, ph * 0.4)]], 24, kCream);
+          for (const [a, b, c, d, j] of [[-xe - 0.012, xe + 0.012, p1 - 0.032, p1 - 0.014, 0], [-xe - 0.012, xe + 0.012, p0 + 0.014, p0 + 0.032, 1], [-xe - 0.012, -xe + 0.004, p0 + 0.032, p1 - 0.032, 2], [xe - 0.004, xe + 0.012, p0 + 0.032, p1 - 0.032, 3]]) box('back.trim.' + j, 'chrome', a, b, yp - 0.014, yp + 0.003, c, d, 0.003, kSteel);
+        }
+        // the front: ribs of chrome over dark cloth, a lit strip across, fins up the corners
+        const g0 = zb + 0.05, g1 = zd - 0.05, zm = g0 + (g1 - g0) * 0.72;
+        box('grille', 'fabric', -xe, xe, yF - 0.006, yF + 0.004, g0, g1, 0, lin(0x26221e), sharp);
+        box('grille.lit', 'lamp', -xe + 0.004, xe - 0.004, yF - 0.02, yF - 0.003, zm - 0.035, zm + 0.035, 0, kQ, sharp);
+        if (hi) {
+          const nb = 22; for (let i = 0; i <= nb; i++) { const x = -xe + 0.012 + ((2 * xe - 0.024) * i) / nb; box('grille.rib.' + i, 'chrome', x - 0.004, x + 0.004, yF - 0.016, yF - 0.003, g0 + 0.006, zm - 0.04, 0, kSteel, sharp); }
+          for (const [z, j] of [[g0, 0], [zm - 0.041, 1], [zm + 0.041, 2], [g1, 3]]) box('grille.trim.' + j, 'chrome', -xe - 0.01, xe + 0.01, yF - 0.024, yF + 0.002, z - 0.007, z + 0.007, 0.003, kSteel);
+          for (const [a, b, j] of [[x0, x0 + 0.026, 0], [x1 - 0.026, x1, 1]]) box('fin.' + j, 'chrome', a, b, yF - 0.028, yF + 0.03, zb + 0.01, zd - 0.01, 0.006, kSteel);
+          box('coin', 'stainless', xe - 0.13, xe - 0.03, yF - 0.014, yF - 0.004, zm + 0.055, g1 - 0.02, 0.003, kSteel);
+          box('coin.slot', 'plastic', xe - 0.1, xe - 0.06, yF - 0.017, yF - 0.012, zm + 0.085, zm + 0.092, 0, kBlack, sharp);
+        }
+        return;
+      }
+      // the CD machine of the 1990s: a black cabinet with a clipped top, neon round its face, the discs
+      // in a dark window, two pages of covers, a keypad and a pair of speakers
+      const yF = yf + 0.03, c = 0.2, oct = [[x0, 0], [x1, 0], [x1, H - c], [x1 - c, H], [x0 + c, H], [x0, H - c]];
+      m.as('body', 'gloss', () => F.slab(m, { o: [0, yb, 0], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, hi ? F.densify(oct, 0.25) : oct, 0, yb - yF, hi ? 0.012 : 0, kBlack, { nE: hi ? 2 : 1, nT: 1 }), { joint: true });
+      const neon = (inset, z0, k, tag) => {
+        const e = inset * 0.41, p = [[x0 + inset, z0], [x0 + inset, H - c - e], [x0 + c + e, H - inset], [x1 - c - e, H - inset], [x1 - inset, H - c - e], [x1 - inset, z0]], out = [];
+        p.forEach((q, i) => { if (!i) { out.push(q); return; } const w = p[i - 1], n = hi ? Math.ceil(Math.hypot(q[0] - w[0], q[1] - w[1]) / 0.2) : 1; for (let j = 1; j <= n; j++) out.push([w[0] + ((q[0] - w[0]) * j) / n, w[1] + ((q[1] - w[1]) * j) / n]); });
+        m.as('tube.' + tag, 'bulb', () => K.sweepPath(m, out.map(([x, z]) => [x, yF - 0.008, z]), K.circle(0.011, N(8, 4)), k, [0, -1, 0], { miter: true }), { joint: true });
+      };
+      neon(0.035, 0.12, kG, 0); if (hi) neon(0.07, 0.12, kG2, 1);
+      const xe = W / 2 - 0.12, wz0 = H - 0.36, wz1 = H - 0.12;
+      box('window', 'gloss', -xe, xe, yF - 0.006, yF + 0.004, wz0, wz1, 0, lin(0x101826), sharp);
+      if (hi) {
+        for (let i = 0; i < 4; i++) { const x = -xe + 0.09 + (i * (2 * xe - 0.18)) / 3, z = (wz0 + wz1) / 2; lathe('disc.' + i, 'chrome', [x, yF - 0.004, z], [0, -1, 0], [[0, 0.06], [0.004, 0.06]], 24, lin([0xd8dce4, 0xe0d0e8, 0xc8e0e8, 0xe8e0c8][i])); lathe('disc.' + i + '.hub', 'plastic', [x, yF - 0.0075, z], [0, -1, 0], [[0, 0.018], [0.003, 0.018]], 12, i % 2 ? kG : kG2); }
+        const pz1 = wz0 - 0.03, pz0 = pz1 - 0.3, by = {};
+        for (const [a, b, j] of [[-xe, -0.006, 0], [0.006, xe, 1]]) {
+          box('page.' + j, 'lamp', a, b, yF - 0.014, yF + 0.004, pz0, pz1, 0, lin(0xe8ecf0), sharp);
+          for (let r = 0; r < 3; r++) for (let q = 0; q < 2; q++) { const cw = (b - a - 0.036) / 2, ch = 0.052, u = a + 0.012 + q * (cw + 0.012), z = pz1 - 0.014 - (r + 1) * ch - r * 0.042, k = ART[Math.floor(R() * 7)]; (by[k] = by[k] || []).push([u, u + cw * 0.5, z, z + ch]); (by.ink = by.ink || []).push(...[0, 1, 2].map((t) => [u + cw * 0.56, u + cw * (0.96 - t * 0.12), z + 0.036 - t * 0.014, z + 0.042 - t * 0.014])); }
+        }
+        const f1 = art.front(yF - 0.015);
+        Object.entries(by).forEach(([k, l], i) => art.flat('page.cover.' + i, 'paper', k === 'ink' ? kDark : lin(+k), l, f1));
+        // the keypad and the number chosen
+        const kz = pz0 - 0.025;
+        box('key', 'plastic', -0.08, 0.08, yF - 0.02, yF + 0.004, kz - 0.17, kz, 0.004, lin(0x2a2c32));
+        for (let i = 0; i < 12; i++) { const x = -0.048 + (i % 3) * 0.048, z = kz - 0.03 - Math.floor(i / 3) * 0.037; box('key.' + i, 'plastic', x - 0.017, x + 0.017, yF - 0.026, yF - 0.018, z - 0.013, z + 0.013, 0.003, i === 9 ? kRed : i === 11 ? lin(0x2a9a4a) : kCard); }
+        box('display', 'screen', -xe, -0.1, yF - 0.01, yF + 0.004, kz - 0.09, kz - 0.01, 0, lin(0x1a0806), sharp);
+        art.flat('display.figure', 'bulb', lin(0xff4030), art.figures(String(1000 + Math.floor(R() * 8999)), (-xe - 0.1) / 2, kz - 0.072, 0.044), art.front(yF - 0.011));
+        box('bill', 'stainless', 0.1, xe, yF - 0.012, yF + 0.004, kz - 0.17, kz - 0.01, 0.003, kSteel);
+        box('bill.slot', 'bulb', 0.12, xe - 0.02, yF - 0.015, yF - 0.01, kz - 0.09, kz - 0.078, 0, lin(0x40e070), sharp);
+      }
+      const sz = 0.3;
+      for (const [x, j] of [[-0.19, 0], [0.19, 1]]) { lathe('speaker.' + j, 'chrome', [x, yF + 0.004, sz], [0, -1, 0], [[0, 0.15], [0.014, 0.15], [0.02, 0.138]], N(32, 10), kSteel); lathe('speaker.' + j + '.cloth', 'fabric', [x, yF - 0.014, sz], [0, -1, 0], [[0, 0.134], [0.006, 0.12], [0.012, 0.05]], N(28, 8), lin(0x1e1e22)); }
+    }
     switch (s.kind) {
       case 'upright': {
         // shaped side panels in the art color, a black body behind, the recess between them
@@ -261,7 +396,30 @@
         }
         break;
       }
+      case 'jukewall': {
+        // the touchscreen on the wall: a glossy black slab edged in light, covers in a grid on its
+        // screen, the bill slot and the card reader under it
+        const art = F.faceArt(m), zs0 = 0.2, sx = W / 2 - 0.045, kIn = [0x141a3a, 0x2a1238, 0x0e2a30][Math.floor(R() * 3)];
+        box('body', 'gloss', x0, x1, yf + 0.012, yb, 0, H, N(0.018, 0), kBlack, { as: { wall: true } });
+        for (const [a, b, c, d, j] of [[x0 + 0.012, x0 + 0.026, 0.05, H - 0.05, 0], [x1 - 0.026, x1 - 0.012, 0.05, H - 0.05, 1], [x0 + 0.05, x1 - 0.05, H - 0.026, H - 0.012, 2]]) box('light.' + j, 'bulb', a, b, yf + 0.006, yf + 0.018, c, d, 0, kG, sharp);
+        box('screen', 'screen', -sx, sx, yf, yf + 0.016, zs0, H - 0.05, 0, lin(kIn), sharp);
+        if (hi) {
+          const f1 = art.front(yf - 0.001), z1 = H - 0.05, tile = (2 * sx - 0.06) / 3, by = {};
+          for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const k = ART[(Math.floor(R() * 8))], a = -sx + 0.015 + c * (tile + 0.015), b = z1 - 0.3 - (r + 1) * (tile * 0.8 + 0.015); if (b > zs0 + 0.05) (by[k] = by[k] || []).push([a, a + tile, b, b + tile * 0.8]); }
+          Object.entries(by).forEach(([k, l], i) => art.flat('screen.cover.' + i, 'screen', lin(+k), l, f1));
+          // (what is playing: its cover, two lines for its name, the bar along the bottom)
+          art.flat('screen.now', 'screen', kG2, [[-sx + 0.02, -sx + 0.22, z1 - 0.24, z1 - 0.04]], f1);
+          art.flat('screen.name', 'screen', lin(0xe8ecf4), [[-sx + 0.25, sx - 0.04, z1 - 0.1, z1 - 0.07], [-sx + 0.25, sx - 0.14, z1 - 0.15, z1 - 0.13], [-sx + 0.25, sx - 0.03, z1 - 0.215, z1 - 0.207]], f1);
+          art.flat('screen.bar', 'screen', kG, [[-sx + 0.02, sx - 0.02, zs0 + 0.015, zs0 + 0.035]], f1);
+        }
+        box('slot', 'plastic', -sx + 0.03, -sx + 0.17, yf - 0.004, yf + 0.016, 0.07, 0.13, N(0.004, 0), lin(0x3a3c40));
+        if (hi) box('slot.mouth', 'bulb', -sx + 0.045, -sx + 0.155, yf - 0.006, yf, 0.095, 0.105, 0, lin(0x40e070), sharp);
+        box('reader', 'plastic', sx - 0.13, sx - 0.03, yf - 0.012, yf + 0.016, 0.05, 0.15, N(0.006, 0), lin(0x2a2c30));
+        if (hi) box('reader.slit', 'chrome', sx - 0.115, sx - 0.045, yf - 0.014, yf - 0.01, 0.095, 0.103, 0, kSteel, sharp);
+        return { wall: true, probes, mount: 'wall', clearance: { front: 0.8, back: 0, side: 0 } };
+      }
       case 'jukebox': {
+        if (s.look) { jukebox(); break; }
         // an arch-topped body, bubble tubes following the arch, the record window, the grille,
         // a row of selection buttons
         const ra = W / 2, zs = H - ra, na = N(16, 6);

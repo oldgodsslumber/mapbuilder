@@ -32,6 +32,7 @@ const a = await W(async () => {
   for (const b of rooms()) for (const e of b.baked) {
     if (e.unit === 'up') { const u = MB.upstairs.at(b, MB.view3d.openingsOf(b).wins, b.resolved.floorHeight || (B.type(b.buildingType) || {}).floorHeight || 3.6); if (JSON.stringify(MB.flats.plan(MB.upstairs.shell(b, u))) === JSON.stringify(await MB.roomBake.unpacked((await MB.media.get(e.r)).bytes))) out.same++; else out.off.push(b.id + '/up'); continue; }
     const at = MB.interiors.fromBuilding(b, MB.view3d.openingsOf(b).wins, b.resolved.floorHeight || (B.type(b.buildingType) || {}).floorHeight || 3.6, e.unit);
+    if (e.v) { if (MB.interiors.problems(await MB.roomBake.load(b, e.unit)).length) out.off.push(b.id); else out.same++; out.bytes += (await MB.media.get(e.r)).bytes.length; continue; } // (a place of js/venue-defs.js: laid out by what was beside it then)
     if (mark(MB.interiors.plan(at.room)) === mark(await MB.roomBake.load(b, e.unit))) out.same++; else out.off.push(b.id);
     out.bytes += (await MB.media.get(e.r)).bytes.length;
   }

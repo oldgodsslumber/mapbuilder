@@ -17,7 +17,7 @@
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
   // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
   const MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-antiques', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'interiors'];
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
   let loading = null, cur = null, gen = 0, timer = 0, raf = 0, lastT = 0;
@@ -234,6 +234,7 @@
     const { FM, F } = C, ids = new Set(), built = new Map();
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
+    for (const a of plan.areas || []) if (a.finish && a.finish.floorMat) ids.add(a.finish.floorMat);
     const keys = [...new Set(C.I.piecesFor(plan, lod > 0).map((p) => JSON.stringify(p.spec)))];
     const w = startWorker(C), p0 = performance.now();
     pt.n = keys.length;
@@ -354,7 +355,6 @@
       try { await Promise.race([host.renderer.compileAsync(grp, host.camera, host.scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
       if (gone()) { drop(grp); giveSet(C, set); return null; }
     }
-    for (const z of Object.values(grp.userData.zones || {})) z.visible = false;
     T.push(performance.now());
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
     return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: isBig(b), ivKey: JSON.stringify(b.interior || null), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
@@ -517,7 +517,8 @@
     const what = { vault: 'the vault door', daygate: 'the day gate' }[cur.plan.doors[i].kind] || 'the door';
     return (shut ? 'E: open ' : 'E: shut ') + what;
   };
-  // a room's doors, the one you are at (another's, left open, swing shut), and its back rooms' pieces
+  // a room's doors, the one you are at (another's, left open, swing shut). Every room behind them stands
+  // whole, its back rooms too, doors open or shut: the walls hide what they hide
   function doorsTick(room, me, dt) {
     const I = room.C.I, recs = room.grp.userData.doors;
     let changed = false;
@@ -533,17 +534,6 @@
       if (open !== room.open[i]) { room.open[i] = open; changed = true; }
     });
     if (changed && room === cur) solids(room);
-    // a back room's pieces drawn only while one of its doors is open or you are in it
-    const zones = room.grp.userData.zones || {};
-    if (Object.keys(zones).length) {
-      const fr = room.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
-      for (const zi in zones) {
-        if (!room.plan.rooms[zi]) { zones[zi].visible = true; continue; }   // (a piece marked for a room the plan hasn't got: always shown)
-        const Z = room.plan.rooms[zi].rect, inside = rx > Z[0] - 0.3 && rx < Z[2] + 0.3 && ry > Z[1] - 0.3 && ry < Z[3] + 0.3;
-        const vis = inside || recs.some((rec) => rec.zone === +zi && rec.t > 0.001);
-        if (zones[zi].visible !== vis) zones[zi].visible = vis;
-      }
-    }
   }
   function animate(now) {
     raf = 0;
@@ -601,13 +591,19 @@
   const vol = (p) => (p.rect[2] - p.rect[0]) * (p.rect[3] - p.rect[1]) * (p.z1 - p.z0);
   // the piece the crosshair is on (the nearest; of two at once, the smaller: a glass on the bar)
   function aimed() {
-    const r = viewRay(), I = cur.C.I, zones = cur.grp.userData.zones || {};
-    let best = null, bt = Infinity;
+    const r = viewRay(), I = cur.C.I, plan = cur.plan;
+    // (no further than the first wall between rooms, or shut door in it; through an open one)
+    let best = null, bt = Infinity, stop = Infinity;
+    (plan.walls || []).forEach((w, wi) => {
+      const t = slab(r, [w.x0, w.y0, w.z0 || 0, w.x1, w.y1, w.top || plan.room.H]);
+      if (t == null || t >= stop) return;
+      const u = w.x1 - w.x0 >= w.y1 - w.y0 ? r.o[0] + r.d[0] * t : r.o[1] + r.d[1] * t, z = r.o[2] + r.d[2] * t;
+      if (!plan.doors.some((d, i) => d.wall === 'inner' && d.wi === wi && (d.fixed || cur.open[i]) && Math.abs(u - d.x) < d.w / 2 && z < (d.top || 2.1))) stop = t;
+    });
     for (const p of cur.plan.pieces) {
-      if (p.zone && zones[p.zone] && !zones[p.zone].visible) continue;
       for (const q of I.pieceRects(p)) {
         const t = slab(r, [q[0], q[1], p.z0, q[2], q[3], p.z1]);
-        if (t != null && (t < bt - 0.05 || (t < bt + 0.05 && vol(p) < vol(best)))) { best = p; bt = t; }
+        if (t != null && t < stop + 0.02 && (t < bt - 0.05 || (t < bt + 0.05 && vol(p) < vol(best)))) { best = p; bt = t; }
       }
     }
     return best;
@@ -668,6 +664,7 @@
     MB.buildings.setEdits(b, list);
   }
   IL.designCommit = (e) => (cur ? commit(e) : null); // (for tests)
+  IL.designAim = () => { const p = IL.designing() ? aimed() : null; return p ? { key: p.key, room: p.zone || 0 } : null; }; // (for tests)
   // turn p by da about its middle
   function turn(p, da) {
     const cx = (p.rect[0] + p.rect[2]) / 2, cy = (p.rect[1] + p.rect[3]) / 2, ox = p.x - cx, oy = p.y - cy, c = Math.cos(da), s = Math.sin(da);
@@ -736,12 +733,12 @@
       const s = p.spec, def = F.families[s.family];
       text(label(p) + ' (' + (def.name || s.family) + ')');
       for (const k in def.slots) {
-        const opts = def.slots[k].filter((o) => !(def.rules ? def.rules(Object.assign({}, s, { [k]: o }), k) : []).length);
+        const opts = def.slots[k].filter((o) => !(def.rules ? def.rules(F.refit(Object.assign({}, s, { [k]: o }), k), k) : []).length);
         if (opts.length < 2) continue;
         const sel = document.createElement('select');
         for (const o of opts) { const op = document.createElement('option'); op.value = String(o); op.textContent = k + ': ' + o; op.selected = s[k] === o; sel.append(op); }
         sel.onchange = () => {
-          const v = opts.find((o) => String(o) === sel.value), n = Object.assign({}, s, { [k]: v });
+          const v = opts.find((o) => String(o) === sel.value), n = F.refit(Object.assign({}, s, { [k]: v }), k);
           if (def.fix) def.fix(n);
           if (def.palette) n.colors = def.palette(n, F.rng((n.seed | 0) + 1));
           if (!F.problems(n).length) commit({ key: p.key, spec: n });

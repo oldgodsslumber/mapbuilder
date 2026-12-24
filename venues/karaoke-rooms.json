@@ -1,0 +1,31 @@
+{
+  "id": "karaoke-rooms",
+  "label": "Karaoke, private rooms",
+  "signs": ["KARAOKE", "KARAOKE ROOMS"],
+  "research": [
+    { "fact": "The smallest room that works is 80-120 sq ft (7.4-11 m²) for 2-4 people; 12 x 15 ft (17 m²) holds up to about 10.", "source": "https://sunvig.com/en/?p=14440" },
+    { "fact": "Japan: a hall with rooms on both sides is 1.2 m wide or more, any other 0.9 m; doors that open into the hall close themselves.", "source": "https://www.city.kobe.lg.jp/documents/47461/20230807kosituvideo.pdf" },
+    { "fact": "A mix of sizes: two small rooms to one large for 12-16; screens and speakers on the wall, tables along the walls.", "source": "https://singa.com/blog/karaoke-room-floor-plans" }
+  ],
+  "size": { "us": [90, 360], "jp": [45, 260] },
+  "areas": [
+    { "type": "front desk", "must": true },
+    { "type": "singing room", "must": true },
+    { "type": "storage", "must": true },
+    { "type": "drink station", "odds": 0.75 },
+    { "type": "waiting", "from": 110, "odds": 0.6 },
+    { "type": "bar", "from": 170, "odds": 0.4 },
+    { "type": "kitchen", "from": 120, "odds": 0.6 },
+    { "type": "office", "from": 160, "odds": 0.5 }
+  ],
+  "restroom": true,
+  "must": ["reception counter", "karaoke machine", "screen", "banquette", "low table"],
+  "moods": "karaoke",
+  "style": {
+    "light": "dim",
+    "floor": ["carpet-loud", "carpet", "vct", "sealed-concrete", "marble", "checker"],
+    "wood": ["walnut", "espresso", "ebony", "maple", "honey", "whiteoak"]
+  },
+  "extras": { "party lights": 0.6, "screen": 0.6 },
+  "where": { "colonial": 1, "nautical": 1, "urban": 5, "vintage": 1, "suburban": 2, "farm": 0, "gulf": 2, "lodge": 0, "southwest": 1, "vegas": 6, "socal": 6, "tropical": 3, "jp-urban": 10, "jp-old": 2, "okinawa": 5, "jp-snow": 4, "onsen": 3 }
+}

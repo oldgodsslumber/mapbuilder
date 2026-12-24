@@ -36,12 +36,15 @@
     darts: { w: [0.6, 0.7], d: [0.1, 0.12], h: [0.72, 0.8] },
     edarts: { w: [0.65, 0.75], d: [0.6, 0.7], h: [2.25, 2.4] },
   };
+  const LOOKS = { pool: ['turned', 'coinop', 'modern'], darts: ['cabinet', 'ring'], edarts: ['league', 'slim'] };
   F.family({
     id: 'bargame', name: 'Bar games', kind: 'game',
-    budget: (s) => ({ l0: { pool: 9000, shuffleboard: 6000, airhockey: 5000, darts: 4000, edarts: 4000 }[s.kind], l1: { pool: 600, shuffleboard: 500, airhockey: 400, darts: 300, edarts: 300 }[s.kind] }),
-    slots: { kind: Object.keys(BK) },
+    budget: (s) => ({ l0: { pool: 9000, shuffleboard: 6000, airhockey: 5000, darts: 5000, edarts: 6000 }[s.kind], l1: { pool: 600, shuffleboard: 500, airhockey: 400, darts: 400, edarts: 500 }[s.kind] }),
+    // look: the whole design, by kind (late: every piece placed before it was added rolls as it did)
+    slots: { kind: Object.keys(BK), look: ['plain', 'turned', 'coinop', 'modern', 'cabinet', 'ring', 'league', 'slim'] },
+    late: ['look'],
     dims: { w: (s) => BK[s.kind].w, d: (s) => BK[s.kind].d, h: (s) => BK[s.kind].h },
-    rules: () => [],
+    rules(s) { return s.look !== undefined && s.kind !== undefined && !(LOOKS[s.kind] || ['plain']).includes(s.look) ? ['a design belongs to its kind of game'] : []; },
     styles: { bar: { kind: ['pool', 'shuffleboard', 'darts', 'edarts'] }, arcade: { kind: ['airhockey', 'edarts'] }, rec: { kind: ['pool', 'airhockey', 'darts'] } },
     palette(s, r) { return { felt: pick(FELT, r), wood: F.STAIN[pick(['walnut', 'cherry', 'espresso', 'honey'], r)], glow: pick(GLOW, r), seed: Math.floor(r() * 1e9) }; },
     details(s) {
@@ -49,8 +52,9 @@
         pool: ['bed', 'rail', 'cushion', 'pocket', 'apron', 'leg', 'ball'],
         shuffleboard: ['bed', 'gutter', 'rail', 'cabinet', 'leg', 'puck', 'line'],
         airhockey: ['body', 'rink', 'rail', 'goal', 'leg', 'mallet', 'puck'],
-        darts: ['cabinet', 'door', 'board', 'board.ring'],
-        edarts: ['body', 'board', 'screen', 'marquee', 'panel'],
+        // (no look: a piece saved before there were designs, with the parts it had)
+        darts: !s.look ? ['cabinet', 'door', 'board', 'board.ring'] : s.look === 'ring' ? ['surround', 'light', 'board', 'face.wedge', 'face.number', 'dart'] : ['cabinet', 'door', 'board', 'face.wedge', 'face.number', 'dart'],
+        edarts: !s.look ? ['body', 'board', 'screen', 'marquee', 'panel'] : s.look === 'slim' ? ['foot', 'body', 'surround', 'light', 'board', 'face.wedge', 'screen', 'reader'] : ['body', 'surround', 'board', 'face.wedge', 'screen', 'marquee', 'panel', 'door'],
       })[s.kind];
     },
     build: (s, lod, m) => buildBar(s, lod, m),
@@ -62,6 +66,126 @@
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kF = lin(s.colors.felt), kW = lin(s.colors.wood), kG = lin(s.colors.glow);
     const probes = [{ name: 'height', size: 'h', value: H, range: BK[s.kind].h }];
+    // (a piece saved before there were designs has none: it is drawn as it was)
+    if (s.kind === 'darts' && s.look) return wallBoard();
+    if (s.kind === 'edarts' && s.look) return dartMachine();
+    // three darts standing in a board whose face is at y: brass barrels, colored flights
+    function darts(cx, cz, R2, y) {
+      if (!hi) { box('dart.0', 'plastic', cx + 0.16 * R2 - 0.005, cx + 0.16 * R2 + 0.005, y - 0.145, y + 0.004, cz + 0.5 * R2 - 0.005, cz + 0.5 * R2 + 0.005, 0, lin(0xd8382a), { as: { sharp: true, joint: true } }); return; }
+      [[0.16, 0.5], [-0.12, 0.3], [0.3, -0.2]].forEach(([u, v], i) => {
+        const x = cx + u * R2, z = cz + v * R2, k = lin(i % 2 ? 0x2a5ab0 : 0xd8382a);
+        lathe('dart.' + i, 'brass', [x, y + 0.006, z], [0, -1, 0.06], [[0, 0.0016], [0.03, 0.0035], [0.075, 0.0035], [0.08, 0.002], [0.14, 0.002]], 8, lin(0xc9a14a));
+        m.as('dart.' + i + '.flight', 'plastic', () => { for (const [e, n] of [[[1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0]]]) for (const sg of [1, -1]) { const p = [x, y - 0.11, z + 0.0069], q = [x, y - 0.145, z + 0.009]; m.quad(add(p, scl(e, -0.003)), add(p, scl(e, 0.003)), add(q, scl(e, 0.018)), add(q, scl(e, -0.018)), scl(n, sg), k); } }, { solid: false, sharp: true, joint: true });
+      });
+    }
+    // a bristle board on the wall: in its cabinet, the doors open, their insides chalked with scores;
+    // or bare in a thick round surround with a lit ring
+    function wallBoard() {
+      const art = F.faceArt(m), bz = H / 2;
+      if (s.look === 'ring') {
+        const r = W / 2, br = r * 0.72, y1 = yb - 0.05, kS = lin([0x1c1c1e, 0x8a1e22, 0x1e3a6a, 0x26262a][Math.floor(R() * 4)]);
+        lathe('surround', 'rubber', [0, yb, bz], [0, -1, 0], [[0, r], [0.034, r], [0.046, r - 0.012]], N(40, 12), kS, { as: { wall: true } });
+        if (hi) m.as('light', 'bulb', () => K.torus(m, [0, yb - 0.046, bz], [0, -1, 0], br + 0.022, 0.006, 40, 6, lin(0xfff2d8)), { joint: true });
+        lathe('board', 'felt', [0, y1 + 0.006, bz], [0, -1, 0], [[0, br], [0.024, br]], N(40, 12), kBlack);
+        art.dartboard('face', 0, bz, br, art.front(y1 - 0.019), { hi });
+        darts(0, bz, br, y1 - 0.018);
+      } else {
+        const cw = Math.min(W, H) * 0.92 - 0.04, cx0 = -cw / 2, cx1 = cw / 2, br = cw / 2 - 0.035, z0 = (H - cw) / 2, z1 = (H + cw) / 2, yc = yb - 0.06, kIn = kW.map((v) => v * 0.55);
+        // the cabinet: a back and four sides standing round the board
+        box('cabinet', 'oak', cx0, cx1, yb - 0.02, yb, z0, z1, N(0.002, 0), kIn, { as: { wall: true } });
+        if (hi) for (const [a, b, c, d, j] of [[cx0, cx0 + 0.02, z0, z1, 0], [cx1 - 0.02, cx1, z0, z1, 1], [cx0 + 0.02, cx1 - 0.02, z0, z0 + 0.02, 2], [cx0 + 0.02, cx1 - 0.02, z1 - 0.02, z1, 3]]) box('cabinet.side.' + j, 'oak', a, b, yb - 0.1, yb - 0.019, c, d, 0.003, kW, { as: { joint: true } });
+        // the doors, open flat at the sides: a frame round a slate chalked with a match
+        [[cx0 - cw / 2, cx0, 0], [cx1, cx1 + cw / 2, 1]].forEach(([a, b, j]) => {
+          box('door.' + j, 'oak', a, b, yb - 0.025, yb, z0, z1, N(0.004, 0), kW, { as: { wall: true, joint: true } });
+          if (!hi) return;
+          const p = 0.035, y = yb - 0.025, u0 = a + p, u1 = b - p, v0 = z0 + p, v1 = z1 - p, um = (u0 + u1) / 2;
+          box('door.' + j + '.slate', 'paper', u0, u1, y - 0.004, y + 0.002, v0, v1, 0, lin(0x20262a), sharp);
+          const fr = art.front(y - 0.005), rows = [];
+          rows.push([um - 0.002, um + 0.002, v0 + 0.03, v1 - 0.05], [u0 + 0.015, u1 - 0.015, v1 - 0.052, v1 - 0.047]);
+          let l = 501, q = 501;
+          for (let i = 0; i < 5; i++) { const v = v1 - 0.1 - i * 0.058; rows.push(...art.figures(String(l), (u0 + um) / 2, v, 0.026), ...art.figures(String(q), (u1 + um) / 2, v, 0.026)); l -= 20 + Math.floor(R() * 90); q -= 20 + Math.floor(R() * 90); }
+          art.flat('door.' + j + '.chalk', 'paper', lin(0xd8d8d0), rows, fr);
+        });
+        lathe('board', 'felt', [0, yb - 0.018, bz], [0, -1, 0], [[0, br], [0.042, br]], N(40, 12), kBlack);
+        art.dartboard('face', 0, bz, br, art.front(yc - 0.001), { hi });
+        darts(0, bz, br, yc);
+      }
+      return { wall: true, mount: 'wall', probes, clearance: { front: 2.4, back: 0, side: 0 } };
+    }
+    // the electronic machines, the bull at 1.73 m. league: the American coin-op, a deep dark cabinet
+    // with a score screen, a sloped button panel, a coin door and a lit sign. slim: the Japanese one, a
+    // shallow glossy tower on a foot, a ring of light round the board, light strips up both edges, a
+    // tall screen and a card reader
+    function dartMachine() {
+      const art = F.faceArt(m), bz = 1.73, slim = s.look === 'slim', acc = [0x2a7ae8, 0xe83a3a, 0x18b878, 0xf0a020][Math.floor(R() * 4)], kAcc = lin(acc), kInk = lin(0x0c1420), kPale = lin(0xe8f4ff);
+      if (slim) {
+        const white = R() < 0.4, kB = lin(white ? 0xe8e8ea : 0x141416), yF = yb - 0.34, zt = H - 0.05;
+        box('foot', 'gloss', x0 + 0.04, x1 - 0.04, yf, yb, 0, 0.045, N(0.012, 0), kBlack);
+        box('body', 'gloss', x0, x1, yF, yb, 0.04, H, N(0.02, 0), kB);
+        for (const [a, b, j] of [[x0 + 0.024, x0 + 0.044, 0], [x1 - 0.044, x1 - 0.024, 1]]) box('light.strip.' + j, 'bulb', a, b, yF - 0.006, yF + 0.004, 0.12, zt - 0.03, N(0.004, 0), kAcc);
+        lathe('surround', 'plastic', [0, yF + 0.004, bz], [0, -1, 0], [[0, 0.272], [0.026, 0.272], [0.036, 0.262]], N(40, 12), kBlack);
+        if (hi) for (let i = 0; i < 20; i++) { const a = Math.PI / 2 - (i * Math.PI) / 10, w = 0.034; m.as('light.' + i, 'bulb', () => K.rbox(m, [Math.cos(a) * 0.25, yF - 0.033, bz + Math.sin(a) * 0.25], [-Math.sin(a), 0, Math.cos(a)], w, [Math.cos(a), 0, Math.sin(a)], 0.0055, [0, -1, 0], 0.004, 0, i % 2 ? kAcc : kPale), { joint: true, sharp: true }); }
+        lathe('board', 'plastic', [0, yF - 0.028, bz], [0, -1, 0], [[0, 0.236], [0.012, 0.236]], N(40, 12), lin(0x26282c));
+        art.dartboard('face', 0, bz, 0.232, art.front(yF - 0.041), { hi, mat: 'plastic', light: 0xf0f0ee, a: 0xe03a3a, b: 0x2a6ad8 });
+        // the screen: a match on it
+        const sx = W / 2 - 0.07, s0 = 0.86, s1 = 1.42;
+        box('screen', 'screen', -sx, sx, yF - 0.008, yF + 0.004, s0, s1, 0, kInk, sharp);
+        if (hi) {
+          const f1 = art.front(yF - 0.009), f2 = art.front(yF - 0.01);
+          art.flat('screen.band', 'screen', kAcc.map((v) => v * 0.55), [[-sx + 0.01, sx - 0.01, s1 - 0.09, s1 - 0.01], [-sx + 0.01, -0.006, s0 + 0.02, s0 + 0.13], [0.006, sx - 0.01, s0 + 0.02, s0 + 0.13]], f1);
+          art.flat('screen.score', 'screen', kPale, [...art.figures(String(120 + Math.floor(R() * 380)), 0, s0 + 0.2, 0.2), ...art.figures('501', -sx / 2, s0 + 0.045, 0.055), ...art.figures(String(40 + Math.floor(R() * 400)), sx / 2, s0 + 0.045, 0.055), ...[0, 1, 2].map((i) => [-0.09 + i * 0.065, -0.045 + i * 0.065, s1 - 0.065, s1 - 0.035])], f2);
+          // the card reader and its glow, the slats of the speaker
+          box('reader', 'plastic', -0.075, 0.075, yF - 0.03, yF + 0.004, 0.66, 0.76, 0.006, lin(0x2a2c30));
+          art.flat('reader.glow', 'bulb', kAcc, [[-0.05, 0.05, 0.725, 0.735], [-0.03, 0.03, 0.68, 0.71]], art.front(yF - 0.031));
+          for (let i = 0; i < 6; i++) box('speaker.' + i, 'plastic', -0.16, 0.16, yF - 0.002, yF + 0.006, 0.2 + i * 0.03, 0.212 + i * 0.03, 0, kDark, sharp);
+          art.flat('crest', 'bulb', kAcc, [[-0.12, 0.12, H - 0.095, H - 0.08], [-0.07, 0.07, H - 0.122, H - 0.107]], art.front(yF - 0.001));
+        }
+        return { probes, mount: 'floor', clearance: { front: 2.4, back: 0, side: 0 } };
+      }
+      const yF = yf + 0.1, zM = H - 0.25, kC = lin([0x1c1c20, 0x2a1e18, 0x1a2436][Math.floor(R() * 3)]);
+      box('body', 'plastic', x0, x1, yF, yb, 0, zM, N(0.012, 0), kC);
+      if (hi) for (const [a, b, j] of [[x0 + 0.012, x0 + 0.03, 0], [x1 - 0.03, x1 - 0.012, 1]]) box('trim.' + j, 'aluminum', a, b, yF - 0.006, yF + 0.004, 0.06, zM - 0.02, 0.002, kSteel);
+      // the sign: lit, a small target between two sets of bars
+      box('marquee', 'screen', x0, x1, yf + 0.06, yb, zM - 0.004, H, N(0.012, 0), kAcc.map((v) => v * 0.8 + 0.03));
+      if (hi) {
+        const y = yf + 0.06, zc = (zM + H) / 2, f1 = art.front(y - 0.001);
+        art.flat('marquee.bars', 'screen', lin(0xffe8a0), [-1, 1].flatMap((sg) => [0, 1, 2].map((i) => { const a = sg * 0.12, b = sg * (W / 2 - 0.04 - i * 0.045), c = zc - 0.055 + i * 0.045; return [Math.min(a, b), Math.max(a, b), c, c + 0.022]; })), f1);
+        lathe('marquee.target', 'screen', [0, y + 0.002, zc], [0, -1, 0], [[0, 0.092], [0.006, 0.092]], 24, kPale);
+        lathe('marquee.target.ring', 'screen', [0, y - 0.003, zc], [0, -1, 0], [[0, 0.066], [0.004, 0.066]], 20, lin(0xc8282a));
+        lathe('marquee.target.mid', 'screen', [0, y - 0.006, zc], [0, -1, 0], [[0, 0.04], [0.004, 0.04]], 16, kPale);
+        lathe('marquee.target.bull', 'screen', [0, y - 0.009, zc], [0, -1, 0], [[0, 0.016], [0.004, 0.016]], 12, lin(0xc8282a));
+      }
+      // the board in its round surround
+      lathe('surround', 'plastic', [0, yF + 0.004, bz], [0, -1, 0], [[0, 0.262], [0.03, 0.262], [0.042, 0.246]], N(40, 12), kAcc.map((v) => v * 0.5));
+      lathe('board', 'plastic', [0, yF - 0.034, bz], [0, -1, 0], [[0, 0.232], [0.012, 0.232]], N(40, 12), kDark);
+      art.dartboard('face', 0, bz, 0.228, art.front(yF - 0.047), { hi, mat: 'plastic', light: 0xe8dcb8, a: 0xd82a2a, b: 0x2456c8 });
+      // the score screen, two players' numbers
+      const sx = W / 2 - 0.06;
+      box('screen', 'screen', -sx, sx, yF - 0.008, yF + 0.004, 1.13, 1.42, 0, kInk, sharp);
+      if (hi) {
+        const f1 = art.front(yF - 0.009);
+        art.flat('screen.rule', 'screen', kAcc, [[-0.003, 0.003, 1.15, 1.4], [-sx + 0.02, sx - 0.02, 1.2, 1.206]], f1);
+        art.flat('screen.score', 'screen', lin(0xff5a3a), [...art.figures(String(100 + Math.floor(R() * 200)), -sx / 2, 1.25, 0.11), ...art.figures('301', sx / 2, 1.25, 0.11)], f1);
+        art.flat('screen.round', 'screen', lin(0xffd050), [-1, 1].flatMap((sg) => [0, 1, 2].map((i) => [sg * sx / 2 - 0.06 + i * 0.045, sg * sx / 2 - 0.03 + i * 0.045, 1.155, 1.18])), f1);
+      }
+      // the sloped panel and its lit buttons
+      T.prism('panel', 'plastic', [[yf, 0.93], [yF + 0.004, 0.88], [yF + 0.004, 1.09], [yf, 1.0]], x0 + 0.03, x1 - 0.03, N(0.006, 0), kDark, { axis: 'x' });
+      if (hi) {
+        const nP = unit([0, -0.09, 0.104]);
+        for (let i = 0; i < 6; i++) lathe('panel.button.' + i, 'bulb', add([x0 + 0.13 + (i * (W - 0.26)) / 5, yf + 0.052, 1.045], scl(nP, -0.004)), nP, [[0, 0.017], [0.012, 0.017], [0.016, 0.013]], 12, i === 0 || i === 5 ? lin(0xff4a3a) : lin(0xffd860));
+      }
+      // the coin door: a steel frame, two lit slots, a lock, the cash door under it
+      box('door', 'stainless', -0.15, 0.15, yF - 0.012, yF + 0.004, 0.42, 0.72, N(0.004, 0), lin(0x5a5e64));
+      if (hi) {
+        for (const [x, j] of [[-0.07, 0], [0.07, 1]]) {
+          box('door.slot.' + j, 'bulb', x - 0.028, x + 0.028, yF - 0.02, yF - 0.01, 0.58, 0.67, 0.003, lin(0xff4a2a));
+          box('door.return.' + j, 'plastic', x - 0.028, x + 0.028, yF - 0.018, yF - 0.01, 0.46, 0.53, 0.003, kBlack);
+        }
+        lathe('door.lock', 'chrome', [0, yF - 0.01, 0.62], [0, -1, 0], [[0, 0.012], [0.008, 0.012]], 12, kSteel);
+        box('door.cash', 'stainless', -0.15, 0.15, yF - 0.01, yF + 0.004, 0.12, 0.38, 0.004, lin(0x4a4e54));
+      }
+      return { probes, mount: 'floor', clearance: { front: 2.4, back: 0, side: 0 } };
+    }
     switch (s.kind) {
       case 'pool': {
         // the slate bed under its cloth, wood rails round it with felt cushions, pocket mouths on
@@ -81,8 +205,30 @@
           lathe('pocket.' + i, 'leather', [x, y, H - 0.003], [0, 0, 1], [[0, 0.05], [0.006, 0.05]], N(16, 6), kBlack);
         });
         if (hi) for (let i = 1; i < 8; i++) if (i !== 4) for (const y of [yf + rw / 2, yb - rw / 2]) lathe('rail.sight.' + i + (y > 0 ? 'b' : 'f'), 'brass', [x0 + (W * i) / 8, y, H - 0.001], [0, 0, 1], [[0, 0.007], [0.003, 0.007]], 6, lin(0xe8e0c8));
-        box('apron', 'oak', x0 + 0.06, x1 - 0.06, yf + 0.06, yb - 0.06, H - 0.3, H - 0.116, N(0.01, 0), kW.map((v) => v * 0.85));
-        const nl = W > 2.5 ? 3 : 2;
+        const look = s.look || 'turned', kA = kW.map((v) => v * 0.85);
+        if (look === 'coinop') {
+          // the tavern's coin table: a deep square body on four heavy square legs, steel corners, the
+          // coin slides and the ball window in its near side
+          box('apron', 'oak', x0 + 0.05, x1 - 0.05, yf + 0.05, yb - 0.05, H - 0.44, H - 0.116, N(0.01, 0), kA);
+          for (const [x, y, j] of T.corners(x0 + 0.17, x1 - 0.17, yf + 0.17, yb - 0.17)) { box('leg.' + j, 'oak', x - 0.075, x + 0.075, y - 0.075, y + 0.075, 0.03, H - 0.436, N(0.01, 0), kA); lathe('leg.' + j + '.foot', 'iron', [x, y, 0], [0, 0, 1], [[0, 0.045], [0.034, 0.04]], N(14, 6), kDark); }
+          if (hi) {
+            for (const [x, y, j] of T.corners(x0 + 0.05, x1 - 0.05, yf + 0.05, yb - 0.05)) box('corner.' + j, 'stainless', x - (x > 0 ? 0.018 : 0.006), x + (x > 0 ? 0.006 : 0.018), y - (y > 0 ? 0.018 : 0.006), y + (y > 0 ? 0.006 : 0.018), H - 0.4, H - 0.13, 0.003, kSteel, { as: { joint: true } });
+            const y = yf + 0.05;
+            box('coin', 'stainless', -0.62, -0.32, y - 0.012, y + 0.004, H - 0.4, H - 0.2, 0.003, kSteel);
+            for (let i = 0; i < 4; i++) box('coin.slot.' + i, 'chrome', -0.58 + i * 0.06, -0.55 + i * 0.06, y - 0.05, y - 0.01, H - 0.33, H - 0.27, 0.003, kSteel);
+            box('window', 'glass', 0.1, 0.62, y - 0.006, y + 0.002, H - 0.36, H - 0.26, 0, lin(0x2a3034), sharp);
+            for (let i = 0; i < 7; i++) lathe('window.ball.' + i, 'gloss', [0.15 + i * 0.068, y - 0.004, H - 0.31], [0, -1, 0], [[0, 0.028], [0.008, 0.024], [0.014, 0.012]], 12, lin([0xf0c83a, 0x2a4ac8, 0xd82a2a, 0x6a2ab8, 0xf0782a, 0x2a8a4a, 0x8a2a1e][i]));
+          }
+        } else if (look === 'modern') {
+          // the lounge's: a slim dark steel body on two broad flat legs, a steel bar between them
+          box('apron', 'powder', x0 + 0.075, x1 - 0.075, yf + 0.075, yb - 0.075, H - 0.22, H - 0.116, N(0.006, 0), kDark);
+          for (const [x, j] of [[x0 + 0.42, 0], [x1 - 0.42, 1]]) {
+            box('leg.' + j, 'powder', x - 0.035, x + 0.035, yf + 0.16, yb - 0.16, 0.02, H - 0.216, N(0.004, 0), kDark);
+            box('leg.' + j + '.foot', 'powder', x - 0.09, x + 0.09, yf + 0.13, yb - 0.13, 0, 0.024, N(0.004, 0), kDark);
+          }
+          box('stretcher', 'stainless', x0 + 0.45, x1 - 0.45, -0.03, 0.03, 0.2, 0.26, N(0.004, 0), kSteel);
+        } else box('apron', 'oak', x0 + 0.06, x1 - 0.06, yf + 0.06, yb - 0.06, H - 0.3, H - 0.116, N(0.01, 0), kA);
+        const nl = look !== 'turned' ? 0 : W > 2.5 ? 3 : 2;
         for (let i = 0; i < nl; i++) for (const [y, q] of [[yf + 0.22, 0], [yb - 0.22, 1]]) {
           const x = nl === 3 ? [x0 + 0.3, 0, x1 - 0.3][i] : [x0 + 0.3, x1 - 0.3][i];
           lathe('leg.' + i + '.' + q, 'oak', [x, y, 0], [0, 0, 1], [[0, 0.07], [0.06, 0.08], [0.12, 0.06], [0.3, 0.085], [0.42, 0.065], [H - 0.296, 0.07]], N(16, 6), kW);

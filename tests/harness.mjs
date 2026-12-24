@@ -14,7 +14,7 @@ export const URL_ = `http://127.0.0.1:${PORT}/`;
 fs.mkdirSync(OUT, { recursive: true });
 
 // Chrome: $CHROME, else the usual install places
-function chromePath() {
+export function chromePath() {
   if (process.env.CHROME) return process.env.CHROME;
   const tries = {
     win32: [

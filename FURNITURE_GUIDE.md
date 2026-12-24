@@ -925,6 +925,14 @@ each a few kinds that belong to one or two kinds of place. Front toward -y.
 - **Stage** (id `stage`; slot `deck`: wood or carpet; styles jazz, minyo): a low deck with its
   instruments. `jazz`: an upright piano and bench, an upright bass leaning back, a drum kit, a mic
   stand. `minyo`: floor cushions with a sanshin on a stand by each, a shime-daiko on its frame, a low mic.
+- **Show gear** (id `showgear`, js/furnish-party.js; kinds machine, mic, deck, host, dj, speaker; styles room,
+  snack, stage, club, goth, loft): the karaoke machine, a microphone on its stand, a stage deck (pieces stand on
+  it at z = h), the host's desk, the DJ's desk, speakers.
+- **Party lights** (id `partylight`, on the ceiling; kinds bar, head, ball, cluster, tube; slots `gel`, `gel2`;
+  styles club, goth, retro, room): colored lamps that light the room, the mirror ball.
+- **Lit floor** (id `litfloor`; checker, scatter, rings; styles club, retro): panels lit from below, walked on.
+- **Banquette** (id `banquette`; kinds run and corner; styles sing, snack, club, salon): padded benches that
+  butt end to end, a corner with its backs on +y and +x.
 - **Hearth** (id `hearth`, on a wall; slot `mantel`: log or beam): a stone or brick chimney breast round
   the firebox, a raised hearth slab, the mantel, a grate of logs over a glow.
 - **Gear racks** (id `gearrack`): `ski` (pairs leaning on a top rail), `surf` (boards on edge between
@@ -2012,6 +2020,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 18 | Floor options | Done: loud carpet (4 colorways), step stone, horigotatsu pit |
 | 19 | Games | Done: arcade (9 kinds), bar games (5), pachinko (6), casino (5; slot cabinets classic or curved portrait) |
 | 20 | Single-place sets | Done: stage, hearth, gear racks, market stands, live tanks, dim sum carts, brewing, bathhouse |
+| 20b | Party places | Done: show gear (6 kinds), party lights (5), lit floor (3 patterns), banquettes (2); all pass at 600 rolls |
 | 21 | Back-room storage | Done: rack (4 kinds, 4 styles) and stock (8 kinds, 3 styles) |
 | 22 | Restroom fixtures | Done: 9 kinds, 4 styles, the `china` material |
 | 23 | Kitchen kit | Done: 15 kinds, 7 styles; 650 specs pass at 600 rolls |

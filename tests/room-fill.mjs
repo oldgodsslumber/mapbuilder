@@ -21,7 +21,7 @@ const res = await page.evaluate((SIZES) => {
     const behind = plan.pieces.filter((p) => !p.zone && CUST.test(p.role || '') && (plan.staff || []).some((q) => hit(p.rect, q))).map((p) => p.role);
     const seats = I.places ? I.places(plan) : plan.pieces.filter((p) => !p.zone).reduce((a, p) => a + p.seats.length, 0), area = plan.rooms[0].rect[2] * plan.rooms[0].rect[3] - I.insetRooms(plan).reduce((a, z) => a + (z.rect[2] - z.rect[0] + 0.12) * (z.rect[3] - z.rect[1] + 0.12), 0);
     const venue = plan.room.venue || null, vk = venue && I.VENUES ? I.VENUES[recipe][venue] : null, lacks = recipe === 'bar' && I.venueLacks ? I.venueLacks(plan) : [];
-    out.push({ recipe, venue, perSeat: vk ? vk.perSeat : 3.2, lacks, W, D, seed, pieces: roles.length, worst: bare[0] || null, bare: bare.filter((b) => b.len >= 1.5), probs: I.problems(plan), roles, behind, seats, area, open: plan.openLeft || [0, 0, 0], openBack: Object.values(plan.openBack || {}).map((o) => o[2]) });
+    out.push({ recipe, venue, perSeat: vk && vk.place ? 11 : vk ? vk.perSeat : 3.2, lacks, W, D, seed, pieces: roles.length, worst: bare[0] || null, bare: bare.filter((b) => b.len >= 1.5), probs: I.problems(plan), roles, behind, seats, area, open: plan.openLeft || [0, 0, 0], openBack: Object.values(plan.openBack || {}).map((o) => o[2]) });
   }
   return out;
 }, SIZES);

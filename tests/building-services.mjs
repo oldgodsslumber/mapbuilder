@@ -151,8 +151,14 @@ for (const region of ['us', 'jp']) {
   await sleep(4000);
   await W(() => MB.view3d.setMode('full'));
   await W(() => MB.view3d.setHour(14));
+  // (the places of js/venue-defs.js: where their kitchens are is known, inside and out, once they are baked)
+  for (let i = 0; i < 80; i++) { if (await W(() => MB.view3d.ready)) break; await sleep(300); }
+  await W(async () => {
+    window.placeOf = (b) => b.interior && MB.interiorKinds.placeOf(b.interior.recipe, b.interior.venue);
+    for (const b of MB.doc.list('buildings')) if (placeOf(b)) { const op = MB.view3d.openingsOf(b), at = op && MB.interiors.fromBuilding(b, op.wins, b.resolved.floorHeight || 3.6); if (at) await MB.roomBake.plan(b, null, at); }
+  });
   for (let i = 0; i < STREETS[region].length; i++) for (const x of [-120, 0, 120]) { await W(([x, y]) => MB.view3d.lookAt(x, y, 120, 0, -60), [x, -i * 90]); await settle(); }
-  const res = await W(() => {
+  const res = await W(async () => {
     const I = MB.interiors, K = MB.interiorKinds, G = MB.geom || MB.geometry, out = [];
     for (const b of MB.doc.list('buildings')) {
       const sv = K.servicesOf(b), drawn = MB.view3d.servicesDrawn(b.id);
@@ -164,7 +170,7 @@ for (const region of ['us', 'jp']) {
       let roomHoods = null, roomUnits = null, roomWalk = null;
       const at = wins.length ? I.fromBuilding(b, wins, (b.resolved.floorHeight || 3.6)) : null;
       if (at) {
-        const plan = I.plan(at.room);
+        const plan = (placeOf(b) && (await MB.roomBake.load(b))) || I.plan(at.room);
         roomHoods = plan.pieces.filter((p) => p.role === 'hood' && !p.spec.drop).map((p) => I.toMap(at.frame, (p.rect[0] + p.rect[2]) / 2, (p.rect[1] + p.rect[3]) / 2, 0));
         roomUnits = plan.pieces.filter((p) => (p.family === 'services' && p.spec.kind === 'cassette') || (p.family === 'wallkit' && p.spec.kind === 'ac')).length;
         roomWalk = plan.pieces.some((p) => p.role === 'walk-in' || p.role === 'walk-in front');

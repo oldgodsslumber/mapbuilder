@@ -87,6 +87,7 @@
 <script src="js/furnish-wallkit.js?v=515"></script>
 <script src="js/furnish-floorkit.js?v=515"></script>
 <script src="js/furnish-platform.js?v=515"></script>
+<script src="js/furnish-party.js?v=515"></script>
 <script src="js/furnish-antiques.js?v=515"></script>
 <script src="js/furnish-homekit.js?v=515"></script>
 <script src="js/furnish-homebath.js?v=515"></script>
@@ -103,8 +104,13 @@
 <script src="js/furnish-homewindows.js?v=515"></script>
 <script src="js/furnish-homeheat.js?v=515"></script>
 <script src="js/furnish-homelamps.js?v=515"></script>
+<script src="js/venue-defs.js?v=515"></script>
 <script src="js/interior-kinds.js?v=515"></script>
 <script src="js/interiors.js?v=515"></script>
+<script src="js/venue-rules.js?v=515"></script>
+<script src="js/venue-carve.js?v=515"></script>
+<script src="js/venue-furnish.js?v=515"></script>
+<script src="js/venue-check.js?v=515"></script>
 <script type="module">
 const THREE = await import(new URL('js/vendor/three.module.min.js', document.baseURI).href);
 const F = MB.furnish;
@@ -176,7 +182,7 @@ if (q.get('room')) {
   document.getElementById('side').remove();
   floor.visible = false;
   scene.background = new THREE.Color(0xc4d6e6);
-  const n = +(q.get('n') || 1), seed0 = +(q.get('seed') || 1), cell = 400, views = q.get('views') ? q.get('views').split(',') : ['door', 'overhead', 'corner', 'close', 'back', 'restroom'];
+  const n = +(q.get('n') || 1), seed0 = +(q.get('seed') || 1), cell = +(q.get('cell') || 400), vdef = q.get('def') ? (() => { const all = {}, get = (id) => { const x = new XMLHttpRequest(); x.open('GET', 'venues/' + id + '.json', false); x.send(); all[id] = JSON.parse(x.responseText); if (all[id].like && !all[all[id].like]) get(all[id].like); return all[id]; }; return MB.venueRules.resolve(get(q.get('def')), all); })() : null, views = q.get('views') ? q.get('views').split(',') : ['door', 'overhead', 'corner', 'close', 'back', 'restroom'];
   const out = document.createElement('canvas');
   out.id = 'sheet'; out.width = cell * views.length; out.height = cell * n;
   view.append(out);
@@ -184,17 +190,24 @@ if (q.get('room')) {
   camera.aspect = 1; camera.fov = 60; camera.updateProjectionMatrix();
   // (dim: the daylight and the sky's fill turned down as the game does indoors, to judge the room's own lights)
   hemi.intensity = q.get('dim') ? 0.15 : 1.1; sun.intensity = q.get('dim') ? 0 : 0.6; scene.environmentIntensity = q.get('dim') ? 0.04 : 0.35; MB.furnish.envDiffuse.value = q.get('dim') ? 0.15 : 1;
-  const g2 = out.getContext('2d'), probs = [];
+  const g2 = out.getContext('2d'), probs = [], cards = [];
   for (let row = 0; row < n; row++) {
     const W = +(q.get('W') || 8), D = +(q.get('D') || 9), H = +(q.get('H') || 3.2);
     const look = q.get('look') || undefined, region = q.get('region') || (look && /^(jp|okinawa|onsen)/.test(look) ? 'jp' : undefined);
-    const plan = MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('free') ? { freestanding: true } : {}, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('venue') ? { venue: q.get('venue') } : {}, q.get('back') ? { backAt: +q.get('back') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}, q.get('win') ? { windows: q.get('win').split(',').map((t) => { const [wall, a, b, drive, lanes, atm] = t.split(':'); return Object.assign({ wall, a: +a, b: +b, sill: drive ? 1.0 : 0.9, head: drive ? 2.2 : 2.4 }, drive ? { drive } : {}, +lanes > 1 ? { lanes: +lanes, atm: atm === 'atm' } : {}); }) } : {}));
+    // (?def=bar: a type of place from venues/, carved and furnished by js/venue-furnish.js; ?wins= its windows,
+    // wall:a:b, ..; ?back= its back door)
+    const plan = vdef ? MB.venueFurnish.build(vdef, { W, D, region: region || 'us', door: { x: +(q.get('door') || W * 0.3), w: 1 }, windows: (q.get('wins') || `front:${W * 0.52}:${W * 0.92}`).split(',').map((s) => { const [wall, a, b] = s.split(':'); return { wall, a: +a, b: +b, sill: 0.9, head: 2.5 }; }), backAt: q.get('back') ? +q.get('back') : null }, { seed: seed0 + row, look: look || (region === 'jp' ? 'jp-urban' : 'urban'), H, mood: q.get('mood') || undefined, near: q.get('street') ? cards.slice(-2) : [] }) : MB.interiors.plan(Object.assign({ recipe: q.get('room'), seed: seed0 + row, W, D, H, look, region, door: { x: +(q.get('door') || W * 0.3), w: 1.0 } }, q.get('free') ? { freestanding: true } : {}, q.get('style') ? { barStyle: q.get('style') } : {}, q.get('venue') ? { venue: q.get('venue') } : {}, q.get('back') ? { backAt: +q.get('back') } : {}, q.get('scheme') ? { schemes: [q.get('scheme')] } : {}, q.get('win') ? { windows: q.get('win').split(',').map((t) => { const [wall, a, b, drive, lanes, atm] = t.split(':'); return Object.assign({ wall, a: +a, b: +b, sill: drive ? 1.0 : 0.9, head: drive ? 2.2 : 2.4 }, drive ? { drive } : {}, +lanes > 1 ? { lanes: +lanes, atm: atm === 'atm' } : {}); }) } : {}));
+    if (plan.card) cards.push(plan.card); // (?street=1: the rows one street, each unlike the two before it)
     probs.push(...MB.interiors.problems(plan));
     const room = buildRoom(plan);
     scene.add(room);
+    // (areas with ceilings of their own: from overhead, the same room without them)
+    const lidded = views.includes('overhead') && (plan.areas || []).some((a) => a.finish && a.finish.ceiling != null), open = lidded ? buildRoom(Object.assign({}, plan, { areas: plan.areas.map((a) => Object.assign({}, a, { finish: Object.assign({}, a.finish, { ceiling: undefined }) })) })) : null;
+    if (open) { open.visible = false; open.getObjectByName('ceiling').visible = false; scene.add(open); }
     const ceil = room.getObjectByName('ceiling');
     views.forEach((v, col) => {
       ceil.visible = v !== 'overhead' && v !== 'backplan';
+      if (open) { open.visible = v === 'overhead'; room.visible = v !== 'overhead'; }
       // (the back zone straight down, filling the frame; the back hall from its doorway toward the exit)
       if (v === 'backplan') {
         const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D * 0.6, ext = Math.max(W, (D - Df) * 1.0) * 1.08;
@@ -254,6 +267,17 @@ if (q.get('room')) {
       // zashiki's edge and its step stone close, from the doma)
       // (cam:x:y:h:lx:ly:lh: a camera anywhere, in the room's x / y in / height, looking at a point)
       if (v.startsWith('cam:')) { const c = v.split(':').slice(1).map(Number); camera.position.set(c[0], c[2], -c[1]); camera.lookAt(c[3], c[5], -c[4]); }
+      // (at:bar: before that piece, from the open floor 3 m or so out on its public side)
+      if (v.startsWith('at:')) {
+        const role = v.slice(3), P0 = plan.pieces.filter((p) => p.role === role), S0 = role === 'bar' ? plan.pieces.filter((p) => p.role === 'bar stool' && p.group === P0[0].group) : [];
+        if (!P0.length) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        const mid = (l) => [l.reduce((s, p) => s + p.x, 0) / l.length, l.reduce((s, p) => s + p.y, 0) / l.length], t = mid(P0[0].group ? P0.filter((p) => p.group === P0[0].group) : [P0[0]]), s = S0.length ? mid(S0) : [t[0] + Math.sin(P0[0].a), t[1] - Math.cos(P0[0].a)], l = Math.hypot(s[0] - t[0], s[1] - t[1]) || 1, gr = MB.interiors.grid(plan), want = [t[0] + ((s[0] - t[0]) / l) * 4.2 + 1.2 * ((s[1] - t[1]) / l), t[1] + ((s[1] - t[1]) / l) * 4.2 - 1.2 * ((s[0] - t[0]) / l)];
+        // (a walled room's: from within it)
+        const Zr = P0[0].zone ? plan.rooms[P0[0].zone].rect : null;
+        let best = want, bd = Infinity;
+        for (let j = 0; j < gr.ny; j++) for (let i = 0; i < gr.nx; i++) if (gr.free[j * gr.nx + i]) { const x = (i + 0.5) * gr.step, y = (j + 0.5) * gr.step, dd = Math.hypot(x - want[0], y - want[1]); if (Zr && (x < Zr[0] || x > Zr[2] || y < Zr[1] || y > Zr[3])) continue; if (dd < bd && !(plan.walls || []).some((w) => { for (let k = 0.05; k < 1; k += 0.05) { const a = x + (t[0] - x) * k, b = y + (t[1] - y) * k; if (a > w.x0 && a < w.x1 && b > w.y0 && b < w.y1) return true; } return false; })) { bd = dd; best = [x, y]; } }
+        camera.position.set(best[0], 1.7, -best[1]); camera.lookAt(t[0], Zr ? 0.9 : 1.1, -t[1]);
+      }
       if (v === 'straight') { camera.position.set(W / 2, 1.6, -0.15); camera.lookAt(W / 2, 1.1, -D * 0.9); }
       if (v === 'oblique') { const rt = plan.doors[0].x < W / 2; camera.position.set(rt ? 0.15 : W - 0.15, Math.min(H - 0.15, 2.6), -0.15); camera.lookAt(rt ? W * 0.75 : W * 0.25, 0.5, -D * 0.7); }
       if (v === 'raking') {
@@ -342,7 +366,7 @@ if (q.get('room')) {
     g2.fillStyle = 'rgba(0,0,0,0.55)'; g2.fillRect(0, row * cell, cell * views.length, 18);
     g2.fillStyle = '#fff'; g2.font = '12px system-ui';
     g2.fillText(`${q.get('room')}${plan.room.venue ? ' / ' + ((MB.interiors.venue(plan.room) || {}).label || plan.room.venue) : ''}${look ? ' (' + look + ')' : ''} seed ${seed0 + row} | ${W} x ${D} x ${H} m | ${plan.pieces.length} pieces | ${plan.floorMat}`, 6, row * cell + 13);
-    scene.remove(room);
+    scene.remove(room); if (open) scene.remove(open);
   }
   window.__sheetDone = { rows: n, w: out.width, h: out.height, problems: probs };
 } else

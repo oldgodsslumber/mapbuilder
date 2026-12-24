@@ -1,0 +1,91 @@
+{
+  "id": "bar",
+  "label": "Bar",
+  "research": [
+    {
+      "fact": "The usual bar is straight along a long wall with the back bar against that wall, or an L; islands are less common, since bartenders dislike guests behind them.",
+      "source": "https://fesmag.com/topics/trends/16148-functional-by-design-bars"
+    },
+    {
+      "fact": "Behind the stools: 1.12 m to a quiet wall, 1.22-1.52 m when it is the main path.",
+      "source": "https://engineerfix.com/how-much-space-do-you-need-behind-a-bar/"
+    },
+    {
+      "fact": "The keg cooler shares a wall with the back bar or tap wall, so storage stands next to the bar.",
+      "source": "https://www.gofoodservice.com/guides/walk-in-cooler-sizing-guide"
+    }
+  ],
+  "size": {
+    "us": [40, 360],
+    "jp": [20, 150]
+  },
+  "areas": [
+    {
+      "type": "bar",
+      "must": true,
+      "repeat": {
+        "from": 180,
+        "max": 2
+      }
+    },
+    {
+      "type": "dining",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "lounge",
+      "from": 90,
+      "odds": 0.4
+    },
+    {
+      "type": "games",
+      "from": 80,
+      "odds": 0.5
+    },
+    {
+      "type": "kitchen",
+      "from": 110,
+      "odds": 0.5
+    },
+    {
+      "type": "office",
+      "from": 120,
+      "odds": 0.6
+    }
+  ],
+  "must": ["bar", "back bar", "bar stool"],
+  "style": {
+    "light": "dim",
+    "floor": ["wood-strip", "parquet", "checker", "sealed-concrete"],
+    "wood": ["walnut", "espresso", "cherry", "honey", "ebony"]
+  },
+  "extras": {
+    "jukebox": 0.3,
+    "dartboard": 0.4,
+    "pinball": 0.2,
+    "screen": 0.5
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 8,
+    "urban": 10,
+    "vintage": 10,
+    "suburban": 8,
+    "farm": 7,
+    "gulf": 9,
+    "lodge": 9,
+    "southwest": 8,
+    "vegas": 10,
+    "socal": 9,
+    "tropical": 8,
+    "jp-urban": 7,
+    "jp-old": 4,
+    "okinawa": 6,
+    "jp-snow": 4,
+    "onsen": 3
+  }
+}

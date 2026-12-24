@@ -1,0 +1,142 @@
+{
+  "id": "italian",
+  "label": "Italian restaurant",
+  "replaces": "restaurant/italian",
+  "signs": [
+    "TRATTORIA",
+    "ITALIAN",
+    "RISTORANTE",
+    "OSTERIA"
+  ],
+  "research": [
+    {
+      "fact": "Dining takes about 60% of a full-service restaurant; the kitchen, prep and stores about 40%.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/restaurant-floor-plans"
+    },
+    {
+      "fact": "A trattoria sets a whole stretch of banquette seating beside its tables.",
+      "source": "https://rddmag.com/design/3073-lupo-verde-offers-upscale-comfortable-italian-experience"
+    },
+    {
+      "fact": "A private dining space opens off the main floor, set apart by the wine wall.",
+      "source": "https://archello.com/project/pietros-trattoria"
+    }
+  ],
+  "size": {
+    "us": [
+      65,
+      320
+    ],
+    "jp": [
+      32,
+      160
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "from": 80,
+      "odds": 0.9
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 170,
+        "max": 2
+      }
+    },
+    {
+      "type": "booths",
+      "from": 80,
+      "odds": 0.6
+    },
+    {
+      "type": "banquettes",
+      "from": 70,
+      "odds": 0.4
+    },
+    {
+      "type": "bar",
+      "from": 100,
+      "odds": 0.8
+    },
+    {
+      "type": "private room",
+      "from": 150,
+      "odds": 0.5
+    },
+    {
+      "type": "server station",
+      "from": 110,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.27
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "office",
+      "from": 140,
+      "odds": 0.6
+    }
+  ],
+  "must": [
+    "table",
+    "chair",
+    "cook line"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "tile",
+      "checker",
+      "quarry"
+    ],
+    "wood": [
+      "walnut",
+      "cherry",
+      "honey",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "liquor cabinet": 0.4,
+    "fireplace": 0.15,
+    "piano": 0.08
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 8,
+    "urban": 11,
+    "vintage": 10,
+    "suburban": 8,
+    "farm": 3,
+    "gulf": 6,
+    "lodge": 5,
+    "southwest": 6,
+    "vegas": 9,
+    "socal": 9,
+    "tropical": 4,
+    "jp-urban": 8,
+    "jp-old": 3,
+    "okinawa": 3,
+    "jp-snow": 4,
+    "onsen": 3
+  },
+  "serves": true,
+  "line": [
+    "cook line",
+    "deck oven",
+    "stock pot",
+    "cook line",
+    "fryer"
+  ],
+  "moods": "italian"
+}

@@ -18,16 +18,19 @@
 
   // ---- market ------------------------------------------------------------------------------------
   const MK = { bulk: { w: [1.2, 2.0], d: [0.6, 0.75], h: [1.3, 1.5] }, produce: { w: [1.4, 2.4], d: [0.9, 1.1], h: [0.9, 1.0] }, fish: { w: [1.4, 2.4], d: [0.8, 1.0], h: [0.9, 1.0] }, rawbar: { w: [1.8, 3.6], d: [0.75, 0.95], h: [1.0, 1.1] } };
+  // (a raw bar's other fronts: tiled under marble; weathered boards under wood, a rope along them; marble, a brass rail for the feet)
+  const RAW = ['rawtile', 'rawboards', 'rawmarble'];
+  for (const k of RAW) MK[k] = MK.rawbar;
   F.family({
     id: 'market', name: 'Market stands', kind: 'display',
-    budget: (s) => ({ l0: { bulk: 9000, produce: 16000, fish: 9000, rawbar: 20000 }[s.kind], l1: { bulk: 500, produce: 500, fish: 400, rawbar: 700 }[s.kind] }),
+    budget: (s) => ({ l0: { bulk: 9000, produce: 16000, fish: 9000, rawbar: 20000, rawtile: 26000, rawboards: 22000, rawmarble: 22000 }[s.kind], l1: { bulk: 500, produce: 500, fish: 400, rawbar: 700, rawtile: 760, rawboards: 760, rawmarble: 760 }[s.kind] }),
     slots: { kind: Object.keys(MK) },
     dims: { w: (s) => MK[s.kind].w, d: (s) => MK[s.kind].d, h: (s) => MK[s.kind].h },
     rules: () => [],
-    styles: { grocer: { kind: ['bulk', 'produce'] }, fishmonger: { kind: ['fish'] }, market: { kind: ['produce', 'fish', 'bulk'] }, rawbar: { kind: ['rawbar'] } },
+    styles: { grocer: { kind: ['bulk', 'produce'] }, fishmonger: { kind: ['fish'] }, market: { kind: ['produce', 'fish', 'bulk'] }, rawbar: { kind: ['rawbar'] }, rawtile: { kind: ['rawtile'] }, rawboards: { kind: ['rawboards'] }, rawmarble: { kind: ['rawmarble'] } },
     // (the raw bar's front and its ledge after the seed: the other stands roll as they did)
     palette(s, r) { return { wood: F.STAIN[pick(['honey', 'natural', 'walnut'], r)], seed: Math.floor(r() * 1e9), front: pick([0x2a3a4a, 0xe8e4dc, 0x6a4a32, 0x3a5a6a, 0x1e2a24], r), ledge: F.STAIN[pick(['walnut', 'honey', 'espresso'], r)] }; },
-    details: (s) => ({ bulk: ['stand', 'bin', 'bin.0.lid', 'bin.0.goods'], produce: ['stand', 'crate', 'crate.0.fruit'], fish: ['stand', 'ice', 'fish'], rawbar: ['carcass', 'kick', 'front', 'ledge', 'well', 'ice', 'shell', 'work', 'board'] })[s.kind],
+    details: (s) => ({ bulk: ['stand', 'bin', 'bin.0.lid', 'bin.0.goods'], produce: ['stand', 'crate', 'crate.0.fruit'], fish: ['stand', 'ice', 'fish'], rawbar: ['carcass', 'kick', 'front', 'ledge', 'well', 'ice', 'shell', 'work', 'board'] })[RAW.includes(s.kind) ? 'rawbar' : s.kind],
     build: (s, lod, m) => buildMarket(s, lod, m),
   });
 
@@ -75,6 +78,7 @@
         probes[0] = { name: 'height', x: 0, y: yb - 0.05, range: [MK.produce.h[0] - 0.2, MK.produce.h[1] + 0.05] };
         break;
       }
+      case 'rawtile': case 'rawboards': case 'rawmarble':
       case 'rawbar': {
         // the raw bar: a counter (the kick, the carcass, its front panel to the customers), their
         // ledge along the front, the steel well behind it with its sloped bed of ice heaped with
@@ -83,8 +87,27 @@
         const zc = H - 0.04, yL = yf + 0.3, yW = yb - 0.22, kFront = lin(s.colors.front), kLedge = lin(s.colors.ledge);
         box('kick', 'powder', x0 + 0.04, x1 - 0.04, yf + 0.1, yb - 0.04, 0, 0.1, 0, kDark, sharp);
         box('carcass', 'powder', x0, x1, yf + 0.06, yb, 0.1, zc, N(0.004, 0), lin(0x2a2a2c));
-        box('front', 'oak', x0 + 0.005, x1 - 0.005, yf + 0.04, yf + 0.06, 0.1, zc - 0.01, N(0.004, 0), kFront);
-        box('ledge', 'walnut', x0, x1, yf, yL, zc, H, N(0.006, 0), kLedge);
+        const look = s.kind, stone = look === 'rawtile' || look === 'rawmarble', a0 = x0 + 0.005, a1 = x1 - 0.005, y0 = yf + 0.04, y1 = yf + 0.06, z0 = 0.1, z1 = zc - 0.01;
+        if (look === 'rawbar') box('front', 'oak', a0, a1, y0, y1, z0, z1, N(0.004, 0), kFront);
+        else if (look === 'rawmarble') {
+          // (slabs side by side, a brass rail for the feet on its brackets)
+          const n = Math.max(1, Math.round(W / 0.9)), kB = lin(0xc09a50);
+          for (let i = 0; i < (hi ? n : 1); i++) box('front.' + i, 'marble', a0 + ((a1 - a0) * i) / (hi ? n : 1) + 0.001, a0 + ((a1 - a0) * (i + 1)) / (hi ? n : 1) - 0.001, y0, y1, z0, z1, N(0.002, 0), lin(0xe4e0d8));
+          rod('rail', 'brass', [x0 + 0.05, yf - 0.03, 0.2], [x1 - 0.05, yf - 0.03, 0.2], 0.019, kB, { n: N(12, 5) });
+          for (let i = 0; i <= n; i++) box('rail.arm.' + i, 'brass', x0 + 0.08 + ((W - 0.16) * i) / n - 0.008, x0 + 0.08 + ((W - 0.16) * i) / n + 0.008, yf - 0.03, y0 + 0.002, 0.193, 0.207, 0, kB, sharp);
+        } else if (look === 'rawboards') {
+          // (upright boards, no two the same gray or blue; a rope swagged between posts)
+          const n = hi ? Math.max(8, Math.round(W / 0.14)) : 1, base = kFront;
+          for (let i = 0; i < n; i++) { const k = hi ? 0.82 + 0.34 * R() : 1; box('front.' + i, 'pine', a0 + ((a1 - a0) * i) / n + (hi ? 0.002 : 0), a0 + ((a1 - a0) * (i + 1)) / n - (hi ? 0.002 : 0), y0, y1, z0, z1, N(0.003, 0), base.map((v) => Math.min(1, v * k))); }
+          const p = Math.max(2, Math.round(W / 0.9)); if (hi) for (let i = 0; i <= p; i++) { const u = x0 + 0.06 + ((W - 0.12) * i) / p; rod('peg.' + i, 'brass', [u, y0 + 0.006, zc - 0.09], [u, y0 - 0.032, zc - 0.09], 0.009, lin(0xb08a48), { n: 8 }); }
+          if (hi) for (let i = 0; i < p; i++) { const u0 = x0 + 0.06 + ((W - 0.12) * i) / p, u1 = x0 + 0.06 + ((W - 0.12) * (i + 1)) / p, at = (t) => [u0 + (u1 - u0) * t, y0 - 0.014, zc - 0.09 - 0.12 * (1 - Math.pow(2 * t - 1, 2))]; for (let j = 0; j < 8; j++) rod(`rope.${i}.${j}`, 'fabric', at(j / 8), at((j + 1) / 8), 0.011, lin(0xc8b48a), { n: 8 }); }
+        } else {
+          // (glazed tile, half a tile over each row, on a board of grout)
+          box('front', 'paper', a0, a1, y0 + 0.006, y1, z0, z1, 0, lin(0xd8d4cc), sharp);
+          if (hi) { const th = (z1 - z0) / Math.round((z1 - z0) / 0.1), nr = Math.round((z1 - z0) / th), nw = Math.max(1, Math.round((a1 - a0) / 0.2)), tw = (a1 - a0) / nw; for (let r = 0; r < nr; r++) for (let i = 0; i <= nw; i++) { const u0 = Math.max(a0, a0 + (i - (r % 2) / 2) * tw), u1 = Math.min(a1, a0 + (i + 1 - (r % 2) / 2) * tw); if (u1 - u0 < 0.03) continue; const k = 0.88 + 0.2 * R(); box(`tile.${r}.${i}`, 'gloss', u0 + 0.0015, u1 - 0.0015, y0, y0 + 0.0065, z0 + r * th + 0.0015, z0 + (r + 1) * th - 0.0015, 0, kFront.map((v) => Math.min(1, v * k)), sharp); } }
+          else box('tile', 'gloss', a0, a1, y0, y0 + 0.006, z0, z1, 0, kFront, sharp);
+        }
+        box('ledge', stone ? 'marble' : 'walnut', x0, x1, yf, yL, zc, H, N(0.006, 0), stone ? lin(0xeeeae2) : kLedge);
         box('well', 'stainless', x0 + 0.02, x1 - 0.02, yL, yW, zc, H, N(0.004, 0), kSteel);
         if (hi) box('well.lip', 'stainless', x0 + 0.02, x1 - 0.02, yL, yL + 0.02, H, H + 0.06, 0.004, kSteel);
         // (the ice rises toward the shuckers, so the customers see the bed)

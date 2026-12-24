@@ -10,7 +10,7 @@
   const F = MB.furnish, K = MB.meshkit;
   const { lin, add, sub, scl, unit, rbox, tube, rrect, sweepPath, circle } = K;
   const pick = F.pick;
-  const SPECIES_STAIN = { oak: ['natural', 'honey', 'espresso'], walnut: ['walnut'], maple: ['maple', 'honey'], cherry: ['cherry'], pine: ['natural', 'honey'] };
+  const SPECIES_STAIN = { oak: ['natural', 'honey', 'espresso'], walnut: ['walnut'], maple: ['maple', 'honey'], cherry: ['cherry'], pine: ['natural', 'honey'], hinoki: ['hinoki'] };
   const HANDLE = [0x1e1e20, 0xb82a26, 0x2a5ab0, 0xc89a3a, 0x2a7a3a, 0xe8e2d4, 0x6a3a8a, 0x8a5a2a];
   // the run's length round the plan (for the budget)
   const runOf = (s) => s.length + ({ straight: 0, L: 1, U: 2, island: 2 }[s.plan] || 0) * s.side + (s.plan === 'island' ? s.length : 0);
@@ -20,13 +20,13 @@
     budget: (s) => ({ l0: Math.round(3500 * runOf(s) + (s.taps === 'tower' ? 3000 : 0) + (s.well && s.well !== 'none' ? 1500 : 0) + 2000), l1: Math.round(350 * runOf(s) + 400 + (s.well && s.well !== 'none' ? 100 : 0)) }),
     slots: {
       plan: ['straight', 'L', 'U', 'island'],
-      front: ['panelled', 'tufted', 'tile', 'corrugated', 'log'],
+      front: ['panelled', 'tufted', 'tile', 'corrugated', 'log', 'boards', 'slats'], // (boards: plain wide ones, edge to edge; slats: narrow uprights over a dark ground)
       top: ['wood', 'zinc', 'granite', 'marble'],
       armrest: ['none', 'padded'],
-      rail: ['brass', 'steel'],
+      rail: ['brass', 'steel', 'wood'],
       under: ['coolers', 'stations'],
       taps: ['none', 'tower'],
-      species: ['oak', 'walnut', 'maple', 'cherry', 'pine'],
+      species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'hinoki'],
       well: ['none', 'left', 'right'], // (a service well at that end of the main run: no rail or armrest, a rail gap, a mat)
     },
     dims: {
@@ -54,8 +54,13 @@
       dive: { front: ['corrugated', 'tile', 'panelled'], top: ['wood', 'zinc'], armrest: ['none'], rail: ['steel'], plan: ['straight', 'L'], species: ['pine', 'oak'], well: ['none'] },
       saloon: { front: ['log', 'panelled'], top: ['wood'], armrest: ['none'], rail: ['brass'], plan: ['straight', 'L'], species: ['pine', 'oak'], well: ['none'] },
       supperclub: { front: ['tufted', 'panelled'], top: ['wood', 'marble'], armrest: ['padded'], rail: ['brass'], plan: ['U', 'island'], species: ['walnut', 'cherry'], well: ['none'] },
-      cantina: { front: ['tile'], top: ['wood', 'granite'], armrest: ['none'], rail: ['steel', 'brass'], plan: ['straight', 'L'], well: ['none'] },
-      sports: { front: ['panelled', 'tile'], top: ['granite', 'wood'], rail: ['steel'], taps: ['tower'], plan: ['island', 'U', 'L'], well: ['none'] },
+      cantina: { species: ['oak', 'walnut', 'maple', 'cherry', 'pine'], front: ['tile'], top: ['wood', 'granite'], armrest: ['none'], rail: ['steel', 'brass'], plan: ['straight', 'L'], well: ['none'] },
+      sports: { species: ['oak', 'walnut', 'maple', 'cherry', 'pine'], front: ['panelled', 'tile'], top: ['granite', 'wood'], rail: ['steel'], taps: ['tower'], plan: ['island', 'U', 'L'], well: ['none'] },
+      // (a plain Japanese counter, pale or dark, with a wooden foot rail; a snack bar's padded one; a
+      // modern bar in slats and stone)
+      counter: { front: ['boards', 'slats'], top: ['wood'], armrest: ['none'], rail: ['wood', 'steel'], plan: ['straight', 'L'], species: ['hinoki', 'oak', 'walnut', 'maple'], taps: ['none', 'tower'], well: ['none'] },
+      snack: { front: ['tufted', 'boards', 'slats'], top: ['wood', 'marble'], armrest: ['padded', 'none'], rail: ['brass'], plan: ['straight', 'L'], species: ['walnut', 'cherry', 'maple'], taps: ['none'], well: ['none'] },
+      modern: { front: ['slats', 'boards', 'tile'], top: ['granite', 'marble', 'wood'], armrest: ['none'], rail: ['steel', 'brass'], plan: ['straight', 'L', 'U', 'island'], species: ['walnut', 'oak', 'maple'], well: ['none'] },
     },
     palette(s, r) {
       return {
@@ -67,7 +72,7 @@
       };
     },
     details(s) {
-      return ['top', 'die', 'kick', 'rail', 'rail.bracket', 'underbar', s.front === 'panelled' && 'panel', s.front === 'tufted' && 'button', s.front === 'log' && 'log',
+      return ['top', 'die', 'kick', 'rail', 'rail.bracket', 'underbar', s.front === 'panelled' && 'panel', s.front === 'tufted' && 'button', s.front === 'log' && 'log', s.front === 'boards' && 'board', s.front === 'slats' && 'slat',
         s.front === 'corrugated' && 'rib', s.armrest === 'padded' && 'armrest', s.under === 'coolers' && 'cooler.door', s.under === 'stations' && 'well', s.under === 'stations' && 'sink',
         s.under === 'stations' && 'speedrail', s.taps === 'tower' && 'tap', s.taps === 'tower' && 'tap.handle', s.taps === 'tower' && 'drip', s.plan === 'island' && 'hatch', s.well !== 'none' && 'service.rail', s.well !== 'none' && 'service.mat'];
     },
@@ -84,7 +89,8 @@
     const topMat = s.top === 'wood' ? wood : s.top === 'zinc' ? 'aluminum' : s.top;
     const kTop = s.top === 'wood' ? kWood : s.top === 'zinc' ? lin(0x8a9094) : lin(s.colors.stone);
     const frontMat = s.front === 'tile' ? `floor.tile.${s.colors.tile}` : s.front === 'corrugated' ? 'aluminum' : s.front === 'tufted' ? 'leather' : wood;
-    const railMat = s.rail === 'brass' ? 'brass' : 'stainless', kRail = s.rail === 'brass' ? lin(0xc9a14a) : kSteel;
+    const railMat = s.rail === 'brass' ? 'brass' : s.rail === 'wood' ? s.species : 'stainless', kRail = s.rail === 'brass' ? lin(0xc9a14a) : s.rail === 'wood' ? kWood : kSteel;
+    const brMat = s.rail === 'wood' ? 'iron' : railMat, kBr = s.rail === 'wood' ? kDark : kRail; // (a wooden rail stands on iron brackets)
     const sharp = { as: { sharp: true } };
     const A = s.length, B = s.side, x0 = -A / 2, x1 = A / 2, y0 = -(s.plan === 'straight' ? D : B) / 2, y1 = s.plan === 'straight' ? D / 2 : B / 2;
     const L = s.plan !== 'straight', U = s.plan === 'U' || s.plan === 'island', I = s.plan === 'island';
@@ -130,7 +136,7 @@
       cub(nm('kick'), 'vinyl', 0.003 + (g.cornerA ? kick : 0), dEnd - 0.003 - (g.cornerB ? kick : 0), kick, dieD - 0.003, 0, kH, 0, kDark, sharp);
       cub(nm('die'), wood, eA, dEnd - eB - (g.hatch ? 0.02 : 0), 0.02, dieD, kH, under + 0.001, 0, kWood, sharp);
       const t0 = m.count;
-      cub(nm('die.face'), frontMat === 'leather' ? wood : frontMat, eA + (g.cornerA ? 0 : 0), dEnd - eB, 0, 0.02, kH, under, 0.002, frontMat === 'leather' ? kWood : frontMat === wood ? kWood : frontMat === 'aluminum' ? lin(0xa8acb0) : lin(0xffffff), frontMat === wood ? wd([0, 0, 1]) : {});
+      cub(nm('die.face'), frontMat === 'leather' ? wood : frontMat, eA + (g.cornerA ? 0 : 0), dEnd - eB, 0, 0.02, kH, under, 0.002, frontMat === 'leather' ? kWood : hi && s.front === 'slats' ? kWood.map((v) => v * 0.3) : frontMat === wood ? kWood : frontMat === 'aluminum' ? lin(0xa8acb0) : lin(0xffffff), frontMat === wood ? wd([0, 0, 1]) : {});
       if (s.front === 'tile') for (let i = t0 * 6; i < m.uv.length; i++) m.uv[i] *= 3;
       for (const [free, a, j] of [[g.freeA, 0, 0], [g.freeB && !g.hatch, dEnd - 0.02, 1]]) if (free) cub(nm('die.end.' + j), wood, a, a + 0.02, 0, dieD, 0, under + 0.001, 0.002, kWood, wd([0, 0, 1]));
       if (g.hatch) cub(nm('die.end.1'), wood, dEnd - 0.02, dEnd, 0, D, 0, under + 0.001, 0.002, kWood, wd([0, 0, 1]));
@@ -165,6 +171,9 @@
         // galvanized ribs, close-set, standing on the face
         const n = Math.floor((fa1 - fa0 - 0.02) / 0.036), st = (fa1 - fa0) / n;
         m.as(nm('rib'), 'aluminum', () => { for (let i = 0; i < n; i++) tube(m, P(fa0 + st * (i + 0.5), 0.004, kH + 0.005), P(fa0 + st * (i + 0.5), 0.004, fTop - 0.005), 0.012, 6, lin(0xa8acb0)); }, { joint: true });
+      } else if (hi && (s.front === 'boards' || s.front === 'slats')) {
+        const bd = s.front === 'boards', n = Math.max(2, Math.round((fa1 - fa0) / (bd ? 0.17 : 0.056))), st = (fa1 - fa0) / n, w = bd ? st - 0.003 : 0.03, out = bd ? 0.012 : 0.024;
+        for (let i = 0; i < n; i++) { const c = fa0 + st * (i + 0.5); cub(nm((bd ? 'board.' : 'slat.') + i), wood, c - w / 2, c + w / 2, -out, 0.001, kH + 0.002, fTop, bd ? 0.002 : 0, kWood, bd ? wd([0, 0, 1]) : { grain: [0, 0, 1], as: { sharp: true } }); }
       } else if (s.front === 'log') {
         // half-round logs laid along the face, seated into it
         const r = 0.065, n = Math.max(3, Math.floor((fTop - kH) / (2 * r - 0.006))), pitch = (fTop - kH - 2 * r) / (n - 1);
@@ -275,12 +284,12 @@
       if (wellU && g === segs[0]) { if (wSg > 0) fb = Math.min(fb, wellU[0] - 0.12); else fa = Math.max(fa, wellU[1] + 0.12); }
       if (fb - fa < 0.2) return;
       // (the plate from just proud of the front's surface into it: [out, in] along v)
-      const plate = s.front === 'log' ? null : s.front === 'tufted' ? [-0.05, -0.03] : hi && s.front === 'panelled' ? [-0.019, -0.004] : hi && s.front === 'corrugated' ? [-0.011, 0.002] : [-0.006, 0.002];
+      const plate = s.front === 'log' ? null : s.front === 'tufted' ? [-0.05, -0.03] : hi && s.front === 'panelled' ? [-0.019, -0.004] : hi && s.front === 'boards' ? [-0.016, -0.004] : hi && s.front === 'slats' ? [-0.028, -0.014] : hi && s.front === 'corrugated' ? [-0.011, 0.002] : [-0.006, 0.002];
       const t0 = plate ? (plate[0] + plate[1]) / 2 : -0.105, nb = Math.max(2, Math.ceil((fb - fa) / 0.9) + 1);
       for (let i = 0; i < nb; i++) {
         const a = fa + ((fb - fa) * i) / (nb - 1), P = (b, c) => add(add(add(g.o, scl(g.u, a)), scl(g.v, b)), [0, 0, c]), pz = rz + 0.09;
-        m.as('rail.bracket' + (g.name ? '.' + g.name.slice(0, -1) : ''), railMat, () => tube(m, P(t0, pz), P(-roff + 0.01, rz + 0.012), 0.009, N(8, 4), kRail), { joint: true });
-        if (plate) m.as('rail.bracket' + (g.name ? '.' + g.name.slice(0, -1) : ''), railMat, () => rbox(m, P(t0, pz), g.u, 0.025, g.v, (plate[1] - plate[0]) / 2, [0, 0, 1], 0.035, hi ? 0.002 : 0, kRail), { joint: true });
+        m.as('rail.bracket' + (g.name ? '.' + g.name.slice(0, -1) : ''), brMat, () => tube(m, P(t0, pz), P(-roff + 0.01, rz + 0.012), 0.009, N(8, 4), kBr), { joint: true });
+        if (plate) m.as('rail.bracket' + (g.name ? '.' + g.name.slice(0, -1) : ''), brMat, () => rbox(m, P(t0, pz), g.u, 0.025, g.v, (plate[1] - plate[0]) / 2, [0, 0, 1], 0.035, hi ? 0.002 : 0, kBr), { joint: true });
       }
     });
     const vTop = m.pos.length;
@@ -371,7 +380,7 @@
       finish: ['wood', 'black'],
       counter: ['wood', 'granite', 'marble'],
       light: ['none', 'led'],
-      species: ['oak', 'walnut', 'maple', 'cherry', 'pine'],
+      species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'hinoki'],
       // the bottles' mix (F.bottleRun): a bar's liquor, or Japan's (shochu, 720 ml, some whisky)
       mix: ['bar', 'izakaya'],
     },
@@ -387,13 +396,15 @@
     styles: {
       tavern: { kind: ['mirror', 'carved', 'taps'], finish: ['wood'], counter: ['wood', 'marble'], species: ['oak', 'walnut', 'cherry'], mix: ['bar'] },
       saloon: { kind: ['carved', 'mirror'], finish: ['wood'], counter: ['wood', 'marble'], species: ['walnut', 'cherry', 'oak'], mix: ['bar'] },
-      cocktail: { kind: ['lit', 'stepped', 'cabinet'], finish: ['black', 'wood'], counter: ['granite', 'marble'], light: ['led'], mix: ['bar'] },
+      cocktail: { kind: ['lit', 'stepped', 'cabinet'], finish: ['black', 'wood'], counter: ['granite', 'marble'], light: ['led'], species: ['oak', 'walnut', 'maple', 'cherry', 'pine'], mix: ['bar'] },
       dive: { kind: ['mirror', 'stepped', 'taps'], finish: ['wood', 'black'], counter: ['wood'], light: ['none'], species: ['pine', 'oak'], mix: ['bar'] },
-      sports: { kind: ['taps', 'lit', 'stepped'], base: ['coolers'], finish: ['black', 'wood'], counter: ['granite', 'wood'], mix: ['bar'] },
+      sports: { kind: ['taps', 'lit', 'stepped'], base: ['coolers'], finish: ['black', 'wood'], counter: ['granite', 'wood'], species: ['oak', 'walnut', 'maple', 'cherry', 'pine'], mix: ['bar'] },
       hotel: { kind: ['cabinet', 'lit', 'mirror'], finish: ['wood', 'black'], counter: ['marble', 'granite'], species: ['walnut', 'cherry'], mix: ['bar'] },
       // Japan's small bars (a snack bar, a tachinomi): dark wood or black, plain shelves of whisky
       // and shochu, the counter wood
       snack: { kind: ['mirror', 'cabinet', 'stepped'], base: ['doors'], finish: ['black', 'wood'], counter: ['wood'], light: ['none'], species: ['walnut', 'oak'], mix: ['izakaya', 'bar'] },
+      // (behind a plain Japanese counter: its own wood, pale or dark)
+      counter: { kind: ['cabinet', 'stepped', 'mirror'], base: ['doors'], finish: ['wood'], counter: ['wood'], light: ['none'], species: ['hinoki', 'oak', 'walnut', 'maple'], mix: ['izakaya', 'bar'] },
     },
     palette(s, r) {
       return {
@@ -422,7 +433,7 @@
     const zc = 0.92, cT = s.counter === 'wood' ? 0.04 : 0.03, kH = 0.1;
     const mat = s.finish === 'black' ? 'powder' : s.species, kW = lin(s.colors.wood), g = (dir) => (s.finish === 'black' ? {} : { grain: dir });
     const kSteel = lin(0xd8dadc), kDark = lin(0x1e1e20), kGlass = lin(0xd8e8e8), kMirror = lin(0xe8ecee), kLight = lin(0xfff4e0);
-    const cMat = s.counter === 'wood' ? s.species : s.counter, kC = s.counter === 'wood' ? lin(F.STAIN[pick(SPECIES_STAIN[s.species] || ['natural'], rnd)]) : lin(s.colors.stone);
+    const cMat = s.counter === 'wood' ? s.species : s.counter, ownC = s.counter === 'wood' ? F.STAIN[pick(SPECIES_STAIN[s.species] || ['natural'], rnd)] : null, kC = s.counter === 'wood' ? lin(s.colors.top != null ? s.colors.top : ownC) : lin(s.colors.stone); // (colors.top: the counter's stain where a place sets it, its bar's own)
     const sharp = { as: { sharp: true } }, pane = { as: { sharp: true, solid: false } };
     const probes = [], shelves = [];
     const upD = 0.28, yu = yb - upD; // the upper part's front

@@ -8,6 +8,8 @@
 // Kept on the building as b.baked: up to KEEP entries, newest first,
 //   {k: what it was placed as (Bk.keyOf), fp: its outline in its own frame, unit?, cv: the furniture
 //    catalog's version that made it (js/catalogs.js), r: "media:<hash>"}
+//   (a place of js/venue-defs.js also: v, which one; card, what the places beside it must differ from
+//    (js/venue-check.js); sv, its hoods and water heater in K.roomBox's frame, for the roof over them)
 // the layout itself packed and deflated in the media store (js/media.js), so the world stays small,
 // undo is cheap and the .mappy carries it. More than one, so an undo finds the room it had.
 //
@@ -50,15 +52,58 @@
     return b.baked.find((e) => e && e.k === k && sameShape(e.fp, fp)) || null;
   };
   // (set outside the undo history, like the roll itself: it is part of having placed the building)
-  async function keep(b, unit, k, fp, json) {
-    const r = await MB.media.put(await Bk.packed(json), TYPE);
+  async function keep(b, unit, k, fp, json, at) {
+    const more = at ? placeOf(b, unit, json, at) : {}, r = await MB.media.put(await Bk.packed(json), TYPE);
     // (changed or gone while it was worked out: not this one's any more)
     if (D.get('buildings', b.id) !== b || Bk.keyOf(b, unit) !== k || !sameShape(outline(b), fp)) return null;
-    const u = unit == null ? null : unit, e = Object.assign({ k, fp, cv: MB.catalogs.now, r }, u == null ? {} : { unit: u });
+    const u = unit == null ? null : unit, e = Object.assign({ k, fp, cv: MB.catalogs.now, r }, u == null ? {} : { unit: u }, more);
     const old = (b.baked || []).filter((q) => q.k !== k || !sameShape(q.fp, fp)), mine = old.filter((q) => (q.unit == null ? null : q.unit) === u).slice(0, KEEP - 1);
     b.baked = [e, ...mine, ...old.filter((q) => (q.unit == null ? null : q.unit) !== u)];
+    if (e.v || (at && b.baked.some((q) => q.v)) || (u == null && b.interior && MB.interiorKinds.placeOf(b.interior.recipe, b.interior.venue))) outside(b);
     return e;
   }
+  // what is kept of a place beside its room (json, laid out in at.room)
+  function placeOf(b, unit, json, at) {
+    // (a place that couldn't be built there: the room it is instead, its kitchen's hood and heater)
+    const iv = b.interior || {}, whole = unit == null && MB.interiorKinds.placeOf(iv.recipe, iv.venue);
+    if (!json.includes('"card"') && !(whole && whole.replaces)) return {};
+    const p = Fl.plan(JSON.parse(json)), K = MB.interiorKinds, out = p.card ? { v: p.room.venue, card: p.card } : {}, s = p.room.services, own = unit == null && K.servicesOf(b);
+    if (own && s) {
+      const f = own.frame, box = ([x, y]) => { const q = MB.interiors.toMap(at.frame, x, y, 0), d = [q[0] - f.o[0], q[1] - f.o[1]]; return [d[0] * f.u[0] + d[1] * f.u[1], d[0] * f.n[0] + d[1] * f.n[1]]; };
+      const m = K.mapServices(Object.assign({}, s, { units: [] }), box);
+      out.sv = { hoods: m.hoods, heater: m.heater };
+    }
+    return out;
+  }
+  // (the outside drawn again to match: the fan over the kitchen, a row's signs. b.redraw is part of what
+  // js/view3d.js and js/shape-bake.js draw a building from; not an edit, so no undo step)
+  const outside = (b) => {
+    const now = b.baked.filter((q) => q.v || q.sv).map((q) => [q.unit == null ? null : q.unit, q.v || null, q.sv || null]), text = JSON.stringify(now);
+    let h = 7;
+    for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
+    const tag = 'in' + (h >>> 0).toString(36);
+    if (b.redraw === tag) return;
+    b.redraw = tag;
+    if (MB.view3d.redrawBuildings) MB.view3d.redrawBuildings();
+    D.poke('outside');
+  };
+  // the places round b's room (unit), as they were saved: the nearest one either way, and the nearest of
+  // each kind (js/venue-check.js K.unlike: they must not repeat one another)
+  const mid = (b) => { const f = b.resolved.footprint; return [f.reduce((s, p) => s + p[0], 0) / f.length, f.reduce((s, p) => s + p[1], 0) / f.length]; };
+  Bk.near = function (b, unit) {
+    const c = mid(b), got = [];
+    for (const q of (D.world && D.world.buildings) || []) {
+      if (!Array.isArray(q.baked) || !q.baked.some((e) => e.card) || !q.resolved || !q.resolved.footprint) continue;
+      const m = mid(q), d = Math.hypot(m[0] - c[0], m[1] - c[1]);
+      if (d > 150) continue;
+      const units = unitsOf(q);
+      for (const u of units) { if (q === b && u === (unit == null ? null : unit)) continue; const e = Bk.entry(q, u); if (e && e.card) got.push([q === b ? Math.abs(u - unit) * 5 : d + Math.abs((u || 0) - (units.length - 1) / 2), e.card]); }
+    }
+    got.sort((p, q) => p[0] - q[0]);
+    const kinds = new Set();
+    return got.filter(([d, card], i) => { const first = !kinds.has(card.venue); kinds.add(card.venue); return (i < 2 && d < 40) || first; }).slice(0, 5).map((q) => q[1]);
+  };
+  const roomOf = (b, unit, at) => { const q = bare(at.room); if (q.recipe === 'bar' || MB.interiorKinds.placeOf(q.recipe, q.venue)) q.near = Bk.near(b, unit); return q; };
 
   // ---- a room, baked or baked now --------------------------------------------------------------
   // (the room without its hand edits: those are laid over it each time)
@@ -79,8 +124,8 @@
   Bk.plan = async function (b, unit, at) {
     const got = await Bk.load(b, unit, at.room);
     if (got) return got;
-    const k = Bk.keyOf(b, unit), fp = outline(b), json = await laidOut(bare(at.room));
-    if (await keep(b, unit, k, fp, json)) changed();
+    const k = Bk.keyOf(b, unit), fp = outline(b), json = await laidOut(roomOf(b, unit, at));
+    if (await keep(b, unit, k, fp, json, at)) changed();
     return dress(Fl.plan(JSON.parse(json)), MB.catalogs.now, at.room);
   };
 
@@ -156,7 +201,7 @@
             const k = Bk.keyOf(b, u), fp = outline(b), got = MB.view3d.openingsOf(b), at = got && (u === 'up' ? MB.upstairs.at(b, got.wins, fhOf(b)) : MB.interiors.fromBuilding(b, got.wins, fhOf(b), u));
             if (!at) none.add(k + JSON.stringify(fp));
             else if (u === 'up') { await Bk.flats(b, at); Bk.stats.done++; }
-            else if (await keep(b, u, k, fp, await laidOut(bare(at.room)))) { Bk.stats.done++; changed(); }
+            else if (await keep(b, u, k, fp, await laidOut(roomOf(b, u, at)), at)) { Bk.stats.done++; changed(); }
           } catch (e) { console.warn('baking', b.id, e); none.add(Bk.keyOf(b, u) + JSON.stringify(outline(b))); }
           Bk.stats.left--;
           await quiet();

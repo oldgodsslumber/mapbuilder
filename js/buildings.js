@@ -1901,8 +1901,16 @@
   };
   const OWNERS = ["ROSA'S", "TONY'S", "MAY'S", "SAL'S", "LEE'S", "JOE'S", "ANNA'S", "NICK'S", "KIM'S", "RAY'S", "LUCY'S", "GUS'S", "DOT'S", "MARIA'S", "OMAR'S", "PAT'S"];
   const PLAIN = ['CORNER', 'CITY', 'STAR', 'GOLDEN', 'UNION', 'PARK', 'MAIN ST', 'NEW', 'FAMILY', 'ROYAL', 'EMPIRE', 'GARDEN'];
+  // (a nightclub, a karaoke bar... js/venue-defs.js: its own words; a shop in a row's kind is known once its
+  // room is laid out, js/room-bake.js)
+  const placeWords = (b, k) => {
+    const K = MB.interiorKinds, n = ((b.resolved && b.resolved.shops) || []).length, iv = b.interior;
+    if (!K || !K.placeOf) return null;
+    const e = MB.roomBake && b.baked && (n > 1 ? k != null && b.baked.some((q) => q.v) : iv && K.placeOf(iv.recipe, iv.venue)) ? MB.roomBake.entry(b, n > 1 ? k : null) : null, v = n > 1 || e ? e && e.v : iv && iv.venue, p = v && K.placeNamed(v);
+    return p ? p.signs : null;
+  };
   B.shopName = (b, trade, k) => {
-    const rng = B.rng(b.seed | 0, 'shop-name' + (k || '')), words = TRADE_WORDS[trade] || ['SHOP', 'STORE', 'GOODS'];
+    const rng = B.rng(b.seed | 0, 'shop-name' + (k || '')), words = placeWords(b, k) || TRADE_WORDS[trade] || ['SHOP', 'STORE', 'GOODS'];
     const w = words[Math.floor(rng() * words.length)], r = rng();
     const pre = r < 0.42 ? OWNERS[Math.floor(rng() * OWNERS.length)] : r < 0.62 ? PLAIN[Math.floor(rng() * PLAIN.length)] : '';
     const name = pre && pre.length + w.length < 19 ? pre + ' ' + w : w;
@@ -1930,7 +1938,7 @@
   const hashN = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
   B.roomSeed = (b) => (hashN(b.seed | 0) % 9973) + 1;
   // the ground-floor rooms you can walk into (js/interiors.js RECIPE_BY_USE; js/interiors-live.js)
-  B.WALKIN = [1, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 33, 41, 32, 36, 43, 44, 46, 50, 30, 31, 42, 13, 15, 34, 35, 38, 39, 40, 2, 16, 28, 37, 26, 47, 45, 48, 49, 3, 4, 5, 8];
+  B.WALKIN = [1, 27, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 33, 41, 32, 36, 43, 44, 46, 50, 30, 31, 42, 13, 15, 34, 35, 38, 39, 40, 2, 16, 28, 37, 26, 47, 45, 48, 49, 3, 4, 5, 8];
   B.roomUser = (b, r, type, fh, seed) => {
     if (seed == null) seed = B.roomSeed(b);
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
@@ -2016,6 +2024,7 @@
   // (a new seed), retyped or given a design, or what is behind its glass changes; the furniture's
   // layout still follows the code. (js/interior-kinds.js: the kinds and their odds.)
   B.interiorKey = (b) => `${b.seed | 0}|${b.buildingType || ''}|${b.designId || ''}`;
+  const roomSize = (b, r, recipe) => { const { W, D } = MB.interiorKinds.roomBox(Object.assign({}, b, { interior: null })) || { W: 0, D: 0 }; return { W, D, region: recipe === 'izakaya' || B.leftHandPack(B.biome(r.biome)) ? 'jp' : 'us' }; };
   B.rollInterior = function (b) {
     const r = b.resolved, K = MB.interiorKinds, Y = MB.yard;
     if (!r || !r.footprint || r.footprint.length < 3 || !r.frontDir || !K || !Y) return null;
@@ -2026,13 +2035,16 @@
     // (a row of shops with no back wall for each shop's own door: no room to walk into)
     if (r.shops && r.shops.length > 1 && !Y.rowDoors(b, fp).length) return null;
     let venue = K.namedVenue(b, r, recipe, use);
-    if (!venue && K.VENUES[recipe]) {
+    const or = recipe === 'bar' ? K.openBar(b, r.trade, venue) : null;
+    if ((!venue || or) && K.VENUES[recipe]) {
       // (the room as js/interiors.js I.fromBuilding takes it: in from the front door's wall (Y.frontDoor),
       // at most 20 m of it and 18 m deep, under the ground floor's ceiling: K.roomBox)
       const { W, D, H } = K.roomBox(Object.assign({}, b, { interior: null }));
       const bio = B.biome(r.biome), region = recipe === 'izakaya' || B.leftHandPack(bio) ? 'jp' : 'us';
-      venue = K.venueOf({ recipe, region, look: K.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W, D, H });
+      venue = K.venueOf({ recipe, region, look: K.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W, D, H, ...(or ? { or } : K.kindsOf(use) ? { kinds: K.kindsOf(use) } : {}) });
     }
+    // (a place made with tools/venue.mjs in the older kind's stead, where it fits)
+    if (venue && K.hasPlaces(recipe)) venue = K.placeFor(recipe, venue, roomSize(b, r, recipe)) || venue;
     const iv = { use, recipe, venue: venue || null, back: Y.storeRoll(b, fp), key: B.interiorKey(b) };
     return B.keepEdits(b.interior, b.interior && b.interior.pick ? B.applyPick(b, iv, b.interior.pick) : iv);
   };
@@ -2054,7 +2066,12 @@
   B.applyPick = function (b, iv, pick) {
     if (!iv || !pick) return iv;
     const out = Object.assign({}, iv, { pick });
-    if (pick.recipe) { out.recipe = pick.recipe; out.venue = pick.venue || null; }
+    if (pick.recipe) {
+      out.recipe = pick.recipe; out.venue = pick.venue || null;
+      // (too small or too big for the place picked: the older kind)
+      const K = MB.interiorKinds, p = K.placeOf(out.recipe, out.venue);
+      if (p && p.replaces && !K.placeFor(out.recipe, p.replaces, roomSize(b, b.resolved, out.recipe))) out.venue = p.replaces;
+    }
     if (pick.back === 'none') out.back = null;
     else if (pick.back) { const fp = MB.yard.ccw(b.resolved.footprint); out.back = MB.yard.storeRoll(b, fp, pick.back) || iv.back; }
     return out;
@@ -2081,7 +2098,7 @@
     const now = B.rollInterior(b);
     if (!now || now.use !== prev.use || now.recipe !== prev.recipe) return now || undefined;
     const fp = MB.yard.ccw(b.resolved.footprint), back = prev.back && MB.yard.storeFits(b, fp, prev.back) ? prev.back : now.back;
-    const venue = MB.interiorKinds.namedVenue(b, b.resolved, now.recipe, now.use) || prev.venue;
+    const K = MB.interiorKinds, named = K.namedVenue(b, b.resolved, now.recipe, now.use), venue = named && !(prev.venue && now.recipe === 'bar' && K.openBar(b, b.resolved.trade, named)) && (K.placeOf(now.recipe, prev.venue) || {}).replaces !== named ? named : prev.venue;
     return back === prev.back && venue === prev.venue ? prev : Object.assign({}, prev, { back, venue });
   };
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.
@@ -2675,7 +2692,8 @@
     for (const r of recipes) {
       const kinds = K.VENUES[r];
       if (!kinds) { opts.push([r + '/', name(r)]); continue; }
-      for (const k of Object.keys(kinds)) opts.push([r + '/' + k, name(r) + ': ' + kinds[k].label]);
+      // (an older kind only where the building has it: a place has its name now)
+      for (const k of Object.keys(kinds)) if (!kinds[k].replaced || (iv.recipe === r && iv.venue === k) || (pick.recipe === r && pick.venue === k)) opts.push([r + '/' + k, name(r) + ': ' + kinds[k].label + (kinds[k].replaced ? ' (older)' : '')]);
     }
     const cur = pick.recipe ? pick.recipe + '/' + (pick.venue || '') : '';
     const set = (p) => { const q = Object.assign({}, pick, p); for (const k of Object.keys(q)) if (q[k] == null) delete q[k]; B.setPick(b, q); };

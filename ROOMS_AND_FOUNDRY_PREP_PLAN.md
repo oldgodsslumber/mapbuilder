@@ -184,7 +184,10 @@ coffee shop 130,548 / 15,640; bookstore 154,392 / 12,456; pub 131,744 / 13,940; 
 |---|---|
 | beyond about 40 m | the painted window |
 | about 12-40 m | lod 1, one simple overall light, no back rooms |
-| under about 12 m, or inside | lod 0, every lamp |
+| under about 12 m, or inside | lod 0, every lamp, the back rooms too |
+
+A room close enough always stands whole: nothing in it is hidden because a door is shut or you are in
+another room (user, 2026-12-23; the old hiding of back-room furniture is gone, in the app and in Godot).
 
 - lod 0 is loaded a little ahead and faded in; different distances up and down, so it doesn't flicker
   at the edge.

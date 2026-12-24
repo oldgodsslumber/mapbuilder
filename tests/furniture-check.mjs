@@ -5,7 +5,8 @@
 // anchors, F10 levels agree, F11 materials, F12 thin and sliver, F13 rounded edges, F14 required
 // details, F15 collision, F16 same spec same mesh, F17 rules hold. Runs in Node (no browser).
 // Options: --rolls N (seeded rolls per family, default 200), --quick (40 rolls), --verbose,
-// --shard k/n (the k-th of n shares of the families).
+// --shard k/n (the k-th of n shares of the families), --part k/n (the k-th of n shares of each
+// family's specs: run the parts of a slow family side by side).
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -16,19 +17,21 @@ const APP = path.resolve(here, '..');
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Float32Array, Int16Array, Uint16Array, Uint8Array };
 ctx.globalThis = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-antiques.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js', 'js/furnish-homebeds.js', 'js/furnish-homebedroom.js', 'js/furnish-homesofas.js', 'js/furnish-hometables.js', 'js/furnish-homemedia.js', 'js/furnish-homeliving.js', 'js/furnish-homecabinets.js', 'js/furnish-homeappliances.js', 'js/furnish-homecounter.js', 'js/furnish-homedining.js', 'js/furnish-homewindows.js', 'js/furnish-homeheat.js', 'js/furnish-homelamps.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-party.js', 'js/furnish-antiques.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js', 'js/furnish-homebeds.js', 'js/furnish-homebedroom.js', 'js/furnish-homesofas.js', 'js/furnish-hometables.js', 'js/furnish-homemedia.js', 'js/furnish-homeliving.js', 'js/furnish-homecabinets.js', 'js/furnish-homeappliances.js', 'js/furnish-homecounter.js', 'js/furnish-homedining.js', 'js/furnish-homewindows.js', 'js/furnish-homeheat.js', 'js/furnish-homelamps.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const ROLLS = flag('--quick') ? 40 : +(args[args.indexOf('--rolls') + 1] || 0) || 200;
 const VERBOSE = flag('--verbose'), DIGEST = flag('--digest'); // (--digest: each kind of failure once, counted, by the spec's kind)
-const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard');
+const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard' && args[i - 1] !== '--part');
 // (--shard k/n: every n-th family from the k-th, so run.mjs can check the catalog n at a time)
 const shard = flag('--shard') ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;
 const fams = (want.length ? F.list.filter((f) => want.includes(f)) : F.list).filter((f, i) => !shard || i % shard[1] === shard[0]);
 
 const digest = new Map();
+const part = flag('--part') ? args[args.indexOf('--part') + 1].split('/').map(Number) : null;
+
 // ---- geometry helpers -------------------------------------------------------------------------
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -392,7 +395,7 @@ function specsFor(fid) {
   }
   const styles = [null, ...Object.keys(def.styles || {})];
   for (let i = 0; i < ROLLS; i++) out.push([`roll ${i}`, F.roll(fid, 1000 + i, styles[i % styles.length])]);
-  return out;
+  return part ? out.filter((_, i) => i % part[1] === part[0] - 1) : out;
 }
 
 // ---- run ----------------------------------------------------------------------------------------

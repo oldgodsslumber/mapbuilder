@@ -49,7 +49,8 @@
   F.problems = (s) => {
     const def = F.families[s.family];
     const out = [];
-    for (const k in def.slots) if (!def.slots[k].includes(s[k])) out.push(`${k}: no option ${s[k]}`);
+    // (a slot added since, def.late: a piece saved before has none, and is still good)
+    for (const k in def.slots) if (!def.slots[k].includes(s[k]) && !(s[k] === undefined && (def.late || []).includes(k))) out.push(`${k}: no option ${s[k]}`);
     for (const d in def.dims) { const r = dimRange(def, d, null, s); if (!(s[d] >= r[0] - 1e-6 && s[d] <= r[1] + 1e-6)) out.push(`${d} ${s[d]} outside ${r}`); }
     return out.concat(def.rules ? def.rules(s) : []);
   };
@@ -77,6 +78,12 @@
       if (!F.problems(s).length) return s;
     }
     return F.defaults(fid, style);
+  };
+  // a spec changed by hand (its slot `by`): a slot that only follows another (def.late) takes the option that fits
+  F.refit = (s, by) => {
+    const def = F.families[s.family];
+    for (const k of def.late || []) if (k !== by && s[k] !== undefined && F.problems(s).length) for (const o of def.slots[k]) { const n = Object.assign({}, s, { [k]: o }); if (!F.problems(n).length) return n; }
+    return s;
   };
   F.build = (spec, lod = 0) => {
     const def = F.families[spec.family];
@@ -528,24 +535,27 @@
       frame: ['wood', 'chrome', 'powder', 'black-steel'],
       legs: ['four-straight', 'four-splayed', 'pedestal', 'sled', 'three'],
       seat: ['flat-wood', 'saddle', 'padded-round', 'padded-square', 'rattan'],
-      back: ['none', 'low', 'ladder', 'spindle', 'solid', 'upholstered'],
+      back: ['none', 'low', 'ladder', 'spindle', 'solid', 'upholstered', 'tub'], // (tub: a padded band wrapped round a stool's seat)
       cover: ['none', 'vinyl', 'fabric', 'leather'],
       footrest: ['none', 'ring', 'rungs', 'bar'],
       arms: ['none', 'wood', 'padded'],
       feet: ['glides', 'felt', 'caps'],
       species: ['oak', 'beech', 'walnut', 'maple', 'cherry', 'pine', 'hinoki'],
       piping: ['yes', 'no'],
+      // (late: every stool placed before it was added rolls, and is drawn, as it was)
+      post: ['round', 'square'],
     },
+    late: ['post'],
     dims: {
       seatH: (s) => HEIGHT[s.height] || HEIGHT.low,
       seatW: (s) => (s.kind === 'stool' ? [0.34, 0.42] : [0.42, 0.48]),
       seatD: (s) => (s.kind === 'stool' ? [0.34, 0.42] : [0.40, 0.45]),
-      backH: (s) => (s.back === 'low' ? [0.16, 0.24] : s.kind === 'stool' ? [0.26, 0.36] : [0.36, 0.46]),
+      backH: (s) => (s.back === 'low' || s.back === 'tub' ? [0.16, 0.24] : s.kind === 'stool' ? [0.26, 0.36] : [0.36, 0.46]),
       rake: [4, 11],
     },
     // a combination that doesn't exist (k: only the rules about slots chosen so far, while rolling)
     rules(s) {
-      const out = [], metal = METALS.includes(s.frame), padded = /padded/.test(s.seat) || s.back === 'upholstered' || s.arms === 'padded';
+      const out = [], metal = METALS.includes(s.frame), padded = /padded/.test(s.seat) || s.back === 'upholstered' || s.back === 'tub' || s.arms === 'padded';
       const def = (k) => s[k] !== undefined;
       const stool = s.kind === 'stool';
       if (def('height') && !stool && s.height !== 'low') out.push('chairs are table height');
@@ -563,6 +573,8 @@
         if (!stool && (s.back === 'none' || s.back === 'low')) out.push('a chair has a back');
         if (s.back === 'spindle' && s.frame !== 'wood') out.push('a spindle back is wood');
         if (s.back === 'solid' && stool) out.push('a stool has no panel back');
+        if (def('post') && def('legs') && def('seat') && (s.post === 'square') !== (stool && s.legs === 'four-straight' && s.seat === 'padded-square')) out.push('square posts and a square frame go with a stool\'s square cushion, and only there');
+        if (s.back === 'tub' && (!stool || (def('seat') && s.seat !== 'padded-round'))) out.push('a tub back wraps a stool\'s round cushion');
         if (s.back === 'low' && s.legs === 'three') out.push('a three-legged stool has no back');
         if (s.back !== 'none' && s.legs === 'three') out.push('a three-legged stool has no back');
         if (stool && s.back !== 'none' && s.height === 'low') out.push('a low stool has no back');
@@ -574,6 +586,8 @@
       if (def('footrest')) {
         if (stool && s.height !== 'low' && s.footrest === 'none') out.push('a tall stool has a footrest');
         if (s.footrest === 'ring' && (!(metal || s.legs === 'pedestal') || s.legs === 'sled' || s.legs === 'three' || s.height === 'low')) out.push('a footrest ring is on a tall metal stool');
+        // (only a stool that has its posts chosen: one saved before may have both, and stays)
+        if (def('post') && s.footrest === 'ring' && s.seat === 'padded-square') out.push('a round footrest goes with a round seat');
         if (s.footrest === 'rungs' && (s.legs === 'pedestal' || s.legs === 'sled')) out.push('rungs join legs');
         if (s.footrest === 'bar' && (!stool || s.height === 'low' || !/^four/.test(s.legs))) out.push('a footrest bar is across a tall stool\'s front legs');
         if (s.footrest !== 'none' && s.legs === 'sled' ) out.push('a sled base has no footrest');
@@ -595,6 +609,12 @@
       diner: { kind: ['stool'], height: ['counter'], frame: ['chrome'], legs: ['pedestal'], seat: ['padded-round'], cover: ['vinyl'], back: ['none', 'low'], footrest: ['ring'], piping: ['yes'] },
       ramen: { kind: ['stool'], height: ['counter'], frame: ['chrome', 'powder'], legs: ['four-straight', 'pedestal'], seat: ['padded-round'], cover: ['vinyl'], back: ['none'], footrest: ['ring', 'rungs'] },
       bar: { kind: ['stool'], height: ['bar'], frame: ['wood', 'black-steel'], legs: ['four-splayed', 'four-straight'], seat: ['saddle', 'flat-wood', 'padded-round'], back: ['none', 'low', 'ladder', 'spindle'], footrest: ['ring', 'rungs'] },
+      // (bar stools by the look of the place: a swivel seat on a post; bent steel with a plank seat; a square
+      // padded seat on steel; a plain square seat on straight wood legs, at a Japanese counter)
+      swivel: { kind: ['stool'], height: ['bar'], frame: ['chrome', 'black-steel'], legs: ['pedestal'], seat: ['padded-round'], cover: ['leather', 'vinyl', 'fabric'], back: ['none', 'low', 'tub'], footrest: ['ring'] },
+      workshop: { kind: ['stool'], height: ['bar'], frame: ['powder', 'black-steel'], legs: ['four-splayed', 'four-straight'], seat: ['flat-wood'], back: ['none', 'low'], footrest: ['rungs', 'ring'], species: ['oak', 'walnut', 'pine'] },
+      square: { kind: ['stool'], height: ['bar'], frame: ['black-steel', 'chrome'], legs: ['four-straight', 'sled'], seat: ['padded-square'], cover: ['leather', 'vinyl', 'fabric'], back: ['none', 'upholstered', 'low'], footrest: ['rungs', 'bar', 'none'] },
+      counter: { kind: ['stool'], height: ['bar'], frame: ['wood'], legs: ['four-straight'], seat: ['padded-square'], cover: ['fabric', 'leather'], back: ['none', 'low', 'ladder'], footrest: ['rungs'], species: ['hinoki', 'oak', 'walnut', 'maple'] },
       izakaya: { kind: ['stool'], height: ['low'], frame: ['wood'], legs: ['four-straight', 'four-splayed'], seat: ['flat-wood'], back: ['none'], footrest: ['rungs', 'none'], species: ['hinoki', 'maple', 'pine', 'beech'] },
       cafe: { kind: ['side-chair'], frame: ['wood', 'black-steel'], legs: ['four-splayed', 'four-straight'], seat: ['flat-wood', 'rattan', 'padded-square'], back: ['ladder', 'spindle', 'solid'] },
       dining: { kind: ['side-chair', 'armchair'], frame: ['wood'], legs: ['four-straight'], seat: ['flat-wood', 'padded-square'], back: ['ladder', 'spindle', 'solid', 'upholstered'] },
@@ -670,7 +690,7 @@
       K.wood(m, [1, 0, 0], () => m.as('seat', s.species, () => slab(m, XY([0, 0, 0]), outline, under, edgeTop, hi ? (dish ? 0.014 : 0.008) : 0, kWood, { nE: hi ? 3 : 1, nT: hi ? 6 : 1, top: seatTop })));
     }
     // ---- legs
-    const legR = metal ? (s.frame === 'black-steel' ? 0.011 : 0.0125) : stool ? 0.019 : 0.018;
+    const legR = metal ? (s.frame === 'black-steel' ? 0.011 : 0.0125) : stool ? 0.019 : 0.018, sqPost = s.post === 'square';
     const glH = hi ? 0.009 : 0; // the glide's height under each leg (L1 has none: its legs reach the floor)
     const feetAt = [];
     const kLegMat = frameMat;
@@ -695,7 +715,8 @@
         if (!stool && sk.back && s.back !== 'none') return;
         const a = sk.foot, b = add(sk.top, [0, 0, 0.004]);
         m.as('leg.' + i, kLegMat, () => K.wood(m, sub(b, a), () => {
-          if (metal) leg(m, a, b, legR, legR, kFrame, { n: hi ? 12 : 5, square: s.frame === 'black-steel', round: 0.2, nc: hi ? 1 : 0 });
+          if (sqPost && !metal) leg(m, a, b, legR * 0.84, legR * 0.84, kFrame, { square: true, round: 0.2, nc: hi ? 1 : 0 });
+          else if (metal) leg(m, a, b, legR, legR, kFrame, { n: hi ? 12 : 5, square: sqPost || s.frame === 'black-steel', round: 0.2, nc: hi ? 1 : 0 });
           else if (stool) leg(m, a, b, legR * 0.82, legR, kFrame, { n: hi ? 14 : 6, prof: hi ? [[0, 0.82], [0.55, 0.95], [0.6, 1.05], [0.64, 0.95], [0.97, 1], [1, 1]] : [[0, 0.82], [1, 1]] });
           else leg(m, a, b, legR * 0.72, legR, kFrame, { square: true, round: 0.22, nc: hi ? 1 : 0 });
         }), { joint: true });
@@ -744,7 +765,11 @@
     const backTop = edgeTop + s.backH, rk = (s.rake * Math.PI) / 180;
     const postR = metal ? legR : stool ? 0.017 : 0.017;
     let posts = [];
-    if (s.back !== 'none') {
+    if (s.back === 'tub') {
+      // a padded band hugging the seat from one arm round the back to the other
+      const zl = under + 0.012, hz = (backTop - zl) / 2, t = 0.017, r = R + t - 0.004, a0 = -0.2, a1 = Math.PI + 0.2, n = hi ? 22 : 7;
+      m.as('back.tub', coverMat, () => sweepPath(m, arcPath([0, 0, zl + hz], [1, 0, 0], [0, 1, 0], ring(r, 14), a0, a1, n), hi ? rrect(hz, t, t * 0.9, 3) : rrect(hz, t, 0, 0), kCover, [0, 0, 1]), { joint: true });
+    } else if (s.back !== 'none') {
       const yb = roundSeat ? Math.min(R * 0.9, Math.max(R * 0.78, sitY + 0.1 + (s.back === 'upholstered' ? 0.045 : postR + 0.005))) : D / 2 - postR; // (clear of where you sit)
       const xb = roundSeat ? R * 0.55 : W / 2 * 0.94 - postR - 0.012;
       const lean = (z) => (z - edgeTop) * Math.tan(rk);
@@ -802,7 +827,7 @@
       }
     }
     // ---- a chair's apron (rails under the seat between its legs) and arms
-    if (!stool && s.frame === 'wood') {
+    if ((!stool || sqPost) && s.frame === 'wood') {
       const legsXY = sockets.map((k) => k.top);
       const pairs = [[0, 1], [2, 3], [0, 2], [1, 3]];
       pairs.forEach(([i, j], n) => {
@@ -810,7 +835,7 @@
         const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, under - 0.035], d = unit(sub(b, a)), L = Math.hypot(...sub(b, a)) / 2;
         m.as('apron.' + n, s.species, () => K.wood(m, d, () => rbox(m, mid, d, L, unit(cross([0, 0, 1], d)), 0.009, [0, 0, 1], 0.033, hi ? 0.003 : 0, kWood)), { joint: true });
       });
-    } else if (!stool && metal && s.legs !== 'sled') {
+    } else if ((!stool || sqPost) && metal && s.legs !== 'sled') {
       // a metal chair's seat frame: a tube ring under the seat joining the legs' tops
       const t = sockets.map((k) => [k.top[0], k.top[1], under - 0.012]);
       const ring = [t[0], t[1], t[3], t[2]];
@@ -860,6 +885,7 @@
           m.as('footrest.' + i, frameMat, () => K.wood(m, d, () => {
             if (s.footrest === 'bar') rbox(m, scl(add(A, B), 0.5), d, Math.hypot(...sub(B, A)) / 2, unit(cross([0, 0, 1], d)), 0.018, [0, 0, 1], 0.005, 0.002, kFrame);
             else if (metal) tube(m, A, B, 0.009, hi ? 8 : 4, kFrame);
+            else if (sqPost) leg(m, A, B, 0.0105, 0.0105, kFrame, { square: true, round: 0.2, nc: hi ? 1 : 0 });
             else leg(m, A, B, 0.011, 0.011, kFrame, { n: hi ? 10 : 4, prof: hi ? [[0, 0.8], [0.5, 1.12], [1, 0.8]] : [[0, 1], [1, 1]] });
           }), { joint: true });
         }
@@ -919,11 +945,11 @@
         if (s.shape === 'booth' && s.height !== 'dining') out.push('a booth table is dining height');
         if (s.height === 'low' && s.shape === 'booth') out.push('a chabudai is not a booth table');
         if ((s.height === 'counter' || s.height === 'bar') && s.shape === 'rectangle') out.push('a tall table is a small square or round');
-        if (s.height === 'coffee' && s.shape !== 'rectangle') out.push('a snack table is a long low rectangle');
+        if (s.height === 'coffee' && s.shape === 'booth') out.push('a low table is not a booth table');
       }
       if (def('top')) {
         if (s.height === 'low' && s.top !== 'wood') out.push('a chabudai is wood');
-        if (s.height === 'coffee' && !['wood', 'lacquer', 'glass'].includes(s.top)) out.push('a snack table is dark wood, black lacquer or glass-topped');
+        if (s.height === 'coffee' && !['wood', 'lacquer', 'glass', 'marble'].includes(s.top)) out.push('a low table is wood, lacquer, glass or marble');
         if ((s.top === 'lacquer' || s.top === 'glass') && s.height !== 'coffee') out.push('a lacquer or glass top is on a snack table');
         if (s.top === 'tablecloth' && s.height !== 'dining') out.push('a tablecloth is on a dining table');
         if (s.top === 'tablecloth' && s.shape === 'booth') out.push('no cloth in a booth');
@@ -945,7 +971,8 @@
         if (s.shape === 'rectangle' && /pedestal/.test(b)) out.push('one pedestal carries a small top');
         if (s.shape === 'round' && (b === 'hairpin' || b === 'trestle')) out.push('a round top is on legs or a pedestal');
         if (s.height === 'low' && b !== 'legs') out.push('a chabudai has short legs');
-        if (s.height === 'coffee' && b !== 'legs') out.push('a snack table stands on four legs');
+        if (s.height === 'coffee' && !['legs', 'hairpin', 'pedestal-disc'].includes(b)) out.push('a low table stands on legs or one pedestal');
+        if (s.top === 'lacquer' && b !== 'legs') out.push('a lacquer table is lacquered to its feet');
         if ((s.height === 'counter' || s.height === 'bar') && (b === 'hairpin' || b === 'trestle')) out.push('a tall table is on a pedestal or legs');
         if (s.top === 'grill' && b !== 'legs') out.push('a grill table stands on four legs (the burner under its middle)');
       }
@@ -956,7 +983,7 @@
         if (b === 'trestle' && !['wood', 'black-steel'].includes(s.frame)) out.push('a trestle is wood or black steel');
         if (b === 'bracket' && !['black-steel', 'chrome'].includes(s.frame)) out.push('a booth bracket is steel');
         if (b === 'legs' && s.frame === 'iron') out.push('cast iron makes pedestals');
-        if ((s.height === 'low' || s.height === 'coffee') && s.frame !== 'wood') out.push('a chabudai or a snack table is wood');
+        if ((s.height === 'low' || (s.height === 'coffee' && b === 'legs')) && s.frame !== 'wood') out.push('a chabudai or a snack table is wood');
         if (s.top === 'grill' && !['black-steel', 'powder'].includes(s.frame)) out.push('a grill table\'s legs are steel');
         if (b === 'legs' && s.height !== 'dining' && s.height !== 'low' && s.height !== 'coffee' && s.frame === 'wood') out.push('tall tables stand on metal legs');
       }
@@ -988,6 +1015,8 @@
       // (a red-sauce Italian place's tables under a checked cloth; a yakiniku table with its grill)
       trattoria: { shape: ['square', 'rectangle'], height: ['dining'], top: ['tablecloth'], edge: ['square'], base: ['legs'] },
       yakiniku: { shape: ['rectangle', 'square'], height: ['dining'], top: ['grill'], edge: ['square'], base: ['legs'], frame: ['black-steel', 'powder'] },
+      // (a lounge's low tables: round on a post, square, or long on hairpins)
+      lounge: { shape: ['round', 'square', 'rectangle'], height: ['coffee'], top: ['wood', 'glass', 'marble'], base: ['legs', 'hairpin', 'pedestal-disc'], frame: ['wood', 'black-steel', 'chrome', 'iron'], species: ['walnut', 'oak', 'cherry'] },
       snack: { shape: ['rectangle'], height: ['coffee'], top: ['wood', 'lacquer', 'glass'], edge: ['square', 'rounded'], base: ['legs'], frame: ['wood'], species: ['walnut', 'oak', 'cherry'] },
     },
     palette(s, r) {
@@ -1038,7 +1067,7 @@
     else m.as('top', topMat, topFn);
     if (gT) {
       // the glass: a sheet on the wood, in from its edge past the round, its corners following the top's
-      const gi = er + 0.006, gOut = hi ? densify(rrect(W / 2 - gi, D / 2 - gi, cornerR - gi, 4), 0.25) : rrect(W / 2 - gi, D / 2 - gi, cornerR - gi, 1);
+      const gi = er + 0.006, gOut = round ? circle(ring(R - gi, 12), hi ? 40 : 12) : hi ? densify(rrect(W / 2 - gi, D / 2 - gi, cornerR - gi, 4), 0.25) : rrect(W / 2 - gi, D / 2 - gi, cornerR - gi, 1);
       m.as('glass', 'glass', () => slab(m, XY([0, 0, 0]), gOut, top - gT, top, hi ? 0.002 : 0, lin(0xc8dcd8), { nE: 1, nT: 1, inset: hi ? cornerR - gi - 0.002 : 0 }), { joint: true, sharp: true });
     }
     if (s.edge === 't-mold' && hi) {

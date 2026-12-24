@@ -1,0 +1,135 @@
+{
+  "id": "mexican",
+  "label": "Mexican restaurant",
+  "replaces": "restaurant/mexican",
+  "signs": [
+    "CANTINA",
+    "MEXICAN GRILL",
+    "TAQUERIA"
+  ],
+  "research": [
+    {
+      "fact": "Dining takes about 60% of a full-service restaurant; the kitchen, prep and stores about 40%.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/restaurant-floor-plans"
+    },
+    {
+      "fact": "Slatted wood and stacked tile mark off the bar and the open kitchen from the dining area.",
+      "source": "https://www.hospitalitydesign.com/projects/restaurants/buena-onda"
+    },
+    {
+      "fact": "A section of booths stands by itself, and the bar has a bright tiled backsplash.",
+      "source": "https://clayimports.com/blogs/blog/inside-serranos-new-look-transformed-by-clay-imports-and-michael-hsu-office-of-architecture"
+    }
+  ],
+  "size": {
+    "us": [
+      80,
+      340
+    ],
+    "jp": [
+      35,
+      140
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "from": 90,
+      "odds": 0.8
+    },
+    {
+      "type": "booths",
+      "must": true,
+      "repeat": {
+        "from": 200,
+        "max": 2
+      }
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 200,
+        "max": 2
+      }
+    },
+    {
+      "type": "bar",
+      "from": 100,
+      "odds": 0.85
+    },
+    {
+      "type": "server station",
+      "from": 110,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.26
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "office",
+      "from": 150,
+      "odds": 0.6
+    }
+  ],
+  "must": [
+    "booth",
+    "table",
+    "cook line"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "quarry",
+      "tile",
+      "sealed-concrete",
+      "wood-strip"
+    ],
+    "wood": [
+      "honey",
+      "walnut",
+      "natural",
+      "cherry"
+    ]
+  },
+  "extras": {
+    "screen": 0.4,
+    "jukebox": 0.2,
+    "liquor cabinet": 0.2
+  },
+  "where": {
+    "colonial": 4,
+    "nautical": 4,
+    "urban": 7,
+    "vintage": 5,
+    "suburban": 9,
+    "farm": 6,
+    "gulf": 10,
+    "lodge": 5,
+    "southwest": 15,
+    "vegas": 8,
+    "socal": 14,
+    "tropical": 7,
+    "jp-urban": 3,
+    "jp-old": 0,
+    "okinawa": 7,
+    "jp-snow": 1,
+    "onsen": 0
+  },
+  "serves": true,
+  "line": [
+    "griddle",
+    "cook line",
+    "trompo",
+    "fryer",
+    "charbroiler",
+    "stock pot"
+  ],
+  "moods": "mexican"
+}

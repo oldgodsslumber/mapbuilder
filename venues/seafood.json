@@ -1,0 +1,135 @@
+{
+  "id": "seafood",
+  "label": "Seafood restaurant",
+  "replaces": "restaurant/seafood",
+  "signs": [
+    "SEAFOOD",
+    "OYSTER BAR",
+    "FISH HOUSE"
+  ],
+  "research": [
+    {
+      "fact": "Guests at a raw bar watch the oysters shucked, as they have in Boston since 1826.",
+      "source": "https://en.wikipedia.org/wiki/Raw_bar"
+    },
+    {
+      "fact": "The raw bar has its own ice, cold storage, display and prep, apart from the kitchen's.",
+      "source": "https://www.katom.com/learning-center/seafood-supplies-startup-guide.html"
+    },
+    {
+      "fact": "Full-service dining is 12-15 sq ft a guest, fine dining 18-20.",
+      "source": "https://www.webstaurantstore.com/foodservice-layout-design/"
+    }
+  ],
+  "size": {
+    "us": [
+      80,
+      340
+    ],
+    "jp": [
+      45,
+      180
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "from": 90,
+      "odds": 0.9
+    },
+    {
+      "type": "raw bar",
+      "must": true
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 190,
+        "max": 2
+      }
+    },
+    {
+      "type": "booths",
+      "from": 100,
+      "odds": 0.7
+    },
+    {
+      "type": "bar",
+      "from": 150,
+      "odds": 0.7
+    },
+    {
+      "type": "server station",
+      "from": 120,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.25
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "office",
+      "from": 150,
+      "odds": 0.6
+    }
+  ],
+  "must": [
+    "raw bar",
+    "table",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "tile",
+      "sealed-concrete",
+      "hex"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "whiteoak",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "screen": 0.2,
+    "liquor cabinet": 0.2
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 15,
+    "urban": 6,
+    "vintage": 5,
+    "suburban": 3,
+    "farm": 1,
+    "gulf": 13,
+    "lodge": 1,
+    "southwest": 2,
+    "vegas": 5,
+    "socal": 7,
+    "tropical": 10,
+    "jp-urban": 3,
+    "jp-old": 2,
+    "okinawa": 4,
+    "jp-snow": 5,
+    "onsen": 1
+  },
+  "serves": true,
+  "line": [
+    "cook line",
+    "fryer",
+    "charbroiler",
+    "fryer",
+    "stock pot",
+    "cook line"
+  ],
+  "moods": "seafood"
+}

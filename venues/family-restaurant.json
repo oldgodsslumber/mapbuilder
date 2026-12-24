@@ -1,0 +1,133 @@
+{
+  "id": "family-restaurant",
+  "label": "Family restaurant",
+  "replaces": "restaurant/family",
+  "signs": [
+    "FAMILY DINING",
+    "RESTAURANT",
+    "GRILL"
+  ],
+  "research": [
+    {
+      "fact": "Dining takes about 60% of a full-service restaurant; the kitchen, prep and stores about 40%.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/restaurant-floor-plans"
+    },
+    {
+      "fact": "Booths for four to six stand along the walls, the movable tables in the middle for parties that need another arrangement.",
+      "source": "https://squareup.com/townsquare/how-to-create-a-restaurant-floor-plan"
+    },
+    {
+      "fact": "Wait stations out on the floor keep the servers' trips to the kitchen short.",
+      "source": "https://www.therestauranthq.com/startups/restaurant-floor-plan/"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      360
+    ],
+    "jp": [
+      70,
+      300
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "must": true
+    },
+    {
+      "type": "booths",
+      "must": true,
+      "repeat": {
+        "from": 170,
+        "max": 2
+      }
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 220,
+        "max": 2
+      }
+    },
+    {
+      "type": "drink station",
+      "only": "jp",
+      "odds": 1
+    },
+    {
+      "type": "server station",
+      "from": 110,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.27
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "office",
+      "from": 140,
+      "odds": 0.6
+    }
+  ],
+  "must": [
+    "host stand",
+    "booth",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "wood-strip",
+      "vct",
+      "tile"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural",
+      "cherry"
+    ]
+  },
+  "extras": {
+    "screen": 0.2,
+    "fireplace": 0.12
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 7,
+    "urban": 5,
+    "vintage": 8,
+    "suburban": 14,
+    "farm": 12,
+    "gulf": 9,
+    "lodge": 9,
+    "southwest": 10,
+    "vegas": 8,
+    "socal": 9,
+    "tropical": 8,
+    "jp-urban": 8,
+    "jp-old": 4,
+    "okinawa": 9,
+    "jp-snow": 8,
+    "onsen": 5
+  },
+  "serves": true,
+  "line": [
+    "griddle",
+    "cook line",
+    "fryer",
+    "fryer",
+    "convection oven",
+    "charbroiler"
+  ],
+  "moods": "family"
+}

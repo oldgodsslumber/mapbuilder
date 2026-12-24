@@ -80,7 +80,7 @@ await W(async () => {
   for (const [x, y, a] of [[-60, 40, 6], [40, -30, 4], [90, 60, 9]]) for (let i = 0; i < 6; i++) MB.terrain.brush('raise', x, y, 90, a / 6);
   D.transact('m', () => { MB.roads.addRoad({ kind: 'free', x: -120, y: 0 }, { kind: 'free', x: 120, y: 0 }, null, 'residential-street'); });
   D.transact('z', () => { for (const s of D.list('roads.segments')) { MB.zones.setZone(s.id, 1, 'commercial', 'low', { biome: 'northeast-colonial' }); MB.zones.setZone(s.id, -1, 'residential', 'low', { biome: 'northeast-colonial' }); } });
-  await MB.terrain.flush(); await MB.lotBake.save(); await (async () => { while (!(await MB.shapeBake.save())) await new Promise((q) => setTimeout(q, 50)); })(); window.FILE = JSON.stringify(D.world);
+  await MB.terrain.flush();
 });
 const view = async (name) => {
   await W(() => { MB.view3d.setHour(14); const b = MB.doc.list('buildings').find((q) => q.interior), c = MB.poly.centroid(b.resolved.footprint); MB.view3d.lookAt(c[0], c[1], 55, 200, -28); });
@@ -88,7 +88,11 @@ const view = async (name) => {
   const el = await page.$('#stage3d canvas'); await shot(name + '.png');
   return (await el.screenshot({ encoding: 'base64' }));
 };
-await W(() => MB.view3d.setMode('full')); await settle(); await W(() => MB.closeup.toggle(true));
+await W(() => MB.view3d.setMode('full')); await settle();
+// (saved with its rooms built: a kitchen's vent and a row's signs are part of what is drawn, js/room-bake.js)
+await W(async () => { await MB.roomBake.all(); }); await settle();
+await W(async () => { await MB.lotBake.save(); while (!(await MB.shapeBake.save())) await new Promise((q) => setTimeout(q, 50)); window.FILE = JSON.stringify(MB.doc.world); });
+await W(() => MB.closeup.toggle(true));
 const A = await view('shape-kept-placed'), A2 = await view('shape-kept-placed');
 const reopen = (made, bare) => W(async ([made, bare]) => { const m = MB.doc.migrate(JSON.parse(window.FILE)); if (bare) delete m.shapeBake; MB.lotBake.made = made; await MB.lotBake.open(m); await MB.shapeBake.open(m); MB.shapeBake.stats.kept = 0; MB.doc.load(m); }, [made, bare]);
 await W(() => { const B = MB.buildings; window.REAL = B.rng; B.rng = (s, k) => window.REAL((s ^ 0x5bd1e995) >>> 0, k); });

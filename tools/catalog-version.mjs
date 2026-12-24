@@ -34,8 +34,8 @@ const done = (h) => h.digest('hex').slice(0, 12);
 export function prints(MB, rooms) {
   const F = MB.furnish, FM = MB.furnishMaterials, I = MB.interiors, out = {};
   const shape = (h, spec) => { for (const lod of [0, 1]) { const g = F.grouped(spec, lod); for (const k of ['pos', 'nrm', 'col', 'uv']) num(h, g[k]); text(h, g.groups); text(h, g.meta); } };
-  // (the specs are kept with the sample rooms: what is rolled may change, what a spec makes may not)
-  for (const id in rooms.specs) { const h = createHash('sha256'); try { for (const s of rooms.specs[id]) shape(h, JSON.parse(s)); out['piece ' + id] = done(h); } catch (e) { out['piece ' + id] = 'error: ' + e.message; } }
+  // (the specs are kept with the sample rooms: what is rolled may change, what a spec makes may not, nor may the rules refuse it: a room's saved edits would lose the piece)
+  for (const id in rooms.specs) { const h = createHash('sha256'); try { for (const s of rooms.specs[id]) { const p = F.problems(JSON.parse(s)); if (p.length) throw new Error('a saved one is refused: ' + p.join('; ')); shape(h, JSON.parse(s)); } out['piece ' + id] = done(h); } catch (e) { out['piece ' + id] = 'error: ' + e.message; } }
   for (const id of rooms.materials) { const h = createHash('sha256'), M = FM.lib[id]; if (!M) { out['material ' + id] = 'gone'; continue; } const px = M.px; M.px = 128; const p = FM.pixels(id); M.px = px; text(h, px); h.update(p.color); h.update(p.normal); text(h, M.finish); text(h, M.size); out['material ' + id] = done(h); }
   rooms.plans.forEach((j, i) => {
     const h = createHash('sha256'), plan = MB.roomFlat.plan(JSON.parse(j)), sh = I.shell(plan);

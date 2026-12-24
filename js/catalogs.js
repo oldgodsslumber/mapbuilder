@@ -12,7 +12,7 @@
   const C = (MB.catalogs = {});
   const V = MB.catalogVersions;
   // what a catalog version is made of, in loading order (js/interiors-live.js SRC, with what the page has already)
-  C.OWN = ['meshkit', 'furnish', 'furnishMaterials', 'interiors', 'interiorKinds'];
+  C.OWN = ['meshkit', 'furnish', 'furnishMaterials', 'interiors', 'interiorKinds', 'venueRules', 'venueCarve', 'venueFurnish', 'venueCheck'];
   C.now = V.now;
   const sets = new Map();
   const live = async () => ((await MB.interiorsLive.load()) ? { cv: V.now, F: MB.furnish, FM: MB.furnishMaterials, I: MB.interiors, files: null } : null);

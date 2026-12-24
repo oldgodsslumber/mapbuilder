@@ -154,13 +154,20 @@ function compare(label, a, b, { scene = true } = {}) {
   return diff;
 }
 
+// (every room built and saved, js/room-bake.js, and the outside drawn again to match its vents and doors:
+// what the user has a few seconds after zoning; then what is kept of the lots and shapes, as a save does)
+// (asked again and again: the browser lets no one call run over three minutes)
+const bakeAll = async () => { await W(() => { window.BAKED = null; MB.roomBake.all().then(() => { window.BAKED = 'ok'; }, (e) => { window.BAKED = 'ERR ' + e.message; }); }); let got; while (!(got = await W(() => window.BAKED))) await sleep(1000); if (got !== 'ok') throw new Error(got); await settle(); await sleep(500); await settle(); };
+const keep = () => W(async () => { await MB.lotBake.save(); for (let i = 0; i < 200 && !(await MB.shapeBake.save()); i++) await new Promise((q) => setTimeout(q, 50)); });
+
 // 1: zoned once
 await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 await build();
 await start3d();
+await bakeAll();
 const A = await fingerprint();
-await W(() => MB.roomBake.all()); // (every room baked first: js/room-bake.js)
+await keep();
 const saved = await W(() => JSON.stringify(MB.doc.world));
 console.log('first build:', A['#lots'], 'lots,', A['#buildings'], 'buildings,', A['#rooms'], 'rooms,', A['#tris'], 'triangles');
 check('the map builds lots, buildings and rooms', +A['#lots'] > 300 && +A['#buildings'] > 200 && +A['#rooms'] > 0, [A['#lots'], A['#buildings'], A['#rooms']]);
@@ -170,13 +177,14 @@ await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 await build();
 await start3d();
+await bakeAll();
 const B2 = await fingerprint();
 compare('the same zoning in a fresh page builds the same city', A, B2);
 
 // 3: the saved map opened again in a fresh page
 await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
-await W((s) => { MB.doc.load(MB.doc.migrate(JSON.parse(s))); }, saved);
+await W(async (s) => { const m = MB.doc.migrate(JSON.parse(s)); await MB.lotBake.open(m); await MB.shapeBake.open(m); MB.doc.load(m); }, saved); // (as the app opens one)
 await sleep(500);
 await start3d();
 const C = await fingerprint();

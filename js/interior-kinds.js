@@ -416,9 +416,33 @@
       onsen:     [    4,    0,    1,     1,      0,      0,    34,    20,     0,     0,   0,    0,   0,  34,    3,      1,     2],
     },
   };
+  // (the places made with tools/venue.mjs, js/venue-defs.js: kinds of bar to everything here, their odds
+  // on the same scale; js/interiors.js I.plan has js/venue-furnish.js build them. `signs`: their boards' words)
+  // A type in place of an older kind of another trade (its `replaces`, as "restaurant/steakhouse") is a kind of
+  // its own beside it, `place:<id>`: a building that comes out the older kind takes the new one when it
+  // fits (K.placeFor). The older kind stays, for the spaces too small and the maps saved with it.
+  I.PLACES = [];
+  for (const [id, d] of Object.entries(MB.venueDefs || {})) {
+    const [rec, was] = String(d.replaces || 'bar').split('/');
+    if (was && !(I.VENUES[rec] || {})[was]) { console.error(`venue-defs: ${id} replaces no kind there is (${d.replaces})`); continue; }
+    if (was) { I.VENUES[rec]['place:' + id] = { label: d.label, place: id, replaces: was, food: true, size: d.size, signs: d.signs || null }; I.VENUES[rec][was].replaced = 'place:' + id; continue; }
+    I.VENUES.bar[id] = { label: d.label, place: id, food: false, size: d.size, signs: d.signs || null, dark: (d.areas || []).some((a) => ['singing room', 'dance floor'].includes(a.type)) }; // (dark: no side window opens into it, the glass outside stays painted)
+    I.PLACES.push(id);
+    VENUE_COLS.bar.push(id);
+    for (const look in VENUE_ODDS.bar) VENUE_ODDS.bar[look].push((d.where || {})[look] || 0);
+  }
+  // the definition of the room's place, or null (a kind built by a recipe)
+  I.placeOf = (recipe, venue) => { const v = (I.VENUES[recipe] || {})[venue]; return v && v.place ? v : null; };
+  // the same by its kind alone (no two trades share one), whatever trade it is of
+  K.placeNamed = (venue) => { for (const t in I.VENUES) { const p = I.placeOf(t, venue); if (p) return p; } return null; };
+  // the place that takes a kind's part in a room of this size ({region, W, D}), or null
+  K.placeFor = (recipe, venue, room) => { const k = ((I.VENUES[recipe] || {})[venue] || {}).replaced; return k && placeFits(I.VENUES[recipe][k], room, room.W * room.D) ? k : null; };
+  K.hasPlaces = (recipe) => Object.values(I.VENUES[recipe] || {}).some((v) => v.place);
+  // the kinds a room number keeps to (27, Japan's karaoke), and the one where none of them fits
+  K.kindsOf = (use) => (use === 27 && I.PLACES.some((p) => /^karaoke/.test(p)) ? I.PLACES.filter((p) => /^karaoke/.test(p)) : null);
   for (const t in VENUE_ODDS) for (const look in VENUE_ODDS[t]) VENUE_COLS[t].forEach((k, i) => { const v = I.VENUES[t][k]; (v.odds = v.odds || {})[look] = VENUE_ODDS[t][look][i]; });
   // other names a pack's trade may use for a kind (bar/cocktail, bar/brewpub)
-  const VENUE_ALIAS = { cafe: { 'coffee-shop': 'coffee', coffeehouse: 'coffee', 'third-wave': 'espresso', 'espresso-bar': 'espresso', donut: 'donuts', 'coffee-and-donuts': 'donuts', 'bakery-cafe': 'bakery', 'tea-room': 'tearoom', tea: 'tearoom', kissa: 'kissaten', 'chain-cafe': 'chain', 'ice-cream': 'icecream', gelato: 'icecream', 'shave-ice': 'icecream', kakigori: 'icecream' }, bar: { neighborhood: 'dive', grill: 'tavern', 'bar-and-grill': 'tavern', saloon: 'tavern', cocktail: 'lounge', hotel: 'lounge', 'beer-hall': 'beerhall', brewpub: 'taproom', 'snack-bar': 'snack', sunakku: 'snack', shot: 'counter', 'shot-bar': 'counter', standing: 'tachinomi' },
+  const VENUE_ALIAS = { cafe: { 'coffee-shop': 'coffee', coffeehouse: 'coffee', 'third-wave': 'espresso', 'espresso-bar': 'espresso', donut: 'donuts', 'coffee-and-donuts': 'donuts', 'bakery-cafe': 'bakery', 'tea-room': 'tearoom', tea: 'tearoom', kissa: 'kissaten', 'chain-cafe': 'chain', 'ice-cream': 'icecream', gelato: 'icecream', 'shave-ice': 'icecream', kakigori: 'icecream' }, bar: { neighborhood: 'dive', grill: 'tavern', 'bar-and-grill': 'tavern', saloon: 'tavern', cocktail: 'lounge', hotel: 'lounge', 'beer-hall': 'beerhall', brewpub: 'taproom', 'snack-bar': 'snack', sunakku: 'snack', shot: 'counter', 'shot-bar': 'counter', standing: 'tachinomi', club: 'nightclub', disco: 'nightclub', karaoke: 'karaoke-bar', 'karaoke-box': 'karaoke-rooms' },
     restaurant: { famires: 'family', 'family-restaurant': 'family', diner: 'family', pizza: 'pizzeria', 'pizza-parlor': 'pizzeria', steak: 'steakhouse', 'steak-house': 'steakhouse', chophouse: 'steakhouse', oyster: 'seafood', 'oyster-bar': 'seafood', 'raw-bar': 'seafood', fish: 'seafood', taqueria: 'mexican', 'taco-rice': 'mexican', tacos: 'mexican', cantina: 'mexican', brasserie: 'bistro', teishoku: 'shokudo', sushiya: 'sushi', 'sushi-bar': 'sushi',
       // (phase 3; trattoria, soba and udon moved here from bistro and shokudo)
       trattoria: 'italian', 'red-sauce': 'italian', 'italian-american': 'italian', 'buffet-restaurant': 'buffet', smorgasbord: 'buffet', barbecue: 'bbq', 'bbq-joint': 'bbq', smokehouse: 'bbq', 'barbecue-joint': 'bbq', 'plate-lunch': 'platelunch', 'take-out': 'takeout', 'carry-out': 'takeout', carryout: 'takeout', 'chinese-takeout': 'takeout', 'takeout-counter': 'takeout', 'lunch-counter': 'platelunch', 'fast-food': 'fastfood', burger: 'fastfood', burgers: 'fastfood', 'quick-service': 'fastfood', soba: 'soba', udon: 'soba', sobaya: 'soba', 'okinawa-soba': 'soba', 'tachigui-soba': 'soba', 'japanese-bbq': 'yakiniku', horumon: 'yakiniku', 'beef-bowl': 'gyudon', gyudonya: 'gyudon', ramenya: 'ramen', 'ramen-ya': 'ramen', saimin: 'ramen', 'noodle-counter': 'ramen', 'kaiten-sushi': 'kaiten', 'conveyor-sushi': 'kaiten', 'sushi-train': 'kaiten', 'conveyor-belt-sushi': 'kaiten' } };
@@ -430,6 +454,8 @@
     return kinds[n] ? n : (VENUE_ALIAS[recipe] || {})[n] || null;
   };
   // the room's kind: the one it names, else rolled once from its seed by its look and its area
+  // (a place of js/venue-defs.js: within its sizes, and wide enough for its areas side by side)
+  const placeFits = (k, room, area) => { const s = Array.isArray(k.size) ? k.size : (k.size || {})[isJP(room) ? 'jp' : 'us']; return !!s && area >= s[0] * 1.08 && area <= s[1] + 1 && Math.min(room.W, room.D) >= (isJP(room) ? 3.2 : 5); };
   I.venueOf = (room) => {
     const kinds = I.VENUES[room.recipe];
     if (!kinds) return null;
@@ -437,10 +463,13 @@
     if (named) return named;
     const look = I.lookOfRoom(room), area = (room.W || 0) * (room.D || 0), cols = VENUE_COLS[room.recipe];
     const odds = VENUE_ODDS[room.recipe][look] || VENUE_ODDS[room.recipe][isJP(room) ? 'jp-urban' : 'suburban'];
-    const H = room.H || 3.2, fits = (k) => (kinds[k].minArea == null || area >= kinds[k].minArea) && (kinds[k].maxArea == null || area <= kinds[k].maxArea) && (kinds[k].minH == null || H >= kinds[k].minH);
-    let w = cols.map((k, i) => (fits(k) ? odds[i] : 0));
+    const H = room.H || 3.2, fits = (k) => (kinds[k].minArea == null || area >= kinds[k].minArea) && (kinds[k].maxArea == null || area <= kinds[k].maxArea) && (kinds[k].minH == null || H >= kinds[k].minH) && (!kinds[k].place || (!room.noPlace && placeFits(kinds[k], room, area)));
+    let w = cols.map((k, i) => (fits(k) && (!room.kinds || room.kinds.includes(k)) ? odds[i] : 0));
+    // (room.or: one kind in place of all the look's others, K.openBar)
+    if (room.or) { const all = odds.reduce((s, v, i) => s + (kinds[cols[i]].place ? 0 : v), 0); w = w.map((v, i) => (cols[i] === room.or ? all : kinds[cols[i]].place ? v : 0)); }
+    if (room.kinds && !w.some((v) => v > 0)) return 'snack'; // (too small for any of them: a snack bar, its karaoke on the wall)
     // (no kind of the look fits the room's size: the look's odds alone)
-    if (!w.some((v) => v > 0)) w = odds.slice();
+    if (!w.some((v) => v > 0)) w = odds.map((v, i) => (kinds[cols[i]].place ? 0 : v));
     const tot = w.reduce((a, b) => a + b, 0);
     let x = F.rng((room.seed | 0) + 29)() * tot;
     for (let i = 0; i < cols.length; i++) { x -= w[i]; if (x < 0 && w[i] > 0) return cols[i]; }
@@ -466,7 +495,7 @@
   };
 
   // ---- a building's ground floor as a room -----------------------------------------------------
-  I.RECIPE_BY_USE = { 8: 'home', 3: 'civic', 4: 'civic', 5: 'civic', 45: 'hall', 48: 'hall', 49: 'hall', 26: 'gaming', 47: 'gaming', 2: 'office', 16: 'office', 28: 'office', 37: 'office', 39: 'shop', 13: 'shop', 15: 'shop', 34: 'shop', 35: 'shop', 38: 'shop', 40: 'shop', 42: 'cafe', 30: 'salon', 31: 'salon', 22: 'countershop', 23: 'shop', 24: 'shop', 33: 'shop', 41: 'shop', 19: 'restaurant', 25: 'restaurant', 1: 'shop', 9: 'shop', 14: 'shop', 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
+  I.RECIPE_BY_USE = { 8: 'home', 3: 'civic', 4: 'civic', 5: 'civic', 45: 'hall', 48: 'hall', 49: 'hall', 26: 'gaming', 47: 'gaming', 27: 'bar', 2: 'office', 16: 'office', 28: 'office', 37: 'office', 39: 'shop', 13: 'shop', 15: 'shop', 34: 'shop', 35: 'shop', 38: 'shop', 40: 'shop', 42: 'cafe', 30: 'salon', 31: 'salon', 22: 'countershop', 23: 'shop', 24: 'shop', 33: 'shop', 41: 'shop', 19: 'restaurant', 25: 'restaurant', 1: 'shop', 9: 'shop', 14: 'shop', 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
   // (the restaurant kind a room number pins: a pizzeria's, a taqueria's, an oyster bar's, Japan's
   // shokudo, the fast-food building's (6: character 'fastfood', a pad's burger place); a dining room
   // (7) rolls its kind by its look)
@@ -513,6 +542,10 @@
     const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? K.typeVenue(b, use) || K.CODE_VENUE[use] : null) || (recipe === 'cafe' && (r.trade === 'icecream' || use === 42) ? 'icecream' : recipe === 'cafe' && r.trade === 'bakery' ? 'bakery' : null) || (use === 10 ? 'donuts' : null);
     return (venue && I.venueId(recipe, venue)) || null;
   };
+  // the kind a bar's trade gives it where that is only the packs' everyday one ('bar/tavern'): it stays
+  // the commonest there, and the places of js/venue-defs.js come up beside it at their look's odds
+  // (I.venueOf's room.or). null: a kind of its own ('bar/sports', a type's venue), kept as named
+  K.openBar = (b, trade, venue) => (I.PLACES.length && trade === 'bar' && venue === 'tavern' && !(MB.buildings.type(b.buildingType) || {}).venue ? 'tavern' : null);
   // ---- the back zone (js/interiors.js): the partition's depth when the room has back rooms ----------
   const BACK_MIN = { diner: 7, cafe: 5, konbini: 6, bank: 6, bar: 6, cleaners: 5, izakaya: 6.5, restaurant: 5.5, shop: 6, countershop: 4.5, salon: 5, office: 5, gaming: 6, hall: 6, civic: 6 }, WALL_T = 0.12;
   const BACK_SHARE = { shop: 0.22, salon: 0.2, office: 0.18, gaming: 0.18, hall: 0.2, civic: 0.15, bar: 0.2, cafe: 0.25, diner: 0.33, izakaya: 0.15, restaurant: 0.36 };
@@ -521,7 +554,7 @@
   const BANK_BACK = (K.BANK_BACK = 4.8);
   K.backZone = (r) => {
     const min = BACK_MIN[r.recipe];
-    if (!min || r.back === false || r.W < 5.5) return null;
+    if (!min || r.back === false || r.W < 5.5 || I.placeOf(r.recipe, r.venue)) return null; // (a place of js/venue-defs.js divides its own floor)
     // (its depth by the trade's back-of-house share, INTERIORS_GUIDE.md 1.1: a bar's back is small, a
     // diner's kitchen big; a US hall layout needs 3.5 m: the hall, its wall, a restroom 2.3 deep)
     // (a bar with a kitchen: 25-30%)
@@ -705,7 +738,9 @@
     const iv = b && b.interior, r = b && b.resolved;
     if (!iv || !iv.recipe || iv.recipe === 'home' || !r || !r.footprint) return null; // (a house: no business's services outside)
     const memo = SVC.get(b);
-    if (memo && memo.iv === iv && memo.fp === r.footprint) return memo.out;
+    // (a place of js/venue-defs.js: where its kitchen is, is known once its room is laid out: js/room-bake.js)
+    const laid = I.placeOf(iv.recipe, iv.venue) && MB.roomBake ? MB.roomBake.entry(b, null) : null, own = (laid && laid.sv) || null;
+    if (memo && memo.iv === iv && memo.fp === r.footprint && memo.own === own) return memo.out;
     const work = () => {
     let out = null;
     const box = K.roomBox(b), Bm = MB.buildings;
@@ -715,12 +750,12 @@
       if (iv.venue && I.venueId(room.recipe, iv.venue)) room.venue = I.venueId(room.recipe, iv.venue);
       if (I.VENUES[room.recipe] && !room.venue) room.venue = I.venueOf(room);
       const f = box.frame, at = (x, y) => [f.o[0] + f.u[0] * x + f.n[0] * y, f.o[1] + f.u[1] * x + f.n[1] * y];
-      out = { room, frame: f, box, plan: K.servicesPlan(room), at };
+      out = { room, frame: f, box, plan: Object.assign(K.servicesPlan(room), own), at };
     }
     return out;
     };
     const out = MB.lotBake ? MB.lotBake.hold(b, 'services', work) : work(); // (as saved with the map: js/lot-bake.js)
-    SVC.set(b, { iv, fp: r.footprint, out });
+    SVC.set(b, { iv, fp: r.footprint, own, out });
     return out;
   };
   // a plan's points carried from one frame to another (the 2D side's room to the one js/interiors.js

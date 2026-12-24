@@ -19019,6 +19019,8 @@
     return did;
   }
   V3.sync = sync;
+  // a building's room laid out, its outside to match (js/room-bake.js: b.redraw)
+  V3.redrawBuildings = () => { dirty.buildings = true; V3.wake(); };
   // imported objects arrived or changed (assets.js): redraw the props that use them
   V3.redrawProps = () => {
     dirty.furniture = true;

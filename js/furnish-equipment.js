@@ -167,6 +167,43 @@
   }
   F.kitTools = kitTools;
 
+  // ---- flat art on a face: thin colored shapes laid on a front (screens, title cards, a dartboard's
+  // wedges), each layer 1 mm out from the one under it. A frame: o, u across, v up, w out of the face.
+  F.faceArt = (m) => {
+    const JO = { solid: false, sharp: true, joint: true };
+    const front = (y) => ({ o: [0, y, 0], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] });
+    const at = (fr, a, b) => add(add(fr.o, scl(fr.u, a)), scl(fr.v, b));
+    // rects [[u0, u1, v0, v1], ...] in one color
+    const flat = (name, mat, k, rects, fr) => m.as(name, mat, () => { for (const [a, b, c, d] of rects) m.quad(at(fr, a, c), at(fr, b, c), at(fr, b, d), at(fr, a, d), fr.w, k); }, JO);
+    // a number in seven strokes a figure, h high, its middle at u, its foot at v
+    const SEG = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+    const figures = (str, u, v, h) => {
+      const wd = h * 0.54, t = h * 0.16, gap = h * 0.2, out = [];
+      let x = u - (str.length * wd + (str.length - 1) * gap) / 2;
+      for (const ch of str) {
+        const S = { a: [x + t, x + wd - t, v + h - t, v + h], b: [x + wd - t, x + wd, v + h / 2, v + h], c: [x + wd - t, x + wd, v, v + h / 2], d: [x + t, x + wd - t, v, v + t], e: [x, x + t, v, v + h / 2], f: [x, x + t, v + h / 2, v + h], g: [x + t, x + wd - t, v + h / 2 - t / 2, v + h / 2 + t / 2] };
+        for (const c of SEG[+ch]) out.push(S[c]);
+        x += wd + gap;
+      }
+      return out;
+    };
+    // a dartboard's face, R to the edge of its number ring: twenty wedges in their real order, 20 at the
+    // top, the double and triple rings, the bull, the numbers. The gaps between are the wire
+    const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+    const dartboard = (name, u, v, R, fr, o = {}) => {
+      const c = Object.assign({ dark: 0x1a1a1a, light: 0xe8dcb8, a: 0xc0282a, b: 0x1e7a3a, num: 0xf0ece0, mat: 'felt' }, o), hi = o.hi !== false;
+      const P = (a, r) => at(fr, u + Math.cos(a) * r, v + Math.sin(a) * r), g = 0.006 * R;
+      const band = (part, r0, r1, pick2) => { for (const odd of [0, 1]) m.as(name + '.' + part + '.' + odd, c.mat, () => { for (let i = odd; i < 20; i += 2) { const mid = Math.PI / 2 - (i * Math.PI) / 10, h = Math.PI / 20, n = hi ? 2 : 1; for (let j = 0; j < n; j++) { const e = (r, s) => Math.max(-h + g / r, Math.min(h - g / r, -h + (2 * h * s) / n)); m.quad(P(mid + e(r0, j), r0), P(mid + e(r1, j), r1), P(mid + e(r1, j + 1), r1), P(mid + e(r0, j + 1), r0), fr.w, lin(pick2(odd))); } } }, JO); };
+      const S = (odd) => (odd ? c.light : c.dark), D = (odd) => (odd ? c.b : c.a);
+      if (!hi) { band('wedge', 0.1 * R, 0.75 * R, S); return; }
+      band('wedge.in', 0.078 * R, 0.43 * R, S); band('triple', 0.44 * R, 0.485 * R, D); band('wedge.out', 0.495 * R, 0.705 * R, S); band('double', 0.715 * R, 0.76 * R, D);
+      for (const [r, k, j] of [[0.068, c.b, 0], [0.03, c.a, 1]]) { const f2 = Object.assign({}, fr, { o: add(fr.o, scl(fr.w, j * 0.001)) }); m.as(name + '.bull.' + j, c.mat, () => { for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, b = ((i + 1) * Math.PI) / 8; m.tri(at(f2, u, v), at(f2, u + Math.cos(a) * r * R, v + Math.sin(a) * r * R), at(f2, u + Math.cos(b) * r * R, v + Math.sin(b) * r * R), fr.w, lin(k)); } }, JO); }
+      const h = 0.095 * R;
+      flat(name + '.number', c.mat, lin(c.num), ORDER.flatMap((n, i) => { const a = Math.PI / 2 - (i * Math.PI) / 10; return figures(String(n), u + Math.cos(a) * 0.865 * R, v + Math.sin(a) * 0.865 * R - h / 2, h); }), fr);
+    };
+    return { front, flat, figures, dartboard };
+  };
+
   function buildKit(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const box = F.boxer(m, hi), rnd = F.rng(s.colors.seed | 0);

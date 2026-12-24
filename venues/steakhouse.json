@@ -1,0 +1,143 @@
+{
+  "id": "steakhouse",
+  "label": "Steakhouse",
+  "replaces": "restaurant/steakhouse",
+  "signs": [
+    "STEAKHOUSE",
+    "CHOPHOUSE",
+    "STEAKS"
+  ],
+  "research": [
+    {
+      "fact": "Full-service dining is 12-15 sq ft a guest, fine dining 18-20.",
+      "source": "https://www.webstaurantstore.com/foodservice-layout-design/"
+    },
+    {
+      "fact": "One steakhouse's 3,200 sq ft floor gives 525 sq ft to the bar and 1,790 to seating, with private rooms of 16 and 75 beside it.",
+      "source": "https://fesmag.com/departments/facility-design-project-of-the-month/11566-nyy-steak-in-new-york-city?start=1"
+    },
+    {
+      "fact": "Private dining rooms from 6 seats to 35 are part of the kind, beside a large bar.",
+      "source": "https://fesmag.com/departments/facility-design-project-of-the-month/10835-del-friscos-double-eagle-steak-house-in-chicago"
+    }
+  ],
+  "size": {
+    "us": [
+      110,
+      360
+    ],
+    "jp": [
+      45,
+      200
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "must": true
+    },
+    {
+      "type": "booths",
+      "must": true,
+      "repeat": {
+        "from": 200,
+        "max": 2
+      }
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 240,
+        "max": 2
+      }
+    },
+    {
+      "type": "bar",
+      "from": 80,
+      "odds": 1
+    },
+    {
+      "type": "private room",
+      "from": 150,
+      "odds": 0.7
+    },
+    {
+      "type": "lounge",
+      "from": 240,
+      "odds": 0.4
+    },
+    {
+      "type": "server station",
+      "from": 130,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.26
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "office",
+      "from": 150,
+      "odds": 0.6
+    }
+  ],
+  "must": [
+    "host stand",
+    "booth",
+    "cook line"
+  ],
+  "style": {
+    "light": "dim",
+    "floor": [
+      "carpet",
+      "wood-strip",
+      "parquet"
+    ],
+    "wood": [
+      "walnut",
+      "cherry",
+      "ebony",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "fireplace": 0.35,
+    "liquor cabinet": 0.45,
+    "piano": 0.12
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 5,
+    "urban": 8,
+    "vintage": 8,
+    "suburban": 8,
+    "farm": 9,
+    "gulf": 6,
+    "lodge": 12,
+    "southwest": 12,
+    "vegas": 12,
+    "socal": 7,
+    "tropical": 4,
+    "jp-urban": 4,
+    "jp-old": 1,
+    "okinawa": 9,
+    "jp-snow": 2,
+    "onsen": 2
+  },
+  "serves": true,
+  "line": [
+    "charbroiler",
+    "cook line",
+    "charbroiler",
+    "fryer",
+    "convection oven",
+    "cook line"
+  ],
+  "moods": "steak"
+}

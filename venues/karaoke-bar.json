@@ -1,0 +1,30 @@
+{
+  "id": "karaoke-bar",
+  "label": "Karaoke bar",
+  "signs": ["KARAOKE", "KARAOKE BAR"],
+  "research": [
+    { "fact": "The stage can stand in nearly any corner; no big set-up is needed.", "source": "https://www.perfectvenue.com/post/karaoke-bar-setup" },
+    { "fact": "A screen for the singer and more for the crowd, so the words are read from anywhere; screens and speakers go on the walls, tables along them.", "source": "https://singa.com/blog/karaoke-room-design-tips" },
+    { "fact": "The host's corner has its own screen, fed on to the one at the stage.", "source": "https://www.karaokescene.com/forums/viewtopic.php?p=444270" }
+  ],
+  "size": { "us": [45, 260], "jp": [18, 110] },
+  "areas": [
+    { "type": "bar", "must": true },
+    { "type": "dining", "must": true },
+    { "type": "storage", "must": true },
+    { "type": "stage", "from": 32, "odds": 1 },
+    { "type": "host corner", "from": 60, "odds": 0.9 },
+    { "type": "lounge", "from": 80, "odds": 0.5 },
+    { "type": "games", "from": 120, "odds": 0.35 },
+    { "type": "kitchen", "from": 120, "odds": 0.4 },
+    { "type": "office", "from": 140, "odds": 0.5 }
+  ],
+  "must": ["bar", "back bar", "bar stool", "karaoke machine"],
+  "style": {
+    "light": "dim",
+    "floor": ["wood-strip", "parquet", "checker", "sealed-concrete", "carpet"],
+    "wood": ["walnut", "espresso", "cherry", "honey", "ebony"]
+  },
+  "extras": { "karaoke machine": 1, "party lights": 0.7, "jukebox": 0.15, "dartboard": 0.25, "pinball": 0.15 },
+  "where": { "colonial": 3, "nautical": 4, "urban": 5, "vintage": 4, "suburban": 4, "farm": 3, "gulf": 5, "lodge": 3, "southwest": 4, "vegas": 6, "socal": 5, "tropical": 5, "jp-urban": 6, "jp-old": 4, "okinawa": 6, "jp-snow": 5, "onsen": 5 }
+}

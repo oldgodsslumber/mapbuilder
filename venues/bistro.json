@@ -1,0 +1,131 @@
+{
+  "id": "bistro",
+  "label": "Bistro",
+  "replaces": "restaurant/bistro",
+  "signs": [
+    "BISTRO",
+    "BRASSERIE",
+    "CAFE BISTRO"
+  ],
+  "research": [
+    {
+      "fact": "The zinc-topped bar is so much a part of a bistro that 'zinc' is slang for the place.",
+      "source": "https://moss-design.com/french-bistro-design/"
+    },
+    {
+      "fact": "Several banquettes with bentwood chairs across from them are fitted into a small floor.",
+      "source": "https://www.dezeen.com/2024/09/12/claves-parisian-cafe-interior-le-cornichon/"
+    },
+    {
+      "fact": "Dining takes about 60% of a full-service restaurant; the kitchen, prep and stores about 40%.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/restaurant-floor-plans"
+    }
+  ],
+  "size": {
+    "us": [
+      55,
+      240
+    ],
+    "jp": [
+      28,
+      130
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "from": 110,
+      "odds": 0.7
+    },
+    {
+      "type": "banquettes",
+      "must": true,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "dining",
+      "must": true
+    },
+    {
+      "type": "bar",
+      "from": 65,
+      "odds": 0.9
+    },
+    {
+      "type": "server station",
+      "from": 120,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.25
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "office",
+      "from": 140,
+      "odds": 0.6
+    }
+  ],
+  "must": [
+    "banquette",
+    "table",
+    "chair",
+    "cook line"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "hex",
+      "penny",
+      "checker",
+      "wood-strip",
+      "tile"
+    ],
+    "wood": [
+      "walnut",
+      "cherry",
+      "espresso",
+      "honey"
+    ]
+  },
+  "extras": {
+    "liquor cabinet": 0.35,
+    "piano": 0.1
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 8,
+    "urban": 13,
+    "vintage": 9,
+    "suburban": 3,
+    "farm": 2,
+    "gulf": 6,
+    "lodge": 5,
+    "southwest": 4,
+    "vegas": 8,
+    "socal": 9,
+    "tropical": 4,
+    "jp-urban": 9,
+    "jp-old": 3,
+    "okinawa": 3,
+    "jp-snow": 3,
+    "onsen": 3
+  },
+  "serves": true,
+  "line": [
+    "cook line",
+    "convection oven",
+    "charbroiler",
+    "fryer",
+    "cook line"
+  ],
+  "moods": "bistro"
+}

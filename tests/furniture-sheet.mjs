@@ -15,7 +15,7 @@ const opt = (n, d) => (args.includes('--' + n) ? args[args.indexOf('--' + n) + 1
 const pos = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
 const fam = pos[0] || 'chair', only = pos[1] || '';
 const style = opt('style', ''), n = opt('n', '6'), seed = opt('seed', '1'), lod = opt('lod', '0');
-const { page, check, done } = await boot('furniture-sheet');
+const { page, check, done } = await boot('furniture-sheet' + (process.env.MB_TEST_PORT ? '-' + process.env.MB_TEST_PORT : ''));
 const qs = new URLSearchParams({ sheet: fam, n, seed, lod });
 if (style) qs.set('style', style);
 if (only) qs.set('only', only);
