@@ -9,16 +9,7 @@
     // a stick of rectangular section along pts: wa wide along `up`, wb across
     e.stick = (nm, mat, pts, wa, wb, k, up = [1, 0, 0]) => m.as(nm, mat, () => K.sweepPath(m, pts, [[-wa / 2, -wb / 2], [wa / 2, -wb / 2], [wa / 2, wb / 2], [-wa / 2, wb / 2]], k, up), { joint: true });
     e.tube = (nm, mat, pts, r, k, n = 10, up = [0, 0, 1]) => m.as(nm, mat, () => K.sweepPath(m, pts, K.circle(r, N(n, 4)), k, up), { joint: true });
-    // a bent sheet t thick: P(u, v) with u, v 0..1
-    e.skin = (nm, mat, P, nu, nv, t, k, o = {}) => m.as(nm, mat, () => {
-      const at = [], nr = [], h = 0.004;
-      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, a = sub(P(Math.min(1, u + h), v), P(Math.max(0, u - h), v)), b = sub(P(u, Math.min(1, v + h)), P(u, Math.max(0, v - h))), n = unit(cross(a, b)), p = P(u, v); at.push([add(p, scl(n, t / 2)), sub(p, scl(n, t / 2))]); nr.push(n); }
-      const I = (i, j) => j * (nu + 1) + i, tri = (a, b, c, n, na, nb, nc) => { let f = unit(cross(sub(b, a), sub(c, a))); const fl = dot(f, n) < 0; if (fl) f = scl(f, -1); const [A, B, C] = [na, nb, nc].map((v) => (v && dot(v, f) > 0.1 ? v : f)); if (fl) m.tri(a, c, b, f, k, A, C, B); else m.tri(a, b, c, f, k, A, B, C); };
-      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = [I(i, j), I(i + 1, j), I(i + 1, j + 1), I(i, j + 1)]; for (const L of [0, 1]) { const p = q.map((x) => at[x][L]), n = q.map((x) => scl(nr[x], L ? -1 : 1)); tri(p[0], p[1], p[2], n[0], n[0], n[1], n[2]); tri(p[0], p[2], p[3], n[0], n[0], n[2], n[3]); } }
-      const edge = (a, b, c) => { const p = at[a], q = at[b], n = unit(sub(scl(add(p[0], p[1]), 0.5), scl(add(at[c][0], at[c][1]), 0.5))); tri(p[0], p[1], q[1], n); tri(p[0], q[1], q[0], n); };
-      for (let i = 0; i < nu; i++) { edge(I(i, 0), I(i + 1, 0), I(i, 1)); edge(I(i, nv), I(i + 1, nv), I(i, nv - 1)); }
-      for (let j = 0; j < nv; j++) { edge(I(0, j), I(0, j + 1), I(1, j)); edge(I(nu, j), I(nu, j + 1), I(nu - 1, j)); }
-    }, { joint: true, ...o });
+    e.skin = e.T.skin;
     void rod; return e;
   };
 

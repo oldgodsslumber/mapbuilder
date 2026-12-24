@@ -1,6 +1,6 @@
 // The home furniture (HOME_FURNITURE_LIST.md) set out in a room, one picture per taste:
 // furniture.html?stage=1, window.__stage. Writes tests/out/stage-<set>.png, the tastes side by side.
-//   node furniture-stage.mjs [bath|bedroom|living|kitchen|dining]
+//   node furniture-stage.mjs [bath|bedroom|living|kitchen|dining|windows]
 // Run by hand: pictures for looking at, not a check of the rooms' layouts (js/interiors.js makes those).
 import path from 'node:path';
 import fs from 'node:fs';
@@ -24,7 +24,30 @@ const kitchen = (style, o, run, more = []) => {
 };
 // a table h high at x, y with chairs round it [side (f, b, l, r), along, slots, seed] and goods on it [kind, dx, dy, dims]
 const dine = (t, x, y, w, d, chairs, on = [], h = 0.75) => [{ family: 'diningtable', slots: t, ...(t.finish === 'painted' ? { colors: { wood: 0xf0eee8 } } : {}), seed: 5, x, y, dims: { w, d, h } }, ...chairs.map(([sd, a, slots, seed = 3]) => ({ family: 'diningchair', slots, seed, ...(sd === 'f' ? { x: x + a, y: y - d / 2 - 0.14, turn: 2 } : sd === 'b' ? { x: x + a, y: y + d / 2 + 0.14, turn: 0 } : sd === 'l' ? { x: x - w / 2 - 0.14, y: y + a, turn: 1 } : { x: x + w / 2 + 0.14, y: y + a, turn: 3 }) })), ...on.map(([kind, dx, dy, dims, fam], i) => ({ family: fam || 'tablegoods', slots: { kind }, seed: 4 + i, x: x + dx, y: y + dy, z: h, ...(dims ? { dims } : {}) }))];
+// a wall with two windows (1.0 m wide, sill 1.15, head 2.7: the flats' own); win: what hangs at the one at x
+const room = (style, o, items) => ({ name: style, W: 4.3, D: 3.4, H: 3.2, eye: [0.5, -4.4, 1.75], at: [0, 0, 1.42], fov: 50, floor: 'floor.wood-strip.0', windows: [{ side: 'back', at: -1.1 }, { side: 'back', at: 1.1 }], ...o, items: items.map((i) => ({ style, ...i })) });
+const win = (x, kind, slots, seed, cloth, cloth2) => ({ family: 'windowdress', slots: { kind, ...slots }, seed, side: 'back', x, dims: 'window', colors: { ...(cloth ? { cloth } : {}), ...(cloth2 ? { cloth2 } : {}) } });
 const SETS = {
+  windows: [
+    room('colonial', { wall: 0xc4ccc2, floorTint: 0xb07a4a }, [
+      win(-1.1, 'drapes', { drawn: 'tied', length: 'floor', pattern: 'edge', rod: 'brass', valance: 'none' }, 3, 0x8a3a34, 0xd8c08a), win(1.1, 'layered', { drawn: 'open', length: 'floor', pattern: 'edge', rod: 'brass', valance: 'cornice' }, 3, 0x8a3a34, 0xd8c08a),
+      { family: 'homeheat', slots: { kind: 'column', size: 'small', finish: 'silver' }, seed: 3, side: 'back', x: 0, off: 0.04, dims: { h: 0.9 } }, { family: 'homeplate', slots: { kind: 'pushbutton', plate: 'brass' }, seed: 3, side: 'back', x: 0.0 }, { family: 'homeheat', slots: { kind: 'register', size: 'standard', finish: 'brass' }, seed: 3, x: 1.1, y: -0.35 }]),
+    room('farmhouse', { wall: 0xe6e2d6, floorTint: 0xd8b078 }, [
+      win(-1.1, 'cafe', { drawn: 'closed', pattern: 'check', rod: 'black', valance: 'gathered' }, 4, 0xf0ebe0, 0xa84a3e), win(1.1, 'woodblind', { drawn: 'half', finish: 'wood', valance: 'none' }, 4),
+      { family: 'homeheat', slots: { kind: 'tube', size: 'standard', finish: 'white' }, seed: 5, side: 'back', x: -1.1, off: 0.04, dims: { h: 0.62 } }, { family: 'homecool', slots: { kind: 'boxfan', body: 'white' }, seed: 3, x: 1.1, y: -0.5 }, { family: 'homeplate', slots: { kind: 'switch', plate: 'white' }, seed: 3, side: 'back', x: 0 }, { family: 'homeplate', slots: { kind: 'outlet', plate: 'white' }, seed: 3, side: 'back', x: 0 }]),
+    room('midcentury', { wall: 0xd8d4c0, floorTint: 0xc08a54 }, [
+      win(-1.1, 'drapes', { drawn: 'half', length: 'floor', pattern: 'print', rod: 'white', valance: 'none' }, 5, 0xd8b45a, 0xd0742e), win(1.1, 'metalblind', { drawn: 'open', valance: 'none' }, 5),
+      { family: 'homeheat', slots: { kind: 'baseboard', size: 'standard', finish: 'cream' }, seed: 5, side: 'back', x: 1.1 }, { family: 'homecool', slots: { kind: 'standfan', body: 'mint' }, seed: 3, x: 0.05, y: -0.45 }, { family: 'homeplate', slots: { kind: 'roundstat', plate: 'almond' }, seed: 3, side: 'back', x: 0 }]),
+    room('modern', { wall: 0xdad9d5, floorTint: 0xe0c8a4 }, [
+      win(-1.1, 'sheer', { drawn: 'closed', length: 'floor', rod: 'black', valance: 'none' }, 5), win(1.1, 'roller', { drawn: 'half', pattern: 'plain', valance: 'none' }, 5, 0x5e7078),
+      { family: 'homeheat', slots: { kind: 'panel', size: 'standard', finish: 'white' }, seed: 5, side: 'back', x: 1.1 }, { family: 'homecool', slots: { kind: 'tower', body: 'black' }, seed: 3, x: 0.0, y: -0.3 }, { family: 'homeplate', slots: { kind: 'stat', plate: 'black' }, seed: 3, side: 'back', x: 0 }]),
+    room('dated', { wall: 0xe4d2bc, floorTint: 0xb88850 }, [
+      win(-1.1, 'vertical', { drawn: 'half', length: 'sill', valance: 'none' }, 5), win(1.1, 'drapes', { drawn: 'open', length: 'sill', pattern: 'print', rod: 'brass', valance: 'swag' }, 5, 0xd8b8a0, 0x8a9ab0),
+      { family: 'homeheat', slots: { kind: 'cover', size: 'standard', finish: 'wood' }, seed: 8, side: 'back', x: 1.1, dims: { h: 0.88 } }, { family: 'homeheat', slots: { kind: 'oil', size: 'small', finish: 'cream' }, seed: 5, x: -1.1, y: -0.45 }, { family: 'homeplate', slots: { kind: 'phone', plate: 'almond' }, seed: 3, side: 'back', x: 0 }]),
+    room('colonial', { name: 'studio', wall: 0xc8d0d4, floorTint: 0xd0b088 }, [
+      win(-1.1, 'shutter', { drawn: 'open', finish: 'painted', valance: 'none' }, 5), win(1.1, 'roman', { drawn: 'open', pattern: 'stripe', valance: 'none' }, 5, 0xe8e0cc, 0x3e5a72), { family: 'homecool', style: 'dated', slots: { kind: 'windowunit', body: 'white' }, seed: 5, side: 'back', x: 1.1, dims: { ow: 1, sill: 1.15, w: 0.992, h: 1.55 } },
+      { family: 'homeheat', slots: { kind: 'column', size: 'standard', finish: 'white' }, seed: 6, side: 'back', x: -1.1, off: 0.04, dims: { h: 0.75 } }, { family: 'homeheat', style: 'modern', slots: { kind: 'electric', size: 'standard', finish: 'white' }, seed: 5, side: 'back', x: 1.1 }, { family: 'homeplate', slots: { kind: 'switch2', plate: 'brass' }, seed: 3, side: 'back', x: 0 }]),
+  ],
   kitchen: [
     kitchen('colonial', { wall: 0xd8d2c0, floorTint: 0xb07a4a, look: { face: 'lip', finish: 'painted', pull: 'knob' }, top: 'marble', cab: { wood: 0xf0eadc, top: 0xe8e6e0, pull: 0xb8924a }, wood: 0x7a4428 }, [
       ['homefridge', { kind: 'french', appl: 'stainless' }, 0.91, ['kitcab', { kind: 'overfridge' }]], ['kitcab', { kind: 'drawers' }, 0.45, ['kitcab', { kind: 'upper', doors: 'glass' }], [['counterthings', 'crock', 0.05, -0.3]]], ['homerange', { kind: 'gas', appl: 'stainless' }, 0.76, ['homehood', { kind: 'wood', cab: 1 }, 0.86], [['counterthings', 'teakettle', -0.18, -0.2]]], ['kitcab', { kind: 'base' }, 0.6, ['kitcab', { kind: 'upper' }], [['countermachines', 'drip', 0.05, -0.25, { body: 'steel' }]]], ['kitcab', { kind: 'sink', sink: 'double' }, 0.84, null, [['counterthings', 'soap', 0.3, -0.07]]], ['kitcab', { kind: 'drawers' }, 0.45, ['kitcab', { kind: 'upper', doors: 'glass' }], [['counterthings', 'cookbooks', 0, -0.2]]]],

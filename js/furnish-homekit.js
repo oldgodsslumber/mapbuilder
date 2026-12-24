@@ -5,7 +5,7 @@
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
   const MB = G.MB, F = MB.furnish, K = MB.meshkit, FM = MB.furnishMaterials;
-  const { add, sub, scl, cross, unit } = K;
+  const { add, sub, scl, cross, unit, dot } = K;
 
   F.TASTES = ['colonial', 'farmhouse', 'midcentury', 'modern', 'dated'];
 
@@ -296,6 +296,16 @@
     };
     // a turned outline [[along, radius]...] eased into a curve (off close-ups, left as it is)
     const ease = (p, n = 3) => { if (!hi) return p; const q = (i) => p[Math.max(0, Math.min(p.length - 1, i))], o = []; for (let i = 0; i + 1 < p.length; i++) for (let j = 0; j < n; j++) { const t = j / n, [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)]; o.push([b[0] + (c[0] - b[0]) * t, Math.max(0.001, Math.min(Math.max(b[1], c[1]) * 1.06, b[1] + 0.5 * t * (c[1] - a[1] + t * (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1] + t * (3 * (b[1] - c[1]) + d[1] - a[1])))))]); } o.push(p[p.length - 1]); return o; };
-    return Object.assign(T, { ease, N, ellipse, rrect, egg, rayRect, loft, lift, sheet, curtain, faucet, drape, pillow, caseTools, legs, books });
+    // a bent sheet t thick: P(u, v) with u, v 0..1
+    const skin = (nm, mat, P, nu, nv, t, k, o = {}) => m.as(nm, mat, () => {
+      const at = [], nr = [], h = 0.004;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, a = sub(P(Math.min(1, u + h), v), P(Math.max(0, u - h), v)), b = sub(P(u, Math.min(1, v + h)), P(u, Math.max(0, v - h))), n = unit(cross(a, b)), p = P(u, v); at.push([add(p, scl(n, t / 2)), sub(p, scl(n, t / 2))]); nr.push(n); }
+      const I = (i, j) => j * (nu + 1) + i, tri = (a, b, c, n, na, nb, nc) => { let f = unit(cross(sub(b, a), sub(c, a))); const fl = dot(f, n) < 0; if (fl) f = scl(f, -1); const [A, B, C] = [na, nb, nc].map((v) => (v && dot(v, f) > 0.1 ? v : f)); if (fl) m.tri(a, c, b, f, k, A, C, B); else m.tri(a, b, c, f, k, A, B, C); };
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = [I(i, j), I(i + 1, j), I(i + 1, j + 1), I(i, j + 1)]; for (const L of [0, 1]) { const p = q.map((x) => at[x][L]), n = q.map((x) => scl(nr[x], L ? -1 : 1)); tri(p[0], p[1], p[2], n[0], n[0], n[1], n[2]); tri(p[0], p[2], p[3], n[0], n[0], n[2], n[3]); } }
+      const edge = (a, b, c) => { const p = at[a], q = at[b], n = unit(sub(scl(add(p[0], p[1]), 0.5), scl(add(at[c][0], at[c][1]), 0.5))); tri(p[0], p[1], q[1], n); tri(p[0], q[1], q[0], n); };
+      for (let i = 0; i < nu; i++) { edge(I(i, 0), I(i + 1, 0), I(i, 1)); edge(I(i, nv), I(i + 1, nv), I(i, nv - 1)); }
+      for (let j = 0; j < nv; j++) { edge(I(0, j), I(0, j + 1), I(1, j)); edge(I(nu, j), I(nu, j + 1), I(nu - 1, j)); }
+    }, { joint: true, ...o });
+    return Object.assign(T, { skin, ease, N, ellipse, rrect, egg, rayRect, loft, lift, sheet, curtain, faucet, drape, pillow, caseTools, legs, books });
   };
 })();

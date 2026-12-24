@@ -2098,7 +2098,7 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
 | | `homerange` (8), `homefridge` (6), `homehood` (5), `homedish` (3) | js/furnish-homeappliances.js |
 | | `countermachines` (12), `counterthings` (18: counter, range top, fridge top), `kitchengoods` (11) | js/furnish-homecounter.js |
 | 5 Dining (built) | `diningtable` (13 kinds, 3 sizes), `diningchair` (11, with bench and corner nook), `homehutch` (7), `homeserve` (6), `tablegoods` (8) | js/furnish-homedining.js |
-| 4 Kitchen and dining, 5 Curtains and radiators | to come | |
+| 6 Windows and heat (built) | `windowdress` (10 kinds: drapes, drapes over sheers, sheers, cafe curtains, wood, metal and vertical blinds, roller and roman shades, shutters; 5 rods, 3 valances), `homeheat` (9), `homecool` (6), `homeplate` (12: switches, outlets, thermostats, intercom, smoke alarm) | js/furnish-homewindows.js, js/furnish-homeheat.js |
 
 - `node tests/furniture-stage.mjs bath` (or `bedroom`, `living`) draws the pieces set out in a room, one picture per taste.
 - Its `box` gives a deep case truly flat sides. The shared `F.boxer` makes a slab of one, whose sides shade as if
@@ -2112,6 +2112,11 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
   end both go against a wall, or a stub wall is built there.
 - `spare: true` on a family: a slot that does not apply to the kind asked for takes its placeholder even when the style
   never offers it, so any kind can be asked for in any style. All the kitchen and dining families have it.
+- `windowdress` is made to its window: set `ow`, `sill` and `head` (the opening's width, and heights over the floor),
+  then take w, d and h from the family's `dims`. Blinds, shades, shutters and the window air conditioner reach past
+  the wall's face into the window's reveal: `def.inset(s)` (`meta.inset`) is how far, so its middle stands
+  d / 2 - inset out from the wall. `voile` (js/furnish-materials.js) is the sheer cloth.
+- Floor-length drapes and a radiator don't share a window: sill-length, a blind or a shade goes over the heat.
 - `diningtable` gives `meta.places` ([{ p, facing }]): where its chairs go, on the table's edge.
 - A kitchen has one look: roll `face`, `finish`, `pull`, `top` and `colors` (`wood`, `top`, `pull`) once per room and hand the
   same to every `kitcab`, wall oven, cooktop, wood hood and panel dishwasher (tests/furniture-stage.mjs `kitchen()`).

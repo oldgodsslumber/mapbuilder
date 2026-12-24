@@ -267,6 +267,11 @@
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.9); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
     finish: { rough: 0.04, metal: 0, env: 1.2, glass: true, opacity: 0.22, normal: 0 } });
+  // a sheer curtain's thin cloth: its threads close together, the light through it
+  def('voile', { group: 'upholstery', size: 0.05, tint: true,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.94 + 0.04 * Math.sin((x / P.px) * Math.PI * 64) + 0.02 * Math.sin((y / P.px) * Math.PI * 64)); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
+    finish: { rough: 0.9, metal: 0, env: 0.35, glass: true, opacity: 0.55, normal: 0 } });
   def('mirror', { group: 'glass', size: 1,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.9); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
