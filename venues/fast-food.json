@@ -1,0 +1,136 @@
+{
+  "id": "fast-food",
+  "label": "Fast food",
+  "replaces": "restaurant/fastfood",
+  "signs": [
+    "BURGERS",
+    "DRIVE-IN",
+    "CHICKEN"
+  ],
+  "research": [
+    {
+      "fact": "Quick-service places may give 45% to seating and 55% to the kitchen and storage, with ordering and pickup kept apart.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/restaurant-floor-plans"
+    },
+    {
+      "fact": "Fast food allows 11 to 14 sq ft for each diner.",
+      "source": "https://www.lightspeedhq.com/blog/restaurant-floor-plans/"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      330
+    ],
+    "jp": [
+      45,
+      220
+    ]
+  },
+  "areas": [
+    {
+      "type": "order counter",
+      "must": true
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 230,
+        "max": 2
+      }
+    },
+    {
+      "type": "booths",
+      "odds": 0.85,
+      "from": 70
+    },
+    {
+      "type": "tray return",
+      "odds": 1,
+      "from": 60
+    },
+    {
+      "type": "drink station",
+      "only": "us",
+      "odds": 1
+    },
+    {
+      "type": "window counter",
+      "odds": 0.5
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.3
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "share": 0.08,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "odds": 0.6,
+      "from": 150
+    }
+  ],
+  "must": [
+    "order counter",
+    "menu board",
+    "table",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "quarry",
+      "tile",
+      "vct",
+      "checker"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "screen": 0.35,
+    "booth": 0.5
+  },
+  "line": [
+    "griddle",
+    "fryer",
+    "fryer",
+    "cook line",
+    "convection oven"
+  ],
+  "moods": "fast",
+  "behind": [
+    "worktable",
+    "soft serve",
+    "worktable"
+  ],
+  "where": {
+    "colonial": 10,
+    "nautical": 10,
+    "urban": 10,
+    "vintage": 8,
+    "suburban": 24,
+    "farm": 16,
+    "gulf": 14,
+    "lodge": 8,
+    "southwest": 16,
+    "vegas": 14,
+    "socal": 16,
+    "tropical": 10,
+    "jp-urban": 4,
+    "jp-old": 0,
+    "okinawa": 6,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

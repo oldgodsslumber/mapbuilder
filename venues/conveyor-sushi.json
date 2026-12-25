@@ -1,0 +1,114 @@
+{
+  "id": "conveyor-sushi",
+  "label": "Conveyor-belt sushi",
+  "replaces": "restaurant/kaiten",
+  "signs": [
+    "SUSHI TRAIN",
+    "KAITEN SUSHI",
+    "CONVEYOR SUSHI"
+  ],
+  "research": [
+    {
+      "fact": "Most conveyor sushi restaurants have both: counter seats along the belt and booths for four to six end on to it.",
+      "source": "https://tryotter.com/resource/wiki/what-is-conveyor-belt-sushi"
+    },
+    {
+      "fact": "The belt winds through the dining room past every table and counter seat, stocked from the kitchen.",
+      "source": "https://www.japan-guide.com/e/e2036_kaitenzushi.html"
+    }
+  ],
+  "size": {
+    "us": [
+      110,
+      300
+    ],
+    "jp": [
+      72,
+      240
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "must": true
+    },
+    {
+      "type": "sushi lanes",
+      "must": true,
+      "share": 0.52
+    },
+    {
+      "type": "belt booths",
+      "from": 100,
+      "odds": 1
+    },
+    {
+      "type": "waiting",
+      "from": 120,
+      "odds": 0.7
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.24
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "from": 170,
+      "odds": 1
+    }
+  ],
+  "must": [
+    "sushi lane",
+    "host stand",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "wood-strip",
+      "tile"
+    ],
+    "wood": [
+      "maple",
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "screen": 0.5,
+    "waiting bench": 0.4
+  },
+  "alike": true,
+  "line": [
+    "cook line",
+    "fryer",
+    "stock pot"
+  ],
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 3,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 2,
+    "socal": 5,
+    "tropical": 6,
+    "jp-urban": 10,
+    "jp-old": 4,
+    "okinawa": 6,
+    "jp-snow": 4,
+    "onsen": 2
+  },
+  "moods": "counters"
+}

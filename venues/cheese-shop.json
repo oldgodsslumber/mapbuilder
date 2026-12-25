@@ -1,0 +1,146 @@
+{
+  "id": "cheese-shop",
+  "label": "Cheese and wine shop",
+  "replaces": "shop",
+  "shop": true,
+  "moods": "cheese",
+  "signs": [
+    "CHEESE & WINE",
+    "CHEESE SHOP",
+    "WINE & CHEESE",
+    "FROMAGERIE",
+    "PROVISIONS"
+  ],
+  "research": [
+    {
+      "fact": "A shop of about 1,000 sq ft (93 m2) runs wine for sale, a wine bar and a cheese counter one after the other, a couple of hundred cheeses in it.",
+      "source": "https://www.cheeseconnoisseur.com/?p=8064"
+    },
+    {
+      "fact": "A 1,000 sq ft selling floor gives about 250 of it to cheese.",
+      "source": "https://www.supermarketnews.com/grocery-operations/small-store-big-cheese"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      240
+    ]
+  },
+  "areas": [
+    {
+      "type": "cheese counter",
+      "must": true
+    },
+    {
+      "type": "wine wall",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "wine racks",
+      "repeat": {
+        "from": 140,
+        "max": 2
+      },
+      "odds": 0.8,
+      "from": 60,
+      "sure": 140
+    },
+    {
+      "type": "pantry",
+      "odds": 0.75,
+      "from": 44
+    },
+    {
+      "type": "bread and meats",
+      "odds": 0.5,
+      "from": 50
+    },
+    {
+      "type": "tasting bar",
+      "odds": 0.5,
+      "from": 62
+    },
+    {
+      "type": "tasting tables",
+      "odds": 0.35,
+      "from": 75
+    },
+    {
+      "type": "cheese cave",
+      "odds": 0.5,
+      "from": 60
+    },
+    {
+      "type": "wine cellar",
+      "odds": 0.45,
+      "from": 95
+    },
+    {
+      "type": "front tables",
+      "odds": 0.4,
+      "from": 60
+    },
+    {
+      "type": "gift wrap",
+      "odds": 0.25,
+      "from": 80
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 120
+    }
+  ],
+  "must": [
+    "cheese case",
+    "wine wall",
+    "checkout counter"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "hex",
+      "quarry",
+      "checker"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural",
+      "cherry"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.4,
+    "rug": 0.25
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 7,
+    "urban": 8,
+    "vintage": 6,
+    "suburban": 5,
+    "farm": 5,
+    "gulf": 5,
+    "lodge": 5,
+    "southwest": 4,
+    "vegas": 3,
+    "socal": 8,
+    "tropical": 3,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

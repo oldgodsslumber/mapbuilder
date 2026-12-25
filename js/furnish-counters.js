@@ -75,6 +75,8 @@
       diner: { body: ['laminate', 'stainless'], front: ['plain', 'tile'], top: ['laminate', 'stainless'], base: ['foot-rail', 'toe-kick'], back: ['cupboards', 'shelves', 'fridge'] },
       bakery: { front: ['case'], body: ['wood', 'laminate', 'stainless'], top: ['granite', 'marble', 'stainless'], back: ['shelves', 'drawers'], goods: ['pastry', 'boxed'] },
       konbini: { shape: ['straight', 'L'], base: ['toe-kick'], body: ['laminate'], front: ['plain'], top: ['laminate'], back: ['cupboards', 'drawers'], rightEnd: ['hatch', 'finished'] },
+      // (the counter guests eat at, before the cooks)
+      eatery: { shape: ['straight'], base: ['toe-kick'], body: ['wood', 'laminate'], front: ['plain', 'panelled', 'fluted', 'tile'], top: ['butcher-block', 'granite'], species: ['hinoki', 'pine', 'oak'], back: ['shelves', 'cupboards'] },
       ramen: { body: ['wood'], front: ['plain', 'panelled'], top: ['butcher-block'], species: ['hinoki', 'pine', 'oak'], back: ['shelves', 'cupboards'] },
       fastfood: { body: ['stainless', 'laminate'], front: ['plain', 'tile'], top: ['stainless', 'laminate'], back: ['shelves', 'fridge', 'drawers'] },
       store: { body: ['laminate', 'wood'], front: ['plain', 'panelled'], top: ['laminate', 'granite'], back: ['drawers', 'cupboards'], rightEnd: ['hatch', 'finished'] },

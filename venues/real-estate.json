@@ -1,0 +1,32 @@
+{
+  "id": "real-estate",
+  "label": "Real estate office",
+  "replaces": "office/realtor",
+  "office": true,
+  "signs": ["REAL ESTATE", "REALTY", "PROPERTIES", "HOMES & LAND"],
+  "research": [
+    { "fact": "Offices for rent on Marblehead's old streets run from about 600 sq ft (55 m2); a storefront near downtown is 961 sq ft (89 m2).", "source": "https://www.cityfeet.com/cont/listing/10-spring-st-marblehead-ma-01945/cs40295225" },
+    { "fact": "A brokerage has a reception area, a conference room, open workspace, a closet, a kitchen, a bathroom and a printer area; one new office gives 67 sq ft to an agent.", "source": "https://www.nar.realtor/magazine/broker-news/network/back-to-basics-setting-up-your-office" },
+    { "fact": "Clients should reach the meeting rooms from reception without walking through the agents' desks.", "source": "https://www.coohom.com/article/how-to-choose-the-right-real-estate-office-layout-for-your-brokerage" },
+    { "fact": "A meeting room takes 25 to 30 sq ft a seat: 100 to 120 sq ft for four.", "source": "https://www.officefurniture2go.com/industries/real-estate-property-management.html" },
+    { "fact": "The front window is the advertisement: low displays of homes with a view of the inside over them; inside, a reception, soft seats to wait on and a private office for quiet talks.", "source": "https://thenegotiator.co.uk/features/window-of-opportunity-2/" }
+  ],
+  "size": { "us": [28, 240] },
+  "areas": [
+    { "type": "agent desks", "must": true, "repeat": { "from": 130, "max": 2 } },
+    { "type": "reception", "odds": 0.85, "from": 42, "sure": 90 },
+    { "type": "sitting area", "odds": 0.75, "from": 32, "sure": 55 },
+    { "type": "meeting room", "odds": 0.7, "from": 65, "sure": 110, "repeat": { "from": 170, "max": 2 } },
+    { "type": "private office", "odds": 0.75, "from": 60, "sure": 120, "repeat": { "from": 95, "max": 3 } },
+    { "type": "meeting table", "odds": 0.7, "from": 50, "unless": "meeting room" },
+    { "type": "listings wall", "odds": 0.55, "from": 32 },
+    { "type": "copy corner", "odds": 0.65, "from": 50, "sure": 130 },
+    { "type": "storage", "odds": 0.7, "from": 40, "share": 0.035 },
+    { "type": "break room", "odds": 0.55, "from": 95, "sure": 170 }
+  ],
+  "must": ["agent desk", "client chair"],
+  "moods": "realty",
+  "style": { "light": "bright", "floor": ["wood-strip", "carpet", "carpet-tile"], "wood": ["honey", "walnut", "cherry", "natural", "maple"] },
+  "extras": { "window listings": 1, "fireplace": 0.12, "brochure stand": 0.5 },
+  "where": { "colonial": 12, "nautical": 14, "urban": 8, "vintage": 8, "suburban": 12, "farm": 6, "gulf": 12, "lodge": 10, "southwest": 10, "vegas": 6, "socal": 12, "tropical": 10, "jp-urban": 0, "jp-old": 0, "okinawa": 0, "jp-snow": 0, "onsen": 0 }
+}

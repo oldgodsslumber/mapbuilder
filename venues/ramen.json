@@ -1,0 +1,111 @@
+{
+  "id": "ramen",
+  "behind": [
+    "noodle boiler",
+    "stock pot",
+    "worktable",
+    "reach-in"
+  ],
+  "label": "Ramen shop",
+  "replaces": "restaurant/ramen",
+  "signs": [
+    "RAMEN",
+    "NOODLE BAR",
+    "TONKOTSU"
+  ],
+  "research": [
+    {
+      "fact": "Small ramen shops are counter-only with 8 to 15 seats; 15 to 25 seats is typical, the cooks in sight across the counter.",
+      "source": "https://www.kimecopak.ca/fr/blogs/sushi/tips-for-optimizing-seating-and-space-in-small-ramen-shops"
+    },
+    {
+      "fact": "A 51 square meter shop seats 13 in front of its open kitchen.",
+      "source": "https://arido.ca/arido-award-misoya-ramen-shop/"
+    }
+  ],
+  "size": {
+    "jp": [
+      34,
+      95
+    ]
+  },
+  "areas": [
+    {
+      "type": "kitchen counter",
+      "must": true,
+      "share": 0.45
+    },
+    {
+      "type": "ticket machine",
+      "odds": 0.85
+    },
+    {
+      "type": "water station",
+      "odds": 0.9
+    },
+    {
+      "type": "dining",
+      "from": 46,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.24
+    },
+    {
+      "type": "storage",
+      "from": 34,
+      "odds": 0.85,
+      "off": "kitchen"
+    }
+  ],
+  "must": [
+    "kitchen counter",
+    "bar stool",
+    "noodle boiler"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "sealed-concrete",
+      "quarry",
+      "tile"
+    ],
+    "wood": [
+      "hinoki",
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "screen": 0.3,
+    "waiting bench": 0.35
+  },
+  "line": [
+    "cook line",
+    "stock pot",
+    "wok range",
+    "fryer"
+  ],
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 9,
+    "jp-old": 7,
+    "okinawa": 6,
+    "jp-snow": 12,
+    "onsen": 7
+  },
+  "moods": "counters"
+}

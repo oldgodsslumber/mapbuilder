@@ -30,7 +30,7 @@
   const RISER = [0xb82a26, 0x2a5a3a, 0xe8e2d4, 0x2a2a30];
   const GAME = [0x1a3a8a, 0x1e7a3a, 0xc81e1e, 0x1e1e24, 0xe8e8ec, 0x2a6ad0, 0x7a2a9a];
   const GLAZE = [0x2a4a7a, 0xb84a2a, 0x3a6a4a, 0xe8e0cc, 0x1e1e20, 0x8a2a3a, 0xc89a3a, 0x4a8aa0];
-  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [9000, 700], meat: [12000, 1000], conveyor: [40000, 2000] };
+  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [9000, 700], meat: [12000, 1000], conveyor: [40000, 2600] };
   const DETAILS = {
     sample: ['base', 'kick', 'glass', 'post', 'top', 'light', 'riser', 'goods', 'card'],
     jewelry: ['base', 'kick', 'glass', 'post', 'deck', 'light', 'goods', 'door', 'lock'],
@@ -52,13 +52,18 @@
       goods: ['food', 'jewelry', 'figurines', 'crafts', 'art', 'fish', 'meat', 'games', 'antiques'],
       vitrine: ['none', 'acrylic'],
       species: ['oak', 'walnut', 'maple', 'cherry'],
+      // (a sushi lane's: how its sides are clad, and what stands over the belt)
+      clad: ['plain', 'battens', 'band'],
+      over: ['none', 'cover', 'express'],
     },
+    late: ['clad', 'over'],
     dims: { w: (s) => KIND[s.kind].w, d: (s) => (s.kind === 'plinth' ? [0, 0] : KIND[s.kind].d), h: (s) => KIND[s.kind].h },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined;
       if (def('kind') && def('goods') && !KIND[s.kind].goods.includes(s.goods)) out.push(`a ${s.kind} case shows ${KIND[s.kind].goods.join(' or ')}`);
       if (def('kind') && def('front') && s.front === 'sloped' && !['sample', 'neta', 'meat'].includes(s.kind)) out.push('only a food case (the sample case, the neta case, the meat case) has a sloped front');
       if (def('kind') && def('vitrine') && s.vitrine !== 'none' && s.kind !== 'plinth') out.push('a vitrine sits on a plinth');
+      if (def('kind') && s.kind !== 'conveyor' && ((def('clad') && s.clad !== 'plain') || (def('over') && s.over !== 'none'))) out.push('battens, a color band, a cover and an express track are a sushi lane\'s');
       if (def('kind') && def('base')) {
         if (s.kind === 'plinth' && !['white', 'black', 'wood'].includes(s.base)) out.push('a plinth is painted or wood');
         if (s.kind === 'sample' && s.base === 'white') out.push('a sample case stands outside: no white base');
@@ -79,7 +84,8 @@
       antiques: { kind: ['tower', 'wall', 'jewelry'], base: ['wood'], goods: ['antiques'] },
       gallery: { kind: ['plinth'], base: ['white'], goods: ['art'] },
       sushi: { kind: ['neta'], base: ['steel', 'wood'], goods: ['fish'], species: ['oak', 'maple'] },
-      kaiten: { kind: ['conveyor'], base: ['wood', 'white', 'black'], goods: ['fish'], species: ['oak', 'maple'] },
+      kaiten: { kind: ['conveyor'], base: ['wood', 'white', 'black'], goods: ['fish'], species: ['oak', 'maple'], clad: ['plain'], over: ['none'] },
+      lanes: { kind: ['conveyor'], base: ['wood', 'white', 'black'], goods: ['fish'], species: ['oak', 'maple'] },
       steakhouse: { kind: ['meat'], base: ['wood', 'black', 'steel'], goods: ['meat'], species: ['walnut', 'cherry'] },
     },
     palette(s, r) {
@@ -462,7 +468,28 @@
           box(nm + '.fish', 'food', x - 0.042, x + 0.042, yc + dy - 0.017, yc + dy + 0.017, zB + 0.034, zB + 0.044, 0.004, kf);
         }
       }
-      top(x0 + 0.4, 0, KIND.conveyor.h[0], KIND.conveyor.h[1]);
+      // the sides under the counters: upright battens, or a band in the shop's color
+      const kBand = lin([0xb82a26, 0x2a4a8a, 0x2e6a4a, 0xd8862a][Math.abs(s.colors.seed | 0) % 4]);
+      if (s.clad === 'band') for (const sg of [-1, 1]) box('band.' + (sg < 0 ? 0 : 1), 'powder', x0 + 0.002, x1 - 0.002, sg < 0 ? -cw - 0.006 : cw - 0.002, sg < 0 ? -cw + 0.002 : cw + 0.006, 0.2, 0.44, 0, kBand, sharp);
+      if (s.clad === 'battens' && hi) for (const sg of [-1, 1]) { const n = Math.round((W - 0.06) / 0.11); for (let i = 0; i <= n; i++) { const x = x0 + 0.03 + ((W - 0.06) * i) / n; box('batten.' + (sg < 0 ? 0 : 1) + '.' + i, bMat, x - 0.016, x + 0.016, sg < 0 ? -cw - 0.014 : cw - 0.002, sg < 0 ? -cw + 0.002 : cw + 0.014, 0.12, zl - 0.2, 0, kB, Object.assign({ grain: [0, 0, 1] }, sharp)); } }
+      // over the belt, on posts from the divider: a clear cover, or the express track that brings what was
+      // ordered, its little train on it
+      if (s.over === 'cover' || s.over === 'express') {
+        const zo = H + (s.over === 'cover' ? 0.24 : 0.2), n = Math.max(2, Math.round((W - 0.7) / 1.3) + 1);
+        for (let i = 0; i < n; i++) { const x = x0 + 0.35 + ((W - 0.7) * i) / (n - 1); rod('post.' + i, 'chrome', [x, 0, H - 0.004], [x, 0, zo + (s.over === 'cover' ? 0.001 : 0.008)], 0.011, kSt, { n: N(10, 4) }); }
+        if (s.over === 'cover') {
+          box('cover', 'glass', x0 + 0.1, x1 - 0.1, -0.2, 0.2, zo, zo + 0.006, 0, kGlass, pane);
+          for (const sg of [-1, 1]) box('cover.lip.' + (sg < 0 ? 0 : 1), 'glass', x0 + 0.1, x1 - 0.1, sg * 0.2 - 0.003, sg * 0.2 + 0.003, zo - 0.07, zo + 0.006, 0, kGlass, pane);
+        } else {
+          box('track', 'stainless', x0 + 0.15, x1 - 0.15, -0.085, 0.085, zo, zo + 0.02, 0.003, kSt);
+          for (const sg of [-1, 1]) box('track.rail.' + (sg < 0 ? 0 : 1), 'stainless', x0 + 0.156, x1 - 0.156, sg * 0.082 - 0.006, sg * 0.082 + 0.006, zo + 0.015, zo + 0.04, hi ? 0.002 : 0, kSt);
+          const tx = x0 + 0.5 + rnd() * (W - 1.2);
+          box('train', 'plastic', tx, tx + 0.34, -0.055, 0.055, zo + 0.019, zo + 0.062, N(0.012, 0), kWhite);
+          box('train.cab', 'plastic', tx + 0.24, tx + 0.33, -0.05, 0.05, zo + 0.055, zo + 0.1, N(0.016, 0), kWhite);
+          if (hi) { for (const sg of [-1, 1]) box('train.stripe.' + (sg < 0 ? 0 : 1), 'plastic', tx + 0.02, tx + 0.32, sg * 0.0545 - 0.0025, sg * 0.0545 + 0.0025, zo + 0.034, zo + 0.044, 0, kBand, sharp); lathe('train.plate', 'gloss', [tx + 0.12, 0, zo + 0.061], [0, 0, 1], [[0, 0.036], [0.006, 0.04], [0.012, 0.066], [0.016, 0.063]], 18, lin(0xc02a22)); box('train.sushi', 'food', tx + 0.085, tx + 0.155, -0.018, 0.018, zo + 0.072, zo + 0.1, 0.007, lin(0xe8743a)); }
+        }
+        top(x0 + 0.62, yf + 0.03, zl - 0.003, zl + 0.003);
+      } else top(x0 + 0.4, 0, KIND.conveyor.h[0], KIND.conveyor.h[1]);
       return { probes, surfaces: [{ rect: [x0 + 0.05, yf + 0.03, x1 - 0.05, -cw - 0.1], z: zl }, { rect: [x0 + 0.05, cw + 0.1, x1 - 0.05, yb - 0.03], z: zl }], mount: 'floor', clearance: { front: 0.6, back: 0.6, side: 0.3 } };
     }
     throw new Error('display: unknown kind ' + s.kind);

@@ -2,7 +2,7 @@
 // 10): the small things that stand on a table or a counter. One family, `dressing`: a condiment caddy
 // (its set by trade: diner, US table, Japanese, ramen, Okinawan, barbecue, taqueria, pizzeria), a
 // napkin dispenser, a menu stand, a call button, a tissue box, a water jug with its cups, a chopstick
-// box, a roll-paper holder, a lazy susan and a table number. Every piece stands on z = 0 (the top it
+// box, a roll-paper holder, a lazy susan, a table number and an order tablet on its stand. Every piece stands on z = 0 (the top it
 // is put on); interiors place them on a table's meta.surfaces. Unnamed brands only. Front toward -y.
 // Loads after js/furnish-equipment.js (it borrows F.kitTools).
 (function () {
@@ -57,6 +57,7 @@
     susan: { w: [0.6, 0.9], d: [0.6, 0.9], h: [0.04, 0.06] },
     number: { w: [0.06, 0.08], d: [0.06, 0.08], h: [0.12, 0.18] },
     cakestand: { w: [0.25, 0.35], d: [0.25, 0.35], h: [0.25, 0.4] },
+    tablet: { w: [0.18, 0.26], d: [0.11, 0.14], h: [0.17, 0.23] },
   };
   const rMax = (it) => Math.max(...it.prof.map((q) => q[1]), ...it.cap[0].map((q) => q[1]));
   const hOf = (it) => it.prof[it.prof.length - 1][0] + it.cap[0][it.cap[0].length - 1][0];
@@ -69,7 +70,7 @@
 
   F.family({
     id: 'dressing', name: 'Table dressing', kind: 'dressing',
-    budget: (s) => ({ l0: ({ caddy: 4800, napkin: 900, menu: 700, call: 500, tissue: 500, jug: 2600, chopsticks: 1600, roll: 1400, susan: 900, number: 600, cakestand: 4000 })[s.kind], l1: ({ caddy: 1200, napkin: 200, menu: 160, call: 120, tissue: 120, jug: 640, chopsticks: 400, roll: 340, susan: 220, number: 140, cakestand: 700 })[s.kind] }),
+    budget: (s) => ({ l0: ({ caddy: 4800, napkin: 900, menu: 700, call: 500, tissue: 500, jug: 2600, chopsticks: 1600, roll: 1400, susan: 900, number: 600, cakestand: 4000, tablet: 1200 })[s.kind], l1: ({ caddy: 1200, napkin: 200, menu: 160, call: 120, tissue: 120, jug: 640, chopsticks: 400, roll: 340, susan: 220, number: 140, cakestand: 700, tablet: 160 })[s.kind] }),
     slots: {
       kind: Object.keys(KD),
       set: Object.keys(SET),
@@ -104,6 +105,7 @@
       okinawa: { kind: ['caddy', 'jug', 'tissue'], set: ['okinawa'], tray: ['wood', 'plastic', 'lacquer'] },
       tearoom: { kind: ['cakestand'], stand: ['tiered', 'dome'] },
       bakery: { kind: ['cakestand'], stand: ['dome'] },
+      ordering: { kind: ['tablet'] },
     },
     palette(s, r) { return { accent: pick([0xc02a22, 0x2f5fa8, 0x2a2c30, 0xe8c020, 0x3a8a4a, 0xf0eee8], r), seed: Math.floor(r() * 1e9) }; },
     details(s) {
@@ -117,6 +119,7 @@
         case 'chopsticks': return ['box', 'lid', 'sticks'];
         case 'roll': return ['base', 'post', 'roll', 'rod'];
         case 'susan': return ['base', 'top'];
+        case 'tablet': return ['foot', 'neck', 'tablet', 'tablet.screen', 'dish'];
         case 'cakestand': return s.stand === 'dome' ? ['plate', 'cake', 'dome', 'knob'] : ['foot', 'rod', 'plate', 'cake', 'finial'];
         default: return ['base', 'post', 'card'];
       }
@@ -147,7 +150,7 @@
       return top + cp[cp.length - 1][0];
     }
     let top = H;
-    if (!hi && !['caddy', 'jug', 'susan', 'roll', 'cakestand'].includes(s.kind)) {
+    if (!hi && !['caddy', 'jug', 'susan', 'roll', 'cakestand', 'tablet'].includes(s.kind)) {
       // (L1 of a small piece: one block in its outline)
       const ex = s.kind === 'tissue' ? 0.045 : s.kind === 'chopsticks' ? 0.05 : 0;
       const W = s.w, D = s.kind === 'call' || s.kind === 'number' ? s.w : s.d;
@@ -314,6 +317,24 @@
         }
         probes.push({ name: 'height', size: 'h', value: H, range: KD.cakestand.h });
         return { probes, top, mount: 'surface' };
+      }
+      case 'tablet': {
+        // a weighted foot, a short neck, the tablet leaning back on it, its screen toward the guest:
+        // tabs, the open one in the shop's color, the dishes in rows of pictures, the button that sends the order
+        const W = s.w, D = s.d, A = [0, -D / 2 + 0.014, 0.012], B = [0, D / 2 - 0.03, H - 0.006], v = K.unit(K.sub(B, A)), w = K.cross([1, 0, 0], v), len = Math.hypot(B[1] - A[1], B[2] - A[2]);
+        const on = (t, out) => K.add(K.add(A, K.scl(v, len * t)), K.scl(w, out)), kBody = pick([0x1e1e20, 0xeceae4], R);
+        box('foot', 'powder', -W * 0.3, W * 0.3, -D / 2 + 0.004, D / 2, 0, 0.012, N(0.004, 0), lin(kBody));
+        if (hi) rod('neck', 'powder', [0, D / 2 - 0.03, 0.01], K.sub(on(0.45, 0), K.scl(w, 0.003)), 0.012, lin(kBody), { n: 10 });
+        tslab('tablet', 'plastic', -W / 2, W / 2, A, B, 0.011, lin(kBody));
+        tslab('tablet.screen', 'screen', -W / 2 + 0.01, W / 2 - 0.01, on(0.06, 0.0062), on(0.94, 0.0062), 0.002, lin(0xf2ece0), { sharp: true, solid: false });
+        if (hi) {
+          const n = 3, cw = (W - 0.032) / n;
+          for (let i = 0; i < n; i++) tslab('tab.' + i, 'screen', -W / 2 + 0.016 + cw * i + 0.002, -W / 2 + 0.016 + cw * (i + 1) - 0.002, on(0.83, 0.0076), on(0.93, 0.0076), 0.0016, i ? lin(0xd8cfbe) : kAcc, { sharp: true, solid: false });
+          for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) tslab('dish.' + j + '.' + i, 'screen', -W / 2 + 0.016 + cw * i + 0.003, -W / 2 + 0.016 + cw * (i + 1) - 0.003, on(0.24 + j * 0.3, 0.0076), on(0.49 + j * 0.3, 0.0076), 0.0016, lin(pick([0x8a4a22, 0xb8682e, 0xd8a848, 0x6a3a24, 0xc0442e], R)), { sharp: true, solid: false });
+          tslab('send', 'screen', W * 0.12, W / 2 - 0.018, on(0.09, 0.0076), on(0.19, 0.0076), 0.0016, lin(0xd8602a), { sharp: true, solid: false });
+        }
+        probes.push({ name: 'height', size: 'h', value: H, range: KD.tablet.h });
+        break;
       }
       default: {
         // a table number: a weighted disc, a post, a card in a clip

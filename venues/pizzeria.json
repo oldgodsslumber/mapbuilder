@@ -1,0 +1,140 @@
+{
+  "id": "pizzeria",
+  "label": "Pizzeria",
+  "replaces": "restaurant/pizzeria",
+  "signs": [
+    "PIZZA",
+    "PIZZERIA",
+    "SLICES"
+  ],
+  "research": [
+    {
+      "fact": "A pizzeria sells by the slice at a counter or serves tables; its open kitchen and oven, in sight, drive the plan.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/pizzeria-floor-plans"
+    },
+    {
+      "fact": "The prep table stands beside the oven and the register by the pizza display, in a galley behind the counter.",
+      "source": "https://pizzatoday.com/news/design-your-pizzeria-kitchen-for-success/147996/"
+    }
+  ],
+  "size": {
+    "us": [
+      62,
+      260
+    ],
+    "jp": [
+      36,
+      140
+    ]
+  },
+  "areas": [
+    {
+      "type": "order counter",
+      "must": true
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 200,
+        "max": 2
+      }
+    },
+    {
+      "type": "booths",
+      "odds": 0.7,
+      "from": 85
+    },
+    {
+      "type": "games",
+      "odds": 0.45,
+      "from": 110,
+      "only": "us"
+    },
+    {
+      "type": "window counter",
+      "odds": 0.4
+    },
+    {
+      "type": "drink station",
+      "only": "us",
+      "odds": 0.5,
+      "from": 90
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.3
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 160
+    }
+  ],
+  "must": [
+    "order counter",
+    "menu board",
+    "table",
+    "cook line"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "quarry",
+      "checker",
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "walnut",
+      "cherry",
+      "natural"
+    ]
+  },
+  "extras": {
+    "screen": 0.4,
+    "booth": 0.4,
+    "jukebox": 0.1
+  },
+  "line": [
+    "deck oven",
+    "deck oven",
+    "cook line",
+    "fryer",
+    "convection oven"
+  ],
+  "moods": "pizza",
+  "behind": [
+    "deck oven",
+    "worktable"
+  ],
+  "ontop": [
+    "slice warmer"
+  ],
+  "where": {
+    "colonial": 22,
+    "nautical": 18,
+    "urban": 18,
+    "vintage": 34,
+    "suburban": 22,
+    "farm": 24,
+    "gulf": 16,
+    "lodge": 18,
+    "southwest": 14,
+    "vegas": 12,
+    "socal": 16,
+    "tropical": 14,
+    "jp-urban": 3,
+    "jp-old": 1,
+    "okinawa": 2,
+    "jp-snow": 1,
+    "onsen": 0
+  }
+}

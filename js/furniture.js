@@ -1439,7 +1439,7 @@
     const c = pcache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
     const value = held(b, 'pad', () => {
-      const out = pad(b);
+      const out = b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
       if (out) shadeRows(b, out);
       if (out) routedSigns(b, out);
       return out;
@@ -1980,6 +1980,7 @@
     for (const r of y.paved) out.push({ kind: 'lot', polygon: box(r.u0, r.u1, r.v0, r.v1) });
     for (const en of y.entries) out.push({ kind: 'lot', polygon: box(en.u0, en.u1, -y.apron, (en.v1 || y.strip) + 0.1) });
     out.push({ kind: 'walk', polygon: box(y.walk.u0, y.walk.u1, y.walk.v0, y.walk.v1) });
+    for (const w of y.walks || []) out.push({ kind: 'walk', polygon: box(w.u0, w.u1, w.v0, w.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
     for (const s of y.islands || []) out.push({ kind: 'field', color: '#7f9a5c', polygon: box(s.u0, s.u1, s.v0, s.v1) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });

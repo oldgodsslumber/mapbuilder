@@ -17,12 +17,14 @@
   K.spot = (p, room) => { const [x0, y0, x1, y1] = p.rect, c = (v) => Math.round(v * 100) / 100; return [c((x0 + x1) / 2 / room.W), c((y0 + y1) / 2 / room.D), x1 - x0 > y1 - y0 ? 'across' : 'in']; };
   K.sameSpot = (a, b) => !!a && !!b && a[2] === b[2] && Math.hypot(a[0] - b[0], a[1] - b[1]) < R.SPOT;
   // the styles that make a place its own, in the order the eye takes them
-  const MAIN = ['bar', 'back bar', 'bar stool', 'table', 'high table', 'chair', 'booth', 'sofa', 'reception counter', 'dj desk', 'banquette', 'raw bar'];
+  // (a takeout: nobody eats there but at the window)
+  const waits = (plan) => plan.areas.some((a) => a.kind === 'order counter') && !plan.areas.some((a) => ['dining', 'booths', 'long tables', 'tables'].includes(a.kind));
+  const MAIN = ['bar', 'back bar', 'bar stool', 'table', 'high table', 'chair', 'booth', 'sofa', 'reception counter', 'dj desk', 'banquette', 'raw bar', 'order counter', 'kitchen counter', 'sushi counter', 'sushi lane', 'steam table', 'long table', 'bench', 'wall bookcase', 'display table', 'front desk', 'agent desk', 'client chair', 'meeting table'];
   K.card = (plan, def) => {
     // (what the place is known for: the first area its definition must have, never just the first carved)
     const main = def.areas.filter((d) => d.must).map((d) => plan.areas.find((a) => a.layout && !a.part && a.kind === d.type)).find(Boolean), b = plan.pieces.find((p) => p.role === 'bar'), lead = main && (R.AREAS[main.kind].open ? plan.pieces.find((p) => p.role === 'dj desk') : plan.pieces.find((p) => p.role === R.AREAS[main.kind].needs[0] && p.area === main.id)), sets = {};
     for (const o of MAIN) if ((plan.sets || {})[o]) sets[o] = plan.sets[o].slice();
-    return { venue: def.id, chain: plan.room.chain || null, region: plan.room.region, m2: Math.round(plan.room.W * plan.room.D), sig: plan.sig, main: main ? [main.kind, main.layout] : null, spot: lead ? K.spot(lead, plan.room) : null, mood: plan.mood, wall: plan.wall, floor: plan.floorMat, wood: plan.wood, sets, bar: b ? [b.spec.style, b.spec.front, b.spec.top].join('/') : null };
+    return { venue: def.id, chain: plan.room.chain || null, region: plan.room.region, m2: Math.round(plan.room.W * plan.room.D), sig: plan.sig, alike: def.alike || undefined, main: main ? [main.kind, main.layout] : null, spot: lead && !def.alike ? K.spot(lead, plan.room) : null, mood: plan.mood, wall: plan.wall, floor: plan.floorMat, wood: plan.wood, sets, bar: b ? [b.spec.style, b.spec.front, b.spec.top].join('/') : null };
   };
 
   // ---- unlike the places near it ---------------------------------------------------------------------------
@@ -32,7 +34,7 @@
     for (const n of near || []) {
       if (!n || (card.chain && card.chain === n.chain)) continue;
       const same = n.venue === card.venue;
-      if (same && n.sig === card.sig && card.m2 >= R.ONEWAY) bad('arrangement', 'its areas lie as those near it do');
+      if (same && !card.alike && n.sig === card.sig && card.m2 >= R.ONEWAY) bad('arrangement', 'its areas lie as those near it do');
       if (same && K.sameSpot(card.spot, n.spot) && (n.main || [])[1] === card.main[1] && card.m2 >= R.SPOTFROM) bad('spot', `its ${card.main[0]} stands where one near it does`);
       if (same && n.region === card.region && n.mood === card.mood) bad('mood', `${card.mood}, as one near it is`);
       if (n.bar && n.bar === card.bar && n.wood === card.wood) bad('fixture', `the same ${card.wood} bar as one near it`);
@@ -56,9 +58,11 @@
     }
     return { size: size * 2, at };
   };
+  K.waits = waits;
   K.rules = (plan, def) => {
     const out = [], bad = (rule, what) => out.push({ rule, what }), reg = R.REGIONS[plan.room.region], by = (r) => plan.pieces.filter((p) => p.role === r);
     for (const w of MB.venueFurnish.lacks(plan, def)) bad('needs', w);
+    if (def.tablets && !by('ticket machine').length && !by('order tablet').length) bad('needs', 'no ticket machine and no order tablets');
     // (overlaps, door swings, glass, exit signs, and all of it got to from the door)
     for (const w of I.problems(plan)) bad('layout', w);
     // a restroom reached without going through where food is made or stock is kept
@@ -76,10 +80,12 @@
     for (const c of by('cook line')) if (!by('hood').some((h) => h.zone === c.zone && c.x > h.rect[0] - 0.05 && c.x < h.rect[2] + 0.05 && c.y > h.rect[1] - 0.05 && c.y < h.rect[3] + 0.05)) bad('hood', 'a range with no hood');
     // no floor wasted: 3.4 m a side takes a table and its stools with room round them
     const e = K.bare(plan); if (e.size > (def.serves ? R.BARE_SERVED : R.BARE)) bad('bare', `${round(e.size)} m of bare floor at ${e.at}`);
+    // a buffet with food enough for the size of it
+    if (by('steam table').length) { const run = by('steam table').reduce((n, p) => n + Math.max(p.rect[2] - p.rect[0], p.rect[3] - p.rect[1]) * (plan.areas.some((a) => a.kind === 'buffet line' && a.layout === 'along the wall') ? 1 : 2), 0), want = R.foodRun(plan); if (run < want * 0.95) bad('food', `${round(run)} m of buffet to serve from, ${round(want)} m wanted`); }
     // enough for its size
     // (but for the floor people dance on)
     const sat = plan.room.W * plan.room.D - plan.areas.filter((a) => R.AREAS[a.kind].open).reduce((n, a) => n + (a.rect[2] - a.rect[0]) * (a.rect[3] - a.rect[1]), 0);
-    if (plan.seats && sat / plan.seats > (def.serves ? reg.m2served : reg.m2seat)) bad('seats', `${plan.seats} seats in ${Math.round(sat)} m2`);
+    if (plan.seats && !R.calls(def) && !waits(plan) && sat / plan.seats > (def.serves ? reg.m2served : def.areas.some((a) => a.must && /^(kitchen|sushi|horseshoe) counter$/.test(a.type)) ? R.M2COUNTER : reg.m2seat)) bad('seats', `${plan.seats} seats in ${Math.round(sat)} m2`);
     return out;
   };
 })();

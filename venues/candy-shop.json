@@ -1,0 +1,135 @@
+{
+  "id": "candy-shop",
+  "label": "Candy and ice cream shop",
+  "replaces": "cafe/icecream",
+  "shop": true,
+  "moods": "candy",
+  "signs": [
+    "CANDY",
+    "ICE CREAM",
+    "SWEETS",
+    "CANDY SHOP",
+    "FUDGE & CREAM"
+  ],
+  "research": [
+    {
+      "fact": "The case of ice cream is the middle of the shop, and the line runs from it to the till and out again.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/ice-cream-floor-plan"
+    },
+    {
+      "fact": "Candy goes up the walls on tall shelves to leave the floor clear, the loose kinds in see-through bins.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/candy-store-design"
+    }
+  ],
+  "size": {
+    "us": [
+      30,
+      240
+    ]
+  },
+  "areas": [
+    {
+      "type": "ice cream counter",
+      "must": true
+    },
+    {
+      "type": "candy wall",
+      "must": true,
+      "repeat": {
+        "from": 120,
+        "max": 2
+      }
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "off": "fudge kitchen"
+    },
+    {
+      "type": "candy tables",
+      "odds": 0.75,
+      "from": 42
+    },
+    {
+      "type": "chocolate counter",
+      "odds": 0.5,
+      "from": 48
+    },
+    {
+      "type": "fudge kitchen",
+      "odds": 0.5,
+      "from": 55
+    },
+    {
+      "type": "taffy window",
+      "odds": 0.4,
+      "from": 50
+    },
+    {
+      "type": "ice cream tables",
+      "odds": 0.7,
+      "from": 46
+    },
+    {
+      "type": "soda fountain",
+      "odds": 0.35,
+      "from": 90
+    },
+    {
+      "type": "gift wrap",
+      "odds": 0.25,
+      "from": 90
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 140
+    }
+  ],
+  "must": [
+    "dipping cabinet",
+    "candy bins"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "checker",
+      "tile",
+      "wood-strip",
+      "hex"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "soft serve": 0.5,
+    "framed prints": 0.4
+  },
+  "where": {
+    "colonial": 12,
+    "nautical": 20,
+    "urban": 6,
+    "vintage": 14,
+    "suburban": 8,
+    "farm": 6,
+    "gulf": 18,
+    "lodge": 10,
+    "southwest": 10,
+    "vegas": 10,
+    "socal": 12,
+    "tropical": 18,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

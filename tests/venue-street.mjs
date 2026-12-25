@@ -3,11 +3,14 @@
 // words, the fan over its kitchen where the kitchen is, unlike the ones beside it; undo brings the old
 // room back; saved and reopened they are the same. Then Walk Around goes into each.
 // (--food: the same for the restaurants, whose streets must roll them wherever they fit.)
-// node tests/venue-street.mjs [us|jp] [--food]  (one of them alone; both: about two minutes). Shots: gfx-vs-*
+// (--shops jeweler,florist: those shops, on a colonial street.)
+// node tests/venue-street.mjs [us|jp] [--food | --shops a,b]  (one of them alone; both: about two minutes). Shots: gfx-vs-*
 import { boot, OUT } from './harness.mjs';
 const REG = process.argv[2] === 'jp' ? ['jp'] : process.argv[2] === 'us' ? ['us'] : ['us', 'jp'];
 const PACK = { us: 'nola-quarter', jp: 'tky-ekimae' };
-const FOOD = process.argv.includes('--food'), t = await boot('venue-street-' + REG.join('') + (FOOD ? '-food' : ''));
+const FOOD = process.argv.includes('--food'), SHOPS = process.argv.includes('--shops') ? process.argv[process.argv.indexOf('--shops') + 1].split(',') : null;
+if (SHOPS) PACK.us = 'northeast-colonial';
+const t = await boot('venue-street-' + REG.join('') + (FOOD ? '-food' : '') + (SHOPS ? '-' + SHOPS[0] : ''));
 const { page, open, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, arg, ms = 20000) => { for (let i = 0; i < ms / 200; i++) { const v = await W(fn, arg); if (v) return v; await sleep(200); } return null; };
@@ -20,28 +23,28 @@ await W(async () => {
 });
 await until(() => MB.view3d.ready);
 for (const reg of REG) {
-  const got = await W(async ([pack, food]) => {
+  const got = await W(async ([pack, food, shops]) => {
     const w = MB.doc.newWorld('venue street'); w.meta.baseBiome = pack; MB.doc.load(w);
     MB.doc.transact('map', () => MB.roads.addRoad({ kind: 'free', x: -170, y: 0 }, { kind: 'free', x: 170, y: 0 }, null, 'residential'));
     MB.doc.transact('zones', () => { for (const s of MB.doc.list('roads.segments')) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'commercial', 'medium', { biome: pack }); });
-    const K = MB.interiorKinds, trade = food ? 'restaurant' : 'bar', bars = MB.doc.list('buildings').filter((b) => b.interior && b.interior.recipe === trade), rolled = {}, keyOf = (v) => (food ? 'place:' + v : v), missed = [];
+    const K = MB.interiorKinds, tradeOf = (v) => (shops ? String(MB.venueDefs[v].replaces).split('/')[0] : food ? 'restaurant' : 'bar'), trade = food ? 'restaurant' : 'bar', bars = MB.doc.list('buildings').filter((b) => b.interior && (shops ? b.interior.recipe === 'shop' || b.interior.recipe === 'cafe' : b.interior.recipe === trade)), rolled = {}, keyOf = (v) => (food || shops ? 'place:' + v : v), missed = [];
     // (an older kind on the street where the new one fits: a miss)
     if (food) for (const b of bars) { const q = K.VENUES.restaurant[b.interior.venue], x = single(b) && atOf(b); if (q && q.replaced && x && K.placeFor('restaurant', b.interior.venue, x.room)) missed.push([b.interior.venue, Math.round(x.room.W * x.room.D)]); }
     for (const b of bars) rolled[b.interior.venue] = (rolled[b.interior.venue] || 0) + 1;
     // one of each place, and a second karaoke bar beside the first: where it fits
     const jp = MB.buildings.leftHandPack(MB.buildings.biome(pack)), used = new Set(), set = [], defs = MB.venueDefs;
     const rooms = MB.doc.list('buildings').filter((b) => b.interior && single(b)).map((b) => { const at = atOf(b); return at && { id: b.id, a: at.room.W * at.room.D, w: Math.min(at.room.W, at.room.D) }; }).filter(Boolean);
-    for (const v of food ? ['family-restaurant', 'steakhouse', 'seafood', 'mexican', 'italian', 'bistro', 'bistro'] : ['karaoke-rooms', 'nightclub', 'karaoke-bar', 'karaoke-bar', 'upscale-bar', 'bar']) {
+    for (const v of shops || (food ? ['family-restaurant', 'steakhouse', 'seafood', 'mexican', 'italian', 'bistro', 'bistro'] : ['karaoke-rooms', 'nightclub', 'karaoke-bar', 'karaoke-bar', 'upscale-bar', 'bar'])) {
       const s = defs[v].size[jp ? 'jp' : 'us'], r = rooms.filter((q) => !used.has(q.id) && q.a > s[0] * 1.3 && q.a < s[1] && q.w > (jp ? 3.6 : 6)).sort((p, q) => q.a - p.a)[0];
       if (!r) continue;
-      used.add(r.id); MB.buildings.setPick(MB.doc.get('buildings', r.id), { recipe: trade, venue: keyOf(v) }); set.push({ id: r.id, v: keyOf(v), a: Math.round(r.a) });
+      used.add(r.id); MB.buildings.setPick(MB.doc.get('buildings', r.id), { recipe: tradeOf(v), venue: keyOf(v) }); set.push({ id: r.id, v: keyOf(v), a: Math.round(r.a) });
     }
     return { bars: bars.length, rolled, set, missed };
-  }, [PACK[reg], FOOD]);
+  }, [PACK[reg], FOOD, SHOPS]);
   if (FOOD) check(reg + ': no older kind where the new one fits', !got.missed.length, got.missed);
   // (a street of ramen shops alone has no older kind to replace: the check above is the one that counts)
   if (!FOOD || Object.keys(got.rolled).some((v) => /^place:|family|steakhouse|seafood|mexican|italian|bistro/.test(v))) check(reg + ': bars on the street roll the new places', Object.keys(got.rolled).some((v) => /karaoke|club|upscale|^bar$|^place:/.test(v)), got.rolled);
-  check(reg + ': one of each set by hand', new Set(got.set.map((s) => s.v)).size === (FOOD ? 6 : 5), got.set);
+  check(reg + ': one of each set by hand', new Set(got.set.map((s) => s.v)).size === (SHOPS ? SHOPS.length : FOOD ? 6 : 5), got.set);
   const baked = await W(async (set) => {
     const out = [], t0 = performance.now(); MB.roomBake.enabled = true;
     for (const s of set) {
@@ -87,7 +90,7 @@ for (const reg of REG) {
   const snap = async (f) => { await W(() => { const c = MB.view3d.walkHost().renderer.domElement, r = c.getBoundingClientRect(); for (const e of document.body.querySelectorAll('*')) { const q = e.getBoundingClientRect(); if (e !== c && !e.contains(c) && q.width && q.x < r.right && q.right > r.x && q.y < r.bottom && q.bottom > r.y) e.classList.add('bare-off'); } }); await page.screenshot({ path: OUT + '/' + f, clip: rect }); };
   const stood = []; let i = 0;
   for (const l of legs) {
-    const f = `gfx-vs-${reg}-${++i}-${l.v.replace(':', '-')}`;
+    const f = `gfx-vs-${reg}-${SHOPS ? 'shop-' : ''}${++i}-${l.v.replace(':', '-')}`;
     await go(l.out, 0.2); await until((id) => { const q = MB.interiorsLive.current(); return q && q.id === id; }, l.id, 15000); await sleep(1500); await snap(f + '-street.png');
     await go(l.in, -0.08); await sleep(1200); await snap(f + '-door.png');
     // (and from the middle of its largest area, back across the room)

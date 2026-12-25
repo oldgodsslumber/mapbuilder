@@ -1,0 +1,137 @@
+{
+  "id": "bookstore",
+  "label": "Bookstore",
+  "replaces": "shop/books",
+  "shop": true,
+  "signs": [
+    "BOOKS",
+    "BOOKSHOP",
+    "BOOKSELLERS",
+    "USED BOOKS"
+  ],
+  "research": [
+    {
+      "fact": "Marblehead's own bookstore, in its historic district, is just under 600 sq ft (55 m2) with separate rooms for adult and children's books.",
+      "source": "https://marbleheadweeklynews.com/saltwater-bookstore-brings-new-life-to-marblehead"
+    },
+    {
+      "fact": "A bookshop in a sea captain's house of about 1860 has shelves floor to ceiling in every room.",
+      "source": "https://newengland.com/travel/new-england/best-used-bookstores-in-new-england/"
+    },
+    {
+      "fact": "Aisles wide enough for two to pass or browse, and an open area with chairs where there is room.",
+      "source": "https://smallbusiness.chron.com/bookstore-layouts-39830.html"
+    },
+    {
+      "fact": "The children's section, about 10% of the selling floor, brings in 19% of sales, and is marked by its own lights and signs.",
+      "source": "https://www.publishersweekly.com/pw/print/20080218/3111-the-right-mix-kids-and-adults.html"
+    }
+  ],
+  "size": {
+    "us": [
+      30,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "bookshelves",
+      "must": true,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "front tables",
+      "odds": 0.95,
+      "from": 45
+    },
+    {
+      "type": "children's room",
+      "odds": 0.45,
+      "from": 50
+    },
+    {
+      "type": "children's corner",
+      "odds": 0.8,
+      "from": 45,
+      "unless": "children's room"
+    },
+    {
+      "type": "book room",
+      "odds": 0.5,
+      "from": 75,
+      "repeat": {
+        "from": 120,
+        "max": 2
+      }
+    },
+    {
+      "type": "reading nook",
+      "odds": 0.6,
+      "from": 50
+    },
+    {
+      "type": "book alcoves",
+      "odds": 0.4,
+      "from": 85
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 120
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "wall bookcase"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "parquet",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "walnut",
+      "cherry",
+      "natural",
+      "maple"
+    ]
+  },
+  "extras": {
+    "fireplace": 0.3,
+    "book platform": 0.5
+  },
+  "moods": "books",
+  "where": {
+    "colonial": 14,
+    "nautical": 12,
+    "urban": 10,
+    "vintage": 10,
+    "suburban": 6,
+    "farm": 4,
+    "gulf": 6,
+    "lodge": 7,
+    "southwest": 5,
+    "vegas": 1,
+    "socal": 6,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

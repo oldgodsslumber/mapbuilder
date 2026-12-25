@@ -1,0 +1,126 @@
+{
+  "id": "plate-lunch",
+  "label": "Plate lunch",
+  "replaces": "restaurant/platelunch",
+  "signs": [
+    "PLATE LUNCH",
+    "DRIVE INN",
+    "MIXED PLATE"
+  ],
+  "research": [
+    {
+      "fact": "Plate lunch is ordered at a counter, to eat in or take out: two scoops of rice, macaroni salad and the meat.",
+      "source": "https://www.hawaii-guide.com/plate-lunch-guide"
+    },
+    {
+      "fact": "Quick-service places may give 45% to seating and 55% to the kitchen and storage.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/restaurant-floor-plans"
+    }
+  ],
+  "size": {
+    "us": [
+      62,
+      190
+    ]
+  },
+  "areas": [
+    {
+      "type": "order counter",
+      "must": true
+    },
+    {
+      "type": "dining",
+      "must": true
+    },
+    {
+      "type": "booths",
+      "odds": 0.35,
+      "from": 90
+    },
+    {
+      "type": "window counter",
+      "odds": 0.4
+    },
+    {
+      "type": "drink station",
+      "odds": 0.7,
+      "from": 70
+    },
+    {
+      "type": "tray return",
+      "odds": 0.6,
+      "from": 80
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.32
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "odds": 0.3,
+      "from": 140
+    }
+  ],
+  "must": [
+    "order counter",
+    "menu board",
+    "table",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "tile",
+      "sealed-concrete",
+      "quarry"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "screen": 0.3,
+    "booth": 0.3
+  },
+  "line": [
+    "griddle",
+    "cook line",
+    "fryer",
+    "stock pot",
+    "charbroiler"
+  ],
+  "moods": "plate",
+  "behind": [
+    "rice cooker",
+    "worktable",
+    "reach-in"
+  ],
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 30,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

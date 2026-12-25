@@ -1,0 +1,139 @@
+{
+  "id": "barbecue",
+  "label": "Barbecue joint",
+  "replaces": "restaurant/bbq",
+  "signs": [
+    "BBQ",
+    "SMOKEHOUSE",
+    "PIT BBQ"
+  ],
+  "research": [
+    {
+      "fact": "The meat is carved and weighed at the counter as the line files past, and people sit at long shared tables.",
+      "source": "https://www.pressreader.com/usa/houston-chronicle-sunday/20170716/282909500572694"
+    },
+    {
+      "fact": "Smokers stand by the kitchen at the back, and guests order at the counter and take a number.",
+      "source": "https://www.fermag.com/articles/6447-smokin-hot-sonnys"
+    }
+  ],
+  "size": {
+    "us": [
+      75,
+      340
+    ]
+  },
+  "areas": [
+    {
+      "type": "order counter",
+      "must": true
+    },
+    {
+      "type": "long tables",
+      "must": true,
+      "repeat": {
+        "from": 210,
+        "max": 2
+      }
+    },
+    {
+      "type": "dining",
+      "odds": 0.5,
+      "from": 150
+    },
+    {
+      "type": "booths",
+      "odds": 0.45,
+      "from": 120
+    },
+    {
+      "type": "tray return",
+      "odds": 0.8,
+      "from": 80
+    },
+    {
+      "type": "drink station",
+      "odds": 0.9
+    },
+    {
+      "type": "window counter",
+      "odds": 0.2
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.22
+    },
+    {
+      "type": "pit room",
+      "odds": 1,
+      "from": 95
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 180
+    }
+  ],
+  "must": [
+    "order counter",
+    "menu board",
+    "long table",
+    "cook line"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "sealed-concrete",
+      "wood-strip",
+      "quarry"
+    ],
+    "wood": [
+      "honey",
+      "walnut",
+      "natural",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "screen": 0.4,
+    "jukebox": 0.2,
+    "fixings bar": 0.8
+  },
+  "line": [
+    "cook line",
+    "fryer",
+    "griddle",
+    "convection oven",
+    "charbroiler"
+  ],
+  "moods": "bbq",
+  "behind": [
+    "worktable",
+    "reach-in"
+  ],
+  "where": {
+    "colonial": 2,
+    "nautical": 2,
+    "urban": 4,
+    "vintage": 4,
+    "suburban": 6,
+    "farm": 14,
+    "gulf": 18,
+    "lodge": 14,
+    "southwest": 22,
+    "vegas": 6,
+    "socal": 6,
+    "tropical": 4,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

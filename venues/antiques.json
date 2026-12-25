@@ -1,0 +1,150 @@
+{
+  "id": "antiques",
+  "label": "Antiques shop",
+  "replaces": "shop/antiques",
+  "shop": true,
+  "signs": [
+    "ANTIQUES",
+    "CURIOS",
+    "OLD & RARE",
+    "ESTATE FINDS"
+  ],
+  "research": [
+    {
+      "fact": "An antiques shop on Washington Street in Marblehead sells old documents, maps, postcards, pottery and paintings, with nautical things and Americana.",
+      "source": "https://treasure-gazette.ddsboston.com/store/no-old-town-antiques"
+    },
+    {
+      "fact": "Another, further up the same street, sells furniture, one-of-a-kind objects, paintings, posters and garden pieces.",
+      "source": "https://www.trovenorthshore.com/"
+    },
+    {
+      "fact": "A big shop of many dealers gives each one either open booths with furniture, locked glass cases or open shelves.",
+      "source": "https://decorhint.com/you-can-lose-a-whole-afternoon-wandering-the-hundreds-of-dealer-booths-in-this-nebraska-antique-mall-e51aab5c/"
+    },
+    {
+      "fact": "However many the dealers, everyone pays at one counter at the front; a mill in Maine has about 160 displays in 16,000 sq ft, 100 sq ft each with its share of the aisles.",
+      "source": "https://antique-storesnear.me/cabot-mill-antiques-brunswick-maine/"
+    }
+  ],
+  "size": {
+    "us": [
+      28,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "furniture floor",
+      "must": true,
+      "repeat": {
+        "from": 170,
+        "max": 2
+      }
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "glass cases",
+      "odds": 0.75,
+      "from": 34
+    },
+    {
+      "type": "room setting",
+      "odds": 0.8,
+      "from": 45,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "maps and prints",
+      "odds": 0.6,
+      "from": 40
+    },
+    {
+      "type": "ship's corner",
+      "odds": 0.5,
+      "from": 45
+    },
+    {
+      "type": "clock wall",
+      "odds": 0.5,
+      "from": 38
+    },
+    {
+      "type": "furnished room",
+      "odds": 0.5,
+      "from": 70,
+      "repeat": {
+        "from": 120,
+        "max": 2
+      }
+    },
+    {
+      "type": "dealer booths",
+      "odds": 0.6,
+      "from": 130
+    },
+    {
+      "type": "repair shop",
+      "odds": 0.35,
+      "from": 85
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 140
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "antique case piece"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "parquet",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "walnut",
+      "cherry",
+      "natural",
+      "maple"
+    ]
+  },
+  "extras": {
+    "fireplace": 0.25,
+    "signature piece": 0.7
+  },
+  "moods": "antiques",
+  "where": {
+    "colonial": 14,
+    "nautical": 12,
+    "urban": 7,
+    "vintage": 12,
+    "suburban": 4,
+    "farm": 8,
+    "gulf": 6,
+    "lodge": 9,
+    "southwest": 6,
+    "vegas": 1,
+    "socal": 5,
+    "tropical": 4,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

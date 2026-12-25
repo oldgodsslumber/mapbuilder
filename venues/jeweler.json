@@ -1,0 +1,130 @@
+{
+  "id": "jeweler",
+  "label": "Jeweler",
+  "replaces": "shop",
+  "shop": true,
+  "moods": "jewels",
+  "signs": [
+    "JEWELERS",
+    "FINE JEWELRY",
+    "DIAMONDS",
+    "JEWELRY"
+  ],
+  "research": [
+    {
+      "fact": "High-priced jewelry is mostly sold sitting down: a place apart to consult, with comfortable seats and some privacy.",
+      "source": "https://www.jewelersmutual.com/resources/business/revenue-boosters/designing-jewelry-store-layout-that-maximizes-sales"
+    },
+    {
+      "fact": "One loop past every case is the commonest plan; dearer jewelers leave the floor open, with a few places to stop.",
+      "source": "https://jewel360.com/blog/jewelry-store-layout-design"
+    }
+  ],
+  "size": {
+    "us": [
+      24,
+      200
+    ]
+  },
+  "areas": [
+    {
+      "type": "showcases",
+      "must": true,
+      "repeat": {
+        "from": 80,
+        "max": 3
+      }
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "goldsmith's shop",
+      "must": true
+    },
+    {
+      "type": "ring corner",
+      "odds": 0.8,
+      "from": 34
+    },
+    {
+      "type": "watches",
+      "odds": 0.7,
+      "from": 40
+    },
+    {
+      "type": "silver and gifts",
+      "odds": 0.65,
+      "from": 46
+    },
+    {
+      "type": "clock wall",
+      "odds": 0.3,
+      "from": 60
+    },
+    {
+      "type": "vault",
+      "odds": 0.5,
+      "from": 55,
+      "off": "goldsmith's shop"
+    },
+    {
+      "type": "consulting room",
+      "odds": 0.55,
+      "from": 75
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 45
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 100
+    }
+  ],
+  "must": [
+    "showcase",
+    "goldsmith's bench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "parquet",
+      "carpet",
+      "marble"
+    ],
+    "wood": [
+      "walnut",
+      "cherry",
+      "natural",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "rug": 0.4,
+    "framed prints": 0.4
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 5,
+    "urban": 10,
+    "vintage": 8,
+    "suburban": 6,
+    "farm": 2,
+    "gulf": 5,
+    "lodge": 4,
+    "southwest": 9,
+    "vegas": 14,
+    "socal": 8,
+    "tropical": 7,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

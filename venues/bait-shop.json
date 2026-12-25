@@ -1,0 +1,142 @@
+{
+  "id": "bait-shop",
+  "label": "Bait and tackle shop",
+  "replaces": "shop",
+  "moods": "bait",
+  "shop": true,
+  "signs": [
+    "BAIT & TACKLE",
+    "LIVE BAIT",
+    "TACKLE SHOP",
+    "BAIT SHOP",
+    "ROD & REEL"
+  ],
+  "research": [
+    {
+      "fact": "A shop for sale lists a large insulated shiner tank, shrimp tanks with plumbing and filters, a chiller, refrigerators, rod racks and a front counter.",
+      "source": "https://www.bizquest.com/business-for-sale/established-fishing-retail-business-loyal-customers-steady-revenue/BW2494572/"
+    },
+    {
+      "fact": "Live tanks are watched all day: a failed pump can cost thousands in bait, so they stand where staff see them.",
+      "source": "https://bassresource.com/bass-fishing-forums/topic/205298-prospective-bait-shop"
+    }
+  ],
+  "size": {
+    "us": [
+      30,
+      190
+    ]
+  },
+  "areas": [
+    {
+      "type": "bait tanks",
+      "must": true
+    },
+    {
+      "type": "rods and reels",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "lure wall",
+      "must": true
+    },
+    {
+      "type": "tackle aisles",
+      "odds": 0.75,
+      "from": 58,
+      "sure": 100
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 46,
+      "sure": 110
+    },
+    {
+      "type": "nets and traps",
+      "odds": 0.55,
+      "from": 50
+    },
+    {
+      "type": "ice and drinks",
+      "odds": 0.6,
+      "from": 40,
+      "sure": 130
+    },
+    {
+      "type": "bait room",
+      "odds": 0.45,
+      "from": 60
+    },
+    {
+      "type": "foul weather gear",
+      "odds": 0.45,
+      "from": 70
+    },
+    {
+      "type": "fly bench",
+      "odds": 0.35,
+      "from": 60
+    },
+    {
+      "type": "rod shop",
+      "odds": 0.4,
+      "from": 75
+    },
+    {
+      "type": "charts and books",
+      "odds": 0.35,
+      "from": 75
+    },
+    {
+      "type": "office",
+      "odds": 0.3,
+      "from": 115
+    }
+  ],
+  "must": [
+    "bait tank",
+    "fishing rods",
+    "lure wall"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "polished-concrete",
+      "tile"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.5,
+    "spinner rack": 0.4
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 12,
+    "urban": 2,
+    "vintage": 5,
+    "suburban": 3,
+    "farm": 6,
+    "gulf": 10,
+    "lodge": 8,
+    "southwest": 2,
+    "vegas": 0,
+    "socal": 4,
+    "tropical": 10,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "id": "yarn-shop",
+  "label": "Yarn and quilt shop",
+  "replaces": "shop",
+  "shop": true,
+  "moods": "yarn",
+  "signs": [
+    "YARN & QUILTS",
+    "QUILT SHOP",
+    "YARN SHOP",
+    "FABRICS & YARN",
+    "KNITTERY"
+  ],
+  "research": [
+    {
+      "fact": "A cutting table is 36 to 40 in high, 3 ft wide and 6 ft long, bolts stored beneath, and people gather at it.",
+      "source": "https://redfin.com/blog/ultimate-quilting-room"
+    },
+    {
+      "fact": "The way in runs from the door past the bolts to the cutting table, the classroom and the checkout, which is easy to see and never crowded.",
+      "source": "https://www.quiltinghub.com/Articles/ArticleID/659"
+    },
+    {
+      "fact": "A shop moved from 1,400 to 900 sq ft has to shift its displays to clear tables for a class.",
+      "source": "https://gazettenet.com/?p=22723"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      280
+    ]
+  },
+  "areas": [
+    {
+      "type": "yarn wall",
+      "must": true,
+      "repeat": {
+        "from": 170,
+        "max": 2
+      }
+    },
+    {
+      "type": "fabric bolts",
+      "must": true,
+      "repeat": {
+        "from": 120,
+        "max": 3
+      }
+    },
+    {
+      "type": "cutting counter",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 50,
+      "sure": 120
+    },
+    {
+      "type": "yarn tables",
+      "odds": 0.6,
+      "from": 60,
+      "sure": 170
+    },
+    {
+      "type": "fat quarters",
+      "odds": 0.5,
+      "from": 60
+    },
+    {
+      "type": "notions",
+      "odds": 0.7,
+      "from": 48
+    },
+    {
+      "type": "quilts on show",
+      "odds": 0.7,
+      "from": 50,
+      "sure": 150
+    },
+    {
+      "type": "knitting circle",
+      "odds": 0.6,
+      "from": 64,
+      "sure": 150
+    },
+    {
+      "type": "sewing machines",
+      "odds": 0.4,
+      "from": 90
+    },
+    {
+      "type": "sewing classroom",
+      "odds": 0.65,
+      "from": 105,
+      "sure": 160
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 140
+    }
+  ],
+  "must": [
+    "yarn wall",
+    "fabric shelves",
+    "cutting table",
+    "checkout counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "carpet-tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "honey",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "rug": 0.4,
+    "spinner rack": 0.4
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 6,
+    "urban": 5,
+    "vintage": 7,
+    "suburban": 6,
+    "farm": 8,
+    "gulf": 3,
+    "lodge": 7,
+    "southwest": 4,
+    "vegas": 1,
+    "socal": 4,
+    "tropical": 2,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

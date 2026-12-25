@@ -288,6 +288,28 @@ Each phase ends with something to look at, and leaves the working venues alone.
    counters (ramen, soba, gyudon, sushi, kaiten); Japanese table places (shokudo, yakiniku, izakaya);
    then the other trades.
 
+   **Japan, paused 2026-12-24** (Marblehead's shops come first). Done: 5 bar kinds, 6 sit-down, 6
+   order-at-the-counter and 5 counter places (ramen, soba, gyudon, sushi, conveyor sushi). To pick up:
+
+   1. Table places: shokudo, yakiniku, izakaya. The raised tatami seating (`zashiki`) is ready; the
+      grill tables with their exhaust pipes for yakiniku are not.
+   2. Shops under 34 m2: they still get the old interiors, and Japan has many of them.
+   3. Then kissaten and cafes, konbini, and the small shops of a shotengai.
+
+   **Marblehead first:** the shops of the colonial and nautical looks, starting with the bookstore.
+   Bookstore: done 2026-12-25 (js/furnish-books.js, the `books` moods; 23 types tested and in the app).
+   Real estate office: floor plans drawn 2026-12-25 (areas: agent desks, reception, sitting area, meeting
+   room, private office, meeting table, listings wall, copy corner, break room); furnished the same day (js/furnish-agency.js, the `realty` moods, home listings in every
+   front window). Approved; 24 types tested and in the app.
+   Antiques shop: floor plans drawn 2026-12-25 (areas: furniture floor, room setting, glass cases, maps and
+   prints, ship's corner, clock wall, dealer booths, furnished room, repair shop); furnished the same day (js/furnish-curios.js, the `antiques` moods). Tested and in the
+   app: 25 types.
+   Tests go in chunks (`node tools/venue.mjs chunk`): the first 23 types are one closed chunk, then every
+   ten. A new type is tested alone; its chunk is tested whole when it is full.
+   Gift shop, art gallery, clothing boutique, marine supply: furnished, tested and in the app 2026-12-25
+   (js/furnish-shopfit.js, -boutique, -gallery, -chandlery; moods `gifts`, `gallery`, `clothes`, `marine`; shops
+   that sell off fixtures: `sells` to `sellRest` in js/venue-furnish.js). Chunk 2 is at 6 of 10.
+
 Until a venue moves, its old recipe keeps running. Tests to reuse: interiors-check, room-fill,
 empty-floor, priority, venue-variety, room-lights, building-services.
 
@@ -316,3 +338,21 @@ Not being built yet. The user expects both, so phases 2 and 4 must not block the
 
 Homes (HOUSES_PLAN.md), upper floors, rooms that aren't rectangles, outdoor places, named brands and
 signs (BRANDS_PLAN.md).
+
+**Jeweler, candy and ice cream shop, florist, toy store:** furnished, tested and in the app (js/furnish-jeweler.js, furnish-candy.js, furnish-florist.js, furnish-toys.js; US only). They fill the second chunk of ten. The florist starts at 34 m²: below that its cooler and workroom don't always fit. Checked on a street with `node tests/venue-street.mjs us --shops jeweler,florist`; `tests/venue-maker.mjs --part 1/8` runs a share of that test. A definition whose `replaces` names a trade alone (`"shop"`) is a new kind of that trade, rolled beside the others at its own odds.
+
+**Cheese and wine shop, barber shop, yarn and quilt shop, tea and spice shop:** furnished, tested and in the app (js/furnish-provisions.js, js/furnish-barber.js; US only), each with five moods of its own. One shelf look runs through a whole shop (`WARES` in js/venue-furnish.js) and the stock varies by bay. A big barber gets stations back to back in the middle as well as along the walls. The barber takes the older barber's place. They open the third chunk of ten.
+
+**Bakery, hardware store, pharmacy, bait and tackle shop, bank:** furnished, tested and in the app. One function lays every counter only the staff get behind (`staffLine` in js/venue-furnish.js): the pharmacy's has a gate at its end, the bank's teller line is shut off by a wall with the staff's own door. A drive-up window is reached from it. The bank's vault uses the vault door and day gate built earlier, on any wall (`vaultWall`; js/interiors.js turns its leaves to the wall). The bank and the pharmacy take the older kinds' places; the older ones stay for spaces they don't fit (a drive-up on under about 65 m2). Third chunk: 9 of 10. Fast food's drive-through window has its station in the kitchen behind it; a drive-up window with none is a fault (`V.lacks`).
+
+## The lot as areas (in the app for new banks and pharmacies)
+
+js/lot-rules.js has the rules, js/lot-carve.js lays a lot out by them, `node tests/lot-plans.mjs bank|pharmacy` draws a sheet and tests/lots.mjs checks every size. Only the bank and the pharmacy have a `KINDS` entry so far. js/lot-plan.js hooks them up: `F.pad` draws the areas and the building's place on its lot comes from them, for new buildings only (`b.lotPlan`; a saved map keeps its lots). tests/lot-app.mjs checks it in the app. Still to do: the other kinds (fast food, restaurants with the patio by the dining room).
+
+## Chain drugstore (floor plans done, awaiting the user's OK)
+
+venues/drugstore.json: food, drinks, beauty and a pharmacy at the back; apart from the independent venues/pharmacy.json. `last` (the area at the very back) makes js/venue-carve.js divide by `band` and `aisles` instead of at random. Still to do: build the objects with an empty `from`, moods, a size list in tests/venue-types.mjs, test, add. When it is added: pharmacy.json odds colonial 12, nautical 10, vintage 9, urban 5, suburban 4, farm 8, gulf 5, lodge 6, southwest 4, vegas 2, socal 5, tropical 5 (test and add it again), and have drive-through pharmacy buildings (`K.namedVenue`, js/interior-kinds.js) roll between the two by region. Then `chunk 3 --test`.
+
+## Later: the lot as areas
+
+The user's idea (2026-12-25), not started: the outside is carved the same way as the inside, from named modular areas: the drive-through lane (order board, window, room to queue), parking, the front walk, a patio, loading, dumpsters. What the inside and outside share ties them together: the lane passes the window, and the window opens onto an area with `drives: true` in js/venue-rules.js (the teller line, the pharmacy counter); the patio is by the dining area's door, loading and dumpsters by the back door. Today the lot is laid out by js/furniture.js `F.pad`, and the window's place by `K.drivePlan` (js/interior-kinds.js).

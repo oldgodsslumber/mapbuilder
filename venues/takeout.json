@@ -1,0 +1,111 @@
+{
+  "id": "takeout",
+  "label": "Takeout",
+  "replaces": "restaurant/takeout",
+  "signs": [
+    "TAKE OUT",
+    "TO GO",
+    "WOK TO GO"
+  ],
+  "research": [
+    {
+      "fact": "A takeout place gives the kitchen most of its floor, and orders are picked up at a spot near the front.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/small-restaurant-floor-plans"
+    },
+    {
+      "fact": "Quick-service places may give 55% or more to the kitchen and storage.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/restaurant-floor-plans"
+    }
+  ],
+  "size": {
+    "us": [
+      44,
+      150
+    ],
+    "jp": [
+      26,
+      75
+    ]
+  },
+  "areas": [
+    {
+      "type": "order counter",
+      "must": true,
+      "share": 0.2
+    },
+    {
+      "type": "window counter",
+      "odds": 0.45
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.5
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "share": 0.12,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 110
+    }
+  ],
+  "must": [
+    "order counter",
+    "menu board",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "quarry",
+      "vct",
+      "tile"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "maple"
+    ]
+  },
+  "extras": {
+    "waiting bench": 0.6,
+    "screen": 0.2
+  },
+  "line": [
+    "wok range",
+    "fryer",
+    "cook line",
+    "stock pot",
+    "wok range"
+  ],
+  "moods": "takeout",
+  "behind": [
+    "reach-in",
+    "worktable"
+  ],
+  "alike": true,
+  "where": {
+    "colonial": 8,
+    "nautical": 7,
+    "urban": 16,
+    "vintage": 12,
+    "suburban": 12,
+    "farm": 5,
+    "gulf": 8,
+    "lodge": 4,
+    "southwest": 7,
+    "vegas": 8,
+    "socal": 12,
+    "tropical": 10,
+    "jp-urban": 8,
+    "jp-old": 4,
+    "okinawa": 8,
+    "jp-snow": 3,
+    "onsen": 1
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "id": "pharmacy",
+  "label": "Pharmacy",
+  "replaces": "shop/pharmacy",
+  "moods": "pharmacy",
+  "shop": true,
+  "signs": [
+    "PHARMACY",
+    "DRUGS",
+    "APOTHECARY",
+    "DRUG STORE",
+    "CHEMIST"
+  ],
+  "research": [
+    {
+      "fact": "The pharmacy at the back suits an independent best: shoppers walk the whole front of the store to it.",
+      "source": "https://www.pbahealth.com/the-essential-guide-to-retail-pharmacy-layouts/"
+    },
+    {
+      "fact": "With a front store, about 1,800 sq ft.",
+      "source": "https://pubs.lib.umn.edu/index.php/innovations/article/download/417/411/586"
+    },
+    {
+      "fact": "A private room or corner to talk with the pharmacist; the dispensing area is licensed apart from the store, offices and restrooms.",
+      "source": "https://www.mass.gov/doc/blueprint-architectural-drawing-requirements-pdf/download"
+    }
+  ],
+  "size": {
+    "us": [
+      55,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "pharmacy counter",
+      "must": true
+    },
+    {
+      "type": "medicine aisles",
+      "must": true,
+      "repeat": {
+        "from": 200,
+        "max": 2
+      }
+    },
+    {
+      "type": "dispensary",
+      "odds": 0.9,
+      "from": 60,
+      "sure": 85
+    },
+    {
+      "type": "checkout",
+      "odds": 0.85,
+      "from": 70,
+      "sure": 110
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.65,
+      "from": 75,
+      "sure": 180
+    },
+    {
+      "type": "soap and lotions",
+      "odds": 0.6,
+      "from": 80,
+      "sure": 190
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 95,
+      "sure": 170
+    },
+    {
+      "type": "consultation room",
+      "odds": 0.55,
+      "from": 90,
+      "sure": 220
+    },
+    {
+      "type": "apothecary wall",
+      "odds": 0.4,
+      "from": 80
+    },
+    {
+      "type": "home care",
+      "odds": 0.45,
+      "from": 110,
+      "sure": 260
+    },
+    {
+      "type": "cards",
+      "odds": 0.45,
+      "from": 95
+    },
+    {
+      "type": "soda fountain",
+      "odds": 0.22,
+      "from": 130
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 150
+    }
+  ],
+  "must": [
+    "pharmacy counter",
+    "medicine shelves",
+    "medicine aisle"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "checker",
+      "wood-strip",
+      "hex"
+    ],
+    "wood": [
+      "walnut",
+      "cherry",
+      "maple",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.3,
+    "spinner rack": 0.5
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 7,
+    "urban": 8,
+    "vintage": 9,
+    "suburban": 9,
+    "farm": 7,
+    "gulf": 8,
+    "lodge": 5,
+    "southwest": 8,
+    "vegas": 5,
+    "socal": 8,
+    "tropical": 7,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

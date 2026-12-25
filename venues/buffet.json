@@ -1,0 +1,132 @@
+{
+  "id": "buffet",
+  "label": "Buffet",
+  "replaces": "restaurant/buffet",
+  "signs": [
+    "BUFFET",
+    "GRAND BUFFET",
+    "ALL U CAN EAT"
+  ],
+  "research": [
+    {
+      "fact": "The food stands in warmers by the way out of the kitchen, and the tables are kept apart from the lines at it.",
+      "source": "https://openlab.citytech.cuny.edu/arch3510-spring2017/"
+    },
+    {
+      "fact": "A buffet lets guests serve themselves from open displays, islands or a line.",
+      "source": "https://designingbuildings.co.uk/wiki/Structuring_a_Restaurant_Floor_Plan"
+    }
+  ],
+  "size": {
+    "us": [
+      160,
+      360
+    ],
+    "jp": [
+      110,
+      340
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "must": true
+    },
+    {
+      "type": "buffet line",
+      "must": true
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 240,
+        "max": 2
+      }
+    },
+    {
+      "type": "booths",
+      "odds": 0.9
+    },
+    {
+      "type": "drink station",
+      "odds": 1
+    },
+    {
+      "type": "private room",
+      "odds": 0.3,
+      "from": 260
+    },
+    {
+      "type": "server station",
+      "odds": 0.7
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.22
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 200
+    }
+  ],
+  "must": [
+    "steam table",
+    "host stand",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "tile",
+      "vct",
+      "wood-strip"
+    ],
+    "wood": [
+      "honey",
+      "cherry",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "screen": 0.2,
+    "booth": 0.5
+  },
+  "line": [
+    "wok range",
+    "cook line",
+    "fryer",
+    "fryer",
+    "griddle",
+    "stock pot"
+  ],
+  "moods": "buffet",
+  "where": {
+    "colonial": 4,
+    "nautical": 3,
+    "urban": 2,
+    "vintage": 3,
+    "suburban": 12,
+    "farm": 8,
+    "gulf": 8,
+    "lodge": 4,
+    "southwest": 6,
+    "vegas": 22,
+    "socal": 6,
+    "tropical": 4,
+    "jp-urban": 1,
+    "jp-old": 0,
+    "okinawa": 2,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

@@ -2161,6 +2161,12 @@
     const placed = scale !== 1 ? Object.assign({}, design, { footprint: design.footprint.map((p) => [p[0] * scale, p[1] * scale]) }) : design;
     let fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(placed, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback, B.garagePlan(b, type, biome));
     if (fp && fp.xf && scale !== 1) { const xf = fp.xf; fp.xf = (p) => xf([p[0] * scale, p[1] * scale]); } // its sections with it
+    // (its lot laid out as areas, the building's place on it with them: js/lot-plan.js; not one put somewhere by hand)
+    r.lot = null;
+    if (b.lotPlan && !custom && !design && !has('setback')) {
+      const lp = MB.lotPlan.of(b, lot, type);
+      if (lp) { fp = lp.fp; if (!Array.isArray(ov.offset) || !(ov.offset[0] || ov.offset[1])) r.lot = lp.lot; }
+    }
     // moved by hand on its lot (dragged in Select): [east, north] metres from where it would stand
     const off = Array.isArray(ov.offset) ? ov.offset : null;
     if (fp && off && (off[0] || off[1])) fp = shiftFp(fp, +off[0] || 0, +off[1] || 0);
@@ -2649,11 +2655,14 @@
 
   // ---- edits -------------------------------------------------------------------------------
 
+  // what changes with a building's type: it becomes another place, its lot laid out as a new one's (js/lot-plan.js)
+  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {});
   B.create = function (lot, typeId, manual, designId, extra) {
     const seed = B.hash('lot:' + lot.id) % 1000000;
     const b = { id: D.uid('h', BUILD), lot: lot.id, buildingType: typeId || B.typeFor(lot, seed), seed, designId: designId || null, overrides: {}, locked: [], resolved: null };
     if (manual) b.manual = true;
     if (extra) Object.assign(b, extra);
+    if (!b.designId && MB.lotPlan.takes(B.type(b.buildingType))) b.lotPlan = 1; // (its lot laid out as areas, js/lot-plan.js: one made before keeps the lot it has)
     b.resolved = B.resolve(b);
     if (!manual && (!b.resolved || !b.resolved.footprint.length)) return null; // nothing fits: leave the lot empty
     // (what it is inside, rolled now and kept: B.rollInterior)
@@ -2845,7 +2854,7 @@
         // plaza, mall, roadside stop, coast), and a centre's type on a lot that is no longer one
         if (!b.manual && !b.designId && (lot.zone || lot.lane) && ty && (!!ty.bigLot !== !!lot.big || (lot.land && !B.fitsLand(ty, lot.land)) || (!lot.land && ty.spread))) {
           const nt = B.typeFor(lot, b.seed);
-          if (nt !== b.buildingType) D.update(BUILD, b.id, { buildingType: nt });
+          if (nt !== b.buildingType) D.update(BUILD, b.id, B.retype(b, nt));
         }
       } else if ((lot.zone || lot.lane) && !lot.keepEmpty) B.create(lot);
     }
@@ -2856,7 +2865,7 @@
           if (!lot.keepEmpty) B.create(lot);
           continue;
         }
-        if (!b.manual) D.update(BUILD, b.id, { buildingType: B.typeFor(lot, b.seed) });
+        if (!b.manual) D.update(BUILD, b.id, B.retype(b, B.typeFor(lot, b.seed)));
         dirty.add(b.id);
       }
     }
@@ -2867,7 +2876,7 @@
         if (lot && b.resolved && B.biomeIdOf(b, lot) !== b.resolved.biome) {
           if (!b.manual && (lot.zone || lot.lane)) {
             const ty = B.typeFor(lot, b.seed);
-            if (ty !== b.buildingType) D.update(BUILD, b.id, { buildingType: ty });
+            if (ty !== b.buildingType) D.update(BUILD, b.id, B.retype(b, ty));
           }
           dirty.add(b.id);
         }
@@ -2938,7 +2947,7 @@
           if (b.manual || b.designId || !zone || !retype.includes(zone.use)) continue;
           if (Array.isArray(only) && !only.includes(B.biomeIdOf(b, lot))) continue; // (a rebuilt pack's buildings only)
           const ty = B.typeFor(lot, b.seed);
-          if (ty !== b.buildingType) D.update(BUILD, b.id, { buildingType: ty });
+          if (ty !== b.buildingType) D.update(BUILD, b.id, B.retype(b, ty));
         }
       }
       B.relook();
@@ -3157,7 +3166,7 @@
       for (const f of flags) out.push(h('div', { class: 'note warn' }, B.FLAGS[f] || f));
       const oneLot = one && D.get(LOTS, one.lot);
       if (oneLot) out.push(MB.names.lotField(oneLot, 'Lot name')); // clicking a property usually lands on its building
-      out.push(ui.field('Type', ui.select(types.size === 1 ? [...types][0] : '', [...(types.size === 1 ? [] : [['', 'Mixed']]), ...D.list(TYPES).map((t) => [t.id, t.name])], (v) => v && D.transact('Change building type', () => list.forEach((b) => D.update(BUILD, b.id, { buildingType: v, manual: true }))))));
+      out.push(ui.field('Type', ui.select(types.size === 1 ? [...types][0] : '', [...(types.size === 1 ? [] : [['', 'Mixed']]), ...D.list(TYPES).map((t) => [t.id, t.name])], (v) => v && D.transact('Change building type', () => list.forEach((b) => D.update(BUILD, b.id, Object.assign(B.retype(b, v), { manual: true })))))));
       if (D.list(DESIGNS).length || list.some((b) => b.designId)) {
         const ds = new Set(list.map((b) => b.designId || ''));
         out.push(ui.field('Design', ui.select(ds.size === 1 ? [...ds][0] : '?', [...(ds.size === 1 ? [] : [['?', 'Mixed']]), ['', 'None (generated)'], ...D.list(DESIGNS).map((d) => [d.id, d.name])], (v) => v !== '?' && D.transact('Change design', () => list.forEach((b) => D.update(BUILD, b.id, { designId: v || null, manual: true }))))));

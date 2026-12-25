@@ -1,0 +1,137 @@
+{
+  "id": "gift-shop",
+  "label": "Gift shop",
+  "replaces": "shop/gifts",
+  "shop": true,
+  "moods": "gifts",
+  "signs": [
+    "GIFTS",
+    "GIFT SHOP",
+    "GIFTS & CARDS",
+    "SOUVENIRS"
+  ],
+  "research": [
+    {
+      "fact": "Most small gift shops are 500 to 1,000 sq ft (46 to 93 m2); aisles are 3.5 ft (1.07 m) or more.",
+      "source": "https://weinersltd.com/blogs/blog/rethink-your-gift-shop-layout"
+    },
+    {
+      "fact": "A gift shop wraps at the counter, with bags, paper and cards beside the register.",
+      "source": "https://www.shopify.com/retail/cash-wrap"
+    },
+    {
+      "fact": "A small shop is divided into zones by kind of goods, each its own little shop, with tall shelves on the walls and the first steps inside the door kept clear.",
+      "source": "https://www.shopify.com/blog/design-for-small-store"
+    }
+  ],
+  "size": {
+    "us": [
+      26,
+      300
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "gift displays",
+      "must": true,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "front tables",
+      "odds": 0.8,
+      "from": 45
+    },
+    {
+      "type": "cards",
+      "odds": 0.85,
+      "from": 28
+    },
+    {
+      "type": "local goods",
+      "odds": 0.8,
+      "from": 30
+    },
+    {
+      "type": "candles and soap",
+      "odds": 0.6,
+      "from": 40
+    },
+    {
+      "type": "glass cases",
+      "odds": 0.45,
+      "from": 50
+    },
+    {
+      "type": "toy corner",
+      "odds": 0.45,
+      "from": 55
+    },
+    {
+      "type": "gift wrap",
+      "odds": 0.4,
+      "from": 55
+    },
+    {
+      "type": "Christmas room",
+      "odds": 0.35,
+      "from": 70
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 140
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "gift shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "parquet",
+      "tile"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "whiteoak",
+      "maple"
+    ]
+  },
+  "extras": {
+    "spinner rack": 0.7,
+    "rug": 0.4
+  },
+  "where": {
+    "colonial": 18,
+    "nautical": 22,
+    "urban": 8,
+    "vintage": 16,
+    "suburban": 7,
+    "farm": 7,
+    "gulf": 14,
+    "lodge": 13,
+    "southwest": 15,
+    "vegas": 14,
+    "socal": 8,
+    "tropical": 20,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

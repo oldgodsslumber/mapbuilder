@@ -586,7 +586,7 @@
       case 'lantern': {
         // a paper lantern: ribbed body, black caps top and bottom, a cord to the canopy
         KEEP = /^(canopy|cord|lantern|cap\.[01])$/;
-        const r = W / 2, Lh = Math.min(H - 0.15, r * 2.4), kP = lin(pick([0xd82a22, 0xf4ece0, 0xe8c070], R));
+        const r = W / 2, Lh = Math.min(H - 0.15, r * 2.4), paper = pick([0xd82a22, 0xf4ece0, 0xe8c070], R), kP = lin(s.colors.paper != null ? s.colors.paper : paper);
         canopy('canopy', 0, 0, 0.05);
         lathe('cap.0', 'gloss', [0, 0, 0], [0, 0, 1], [[0, r * 0.45], [0.03, r * 0.45]], N(16, 8), kDark);
         const prof = [];

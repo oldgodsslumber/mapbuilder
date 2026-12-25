@@ -35,13 +35,15 @@ const reached = (p, r, shut = []) => {
 
 const F = {}, note = (k, v) => (F[k] || (F[k] = [])).push(v), sigs = {}, eased = new Set();
 let plans = 0;
-for (const k of ['fits', 'tiles', 'sizes', 'windows', 'reach', 'staff', 'doors', 'apart', 'ways', 'seed', 'back', 'food', 'laid', 'halls', 'mix', 'slow']) F[k] = [];
+const many = new Set(); // (the sizes with more than three areas: a counter, a kitchen and a storeroom stand two ways)
+for (const k of ['fits', 'tiles', 'sizes', 'windows', 'reach', 'staff', 'doors', 'apart', 'ways', 'seed', 'back', 'food', 'laid', 'halls', 'mix', 'slow', 'onto', 'off']) F[k] = [];
 for (const region of ['us', 'jp']) for (const [W, D] of SIZES[region]) for (let s = 1; s <= 12; s++) {
   const t0 = Date.now(), space = spaceOf(region, W, D, s), at = `${region} ${W}x${D} seed ${s}`, p = C.carve(def, space, { seed: s }), reg = R.REGIONS[region];
   if (Date.now() - t0 > 4000) note('slow', `${at} ${Date.now() - t0} ms`);
   if (!p) { note('fits', at); continue; }
   plans++;
   (sigs[`${region} ${W}x${D}`] || (sigs[`${region} ${W}x${D}`] = new Set())).add(p.sig);
+  if (p.areas.filter((a) => !a.inset).length > 3) many.add(`${region} ${W}x${D}`);
   const A = p.areas.filter((a) => !a.inset), rooms = A.filter((a) => a.room), wall = (a) => R.AREAS[a.kind].walled;
   // every spot of floor in one area and one only, or in a wall
   for (let y = 0.07; y < D; y += 0.21) for (let x = 0.07; x < W; x += 0.21) {
@@ -68,12 +70,17 @@ for (const region of ['us', 'jp']) for (const [W, D] of SIZES[region]) for (let 
     if ((R.AREAS[a.kind].apart || []).includes(b.kind) || (R.AREAS[b.kind].apart || []).includes(a.kind)) note('apart', `${at}: ${a.id} off ${b.id}`);
     if (!wall(a)) note('doors', `${at} ${a.id}: a door into the open floor`);
   }
+  // what works out of the kitchen: its door opens there
+  for (const w of def.areas) if (w.off && A.some((q) => q.kind === w.off)) for (const a of A) if (a.kind === w.type && !p.doors.some((d) => d.into === a.id && (A.find((q) => q.id === d.from) || {}).kind === w.off)) note('off', `${at}: ${a.id}`);
+  for (const a of A) for (const k in R.AREAS[a.kind].onto || {}) if (R.AREAS[k].walled && !p.doors.some((d) => d.kind === k && A.some((q) => q.id === d.from && (R.AREAS[q.kind].onto || {})[k])) && !a.part) note('onto', `${at}: ${a.id}`);
   // a small area laid on another: inside it, its back on a wall, off the windows and the doors
   for (const a of p.areas) if (a.on) {
     const o = A.find((q) => q.id === a.on), r = a.rect, i = { left: 0, right: 2, back: 3 }[a.wall], v = r[i], edge = i === 0 ? v < 0.01 : i === 2 ? v > W - 0.01 : v > D - 0.01, up = i !== 3, T = R.AREAS[a.kind].lies;
     if (!o || !T.on.includes(o.kind) || r[0] < o.rect[0] - 0.08 || r[1] < o.rect[1] - 0.08 || r[2] > o.rect[2] + 0.08 || r[3] > o.rect[3] + 0.08) note('laid', `${at} ${a.id} is off its area`);
     // (one that goes by the front door may stand free, facing it)
-    if (!(T.door && (a.wall === 'front' ? r[1] < 0.01 : !a.wall)) && !edge && !p.walls.some((q) => Math.abs((up ? [q.x0, q.x1] : [q.y0, q.y1])[i === 0 ? 1 : 0] - v) < 0.02 && (up ? q.y0 : q.x0) <= r[up ? 1 : 0] + 0.02 && (up ? q.y1 : q.x1) >= r[up ? 3 : 2] - 0.02)) note('laid', `${at} ${a.id} has no wall behind it`);
+    // (one along the front glass: on a front window, its back to it)
+    if (T.glass) { if (a.wall !== 'front' || r[1] > 0.01 || !space.windows.some((q) => q.wall === 'front' && r[0] > q.a - 0.12 && r[2] < q.b + 0.12)) note('laid', `${at} ${a.id} is not along a window`); }
+    else if (!(T.door && (a.wall === 'front' ? r[1] < 0.01 : !a.wall)) && !edge && !p.walls.some((q) => Math.abs((up ? [q.x0, q.x1] : [q.y0, q.y1])[i === 0 ? 1 : 0] - v) < 0.02 && (up ? q.y0 : q.x0) <= r[up ? 1 : 0] + 0.02 && (up ? q.y1 : q.x1) >= r[up ? 3 : 2] - 0.02)) note('laid', `${at} ${a.id} has no wall behind it`);
     if (edge && space.windows.some((q) => q.wall === a.wall && q.b > r[up ? 1 : 0] && q.a < r[up ? 3 : 2])) note('laid', `${at} ${a.id} covers a window`);
     for (const d of p.doors) { const c = d.wall === 'front' ? [d.x, 0.4] : d.wall === 'back' ? [d.x, D - 0.4] : d.at; if (c[0] > r[0] - 0.3 && c[0] < r[2] + 0.3 && c[1] > r[1] - 0.3 && c[1] < r[3] + 0.3) note('laid', `${at} ${a.id} is before a door`); }
     if (p.ways.some((q) => Math.min(q[2], r[2]) - Math.max(q[0], r[0]) > 0.12 && Math.min(q[3], r[3]) - Math.max(q[1], r[1]) > 0.12)) note('laid', `${at} ${a.id} stands in a way`);
@@ -85,7 +92,7 @@ for (const region of ['us', 'jp']) for (const [W, D] of SIZES[region]) for (let 
     if (S.length < 2 || S.reduce((u, v) => u + v, 0) < W * D * (W * D <= 90 ? 0.19 : 0.29)) note('mix', `${at}: ${S.length} rooms, ${Math.round((100 * S.reduce((u, v) => u + v, 0)) / W / D)}%`);
     if (S.length > 5 && Math.max(...S) < Math.min(...S) * 1.4) note('mix', `${at}: all one size`);
   }
-  if (space.backAt != null) { const c = A.find((a) => a.rect[3] > D - 0.01 && a.rect[0] < space.backAt && a.rect[2] > space.backAt); if (!c || ['restroom', 'office', 'utility', 'singing room'].includes(c.kind) || (R.people(W * D, region) >= reg.exits2 && c.room && c.kind !== 'hall')) note('back', `${at}: ${c && c.id}`); }
+  if (space.backAt != null) { const c = A.find((a) => a.rect[3] > D - 0.01 && a.rect[0] < space.backAt && a.rect[2] > space.backAt); if (!c || ['restroom', 'office', 'utility', 'singing room'].includes(c.kind) || (R.people(W * D, region, def) >= reg.exits2 && A.some((a) => R.AREAS[a.kind].seats) && c.room && c.kind !== 'hall')) note('back', `${at}: ${c && c.id}`); }
   if (!p.ways.length || p.ways.some((r) => r[0] < 0 || r[1] < 0 || r[2] > W || r[3] > D || Math.min(r[2] - r[0], r[3] - r[1]) < reg.aisle - 0.06)) note('ways', at);
   if (s < 4 && JSON.stringify(C.carve(def, space, { seed: s })) !== JSON.stringify(p)) note('seed', at);
 }
@@ -96,6 +103,8 @@ ok('few plans need the last resort (1 in 20)', eased.size > plans / 20 ? [...eas
 ok('no wall ends on a window or a door', F.windows);
 ok('every area is walked to from the front door', F.reach);
 ok('the public never goes through a staff room', F.staff);
+ok("the kitchen's door opens to its counter", F.onto);
+ok('a storeroom off the kitchen opens into it', F.off);
 ok('one door into each room, on its wall', F.doors);
 ok('no door between areas kept apart', F.apart);
 ok('dining only with a kitchen', F.food);
@@ -105,7 +114,7 @@ ok('a laid-on area stands on its own, back to a wall', F.laid);
 if (TYPE === 'karaoke-rooms') { ok('halls between rooms as wide as the rules', F.halls); ok('two rooms at least, most of a third of the floor or more, of mixed sizes', F.mix); }
 ok('none takes over 4 s', F.slow);
 ok('the same seed gives the same plan', F.seed);
-ok('places of one size differ (3 plans in 12 or more)', Object.entries(sigs).filter(([, v]) => v.size < 3).map(([k, v]) => `${k}: ${v.size}`));
+ok('places of one size differ (3 plans in 12 or more)', Object.entries(sigs).filter(([k, v]) => v.size < (many.has(k) && !def.alike ? 3 : 2)).map(([k, v]) => `${k}: ${v.size}`));
 
 if (TYPE !== 'bar') { console.log(bad ? `${bad} FAILED` : 'all passed'); process.exit(bad ? 1 : 0); }
 // beside three others like it

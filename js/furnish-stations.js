@@ -69,7 +69,10 @@
       finish: ['wood', 'laminate', 'stainless', 'black'],
       top: ['laminate', 'stone', 'stainless', 'wood'],
       hutch: ['none', 'shelf'],
+      look: ['plain', 'lamps', 'coldbar', 'chafers'],
     },
+    // look: a steam table's whole design (late: every piece placed before it was added rolls as it did)
+    late: ['look'],
     dims: {
       w: (s) => KIND[s.kind].w,
       d: (s) => KIND[s.kind].d,
@@ -77,6 +80,7 @@
     },
     rules(s) {
       const out = [], def = (k) => s[k] !== undefined && s.kind !== undefined;
+      if (def('look') && s.look !== 'plain' && s.kind !== 'steam') out.push('a design is a steam table\'s');
       if (def('finish')) {
         if (s.kind === 'pos' && !['black', 'laminate'].includes(s.finish)) out.push('a POS terminal is black or white plastic (black, laminate)');
         if (s.kind === 'host' && s.finish === 'stainless') out.push('a host stand is wood, laminate or black');
@@ -144,7 +148,7 @@
         case 'water': return [...cab, 'dispenser', 'dispenser.jar', 'dispenser.tap', 'urn', 'urn.lid', 'urn.spout', 'rack', 'cup', 'cups'];
         case 'drinkbar': return [...cab, 'tower', 'tower.panel', 'nozzle', 'lever', 'drip', 'drip.grate', 'cups', 'sink', 'sink.tap', s.w >= 1.66 && 'brewer'];
         case 'salsa': return [...cab, 'well', 'ice', 'crock', 'crock.0.salsa', 'ladle', 'guard', 'guard.post', 'cups'];
-        case 'steam': return [...cab, 'well', 'pan', 'pan.0.food', 'spoon', 'guard', 'guard.post', 'guard.ridge', 'plates'];
+        case 'steam': return [...cab, ...({ lamps: ['plates', 'guard', 'guard.post', 'well', 'pan', 'pan.0.food', 'spoon', 'canopy', 'lamp', 'lamp.0.bulb'], coldbar: ['plates', 'guard', 'guard.post', 'well', 'ice', 'crock', 'crock.0.salad', 'tongs', 'guard.ridge'], chafers: ['plates', 'guard', 'guard.post', 'chafer', 'chafer.0.stand', 'chafer.0.burner', 'chafer.0.food', 'chafer.1.lid', 'guard.shelf'] }[s.look] || ['well', 'pan', 'pan.0.food', 'spoon', 'guard', 'guard.post', 'guard.ridge', 'plates'])];
         case 'trayreturn': return [...cab.filter((q) => q !== 'door' && q !== 'pull'), 'trash.door', 'trash.door.flap', 'tray'];
         case 'bus': return [...cab.filter((q) => q !== 'door'), 'shelf', 'tub', 'trash.door', 'trash.door.flap', 'bus.tub', 'bus.tub.0.plate', 'bus.tub.1.water', 'bus.tub.1.cutlery'];
         case 'buscart': return ['shelf', 'post', 'caster', 'handle', 'handle.grip', 'tub', 'tub.0.plate', 'plate'];
@@ -621,12 +625,19 @@
       // the steam table: a hot well across the top (an island's, worked from both sides), full-size
       // pans of food in it (12 x 20 in, 0.30 x 0.50 m, the long side across; two rows of half-size
       // pans on a deep one), a serving spoon in each, the double-sided sneeze guard over them, plates
-      const plW = 0.3, wx0 = kx0, wx1 = kx1 - plW - 0.02, wy0 = yf + 0.06, wy1 = yb - 0.06;
+      // (s.look: plain, that; lamps, the same well under a canopy on four posts, heat lamps hung in it;
+      // coldbar, bowls of salad in a bed of ice under curved glass; chafers, round chafing dishes on the
+      // bare top, every other one with its lid on, under a flat glass shelf)
+      const plW = 0.3, wx0 = kx0, wx1 = kx1 - plW - 0.02, wy0 = yf + 0.06, wy1 = yb - 0.06, look = s.look || 'plain', gyC = (wy0 + wy1) / 2, gp0 = wx0 - 0.022, gp1 = wx1 + 0.024;
+      const FOOD = [0xc8782a, 0xe8d8a0, 0x6a8a2a, 0x8a3a1e, 0xe8c040, 0xb85a2a, 0xf0ece0, 0x5a3a22, 0xd8a050, 0x3a6a2a];
+      let gzR = H + 0.46;
+      const gzL = H + 0.32;
+      const foot = (j, px, py, top, r) => { box('guard.post.' + j + '.foot', 'stainless', px - 0.02, px + 0.02, py - 0.03, py + 0.03, H, H + 0.01, 0.003, kS); rod('guard.post.' + j, 'stainless', [px, py, H + 0.01], [px, py, top], r, kS, { n: N(10, 5) }); };
+      if (look === 'plain' || look === 'lamps') {
       if (hi) openBox('well', 'stainless', wx0, wx1, wy0, wy1, H, H + 0.03, kS, { t: 0.004, floorT: 0.006 });
       else box('well', 'stainless', wx0, wx1, wy0, wy1, H, H + 0.03, 0, kS, SH);
       const np = Math.max(2, Math.floor((wx1 - wx0 - 0.01) / 0.315)), pw = (wx1 - wx0 - 0.01) / np - 0.008;
       const rowsP = wy1 - wy0 >= 0.62 ? 2 : 1, pd = (wy1 - wy0 - 0.02) / rowsP - 0.01;
-      const FOOD = [0xc8782a, 0xe8d8a0, 0x6a8a2a, 0x8a3a1e, 0xe8c040, 0xb85a2a, 0xf0ece0, 0x5a3a22, 0xd8a050, 0x3a6a2a];
       let pi = 0;
       for (let r = 0; r < rowsP; r++) for (let i = 0; i < np; i++, pi++) {
         const px = wx0 + 0.005 + 0.004 + i * (pw + 0.008) + pw / 2, py = wy0 + 0.01 + r * (pd + 0.01) + pd / 2, pz = hi ? H + 0.006 : H + 0.03;
@@ -635,16 +646,74 @@
         if (hi && pi % 2 === 0) rod('spoon.' + pi, 'stainless', [px + pw * 0.2, py + (r ? 1 : -1) * pd * 0.1, H + 0.046], [px + pw * 0.3, py + (r ? 1 : -1) * (pd / 2 + 0.03), H + 0.1], 0.005, kS, { n: 6 });
       }
       if (!hi) rod('spoon.0', 'stainless', [wx0 + pw * 0.5, (wy0 + wy1) / 2, H + 0.046], [wx0 + pw * 0.6, wy0 - 0.01, H + 0.1], 0.006, kS);
+      }
+      if (look === 'plain') {
       // the guard: two posts at each end of the well, a ridge rail between their tops, a glass pane
       // sloping from the ridge down to each side, its low edge 0.32 m over the top and out past the pans
-      const gzR = H + 0.46, gzL = H + 0.32, gyC = (wy0 + wy1) / 2;
-      const gp0 = wx0 - 0.022, gp1 = wx1 + 0.024;
       for (const [px, j] of [[gp0, 0], [gp1, 1]]) {
         box('guard.post.' + j + '.foot', 'stainless', px - 0.02, px + 0.02, gyC - 0.03, gyC + 0.03, H, H + 0.01, 0.003, kS);
         rod('guard.post.' + j, 'stainless', [px, gyC, H + 0.01], [px, gyC, gzR + 0.012], 0.012, kS, { n: N(10, 5) });
       }
       rod('guard.ridge', 'stainless', [gp0, gyC, gzR + 0.012], [gp1, gyC, gzR + 0.012], 0.01, kS, { n: N(10, 5) });
       for (const [ye, j] of [[yf + 0.03, 0], [yb - 0.03, 1]]) T.tslab('guard.' + j, 'glass', wx0 + 0.01, wx1 - 0.01, [0, gyC + (j ? 0.006 : -0.006), gzR + 0.006], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
+      } else if (look === 'lamps') {
+        // the canopy: a slab in the cabinet's own finish on four posts, its glass hung from its edges out
+        // past the pans, and under it a row of heat lamps
+        const zc = H + 0.62, py0 = gyC - 0.2, py1 = gyC + 0.2, nl = Math.max(2, Math.round((wx1 - wx0) / 0.42));
+        [[gp0, py0], [gp1, py0], [gp0, py1], [gp1, py1]].forEach(([px, py], j) => foot(j, px, py, zc + 0.004, 0.011));
+        box('canopy', bMat, gp0 - 0.02, gp1 + 0.02, yf + 0.16, yb - 0.16, zc, zc + 0.05, 0.006, kB);
+        for (let i = 0; i < nl; i++) {
+          const x = wx0 + ((i + 0.5) * (wx1 - wx0)) / nl;
+          rod('lamp.' + i + '.cord', 'plastic', [x, gyC, zc + 0.001], [x, gyC, zc - 0.071], 0.006, kDark, { n: N(6, 4) });
+          lathe('lamp.' + i, 'chrome', [x, gyC, zc - 0.17], [0, 0, 1], [[0, 0.085], [0.05, 0.07], [0.085, 0.035], [0.1, 0.02]], N(18, 8), kC);
+          if (hi) lathe('lamp.' + i + '.bulb', 'lamp', [x, gyC, zc - 0.176], [0, 0, 1], [[0, 0.03], [0.02, 0.045]], 14, lin(0xffb060));
+        }
+        for (const [ye, yt, j] of [[yf + 0.03, yf + 0.165, 0], [yb - 0.03, yb - 0.165, 1]]) T.tslab('guard.' + j, 'glass', wx0 + 0.01, wx1 - 0.01, [0, yt, zc + 0.004], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
+        gzR = zc + 0.05;
+      } else if (look === 'coldbar') {
+        // the cold well: a bed of ice, bowls of salad down it in two rows (one on a narrow one), tongs
+        if (hi) openBox('well', 'stainless', wx0, wx1, wy0, wy1, H, H + 0.05, kS, { t: 0.005, floorT: 0.006 });
+        else box('well', 'stainless', wx0, wx1, wy0, wy1, H, H + 0.026, 0, kS, SH);
+        box('ice', 'food', wx0 + 0.007, wx1 - 0.007, wy0 + 0.007, wy1 - 0.007, hi ? H + 0.006 : H + 0.026, H + 0.034, hi ? 0.004 : 0, lin(0xeaf2f6));
+        const SAL = [0x5a9a3a, 0xc8322a, 0xf0e8d0, 0x8ab84a, 0xe8902a, 0x7a2a4a, 0xe8d050, 0x3a7a34], rw = wy1 - wy0 >= 0.56 ? 2 : 1, nb = Math.max(3, Math.floor((wx1 - wx0) / 0.29)), bw = (wx1 - wx0 - 0.02) / nb, br = Math.min(bw / 2 - 0.012, (wy1 - wy0 - 0.03) / rw / 2 - 0.012, 0.15), k0 = Math.floor(R() * SAL.length), kBowl = lin(pick([0xf4f2ec, 0x24262a, 0xf4f2ec], R));
+        let bi = 0;
+        for (let r = 0; r < rw; r++) for (let i = 0; i < nb; i++, bi++) {
+          const bx = wx0 + 0.01 + (i + 0.5) * bw, by = wy0 + 0.015 + ((r + 0.5) * (wy1 - wy0 - 0.03)) / rw;
+          lathe('crock.' + bi, 'china', [bx, by, H + 0.032], [0, 0, 1], [[0, br * 0.62], [0.05, br * 0.92], [0.075, br], [0.08, br * 0.96]], N(20, 6), kBowl);
+          lathe('crock.' + bi + '.salad', 'food', [bx, by, H + 0.106], [0, 0, 1], [[0, br * 0.92], [0.018, br * 0.7], [0.03, br * 0.3]], N(12, 6), lin(SAL[(bi + k0) % SAL.length]));
+          if (hi && bi % 2 === 0) for (const e of [-1, 1]) rod('tongs.' + bi + '.' + (e + 1), 'stainless', [bx + br * 0.2 + e * 0.004, by, H + 0.13], [bx + br * 0.75 + e * 0.012, by + (r ? 0.06 : -0.06), H + 0.165], 0.004, kS, { n: 6 });
+        }
+        // curved glass both sides from a ridge between the end posts
+        [[gp0, 0], [gp1, 1]].forEach(([px, j]) => foot(j, px, gyC, gzR + 0.012, 0.014));
+        rod('guard.ridge', 'stainless', [gp0, gyC, gzR + 0.012], [gp1, gyC, gzR + 0.012], 0.014, kS, { n: N(10, 5) });
+        const ng = N(3, 2);
+        for (const [e, j] of [[-1, 0], [1, 1]]) {
+          const y1 = e < 0 ? yf + 0.03 : yb - 0.03, y0 = gyC + e * 0.006, P = (t) => { const a = (t * Math.PI) / 2; return [0, y0 + (y1 - y0) * Math.sin(a), gzL + (gzR + 0.006 - gzL) * Math.cos(a)]; };
+          // (a steel rib down each end of it, that holds it)
+          for (const [rx, q] of [[wx0 + 0.012, 0], [wx1 - 0.012, 1]]) for (let i = 0; i < ng; i++) rod('guard.rib.' + j + '.' + q + '.' + i, 'stainless', [rx, ...P(i / ng).slice(1)], [rx, ...P((i + 1) / ng).slice(1)], 0.006, kS, { n: N(8, 4) });
+          for (let i = 0; i < ng; i++) T.tslab('guard.' + j + '.' + i, 'glass', wx0 + 0.01, wx1 - 0.01, P((i + (i ? 0.02 : 0)) / ng), P((i + 0.98) / ng), 0.006, kGlass, { sharp: true, solid: false });
+        }
+      } else if (look === 'chafers') {
+        // round chafing dishes down the middle: a ring stand on three legs over its burner, the pan, the
+        // food in it, a domed lid on every other one; a flat glass shelf over them on two pairs of posts
+        const nd = Math.max(2, Math.floor((wx1 - wx0) / 0.4)), dw = (wx1 - wx0) / nd, cr = Math.min(0.2, dw / 2 - 0.02), brass = R() < 0.4, kCh = brass ? lin(0xc89a48) : kC, k0 = Math.floor(R() * FOOD.length);
+        for (let i = 0; i < nd; i++) {
+          const x = wx0 + (i + 0.5) * dw, z = H + 0.13, id = 'chafer.' + i;
+          lathe(id + '.burner', 'stainless', [x, gyC, H], [0, 0, 1], [[0, 0.04], [0.055, 0.04]], N(14, 6), kS);
+          for (let q = 0; q < 3; q++) { const a = (q * 2 * Math.PI) / 3 + 0.5; rod(id + '.stand.' + q, 'chrome', [x + Math.cos(a) * cr * 0.95, gyC + Math.sin(a) * cr * 0.95, H], [x + Math.cos(a) * cr * 0.85, gyC + Math.sin(a) * cr * 0.85, z + 0.01], 0.008, kCh, { n: N(8, 4) }); }
+          lathe(id, 'chrome', [x, gyC, z], [0, 0, 1], [[0, cr * 0.86], [0.06, cr * 0.97], [0.07, cr], [0.076, cr]], N(28, 10), kCh);
+          if (i % 2 === 0) {
+            lathe(id + '.food', 'food', [x, gyC, z + 0.074], [0, 0, 1], [[0, cr * 0.93], [0.014, cr * 0.75], [0.02, cr * 0.4]], N(18, 8), lin(FOOD[(i + k0) % FOOD.length]));
+            if (hi) rod(id + '.spoon', 'stainless', [x + cr * 0.2, gyC, z + 0.092], [x + cr * 0.8, gyC - cr * 0.75, z + 0.13], 0.005, kS, { n: 6 });
+          } else {
+            lathe(id + '.lid', 'chrome', [x, gyC, z + 0.074], [0, 0, 1], [[0, cr * 0.97], [0.03, cr * 0.94], [0.065, cr * 0.76], [0.09, cr * 0.45], [0.098, cr * 0.12]], N(28, 10), kCh);
+            lathe(id + '.lid.knob', 'chrome', [x, gyC, z + 0.17], [0, 0, 1], [[0, 0.01], [0.012, 0.016], [0.024, 0.01]], N(12, 6), kCh);
+          }
+        }
+        [[gp0, gyC - 0.12], [gp1, gyC - 0.12], [gp0, gyC + 0.12], [gp1, gyC + 0.12]].forEach(([px, py], j) => foot(j, px, py, gzR + 0.001, 0.011));
+        box('guard.shelf', 'glass', gp0 - 0.02, gp1 + 0.02, gyC - 0.2, gyC + 0.2, gzR, gzR + 0.01, 0, kGlass, { as: { sharp: true, solid: false } });
+        for (const [ye, yt, j] of [[yf + 0.05, gyC - 0.2, 0], [yb - 0.05, gyC + 0.2, 1]]) T.tslab('guard.' + j, 'glass', wx0 + 0.01, wx1 - 0.01, [0, yt, gzR + 0.004], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
+      }
       // the plates at the far end: two stacks of dinner plates
       const kPl = kWhite, plx = kx1 - plW / 2;
       for (const [py, j] of [[yf + D * 0.32, 0], [yb - D * 0.32, 1]]) lathe('plates.' + j, 'china', [plx, py, H], [0, 0, 1], hi ? [[0, 0.1], [0.005, 0.125], [0.14, 0.125], [0.145, 0.11]] : [[0, 0.125], [0.145, 0.125]], N(24, 10), kPl);

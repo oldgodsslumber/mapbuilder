@@ -71,7 +71,7 @@
     if (own && s) {
       const f = own.frame, box = ([x, y]) => { const q = MB.interiors.toMap(at.frame, x, y, 0), d = [q[0] - f.o[0], q[1] - f.o[1]]; return [d[0] * f.u[0] + d[1] * f.u[1], d[0] * f.n[0] + d[1] * f.n[1]]; };
       const m = K.mapServices(Object.assign({}, s, { units: [] }), box);
-      out.sv = { hoods: m.hoods, heater: m.heater };
+      out.sv = { hoods: m.hoods, heater: m.heater, walkin: m.walkin || null };
     }
     return out;
   }

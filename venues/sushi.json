@@ -1,0 +1,140 @@
+{
+  "id": "sushi",
+  "behind": [
+    "hand sink",
+    "worktable",
+    "reach-in"
+  ],
+  "label": "Sushi restaurant",
+  "replaces": "restaurant/sushi",
+  "signs": [
+    "SUSHI",
+    "SUSHI BAR",
+    "SUSHI SAKE"
+  ],
+  "research": [
+    {
+      "fact": "A sushi bar wants about 48 inches behind it for the chefs and 30 to 36 inches of counter a guest, on some 240 square feet.",
+      "source": "https://dojobusiness.com/blogs/news/sushi-space-requirements"
+    },
+    {
+      "fact": "Sushi stations average 6 feet long, the fish case on the counter before the guests.",
+      "source": "https://fesmag.com/topics/trends/21362-creating-efficiencies-in-sushi-stations"
+    }
+  ],
+  "size": {
+    "us": [
+      70,
+      260
+    ],
+    "jp": [
+      34,
+      150
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "odds": 1,
+      "only": "us"
+    },
+    {
+      "type": "sushi counter",
+      "must": true,
+      "share": 0.32
+    },
+    {
+      "type": "dining",
+      "from": 46,
+      "odds": 1,
+      "repeat": {
+        "from": 200,
+        "max": 2
+      }
+    },
+    {
+      "type": "zashiki",
+      "from": 62,
+      "odds": 0.55
+    },
+    {
+      "type": "booths",
+      "from": 115,
+      "odds": 0.5
+    },
+    {
+      "type": "private room",
+      "from": 135,
+      "odds": 0.45
+    },
+    {
+      "type": "server station",
+      "from": 140,
+      "odds": 0.8
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.27
+    },
+    {
+      "type": "storage",
+      "from": 40,
+      "odds": 1,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "from": 150,
+      "odds": 0.5
+    }
+  ],
+  "must": [
+    "sushi counter",
+    "fish case",
+    "bar stool"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "sealed-concrete",
+      "tile"
+    ],
+    "wood": [
+      "hinoki",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "sample case": 0.25,
+    "waiting bench": 0.35
+  },
+  "serves": true,
+  "line": [
+    "cook line",
+    "fryer",
+    "stock pot"
+  ],
+  "where": {
+    "colonial": 6,
+    "nautical": 4,
+    "urban": 18,
+    "vintage": 8,
+    "suburban": 6,
+    "farm": 0,
+    "gulf": 2,
+    "lodge": 2,
+    "southwest": 2,
+    "vegas": 10,
+    "socal": 10,
+    "tropical": 20,
+    "jp-urban": 10,
+    "jp-old": 18,
+    "okinawa": 6,
+    "jp-snow": 18,
+    "onsen": 20
+  },
+  "moods": "counters"
+}

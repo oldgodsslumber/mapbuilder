@@ -40,13 +40,13 @@ for (const region of ['us', 'jp']) {
       }
       // a hood over every range
       for (const c of by('cook line')) if (!by('hood').some((h) => h.z0 > 1.5 && Math.min(h.rect[2], c.rect[2]) - Math.max(h.rect[0], c.rect[0]) > 0.3 && Math.min(h.rect[3], c.rect[3]) - Math.max(h.rect[1], c.rect[1]) > 0.3)) L.hood.push(id);
-      const m2 = (W * D) / Math.max(1, p.seats); if (m2 < 1.5 || m2 > 11) L.seats.push(`${id} ${m2.toFixed(1)} m2 a seat`);
+      const m2 = (W * D) / Math.max(1, p.seats); if (!def.shop && (m2 < 1.5 || (m2 > 11 && !MB.venueCheck.waits(p)))) L.seats.push(`${id} ${m2.toFixed(1)} m2 a seat`);
       // no open floor the size of a room left bare: the largest square clear of everything, the ways too
       const busy = p.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat(p.walls.map((w) => [w.x0, w.y0, w.x1, w.y1]), p.staff, p.ways, [...p.areas, ...(p.insets || [])].filter((a) => R.AREAS[a.kind].open).map((a) => a.rect)); // (a dance floor is meant to be open)
       let big = 0, spot = ''; for (let x = 0.3; x < W; x += 0.3) for (let y = 0.3; y < D; y += 0.3) { let r = Math.min(x, y, W - x, D - y); for (const b of busy) { r = Math.min(r, Math.max(b[0] - x, x - b[2], b[1] - y, y - b[3])); if (r <= big) break; } if (r > big) { big = r; spot = `${x.toFixed(1)}, ${y.toFixed(1)}`; } }
       if (big * 2 > 3.4) L.empty.push(`${id} ${(big * 2).toFixed(1)} m square at ${spot}`);
       for (const a of p.areas) { if (!a.finish || !a.finish.floorMat || a.finish.wall == null) L.dress.push(`${id} ${a.id}`); if (!p.pieces.some((q) => /^(light|lamp|pool lamp|dance floor lights)$/.test(q.role) && q.x > a.rect[0] && q.x < a.rect[2] && q.y > a.rect[1] && q.y < a.rect[3]) && (a.rect[2] - a.rect[0]) * (a.rect[3] - a.rect[1]) > 2) L.lit.push(`${id} ${a.id}`); }
-      for (const q of p.pieces) if (/lamp|light/.test(q.role || '') && q.role !== 'pool lamp' && q.z0 < 2) L.glare.push(`${id} ${q.role} ${q.z0.toFixed(2)} m up`);
+      for (const q of p.pieces) if (/lamp|light/.test(q.role || '') && !['pool lamp', 'floor lamp'].includes(q.role) && q.z0 < 2) L.glare.push(`${id} ${q.role} ${q.z0.toFixed(2)} m up`);
       // the same place again, the same; the next one, not
       const key = (q) => JSON.stringify([q.areas, q.pieces.map((e) => [e.spec, e.x, e.y, e.a, e.z])]);
       if (s === 0 && key(V.build(def, spaceOf(region, W, D, s), { seed: 101, look: look(region) })) !== key(p)) L.same.push(id);

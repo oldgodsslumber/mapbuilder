@@ -1,0 +1,161 @@
+{
+  "id": "hardware-store",
+  "label": "Hardware store",
+  "replaces": "shop",
+  "moods": "hardware",
+  "shop": true,
+  "signs": [
+    "HARDWARE",
+    "HARDWARE CO",
+    "TOOLS & PAINT",
+    "TRUE HARDWARE",
+    "HOME HARDWARE"
+  ],
+  "research": [
+    {
+      "fact": "Aisles of at least 4 ft, for carts and wheelbarrows.",
+      "source": "https://www.zigpoll.com/content/how-might-a-hardware-store-owner-optimize-the-layout-of-their-store-to-create-a-more-intuitive-and-seamless-shopping-experience-for-both-firsttime-visitors-and-returning-customers"
+    },
+    {
+      "fact": "A main aisle down the middle with displays on the aisle ends; the paint department near the front.",
+      "source": "https://orgill.com/content/CONTENT-PUBLIC/CaseStudies/Germantown/Germantown_Case_Study/30"
+    },
+    {
+      "fact": "Key cutters and pipe threaders are for employees only.",
+      "source": "https://hardwareretailing.com/safety-operation/"
+    }
+  ],
+  "size": {
+    "us": [
+      60,
+      330
+    ]
+  },
+  "areas": [
+    {
+      "type": "hardware aisles",
+      "must": true,
+      "repeat": {
+        "from": 190,
+        "max": 2
+      }
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "nails and screws",
+      "odds": 0.85,
+      "from": 60,
+      "sure": 130
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 70,
+      "sure": 150
+    },
+    {
+      "type": "paint desk",
+      "odds": 0.75,
+      "from": 75,
+      "sure": 160
+    },
+    {
+      "type": "tool wall",
+      "odds": 0.75,
+      "from": 66,
+      "sure": 150
+    },
+    {
+      "type": "key cutting",
+      "odds": 0.6,
+      "from": 75,
+      "sure": 190
+    },
+    {
+      "type": "garden corner",
+      "odds": 0.5,
+      "from": 90,
+      "sure": 240
+    },
+    {
+      "type": "pipes and wire",
+      "odds": 0.6,
+      "from": 90,
+      "sure": 210
+    },
+    {
+      "type": "housewares",
+      "odds": 0.5,
+      "from": 110
+    },
+    {
+      "type": "stoves and grills",
+      "odds": 0.35,
+      "from": 130
+    },
+    {
+      "type": "lumber room",
+      "odds": 0.45,
+      "from": 140
+    },
+    {
+      "type": "cutting shop",
+      "odds": 0.35,
+      "from": 150
+    },
+    {
+      "type": "rope wall",
+      "odds": 0.35,
+      "from": 110
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 150
+    }
+  ],
+  "must": [
+    "hardware shelves",
+    "hardware wall",
+    "checkout counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "tile",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.25,
+    "spinner rack": 0.4
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 8,
+    "urban": 5,
+    "vintage": 9,
+    "suburban": 8,
+    "farm": 10,
+    "gulf": 7,
+    "lodge": 9,
+    "southwest": 8,
+    "vegas": 2,
+    "socal": 5,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "id": "bakery",
+  "label": "Bakery",
+  "replaces": "shop",
+  "moods": "bakery",
+  "shop": true,
+  "signs": [
+    "BAKERY",
+    "BREAD & CAKES",
+    "BAKE SHOP",
+    "THE BAKERY",
+    "FRESH BREAD"
+  ],
+  "research": [
+    {
+      "fact": "Many small bakeries run in 1,200 to 1,500 sq ft, laid out as production, baking, display and some seating.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/bakery-floor-plan"
+    },
+    {
+      "fact": "Customers move in a line from the door to the display case to the register; aisles at least 3 to 4 ft.",
+      "source": "https://www.webstaurantstore.com/article/313/bakery-floor-plans.html"
+    },
+    {
+      "fact": "A view of the baking from the shop is worth having.",
+      "source": "https://bakeryinfo.co.uk/equipment-reports/displays-andamp-fixtures-creating-theatre-in-a-box-office-sized-store/624959.article"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      190
+    ]
+  },
+  "areas": [
+    {
+      "type": "bread counter",
+      "must": true
+    },
+    {
+      "type": "bakehouse",
+      "must": true
+    },
+    {
+      "type": "bread wall",
+      "odds": 0.7,
+      "from": 40,
+      "sure": 110
+    },
+    {
+      "type": "checkout",
+      "odds": 0.4,
+      "from": 60
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 55,
+      "sure": 130,
+      "off": "bakehouse"
+    },
+    {
+      "type": "bakery tables",
+      "odds": 0.6,
+      "from": 48,
+      "sure": 85
+    },
+    {
+      "type": "cake display",
+      "odds": 0.55,
+      "from": 50
+    },
+    {
+      "type": "morning table",
+      "odds": 0.5,
+      "from": 56,
+      "sure": 130
+    },
+    {
+      "type": "coffee counter",
+      "odds": 0.4,
+      "from": 80
+    },
+    {
+      "type": "cake room",
+      "odds": 0.4,
+      "from": 95
+    },
+    {
+      "type": "office",
+      "odds": 0.3,
+      "from": 125
+    }
+  ],
+  "must": [
+    "pastry case",
+    "bread shelves",
+    "deck oven"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "checker",
+      "hex",
+      "wood-strip",
+      "tile"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.4,
+    "screen": 0.25
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 8,
+    "urban": 8,
+    "vintage": 8,
+    "suburban": 8,
+    "farm": 7,
+    "gulf": 7,
+    "lodge": 6,
+    "southwest": 6,
+    "vegas": 4,
+    "socal": 8,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

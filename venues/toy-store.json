@@ -1,0 +1,147 @@
+{
+  "id": "toy-store",
+  "label": "Toy store",
+  "replaces": "shop",
+  "shop": true,
+  "moods": "toys",
+  "signs": [
+    "TOYS",
+    "TOY SHOP",
+    "TOY STORE",
+    "TOYS & GAMES"
+  ],
+  "research": [
+    {
+      "fact": "An independent toy store of 1,000 sq ft (93 m2) holds books, puzzles, games and stuffed animals up to age ten.",
+      "source": "https://news.medill.northwestern.edu/chicago/logan-square-toy-store-thrives-despite-retail-headwinds"
+    },
+    {
+      "fact": "Play goes near the middle of the floor, a few seats beside it for the grown-ups, in sight of all of it.",
+      "source": "https://eathealthy365.com/understanding-modern-toy-store-design/"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "toy aisles",
+      "must": true,
+      "repeat": {
+        "from": 110,
+        "max": 3
+      }
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "play corner",
+      "odds": 0.8,
+      "from": 42
+    },
+    {
+      "type": "front tables",
+      "odds": 0.55,
+      "from": 60
+    },
+    {
+      "type": "games and puzzles",
+      "odds": 0.8,
+      "from": 46
+    },
+    {
+      "type": "dolls and bears",
+      "odds": 0.8,
+      "from": 46
+    },
+    {
+      "type": "building blocks",
+      "odds": 0.55,
+      "from": 58
+    },
+    {
+      "type": "children's corner",
+      "odds": 0.5,
+      "from": 60
+    },
+    {
+      "type": "model trains",
+      "odds": 0.5,
+      "from": 70
+    },
+    {
+      "type": "craft corner",
+      "odds": 0.5,
+      "from": 70
+    },
+    {
+      "type": "gift wrap",
+      "odds": 0.5,
+      "from": 60
+    },
+    {
+      "type": "toy room",
+      "odds": 0.45,
+      "from": 85
+    },
+    {
+      "type": "party room",
+      "odds": 0.3,
+      "from": 130
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 140
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "toy gondola"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "vct",
+      "carpet-tile"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "honey"
+    ]
+  },
+  "extras": {
+    "rug": 0.4,
+    "spinner rack": 0.5
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 8,
+    "urban": 6,
+    "vintage": 9,
+    "suburban": 8,
+    "farm": 3,
+    "gulf": 5,
+    "lodge": 6,
+    "southwest": 5,
+    "vegas": 4,
+    "socal": 7,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

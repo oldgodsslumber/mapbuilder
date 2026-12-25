@@ -223,6 +223,10 @@
   };
   // civic and industrial rooms (rooms 3, 4, 5; INTERIORS_GUIDE.md 4, "Chapels, classrooms,
   // warehouses"): 5 a chapel, 4 a classroom, 3 a warehouse (js/interiors.js RECIPES.civic)
+  // banks (room 17; js/interiors.js RECIPES.bank): the branch, which js/venue-defs.js's bank takes the place of
+  I.VENUES.bank = {
+    branch: { label: 'Bank', minArea: 20 },
+  };
   I.VENUES.civic = {
     chapel: { label: 'Chapel', minArea: 30 },
     classroom: { label: 'Classroom', minArea: 30 },
@@ -308,7 +312,7 @@
   };
   // the odds of each kind by the room's regional look (I.lookOfRoom; weights, 0 = never there).
   // A room with no look takes its country's everyday one (us: suburban, jp: jp-urban).
-  const VENUE_COLS = { bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'], salon: ['hair', 'barber'], office: ['open'], gaming: ['pachinko'], hall: ['lobby'], civic: ['chapel'], bigbox: ['supermarket', 'discount', 'electronics', 'homecenter', 'club'] };
+  const VENUE_COLS = { bank: ['branch'], bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'], salon: ['hair', 'barber'], office: ['open'], gaming: ['pachinko'], hall: ['lobby'], civic: ['chapel'], bigbox: ['supermarket', 'discount', 'electronics', 'homecenter', 'club'] };
   const VENUE_ODDS = {
     //                   hair barber
     office: { suburban: [1], 'jp-urban': [1] },
@@ -316,6 +320,7 @@
     bigbox: { suburban: [44, 24, 11, 13, 8], urban: [56, 22, 18, 2, 2], southwest: [42, 28, 9, 13, 8], gulf: [44, 28, 8, 13, 7], farm: [38, 25, 4, 28, 5], lodge: [42, 23, 6, 24, 5], vegas: [44, 22, 14, 8, 12], 'jp-urban': [1, 0, 0, 0, 0] },
     gaming: { suburban: [1], 'jp-urban': [1] },
     hall: { suburban: [1], 'jp-urban': [1] },
+    bank: { suburban: [1], 'jp-urban': [1] },
     civic: { suburban: [1], 'jp-urban': [1] },
     salon: { suburban: [62, 38], urban: [60, 40], 'jp-urban': [55, 45], 'jp-old': [40, 60] },
     shop: {
@@ -421,11 +426,20 @@
   // A type in place of an older kind of another trade (its `replaces`, as "restaurant/steakhouse") is a kind of
   // its own beside it, `place:<id>`: a building that comes out the older kind takes the new one when it
   // fits (K.placeFor). The older kind stays, for the spaces too small and the maps saved with it.
+  // One naming a trade alone ("shop": a jeweler, a florist) is a new kind of it, `place:<id>`, rolled beside
+  // the trade's others at its own odds.
   I.PLACES = [];
   for (const [id, d] of Object.entries(MB.venueDefs || {})) {
     const [rec, was] = String(d.replaces || 'bar').split('/');
     if (was && !(I.VENUES[rec] || {})[was]) { console.error(`venue-defs: ${id} replaces no kind there is (${d.replaces})`); continue; }
     if (was) { I.VENUES[rec]['place:' + id] = { label: d.label, place: id, replaces: was, food: true, size: d.size, signs: d.signs || null }; I.VENUES[rec][was].replaced = 'place:' + id; continue; }
+    if (d.replaces) {
+      if (!VENUE_ODDS[rec]) { console.error(`venue-defs: ${id} is a kind of no trade there is (${d.replaces})`); continue; }
+      I.VENUES[rec]['place:' + id] = { label: d.label, place: id, food: true, size: d.size, signs: d.signs || null };
+      VENUE_COLS[rec].push('place:' + id);
+      for (const look in VENUE_ODDS[rec]) VENUE_ODDS[rec][look].push((d.where || {})[look] || 0);
+      continue;
+    }
     I.VENUES.bar[id] = { label: d.label, place: id, food: false, size: d.size, signs: d.signs || null, dark: (d.areas || []).some((a) => ['singing room', 'dance floor'].includes(a.type)) }; // (dark: no side window opens into it, the glass outside stays painted)
     I.PLACES.push(id);
     VENUE_COLS.bar.push(id);
@@ -528,10 +542,10 @@
   // trade) before its room number's. null: rolled (K.venueOf)
   K.namedVenue = (b, r, recipe, use) => {
     if (recipe === 'shop') {
-      const t = { boutique: 'boutique', gifts: 'gifts', gallery: 'gallery', outfitter: 'outfitter', general: 'general', grocer: 'grocery', pharmacy: 'pharmacy', drugstore: 'pharmacy', books: 'books', cards: 'cards', phones: 'phones', antiques: 'antiques', marine: 'marine', mattress: 'mattress' }[r.trade];
+      const t = { boutique: 'boutique', gifts: 'gifts', gallery: 'gallery', outfitter: 'outfitter', general: 'general', grocer: 'grocery', pharmacy: 'pharmacy', drugstore: 'pharmacy', books: 'books', cards: 'cards', phones: 'phones', antiques: 'antiques', marine: 'marine', mattress: 'mattress', jewelry: 'place:jeweler', florist: 'place:florist', toys: 'place:toy-store' }[r.trade];
       const chr = MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '';
       const byUse = { 39: 'mattress', 35: 'books', 38: 'cards', 34: 'phones', 40: 'gallery', 13: 'antiques', 15: 'marine', 23: 'sakaya', 33: 'liquor', 41: 'fishmonger', 24: /fish/.test(r.trade || '') ? 'fishmonger' : 'grocer' }[use];
-      return (r.venue && I.venueId('shop', r.venue)) || byUse || t || (chr === 'pharmacy' ? 'pharmacy' : null);
+      return (r.venue && I.venueId('shop', r.venue)) || byUse || (t && I.VENUES.shop[t] ? t : null) || (chr === 'pharmacy' ? 'pharmacy' : null);
     }
     if (recipe === 'civic') return (r.venue && I.venueId('civic', r.venue)) || { 3: 'warehouse', 4: 'classroom', 5: 'chapel' }[use] || null;
     if (recipe === 'hall') return (r.venue && I.venueId('hall', r.venue)) || { 45: 'banquet', 48: 'theatre', 49: 'lobby' }[use] || null;

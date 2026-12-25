@@ -1,0 +1,132 @@
+{
+  "id": "marine-supply",
+  "label": "Marine supply",
+  "replaces": "shop/marine",
+  "shop": true,
+  "moods": "marine",
+  "signs": [
+    "CHANDLERY",
+    "MARINE SUPPLY",
+    "SHIP CHANDLER",
+    "BOAT SUPPLY"
+  ],
+  "research": [
+    {
+      "fact": "Marblehead's own marine store sells sailing gear, electronics, safety gear and what a boat's upkeep takes; its departments: hardware, rigging, foul weather gear, anchoring and docking.",
+      "source": "https://www.westmarine.com/stores/marblehead-ma-1228"
+    },
+    {
+      "fact": "A chandlery cuts rope off the spool and makes up rigging to order beside its deck hardware, clothing and paint.",
+      "source": "https://jimmygreen.com/content/223-chandlery-store"
+    }
+  ],
+  "size": {
+    "us": [
+      45,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "gear aisles",
+      "must": true,
+      "repeat": {
+        "from": 160,
+        "max": 2
+      }
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "rope wall",
+      "odds": 0.95,
+      "from": 45
+    },
+    {
+      "type": "foul weather gear",
+      "odds": 0.7,
+      "from": 60
+    },
+    {
+      "type": "parts desk",
+      "odds": 0.55,
+      "from": 70
+    },
+    {
+      "type": "charts and books",
+      "odds": 0.6,
+      "from": 50
+    },
+    {
+      "type": "paint",
+      "odds": 0.65,
+      "from": 55
+    },
+    {
+      "type": "fishing",
+      "odds": 0.45,
+      "from": 65
+    },
+    {
+      "type": "motors and boats",
+      "odds": 0.55,
+      "from": 85
+    },
+    {
+      "type": "rigging shop",
+      "odds": 0.4,
+      "from": 95
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 140
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "gear shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "sealed-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "signature piece": 0.3,
+    "spinner rack": 0.4
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 20,
+    "urban": 1,
+    "vintage": 3,
+    "suburban": 1,
+    "farm": 1,
+    "gulf": 9,
+    "lodge": 2,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 5,
+    "tropical": 9,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

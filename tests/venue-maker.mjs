@@ -3,7 +3,8 @@
 // - every type in venues/ keeps every rule, and the app has only types the maker passed;
 // - each rule refuses what breaks it (a finished type, broken one way at a time);
 // - what has to be built comes out in order; `add` refuses an unfinished type.
-// Run: node tests/venue-maker.mjs
+// Run: node tests/venue-maker.mjs [--part 1/4]   (building every object to see its materials takes minutes:
+// run the parts side by side; each builds its share, the first does everything else)
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -14,6 +15,7 @@ import { rules, venues, looks, needs, blocking } from '../tools/venue.mjs';
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failed = 0;
 const check = (name, ok, more = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + more}`); };
+const [PART, PARTS] = (process.argv[process.argv.indexOf('--part') + 1] || '').includes('/') ? process.argv[process.argv.indexOf('--part') + 1].split('/').map(Number) : [1, 1];
 const R = rules();
 
 // the rules
@@ -28,7 +30,7 @@ check('every object is in the catalog', !lost.length, lost.join('; '));
 // (a material by a name the library lacks builds without a word, and stops the page when it is drawn)
 {
   const { load } = await import('../tools/catalog-version.mjs'), MB = load((f) => fs.readFileSync(path.join(APP, f), 'utf8').replace(/\r\n/g, '\n')), F = MB.furnish, lib = MB.furnishMaterials.lib, none = new Set();
-  for (const [id, o] of Object.entries(R.OBJECTS)) for (const f of Object.values(o.from)) for (const st of [...f.styles, ...(f.also || [])]) for (let s = 0; s < 4; s++) for (const lod of [0, 1]) {
+  for (const [id, o] of Object.entries(R.OBJECTS).filter((_, i) => i % PARTS === PART - 1)) for (const f of Object.values(o.from)) for (const st of [...f.styles, ...(f.also || [])]) for (let s = 0; s < 4; s++) for (const lod of [0, 1]) {
     let q; try { q = F.roll(f.family, 11 + s * 37, Object.assign({}, F.families[f.family].styles[st], f.fix)); } catch (e) { continue; } // (a style with none of this kind)
     if (F.problems(q).length) continue; // (the builder rolls these again)
     for (const m of F.build(q, lod).mesh.mats) if (!lib[m]) none.add(`${id} (${st}): ${m}`);
@@ -36,6 +38,7 @@ check('every object is in the catalog', !lost.length, lost.join('; '));
   for (const set in R.MOODSETS) for (const r in R.MOODSETS[set]) for (const [m, q] of Object.entries(R.MOODSETS[set][r])) for (const p of q.floor) { const only = (q.mats || {})[p]; if (!Object.keys(lib).some((k) => k.startsWith(`floor.${p}.`) && (!only || only.includes(+k.split('.')[2])))) none.add(`mood ${set} ${r} ${m}: floor ${p}`); }
   check('every object and floor is made of materials the library has', !none.size, [...none].join('; '));
 }
+if (PART > 1) { console.log(failed ? `${failed} FAILED` : 'all passed'); process.exit(failed ? 1 : 0); }
 if (few.length) console.log('      too few looks yet: ' + few.join('; '));
 
 // inner walls keep off the windows and outside doors

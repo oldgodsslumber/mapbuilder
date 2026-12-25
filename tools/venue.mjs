@@ -8,6 +8,7 @@
 //   node tools/venue.mjs needs [id]     what has to be built for it (for all of them), in order
 //   node tools/venue.mjs list           every type, and how far along it is
 //   node tools/venue.mjs test <id>      build it as the app does, at every size, US and Japan (a minute or so)
+//   node tools/venue.mjs chunk [n] [--test]  the chunks types are tested in (the first 23, then every ten); --test: that whole one
 //   node tools/venue.mjs add <id>       give it to the app: refused unless every step is done
 import fs from 'fs';
 import os from 'os';
@@ -57,7 +58,7 @@ export function looks(from, styles = from.styles) {
   for (const s of styles) for (let i = 1; i <= 80; i++) {
     const q = F.roll(from.family, i * 7919 + 13, Object.assign({}, def.styles[s], from.fix || {}));
     if (Object.entries(from.fix || {}).some(([k, v]) => !v.includes(q[k]))) continue;
-    const far = (p) => parts.filter((k) => p[k] !== q[k]).length + (['bargame', 'arcade'].includes(from.family) && (p.look !== q.look || p.kind !== q.kind) ? 2 : 0);
+    const far = (p) => parts.filter((k) => p[k] !== q[k]).length + (['bargame', 'arcade', 'station', 'bookcase', 'booktable', 'reception', 'meeting', 'homedesk', 'casegoods', 'relic', 'showpiece', 'printrack', 'display', 'shopwall', 'shoptable', 'cardrack', 'accessory', 'craftbench', 'hangrack', 'hangwall', 'fittingstall', 'artpanel', 'sculpture', 'easel', 'frameboard', 'spools', 'partsdrawers', 'outboards', 'boat', 'rodrack', 'xmastree', 'hangboard', 'nailbins', 'lumber', 'stoves', 'baittank', 'traps', 'rxcounter', 'tellerline', 'checkstand', 'cashpoint', 'boxwall', 'showcase', 'wallcase', 'ringdesk', 'jewelsafe', 'dipping', 'candybins', 'goodsbin', 'candykettle', 'taffypuller', 'sodafountain', 'flowerstand', 'flowerwall', 'flowercooler', 'plantstand', 'pottingbench', 'driedrack', 'traintable', 'dollhouse', 'playtable', 'bigtoy', 'bulkbins', 'herbrack', 'winerack', 'winebarrel', 'tastingbar', 'shoeshine', 'quiltrack', 'spinningwheel', 'barberchair', 'barberstation', 'shampoobowl'].includes(from.family) && (p.look !== q.look || p.kind !== q.kind) ? 2 : 0);
     if (found.every((p) => far(p) >= Math.min(2, parts.length))) found.push(q);
   }
   out.n = found.length;
@@ -113,6 +114,11 @@ const LEVEL = ['new area', 'must-have, missing', 'too few looks', 'optional, mis
 const line = (e) => `${LEVEL[e.level].padEnd(23)} ${e.what} "${e.id}"${e.region ? ' (' + e.region + ')' : ''}: ${e.why}  [${e.venues.join(', ')}]`;
 // A type is tested as it stands: change it, or the builder, and it is tested again (venues/tests/passed.json).
 const PASSED = path.join(DIR, 'tests', 'passed.json');
+// Types are tested in chunks, in the order they went into the app: the first 23, then every ten. A new type
+// is tested by itself to be added; its chunk is tested as one when it is full. A closed chunk is left alone.
+const FIRST = 23, EACH = 10;
+const inApp = () => (fs.existsSync(DEFS) ? Object.keys(JSON.parse(fs.readFileSync(DEFS, 'utf8').match(/venueDefs = (.*);\r?\n/)[1])) : []);
+export const chunksOf = (ids) => { const out = [ids.slice(0, FIRST)]; for (let i = FIRST; i < ids.length; i += EACH) out.push(ids.slice(i, i + EACH)); return out; };
 const tested = () => (fs.existsSync(PASSED) ? JSON.parse(fs.readFileSync(PASSED, 'utf8')) : {});
 const stamp = (R, all, id) => createHash('sha256').update(JSON.stringify(R.resolve(all[id], all)) + ['rules', 'carve', 'furnish', 'check'].map((f) => read(`js/venue-${f}.js`).replace(/\r\n/g, '\n')).join('')).digest('hex').slice(0, 12);
 // Built the way the app builds it (js/interiors.js I.plan: services and all) from its smallest to its
@@ -224,6 +230,15 @@ async function main(argv) {
     fs.mkdirSync(path.dirname(PASSED), { recursive: true });
     fs.writeFileSync(PASSED, JSON.stringify(had, null, 1) + '\n');
     return r.wrong.length ? 1 : 0;
+  }
+  if (cmd === 'chunk') {
+    const l = chunksOf(inApp()), n = +(argv.find((a) => /^\d+$/.test(a)) || 0);
+    if (n > l.length) { console.error(`there are ${l.length} chunks`); return 1; }
+    if (!argv.includes('--test')) { l.forEach((c, i) => { const size = i ? EACH : FIRST; if (!n || n === i + 1) console.log(`${i + 1}: ${c.length} of ${size}${c.length < size ? `, ${size - c.length} to go before it is tested as one` : ', full'}\n   ${c.join(', ')}`); }); return 0; }
+    // (two types at a time, each in its own parts)
+    const c = l[(n || l.length) - 1].slice(), run = promisify(execFile); let bad = 0;
+    await Promise.all([0, 1].map(async () => { while (c.length) { const k = c.shift(); try { await run(process.execPath, [fileURLToPath(import.meta.url), 'test', k], { maxBuffer: 1 << 26 }); console.log(`PASS  ${k}`); } catch (e) { bad++; console.log(`FAIL  ${k}\n${e.stdout || e.message}`); } } }));
+    return bad ? 1 : 0;
   }
   if (cmd === 'add') {
     must();

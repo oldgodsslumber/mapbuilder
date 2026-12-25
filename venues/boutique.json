@@ -1,0 +1,128 @@
+{
+  "id": "boutique",
+  "label": "Clothing boutique",
+  "replaces": "shop/boutique",
+  "shop": true,
+  "moods": "clothes",
+  "signs": [
+    "BOUTIQUE",
+    "CLOTHING",
+    "DRESS SHOP",
+    "THE CLOSET"
+  ],
+  "research": [
+    {
+      "fact": "One fitting room for every 500 to 700 sq ft (46 to 65 m2) of shop, each about 25 sq ft with a mirror and a bench.",
+      "source": "https://dojobusiness.com/blogs/news/clothing-store-space-requirements"
+    },
+    {
+      "fact": "Chairs stand outside the fitting rooms for whoever is waiting.",
+      "source": "https://fitsmallbusiness.com/fitting-room-design-tips/"
+    },
+    {
+      "fact": "A small boutique is 60 to 70% selling floor; the rest is stock, fitting rooms and ways through.",
+      "source": "https://www.coohom.com/article/how-to-find-retail-space-for-small-business-the-ultimate-guide"
+    }
+  ],
+  "size": {
+    "us": [
+      30,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "clothes racks",
+      "must": true,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "fitting rooms",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "front tables",
+      "odds": 0.75,
+      "from": 50
+    },
+    {
+      "type": "accessories",
+      "odds": 0.65,
+      "from": 42
+    },
+    {
+      "type": "shoes",
+      "odds": 0.5,
+      "from": 60
+    },
+    {
+      "type": "dress room",
+      "odds": 0.4,
+      "from": 85
+    },
+    {
+      "type": "alterations",
+      "odds": 0.3,
+      "from": 110
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 140
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "clothes rack",
+    "fitting room"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "polished-concrete",
+      "parquet",
+      "carpet"
+    ],
+    "wood": [
+      "whiteoak",
+      "natural",
+      "walnut",
+      "honey"
+    ]
+  },
+  "extras": {
+    "mannequin": 0.9,
+    "rug": 0.4
+  },
+  "where": {
+    "colonial": 12,
+    "nautical": 10,
+    "urban": 20,
+    "vintage": 14,
+    "suburban": 10,
+    "farm": 4,
+    "gulf": 9,
+    "lodge": 7,
+    "southwest": 10,
+    "vegas": 14,
+    "socal": 20,
+    "tropical": 12,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

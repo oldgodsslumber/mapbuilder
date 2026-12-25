@@ -69,7 +69,10 @@
       stepstone: ['stone', 'none'],
       pit: ['none', 'horigotatsu'],
       species: ['hinoki', 'pine', 'oak', 'walnut'],
+      // (its front under the edge beam: plain, slatted, or drawers for the cushions)
+      face: ['plain', 'slats', 'drawers'],
     },
+    late: ['face'],
     dims: {
       // (a pit's floor is down at the doma: the platform 0.41 m or more over it, so the pit is 0.40
       // deep at least)
@@ -87,8 +90,9 @@
       return out;
     },
     styles: {
-      zashiki: { top: ['tatami'], stepstone: ['stone'], pit: ['none', 'horigotatsu'], species: ['hinoki', 'pine', 'oak'] },
-      shop: { top: ['wood-strip', 'tatami'], stepstone: ['none', 'stone'], pit: ['none'], edges: ['front', 'both'] },
+      zashiki: { top: ['tatami'], stepstone: ['stone'], pit: ['none', 'horigotatsu'], species: ['hinoki', 'pine', 'oak'], face: ['plain'] },
+      koagari: { top: ['tatami'], stepstone: ['stone'], pit: ['none', 'horigotatsu'], species: ['hinoki', 'pine', 'oak'] },
+      shop: { top: ['wood-strip', 'tatami'], stepstone: ['none', 'stone'], pit: ['none'], edges: ['front', 'both'], face: ['plain'] },
     },
     palette(s, r) { return { wood: pick(STAINS[s.species] || STAINS.pine, r), body: pick([0x3a2618, 0x4a3020, 0x2a1c14], r), stone: pick([0x8a8884, 0x6e6c68, 0x9a968e], r), top: Math.floor(r() * 2) }; },
     details(s) { return ['body', 'kamachi', 'top', s.stepstone === 'stone' && 'stepstone', s.pit === 'horigotatsu' && 'pit', s.pit === 'horigotatsu' && 'rim']; },
@@ -109,6 +113,10 @@
     const up = minus([[x0 + (eL ? NB : 0), yf + NB, x1 - (eR ? NB : 0), yb]], pits).flatMap(chunks);
     low.forEach((q, i) => box('body.' + i, s.species, q[0], q[2], q[1], q[3], 0, h - NB, N(0.003, 0), kB, { grain: [1, 0, 0] }));
     up.forEach((q, i) => box('body.up.' + i, s.species, q[0], q[2], q[1], q[3], h - NB, h - topT, 0, kB, Object.assign({ grain: [1, 0, 0] }, sharp)));
+    // the front under it: slats a hand apart, or drawers with a pull
+    const zF = h - NB, xA = x0 + (eL ? 0.03 : 0.015), xB = x1 - (eR ? 0.03 : 0.015);
+    if (s.face === 'slats' && hi) { const n = Math.max(2, Math.round((xB - xA) / 0.13)); for (let i = 0; i <= n; i++) { const x = xA + 0.014 + ((xB - xA - 0.028) * i) / n; box('slat.' + i, s.species, x - 0.013, x + 0.013, yf + 0.003, yf + 0.017, 0.012, zF - 0.002, 0, kW, Object.assign({ grain: [0, 0, 1] }, sharp)); } }
+    if (s.face === 'drawers') { const n = Math.max(1, Math.round((xB - xA) / 0.85)), w = (xB - xA) / n; for (let i = 0; i < n; i++) { const a = xA + w * i + 0.02, b = xA + w * (i + 1) - 0.02; box('drawer.' + i, s.species, a, b, yf + 0.004, yf + 0.017, 0.035, zF - 0.015, N(0.002, 0), kW, { grain: [1, 0, 0] }); if (hi) box('drawer.pull.' + i, 'powder', (a + b) / 2 - 0.05, (a + b) / 2 + 0.05, yf - 0.004, yf + 0.006, zF - 0.055, zF - 0.04, 0.002, lin(0x24211e)); } }
     // the kamachi: along the front, and down each free side (its top level with the floor)
     box('kamachi.front', s.species, x0, x1, yf, yf + NB, h - NB, h, N(0.004, 0), kW, { grain: [1, 0, 0] });
     if (eL) box('kamachi.left', s.species, x0, x0 + NB, yf + NB, yb, h - NB, h, N(0.004, 0), kW, { grain: [0, 1, 0] });

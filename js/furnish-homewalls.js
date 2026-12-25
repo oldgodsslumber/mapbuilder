@@ -109,6 +109,7 @@
     },
   };
 
+  F.homePictures = { Pic, PAINT }; // (a gallery's own walls and easels show the same paintings: js/furnish-gallery.js)
   const ONE = ['textile', 'sunburst'], WIDE = ['landscape', 'sea', 'ship', 'still', 'map'], TALLK = ['portrait', 'botanical', 'lines', 'poster', 'sampler'], OIL = ['landscape', 'sea', 'ship', 'portrait', 'still'];
   const AS = (k) => (WIDE.includes(k) ? [0.66, 0.8] : TALLK.includes(k) ? [1.22, 1.4] : k === 'textile' ? [1.2, 1.4] : k === 'sunburst' ? [1, 1] : [0.76, 1.3]);
   const cols = (s) => (s.hang === 'grid' ? (s.w > 1.05 ? 3 : 2) : s.hang === 'row' ? 3 : s.hang === 'pair' ? 2 : 1), GAP = 0.055;

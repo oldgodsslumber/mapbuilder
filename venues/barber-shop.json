@@ -1,0 +1,132 @@
+{
+  "id": "barber-shop",
+  "label": "Barber shop",
+  "replaces": "salon/barber",
+  "shop": true,
+  "moods": "barber",
+  "signs": [
+    "BARBER SHOP",
+    "BARBER",
+    "BARBERS",
+    "GENTS' BARBER"
+  ],
+  "research": [
+    {
+      "fact": "At least 12 ft wide; 15 ft long for one chair, 20 for two, 5 more for each chair after.",
+      "source": "https://pa.gov/content/dam/copapwp-pagov/en/dos/department-and-offices/bpoa/cosmetology/Square%20Footage%20Requirements%20-%20Updated%20010723.pdf"
+    },
+    {
+      "fact": "Massachusetts wants a sink with hot and cold water besides the shampoo bowls.",
+      "source": "https://www.mass.gov/doc/240-cmr-800-0/download"
+    },
+    {
+      "fact": "A chair with its station and the room to work round it takes about 5 by 7 ft; a wait of 100 to 150 sq ft serves several chairs.",
+      "source": "https://www.profitableventure.com/size-barber-working-space/"
+    }
+  ],
+  "size": {
+    "us": [
+      24,
+      170
+    ]
+  },
+  "areas": [
+    {
+      "type": "barber chairs",
+      "must": true,
+      "repeat": {
+        "from": 80,
+        "max": 2
+      }
+    },
+    {
+      "type": "waiting chairs",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "odds": 0.7,
+      "from": 40,
+      "sure": 90
+    },
+    {
+      "type": "shampoo",
+      "odds": 0.5,
+      "from": 30
+    },
+    {
+      "type": "grooming shelf",
+      "odds": 0.6,
+      "from": 26
+    },
+    {
+      "type": "shoe shine",
+      "odds": 0.4,
+      "from": 50
+    },
+    {
+      "type": "shave room",
+      "odds": 0.4,
+      "from": 75
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 36,
+      "sure": 80
+    },
+    {
+      "type": "games",
+      "odds": 0.3,
+      "from": 95
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 100
+    }
+  ],
+  "must": [
+    "barber chair",
+    "barber station",
+    "chair"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "checker",
+      "hex",
+      "penny",
+      "wood-strip"
+    ],
+    "wood": [
+      "walnut",
+      "cherry",
+      "espresso",
+      "honey"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "screen": 0.4
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 8,
+    "urban": 8,
+    "vintage": 9,
+    "suburban": 8,
+    "farm": 8,
+    "gulf": 8,
+    "lodge": 7,
+    "southwest": 8,
+    "vegas": 6,
+    "socal": 7,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

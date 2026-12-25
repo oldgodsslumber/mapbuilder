@@ -1,0 +1,123 @@
+{
+  "id": "gyudon",
+  "behind": [
+    "worktable",
+    "rice cooker",
+    "reach-in"
+  ],
+  "label": "Gyudon counter",
+  "replaces": "restaurant/gyudon",
+  "signs": [
+    "GYUDON",
+    "BEEF BOWL",
+    "DONBURI"
+  ],
+  "research": [
+    {
+      "fact": "The U-shaped counter is the beef-bowl shop's hallmark: staff serve both sides from the middle.",
+      "source": "https://toyokeizai.net/articles/-/170427"
+    },
+    {
+      "fact": "How an order is given differs by chain: Matsuya by a ticket machine at the door, Yoshinoya more and more by tablets at the seats (some 350 shops by October 2024).",
+      "source": "https://biz-journal.jp/company/post_384745.html"
+    },
+    {
+      "fact": "A U counter takes more floor than a straight one, so small shops use the straight one.",
+      "source": "https://biz.moneyforward.com/restaurant/basic/2176/"
+    },
+    {
+      "fact": "The chains order by ticket machine, counter seats most of the room.",
+      "source": "https://news.nissyoku.co.jp/column/ogura20240729"
+    }
+  ],
+  "size": {
+    "jp": [
+      34,
+      130
+    ]
+  },
+  "areas": [
+    {
+      "type": "horseshoe counter",
+      "must": true,
+      "share": 0.5
+    },
+    {
+      "type": "ticket machine",
+      "odds": 0.65
+    },
+    {
+      "type": "water station",
+      "odds": 0.4
+    },
+    {
+      "type": "dining",
+      "from": 78,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.26
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "from": 110,
+      "odds": 0.4
+    }
+  ],
+  "must": [
+    "kitchen counter",
+    "bar stool",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "tile",
+      "quarry"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "honey"
+    ]
+  },
+  "extras": {
+    "screen": 0.35,
+    "waiting bench": 0.25
+  },
+  "line": [
+    "cook line",
+    "stock pot",
+    "fryer"
+  ],
+  "tablets": true,
+  "alike": true,
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 8,
+    "jp-old": 2,
+    "okinawa": 3,
+    "jp-snow": 2,
+    "onsen": 1
+  },
+  "moods": "counters"
+}

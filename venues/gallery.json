@@ -1,0 +1,137 @@
+{
+  "id": "gallery",
+  "label": "Art gallery",
+  "replaces": "shop/gallery",
+  "shop": true,
+  "moods": "gallery",
+  "signs": [
+    "GALLERY",
+    "FINE ART",
+    "ART GALLERY",
+    "STUDIO"
+  ],
+  "research": [
+    {
+      "fact": "A gallery's desk and office stand near its entrance; walls that stand free, an art store and a restroom are drawn in from the start.",
+      "source": "https://smallbusiness.chron.com/design-art-gallery-17352.html"
+    },
+    {
+      "fact": "Free-standing walls about 10 by 8 ft, kept in line with the room, and a store room of its own.",
+      "source": "https://apsu.edu/thenewgallery/files/new-gallery-layout.pdf"
+    },
+    {
+      "fact": "A small gallery put its art racks in the passage between its front and back rooms.",
+      "source": "https://www.apartmenttherapy.com/before-after-an-art-gallerys-picture-perfect-basement-renovation-166825"
+    }
+  ],
+  "size": {
+    "us": [
+      28,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "picture walls",
+      "must": true,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "sculpture",
+      "odds": 0.65,
+      "from": 32
+    },
+    {
+      "type": "standing walls",
+      "odds": 0.5,
+      "from": 95
+    },
+    {
+      "type": "gallery room",
+      "odds": 0.6,
+      "from": 65,
+      "repeat": {
+        "from": 110,
+        "max": 2
+      }
+    },
+    {
+      "type": "maps and prints",
+      "odds": 0.7,
+      "from": 30
+    },
+    {
+      "type": "framing",
+      "odds": 0.4,
+      "from": 60
+    },
+    {
+      "type": "artist's studio",
+      "odds": 0.35,
+      "from": 55
+    },
+    {
+      "type": "viewing room",
+      "odds": 0.35,
+      "from": 120
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 130
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "artwork"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "polished-concrete",
+      "sealed-concrete",
+      "parquet"
+    ],
+    "wood": [
+      "whiteoak",
+      "natural",
+      "walnut",
+      "ebony"
+    ]
+  },
+  "extras": {
+    "gallery bench": 0.7,
+    "plinth": 0.6
+  },
+  "where": {
+    "colonial": 11,
+    "nautical": 13,
+    "urban": 12,
+    "vintage": 9,
+    "suburban": 3,
+    "farm": 3,
+    "gulf": 5,
+    "lodge": 7,
+    "southwest": 16,
+    "vegas": 7,
+    "socal": 10,
+    "tropical": 9,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

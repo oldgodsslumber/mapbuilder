@@ -1,0 +1,140 @@
+{
+  "id": "florist",
+  "label": "Florist",
+  "replaces": "shop",
+  "shop": true,
+  "moods": "flowers",
+  "signs": [
+    "FLOWERS",
+    "FLORIST",
+    "FLOWER SHOP",
+    "BLOOMS"
+  ],
+  "research": [
+    {
+      "fact": "About 30 m2 is the least that works: 10 to sell from, 5 to 6 of workroom, 3 to 5 of cold storage, 5 of stock.",
+      "source": "https://dojobusiness.com/blogs/news/florist-space-requirements"
+    },
+    {
+      "fact": "The cooler is among the first things seen from the front door, best straight across from it.",
+      "source": "https://bizfluent.com/13426272/how-to-design-a-floral-shop-layout"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      200
+    ]
+  },
+  "areas": [
+    {
+      "type": "cut flowers",
+      "must": true,
+      "repeat": {
+        "from": 120,
+        "max": 2
+      }
+    },
+    {
+      "type": "flower cooler",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "workroom",
+      "must": true
+    },
+    {
+      "type": "potted plants",
+      "odds": 0.8,
+      "from": 36
+    },
+    {
+      "type": "vases and pots",
+      "odds": 0.7,
+      "from": 38
+    },
+    {
+      "type": "design bar",
+      "odds": 0.4,
+      "from": 55
+    },
+    {
+      "type": "dried flowers",
+      "odds": 0.45,
+      "from": 44
+    },
+    {
+      "type": "cards",
+      "odds": 0.35,
+      "from": 50
+    },
+    {
+      "type": "candles and soap",
+      "odds": 0.3,
+      "from": 60
+    },
+    {
+      "type": "wedding corner",
+      "odds": 0.35,
+      "from": 70
+    },
+    {
+      "type": "storage",
+      "odds": 0.5,
+      "from": 60,
+      "off": "workroom"
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 110
+    }
+  ],
+  "must": [
+    "flower stand",
+    "flower cooler",
+    "design bench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "wood-strip",
+      "tile",
+      "hex"
+    ],
+    "wood": [
+      "natural",
+      "whiteoak",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "spinner rack": 0.35,
+    "framed prints": 0.35
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 6,
+    "urban": 9,
+    "vintage": 8,
+    "suburban": 8,
+    "farm": 7,
+    "gulf": 7,
+    "lodge": 4,
+    "southwest": 6,
+    "vegas": 5,
+    "socal": 9,
+    "tropical": 8,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

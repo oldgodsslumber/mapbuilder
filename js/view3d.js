@@ -9853,7 +9853,7 @@
     // (a spot inside the parapet by m, clear of what is up there already; nudged along the room's
     // front, then in, when it is not)
     const spot = (x, y, m, rad, fixed) => {
-      const steps = fixed ? [[0, 0]] : [[0, 0], [0.6, 0], [-0.6, 0], [1.2, 0], [-1.2, 0], [0, -0.6], [0, 0.6], [1.8, 0], [-1.8, 0], [0, -1.2], [2.4, 0], [-2.4, 0], [0, -1.8], [0, 1.2]];
+      const steps = fixed ? [[0, 0]] : [[0, 0], [0.6, 0], [-0.6, 0], [1.2, 0], [-1.2, 0], [0, -0.6], [0, 0.6], [1.8, 0], [-1.8, 0], [0, -1.2], [2.4, 0], [-2.4, 0], [0, -1.8], [0, 1.2], [1.8, -1.8], [-1.8, -1.8], [0, -2.6], [3.2, 0], [-3.2, 0], [2.6, -2.6], [-2.6, -2.6], [0, -3.4]];
       for (const [du, dn] of steps) {
         const px = x + f.u[0] * du + f.n[0] * dn, py = y + f.u[1] * du + f.n[1] * dn;
         if (!G.pointInPoly(poly, px, py) || G.nearestOnPoly(ring, px, py).d < m) continue;
@@ -10080,6 +10080,24 @@
         fg.box(x, z + 0.06, -y, 0.5, 0.06, 0.3, ang, col(0x6a6e72));
         fg.box(x, z + 0.12 + 0.3, -y, 0.42, 0.3, 0.16, ang, col(AC_WHITE));
         put(job, [x, y], z, -1);
+      }
+    }
+    // (nor there: on a frame over a pitched roof, as Japan's narrow buildings have them, clear of the
+    // edges and the ducts, the back of the roof first)
+    if (jobs.length && plan.region === 'jp' && !flatRoof && order.length) {
+      const fr = frames[order[0]].fr, bb = G.bbox(fp), ring = [...fp, fp[0]], taken = rec.stacks.map((q) => [q[0], q[1], 0.35]), spots = [];
+      for (let y = bb[1] + 0.9; y < bb[3] - 0.8; y += 0.5) for (let x = bb[0] + 0.9; x < bb[2] - 0.8; x += 0.5) if (G.pointInPoly(fp, x, y) && G.nearestOnPoly(ring, x, y).d >= 0.9) spots.push([x, y, Math.min(...fronts.map((i) => Math.abs((x - frames[i].fr.p[0]) * frames[i].fr.nx + (y - frames[i].fr.p[1]) * frames[i].fr.ny)), 99)]);
+      spots.sort((p, q) => q[2] - p[2]);
+      for (const [x, y] of spots) {
+        if (!jobs.length) break;
+        if (taken.some((q) => Math.hypot(q[0] - x, q[1] - y) < q[2] + 0.6)) continue;
+        taken.push([x, y, 0.5]);
+        const u = (x - fr.p[0]) * fr.tx + (y - fr.p[1]) * fr.ty, d = (x - fr.p[0]) * fr.nx + (y - fr.p[1]) * fr.ny;
+        const zs = [[-0.4, -0.2], [0.4, -0.2], [-0.4, 0.2], [0.4, 0.2]].map(([p, q]) => [p, q, roofAt(fr.at(u + p, d + q))]), z = Math.max(roofAt([x, y]), ...zs.map((q) => q[2])) + 0.12, box = frameBox(foldGeo(geo, x, y), fr);
+        for (const [p, q, zr] of zs) box(u + p, d + q, (zr - 0.05 + z) / 2, 0.02, (z - zr + 0.05) / 2, 0.02, col(0x6a6e72)); // (its frame's legs)
+        box(u, d, z, 0.44, 0.02, 0.22, col(0x6a6e72));
+        box(u, d, z + 0.32, 0.42, 0.3, 0.16, col(AC_WHITE));
+        put(jobs.shift(), [x, y], z, -1);
       }
     }
     // Japan's gas water heater, hung outside on the back wall near its kitchen
@@ -15246,6 +15264,27 @@
       groups.furniture.add(mesh);
     }
   }
+  // What is painted on a business lot's ground (js/lot-plan.js): a crossing's bars, the striped floor by an
+  // accessible stall or where trucks unload, the accessible stall's sign
+  function padMark(geo, y, q, gz, line) {
+    const at = (u, v, z = 0.086) => { const p = y.world(u, v); return w3(p[0], p[1], gz(p) + z); }, quad = (a, b, c, d, k, z) => geo.quad(at(a[0], a[1], z), at(b[0], b[1], z), at(c[0], c[1], z), at(d[0], d[1], z), k), blue = col(0x2f63b5);
+    if (q.t === 'zebra') { for (let v = q.v0 + 0.3; v + 0.45 < q.v1; v += 0.95) quad([q.u0, v], [q.u1, v], [q.u1, v + 0.45], [q.u0, v + 0.45], line); return; }
+    if (q.t === 'hatch') {
+      const k = q.yellow ? col(0xd8b23a) : blue, W = q.u1 - q.u0, H = q.v1 - q.v0, step = q.yellow ? 1.5 : 0.9, w = 0.14, e = 0.1, cut = (c) => { const l = []; for (const [u, v] of [[c, 0], [0, c], [W, c - W], [c - H, H]]) if (u >= -1e-6 && u <= W + 1e-6 && v >= -1e-6 && v <= H + 1e-6 && !l.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1e-4)) l.push([u, v]); return l; };
+      for (let c = step / 2; c < W + H - w; c += step) { const a = cut(c), b = cut(c + w * 1.41); if (a.length !== 2 || b.length !== 2) continue; const s = (l) => l.sort((p, r) => p[0] - r[0]).map((p) => [q.u0 + p[0], q.v0 + p[1]]), [a0, a1] = s(a), [b0, b1] = s(b); quad(a0, a1, b1, b0, k); }
+      for (const [a, b, c, d] of [[q.u0, q.v0, q.u1, q.v0 + e], [q.u0, q.v1 - e, q.u1, q.v1], [q.u0, q.v0, q.u0 + e, q.v1], [q.u1 - e, q.v0, q.u1, q.v1]]) quad([a, b], [c, b], [c, d], [a, d], k, 0.087);
+      return;
+    }
+    if (q.t === 'access') {
+      // (read from the aisle: up is into the stall)
+      const f = [-q.face[0], -q.face[1]], e0 = y.world(0, 0), e1 = y.world(1, 0), e2 = y.world(0, 1), turned = (e1[0] - e0[0]) * (e2[1] - e0[1]) - (e1[1] - e0[1]) * (e2[0] - e0[0]) < 0 ? -1 : 1, s = [f[1] * turned, -f[0] * turned], P = (a, b) => [q.u + s[0] * a + f[0] * b, q.v + s[1] * a + f[1] * b], poly = (l, k, z) => { for (let i = 1; i + 1 < l.length; i++) geo.tri(at(...P(...l[0]), z), at(...P(...l[i]), z), at(...P(...l[i + 1]), z), k); }, bar = (a, b, w) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(-(b[1] - a[1]) / d) * w, ((b[0] - a[0]) / d) * w]; poly([[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]], line, 0.092); };
+      poly([[-0.7, -0.75], [0.7, -0.75], [0.7, 0.75], [-0.7, 0.75]], blue, 0.087);
+      poly(Array.from({ length: 10 }, (_, i) => [-0.08 + 0.1 * Math.cos((i * PI2) / 10), 0.5 + 0.1 * Math.sin((i * PI2) / 10)]), line, 0.092);
+      bar([-0.08, 0.36], [-0.05, -0.04], 0.055); bar([-0.05, 0.16], [0.24, 0.16], 0.045); bar([-0.05, -0.04], [0.24, -0.04], 0.05); bar([0.24, -0.04], [0.36, -0.42], 0.05);
+      for (let i = 0; i < 9; i++) { const a = 1.9 + i * 0.44, c = a + 0.46, r = 0.33; bar([-0.06 + r * Math.cos(a), -0.22 + r * Math.sin(a)], [-0.06 + r * Math.cos(c), -0.22 + r * Math.sin(c)], 0.04); }
+    }
+  }
+  const PI2 = Math.PI * 2;
   // Business lots (furniture.js F.pad): fresh asphalt with painted stalls, a raised walk along
   // the shop front, entries from the street, the drive-through lane with its curb, arrows, menu
   // board or canopy, a sign in the business's colour, light poles, and what stands about.
@@ -15288,6 +15327,9 @@
         if (st.across) for (const sv of [st.v0, st.v1]) strip(st.u0, st.u1, sv - 0.05, sv + 0.05, line, 0.085);
         else for (const su of [st.u0, st.u1]) strip(su - 0.05, su + 0.05, st.v0, st.v1, line, 0.085);
       }
+      // a lot laid out as areas (js/lot-plan.js): its other walks, and what is painted on the ground
+      for (const w of y.walks || []) sheet(w.u0, w.u1, w.v0, w.v1, walkK, 0.1);
+      for (const q of y.marks || []) padMark(pave, y, q, gz, line);
       // a shopping centre's planted islands: a curb round a bed of grass and mulch; in a desert pack
       // (biome.garden 'desert') decomposed granite and a boulder or two round the tree instead
       const dryLot = (B.biome((B.resolve(b) || {}).biome) || {}).garden === 'desert';
@@ -15332,7 +15374,7 @@
       if (L) {
         const out = L.side === 'hi' ? 1 : -1, uo = L.u + out * (L.w / 2), ui = L.u - out * (L.w / 2);
         strip(Math.min(uo, uo - out * 0.12), Math.max(uo, uo - out * 0.12), L.v0, L.v1, line, 0.085);
-        const cb0 = y.world(uo + out * 0.15, L.v0 + 2), cb1 = y.world(uo + out * 0.15, L.v1);
+        const cb0 = y.world(uo + out * 0.15, Math.max(y.strip, L.v0) + 2), cb1 = y.world(uo + out * 0.15, L.v1);
         const cl = Math.hypot(cb1[0] - cb0[0], cb1[1] - cb0[1]), cm = [(cb0[0] + cb1[0]) / 2, (cb0[1] + cb1[1]) / 2];
         solid.box(cm[0], gz(cm) + 0.12, -cm[1], 0.15, 0.12, cl / 2, angV, curbK);
         const arrow = (au, av, du, dv) => {
@@ -15348,10 +15390,11 @@
         // (each of a bank's lanes its own arrows up the side)
         for (let k = 0; k < (L.n || 1); k++) {
           const lu = (L.n || 1) > 1 ? ui + out * (k + 0.5) * (L.w / L.n) : L.u;
+          if (L.way) { for (const k2 of [0.2, 0.75]) arrow(lu, L.way > 0 ? L.v0 + (L.v1 - L.v0) * k2 : L.v1 - (L.v1 - L.v0) * k2, 0, L.way); continue; } // (js/lot-plan.js: the driver's side to the window)
           arrow(lu, L.v1 - 4, 0, -1);
           arrow(lu, (L.v0 + L.v1) / 2 - 2, 0, -1);
         }
-        arrow((L.back + L.u) / 2, L.v1, out, 0);
+        if (!L.way) arrow((L.back + L.u) / 2, L.v1, out, 0);
         const trimK = col(b.resolved.trimColor || '#e8e8e4');
         if (y.kind === 'fastfood' || y.kind === 'donut') {
           // the menu board by the lane, round from the window, facing the cars
@@ -15384,7 +15427,7 @@
             const iu = ui + out * k * lw, isl = 2.2;
             const ip = y.world(iu, wv), ig = gz(ip);
             solid.box(ip[0], ig + 0.09, -ip[1], 0.32, 0.09, isl, angV, curbK);
-            const bp = y.world(iu, wv + isl - 0.25);
+            const bp = y.world(iu, wv + (L.way > 0 ? -1 : 1) * (isl - 0.25));
             solid.box(bp[0], ig + 0.18 + 0.5, -bp[1], 0.1, 0.5, 0.1, angV, yellowK);
             for (const o of [-isl + 0.35, isl - 0.75]) {
               const pp = y.world(iu, wv + o);
@@ -15412,7 +15455,7 @@
             }
           }
           // (the clearance bar: on a post past the lanes' outer curb, reaching over them, striped)
-          const cbv = wv + half + 1.4, cbp = y.world(ub, cbv), cbg = gz(cbp), cbz = cbg + 2.9;
+          const cbv = wv + (L.way > 0 ? -1 : 1) * (half + 1.4), cbp = y.world(ub, cbv), cbg = gz(cbp), cbz = cbg + 2.9;
           solid.box(cbp[0], (cbg + cbz + 0.2) / 2, -cbp[1], 0.08, (cbz + 0.2 - cbg) / 2, 0.08, angV, trimK);
           const span = Math.abs(ub - ua) - 0.3, segs = Math.max(2, Math.round(span / 0.6));
           for (let i = 0; i < segs; i++) {
@@ -19028,7 +19071,7 @@
     tileLayers.furniture.epoch++;
     tileLayers.objects.epoch++;
   };
-  V3.pending = () => Object.values(dirty).some(Boolean) || (THREE && tilesToBuild().length > 0);
+  V3.pending = () => Object.values(dirty).some(Boolean) || warm.on || (THREE && tilesToBuild().length > 0);
 
   // ---- rendering -----------------------------------------------------------------------------
 
@@ -19093,7 +19136,7 @@
     const built = sync();
     tickClock(dt, now);
     if (U3.uLampOn && U3.uLampOn.value > 0) updateLampPools();
-    if (MB.walk && MB.walk.state !== 'off') MB.walk.tick(dt);
+    if (MB.walk && MB.walk.state !== 'off' && !warm.on) MB.walk.tick(dt);
     if (!(MB.walk && MB.walk.state === 'walking')) moveKeys(dt);
     applyCamera();
     // window panes only near the camera; far buildings stay plain boxes
@@ -19105,6 +19148,7 @@
     propDetail();
     for (const f of V3.frameHooks) f(dt);
     camera.updateMatrixWorld();
+    if (warming(now, built)) return;
     if (cameraMoved(w, hh) || built || (MB.walk && MB.walk.state !== 'off')) V3.wake();
     const idle = now > awakeUntil;
     if (idle && now - lastDraw < 1000 / (waterShown || steamShown ? IDLE_FPS.water : IDLE_FPS.dry)) return; // (rippling water and rising steam: a little more often)
@@ -19119,6 +19163,79 @@
       const el = hud && hud.querySelector('.v3-stats');
       if (el) el.textContent = `${idle ? 'idle' : V3.stats.fps + ' fps'} · ${(V3.stats.tris / 1000).toFixed(0)}k triangles`;
     }
+  }
+
+  // ---- getting new materials ready ------------------------------------------------------------
+  // The graphics card translates each kind of material the first time it is drawn: half a minute for a
+  // whole street in a browser that has never drawn one (it remembers them after). Drawing one that isn't
+  // ready stops the page, so new kinds are handed over all together, the card works on them beside the
+  // page, and the picture waits, a card over it saying what is happening and how far along it is.
+  const warm = { on: false, step: 0, seen: new WeakMap(), quality: null, t0: 0, all: 0, list: null, el: null };
+  V3.warm = warm; // (for tests)
+  const kindOf = (o, m) => [look.quality, m.transparent && m.side === 2 && !m.forceSinglePass ? '' : m.version, o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0, o.receiveShadow, ...Object.keys(o.geometry ? o.geometry.attributes : {})].join();
+  const newKinds = () => {
+    const out = [], add = (o, m) => {
+      let ks = warm.seen.get(m);
+      if (!ks) warm.seen.set(m, (ks = new Set()));
+      const k = kindOf(o, m);
+      if (!ks.has(k)) { ks.add(k); out.push([o, m]); }
+    };
+    scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) for (const m of [].concat(o.material || [])) add(o, m); });
+    return out;
+  };
+  const unready = () => renderer.info.programs.reduce((n, p) => n + (p.isReady() ? 0 : 1), 0);
+  function warmCard(done) {
+    if (done == null) { if (warm.el) warm.el.remove(); warm.el = null; return; }
+    if (!warm.el) {
+      warm.el = document.createElement('div');
+      warm.el.className = 'v3-warm';
+      warm.el.setAttribute('role', 'status');
+      warm.el.innerHTML = '<div><i></i><b>Getting the 3D view ready</b><p>Preparing materials for the buildings. The first time can take up to a minute. After that it is quick.</p><span class="v3-warm-bar"><em></em></span></div>';
+      host.appendChild(warm.el);
+    }
+    warm.el.querySelector('em').style.transform = `scaleX(${done})`;
+  }
+  // the list's materials handed to the card, as they will be drawn
+  function hand(list) {
+    const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
+    if (look.quality === 'high') { ensurePost(sz.x, sz.y); renderer.setRenderTarget(post.rt); } else renderer.setRenderTarget(null);
+    updateShadow(); // (the sun's shadow on or off is part of each)
+    const objs = new Set(list.map((q) => q[0]));
+    renderer.compile({ traverse: (f) => objs.forEach(f), traverseVisible: () => {} }, camera, scene);
+    for (const [o, m] of list) warm.seen.get(m).add(kindOf(o, m));
+    renderer.setRenderTarget(null);
+  }
+  // true while the picture waits
+  function warming(now, built) {
+    // (what is built while it waits is handed over too)
+    if (built || warm.quality !== look.quality) {
+      warm.quality = look.quality;
+      const l = newKinds();
+      if (l.length) {
+        if (!warm.on) Object.assign(warm, { on: true, step: 0, t0: now, all: 0, list: [] });
+        warm.list.push(...l);
+      }
+    }
+    if (!warm.on) return false;
+    V3.wake();
+    if (warm.list.length) {
+      // (many at once: the message is on the screen before the work starts)
+      if (warm.list.length > 8 && !warm.el) warmCard(0);
+      if (warm.el && warm.step++ < 2) return true;
+      const was = unready();
+      hand(warm.list);
+      warm.list = [];
+      warm.all += unready() - was;
+    }
+    const left = unready();
+    // (never waited for without end: after a minute and a half it is drawn as it is)
+    if (left && now - warm.t0 < 90000) {
+      if (warm.el || now - warm.t0 > 250) warmCard(1 - left / Math.max(left, warm.all));
+      return true;
+    }
+    warm.on = false;
+    warmCard(null);
+    return false;
   }
 
   let threeLoading = null;

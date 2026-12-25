@@ -1,0 +1,148 @@
+{
+  "id": "tea-shop",
+  "label": "Tea and spice shop",
+  "replaces": "shop",
+  "shop": true,
+  "moods": "teas",
+  "signs": [
+    "TEA & SPICE",
+    "TEA MERCHANT",
+    "SPICES",
+    "TEAS & SPICES",
+    "SPICE SHOP"
+  ],
+  "research": [
+    {
+      "fact": "A tea merchant of 80 m2 leads past the shelves to a tasting bar at the back.",
+      "source": "https://www.designweek.co.uk/issues/21-27-june-2021/twinings-flagship-store-redesigns-to-focus-on-innovation-and-wellness/"
+    },
+    {
+      "fact": "Jars and tins cover a whole wall in rows, the counter set up like a bar at the back.",
+      "source": "https://www.browardpalmbeach.com/?p=40607737"
+    },
+    {
+      "fact": "Tea picks up smells: it keeps apart from open spices.",
+      "source": "https://tea-biz.com/tag/experiential-retail"
+    }
+  ],
+  "size": {
+    "us": [
+      28,
+      200
+    ]
+  },
+  "areas": [
+    {
+      "type": "tea counter",
+      "must": true
+    },
+    {
+      "type": "spice wall",
+      "must": true,
+      "repeat": {
+        "from": 110,
+        "max": 2
+      }
+    },
+    {
+      "type": "checkout",
+      "odds": 0.7,
+      "from": 46
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 40
+    },
+    {
+      "type": "aroma tables",
+      "odds": 0.6,
+      "from": 52,
+      "sure": 95
+    },
+    {
+      "type": "teapots and cups",
+      "odds": 0.75,
+      "from": 40,
+      "sure": 95
+    },
+    {
+      "type": "bulk bins",
+      "odds": 0.55,
+      "from": 46
+    },
+    {
+      "type": "tea bar",
+      "odds": 0.55,
+      "from": 58
+    },
+    {
+      "type": "tea tables",
+      "odds": 0.4,
+      "from": 70
+    },
+    {
+      "type": "dried herbs",
+      "odds": 0.45,
+      "from": 46
+    },
+    {
+      "type": "blending room",
+      "odds": 0.5,
+      "from": 64
+    },
+    {
+      "type": "gift wrap",
+      "odds": 0.3,
+      "from": 80
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 115
+    }
+  ],
+  "must": [
+    "tea counter",
+    "tea wall",
+    "spice wall"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "hex",
+      "checker",
+      "tile"
+    ],
+    "wood": [
+      "walnut",
+      "cherry",
+      "honey",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.4,
+    "rug": 0.3
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 8,
+    "urban": 7,
+    "vintage": 7,
+    "suburban": 4,
+    "farm": 4,
+    "gulf": 4,
+    "lodge": 5,
+    "southwest": 5,
+    "vegas": 2,
+    "socal": 7,
+    "tropical": 4,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

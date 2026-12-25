@@ -1,0 +1,119 @@
+{
+  "id": "soba",
+  "behind": [
+    "noodle boiler",
+    "worktable",
+    "reach-in"
+  ],
+  "label": "Soba and udon shop",
+  "replaces": "restaurant/soba",
+  "signs": [
+    "SOBA",
+    "UDON",
+    "SOBA UDON"
+  ],
+  "research": [
+    {
+      "fact": "Soba and udon are eaten at standing or stool counters in stations and at tables and tatami in the older restaurants.",
+      "source": "https://www.japan-guide.com/e/e2005.html"
+    },
+    {
+      "fact": "Aisles in small restaurants want 90 to 120 cm so people can pass, and a counter-led shop works in under 33 square meters.",
+      "source": "https://biz.moneyforward.com/restaurant/basic/3181/"
+    }
+  ],
+  "size": {
+    "jp": [
+      34,
+      150
+    ]
+  },
+  "areas": [
+    {
+      "type": "kitchen counter",
+      "must": true,
+      "share": 0.3
+    },
+    {
+      "type": "ticket machine",
+      "odds": 0.3
+    },
+    {
+      "type": "water station",
+      "odds": 0.75
+    },
+    {
+      "type": "dining",
+      "from": 42,
+      "odds": 1
+    },
+    {
+      "type": "zashiki",
+      "from": 58,
+      "odds": 0.7
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.25
+    },
+    {
+      "type": "storage",
+      "from": 38,
+      "odds": 0.9,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "from": 115,
+      "odds": 0.4
+    }
+  ],
+  "must": [
+    "kitchen counter",
+    "noodle boiler",
+    "cook line"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "sealed-concrete",
+      "quarry",
+      "wood-strip"
+    ],
+    "wood": [
+      "hinoki",
+      "natural",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "sample case": 0.5,
+    "waiting bench": 0.35
+  },
+  "line": [
+    "cook line",
+    "fryer",
+    "stock pot"
+  ],
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 10,
+    "jp-old": 28,
+    "okinawa": 12,
+    "jp-snow": 26,
+    "onsen": 34
+  },
+  "moods": "counters"
+}

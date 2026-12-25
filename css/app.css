@@ -191,6 +191,16 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 #app.v3-split #stage3d, #app.v3-full #stage3d { display: block; grid-area: three; }
 #app.v3-full #stage { visibility: hidden; }
 .v3-canvas { display: block; outline: none; touch-action: none; cursor: grab; }
+/* the picture waiting for its materials (view3d.js warming). It fades in late, so a short wait never flashes */
+.v3-warm { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 78%, transparent); opacity: 0; animation: v3-warm-in 0.25s 0.2s forwards; }
+.v3-warm > div { width: min(340px, 80%); text-align: center; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.v3-warm b { display: block; color: var(--text, #e8edf2); font-size: 18px; margin: 14px 0 4px; }
+.v3-warm p { margin: 0 0 14px; }
+.v3-warm i { display: inline-block; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--muted); border-top-color: transparent; animation: v3-warm-turn 1s linear infinite; }
+.v3-warm-bar { display: block; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--muted) 30%, transparent); }
+.v3-warm-bar em { display: block; height: 100%; background: var(--accent, #4f9cf0); transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
+@keyframes v3-warm-in { to { opacity: 1; } }
+@keyframes v3-warm-turn { to { transform: rotate(360deg); } }
 .v3-hud { position: absolute; inset: 0; pointer-events: none; }
 .v3-bar { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; pointer-events: auto; background: rgba(29, 32, 36, 0.92); border: 1px solid var(--line); border-radius: 10px; padding: 5px; }
 .v3-stats { position: absolute; right: 12px; top: 14px; font-size: 12px; color: #14202b; background: rgba(255, 255, 255, 0.55); padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }

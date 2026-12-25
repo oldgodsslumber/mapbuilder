@@ -220,7 +220,7 @@
     }
     // (no side window past the partition: a back room's walls are solid)
     const Df = frontDepth(plan);
-    if (Df) for (const w of plan.windows || []) if ((w.wall === 'left' || w.wall === 'right') && w.b > Df - 0.05) out.push(`a window on the ${w.wall} wall opens into a back room`);
+    if (Df) for (const w of plan.windows || []) if ((w.wall === 'left' || w.wall === 'right') && w.b > Df - 0.05 && !(w.drive && plan.pieces.some((p) => p.role === 'drive-up window'))) out.push(`a window on the ${w.wall} wall opens into a back room`);
     // windows: nothing tall against the glass but what belongs there (a booth's back, a magazine rack)
     for (const w of plan.windows || []) for (const p of P) {
       if (p.on || p.atWindow || p.z1 <= w.sill + 0.05 || p.z0 >= w.head) continue;
@@ -8846,7 +8846,9 @@
     out.transom = r.transom || null; out.accent = null; out.scheme = null;
     // (its hoods where its ranges are: what the outside shows over them, K.servicesOf)
     const mid = (p) => ({ x: +((p.rect[0] + p.rect[2]) / 2).toFixed(3), y: +((p.rect[1] + p.rect[3]) / 2).toFixed(3) }), hoods = out.pieces.filter((p) => p.role === 'hood').map(mid);
-    q.services = Object.assign({}, r.services, { hoods, heater: Object.assign({}, r.services.heater, { fuel: hoods.length ? 'gas' : 'electric' }) });
+    // (and its walk-in: the condensing unit outside)
+    const wk = out.pieces.find((p) => p.role === 'walk-in');
+    q.services = Object.assign({}, r.services, { hoods, walkin: wk ? Object.assign(mid(wk), { w: +(wk.rect[2] - wk.rect[0]).toFixed(3), d: +(wk.rect[3] - wk.rect[1]).toFixed(3) }) : null, heater: Object.assign({}, r.services.heater, { fuel: hoods.length ? 'gas' : 'electric' }) });
     out.services = services(L, out);
     if (out.services.heater) q.services.heater = Object.assign({}, out.services.heater, { fuel: q.services.heater.fuel });
     out.card = MB.venueCheck.card(out, def);
@@ -9312,7 +9314,10 @@
         // the vault's: the opening d.leaf.a..b in its frame, hinged at d.leaf.hinge ('start' its low
         // end, 'end' its high), swinging to the side d.swing (u along the leaf from the hinge, X(u) the
         // leaf's own x, +z toward the room's -y)
-        const w = plan.walls[d.wi], lf = d.leaf, end = lf.hinge === 'end', s = end ? -1 : 1, lw = lf.b - lf.a, lp = {}, oh = lf.h || 2.1;
+        // (the wall any way round: O the way out of the vault, the leaves drawn as for a vault past its
+        // wall, turned with it: s which way along the wall the leaf reaches, in that turned frame)
+        const w = plan.walls[d.wi], lf = d.leaf, end = lf.hinge === 'end', sw = sideways(plan, d), out = d.kind === 'vault' ? d.swing : -d.swing, O = sw ? [out, 0] : [0, out], turn = Math.atan2(O[0], -O[1]), s = (end ? -1 : 1) * (sw ? out : -out), lw = lf.b - lf.a, lp = {}, oh = lf.h || 2.1;
+        const pivot = (u, v) => { const near = sw ? (out < 0 ? w.x0 : w.x1) : out < 0 ? w.y0 : w.y1, far = sw ? (out < 0 ? w.x1 : w.x0) : out < 0 ? w.y1 : w.y0, y = d.kind === 'vault' ? near + out * v : far + out * v; return sw ? [y, 0, -u] : [u, 0, -y]; };
         const B = (u0, u1, y0, y1, z0, z1, key) => box(lp, key, [(s * (u0 + u1)) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [Math.max(0.001, u1 - u0), y1 - y0, z1 - z0]);
         const metal = lf.metal === 'brass' ? 'brass' : 'pull';
         if (d.kind === 'vault') {
@@ -9335,8 +9340,7 @@
           for (let k = 0; k < 5; k++) { const z = 0.3 + (k * (oh - 0.6)) / 4; B(u1, u1 + 0.03, z - 0.035, z + 0.035, zc - 0.05, zc + 0.05, metal); }
           B(-0.06, 0.06, 0.1, oh - 0.1, -0.06, 0.06, 'pull');
           for (const z of [0.35, oh - 0.35]) B(0.06, u0 + 0.1, z - 0.06, z + 0.06, -0.05, 0, 'pull');
-          const py = w.y0 - e, px = end ? lf.b + h : lf.a - h;
-          rec.leaves.push({ kind: 'swing', sign: end ? -d.swing : d.swing, rot0: 0, at: [px, 0, -py], lw, parts: lp });
+          rec.leaves.push({ kind: 'swing', sign: -s, rot0: turn, at: pivot(end ? lf.b + h : lf.a - h, e), lw, parts: lp });
         } else {
           // the day gate: an iron frame of bars in the opening on the vault's side, shut against the
           // jamb liners' inner edge
@@ -9346,8 +9350,7 @@
           const nb = Math.max(4, Math.round((u1 - u0 - 0.1) / 0.11));
           for (let k = 1; k < nb; k++) { const u = u0 + 0.05 + ((u1 - u0 - 0.1) * k) / nb; B(u - 0.009, u + 0.009, 0.08, oh - 0.15, -0.009, 0.009, 'iron'); }
           B(u1 - 0.16, u1 - 0.06, 0.95, 1.12, -0.04, 0.04, metal);
-          const py = w.y1 - 0.06, px = end ? lf.b - 0.065 : lf.a + 0.065;
-          rec.leaves.push({ kind: 'swing', sign: end ? -d.swing : d.swing, rot0: 0, at: [px, 0, -py], lw: u1, parts: lp });
+          rec.leaves.push({ kind: 'swing', sign: s, rot0: turn, at: pivot(end ? lf.b - 0.065 : lf.a + 0.065, 0.06), lw: u1, parts: lp });
         }
         rec.auto = false;
         continue;

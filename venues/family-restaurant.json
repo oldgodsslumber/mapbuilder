@@ -69,7 +69,8 @@
     },
     {
       "type": "storage",
-      "must": true
+      "must": true,
+      "off": "kitchen"
     },
     {
       "type": "office",

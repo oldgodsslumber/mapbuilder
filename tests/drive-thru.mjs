@@ -78,7 +78,7 @@ const inside = await W(() => {
     const y = MB.furniture.pad(b), wins = MB.view3d.buildingWins(b.id);
     const at = wins && wins.length ? I.fromBuilding(b, wins, b.resolved.floorHeight || 3.6) : null;
     if (!at) { o.push({ id: b.id, kind, lane: !!(y && y.lane), room: false }); continue; }
-    const plan = I.plan(at.room), u = plan.pieces.find((p) => p.role === (kind === 'bank' ? 'drive-up window' : kind === 'pharmacy' ? 'pickup window' : 'drive-through window'));
+    const plan = I.plan(at.room), u = plan.pieces.find((p) => ['drive-up window', kind === 'pharmacy' ? 'pickup window' : 'drive-through window'].includes(p.role));
     // (a bank: a tube terminal inside for each remote lane outside, the lanes past the window's less
     // the drive-up ATM's)
     const tubes = plan.pieces.filter((p) => p.role === 'tube terminal').length, want = y && y.lane ? Math.max(0, (y.lane.n || 1) - 1 - (y.lane.atm ? 1 : 0)) : 0;
