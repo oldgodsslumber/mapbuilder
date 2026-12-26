@@ -4963,7 +4963,7 @@
     const table = ['tabletop', 'paintclass', 'pottery'].includes(sells(S)), early = (WARES[sells(S)] || table) && !plan.areas.some((a) => ['storage', 'utility', 'office', 'kitchen', 'break room'].includes(a.kind));
     for (const kind of [...ORDER.slice(0, FIRST), '+', ...ORDER.slice(FIRST)]) {
       if (early && kind === (table ? 'trading cards' : 'tasting bar')) plan.areas.filter((q) => !q.room && !q.inset).some((a) => panel(S, a));
-      if (kind === '+') { always(S); if (!plan.areas.some((a) => a.kind === 'storage')) for (const a of [...plan.areas.filter((q) => ['utility', 'office', 'kitchen', 'break room'].includes(q.kind)), ...(def.office ? plan.areas.filter((q) => ['hall', 'private office', 'copy corner'].includes(q.kind)) : []), ...plan.areas.filter((q) => !q.room && !q.inset)]) if (panel(S, a)) break; } else for (const a of plan.areas) if (a.kind === kind && (!a.inset || a.on) && !a.part) if (!((S.food && SERVED[kind]) || DO[kind])(S, a)) { if (opt.quick && def.areas.some((q) => q.must && q.type === kind)) return null; failed.push(a.id); }
+      if (kind === '+') { always(S); if (!plan.areas.some((a) => a.kind === 'storage')) for (const a of [...plan.areas.filter((q) => ['utility', 'office', 'kitchen', 'break room'].includes(q.kind)), ...(def.office ? plan.areas.filter((q) => ['hall', 'private office', 'copy corner'].includes(q.kind)) : []), ...plan.areas.filter((q) => !q.room && !q.inset)]) if (panel(S, a)) break; } else for (const a of plan.areas) if (a.kind === kind && (!a.inset || a.on) && !a.part) if (!((S.food && SERVED[kind]) || DO[kind])(S, a)) { if (opt.quick && (def.areas.some((q) => q.must && q.type === kind) || (def.spares && ['checkout', 'reception'].includes(kind)))) return null; failed.push(a.id); }
     }
     // (no room for the panel among the stores: another staff room's wall)
     for (const a of [...plan.areas.filter((q) => ['utility', 'office', 'kitchen', 'break room'].includes(q.kind)), ...(def.office ? plan.areas.filter((q) => ['hall', 'private office', 'copy corner'].includes(q.kind)) : []), ...plan.areas.filter((q) => !q.room && !q.inset)]) if (panel(S, a)) break;
@@ -5011,24 +5011,28 @@
       made++;
       for (const a of p.areas) { const w = d.areas.find((q) => q.type === a.kind); if (!w || a.part || !p.wrong.some((e) => JSON.stringify(e).includes(a.id))) continue; const key = w.must ? 'must' : a.kind; lacking.set(key, (lacking.get(key) || 0) + 1); }
       if ((made >= cap && lacking.get('must') >= made) || (made >= 12 && space.W * space.D >= 150)) hopeless = true; // (a big one takes seconds a try)
+      // (a closet its sink won't fit: the sink stands in the storeroom, js/venue-rules.js areasFor)
+      if (def.spares && !d.noCloset && p.wrong.some((e) => e.rule === 'needs' && /^utility/.test(e.what)) && lacking.set('closet', (lacking.get('closet') || 0) + 1).get('closet') >= 3) d = Object.assign({}, d, { noCloset: true });
       const out = d.areas.filter((a) => !a.must && lacking.get(a.type) >= 3);
       return out.length ? Object.assign({}, d, { areas: d.areas.filter((a) => !out.includes(a)) }) : d;
     };
+    let others = null;
     const go = (d, n, turns, stage) => {
       for (let i = 0; i < n && !hopeless; i++, k++) {
-        const seed = ((opt.seed || 1) + k * 7907) >>> 0, c = C.carve(small && k > 3 && k % 2 ? bare : d, space, { seed, avoid: k < (space.W * space.D < R.ONEWAY ? 3 : tries / 2) ? kin : [] });
+        const seed = ((opt.seed || 1) + k * 7907) >>> 0, c = (others && others()) || C.carve(small && k > 3 && k % 2 ? bare : d, space, { seed, avoid: k < (space.W * space.D < R.ONEWAY ? 3 : tries / 2) ? kin : [] });
         if (!c) { if (++none >= 3 && !some) hopeless = true; continue; } // (carving drops what it can by itself: no plan three times over, none at all)
-        some = true;
+        some = true; if (c.spare) { others = c.spare; delete c.spare; }
         for (let t = 0; t < turns; t++) {
           // (a chain's big store takes a second or more a try: one that can't have what it must is left there)
-          const p = V.furnish(c, d, Object.assign({}, opt, { near, seed: (seed + t * 104729) >>> 0, quick: !!best && !!def.last && space.W * space.D >= 100 })); if (!p) { made++; lacking.set('must', (lacking.get('must') || 0) + 1); if (made >= 12 && lacking.get('must') >= made) hopeless = true; continue; }
+          const p = V.furnish(c, d, Object.assign({}, opt, { near, seed: (seed + t * 104729) >>> 0, quick: !!best && !!(def.last || def.spares) && space.W * space.D >= 100 })); if (!p && def.spares) break; if (!p) { made++; lacking.set('must', (lacking.get('must') || 0) + 1); if (made >= 12 && lacking.get('must') >= made) hopeless = true; continue; }
           p.wrong = K.rules(p, d); p.card = K.card(p, d); p.unlike = K.unlike(p.card, near); p.tried = k + 1; p.stage = stage;
           const v = p.wrong.length * 100 + p.unlike.length;
-          if (p.wrong.length) d = learn(d, p);
+          if (p.wrong.length) { const was = d; d = learn(d, p); if (d !== was) others = null; }
           if (!best || v < best.v) best = { v, p };
           if (!v || (best.v < 100 && k >= tries / 2)) return true;
           // (nothing wrong but the arrangement itself: furnishing it again won't help)
           if (p.wrong.length === 0 && p.unlike.every((u) => u.rule === 'arrangement')) break;
+          if (def.spares && p.wrong.some((e) => e.rule === 'needs')) break; // (nor where the counter has no room to stand)
         }
       }
       return best && best.v < 100 && k >= tries / 2;

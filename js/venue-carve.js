@@ -112,6 +112,15 @@
     for (const b of bins) { const c = how(b.r, b.l, rnd, space); if (!c) return null; out.push(...c); }
     return out;
   };
+  // def.redeal: the floor dealt again, a few times, till each walled room lies along something its door may
+  // open to (a dispensary at its counter), before the rooms themselves are cut another way
+  const redeal = (rects, items, rnd, space, rooms) => {
+    const need = rooms.filter((c) => typeOf(c).next && c.type !== 'hall').map((c) => ({ c, next: typeOf(c).next, w: R.REGIONS[space.region].door[c.type === 'restroom' ? 1 : 0] + 0.24 + T })), meets = (n, l) => l.some((o) => { if (o === n.c || !n.next.includes(o.type)) return false; const t = touch(n.c, o); return t && t.b - t.a >= n.w; });
+    if (rooms.some((c) => (c.rect[2] - c.rect[0] - T) * (c.rect[3] - c.rect[1] - T) > c.hi * 1.02 + 0.05)) return null; // (a room too large already)
+    const open = need.filter((n) => !meets(n, rooms)); let got = null;
+    for (let i = 0; i < 10; i++) { space.deals = (space.deals || 0) + 1; got = deal(rects, items, rnd, space); if (got && got.every((c) => c.part || !((typeOf(c).at === 'front' && c.rect[1] > 0.01) || (typeOf(c).at === 'back' && c.rect[1] < Math.min(3, space.D * 0.3)))) && open.every((n) => meets(n, got))) return got; }
+    return null;
+  };
   // rooms one behind the other, front to back, each its share of the depth
   const column = (rect, items, rnd, space) => {
     const l = shuffled(items, rnd), d = rect[3] - rect[1], out = [], sum = l.reduce((s, p) => s + p.want, 0); let y = rect[1];
@@ -193,7 +202,7 @@
     // all of it goes in across the floor
     const S = [store], lists = [S, wet, staff, ...extra.map((p) => [p])].filter((l) => l.length), full = last.want + (own ? own.want : 0) + (room ? room.want : 0); let mC = full * grow;
     let dC = win ? Math.min(D - win.a + 0.1 + 0.8 * rnd(), Math.max(D - win.a + 0.06, D - Math.min(3, D * 0.3) - 0.08)) : D * (0.28 + 0.24 * rnd()), dR = Math.max(2.3, Math.sqrt(mS / 2.6), Math.min(D * 0.46, Math.sqrt(mS * 2.6), wet.length ? mW / (1.75 + 0.9 * rnd()) : Math.sqrt(mS) * (0.75 + 0.5 * rnd())));
-    const forC = () => Math.max(last.short + T + 0.1, mC / dC), forL = (l) => Math.max(least(l), l === S ? dR / 3.2 : 0, (sum(l) * grow) / dR), deepest = Math.max(dC, D * (win && D < 13 ? 0.76 : 0.56)), most = Math.min(D * 0.54, ...lists.filter((l) => l !== S).map((l) => (l.reduce((s, p) => s + p.hi, 0) * 0.93) / least(l))); dR = Math.min(dR, most); // (no deeper than its rooms may be large)
+    const forC = () => Math.max(last.short + T + 0.1, mC / dC), forL = (l) => Math.max(least(l), l === S ? dR / 3.2 : 0, (sum(l) * grow) / dR), deepest = Math.max(dC, Math.min(D * (win && D < 13 ? 0.76 : 0.56), D - Math.min(3, D * 0.3) - 0.08)), most = Math.min(D * 0.54, ...lists.filter((l) => l !== S).map((l) => (l.reduce((s, p) => s + p.hi, 0) * 0.93) / least(l))); dR = Math.min(dR, most); // (no deeper than its rooms may be large)
     if (dC > D * 0.76) return null;
     for (let k = 0; k < 9 && forC() + lists.reduce((s, l) => s + forL(l), 0) > W + 0.3; k++) { dR = Math.min(most, dR * 1.09); dC = Math.min(deepest, dC * 1.07); }
     // (and the counter's no wider than leaves the back door to the storeroom)
@@ -482,7 +491,7 @@
     // (more corners than pieces: another of the kind that goes anywhere, or one area going round the
     // corner: its part, floor of its own)
     for (let n = 2; list.length < floor.length; n++) { const mine = front ? open.filter((q) => q !== serve && !(across && q === end)) : open, p = mine.find(again); if (n > 4) return null; if (!p || rnd() < 0.5) { const o = mine[Math.floor(rnd() * mine.length)]; list.push(Object.assign({}, o, { id: o.id + '-part' + n, part: o.id, want: o.want * 0.3, extra: true })); continue; } let k = n; while (list.some((q) => q.id === p.type + '-' + k)) k++; list.push(Object.assign({}, p, { id: p.type + '-' + k, want: p.want / 2, extra: true })); }
-    const m = floor.reduce((s, r) => s + areaOf(r), 0), sum = list.reduce((s, p) => s + p.want, 0), c = (across && rnd() < 0.9 && (aisles(space, floor, list, rnd) || aisles(space, floor, list, rnd) || aisles(space, floor, list, rnd))) || deal(floor, list.map((p) => Object.assign({}, p, { want: (p.want * m) / sum })), rnd, space);
+    const m = floor.reduce((s, r) => s + areaOf(r), 0), sum = list.reduce((s, p) => s + p.want, 0), scaled = () => list.map((p) => Object.assign({}, p, { want: (p.want * m) / sum })), c = (across && rnd() < 0.9 && (aisles(space, floor, list, rnd) || aisles(space, floor, list, rnd) || aisles(space, floor, list, rnd))) || (space.def && space.def.redeal ? redeal(floor, scaled(), rnd, space, cells) : deal(floor, scaled(), rnd, space));
     return c && { plan: across ? 'band' : plan, cells: [...cells, ...(front ? [front] : []), ...c] };
   };
 
@@ -1036,7 +1045,7 @@
     return (plan.suites ? plan.suites + ' ' : '') + [say(false), say(true)].sort()[0];
   };
 
-  const TRIES = 7000, ENOUGH = 40;
+  const TRIES = 7000, ENOUGH = 40, DEALS = 9000;
   C.why = {}; // (the rules that turned divisions down, counted: for tests; C.fresh: of the last pieces tried only)
   C.carve = (def, space0, opt = {}) => {
     const seed = (opt.seed || 1) >>> 0, rnd = rng(seed * 7919 + 17), space = Object.assign({ windows: [] }, space0, { def }), reg = R.REGIONS[space.region], people = R.people(space.W * space.D, space.region, def);
@@ -1056,10 +1065,10 @@
       const good = []; if (C.fresh) C.why = {};
       // (off a deep row a restroom or a closet runs longer than it needs)
       const all = inSuites ? pieces.map((p) => (p.type === 'restroom' || p.type === 'utility' ? Object.assign({}, p, { hi: p.hi * 1.35 }) : p)) : (trucks(def) ? roomy : fillOut)(space, space.loose ? pieces.map((p) => (p.walled ? Object.assign({}, p, { hi: p.hi * 1.5, lo: p.type === 'kitchen' ? p.lo * 0.85 : p.lo }) : p)) : pieces);
-      // (down to what it can't be without: longer at it, before any room is let out of its sizes)
-      let none = 0; const tries = !inSuites && pieces.every((p) => p.must) ? TRIES * 3 : TRIES;
+      // (down to what it can't be without: longer at it, before any room is let out of its sizes; not a chain's: its band is laid out, not cut by luck)
+      let none = 0, only = null, alone = 0; const tries = !inSuites && !def.last && pieces.every((p) => p.must) ? TRIES * 3 : TRIES;
       // (def.brisk: a type of many small areas leaves an arrangement sooner that hardly ever goes in)
-      for (let i = 0; i < tries && good.length < ENOUGH * (inSuites ? 2 : 1) && !(inSuites && i > 2500 && !good.length) && !(def.brisk && tries === TRIES && ((i > 1500 && !good.length) || (i > 2600 && good.length > 3))); i++) {
+      space.deals = 0; for (let i = 0; i < tries && space.deals < DEALS && good.length < ENOUGH * (inSuites ? 2 : 1) && !(inSuites && i > 2500 && !good.length) && !(def.last && i > 2500 && !good.length) && !(def.brisk && tries === TRIES && ((i > 1500 && !good.length) || (i > 2600 && good.length > 3))); i++) {
         const list = all.map((p) => (p.type === 'hall' ? Object.assign({}, p, { width: Math.max(wide, reg.hall[people >= 50 ? 1 : 0] + 0.2 * rnd()) }) : p)), jn = joined(space, list, rnd), dv = (inSuites ? suites : def.works === true ? boatWorks : divide)(space, jn.list, rnd);
         if (dv) dv.cells = jn.split(dv.cells);
         if (!dv || !dv.cells) { if (C.fresh) C.why['not divided'] = (C.why['not divided'] || 0) + 1; if (def.last && tries === TRIES && i === none++ && none > 250) break; continue; } // (nothing goes in at all: fewer rooms, sooner)
@@ -1068,17 +1077,19 @@
         if (!B.fail) B.fail = broken(space, B, all);
         if (lies.length && !B.fail) { const l = C.lay(space, B, lies, rnd); if (l) B.plan.areas.push(...l); else B.fail = 'no wall for what stands on another area'; }
         const why = B.fail;
-        if (why) { const k = why.replace(/[\d.]+/g, '#'); C.why[k] = (C.why[k] || 0) + 1; continue; }
+        if (why) { const k = why.replace(/[\d.]+/g, '#'); C.why[k] = (C.why[k] || 0) + 1; if (alone >= 0) { alone = only === null || only === k ? alone + 1 : -1; only = k; if (alone > 1500 && !good.length) break; } continue; } // (one same rule against every one so far: it can't be kept here)
         good.push({ B, plan: dv.plan, v: worth(space, B, all) });
       }
       good.sort((a, b) => a.v - b.v);
       // (the best of each arrangement, and none much worse than the best of all)
       const seen = new Set(), fits = good.map((g) => Object.assign(g, { sig: C.signature(g.B.plan) })).filter((g) => (avoid.size || g.v < good[0].v + 2) && !seen.has(g.sig) && seen.add(g.sig)), free = fits.filter((g) => !avoid.has(g.sig)), from = (free.length ? free : fits).slice(0, 12);
-      while (from.length) {
+      const pick = () => { while (from.length) {
         // (rolled among the best, the better the likelier)
         const g = from.splice(Math.floor(from.length * rnd() * rnd()), 1)[0], ways = C.ways(g.B.plan, g.B.plan.areas.filter((a) => a.on).map((a) => a.rect));
         if (ways) return Object.assign(g.B.plan, trucks(def) ? { stands: standsOf(space, g.B) } : {}, { ways, plan: g.plan, sig: g.sig, score: rd(g.v), dropped, tried: good.length });
-      }
+      } return null; };
+      // (def.spares: the others of the best go along with it, for when it can't be furnished: V.build)
+      const first = pick(); if (first) { if (def.spares) first.spare = pick; return first; }
       // nothing fits: the optional areas go, the last named first
       // (an office's hall stays while there are rooms to open off it)
       const halled = !!def.office && pieces.filter((p) => p.walled && p.type !== 'hall').length >= R.HALLROOMS;
@@ -1096,6 +1107,8 @@
       if (k < 0 && !inSuites && !space.loose) { space.loose = true; pieces = whole; dropped.length = 0; continue; }
       if (k < 0 && trucks(def) && !space.unheld) { space.unheld = true; space.loose = false; pieces = whole; dropped.length = 0; continue; }
       if (k < 0) return null;
+      // (dealt over and over and still nothing: its rooms a little over their sizes before more of them go)
+      if (def.redeal && dropped.length >= 2 && !space.loose) { space.loose = true; pieces = whole; dropped.length = 0; continue; }
       const type = pieces[k].type; dropped.push(type);
       // (an office's rooms go one at a time)
       pieces = R.settle(def.office && pieces.filter((p) => p.type === type).length > 1 ? pieces.filter((p, i) => i !== k) : pieces.filter((p) => p.type !== type));

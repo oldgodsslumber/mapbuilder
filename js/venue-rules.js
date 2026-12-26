@@ -1859,7 +1859,7 @@
     }
     // (where it doesn't fit, the mop sink stands in the storeroom)
     // (none in a bank: its back rooms are the cash room and the vault, and cleaners bring their own)
-    if (reg.utility != null && !(def.areas || []).some((a) => (R.AREAS[a.type] || {}).door === 'vault') && m2 >= reg.utility * (R.calls(def) ? 2 : 1)) add('utility', 1, false);
+    if (reg.utility != null && !def.noCloset && !(def.areas || []).some((a) => (R.AREAS[a.type] || {}).door === 'vault') && m2 >= reg.utility * (R.calls(def) ? 2 : 1)) add('utility', 1, false);
     // (an office of many rooms: they open off a hall)
     if (def.office && !out.some((a) => a.type === 'hall') && out.reduce((s, a) => s + ((R.AREAS[a.type] || {}).walled ? a.n : 0), 0) >= R.HALLROOMS) add('hall', 1, false);
     return R.settle(out);
@@ -1867,7 +1867,7 @@
   const span = (list, region, k) => list.reduce((s, a) => { const A = R.AREAS[a.type]; return s + (A && !A.lies ? (a.each || A.m2[region])[k] * a.n : 0); }, 0);
 
   // ---- the checks --------------------------------------------------------------------------------
-  const FIELDS = ['last', 'brisk', 'nearer', 'id', 'label', 'signs', 'like', 'research', 'size', 'areas', 'addAreas', 'dropAreas', 'must', 'restroom', 'style', 'extras', 'where', 'use', 'mixed', 'new', 'moods', 'serves', 'line', 'behind', 'ontop', 'tablets', 'alike', 'replaces', 'shop', 'office', 'works', 'outside'];
+  const FIELDS = ['last', 'brisk', 'redeal', 'spares', 'nearer', 'id', 'label', 'signs', 'like', 'research', 'size', 'areas', 'addAreas', 'dropAreas', 'must', 'restroom', 'style', 'extras', 'where', 'use', 'mixed', 'new', 'moods', 'serves', 'line', 'behind', 'ontop', 'tablets', 'alike', 'replaces', 'shop', 'office', 'works', 'outside'];
   // works: true: a workshop round a bay with a big door in the front wall (space.bays): most of it is the staff's floor
   // works: { stands: ['oil truck', 'van'], pitch }: a trade with a bay behind overhead doors (R.worksFront): what stands
   // in at each door, the first at the first; behind: what stands past it in a deep bay (another of them, if not said); pitch: m from one door to the next, 5 if not said

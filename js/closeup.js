@@ -652,7 +652,7 @@
   // rails' sleepers, platforms, rice rows: close-props.js part.live) is still built round it.
   const CELL = 32, CELL_MS = 5;
   const cells = new Map(); // 'i,j' -> {meshes, cp, cc, names}
-  let liveMeshes = [], cellsPending = 0, cellsAt = null, cellsBuilt = 0, cellsSettled = false;
+  let lastRest = null, liveMeshes = [], cellsPending = 0, cellsAt = null, cellsBuilt = 0, cellsSettled = false;
   function openMesh(g, list) {
     if (!openMats) {
       openMats = { m: woodFibre(fadeInside(new THREE.MeshLambertMaterial({ vertexColors: true }))), d: fadeInside(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })) };
@@ -675,6 +675,18 @@
   function dropCells() {
     for (const rec of cells.values()) (dropMeshes(rec.meshes), dropMeshes(rec.fine.meshes));
     cells.clear();
+    cellsAt = null;
+  }
+  // the squares buildings were drawn again in (their trim stands out from the walls a little)
+  function dropCellsIn(boxes) {
+    const T = 4;
+    for (const [k, rec] of cells) {
+      const x = rec.i * CELL, y = rec.j * CELL;
+      if (!boxes.some((b) => b[0] - T < x + CELL && b[2] + T > x && b[1] - T < y + CELL && b[3] + T > y)) continue;
+      dropMeshes(rec.meshes);
+      dropMeshes(rec.fine.meshes);
+      cells.delete(k);
+    }
     cellsAt = null;
   }
   function buildCell(i, j) {
@@ -843,7 +855,13 @@
     H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
     const cp = H.camera.position, hp = { x: cp.x, y: -cp.z, z: cp.y };
     if (stale || !lastHigh || Math.hypot(hp.x - lastHigh.x, hp.y - lastHigh.y, hp.z - lastHigh.z) > MARGIN - 1) buildHigh(hp);
-    if (ver !== lastVer) dropCells(); // (the map changed: every square built again)
+    if (ver !== lastVer) {
+      // (the map changed: every square built again, or those its buildings were drawn again in)
+      const rest = H.restVersion(), boxes = H.takeRedrawn();
+      if (rest !== lastRest || !boxes) dropCells();
+      else dropCellsIn(boxes);
+      lastRest = rest;
+    }
     if (stale) {
       lastTree = c;
       lastVer = ver;

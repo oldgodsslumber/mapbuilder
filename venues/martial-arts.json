@@ -73,6 +73,7 @@
   },
   "moods": "dojo",
   "brisk": true,
+  "spares": true,
   "areas": [
     {
       "type": "mat floor",

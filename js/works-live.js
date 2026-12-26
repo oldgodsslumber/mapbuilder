@@ -3,12 +3,14 @@
  * The pieces are saved with the map the first time they are laid out (b.yardBaked: { k, cv, r: 'media:<hash>' }), as the
  * rooms are (js/room-bake.js), so a yard stays as it was whatever the code becomes.
  *   worksLive.colliders()   the plain meshes, to bump into (js/view3d.js walkHost().colliders)
+ *   worksLive.placed(b)     its pieces on the map, for the engine package: { cv, specs, pieces: [{ spec, kind, at, angle }] }
+ *   worksLive.plain(b)      the same as plain shapes, for the block-out model (js/export.js)
  *   worksLive.stats()       { yards, near, far, pieces } standing now
  */
 (function () {
   const MB = window.MB, D = MB.doc, WL = (MB.worksLive = {}), V3 = MB.view3d;
   if (!V3 || !MB.worksPlan) return;
-  const FAR = 380, NEAR = 55, BUDGET = 5, TYPE = 'application/octet-stream';
+  const FAR = 380, NEAR = 55, BUDGET = 5, LIFT = 0.07, TYPE = 'application/octet-stream';
   const yards = new Map(); // building id -> { b, lot, at, r, pieces, C, near, far, job }
   let group = null, list = null, last = 0, poke = 0;
   WL.enabled = true;
@@ -31,13 +33,48 @@
     if (D.get('buildings', b.id) === b && keyOf(b) === k) { b.yardBaked = { k, cv: MB.catalogs.now, r }; if (!poke) poke = setTimeout(() => { poke = 0; D.poke('bake'); }, 1500); }
     return { cv: MB.catalogs.now, l };
   }
+  // where a piece stands on the map and how it is turned (its front is its -y: turned with the lot, whichever way round
+  // the lot's own frame runs)
+  function stand(Y, p) {
+    const o = Y.world(p.u, p.v), q = Y.world(p.u + Math.sin(p.a), p.v - Math.cos(p.a));
+    return [o, Math.atan2(q[0] - o[0], o[1] - q[1])];
+  }
+  WL.placed = async function (b) {
+    const Y = b.resolved && b.resolved.lot && b.resolved.lot.works && MB.furniture.yard(b); if (!Y || !Y.plan) return null;
+    const got = await pieces(b); if (!got || !got.l.length) return null;
+    const specs = [], at = new Map(), r3 = (x) => Math.round(x * 1000) / 1000;
+    return { cv: got.cv, specs, pieces: got.l.map((p) => {
+      const k = JSON.stringify(p.spec); if (!at.has(k)) { at.set(k, specs.length); specs.push(p.spec); }
+      const [o, a] = stand(Y, p); return { spec: at.get(k), kind: p.kind || null, at: [r3(o[0]), r3(o[1]), r3(MB.terrain.groundAt(o[0], o[1]) + LIFT)], angle: Math.round((a * 18000) / Math.PI) / 100 };
+    }) };
+  };
+  // (no pictures in that model: each material's own average color, times the shape's)
+  const mean = new Map();
+  function flat(FM, cv, id) {
+    const k = cv + '|' + id; if (mean.has(k)) return mean.get(k);
+    const { color } = FM.pixels(id), t = [0, 0, 0]; for (let i = 0; i < color.length; i += 4) for (let c = 0; c < 3; c++) t[c] += Math.pow(color[i + c] / 255, 2.2);
+    const out = t.map((v) => (v * 4) / color.length); mean.set(k, out); return out;
+  }
+  WL.plain = async function (b) {
+    const got = await WL.placed(b); if (!got) return [];
+    const { F, FM } = await MB.catalogs.get(got.cv), shapes = got.specs.map((s) => F.grouped(s, 1)), bags = new Map(), ground = V3.walkHost().meshGroundAt;
+    for (const p of got.pieces) {
+      const G = shapes[p.spec], a = (p.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), z = ground(p.at[0], p.at[1]) + LIFT;
+      for (const [from, n, id] of G.groups) {
+        const f = (FM.lib[id] && FM.lib[id].finish) || {}, m = flat(FM, got.cv, id), key = f.glass ? 'glass' : 'solid'; let bag = bags.get(key); if (!bag) bags.set(key, (bag = { pos: [], nrm: [], col: [], opacity: f.glass ? f.opacity || 0.25 : 1 }));
+        for (let j = from * 9, e = (from + n) * 9; j < e; j += 3) {
+          bag.pos.push(G.pos[j] * c + G.pos[j + 2] * s + p.at[0], G.pos[j + 1] + z, -G.pos[j] * s + G.pos[j + 2] * c - p.at[1]);
+          bag.nrm.push(G.nrm[j] * c + G.nrm[j + 2] * s, G.nrm[j + 1], -G.nrm[j] * s + G.nrm[j + 2] * c); bag.col.push(G.col[j] * m[0], G.col[j + 1] * m[1], G.col[j + 2] * m[2]);
+        }
+      }
+    }
+    return [...bags].map(([k, g]) => ({ name: 'yard_' + b.id + '_' + k, group: 'yards', position: new Float32Array(g.pos), normal: new Float32Array(g.nrm), color: new Float32Array(g.col), index: null, material: { name: 'yard_' + k, color: [1, 1, 1], opacity: g.opacity } }));
+  };
   // one yard's pieces at a level as one mesh a material: a generator, a piece a step
   function* build(y, lod) {
     const host = V3.walkHost(), THREE = host.THREE, F = y.C.F, bags = new Map(), Y = y.frame;
     for (const p of y.pieces) {
-      const G = F.grouped(p.spec, lod), o = Y.world(p.u, p.v), z = host.meshGroundAt(o[0], o[1]) + 0.07;
-      // (its front is its -y: turned with the lot, whichever way round the lot's own frame runs)
-      const f = [Math.sin(p.a), -Math.cos(p.a)], q = Y.world(p.u + f[0], p.v + f[1]), fx = q[0] - o[0], fy = q[1] - o[1], a = Math.atan2(fx, -fy), c = Math.cos(a), s = Math.sin(a);
+      const G = F.grouped(p.spec, lod), [o, a] = stand(Y, p), z = host.meshGroundAt(o[0], o[1]) + LIFT, c = Math.cos(a), s = Math.sin(a);
       for (const [from, n, id] of G.groups) {
         let bag = bags.get(id); if (!bag) bags.set(id, (bag = { pos: [], nrm: [], col: [], uv: [] }));
         const P = new Float32Array(n * 9), N = new Float32Array(n * 9);

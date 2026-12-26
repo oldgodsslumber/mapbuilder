@@ -149,6 +149,10 @@
   // The 3D view as a .glb. include: {ground, water, roads, rail, buildings, windows, trees} (false leaves one out)
   Ex.glb = async function (include) {
     const meshes = await MB.view3d.exportMeshes(include);
+    // (a works' yard is only drawn near the camera: every one goes in here, its plain shapes)
+    if (MB.worksLive && MB.worksLive.plain && !(include && include.buildings === false)) for (const b of D.world.buildings) {
+      if (b.resolved && b.resolved.lot && b.resolved.lot.works) meshes.push(...(await MB.worksLive.plain(b)));
+    }
     let tris = 0;
     for (const m of meshes) tris += (m.index ? m.index.length : m.position.length / 3) / 3;
     const blob = Ex.glbFromMeshes(meshes, { name: D.world.meta.name || 'Map', triangles: Math.round(tris) });
@@ -303,13 +307,14 @@
     out.zones = U.clone(w.zones);
     out.lots = U.clone(w.lots);
     const keys = new Map();
-    const rooms = await Ex.roomsReady(w);
+    const rooms = await Ex.roomsReady(w), yards = await Ex.yardsReady(w);
     out.buildings = w.buildings.filter((b) => b.resolved && b.resolved.footprint.length >= 3).map((b) => {
       const c = P.centroid(b.resolved.footprint);
       const gh = r2(MB.surfaces && MB.surfaces.liftPad ? MB.surfaces.liftPad(b, Tn.padHeight(b)) : Tn.padHeight(b));
       const o = Object.assign(U.clone(b), { key: Ex.buildingKey(b, keys), groundHeight: gh, center: [r2(c[0]), r2(c[1])], tile: tileKey(c[0], c[1]) });
       Object.assign(o.resolved, Ex.openingsOf(b, gh)); // openings, entrances, floorsDetail (ENGINE_BUILDINGS_PLAN.md phase 1)
       if (rooms.has(b.id)) o.resolved.interior = rooms.get(b.id); // (revision 3)
+      if (yards.has(b.id)) o.resolved.yard = yards.get(b.id); // (revision 5)
       return o;
     });
     // the parks' fieldhouses (parks.js 'fieldhouse' layout): worked out, not stored, but buildings all
@@ -523,7 +528,7 @@ Trees
   // ---- doors, windows, entrances and storeys (ENGINE_BUILDINGS_PLAN.md phase 1) ------------------
   // The 3D view works every opening out (view3d.js addBuilding); the package writes them down, so an
   // engine can cut real holes, hang real doors and know where the ways in are.
-  Ex.FORMAT_REVISION = 4; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator. 2: terrain.detail (2 m tiles), tiles' terrainDetail. 3: resolved.interior. 4: interior rooms, walls, door kind/at, piece room
+  Ex.FORMAT_REVISION = 5; // 1: buildings gain key, resolved.openings / entrances / floorsDetail; generator. 2: terrain.detail (2 m tiles), tiles' terrainDetail. 3: resolved.interior. 4: interior rooms, walls, door kind/at, piece room. 5: resolved.yard
   // The rooms you can walk into (INTERIORS_PLAN.md step 5): buildings whose ground floor has a recipe
   // (js/interiors.js; its catalog loaded only when the map has one) -> their I.record, by id.
   Ex.roomsReady = async function (w) {
@@ -544,6 +549,15 @@ Trees
         const r = at && (C ? C.I : MB.interiors).record(b, wins, fh, plan);
         if (r) out.set(b.id, r);
       } catch (e) { console.warn('interior of', b.id, e); }
+    }
+    return out;
+  };
+  // The furniture standing in the works' yards (js/works-live.js) -> its list on the map, by building id.
+  Ex.yardsReady = async function (w) {
+    const out = new Map(), WL = MB.worksLive; if (!WL || !WL.placed) return out;
+    for (const b of w.buildings) {
+      if (!b.resolved || !b.resolved.lot || !b.resolved.lot.works) continue;
+      try { const y = await WL.placed(b); if (y) out.set(b.id, y); } catch (e) { console.warn('yard of', b.id, e); }
     }
     return out;
   };

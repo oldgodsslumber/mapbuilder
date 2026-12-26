@@ -54,7 +54,8 @@ Readers must ignore files they don't know about.
   `generator`. Revision 2 added `terrain.detail` (2 m detail tiles on maps over 2 km) and the
   tiles' `terrainDetail`. Revision 3 added a building's `resolved.interior` (a room to walk into). Revision 4 added the
   interior's `rooms` and `walls` (a kitchen, stock room or back room and a restroom behind a
-  partition), each door's `kind` and `at`, and each piece's `room`.
+  partition), each door's `kind` and `at`, and each piece's `room`. Revision 5 added a building's
+  `resolved.yard` (the furniture standing outside an industrial place).
 - `generator: { app, build }` names the editor build that wrote the package, for tracing bugs.
 
 ### Coordinates and units
@@ -473,6 +474,7 @@ platforms' height.
 | `entrances` | the ways in, with stable ids (revision 1, below) |
 | `floorsDetail` | each storey of every piece (as `openings` counts them, sections included): `{ piece, floor, base, height, section? }`, `base` above `groundHeight`. A house's ground floor stands on a foundation, so its `base` is about 0.5 (revision 1) |
 | `interior` | a room to walk into behind the ground floor's glass (diners, cafes, konbini), or absent: see **Interiors** below (revision 3) |
+| `yard` | the furniture standing outside an industrial place (boat stands, stone pallets, racks, tanks), or absent: see **Yards** below (revision 5) |
 
 **Interiors** (revision 3): the room the editor builds behind a building's front door and ground
 floor windows when you walk up to it (js/interiors.js). The furniture is the editor's catalog: each
@@ -533,6 +535,19 @@ meter and fire department connection from the same plan (INTERIORS_GUIDE.md 1.7 
 A map point from the room's (x, y, z): `origin + along * x + inward * y`, height `floor + z`. The
 room's walls stand just inside the building's own, 0.15 m in; the building's door and the windows
 listed are the room's. Cut them out of the building's walls to see in.
+
+**Yards** (revision 5): what stands outdoors on an industrial lot (boat shops, stone dealers, oil
+depots, contractors...). As with rooms, each piece names a spec of the editor's catalog. The
+template's cookbook ships yards ready-made, and `blockout.glb` has them as plain shapes.
+
+```jsonc
+{ "cv": 1,                     // the version of the furniture catalog that made it
+  "specs": [ { "family": "stone-pallet", ... } ],   // the catalog specs pieces point at
+  "pieces": [ { "spec": 0, "kind": "stone pallets", // kind: the part of the yard it belongs to, or null
+                "at": [x, y, z],      // its middle, in map space, z on the ground
+                "angle": 90 } ] }     // degrees about up, counterclockwise seen from above; 0 with its
+                                      // front facing south (-y)
+```
 
 **Openings** (revision 1): every door and window, exactly as the editor's 3D view lays them out.
 `facades` (below) is only the hand-set rules, and is `null` for most generated buildings, so read

@@ -5,6 +5,7 @@
   "replaces": "shop",
   "shop": true,
   "last": "pharmacy counter",
+  "spares": true,
   "nearer": {
     "checkout": 3.2
   },

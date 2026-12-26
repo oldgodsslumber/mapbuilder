@@ -4,6 +4,8 @@
   "replaces": "shop/pharmacy",
   "moods": "pharmacy",
   "shop": true,
+  "redeal": true,
+  "spares": true,
   "signs": [
     "PHARMACY",
     "DRUGS",
@@ -28,7 +30,7 @@
   "size": {
     "us": [
       55,
-      320
+      270
     ]
   },
   "areas": [

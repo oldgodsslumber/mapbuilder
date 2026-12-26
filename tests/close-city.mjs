@@ -8,7 +8,8 @@ const t = await boot('close-city');
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const settle = async () => { for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && (!MB.closeup.on || MB.closeup.ready()))) break; } await sleep(600); };
+// (drawn, and drawn the same for a second and a half on end: the fine pieces are built again once the camera rests)
+const settle = async () => { let was = null, same = 0; for (let i = 0; i < 240 && same < 5; i++) { await sleep(300); const now = await W(() => (MB.view3d.ready && !MB.view3d.pending() && (!MB.closeup.on || MB.closeup.ready()) ? JSON.stringify(MB.closeCity.stats) : null)); same = now && now === was ? same + 1 : 0; was = now; } await sleep(300); };
 await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 

@@ -13453,13 +13453,15 @@
       if (buckets.has(key)) continue;
       drop(ch);
       buildingChunks.delete(key);
-      buildGen++;
+      redrew(ch.box);
     }
     for (const [key, list] of buckets) {
       const sig = list.map((b) => idOf(b.resolved) + ':' + (b.redraw || '') + ':' + b.buildingType + ':' + padOf(b).toFixed(2) + (b.yard ? JSON.stringify(b.yard) : '')).join('|') + '#' + styleVersion;
       let ch = buildingChunks.get(key);
       if (ch && ch.sig === sig) continue;
-      if (ch) drop(ch);
+      if (ch) { drop(ch); redrew(ch.box); }
+      const box = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const b of list) for (const p of b.resolved.footprint) for (const k of [0, 1]) { box[k] = Math.min(box[k], p[k]); box[k + 2] = Math.max(box[k + 2], p[k]); }
       // each building as drawn last time, while it and the ground round it are the same
       const wins = [], ids = [], nears = [], fars = [], city = [], folds = [];
       for (const b of list) {
@@ -13499,9 +13501,9 @@
       }
       const stRecs = city.filter((o) => o.k === 'steam'), steam = stRecs.length ? steamMesh(stRecs) : null;
       if (steam) groups.buildings.add(steam);
-      ch = { sig, mesh, far, fold, steam, windows: inst, wins, city, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null };
+      ch = { sig, mesh, far, fold, steam, windows: inst, wins, city, cx: (kx + 0.5) * CHUNK, cy: (ky + 0.5) * CHUNK, close: null, box };
       buildingChunks.set(key, ch);
-      buildGen++;
+      redrew(box);
       groups.buildings.add(mesh);
       groups.buildings.add(far);
       groups.windows.add(inst);
@@ -13545,6 +13547,14 @@
       groups.buildings.add(archMesh);
     }
     buildGen++;
+  }
+  // Where buildings were drawn again since the close level last looked: it builds again the squares there and
+  // keeps the rest (their rooms arrive one building at a time for a minute after a map opens).
+  let redrawn = [], redrawGen = 0;
+  function redrew(box) {
+    buildGen++;
+    redrawGen++;
+    if (redrawn && redrawn.push(box) > 400) redrawn = null; // (too many to tell apart: all of it)
   }
   let buildGen = 0; // bumped whenever a chunk of buildings is rebuilt (the close level's doors and windows follow it)
   // windows: a frame rectangle and a pane in front of it, instanced
@@ -22601,6 +22611,9 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       }
       return out;
     },
+    // (what of that was not buildings drawn again, and the boxes of those that were: null, everywhere)
+    restVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen + ':' + hedgeGen + ':' + (buildGen - redrawGen),
+    takeRedrawn: () => { const l = redrawn; redrawn = []; return l; },
     treeVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen + ':' + hedgeGen + ':' + buildGen,
     // the doors and windows near a point, as drawn (records of each chunk's windows mesh)
     openingsNear(x, y, r) {
