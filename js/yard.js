@@ -217,6 +217,16 @@
   // A building's front door on an anticlockwise outline fp: {i, d} (the hand-placed one, Y.door; else
   // the middle of the wall that faces the street most squarely, the longest of those, as view3d draws it)
   Y.frontDoor = function (b, fp) {
+    // (a works': the office's door beside its big doors, js/works-plan.js)
+    const wd = b.resolved && b.resolved.lot && b.resolved.lot.works && b.resolved.lot.doorAt;
+    if (wd && fp && fp.length > 2) {
+      let near = null;
+      for (let i = 0; i < fp.length; i++) {
+        const p = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, d = ((wd[0] - p[0]) * (q[0] - p[0]) + (wd[1] - p[1]) * (q[1] - p[1])) / len, off = Math.abs((wd[0] - p[0]) * (q[1] - p[1]) - (wd[1] - p[1]) * (q[0] - p[0])) / len;
+        if (d > 0 && d < len && (!near || off < near.off)) near = { i, d, off };
+      }
+      if (near && near.off < 0.5) return { i: near.i, d: near.d };
+    }
     const spot = Y.door(b, fp), fd = b.resolved && b.resolved.frontDir;
     if (spot) return { i: spot.i, d: spot.d };
     if (!fd || !fp || fp.length < 3) return null;

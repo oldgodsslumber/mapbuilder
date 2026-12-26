@@ -110,7 +110,7 @@ check('farmstead inside its lot, clear of the stand', KINDS.every((k) => L[k].se
 check('barns are painted from their own colours', ['farm-christmas-trees', 'farm-hay'].every((k) => ['#8a2f26', '#7a2a22', '#a0392c', '#ece8dc', '#8a8378'].includes(L[k].wall)), [L['farm-christmas-trees'].wall, L['farm-hay'].wall]);
 
 // an old map (version 31, no farm types) picks them up and retypes its industry
-// (coast types: 7 from the US packs + the Fishing Port net shed and boatyard)
+// (coast types: 7 from the US packs, Northeast Colonial's eight trades, the Fishing Port net shed and boatyard)
 const mig = await W(() => {
   const D = MB.doc, w = JSON.parse(JSON.stringify(D.world));
   w.version = 31;
@@ -120,7 +120,7 @@ const mig = await W(() => {
   return { version: m.version, want: D.VERSION, farms: m.styleLibrary.buildingTypes.filter((x) => x.id.startsWith('farm-')).length, coast: m.styleLibrary.buildingTypes.filter((x) => x.coast).map((x) => x.id).sort(), retype: m.pendingRetype, relook: m.pendingRelook };
 });
 console.log(JSON.stringify(mig));
-check('old map: farm types added, coast types marked, industry retyped', mig.version === mig.want && mig.farms === 6 && mig.coast.length === 9 && (mig.retype || []).includes('industrial') && mig.relook, mig);
+check('old map: farm types added, coast types marked, industry retyped', mig.version === mig.want && mig.farms === 6 && mig.coast.length === 17 && (mig.retype || []).includes('industrial') && mig.relook, mig);
 
 // 3D: each farm kind from above
 await W(() => MB.view3d.setMode('full'));

@@ -330,6 +330,9 @@
     const prop = (t, pu, pv, along, len, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len, w, h, color });
     const any = (l) => l[Math.floor(rng() * l.length)];
     const geo = frontage(lot, world, len, out);
+    out.geo = geo;
+    const works = b.resolved.lot && b.resolved.lot.works; // (a works with its lot laid out as areas: js/works-plan.js)
+    if (works) { MB.worksPlan.fill(out, b, rng); return fenced(b, lot, out, len); }
     const lu0 = Math.max(le.u0, 0) + 0.5, lu1 = Math.min(le.u1, len) - 0.5;
     out.court = { u0: lu0, u1: lu1, v0: 0, v1: be.v0 };
     // the lane runs down the wider side of the building; the office is at the other end
@@ -585,8 +588,12 @@
     else out.lights.push({ u: lu0 + 0.6, v: 1.2 }, { u: lu1 - 0.6, v: 1.2 });
     if (out.back && out.back.v1 - out.back.v0 > 6) out.lights.push({ u: laneLo ? out.back.u1 - 0.6 : out.back.u0 + 0.6, v: out.back.v1 - 0.6 });
     if (out.lane && be.v1 - be.v0 > 25) out.lights.push({ u: laneLo ? lu0 + 0.6 : lu1 - 0.6, v: be.v1 - 2 });
-    // The fence: every side of the lot but the gateway. A side shared with another works yard
-    // is fenced once, by the lot with the lower id.
+    return fenced(b, lot, out, len);
+  }
+  // The fence: every side of the lot but the gateway. A side shared with another works yard
+  // is fenced once, by the lot with the lower id.
+  function fenced(b, lot, out, len) {
+    const { world, local } = out, geo = out.geo; delete out.geo;
     const ring = MB.poly.area(lot.polygon) < 0 ? lot.polygon.slice().reverse() : lot.polygon, n = ring.length;
     const mid0 = world(len / 2, 0);
     let fi = -1, fd = 1.5;
@@ -1257,7 +1264,8 @@
     const box = (u0, u1, v0, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)];
     const out = [];
     for (const f of y.fields || []) out.push({ kind: 'field', color: FIELD[f.k] || '#7a8a4a', polygon: f.lo ? f.lo.concat(f.hi.slice().reverse()).map(([a, d]) => y.world(a, d)) : box(f.u0, f.u1, f.v0, f.v1) });
-    out.push({ kind: 'court', polygon: box(y.court.u0, y.court.u1, y.court.v0, y.court.v1) });
+    if (y.court) out.push({ kind: 'court', polygon: box(y.court.u0, y.court.u1, y.court.v0, y.court.v1) });
+    for (const s of (y.paved || []).concat(y.pads || [])) out.push({ kind: 'court', polygon: box(s.u0, s.u1, s.v0, s.v1) });
     if (y.apron > 0.05) out.push({ kind: 'court', polygon: box(y.gate.u0, y.gate.u1, -y.apron, 0) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });

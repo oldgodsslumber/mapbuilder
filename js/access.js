@@ -328,7 +328,7 @@
   function yardPlace(b, y) {
     const gu = (y.gate.u0 + y.gate.u1) / 2;
     const entries = [frontEntry(y, gu, y.world(gu, 1), { width: U.r2(y.gate.u1 - y.gate.u0) })];
-    const drivable = [y.court].concat(y.lane ? [y.lane] : []).filter(Boolean);
+    const drivable = [y.court].concat(y.lane ? [y.lane] : [], y.paved || []).filter(Boolean);
     // a truck backs up to each loading dock
     const docks = y.docks.map((du) => ({ at: y.world(du, y.wall.v - 1), kind: 'dock' }));
     return rectPlace(y, { id: 'yard:' + b.id, kind: 'yard', owner: b.id }, drivable, y.stalls, entries, docks);

@@ -1,0 +1,161 @@
+{
+  "id": "board-game-store",
+  "label": "Board game store",
+  "replaces": "shop",
+  "shop": true,
+  "restroom": true,
+  "moods": "boardgames",
+  "signs": [
+    "GAMES",
+    "BOARD GAMES",
+    "GAME STORE",
+    "GAMES & DICE",
+    "TABLETOP GAMES"
+  ],
+  "research": [
+    {
+      "fact": "Stores split the floor, often about half to selling and half to tables to play at.",
+      "source": "https://www.dallasobserver.com/?p=40575744"
+    },
+    {
+      "fact": "The tables are kept from the door, so a first-time visitor sees the shop before the players.",
+      "source": "https://nerdist.com/?p=872838"
+    },
+    {
+      "fact": "Miniatures are fought over on tables of 8 by 4 ft (2.4 by 1.2 m), a shelf below for terrain.",
+      "source": "https://frontlinegaming.org/?p=14914"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "game aisles",
+      "must": true,
+      "repeat": {
+        "from": 130,
+        "max": 2
+      }
+    },
+    {
+      "type": "play tables",
+      "must": true,
+      "repeat": {
+        "from": 190,
+        "max": 2
+      }
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 55,
+      "sure": 90
+    },
+    {
+      "type": "trading cards",
+      "odds": 0.75,
+      "from": 58,
+      "sure": 120
+    },
+    {
+      "type": "miniatures",
+      "odds": 0.75,
+      "from": 58,
+      "sure": 120
+    },
+    {
+      "type": "dice and rulebooks",
+      "odds": 0.75,
+      "from": 55,
+      "sure": 110
+    },
+    {
+      "type": "games and puzzles",
+      "odds": 0.45,
+      "from": 75
+    },
+    {
+      "type": "battle tables",
+      "odds": 0.6,
+      "from": 90,
+      "sure": 190
+    },
+    {
+      "type": "game library",
+      "odds": 0.55,
+      "from": 65
+    },
+    {
+      "type": "model painting",
+      "odds": 0.45,
+      "from": 85
+    },
+    {
+      "type": "private game room",
+      "odds": 0.45,
+      "from": 105,
+      "sure": 240
+    },
+    {
+      "type": "cold drinks",
+      "odds": 0.4,
+      "from": 90
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 130
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "game table",
+    "game shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "vct",
+      "wood-strip",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "spinner rack": 0.4,
+    "framed prints": 0.5
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 6,
+    "urban": 9,
+    "vintage": 7,
+    "suburban": 8,
+    "farm": 3,
+    "gulf": 5,
+    "lodge": 5,
+    "southwest": 6,
+    "vegas": 5,
+    "socal": 8,
+    "tropical": 4,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

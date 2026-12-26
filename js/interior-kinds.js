@@ -430,6 +430,8 @@
   // fits (K.placeFor). The older kind stays, for the spaces too small and the maps saved with it.
   // One naming a trade alone ("shop": a jeweler, a florist) is a new kind of it, `place:<id>`, rolled beside
   // the trade's others at its own odds.
+  // (a works on its lot, js/works-plan.js: a building type's own `works` names its place)
+  I.VENUES.works = {}; VENUE_COLS.works = []; VENUE_ODDS.works = { suburban: [], 'jp-urban': [] };
   I.PLACES = [];
   for (const [id, d] of Object.entries(MB.venueDefs || {})) {
     const [rec, was] = String(d.replaces || 'bar').split('/');
@@ -520,7 +522,7 @@
   };
 
   // ---- a building's ground floor as a room -----------------------------------------------------
-  I.RECIPE_BY_USE = { 8: 'home', 3: 'civic', 4: 'civic', 5: 'civic', 45: 'hall', 48: 'hall', 49: 'hall', 26: 'gaming', 47: 'gaming', 27: 'bar', 2: 'office', 16: 'office', 28: 'office', 37: 'office', 39: 'shop', 13: 'shop', 15: 'shop', 34: 'shop', 35: 'shop', 38: 'shop', 40: 'shop', 42: 'cafe', 30: 'salon', 31: 'salon', 22: 'countershop', 23: 'shop', 24: 'shop', 33: 'shop', 41: 'shop', 19: 'restaurant', 25: 'restaurant', 1: 'shop', 9: 'shop', 14: 'shop', 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
+  I.RECIPE_BY_USE = { 51: 'works', 8: 'home', 3: 'civic', 4: 'civic', 5: 'civic', 45: 'hall', 48: 'hall', 49: 'hall', 26: 'gaming', 47: 'gaming', 27: 'bar', 2: 'office', 16: 'office', 28: 'office', 37: 'office', 39: 'shop', 13: 'shop', 15: 'shop', 34: 'shop', 35: 'shop', 38: 'shop', 40: 'shop', 42: 'cafe', 30: 'salon', 31: 'salon', 22: 'countershop', 23: 'shop', 24: 'shop', 33: 'shop', 41: 'shop', 19: 'restaurant', 25: 'restaurant', 1: 'shop', 9: 'shop', 14: 'shop', 11: 'diner', 10: 'cafe', 50: 'cafe', 18: 'konbini', 17: 'bank', 43: 'bar', 32: 'cleaners', 20: 'izakaya', 7: 'restaurant', 12: 'restaurant', 44: 'restaurant', 46: 'restaurant', 21: 'restaurant', 6: 'restaurant', 36: 'restaurant' };
   // (the restaurant kind a room number pins: a pizzeria's, a taqueria's, an oyster bar's, Japan's
   // shokudo, the fast-food building's (6: character 'fastfood', a pad's burger place); a dining room
   // (7) rolls its kind by its look)
@@ -552,6 +554,7 @@
   // first: the espresso stand's); a restaurant its trade's kind (restaurant/steakhouse, a sushi
   // trade) before its room number's. null: rolled (K.venueOf)
   K.namedVenue = (b, r, recipe, use) => {
+    if (recipe === 'works') return r.lot && r.lot.works ? I.venueId('works', 'place:' + r.lot.works) : null;
     if (recipe === 'shop') {
       const t = { boutique: 'boutique', gifts: 'gifts', gallery: 'gallery', outfitter: 'outfitter', general: 'general', grocer: 'grocery', pharmacy: 'pharmacy', drugstore: 'pharmacy', books: 'books', cards: 'cards', phones: 'phones', antiques: 'antiques', marine: 'marine', mattress: 'mattress', jewelry: 'place:jeweler', florist: 'place:florist', toys: 'place:toy-store' }[r.trade];
       const chr = MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '';
@@ -741,7 +744,7 @@
     let x0 = E, x1 = l - E;
     if (r.stair && !(r.shops && r.shops.length > 1)) { if (r.stair.k) x1 = r.stair.x - 0.08; else x0 = r.stair.x + r.stair.w + 0.08; } // (the stair up beside it)
     if (x1 - x0 > 20) { x0 = Math.max(x0, Math.min(dAt - 10, x1 - 20)); x1 = x0 + 20; }
-    const W = +(x1 - x0).toFixed(3), D = +Math.min(18, depth - 2 * E).toFixed(3), H = +Math.max(2.8, Math.min(4.2, fh - 0.3)).toFixed(3);
+    const W = +(x1 - x0).toFixed(3), wk = !!(r.lot && r.lot.works), D = +Math.min(wk ? 34 : 18, depth - 2 * E).toFixed(3), H = +Math.max(2.8, Math.min(wk ? 6 : 4.2, fh - 0.3)).toFixed(3); // (a works' shed: long and tall)
     const o = [A[0] + u[0] * x0 + n[0] * E, A[1] + u[1] * x0 + n[1] * E];
     // (a row of shops, or a front wider than one room: a unit of something bigger, whose roof and walls
     // are the block's)

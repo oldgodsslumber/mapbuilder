@@ -47,9 +47,9 @@
 
   // ---- every rule --------------------------------------------------------------------------------------------
   // the largest square of open floor nothing uses: {size, at}; walls, pieces, the staff's side of a bar and
-  // the ways through all count as used
+  // the ways through and the room kept for a truck, a car or a boat all count as used
   K.bare = (plan) => {
-    const { W, D } = plan.room, busy = plan.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat((plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), plan.staff || [], plan.ways || [], plan.areas.filter((a) => R.AREAS[a.kind].open || R.AREAS[a.kind].big).map((a) => a.rect));
+    const { W, D } = plan.room, busy = plan.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat((plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), plan.staff || [], plan.ways || [], (plan.stands || []).map((s) => (!s.door ? s.rect : [Math.min(s.rect[0], s.door[0]), 0, Math.max(s.rect[2], s.door[1]), s.rect[3]])), plan.areas.filter((a) => R.AREAS[a.kind].open || R.AREAS[a.kind].big).map((a) => a.rect));
     let size = 0, at = null;
     for (let x = 0.3; x < W; x += 0.3) for (let y = 0.3; y < D; y += 0.3) {
       let r = Math.min(x, y, W - x, D - y);

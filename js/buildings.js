@@ -1938,7 +1938,7 @@
   const hashN = (n) => ((Math.imul((n | 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) >>> 7);
   B.roomSeed = (b) => (hashN(b.seed | 0) % 9973) + 1;
   // the ground-floor rooms you can walk into (js/interiors.js RECIPE_BY_USE; js/interiors-live.js)
-  B.WALKIN = [1, 27, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 33, 41, 32, 36, 43, 44, 46, 50, 30, 31, 42, 13, 15, 34, 35, 38, 39, 40, 2, 16, 28, 37, 26, 47, 45, 48, 49, 3, 4, 5, 8];
+  B.WALKIN = [1, 27, 6, 7, 9, 10, 11, 12, 14, 17, 18, 19, 20, 21, 22, 23, 24, 25, 33, 41, 32, 36, 43, 44, 46, 50, 30, 31, 42, 13, 15, 34, 35, 38, 39, 40, 2, 16, 28, 37, 26, 47, 45, 48, 49, 3, 4, 5, 8, 51];
   B.roomUser = (b, r, type, fh, seed) => {
     if (seed == null) seed = B.roomSeed(b);
     const chr = B.character(type), homes = (type.fills || []).some((f) => f.use === 'residential'), bfrac = (seed % 97) / 971;
@@ -2013,7 +2013,7 @@
       return u + bfrac;
     };
     const jpPack0 = jpPack;
-    return { chr, jp: jpPack0, at: roomUse, ground: () => roomUse(0), shop: (k, trade) => ((jpPack ? (JP_TRADE[trade] ? jpRoom(0, trade) : 0) : usRoom(0, trade)) || TRADE_USE[trade] || 1) + ((seed + k * 37) % 97) / 971 };
+    return { chr, jp: jpPack0, at: roomUse, ground: () => (r.lot && r.lot.works ? 51 + bfrac : roomUse(0)), shop: (k, trade) => ((jpPack ? (JP_TRADE[trade] ? jpRoom(0, trade) : 0) : usRoom(0, trade)) || TRADE_USE[trade] || 1) + ((seed + k * 37) % 97) / 971 };
   };
   // What building b is inside (INTERIORS_GUIDE.md 1.7), rolled once when it is generated and kept on
   // it as b.interior: {use (its walk-in ground floor's room number, B.WALKIN), recipe (js/interiors.js),
@@ -2700,6 +2700,7 @@
     const recipes = [...new Set([...Object.values(K.RECIPE_BY_USE), 'laundromat'])];
     const opts = [['', 'Rolled: ' + (base ? name(base.recipe, base.venue) : '?')]];
     for (const r of recipes) {
+      if (r === 'works' && iv.recipe !== r) continue; // (a works needs its big doors and its yard)
       const kinds = K.VENUES[r];
       if (!kinds) { opts.push([r + '/', name(r)]); continue; }
       // (an older kind only where the building has it: a place has its name now)

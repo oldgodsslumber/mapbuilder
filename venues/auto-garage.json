@@ -1,0 +1,140 @@
+{
+  "id": "auto-garage",
+  "label": "Auto garage",
+  "replaces": "works",
+  "moods": "garage",
+  "works": true,
+  "restroom": true,
+  "brisk": true,
+  "signs": [
+    "AUTO REPAIR",
+    "GARAGE",
+    "AUTO SERVICE",
+    "TIRES & BRAKES",
+    "MOTOR WORKS"
+  ],
+  "research": [
+    {
+      "fact": "A two-post bay is about 12 ft wide and 22 to 24 ft deep; parts washer, tire machine, balancer and benches go along the walls, never in the middle; tires on one side wall, parts on the other, the bench at the back.",
+      "source": "https://pitstop-pro.com/blogs/the-pitstop-journal/auto-shop-layout-bay-spacing-lift-placement-floor-plan-ideas"
+    },
+    {
+      "fact": "Glass, not open floor, between the customers waiting and the bays; parts along the back or a side within 30 ft of every technician; a general bay 12 to 14 ft by 24 to 26 ft.",
+      "source": "https://prestige360design.com/blog/auto-repair-shop-layout/"
+    }
+  ],
+  "size": {
+    "us": [
+      110,
+      350
+    ]
+  },
+  "outside": {"apron": 8, "aisle": 7, "rear": [8, 20], "back": [5.5, 7.5], "rows": 0, "must": ["cars waiting", "dumpster"], "may": {"cars done": 0.7, "tire cage": 0.8, "waste oil": 0.8, "covered bay": 0.4, "tow drop": 0.6, "staff parking": 0.6, "containers": 0.25}, "front": []},
+  "areas": [
+    {
+      "type": "service bays",
+      "must": true
+    },
+    {
+      "type": "service desk",
+      "must": true
+    },
+    {
+      "type": "tire corner",
+      "must": true
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.8,
+      "sure": 180,
+      "share": 0.045
+    },
+    {
+      "type": "parts room",
+      "odds": 0.9,
+      "sure": 160
+    },
+    {
+      "type": "brake bench",
+      "odds": 0.8,
+      "sure": 200
+    },
+    {
+      "type": "oil and fluids",
+      "odds": 0.85,
+      "sure": 170
+    },
+    {
+      "type": "bench wall",
+      "odds": 0.7,
+      "sure": 230
+    },
+    {
+      "type": "shop office",
+      "odds": 0.75,
+      "from": 130,
+      "sure": 220
+    },
+    {
+      "type": "tool room",
+      "odds": 0.6,
+      "from": 150,
+      "sure": 290
+    },
+    {
+      "type": "tire store",
+      "odds": 0.5,
+      "from": 170
+    },
+    {
+      "type": "lockers and sink",
+      "odds": 0.55,
+      "from": 150
+    },
+    {
+      "type": "break room",
+      "odds": 0.45,
+      "from": 190
+    }
+  ],
+  "must": [
+    "vehicle lift",
+    "tire changer",
+    "shop counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "tool cart": 0.7,
+    "framed prints": 0.3
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 7,
+    "urban": 9,
+    "vintage": 8,
+    "suburban": 8,
+    "farm": 8,
+    "gulf": 7,
+    "lodge": 7,
+    "southwest": 9,
+    "vegas": 3,
+    "socal": 7,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

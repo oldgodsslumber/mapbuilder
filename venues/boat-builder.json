@@ -1,0 +1,150 @@
+{
+  "id": "boat-builder",
+  "label": "Wooden boat builder",
+  "replaces": "works",
+  "moods": "boatworks",
+  "works": true,
+  "restroom": true,
+  "brisk": true,
+  "signs": [
+    "BOATBUILDERS",
+    "WOODEN BOATS",
+    "BOAT SHOP",
+    "BOAT CO",
+    "BOATWRIGHTS"
+  ],
+  "research": [
+    {
+      "fact": "A Maine boatbuilder's 24 x 34 ft shop gives half its ground floor to one 12 1/2 ft-waterline boat on its mold, has 12 ft double doors, and uses the outfeed tables of the bandsaw and table saw as more benches; a 16 ft mast table takes most of one wall.",
+      "source": "https://www.popularwoodworking.com/interviews/boatbuilders-shop/"
+    },
+    {
+      "fact": "Lines are drawn full size on a painted plywood floor a couple of feet longer than the boat and a foot wider than its half beam, fastened down to the shop floor.",
+      "source": "https://access.woodenboat.com/guides/lofting-how-to-loft-a-simple-boat-plan/"
+    },
+    {
+      "fact": "Planks are bent in a long closed steam box fed from a boiler, then carried straight to the hull.",
+      "source": "https://en.wikipedia.org/wiki/Steam_box"
+    }
+  ],
+  "size": {
+    "us": [
+      165,
+      360
+    ]
+  },
+  "outside": {"apron": 11.5, "aisle": 8, "lane": 5, "rear": [14, 30], "back": [6.5, 11.5], "rows": 0, "must": ["timber shed", "log pile"], "may": {"launch trailer": 0.8, "timber lean-to": 0.6, "hull row": 0.6, "hull shed": 0.4, "cradles and stands": 0.5, "dumpster": 0.7, "staff parking": 0.6, "trailer boats": 0.4}, "front": []},
+  "areas": [
+    {
+      "type": "building bay",
+      "must": true
+    },
+    {
+      "type": "service desk",
+      "must": true
+    },
+    {
+      "type": "big saws",
+      "must": true
+    },
+    {
+      "type": "planking bench",
+      "must": true
+    },
+    {
+      "type": "timber racks",
+      "must": true
+    },
+    {
+      "type": "steam box",
+      "odds": 0.9,
+      "sure": 200
+    },
+    {
+      "type": "joinery benches",
+      "odds": 0.8,
+      "sure": 260
+    },
+    {
+      "type": "shop office",
+      "odds": 0.8,
+      "sure": 240
+    },
+    {
+      "type": "varnish room",
+      "odds": 0.6,
+      "from": 175
+    },
+    {
+      "type": "lofting floor",
+      "odds": 0.55,
+      "from": 185
+    },
+    {
+      "type": "tool room",
+      "odds": 0.5,
+      "from": 180
+    },
+    {
+      "type": "spar bench",
+      "odds": 0.4,
+      "from": 200
+    },
+    {
+      "type": "lockers and sink",
+      "odds": 0.55,
+      "from": 190
+    },
+    {
+      "type": "pattern room",
+      "odds": 0.35,
+      "from": 200
+    },
+    {
+      "type": "break room",
+      "odds": 0.35,
+      "from": 240
+    }
+  ],
+  "must": [
+    "strongback",
+    "hull in frame",
+    "ship saw",
+    "lumber rack"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "tool chest": 0.6,
+    "framed prints": 0.4
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 10,
+    "urban": 0,
+    "vintage": 3,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 3,
+    "lodge": 3,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 1,
+    "tropical": 1,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

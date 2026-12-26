@@ -17,7 +17,7 @@
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
   // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
   const MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
   let loading = null, cur = null, gen = 0, timer = 0, raf = 0, lastT = 0;
@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=517';
+        s.src = 'js/' + n + '.js?v=518';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -52,9 +52,12 @@
   }
   // the nearest building with a room to walk into, within r of (x, y) (from its walls)
   // a building's front door in map space: the lowest tall opening facing its front (null: none drawn)
+  // (a works' own, beside its big doors, js/works-plan.js: null for any other building)
+  const worksDoor = (b) => (b.resolved.lot && b.resolved.lot.works && b.resolved.lot.doorAt) || null;
   const doorCache = new WeakMap();
   function frontDoor(b) {
     const r = b.resolved;
+    if (worksDoor(b)) return worksDoor(b);
     if (doorCache.has(r)) return doorCache.get(r);
     const wins = (MB.view3d.buildingWins(b.id) || []).filter((w) => w.role !== 2.6 && !w.stair), fd = r.frontDir || [0, -1]; // (not a garage door)
     const zLow = Math.min(...wins.map((w) => w.z - w.h / 2));
@@ -118,7 +121,7 @@
       const d = edgeDist(fp, me.x, me.y), big = isBig(b), inside = insideFp(fp, me.x, me.y); // (however deep in: the middle of a big store is far from its walls)
       if (d > (big ? BIG_NEAR + 2 : LEAVE) && !inside) continue;
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
-      if (!uses.some((k) => codes.includes(k))) continue;
+      if (!uses.some((k) => codes.includes(k)) && !worksDoor(b)) continue;
       const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });
       if (sd.length) sd.forEach((w, k) => add(k, (x, y) => Math.hypot(w.x - x, w.y - y)));
       else add(null, (x, y) => (inside ? 0 : nearness(b, x, y)));
@@ -304,7 +307,7 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=517' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=518' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null;
@@ -431,6 +434,12 @@
     IL.slow = slow.filter((q) => typeof q[0] === 'string').sort((a, b) => b[1] - a[1]).slice(0, 5);
     IL.buildWork = Math.round(work);
     const grp = r.value;
+    // (what has rolled in, a boat, a car, a truck: the yard's own shapes in the room's light, js/works-plan.js)
+    if (plan.stands && plan.stands.length && MB.worksPlan && V3.standIns) {
+      const mats = set && set.shell;
+      const mat = (kind, make) => { const k = 'stand:' + kind; if (mats && mats.has(k)) return mats.get(k); const m = make(); m.onBeforeCompile = (s) => C.F.roomLightShader(host.THREE, s, { wall: false, set }); if (mats) mats.set(k, m); return m; };
+      for (const m of V3.standIns(MB.worksPlan.standIns(b, plan), mat)) grp.add(m);
+    }
     T.push(performance.now());
     const fr = at.frame;
     grp.position.set(fr.o[0], fr.z, -fr.o[1]);
@@ -534,6 +543,7 @@
   function solids(room) {
     const I = MB.interiors, fr = room.at.frame, t0 = room.plan.up ? MB.upstairs.solids(room.plan, room.open) : room.C.I.solids(room.plan, room.open, { leaves: true });
     const st = [];
+    for (const s of room.plan.stands || []) { const [x0, y0, x1, y1] = s.rect, c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; if (!s.z) c.forEach(([x, y], i) => { const [p, q] = c[(i + 1) % 4]; st.push(x, y, 0, p, q, 0, p, q, 2, x, y, 0, p, q, 2, x, y, 2); }); } // (a car, a truck: walked round)
     for (const [x0, y0, x1, y1, z] of room.at.stepTops || []) st.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
     const t = st.length ? [...t0, ...st] : t0, out = new Float32Array(t.length);
     for (let i = 0; i < t.length; i += 3) {

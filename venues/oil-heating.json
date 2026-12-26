@@ -1,0 +1,162 @@
+{
+  "id": "oil-heating",
+  "label": "Home oil heating company",
+  "replaces": "works",
+  "moods": "oilheat",
+  "works": {
+    "stands": [
+      "oil truck",
+      "van"
+    ],
+    "pitch": 4.2
+  },
+  "restroom": true,
+  "signs": [
+    "HEATING OIL",
+    "FUEL CO",
+    "OIL & HEATING",
+    "BURNER SERVICE",
+    "HARBOR FUEL"
+  ],
+  "research": [
+    {
+      "fact": "Tanks of heating oil, diesel and kerosene stand behind the office, with a rack where the trucks fill and drums of lubricant and used oil; each tank is inside a dike or double-walled.",
+      "source": "https://www.rmagreen.com/rma-blog/do-pennsylvania-heating-oil-dealers-need-an-oil-spill-plan"
+    },
+    {
+      "fact": "A family company in a harbor town: tank trucks kept up by mechanics in its own garage, eight service vans, a 1,200 sq ft store of burner parts, 100,000 gallons on site.",
+      "source": "https://www.andersonfuel.com/our-company/"
+    },
+    {
+      "fact": "One 10,000 sq ft clear-span building holds the offices and a warehouse for the service department, with a large yard for the trucks.",
+      "source": "https://pattersonfuels.com/"
+    }
+  ],
+  "size": {
+    "us": [
+      145,
+      360
+    ]
+  },
+  "outside": {"apron": 10.2, "aisle": 9, "rear": [17, 30], "back": [9.6, 12], "rows": 0, "must": ["bulk tanks", "loading rack", "oil trucks", "van row"], "key": ["bulk tanks"], "may": {"scrap tanks": 0.7, "dumpster": 0.9, "staff parking": 0.6, "pickup row": 0.3}, "front": []},
+  "areas": [
+    {
+      "type": "truck bay",
+      "must": true
+    },
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "dispatch office",
+      "must": true
+    },
+    {
+      "type": "parts store",
+      "must": true
+    },
+    {
+      "type": "burner bench",
+      "odds": 0.95,
+      "from": 145,
+      "sure": 260
+    },
+    {
+      "type": "crew room",
+      "odds": 0.85,
+      "from": 160,
+      "sure": 210
+    },
+    {
+      "type": "hoses and nozzles",
+      "odds": 0.85,
+      "from": 145,
+      "sure": 250
+    },
+    {
+      "type": "new tanks",
+      "odds": 0.85,
+      "from": 170,
+      "sure": 240,
+      "repeat": {
+        "from": 280,
+        "max": 2
+      }
+    },
+    {
+      "type": "oil drums",
+      "odds": 0.7,
+      "from": 145,
+      "sure": 260
+    },
+    {
+      "type": "boilers on show",
+      "odds": 0.7,
+      "from": 165,
+      "sure": 300
+    },
+    {
+      "type": "office",
+      "odds": 0.55,
+      "from": 185,
+      "sure": 300
+    },
+    {
+      "type": "burner shop",
+      "odds": 0.5,
+      "from": 230
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.35,
+      "from": 210
+    },
+    {
+      "type": "storage",
+      "odds": 0.3,
+      "from": 250
+    }
+  ],
+  "must": [
+    "dispatch desk",
+    "burner parts shelves",
+    "front desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.4,
+    "tool wall": 0.6
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 7,
+    "urban": 4,
+    "vintage": 6,
+    "suburban": 6,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 7,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

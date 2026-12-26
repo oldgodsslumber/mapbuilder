@@ -23,7 +23,7 @@ if (opt('back', '')) qs.set('back', opt('back', '')); // (the building's back do
 if (args.includes('--nolights')) qs.set('nolights', '1');
 if (args.includes('--free')) qs.set('free', '1');
 // (a type of place from venues/, built by js/venue-furnish.js: --def bar [--mood dive] [--wins wall:a:b,..])
-for (const k of ['def', 'mood', 'wins', 'cell', 'street']) if (opt(k, '')) qs.set(k, opt(k, ''));
+for (const k of ['def', 'mood', 'wins', 'bays', 'cell', 'street']) if (opt(k, '')) qs.set(k, opt(k, ''));
 if (opt('views', '')) qs.set('views', opt('views', ''));
 if (opt('win', '')) qs.set('win', opt('win', '')); // (windows: wall:a:b[:drive[:lanes[:atm]]],...)
 if (args.includes('--dim')) qs.set('dim', '1');

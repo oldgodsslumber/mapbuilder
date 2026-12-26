@@ -24,6 +24,8 @@
   const bounds = new WeakMap(), hitBy = (p, r, m) => { let b = bounds.get(p); if (!b) bounds.set(p, (b = boxOf(rectsOf(p)))); if (!over(r, b, m)) return false; const l = rectsOf(p); for (let i = 0; i < l.length; i++) if (over(r, l[i], m)) return true; return false; };
   const boxOf = (l) => l.reduce((q, r) => [Math.min(q[0], r[0]), Math.min(q[1], r[1]), Math.max(q[2], r[2]), Math.max(q[3], r[3])], [1e9, 1e9, -1e9, -1e9]);
   const S0 = {};
+  // (a room of its own; a workshop's floor is one room, its areas open to each other: R.AREAS' works)
+  const shut = (area) => !!area.room && !(R.AREAS[area.kind] || {}).works;
   const range = (lo, hi, step) => { const out = []; for (let v = lo; v <= hi + 1e-9; v += step) out.push(+v.toFixed(3)); return out; };
 
   // ---- the place being furnished ---------------------------------------------------------------------
@@ -53,7 +55,7 @@
   function Place(plan0, def, opt) {
     const region = plan0.room.region, reg = R.REGIONS[region], rnd = C.rng(((opt.seed || 1) >>> 0) * 6151 + 29);
     const room = Object.assign({}, plan0.room, { recipe: String(def.replaces || 'bar').split('/')[0], place: def.id, seed: (opt.seed || 1) >>> 0, H: opt.H || 3.2, region, look: opt.look });
-    if (!I.RECIPES[room.recipe]) room.recipe = 'shop';
+    if (!I.RECIPES[room.recipe] && room.recipe !== 'works') room.recipe = 'shop'; // (its own kind, for its services: js/interiors.js)
     const plan = Object.assign({}, plan0, { room, doors: plan0.doors.map((d) => Object.assign({}, d)), areas: plan0.areas.map((a) => Object.assign({}, a)), targets: [], pieces: null, staff: [], mouths: [], walls: plan0.walls.slice(), rooms: plan0.rooms.slice() });
     vaultWall(plan, room.H);
     // (a door to a room for singing has a window in it)
@@ -63,7 +65,7 @@
     const L = I.Layout(room), S = { L, plan, def, opt, region, reg, rnd, H: room.H, W: room.W, D: room.D, keep: [], ways: plan0.ways || [], sets: {}, food: !!(def.serves || def.line), hold: (plan0.areas || []).filter((a) => a.on) };
     plan.pieces = L.pieces;
     Object.defineProperty(plan, 'L', { value: L }); // (js/interiors.js puts the services in with it; not saved)
-    for (const d of plan.doors) d.at = I.doorMid(plan, d);
+    for (const d of plan.doors) { d.at = I.doorMid(plan, d); if (d.kind === 'bay') d.top = d.h || 3.6; }
     const pick = (l) => l[Math.floor(rnd() * l.length)];
     S.pick = pick;
     S.shuffle = (l) => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -181,7 +183,7 @@
           const p = S.onWall(area, g, u, spec, o);
           if (!p) continue;
           const d = S.deep(spec) + 0.02, hw = Math.max(w, o.frontWide || 0) / 2, r = S.rect(g, u - hw, u + hw, d, d + front);
-          if (!front || (S.clear(r, p.group, { in: area.room ? area.rect : null, own: area.id }) && (!o.reach || o.reach(r)) && !(o.offWays && S.ways.some((k) => over(k, r))))) { p.front = r; p.wallAt = g; p.u = u; if (o.hold) S.keep.push(r); return p; }
+          if (!front || (S.clear(r, p.group, { in: shut(area) ? area.rect : null, own: area.id }) && (!o.reach || o.reach(r)) && !(o.offWays && S.ways.some((k) => over(k, r))))) { p.front = r; p.wallAt = g; p.u = u; if (o.hold) S.keep.push(r); return p; }
           L.pieces.pop();
         }
       }
@@ -657,7 +659,7 @@
   };
   V.beyond = (plan, d) => roomBeyond({ plan }, d);
   const kit = (S, area, walls, obj, spec, o = {}) => {
-    const reach = area.room ? reachIn(S, area) : null;
+    const reach = shut(area) ? reachIn(S, area) : null;
     for (const sp of [].concat(spec)) {
       const p = S.stand(area, walls, sp, Object.assign({ role: obj, front: (R.OBJECTS[obj] || { clear: { front: 0.6 } }).clear.front, in: area.rect, reach }, o));
       if (p) { p.must = !!o.must; const c = [(p.front[0] + p.front[2]) / 2, (p.front[1] + p.front[3]) / 2]; S.aim('the ' + obj, c[0], c[1], p, 0.35); return p; }
@@ -2354,7 +2356,7 @@
   // Gift shops, galleries, clothing, marine supplies: one model of each fixture all through the place, in its
   // own wood or paint (inHouse), what is on each its own (goods). An area's walls are filled first, bay by
   // bay, then its floor; S.bays and S.sets2 keep what each area took, for whatever floor is left (sellRest).
-  const SELLS = { 'gift displays': 'gifts', 'picture walls': 'art', 'clothes racks': 'clothes', 'gear aisles': 'boats', showcases: 'jewels', 'candy wall': 'candy', 'cut flowers': 'flowers', 'toy aisles': 'toys', 'cheese counter': 'cheese', 'barber chairs': 'barber', 'yarn wall': 'yarn', 'tea counter': 'tea', 'bread counter': 'bakery', 'hardware aisles': 'hardware', 'medicine aisles': 'pharmacy', 'bait tanks': 'bait', 'store aisles': 'chain', 'deli counter': 'deli', 'dance room': 'dance', 'mat floor': 'dojo', 'tattoo stations': 'ink', washers: 'coin', 'pet food aisles': 'pets', 'bikes on show': 'bikes' };
+  const SELLS = { 'gift displays': 'gifts', 'picture walls': 'art', 'clothes racks': 'clothes', 'gear aisles': 'boats', showcases: 'jewels', 'candy wall': 'candy', 'cut flowers': 'flowers', 'toy aisles': 'toys', 'cheese counter': 'cheese', 'barber chairs': 'barber', 'yarn wall': 'yarn', 'tea counter': 'tea', 'bread counter': 'bakery', 'hardware aisles': 'hardware', 'medicine aisles': 'pharmacy', 'bait tanks': 'bait', 'store aisles': 'chain', 'deli counter': 'deli', 'dance room': 'dance', 'mat floor': 'dojo', 'tattoo stations': 'ink', 'game aisles': 'tabletop', 'painting class': 'paintclass', 'pottery shelves': 'pottery', washers: 'coin', 'pet food aisles': 'pets', 'bikes on show': 'bikes' };
   const STUDIO = new Set(['dance', 'dojo']);
   const sells = (S) => (S.sold = S.sold !== undefined ? S.sold : S.def.areas.map((a) => SELLS[a.type]).sort((a, b) => (b === 'chain') - (a === 'chain')).find(Boolean) || null);
   const inHouse = (S, q) => {
@@ -3900,8 +3902,167 @@
   });
   const bikeFitting = antiqueFloor((S, area, layout) => { const sp = () => fixture(S, 'fitting bike'); let p = null; if (/middle/.test(layout)) for (const g of [0.7, 0.5]) p = p || midst(S, area, single(S, area, () => [sp(), 'fitting bike']), g); for (const f of [0.6, 0.45, 0.35]) p = p || kit(S, area, longer(S, area), 'fitting bike', sp(), { front: f }); if (!p) return false; p.must = true; kits(S, area, 'bench', () => S.make('bench', null), [0], 0.45); prints1(S, area); floorOf2(S, area, []); (S.bays = S.bays || {})[area.id] = [() => null, {}]; return true; });
   const bikeRentals = antiqueFloor((S, area, layout) => { void layout; const mk = (w) => fixture(S, 'rental bikes', { kind: 'city' }, { w }); let ok = false; for (const w of [4.2, 3.2, 2.4, 1.75]) for (const f of [0.8, 0.65]) if (!hasIn(S, area, 'rental bikes')) onWallKit(S, area, 'rental bikes', mk(w), { front: f }); ok = surely(S, area, 'rental bikes', mk, [1.9, 1.72]); wallsOf(S, area, mixBays(boardBays(S, 'helmet wall'), partBays(S))); floorOf2(S, area, []); return ok; });
-  const TABLED = { pets: ['pettoys'], jewels: ['silver'], candy: ['sweets', 'jars'], flowers: ['vases', 'bouquets', 'vases'], toys: ['playthings', 'games', 'toys', 'plush', 'crafts'], cheese: ['pantry'], yarn: ['yarn', 'quarters'], tea: ['teapots', 'teas', 'aroma'], barber: ['grooming'], bakery: ['bread', 'cakes'], hardware: ['housewares', 'pots'], pharmacy: ['beauty', 'remedies'], bait: ['lurebins'], chain: ['beauty', 'remedies'], deli: ['sweets', 'jars'] };
+  // ---- arcade bars: a few makes of machine, each its own color and picture ----
+  // (a bar's own window stays a bar's: no shop's goods in it)
+  const arcadeArea = (fn) => (S, area) => { S.ways = S.ways || []; (S.laid = S.laid || new Set()).add(area.id); S.lost = cutOff(S); area.layout = V.layoutsOf(S, area)[0]; return fn(S, area, area.layout); };
+  const painted1 = (S, obj, over, key, dims) => { const sl = F.families[R.OBJECTS[obj].from[S.region].family].slots, o = Object.assign({}, over); if (sl.tone) o.tone = deal(S, obj + ' colors', sl.tone); if (sl.art) o.art = deal(S, 'side art', sl.art); return fixture(S, obj, o, dims, key); };
+  const cab = (S) => {
+    S.cabLooks = S.cabLooks || S.shuffle(((S.mood.fix || {})['arcade cabinet'] || {}).look || ['classic', 'slant', 'curvy', 'square']).slice(0, 2); S.cabN = (S.cabN || Math.floor(S.rnd() * 5)) + 1;
+    const wide = S.cabN % 6 === 0, look = S.cabLooks[Math.floor(S.cabN / 3) % S.cabLooks.length]; return painted1(S, 'arcade cabinet', { look, kind: wide ? 'wide' : 'upright' }, look + wide, wide ? { w: 1.02, d: 0.84, h: 1.84 } : { w: 0.67, d: 0.82, h: 1.8 });
+  };
+  const cabBay = (S) => (i, room) => { if (room < 0.74) return null; let q = cab(S); if (S.wide(q) + 0.05 > room) q = cab(S); return S.wide(q) + 0.05 > room ? null : [q, 'arcade cabinet']; };
+  const pin1 = (S) => S.make('pinball', null, null, null, 'pin' + (S.pinN = ((S.pinN || 0) + 1) % 4)), pinBay = (S) => (i, room) => { const q = pin1(S); return S.wide(q) + 0.08 > room ? null : [q, 'pinball']; };
+  const BIGOBJ = { 'driving game': 'driving', 'light gun game': 'lightgun', 'dance game': 'dance', 'ball alley': 'alley' }, big1 = (S, o) => painted1(S, o, { kind: BIGOBJ[o] }, '');
+  // machines back to back, k a side
+  const cabIsle = (S, area, k) => { const W = 0.69 * k, D = 0.84; return { w: W + 0.02, d: 2 * D + 0.03, seats: 2 * W, put: (x, y, t) => { const group = `floor ${area.id} ${setNo(S)}`; let first = null; for (let i = 0; i < k; i++) for (const s of [1, -1]) { let q = cab(S); if (q.kind === 'wide') q = cab(S); const u = (i - (k - 1) / 2) * 0.69, v = -s * (D / 2 + 0.004), p = stood(S, area, q, 'arcade cabinet', x + Math.cos(t) * u - Math.sin(t) * v, y + Math.sin(t) * u + Math.cos(t) * v, t + (s > 0 ? 0 : PI), { group }); if (!p) return null; first = first || p; } first.set = true; return first; } }; };
+  const cabinets = arcadeArea((S, area, layout) => {
+    const o = { deep: 0.92, front: 0.85, what: 'the machines' }, run = longways(area)[0] ? 'cases running back' : 'cases across', other = run === 'cases across' ? 'cases running back' : 'cases across'; let n = 0;
+    if (!/walls/.test(layout)) n = backToBack(S, area, /across/.test(layout) ? other : run, cabBay(S), 1.78, { deep: 0.86, what: 'a row of machines' });
+    wallsOf(S, area, cabBay(S), o); if (!n) for (const k of [3, 2, 1]) spread(S, area, cabIsle(S, area, k), 0.9, { turns: longways(area) });
+    floorOf2(S, area, [cabIsle(S, area, 2), cabIsle(S, area, 1)]); return surely(S, area, 'arcade cabinet', () => cab(S), [1]);
+  });
+  const pinballs = arcadeArea((S, area, layout) => {
+    const D = S.deep(pin1(S)); if (/two/.test(layout)) backToBack(S, area, longways(area)[0] ? 'cases running back' : 'cases across', pinBay(S), 2 * D + 0.1, { deep: D + 0.03, what: 'a row of pinball' });
+    wallsOf(S, area, pinBay(S), { deep: D + 0.08, front: 0.8, what: 'the pinball' }); floorOf2(S, area, [cabIsle(S, area, 1)]); return surely(S, area, 'pinball', () => pin1(S), [1]);
+  });
+  const bigGames = arcadeArea((S, area, layout) => {
+    const turn = ['driving game', 'driving game', 'light gun game', 'driving game', 'driving game', 'dance game']; let k = 0; const next = (i, room) => { for (let j = 0; j < turn.length; j++) { const o = turn[(k + j) % turn.length], q = big1(S, o); if (S.wide(q) + 0.08 <= room) { k += j + 1; return [q, o]; } } return null; };
+    if (/side by side/.test(layout)) furnitureWalls(S, area, longer(S, area).slice(0, 1), { next, deep: 1.86, front: 0.9, hang: false, what: 'the big machines' });
+    wallsOf(S, area, next, { deep: 1.86, front: 0.85, what: 'the big machines' }); floorOf2(S, area, [cabIsle(S, area, 2), cabIsle(S, area, 1)]); return surely(S, area, 'driving game', () => big1(S, 'driving game'), [1], { fronts: [0.8, 0.65, 0.5] });
+  });
+  const alleys = arcadeArea((S, area, layout) => { const next = (i, room) => { const q = big1(S, 'ball alley'); return i < 4 && S.wide(q) + 0.06 <= room ? [q, 'ball alley'] : null; }; furnitureWalls(S, area, /corner/.test(layout) ? longer(S, area).reverse() : longer(S, area), { next, deep: 2.88, front: 1.0, hang: false, what: 'the ball alleys' }); (S.bays = S.bays || {})[area.id] = [() => null, {}]; floorOf2(S, area, [cabIsle(S, area, 1)]); return surely(S, area, 'ball alley', () => big1(S, 'ball alley'), [1], { fronts: [0.9, 0.7, 0.55] }); });
+  const tableGames = arcadeArea((S, area, layout) => {
+    const one = (o) => single(S, area, () => [painted1(S, o, null, ''), o]), m2 = m2Of(area); let n = 0; for (const g of [1.05, 0.9, 0.75, 0.6]) if (!n) n += spread(S, area, one('air hockey table'), g, { max: some(1, area, 24), turns: /side/.test(layout) ? [1 - longways(area)[0]] : longways(area) });
+    if (!n) return false; for (const g of [0.95, 0.8]) if (!hasIn(S, area, 'foosball table')) spread(S, area, one('foosball table'), g, { max: some(1, area, 16) }); void m2; floorOf2(S, area, [upTo(1, one('foosball table')), cabIsle(S, area, 1)]); return true;
+  });
+  const tokens = arcadeArea((S, area, layout) => {
+    const change = () => surely(S, area, 'token machine', () => fixture(S, 'token machine'), [1]), prize = () => { for (const w of [1.8, 1.4, 1.0]) for (const f of [0.85, 0.7]) if (!hasIn(S, area, 'prize case')) onWallKit(S, area, 'prize case', fixture(S, 'prize case', null, { w }), { front: f }); };
+    if (/prize/.test(layout)) S.attempt(() => { prize(); return change(); }); if (!change()) return false; prize(); if (m2Of(area) > 6) onWallKit(S, area, 'photo booth', fixture(S, 'photo booth'), { front: 0.75 }); floorOf2(S, area, [cabIsle(S, area, 1)]); return true;
+  });
+  const machineRepair = arcadeArea((S, area, layout) => {
+    const mk = (w) => stocked(S.make('repair bench', area, null, { w }), nth(S)); let p = null; if (/middle/.test(layout) && Math.min(area.rect[2] - area.rect[0], area.rect[3] - area.rect[1]) > 2.9) for (const g of [0.85, 0.7]) p = p || midst(S, area, single(S, area, () => [mk(1.5), 'repair bench']), g);
+    p = p || kits(S, area, 'repair bench', mk, [1.8, 1.5, 1.3], [0.85, 0.7, 0.55], true); if (!p) return false; p.must = true; kits(S, area, 'storage rack', (w) => S.make('storage rack', area, null, { w }), [1.2, 0.9, 0.7], 0.6); for (let i = 0; i < 1 + m2Of(area) / 5; i++) if (!kits(S, area, 'arcade cabinet', () => cab(S), [0], 0.55)) break; return true;
+  });
+  const ARCADE = new Set(['arcade cabinets', 'pinball row', 'big machines', 'ball alleys', 'table games', 'tokens and prizes']);
+
+  // ---- board game stores ----
+  const gondola = (S, w) => fixture(S, 'game gondola', null, { w, h: S.islandH = S.islandH || 1.32 }), gondolas = (S, area, w) => single(S, area, () => [gondola(S, w), 'game gondola']), boxed = (S) => shelf(S, 'game shelves', ['games'], { d: 0.38 }), booksUp = (S, obj, lo = 0.8) => stock(S, obj, { h: tallH(S), d: 0.38 }, lo, 1.7);
+  const gameAisles = antiqueFloor((S, area, layout) => {
+    const t = longways(area)[0], turns = [/across/.test(layout) ? 1 - t : t], out = () => { for (const k of [4, 3, 2, 1]) for (const g of [1.0, 0.9]) if (k > 1 ? !hasIn(S, area, 'game gondola') : true) spread(S, area, endOn(S, area, k, () => gondola(S, 1.25), 'game gondola'), g, { turns, max: /walls/.test(layout) ? some(1, area, 16) : 99 }); };
+    if (/walls/.test(layout)) { wallsOf(S, area, boxed(S)); out(); } else { out(); wallsOf(S, area, boxed(S)); }
+    if (!hasIn(S, area, 'game gondola')) for (const w of [1.1, 0.85]) for (const g of [0.8, 0.65, 0.5]) if (!hasIn(S, area, 'game gondola')) midst(S, area, gondolas(S, area, w), g); if (!hasIn(S, area, 'game gondola')) onWallKit(S, area, 'game gondola', gondola(S, 0.85), { front: 0.6 });
+    if (S.rnd() < 0.5) spread(S, area, single(S, area, spinner(S)), 0.8, { max: 1, loose: true }); floorOf2(S, area, [upTo(6, gondolas(S, area, 1.2)), upTo(3, gondolas(S, area, 0.85))]);
+    if (!surely(S, area, 'game shelves', (w) => fixture(S, 'game shelves', { goods: 'games' }, { w, h: tallH(S), d: 0.38 }), [1.3, 1.0, 0.75])) return false; return hasIn(S, area, 'game gondola');
+  });
+  const gaming = (S, w, over) => () => fixture(S, 'game table', Object.assign({ game: deal(S, 'games out', ['board', 'cards', 'hexes', 'dungeon', 'board']) }, over), { w, d: 0.88 }), gamers = (S, area, k, w, n) => satAt(S, area, gaming(S, w), 'game table', S.make('chair', area), 'chair', n, n, { k, gap: -0.08 });
+  const playTables = antiqueFloor((S, area, layout) => {
+    let n = 0; if (/long/.test(layout)) for (const [k, c] of [[3, 6], [2, 4]]) if (!n) n += spread(S, area, gamers(S, area, k, 1.5, c), 0.8, { turns: longways(area) });
+    for (const [w, c, g] of [[1.5, 2, 0.85], [1.5, 2, 0.7], [0.95, 1, 0.7]]) if (n < some(1, area, 7)) n += spread(S, area, gamers(S, area, 1, w, c), g, { stag: /stagger/.test(layout) }); for (const g of [0.55, 0.45]) if (!n) n += spread(S, area, gamers(S, area, 1, 0.95, 1), g, { max: 1 });
+    wallsOf(S, area, boxed(S), { front: 0.65, what: 'games to play' }); floorOf2(S, area, [upTo(2, gamers(S, area, 1, 0.95, 1))]); return n;
+  });
+  const miniatures = antiqueFloor((S, area, layout) => {
+    if (/case/.test(layout)) for (const w of [1.6, 1.2, 0.9]) if (!hasIn(S, area, 'model case')) onWallKit(S, area, 'model case', fixture(S, 'model case', { goods: 'models' }, { w }), { front: 0.75 }); const mk = booksUp(S, 'miniature rack');
+    if (/case/.test(layout) && !S.attempt(() => surely(S, area, 'miniature rack', (w) => fixture(S, 'miniature rack', null, { w, h: tallH(S), d: 0.38 }), [1.4, 1.1, 0.85]))) S.L.pieces.filter((p) => p.role === 'model case' && p.area === area.id).forEach((p) => S.L.pieces.splice(S.L.pieces.indexOf(p), 1));
+    wallsOf(S, area, mixBays(mk, mk, booksUp(S, 'model paint rack')), { what: 'the miniatures' }); floorOf2(S, area, []); return surely(S, area, 'miniature rack', (w) => fixture(S, 'miniature rack', null, { w, h: tallH(S), d: 0.38 }), [1.4, 1.1, 0.85]);
+  });
+  const battles = antiqueFloor((S, area, layout) => {
+    const mk = () => fixture(S, 'battle table', { ground: deal(S, 'grounds', ['grass', 'desert', 'snow', 'city']) }), st = S.make('game stool', area), set = (k, c) => satAt(S, area, mk, 'battle table', st, 'game stool', c, c, { k, gap: 0.05 }); let n = 0;
+    if (/end/.test(layout)) for (const g of [0.95, 0.8]) if (!n) n += spread(S, area, set(2, 3), g, {}); for (const [c, g] of [[2, 0.9], [2, 0.75], [1, 0.65], [1, 0.5]]) if (!n || c > 1) n += spread(S, area, set(1, c), g, {});
+    wallsOf(S, area, mixBays(booksUp(S, 'miniature rack'), booksUp(S, 'model paint rack')), { front: 0.65 }); floorOf2(S, area, []); if (!n) n = +!!atFloor(S, area, () => [mk(), 'battle table'], [0.7, 0.55, 0.45]); return n;
+  });
+  const tradingCards = antiqueFloor((S, area, layout) => {
+    const wall = (w) => fixture(S, 'card wall', null, { w, h: tallH(S), d: 0.38 }), mk = (w) => fixture(S, 'card case', null, { w, d: 0.54 }), r = wareCounter(S, area, layout, 'card case', mk, 0.92, 1.85, Math.min(5, 1.9 + (S.W * S.D) / 60), wall, 'card wall'); void r;
+    if (!surely(S, area, 'card case', mk, [1.5, 1.2, 0.95])) return false; wallsOf(S, area, booksUp(S, 'card wall'), { what: 'the cards' }); floorOf2(S, area, []); return surely(S, area, 'card wall', wall, [1.4, 1.1, 0.85]);
+  });
+  const rulebooks = antiqueFloor((S, area, layout) => {
+    const mk = (w) => fixture(S, 'rulebook shelves', null, { w, h: tallH(S), d: 0.38 }); if (/dice/.test(layout)) S.attempt(() => { for (const w of [1.4, 1.1, 0.95]) if (!hasIn(S, area, 'dice case')) onWallKit(S, area, 'dice case', fixture(S, 'dice case', null, { w, d: 0.54 }), { front: 0.75 }); return surely(S, area, 'rulebook shelves', mk, [1.5, 1.2, 0.85]); });
+    wallsOf(S, area, booksUp(S, 'rulebook shelves'), { what: 'the rulebooks' }); floorOf2(S, area, []); return surely(S, area, 'rulebook shelves', mk, [1.4, 1.1, 0.85]);
+  });
+  const gameLibrary = antiqueFloor((S, area, layout) => { void layout; wallsOf(S, area, boxed(S), { what: 'games to borrow' }); floorOf2(S, area, [upTo(1, gamers(S, area, 1, 0.95, 1))]); return surely(S, area, 'game shelves', (w) => fixture(S, 'game shelves', { goods: 'games' }, { w, h: tallH(S), d: 0.38 }), [1.4, 1.1, 0.75]); });
+  const modelPainting = antiqueFloor((S, area, layout) => {
+    const st = S.make('game stool', area), mk = (w) => fixture(S, 'model painting desk', null, { w, d: 0.62 }); let n = 0; void layout;
+    for (const f of [1.0, 0.85, 0.7]) for (const w of [1.7, 1.4, 1.12]) for (let i = 0; i < 2; i++) if (n < 1 + m2Of(area) / 7) S.attempt(() => { const p = kit(S, area, longer(S, area), 'model painting desk', mk(w), { front: f }); if (!p) return false; const d = S.deep(p.spec), c = S.L.fp(st), v = [Math.sin(p.a), -Math.cos(p.a)], k = w > 1.5 ? 2 : 1; let ok = false; for (let j = 0; j < k; j++) { const e = (j - (k - 1) / 2) * 0.8, q = d / 2 + 0.05 + c.mx[1]; ok = !!S.put(area, st, p.x + v[0] * q + Math.cos(p.a) * e, p.y + v[1] * q + Math.sin(p.a) * e, p.a, 0, { role: 'game stool', group: p.group, sure: true }) || ok; } if (!ok || !passable(S)) return false; p.must = true; n++; return true; });
+    wallsOf(S, area, booksUp(S, 'model paint rack'), { what: 'the paints' }); floorOf2(S, area, []); return n;
+  });
+  const gameRoom = antiqueFloor((S, area, layout) => {
+    let r = null; for (const [k, w, c] of [[2, 1.5, 4], [2, 1.2, 3], [1, 1.7, 3], [1, 1.4, 2], [1, 0.95, 1]]) for (const g of [0.75, 0.6]) if (!r) r = central(S, area, gamers(S, area, k, w, c), g); if (!r) return false; if (r.p) r.p.must = true;
+    if (/shelves/.test(layout)) wallsOf(S, area, boxed(S), { front: 0.6 }); else kits(S, area, 'game shelves', (w) => fixture(S, 'game shelves', { goods: 'games' }, { w, h: tallH(S), d: 0.38 }), [1.4, 1.0, 0.75], 0.6); (S.bays = S.bays || {})[area.id] = [() => null, {}]; if (S.rnd() < 0.5) oneGame.screen(S, area); floorOf2(S, area, []); return true;
+  });
+
+  // ---- painting studios: every easel turned to the teacher's ----
+  const easelOf1 = (S, kind, w) => fixture(S, 'class easel', { kind, subject: S.subject }, kind === 'table' ? { w: w || 1.8, d: 0.6, h: 1.25 } : { w: 0.62, d: 0.66, h: 1.62 }, kind);
+  const paintClass = antiqueFloor((S, area, layout) => {
+    S.subject = S.subject || S.pick(['boats', 'sunset', 'vase', 'tree', 'hills']); const st = S.make('painting stool', area), table = /table/.test(layout), ring = /horseshoe|ring/.test(layout), teach = fixture(S, 'teaching easel', { subject: S.subject }), tw = S.wide(teach), td = S.deep(teach), role = 'class easel', want = Math.max(2, Math.floor(m2Of(area) / 5.2));
+    const units = (w) => (table && w ? satAt(S, area, () => easelOf1(S, 'table', w), role, st, 'painting stool', Math.max(1, Math.round(w / 0.62)), 0, { gap: 0.04 }) : satAt(S, area, () => easelOf1(S, 'floor'), role, st, 'painting stool', 1, 0, { gap: 0.02 })), W = longer(S, area).filter((g) => g.len > tw + 0.1).sort((a, b) => a.len - b.len);
+    let best = 0; const T = S.shuffle([0, 1]);
+    // (the teacher at a wall, the class in rows before it; or round what they all paint, the teacher at the open side)
+    const lay = (g, gap, w) => {
+      const at = (u, v) => S.at(g, u, v), vMax = Math.abs((g.ax ? area.rect[3] - area.rect[1] : area.rect[2] - area.rect[0])), mid = (g.a + g.b) / 2; let p = null; for (const u of [mid, mid - 0.4, mid + 0.4, mid - 0.9, mid + 0.9]) if (!p) p = stood(S, area, teach, 'teaching easel', ...at(u, 0.1 + td / 2), g.ang); if (!p) return 0; p.must = true; S.aim('the teacher', ...at(mid, 0.1 + td + 0.5), p, 0.6);
+      const n0 = S.L.pieces.length, set = units(w), count = () => S.L.pieces.slice(n0).filter((q) => q.role === 'painting stool').length, put = (x, y, t) => S.attempt(() => set.put(x, y, t) && passable(S));
+      if (ring) {
+        const wide = g.b - g.a, cy = (0.1 + td + vMax) / 2 + 0.25, rMax = Math.min(wide / 2, vMax - cy) - set.d / 2 - 0.12, r = Math.min(rMax, 3.4); if (r > 1.15) {
+          const c = at(mid, cy), half = Math.min(1.5, r - 0.5); if (half > 0.75) { const sl = fixture(S, 'still life table'), q = stood(S, area, sl, 'still life table', ...c, g.ang); if (q) q.must = false; }
+          const toT = Math.atan2(at(mid, 0)[1] - c[1], at(mid, 0)[0] - c[0]), k = Math.floor((2 * PI * (r - set.d / 2 + 0.15)) / 0.86); for (let i = 0; i < k; i++) { const q = toT + ((i + 0.5) * 2 * PI) / k, off = Math.abs(Math.atan2(Math.sin(q - toT), Math.cos(q - toT))); if (off < 0.75) continue; put(c[0] + r * Math.cos(q), c[1] + r * Math.sin(q), q + PI / 2); }
+        }
+      }
+      if (!ring || count() < 3 || vMax > 7.5) { const pw = set.w + (table ? 0.75 : 0.42), pd = set.d + gap, lo = 0.1 + td + 0.95 + set.d / 2, rows = Math.max(1, Math.floor((vMax - 0.1 - lo - set.d / 2) / pd + 1)), cols = Math.max(1, Math.floor((g.b - g.a - 0.24 - set.w) / pw + 1)), sv = rows > 1 ? Math.min(pd * 1.3, (vMax - 0.12 - set.d / 2 - lo) / (rows - 1)) : 0, su = cols > 1 ? Math.min(pw * 1.35, (g.b - g.a - 0.24 - set.w) / (cols - 1)) : 0;
+        for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const s = T[0] && !table && i % 2 && cols > 2 ? su / 2 : 0; if (s && j === cols - 1) continue; put(...at(mid + (j - (cols - 1) / 2) * su + s, lo + i * sv), g.ang); } }
+      return count();
+    };
+    // (each way tried and taken down again: the one that seats the most is built)
+    let how = null; for (const [gap, w] of table ? [[0.75, 1.8], [0.55, 1.8], [0.6, 1.2], [0.6, 0]] : [[0.8, 0], [0.62, 0]]) { if (best >= want) break; for (const g of W) { let n = 0; S.attempt(() => { n = lay(g, gap, w); return false; }); if (n > best) { best = n; how = [g, gap, w]; } } }
+    if (!how) return false; best = 0; S.attempt(() => (best = lay(...how)) > 0); if (!best) return false;
+    if (best < want * 0.7) spread(S, area, units(0), 0.75, { max: Math.ceil(want * 0.8) - best, turns: [0] }); (S.bays = S.bays || {})[area.id] = [() => null, {}]; hangArt(S, area, longer(S, area), { small: true }); floorOf2(S, area, []); return best;
+  });
+  const sinkBay = (S) => (w) => fixture(S, 'paint sink', null, { w, d: 0.58 }), brushBay = (S) => stock(S, 'brush rack', { d: 0.33 }, 0.62, 1.05), apronBay = (S) => stock(S, 'apron hooks', { d: 0.3 }, 0.92, 1.7), dryBay = (S) => stock(S, 'canvas drying rack', { d: 0.55, h: 1.65 }, 0.68, 1.05), artBay = (S) => booksUp(S, 'art supply shelves'), tubeBay = (S) => booksUp(S, 'paint tube rack');
+  const washUp = antiqueFloor((S, area, layout) => { void layout; if (!surely(S, area, 'paint sink', sinkBay(S), [1.8, 1.5, 1.2])) return false; wallsOf(S, area, sells(S) === 'pottery' ? brushBay(S) : mixBays(brushBay(S), apronBay(S)), { front: 0.65, what: 'the brushes' }); floorOf2(S, area, []); return true; });
+  const drying = antiqueFloor((S, area, layout) => { if (/row/.test(layout)) spread(S, area, backs(S, area, () => fixture(S, 'canvas drying rack', null, { w: 0.95, d: 0.52, h: 1.65 }), 'canvas drying rack'), 0.85, { max: some(1, area, 6) }); wallsOf(S, area, dryBay(S), { deep: 0.62, what: 'the racks' }); floorOf2(S, area, []); return surely(S, area, 'canvas drying rack', (w) => fixture(S, 'canvas drying rack', null, { w, d: 0.52, h: 1.65 }), [0.95, 0.7]); });
+  const canvasBin = (S, area) => single(S, area, () => [fixture(S, 'canvas bin', null, { w: 1.1, d: 0.64 }), 'canvas bin']);
+  const artSupplies = wallAnd('art supply shelves', artBay, { mix: (S) => mixBays(artBay(S), tubeBay(S)), table: canvasBin, when: /bins/, what: 'the paints', most: 2 });
+  const studentArt = antiqueFloor((S, area, layout) => { const n = hangArt(S, area, longer(S, area)); if (/bench/.test(layout)) for (const g of [1.0, 0.8]) if (!hasIn(S, area, 'gallery bench')) midst(S, area, single(S, area, bench2(S)), g); (S.bays = S.bays || {})[area.id] = [() => null, {}]; floorOf2(S, area, [upTo(1, single(S, area, bench2(S)))]); return n; });
+  const aprons = antiqueFloor((S, area, layout) => { if (/bench/.test(layout)) S.attempt(() => onWallKit(S, area, 'lobby bench', S.make('lobby bench', null), { front: 0.6 }) && surely(S, area, 'apron hooks', (w) => fixture(S, 'apron hooks', null, { w, d: 0.3 }), [1.6, 1.2, 0.95])); wallsOf(S, area, apronBay(S), { front: 0.6, what: 'the aprons' }); floorOf2(S, area, []); return surely(S, area, 'apron hooks', (w) => fixture(S, 'apron hooks', null, { w, d: 0.3 }), [1.6, 1.2, 0.95]); });
+
+  // ---- pottery to paint ----
+  const POTH = (S) => Math.min(tallH(S), 2.05), bisque = (S, h) => (w) => fixture(S, 'bisque shelves', null, { w, h: h || POTH(S), d: 0.38 }), bisqueBay = (S) => bays((w) => [bisque(S)(w), 'bisque shelves'], 0.82, 1.7), fired = (S) => (w) => fixture(S, 'finished pottery shelves', null, { w, h: POTH(S), d: 0.38 }), firedBay = (S) => bays((w) => [fired(S)(w), 'finished pottery shelves'], 0.82, 1.7), glazes = (S) => (w) => fixture(S, 'glaze wall', null, { w, h: Math.min(S.H - 0.4, 1.95) }), glazeBay = (S) => bays((w) => [glazes(S)(w), 'glaze wall'], 0.92, 1.8);
+  const bisqueTable = (S, area, w = 1.4) => single(S, area, () => [fixture(S, 'bisque table', null, { w, d: 0.74 }), 'bisque table']), lowRow = (S, area, w = 1.3) => backs(S, area, () => bisque(S, 1.3)(w), 'bisque shelves');
+  const potteryShelves = antiqueFloor((S, area, layout) => {
+    if (/rows/.test(layout)) { spread(S, area, lowRow(S, area), 0.95, { turns: longways(area) }) || spread(S, area, lowRow(S, area, 0.95), 0.8, { turns: longways(area) }); wallsOf(S, area, bisqueBay(S)); } else if (/table/.test(layout)) { if (!S.attempt(() => { wallsOf(S, area, bisqueBay(S)); return hasIn(S, area, 'bisque shelves') && spread(S, area, bisqueTable(S, area), 0.85, { max: some(1, area, 12), turns: longways(area) }); })) wallsOf(S, area, bisqueBay(S)); } else wallsOf(S, area, bisqueBay(S));
+    floorOf2(S, area, [upTo(2, bisqueTable(S, area)), upTo(3, lowRow(S, area, 1.0)), upTo(2, bisqueTable(S, area, 1.1))]); return surely(S, area, 'bisque shelves', bisque(S), [1.4, 1.1, 0.85]);
+  });
+  const TOPTONES = ['red', 'teal', 'yellow', 'pink', 'sky', 'lime'], potTable = (S, obj, dims, over, key) => fixture(S, obj, Object.assign({ tone: deal(S, 'table tops', TOPTONES) }, over), dims, key), ownTop = (S, obj) => fixture(S, obj).look === 'round';
+  // a round table, chairs all round it
+  const roundOf = (S, area, obj, chair, k, mk) => { const sp = mk(), ch = S.make(chair, area), f = S.L.fp(ch), r = S.wide(sp) / 2 + 0.06, R1 = r + f.mx[1] - f.mn[1]; return { w: 2 * R1 + 0.02, d: 2 * R1 + 0.02, seats: k, put: (x, y, t) => S.attempt(() => { const g = { group: `${obj} ${area.id} ${setNo(S)}`, atWindow: true, in: area.room ? area.rect : null }, p = stood(S, area, mk(), obj, x, y, t, g); if (!p) return null; for (let i = 0; i < k; i++) { const q = t - PI / 2 + (i * 2 * PI) / k, rr = r - f.mn[1]; if (!S.put(area, ch, x + Math.cos(q) * rr, y + Math.sin(q) * rr, q - PI / 2, 0, Object.assign({ role: chair }, g))) return null; } p.set = true; return p; }) }; };
+  const paintTables = antiqueFloor((S, area, layout) => {
+    const ch = S.make('painting chair', area), house = fixture(S, 'pottery table').look, sq = house === 'round' ? 'plank' : house, mk = (w) => () => potTable(S, 'pottery table', { w, d: 0.84 }, { look: sq }, 'sq'), set = (k, w, n) => satAt(S, area, mk(w), 'pottery table', ch, 'painting chair', n, n, { k, gap: -0.06 }), disc = (k, w) => roundOf(S, area, 'pottery table', 'painting chair', k, () => potTable(S, 'pottery table', { w, d: w }, { look: 'round' }, 'disc')); let n = 0;
+    if (/round/.test(layout)) n += spread(S, area, disc(5, 1.15), 0.7); else if (/long/.test(layout)) for (const [k, c] of [[3, 6], [2, 4]]) if (!n) n += spread(S, area, set(k, 1.3, c), 0.8, { turns: longways(area) });
+    for (const [w, c, g] of [[1.5, 2, 0.85], [1.5, 2, 0.7], [0.95, 1, 0.65]]) if (n < some(1, area, 7)) n += spread(S, area, set(1, w, c), g); for (const g of [0.55, 0.45]) if (!n) n += spread(S, area, set(1, 0.95, 1), g, { max: 1 });
+    if (m2Of(area) > 20) littleOnes(S, area, 0.7, 1); wallsOf(S, area, mixBays(firedBay(S), bisqueBay(S)), { front: 0.65 }); floorOf2(S, area, [upTo(2, set(1, 0.95, 1))]); return n;
+  });
+  // (a low table, low chairs)
+  const littleOnes = (S, area, gap, most) => { const ch = S.size(S.make('painting chair', area), { h: 0.6, w: 0.34, d: 0.36 }), house = fixture(S, 'little pottery table').look, mk = (w) => () => potTable(S, 'little pottery table', house === 'round' ? { w: 0.95, d: 0.95 } : { w, d: 0.64 }, null); return spread(S, area, house === 'round' ? satAt(S, area, mk(1), 'little pottery table', ch, 'painting chair', 1, 1, { gap: -0.02 }) : satAt(S, area, mk(1.15), 'little pottery table', ch, 'painting chair', 2, 2, { gap: -0.02 }), gap, { max: most }); };
+  const glazeWall1 = antiqueFloor((S, area, layout) => { if (!surely(S, area, 'glaze wall', glazes(S), [1.8, 1.5, 1.2, 0.95])) return false; wallsOf(S, area, glazeBay(S), { what: 'the colors' }); const cart = single(S, area, () => [fixture(S, 'brush cart'), 'brush cart']); if (/cart/.test(layout)) for (const g of [0.75, 0.6]) if (!hasIn(S, area, 'brush cart')) placed(S, area, cart, [g], byWall(area)); floorOf2(S, area, [upTo(1, cart)]); return true; });
+  const birthday = antiqueFloor((S, area, layout) => {
+    const ch = S.make('painting chair', area), tone = deal(S, 'party', TOPTONES), house = fixture(S, 'party table').look, mk = (w) => () => fixture(S, 'party table', { tone }, { w, d: 0.9 }), set = (k, w, c) => satAt(S, area, mk(w), 'party table', ch, 'painting chair', c, c, { k, gap: -0.06 }); let n = 0; void house;
+    if (/one long/.test(layout)) for (const [k, w, c] of [[2, 2.2, 7], [2, 1.9, 6], [1, 2.8, 4], [1, 2.4, 4]]) for (const g of [0.8, 0.65]) if (!n && central(S, area, set(k, w, c), g)) n++; for (const [w, c, g] of [[2.4, 4, 0.8], [2.0, 3, 0.7], [1.85, 3, 0.55], [1.82, 2, 0.45]]) if (!n) n += spread(S, area, set(1, w, c), g, { max: 1 + Math.floor(m2Of(area) / 13) }); if (!n) return false;
+    if (/little/.test(layout)) littleOnes(S, area, 0.6, 2); const bl = single(S, area, () => [fixture(S, 'party balloons'), 'party balloons']); for (let i = 0; i < 1 + m2Of(area) / 14; i++) if (!placed(S, area, bl, [0.35, 0.22], byWall(area))) break;
+    kits(S, area, 'gift table', (w) => S.size(fixture(S, 'gift table', { goods: 'gifts' }), { w, d: 0.62 }), [1.2, 0.95], 0.6); prints1(S, area); (S.bays = S.bays || {})[area.id] = [() => null, {}]; floorOf2(S, area, []); return n;
+  });
+  const kilnRoom = (S, area) => {
+    area.layout = V.layoutsOf(S, area)[0]; const L = longer(S, area), W = /corner/.test(area.layout) ? L.slice().reverse() : L, m2 = m2Of(area), kiln = () => { for (const f of [0.9, 0.75, 0.6]) { const p = kit(S, area, W, 'kiln', fixture(S, 'kiln'), { front: f, must: true }); if (p) return p; } return null; }, rack = (w) => fixture(S, 'ware rack', null, { w }), racks = () => kits(S, area, 'ware rack', rack, [1.05, 0.85, 0.72], [0.7, 0.55, 0.45], true);
+    if (!S.attempt(() => kiln() && racks()) && !S.attempt(() => racks() && kiln())) return false; if (m2 > 8) kit(S, area, W, 'kiln', fixture(S, 'kiln'), { front: 0.75 }); for (let i = 0; i < 1 + m2 / 6; i++) if (!kits(S, area, 'ware rack', rack, [1.05, 0.85, 0.72], 0.6)) break;
+    const bk = single(S, area, () => [fixture(S, 'glaze bucket', { look: deal(S, 'buckets', ['plank', 'steel', 'white', 'deep']) }), 'glaze bucket']); for (let i = 0; i < 3; i++) if (!placed(S, area, bk, [0.05], (x, y, t, w, d) => byWall(area)(x, y, t, w, d))) break; return true;
+  };
+  const readyShelves = antiqueFloor((S, area, layout) => { void layout; wallsOf(S, area, firedBay(S), { what: 'what is ready' }); floorOf2(S, area, [upTo(1, bisqueTable(S, area, 1.1))]); return surely(S, area, 'finished pottery shelves', fired(S), [1.4, 1.1, 0.85]); });
+  const handprints = antiqueFloor((S, area, layout) => { const tl = () => surely(S, area, 'sample tiles', (w) => fixture(S, 'sample tiles', null, { w }), [1.4, 1.1, 0.85]); let n = 0; for (const g of [0.7, 0.55, 0.45, 0.35]) if (!n) n += littleOnes(S, area, g, some(1, area, 7)); if (!n) return false; if (/tiles/.test(layout)) tl(); wallsOf(S, area, mixBays(stock(S, 'sample tiles', null, 0.85, 1.6), firedBay(S)), { front: 0.55 }); floorOf2(S, area, []); return n; });
+  const wheels = antiqueFloor((S, area, layout) => {
+    const st = S.make('painting stool', area), mk = () => fixture(S, "potter's wheel"), one = satAt(S, area, mk, "potter's wheel", st, 'painting stool', 1, 0, { gap: 0.03 }), sp = mk(), D = S.deep(sp), two = { w: one.w, d: 2 * one.d + 0.02, seats: 2, put: (x, y, t) => S.attempt(() => { const e = one.d / 2 + 0.01, a = one.put(x + Math.sin(t) * e, y - Math.cos(t) * e, t); return a && one.put(x - Math.sin(t) * e, y + Math.cos(t) * e, t + PI) ? a : null; }) }; let n = 0; void D;
+    if (/facing/.test(layout)) for (const g of [0.7, 0.55]) if (!n) n += 2 * spread(S, area, two, g); for (const g of [0.75, 0.6, 0.45]) if (n < some(1, area, 5)) n += spread(S, area, one, g, { max: some(1, area, 4) }); if (!n) return false; kits(S, area, 'ware rack', (w) => fixture(S, 'ware rack', null, { w }), [1.0, 0.75], 0.6); (S.bays = S.bays || {})[area.id] = [firedBay(S), { front: 0.6 }]; floorOf2(S, area, []); return n;
+  });
+  const TABLED = { tabletop: ['games', 'playthings'], pets: ['pettoys'], jewels: ['silver'], candy: ['sweets', 'jars'], flowers: ['vases', 'bouquets', 'vases'], toys: ['playthings', 'games', 'toys', 'plush', 'crafts'], cheese: ['pantry'], yarn: ['yarn', 'quarters'], tea: ['teapots', 'teas', 'aroma'], barber: ['grooming'], bakery: ['bread', 'cakes'], hardware: ['housewares', 'pots'], pharmacy: ['beauty', 'remedies'], bait: ['lurebins'], chain: ['beauty', 'remedies'], deli: ['sweets', 'jars'] };
   const SOLD = {
+    tabletop: { usual: (S) => [mixBays(boxed(S), booksUp(S, 'rulebook shelves'), boxed(S)), {}], own: (S, area) => [upTo(4, gondolas(S, area, 1.2)), upTo(3, gondolas(S, area, 0.85))], gap: 0.4, show: (S) => [giftTable(S, ['games'], 0.95), giftTable(S, ['playthings'], 1.1), giftTable(S, ['games'], 1.1)] },
+    paintclass: { usual: (S) => [mixBays(artBay(S), dryBay(S), brushBay(S)), { deep: 0.62 }], own: (S, area) => [upTo(1, canvasBin(S, area))], gap: 1.5, show: (S) => [() => [fixture(S, 'teaching easel', { subject: S.subject = S.subject || S.pick(['boats', 'sunset', 'vase', 'tree', 'hills']) }), 'teaching easel'], () => [fixture(S, 'still life table'), 'still life table']] },
+    pottery: { usual: (S) => [mixBays(bisqueBay(S), firedBay(S)), {}], own: (S, area) => [upTo(2, bisqueTable(S, area)), upTo(2, bisqueTable(S, area, 1.1))], gap: 0.45, show: (S) => [() => [fixture(S, 'bisque table', null, { w: 1.1, d: 0.72 }), 'bisque table']] },
     deli: { usual: (S) => [mixBays(chips(S), jars(S)), { deep: 0.56 }], own: (S, area) => [upTo(1, pickles(S, area)), upTo(1, barrel(S, area)), upTo(1, candyTable(S, area, 1.1))], gap: 0.3, show: (S) => [() => [fixture(S, 'candy table', { goods: 'jars' }, { w: 0.95, d: 0.7 }), 'candy table'], () => [fixture(S, 'pickle barrel'), 'pickle barrel'], () => barrelSpec(S)] },
     dance: { usual: (S) => [studioBays(S), { deep: 0.48 }], own: () => [], gap: 0.5, show: null },
     ink: { usual: (S) => [flashBay(S), { deep: 0.44, front: 0.6, what: 'the flash' }], own: (S, area) => [upTo(1, single(S, area, () => [fixture(S, 'flash rack'), 'flash rack']))], gap: 0.6, show: null },
@@ -4193,6 +4354,173 @@
   };
 
   // which layout an area takes: rolled, the type's own list where it has one, never the last same area's
+  // ---- boat yards and garages: boat repair, boat builder, boat storage, auto garage ---------------------------------------
+  // (what rolls in, a boat or a car, is never drawn here: its room is, in plan.stands [{what, rect, a, z: how high it stands}])
+  // (one model of a thing in a place, what is on it or in it its own each time)
+  const nthOf = (S, obj, fix, key) => (w) => { const q = stocked(S.make(obj, null, fix || null, w ? { w } : null, key || ''), nth(S)); return q.colors && q.colors.seed != null ? Object.assign({}, q, { colors: Object.assign({}, q.colors, { seed: (q.colors.seed * 31 + nth(S) * 7919) % 1000000007 }) }) : q; };
+  const yardArea = (fn) => (S, area) => { S.windowed = true; S.ways = []; (S.laid = S.laid || new Set()).add(area.id); S.lost = cutOff(S); area.layout = V.layoutsOf(S, area)[0]; return fn(S, area, area.layout, m2Of(area)); };
+  const PIPED = ['shop sink', 'lockers', 'eyewash', 'exhaust wall', 'flammables cabinet', 'air compressor']; // (never out on the floor)
+  // one of a thing on a wall, else out on the floor: ws its widths to try, the widest first
+  const stick = (S, area, obj, ws = [0], o = {}) => {
+    const mk = o.mk || nthOf(S, obj, o.fix, o.key), low = S.L.fp(mk(ws[0])).mx[2] < 1.15 ? S.walls(area, false).sort((a, b) => b.len - a.len) : null, W = low ? (o.end ? low.slice().reverse() : low) : o.end ? longer(S, area).reverse() : longer(S, area); // (a bench goes under the windows)
+    for (const front of [].concat(o.front || [0.9, 0.7, 0.55])) for (const w of ws) { const p = tryKit(S, area, W, obj, mk(w), Object.assign({ front, must: !!o.must }, o.put)); if (p) return p; }
+    if ((o.floor || o.must) && !PIPED.includes(obj)) { const p = atFloor(S, area, () => [mk(ws[ws.length - 1]), obj], o.gaps || [0.8, 0.65, 0.5, 0.35]); if (p) { p.must = !!o.must; return p; } }
+    return null;
+  };
+  const some2 = (S, area, l) => { for (const [obj, ws, o] of l) stick(S, area, obj, ws, Object.assign({ front: [0.8, 0.6] }, o)); };
+  // what is left of its walls, full: l [[object, least wide, most wide]], turn and turn about
+  const walled2 = (S, area, l, deep = 0.8, front = 0.75) => wallsOf(S, area, mixBays(...l.map(([obj, lo, hi]) => bays((w) => [nthOf(S, obj)(w), obj], lo, hi))), { deep, front, what: 'the racks' });
+  const across1 = (area) => Math.min(area.rect[2] - area.rect[0], area.rect[3] - area.rect[1]);
+  const isles = (S, area, obj, w, gap, max) => spread(S, area, backs(S, area, () => nthOf(S, obj)(w), obj), gap, { max });
+  const inBay = (S, area) => S.plan.doors.filter((d) => d.kind === 'bay' && d.x > area.rect[0] && d.x < area.rect[2]);
+  // room kept for what rolls in: turned a, the floor of it held
+  const roomFor = (S, what, x, y, w, d, z = 0, on = null, a = 0) => { const rect = [x - w / 2, y - d / 2, x + w / 2, y + d / 2].map((v) => +v.toFixed(3)); if (!on && !S.clear(rect, null, { gap: 0.4 })) return null; (S.plan.stands = S.plan.stands || []).push({ what, rect, a, z }); if (!on) S.keep.push(rect); return rect; };
+  // a bay's lanes: the first in line with its door, others beside it, as many as w wide ones go
+  const bayLanes = (S, area, w, gap = 0.95) => { const [x0, , x1] = area.rect, d = inBay(S, area)[0], n = Math.max(1, Math.min(3, Math.floor((x1 - x0 - 0.9) / (w + gap)))), c = d ? d.x : (x0 + x1) / 2; if (n === 1) return [Math.max(x0 + w / 2 + 0.75, Math.min(x1 - w / 2 - 0.75, c))]; const p = Math.min((x1 - x0) / n, w + 1.05), m = (x0 + x1) / 2, l = Array.from({ length: n }, (_, i) => m + p * (i - (n - 1) / 2)); // (side by side down the middle: the walls their racks')
+     return l.sort((a, b) => Math.abs(a - c) - Math.abs(b - c)); };
+  // what stands lengthwise in a bay: spec made for a length, put with its middle at x, y
+  const along2 = (S, area, sp, role, x, y, turn, o) => S.attempt(() => { const p = stood(S, area, sp, role, x, y, turn, Object.assign({ in: area.rect, gap: 0.5 }, o)); return p && passable(S) ? p : null; });
+  const bayRest = (S, area, l) => { for (let i = 0; i < 3; i++) for (const [obj, ws, o] of l) if (!stick(S, area, obj, ws, Object.assign({ front: [0.8] }, o)) && !i) continue; };
+
+  const hullBay = yardArea((S, area, layout, m2) => {
+    const [x0, y0, x1, y1] = area.rect, top = y1 - 0.85, low = y0 + 1.5, run = top - low, xs = bayLanes(S, area, 2.5); let n = 0;
+    const hull = (x, y, d) => { for (const e of [0, 0.15, -0.15, 0.35, -0.35]) for (const l of [d, d - 0.6, d - 1.2]) { if (l < 4.2) continue; const sp = S.make('boat on stands', null, null, { d: l, w: 2.4 }), p = along2(S, area, sp, 'boat on stands', x + e, y, 0); if (p) { p.must = !n++; const f = S.L.fp(sp); roomFor(S, 'boat', x + e, y, 2.5, l + 0.6, f.mx[2], p); return p; } } return null; };
+    const two = /two/.test(layout) && run >= 9.6;
+    xs.forEach((x, i) => {
+      if (two || (i && run > 9.6)) { const d = Math.min(7.6, (run - 1.1) / 2); hull(x, top - d / 2, d); hull(x, low + d / 2, d); return; }
+      const d = Math.min(7.6, run), left = run - d; hull(x, top - d / 2, d);
+      // (a boat on its trailer just inside the door, where there is floor for one)
+      if (left > 5.2) roomFor(S, 'boat on a trailer', x, low + (left - 0.9) / 2, 2.4, Math.min(6.6, left - 0.9)); else if (left > 2.6) atFloor(S, area, () => [nthOf(S, 'shop crane')(0), 'shop crane'], [0.7]);
+    });
+    if (!n) return false;
+    if (m2 > 60) stick(S, area, 'shop crane', [0], { front: 0.7, floor: true, gaps: [0.6] });
+    const h = S.L.pieces.find((p) => p.role === 'boat on stands' && p.area === area.id); if (h) for (const e of [0.6, 0.3, 0.1]) if (S0.hang(S, area, nthOf(S, 'overhead hoist')(0), h.x, h.y + (h.rect[3] - h.rect[1]) * (e - 0.35), 0, 'overhead hoist')) break;
+    panel(S, area); bayRest(S, area, [['work staging', [0]], ['tool cabinet', [0]]]); walled2(S, area, [['storage rack', 0.9, 1.4], ['tool board', 0.85, 1.6]], 0.75, 0.7); return true;
+  });
+  const buildBay = yardArea((S, area, layout) => {
+    const [x0, y0, x1, y1] = area.rect, low = y0 + 1.5, top = y1 - 0.8, mk = { hull: (d) => S.make('hull in frame', null, null, { w: d }), strongback: (d) => S.make('strongback', null, null, { w: d }) }, role = { hull: 'hull in frame', strongback: 'strongback' }, n = {}, xs = bayLanes(S, area, 1.75, 1.0);
+    const one = (k, x, y, room) => { for (const l of [Math.min(room, k === 'hull' ? 5.6 : 5.0), Math.min(room, 4.2), 3.7, 3.3]) for (const e of [0, 0.25, -0.25, 0.5, -0.5]) { if (l > room + 0.01) continue; const p = along2(S, area, mk[k](l), role[k], x + e, y, PI / 2); if (p) { p.must = !n[k]; n[k] = (n[k] || 0) + 1; return p; } } return null; };
+    const run = top - low, rows = Math.max(1, Math.floor((run + 1) / 5.6)), step = run / rows, order = /strongback/.test(layout) ? ['strongback', 'hull'] : ['hull', 'strongback'];
+    // (one lane and one row: the frame over by one wall, the strongback at the end of it)
+    let i = 0; for (const x of xs) for (let r = rows - 1; r >= 0; r--) one(order[i++ % 2], x, low + step * (r + 0.5), step - 0.9);
+    for (const k of order) if (!n[k]) for (const len of [4.6, 3.8, 3.3]) { if (n[k]) break; const set = { w: len + 0.02, d: (k === 'hull' ? 1.7 : 0.75), seats: 1, put: (x, y, t) => { const p = stood(S, area, mk[k](len), role[k], x, y, t, { in: area.rect }); if (p) { p.must = true; n[k] = 1; } return p; } }; for (const g of [0.7, 0.5]) if (!n[k]) placed(S, area, set, [g], byWall(area)); }
+    if (!n.hull || !n.strongback) return false;
+    const h = S.L.pieces.find((p) => p.role === 'hull in frame' && p.area === area.id); for (const e of [0, 0.8, -0.8]) if (S0.hang(S, area, nthOf(S, 'overhead hoist')(0), h.x, h.y + e, 0, 'overhead hoist')) break;
+    panel(S, area); bayRest(S, area, [['work staging', [0]], ['clamp rack', [1.6, 1.0]]]); walled2(S, area, [['tool board', 0.85, 1.8], ['storage rack', 0.9, 1.4]], 0.75, 0.7); spread(S, area, single(S, area, () => [nthOf(S, 'joiner bench')(0), 'joiner bench']), 0.8, { max: 2, loose: true }); return true;
+  });
+  const gearBay = yardArea((S, area, layout, m2) => {
+    const [x0, y0, x1, y1] = area.rect, d = inBay(S, area)[0], cx = d ? Math.max(x0 + 1.6, Math.min(x1 - 1.6, d.x)) : (x0 + x1) / 2, run = y1 - y0;
+    // (the yard's tractor, or its forklift, straight in from the door)
+    for (const len of [4.6, 4.0, 3.4]) if (run > len + 2.2 && roomFor(S, /tractor/.test(layout) ? 'yard tractor' : 'boat on a trailer', cx, y0 + 1.4 + len / 2, 2.1, len)) break;
+    if (!stick(S, area, 'stand stack', [2.2, 1.7, 1.3], { must: true })) return false;
+    some2(S, area, [['pressure washer', [0]], ['blocking pile', [2.0, 1.4]], ['shop crane', [0], { floor: true, gaps: [0.6] }], ['stand stack', [1.8, 1.4]]]);
+    panel(S, area); walled2(S, area, [['stand stack', 1.35, 2.2], ['storage rack', 0.9, 1.5], ['blocking pile', 1.35, 2.2]], 0.98, 0.7); if (m2 > 40) spread(S, area, single(S, area, () => [nthOf(S, 'blocking pile')(1.6), 'blocking pile']), 0.85, { max: 2, loose: true }); return true;
+  });
+  const serviceBays = yardArea((S, area, layout, m2) => {
+    const [x0, y0, x1, y1] = area.rect, ds = S.shuffle(inBay(S, area)).sort((a, b) => a.x - b.x), other = ds.length > 1 && !/side by side/.test(layout) ? (S.rnd() < 0.5 ? ds[0] : ds[ds.length - 1]) : null, flat = /flat/.test(layout); let n = 0;
+    const lift = S.make('vehicle lift', null, /alignment/.test(layout) ? { look: ['twopost', 'scissor', 'inground'] } : null), rack = S.make('vehicle lift', null, { look: ['fourpost'] }, null, 'rack'), all = ds.length ? ds.map((d) => d.x) : [(x0 + x1) / 2];
+    // (a car's width and more beside the doors: another lift there, a car swung in to it)
+    for (const x of range(x0 + 1.75, x1 - 1.75, 0.2).sort((p, q) => Math.min(...all.map((v) => Math.abs(v - q))) - Math.min(...all.map((v) => Math.abs(v - p))))) if (all.length < 5 && all.every((v) => Math.abs(v - x) > 3.45)) all.push(x);
+    for (const [i, c] of all.entries()) {
+      const d = ds[i] || (ds.length === 1 && i === 1 && !/side by side/.test(layout) ? 'more' : null), odd = d && (d === other || d === 'more'), sp = S.size(odd && !flat ? rack : lift, { d: Math.min(5.2, y1 - y0 - 2.1) }), dp = S.deep(sp), y = y0 + 1.35 + 0.1 + dp / 2; let p = null;
+      if (odd && flat) { for (const e of [0, 0.3, -0.3]) if (roomFor(S, 'car', Math.max(x0 + 1.4, Math.min(x1 - 1.4, c + e)), y0 + 1.35 + 2.5, 2.0, 4.9)) break; continue; }
+      for (const dy of [0.3, 0.15, 0, 0.6]) for (const e of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5]) if (!p && y + dy + dp / 2 < y1 - 0.6) { p = along2(S, area, sp, 'vehicle lift', c + e, y + dy, 0, { gap: 0.3 }); if (p) { p.must = !n++; roomFor(S, 'car', c + e, y + dy, 1.95, 4.8, sp.look === 'fourpost' ? 0.16 : 0.1, p); } }
+    }
+    if (!n) return false;
+    // (behind the cars: engines out, a hoist, the drains; a car waiting its turn where there is depth for one)
+    const back = y0 + 7.4; if (y1 - back > 6.2) for (const c of all) roomFor(S, 'car', Math.max(x0 + 1.6, Math.min(x1 - 1.6, c)), back + 2.7, 2.0, 4.9);
+    for (const obj of ['oil drain', 'engine hoist']) if (obj === 'oil drain' || m2 > 70) S.attempt(() => atFloor(S, area, () => [nthOf(S, obj)(0), obj], [0.5, 0.35]) && passable(S));
+    for (const c of all) for (const dy of [2.4, 3.2, 1.8]) if (S0.hang(S, area, nthOf(S, 'air reel')(0), c + 1.65, y0 + dy + 1.4, 0, 'air reel') || S0.hang(S, area, nthOf(S, 'air reel')(0), c - 1.65, y0 + dy + 1.4, 0, 'air reel')) break;
+    for (const c of all) stick(S, area, 'tool cart', [0], { front: [0.6], key: String(c > (x0 + x1) / 2), put: { from: (p) => Math.abs(p[0] - c) } });
+    panel(S, area); walled2(S, area, [['workbench', 1.4, 2.2], ['tool cabinet', 0.75, 0.85], ['tool board', 0.85, 1.7], ['storage rack', 0.9, 1.4]], 0.82, 0.75);
+    spread(S, area, single(S, area, () => [nthOf(S, 'engine stand')(0), 'engine stand']), 0.8, { max: Math.max(0, Math.floor((y1 - y0 - 8) / 1.2)), loose: true }); return true;
+  });
+  // the counter the public comes to, who serves behind it; what is on the walls there
+  const yardDesk = yardArea((S, area, layout, m2) => {
+    // (a small one: a counter on the wall, whoever serves come round to it)
+    if (!tradeDesk(S, area, layout, 'shop counter')) { if (!stick(S, area, 'shop counter', [1.3, 1.22], { mk: (w) => tillOf(S, area, w, 'shop counter'), must: true, front: [0.7, 0.55, 0.4], gaps: [0.5, 0.4, 0.3] })) return false; tillOn(S, area, 'shop counter'); }
+    for (const p of S.L.pieces) if (p.role === 'shop counter') p.must = true;
+    if (!S.L.pieces.some((p) => p.role === 'job board')) tryKit(S, area, longer(S, area), 'job board', nthOf(S, 'job board')(0), { front: 0.4 });
+    if (m2 > 6 && !S.plan.areas.some((a) => a.kind === 'waiting chairs')) chairRow(S, area, longer(S, area), 3, 1); prints1(S, area, 1.1); if (m2 > 9) walled2(S, area, [['parts shelves', 0.8, 1.6]], 0.5, 0.8); return true;
+  });
+  const yardOffice = yardArea((S, area, layout, m2) => {
+    if (!office(S, area)) return false; area.layout = layout;
+    for (const p of S.L.pieces) if (p.area === area.id && p.role === 'filer') p.role = 'filing cabinet';
+    if (!hasIn(S, area, 'filing cabinet')) for (const f of [0.55, 0.4, 0.3]) if (!hasIn(S, area, 'filing cabinet')) kit(S, area, longer(S, area), 'filing cabinet', filer(S), { front: f, must: true });
+    if (!hasIn(S, area, 'filing cabinet')) return false;
+    if (m2 > 8) stick(S, area, 'plan table', [1.4, 1.1], { front: 0.6 }); kits(S, area, 'client chair', () => S.make('client chair', null), [0], 0.45); kits(S, area, 'job board', () => nthOf(S, 'job board')(0), [0], 0.4); prints1(S, area); return true;
+  });
+  // a room of racks: o.first what it must have, o.with one or two each of these, o.round what fills its walls
+  const rackRoom = (o) => yardArea((S, area, layout, m2) => {
+    // (its widest first; less of them where they don't all go)
+    const set = (l, cut, end) => S.attempt(() => l.every(([obj, ws]) => stick(S, area, obj, ws.slice(Math.min(cut, ws.length - 1)), { must: true, front: [0.85, 0.7, 0.55, 0.45], end })));
+    if (![0, 1, 2, 3].some((c) => set(o.first, c) || set(o.first.slice().reverse(), c) || set(o.first, c, true))) return false;
+    if (/middle|table|rows/.test(layout) && o.middle && across1(area) > 2.9) o.middle(S, area, m2);
+    if (o.with) some2(S, area, o.with); if (o.round) walled2(S, area, o.round, o.deep || 0.8, o.front || 0.7); return true;
+  });
+  const benchOut = (obj, w, gap = 0.85) => (S, area, m2) => spread(S, area, single(S, area, () => [nthOf(S, obj)(w), obj]), gap, { max: 1 + Math.floor(m2 / 16) });
+  const YARDS = {
+    'hull bay': hullBay, 'building bay': buildBay, 'gear bay': gearBay, 'service bays': serviceBays, 'service desk': yardDesk, 'shop office': yardOffice,
+    'paint bay': yardArea((S, area) => {
+      const [x0, y0, x1, y1] = area.rect, d = S.plan.doors.find((q) => q.into === area.id), cx = d && Math.abs(d.at[1] - y0) < 0.3 ? d.at[0] : (x0 + x1) / 2; if (!stick(S, area, 'exhaust wall', [9, 1.6, 1.2], { must: true, front: [0.5, 0.35] })) return false; let ok = null;
+      const wide = x1 - x0 > y1 - y0 + 0.5, room = wide ? x1 - x0 : y1 - y0; // (lengthwise in a wide one)
+      for (const l of [7.6, 6.6, 5.6, 4.8, 4.2]) for (const g of [0.7, 0.5, 0.35]) for (const e of [0.3, 0, -0.3, 0.7, -0.7]) for (const c of [cx, (x0 + x1) / 2]) if (!ok && l < room - 1.3) { const sp = S.make('boat on stands', null, null, { d: l, w: 2.3 }), x = wide ? (x0 + x1) / 2 + e : c, y = wide ? (y0 + y1) / 2 - 0.1 : (y0 + y1) / 2 + e; ok = along2(S, area, sp, 'boat on stands', x, y, wide ? PI / 2 : 0, { gap: g }); if (ok) { ok.must = true; roomFor(S, 'boat', x, y, wide ? l + 0.5 : 2.5, wide ? 2.5 : l + 0.5, S.L.fp(sp).mx[2], ok, wide ? PI / 2 : 0); } }
+      if (!ok) return false; some2(S, area, [['work staging', [0]], ['paint shelves', [1.4, 0.9]]]); walled2(S, area, [['paint shelves', 0.8, 1.6], ['work staging', 1, 9]], 0.8, 0.6); return true;
+    }),
+    'lofting floor': yardArea((S, area, layout, m2) => { const t = (w) => single(S, area, () => [nthOf(S, 'lofting board')(w), 'lofting board']); let n = 0; for (const w of [4.8, 4.0, 3.2, 2.4]) for (const g of [0.65, 0.5]) if (!n && spread(S, area, t(w), g, { max: /side by side/.test(layout) ? 3 : 1 })) n = 1; if (!n && !stick(S, area, 'lofting board', [2.4], { must: true })) return false; if (n) S.L.pieces.find((p) => p.role === 'lofting board').must = true; some2(S, area, [['plan table', [1.8, 1.3]], ['pattern rack', [1.8, 1.1]]]); walled2(S, area, [['pattern rack', 1.0, 2.2], ['clamp rack', 1.0, 1.8]], 0.7, 0.65); spread(S, area, t(2.4), 0.6, { max: 1 + Math.floor(m2 / 14) }); return true; }),
+    'big saws': yardArea((S, area, layout, m2) => { const one = (obj) => single(S, area, () => [nthOf(S, obj)(0), obj]), put = (obj, must) => { for (const g of [1.0, 0.85, 0.7, 0.55]) { const r = placed(S, area, one(obj), [g], /round/.test(layout) ? (x, y) => Math.hypot(x - (area.rect[0] + area.rect[2]) / 2, y - (area.rect[1] + area.rect[3]) / 2) : byWall(area)); if (r) { r.p.must = must; return r.p; } } return null; }; if (!put('ship saw', true) || !put('thickness planer', true)) return false; stick(S, area, 'dust collector', [0], { front: 0.5 }); for (const o of ['table saw', 'jointer']) put(o, false); walled2(S, area, [['lumber rack', 1.2, 2.4], ['tool board', 0.85, 1.6]], 0.95, 0.75); if (m2 > 28) spread(S, area, single(S, area, () => [nthOf(S, 'plank stack')(0), 'plank stack']), 0.8, { max: 1, loose: true }); return true; }),
+    'joinery benches': yardArea((S, area, layout, m2) => { const b = () => nthOf(S, 'joiner bench')(0); let n = 0; if (/row|back/.test(layout)) for (const g of [1.0, 0.85, 0.7]) n = n || spread(S, area, /back/.test(layout) ? backs(S, area, b, 'joiner bench') : single(S, area, () => [b(), 'joiner bench']), g, { max: 1 + Math.floor(m2 / 8) }); if (!n && !stick(S, area, 'joiner bench', [2.2, 1.6], { must: true })) return false; S.L.pieces.find((p) => p.role === 'joiner bench' && p.area === area.id).must = true; some2(S, area, [['tool chest', [0]], ['tool board', [1.6, 1.0]], ['clamp rack', [1.6, 1.0]]]); walled2(S, area, [['tool board', 0.85, 1.7], ['joiner bench', 1.65, 2.2], ['tool chest', 0.75, 1.1]], 0.9, 0.8); return true; }),
+    'machine corner': yardArea((S, area, layout, m2) => { if (!stick(S, area, 'metal lathe', [0], { must: true })) return false; const wb = () => /middle/.test(layout) ? atFloor(S, area, () => [nthOf(S, 'welding bench')(0), 'welding bench'], [0.85, 0.7, 0.55]) : null; const p = wb() || stick(S, area, 'welding bench', [0], { must: true }); if (!p) return false; p.must = true; some2(S, area, [['gas bottles', [0]], ['drill press', [0]], ['bench grinder', [0]]]); walled2(S, area, [['tool cabinet', 0.75, 0.85], ['storage rack', 0.9, 1.4], ['tool board', 0.85, 1.4]]); if (m2 > 16) stick(S, area, 'parts washer', [0], { front: 0.7 }); return true; }),
+    'engine bench': yardArea((S, area, layout, m2) => { const es = () => nthOf(S, 'engine stand')(0), one = single(S, area, () => [es(), 'engine stand']); if (!stick(S, area, 'workbench', [2.2, 1.8, 1.4], { must: true })) return false; let n = 0; for (const g of [0.8, 0.65, 0.5]) if (!n) n = spread(S, area, one, g, /middle/.test(layout) ? { max: 1 + Math.floor(m2 / 9) } : { max: 1 + Math.floor(m2 / 11), loose: true }); if (!n && !stick(S, area, 'engine stand', [0], { must: true })) return false; S.L.pieces.find((p) => p.role === 'engine stand' && p.area === area.id).must = true; some2(S, area, [['parts washer', [0]], ['tool cabinet', [0]], ['workbench', [2.0, 1.4]]]); if (m2 > 18) stick(S, area, 'shop crane', [0], { front: 0.6, floor: true, gaps: [0.6] }); walled2(S, area, [['tool board', 0.85, 1.5], ['parts shelves', 0.8, 1.6], ['tool cabinet', 0.75, 0.85]]); return true; }),
+    'steam box': rackRoom({ first: [['steam box', [3.6, 3.0, 2.4]], ['steam boiler', [0]]], with: [['bending jig', [2.4, 1.8], { floor: true }]], round: [['clamp rack', 1.0, 1.8], ['storage rack', 0.9, 1.4]] }),
+    'fiberglass corner': rackRoom({ first: [['cloth rack', [2.4, 1.8, 1.3]], ['resin bench', [2.4, 1.8, 1.4]]], with: [['flammables cabinet', [0]]], round: [['cloth rack', 1.3, 2.4], ['storage rack', 0.9, 1.4], ['paint shelves', 0.8, 1.4]] }),
+    'timber racks': rackRoom({ first: [['lumber rack', [2.4, 1.8, 1.2]]], with: [['plank stack', [2.4, 1.6], { floor: true }]], round: [['lumber rack', 1.2, 2.4]], deep: 0.98 }),
+    'planking bench': rackRoom({ first: [['long bench', [4.6, 3.8, 3.2, 2.6]]], with: [['clamp rack', [1.6, 1.0]], ['plank rack', [1.8, 1.2]]], round: [['clamp rack', 1.0, 1.8], ['long bench', 2.6, 4.4], ['plank rack', 1.2, 2.2], ['tool board', 0.85, 1.6]], deep: 0.95 }),
+    'spar bench': rackRoom({ first: [['spar bench', [5, 4.2, 3.6, 3.0]]], with: [['clamp rack', [1.6, 1.0]]], round: [['clamp rack', 1.0, 1.8], ['tool board', 0.85, 1.6]] }),
+    'outboard racks': rackRoom({ first: [['outboard rack', [2.4, 1.8, 1.3]]], with: [['test tank', [0]], ['workbench', [1.8, 1.4]]], round: [['outboard rack', 1.2, 2.4], ['tool cabinet', 0.75, 0.85]] }),
+    'bench wall': rackRoom({ first: [['workbench', [2.2, 1.8, 1.4]]], with: [['tool cabinet', [0]], ['bench grinder', [0]]], round: [['tool board', 0.85, 1.7], ['workbench', 1.35, 2.2], ['tool cabinet', 0.75, 0.85]] }),
+    'tire corner': rackRoom({ first: [['tire changer', [0]], ['wheel balancer', [0]]], with: [['car tire rack', [2.4, 1.6]]], round: [['car tire rack', 1.2, 2.4]], front: 0.65 }),
+    'brake bench': rackRoom({ first: [['brake lathe', [0]], ['workbench', [2.0, 1.6, 1.35]]], with: [['parts washer', [0]]], round: [['tool board', 0.85, 1.5], ['parts shelves', 0.8, 1.6]] }),
+    'oil and fluids': rackRoom({ first: [['oil drums', [2.2, 1.6, 1.25]], ['air compressor', [0]]], with: [['fluid reels', [0]], ['waste oil tank', [0]]], round: [['storage rack', 0.7, 1.4]], front: 0.6 }),
+    'stands and blocking': rackRoom({ first: [['stand stack', [2.2, 1.7, 1.3]], ['blocking pile', [2.2, 1.7, 1.3]]], with: [['chain rack', [1.4, 1.0]]], middle: benchOut('stand stack', 1.7), round: [['stand stack', 1.35, 2.2], ['blocking pile', 1.35, 2.2]], deep: 0.98 }),
+    'wrap and tarps': rackRoom({ first: [['wrap rolls', [2.2, 1.6, 1.1]], ['tarp shelves', [1.8, 1.4, 1.0]]], with: [['heat gun rack', [1.2, 0.9]]], middle: benchOut('plan table', 2.0), round: [['wrap rolls', 1.1, 2.2], ['tarp shelves', 1.0, 1.8]] }),
+    "owners' lockers": rackRoom({ first: [['gear cage', [0]]], with: [['sail rack', [1.8, 1.2]]], round: [['gear cage', 1.0, 9], ['sail rack', 1.1, 2.0]], deep: 1.15 }),
+    'battery bench': rackRoom({ first: [['battery rack', [2.0, 1.5, 1.1]], ['workbench', [1.8, 1.35]]], round: [['tool board', 0.85, 1.5], ['battery rack', 1.1, 2.0]] }),
+    'small boat racks': rackRoom({ first: [['small boat rack', [4, 3.4, 2.9]]], with: [['oar rack', [1.4, 1.0]]], round: [['small boat rack', 2.9, 4], ['oar rack', 1.0, 1.8]], deep: 1.2, front: 0.8 }),
+    'lockers and sink': rackRoom({ first: [['lockers', [1.5, 1.2, 0.9, 0.6]], ['shop sink', [0]]], with: [['eyewash', [0]], ['changing bench', [1.2, 0.9]]], round: [['lockers', 0.6, 1.5]], front: 0.6 }),
+    'parts room': rackRoom({ first: [['parts shelves', [2.0, 1.5, 1.1, 0.8]]], middle: (S, area, m2) => isles(S, area, 'parts shelves', 1.4, 0.75, 1 + Math.floor(m2 / 9)), with: [['parts drawers', [1.2, 0.9]]], round: [['parts shelves', 0.75, 2.0]], deep: 0.55 }),
+    'tool room': rackRoom({ first: [['tool cabinet', [0]]], with: [['tool board', [1.8, 1.2, 0.9]], ['tool cabinet', [0]]], round: [['tool board', 0.85, 1.8], ['storage rack', 0.9, 1.4], ['tool cabinet', 0.75, 0.85]], front: 0.65 }),
+    'paint locker': rackRoom({ first: [['flammables cabinet', [0]], ['mixing bench', [2.0, 1.6, 1.3]]], with: [['paint shelves', [1.6, 1.0]]], round: [['paint shelves', 0.75, 1.8]], front: 0.65 }),
+    'varnish room': rackRoom({ first: [['varnish rack', [2.2, 1.6, 1.1]], ['mixing bench', [1.8, 1.3]]], with: [['exhaust wall', [1.4, 1.0]], ['flammables cabinet', [0]]], middle: benchOut('spar bench', 3, 0.7), round: [['varnish rack', 1.1, 2.2]] }),
+    'pattern room': rackRoom({ first: [['pattern rack', [2.2, 1.6, 1.1]]], middle: benchOut('plan table', 1.8, 0.7), with: [['plan table', [1.6, 1.2]]], round: [['pattern rack', 1.0, 2.2]] }),
+    'sail loft': rackRoom({ first: [['sail rack', [2.2, 1.6, 1.1]]], middle: benchOut('plan table', 2.2, 0.75), with: [['tarp shelves', [1.6, 1.0]]], round: [['sail rack', 1.1, 2.2], ['tarp shelves', 1.0, 1.8]] }),
+    'tire store': rackRoom({ first: [['car tire rack', [2.4, 1.8, 1.2]]], middle: (S, area, m2) => isles(S, area, 'car tire rack', 1.6, 0.8, 1 + Math.floor(m2 / 11)), round: [['car tire rack', 1.2, 2.4]] }),
+  };
+  // what the shop has now and then, and floor left bare: more of what is worked on there, or room for one more in
+  const MORE = {
+    'hull bay': ['boat on a trailer', 'engine stand', 'work staging', 'shop crane'], 'gear bay': ['boat on a trailer', 'blocking pile', 'stand stack', 'tarp shelves', 'storage rack'], 'service bays': ['car', 'tool cart', 'engine stand', 'engine hoist', 'car tire rack', 'oil drain'], 'building bay': ['strongback', 'joiner bench', 'plank stack', 'bending jig'],
+    'tire corner': ['car tire rack'], 'tire store': ['car tire rack'], 'big saws': ['plank stack', 'joiner bench'], 'joinery benches': ['joiner bench'], 'lofting floor': ['lofting board', 'plan table'], 'parts room': ['parts shelves'], 'stands and blocking': ['blocking pile', 'stand stack'], 'paint bay': ['work staging'],
+  }, USUAL = { 'boat-repair': ['engine stand', 'workbench'], 'boat-builder': ['joiner bench', 'plank stack'], 'boat-storage': ['blocking pile', 'stand stack', 'tarp shelves', 'storage rack'], 'auto-garage': ['car tire rack', 'engine stand', 'tool cart'] };
+  const yardRest = (S) => {
+    const X = S.def.extras || {}, bays = S.plan.areas.filter((a) => R.AREAS[a.kind].works), out = new Set();
+    for (const o in X) if (R.OBJECTS[o] && S.rnd() < X[o] && !S.L.pieces.some((p) => p.role === o)) for (const a of S.shuffle(bays)) if (o === 'framed prints' ? prints1(S, a) : stick(S, a, o, [0], { front: 0.7, floor: true, gaps: [0.7] })) break;
+    for (let i = 0; i < 14; i++) {
+      const e = MB.venueCheck.bare(Object.assign({}, S.plan, { ways: [], areas: S.plan.areas.map((a) => (out.has(a.id) ? Object.assign({}, a, { kind: 'dance floor' }) : a)) })); if (e.size < 2.8) break;
+      const [x, y] = e.at, a = S.plan.areas.find((q) => x >= q.rect[0] - 0.07 && x <= q.rect[2] + 0.07 && y >= q.rect[1] - 0.07 && y <= q.rect[3] + 0.07); if (!a) break; let ok = false;
+      if (!R.AREAS[a.kind].works && !MORE[a.kind]) { out.add(a.id); continue; }
+      S.lost = cutOff(S);
+      const had = (o) => S.L.pieces.filter((p) => p.role === o).length; // (what there is least of first)
+      for (const o of (MORE[a.kind] || USUAL[S.def.id] || ['storage rack']).filter((o) => had(o) < (/crane|hoist/.test(o) ? 1 : o === 'oil drain' ? 2 : 99)).sort((p, q) => had(p) - had(q))) {
+        if (ok) break;
+        if (o === 'car' || o === 'boat on a trailer') { const w = o === 'car' ? 2.0 : 2.3, b = a.rect; for (const l of o === 'car' ? [4.9] : [6.4, 5.4, 4.6]) for (const dx of [0, 0.3, -0.3, 0.6, -0.6, 1, -1]) for (const dy of [0, 0.4, -0.4, 0.8, -0.8, 1.4, -1.4]) if (!ok && x + dx - w / 2 > b[0] + 0.5 && x + dx + w / 2 < b[2] - 0.5 && y + dy - l / 2 > b[1] + 1.2 && y + dy + l / 2 < b[3] - 0.6) ok = !!roomFor(S, o, x + dx, y + dy, w, l); continue; }
+        const W = { 'blocking pile': 1.6, 'stand stack': 1.6, 'car tire rack': 1.6, 'parts shelves': 1.4, 'strongback': 3.6, 'lofting board': 2.4, 'plan table': 1.8, 'joiner bench': 1.9, 'plank stack': 1.8 }[o] || 0, two = ['car tire rack', 'parts shelves', 'stand stack'].includes(o), own = o === 'blocking pile' ? 'pile' + had(o) : '', set = two ? backs(S, a, () => nthOf(S, o)(W), o) : single(S, a, () => [nthOf(S, o, null, own)(W), o]); // (no two piles of timber stacked alike)
+        ok = !!placed(S, a, set, [0.75, 0.55], (px, py) => Math.hypot(px - x, py - y));
+      }
+      if (!ok) out.add(a.id);
+    }
+  };
+  // ---- (end of boat yards and garages)
+
   V.layoutsOf = (S, area) => {
     const own = ((S.def.areas || []).find((a) => a.type === area.kind) || {}).layouts, all = own || R.AREAS[area.kind].layouts, was = S.plan.areas.filter((a) => a !== area && a.kind === area.kind && a.layout).map((a) => a.layout);
     const l = S.shuffle(all);
@@ -4200,13 +4528,216 @@
     const near = S.near.filter((n) => n.main && n.main[0] === area.kind).map((n) => n.main[1]);
     return l.sort((a, b) => was.includes(a) - was.includes(b) || near.includes(a) - near.includes(b));
   };
-  const DO = { 'tattoo stations': tattooStations, 'flash wall': flashWall, 'private tattoo room': inkRoom, 'piercing room': piercing, 'body jewelry': bodyJewelry, 'drawing desk': drawing, 'clean room': cleanRoom, washers, dryers, 'big washers': bigWashers, 'laundry tables': laundryTables, 'soap and change': soapChange, 'drop-off counter': dropOff, 'fold room': foldRoom, 'water heaters': heaters, 'pet food aisles': petAisles, 'fish tanks': fishTanks, 'small pets': smallPets, birds, reptiles, 'leashes and collars': leashes, 'pet beds and toys': bedsToys, 'treat bar': treatBar, 'adoption corner': adoption, 'grooming desk': groomDesk, 'grooming room': groomRoom, 'kennel room': kennels, 'dog wash': dogWash, 'bikes on show': bikesShown, "kids' bikes": kidsBikes, 'electric bikes': electric, 'service counter': serviceDesk, 'bike workshop': bikeWorkshop, helmets, 'bike parts': bikeParts, 'cycling clothes': cycling, 'bike fitting': bikeFitting, 'bike rentals': bikeRentals, 'deli counter': deliCounter, 'sandwich kitchen': sandwichKitchen, 'chips and pickles': chipsPickles, 'fudge counter': fudgeCounter, 'fudge making': fudgeMaking, 'caramel corn': caramelCorn, 'boxed candy': boxedCandy, 'dance room': danceRoom, 'small studio': danceRoom, cubbies: cubbiesAt, 'changing room': changing, dancewear, 'mat floor': matFloor, 'heavy bags': bags, 'weapons wall': weaponsWall, 'gear shop': gearShop, 'weights corner': weights, 'sparring ring': sparring, bar: bars, dining: tables, tables, lounge, games, kitchen, storage, office, utility, restroom, waiting, hostess, hall: () => true, 'front desk': frontDesk, 'coat check': coatCheck, 'singing room': singing, 'drink station': drinks, stage, 'host corner': hostDesk, 'dance floor': dance, 'dj booth': djBooth, vip, booths: boothRows, banquettes, 'private room': privateRoom, 'raw bar': rawBar, 'server station': serverStation, 'kitchen counter': eatCounter, 'sushi counter': eatCounter, 'horseshoe counter': eatCounter, 'sushi lanes': lanes, 'belt booths': lanes, zashiki, 'ticket machine': tickets, 'water station': water, 'order counter': orderCounter, 'buffet line': buffetLine, 'long tables': longTables, 'pit room': pitRoom, 'tray return': trays, 'window counter': windowCounter, checkout, 'front tables': (S, area) => (sells(S) ? sellTables : frontTables)(S, area), 'gift displays': giftDisplays, cards, 'local goods': localGoods, 'candles and soap': candles, 'toy corner': toys, 'Christmas room': christmas, 'gift wrap': giftWrap, 'picture walls': pictureWalls, 'standing walls': standingWalls, sculpture: sculptures, 'gallery room': galleryRoom, framing, "artist's studio": studio, 'viewing room': viewing, 'clothes racks': clothesRacks, 'fitting rooms': fittingRooms, shoes, accessories, 'dress room': dressRoom, alterations, 'gear aisles': gearAisles, 'rope wall': ropeWall, 'parts desk': partsDesk, 'foul weather gear': foulWeather, 'charts and books': chartsBooks, 'motors and boats': motorsBoats, paint: paintWall, fishing, 'rigging shop': riggingShop, bookshelves, 'book alcoves': alcoves, 'book room': bookRoom, "children's room": kids, "children's corner": kids, 'reading nook': nook, reception, 'sitting area': sitting, 'agent desks': agentDesks, 'listings wall': listingsWall, 'meeting table': meetingTable, 'meeting room': meetingRoom, 'private office': privateOffice, 'copy corner': copyCorner, 'break room': breakRoom, 'furniture floor': furnitureFloor, 'room setting': roomSetting, 'glass cases': glassCases, 'maps and prints': mapsAndPrints, "ship's corner": shipsCorner, 'clock wall': clockWall, 'dealer booths': dealerBooths, 'furnished room': furnishedRoom, 'repair shop': repairShop, showcases, 'ring corner': ringCorner, watches, 'silver and gifts': silverGifts, "goldsmith's shop": goldsmith, vault, 'consulting room': consulting, 'ice cream counter': iceCream, 'candy wall': candyWall, 'candy tables': candyTables, 'chocolate counter': chocolates, 'fudge kitchen': fudge, 'taffy window': taffy, 'ice cream tables': iceTables, 'soda fountain': sodaFountain, 'cut flowers': cutFlowers, 'flower cooler': coolers, 'potted plants': potted, 'vases and pots': vases, 'dried flowers': dried, 'design bar': designBar, workroom: flowerWork, 'wedding corner': wedding, 'toy aisles': toyAisles, 'play corner': playCorner, 'games and puzzles': gamesPuzzles, 'dolls and bears': dollsBears, 'building blocks': blockFloor, 'craft corner': craftFloor, 'model trains': modelTrains, 'toy room': toyRoom, 'party room': partyRoom, 'cheese counter': cheeseCounter, 'wine wall': wineWall, 'wine racks': wineRacks, pantry, 'bread and meats': breads, 'tasting bar': tastingBar, 'tasting tables': tastingTables, 'cheese cave': cheeseCave, 'wine cellar': wineCellar, 'barber chairs': barberChairs, 'waiting chairs': waitingChairs, shampoo, 'grooming shelf': grooming, 'shoe shine': shoeShine, 'shave room': shaveRoom, 'yarn wall': yarnWall, 'yarn tables': yarnTables, 'fabric bolts': fabricBolts, 'cutting counter': cuttingCounter, 'quilts on show': quilts, notions, 'fat quarters': fatQuarters, 'knitting circle': knitting, 'sewing machines': sewing, 'sewing classroom': classroom, 'tea counter': teaCounter, 'spice wall': spiceWall, 'bulk bins': bulk, 'aroma tables': aromaTables, 'teapots and cups': teapots, 'tea bar': teaBar, 'tea tables': teaTables, 'dried herbs': herbs, 'blending room': blending, 'bread counter': breadCounter, 'bread wall': breadWall, 'cake display': cakeDisplay, 'morning table': morning, 'bakery tables': bakeryTables, 'coffee counter': coffeeCounter, bakehouse, 'cake room': cakeRoom, 'hardware aisles': hardwareAisles, 'tool wall': toolWall, 'nails and screws': nailsScrews, 'paint desk': paintDesk, 'key cutting': keyCutting, 'pipes and wire': pipesWire, 'garden corner': gardenCorner, housewares, 'stoves and grills': stovesGrills, 'lumber room': lumberRoom, 'cutting shop': cuttingShop, 'pharmacy counter': pharmacyCounter, dispensary, 'medicine aisles': medicineAisles, 'apothecary wall': apothecary, 'soap and lotions': soaps, 'home care': homeCare, 'consultation room': consultRoom, 'store aisles': storeAisles, 'cold drinks': coldDrinks, 'self checkout': selfCheckout, 'beauty aisle': beautyAisle, 'candy and snacks': candySnacks, 'seasonal aisle': seasonal, 'photo counter': photoCounter, 'walk-in clinic': clinic, 'bait tanks': baitTanks, 'rods and reels': rodsReels, 'lure wall': luresWall, 'tackle aisles': tackleAisles, 'fly bench': flyBench, 'nets and traps': netsTraps, 'ice and drinks': iceDrinks, 'rod shop': rodShop, 'bait room': baitRoom, 'banking hall': bankingHall, 'teller line': tellers, "bankers' desks": agentDesks, 'cash machines': cashMachines, 'cash room': cashRoom, 'bank vault': bankVault };
+  // ---- oil heating, sign shop, construction company, stone yard ---------------------------------------------------
+  // The bay is one big floor: what lies along its walls has its own band (js/venue-carve.js C.lay), the truck its
+  // stand and the way in to it kept clear; the wall left over is racked at the end (tradesRest). A work room is what it
+  // can't do without, then its walls lined. All of it stands only where everything is still got to (passable).
+  const TRADEKINDS = {};
+  {
+    // (of the place's own, one model each; what is on this one its own)
+    const own = (S, obj, over, dims, key) => { const q = fixture(S, obj, over, dims, key); return q.colors && q.colors.seed != null ? Object.assign({}, q, { colors: Object.assign({}, q.colors, { seed: (q.colors.seed * 31 + nth(S) * 7919) % 1000000007 }) }) : q; };
+    const of = (S, obj, dims, over) => (w) => own(S, obj, over ? over(S) : null, Object.assign({ w }, dims));
+    const wall = (S, obj, lo, hi, dims, over) => bays((w) => [of(S, obj, dims, over)(w), obj], lo, hi);
+    const trade = (fn) => (S, area) => { (S.laid = S.laid || new Set()).add(area.id); S.windowed = true; S.lost = cutOff(S); area.layout = V.layoutsOf(S, area)[0]; return fn(S, area, area.layout); };
+    // the walls of a room, lined with these by turns: [[object, least and most wide, sizes, over]]
+    const lined2 = (S, area, l, o = {}) => wallsOf(S, area, mixBays(...l.map(([obj, lo, hi, dims, over]) => wall(S, obj, lo, hi, dims, over))), Object.assign({ deep: 0.66, front: 0.8, what: 'what is on the wall' }, o));
+    const rackOf2 = (S) => ['storage rack', 1.0, 1.75, { d: 0.5 }, (q) => ({ goods: deal(q, 'racked', ['boxes', 'crates', 'boxes', 'mixed']) })];
+    // its floor in front kept, what it needs before anything
+    const needs = (S, area, obj, ws, dims, o = {}) => { for (const front of o.fronts || [0.9, 0.75, 0.6]) { const p = tryKit(S, area, o.walls || longer(S, area), obj, ws.map(of(S, obj, dims)), { front, must: true }); if (p) { if (p.front) S.keep.push(p.front); return p; } } return null; };
+    // out on the floor, walked round
+    const amid = (S, area, obj, ws, dims, gaps = [0.9, 0.75, 0.6]) => { for (const gap of gaps) for (const w of ws) { const p = midst(S, area, single(S, area, () => [of(S, obj, dims)(w), obj]), gap); if (p) { p.must = true; return p; } } return null; };
+    // or its end or back near a wall: the floor before it and along one side
+    const nearWall = (S, area, obj, ws, dims) => needs(S, area, obj, ws, dims, { fronts: [0.85, 0.7, 0.6] }) || amid(S, area, obj, ws, dims, [0.6]);
+    // hung on what wall is left: photos, a board; low things may stand under it
+    const hungOn = (S, area, obj, ws, walls, dims) => { for (const w of ws) for (const g of walls || longer(S, area)) for (const u of [(g.a + g.b) / 2, ...range(g.a + w / 2 + 0.04, g.b - w / 2 - 0.04, 0.2)]) { const sp = own(S, obj, null, Object.assign({ w }, dims)), h = S.wide(sp) / 2; if (u - h < g.a + 0.03 || u + h > g.b - 0.03) continue; const r = S.rect(g, u - h, u + h, 0.02, 0.6); if (!S.clear(r, null, { in: area.rect })) continue; const p = S.onWall(area, g, u, sp, { role: obj, off: 0.004, free: true, hung: true }); if (p) { p.must = true; S.keep.push(r); S.aim('the ' + obj, ...S.at(g, u, 0.5), p, 0.5); return p; } } return null; };
+
+    // ---- the bay -----------------------------------------------------------------------------------------------
+    // (first of all: what stands in it and the way in to that are kept, and the panel has its wall)
+    const bay = trade((S, area) => {
+      const T0 = S.plan.stands || [];
+      for (const s of T0) { S.keep.push([s.rect[0] - 0.55, s.rect[1] - 0.3, s.rect[2] + 0.55, s.rect[3] + 0.55]); if (s.door) S.keep.push([s.door[0] - 0.05, 0, s.door[1] + 0.05, s.rect[1]]); }
+      for (const w of S.plan.windows) if (w.overhead) S.keep.push([w.a - 0.1, 0, w.b + 0.1, 1.2]);
+      panel(S, area); return true;
+    });
+    // what lies along a bay's wall, end to end in its band
+    const laid = (obj, lo, hi, dims, over, o = {}) => trade((S, area) => {
+      const q = insetWall(S, area); if (!q) return false; const d = Math.max(0.3, q.deep - 0.03), len = q.len - 0.04, turn = [].concat(obj), most = Math.max(1, Math.min(o.most || 99, Math.floor(len / (lo + 0.06)), Math.max(1, Math.ceil(len / hi))));
+      for (let n = most; n > 0; n--) for (const k of [1, 0.88, 0.76]) { const w = Math.min(hi, (len / n - 0.06) * k); if (w < lo * 0.98 && n > 1) continue; if (S.attempt(() => { for (let i = 0; i < n; i++) { const ob = turn[i % turn.length], sp = own(S, ob, over ? over(S, i) : null, Object.assign({ w, d }, dims)), p = S.onWall(area, q.g, q.lo + 0.02 + (len * (i + 0.5)) / n, sp, { role: ob, group: 'laid ' + area.id }); if (!p) return false; p.must = true; S.aim('the ' + ob, ...S.at(q.g, q.lo + 0.02 + (len * (i + 0.5)) / n, S.deep(sp) + 0.45), p, 0.45); } return passable(S); })) return n; }
+      return false;
+    });
+    const PALLETS = ['bags', 'bags', 'block', 'bags', 'brick'];
+    Object.assign(TRADEKINDS, {
+      'truck bay': bay, 'install bay': bay, 'material bay': bay, 'loading bay': bay,
+      'burner bench': laid('burner bench', 1.5, 2.6, { d: 0.78 }), 'hoses and nozzles': laid('hose rack', 1.25, 2.3), 'oil drums': laid('oil drums', 1.26, 2.1), 'install bench': laid('vinyl table', 1.8, 3.2), 'sign blanks': laid('sheet rack', 1.35, 2.5, null, () => ({ goods: 'sign' })), 'ladders': laid('ladder rack', 1.95, 3), 'lumber racks': laid('lumber rack', 1.6, 2.9), 'gang boxes': laid('gang box', 1.2, 1.65), 'pallet racks': laid('pallet rack', 1.4, 2.9, { h: 3.0 }, (S) => ({ goods: S.def.id === 'stone-yard' ? 'stone' : 'build' })), 'bagged mortar': laid('mortar pallets', 1.1, 1.22, null, (S, i) => ({ goods: i ? deal(S, 'on pallets', PALLETS) : 'bags', look: ['full', 'wrapped', 'started'][i % 3] })), 'new tanks': laid('new oil tanks', 1.5, 1.66), 'signs to go out': laid('finished signs', 1.2, 2.3),
+      // ---- the work rooms -------------------------------------------------------------------------------------
+      'parts store': trade((S, area, layout) => {
+        const h = 2.1, sh = ['burner parts shelves', 0.95, 1.9, { d: 0.45, h }]; if (!needs(S, area, sh[0], [1.8, 1.5, 1.2, 0.95], { d: 0.45, h })) return false;
+        if (m2Of(area) > 12) tryKit(S, area, longer(S, area).reverse(), 'parts drawers', [1.5, 1.2, 0.95].map((w) => own(S, 'parts drawers', null, { w })), { front: 0.75 });
+        lined2(S, area, [sh], { deep: 0.6, front: 0.75 });
+        for (const w of [1.8, 1.4, 1.1]) if (spread(S, area, backs(S, area, () => own(S, sh[0], null, { w, d: 0.45, h: /rows/.test(layout) ? h : 1.85 }), sh[0]), 0.8, { turns: longways(area) })) break;
+        return true;
+      }),
+      'burner shop': trade((S, area, layout) => {
+        if (!((/middle/.test(layout) && amid(S, area, 'burner bench', [2.0, 1.6, 1.3], null, [0.95, 0.8])) || needs(S, area, 'burner bench', [2.2, 1.8, 1.5, 1.3]))) return false;
+        tryKit(S, area, longer(S, area), 'burner bench', [1.8, 1.4].map(of(S, 'burner bench')), { front: 0.8 }); tryKit(S, area, longer(S, area), 'tool wall', [1.6, 1.2, 0.9].map((w) => own(S, 'tool wall', null, { w })), { front: 0.7 });
+        lined2(S, area, [['parts drawers', 0.95, 1.5], rackOf2(S)]); return true;
+      }),
+      'print room': trade((S, area, layout) => {
+        const mid = () => { const g = longways(area), l = [2.8, 2.4, 2.0, 1.8]; void g; return amid(S, area, 'vinyl table', l, { d: 1.2 }, [0.9, 0.75, 0.62]) || amid(S, area, 'vinyl table', [1.8], { d: 1.0 }, [0.6]) || needs(S, area, 'vinyl table', [2.2, 1.8], { d: 1.0 }); };
+        const first = /middle/.test(layout) && m2Of(area) > 26; if (first && !mid()) return false;
+        if (!needs(S, area, 'large-format printer', [2.4, 2.1, 1.9]) || !needs(S, area, 'laminator', [2.2, 1.9]) || (!first && !mid())) return false;
+        if (m2Of(area) > 34) needs(S, area, 'large-format printer', [2.3, 1.9]);
+        lined2(S, area, [['vinyl roll rack', 1.2, 1.95], ['vinyl roll rack', 1.2, 1.95], rackOf2(S)]); return true;
+      }),
+      'carving shop': trade((S, area, layout) => {
+        if (!((/wall/.test(layout) ? null : amid(S, area, 'router table', [2.7, 2.3, 1.95], { d: 1.6 }, [0.9, 0.75])) || nearWall(S, area, 'router table', [2.6, 2.2, 1.95], { d: 1.45 }))) return false;
+        if (!needs(S, area, 'carving bench', [2.4, 2.0, 1.6, 1.35])) return false;
+        tryKit(S, area, longer(S, area).reverse(), 'dust collector', own(S, 'dust collector'), { front: 0.7 }); if (m2Of(area) > 26) amid(S, area, 'saw', [1.3], null, [0.85, 0.75]); if (m2Of(area) > 40) needs(S, area, 'carving bench', [2.0, 1.6]);
+        lined2(S, area, [['sheet rack', 1.35, 2.3, { d: 0.72 }, () => ({ goods: 'sign' })], rackOf2(S)], { deep: 0.8 }); return true;
+      }),
+      'paint and gilding': trade((S, area) => {
+        const back = longer(S, area).sort((a, b) => (/back/.test(area.layout) ? (b.side === 's') - (a.side === 's') : 0) || b.len - a.len);
+        if (!needs(S, area, 'spray booth', [2.6, 2.2, 1.85], { d: 1.3 }, { walls: back }) && !needs(S, area, 'spray booth', [1.8], { d: 1.0 })) return false;
+        if (!needs(S, area, 'gilding bench', [2.0, 1.6, 1.3])) return false;
+        lined2(S, area, [['drying rack', 1.1, 1.8], ['paint shelves', 0.9, 1.6, { d: 0.4, h: 2.0 }]], { deep: 0.84 }); return true;
+      }),
+      'tool crib': trade((S, area, layout) => {
+        const door = S.plan.doors.find((d) => d.wall === 'inner' && roomBeyond(S, d) === area.room), by = longer(S, area).sort((a, b) => (door ? Math.hypot(...S.at(a, (a.a + a.b) / 2, 0).map((v, i) => v - door.at[i])) - Math.hypot(...S.at(b, (b.a + b.b) / 2, 0).map((v, i) => v - door.at[i])) : 0));
+        if (!needs(S, area, 'tool crib counter', [2.4, 2.0, 1.7, 1.42], null, { walls: /door/.test(layout) ? by : undefined }) || !needs(S, area, 'tool shelves', [1.9, 1.5, 1.2, 0.92])) return false;
+        tryKit(S, area, longer(S, area), 'charging bench', [1.8, 1.5, 1.3].map(of(S, 'charging bench')), { front: 0.75 });
+        lined2(S, area, [['tool shelves', 0.92, 1.9]]);
+        for (const w of [1.8, 1.4, 1.1]) if (spread(S, area, backs(S, area, () => own(S, 'tool shelves', null, { w, h: 1.85 }), 'tool shelves'), 0.8, { turns: longways(area) })) break; return true;
+      }),
+      'carpentry shop': trade((S, area, layout) => {
+        if (!amid(S, area, 'table saw', [2.1, 1.9], null, /middle/.test(layout) ? [1.0, 0.85, 0.7] : [0.85, 0.7, 0.6]) || !needs(S, area, 'miter bench', [2.8, 2.4, 2.0, 1.6])) return false;
+        tryKit(S, area, longer(S, area).reverse(), 'dust collector', own(S, 'dust collector'), { front: 0.7 });
+        if (m2Of(area) > 45) amid(S, area, 'plan table', [2.2, 1.8], { d: 1.0 }, [1.0, 0.85]);
+        lined2(S, area, [['lumber rack', 1.6, 2.6], ['sheet rack', 1.35, 2.2, { d: 0.72 }, () => ({ goods: 'build' })], ['miter bench', 1.4, 2.2]], { deep: 0.8 }); return true;
+      }),
+      'saw shop': trade((S, area) => {
+        if (!(amid(S, area, 'bridge saw', [3.3, 3.0, 2.65], { d: 1.95 }, [0.95, 0.8, 0.65]) || amid(S, area, 'bridge saw', [2.6], { d: 1.7 }, [0.6, 0.5]))) return false;
+        if (!needs(S, area, 'settling tank', [1.9, 1.6, 1.3])) return false; if (m2Of(area) > 60) amid(S, area, 'slab rack', [2.6, 2.2], null, [1.1, 0.95]);
+        needs(S, area, 'finishing bench', [2.4, 2.0, 1.6]);
+        lined2(S, area, [['slab rack', 1.95, 2.6, { d: 1.15 }], ['finishing bench', 1.4, 2.2]], { deep: 1.24, front: 1.0 }); lined2(S, area, [rackOf2(S)]); return true;
+      }),
+      'slab store': trade((S, area, layout) => {
+        const mk = (w, d) => single(S, area, () => [own(S, 'slab rack', null, { w, d }), 'slab rack']); let n = 0;
+        for (const w of [2.8, 2.4, 2.0]) for (const g of [1.05, 0.85]) if (!n) n = spread(S, area, mk(w, 1.35), g, { turns: /both/.test(layout) ? longways(area).map((v) => 1 - v) : undefined });
+        if (!n && !needs(S, area, 'slab rack', [2.6, 2.2, 1.9], { d: 1.15 })) return false;
+        for (const p of S.L.pieces) if (p.area === area.id && p.role === 'slab rack') { p.must = !n || n--; }
+        lined2(S, area, [rackOf2(S)]); return true;
+      }),
+      'finishing shop': trade((S, area, layout) => {
+        if (!((/middle/.test(layout) && amid(S, area, 'finishing bench', [2.2, 1.8, 1.4], null, [0.95, 0.8])) || needs(S, area, 'finishing bench', [2.6, 2.2, 1.8, 1.4]))) return false;
+        tryKit(S, area, longer(S, area), 'finishing bench', [2.0, 1.6].map(of(S, 'finishing bench')), { front: 0.8 }); tryKit(S, area, longer(S, area), 'tool wall', [1.4, 1.0].map((w) => own(S, 'tool wall', null, { w })), { front: 0.7 });
+        lined2(S, area, [rackOf2(S)]); return true;
+      }),
+      'crew room': trade((S, area, layout) => {
+        const W = longer(S, area), door = S.plan.doors.find((d) => d.wall === 'inner' && roomBeyond(S, d) === area.room), near = door && /door/.test(layout) ? (p) => Math.hypot(p[0] - door.at[0], p[1] - door.at[1]) : undefined, big = m2Of(area);
+        const k = kit(S, area, W, 'kitchenette', sizes(S, 'kitchenette', null, null, big > 14 ? [2.4, 1.8, 1.5, 1.2] : [1.8, 1.5, 1.2]), { must: true }) || kit(S, area, W, 'kitchenette', sizes(S, 'kitchenette', null, null, [1.5, 1.2]), { must: true, front: 0.6 }); if (!k) return false; S.keep.push(k.front);
+        let lk = null; for (const f of [0.75, 0.6]) lk = lk || tryKit(S, area, W, 'lockers', sizes(S, 'lockers', null, null, big > 12 ? [1.8, 1.5, 1.2, 0.9] : [1.2, 0.9, 0.6]), { front: f, must: true, from: near }); if (!lk) return false; S.keep.push(lk.front);
+        if (big > 9) kit(S, area, W, 'mini fridge', S.L.roll('office', 'breakroom', { kind: ['minifridge'] }), { front: 0.5 });
+        floorSets(S, area, area.rect, { order: ['four', 'round four', 'two'], gaps: [0.5, 0.4] }); if (!hasIn(S, area, 'table')) floorSets(S, area, area.rect, { order: ['two'], gaps: [0.35, 0.25] });
+        if (!hasIn(S, area, 'table')) return false; if (big > 15) tryKit(S, area, W, 'changing bench', sizes(S, 'changing bench', null, null, [1.5, 1.1]), { front: 0.5 });
+        lined2(S, area, [['lockers', 0.9, 1.6]], { deep: 0.6, front: 0.6 }); return true;
+      }),
+      // ---- the offices ----------------------------------------------------------------------------------------
+      'dispatch office': trade((S, area) => {
+        let n = 0; const most = m2Of(area) > 15 ? 2 : 1; for (let i = 0; i < most; i++) if (deskOn(S, area, 'dispatch desk', [2.2, 1.9, 1.6, 1.5])) n++; if (!n) return false;
+        if (!hungOn(S, area, 'route board', [2.0, 1.6, 1.3, 1.0])) return false; const kb = tryKit(S, area, longer(S, area).reverse(), 'key board', [0.95, 0.8].map((w) => own(S, 'key board', null, { w })), { front: 0.55 }); void kb;
+        files(S, area, 3); return true;
+      }),
+      'design studio': trade((S, area, layout) => { const n = desksIn(S, area, layout); if (!n) return false; hungOn(S, area, 'proof board', [2.0, 1.6, 1.2, 0.95]); files(S, area, 2); return n; }),
+      'estimating': trade((S, area, layout) => { const n = desksIn(S, area, layout); if (!n) return false; tryKit(S, area, longer(S, area), 'flat files', flat(S), { front: 0.65 }); tryKit(S, area, longer(S, area), 'plan rack', [1.3, 0.95].map(of(S, 'plan rack')), { front: 0.6 }); files(S, area, 2); return n; }),
+      'plan room': trade((S, area, layout) => {
+        const mid = () => amid(S, area, 'plan table', [2.4, 2.1, 1.8, 1.5, 1.2], { d: 0.95 }, [0.85, 0.7, 0.6]) || needs(S, area, 'plan table', [1.8, 1.4, 1.1], { d: 0.75 }), chests = () => { let k = 0; for (let i = 0; i < 1 + (m2Of(area) > 14); i++) for (const f of [0.75, 0.6]) if (k <= i) { const p = tryKit(S, area, longer(S, area), 'flat files', flat(S), { front: f, must: true }); if (p) k++; } return k; };
+        if (/middle/.test(layout) ? !(mid() && chests()) : !(chests() && mid())) return false;
+        lined2(S, area, [['plan rack', 0.95, 1.5]], { front: 0.65 }); files(S, area, 2); return true;
+      }),
+      // ---- what the public comes to see ---------------------------------------------------------------------------
+      'boilers on show': trade((S, area) => { const one = (o) => { for (const f of [0.8, 0.65, 0.5]) { const p = tryKit(S, area, longer(S, area), o, [1.3, 1.1, 0.95].map(of(S, o)), { front: f, must: true }); if (p) return p; } return atFloor(S, area, () => [of(S, o)(0.95), o], [0.65, 0.5]); }; if (!one('boiler on show') || !one('water heater on show')) return false; lined2(S, area, [['boiler on show', 0.95, 1.3], ['water heater on show', 0.95, 1.3]], { deep: 0.88 }); return true; }),
+      'sign samples': trade((S, area, layout) => {
+        if (!surely(S, area, 'sign sample wall', of(S, 'sign sample wall'), [2.6, 2.0, 1.6, 1.25])) return false; const n = /table/.test(layout) ? 2 : 1;
+        if (m2Of(area) > 6) spread(S, area, single(S, area, () => [own(S, 'carved signs on show', { look: deal(S, 'carved', ['bracket', 'posts', 'easel', 'crosspiece']) }, { w: 1.3, d: 0.6 }), 'carved signs on show']), 0.85, { max: n + Math.floor(m2Of(area) / 14) }); lined2(S, area, [['sign sample wall', 1.25, 2.7]], { deep: 0.4 }); return true;
+      }),
+      'project wall': trade((S, area, layout) => {
+        const model = () => { for (const g of [0.85, 0.65]) { const p = midst(S, area, single(S, area, () => [own(S, 'scale model', null, { w: 1.2 }), 'scale model']), g); if (p) return p; } return null; }; if (/model/.test(layout)) model();
+        let n = 0; for (const g of longer(S, area)) if (hungOn(S, area, 'project photos', [Math.min(2.9, g.len - 0.2), 2.2, 1.7, 1.25].filter((w) => w >= 1.2 && w < g.len - 0.05), [g])) n++; if (!n) return false; if (m2Of(area) > 7) model(); return n;
+      }),
+      'stone samples': trade((S, area, layout) => {
+        if (!surely(S, area, 'stone sample wall', of(S, 'stone sample wall'), [2.6, 2.0, 1.6, 1.35]) || !surely(S, area, 'brick boards', of(S, 'brick boards'), [2.4, 1.8, 1.35])) return false; const tab = single(S, area, () => [own(S, 'paver table', { stone: deal(S, 'pavers', ['gray', 'buff', 'brown', 'blue']) }, { w: 1.7, d: 1.0 }), 'paver table']), pair = (w) => { const mk = (o) => own(S, o, null, { w, h: 1.95, d: 0.36 }); let i = 0; return backs(S, area, () => mk(['stone sample wall', 'brick boards'][i++ % 2]), 'stone sample wall'); };
+        if (/table/.test(layout)) spread(S, area, tab, 1.0, { max: 1 + Math.floor(m2Of(area) / 16) });
+        lined2(S, area, [['stone sample wall', 1.35, 2.6], ['brick boards', 1.35, 2.4]], { deep: 0.56, front: 0.9 });
+        if (/bays/.test(layout)) spread(S, area, pair(2.0), 1.05, { max: 1 + Math.floor(m2Of(area) / 14) }); spread(S, area, tab, 0.95, { max: 1 + Math.floor(m2Of(area) / 18) }); return true;
+      }),
+      'hearths and mantels': trade((S, area, layout) => {
+        let n = 0; const most = /two/.test(layout) || m2Of(area) > 14 ? 2 : 1; for (const f of [0.9, 0.7]) while (n < most) { const p = tryKit(S, area, longer(S, area), 'mantel on show', [1.6, 1.4].map((w) => own(S, 'mantel on show', { kind: ['stone', 'brick'][(n + (S.manteled = S.manteled == null ? nth(S) : S.manteled)) % 2] }, { w }, 'm' + n)), { front: f, must: !n }); if (!p) break; n++; }
+        if (!n) return false; lined2(S, area, [['stone sample wall', 1.35, 2.2]], { deep: 0.56 }); if (m2Of(area) > 11) atFloor(S, area, () => [own(S, 'paver table', null, { w: 1.4, d: 0.95 }), 'paver table'], [0.9]); return n;
+      }),
+      "masons' tools": trade((S, area) => { if (!surely(S, area, "mason's tool wall", of(S, "mason's tool wall"), [2.4, 1.9, 1.5, 1.32])) return false; lined2(S, area, [["mason's tool wall", 1.32, 2.4], ['nail bins', 0.9, 1.6]], { deep: 0.74 }); if (m2Of(area) > 9) atFloor(S, area, () => [own(S, 'nail bins', null, { w: 1.4 }), 'nail bins'], [0.95]); return true; }),
+    });
+    const flat = (S) => [1.25, 1.0].map((w) => S.make('flat files', null, null, { w }));
+    const files = (S, area, k) => { for (let i = 0; i < k; i++) if (!tryKit(S, area, S.walls(area).sort((p, q) => p.len - q.len), 'filing cabinet', filer(S), { front: 0.55 })) break; };
+    // a desk to the wall, its chair drawn up, what is worked at on it
+    const deskOn = (S, area, obj, ws) => {
+      const ch = S.make('desk chair', null), cf = S.L.fp(ch), walls = longer(S, area).concat(S.walls(area, false).sort((a, b) => b.len - a.len)), bare = obj === 'agent desk'; let got = null;
+      for (const w of ws) for (const front of [1.0, 0.8]) if (!got) S.attempt(() => {
+        const sp = bare ? S.make(obj, null, null, { w, d: 0.7 }) : own(S, obj, null, { w }), p = kit(S, area, walls, obj, sp, { front, must: true, atWindow: bare }); if (!p) return false; p.group = `desk ${area.id} ${setNo(S)}`;
+        const g = p.wallAt, q = S.put(area, ch, ...S.at(g, p.u, 0.02 + S.deep(sp) + cf.mx[1] - 0.14), g.ang + PI, 0, { role: 'desk chair', group: p.group, in: area.rect }); if (!q) return false;
+        if (bare) { const z = sp.h + 0.002, on = (kind, du, more) => { const e = S.L.roll('homeoffice', 'modern', Object.assign({ kind: [kind] }, more)); S.put(area, e, ...S.at(g, p.u + du, 0.05 + S.L.fp(e).mx[1]), g.ang, z, { role: 'on the desk', on: p, sure: true, group: p.group }); }; const s = S.rnd() < 0.5 ? 1 : -1; on('monitor', s * 0.12, { body: ['black'] }); on('papers', -s * (w / 2 - 0.22)); on('pencils', s * (w / 2 - 0.1)); }
+        S.keep.push(S.rect(g, p.u - w / 2, p.u + w / 2, S.deep(sp), S.deep(sp) + 0.75)); return (got = passable(S) && p);
+      });
+      return got;
+    };
+    const desksIn = (S, area, layout) => {
+      let n = 0; if (/back to back/.test(layout) && m2Of(area) > 12) { const s = paired(S, area), g = gridOf(S, inner(area), s, 0.75, false, s); if (g) for (const [x, y] of g.spots.slice(0, 2)) if (s.put(x, y, g.turn)) n += 2; }
+      for (const k = Math.max(1, Math.min(4, Math.floor(m2Of(area) / 5.5))); n < k; ) { if (!deskOn(S, area, 'agent desk', [1.5, 1.35, 1.2, 1.1])) break; n++; }
+      return n;
+    };
+  }
+  const trades = (def) => !!(def.works && def.works.stands);
+  // what is left: the bay's bare walls racked, pallets and boxes where its floor is wide; pictures and seats where the public waits
+  const tradesRest = (S) => {
+    const rb = S.plan.areas.find((a) => !a.inset && /^(truck|install|material|loading) bay$/.test(a.kind)), w = (obj, lo, hi, dims, over) => bays((v) => { const q = fixture(S, obj, over ? over(S) : null, Object.assign({ w: v }, dims)); return [q.colors && q.colors.seed != null ? Object.assign({}, q, { colors: Object.assign({}, q.colors, { seed: (q.colors.seed * 31 + nth(S) * 7919) % 1000000007 }) }) : q, obj]; }, lo, hi);
+    S.windowed = true; S.lost = cutOff(S);
+    if (rb) {
+      const load = (l) => (q) => ({ goods: deal(q, 'on pallets', l), look: deal(q, 'pallet looks', ['full', 'wrapped', 'started', 'cage']) }), rack = w('storage rack', 1.0, 1.75, { d: 0.5 }, (q) => ({ goods: deal(q, 'racked', ['boxes', 'crates', 'boxes', 'mixed']) }));
+      const L = { 'truck bay': [[w('burner parts shelves', 1.0, 2.0, { d: 0.45 }), rack, w('hose rack', 1.25, 1.9)], 0.62], 'install bay': [[w('ladder rack', 2.0, 2.6, { d: 0.5 }), rack, w('sheet rack', 1.35, 2.2, { d: 0.72 }, () => ({ goods: 'sign' })), w('finished signs', 1.2, 1.9, { d: 0.72 })], 0.8], 'material bay': [[w('tool shelves', 1.0, 2.0, { d: 0.45 }), w('gang box', 1.2, 1.6), w('sheet rack', 1.35, 2.2, { d: 0.72 }, () => ({ goods: 'build' })), rack], 0.8], 'loading bay': [[w('mortar pallets', 1.1, 1.24, null, load(['brick', 'stone', 'block', 'paver', 'slate', 'bags'])), w('mortar pallets', 1.1, 1.24, null, load(['brick', 'stone', 'block', 'paver', 'slate', 'bags'])), rack], 1.16] }[rb.kind];
+      wallsOf(S, rb, mixBays(...L[0]), { deep: L[1], front: 1.0, what: 'the racks' }); wallsOf(S, rb, rack, { deep: 0.62, front: 0.8, what: 'the racks' });
+      // (out on a wide floor, where it is barest: what the trade sets down there)
+      const ONFLOOR = {
+        'truck bay': [['new oil tanks', null, {}], ['oil drums', null, { w: 1.4 }], ['new oil tanks', null, {}]], 'install bay': [['vinyl table', null, { w: 2.4, d: 1.2 }], ['finished signs', null, { w: 1.6 }], ['drying rack', null, { w: 1.4 }]],
+        'material bay': [['mortar pallets', load(['bags', 'block', 'brick']), {}], ['gang box', null, { w: 1.4 }], ['mortar pallets', load(['block', 'bags', 'paver']), {}]], 'loading bay': [['mortar pallets', load(['stone', 'paver', 'brick', 'slate']), {}], ['mortar pallets', load(['stone', 'slate', 'paver', 'brick']), {}], ['slab rack', null, { w: 2.0, d: 1.2 }]],
+      }[rb.kind], left = [];
+      for (let i = 0; i < 9; i++) {
+        const e = MB.venueCheck.bare(Object.assign({}, S.plan, { ways: S.ways.concat(left), pieces: S.L.pieces })); if (e.size < 2.9) break; const [x, y] = e.at, R0 = rb.rect; if (x < R0[0] || x > R0[2] || y < R0[1] || y > R0[3]) { left.push([x - 0.7, y - 0.7, x + 0.7, y + 0.7]); continue; }
+        const put = ONFLOOR.some((q, k) => { const [ob, over, dims] = ONFLOOR[(i + k) % ONFLOOR.length], sp = fixture(S, ob, over ? over(S) : null, dims); return [0, PI / 2].some((t) => [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([dx, dy]) => S.attempt(() => !!stood(S, rb, sp, ob, x + dx, y + dy, t) && passable(S)))); }); if (!put) left.push([x - 0.5, y - 0.5, x + 0.5, y + 0.5]);
+      }
+    }
+    // (what is left of the bay's walls, a van's width from the big doors: only what hangs flat)
+    if (rb) {
+      const flat = { 'truck bay': ['route board', 'tool wall', 'framed prints'], 'install bay': ['proof board', 'tool wall', 'framed prints'], 'material bay': ['tool wall', 'proof board', 'framed prints'], 'loading bay': ['tool wall', 'proof board', 'framed prints'] }[rb.kind]; let n = nth(S) % 3, hung = 0;
+      const taken = (r) => S.L.pieces.some((q) => !q.flat && q.z0 < 2.3 && I.pieceRects(q).some((v) => v[0] < r[2] + 0.06 && v[2] > r[0] - 0.06 && v[1] < r[3] + 0.06 && v[3] > r[1] - 0.06));
+      for (const g of longer(S, rb)) for (let u = g.a + 0.95; u < g.b - 0.9 && hung < 9; u += 0.2) {
+        if (taken(S.rect(g, u - 0.88, u + 0.88, 0.01, 0.5))) continue;
+        const ob = flat[n % 3], sp = ob === 'framed prints' ? stocked(S.make(ob, null, null, { w: 1.3, h: 0.95 }, 'bay' + (n % 2)), nth(S)) : fixture(S, ob, null, { w: 1.5 }), low = S.L.fp(sp), ok = S.attempt(() => !!S.onWall(rb, g, u, sp, { role: ob, z: ob === 'framed prints' ? 1.2 - low.mn[2] : 0, off: 0.004, hung: ob !== 'tool wall', free: true }) && passable(S));
+        n++; if (ok) { hung++; u += 2.4 + 0.7 * (n % 3); }
+      }
+    }
+    const open = S.plan.areas.filter((a) => !a.inset && !a.room), X = S.def.extras || {}, seen = open.filter((a) => /reception|checkout|waiting chairs/.test(a.kind));
+    for (const a of seen) if (a.kind !== 'checkout' && !S.plan.areas.some((q) => q.kind === 'waiting chairs')) if (S.attempt(() => seat(S, a, 2) && passable(S))) break;
+    if (X['framed prints'] && S.rnd() < X['framed prints']) for (const a of seen) { const g = longer(S, a).find((q) => q.len > 1.4 && S.clear(S.rect(q, q.a + 0.1, q.b - 0.1, 0.02, 0.2))); if (g && over1(S, a, g, (g.a + g.b) / 2, Math.min(2.2, g.len - 0.3), 0.9, 'prints')) break; }
+    for (const a of seen) { tryKit(S, a, longer(S, a), 'filing cabinet', filer(S), { front: 0.6 }); }
+    S.ways = reroute(S) || [];
+  };
+
+  const DO = { ...YARDS, 'arcade cabinets': cabinets, 'pinball row': pinballs, 'big machines': bigGames, 'ball alleys': alleys, 'table games': tableGames, 'tokens and prizes': tokens, 'machine repair': machineRepair, 'game aisles': gameAisles, 'play tables': playTables, miniatures, 'battle tables': battles, 'trading cards': tradingCards, 'dice and rulebooks': rulebooks, 'game library': gameLibrary, 'model painting': modelPainting, 'private game room': gameRoom, 'painting class': paintClass, 'small class': paintClass, 'wash-up': washUp, 'drying racks': drying, 'art supplies': artSupplies, 'student art': studentArt, 'aprons and coats': aprons, 'pottery shelves': potteryShelves, 'painting tables': paintTables, 'paint wall': glazeWall1, 'birthday room': birthday, 'kiln room': kilnRoom, 'ready shelves': readyShelves, 'handprint corner': handprints, 'clay wheels': wheels, 'tattoo stations': tattooStations, 'flash wall': flashWall, 'private tattoo room': inkRoom, 'piercing room': piercing, 'body jewelry': bodyJewelry, 'drawing desk': drawing, 'clean room': cleanRoom, washers, dryers, 'big washers': bigWashers, 'laundry tables': laundryTables, 'soap and change': soapChange, 'drop-off counter': dropOff, 'fold room': foldRoom, 'water heaters': heaters, 'pet food aisles': petAisles, 'fish tanks': fishTanks, 'small pets': smallPets, birds, reptiles, 'leashes and collars': leashes, 'pet beds and toys': bedsToys, 'treat bar': treatBar, 'adoption corner': adoption, 'grooming desk': groomDesk, 'grooming room': groomRoom, 'kennel room': kennels, 'dog wash': dogWash, 'bikes on show': bikesShown, "kids' bikes": kidsBikes, 'electric bikes': electric, 'service counter': serviceDesk, 'bike workshop': bikeWorkshop, helmets, 'bike parts': bikeParts, 'cycling clothes': cycling, 'bike fitting': bikeFitting, 'bike rentals': bikeRentals, 'deli counter': deliCounter, 'sandwich kitchen': sandwichKitchen, 'chips and pickles': chipsPickles, 'fudge counter': fudgeCounter, 'fudge making': fudgeMaking, 'caramel corn': caramelCorn, 'boxed candy': boxedCandy, 'dance room': danceRoom, 'small studio': danceRoom, cubbies: cubbiesAt, 'changing room': changing, dancewear, 'mat floor': matFloor, 'heavy bags': bags, 'weapons wall': weaponsWall, 'gear shop': gearShop, 'weights corner': weights, 'sparring ring': sparring, bar: bars, dining: tables, tables, lounge, games, kitchen, storage, office, utility, restroom, waiting, hostess, hall: () => true, 'front desk': frontDesk, 'coat check': coatCheck, 'singing room': singing, 'drink station': drinks, stage, 'host corner': hostDesk, 'dance floor': dance, 'dj booth': djBooth, vip, booths: boothRows, banquettes, 'private room': privateRoom, 'raw bar': rawBar, 'server station': serverStation, 'kitchen counter': eatCounter, 'sushi counter': eatCounter, 'horseshoe counter': eatCounter, 'sushi lanes': lanes, 'belt booths': lanes, zashiki, 'ticket machine': tickets, 'water station': water, 'order counter': orderCounter, 'buffet line': buffetLine, 'long tables': longTables, 'pit room': pitRoom, 'tray return': trays, 'window counter': windowCounter, checkout, 'front tables': (S, area) => (sells(S) ? sellTables : frontTables)(S, area), 'gift displays': giftDisplays, cards, 'local goods': localGoods, 'candles and soap': candles, 'toy corner': toys, 'Christmas room': christmas, 'gift wrap': giftWrap, 'picture walls': pictureWalls, 'standing walls': standingWalls, sculpture: sculptures, 'gallery room': galleryRoom, framing, "artist's studio": studio, 'viewing room': viewing, 'clothes racks': clothesRacks, 'fitting rooms': fittingRooms, shoes, accessories, 'dress room': dressRoom, alterations, 'gear aisles': gearAisles, 'rope wall': ropeWall, 'parts desk': partsDesk, 'foul weather gear': foulWeather, 'charts and books': chartsBooks, 'motors and boats': motorsBoats, paint: paintWall, fishing, 'rigging shop': riggingShop, bookshelves, 'book alcoves': alcoves, 'book room': bookRoom, "children's room": kids, "children's corner": kids, 'reading nook': nook, reception, 'sitting area': sitting, 'agent desks': agentDesks, 'listings wall': listingsWall, 'meeting table': meetingTable, 'meeting room': meetingRoom, 'private office': privateOffice, 'copy corner': copyCorner, 'break room': breakRoom, 'furniture floor': furnitureFloor, 'room setting': roomSetting, 'glass cases': glassCases, 'maps and prints': mapsAndPrints, "ship's corner": shipsCorner, 'clock wall': clockWall, 'dealer booths': dealerBooths, 'furnished room': furnishedRoom, 'repair shop': repairShop, showcases, 'ring corner': ringCorner, watches, 'silver and gifts': silverGifts, "goldsmith's shop": goldsmith, vault, 'consulting room': consulting, 'ice cream counter': iceCream, 'candy wall': candyWall, 'candy tables': candyTables, 'chocolate counter': chocolates, 'fudge kitchen': fudge, 'taffy window': taffy, 'ice cream tables': iceTables, 'soda fountain': sodaFountain, 'cut flowers': cutFlowers, 'flower cooler': coolers, 'potted plants': potted, 'vases and pots': vases, 'dried flowers': dried, 'design bar': designBar, workroom: flowerWork, 'wedding corner': wedding, 'toy aisles': toyAisles, 'play corner': playCorner, 'games and puzzles': gamesPuzzles, 'dolls and bears': dollsBears, 'building blocks': blockFloor, 'craft corner': craftFloor, 'model trains': modelTrains, 'toy room': toyRoom, 'party room': partyRoom, 'cheese counter': cheeseCounter, 'wine wall': wineWall, 'wine racks': wineRacks, pantry, 'bread and meats': breads, 'tasting bar': tastingBar, 'tasting tables': tastingTables, 'cheese cave': cheeseCave, 'wine cellar': wineCellar, 'barber chairs': barberChairs, 'waiting chairs': waitingChairs, shampoo, 'grooming shelf': grooming, 'shoe shine': shoeShine, 'shave room': shaveRoom, 'yarn wall': yarnWall, 'yarn tables': yarnTables, 'fabric bolts': fabricBolts, 'cutting counter': cuttingCounter, 'quilts on show': quilts, notions, 'fat quarters': fatQuarters, 'knitting circle': knitting, 'sewing machines': sewing, 'sewing classroom': classroom, 'tea counter': teaCounter, 'spice wall': spiceWall, 'bulk bins': bulk, 'aroma tables': aromaTables, 'teapots and cups': teapots, 'tea bar': teaBar, 'tea tables': teaTables, 'dried herbs': herbs, 'blending room': blending, 'bread counter': breadCounter, 'bread wall': breadWall, 'cake display': cakeDisplay, 'morning table': morning, 'bakery tables': bakeryTables, 'coffee counter': coffeeCounter, bakehouse, 'cake room': cakeRoom, 'hardware aisles': hardwareAisles, 'tool wall': toolWall, 'nails and screws': nailsScrews, 'paint desk': paintDesk, 'key cutting': keyCutting, 'pipes and wire': pipesWire, 'garden corner': gardenCorner, housewares, 'stoves and grills': stovesGrills, 'lumber room': lumberRoom, 'cutting shop': cuttingShop, 'pharmacy counter': pharmacyCounter, dispensary, 'medicine aisles': medicineAisles, 'apothecary wall': apothecary, 'soap and lotions': soaps, 'home care': homeCare, 'consultation room': consultRoom, 'store aisles': storeAisles, 'cold drinks': coldDrinks, 'self checkout': selfCheckout, 'beauty aisle': beautyAisle, 'candy and snacks': candySnacks, 'seasonal aisle': seasonal, 'photo counter': photoCounter, 'walk-in clinic': clinic, 'bait tanks': baitTanks, 'rods and reels': rodsReels, 'lure wall': luresWall, 'tackle aisles': tackleAisles, 'fly bench': flyBench, 'nets and traps': netsTraps, 'ice and drinks': iceDrinks, 'rod shop': rodShop, 'bait room': baitRoom, 'banking hall': bankingHall, 'teller line': tellers, "bankers' desks": agentDesks, 'cash machines': cashMachines, 'cash room': cashRoom, 'bank vault': bankVault };
   // (where food is served, js/venue-rules.js serves)
   const SERVED = { kitchen: fullKitchen, hostess: hostStand };
-  const ORDER = ['tattoo stations', 'soap and change', 'drop-off counter', 'grooming desk', 'service counter', 'dryers', 'washers', 'big washers', 'laundry tables', 'body jewelry', 'drawing desk', 'electric bikes', 'bikes on show', 'bike rentals', "kids' bikes", 'cycling clothes', 'fish tanks', 'reptiles', 'birds', 'small pets', 'adoption corner', 'treat bar', 'pet beds and toys', 'leashes and collars', 'helmets', 'bike parts', 'flash wall', 'pet food aisles', 'deli counter', 'fudge counter', 'fudge making', 'kitchen counter', 'sushi counter', 'horseshoe counter', 'belt booths', 'sushi lanes', 'zashiki', 'ticket machine', 'water station', 'order counter', 'buffet line', 'dj booth', 'stage', 'host corner', 'drink station', 'tray return', 'window counter', 'teller line', 'pharmacy counter', 'checkout', 'self checkout', 'photo counter', 'cold drinks', 'walk-in clinic', 'bread counter', 'coffee counter', 'paint desk', 'cheese counter', 'tea counter', 'barber chairs', 'tasting bar', 'tea bar', 'shampoo', 'shoe shine', 'cutting counter', 'waiting chairs', 'bakery tables', 'cash machines', 'fly bench', 'bait tanks', 'key cutting', 'ice and drinks', 'shave room', 'knitting circle', 'sewing classroom', 'sewing machines', 'wine cellar', 'tasting tables', 'tea tables', 'quilts on show', 'bread and meats', 'bulk bins', 'dried herbs', 'grooming shelf', 'notions', 'fat quarters', 'yarn tables', 'aroma tables', 'pantry', 'teapots and cups', 'wine racks', 'wine wall', 'yarn wall', 'spice wall', 'ice cream counter', 'caramel corn', 'sparring ring', 'mat floor', 'heavy bags', 'weights corner', 'dancewear', 'cubbies', 'soda fountain', 'chocolate counter', 'showcases', 'flower cooler', 'design bar', 'consulting room', 'party room', 'toy room', 'taffy window', 'ring corner', 'wedding corner', 'play corner', 'watches', 'silver and gifts', 'potted plants', 'vases and pots', 'dried flowers', 'games and puzzles', 'dolls and bears', 'building blocks', 'craft corner', 'model trains', 'ice cream tables', 'chips and pickles', 'boxed candy', 'candy wall', 'candy tables', 'weapons wall', 'gear shop', 'parts desk', 'fitting rooms', 'gift wrap', 'framing', 'Christmas room', 'gallery room', 'dress room', 'viewing room', 'motors and boats', 'rope wall', 'paint', 'cards', 'shoes', 'accessories', 'charts and books', 'fishing', 'cake display', 'morning table', 'bread wall', 'nails and screws', 'stoves and grills', 'garden corner', 'tool wall', 'pipes and wire', 'housewares', 'lumber room', 'apothecary wall', 'home care', 'soap and lotions', 'beauty aisle', 'candy and snacks', 'seasonal aisle', 'consultation room', 'nets and traps', 'rods and reels', 'lure wall', 'candles and soap', 'toy corner', 'local goods', 'foul weather gear', "artist's studio", 'standing walls', 'sculpture', 'book alcoves', "children's room", 'book room', 'reading nook', "children's corner", 'front tables', 'bookshelves', 'furnished room', 'dealer booths', 'room setting', 'clock wall', 'glass cases', 'maps and prints', "ship's corner", 'furniture floor', 'gift displays', 'picture walls', 'clothes racks', 'gear aisles', 'hardware aisles', 'medicine aisles', 'store aisles', 'tackle aisles', 'cut flowers', 'toy aisles', 'repair shop', 'alterations', 'rigging shop', 'fabric bolts', "goldsmith's shop", 'vault', 'bank vault', 'cash room', 'bakehouse', 'cake room', 'dispensary', 'bait room', 'rod shop', 'cutting shop', 'cheese cave', 'blending room', 'clean room', 'piercing room', 'private tattoo room', 'fold room', 'water heaters', 'grooming room', 'kennel room', 'dog wash', 'bike workshop', 'bike fitting', 'fudge kitchen', 'sandwich kitchen', 'dance room', 'small studio', 'changing room', 'workroom', 'reception', 'copy corner', 'listings wall', 'meeting room', 'private office', 'break room', 'meeting table', 'sitting area', 'agent desks', "bankers' desks", 'banking hall', 'bar', 'raw bar', 'hostess', 'server station', 'front desk', 'coat check', 'dance floor', 'singing room', 'vip', 'waiting', 'private room', 'kitchen', 'pit room', 'storage', 'office', 'utility', 'restroom', 'hall', 'games', 'booths', 'banquettes', 'lounge', 'long tables', 'dining', 'tables']; const FIRST = ORDER.indexOf('hostess'); // (then what the type always has out on its floor)
+  const ORDER = [...Object.keys(YARDS), 'tokens and prizes', 'ball alleys', 'big machines', 'table games', 'pinball row', 'arcade cabinets', 'machine repair', 'tattoo stations', 'soap and change', 'drop-off counter', 'grooming desk', 'service counter', 'dryers', 'washers', 'big washers', 'laundry tables', 'body jewelry', 'drawing desk', 'electric bikes', 'bikes on show', 'bike rentals', "kids' bikes", 'cycling clothes', 'fish tanks', 'reptiles', 'birds', 'small pets', 'adoption corner', 'treat bar', 'pet beds and toys', 'leashes and collars', 'helmets', 'bike parts', 'flash wall', 'pet food aisles', 'deli counter', 'fudge counter', 'fudge making', 'kitchen counter', 'sushi counter', 'horseshoe counter', 'belt booths', 'sushi lanes', 'zashiki', 'ticket machine', 'water station', 'order counter', 'buffet line', 'dj booth', 'stage', 'host corner', 'drink station', 'tray return', 'window counter', 'teller line', 'pharmacy counter', 'checkout', 'trading cards', 'battle tables', 'painting class', 'small class', 'wash-up', 'paint wall', 'clay wheels', 'painting tables', 'play tables', 'birthday room', 'private game room', 'kiln room', 'model painting', 'handprint corner', 'miniatures', 'dice and rulebooks', 'game library', 'drying racks', 'ready shelves', 'aprons and coats', 'student art', 'art supplies', 'pottery shelves', 'game aisles', 'self checkout', 'photo counter', 'cold drinks', 'walk-in clinic', 'bread counter', 'coffee counter', 'paint desk', 'cheese counter', 'tea counter', 'barber chairs', 'tasting bar', 'tea bar', 'shampoo', 'shoe shine', 'cutting counter', 'waiting chairs', 'bakery tables', 'cash machines', 'fly bench', 'bait tanks', 'key cutting', 'ice and drinks', 'shave room', 'knitting circle', 'sewing classroom', 'sewing machines', 'wine cellar', 'tasting tables', 'tea tables', 'quilts on show', 'bread and meats', 'bulk bins', 'dried herbs', 'grooming shelf', 'notions', 'fat quarters', 'yarn tables', 'aroma tables', 'pantry', 'teapots and cups', 'wine racks', 'wine wall', 'yarn wall', 'spice wall', 'ice cream counter', 'caramel corn', 'sparring ring', 'mat floor', 'heavy bags', 'weights corner', 'dancewear', 'cubbies', 'soda fountain', 'chocolate counter', 'showcases', 'flower cooler', 'design bar', 'consulting room', 'party room', 'toy room', 'taffy window', 'ring corner', 'wedding corner', 'play corner', 'watches', 'silver and gifts', 'potted plants', 'vases and pots', 'dried flowers', 'games and puzzles', 'dolls and bears', 'building blocks', 'craft corner', 'model trains', 'ice cream tables', 'chips and pickles', 'boxed candy', 'candy wall', 'candy tables', 'weapons wall', 'gear shop', 'parts desk', 'fitting rooms', 'gift wrap', 'framing', 'Christmas room', 'gallery room', 'dress room', 'viewing room', 'motors and boats', 'rope wall', 'paint', 'cards', 'shoes', 'accessories', 'charts and books', 'fishing', 'cake display', 'morning table', 'bread wall', 'nails and screws', 'stoves and grills', 'garden corner', 'tool wall', 'pipes and wire', 'housewares', 'lumber room', 'apothecary wall', 'home care', 'soap and lotions', 'beauty aisle', 'candy and snacks', 'seasonal aisle', 'consultation room', 'nets and traps', 'rods and reels', 'lure wall', 'candles and soap', 'toy corner', 'local goods', 'foul weather gear', "artist's studio", 'standing walls', 'sculpture', 'book alcoves', "children's room", 'book room', 'reading nook', "children's corner", 'front tables', 'bookshelves', 'furnished room', 'dealer booths', 'room setting', 'clock wall', 'glass cases', 'maps and prints', "ship's corner", 'furniture floor', 'gift displays', 'picture walls', 'clothes racks', 'gear aisles', 'hardware aisles', 'medicine aisles', 'store aisles', 'tackle aisles', 'cut flowers', 'toy aisles', 'repair shop', 'alterations', 'rigging shop', 'fabric bolts', "goldsmith's shop", 'vault', 'bank vault', 'cash room', 'bakehouse', 'cake room', 'dispensary', 'bait room', 'rod shop', 'cutting shop', 'cheese cave', 'blending room', 'clean room', 'piercing room', 'private tattoo room', 'fold room', 'water heaters', 'grooming room', 'kennel room', 'dog wash', 'bike workshop', 'bike fitting', 'fudge kitchen', 'sandwich kitchen', 'dance room', 'small studio', 'changing room', 'workroom', 'reception', 'copy corner', 'listings wall', 'meeting room', 'private office', 'break room', 'meeting table', 'sitting area', 'agent desks', "bankers' desks", 'banking hall', 'bar', 'raw bar', 'hostess', 'server station', 'front desk', 'coat check', 'dance floor', 'singing room', 'vip', 'waiting', 'private room', 'kitchen', 'pit room', 'storage', 'office', 'utility', 'restroom', 'hall', 'games', 'booths', 'banquettes', 'lounge', 'long tables', 'dining', 'tables']; Object.assign(DO, TRADEKINDS); ORDER.unshift('truck bay', 'install bay', 'material bay', 'loading bay'); ORDER.push(...Object.keys(TRADEKINDS).filter((k) => !ORDER.includes(k))); const FIRST = ORDER.indexOf('hostess'); // (then what the type always has out on its floor)
 
   // ---- step 6: each area's walls, floor and light ----------------------------------------------------------
-  const lib = () => MB.furnishMaterials.lib, guests = (k) => k === 'private room' || !!R.AREAS[k].opening || !!R.AREAS[k].door; // (a walled room the public use)
+  const lib = () => MB.furnishMaterials.lib, guests = (k) => k === 'private room' || ((!!R.AREAS[k].opening || !!R.AREAS[k].door) && !R.AREAS[k].work); // (a walled room the public use)
   const dress = (S) => {
     const { plan, mood, rnd, pick } = S, light = (S.def.style || {}).light || 'warm', hallWall = pick([0xd8d2c4, 0xc8c2b4, 0xe2ddd0]);
     // (a wood floor another stain than the bar's, never the reddest or the blackest: the bar stands out on it)
@@ -4226,8 +4757,8 @@
       if (R.AREAS[k].big) { const L0 = lib(), was = S.sprung = S.sprung || Object.assign({ floorMat: pick(Object.keys(L0).filter((q) => q.startsWith('floor.wood-strip.'))) }, { floor: F.STAIN[pick(mood.dance || ['natural'])] }); a.finish = Object.assign({ wall, light: { gain: gain * (mood.lights || 1) } }, was); continue; }
       if (R.AREAS[k].open && k !== 'mat floor') { const p = pick(S.shuffle(mood.dance || S.floors).filter((q) => !(main.floorMat || '').includes('.' + q + '.')).concat(S.floors[0])); a.finish = Object.assign({ wall, light: { gain: 0.55 } }, dark || mood.dark ? { ceiling: 0x1c1b1f } : {}, S.danceFloor || (S.danceFloor = floorOf(p))); continue; }
       // (one floor through the open areas; a lounge or the games may have the other, and other walls)
-      const apart = (k === 'lounge' || k === 'games' || k === 'vip' || k === 'private room' || k === 'book room' || k === "children's room" || k === 'meeting room' || k === 'private office' || k === 'furnished room' || k === 'Christmas room' || k === 'dress room' || k === 'viewing room' || k === 'consulting room' || k === 'toy room' || k === 'party room' || k === 'consultation room' || k === 'walk-in clinic' || k === 'lumber room') && rnd() < 0.55;
-      a.finish = Object.assign({ wall: apart ? other : wall, light: { gain: k === 'front desk' || k === 'waiting' ? 1.7 : gain * (mood.lights || 1) } }, low && !apart ? { low } : {}, dark || mood.dark ? { ceiling: 0x232226 } : {}, apart ? second : main);
+      const apart = (k === 'lounge' || k === 'games' || k === 'vip' || k === 'private room' || k === 'book room' || k === "children's room" || k === 'meeting room' || k === 'private office' || k === 'furnished room' || k === 'Christmas room' || k === 'dress room' || k === 'viewing room' || k === 'consulting room' || k === 'toy room' || k === 'party room' || k === 'birthday room' || k === 'private game room' || k === 'small class' || k === 'consultation room' || k === 'walk-in clinic' || k === 'lumber room') && rnd() < 0.55;
+      a.finish = Object.assign({ wall: apart ? other : wall, light: { gain: k === 'front desk' || k === 'waiting' ? 1.7 : gain * (mood.lights || 1) * (R.AREAS[k].works ? 1.4 : 1) } }, low && !apart ? { low } : {}, dark || mood.dark ? { ceiling: 0x232226 } : {}, apart ? second : main);
     }
     // (a rich one: joinery on every wall the guests see)
     if (mood.rich) {
@@ -4270,10 +4801,12 @@
     for (const [area, run] of S.lamps || []) { if (!run) continue; const [p, q] = run, n = Math.max(2, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.3)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; hang(area, lamp, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, 0, 'lamp'); } }
     const spot = roll('downlight'), main = S.mood.track ? 'track' : S.mood.dark ? S.pick(['downlight', 'track']) : S.pick(['downlight', 'pendant', S.moodId === 'modern' || S.moodId === 'shot' ? 'track' : 'pendant']), even = roll(main, null, main === 'pendant' ? { h: Math.min(1.0, H - 2.15) } : main === 'track' ? { h: 0.28 } : null), gen = mood.oneLamp ? S.pick([lamp, spot]) : even, batten = roll('batten', ['tubes', 'wrap']), bulk = roll('bulkhead', ['oval']);
     const fx = mood.fixture, fk = fx && S.pick(fx.kinds.filter((k) => k !== 'chandelier' || H > 2.9)), fancy = fx && L.roll('light', look, Object.assign(F.lightFix(fk, look, fk === 'chandelier' ? ['arms', 'globes', 'candle', 'drumshade', 'metal'] : ['globe', 'schoolhouse', 'opal', 'cylinder', 'bell', 'cone']), { finish: fx.finish }, fx.temp ? { temp: fx.temp, glow: ['white'] } : {}), { h: Math.max(0.5, Math.min(0.9, H - 2.2)) });
+    // (a workshop's floor: big shades or long tubes, one kind all over it, up under its roof)
+    const works = S.def.works ? S.pick([L.roll('light', null, { kind: ['batten'], form: ['tubes'], temp: ['neutral'] }, { w: 2.4 }), L.roll('light', null, { kind: ['pendant'], form: ['dome'], temp: ['neutral'], finish: mood.lamp[1] }, { w: 0.6, d: 0.6, h: Math.max(0.5, Math.min(1.2, H - 3.2)) })]) : null;
     const NUDGE = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]];
     for (const a of plan.areas) {
       if (a.inset) continue;
-      const w = a.rect[2] - a.rect[0], d = a.rect[3] - a.rect[1], big = w * d > 9, sing = a.kind === 'singing room', dance = a.kind === 'dance floor', staff = R.AREAS[a.kind].walled && !guests(a.kind), low0 = R.AREAS[a.kind].big || a.kind === 'mat floor', step = dance ? 3.6 : a.kind === 'front desk' || a.kind === 'waiting' ? 1.7 : staff ? 2.7 : 2.3, l = dance ? [] : low0 ? [spot] : a.kind === 'front desk' ? [spot] : staff ? (sing || a.kind === 'hall' || a.kind === 'restroom' ? [spot] : big ? [batten, bulk, spot] : [bulk, spot]) : a.kind === 'bar' || a.kind === 'order counter' || (mood.oneLamp && (S.lamps || []).some((q) => q[0] === a)) ? [spot] : [gen, spot]; // (nothing hung before the menu)
+      const w = a.rect[2] - a.rect[0], d = a.rect[3] - a.rect[1], big = w * d > 9, sing = a.kind === 'singing room', dance = a.kind === 'dance floor', staff = R.AREAS[a.kind].walled && !guests(a.kind), low0 = R.AREAS[a.kind].big || a.kind === 'mat floor', step = dance ? 3.6 : a.kind === 'front desk' || a.kind === 'waiting' ? 1.7 : R.AREAS[a.kind].works ? 3.2 : staff ? 2.7 : 2.3, l = dance ? [] : works && R.AREAS[a.kind].works ? [works, bulk, spot] : low0 ? [spot] : a.kind === 'front desk' ? [spot] : staff ? (sing || a.kind === 'hall' || a.kind === 'restroom' ? [spot] : big ? [batten, bulk, spot] : [bulk, spot]) : a.kind === 'bar' || a.kind === 'order counter' || (mood.oneLamp && (S.lamps || []).some((q) => q[0] === a)) ? [spot] : [gen, spot]; // (nothing hung before the menu)
       if (fancy && !staff && !low0 && a.kind !== 'bar') {
         const far = fk === 'chandelier' ? 3.8 : 2.6, mx = Math.max(1, Math.round(w / far)), my = Math.max(1, Math.round(d / far));
         for (let i = 0; i < mx; i++) for (let j = 0; j < my; j++) { const x = a.rect[0] + (w * (i + 0.5)) / mx, y = a.rect[1] + (d * (j + 0.5)) / my; for (const [u, v] of NUDGE) if (hang(a, fancy, x + u, y + v, 0, 'light')) break; }
@@ -4312,6 +4845,8 @@
     for (const o in X) if (X[o] === 1 && oneGame[o]) for (const a of l) if (oneGame[o](S, a)) break;
   };
   const extras = (S) => {
+    if (trades(S.def)) return tradesRest(S);
+    if (S.def.works === true) return yardRest(S);
     if (S.def.shop && sells(S)) return sellRest(S);
     if (S.def.shop) return antiqueShop(S) ? antiqueRest(S) : shopRest(S); // (its own have their places)
     if (S.def.office) return agency(S) ? officeRest(S) : bankRest(S);
@@ -4337,6 +4872,7 @@
       if (a.inset || a.room || R.AREAS[a.kind].open) continue;
       if (['front desk', 'waiting', 'coat check'].includes(a.kind)) { if (S.waits !== a.id) benches(S, a, 6); S.waits = a.id; }
       if (a.kind === 'coat check') continue;
+      if (ARCADE.has(a.kind)) for (const s of (S.sets2 || {})[a.id] || []) spread(S, a, s, 0.9, { loose: true, max: s.max || 12 });
       // (nowhere to eat in: a bench or two to wait on, never tables)
       if (a.kind === 'order counter' && !S.plan.areas.some((q) => ['dining', 'long tables', 'booths', 'tables'].includes(q.kind))) { if (S.waits !== a.id) benches(S, a, 1 + Math.floor((S.W * S.D) / 60)); S.waits = a.id; continue; }
       if (serves(S) && !['bar', 'lounge'].includes(a.kind)) { const s = setsFor(S, a, false), b = [a.rect[0] + 0.06, a.rect[1] + 0.06, a.rect[2] - 0.06, a.rect[3] - 0.06]; spaced(S, (g) => { for (const q of [s[1], s[0]]) for (const [x, y, turn] of pairs(S, b, q, g, [])) q.put(x, y, turn); }, [gap, 0.75]); continue; }
@@ -4371,7 +4907,8 @@
       if (S.def.shop && sells(S) === 'art') continue; // (its pictures are what it sells)
       if (a.kind === 'singing room' && (g.side === a.screen || g.len < 1)) continue;
       if (['order counter', 'kitchen counter', 'sushi counter', 'horseshoe counter'].includes(a.kind) && plan.staff.some((r) => over(r, S.rect(g, g.a, g.b, 0, 0.3)))) continue; // (the wall behind the counter: its staff's)
-      const n = a.kind === 'singing room' || R.AREAS[a.kind].big ? 1 : Math.max(1, Math.floor(g.len / (S.antiques ? 1.2 : 1.9)));
+      if (R.AREAS[a.kind].works && g.len < 2.4) continue; // (a workshop's walls are its racks')
+      const n = a.kind === 'singing room' || R.AREAS[a.kind].big || R.AREAS[a.kind].works ? 1 : Math.max(1, Math.floor(g.len / (S.antiques ? 1.2 : 1.9)));
       for (let k = 0; k < n; k++) {
         const kind = S.antiques && a.kind !== 'hall' && kinds[i % kinds.length] === 'frame' ? (i++, 'old print') : a.kind === 'hall' ? 'frame' : a.kind === 'singing room' ? (kinds.includes('neon') && (i++ + k) % 2 ? 'neon' : 'frame') : ((q) => ((q === 'clock' || (agency(S) && q !== 'frame')) && others.length && clocks++ ? (agency(S) ? 'frame' : others[i % others.length]) : q))(kinds[i++ % kinds.length]), sp = kind === 'old print' || (S.antiques && kind === 'frame') ? oldPrint(S, i + k) : kind === 'frame' && agency(S) ? homePic(S, { w: 0.66 + 0.1 * ((i * 7 + k) % 4), h: 0.56 }) : kind === 'mirror' ? L.roll('wallkit', null, { kind: ['mirror'] }) : L.roll('walldecor', st, { kind: [kind] }), f = L.fp(sp), h = f.mx[2] - f.mn[2], z = Math.min(H - 0.15 - f.mx[2], (kind === 'neon' || kind === 'tv' || kind === 'clock' || kind === 'head' ? 2.15 : 1.6) - f.mn[2] - (kind === 'frame' || kind === 'old print' || kind === 'mirror' || kind === 'menuboard' ? h / 2 : 0));
         // (hung within the wall's own frames, where it has them: the frames run between openings, as the shell cuts them)
@@ -4423,9 +4960,9 @@
     dress(S);
     if ((def.extras || {})['window listings'] === 1) windowCards(S);
     // (a shop with no back room: the panel has its wall once the counter stands, before the shelves take them all)
-    const early = WARES[sells(S)] && !plan.areas.some((a) => ['storage', 'utility', 'office', 'kitchen', 'break room'].includes(a.kind));
+    const table = ['tabletop', 'paintclass', 'pottery'].includes(sells(S)), early = (WARES[sells(S)] || table) && !plan.areas.some((a) => ['storage', 'utility', 'office', 'kitchen', 'break room'].includes(a.kind));
     for (const kind of [...ORDER.slice(0, FIRST), '+', ...ORDER.slice(FIRST)]) {
-      if (early && kind === 'tasting bar') plan.areas.filter((q) => !q.room && !q.inset).some((a) => panel(S, a));
+      if (early && kind === (table ? 'trading cards' : 'tasting bar')) plan.areas.filter((q) => !q.room && !q.inset).some((a) => panel(S, a));
       if (kind === '+') { always(S); if (!plan.areas.some((a) => a.kind === 'storage')) for (const a of [...plan.areas.filter((q) => ['utility', 'office', 'kitchen', 'break room'].includes(q.kind)), ...(def.office ? plan.areas.filter((q) => ['hall', 'private office', 'copy corner'].includes(q.kind)) : []), ...plan.areas.filter((q) => !q.room && !q.inset)]) if (panel(S, a)) break; } else for (const a of plan.areas) if (a.kind === kind && (!a.inset || a.on) && !a.part) if (!((S.food && SERVED[kind]) || DO[kind])(S, a)) { if (opt.quick && def.areas.some((q) => q.must && q.type === kind)) return null; failed.push(a.id); }
     }
     // (no room for the panel among the stores: another staff room's wall)

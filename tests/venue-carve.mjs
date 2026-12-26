@@ -12,7 +12,9 @@ let bad = 0;
 const ok = (name, list) => { const l = Array.isArray(list) ? list : list ? [] : ['no']; console.log((l.length ? 'FAIL  ' : 'PASS  ') + name + (l.length ? `: ${l.length}, e.g. ${l.slice(0, 3).join(' / ')}` : '')); if (l.length) bad++; };
 
 const SIZES = sizesOf(TYPE);
-const spaceOf = (region, W, D, s) => ({ W, D, region, door: { x: W * [0.3, 0.65, 0.5][s % 3], w: 1 }, windows: s % 2 ? [{ wall: 'front', a: W * 0.8, b: W * 0.95 }, ...(s % 4 === 1 ? [{ wall: 'left', a: D * 0.2, b: D * 0.45 }, { wall: 'right', a: D * 0.6, b: D * 0.8 }] : [])] : [], backAt: s % 3 === 2 ? null : W * [0.6, 0.25][s % 2] });
+const plain = (region, W, D, s) => ({ W, D, region, door: { x: W * [0.3, 0.65, 0.5][s % 3], w: 1 }, windows: s % 2 ? [{ wall: 'front', a: W * 0.8, b: W * 0.95 }, ...(s % 4 === 1 ? [{ wall: 'left', a: D * 0.2, b: D * 0.45 }, { wall: 'right', a: D * 0.6, b: D * 0.8 }] : [])] : [], backAt: s % 3 === 2 ? null : W * [0.6, 0.25][s % 2] });
+// (a works: the front its building shows, the office at one end or the other; US only)
+const spaceOf = (region, W, D, s) => { if (!def.works) return plain(region, W, D, s); const f = R.worksFront(def, W, s % 2 ? 'lo' : 'hi'); return { W, D, region, door: f.door, windows: [...f.windows, ...f.overhead], backAt: s % 3 === 2 ? null : W * [0.6, 0.4][s % 2] }; };
 
 // a walker's floor on a 5 cm grid: r clear of every wall, straight through the doorways; without `shut` rooms
 const S = 0.05;
@@ -37,7 +39,7 @@ const F = {}, note = (k, v) => (F[k] || (F[k] = [])).push(v), sigs = {}, eased =
 let plans = 0;
 const many = new Set(); // (the sizes with more than three areas: a counter, a kitchen and a storeroom stand two ways)
 for (const k of ['fits', 'tiles', 'sizes', 'windows', 'reach', 'staff', 'doors', 'apart', 'ways', 'seed', 'back', 'food', 'laid', 'halls', 'mix', 'slow', 'onto', 'off']) F[k] = [];
-for (const region of ['us', 'jp']) for (const [W, D] of SIZES[region]) for (let s = 1; s <= 12; s++) {
+for (const region of def.works ? ['us'] : ['us', 'jp']) for (const [W, D] of SIZES[region]) for (let s = 1; s <= 12; s++) {
   const t0 = Date.now(), space = spaceOf(region, W, D, s), at = `${region} ${W}x${D} seed ${s}`, p = C.carve(def, space, { seed: s }), reg = R.REGIONS[region];
   if (Date.now() - t0 > 4000) note('slow', `${at} ${Date.now() - t0} ms`);
   if (!p) { note('fits', at); continue; }
@@ -60,7 +62,7 @@ for (const region of ['us', 'jp']) for (const [W, D] of SIZES[region]) for (let 
   if (A.some((a) => a.kind === 'dining') && !A.some((a) => a.kind === 'kitchen')) note('food', at);
   R.wallHits(p).forEach((h) => note('windows', `${at}: ${h}`));
   const got = reached(p, reg.door[1] < 0.8 ? 0.34 : 0.4), pub = reached(p, reg.door[1] < 0.8 ? 0.34 : 0.4, A.filter((a) => R.AREAS[a.kind].who === 'staff').map((a) => a.id));
-  A.forEach((a) => { if (!got.has(a.id)) note('reach', `${at} ${a.id}`); if (R.AREAS[a.kind].who === 'public' && !pub.has(a.id)) note('staff', `${at} ${a.id}`); });
+  A.forEach((a) => { if (!got.has(a.id)) note('reach', `${at} ${a.id}`); if (R.AREAS[a.kind].who === 'public' && !pub.has(a.id) && !(a.kind === 'restroom' && p.doors.some((d) => d.into === a.id && R.AREAS[(A.find((q) => q.id === d.from) || {}).kind]?.bay))/* the crew's own, off the bay */) note('staff', `${at} ${a.id}`); });
   // one way into each room, on its own wall, clear of the wall's ends; into none it is kept apart from
   for (const r of rooms) { const l = p.doors.filter((d) => d.into === r.id); if (l.length !== 1 && !(p.suites && r.kind === 'hall' && !l.length)) note('doors', `${at} ${r.id}: ${l.length} doors`); }
   for (const d of p.doors) if (d.wall === 'inner') {

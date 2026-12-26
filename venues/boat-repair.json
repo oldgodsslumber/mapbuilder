@@ -1,0 +1,151 @@
+{
+  "id": "boat-repair",
+  "label": "Boat repair shop",
+  "replaces": "works",
+  "moods": "boatworks",
+  "works": true,
+  "restroom": true,
+  "brisk": true,
+  "signs": [
+    "BOAT REPAIR",
+    "MARINE REPAIR",
+    "BOAT WORKS",
+    "MARINE SERVICE",
+    "OUTBOARDS"
+  ],
+  "research": [
+    {
+      "fact": "Work is grouped by its needs: coatings and composites apart with their own extraction, mechanical and general repair together, and the space the boat takes kept apart from the space shared for work.",
+      "source": "https://boatyardmanager.co.uk/blog/boatyard-workshop-layout-optimisation"
+    },
+    {
+      "fact": "A Maine yard of about 220 boats has a paint shop of its own, a fiberglass shop round a 65 ft work bay, and a mechanical shop that also fabricates in metal; boats come in on a hydraulic trailer.",
+      "source": "https://maineboats.com/print/issue-167/family-business"
+    },
+    {
+      "fact": "A hull stands on keel blocks and pairs of stands no more than 10 ft apart, set as far outboard as practical: the floor round it stays clear.",
+      "source": "https://www.practical-sailor.com/boat-maintenance/choosing-and-using-jackstands/"
+    }
+  ],
+  "size": {
+    "us": [
+      140,
+      360
+    ]
+  },
+  "outside": {"apron": 11.5, "aisle": 8.5, "lane": 5, "rear": [17, 36], "back": [8.6, 11.5], "rows": 0.4, "must": ["hull row", "wash pad"], "may": {"trailer boats": 0.6, "mast rack": 0.7, "cradles and stands": 0.8, "hull shed": 0.45, "dumpster": 0.8, "staff parking": 0.4, "waste oil": 0.4}, "front": ["boats for sale"]},
+  "areas": [
+    {
+      "type": "hull bay",
+      "must": true
+    },
+    {
+      "type": "service desk",
+      "must": true
+    },
+    {
+      "type": "engine bench",
+      "must": true
+    },
+    {
+      "type": "bench wall",
+      "odds": 0.9,
+      "sure": 190
+    },
+    {
+      "type": "fiberglass corner",
+      "odds": 0.85,
+      "sure": 200
+    },
+    {
+      "type": "parts room",
+      "odds": 0.85,
+      "sure": 190
+    },
+    {
+      "type": "shop office",
+      "odds": 0.8,
+      "from": 150,
+      "sure": 200
+    },
+    {
+      "type": "paint locker",
+      "odds": 0.75,
+      "sure": 240
+    },
+    {
+      "type": "outboard racks",
+      "odds": 0.7
+    },
+    {
+      "type": "lockers and sink",
+      "odds": 0.7,
+      "from": 160,
+      "sure": 280
+    },
+    {
+      "type": "paint bay",
+      "odds": 0.6,
+      "from": 265
+    },
+    {
+      "type": "machine corner",
+      "odds": 0.45,
+      "from": 185
+    },
+    {
+      "type": "tool room",
+      "odds": 0.45,
+      "from": 190
+    },
+    {
+      "type": "break room",
+      "odds": 0.4,
+      "from": 220
+    },
+    {
+      "type": "storage",
+      "odds": 0.35,
+      "from": 200
+    }
+  ],
+  "must": [
+    "boat on stands",
+    "workbench",
+    "shop counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "shop crane": 0.4,
+    "framed prints": 0.35
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 10,
+    "urban": 2,
+    "vintage": 3,
+    "suburban": 3,
+    "farm": 1,
+    "gulf": 7,
+    "lodge": 3,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 4,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

@@ -14437,7 +14437,13 @@
         if (f.z != null) { terracePaddy(pave, solid, y, f, angV, col(Fu.FIELD[f.k]), B.hash('tanada|' + b.id) % 3 === 0); continue; }
         if (f.k !== 'grass') sheet(f.u0, f.u1, f.v0, f.v1, col(Fu.FIELD[f.k]), f.k === 'vine' || f.k === 'mulch' || f.k === 'stubble' ? 0.062 : 0.055);
       }
-      sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
+      // (a works on its lot, js/works-plan.js: its drives and the ground each part of the yard stands on)
+      if (y.plan) {
+        const HARD = ['wash pad', 'dumpster', 'bulk tanks', 'loading rack'];
+        for (const q of y.paved) sheet(q.u0, q.u1, Math.max(0.9, q.v0), q.v1, asphalt, 0.07);
+        for (const q of y.pads) sheet(q.u0, q.u1, Math.max(0.9, q.v0), q.v1, HARD.includes(q.kind) ? apronK : asphalt, 0.069);
+        for (const q of y.walks) sheet(q.u0, q.u1, Math.max(0.9, q.v0), q.v1, apronK, 0.08);
+      } else sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
       if (y.lane) sheet(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1, asphalt, 0.07);
       if (y.back) sheet(y.back.u0, y.back.u1, y.back.v0, y.back.v1, apronK, 0.07);
       for (const ga of y.gravelAreas || []) sheet(ga[0], ga[1], ga[2], ga[3], gravel, 0.068);
@@ -14445,9 +14451,10 @@
       const g0 = y.gate.u0, g1 = y.gate.u1;
       if (y.seg) {
         gatewayIn(pave, y, g0, g1, 0.9, asphalt0, asphalt);
-        sheet(y.court.u0, g0, 0, 0.9, asphalt, 0.07);
-        sheet(g1, y.court.u1, 0, 0.9, asphalt, 0.07);
-      } else sheet(y.court.u0, y.court.u1, 0, 0.9, asphalt, 0.07);
+        if (y.court) sheet(y.court.u0, g0, 0, 0.9, asphalt, 0.07);
+        if (y.court) sheet(g1, y.court.u1, 0, 0.9, asphalt, 0.07);
+      } else if (y.court) sheet(y.court.u0, y.court.u1, 0, 0.9, asphalt, 0.07);
+      else sheet(g0, g1, 0, 0.9, asphalt, 0.07);
       // a concrete apron along the docks, and the tyre tracks: in through the gateway, and
       // backing up to each dock
       if (y.docks.length) sheet(y.docks[0] - 2.4, y.docks[y.docks.length - 1] + 2.4, y.wall.v - 4.5, y.wall.v - 0.05, apronK, 0.075);
@@ -14462,17 +14469,17 @@
           strip(u + Math.sin(u * 3.1 + i) * 0.06, a1, b1, w * (1 + t * 0.35), k, lift);
         }
       };
-      const gc = (g0 + g1) / 2, reach = Math.max(4, y.wall.v * 0.7);
+      const gc = (g0 + g1) / 2, reach = y.plan ? Math.max(3, Math.min(y.wall.v * 0.7, Math.max(...y.paved.filter((q) => q.v0 < 1.5 && q.u0 < gc && q.u1 > gc).map((q) => q.v1), 3) - 0.5)) : Math.max(4, y.wall.v * 0.7);
       for (const o of [-0.95, 0.95]) tread(gc + o, 0.2, reach, 0.5, 0.08);
       const apronV = y.docks.length ? y.wall.v - 4.5 : y.wall.v;
       for (const du of y.docks) for (const o of [-0.95, 0.95]) if (apronV - 1 > Math.max(1, y.wall.v - 18)) tread(du + o, apronV - 0.05, Math.max(1, y.wall.v - 18), 0.45, 0.082);
       // a workshop's bays: a concrete pad in front of each, tracks running out from it
       for (const bu of y.bays) {
         sheet(bu - 2.1, bu + 2.1, y.wall.v - 3.2, y.wall.v - 0.05, apronK, 0.075);
-        for (const o of [-0.85, 0.85]) if (y.wall.v - 3.2 > 2) tread(bu + o, y.wall.v - 3.25, Math.max(1, y.wall.v - 12), 0.4, 0.082);
+        for (const o of [-0.85, 0.85]) if (y.wall.v - 3.2 > 2) tread(bu + o, y.wall.v - 3.25, Math.max(1, y.wall.v - (y.plan ? 8 : 12)), 0.4, 0.082);
       }
       // stall lines
-      for (const st of y.stalls) for (const su of [st.u0, st.u1]) strip(su, st.v0, st.v1, 0.1, line, 0.085);
+      for (const st of y.stalls) if (st.across) for (const sv of [st.v0, st.v1]) sheet(st.u0, st.u1, sv - 0.05, sv + 0.05, line, 0.085); else for (const su of [st.u0, st.u1]) strip(su, st.v0, st.v1, 0.1, line, 0.085);
       // docks: a black seal round each door, bumpers under it, a lamp over every other one
       const wallPt = (pu, out, z) => {
         const p = y.world(pu, y.wall.v - out);
@@ -15722,7 +15729,12 @@
     wheels(big ? [1.6, 2.9, t.len - 1.2] : [1.4, t.len - 1.1], hw);
     cabOver(bl + 0.3, t.len, 0.5, big ? 3.05 : 2.75, big ? 1.22 : 1.08);
   }
+  const LAIDLONG = new Set(['boat', 'dumpster', 'box-truck', 'pickup', 'digger']); // (drawn down the lot's depth only: laid across it in a frame turned a quarter)
   function yardProp(geo, y, o, angV, gz, veh) {
+    if (y.plan && o.along === false && LAIDLONG.has(o.t)) {
+      const f = o.face || 1, world = (u, v) => y.world(o.u + f * (v - o.v), o.v - f * (u - o.u)), a = world(0, 1), b0 = world(0, 0);
+      return yardProp(geo, Object.assign({}, y, { world }), Object.assign({}, o, { along: true }), Math.atan2(-(a[0] - b0[0]), -(a[1] - b0[1])), gz, veh);
+    }
     const c = y.world(o.u, o.v), g = o.z != null ? o.z : gz(c), k = col(o.color); // (o.z: on a pier's deck, or afloat)
     // which way a vehicle faces: down the lot's depth, or across it (o.along === false) in a stall
     // laid sideways, nose toward o.face (+1 = +u, -1 = -u)
@@ -15841,6 +15853,45 @@
       part(o.len * 0.06, o.len * 0.13, o.h - 0.06, o.h, k, 0.14);
       part(-o.len * 0.3, o.len * 0.2, 0.4, 1.05, shadeRgb(k, 0.85)); // the bed
       part(0, o.len / 2 - 0.4, 0, 0.42, dark, 0.1);
+      return;
+    }
+    if (o.t === 'digger') {
+      // a small excavator: two tracks, the house and its cab turned over them, the boom folded down to its bucket
+      const bx = (du, dv, hu, hv, za, zb, kk) => { const p = y.world(o.u + du, o.v + dv); geo.box(p[0], g + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angV, kk); };
+      const r = o.w / 2; for (const s of [-1, 1]) bx(s * (r - 0.22), -0.9, 0.22, 1.35, 0, 0.62, dark);
+      bx(0, -0.9, r - 0.4, 0.5, 0.25, 0.72, dark); bx(0, -1.15, r - 0.08, 1.15, 0.72, 1.55, k); bx(-r * 0.42, -0.45, r * 0.42, 0.62, 1.55, o.h - 0.08, glass); bx(-r * 0.42, -0.45, r * 0.45, 0.66, o.h - 0.08, o.h, k);
+      bx(r * 0.35, 0.35, 0.14, 0.5, 1.3, 1.62, k); bx(r * 0.35, 1.1, 0.13, 0.45, 1.6, 2.0, k); bx(r * 0.35, 1.75, 0.12, 0.3, 1.2, 1.85, k); bx(r * 0.35, 2.05, 0.11, 0.16, 0.5, 1.3, k); bx(r * 0.35, 2.15, 0.36, 0.32, 0.02, 0.55, shadeRgb(dark, 1.4));
+      return;
+    }
+    if (o.t === 'forklift' || o.t === 'yardtractor') {
+      // a forklift: its mast and forks before it, the seat under a cage; a yard tractor: big wheels behind, a hitch and a hook before
+      const bx = (du, dv, hu, hv, za, zb, kk) => { const p = y.world(o.u + du, o.v + dv); geo.box(p[0], g + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angV, kk); };
+      const r = o.w / 2, L = o.len / 2, steelK = col(0x55585c);
+      if (o.t === 'forklift') {
+        bx(0, -0.45, r - 0.06, L - 0.75, 0.22, 1.02, k); bx(0, -L + 0.42, r - 0.1, 0.24, 1.02, 1.2, dark); bx(0, -0.5, 0.25, 0.25, 1.02, 1.14, dark); bx(0, -0.78, 0.25, 0.05, 1.14, 1.55, dark);
+        for (const s of [-1, 1]) { for (const v of [-L + 0.5, L - 1.35]) bx(s * (r - 0.09), v, 0.09, 0.28, 0, 0.56, dark); for (const v of [-0.95, 0.25]) bx(s * (r - 0.1), v, 0.03, 0.03, 1.02, 2.1, steelK); bx(s * 0.34, L - 1.05, 0.05, 0.07, 0.06, 2.2, steelK); bx(s * 0.26, L - 0.5, 0.06, 0.5, 0.05, 0.1, steelK); }
+        bx(0, -0.35, r - 0.06, 0.65, 2.1, 2.15, steelK); for (const z of [0.4, 1.3, 2.12]) bx(0, L - 1.05, 0.34, 0.05, z, z + 0.08, steelK);
+      } else {
+        bx(0, 0.35, 0.36, L - 0.9, 0.55, 1.25, k); bx(0, L - 0.5, 0.34, 0.06, 0.6, 1.2, dark); bx(0, -L + 0.95, r - 0.3, 0.5, 0.5, 1.0, k); bx(0, -L + 0.85, 0.24, 0.24, 1.0, 1.16, dark); bx(0, -L + 0.6, 0.24, 0.05, 1.16, 1.6, dark); bx(0.28, 0.6, 0.04, 0.04, 1.25, 1.95, dark);
+        for (const s of [-1, 1]) { bx(s * (r - 0.15), -L + 0.75, 0.15, 0.62, 0.0, 1.24, dark); bx(s * (r - 0.15), -L + 0.75, 0.16, 0.2, 0.42, 0.82, col(0xd8d2c0)); bx(s * (r - 0.28), L - 0.75, 0.11, 0.36, 0, 0.72, dark); bx(s * (r - 0.15), -L + 0.75, 0.17, 0.66, 1.26, 1.32, k); }
+        bx(0, -L + 0.12, 0.05, 0.14, 0.42, 0.5, steelK);
+      }
+      return;
+    }
+    if (o.t === 'box-truck' && o.cargo === 'trailer') {
+      // a contractor's enclosed trailer, unhitched: the box, its axle, the tongue on its jack
+      part(-0.3, o.len / 2 - 0.5, 0.45, o.h, k); part(-0.3, o.len / 2 - 0.48, o.h - 0.05, o.h + 0.01, shadeRgb(k, 0.8), -0.02);
+      part(-0.6, 0.75, 0, 0.62, dark, -0.06); part(o.len / 2 - 0.45, 0.45, 0.4, 0.52, dark, o.w / 2 - 0.07); part(o.len / 2 - 0.3, 0.05, 0, 0.45, dark, o.w / 2 - 0.05);
+      return;
+    }
+    if (o.t === 'box-truck' && o.cargo === 'oil') {
+      // a heating oil truck: the cab, a rounded tank along the chassis, the hose reel at its back
+      const L = o.len / 2, at = (du, z) => (dl) => { const p = y.world(o.u + du, o.v + dl); return w3(p[0], p[1], g + z); }, tk = col(0xe9e7e0), N = 12, rx = o.w / 2 - 0.08, rz = 0.78, zc = 1.86, v0 = -L + 1.0, v1 = L - 2.35;
+      part(L - 1.0, 0.95, 0.5, 2.55, k, 0.08); part(L - 0.12, 0.08, 1.5, 2.3, glass, 0.18); part(L - 1.0, 0.45, 1.55, 2.25, glass, 0.06); part(0, L - 0.5, 0.45, 0.9, dark, 0.45);
+      for (const w of [L - 1.3, -L + 1.3, -L + 2.4]) part(w, 0.48, 0, 0.96, dark, 0.04);
+      const ring = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2; return at(Math.cos(a) * rx, zc + Math.sin(a) * rz); });
+      for (let i = 0; i < N; i++) { const p = ring[i], q = ring[(i + 1) % N], kk = i >= 5 && i < 7 ? k : tk; geo.quad(p(v0), p(v1), q(v1), q(v0), kk); geo.quad(q(v0), q(v1), p(v1), p(v0), kk); for (const [v, c0] of [[v0, at(0, zc)(v0)], [v1, at(0, zc)(v1)]]) { geo.tri(p(v), q(v), c0, tk); geo.tri(q(v), p(v), c0, tk); } }
+      part((v0 + v1) / 2, 0.3, zc + rz - 0.03, zc + rz + 0.12, col(0x8b8e94), o.w / 2 - 0.3); part(-L + 0.5, 0.42, 0.75, 1.65, k, 0.35);
       return;
     }
     if (o.t === 'box-truck') {
@@ -22046,6 +22097,7 @@
   // level and others add meshes of their own), caught by a 'childadded' listener on every node.
   const SHADOW_GROUPS = [['ground', true, true], ['flat', false, true], ['roads', false, true], ['rail', false, true], ['buildings', true, true], ['furniture', true, true], ['fences', true, true], ['trees', true, true]];
   let shadowDirty = true;
+  V3.shadowsDirty = () => (shadowDirty = true);
   const shadowWatched = new WeakSet();
   const onShadowChild = (e) => {
     shadowDirty = true;
@@ -22686,6 +22738,21 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     if (shadeGroup) shadeGroup.visible = !on;
   };
   V3.worldHidden = () => worldHidden;
+  // what has rolled into a works (a boat on its stands, a car on a lift, a truck in its bay), in the room's own frame
+  // (x along the front, y in): the yard's own shapes. mat(kind, make) gives the room's material. -> meshes
+  V3.standIns = (list, mat) => {
+    const solid = new Geo(), glass = new Geo(), paint = new Geo(), chrome = new Geo(); solid.inst = {};
+    const y = { plan: true, wall: { u0: 0, u1: 1, v: 0 }, world: (u, v) => [u, v] };
+    const keep = yardLod; yardLod = null;
+    try { for (const o of list) yardProp(solid, y, o, Math.PI, () => o.z || 0, { glass, paint, chrome }); } finally { yardLod = keep; }
+    const out = [], flat = mat('flat', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }));
+    for (const im of placedMeshes(solid.inst, flat)) out.push(im);
+    for (const [geo, m] of [[solid, flat], [paint, paint.count && mat('paint', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, side: THREE.DoubleSide }))], [chrome, chrome.count && mat('chrome', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.7, side: THREE.DoubleSide }))], [glass, glass.count && mat('glass', () => new THREE.MeshStandardMaterial({ color: 0x11181d, roughness: 0.08, metalness: 0.2, side: THREE.DoubleSide }))]]) {
+      if (!geo.count) continue;
+      const g = geo.build(); if (!g.attributes.normal) g.computeVertexNormals(); out.push(new THREE.Mesh(g, m));
+    }
+    return out;
+  };
   V3.walkHost = () => ({
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,
     // k 0 (outdoors) to 1 (inside a room)
@@ -22698,6 +22765,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       const out = [...buildingChunks.values()].map((ch) => ch.mesh).filter(Boolean);
       // (furniture and fences carry placed unit shapes, InstancedMeshes: walk.js reads each placement)
       for (const k of ['furniture', 'fences', 'roads', 'rail']) if (groups[k]) groups[k].traverse((o) => { if (o.isMesh && o.visible) out.push(o); });
+      if (MB.worksLive) out.push(...MB.worksLive.colliders()); // (a works' yard: its racks, stands and pallets)
       return out;
     },
     // a placed rideable (a scooter) hidden while its live copy (js/ride.js) stands in; null: show them all

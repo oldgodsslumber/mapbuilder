@@ -1,0 +1,142 @@
+{
+  "id": "painting-studio",
+  "label": "Painting studio",
+  "replaces": "shop",
+  "shop": true,
+  "restroom": true,
+  "moods": "paintclass",
+  "signs": [
+    "PAINT STUDIO",
+    "ART STUDIO",
+    "ART CLASSES",
+    "PAINT & EASEL",
+    "THE ART ROOM"
+  ],
+  "research": [
+    {
+      "fact": "At least 1,200 sq ft (110 m2) for 20-30 people with easels, tables and room to move: about 4-5 m2 to a student.",
+      "source": "https://cypaint.com/article/how-to-open-a-paint-and-sip-business"
+    },
+    {
+      "fact": "Tables in rows, or in a U so all see the teacher.",
+      "source": "https://www.homestyler.com/article/creative-sipandpaint-room-layout-ideas"
+    },
+    {
+      "fact": "Art rooms have large, deep sinks with a trap for plaster and paint.",
+      "source": "https://ivytech.edu/media/xr5ky3wr/art-lab-suite.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      46,
+      230
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "painting class",
+      "must": true
+    },
+    {
+      "type": "wash-up",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 70,
+      "sure": 110
+    },
+    {
+      "type": "art supplies",
+      "odds": 0.75,
+      "from": 60,
+      "sure": 120
+    },
+    {
+      "type": "drying racks",
+      "odds": 0.75,
+      "from": 58,
+      "sure": 100
+    },
+    {
+      "type": "student art",
+      "odds": 0.75,
+      "from": 58,
+      "sure": 110
+    },
+    {
+      "type": "aprons and coats",
+      "odds": 0.6,
+      "from": 62
+    },
+    {
+      "type": "small class",
+      "odds": 0.55,
+      "from": 115,
+      "sure": 170
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.35,
+      "from": 85
+    },
+    {
+      "type": "coffee counter",
+      "odds": 0.4,
+      "from": 95
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 110
+    }
+  ],
+  "must": [
+    "class easel",
+    "painting stool",
+    "teaching easel",
+    "paint sink"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "sealed-concrete",
+      "polished-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "honey"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "rug": 0.2
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 7,
+    "urban": 7,
+    "vintage": 6,
+    "suburban": 6,
+    "farm": 3,
+    "gulf": 6,
+    "lodge": 4,
+    "southwest": 7,
+    "vegas": 4,
+    "socal": 8,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

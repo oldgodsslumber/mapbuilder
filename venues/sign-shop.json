@@ -1,0 +1,164 @@
+{
+  "id": "sign-shop",
+  "label": "Sign shop",
+  "replaces": "works",
+  "moods": "signs",
+  "works": {
+    "stands": [
+      "van",
+      "pickup"
+    ]
+  },
+  "restroom": true,
+  "signs": [
+    "SIGN SHOP",
+    "SIGNS",
+    "SIGN CO",
+    "SIGNS & WRAPS",
+    "SIGN & CARVING"
+  ],
+  "research": [
+    {
+      "fact": "Offices, a vinyl room with plotter, printer and an application table, and a back shop with a router, panel saw, paint booth and benches.",
+      "source": "https://www.signmedia.ca/sign-shop-profile-ahead-of-the-sign-curve/"
+    },
+    {
+      "fact": "The paint shop is kept apart from the wood shop to keep dust off; carved signs are gilded and lettered on benches of their own, with a heated room to dry in.",
+      "source": "https://www.artsignworks.com/companyinfo/out-facility-and-equipment.html"
+    },
+    {
+      "fact": "A 10 x 10 ft door does for a small install bay; about 35 ft deep takes most vehicles.",
+      "source": "https://www.signs101.com/threads/advice-for-shop-expansion.173843/"
+    }
+  ],
+  "size": {
+    "us": [
+      130,
+      360
+    ]
+  },
+  "outside": {"apron": 8.5, "aisle": 7, "rear": [9, 22], "back": [4, 9], "rows": 0, "must": ["bucket trucks", "posts and steel"], "may": {"finished signs": 0.75, "dumpster": 0.9, "paint shed": 0.5, "staff parking": 0.7, "van row": 0.5, "containers": 0.35}, "front": ["sign garden"]},
+  "areas": [
+    {
+      "type": "install bay",
+      "must": true
+    },
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "sign samples",
+      "must": true
+    },
+    {
+      "type": "print room",
+      "must": true
+    },
+    {
+      "type": "install bench",
+      "odds": 0.95,
+      "from": 130,
+      "sure": 220
+    },
+    {
+      "type": "sign blanks",
+      "odds": 0.85,
+      "from": 130,
+      "sure": 240
+    },
+    {
+      "type": "signs to go out",
+      "odds": 0.75,
+      "from": 170,
+      "sure": 260
+    },
+    {
+      "type": "carving shop",
+      "odds": 0.8,
+      "from": 165,
+      "sure": 240
+    },
+    {
+      "type": "design studio",
+      "odds": 0.75,
+      "from": 150,
+      "sure": 250
+    },
+    {
+      "type": "paint and gilding",
+      "odds": 0.65,
+      "from": 190,
+      "sure": 300
+    },
+    {
+      "type": "crew room",
+      "odds": 0.55,
+      "from": 190,
+      "sure": 300
+    },
+    {
+      "type": "ladders",
+      "odds": 0.55,
+      "from": 150,
+      "sure": 300
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.35,
+      "from": 200
+    },
+    {
+      "type": "office",
+      "odds": 0.45,
+      "from": 215
+    },
+    {
+      "type": "storage",
+      "odds": 0.25,
+      "from": 250
+    }
+  ],
+  "must": [
+    "sign sample wall",
+    "front desk",
+    "large-format printer",
+    "vinyl table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.35,
+    "tool wall": 0.6
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 8,
+    "urban": 7,
+    "vintage": 6,
+    "suburban": 7,
+    "farm": 4,
+    "gulf": 6,
+    "lodge": 5,
+    "southwest": 6,
+    "vegas": 9,
+    "socal": 8,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

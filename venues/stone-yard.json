@@ -1,0 +1,157 @@
+{
+  "id": "stone-yard",
+  "label": "Masonry and stone dealer",
+  "replaces": "works",
+  "moods": "stone",
+  "works": {
+    "stands": [
+      "pickup",
+      "box truck"
+    ],
+    "behind": "forklift"
+  },
+  "restroom": true,
+  "signs": [
+    "STONE YARD",
+    "STONE & BRICK",
+    "MASON SUPPLY",
+    "STONE CO",
+    "STONE SUPPLY"
+  ],
+  "research": [
+    {
+      "fact": "Slab store 25 to 40% of the floor, cutting 15 to 25%; a bridge saw with its clearances takes 350 to 550 sq ft; the wet floor drains to a settling system; showroom and office have an entrance of their own.",
+      "source": "https://www.stonify.io/industry-knowledge/shop-layout-and-facility"
+    },
+    {
+      "fact": "Customers pick brick and stone from sample boards against stocked brick; block, mortar, cement and masons' tools are sold at the counter; pallets are loaded by forklift.",
+      "source": "https://kellysupplyco.com/"
+    },
+    {
+      "fact": "Hundreds of samples of face brick, thin brick, natural and manufactured veneer stone on display.",
+      "source": "https://www.pennstone.com/masonry/"
+    }
+  ],
+  "size": {
+    "us": [
+      145,
+      360
+    ]
+  },
+  "outside": {"apron": 8.8, "aisle": 7, "rear": [14, 36], "back": [5, 10], "rows": 0.6, "must": ["pallet rows", "bins", "slab racks"], "may": {"cutting shed": 0.55, "truck loading": 0.7, "dumpster": 0.7, "staff parking": 0.5, "pickup row": 0.3}, "front": ["stone garden"]},
+  "areas": [
+    {
+      "type": "loading bay",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "stone samples",
+      "must": true
+    },
+    {
+      "type": "saw shop",
+      "odds": 0.9,
+      "from": 165,
+      "sure": 190
+    },
+    {
+      "type": "bagged mortar",
+      "odds": 0.95,
+      "from": 145,
+      "sure": 190
+    },
+    {
+      "type": "pallet racks",
+      "odds": 0.85,
+      "from": 145,
+      "sure": 190,
+      "repeat": {
+        "from": 240,
+        "max": 2
+      }
+    },
+    {
+      "type": "masons' tools",
+      "must": true
+    },
+    {
+      "type": "hearths and mantels",
+      "odds": 0.6,
+      "from": 175
+    },
+    {
+      "type": "crew room",
+      "odds": 0.6,
+      "from": 175,
+      "sure": 270
+    },
+    {
+      "type": "office",
+      "odds": 0.6,
+      "from": 170,
+      "sure": 280
+    },
+    {
+      "type": "slab store",
+      "odds": 0.65,
+      "from": 215,
+      "sure": 320
+    },
+    {
+      "type": "finishing shop",
+      "odds": 0.45,
+      "from": 250
+    },
+    {
+      "type": "storage",
+      "odds": 0.25,
+      "from": 260
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "stone sample wall",
+    "brick boards"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.25,
+    "tool wall": 0.5
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 7,
+    "urban": 4,
+    "vintage": 6,
+    "suburban": 6,
+    "farm": 5,
+    "gulf": 6,
+    "lodge": 9,
+    "southwest": 9,
+    "vegas": 4,
+    "socal": 6,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "brisk": true
+}

@@ -1,0 +1,153 @@
+{
+  "id": "pottery-painting",
+  "label": "Pottery painting studio",
+  "replaces": "shop",
+  "shop": true,
+  "restroom": true,
+  "moods": "pottery",
+  "signs": [
+    "PAINT POTTERY",
+    "PAINT A POT",
+    "POTTERY STUDIO",
+    "CERAMICS",
+    "POTS & PAINT"
+  ],
+  "research": [
+    {
+      "fact": "Pieces already fired once are picked from open shelves, painted at the tables, then glazed and fired in the shop kiln.",
+      "source": "https://smallbusiness.chron.com/start-clay-painting-studio-13679.html"
+    },
+    {
+      "fact": "Staff greet, seat and ring up; pieces are left to be fired and called for later.",
+      "source": "https://asyouwishpottery.com/pages/faqs"
+    },
+    {
+      "fact": "The kiln is vented, with clear space all round it.",
+      "source": "https://www.redfin.com/blog/home-pottery-studio/"
+    }
+  ],
+  "size": {
+    "us": [
+      42,
+      250
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "pottery shelves",
+      "must": true,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "painting tables",
+      "must": true,
+      "repeat": {
+        "from": 180,
+        "max": 2
+      }
+    },
+    {
+      "type": "paint wall",
+      "must": true
+    },
+    {
+      "type": "kiln room",
+      "odds": 0.85,
+      "from": 55,
+      "sure": 75
+    },
+    {
+      "type": "birthday room",
+      "odds": 0.7,
+      "from": 78,
+      "sure": 125,
+      "repeat": {
+        "from": 210,
+        "max": 2
+      }
+    },
+    {
+      "type": "ready shelves",
+      "odds": 0.8,
+      "from": 56,
+      "sure": 90
+    },
+    {
+      "type": "wash-up",
+      "odds": 0.7,
+      "from": 58,
+      "sure": 100
+    },
+    {
+      "type": "handprint corner",
+      "odds": 0.55,
+      "from": 72
+    },
+    {
+      "type": "clay wheels",
+      "odds": 0.35,
+      "from": 120
+    },
+    {
+      "type": "storage",
+      "odds": 0.6,
+      "from": 75,
+      "sure": 120
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 130
+    }
+  ],
+  "must": [
+    "bisque shelves",
+    "pottery table",
+    "painting chair",
+    "glaze wall"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "checker",
+      "wood-strip",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "honey"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.5,
+    "party balloons": 0.4
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 7,
+    "urban": 6,
+    "vintage": 6,
+    "suburban": 8,
+    "farm": 3,
+    "gulf": 6,
+    "lodge": 5,
+    "southwest": 6,
+    "vegas": 3,
+    "socal": 8,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

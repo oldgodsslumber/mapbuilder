@@ -1,0 +1,171 @@
+{
+  "id": "construction-company",
+  "label": "Construction company",
+  "replaces": "works",
+  "moods": "builder",
+  "works": {
+    "stands": [
+      "box truck",
+      "pickup"
+    ]
+  },
+  "restroom": true,
+  "signs": [
+    "BUILDERS",
+    "CONTRACTORS",
+    "BUILDING CO",
+    "CONSTRUCTION",
+    "GENERAL CONTR"
+  ],
+  "research": [
+    {
+      "fact": "Overhead doors 12 to 14 ft wide; the office behind a full wall with a door; tool cribs with check-out; a shop of 2,400 to 5,000 sq ft and a fenced yard trucks can loop through.",
+      "source": "https://projul.com/blog/construction-shop-building-guide/"
+    },
+    {
+      "fact": "The tool crib is built round locked shelving and a battery charging wall, its bench small, with clear floor outside it to load from.",
+      "source": "https://nionsitesheds.com/guides/contractor-tool-crib-planning-guide"
+    },
+    {
+      "fact": "The office has flat files for the plans, seats for two callers, and at larger firms a conference table and private offices.",
+      "source": "https://blog.siteboxstorage.com/mobile-office-layouts-for-contractors"
+    }
+  ],
+  "size": {
+    "us": [
+      145,
+      360
+    ]
+  },
+  "outside": {"apron": 8.5, "aisle": 8, "rear": [14, 34], "back": [6.5, 9], "rows": 0.35, "must": ["machine row", "trailer row", "material racks"], "may": {"lumber shed": 0.7, "containers": 0.75, "dumpster": 0.95, "cold barn": 0.45, "staging lean-to": 0.6, "pickup row": 0.6, "bins": 0.35, "staff parking": 0.5}, "front": []},
+  "areas": [
+    {
+      "type": "material bay",
+      "must": true
+    },
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "tool crib",
+      "must": true
+    },
+    {
+      "type": "plan room",
+      "must": true
+    },
+    {
+      "type": "lumber racks",
+      "odds": 0.95,
+      "from": 145,
+      "sure": 240,
+      "repeat": {
+        "from": 260,
+        "max": 2
+      }
+    },
+    {
+      "type": "project wall",
+      "must": true
+    },
+    {
+      "type": "carpentry shop",
+      "odds": 0.8,
+      "from": 175,
+      "sure": 240
+    },
+    {
+      "type": "crew room",
+      "odds": 0.6,
+      "from": 185,
+      "sure": 240
+    },
+    {
+      "type": "estimating",
+      "odds": 0.7,
+      "from": 180,
+      "sure": 290
+    },
+    {
+      "type": "pallet racks",
+      "odds": 0.6,
+      "from": 190,
+      "sure": 300
+    },
+    {
+      "type": "gang boxes",
+      "odds": 0.85,
+      "from": 145,
+      "sure": 200
+    },
+    {
+      "type": "ladders",
+      "odds": 0.75,
+      "from": 145
+    },
+    {
+      "type": "meeting room",
+      "odds": 0.55,
+      "from": 220,
+      "sure": 320
+    },
+    {
+      "type": "private office",
+      "odds": 0.55,
+      "from": 210
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.3,
+      "from": 200
+    },
+    {
+      "type": "storage",
+      "odds": 0.25,
+      "from": 260
+    }
+  ],
+  "must": [
+    "plan table",
+    "tool crib counter",
+    "front desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.35,
+    "tool wall": 0.5
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 7,
+    "urban": 6,
+    "vintage": 6,
+    "suburban": 8,
+    "farm": 6,
+    "gulf": 7,
+    "lodge": 8,
+    "southwest": 8,
+    "vegas": 6,
+    "socal": 7,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "brisk": true
+}

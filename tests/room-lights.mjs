@@ -27,6 +27,8 @@ const res = await page.evaluate((SIZES) => {
         if (!g.free[j * g.nx + i]) continue;
         const x = (i + 0.5) * g.step, y = (j + 0.5) * g.step;
         if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+        // (an open floor's box takes in the rooms walled off within it: those spots are theirs)
+        if (plan.rooms.some((o) => o !== rm && x >= o.rect[0] - 0.12 && x <= o.rect[2] + 0.12 && y >= o.rect[1] - 0.12 && y <= o.rect[3] + 0.12 && (o.rect[2] - o.rect[0]) * (o.rect[3] - o.rect[1]) < (x1 - x0) * (y1 - y0))) continue;
         if (!L.some((l) => Math.hypot(l.at[0] - x, -l.at[2] - y) <= 3.5)) dark.push([zi, +x.toFixed(2), +y.toFixed(2)]);
       }
     });

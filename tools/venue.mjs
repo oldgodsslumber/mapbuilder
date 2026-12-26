@@ -18,6 +18,7 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import { load as loadCatalog } from './catalog-version.mjs';
+import { LOTS, worksRoom } from '../tests/venue-types.mjs';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = process.env.VENUES || path.join(APP, 'venues'), DEFS = process.env.VENUE_DEFS || path.join(APP, 'js/venue-defs.js');
@@ -43,6 +44,8 @@ export function venues(dir = DIR) {
 // from every look so far in two parts at least (in the one part, for a family with one). Colors, wood
 // stains and what it holds are not parts. (A slot named `look` is a whole design: another one is another look.)
 const MINOR = new Set(['species', 'colorway', 'piping', 'feet', 'glow', 'temp', 'goods', 'mix', 'content', 'load', 'fill', 'show', 'lit', 'gear', 'taps', 'well', 'under', 'light', 'clerk', 'header', 'strip']);
+// (the trades' families, js/furnish-works.js, -signworks, -buildstone, -yardtrades: their look is a whole design)
+const TRADEFAMS = ['jobbench', 'bayshelf', 'hosereel', 'oiltank', 'heatshow', 'dispatchdesk', 'planboard', 'signsamples', 'carvedsigns', 'signrack', 'bigprinter', 'vinyltable', 'vinylrolls', 'cncrouter', 'spraybooth', 'dryingrack', 'sheetrack', 'ladderrack', 'planrack', 'jobphotos', 'housemodel', 'cribcounter', 'jobbox', 'stonesamples', 'pavertable', 'masonboard', 'bridgesaw', 'settletank', 'slabrack', 'palletload', 'palletrack'];
 let cat = null;
 const catalog = () => (cat = cat || loadCatalog((f) => read(f).replace(/\r\n/g, '\n')).furnish);
 const memo = new Map();
@@ -58,7 +61,7 @@ export function looks(from, styles = from.styles) {
   for (const s of styles) for (let i = 1; i <= 80; i++) {
     const q = F.roll(from.family, i * 7919 + 13, Object.assign({}, def.styles[s], from.fix || {}));
     if (Object.entries(from.fix || {}).some(([k, v]) => !v.includes(q[k]))) continue;
-    const far = (p) => parts.filter((k) => p[k] !== q[k]).length + (['bargame', 'arcade', 'station', 'bookcase', 'booktable', 'reception', 'meeting', 'homedesk', 'casegoods', 'relic', 'showpiece', 'printrack', 'display', 'shopwall', 'shoptable', 'cardrack', 'accessory', 'makeupwall', 'photodesk', 'examtable', 'craftbench', 'hangrack', 'hangwall', 'fittingstall', 'artpanel', 'sculpture', 'easel', 'frameboard', 'spools', 'partsdrawers', 'outboards', 'boat', 'rodrack', 'xmastree', 'hangboard', 'nailbins', 'lumber', 'stoves', 'baittank', 'traps', 'rxcounter', 'tellerline', 'checkstand', 'cashpoint', 'boxwall', 'showcase', 'wallcase', 'ringdesk', 'jewelsafe', 'dipping', 'candybins', 'goodsbin', 'candykettle', 'taffypuller', 'sodafountain', 'flowerstand', 'flowerwall', 'flowercooler', 'plantstand', 'pottingbench', 'driedrack', 'traintable', 'dollhouse', 'playtable', 'bigtoy', 'bulkbins', 'herbrack', 'winerack', 'winebarrel', 'tastingbar', 'shoeshine', 'quiltrack', 'spinningwheel', 'barberchair', 'barberstation', 'shampoobowl', 'delicase', 'inkchair', 'inkstation', 'flashboard', 'drawdesk', 'cleanbench', 'inkscreen', 'coinwash', 'foldtable', 'boilertank', 'pettank', 'birdcage', 'cattree', 'petcrates', 'groomtable', 'dogtub', 'petdryer', 'bikerow', 'bikewall', 'bikestand', 'repairstand', 'fitbike', 'popcornstand', 'picklebarrel', 'mirrorwall', 'barre', 'cubbywall', 'sitbench', 'matfloor', 'heavybag', 'standbag', 'speedbag', 'dojowall', 'dojobanner', 'dumbbells', 'weightbench', 'kettlebells', 'fightring'].includes(from.family) && (p.look !== q.look || p.kind !== q.kind) ? 2 : 0);
+    const far = (p) => parts.filter((k) => p[k] !== q[k]).length + (['bargame', 'arcade', 'station', 'bookcase', 'booktable', 'reception', 'meeting', 'homedesk', 'casegoods', 'relic', 'showpiece', 'printrack', 'display', 'shopwall', 'shoptable', 'cardrack', 'accessory', 'makeupwall', 'photodesk', 'examtable', 'craftbench', 'hangrack', 'hangwall', 'fittingstall', 'artpanel', 'sculpture', 'easel', 'frameboard', 'spools', 'partsdrawers', 'outboards', 'boat', 'rodrack', 'xmastree', 'hangboard', 'nailbins', 'lumber', 'stoves', 'baittank', 'traps', 'rxcounter', 'tellerline', 'checkstand', 'cashpoint', 'boxwall', 'showcase', 'wallcase', 'ringdesk', 'jewelsafe', 'dipping', 'candybins', 'goodsbin', 'candykettle', 'taffypuller', 'sodafountain', 'flowerstand', 'flowerwall', 'flowercooler', 'plantstand', 'pottingbench', 'driedrack', 'traintable', 'dollhouse', 'playtable', 'bigtoy', 'bulkbins', 'herbrack', 'winerack', 'winebarrel', 'tastingbar', 'shoeshine', 'quiltrack', 'spinningwheel', 'barberchair', 'barberstation', 'shampoobowl', 'delicase', 'inkchair', 'inkstation', 'flashboard', 'drawdesk', 'cleanbench', 'inkscreen', 'coinwash', 'foldtable', 'boilertank', 'pettank', 'birdcage', 'cattree', 'petcrates', 'groomtable', 'dogtub', 'petdryer', 'bikerow', 'bikewall', 'bikestand', 'repairstand', 'fitbike', 'popcornstand', 'picklebarrel', 'mirrorwall', 'barre', 'cubbywall', 'sitbench', 'matfloor', 'heavybag', 'standbag', 'speedbag', 'dojowall', 'dojobanner', 'dumbbells', 'weightbench', 'kettlebells', 'fightring', ...TRADEFAMS, 'gamecase', 'gameshelf', 'gametable', 'artgear', 'artshelf', 'potshelf', 'pottable', 'potgear'].includes(from.family) && (p.look !== q.look || p.kind !== q.kind) ? 2 : 0);
     if (found.every((p) => far(p) >= Math.min(2, parts.length))) found.push(q);
   }
   out.n = found.length;
@@ -130,22 +133,36 @@ export function build(R, all, id, n = 2, part = [0, 1]) {
   const dark = def.areas.some((a) => ['singing room', 'dance floor'].includes(a.type)); // (as js/interior-kinds.js: no side windows)
   const recipe = String(def.replaces || 'bar').split('/')[0], key = def.replaces ? 'place:' + id : id;
   let count = 0, slow = 0, job = 0;
+  // one place laid out, and what is wrong with it
+  const tryOne = (at, room, dx) => {
+    const t0 = Date.now(), p = I.plan(Object.assign({ recipe, venue: key }, room));
+    slow = Math.max(slow, Date.now() - t0); count++;
+    if (p.room.venue !== key) { back.push(at); return; }
+    for (const e of I.problems(p)) wrong.push(`${at}: ${e}`);
+    const v = p.services, sv = p.room.services;
+    if (!v || !v.panel) wrong.push(`${at}: no electrical panel`);
+    if (p.areas.some((a) => a.kind === 'kitchen') && !sv.hoods.length) wrong.push(`${at}: a kitchen with no hood`);
+    for (const m of new Set((v || { missed: [] }).missed)) if (['return', 'cassette', 'split'].includes(m)) wrong.push(`${at}: no place for ${m === 'return' ? 'a return grille' : 'an air conditioner'}`);
+    if (!p.doors.some((d) => d.wall === 'front' && Math.abs(d.x - dx) < 0.3)) wrong.push(`${at}: its front door is not the building's`);
+  };
+  // (a works, js/works-plan.js: the sizes of its building, its big doors in the front wall)
+  const works = recipe === 'works' && LOTS[id];
+  if (works) {
+    const l = works.map((q) => q.slice(2)), mid = (a, b) => a.map((v, i) => +((v + b[i]) / 2).toFixed(2));
+    for (const [i, [w, d]] of [l[0], mid(l[0], l[1]), l[1], mid(l[1], l[2]), l[2]].entries()) for (let s = 0; s < n; s++) {
+      if (job++ % part[1] !== part[0]) continue;
+      const k = i * 7 + s, room = worksRoom(R, def, w, d, k); tryOne(`us ${w} x ${d} x ${room.H} m`, Object.assign({ region: 'us', look: 'colonial', seed: 311 + k * 97 }, room), room.door.x);
+    }
+  }
   for (const region of R.regionsOf(def)) {
     const [lo, hi] = R.sizeOf(def, region);
     for (const [i, m2] of [lo * 1.02, lo * 1.4, (lo + hi) / 3, (lo + hi) / 1.7, hi * 0.98].entries()) for (let s = 0; s < n; s++) {
+      if (works) break; // (its building's own sizes and doors, below)
       const k = i * 7 + s, long = [0.72, 1.1, 1.5, 0.9][k % 4], D = +Math.min(18, Math.max(region === 'jp' ? 3.4 : 5.2, Math.sqrt(m2 * long))).toFixed(2), W = +Math.min(20, m2 / D).toFixed(2), H = [3.0, 3.3, 4.2][k % 3], dx = +(W * [0.3, 0.68, 0.5][k % 3]).toFixed(2), w = [0.95, 1.8][k % 2], at = `${region} ${W} x ${D} x ${H} m`;
       if (W < 4 || W * D > hi + 1 || job++ % part[1] !== part[0]) continue;
       const wins = [[0.3, dx - w / 2 - 0.2], [dx + w / 2 + 0.2, W - 0.3]].filter(([a, b]) => b - a > 0.6).map(([a, b]) => ({ wall: 'front', a, b, sill: 0.6, head: 2.5 }));
       if (k % 4 === 1 && !dark) wins.push({ wall: 'left', a: 1, b: Math.min(3, D - 1), sill: 0.9, head: 2.4 });
-      const t0 = Date.now(), p = I.plan({ recipe, venue: key, region, look: region === 'jp' ? 'jp-urban' : 'urban', seed: 311 + k * 97, W, D, H, door: { x: dx, w, leaves: w > 1.5 ? 2 : 1 }, windows: wins, ...(k % 3 !== 2 ? { backAt: +(W * [0.7, 0.3][k % 2]).toFixed(2) } : {}) });
-      slow = Math.max(slow, Date.now() - t0); count++;
-      if (p.room.venue !== key) { back.push(at); continue; }
-      for (const e of I.problems(p)) wrong.push(`${at}: ${e}`);
-      const v = p.services, sv = p.room.services;
-      if (!v || !v.panel) wrong.push(`${at}: no electrical panel`);
-      if (p.areas.some((a) => a.kind === 'kitchen') && !sv.hoods.length) wrong.push(`${at}: a kitchen with no hood`);
-      for (const m of new Set((v || { missed: [] }).missed)) if (['return', 'cassette', 'split'].includes(m)) wrong.push(`${at}: no place for ${m === 'return' ? 'a return grille' : 'an air conditioner'}`);
-      if (!p.doors.some((d) => d.wall === 'front' && Math.abs(d.x - dx) < 0.3)) wrong.push(`${at}: its front door is not the building's`);
+      tryOne(at, { region, look: region === 'jp' ? 'jp-urban' : 'urban', seed: 311 + k * 97, W, D, H, door: { x: dx, w, leaves: w > 1.5 ? 2 : 1 }, windows: wins, ...(k % 3 !== 2 ? { backAt: +(W * [0.7, 0.3][k % 2]).toFixed(2) } : {}) }, dx);
     }
   }
   return { wrong, count, back, slow };

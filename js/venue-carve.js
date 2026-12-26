@@ -59,7 +59,7 @@
     return beside1(space, side, u, lo, hi, h);
   };
   const beside1 = (space, side, u, lo, hi, h) => {
-    const doors = [{ wall: 'front', x: space.door.x, w: space.door.w }, ...(space.backAt != null ? [{ wall: 'back', x: space.backAt, w: 0.9 }] : [])];
+    const doors = [{ wall: 'front', x: space.door.x, w: space.door.w }, ...(space.backAt != null ? [{ wall: 'back', x: space.backAt, w: 0.9 }] : []), ...(space.bays || []).map((b) => ({ wall: 'front', x: b.x, w: b.w }))];
     const walls = side === 'x' ? [lo && 'front', hi && 'back'] : [lo && 'left', hi && 'right'], ok = (v) => walls.every((w) => !w || R.wallOk(space.windows, doors, w, v - h, v + h));
     for (let k = 0; k < 40; k++) for (const v of [u - k * 0.05, u + k * 0.05]) if (ok(v)) return rd(v);
     return null;
@@ -287,9 +287,133 @@
     const m = (b - a) * H, sum = items.reduce((s, p) => s + p.want, 0), c = cut([a, f, b, y], items.map((p) => Object.assign({}, p, { want: (p.want * m) / sum })), rnd, space);
     return c && [...out, ...c];
   };
+  // works: true is a workshop round one bay (boats, cars); works: { stands } a trade with trucks
+  const trucks = (def) => !!(def && def.works && def.works !== true);
+  // ---- a workshop (def.works): the bay first, square behind the big doors (space.bays: [{x, w}] on the front
+  // wall), what is round it down the sides and across the back; the public's part inside the front door, at the
+  // side of the bays it is on. Worked out as if that were the right, turned over if it is not. {plan, cells} or null
+  const boatWorks = (space, pieces, rnd) => {
+    const { W, D } = space, bays = space.bays || [], bay = pieces.find((p) => typeOf(p).bay); if (!bays.length || !bay) return null;
+    const turn = space.door.x < Math.min(...bays.map((b) => b.x)), X = (v) => (turn ? rd(W - v) : v), R4 = (x0, y0, x1, y1) => (turn ? [rd(W - x1), y0, rd(W - x0), y1] : [x0, y0, x1, y1]).map(rd);
+    const b0 = Math.min(...bays.map((b) => X(b.x) - b.w / 2)), b1 = Math.max(...bays.map((b) => X(b.x) + b.w / 2)), dx = X(space.door.x), dw = space.door.w;
+    const lineX = (x, front, back) => { const v = beside(space, 'x', snap(X(x)), front, back); return v == null ? null : X(v); }, lineY = (y, x0, x1) => beside(space, 'y', snap(y), turn ? x1 > W - 0.01 : x0 < 0.01, turn ? x0 < 0.01 : x1 > W - 0.01);
+    const sum = (l) => l.reduce((s, p) => s + p.want, 0), narrow = (l) => Math.max(0, ...l.map((p) => (p.short || 0) + T + 0.05)), grow = () => 0.88 + 0.3 * rnd();
+    // (what a block of floor has over goes to the benches and the stores, never to the restroom or the closet)
+    const fill = (l, x0, y0, x1, y1) => { const own = (p) => ['restroom', 'utility', 'lockers and sink', 'service desk'].includes(p.type), few = sum(l.filter(own)), m = sum(l) - few, k = m ? ((x1 - x0) * (y1 - y0) - few) / m : 0; return k > 1 ? l.map((p) => (own(p) ? p : Object.assign({}, p, { want: p.want * k }))) : l; };
+    const open = pieces.filter((p) => !p.walled && p.type !== 'entry' && p !== bay), rear = pieces.filter((p) => typeOf(p).rear), fore = open.filter((p) => !typeOf(p).works), rest = [];
+    for (const p of pieces) if (p !== bay && p.type !== 'entry' && !fore.includes(p) && !rear.includes(p)) { if (fore.length && ((typeOf(p).fore && rnd() < 0.75) || (p.type === 'restroom' && rnd() < 0.3))) fore.push(p); else rest.push(p); }
+    // the lines either side of the bay: the front part's beside the last big door; the other side's, where
+    // there is width for a bench, or none, the bay out to that wall
+    const lo = b1 + 0.12, hi = dx - dw / 2 - 0.14; if (hi < lo) return null;
+    const xr = lineX(lo + (hi - lo) * (fore.length > 1 ? rnd() * 0.6 : rnd()), true, false); if (xr == null || xr < lo - 0.03 || xr > hi + 0.03) return null;
+    let xl = 0; if (b0 > 1.62 && rnd() < 0.8) { xl = lineX(b0 - 0.12 - Math.max(0, b0 - 1.75) * rnd() * rnd(), true, false); if (xl == null || xl > b0 - 0.02 || xl < 1.45) return null; }
+    // who goes where: down the far side, down the near side behind the front part, across the back
+    const right = [], left = [], back = [], room = { right: (W - xr) * D * 0.8 - sum(fore), left: xl * D * 0.85, back: W * D * (0.08 + 0.2 * rnd()) };
+    for (const p of rest.sort((a, b) => b.want - a.want)) {
+      const l = []; if (narrow([p]) <= W - xr && room.right > p.want * 0.5) l.push([right, 'right']); if (xl && narrow([p]) <= xl && room.left > p.want * 0.5 && !(p.walled && xl < 2)) l.push([left, 'left']); if (room.back > p.want * 0.5) l.push([back, 'back']); if (!l.length) l.push([back, 'back']);
+      const t = l.reduce((s, q) => s + Math.max(0.1, room[q[1]]), 0); let u = rnd() * t, q = l[0]; for (q of l) if ((u -= Math.max(0.1, room[q[1]])) < 0) break;
+      q[0].push(p); room[q[1]] -= p.want;
+    }
+    if (xl && !left.length) return null;
+    // the back: across all of it, or stopping at either side's line, that side running on to the back wall
+    let y1 = D, c0 = 0, c1 = W; const cells = [];
+    if (back.length) {
+      if (xl && rnd() < 0.35) c0 = xl; if (right.length && rnd() < 0.4) c1 = xr;
+      y1 = lineY(D - Math.max(narrow(back), (sum(back) / (c1 - c0)) * grow()), c0, c1); if (y1 == null || D - y1 < narrow(back) - 0.05 || y1 < D * 0.55) return null; // (never so deep that it is a warren of rooms, and the bay a stub)
+      const c = cut(R4(c0, y1, c1, D), fill(back, c0, y1, c1, D), rnd, space); if (!c) return null; cells.push(...c);
+    }
+    // the near side
+    const yr = c1 < W ? D : y1, yl = c0 > 0 ? D : y1; let y0 = 0;
+    if (fore.length) {
+      y0 = right.length ? lineY(Math.max(narrow(fore), Math.min(yr - narrow(right), Math.max(narrow(fore), (sum(fore) / (W - xr)) * grow()) * (rnd() < 0.3 ? 1 + rnd() : 1))), xr, W) : yr; if (y0 == null || y0 > yr) return null;
+      const c = W - xr < 3.4 ? stack(R4(xr, 0, W, y0), [...fore.filter((p) => !p.walled), ...fore.filter((p) => p.walled)], space) : cut(R4(xr, 0, W, y0), fill(fore, xr, 0, W, y0), rnd, space); if (!c) return null; cells.push(...c);
+    } else if (!right.length) return null;
+    const pile = (x0, a, x1, b, l0, l = fill(l0, x0, a, x1, b)) => (b - a < 1 ? null : x1 - x0 > 3.6 && rnd() < 0.6 ? cut(R4(x0, a, x1, b), l, rnd, space) : stack(R4(x0, a, x1, b), !a ? [...shuffled(l.filter((p) => !p.walled), rnd), ...shuffled(l.filter((p) => p.walled), rnd)] : shuffled(l, rnd), space));
+    if (right.length) { const c = pile(xr, y0, W, yr, right); if (!c) return null; cells.push(...c); }
+    if (xl) { const c = pile(0, 0, xl, yl, left); if (!c) return null; cells.push(...c); }
+    // the bay itself, and what is straight behind it
+    let yb = y1; if (rear.length) { yb = lineY(y1 - (sum(rear) / (xr - xl)) * grow(), xl, xr); if (yb == null || y1 - yb < narrow(rear)) return null; const c = cut(R4(xl, yb, xr, y1), rear, rnd, space); if (!c) return null; cells.push(...c); }
+    if (yb < typeOf(bay).run) return null;
+    cells.push(Object.assign({}, bay, { rect: R4(xl, 0, xr, yb) }));
+    return { plan: 'works' + (xl ? ' three' : ' two') + (back.length ? ' back' : ''), cells };
+  };
+  // (one behind another from the front, in the order given, each its share)
+  const stack = (rect, l, space) => {
+    const d = rect[3] - rect[1], all = l.reduce((s, p) => s + p.want, 0), out = []; let y = rect[1];
+    for (let i = 0; i < l.length; i++) { const v = i === l.length - 1 ? rect[3] : beside(space, 'y', snap(y + Math.max((l[i].short || 0) + T + 0.05, (l[i].want / all) * d)), rect[0] < 0.01, rect[2] > space.W - 0.01); if (v == null || v > rect[3] + 0.001 || v - y < (l[i].short || 0) + T) return null; out.push(Object.assign({}, l[i], { rect: [rect[0], y, rect[2], v] })); y = v; }
+    return out;
+  };
+
+  // def.works: a bay behind the overhead doors, most of the place; the office end's strip beside it, the public's
+  // floor and the offices at its front; the workers' rooms behind those, behind the bay, in a band right across the
+  // back, or down the far side past the last door. {plan, cells} or null
+  C.standOf = (space, i, deep) => { const l = space.def.works.stands, n = R.STANDS, gap = R.STANDGAP; return [l[i % l.length], ...l, 'van', 'pickup'].find((s) => n[s][1] + gap.door + gap.end <= deep) || null; };
+  // (what the rooms want, brought down to what the bay leaves them)
+  const roomy = (space, pieces) => {
+    pieces = pieces.map((p) => (typeOf(p).greets ? Object.assign({}, p, { want: Math.min(p.want, p.hi * 0.72) }) : p));
+    const l = pieces.filter((p) => !typeOf(p).bay && p.type !== 'entry'), k = (space.W * space.D * 0.57) / l.reduce((s, p) => s + p.want, 0);
+    return k >= 1 ? pieces : pieces.map((p) => (l.includes(p) ? Object.assign({}, p, { want: Math.max(p.lo * 1.12, p.want * k) }) : p));
+  };
+  const works = (space, pieces, rnd) => {
+    const { W, D } = space, OV = space.windows.filter((w) => w.overhead), bay = pieces.find((p) => typeOf(p).bay); if (!OV.length || !bay) return null;
+    const right = space.door.x > OV[0].a, X = (x) => (right ? rd(W - x) : x), R4 = (x0, y0, x1, y1) => (right ? [X(x1), y0, X(x0), y1] : [x0, y0, x1, y1]).map(rd);
+    const a0 = Math.min(...OV.map((w) => (right ? W - w.b : w.a))), b1 = Math.max(...OV.map((w) => (right ? W - w.a : w.b))), dr = X(space.door.x) + space.door.w / 2, sum = (l) => l.reduce((s, p) => s + p.want, 0), short = (l) => Math.max(0, ...l.map((p) => p.short)) + T + 0.05;
+    const lineX = (x, far) => { const v = beside(space, 'x', snap(X(x)), true, far); return v == null ? null : X(v); }, lineY = (y) => beside(space, 'y', snap(y), true, true);
+    const others = pieces.filter((p) => p !== bay && p.type !== 'entry'), pub = others.filter((p) => !p.walled || typeOf(p).door === 'office'), across = rnd() < 0.22, wide = W - b1 - 0.35, mid = (dr + a0) / 2;
+    let F, S, K, far;
+    // (shared out till each part is as long as its rooms are wide, and holds no more than it can)
+    const long = (l) => l.reduce((s, p) => s + (p.want < 11 ? 0 : p.short + T + 0.05), l.some((p) => p.want < 11) ? 1.95 : 0), room = () => (across || (long(S) + Math.max(3, sum(F) / mid) < D && sum(F) + sum(S) < (a0 - 0.3) * D * 1.15)) && K.reduce((s, p) => s + p.short + T + 0.05, 0) < (across ? W : W - mid) && long(far) < D * 0.75;
+    for (let n = 0; n < 14 && (!n || !room()); n++) {
+      F = pub.slice(); S = []; K = []; far = [];
+      for (const p of shuffled(others.filter((q) => !pub.includes(q)), rnd)) {
+        const A = typeOf(p), small = !A.work && !A.crew, fits = wide >= p.short + T + 0.05 && !A.wet, to = across ? [[K, 1], [far, fits && !small ? 0.35 : 0]] : [[S, small ? 3 : 1.6], [K, small ? 0.5 : 1.7], [F, small && p.type !== 'storage' ? 0.8 : 0], [far, fits && !small ? 1.6 : 0]];
+        let t = rnd() * to.reduce((s, q) => s + q[1], 0); for (const [l, w] of to) if ((t -= w) < 0) { l.push(p); break; }
+      }
+    }
+    const lo = dr + 0.2, hi = a0 - 0.3, need = R.STANDS[space.def.works.stands[0]][1] + R.STANDGAP.door + R.STANDGAP.end + T, grow = 0.85 + 0.4 * rnd(); if (hi < lo) return null;
+    let yb = D; if (K.length) { yb = lineY(D - Math.max(short(K), (sum(K) * grow) / (across ? W : W - (lo + hi) / 2))); if (yb == null || yb < need) return null; }
+    const xw = lineX(Math.max(lo, Math.min(hi, ((sum(F) + sum(S)) * grow) / (across ? yb : D) + (rnd() - 0.4) * 1.2)), true); if (xw == null || xw < lo - 0.1 || xw > hi + 0.1) return null;
+    let xf = W; if (far.length) { xf = lineX(W - Math.max(short(far), (sum(far) * grow) / yb), true); if (xf == null || xf < b1 + 0.2) return null; }
+    // (a restroom with no small room to share its row stands in the public's part)
+    for (const l of [S, K]) { const i = l.findIndex((p) => p.type === 'restroom'); if (i >= 0 && !across && !l.some((p) => p.type !== 'restroom' && p.want < 26 && p.short < 2.7) && (l === S || l.some((p) => p.short > 3.4))) F.push(l.splice(i, 1)[0]); }
+    // (rooms behind the bay as well: the public's part stops short enough for the last room of the strip to reach the bay)
+    const past = () => { const l = S.slice().sort((p, q) => p.want - q.want), q = l.pop(); return ((typeOf(q).opening || {})[space.region] || 0.9) + 0.42 + long(l); };
+    let yo = across ? yb : D; if (S.length) { yo = lineY(Math.max(short(F), Math.min(D - short(S), (D * sum(F)) / (sum(F) + sum(S)) * (0.9 + 0.2 * rnd()), K.length ? yb - past() : D))); if (yo == null || yo < 2.4 || D - yo < 1.5) return null; if (K.length && Math.abs(yo - yb) < 0.6) yo = yb; }
+    if (!F.length) return null;
+    const cells = [Object.assign({}, bay, { rect: R4(xw, 0, xf, yb) })];
+    // (side by side or one behind the other, each its share of the length and no less than its narrowest: every one
+    // of them on the bay, or on the public's floor)
+    const stack = (l, [x0, y0, x1, y1], up) => {
+      const len = up ? y1 - y0 : x1 - x0, least = l.map((p) => p.short + (p.walled ? T + 0.05 : 0.02)), spare = len - least.reduce((s, v) => s + v, 0), over = l.map((p, i) => Math.max(0.01, p.want / (up ? x1 - x0 : y1 - y0) - least[i])), all = over.reduce((s, v) => s + v, 0); if (spare < 0) return null;
+      const out = []; let at = up ? y0 : x0;
+      for (let i = 0; i < l.length; i++) { let v = i === l.length - 1 ? (up ? y1 : x1) : at + least[i] + (spare * over[i]) / all; if (i < l.length - 1) v = up ? beside(space, 'y', snap(v), true, true) : (() => { const q = beside(space, 'x', snap(X(v)), y0 < 0.01, y1 > D - 0.01); return q == null ? null : X(q); })(); if (v == null || v - at < least[i] - 0.06) return null; out.push(Object.assign({}, l[i], { rect: up ? R4(x0, at, x1, v) : R4(at, y0, v, y1) })); at = v; }
+      return out;
+    };
+    // (with rooms behind the bay, the last room down the strip runs forward past them, to have its door on the bay)
+    const down = (l, r) => {
+      if (!K.length || across || !l.length) return stack(l, r, true);
+      const q = l.slice().sort((a, b) => a.want - b.want), last = q.pop(), v = lineY(Math.min(r[3] - Math.max(last.short + T + 0.05, last.want / (r[2] - r[0])), yb - ((typeOf(last).opening || {})[space.region] || 0.9) - 0.42)); if (v == null || (!q.length && v < r[1] - 0.01)) return null;
+      if (!q.length) return stack([last], r, true); if (v - r[1] < 1.5) return null;
+      const a = stack(shuffled(q, rnd), [r[0], r[1], r[2], v], true), b = a && stack([last], [r[0], v, r[2], r[3]], true); return b && [...a, ...b];
+    };
+    // (the small rooms side by side between the public's floor and the workers' rooms)
+    const strip = (l, r) => { const few = l.filter((p) => p.want < 11), big = shuffled(l.filter((p) => !few.includes(p)), rnd); if (few.length === 1 && big.length > 1 && few[0].type === 'restroom') { const i = big.findIndex((p) => p.want < 26 && p.short < 2.7); if (i >= 0) few.push(big.splice(i, 1)[0]); } if (few.length < 2 || !big.length) return down(shuffled(l, rnd), r); const d = Math.max(1.98, sum(few) / (r[2] - r[0]) + T), v = lineY(r[1] + d); if (v == null || r[3] - v < 1.5) return null; const a = stack(shuffled(few, rnd), [r[0], r[1], r[2], v], false), b = a && down(big, [r[0], v, r[2], r[3]]); return b && [...a, ...b]; };
+    // (the offices in a row down the outer wall, the public's floor along them from the front door in)
+    const spine = (l, r) => { const o = shuffled(l.filter((p) => p.walled), rnd), open = shuffled(l.filter((p) => !p.walled), rnd), c = lineX(Math.max(short(o), Math.min(r[2] - Math.max(...open.map((p) => p.short)) - T, X(space.door.x) - space.door.w / 2 - 0.3, ((r[2] * sum(o)) / sum(l)) * (0.9 + 0.2 * rnd()))), false); if (!o.length || c == null || c < short(o) - 0.06) return null; const a = stack(o, [0, r[1], c, r[3]], true), b = a && stack(open, [c, r[1], r[2], r[3]], true); return b && [...a, ...b]; };
+    // (the counter and something small beside it across the strip, the rest behind them, or before them)
+    const desk = (l, r) => {
+      const c = l.find((p) => typeOf(p).greets), m = shuffled(l.filter((p) => p !== c && !p.walled && p.want < 30), rnd)[0], rest = l.filter((p) => p !== c && p !== m); if (!c || !m || !rest.length) return null;
+      const d = Math.max(short([c, m]), ((c.want + m.want) / (r[2] - r[0])) * (0.8 + 0.3 * rnd())), first = rnd() < 0.6 || rest.every((p) => p.walled), v = lineY(first ? r[1] + d : r[3] - d); if (v == null || Math.min(v - r[1], r[3] - v) < 1.9) return null;
+      const lo2 = [r[0], r[1], r[2], v], hi2 = [r[0], v, r[2], r[3]], a = stack(shuffled([c, m], rnd), first ? lo2 : hi2, false), b = a && cut(R4(...(first ? hi2 : lo2)), rest, rnd, space); return b && [...a, ...b];
+    };
+    const how = (l, r) => (rnd() < 0.3 ? null : l === F ? (F.length > 2 ? (F.some((p) => p.walled) && rnd() < 0.5 ? spine(l, r) : desk(l, r)) : null) : l === K ? stack(across ? shuffled(l, rnd).sort((p, q) => !!(typeOf(p).work || typeOf(p).crew) - !!(typeOf(q).work || typeOf(q).crew)) : shuffled(l, rnd), r, false) : strip(l, r));
+    for (const [l, r] of [[F, [0, 0, xw, yo]], [S, [0, yo, xw, D]], [K, [across ? 0 : xw, yb, W, D]], [far, [xf, 0, W, yb]]]) if (l.length) { const q = how(l, r) || cut(R4(...r), l, rnd, space); if (!q) return null; cells.push(...q); }
+    return { plan: across ? 'works, across' : 'works ' + [S.length && 'strip', K.length && 'back', far.length && 'far'].filter(Boolean).join(' '), cells };
+  };
   // one way to divide the whole floor: the walled rooms across the back, in a back corner, or in both;
   // the open areas on what is left. {plan, cells} or null
   const divide = (space, pieces, rnd) => {
+    if (space.def && trucks(space.def)) return works(space, pieces, rnd);
     const { W, D } = space, walled = pieces.filter((p) => p.walled), open = pieces.filter((p) => !p.walled && p.type !== 'entry');
     if (!open.length) return null;
     const need = (l) => l.reduce((s, p) => s + (p.type === 'hall' ? 0 : p.want), 0) * (0.9 + 0.4 * rnd());
@@ -511,6 +635,17 @@
     return { plan, cells: [...cells, ...halls, ...c], suites: true };
   };
 
+  // def.works: what stands in at each overhead door: [{what, rect, door: [a, b]}]
+  const standsOf = (space, B) => {
+    if (!space.def || !trucks(space.def)) return [];
+    const l0 = space.def.works.stands, l = (space.windows || []).filter((w) => w.overhead), c = B.tiles.find((q) => typeOf(q).bay), flip = space.door.x > l[0].a; if (flip) l.reverse();
+    return l.map((w, i) => { const what = C.standOf(space, i, c.net[3]), m = (w.a + w.b) / 2, [sw, sl] = what ? R.STANDS[what] : [0, 0]; return { what, door: [w.a, w.b], rect: [m - sw / 2, R.STANDGAP.door, m + sw / 2, R.STANDGAP.door + sl].map(rd) }; }).filter((s) => s.what).flatMap((s, i) => {
+      // (a deep bay: another nosed in behind it)
+      const from = s.rect[3] + R.STANDGAP.end, next = space.def.works.behind || l0[(i + 1) % l0.length], v = [next, 'van', 'pickup'].find((q) => from + R.STANDS[q][1] + R.STANDGAP.end <= c.net[3]), m = (s.door[0] + s.door[1]) / 2;
+      return v ? [s, { what: v, door: s.door, rect: [m - R.STANDS[v][0] / 2, from, m + R.STANDS[v][0] / 2, from + R.STANDS[v][1]].map(rd) }] : [s];
+    });
+  };
+
   // ---- small areas laid on others (a stage, a DJ's booth) ----------------------------------------------
   // each against a wall of the area it lies on, clear of windows, doors and the floor before them, open
   // floor before it: [{id, kind, room: 0, rect, inset, on, wall}], or null when one it must have won't fit
@@ -520,6 +655,8 @@
       if (d.wall === 'front') return [d.x - d.w / 2 - 0.4, 0, d.x + d.w / 2 + 0.4, 1.9]; if (d.wall === 'back') return [d.x - d.w / 2 - 0.15, D - 1.3, d.x + d.w / 2 + 0.15, D];
       const w = plan.walls[d.wi], h = d.w / 2 + 0.12; return w.x1 - w.x0 < w.y1 - w.y0 ? [d.at[0] - 1.1, d.at[1] - h, d.at[0] + 1.1, d.at[1] + h] : [d.at[0] - h, d.at[1] - 1.1, d.at[0] + h, d.at[1] + 1.1];
     });
+    // (where a truck comes in and stands: nothing against the walls there)
+    const stands = standsOf(space, B); for (const s of stands) keep.push([s.door[0], 0, s.door[1], s.rect[3] + 0.6]);
     // (a wall's face along one side of an area, u0 to u1 along it, or null)
     const facing = (side, at) => plan.walls.filter((w) => { const up = w.x1 - w.x0 < w.y1 - w.y0; return up === (side !== 'back') && Math.abs((up ? w.x0 + w.x1 : w.y0 + w.y1) / 2 - at) < 0.08; });
     const face = (side, at, u0, u1, walls) => {
@@ -528,7 +665,7 @@
       return null;
     };
     for (const p of pieces) {
-      const L = typeOf(p).lies, near = L.by && out.find((o) => o.kind === L.by), hosts = L.on.flatMap((k) => B.tiles.filter((c) => c.type === k && !c.part).sort((a, b) => (a.id < b.id ? -1 : 1)));
+      const L = typeOf(p).lies, roomAt = (c) => (B.plan.areas.find((q) => q.id === c.id) || {}).room || 0, near = L.by && out.find((o) => o.kind === L.by), hosts = L.on.flatMap((k) => B.tiles.filter((c) => c.type === k && !c.part).sort((a, b) => (a.id < b.id ? -1 : 1)));
       const nigh = L.nigh && B.tiles.find((c) => c.type === L.nigh), off = (r) => Math.max(0, r[0] - nigh.net[2], nigh.net[0] - r[2]) + Math.max(0, r[1] - nigh.net[3], nigh.net[1] - r[3]);
       if (nigh) hosts.sort((a, b) => (a === nigh) - (b === nigh) || off(a.net) - off(b.net));
       const one = (list, id) => {
@@ -565,6 +702,7 @@
                 if (r[0] < x0 - 0.07 || r[1] < y0 - 0.07 || r[2] > x1 + 0.07 || r[3] > y1 + 0.07 || f[0] < 0 || f[1] < 0 || f[2] > W) continue;
                 // (nothing for the public against the wall the cooks work along)
                 if (L.notBy && B.tiles.some((t) => t.type === L.notBy && hits(r, t.rect, 0.2))) continue;
+                if (stands.some((s) => hits(r, s.rect, 0.85))) continue; // (room to walk between it and the truck)
                 if (L.inner && r[1] < Math.min(2.2, D * 0.28)) continue;
                 if (keep.some((z) => hits(r, z)) || out.some((o) => hits(r, o.rect, 0.02) || hits(f, o.rect) || (o.front && hits(r, o.front))) || plan.walls.some((z) => hits(f, [z.x0, z.y0, z.x1, z.y1], -0.02))) continue;
                 if (near) { const gap = Math.max(0, r[0] - near.rect[2], near.rect[0] - r[2]) + Math.max(0, r[1] - near.rect[3], near.rect[1] - r[3]); if (gap > 1.3) continue; }
@@ -574,7 +712,7 @@
             if (!found.length) continue;
             if (nigh) { const least = Math.min(...found.map((q) => off(q.r))); for (let i = found.length - 1; i >= 0; i--) if (off(found[i].r) > least + 0.8) found.splice(i, 1); }
             const mid = rnd() < 0.62, side = found[Math.floor(rnd() * found.length)].side, l = near ? found : found.filter((q) => q.side === side), best = l.reduce((u, v) => ((mid ? v.mid > u.mid : v.mid < u.mid) ? v : u));
-            out.push({ id, kind: p.type, room: 0, rect: best.r.map(rd), inset: true, on: c.id, wall: best.side, front: best.f.map(rd) });
+            out.push({ id, kind: p.type, room: roomAt(c), rect: best.r.map(rd), inset: true, on: c.id, wall: best.side, front: best.f.map(rd) });
             return true;
           }
         }
@@ -598,7 +736,7 @@
   // the walls they meet
   const wallsOf = (space, touches) => {
     const lines = new Map();
-    for (const t of touches) if ((t.p.walled || t.q.walled) && !t.open) { const k = t.side + rd(t.at); if (!lines.has(k)) lines.set(k, { side: t.side, at: t.at, l: [] }); lines.get(k).l.push([t.a, t.b]); }
+    for (const t of touches) if ((t.p.walled || t.q.walled || t.split) && !t.open) { const k = t.side + rd(t.at); if (!lines.has(k)) lines.set(k, { side: t.side, at: t.at, l: [] }); lines.get(k).l.push([t.a, t.b]); }
     const out = [];
     for (const { side, at, l } of lines.values()) {
       const runs = [];
@@ -613,10 +751,10 @@
     const r = c.rect.slice();
     for (const t of touches) {
       if (t.p !== c && t.q !== c) continue;
-      if (!(t.p.walled || t.q.walled) || t.open) continue;
+      if (!(t.p.walled || t.q.walled || t.split) || t.open) continue;
       const lo = t.low === c, k = t.side === 'x' ? (lo ? 2 : 0) : lo ? 3 : 1, len = t.side === 'x' ? c.rect[3] - c.rect[1] : c.rect[2] - c.rect[0];
       // (a side only partly on a wall keeps its line: the wall stands in it there)
-      const all = touches.filter((u) => (u.p === c || u.q === c) && u.side === t.side && Math.abs(u.at - t.at) < 0.002 && (u.p.walled || u.q.walled) && !u.open).reduce((s, u) => s + u.b - u.a, 0);
+      const all = touches.filter((u) => (u.p === c || u.q === c) && u.side === t.side && Math.abs(u.at - t.at) < 0.002 && (u.p.walled || u.q.walled || u.split) && !u.open).reduce((s, u) => s + u.b - u.a, 0);
       if (all > len - 0.02) r[k] = rd(t.at + (lo ? -T / 2 : T / 2));
     }
     return r;
@@ -626,11 +764,14 @@
     const { W, D } = space, reg = R.REGIONS[space.region], cells = cells0.map((c) => Object.assign({ id: c.type }, c, { walled: !!typeOf(c).walled })), fail = (why) => ({ fail: why });
     const tiles = cells.filter((c) => c.type !== 'entry'), touches = [];
     for (let i = 0; i < tiles.length; i++) for (let j = i + 1; j < tiles.length; j++) { const t = touch(tiles[i], tiles[j]); if (t) touches.push(Object.assign(t, { p: tiles[i], q: tiles[j] }, tiles[i].type === 'hall' && tiles[j].type === 'hall' ? { open: true } : {})); }
+    // (a workshop's floor walled off from the public's part: R.AREAS' works)
+    const onWorks = (q) => !!typeOf(q).works; for (const t of touches) if (!t.p.walled && !t.q.walled && onWorks(t.p) !== onWorks(t.q)) t.split = true;
     for (const c of tiles) c.net = inner(c, touches);
     const around = (c) => touches.filter((t) => t.p === c || t.q === c).map((t) => ({ t, o: t.p === c ? t.q : t.p }));
     const walls = wallsOf(space, touches), front = { wall: 'front', x: space.door.x, w: space.door.w, leaves: space.door.leaves || 1, open: space.door.open || 'swing' };
     const doors = [front];
     if (space.backAt != null) doors.push({ wall: 'back', kind: 'back', x: space.backAt, w: 0.9, out: true });
+    for (const b of space.bays || []) doors.push({ wall: 'front', kind: 'bay', x: b.x, w: b.w, ...(b.h ? { h: b.h } : {}), top: b.h || 3.6, locked: true, open: b.open || 'roll' });
     const hit = R.wallHits({ room: { W, D }, walls, windows: space.windows, doors });
     if (hit.length) return fail(hit[0]);
     const wallAt = (t, u) => walls.findIndex((w) => (t.side === 'x' ? Math.abs((w.x0 + w.x1) / 2 - t.at) < 0.003 && w.y0 <= u && w.y1 >= u && w.y1 - w.y0 > w.x1 - w.x0 : Math.abs((w.y0 + w.y1) / 2 - t.at) < 0.003 && w.x0 <= u && w.x1 >= u && w.x1 - w.x0 > w.y1 - w.y0));
@@ -644,7 +785,7 @@
       for (const { t, o } of around(c)) {
         if (c.off && o.type !== c.off && cells.some((q) => q.type === c.off)) continue;
         const O = typeOf(o), k = next.indexOf(o.type);
-        if (k < 0 || (A.apart || []).includes(o.type) || (O.apart || []).includes(c.type) || (A.who === 'public' && O.who === 'staff')) continue;
+        if (k < 0 || (A.apart || []).includes(o.type) || (O.apart || []).includes(c.type) || (A.who === 'public' && O.who === 'staff' && !((O.works || O.bay) && c.type === 'restroom'))) continue; // (the crew's restroom is off their floor)
         if (c.type === 'hall') { if (t.b - t.a > Math.min(c.rect[2] - c.rect[0], c.rect[3] - c.rect[1]) + 0.02 || t.b - t.a < reg.hall[0]) continue; } else if (t.b - t.a < room + T) continue;
         if (space.def && space.def.last === o.type && ['restroom', 'storage', 'office', 'utility', 'break room'].includes(c.type)) continue; // (nobody goes behind that counter for these)
         const v = (c.type === 'hall' || o.type !== 'hall' || c.serves || A.serves ? 0 : -10) + k - 0.05 * (t.b - t.a) - (O.onto && O.onto[c.type] && !o.part ? 20 : 0);
@@ -654,7 +795,8 @@
       if (!best && c.type === 'hall' && around(c).some(({ t }) => t.open)) continue;
       if (!best) return fail(`${c.id}: no wall for its door`);
       const { t, o } = best, w = c.type === 'hall' ? rd(t.b - t.a - T - 0.1) : wide, lo = t.a + T / 2 + 0.1 + w / 2, hi = t.b - T / 2 - 0.1 - w / 2, out = c.type === 'restroom' && reg.restroom.out, // (Japan's small restrooms open outward: no floor inside to spare for the door)
-        u0 = c.type === 'hall' ? (t.a + t.b) / 2 : rnd() < 0.45 ? lo : rnd() < 0.8 ? hi : (lo + hi) / 2,
+        // (what rolls in goes straight on: in line with the big door)
+        u0 = A.rear && space.bays ? Math.max(lo, Math.min(hi, space.bays[0].x)) : c.type === 'hall' ? (t.a + t.b) / 2 : rnd() < 0.45 ? lo : rnd() < 0.8 ? hi : (lo + hi) / 2,
         // (never where a drive-up window's own counter stands, or whoever works at it)
         clearOf = (v) => ![o, c].some((q) => typeOf(q).drives || typeOf(q).hands) || !(space.windows || []).some((q) => q.drive && ((x, y) => (q.wall === 'left' ? x : W - x) < 0.6 + w / 2 + 0.15 && y > q.a - 0.95 && y < q.b + 0.95)(...(t.side === 'x' ? [t.at, v] : [v, t.at]))),
         u = clearOf(u0) ? u0 : [lo, hi, (lo + hi) / 2, lo + 0.75 * (hi - lo), lo + 0.25 * (hi - lo)].find((v) => v >= lo - 1e-6 && v <= hi + 1e-6 && clearOf(v)) ?? u0, wi = wallAt(t, u);
@@ -663,8 +805,16 @@
       if (c.type === 'hall' || A.opening) d.fixed = true; else if (Math.abs(u - hi) < 0.01) d.hinge = 'end';
       doors.push(d); links.push([c, o, d]);
     }
+    // the one door between the public's part and a workshop's floor: from the counter, the widest wall there is
+    if (touches.some((t) => t.split)) {
+      const l = touches.filter((t) => t.split && t.b - t.a >= reg.door[0] + 0.24 + T).map((t) => ({ t, o: onWorks(t.p) ? t.q : t.p, c: onWorks(t.p) ? t.p : t.q })), v = (q) => (typeOf(q.o).greets ? 0 : 10) + (typeOf(q.c).bay ? -3 : 0) - 0.3 * (q.t.b - q.t.a), q = l.length ? l.reduce((a, b) => (v(b) < v(a) ? b : a)) : null;
+      if (!q) return fail('no wall for the door to the shop floor');
+      const { t, o, c: into } = q, w = reg.door[0], u = t.b - T / 2 - 0.1 - w / 2, wi = wallAt(t, u); if (wi < 0) return fail('no wall under the door to the shop floor');
+      const d = { wall: 'inner', wi, kind: 'staff', x: rd(u), w, swing: t.low === into ? -1 : 1, at: t.side === 'x' ? [rd(t.at), rd(u)] : [rd(u), rd(t.at)], into: into.id, from: o.id, hinge: 'end' };
+      doors.push(d); links.push([into, o, d]);
+    }
     // the open areas reach each other across a side as wide as a way
-    for (const t of touches) if ((!t.p.walled && !t.q.walled && t.b - t.a >= reg.aisle) || (t.open && t.b - t.a >= reg.hall[0])) links.push([t.p, t.q, null]);
+    for (const t of touches) if ((!t.p.walled && !t.q.walled && !t.split && t.b - t.a >= reg.aisle) || (t.open && t.b - t.a >= reg.hall[0])) links.push([t.p, t.q, null]);
     // the entry, just inside the front door
     const ew = Math.max(space.door.w + 0.3, space.region === 'jp' ? 1.0 : 1.5), ed = Math.min(1.5, D * 0.2), ex = Math.max(0, Math.min(W - ew, space.door.x - ew / 2)), entry = cells.find((c) => c.type === 'entry' && c.rect) || { type: 'entry', id: 'entry', rect: [rd(ex), 0, rd(ex + ew), rd(ed)] };
     const start = tiles.find((c) => space.door.x >= c.rect[0] && space.door.x <= c.rect[2] && c.rect[1] < 0.01);
@@ -673,9 +823,9 @@
     for (let grew = true; grew; ) { grew = false; for (const [a, b] of links) if (got.has(a) !== got.has(b)) { got.add(a); got.add(b); grew = true; } }
     if (got.size < tiles.length) return fail(`${tiles.find((c) => !got.has(c)).id}: not reached from the front door`);
     // rooms: the open floor first
-    const openCells = tiles.filter((c) => !c.walled), box = openCells.reduce((q, c) => [Math.min(q[0], c.net[0]), Math.min(q[1], c.net[1]), Math.max(q[2], c.net[2]), Math.max(q[3], c.net[3])], [W, D, 0, 0]);
-    const rooms = [{ id: 'front', kind: 'front', rect: box }, ...tiles.filter((c) => c.walled).map((c) => ({ id: c.id, kind: c.type === 'storage' ? 'stock' : c.type === 'utility' ? 'closet' : c.type, rect: c.net, tile: c.type === 'restroom' || undefined }))];
-    const roomOf = (c) => (c.walled ? rooms.findIndex((r) => r.id === c.id) : 0);
+    const shut = touches.some((t) => t.split), openCells = tiles.filter((c) => !c.walled && !(shut && onWorks(c))), boxOf = (l) => l.reduce((q, c) => [Math.min(q[0], c.net[0]), Math.min(q[1], c.net[1]), Math.max(q[2], c.net[2]), Math.max(q[3], c.net[3])], [W, D, 0, 0]), box = openCells.reduce((q, c) => [Math.min(q[0], c.net[0]), Math.min(q[1], c.net[1]), Math.max(q[2], c.net[2]), Math.max(q[3], c.net[3])], [W, D, 0, 0]);
+    const rooms = [{ id: 'front', kind: 'front', rect: box }, ...tiles.filter((c) => c.walled).map((c) => ({ id: c.id, kind: c.type === 'storage' ? 'stock' : c.type === 'utility' ? 'closet' : c.type, rect: c.net, tile: c.type === 'restroom' || undefined })), ...(shut ? [{ id: 'works', kind: 'works', rect: boxOf(tiles.filter((c) => !c.walled && onWorks(c))) }] : [])];
+    const roomOf = (c) => (c.walled ? rooms.findIndex((r) => r.id === c.id) : shut && onWorks(c) ? rooms.length - 1 : 0);
     const plan = { room: { W, D, region: space.region }, rooms, walls, doors, windows: space.windows || [], areas: [{ id: 'entry', kind: 'entry', room: 0, rect: entry.rect, inset: true }, ...tiles.map((c) => ({ id: c.id, kind: c.type, room: roomOf(c), rect: c.net, part: c.part }))] };
     return { plan, tiles, touches, links, start };
   };
@@ -687,7 +837,7 @@
   // (to: points more to be got to: the staff's way in behind a bar)
   C.ways = (plan, solids = [], to = []) => {
     const { W, D, region } = plan.room, reg = R.REGIONS[region], S = 0.1, nx = Math.ceil(W / S), ny = Math.ceil(D / S), half = reg.aisle / 2;
-    const mask = C.floor(plan, half - 0.05, S), cost = new Float32Array(nx * ny).fill(1), open = plan.areas.filter((a) => !a.inset && !a.room);
+    const mask = C.floor(plan, half - 0.05, S), cost = new Float32Array(nx * ny).fill(1), floorOf = (a) => !a.room || !!(R.AREAS[a.kind] || {}).works, open = plan.areas.filter((a) => !a.inset && floorOf(a));
     for (const a of open) for (let j = Math.floor(a.rect[1] / S); j < Math.min(ny, a.rect[3] / S); j++) for (let i = Math.floor(a.rect[0] / S); i < Math.min(nx, a.rect[2] / S); i++) {
       const x = (i + 0.5) * S, y = (j + 0.5) * S, e = Math.min(a.rect[0] > 0.01 ? x - a.rect[0] : 9, a.rect[1] > 0.01 ? y - a.rect[1] : 9, a.rect[2] < W - 0.01 ? a.rect[2] - x : 9, a.rect[3] < D - 0.01 ? a.rect[3] - y : 9);
       cost[j * nx + i] = e < half + 0.1 ? 1 : a.kind === 'bar' || a.kind === 'mat floor' ? 2.2 : 1.5;
@@ -700,10 +850,10 @@
     used[start] = 1;
     const goals = [];
     for (const d of plan.doors) {
-      if (d.wall === 'back') { const r = plan.areas.find((a) => !a.inset && d.x > a.rect[0] && d.x < a.rect[2] && a.rect[3] > D - 0.01); if (r && (r.kind === 'hall' || !r.room)) goals.push(near([d.x, D - half])); }
+      if (d.wall === 'back') { const r = plan.areas.find((a) => !a.inset && d.x > a.rect[0] && d.x < a.rect[2] && a.rect[3] > D - 0.01); if (r && (r.kind === 'hall' || floorOf(r))) goals.push(near([d.x, D - half])); }
       if (d.wall !== 'inner' || d.staffed) continue; // (staffed: behind a counter, got to by its mouth)
       const w = plan.walls[d.wi], sw = w.x1 - w.x0 < w.y1 - w.y0, o = plan.areas.find((a) => a.id === d.from);
-      if (o && (o.kind === 'hall' || !o.room)) { const c = plan.areas.find((a) => a.id === d.into), s = !c ? d.swing : (sw ? (c.rect[0] + c.rect[2]) / 2 > d.at[0] : (c.rect[1] + c.rect[3]) / 2 > d.at[1]) ? 1 : -1; goals.push(near(sw ? [d.at[0] - s * (T / 2 + half), d.at[1]] : [d.at[0], d.at[1] - s * (T / 2 + half)])); }
+      if (o && (o.kind === 'hall' || floorOf(o))) { const c = plan.areas.find((a) => a.id === d.into), s = !c ? d.swing : (sw ? (c.rect[0] + c.rect[2]) / 2 > d.at[0] : (c.rect[1] + c.rect[3]) / 2 > d.at[1]) ? 1 : -1; goals.push(near(sw ? [d.at[0] - s * (T / 2 + half), d.at[1]] : [d.at[0], d.at[1] - s * (T / 2 + half)])); }
     }
     for (const p of to) goals.push(near(p));
     if (goals.some((g) => g < 0)) return null;
@@ -798,6 +948,13 @@
       if (A.greets && c !== B.start && !touches.some((t) => ((t.p === c && t.q === B.start) || (t.q === c && t.p === B.start)) && t.b - t.a >= reg.aisle)) return `${c.id}: not seen from the front door`;
       if (A.next && !c.walled && !touches.some((t) => (t.p === c && A.next.includes(t.q.type)) || (t.q === c && A.next.includes(t.p.type)))) return `${c.id}: next to none of ${A.next.join(', ')}`;
     }
+    // (a workshop: each big door into the one bay, clear for its length; whoever comes in, at the public's part)
+    if (space.def && space.def.works === true) {
+      for (const b of space.bays || []) if (!tiles.some((c) => typeOf(c).bay && c.rect[1] < 0.01 && c.rect[0] <= b.x - b.w / 2 + 0.01 && c.rect[2] >= b.x + b.w / 2 - 0.01 && c.net[3] >= typeOf(c).run)) return 'a big door opens into no bay';
+      for (const c of tiles) if (c.type === 'service desk' && Math.max(c.net[2] - c.net[0], c.net[3] - c.net[1]) > 3 * Math.min(c.net[2] - c.net[0], c.net[3] - c.net[1])) return `${c.id}: a corridor, not a counter`;
+      for (const c of tiles) if (typeOf(c).fore && c.rect[1] > space.D * 0.5) return `${c.id}: at the back`;
+      if (typeOf(B.start).works && (typeOf(B.start).bay || tiles.some((c) => !c.walled && !typeOf(c).works))) return 'the front door opens onto the shop floor';
+    }
     // (studios: who comes in goes from the desk to the hall)
     if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => [t.p.type, t.q.type].sort().join() === 'hall,reception' && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
     if (B.suites && tiles.reduce((s, c) => s + (typeOf(c).rooms ? areaOf(c.net) : 0), 0) < W * D * R.ROOMSHARE * (space.few ? 0.65 : 1)) return 'too little of the floor in rooms';
@@ -814,6 +971,14 @@
     if (tiles.some((c) => typeOf(c)[hands])) for (const w of space.windows || []) if (w.drive) {
       const c = tiles.find((q) => (w.wall === 'left' ? q.rect[0] < 0.01 : w.wall === 'right' ? q.rect[2] > W - 0.01 : false) && w.a >= q.rect[1] - 0.01 && w.b <= q.rect[3] + 0.01);
       if (!c || !typeOf(c)[hands]) return `the drive-up window opens into ${c ? c.id : 'two rooms'}`;
+    }
+    // (overhead doors: every one of them into the bay, and room behind it for what stands there)
+    if (space.def && trucks(space.def)) {
+      const c = tiles.find((q) => typeOf(q).bay);
+      for (const w of space.windows) if (w.overhead && !(c && c.rect[1] < 0.01 && w.a >= c.net[0] - 0.01 && w.b <= c.net[2] + 0.01)) return 'an overhead door opens into no bay';
+      // (never the first thing inside: a truck bay's own door beside the parked truck, room to open it)
+      if (!B.start || !['reception', 'checkout', 'waiting chairs', 'sign samples', 'project wall', 'boilers on show', 'stone samples'].includes(B.start.type)) return `the front door opens onto ${B.start && B.start.id}`;
+      if (tiles.length > 5 && areaOf(c.net) < W * D * 0.27) return `${c.id}: too little of the floor`;
     }
     const halls = tiles.filter((c) => c.type === 'hall'), hall = B.suites ? null : halls[0];
     if (hall && !B.links.some(([, o, d]) => o === hall && d) && !(space.backAt != null && hall.rect[3] > D - 0.01 && space.backAt > hall.rect[0] && space.backAt < hall.rect[2])) return 'hall: leads nowhere';
@@ -838,7 +1003,7 @@
       if (p && c.type !== 'hall') v += Math.abs(Math.log(m / p.want)) * (staff ? 1.4 : 0.8);
       if (c.type === 'hall') v += (m / (W * D)) * 8; else v += Math.max(0, k - (staff ? 1.9 : 2.6)) * 0.9;
       if (c.extra) v += 0.6;
-      if (staff && !typeOf(c).door) for (const q of space.windows || []) if (sideWin(c, q)) v += 2.5;
+      if (staff && !typeOf(c).door && !typeOf(c).bay && !typeOf(c).work) for (const q of space.windows || []) if (sideWin(c, q)) v += 2.5;
       if (c.type === 'restroom' && c.rect[1] < D * 0.45) v += 1;
     }
     // (a counter lies along the kitchen's wall, longer the larger the place, rather than off the end of it)
@@ -846,11 +1011,15 @@
       const run = (t) => t.b - t.a, t = B.touches.filter((q) => (q.p === c ? q.q : q.q === c ? q.p : c).type === k).reduce((u, q) => (!u || run(q) > run(u) ? q : u), null);
       if (t) v += Math.max(0, (t.side === 'x' ? c.net[2] - c.net[0] : c.net[3] - c.net[1]) / run(t) - 0.9) * 2.4 + Math.max(0, Math.min(7, 2.4 + 0.2 * W) - run(t)) * 0.5;
     }
+    // (a works: no more bay than the trucks need, the rest in rooms)
+    if (space.def && trucks(space.def)) v += Math.max(0, areaOf(B.tiles.find((c) => typeOf(c).bay).net) / (W * D) - 0.47) * 14;
     // (a stage among the tables rather than by the bar; no dance floor just inside the door)
     for (const a of B.plan.areas) if (a.on && a.kind === 'stage' && B.tiles.find((c) => c.id === a.on).type === 'bar') v += 2.5;
     if (B.start && typeOf(B.start).open) v += 1.5;
     // (rooms along halls: as much of the floor in rooms as can be)
     if (B.suites) v -= (B.tiles.reduce((s, c) => s + (typeOf(c).rooms ? areaOf(c.net) : 0), 0) / (W * D)) * 16;
+    // (a workshop: as much of it for the bay as can be)
+    if (space.def && space.def.works === true) v += Math.max(0, 0.46 - B.tiles.reduce((s, c) => s + (typeOf(c).bay ? areaOf(c.net) : 0), 0) / (W * D)) * 16;
     // (two of a kind apart, or they read as one; every restroom off the hall where there is one)
     for (const t of B.touches) if (t.p.type === t.q.type && !t.p.walled && !t.p.part && !t.q.part) v += 4;
     if (B.tiles.some((c) => c.type === 'hall')) for (const d of B.plan.doors) if (d.kind === 'restroom' && d.from !== 'hall') v += 1.5;
@@ -886,12 +1055,12 @@
     for (;;) {
       const good = []; if (C.fresh) C.why = {};
       // (off a deep row a restroom or a closet runs longer than it needs)
-      const all = inSuites ? pieces.map((p) => (p.type === 'restroom' || p.type === 'utility' ? Object.assign({}, p, { hi: p.hi * 1.35 }) : p)) : fillOut(space, space.loose ? pieces.map((p) => (p.walled ? Object.assign({}, p, { hi: p.hi * 1.5, lo: p.type === 'kitchen' ? p.lo * 0.85 : p.lo }) : p)) : pieces);
+      const all = inSuites ? pieces.map((p) => (p.type === 'restroom' || p.type === 'utility' ? Object.assign({}, p, { hi: p.hi * 1.35 }) : p)) : (trucks(def) ? roomy : fillOut)(space, space.loose ? pieces.map((p) => (p.walled ? Object.assign({}, p, { hi: p.hi * 1.5, lo: p.type === 'kitchen' ? p.lo * 0.85 : p.lo }) : p)) : pieces);
       // (down to what it can't be without: longer at it, before any room is let out of its sizes)
       let none = 0; const tries = !inSuites && pieces.every((p) => p.must) ? TRIES * 3 : TRIES;
       // (def.brisk: a type of many small areas leaves an arrangement sooner that hardly ever goes in)
       for (let i = 0; i < tries && good.length < ENOUGH * (inSuites ? 2 : 1) && !(inSuites && i > 2500 && !good.length) && !(def.brisk && tries === TRIES && ((i > 1500 && !good.length) || (i > 2600 && good.length > 3))); i++) {
-        const list = all.map((p) => (p.type === 'hall' ? Object.assign({}, p, { width: Math.max(wide, reg.hall[people >= 50 ? 1 : 0] + 0.2 * rnd()) }) : p)), jn = joined(space, list, rnd), dv = (inSuites ? suites : divide)(space, jn.list, rnd);
+        const list = all.map((p) => (p.type === 'hall' ? Object.assign({}, p, { width: Math.max(wide, reg.hall[people >= 50 ? 1 : 0] + 0.2 * rnd()) }) : p)), jn = joined(space, list, rnd), dv = (inSuites ? suites : def.works === true ? boatWorks : divide)(space, jn.list, rnd);
         if (dv) dv.cells = jn.split(dv.cells);
         if (!dv || !dv.cells) { if (C.fresh) C.why['not divided'] = (C.why['not divided'] || 0) + 1; if (def.last && tries === TRIES && i === none++ && none > 250) break; continue; } // (nothing goes in at all: fewer rooms, sooner)
         const B = C.build(space, dv.cells, rnd); if (dv.suites) { B.suites = true; if (B.plan) B.plan.suites = dv.plan; }
@@ -908,13 +1077,15 @@
       while (from.length) {
         // (rolled among the best, the better the likelier)
         const g = from.splice(Math.floor(from.length * rnd() * rnd()), 1)[0], ways = C.ways(g.B.plan, g.B.plan.areas.filter((a) => a.on).map((a) => a.rect));
-        if (ways) return Object.assign(g.B.plan, { ways, plan: g.plan, sig: g.sig, score: rd(g.v), dropped, tried: good.length });
+        if (ways) return Object.assign(g.B.plan, trucks(def) ? { stands: standsOf(space, g.B) } : {}, { ways, plan: g.plan, sig: g.sig, score: rd(g.v), dropped, tried: good.length });
       }
       // nothing fits: the optional areas go, the last named first
       // (an office's hall stays while there are rooms to open off it)
       const halled = !!def.office && pieces.filter((p) => p.walled && p.type !== 'hall').length >= R.HALLROOMS;
       // (the closet beside the restroom at the back of a def.last goes after the rest)
-      let k = pieces.map((p) => p.must || (halled && p.type === 'hall') || (!!def.last && p.type === 'utility')).lastIndexOf(false);
+      // (a works keeps the shops its floor is sure to have, the saw or the carving shop, till nothing else will go)
+      const held = (p) => trucks(def) && !space.unheld && !!typeOf(p).work && def.areas.some((q) => q.type === p.type && q.sure && space.W * space.D >= q.sure);
+      let k = pieces.map((p) => p.must || held(p) || (halled && p.type === 'hall') || (!!def.last && p.type === 'utility')).lastIndexOf(false);
       if (k < 0 && def.last) k = pieces.findIndex((p) => p.type === 'utility' && !p.must);
       // (then an open area the place is still itself without: none of what the type can't be without,
       // def.must, stands in it. A tiny bar is its bar)
@@ -923,6 +1094,7 @@
       if (k < 0 && inSuites && !space.few) { space.few = true; continue; }
       // (nor so: all of them again, the rooms at the back a little over or under their sizes)
       if (k < 0 && !inSuites && !space.loose) { space.loose = true; pieces = whole; dropped.length = 0; continue; }
+      if (k < 0 && trucks(def) && !space.unheld) { space.unheld = true; space.loose = false; pieces = whole; dropped.length = 0; continue; }
       if (k < 0) return null;
       const type = pieces[k].type; dropped.push(type);
       // (an office's rooms go one at a time)

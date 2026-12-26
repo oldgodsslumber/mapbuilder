@@ -1,0 +1,141 @@
+{
+  "id": "arcade-bar",
+  "label": "Arcade bar",
+  "moods": "arcade",
+  "signs": [
+    "ARCADE BAR",
+    "ARCADE & BAR",
+    "BEER & PINBALL",
+    "GAMES & BEER",
+    "PINBALL BAR"
+  ],
+  "research": [
+    {
+      "fact": "An upright machine is 0.65-0.75 m wide and 0.75-0.9 m deep; keep 1.2 m or more between rows of them, 1.5-1.8 m on the main way through.",
+      "source": "https://dojobusiness.com/blogs/news/arcade-game-room-space-requirements"
+    },
+    {
+      "fact": "About 50-70 sq ft (4.6-6.5 m2) of floor to a machine, ways through included.",
+      "source": "https://www.betson.com/arcade-game-room-design-basics/"
+    }
+  ],
+  "size": {
+    "us": [
+      60,
+      350
+    ]
+  },
+  "areas": [
+    {
+      "type": "bar",
+      "must": true,
+      "repeat": {
+        "from": 230,
+        "max": 2
+      }
+    },
+    {
+      "type": "arcade cabinets",
+      "must": true,
+      "repeat": {
+        "from": 130,
+        "max": 3
+      }
+    },
+    {
+      "type": "tables",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "pinball row",
+      "odds": 0.85,
+      "from": 72,
+      "sure": 110
+    },
+    {
+      "type": "tokens and prizes",
+      "odds": 0.8,
+      "from": 75,
+      "sure": 120
+    },
+    {
+      "type": "big machines",
+      "odds": 0.6,
+      "from": 115,
+      "sure": 220
+    },
+    {
+      "type": "table games",
+      "odds": 0.5,
+      "from": 125
+    },
+    {
+      "type": "ball alleys",
+      "odds": 0.45,
+      "from": 140
+    },
+    {
+      "type": "lounge",
+      "odds": 0.3,
+      "from": 130
+    },
+    {
+      "type": "machine repair",
+      "odds": 0.4,
+      "from": 150
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 140
+    }
+  ],
+  "must": [
+    "bar",
+    "back bar",
+    "bar stool",
+    "arcade cabinet"
+  ],
+  "style": {
+    "light": "dim",
+    "floor": [
+      "carpet-loud",
+      "sealed-concrete",
+      "checker",
+      "polished-concrete"
+    ],
+    "wood": [
+      "walnut",
+      "espresso",
+      "ebony"
+    ]
+  },
+  "extras": {
+    "jukebox": 0.5,
+    "screen": 0.4,
+    "party lights": 0.5
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 6,
+    "urban": 9,
+    "vintage": 8,
+    "suburban": 6,
+    "farm": 2,
+    "gulf": 6,
+    "lodge": 4,
+    "southwest": 6,
+    "vegas": 9,
+    "socal": 8,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

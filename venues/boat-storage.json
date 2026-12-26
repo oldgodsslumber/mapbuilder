@@ -1,0 +1,130 @@
+{
+  "id": "boat-storage",
+  "label": "Boat storage yard",
+  "replaces": "works",
+  "moods": "boatworks",
+  "works": true,
+  "restroom": true,
+  "brisk": true,
+  "signs": [
+    "BOAT STORAGE",
+    "BOATYARD",
+    "WINTER STORAGE",
+    "MARINE STORAGE",
+    "YARD OFFICE"
+  ],
+  "research": [
+    {
+      "fact": "The hulls stand outside in rows on gravel with lanes for the lift or trailer; indoors go the covers, sails, cushions and life jackets, spare gear, and lockers 4 ft wide let to members along a 3 ft 8 in aisle.",
+      "source": "https://www.vbinc.ca/blog-post/marina-and-yacht-club-storage-ontario/"
+    },
+    {
+      "fact": "Every boat needs keel blocks, plywood pads, chain and a pair of stands each 10 ft: a yard keeps stacks of them, and one pair over to move a stand.",
+      "source": "https://www.practical-sailor.com/boat-maintenance/choosing-and-using-jackstands/"
+    },
+    {
+      "fact": "A Maine yard keeps the cradles on a back lot when they are not under a boat, and moves boat and cradle together on a hydraulic trailer.",
+      "source": "https://maineboats.com/print/issue-167/family-business"
+    }
+  ],
+  "size": {
+    "us": [
+      62,
+      170
+    ]
+  },
+  "outside": {"apron": 10, "aisle": 8.5, "lane": 5, "rear": [20, 48], "back": [8.6, 11.5], "rows": 0.7, "must": ["hull row", "cradles and stands", "mast rack"], "key": ["hull row"], "may": {"trailer boats": 0.8, "wash pad": 0.7, "hull shed": 0.45, "dumpster": 0.5}, "front": ["boats for sale"]},
+  "areas": [
+    {
+      "type": "gear bay",
+      "must": true
+    },
+    {
+      "type": "service desk",
+      "must": true
+    },
+    {
+      "type": "stands and blocking",
+      "must": true
+    },
+    {
+      "type": "wrap and tarps",
+      "must": true
+    },
+    {
+      "type": "owners' lockers",
+      "odds": 0.75,
+      "from": 66,
+      "sure": 140
+    },
+    {
+      "type": "battery bench",
+      "odds": 0.7
+    },
+    {
+      "type": "shop office",
+      "odds": 0.6,
+      "from": 80,
+      "sure": 130
+    },
+    {
+      "type": "small boat racks",
+      "odds": 0.55,
+      "from": 80
+    },
+    {
+      "type": "sail loft",
+      "odds": 0.5,
+      "from": 90
+    },
+    {
+      "type": "bench wall",
+      "odds": 0.5,
+      "from": 85
+    },
+    {
+      "type": "lockers and sink",
+      "odds": 0.35,
+      "from": 100
+    }
+  ],
+  "must": [
+    "stand stack",
+    "blocking pile",
+    "shop counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "wood-strip"
+    ],
+    "wood": [
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "pressure washer": 0.5,
+    "framed prints": 0.35
+  },
+  "where": {
+    "colonial": 9,
+    "nautical": 10,
+    "urban": 1,
+    "vintage": 2,
+    "suburban": 4,
+    "farm": 1,
+    "gulf": 8,
+    "lodge": 4,
+    "southwest": 2,
+    "vegas": 1,
+    "socal": 4,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

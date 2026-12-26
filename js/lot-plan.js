@@ -8,7 +8,7 @@
 (function () {
   const MB = window.MB, P = (MB.lotPlan = {}), Q = MB.lotRules, D = MB.doc;
   const r2 = (v) => Math.round(v * 100) / 100, memo = new Map();
-  P.takes = (type) => !!type && !!Q.KINDS[MB.buildings.character(type)];
+  P.takes = (type) => !!type && (!!Q.KINDS[MB.buildings.character(type)] || MB.worksPlan.takes(type)); // (a works and its yard: js/works-plan.js)
   // the biggest rectangle of the lot with its front on the street: [u0, u1, depth]
   const roomOf = (pl, len) => {
     const cross = (i, t) => { const o = []; for (let k = 0; k < pl.length; k++) { const p = pl[k], q = pl[(k + 1) % pl.length]; if ((p[i] <= t && q[i] > t) || (q[i] <= t && p[i] > t)) o.push(p[1 - i] + ((q[1 - i] - p[1 - i]) * (t - p[i])) / (q[i] - p[i])); } return o; };
@@ -30,6 +30,7 @@
     return got && { fp: Object.assign({}, got.fp, { frame: f }), lot: JSON.parse(JSON.stringify(got.lot)) };
     function work() {
       const room = roomOf(lot.polygon.map(f.local), f.len); if (!room) return null;
+      if (MB.worksPlan.takes(type)) return MB.worksPlan.of(b, lot, type, room, f);
       const [lo, hi, deep] = room, W = hi - lo, sz = B.rng(b.seed, 'size'), dr = B.rng(b.seed | 0, 'drivelanes'), t = dr(), atm = dr() < 0.5;
       const d = type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth), w = type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth);
       const p = MB.lotCarve.carve({ W, D: deep, kind, w, d, door: w / 2, back: w / 2, look: K.lookOf(biome, left ? 'jp' : 'us'), drive: drives ? { at: (dd, ww) => K.drivePlan(kind, dd, ww).at, lanes: t < 0.35 ? 1 : t < 0.8 ? 2 : 3 } : null }, { seed: b.seed | 0 });
