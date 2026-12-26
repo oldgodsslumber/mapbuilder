@@ -195,7 +195,7 @@
       for (let i = 0; i < fp.length; i++) if (sides[i] === 'rear' && L(i) >= 3.0 && !(spot && spot.i === i) && (back < 0 || L(i) > L(back))) back = i;
       const frontLen = spot ? L(spot.i) : 0;
       if (back >= 0 && frontLen <= 20.4) {
-        const rng = U.mulberry32(B.hash('backdoor|' + b.seed)), len = L(back), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5;
+        const rng = U.mulberry32(B.hash('backdoor|' + b.seed)), len = L(back), lo = rng() < 0.5, roll = rng() * 0.5, inset = B.character(type) === 'pharmacy' && len > 11 ? 4.2 + roll : 0.95 + roll; // (a pharmacy's clear of its corners: the dispensary is in the one by the drive-through)
         // (where = 'lo' | 'hi' | 'mid': set by hand, B.applyPick: near the wall's start, its end, or its middle)
         // (clear of the strip the stair up stands in)
         const s = r.stair, a = s && s.x > len / 2 ? len - s.x : 0, c = s && s.x <= len / 2 ? len - s.x - s.w : len;

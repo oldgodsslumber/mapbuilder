@@ -38,7 +38,7 @@
         if (s.look === 'arch') {
           // (an arched niche lit from its edge, a mirror over the middle of it)
           const r = (b - a) / 2 - 0.05, zs = H - 0.07 - r, n = N(16, 6), P = [[-r, 0], [r, 0]]; for (let j = 0; j <= n; j++) P.push([r * Math.cos((PI * j) / n), zs - 1.0 + r * Math.sin((PI * j) / n)]);
-          Q.poly('light.' + i, 'screen', [mid, yb - 0.002, 1.0], X, Z, P, 0.006, kL); if (hi) { const E = [[r + 0.008, 0], ...P.slice(2).map(([u, v]) => [u * (1 + 0.008 / r), v + 0.004]), [-r - 0.008, 0]].map(([u, v]) => [mid + u, yb - 0.004, 1.0 + v]); m.as('light.edge.' + i, 'gloss', () => { for (let j = 1; j < E.length; j++) K.tube(m, E[j - 1].map((v, q) => v + (E[j][q] - v) * 0.02), E[j], 0.011, 6, lin(BLUSH[2])); }, JT); }
+          Q.poly('light.' + i, 'screen', [mid, yb - 0.003, 1.0], X, Z, P, 0.008, kL); if (hi) { const E = [[r + 0.008, 0], ...P.slice(2).map(([u, v]) => [u * (1 + 0.008 / r), v + 0.004]), [-r - 0.008, 0]].map(([u, v]) => [mid + u, yb - 0.004, 1.0 + v]); m.as('light.edge.' + i, 'gloss', () => { for (let j = 1; j < E.length; j++) K.tube(m, E[j - 1].map((v, q) => v + (E[j][q] - v) * 0.02), E[j], 0.011, 6, lin(BLUSH[2])); }, JT); }
           const zm = zs + r * 0.4; shelf(1.17, Math.min(1.43, zm - r * 0.5), mid - r + 0.01, mid + r - 0.01); { lathe('mirror.' + i, 'chrome', [mid, yb - 0.0045, zm], FW, [[0, r * 0.48], [0.012, r * 0.48]], N(26, 10), lin(0xb8c4cc)); if (hi) lathe('mirror.' + i, 'mirror', [mid, yb - 0.016, zm], FW, [[0, r * 0.43], [0.0018, r * 0.43]], 26, lin(0xe4ecf0)); }
         } else if (s.look === 'tower') {
           // (each make its own tower: black, a line of light down both edges, a name in light over it)

@@ -6749,7 +6749,9 @@
     aim(t, line.slice(0, 1), 'the mop sink');
     const deepS = lineDepth(line, 0.6), s0 = 0.95, s1 = dep - deepS - 0.05;
     if (s1 - s0 > 0.3) {
-      runAlong(L, Z, 'w', s0, s1, [L.roll('utility', 'utility', { kind: ['panel'] })]);
+      // (the panel's clear floor, 0.38 m each way of its middle, short of the mop sink)
+      const pn = L.roll('utility', 'utility', { kind: ['panel'] }), ps = Math.max(0.88, Math.min(s0, dep - lineDepth(line, 0) - 0.385 - widthOf(L, pn) / 2));
+      runAlong(L, Z, 'w', ps, s1, [pn]);
       runAlong(L, Z, 'e', s0, s1, [L.roll('utility', 'utility', { kind: ['broomrack'] })]);
     }
     return { targets: t, floor: floorOf(L, ['sealed-concrete']) };
@@ -8907,7 +8909,8 @@
       const was = Object.assign({}, r, { venue: place.replaces, door: { x: dx } }), sv = room.services ? K.servicesPlan(was) : null, bw = backZone(was);
       return I.plan(Object.assign({}, room, { venue: place.replaces, services: sv ? Object.assign({}, r.services, { hoods: sv.hoods, heater: sv.heater, walkin: sv.walkin }) : undefined }, bw && room.windows ? { windows: room.windows.filter((w) => w.wall === 'front' || w.b <= bw.Df - 0.15) } : {}));
     }
-    if (place) return placeRoom(room, r, place.place) || I.plan(Object.assign({}, room, { barStyle: undefined, venue: I.venueOf(Object.assign({}, r, { venue: undefined, barStyle: undefined, noPlace: true })) }));
+    // (a pharmacy stays one: the older kind, its pickup window where the lane outside has it)
+    if (place) return placeRoom(room, r, place.place) || I.plan(Object.assign({}, room, { barStyle: undefined, venue: K.samePharmacy(r.venue, 'pharmacy') ? 'pharmacy' : I.venueOf(Object.assign({}, r, { venue: undefined, barStyle: undefined, noPlace: true })) }));
     // the back zone, when there is room for one: the front recipe lays out the room before the
     // partition (its D the partition's), then the back rooms behind it
     const bz = backZone(r);

@@ -1,0 +1,160 @@
+{
+  "id": "pet-shop",
+  "label": "Pet shop and groomer",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "moods": "pets",
+  "signs": [
+    "PET SHOP",
+    "PETS",
+    "PET SUPPLY",
+    "PET GROOMING",
+    "DOG GROOMING"
+  ],
+  "research": [
+    {
+      "fact": "Three separate zones at least: waiting, grooming and storage.",
+      "source": "https://smallbusiness.chron.com/design-grooming-salon-65865.html"
+    },
+    {
+      "fact": "A place at the front to look a pet over and write it up; tubs, drying, cages and tables each have their own part of the grooming room.",
+      "source": "https://groomertogroomer.com/?p=30931"
+    }
+  ],
+  "size": {
+    "us": [
+      55,
+      260
+    ]
+  },
+  "areas": [
+    {
+      "type": "pet food aisles",
+      "must": true,
+      "repeat": {
+        "from": 220,
+        "max": 2
+      }
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "leashes and collars",
+      "must": true
+    },
+    {
+      "type": "grooming desk",
+      "must": true
+    },
+    {
+      "type": "grooming room",
+      "must": true
+    },
+    {
+      "type": "pet beds and toys",
+      "odds": 0.8,
+      "from": 65,
+      "sure": 110
+    },
+    {
+      "type": "fish tanks",
+      "odds": 0.65,
+      "from": 80,
+      "sure": 200
+    },
+    {
+      "type": "small pets",
+      "odds": 0.6,
+      "from": 95,
+      "sure": 230
+    },
+    {
+      "type": "treat bar",
+      "odds": 0.5,
+      "from": 75
+    },
+    {
+      "type": "birds",
+      "odds": 0.4,
+      "from": 130
+    },
+    {
+      "type": "reptiles",
+      "odds": 0.4,
+      "from": 130
+    },
+    {
+      "type": "adoption corner",
+      "odds": 0.45,
+      "from": 120
+    },
+    {
+      "type": "kennel room",
+      "odds": 0.7,
+      "from": 100,
+      "sure": 170
+    },
+    {
+      "type": "dog wash",
+      "odds": 0.45,
+      "from": 120
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 70,
+      "sure": 120
+    },
+    {
+      "type": "office",
+      "odds": 0.45,
+      "from": 160
+    }
+  ],
+  "must": [
+    "pet food shelves",
+    "leash wall",
+    "grooming table",
+    "dog tub"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl",
+      "sealed-concrete",
+      "tile"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "honey"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.4,
+    "spinner rack": 0.4
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 7,
+    "urban": 8,
+    "vintage": 7,
+    "suburban": 9,
+    "farm": 7,
+    "gulf": 7,
+    "lodge": 6,
+    "southwest": 7,
+    "vegas": 4,
+    "socal": 9,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

@@ -80,12 +80,14 @@
       const p = cut(byX ? [rect[0], rect[1], at, rect[3]] : [rect[0], rect[1], rect[2], at], a, rnd, space), q = p && cut(byX ? [at, rect[1], rect[2], rect[3]] : [rect[0], at, rect[2], rect[3]], b, rnd, space);
       return q && [...p, ...q];
     }
-    const l = shuffled(items, rnd), k = 1 + Math.floor(rnd() * (l.length - 1)), a = l.slice(0, k), b = l.slice(k), sum = (q) => q.reduce((s, p) => s + p.want, 0);
-    const w = rect[2] - rect[0], d = rect[3] - rect[1], t = (sum(a) / (sum(a) + sum(b))) * (0.88 + 0.24 * rnd()), least = (q) => Math.max(...q.map((p) => (p.part ? 0.9 : p.short || 0) + (p.walled ? T : 0))), la = least(a), lb = least(b);
+    const l = shuffled(items, rnd), k = 1 + Math.floor(rnd() * (l.length - 1));
+    let sa = 0, sb = 0, la = -Infinity, lb = -Infinity; for (let i = 0; i < l.length; i++) { const p = l[i], n = (p.part ? 0.9 : p.short || 0) + (p.walled ? T : 0); if (i < k) { sa += p.want; if (n > la) la = n; } else { sb += p.want; if (n > lb) lb = n; } } // (plain sums: tried thousands of times a place)
+    const w = rect[2] - rect[0], d = rect[3] - rect[1], t = (sa / (sa + sb)) * (0.88 + 0.24 * rnd());
     // (never narrower than the narrowest side of what goes there; the other way if this one can't)
     let byX = rnd() < (w * w) / (w * w + d * d);
     if ((byX ? w : d) < la + lb) byX = !byX;
     if ((byX ? w : d) < la + lb) return null;
+    const a = l.slice(0, k), b = l.slice(k);
     const lay = (from, len) => snap(from + Math.max(la, Math.min(len - lb, len * t)));
     let at = byX ? lay(rect[0], w) : lay(rect[1], d);
     if (items.some((p) => p.walled)) at = byX ? beside(space, 'x', at, rect[1] < 0.01, rect[3] > space.D - 0.01) : beside(space, 'y', at, rect[0] < 0.01, rect[2] > space.W - 0.01);

@@ -1,0 +1,140 @@
+{
+  "id": "laundromat",
+  "label": "Laundromat",
+  "replaces": "laundromat/coin",
+  "shop": true,
+  "restroom": true,
+  "moods": "coin",
+  "signs": [
+    "LAUNDROMAT",
+    "COIN LAUNDRY",
+    "LAUNDRY",
+    "WASH & FOLD",
+    "WASH & DRY"
+  ],
+  "research": [
+    {
+      "fact": "An aisle of 5 ft with machines on one side, 7 ft with machines on both; seats where people can see their machines; folding tables out of the way of loading.",
+      "source": "https://laundrylux.com/blog/2018/11/13/how-to-best-laundromat-layout-design/"
+    },
+    {
+      "fact": "Washers off the walls, which are kept for dryers and rooms; a counter that shuts at night.",
+      "source": "https://planetlaundry.com/?p=14100"
+    }
+  ],
+  "size": {
+    "us": [
+      45,
+      330
+    ]
+  },
+  "areas": [
+    {
+      "type": "washers",
+      "must": true,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "dryers",
+      "must": true,
+      "repeat": {
+        "from": 190,
+        "max": 2
+      }
+    },
+    {
+      "type": "laundry tables",
+      "must": true,
+      "repeat": {
+        "from": 170,
+        "max": 2
+      }
+    },
+    {
+      "type": "waiting chairs",
+      "must": true
+    },
+    {
+      "type": "soap and change",
+      "must": true
+    },
+    {
+      "type": "big washers",
+      "odds": 0.7,
+      "from": 80,
+      "sure": 140
+    },
+    {
+      "type": "water heaters",
+      "odds": 0.8,
+      "from": 60,
+      "sure": 100
+    },
+    {
+      "type": "drop-off counter",
+      "odds": 0.55,
+      "from": 90,
+      "sure": 220
+    },
+    {
+      "type": "fold room",
+      "odds": 0.7,
+      "from": 150
+    },
+    {
+      "type": "storage",
+      "odds": 0.6,
+      "from": 90
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 160
+    }
+  ],
+  "must": [
+    "washer",
+    "dryer",
+    "laundry table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "checker",
+      "vct",
+      "terrazzo"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.4,
+    "screen": 0.7
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 6,
+    "urban": 10,
+    "vintage": 8,
+    "suburban": 7,
+    "farm": 5,
+    "gulf": 8,
+    "lodge": 5,
+    "southwest": 7,
+    "vegas": 6,
+    "socal": 9,
+    "tropical": 7,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

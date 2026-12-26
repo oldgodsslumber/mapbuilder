@@ -1,0 +1,157 @@
+{
+  "id": "bike-shop",
+  "label": "Bike shop",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "moods": "bikes",
+  "signs": [
+    "BIKES",
+    "BIKE SHOP",
+    "CYCLES",
+    "BICYCLES",
+    "BIKE & REPAIR"
+  ],
+  "research": [
+    {
+      "fact": "About 10 to 15 sq ft for each bike on show, 100 to 150 for each repair stand, 200 to 300 for helmets, clothes and locks; a small shop is 1,200 to 1,600 sq ft.",
+      "source": "https://dojobusiness.com/blogs/news/bicycle-shop-space-requirements"
+    },
+    {
+      "fact": "The repair shop at the back but in the open, for the show of it; goods against the walls in a narrow shop.",
+      "source": "https://shopassociation.org/epic-cycles-maximizes-narrow-footprint-with-merchandising/amp"
+    },
+    {
+      "fact": "Rows set on a slant suit bikes, which are large.",
+      "source": "https://www.shopify.com/blog/how-to-start-a-bike-shop"
+    }
+  ],
+  "size": {
+    "us": [
+      50,
+      260
+    ]
+  },
+  "areas": [
+    {
+      "type": "bikes on show",
+      "must": true,
+      "repeat": {
+        "from": 170,
+        "max": 2
+      }
+    },
+    {
+      "type": "service counter",
+      "must": true
+    },
+    {
+      "type": "bike workshop",
+      "must": true
+    },
+    {
+      "type": "helmets",
+      "must": true
+    },
+    {
+      "type": "bike parts",
+      "must": true,
+      "repeat": {
+        "from": 240,
+        "max": 2
+      }
+    },
+    {
+      "type": "cycling clothes",
+      "odds": 0.7,
+      "from": 85,
+      "sure": 150
+    },
+    {
+      "type": "kids' bikes",
+      "odds": 0.6,
+      "from": 80,
+      "sure": 180
+    },
+    {
+      "type": "electric bikes",
+      "odds": 0.55,
+      "from": 110
+    },
+    {
+      "type": "bike rentals",
+      "odds": 0.45,
+      "from": 85
+    },
+    {
+      "type": "bike fitting",
+      "odds": 0.45,
+      "from": 130
+    },
+    {
+      "type": "coffee counter",
+      "odds": 0.25,
+      "from": 170
+    },
+    {
+      "type": "checkout",
+      "odds": 0.6,
+      "from": 130,
+      "sure": 220
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 75,
+      "sure": 130
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 160
+    }
+  ],
+  "must": [
+    "bike row",
+    "repair stand",
+    "bike bench",
+    "helmet wall"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "polished-concrete",
+      "sealed-concrete",
+      "wood-strip"
+    ],
+    "wood": [
+      "natural",
+      "walnut",
+      "honey",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.5,
+    "screen": 0.3
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 8,
+    "urban": 8,
+    "vintage": 6,
+    "suburban": 7,
+    "farm": 4,
+    "gulf": 6,
+    "lodge": 8,
+    "southwest": 6,
+    "vegas": 3,
+    "socal": 9,
+    "tropical": 7,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "id": "tattoo-parlor",
+  "label": "Tattoo parlor",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "restroom": true,
+  "moods": "ink",
+  "signs": [
+    "TATTOO",
+    "TATTOOS",
+    "TATTOO PARLOR",
+    "INK",
+    "TATTOO STUDIO"
+  ],
+  "research": [
+    {
+      "fact": "Each workstation at least 80 sq ft and 10 ft from waiting customers, or parted from them; a cleaning and sterilization area shown on the plan.",
+      "source": "https://www.sandiegocounty.gov/content/dam/sdc/deh/fhd/bodyart/bodyartplancheckguide_ba.pdf"
+    },
+    {
+      "fact": "At least 300 sq ft in all; a hand sink in each tattoo area; floors and furniture there that wash down.",
+      "source": "https://dial.iowa.gov/licenses/tattoo/tattoo-establishment-permits/tattoo-floor-plan-guidance"
+    },
+    {
+      "fact": "A place screened from public view must be available.",
+      "source": "https://www.alabamapublichealth.gov/foodsafety/ba-structural-guidelines.html"
+    }
+  ],
+  "size": {
+    "us": [
+      32,
+      190
+    ]
+  },
+  "areas": [
+    {
+      "type": "tattoo stations",
+      "must": true,
+      "repeat": {
+        "from": 95,
+        "max": 2
+      }
+    },
+    {
+      "type": "waiting chairs",
+      "must": true
+    },
+    {
+      "type": "flash wall",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "clean room",
+      "odds": 0.8,
+      "from": 42,
+      "sure": 60
+    },
+    {
+      "type": "private tattoo room",
+      "odds": 0.6,
+      "from": 60,
+      "sure": 110,
+      "repeat": {
+        "from": 130,
+        "max": 2
+      }
+    },
+    {
+      "type": "piercing room",
+      "odds": 0.5,
+      "from": 55
+    },
+    {
+      "type": "body jewelry",
+      "odds": 0.5,
+      "from": 55
+    },
+    {
+      "type": "drawing desk",
+      "odds": 0.6,
+      "from": 70,
+      "sure": 120
+    },
+    {
+      "type": "storage",
+      "odds": 0.6,
+      "from": 60,
+      "sure": 110
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 110
+    }
+  ],
+  "must": [
+    "tattoo chair",
+    "artist station",
+    "flash board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "checker",
+      "hex",
+      "sealed-concrete",
+      "vct"
+    ],
+    "wood": [
+      "espresso",
+      "walnut",
+      "cherry",
+      "ebony"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.8,
+    "rug": 0.3,
+    "screen": 0.3
+  },
+  "where": {
+    "colonial": 5,
+    "nautical": 7,
+    "urban": 9,
+    "vintage": 7,
+    "suburban": 5,
+    "farm": 3,
+    "gulf": 8,
+    "lodge": 4,
+    "southwest": 8,
+    "vegas": 9,
+    "socal": 9,
+    "tropical": 8,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}
