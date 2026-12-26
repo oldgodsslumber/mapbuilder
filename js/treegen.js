@@ -489,7 +489,13 @@
       // a shopping centre's planted islands, a tree in each (furniture.js center)
       if (pad && pad.trees) pad.trees.forEach((t, i) => {
         const p = pad.world(t.u, t.v);
-        out.push(tree(p[0], p[1], speciesFor(r.biome, rng), rng, 'lot', lot.id, 1000 + i));
+        const t2 = tree(p[0], p[1], speciesFor(r.biome, rng), rng, 'lot', lot.id, 1000 + i);
+        // (its crown clear of the walls round it: drawn smaller where it must be, or left out)
+        if (MB.view3d && MB.view3d.crownRadius) {
+          const R0 = MB.view3d.crownRadius(t2), near = MB.doc.list('buildings').reduce((m, o) => { const f = o.resolved && o.resolved.footprint; return f && f.length > 2 && f.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 60) ? Math.min(m, G.pointInPoly(f, p[0], p[1]) ? 0 : G.nearestOnPoly([...f, f[0]], p[0], p[1]).d) : m; }, Infinity), fit = near / 0.8 - 0.1;
+          if (R0 > fit) { const s = (t2.scale * fit) / R0; if (s < 0.5) return; t2.scale = Math.floor(s * 100) / 100; }
+        }
+        out.push(t2);
       });
       // how far a point in a paved lot is from the nearest other building's walls (within reach)
       const lb = pad ? lot.polygon.reduce((m, q) => [Math.min(m[0], q[0]), Math.min(m[1], q[1]), Math.max(m[2], q[0]), Math.max(m[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]) : null;

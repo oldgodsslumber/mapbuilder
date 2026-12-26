@@ -7,10 +7,12 @@ const t = await boot('close-cells');
 const { page, open, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const settle = async () => { for (let i = 0; i < 80; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending() && (!MB.closeup.on || MB.closeup.ready()))) break; } await sleep(500); };
+const settle = async () => { let still = 0; for (let i = 0; i < 300 && still < 4; i++) { await sleep(300); still = (await W(() => MB.view3d.ready && !MB.view3d.pending() && (!MB.closeup.on || (MB.closeup.ready() && !MB.closeup._cells().pending)))) ? still + 1 : 0; } await sleep(500); };
 await open();
 await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 const PACKS = [['nyc-manhattan-towers', 'commercial', 'high'], ['nyc-brownstone', 'residential', 'medium'], ['tky-ekimae', 'commercial', 'medium']];
+// (no rooms saved behind it: each one that is redraws its building's outside, and the squares with it)
+await W(() => { MB.roomBake.enabled = false; });
 await W((PACKS) => {
   const w = MB.doc.newWorld('close-cells');
   w.meta.baseBiome = 'suburban-midwest';

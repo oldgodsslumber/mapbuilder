@@ -22,6 +22,8 @@
   const OPP = { n: 's', s: 'n', w: 'e', e: 'w' }, SIDES = ['n', 's', 'w', 'e'], alongX = (w) => w === 'n' || w === 's';
   const hit = (a, b, e = 0.005) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
   const r3 = (v) => +v.toFixed(3);
+  // (l in an order R rolls: never a sort by coin flips, which the browser may run another way the next time)
+  const mixUp = (l, R) => l.map((v) => [R(), v]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
 
   // ---- who lives there ------------------------------------------------------------------------------------
   const WOODS = { colonial: ['walnut', 'cherry'], farmhouse: ['honey', 'natural'], midcentury: ['walnut', 'honey'], modern: ['whiteoak', 'espresso', 'natural'], dated: ['honey', 'cherry', 'walnut'] };
@@ -35,7 +37,7 @@
     const cloth = pick(CLOTHS[taste]);
     return {
       taste, mixed, who, tidy: r3(R()), rich: r3(who === 'student' || who === 'roommates' ? R() * 0.55 : R()), beds,
-      woods: WOODS[taste].slice().sort(() => R() - 0.5), metal: pick(METALS[taste]), cloth: cloth[0], cloth2: cloth[1], painted: pick(PAINTED[taste]),
+      woods: mixUp(WOODS[taste], R), metal: pick(METALS[taste]), cloth: cloth[0], cloth2: cloth[1], painted: pick(PAINTED[taste]),
       heat: null, plate: pick({ colonial: ['brass', 'white'], farmhouse: ['white', 'black'], midcentury: ['almond', 'white'], modern: ['white', 'black', 'steel'], dated: ['almond', 'white'] }[taste]),
     };
   };
@@ -195,7 +197,7 @@
     const R = rngOf(seed ^ 0x77a1), pick = (l) => l[Math.floor(R() * l.length)];
     const roll = (fid, o = {}) => {
       const def = F.families[fid]; if (!def) return null;
-      const order = [o.taste || (H.mixed && !o.strict && R() < 0.55 ? pick(TASTES) : H.taste), ...TASTES.slice().sort(() => R() - 0.5)];
+      const order = [o.taste || (H.mixed && !o.strict && R() < 0.55 ? pick(TASTES) : H.taste), ...mixUp(TASTES, R)];
       const has = (t) => !o.kinds || !def.styles[t].kind || def.styles[t].kind.some((k) => o.kinds.includes(k));
       const t = order.find((q) => def.styles[q] && has(q)) || (o.kinds ? order[0] : null); if (!t) return null;
       const st = Object.assign({}, def.styles[t]); if (o.kinds) { const k = (st.kind || def.slots.kind).filter((q) => o.kinds.includes(q)); st.kind = k.length ? k : o.kinds; }

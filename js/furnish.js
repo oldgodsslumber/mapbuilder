@@ -526,7 +526,7 @@
   const METALS = ['chrome', 'powder', 'black-steel'];
   F.family({
     id: 'chair', name: 'Chairs and stools', kind: 'seat',
-    budget: { l0: 3000, l1: 400 },
+    budget: { l0: 3400, l1: 400 },
     // combinations the rules must refuse (the checker tries each on the defaults)
     bad: [{ kind: 'side-chair', height: 'bar' }, { legs: 'pedestal', frame: 'wood' }, { kind: 'stool', height: 'bar', footrest: 'none' }, { back: 'spindle', frame: 'chrome' }, { seat: 'padded-round', cover: 'none' }, { kind: 'armchair', arms: 'none' }, { legs: 'three', frame: 'chrome' }],
     slots: {

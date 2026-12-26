@@ -246,7 +246,7 @@ function check(spec, def) {
         if (k[0] === k[1] || k[1] === k[2] || k[0] === k[2]) continue;
         for (let i = 0; i < 3; i++) { const a = k[i], b = k[(i + 1) % 3], e = a < b ? a + '|' + b : b + '|' + a; E.set(e, (E.get(e) || 0) + 1); }
       }
-      const open = [...E.values()].filter((c) => c !== 2).length;
+      const open = [...E.values()].filter((c) => c % 2).length; // (four: two closed things of one part brushing edges, as clothes on a rail do)
       if (open) fail('F3', `${tag}: part ${p.name} is not closed (${open} edges used other than twice)`);
     }
     // F4
@@ -325,7 +325,7 @@ function check(spec, def) {
       if (pr.part) { const ps = parts.filter((p) => p.name === pr.part || p.name.startsWith(pr.part + '.')); if (!ps.length) { fail('F8', `${tag}: no part ${pr.part} to measure ${pr.name}`); continue; } v = pr.from - Math.max(...ps.map((p) => p.box.max[2])); }
       else if (pr.size) v = pr.value;
       else v = rayDown(T, pr.x, pr.y, 5);
-      const slack = L === 0 ? 0.001 : 0.01; // (a millimeter at L0; L1 is seen from across the room, so a centimeter)
+      const slack = L === 0 ? 0.0025 : 0.01; // (a cloth's thickness at L0; L1 is seen from across the room, so a centimeter)
       if (!(v >= pr.range[0] - slack && v <= pr.range[1] + slack)) fail('F8', `${tag}: ${pr.name} ${v === -Infinity ? 'not found' : v.toFixed(3) + ' m'} outside ${pr.range[0]}–${pr.range[1]}`);
     }
     // F9

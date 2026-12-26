@@ -19207,11 +19207,14 @@
   }
   // true while the picture waits
   function warming(now, built) {
+    if (window.MB_NO_WARM) return false; // (tests/harness.mjs: a fresh browser each time, and nobody to read the card)
     // (what is built while it waits is handed over too)
     if (built || warm.quality !== look.quality) {
       warm.quality = look.quality;
       const l = newKinds();
-      if (l.length) {
+      // (a few new kinds once the first lot is ready: drawn straight away, the picture never stops for them)
+      if (l.length && !warm.on && warm.done && l.length <= 8) hand(l);
+      else if (l.length) {
         if (!warm.on) Object.assign(warm, { on: true, step: 0, t0: now, all: 0, list: [] });
         warm.list.push(...l);
       }
@@ -19220,12 +19223,14 @@
     V3.wake();
     if (warm.list.length) {
       // (many at once: the message is on the screen before the work starts)
-      if (warm.list.length > 8 && !warm.el) warmCard(0);
+      if (!warm.done && warm.list.length > 8 && !warm.el) warmCard(0);
       if (warm.el && warm.step++ < 2) return true;
       const was = unready();
       hand(warm.list);
       warm.list = [];
-      warm.all += unready() - was;
+      const more = unready() - was;
+      warm.all += more;
+      if (warm.done && more <= 4 && !warm.el) { warm.on = false; return false; } // (many pieces, few new kinds of material among them)
     }
     const left = unready();
     // (never waited for without end: after a minute and a half it is drawn as it is)
@@ -19234,6 +19239,7 @@
       return true;
     }
     warm.on = false;
+    warm.done = true;
     warmCard(null);
     return false;
   }

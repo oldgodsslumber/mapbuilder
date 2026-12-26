@@ -17,7 +17,16 @@ await W(() => {
   MB.doc.transact('zones', () => [1, -1].forEach((side) => MB.zones.setZone(seg.id, side, 'residential', 'low', { biome: 'suburban-midwest' })));
   MB.view3d.setMode('full');
 });
-for (let i = 0; i < 80; i++) { await sleep(400); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+// (a fresh browser: the card is up while the materials are made ready, the buttons under it still work, and it goes)
+let card = 0, under = null;
+for (let i = 0; i < 400; i++) {
+  await sleep(300);
+  const q = await W(() => { const c = document.querySelector('.v3-warm'), b = document.querySelector('#v3-walk'), r = b && b.getBoundingClientRect(); return { card: !!c, hit: r ? b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) : null, done: MB.view3d.ready && !MB.view3d.pending() }; });
+  if (q.card) { card++; under = q.hit; }
+  if (q.done) break;
+}
+console.log('card seen', card);
+check('the loading card goes when the picture is ready, and never covers the buttons', (await W(() => !document.querySelector('.v3-warm') && !MB.view3d.warm.on)) && under !== false, { card, under });
 await W(() => MB.view3d.lookAt(0, 0, 220, 30, -35));
 await sleep(1500);
 

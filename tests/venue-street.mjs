@@ -87,7 +87,7 @@ for (const reg of REG) {
   const go = (p, tilt = -0.05) => W(([x, y, yaw, tl]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, tl); }, [...p, tilt]);
   const rect = await W(() => { const r = MB.view3d.walkHost().renderer.domElement.getBoundingClientRect(); const st = document.createElement('style'); st.id = 'bare'; st.textContent = '.bare-off{visibility:hidden!important}'; document.head.appendChild(st); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
   // (the view alone, nothing written over it)
-  const snap = async (f) => { await W(() => { const c = MB.view3d.walkHost().renderer.domElement, r = c.getBoundingClientRect(); for (const e of document.body.querySelectorAll('*')) { const q = e.getBoundingClientRect(); if (e !== c && !e.contains(c) && q.width && q.x < r.right && q.right > r.x && q.y < r.bottom && q.bottom > r.y) e.classList.add('bare-off'); } }); await page.screenshot({ path: OUT + '/' + f, clip: rect }); };
+  const snap = async (f) => { await W(() => { const c = MB.view3d.walkHost().renderer.domElement, r = c.getBoundingClientRect(); for (const e of document.body.querySelectorAll('*')) { const q = e.getBoundingClientRect(); if (e !== c && !e.contains(c) && q.width && q.x < r.right && q.right > r.x && q.y < r.bottom && q.bottom > r.y) e.classList.add('bare-off'); } }); await page.screenshot({ path: OUT + '/' + f, clip: rect }); await W(() => { for (const e of document.querySelectorAll('.bare-off')) e.classList.remove('bare-off'); }); };
   const stood = []; let i = 0;
   for (const l of legs) {
     const f = `gfx-vs-${reg}-${SHOPS ? 'shop-' : ''}${++i}-${l.v.replace(':', '-')}`;

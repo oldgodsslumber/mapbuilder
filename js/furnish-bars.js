@@ -172,7 +172,7 @@
         const n = Math.floor((fa1 - fa0 - 0.02) / 0.036), st = (fa1 - fa0) / n;
         m.as(nm('rib'), 'aluminum', () => { for (let i = 0; i < n; i++) tube(m, P(fa0 + st * (i + 0.5), 0.004, kH + 0.005), P(fa0 + st * (i + 0.5), 0.004, fTop - 0.005), 0.012, 6, lin(0xa8acb0)); }, { joint: true });
       } else if (hi && (s.front === 'boards' || s.front === 'slats')) {
-        const bd = s.front === 'boards', n = Math.max(2, Math.round((fa1 - fa0) / (bd ? 0.17 : 0.056))), st = (fa1 - fa0) / n, w = bd ? st - 0.003 : 0.03, out = bd ? 0.012 : 0.024;
+        const bd = s.front === 'boards', n = Math.max(2, Math.round((fa1 - fa0) / (bd ? 0.17 : 0.056))), st = (fa1 - fa0) / n, w = bd ? st - 0.003 : 0.03, out = bd ? 0.012 : 0.024; if (bd) g.joints = [fa0, st];
         for (let i = 0; i < n; i++) { const c = fa0 + st * (i + 0.5); cub(nm((bd ? 'board.' : 'slat.') + i), wood, c - w / 2, c + w / 2, -out, 0.001, kH + 0.002, fTop, bd ? 0.002 : 0, kWood, bd ? wd([0, 0, 1]) : { grain: [0, 0, 1], as: { sharp: true } }); }
       } else if (s.front === 'log') {
         // half-round logs laid along the face, seated into it
@@ -287,7 +287,9 @@
       const plate = s.front === 'log' ? null : s.front === 'tufted' ? [-0.05, -0.03] : hi && s.front === 'panelled' ? [-0.019, -0.004] : hi && s.front === 'boards' ? [-0.016, -0.004] : hi && s.front === 'slats' ? [-0.028, -0.014] : hi && s.front === 'corrugated' ? [-0.011, 0.002] : [-0.006, 0.002];
       const t0 = plate ? (plate[0] + plate[1]) / 2 : -0.105, nb = Math.max(2, Math.ceil((fb - fa) / 0.9) + 1);
       for (let i = 0; i < nb; i++) {
-        const a = fa + ((fb - fa) * i) / (nb - 1), P = (b, c) => add(add(add(g.o, scl(g.u, a)), scl(g.v, b)), [0, 0, c]), pz = rz + 0.09;
+        let a = fa + ((fb - fa) * i) / (nb - 1); const J = g.joints; // (never with a side of its plate just at a board's edge)
+        if (J) for (const e of [-0.025, 0.025]) { const v = (a + e - J[0]) / J[1], off = (v - Math.round(v)) * J[1]; if (Math.abs(Math.abs(off) - 0.0015) < 0.001) { a += off < 0 ? -0.0025 : 0.0025; break; } }
+        const P = (b, c) => add(add(add(g.o, scl(g.u, a)), scl(g.v, b)), [0, 0, c]), pz = rz + 0.09;
         m.as('rail.bracket' + (g.name ? '.' + g.name.slice(0, -1) : ''), brMat, () => tube(m, P(t0, pz), P(-roff + 0.01, rz + 0.012), 0.009, N(8, 4), kBr), { joint: true });
         if (plate) m.as('rail.bracket' + (g.name ? '.' + g.name.slice(0, -1) : ''), brMat, () => rbox(m, P(t0, pz), g.u, 0.025, g.v, (plate[1] - plate[0]) / 2, [0, 0, 1], 0.035, hi ? 0.002 : 0, kBr), { joint: true });
       }

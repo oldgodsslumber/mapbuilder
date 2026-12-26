@@ -30,7 +30,7 @@ for (let i = 0; i < 240; i++) { await sleep(500); if (await W(() => MB.interiors
 const a = await W(async () => {
   const B = MB.buildings, out = { rooms: rooms().length, missing: MB.roomBake.missing().length, same: 0, off: [], bytes: 0 };
   for (const b of rooms()) for (const e of b.baked) {
-    if (e.unit === 'up') { const u = MB.upstairs.at(b, MB.view3d.openingsOf(b).wins, b.resolved.floorHeight || (B.type(b.buildingType) || {}).floorHeight || 3.6); if (JSON.stringify(MB.flats.plan(MB.upstairs.shell(b, u))) === JSON.stringify(await MB.roomBake.unpacked((await MB.media.get(e.r)).bytes))) out.same++; else out.off.push(b.id + '/up'); continue; }
+    if (e.unit === 'up') { const u = MB.upstairs.at(b, MB.view3d.openingsOf(b).wins, b.resolved.floorHeight || (B.type(b.buildingType) || {}).floorHeight || 3.6); const sh = MB.upstairs.shell(b, u); if (JSON.stringify(MB.flatFurnish.floors(MB.flats.plan(sh), sh)) === JSON.stringify(await MB.roomBake.unpacked((await MB.media.get(e.r)).bytes))) out.same++; else out.off.push(b.id + '/up'); continue; }
     const at = MB.interiors.fromBuilding(b, MB.view3d.openingsOf(b).wins, b.resolved.floorHeight || (B.type(b.buildingType) || {}).floorHeight || 3.6, e.unit);
     if (e.v) { if (MB.interiors.problems(await MB.roomBake.load(b, e.unit)).length) out.off.push(b.id); else out.same++; out.bytes += (await MB.media.get(e.r)).bytes.length; continue; } // (a place of js/venue-defs.js: laid out by what was beside it then)
     if (mark(MB.interiors.plan(at.room)) === mark(await MB.roomBake.load(b, e.unit))) out.same++; else out.off.push(b.id);
@@ -91,8 +91,9 @@ const d = await W(async () => {
   MB.doc.load(w);
   const had = MB.roomBake.missing().length;
   await MB.roomBake.all();
-  const now = await marks(), ks = Object.keys(before);
-  return { had, missing: MB.roomBake.missing().length, n: ks.length, off: ks.filter((k) => now[k] !== before[k]).length };
+  // (but for the places of js/venue-defs.js: laid out to differ from what was beside them then, so by the order they were baked in)
+  const now = await marks(), placed = new Set(rooms().flatMap((q) => q.baked.filter((e) => e.v).map((e) => q.id + '/' + (e.unit == null ? '' : e.unit)))), ks = Object.keys(before).filter((k) => !placed.has(k));
+  return { had, placed: placed.size, missing: MB.roomBake.missing().length, n: ks.length, off: ks.filter((k) => now[k] !== before[k]).length };
 });
 check('an older map: every room baked on opening, as it was', d.had > 3 && !d.missing && !d.off, d);
 

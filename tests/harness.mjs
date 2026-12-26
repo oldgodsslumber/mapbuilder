@@ -45,6 +45,7 @@ export async function boot(name, { fresh = true } = {}) {
   const profile = path.join(OUT, 'profile-' + name);
   if (fresh) fs.rmSync(profile, { recursive: true, force: true });
   const browser = await puppeteer.launch({
+    protocolTimeout: 600000, // (a map-wide audit in one call takes minutes on a busy machine)
     executablePath: chromePath(),
     headless: process.env.MB_HEADED ? false : 'new', // (MB_HEADED=1: a real, visible Chrome window on the real GPU)
     userDataDir: profile,
@@ -54,6 +55,8 @@ export async function boot(name, { fresh = true } = {}) {
   const page = await browser.newPage();
   // Never take the real mouse: on Windows, pointer lock in the test browser (Walk Around asks
   // for it) clips the user's own cursor to the hidden window's rectangle.
+  // (the 3D view's loading card holds the picture up to a minute in a fresh browser: only tests/idle-draw.mjs, which checks it, has it. MB_WARM=1: on)
+  if (name !== 'idle-draw' && !process.env.MB_WARM) await page.evaluateOnNewDocument(() => { window.MB_NO_WARM = true; });
   await page.evaluateOnNewDocument(() => {
     Element.prototype.requestPointerLock = function () { return Promise.reject(new Error('pointer lock is off in tests')); };
   });
