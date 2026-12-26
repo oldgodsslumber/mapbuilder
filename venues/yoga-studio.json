@@ -1,0 +1,123 @@
+{
+  "id": "yoga-studio",
+  "label": "Yoga studio",
+  "replaces": "shop",
+  "shop": true,
+  "restroom": true,
+  "signs": [
+    "YOGA",
+    "YOGA STUDIO",
+    "HOT YOGA",
+    "THE MAT",
+    "SUN YOGA"
+  ],
+  "research": [
+    {
+      "fact": "About 21 sq ft a mat, up to 32 for a moving class; the practice room is 60 to 70% of the floor.",
+      "source": "https://studiogrowth.com/how-big-should-a-yoga-studio-be/"
+    },
+    {
+      "fact": "Changing rooms open beside the practice room, never through a class; shoes come off at the cubbies.",
+      "source": "https://dojobusiness.com/blogs/news/yoga-center-mat-spacing-storage"
+    }
+  ],
+  "size": {
+    "us": [
+      80,
+      320
+    ]
+  },
+  "must": [
+    "yoga mat",
+    "prop shelves",
+    "cubbies",
+    "front desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "tile"
+    ],
+    "wood": [
+      "natural",
+      "whiteoak",
+      "maple"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.5,
+    "rug": 0.3
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 6,
+    "urban": 10,
+    "vintage": 4,
+    "suburban": 8,
+    "farm": 3,
+    "gulf": 6,
+    "lodge": 9,
+    "southwest": 9,
+    "vegas": 4,
+    "socal": 14,
+    "tropical": 10,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "yoga",
+  "areas": [
+    {
+      "type": "yoga room",
+      "must": true
+    },
+    {
+      "type": "hall",
+      "must": true
+    },
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "cubbies",
+      "must": true
+    },
+    {
+      "type": "changing room",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 120,
+      "sure": 185
+    },
+    {
+      "type": "quiet studio",
+      "odds": 0.6,
+      "from": 200,
+      "sure": 280
+    },
+    {
+      "type": "yoga shop",
+      "odds": 0.65,
+      "from": 100,
+      "sure": 150
+    },
+    {
+      "type": "tea corner",
+      "odds": 0.55,
+      "from": 110
+    },
+    {
+      "type": "office",
+      "odds": 0.45,
+      "from": 150,
+      "sure": 230
+    }
+  ]
+}

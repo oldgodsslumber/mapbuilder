@@ -526,7 +526,7 @@
     const { W, D, region } = space, reg = R.REGIONS[region], tmpl = pieces.find((p) => p.rooms), A = typeOf(tmpl), kinds = Object.values(A.rooms[region]), [d0, d1] = A.deep[region].map((v) => v + T);
     const open = pieces.filter((p) => !p.walled && p.type !== 'entry'), staff = pieces.filter((p) => p.walled && !p.rooms && p.type !== 'hall'), wide = [reg.hallRooms[0] + T + 0.05, reg.hallRooms[1] + T + 0.05], back = space.backAt, short = tmpl.short + T;
     if (!open.length) return null;
-    const wantOpen = open.reduce((s, p) => s + p.want, 0), across = W > 6 && rnd() < (D / W < 1.05 ? 0.5 : 0.15), meets = (side, y) => R.wallOk(space.windows, [], side, y - T / 2, y + T / 2), y00 = Math.max(...open.map((p) => p.short)) + T / 2 + 0.02;
+    const wantOpen = open.reduce((s, p) => s + p.want, 0), across = W > 6 && rnd() < (D / W < 1.05 ? 0.5 : 0.15), meets = (side, y) => R.wallOk(space.windows, [], side, y - T / 2, y + T / 2), y00 = Math.max(...open.map((p) => (open.length === 1 && typeOf(p).greets ? Math.max(p.short, region === 'jp' ? 2.3 : 2.75) : p.short))) + T / 2 + 0.02; // (a lobby that is all the front: deep enough for its desk, and to stand at it)
     const pushed = across || rnd() < 0.4; // (its line moved past the side windows, or a side row run to the front beside them)
     let y0 = null; for (let u = Math.max(y00 + 0.05, Math.min(D * 0.45, (wantOpen / W) * (0.95 + 0.5 * rnd()))); (y0 == null || y0 < y00) && u < D * 0.6; u += 0.25) y0 = pushed ? beside(space, 'y', snap(u), true, true) : snap(u);
     if (y0 == null || D - y0 < short + 1) return null;
@@ -940,6 +940,7 @@
       if (c.walled && c.type !== 'hall' && Math.max(w, d) / Math.min(w, d) > 3.6) return `${c.id}: a corridor, not a room`;
       if (A.at === 'back' && !B.suites && !tiles.some((q) => typeOf(q).big) && c.rect[1] < Math.min(3, D * 0.3)) return `${c.id}: at the front`;
       if (A.at === 'front' && c.rect[1] > 0.01) return `${c.id}: not at the front`;
+      if (A.private && c.rect[1] < 0.01) return `${c.id}: a private room on the street`;
       // (at the side: its back against a wall long enough to work along, or big enough to stand free)
       if (A.at === 'side' || A.backed || (A.along && A.at === 'front')) {
         const s = A.short[space.region], solid = Math.max(c.rect[0] < 0.01 || c.rect[2] > W - 0.01 ? d : 0, c.rect[3] > D - 0.01 ? w : 0, ...touches.filter((t) => (t.p === c || t.q === c) && (t.p.walled || t.q.walled)).map((t) => t.b - t.a));
@@ -972,6 +973,11 @@
       if (solid < long * 0.9) return `${c.id}: open behind it`;
       const seen = new Set([B.start]); for (let grew = B.start !== c; grew; ) { grew = false; for (const [a, b] of B.links) if (a !== c && b !== c && seen.has(a) !== seen.has(b)) { seen.add(a); seen.add(b); grew = true; } }
       const lost = tiles.find((q) => q !== c && !seen.has(q) && typeOf(q).who !== 'staff'); if (lost || (space.backAt != null && c.rect[3] > D - 0.01 && space.backAt > c.rect[0] && space.backAt < c.rect[2])) return `${c.id}: walked across to get by`;
+    }
+    // (aside: where the staff cook, open to the shop: everything the public walks to is reached without crossing it, and the back door isn't in it)
+    for (const c of tiles) if (typeOf(c).aside) {
+      const seen = new Set([B.start]); for (let grew = B.start !== c; grew; ) { grew = false; for (const [a, b] of B.links) if (a !== c && b !== c && seen.has(a) !== seen.has(b)) { seen.add(a); seen.add(b); grew = true; } }
+      if (tiles.some((q) => q !== c && !seen.has(q)) || (space.backAt != null && c.rect[3] > D - 0.01 && space.backAt > c.rect[0] && space.backAt < c.rect[2])) return `${c.id}: walked across to get by`;
     }
     // (studios: who comes in goes from the desk to the hall)
     if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => [t.p.type, t.q.type].sort().join() === 'hall,reception' && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
@@ -1073,7 +1079,7 @@
     for (;;) {
       const good = []; if (C.fresh) C.why = {};
       // (off a deep row a restroom or a closet runs longer than it needs)
-      const all = inSuites ? pieces.map((p) => (p.type === 'restroom' || p.type === 'utility' ? Object.assign({}, p, { hi: p.hi * 1.35 }) : p)) : (trucks(def) ? roomy : fillOut)(space, space.loose ? pieces.map((p) => (p.walled ? Object.assign({}, p, { hi: p.hi * 1.5, lo: p.type === 'kitchen' ? p.lo * 0.85 : p.lo }) : p)) : pieces);
+      const all = inSuites ? pieces.map((p) => (p.type === 'restroom' || p.type === 'utility' ? Object.assign({}, p, { hi: p.hi * (space.W < 6.6 ? 1.7 : 1.35) }) : p)) : (trucks(def) ? roomy : fillOut)(space, space.loose ? pieces.map((p) => (p.walled ? Object.assign({}, p, { hi: p.hi * 1.5, lo: p.type === 'kitchen' ? p.lo * 0.85 : p.lo }) : p)) : pieces);
       // (down to what it can't be without: longer at it, before any room is let out of its sizes; not a chain's: its band is laid out, not cut by luck)
       let none = 0, only = null, alone = 0; const tries = !inSuites && !def.last && pieces.every((p) => p.must) ? TRIES * 3 : TRIES;
       // (def.brisk: a type of many small areas leaves an arrangement sooner that hardly ever goes in)

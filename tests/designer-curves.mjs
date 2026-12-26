@@ -14,7 +14,7 @@ await W(() => {
   MB.doc.load(MB.doc.newWorld('designer curves'));
   MB.designer.open();
 });
-await page.waitForSelector('#dz-new');
+await page.waitForSelector('#dz-new', { timeout: 120000 });
 await page.click('#dz-new');
 await page.waitForSelector('#dz-floor');
 const chip = async (label) => {

@@ -1,0 +1,124 @@
+{
+  "id": "massage-parlor",
+  "label": "Massage parlor",
+  "replaces": "salon",
+  "shop": true,
+  "restroom": true,
+  "signs": [
+    "MASSAGE",
+    "BODYWORK",
+    "HEALING HANDS",
+    "KNEAD & REST"
+  ],
+  "research": [
+    {
+      "fact": "A massage room is 9 x 10 to 10 x 12 ft, with about 3 ft clear round the table.",
+      "source": "https://www.michelepelafas.com/how-to-choose-your-optimal-massage-room-size/"
+    },
+    {
+      "fact": "A sample plan: reception with waiting, massage rooms off a hall, a linen room, a restroom.",
+      "source": "https://www.mass.gov/doc/massage-sample-floor-plan/download"
+    }
+  ],
+  "size": {
+    "us": [
+      66,
+      220
+    ]
+  },
+  "must": [
+    "massage table",
+    "therapist stool",
+    "front desk"
+  ],
+  "style": {
+    "light": "dim",
+    "floor": [
+      "wood-strip",
+      "tile",
+      "carpet"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "rug": 0.4
+  },
+  "where": {
+    "colonial": 5,
+    "nautical": 5,
+    "urban": 9,
+    "vintage": 5,
+    "suburban": 9,
+    "farm": 3,
+    "gulf": 6,
+    "lodge": 7,
+    "southwest": 7,
+    "vegas": 10,
+    "socal": 10,
+    "tropical": 8,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "spa",
+  "areas": [
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "massage room",
+      "must": true
+    },
+    {
+      "type": "linen room",
+      "odds": 1,
+      "from": 70
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.8,
+      "from": 65,
+      "sure": 100,
+      "share": 0.08
+    },
+    {
+      "type": "chair massage",
+      "odds": 0.45,
+      "from": 85
+    },
+    {
+      "type": "foot massage",
+      "odds": 0.45,
+      "from": 95,
+      "share": 0.11
+    },
+    {
+      "type": "spa shop",
+      "odds": 0.45,
+      "from": 75
+    },
+    {
+      "type": "storage",
+      "odds": 0.5,
+      "from": 110
+    },
+    {
+      "type": "office",
+      "odds": 0.45,
+      "from": 120
+    },
+    {
+      "type": "break room",
+      "odds": 0.4,
+      "from": 150
+    }
+  ]
+}

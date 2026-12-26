@@ -1,0 +1,147 @@
+{
+  "id": "day-spa",
+  "label": "Day spa",
+  "replaces": "salon",
+  "shop": true,
+  "restroom": true,
+  "signs": [
+    "SPA",
+    "DAY SPA",
+    "THE SPA",
+    "SPA & WELLNESS",
+    "STILL WATERS",
+    "STONE & SAGE"
+  ],
+  "research": [
+    {
+      "fact": "Reception and retail in front, four to ten treatment rooms, a compact lounge, a staff prep room; 60 to 70% of the floor in rooms.",
+      "source": "https://www.homestyler.com/article/compact-day-spa-floor-plan-essentials"
+    },
+    {
+      "fact": "Quiet rooms are kept from the noisy front by lounges and changing areas.",
+      "source": "https://www.mindbodyonline.com/business/education/blog/impactful-design-considerations-new-salon-or-spa-space"
+    },
+    {
+      "fact": "A massage room is 9 x 10 to 10 x 12 ft, with about 3 ft clear round the table.",
+      "source": "https://www.michelepelafas.com/how-to-choose-your-optimal-massage-room-size/"
+    }
+  ],
+  "size": {
+    "us": [
+      140,
+      360
+    ]
+  },
+  "must": [
+    "massage table",
+    "pedicure chair",
+    "manicure table",
+    "lounger",
+    "front desk"
+  ],
+  "style": {
+    "light": "dim",
+    "floor": [
+      "tile",
+      "wood-strip",
+      "hex"
+    ],
+    "wood": [
+      "whiteoak",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.5,
+    "rug": 0.4
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 8,
+    "urban": 10,
+    "vintage": 5,
+    "suburban": 9,
+    "farm": 2,
+    "gulf": 8,
+    "lodge": 13,
+    "southwest": 12,
+    "vegas": 16,
+    "socal": 14,
+    "tropical": 12,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "spa",
+  "brisk": true,
+  "areas": [
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "massage room",
+      "must": true,
+      "share": 0.32
+    },
+    {
+      "type": "nail studio",
+      "must": true
+    },
+    {
+      "type": "spa shop",
+      "odds": 0.9,
+      "from": 150,
+      "sure": 190
+    },
+    {
+      "type": "relaxation lounge",
+      "must": true
+    },
+    {
+      "type": "facial room",
+      "odds": 0.8,
+      "from": 165,
+      "sure": 205
+    },
+    {
+      "type": "spa changing room",
+      "odds": 0.85,
+      "from": 150,
+      "sure": 190
+    },
+    {
+      "type": "linen room",
+      "must": true
+    },
+    {
+      "type": "sauna",
+      "odds": 0.6,
+      "from": 185,
+      "sure": 330
+    },
+    {
+      "type": "soaking room",
+      "odds": 0.45,
+      "from": 220
+    },
+    {
+      "type": "storage",
+      "odds": 0.6,
+      "from": 200
+    },
+    {
+      "type": "office",
+      "odds": 0.45,
+      "from": 220
+    },
+    {
+      "type": "break room",
+      "odds": 0.4,
+      "from": 260
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "id": "popcorn-shop",
+  "label": "Gourmet popcorn shop",
+  "replaces": "shop",
+  "shop": true,
+  "restroom": true,
+  "signs": [
+    "POPCORN",
+    "KETTLE CORN",
+    "POPCORN CO",
+    "THE KERNEL",
+    "KETTLE & POP",
+    "POP SHOPPE"
+  ],
+  "research": [
+    {
+      "fact": "About 500 sq ft: a half wall and a glass counter between the cooking and the selling.",
+      "source": "https://patch.com/ohio/kent/popped-about-tasty-not-gimmicky-popcorn"
+    },
+    {
+      "fact": "Tins, bags and assortments to take home, popped where people can see.",
+      "source": "https://www.gmpopcorn.com/resources/find-your-industry/industry-gourmet-popcorn-shop"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      190
+    ]
+  },
+  "must": [
+    "popcorn case",
+    "corn popper",
+    "flavor bins"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "checker",
+      "hex",
+      "tile",
+      "wood-strip"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.5,
+    "rug": 0.2
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 11,
+    "urban": 6,
+    "vintage": 8,
+    "suburban": 6,
+    "farm": 3,
+    "gulf": 9,
+    "lodge": 7,
+    "southwest": 6,
+    "vegas": 9,
+    "socal": 7,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "popcorn",
+  "brisk": true,
+  "areas": [
+    {
+      "type": "popcorn counter",
+      "must": true
+    },
+    {
+      "type": "popcorn kitchen",
+      "must": true
+    },
+    {
+      "type": "flavor wall",
+      "must": true,
+      "repeat": {
+        "from": 110,
+        "max": 2
+      }
+    },
+    {
+      "type": "checkout",
+      "odds": 1,
+      "from": 46
+    },
+    {
+      "type": "popcorn tins",
+      "odds": 0.85,
+      "from": 42,
+      "sure": 60
+    },
+    {
+      "type": "storage",
+      "odds": 0.85,
+      "from": 44,
+      "sure": 75
+    },
+    {
+      "type": "seasoning bar",
+      "odds": 0.45,
+      "from": 55
+    },
+    {
+      "type": "candy wall",
+      "odds": 0.45,
+      "from": 75
+    },
+    {
+      "type": "boxed candy",
+      "odds": 0.35,
+      "from": 80
+    },
+    {
+      "type": "gift wrap",
+      "odds": 0.35,
+      "from": 90
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 125
+    }
+  ]
+}

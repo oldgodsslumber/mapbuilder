@@ -133,7 +133,7 @@ if (vaults.length) {
       const pr = await W(() => MB.interiorsLive.prompt());
       check('E opens the vault door', /vault door/.test(pr), pr);
       await W(() => MB.interiorsLive.use());
-      await sleep(1800);
+      await page.waitForFunction((k) => MB.interiorsLive.current().doors[k] > 0.95, { timeout: 15000 }, at.i).catch(() => {}); // (it moves by the frames drawn: a busy computer takes longer)
       const open1 = (await W(() => MB.interiorsLive.current().doors))[at.i];
       check('the vault door swings open', open1 > 0.95, open1);
       await shot('gfx-bank-vault-door.png');
@@ -143,7 +143,7 @@ if (vaults.length) {
       const pg = await W(() => MB.interiorsLive.prompt());
       check('then E opens the day gate', /day gate/.test(pg), pg);
       await W(() => MB.interiorsLive.use());
-      await sleep(1800);
+      await page.waitForFunction((k) => MB.interiorsLive.current().doors[k] > 0.95, { timeout: 15000 }, at.g).catch(() => {}); // (it moves by the frames drawn: a busy computer takes longer)
       const open2 = (await W(() => MB.interiorsLive.current().doors))[at.g];
       check('the day gate swings open', open2 > 0.95, open2);
       await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, 0.05); }, [at.aisle[0], at.aisle[1], at.yaw]);
