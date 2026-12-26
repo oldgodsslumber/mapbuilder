@@ -2045,6 +2045,7 @@
     }
     // (a place made with tools/venue.mjs in the older kind's stead, where it fits)
     if (venue && K.hasPlaces(recipe)) venue = K.placeFor(recipe, venue, roomSize(b, r, recipe)) || venue;
+    if (K.samePharmacy(venue, 'pharmacy')) { const room = roomSize(b, r, recipe), bio = B.biome(r.biome); venue = K.pharmacyKind(venue, K.lookOf(bio && bio.id, room.region), room, K.roomSeed(b.id)); }
     const iv = { use, recipe, venue: venue || null, back: Y.storeRoll(b, fp), key: B.interiorKey(b) };
     return B.keepEdits(b.interior, b.interior && b.interior.pick ? B.applyPick(b, iv, b.interior.pick) : iv);
   };
@@ -2098,7 +2099,7 @@
     const now = B.rollInterior(b);
     if (!now || now.use !== prev.use || now.recipe !== prev.recipe) return now || undefined;
     const fp = MB.yard.ccw(b.resolved.footprint), back = prev.back && MB.yard.storeFits(b, fp, prev.back) ? prev.back : now.back;
-    const K = MB.interiorKinds, named = K.namedVenue(b, b.resolved, now.recipe, now.use), venue = named && !(prev.venue && now.recipe === 'bar' && K.openBar(b, b.resolved.trade, named)) && (K.placeOf(now.recipe, prev.venue) || {}).replaces !== named ? named : prev.venue;
+    const K = MB.interiorKinds, named = K.namedVenue(b, b.resolved, now.recipe, now.use), venue = named && !K.samePharmacy(named, prev.venue) && !(prev.venue && now.recipe === 'bar' && K.openBar(b, b.resolved.trade, named)) && (K.placeOf(now.recipe, prev.venue) || {}).replaces !== named ? named : prev.venue;
     return back === prev.back && venue === prev.venue ? prev : Object.assign({}, prev, { back, venue });
   };
   // The work behind resolve; the Building Designer calls it with a draft design and a stand-in lot.

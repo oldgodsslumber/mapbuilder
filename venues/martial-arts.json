@@ -1,0 +1,131 @@
+{
+  "id": "martial-arts",
+  "label": "Martial arts studio",
+  "replaces": "shop",
+  "shop": true,
+  "restroom": true,
+  "signs": [
+    "KARATE",
+    "MARTIAL ARTS",
+    "TAEKWONDO",
+    "JIU JITSU",
+    "KUNG FU"
+  ],
+  "research": [
+    {
+      "fact": "A first school is about 3,000 to 3,500 sq ft; the entrance, desk, waiting area, changing rooms and bathroom take 1,000 to 1,500 of it.",
+      "source": "https://gymdesk.com/blog/what-is-the-average-cost-of-opening-a-martial-arts-school"
+    },
+    {
+      "fact": "About 64 sq ft of mat for each pair training.",
+      "source": "https://gymdesk.com/blog/gym-layout"
+    },
+    {
+      "fact": "The lobby is planned for children and the parents who bring them.",
+      "source": "https://www.mystudio.io/blog/martial-arts-studio-design-layout"
+    }
+  ],
+  "size": {
+    "us": [
+      80,
+      290
+    ]
+  },
+  "must": [
+    "training mat",
+    "front desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.5,
+    "screen": 0.4
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 5,
+    "urban": 7,
+    "vintage": 6,
+    "suburban": 10,
+    "farm": 5,
+    "gulf": 6,
+    "lodge": 4,
+    "southwest": 7,
+    "vegas": 5,
+    "socal": 8,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "dojo",
+  "brisk": true,
+  "areas": [
+    {
+      "type": "mat floor",
+      "must": true
+    },
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "cubbies",
+      "must": true
+    },
+    {
+      "type": "heavy bags",
+      "odds": 0.7,
+      "from": 95
+    },
+    {
+      "type": "changing room",
+      "odds": 0.85,
+      "from": 115,
+      "sure": 180
+    },
+    {
+      "type": "weapons wall",
+      "odds": 0.5,
+      "from": 100
+    },
+    {
+      "type": "gear shop",
+      "odds": 0.55,
+      "from": 120
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 130
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 140
+    },
+    {
+      "type": "weights corner",
+      "odds": 0.35,
+      "from": 190
+    },
+    {
+      "type": "sparring ring",
+      "odds": 0.35,
+      "from": 210
+    }
+  ]
+}

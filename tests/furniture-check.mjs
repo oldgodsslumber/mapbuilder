@@ -17,7 +17,7 @@ const APP = path.resolve(here, '..');
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Float32Array, Int16Array, Uint16Array, Uint8Array };
 ctx.globalThis = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-party.js', 'js/furnish-antiques.js', 'js/furnish-books.js', 'js/furnish-agency.js', 'js/furnish-curios.js', 'js/furnish-shopfit.js', 'js/furnish-boutique.js', 'js/furnish-gallery.js', 'js/furnish-chandlery.js', 'js/furnish-jeweler.js', 'js/furnish-candy.js', 'js/furnish-florist.js', 'js/furnish-toys.js', 'js/furnish-provisions.js', 'js/furnish-barber.js', 'js/furnish-mercantile.js', 'js/furnish-townshops.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js', 'js/furnish-homebeds.js', 'js/furnish-homebedroom.js', 'js/furnish-homesofas.js', 'js/furnish-hometables.js', 'js/furnish-homemedia.js', 'js/furnish-homeliving.js', 'js/furnish-homecabinets.js', 'js/furnish-homeappliances.js', 'js/furnish-homecounter.js', 'js/furnish-homedining.js', 'js/furnish-homewindows.js', 'js/furnish-homeheat.js', 'js/furnish-homelamps.js', 'js/furnish-homewalls.js', 'js/furnish-homestudy.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-party.js', 'js/furnish-antiques.js', 'js/furnish-books.js', 'js/furnish-agency.js', 'js/furnish-curios.js', 'js/furnish-shopfit.js', 'js/furnish-boutique.js', 'js/furnish-gallery.js', 'js/furnish-chandlery.js', 'js/furnish-jeweler.js', 'js/furnish-candy.js', 'js/furnish-florist.js', 'js/furnish-toys.js', 'js/furnish-provisions.js', 'js/furnish-barber.js', 'js/furnish-mercantile.js', 'js/furnish-townshops.js', 'js/furnish-drugstore.js', 'js/furnish-studios.js', 'js/furnish-sweets.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js', 'js/furnish-homebeds.js', 'js/furnish-homebedroom.js', 'js/furnish-homesofas.js', 'js/furnish-hometables.js', 'js/furnish-homemedia.js', 'js/furnish-homeliving.js', 'js/furnish-homecabinets.js', 'js/furnish-homeappliances.js', 'js/furnish-homecounter.js', 'js/furnish-homedining.js', 'js/furnish-homewindows.js', 'js/furnish-homeheat.js', 'js/furnish-homelamps.js', 'js/furnish-homewalls.js', 'js/furnish-homestudy.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
 
 const args = process.argv.slice(2);
@@ -138,19 +138,20 @@ function partsOf(T, m) {
     const vs = new Map();
     for (const t of p.tris) for (const v of t.P) vs.set(key(v), v);
     p.verts = [...vs.values()];
+    // (a mat as wide as a hall: samples and cells to match, or it takes a minute a spec)
+    p.box = bboxOf(p.verts); const far = Math.max(p.box.max[0] - p.box.min[0], p.box.max[1] - p.box.min[1]), wide = far > 9 ? 0.1 : far > 6 || Math.min(p.box.max[0] - p.box.min[0], p.box.max[1] - p.box.min[1]) > 3 ? 0.05 : 0;
     const sm = new Map(vs);
     for (const t of p.tris) {
       for (let i = 0; i < 3; i++) {
-        const a = t.P[i], b = t.P[(i + 1) % 3], n = Math.floor(len(sub(b, a)) / 0.01);
+        const a = t.P[i], b = t.P[(i + 1) % 3], n = Math.floor(len(sub(b, a)) / (wide || 0.01));
         for (let j = 1; j < n; j++) { const q = add(a, scl(sub(b, a), j / n)); sm.set(key(q), q); }
       }
       const c = scl(add(add(t.P[0], t.P[1]), t.P[2]), 1 / 3);
       sm.set(key(c), c);
     }
     p.samples = [...sm.values()];
-    p.box = bboxOf(p.verts);
     // a grid of its triangles for distance and ray tests (2 cm cells)
-    const g = new Map(), C = 0.02;
+    const g = new Map(), C = wide || 0.02;
     for (const t of p.tris) {
       const b = bboxOf(t.P);
       for (let x = Math.floor(b.min[0] / C); x <= Math.floor(b.max[0] / C); x++)

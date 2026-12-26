@@ -19,10 +19,10 @@
   // the styles that make a place its own, in the order the eye takes them
   // (a takeout: nobody eats there but at the window)
   const waits = (plan) => plan.areas.some((a) => a.kind === 'order counter') && !plan.areas.some((a) => ['dining', 'booths', 'long tables', 'tables'].includes(a.kind));
-  const MAIN = ['bar', 'back bar', 'bar stool', 'table', 'high table', 'chair', 'booth', 'sofa', 'reception counter', 'dj desk', 'banquette', 'raw bar', 'order counter', 'kitchen counter', 'sushi counter', 'sushi lane', 'steam table', 'long table', 'bench', 'wall bookcase', 'display table', 'front desk', 'agent desk', 'client chair', 'meeting table'];
+  const MAIN = ['bar', 'back bar', 'bar stool', 'table', 'high table', 'chair', 'booth', 'sofa', 'reception counter', 'dj desk', 'banquette', 'raw bar', 'order counter', 'kitchen counter', 'sushi counter', 'sushi lane', 'steam table', 'long table', 'bench', 'wall bookcase', 'display table', 'front desk', 'agent desk', 'client chair', 'meeting table', 'training mat', 'mirror wall', 'deli case', 'dipping cabinet', 'fudge case'];
   K.card = (plan, def) => {
     // (what the place is known for: the first area its definition must have, never just the first carved)
-    const main = def.areas.filter((d) => d.must).map((d) => plan.areas.find((a) => a.layout && !a.part && a.kind === d.type)).find(Boolean), b = plan.pieces.find((p) => p.role === 'bar'), lead = main && (R.AREAS[main.kind].open ? plan.pieces.find((p) => p.role === 'dj desk') : plan.pieces.find((p) => p.role === R.AREAS[main.kind].needs[0] && p.area === main.id)), sets = {};
+    const main = def.areas.filter((d) => d.must).map((d) => plan.areas.find((a) => a.layout && !a.part && a.kind === d.type)).find(Boolean), b = plan.pieces.find((p) => p.role === 'bar'), lead = main && (main.kind === 'dance floor' ? plan.pieces.find((p) => p.role === 'dj desk') : plan.pieces.find((p) => p.role === R.AREAS[main.kind].needs[0] && p.area === main.id)), sets = {};
     for (const o of MAIN) if ((plan.sets || {})[o]) sets[o] = plan.sets[o].slice();
     return { venue: def.id, chain: plan.room.chain || null, region: plan.room.region, m2: Math.round(plan.room.W * plan.room.D), sig: plan.sig, alike: def.alike || undefined, main: main ? [main.kind, main.layout] : null, spot: lead && !def.alike ? K.spot(lead, plan.room) : null, mood: plan.mood, wall: plan.wall, floor: plan.floorMat, wood: plan.wood, sets, bar: b ? [b.spec.style, b.spec.front, b.spec.top].join('/') : null };
   };
@@ -49,7 +49,7 @@
   // the largest square of open floor nothing uses: {size, at}; walls, pieces, the staff's side of a bar and
   // the ways through all count as used
   K.bare = (plan) => {
-    const { W, D } = plan.room, busy = plan.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat((plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), plan.staff || [], plan.ways || [], plan.areas.filter((a) => R.AREAS[a.kind].open).map((a) => a.rect));
+    const { W, D } = plan.room, busy = plan.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat((plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), plan.staff || [], plan.ways || [], plan.areas.filter((a) => R.AREAS[a.kind].open || R.AREAS[a.kind].big).map((a) => a.rect));
     let size = 0, at = null;
     for (let x = 0.3; x < W; x += 0.3) for (let y = 0.3; y < D; y += 0.3) {
       let r = Math.min(x, y, W - x, D - y);

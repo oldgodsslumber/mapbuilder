@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'venues');
 export const typeOf = (R, id) => { const all = Object.fromEntries(fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => { const d = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')); return [d.id, d]; })); if (!all[id]) throw new Error(`no venues/${id}.json`); return R.resolve(all[id], all); };
-const OWN = {
+const OWN = { 'ice-cream-deli': { us: [[6, 8], [8, 9], [10, 8], [9, 13], [14, 11], [16, 14]], jp: [] }, 'fudge-shop': { us: [[5, 7.5], [6, 9], [9, 7], [8, 13], [13, 10], [15, 14]], jp: [] }, 'dance-studio': { us: [[9, 12], [12, 10], [11, 15], [16, 13], [15, 20], [20, 17]], jp: [] }, 'martial-arts': { us: [[8, 11], [11, 9], [10, 15], [15, 13], [14, 18], [18, 16]], jp: [] }, drugstore: { us: [[12, 11], [10, 14], [15, 12], [14, 16], [18, 14], [20, 18]], jp: [] },
   'karaoke-rooms': { us: [[9, 10], [10, 12], [14, 9], [13, 13], [18, 14], [20, 18]], jp: [[5, 9], [6, 8], [7, 9], [10, 10], [10, 15], [15, 17]] },
   'karaoke-bar': { us: [[6, 8], [6, 10], [9, 7], [10, 10], [8, 14], [13, 13], [18, 14]], jp: [[3.2, 7], [4, 5], [5, 7], [7, 9], [10, 10]] },
   nightclub: { us: [[7, 10], [8, 12], [10, 10], [14, 9], [13, 13], [18, 14], [20, 18]], jp: [[5, 8], [6, 9], [7, 9], [10, 10], [10, 15], [15, 16]] },

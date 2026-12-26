@@ -1,0 +1,115 @@
+{
+  "id": "dance-studio",
+  "label": "Dance studio",
+  "replaces": "shop",
+  "shop": true,
+  "restroom": true,
+  "signs": [
+    "DANCE",
+    "DANCE STUDIO",
+    "BALLET",
+    "DANCE ACADEMY",
+    "THE BARRE"
+  ],
+  "research": [
+    {
+      "fact": "A main studio of 1,400 to 1,500 sq ft for 15 to 25 students, and a smaller one of 900 to 1,000.",
+      "source": "https://dance-teacher.com/studio-space-equipping-first-dance-studio/"
+    },
+    {
+      "fact": "One wall mirrored floor to ceiling, about 8 ft high, a second beside it encouraged; barres on the rest; stores open straight off the room.",
+      "source": "https://www.cps.edu/sites/design-and-construction/new-construction-guidelines/elementary-schools/teaching-stations/dance/"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      360
+    ]
+  },
+  "must": [
+    "mirror wall",
+    "barre",
+    "front desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "tile"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "honey"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "rug": 0.3
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 4,
+    "urban": 8,
+    "vintage": 6,
+    "suburban": 9,
+    "farm": 4,
+    "gulf": 5,
+    "lodge": 3,
+    "southwest": 5,
+    "vegas": 4,
+    "socal": 8,
+    "tropical": 4,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "dance",
+  "areas": [
+    {
+      "type": "dance room",
+      "must": true
+    },
+    {
+      "type": "hall",
+      "must": true
+    },
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "cubbies",
+      "must": true
+    },
+    {
+      "type": "changing room",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 120
+    },
+    {
+      "type": "small studio",
+      "odds": 0.6,
+      "from": 220,
+      "sure": 300
+    },
+    {
+      "type": "dancewear",
+      "odds": 0.6,
+      "from": 100,
+      "sure": 145
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 150
+    }
+  ]
+}

@@ -23,6 +23,7 @@
   // a run of arched openings between posts: a header whose foot is an arc, xa to xb
   const arch = (c, name, mat, xa, xb, z, rise, zt, y, t, k) => { const { Q, N } = c, n = N(8, 4), at = (i) => { const u = -1 + (2 * i) / n; return [(xa + xb) / 2 + (u * (xb - xa)) / 2, z + rise * Math.sqrt(Math.max(0, 1 - u * u))]; }; for (let i = 0; i < n; i++) { const [a, p] = at(i), [b, q] = at(i + 1); Q.poly(name + '.' + (i % 2), mat, [0, y, 0], X, Z, [[a, p], [b, q], [b, zt], [a, zt]], t, k); } };
 
+  Object.assign(F.shopKit, { panels, monitor, done });
   // ---- bait -----------------------------------------------------------------------------------------------------
   F.family({
     id: 'baittank', name: 'Live bait tanks', kind: 'equipment', budget: { l0: 22000, l1: 1400 },

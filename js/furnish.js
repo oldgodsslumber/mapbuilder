@@ -85,9 +85,10 @@
     for (const k of def.late || []) if (k !== by && s[k] !== undefined && F.problems(s).length) for (const o of def.slots[k]) { const n = Object.assign({}, s, { [k]: o }); if (!F.problems(n).length) return n; }
     return s;
   };
-  F.build = (spec, lod = 0) => {
+  // (measure: only its meta and corners are wanted, not a mesh to draw)
+  F.build = (spec, lod = 0, measure = false) => {
     const def = F.families[spec.family];
-    const m = new Mesh({ full: true });
+    const m = new Mesh({ full: true, measure });
     const meta = def.build(spec, lod, m) || {};
     meta.details = def.details ? def.details(spec).filter(Boolean) : [];
     // collision boxes: the piece's outline in bands split at meta.collideSplit (heights), so a

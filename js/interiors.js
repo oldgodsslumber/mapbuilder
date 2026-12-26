@@ -24,7 +24,7 @@
     // (least recently used out first: a hit moves to the end)
     const hit = fpCache.get(key);
     if (hit) { fpCache.delete(key); fpCache.set(key, hit); return hit; }
-    const { meta } = F.build(spec, 1);
+    const { meta } = F.build(spec, 1, true);
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     // (what reaches the room's floor: a stair's flight running on under the floor into the cellar is
     // not on the ground floor's plan)
@@ -302,18 +302,20 @@
       const gaps = innerGaps(plan, wi, r).filter((g) => !g.sill), alongX = w.x1 - w.x0 >= w.y1 - w.y0;
       for (let j = Math.max(0, Math.floor((w.y0 - r) / step)); j < Math.min(ny, Math.ceil((w.y1 + r) / step)); j++)
         for (let i = Math.max(0, Math.floor((w.x0 - r) / step)); i < Math.min(nx, Math.ceil((w.x1 + r) / step)); i++) {
-          const u = ((alongX ? i : j) + 0.5) * step;
-          if (!gaps.some(([a, b]) => u > a && u < b)) free[j * nx + i] = 0;
+          const u = ((alongX ? i : j) + 0.5) * step; let shut = true;
+          for (let g = 0; g < gaps.length; g++) if (u > gaps[g][0] && u < gaps[g][1]) { shut = false; break; }
+          if (shut) free[j * nx + i] = 0;
         }
     });
     return { nx, ny, step, free };
   };
   const NB = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   I.flood = (g, door) => {
-    const { nx, ny, step, free } = g, seen = new Uint8Array(nx * ny), q = [];
+    const { nx, ny, step, free } = g, seen = new Uint8Array(nx * ny), q = []; let count = 0;
     const i0 = Math.min(nx - 1, Math.max(0, Math.floor(door.x / step))), j0 = Math.min(ny - 1, Math.floor(0.3 / step));
     if (free[j0 * nx + i0]) { seen[j0 * nx + i0] = 1; q.push(j0 * nx + i0); }
     while (q.length) {
+      count++;
       const c = q.pop(), i = c % nx, j = (c - i) / nx;
       for (let s4 = 0; s4 < 4; s4++) {
         const a = i + NB[s4][0], b = j + NB[s4][1], k = b * nx + a;
@@ -327,7 +329,7 @@
         if (i >= 0 && j >= 0 && i < nx && j < ny && seen[j * nx + i] && Math.hypot((i + 0.5) * step - x, (j + 0.5) * step - y) <= rr) return true;
       return false;
     };
-    fn.count = seen.reduce((a, v) => a + v, 0);
+    fn.count = count;
     return fn;
   };
 

@@ -25,7 +25,7 @@ const state = () => W(() => {
   for (const b of MB.doc.list('buildings')) {
     const kind = B.character(B.type(b.buildingType) || {}); if (!['bank', 'pharmacy'].includes(kind) || !b.resolved) continue;
     const y = F.pad(b), lot = MB.doc.get('lots', b.lot), f = B.frontFrame(lot), L = b.resolved.lot, bad = [];
-    const e = f.ext(b.resolved.footprint), q = { id: b.id, kind, drives: B.drives(b, kind), size: [f.ext(lot.polygon).u1 - f.ext(lot.polygon).u0, f.ext(lot.polygon).v1].map(Math.round).join('x'), plan: L && L.layout, stalls: y && y.stalls.length, lane: y && y.lane && [y.lane.side, y.lane.way], bad };
+    const e = f.ext(b.resolved.footprint), q = { id: b.id, kind, venue: b.interior && b.interior.venue, drives: B.drives(b, kind), size: [f.ext(lot.polygon).u1 - f.ext(lot.polygon).u0, f.ext(lot.polygon).v1].map(Math.round).join('x'), plan: L && L.layout, stalls: y && y.stalls.length, lane: y && y.lane && [y.lane.side, y.lane.way], bad };
     if (L && y) {
       if ([e.u0 - L.building[0], e.v0 - L.building[1], e.u1 - L.building[2], e.v1 - L.building[3]].some((v) => Math.abs(v) > 0.05)) bad.push('the building is not where its plan has it');
       for (const s of y.stalls) for (const c of [[s.u0, s.v0], [s.u1, s.v0], [s.u1, s.v1], [s.u0, s.v1]]) { const p = y.world(...c); if (!MB.geom.pointInPoly(lot.polygon, ...p)) { const n = MB.geom.nearestOnPoly([...lot.polygon, lot.polygon[0]], ...p).d; if (n > 0.1) bad.push('a stall off the lot'); } }
@@ -43,6 +43,11 @@ const plan = a.filter((q) => q.plan);
 check('most new banks and pharmacies have a lot laid out as areas', plan.length >= Math.max(3, a.length * 0.7), [plan.length, a.length]);
 check('each stands where its plan has it, its stalls on its lot, its window by the driver', plan.every((q) => !q.bad.length), plan.filter((q) => q.bad.length));
 check('each is reached from the street', plan.every((q) => q.ways), plan.filter((q) => !q.ways).length);
+// (a pharmacy: the town's own or a chain drugstore; one saved before there were two keeps the kind it had)
+const rx = a.filter((q) => q.kind === 'pharmacy');
+check("each pharmacy is the town's own or a chain drugstore", rx.every((q) => ['place:pharmacy', 'place:drugstore'].includes(q.venue)), rx.map((q) => q.venue));
+const kept = rx.length && (await W((id) => { const B = MB.buildings, b = MB.doc.get('buildings', id); return ['pharmacy', 'place:pharmacy', 'place:drugstore'].map((v) => { const k = B.keptInterior && B.keptInterior(Object.assign({}, b, { interior: Object.assign({}, b.interior, { venue: v }) })); return k && k.venue; }); }, rx[0].id));
+if (kept) check('a saved pharmacy keeps the kind it had', kept.join() === 'pharmacy,place:pharmacy,place:drugstore', kept);
 const key = (l) => JSON.stringify(l.slice().sort((p, q) => (p.id < q.id ? -1 : 1)));
 // one made before: no plan, and none however often it is worked out again
 const old = await W((id) => {

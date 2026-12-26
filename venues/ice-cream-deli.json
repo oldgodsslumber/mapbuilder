@@ -1,0 +1,137 @@
+{
+  "id": "ice-cream-deli",
+  "label": "Ice cream shoppe and deli",
+  "replaces": "cafe",
+  "shop": true,
+  "restroom": true,
+  "signs": [
+    "DELI & CREAM",
+    "ICE CREAM",
+    "SUBS & SCOOPS",
+    "CREAMERY DELI",
+    "THE SCOOP DELI"
+  ],
+  "research": [
+    {
+      "fact": "The service counter is central and in reach of the whole shop, with the scooping gear, sinks and cleaning things behind it.",
+      "source": "https://www.profitableventure.com/ice-cream-shop-design-layout/"
+    },
+    {
+      "fact": "The cabinet stands where the flavors are seen before ordering, its glass low enough for children.",
+      "source": "https://www.blockrenovation.com/guides/ice-cream-shop-interior-design-remodel-commercial"
+    },
+    {
+      "fact": "The way from the door to the counter stays clear, with room for the line.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/ice-cream-floor-plan"
+    }
+  ],
+  "size": {
+    "us": [
+      45,
+      240
+    ]
+  },
+  "must": [
+    "deli case",
+    "dipping cabinet",
+    "register"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "checker",
+      "tile",
+      "hex",
+      "wood-strip"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "soft serve": 0.5,
+    "framed prints": 0.4
+  },
+  "where": {
+    "colonial": 12,
+    "nautical": 14,
+    "urban": 6,
+    "vintage": 12,
+    "suburban": 9,
+    "farm": 10,
+    "gulf": 9,
+    "lodge": 8,
+    "southwest": 5,
+    "vegas": 2,
+    "socal": 7,
+    "tropical": 7,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "icecreamdeli",
+  "areas": [
+    {
+      "type": "deli counter",
+      "must": true
+    },
+    {
+      "type": "ice cream counter",
+      "must": true
+    },
+    {
+      "type": "sandwich kitchen",
+      "must": true
+    },
+    {
+      "type": "ice cream tables",
+      "must": true,
+      "repeat": {
+        "from": 110,
+        "max": 2
+      }
+    },
+    {
+      "type": "cold drinks",
+      "odds": 0.75,
+      "from": 62
+    },
+    {
+      "type": "chips and pickles",
+      "odds": 0.7,
+      "from": 55
+    },
+    {
+      "type": "soda fountain",
+      "odds": 0.3,
+      "from": 100
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 60,
+      "sure": 100,
+      "off": "sandwich kitchen"
+    },
+    {
+      "type": "window counter",
+      "odds": 0.4,
+      "from": 70
+    },
+    {
+      "type": "candy wall",
+      "odds": 0.3,
+      "from": 110
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 140
+    }
+  ]
+}

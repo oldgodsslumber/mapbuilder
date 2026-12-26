@@ -1,0 +1,176 @@
+{
+  "id": "drugstore",
+  "label": "Chain drugstore",
+  "moods": "drugstore",
+  "replaces": "shop",
+  "shop": true,
+  "last": "pharmacy counter",
+  "nearer": {
+    "checkout": 3.2
+  },
+  "signs": [
+    "DRUGSTORE",
+    "DRUG MART",
+    "RX MART",
+    "CORNER DRUG",
+    "DAILY DRUG"
+  ],
+  "research": [
+    {
+      "fact": "The usual drugstore draws people through the whole store to the pharmacy at the back; newer ones put wellness, beauty and healthy snacks up front.",
+      "source": "https://chaindrugreview.com/new-cvs-prototype-fosters-tighter-bond-with-shoppers/"
+    },
+    {
+      "fact": "Many pharmacies put the counter at the back, depending on where the entrance is.",
+      "source": "https://www.pbahealth.com/the-essential-guide-to-retail-pharmacy-layouts/"
+    },
+    {
+      "fact": "The dispensing area is licensed apart from the store, offices and restrooms, with a private place to talk.",
+      "source": "https://www.mass.gov/doc/blueprint-architectural-drawing-requirements-pdf/download"
+    }
+  ],
+  "size": {
+    "us": [
+      120,
+      360
+    ]
+  },
+  "areas": [
+    {
+      "type": "pharmacy counter",
+      "must": true
+    },
+    {
+      "type": "store aisles",
+      "must": true,
+      "repeat": {
+        "from": 250,
+        "max": 2
+      }
+    },
+    {
+      "type": "cold drinks",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "dispensary",
+      "odds": 1,
+      "from": 110,
+      "sure": 120
+    },
+    {
+      "type": "storage",
+      "must": true
+    },
+    {
+      "type": "medicine aisles",
+      "must": true
+    },
+    {
+      "type": "beauty aisle",
+      "odds": 0.95,
+      "from": 120,
+      "sure": 170
+    },
+    {
+      "type": "consultation room",
+      "odds": 0.5,
+      "from": 170,
+      "sure": 290
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 190,
+      "sure": 290
+    },
+    {
+      "type": "candy and snacks",
+      "odds": 0.6,
+      "from": 120
+    },
+    {
+      "type": "photo counter",
+      "odds": 0.4,
+      "from": 150
+    },
+    {
+      "type": "walk-in clinic",
+      "odds": 0.3,
+      "from": 230
+    },
+    {
+      "type": "seasonal aisle",
+      "odds": 0.45,
+      "from": 160
+    },
+    {
+      "type": "self checkout",
+      "odds": 0.45,
+      "from": 170
+    },
+    {
+      "type": "cards",
+      "odds": 0.45,
+      "from": 140
+    },
+    {
+      "type": "break room",
+      "odds": 0.5,
+      "from": 260
+    },
+    {
+      "type": "home care",
+      "odds": 0.25,
+      "from": 190
+    }
+  ],
+  "must": [
+    "pharmacy counter",
+    "medicine shelves",
+    "store shelves",
+    "cooler doors",
+    "register"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "tile",
+      "polished-concrete",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "whiteoak",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "spinner rack": 0.7,
+    "screen": 0.4
+  },
+  "where": {
+    "colonial": 2,
+    "nautical": 2,
+    "urban": 9,
+    "vintage": 5,
+    "suburban": 14,
+    "farm": 5,
+    "gulf": 9,
+    "lodge": 3,
+    "southwest": 12,
+    "vegas": 12,
+    "socal": 12,
+    "tropical": 9,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

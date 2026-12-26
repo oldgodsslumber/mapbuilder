@@ -41,9 +41,10 @@
     // grain: while set, [x, y, z] the way the wood's fibre runs times how strongly it shows (map
     // axes); every triangle laid meanwhile carries it, and closeup.js draws the fibre
     // full: also keep material, part and UVs per triangle (furnish.js, the checker)
+    // measure: the corners alone (a piece built to be measured, not drawn)
     constructor(o) {
       this.pos = []; this.nrm = []; this.col = []; this.grn = []; this.grain = null;
-      this.full = !!(o && o.full);
+      this.full = !!(o && o.full); this.measure = !!(o && o.measure);
       if (this.full) { this.uv = []; this.mats = []; this.parts = []; this.prims = []; this.mat = 'plastic'; this.part = 'body'; this.solid = true; this.sharp = false; this.partInfo = {}; }
     }
     // one triangle, wound to face along n; na, nb, nc: optional normals per corner (smooth shapes)
@@ -51,6 +52,7 @@
     tri(a, b, c, n, k, na, nb, nc, kb = k, kc = k) { this.triUV(a, b, c, n, k, na, nb, nc, null, null, null, kb, kc); }
     // the same with UVs given (turned and swept shapes wrap theirs round the shape)
     triUV(a, b, c, n, k, na, nb, nc, ua, ub, uc, kb = k, kc = k) {
+      if (this.measure) { this.pos.push(a[0], a[2], -a[1], b[0], b[2], -b[1], c[0], c[2], -c[1]); return; }
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       if ((uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0) { [b, c] = [c, b]; [nb, nc] = [nc, nb]; [kb, kc] = [kc, kb]; [ub, uc] = [uc, ub]; }
       for (const p of [a, b, c]) this.pos.push(p[0], p[2], -p[1]);

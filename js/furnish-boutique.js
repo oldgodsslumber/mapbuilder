@@ -17,9 +17,11 @@
     mens: { k: [0x2e3e58, 0xe8e4da, 0x5a6a54, 0x7a5a40, 0x3a3a3e, 0x8aa0b4, 0x8a3a34, 0xc0ae90], of: ['shirt', 'jacket', 'trousers', 'shirt', 'sweater'] },
     tees: { k: [0xf0ece4, 0x2e4a66, 0xc85a4a, 0x7fb0bc, 0xe0b850, 0x4a5a50, 0x3a3a3e], of: ['stripe', 'tee', 'sweater', 'stripe', 'tee'] },
     rain: { k: [0xe8b818, 0x24405a, 0x2e5a4a, 0xe8b818, 0xb83a34, 0x6a7a80], of: ['slicker', 'slicker', 'jacket', 'slicker'] },
+    dance: { k: [0xe8b0bc, 0x1e1e22, 0xf0ece4, 0x8a6aa8, 0x5a8ab0, 0xb03a52, 0xe8b0bc], of: ['tutu', 'leotard', 'leotard', 'tutu', 'leotard', 'skirt'] },
+    gi: { k: [0xf4f2ec, 0xf4f2ec, 0x1e2a4a, 0xf4f2ec, 0x1e1e22], of: ['gi', 'gi', 'trousers', 'gi'] },
   };
   const CUT = { // length, hem half width, sleeve: s short, l long, n none
-    dress: [0.98, 0.25, 'n'], blouse: [0.62, 0.19, 'l'], cardigan: [0.66, 0.2, 'l'], skirt: [0.6, 0.2, 'x'], shirt: [0.74, 0.19, 'l'], jacket: [0.76, 0.205, 'l'], trousers: [0.62, 0.11, 'x'], sweater: [0.62, 0.19, 'l'], stripe: [0.64, 0.19, 'l'], tee: [0.64, 0.185, 's'], slicker: [0.86, 0.22, 'l'],
+    dress: [0.98, 0.25, 'n'], blouse: [0.62, 0.19, 'l'], cardigan: [0.66, 0.2, 'l'], skirt: [0.6, 0.2, 'x'], shirt: [0.74, 0.19, 'l'], jacket: [0.76, 0.205, 'l'], trousers: [0.62, 0.11, 'x'], sweater: [0.62, 0.19, 'l'], stripe: [0.64, 0.19, 'l'], tee: [0.64, 0.185, 's'], slicker: [0.86, 0.22, 'l'], leotard: [0.6, 0.1, 'n'], tutu: [0.6, 0.27, 'n'], gi: [0.8, 0.22, 'l'],
   };
   // one garment on its hanger, hanging from the middle of a rail of radius rr at `at`: u across the body,
   // n the way it faces
@@ -34,12 +36,21 @@
       const w = cut === 'trousers' ? 0.105 : 0.14; plate('fabric', [[-w, -0.066], [-hw, -L], [hw, -L], [w, -0.066]], -0.017, 0.017, k); plate('fabric', [[-w - 0.002, -0.092], [w + 0.002, -0.092], [w, -0.064], [-w, -0.064]], -0.0185, 0.0185, dark);
       if (cut === 'trousers') plate('fabric', [[-0.004, -L + 0.004], [0.004, -L + 0.004], [0.004, -0.12], [-0.004, -0.12]], -0.018, 0.018, dark); return;
     }
+    // (a dancer's: a close body cut high at the leg, straps to the hanger; a tutu's skirt stands out round it)
+    if (cut === 'leotard' || cut === 'tutu') {
+      const e2 = e; for (const s of [-1, 1]) { const q = [[0.075, -0.17], [0.105, -0.17], [0.09, -0.055], [0.07, -0.055]].map(([a, b]) => [a * s, b]); plate('fabric', s > 0 ? q : q.reverse(), -0.006, 0.006, dark); }
+      plate('beech', [[-0.17, -0.068], [0.17, -0.068], [0.17, -0.056], [-0.17, -0.056]], -0.0075, 0.0075, kH);
+      plate('fabric', [[-0.125, -0.165], [-0.095, -0.36 * e2], [-0.12, -0.46 * e2], [0.12, -0.46 * e2], [0.095, -0.36 * e2], [0.125, -0.165]], -0.014, 0.014, k); plate('fabric', [[-0.1195, -0.4595 * e2], [-0.03, -L], [0.03, -L], [0.1195, -0.4595 * e2]], -0.0135, 0.0135, k);
+      if (cut === 'tutu') { const lt = k.map((v) => Math.min(1, v * 1.25 + 0.05)); plate('voile', [[-0.11, -0.38 * e2], [-0.265, -0.45 * e2], [-0.27, -0.485 * e2], [0.27, -0.485 * e2], [0.265, -0.45 * e2], [0.11, -0.38 * e2]], -0.0195, 0.0195, lt); plate('voile', [[-0.24, -0.486 * e2], [-0.225, -0.525 * e2], [0.225, -0.525 * e2], [0.24, -0.486 * e2]], -0.0175, 0.0175, k); } return;
+    }
     const t = cut === 'jacket' || cut === 'slicker' || cut === 'sweater' ? 0.024 : 0.017, mat = cut === 'slicker' ? 'vinyl' : 'fabric', sw = 0.195;
     plate(mat, [[-0.055, -0.06], [-sw, -0.105], [-hw, -L], [hw, -L], [sw, -0.105], [0.055, -0.06]], -t, t, k);
     if (sl !== 'n') for (const s of [-1, 1]) { const q = (sl === 'l' ? [[0.15, -0.092], [0.182, -0.56 * e], [0.238, -0.55 * e], [0.198, -0.106]] : [[0.15, -0.092], [0.165, -0.24], [0.255, -0.225], [0.198, -0.106]]).map(([a, b]) => [a * s, b]); plate(mat, s > 0 ? q : q.reverse(), -t * 0.62, t * 0.62, k.map((v) => v * 0.88)); }
     // (the neck: a dark opening, and what the cut has: collar, hood, buttons, stripes)
     plate('fabric', cut === 'dress' ? [[-0.05, -0.062], [0, -0.13], [0.05, -0.062]] : [[-0.045, -0.061], [-0.03, -0.092], [0.03, -0.092], [0.045, -0.061]], -t - 0.0006, t + 0.0006, k.map((v) => v * 0.4));
     if (cut === 'shirt' || cut === 'jacket' || cut === 'blouse') for (const s of [-1, 1]) { const q = [[0.004, -0.13], [0.062, -0.096], [0.052, -0.056], [0.034, -0.056]].map(([a, b]) => [a * s, b]); plate(mat, s > 0 ? q : q.reverse(), -t - 0.004, t + 0.004, k2 && cut !== 'jacket' ? k.map((v) => Math.min(1, v * 1.15)) : dark); }
+    // (a training jacket: crossed at the front, a belt round it)
+    if (cut === 'gi') { const dk = k.map((v) => v * 0.8); for (const s of [-1, 1]) { const q = [[0.05 * s, -0.058], [0.085 * s, -0.062], [-0.06 * s, -0.44], [-0.095 * s, -0.43]]; plate(mat, s > 0 ? q.reverse() : q, -t - 0.002 - (s > 0 ? 0.0014 : 0), -t + 0.003, dk); } plate(mat, [[-0.2125, -0.5], [0.2125, -0.5], [0.2115, -0.455], [-0.2115, -0.455]], -t - 0.0048, t + 0.0035, k2); }
     if (cut === 'slicker') plate(mat, [[-0.1, -0.1], [-0.07, -0.21], [0.07, -0.21], [0.1, -0.1], [0.06, -0.052], [-0.06, -0.052]], -t - 0.014, -t + 0.004, k.map((v) => v * 0.88));
     if (cut === 'stripe') for (let i = 0; i < 6; i++) { const b = -0.17 - i * 0.075, w = sw + ((hw - sw) * (-b - 0.105)) / (L - 0.105) + 0.0007; plate('fabric', [[-w, b - 0.022], [w, b - 0.022], [w, b], [-w, b]], -t - 0.0008, t + 0.0008, k2); }
     if (cut === 'dress') plate('fabric', [[-0.2215, -0.45], [0.2215, -0.45], [0.2185, -0.42], [-0.2185, -0.42]], -t - 0.0012, t + 0.0012, k2);
@@ -52,7 +63,7 @@
     while (x < L - 0.05) {
       const cut = pick(list, R), k = lin(pick(S.k, R)), k2 = lin(pick([0x2e3e58, 0xf4f0e8, 0xc85a4a, 0x2a2a2e], R)), st = cut === 'jacket' || cut === 'slicker' ? 0.062 : 0.046, q = Math.min(3 + Math.floor(R() * 4), Math.floor((L - 0.03 - x) / st)), e = 0.96 + 0.04 * R(), J = Array.from({ length: 8 }, () => R()); if (q < 1) break;
       if (hi) for (let i = 0; i < q; i++) { const w = x + i * st + 0.02; const j = (J[i] - 0.5) * 0.09, uu = K.unit(K.add(u, n.map((v) => v * j))), nn = K.cross(uu, Z); garment(m, `${name}.${g}`, [a[0] + n[0] * w, a[1] + n[1] * w, a[2]], uu, nn.map((v) => -v), cut, i % 3 === 2 ? k.map((v) => v * 0.88) : k, k2, rr, e); }
-      else { const ln = CUT[cut][0] * e, w = x + (q * st) / 2, h = CUT[cut][2] === 'x' ? 0.17 : 0.236; m.as(`${name}.${g}`, 'fabric', () => K.rbox(m, [a[0] + n[0] * w, a[1] + n[1] * w, a[2] - (ln - rr + 0.001) / 2 - rr + 0.001], n, Math.max(0.012, (q * st) / 2 - 0.004), u, h, Z, (ln - rr + 0.001) / 2, 0, k), { joint: true, sharp: true }); }
+      else { const ln = CUT[cut][0] * e, w = x + (q * st) / 2, h = (cut === 'tutu' ? 0.262 : CUT[cut][2] === 'x' || cut === 'leotard' ? 0.17 : 0.236); m.as(`${name}.${g}`, 'fabric', () => K.rbox(m, [a[0] + n[0] * w, a[1] + n[1] * w, a[2] - (ln - rr + 0.001) / 2 - rr + 0.001], n, Math.max(0.012, (q * st) / 2 - 0.004), u, h, Z, (ln - rr + 0.001) / 2, 0, k), { joint: true, sharp: true }); }
       x += q * st + 0.045 + 0.05 * R(); g++;
     }
     void o; void T;
@@ -90,8 +101,8 @@
         const rd = s.look === 'round', W = s.w / 2, rg = W - 0.265 * 0.96; lathe('base', mm, [0, 0, 0], Z, [[0, 0.24], [0.018, 0.24], [0.03, 0.1], [0.04, 0.03]], N(26, 10), kM); rod('post', mm, [0, 0, 0.0395], [0, 0, H - 0.02], 0.02, kM, { n: N(12, 5) }); lathe('post.cap', mm, [0, 0, H - 0.0205], Z, [[0, 0.026], [0.0205, 0.018]], N(12, 5), kM);
         if (rd) {
           const zr = H - 0.06, ne = 30, L = LINE[s.goods]; m.as('rail', mm, () => torus(m, [0, 0, zr], Z, rg, rr, N(40, 12), N(8, 4), kM), JT.as); for (let i = 0; i < 4; i++) { const t = i * PI / 2 + 0.1; rod('rail.arm.' + i, mm, [Math.cos(t) * 0.012, Math.sin(t) * 0.012, zr], [Math.cos(t) * (rg - 0.002), Math.sin(t) * (rg - 0.002), zr], 0.009, kM, { n: N(8, 4) }); }
-          let i = 0, g = 0; while (i < ne) { const q = Math.min(ne - i, 4 + Math.floor(R() * 4)), cut = pick(L.of.filter((c) => CUT[c][0] < H - 0.35 && CUT[c][2] !== 'x'), R), k = lin(pick(L.k, R)), k2 = lin(pick([0x2e3e58, 0xf4f0e8, 0xc85a4a], R)), e = 0.96 + 0.04 * R(); for (let j = 0; j < q; j++, i++) { const t = ((i + 0.5) / ne) * 2 * PI, u = [Math.cos(t), Math.sin(t), 0], at = [u[0] * rg, u[1] * rg, zr]; if (hi) garment(m, 'clothes', at, u, [-u[1], u[0], 0], cut, j % 3 === 2 ? k.map((v) => v * 0.88) : k, k2, rr, e); else if (j === 0 || i === ne - 1) { const ln = CUT[cut][0] * e, h = CUT[cut][2] === 'x' ? 0.17 : 0.236; m.as('clothes', 'fabric', () => K.rbox(m, [at[0], at[1], zr - ln / 2], u, h, [-u[1], u[0], 0], 0.09, Z, ln / 2, 0, k), { joint: true, sharp: true }); } } g++; }
-          if (!hi) for (let q = 0; q < 4; q++) { const t = q * PI / 2, u = [Math.cos(t), Math.sin(t), 0]; m.as('clothes', 'fabric', () => K.rbox(m, [u[0] * rg, u[1] * rg, zr - 0.3], u, 0.236, [-u[1], u[0], 0], 0.05, Z, 0.301, 0, lin(L.k[q])), { joint: true, sharp: true }); }
+          const wide = []; let i = 0, g = 0; while (i < ne) { const q = Math.min(ne - i, 4 + Math.floor(R() * 4)), cut = pick(L.of.filter((c) => CUT[c][0] < H - 0.35 && CUT[c][2] !== 'x' && c !== 'tutu'), R), k = lin(pick(L.k, R)), k2 = lin(pick([0x2e3e58, 0xf4f0e8, 0xc85a4a], R)), e = 0.96 + 0.04 * R(); for (let j = 0; j < q; j++, i++) { const t = ((i + 0.5) / ne) * 2 * PI, u = [Math.cos(t), Math.sin(t), 0], at = [u[0] * rg, u[1] * rg, zr]; wide[i] = cut === 'tutu' ? 0.262 : cut === 'leotard' ? 0.17 : 0.236; if (hi) garment(m, 'clothes', at, u, [-u[1], u[0], 0], cut, j % 3 === 2 ? k.map((v) => v * 0.88) : k, k2, rr, e); else if (j === 0 || i === ne - 1) { const ln = CUT[cut][0] * e, h = (cut === 'tutu' ? 0.262 : CUT[cut][2] === 'x' || cut === 'leotard' ? 0.17 : 0.236); m.as('clothes', 'fabric', () => K.rbox(m, [at[0], at[1], zr - ln / 2], u, h, [-u[1], u[0], 0], 0.09, Z, ln / 2, 0, k), { joint: true, sharp: true }); } } g++; }
+          if (!hi) for (let q = 0; q < 4; q++) { const t = q * PI / 2, u = [Math.cos(t), Math.sin(t), 0]; m.as('clothes', 'fabric', () => K.rbox(m, [u[0] * rg, u[1] * rg, zr - 0.3], u, Math.max(wide[Math.floor(q * 7.5) % ne], wide[(Math.ceil(q * 7.5) + ne - 1) % ne]), [-u[1], u[0], 0], 0.05, Z, 0.301, 0, lin(L.k[q])), { joint: true, sharp: true }); }
         } else for (let i = 0; i < 4; i++) { const t = i * PI / 2, u = [Math.cos(t), Math.sin(t), 0], zr = H - 0.08 - (i % 2) * 0.2; rod('rail.' + i, mm, [u[0] * 0.017, u[1] * 0.017, zr], [u[0] * (W - 0.012), u[1] * (W - 0.012), zr], 0.011, kM, { n: N(8, 4) }); if (hi) Q.ball('rail.' + i, mm, u[0] * (W - 0.0162), u[1] * (W - 0.0162), zr, 0.016, kM, 8); hung(m, hi, R, 'clothes.' + i, s.goods, [u[0] * 0.31, u[1] * 0.31, zr], [u[0] * (W - 0.03), u[1] * (W - 0.03), zr], 0.011, zr - 0.2); }
       }
       void dim; return { mount: 'floor', clearance: { front: 0.8, back: 0.8, side: 0.5 }, probes: [], surfaces: [] };

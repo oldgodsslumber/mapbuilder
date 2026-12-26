@@ -451,6 +451,15 @@
   K.placeNamed = (venue) => { for (const t in I.VENUES) { const p = I.placeOf(t, venue); if (p) return p; } return null; };
   // the place that takes a kind's part in a room of this size ({region, W, D}), or null
   K.placeFor = (recipe, venue, room) => { const k = ((I.VENUES[recipe] || {})[venue] || {}).replaced; return k && placeFits(I.VENUES[recipe][k], room, room.W * room.D) ? k : null; };
+  // a building that is a pharmacy (its type or its sign says so): the town's own or a chain drugstore, at the
+  // odds of the building's look, of those that fit; anything else as it came
+  const RX = ['pharmacy', 'place:pharmacy', 'place:drugstore'];
+  K.pharmacyKind = (venue, look, room, seed) => {
+    if (!RX.includes(venue) || room.region === 'jp') return venue;
+    const l = RX.slice(1).map((k) => [k, I.VENUES.shop[k]]).filter(([, v]) => v && placeFits(v, room, room.W * room.D)).map(([k, v]) => [k, (MB.venueDefs[v.place].where || {})[look] || 0]), all = l.reduce((s, q) => s + q[1], 0); if (!all) return venue;
+    let u = ((Math.imul((seed | 0) + 77, 2654435761) >>> 0) / 4294967296) * all; for (const [k, w] of l) if ((u -= w) < 0) return k; return l[l.length - 1][0];
+  };
+  K.samePharmacy = (a, b) => RX.includes(a) && RX.includes(b);
   K.hasPlaces = (recipe) => Object.values(I.VENUES[recipe] || {}).some((v) => v.place);
   // the kinds a room number keeps to (27, Japan's karaoke), and the one where none of them fits
   K.kindsOf = (use) => (use === 27 && I.PLACES.some((p) => /^karaoke/.test(p)) ? I.PLACES.filter((p) => /^karaoke/.test(p)) : null);

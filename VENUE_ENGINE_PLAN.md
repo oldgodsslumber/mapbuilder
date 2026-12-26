@@ -349,9 +349,11 @@ signs (BRANDS_PLAN.md).
 
 js/lot-rules.js has the rules, js/lot-carve.js lays a lot out by them, `node tests/lot-plans.mjs bank|pharmacy` draws a sheet and tests/lots.mjs checks every size. Only the bank and the pharmacy have a `KINDS` entry so far. js/lot-plan.js hooks them up: `F.pad` draws the areas and the building's place on its lot comes from them, for new buildings only (`b.lotPlan`; a saved map keeps its lots). tests/lot-app.mjs checks it in the app. Still to do: the other kinds (fast food, restaurants with the patio by the dining room).
 
-## Chain drugstore (floor plans done, awaiting the user's OK)
+## Chain drugstore, and the first four of chunk 4
 
-venues/drugstore.json: food, drinks, beauty and a pharmacy at the back; apart from the independent venues/pharmacy.json. `last` (the area at the very back) makes js/venue-carve.js divide by `band` and `aisles` instead of at random. Still to do: build the objects with an empty `from`, moods, a size list in tests/venue-types.mjs, test, add. When it is added: pharmacy.json odds colonial 12, nautical 10, vintage 9, urban 5, suburban 4, farm 8, gulf 5, lodge 6, southwest 4, vegas 2, socal 5, tropical 5 (test and add it again), and have drive-through pharmacy buildings (`K.namedVenue`, js/interior-kinds.js) roll between the two by region. Then `chunk 3 --test`.
+**Chain drugstore** (venues/drugstore.json): furnished, tested and in the app (js/furnish-drugstore.js). A building that is a pharmacy rolls the town's own or the chain by the look's odds (`K.pharmacyKind`). It fills chunk 3, tested whole.
+
+**Ice cream shoppe and deli, candy and fudge shoppe, dance studio, martial arts studio:** furnished, tested and in the app (js/furnish-sweets.js, js/furnish-studios.js; US only), each with its own moods. They start chunk 4 (4 of 10). The user's rule for studios: reception opens on a hall, never straight into a dance room, and no seats for watching. Mat floors have a mirror wall or banners, not framed prints. `brisk` on a definition makes the carver give up on an arrangement sooner. A piece whose build returns `meta.floor: true` is walked over.
 
 ## Later: the lot as areas
 

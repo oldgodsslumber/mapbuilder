@@ -1,0 +1,143 @@
+{
+  "id": "fudge-shop",
+  "label": "Candy and fudge shoppe",
+  "replaces": "shop",
+  "shop": true,
+  "signs": [
+    "FUDGE",
+    "FUDGE SHOPPE",
+    "CANDY & FUDGE",
+    "OLD FUDGE CO",
+    "SWEET SHOPPE"
+  ],
+  "research": [
+    {
+      "fact": "Sweets made behind glass or in the window draw people in off the street.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/ice-cream-shop-design-ideas"
+    },
+    {
+      "fact": "Candy goes up the walls on tall shelves to leave the floor clear.",
+      "source": "https://pos.toasttab.com/blog/on-the-line/candy-store-design"
+    },
+    {
+      "fact": "A fudge cooker stands on a counter, a base or a cart, and the fudge is sold boxed or in tubs.",
+      "source": "https://www.gmpopcorn.com/resources/blog/an-inside-look-at-the-sweet-shop-setup"
+    }
+  ],
+  "size": {
+    "us": [
+      32,
+      220
+    ]
+  },
+  "must": [
+    "fudge case",
+    "fudge table",
+    "candy kettle",
+    "candy bins"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "checker",
+      "hex",
+      "tile"
+    ],
+    "wood": [
+      "honey",
+      "cherry",
+      "walnut",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.4,
+    "rug": 0.3
+  },
+  "where": {
+    "colonial": 13,
+    "nautical": 20,
+    "urban": 4,
+    "vintage": 10,
+    "suburban": 3,
+    "farm": 3,
+    "gulf": 10,
+    "lodge": 14,
+    "southwest": 7,
+    "vegas": 6,
+    "socal": 6,
+    "tropical": 8,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "fudge",
+  "brisk": true,
+  "areas": [
+    {
+      "type": "fudge counter",
+      "must": true
+    },
+    {
+      "type": "fudge making",
+      "must": true
+    },
+    {
+      "type": "candy wall",
+      "must": true,
+      "repeat": {
+        "from": 120,
+        "max": 2
+      }
+    },
+    {
+      "type": "checkout",
+      "odds": 1,
+      "from": 45
+    },
+    {
+      "type": "storage",
+      "odds": 0.85,
+      "from": 42,
+      "sure": 70
+    },
+    {
+      "type": "boxed candy",
+      "odds": 0.75,
+      "from": 44
+    },
+    {
+      "type": "candy tables",
+      "odds": 0.7,
+      "from": 50
+    },
+    {
+      "type": "caramel corn",
+      "odds": 0.55,
+      "from": 52
+    },
+    {
+      "type": "taffy window",
+      "odds": 0.4,
+      "from": 70
+    },
+    {
+      "type": "chocolate counter",
+      "odds": 0.4,
+      "from": 75
+    },
+    {
+      "type": "gift wrap",
+      "odds": 0.25,
+      "from": 100
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 130
+    }
+  ]
+}
