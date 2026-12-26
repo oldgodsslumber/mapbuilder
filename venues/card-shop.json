@@ -1,0 +1,157 @@
+{
+  "id": "card-shop",
+  "label": "Trading card store",
+  "replaces": "shop/cards",
+  "shop": true,
+  "signs": [
+    "CARDS",
+    "CARD SHOP",
+    "SPORTS CARDS",
+    "CARDS & PACKS"
+  ],
+  "moods": "cardshop",
+  "size": {
+    "us": [
+      34,
+      230
+    ]
+  },
+  "areas": [
+    {
+      "type": "card counter",
+      "must": true
+    },
+    {
+      "type": "sports cards",
+      "must": true
+    },
+    {
+      "type": "monster cards",
+      "must": true
+    },
+    {
+      "type": "sealed boxes",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 50,
+      "sure": 80
+    },
+    {
+      "type": "play tables",
+      "odds": 0.85,
+      "from": 70,
+      "sure": 110
+    },
+    {
+      "type": "graded cards",
+      "odds": 0.8,
+      "from": 45,
+      "sure": 100
+    },
+    {
+      "type": "card supplies",
+      "odds": 0.75,
+      "from": 48
+    },
+    {
+      "type": "bargain boxes",
+      "odds": 0.65,
+      "from": 55
+    },
+    {
+      "type": "games and role-playing",
+      "odds": 0.5,
+      "from": 65
+    },
+    {
+      "type": "memorabilia",
+      "odds": 0.6,
+      "from": 60
+    },
+    {
+      "type": "pack bar",
+      "odds": 0.4,
+      "from": 85
+    },
+    {
+      "type": "live studio",
+      "odds": 0.45,
+      "from": 95,
+      "sure": 190
+    },
+    {
+      "type": "cold drinks",
+      "odds": 0.3,
+      "from": 110
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 130
+    }
+  ],
+  "must": [
+    "card showcase",
+    "register",
+    "pack wall"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "vct",
+      "sealed-concrete",
+      "wood-strip"
+    ],
+    "wood": [
+      "natural",
+      "espresso",
+      "walnut"
+    ]
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 5,
+    "urban": 9,
+    "vintage": 7,
+    "suburban": 9,
+    "farm": 3,
+    "gulf": 6,
+    "lodge": 4,
+    "southwest": 7,
+    "vegas": 6,
+    "socal": 8,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "restroom": true,
+  "research": [
+    {
+      "fact": "Stores run from about 500 to 1,500 sq ft.",
+      "source": "https://pack-fresh.com/blogs/pack-fresh-blog/how-to-lease-the-right-space-for-your-tcg-store"
+    },
+    {
+      "fact": "Singles are sold from glass cases by the register, sealed boxes from the wall behind.",
+      "source": "https://wpn.wizards.com/en/news/path-wpn-premium-singles-displays"
+    },
+    {
+      "fact": "A good shop sells sports and game cards, supplies, bargain boxes and graded cards, with somewhere to sit and trade.",
+      "source": "https://www.si.com/collectibles/inside-the-hobby/traits-of-an-ideal-local-card-shop"
+    },
+    {
+      "fact": "The newest and largest open packs live on camera, in small studios in the store.",
+      "source": "https://www.ajc.com/things-to-do/georgia-entertainment-scene/atlantas-cardshq-takes-card-trading-to-a-new-level/JU2CDCQCM5EGTCGRZTEQR4YWW4"
+    }
+  ],
+  "extras": {
+    "framed prints": 0.5,
+    "spinner rack": 0.4
+  }
+}

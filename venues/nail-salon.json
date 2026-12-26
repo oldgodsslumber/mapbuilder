@@ -1,0 +1,143 @@
+{
+  "id": "nail-salon",
+  "label": "Nail salon",
+  "replaces": "salon/nails",
+  "shop": true,
+  "signs": [
+    "NAILS",
+    "NAIL SALON",
+    "NAILS & SPA",
+    "POLISH"
+  ],
+  "moods": "nails",
+  "size": {
+    "us": [
+      30,
+      200
+    ]
+  },
+  "areas": [
+    {
+      "type": "manicure tables",
+      "must": true
+    },
+    {
+      "type": "pedicure chairs",
+      "must": true
+    },
+    {
+      "type": "polish wall",
+      "must": true
+    },
+    {
+      "type": "checkout",
+      "odds": 1,
+      "from": 34,
+      "sure": 45
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.85,
+      "from": 42,
+      "sure": 90
+    },
+    {
+      "type": "towels and tools",
+      "odds": 0.8,
+      "from": 50,
+      "sure": 85
+    },
+    {
+      "type": "nail dryers",
+      "odds": 0.7,
+      "from": 46,
+      "sure": 120
+    },
+    {
+      "type": "waxing room",
+      "odds": 0.6,
+      "from": 70,
+      "sure": 130
+    },
+    {
+      "type": "nail art desk",
+      "odds": 0.45,
+      "from": 70
+    },
+    {
+      "type": "private pedicure room",
+      "odds": 0.4,
+      "from": 110
+    },
+    {
+      "type": "storage",
+      "odds": 0.6,
+      "from": 65,
+      "sure": 110
+    },
+    {
+      "type": "break room",
+      "odds": 0.35,
+      "from": 140
+    },
+    {
+      "type": "office",
+      "odds": 0.3,
+      "from": 130
+    }
+  ],
+  "must": [
+    "manicure table",
+    "technician stool",
+    "pedicure chair",
+    "polish rack"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "vct",
+      "wood-strip",
+      "hex"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "whiteoak"
+    ]
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 5,
+    "urban": 10,
+    "vintage": 6,
+    "suburban": 12,
+    "farm": 3,
+    "gulf": 9,
+    "lodge": 4,
+    "southwest": 10,
+    "vegas": 11,
+    "socal": 11,
+    "tropical": 8,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "restroom": true,
+  "research": [
+    {
+      "fact": "Each nail station takes 20 to 30 sq ft.",
+      "source": "https://www.homestyler.com/article/salon-space-standards-explained"
+    },
+    {
+      "fact": "Manicure tables go to the front, pedicure chairs to the back by the plumbing.",
+      "source": "https://www.fresha.com/blog/nail-salon-interior-design"
+    }
+  ],
+  "extras": {
+    "framed prints": 0.7,
+    "rug": 0.2
+  }
+}

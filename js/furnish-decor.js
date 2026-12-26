@@ -24,6 +24,13 @@
     diamond: [{ p: [[0, -0.9], [0.62, 0], [0, 0.9], [-0.62, 0]], closed: true }, { p: [[0, -0.55], [0.36, 0], [0, 0.55], [-0.36, 0]], closed: true }],
     moon: [{ p: [...arc(0, 0, 0.85, 0.85, Math.PI * 0.35, Math.PI * 1.65, 14), ...arc(0.32, 0, 0.62, 0.62, Math.PI * 1.5, Math.PI * 0.5, 10).slice(1, -1)], closed: true }],
     mug: [{ p: [[-0.6, 0.6], [-0.5, -0.8], [0.3, -0.8], [0.4, 0.6]], closed: true }, { p: [...arc(0.42, -0.05, 0.36, 0.38, Math.PI * 0.45, -Math.PI * 0.45, 8)] }, { p: arc(-0.1, 0.7, 0.55, 0.22, 0, Math.PI, 8) }],
+    guitar: [{ p: [[-0.345,0.131],[-0.492,0.119],[-0.624,0.041],[-0.723,-0.09],[-0.774,-0.257],[-0.768,-0.434],[-0.708,-0.595],[-0.602,-0.718],[-0.466,-0.784],[-0.318,-0.784],[-0.181,-0.718],[-0.075,-0.595],[-0.015,-0.434],[0.034,-0.329],[0.13,-0.292],[0.21,-0.216],[0.26,-0.11],[0.276,0.01],[0.254,0.129],[0.188,0.242],[0.102,0.308],[0.003,0.331],[-0.097,0.31],[-0.184,0.247],[-0.246,0.15]], closed: true }, { p: [[0.194,0.244],[0.707,0.675],[0.77,0.566],[0.258,0.136]], closed: true }, { p: [[0.0,0.0],[-0.054,0.049],[-0.123,0.051],[-0.179,0.004],[-0.201,-0.074],[-0.181,-0.152],[-0.126,-0.201],[-0.058,-0.203],[-0.002,-0.156],[0.02,-0.078]], closed: true }],
+    note: [{ p: [[-0.24, -0.55], [-0.24, 0.75], [0.56, 0.9], [0.56, -0.4]] }, { p: [[-0.24, 0.42], [0.56, 0.57]] }, { p: arc(-0.44, -0.62, 0.2, 0.2, 0, Math.PI * 1.8, 9), closed: true }, { p: arc(0.36, -0.47, 0.2, 0.2, 0, Math.PI * 1.8, 9), closed: true }],
+    bolt: [{ p: [[0.12, 0.92], [-0.52, -0.08], [-0.06, -0.08], [-0.2, -0.92], [0.52, 0.2], [0.04, 0.2], [0.34, 0.92]], closed: true }],
+    heart: [{ p: [[0, -0.85], [-0.62, -0.12], ...arc(-0.38, 0.32, 0.38, 0.42, Math.PI * 1.1, Math.PI * 0.12, 9), [0, 0.3], ...arc(0.38, 0.32, 0.38, 0.42, Math.PI * 0.88, -Math.PI * 0.1, 9), [0.62, -0.12]], closed: true }],
+    record: [0.95, 0.7, 0.34, 0.09].map((r) => ({ p: arc(0, 0, r, r, 0, Math.PI * 2 * (19 / 20), 19), closed: true })),
+    palm: [{ p: [[0.1, -0.85], [0.02, -0.3], [0.08, 0.3]] }, { p: arc(-0.3, 0.12, 0.4, 0.42, Math.PI * 0.15, Math.PI * 0.95, 6) }, { p: arc(0.46, 0.12, 0.4, 0.42, Math.PI * 0.85, Math.PI * 0.05, 6) }, { p: [[-0.45, 0.85], [-0.1, 0.68], [0.08, 0.3], [0.28, 0.68], [0.62, 0.82]] }, { p: [[-0.5, -0.85], [0.7, -0.85]] }],
+    bottle: [{ p: [[-0.26, -0.9], [0.26, -0.9], [0.26, 0.1], [0.1, 0.42], [0.1, 0.9], [-0.1, 0.9], [-0.1, 0.42], [-0.26, 0.1]], closed: true }, { p: [[-0.26, -0.15], [0.26, -0.15]] }, { p: [[-0.26, -0.6], [0.26, -0.6]] }],
   };
 
   // ---- walldecor ---------------------------------------------------------------------------------
@@ -116,14 +123,15 @@
       case 'neon': {
         // a clear backer on the wall, the tubes 18 mm in front of it on standoffs
         KEEP = /^(backer|tube)$/;
-        const k = lin(s.colors.neon), sx = W / 2 - 0.05, sz = H / 2 - 0.05, zc = H / 2, ty = yb - 0.03;
+        const k = lin(s.colors.neon), round = s.neon === 'record' ? Math.min(W, H) / 2 - 0.05 : 0, sx = round || W / 2 - 0.05, sz = round || H / 2 - 0.05, zc = H / 2, ty = yb - 0.03;
         box('backer', 'glass', x0, x1, yb - 0.012, yb, 0, H, 0, lin(0x2a2c30), { as: { wall: true, sharp: true } });
         if (!hi) { box('tube', 'screen', x0 + 0.04, x1 - 0.04, ty - 0.006, yb - 0.012, 0.04, H - 0.04, 0, k, sharp); break; }
+        const held = []; // (one standoff where two would touch)
         NEON[s.neon].forEach((st, i) => {
           const pts = st.p.map(([u, v]) => [u * sx, ty, zc + v * sz]);
           m.as('tube.' + i, 'screen', () => K.sweepPath(m, pts, K.circle(0.006, 6), k, [0, -1, 0], { closed: !!st.closed, miter: true, smooth: true }), { joint: true });
           // a standoff at its first point and its middle
-          for (const j of [0, Math.floor(pts.length / 2)]) rod('standoff.' + i + '.' + j, 'plastic', [pts[j][0], yb - 0.012, pts[j][2]], [pts[j][0], ty, pts[j][2]], 0.004, lin(0xe8e8e4), { n: 6 });
+          for (const j of [0, Math.floor(pts.length / 2)]) if (!held.some((q) => Math.hypot(q[0] - pts[j][0], q[2] - pts[j][2]) < 0.012) && held.push(pts[j])) rod('standoff.' + i + '.' + j, 'plastic', [pts[j][0], yb - 0.012, pts[j][2]], [pts[j][0], ty, pts[j][2]], 0.004, lin(0xe8e8e4), { n: 6 });
         });
         // (a transformer box behind, low in a corner)
         box('backer.box', 'powder', x1 - 0.12, x1 - 0.04, yb - 0.04, yb - 0.012, 0.03, 0.09, 0.004, kDark);

@@ -964,6 +964,15 @@
       for (const c of tiles) if (typeOf(c).fore && c.rect[1] > space.D * 0.5) return `${c.id}: at the back`;
       if (typeOf(B.start).works && (typeOf(B.start).bay || tiles.some((c) => !c.walled && !typeOf(c).works))) return 'the front door opens onto the shop floor';
     }
+    // (facing: a stage, its long back solid, nearly all of its front on the floor that watches it, and nobody's way across it)
+    for (const c of tiles) { const f = typeOf(c).facing; if (!f) continue;
+      const w = c.rect[2] - c.rect[0], d = c.rect[3] - c.rect[1], on = touches.filter((t) => (t.p === c ? t.q : t.q === c ? t.p : {}).type === f).sort((u, v) => v.b - v.a - u.b + u.a)[0]; if (!on) return `${c.id}: faces no ${f}`;
+      const long = on.side === 'x' ? d : w, deep = on.side === 'x' ? w : d; if (on.b - on.a < long * 0.75 || deep > long * 1.05) return `${c.id}: not facing the ${f}`;
+      const back = on.low === c ? (on.side === 'x' ? 0 : 1) : on.side === 'x' ? 2 : 3, edge = [0, 0, W, D][back], solid = Math.abs(c.rect[back] - edge) < 0.01 ? long : touches.filter((t) => (t.p === c || t.q === c) && t !== on && (t.p.walled || t.q.walled) && t.side === on.side && Math.abs(t.at - c.rect[back]) < 0.01).reduce((s, t) => s + t.b - t.a, 0);
+      if (solid < long * 0.9) return `${c.id}: open behind it`;
+      const seen = new Set([B.start]); for (let grew = B.start !== c; grew; ) { grew = false; for (const [a, b] of B.links) if (a !== c && b !== c && seen.has(a) !== seen.has(b)) { seen.add(a); seen.add(b); grew = true; } }
+      const lost = tiles.find((q) => q !== c && !seen.has(q) && typeOf(q).who !== 'staff'); if (lost || (space.backAt != null && c.rect[3] > D - 0.01 && space.backAt > c.rect[0] && space.backAt < c.rect[2])) return `${c.id}: walked across to get by`;
+    }
     // (studios: who comes in goes from the desk to the hall)
     if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => [t.p.type, t.q.type].sort().join() === 'hall,reception' && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
     if (B.suites && tiles.reduce((s, c) => s + (typeOf(c).rooms ? areaOf(c.net) : 0), 0) < W * D * R.ROOMSHARE * (space.few ? 0.65 : 1)) return 'too little of the floor in rooms';

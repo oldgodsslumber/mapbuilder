@@ -1,0 +1,144 @@
+{
+  "id": "music-venue",
+  "label": "Music venue",
+  "signs": [
+    "LIVE MUSIC",
+    "MUSIC HALL",
+    "THE STAGE",
+    "CONCERTS"
+  ],
+  "moods": "stagehall",
+  "redeal": true,
+  "size": {
+    "us": [
+      95,
+      360
+    ]
+  },
+  "areas": [
+    {
+      "type": "concert stage",
+      "must": true
+    },
+    {
+      "type": "standing floor",
+      "must": true
+    },
+    {
+      "type": "bar",
+      "must": true
+    },
+    {
+      "type": "gear room",
+      "must": true
+    },
+    {
+      "type": "sound desk",
+      "must": true
+    },
+    {
+      "type": "ticket desk",
+      "odds": 0.95,
+      "from": 110,
+      "sure": 150
+    },
+    {
+      "type": "tables",
+      "odds": 0.7,
+      "from": 120,
+      "share": 0.17
+    },
+    {
+      "type": "merch table",
+      "odds": 0.8,
+      "from": 110,
+      "sure": 180
+    },
+    {
+      "type": "green room",
+      "odds": 0.9,
+      "from": 135,
+      "sure": 190
+    },
+    {
+      "type": "coat check",
+      "odds": 0.45,
+      "from": 170
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 130,
+      "sure": 200
+    },
+    {
+      "type": "lounge",
+      "odds": 0.35,
+      "from": 210
+    },
+    {
+      "type": "office",
+      "odds": 0.45,
+      "from": 200
+    }
+  ],
+  "must": [
+    "bar",
+    "back bar",
+    "stage deck",
+    "drum kit",
+    "mixing desk"
+  ],
+  "style": {
+    "light": "dim",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete",
+      "wood-strip"
+    ],
+    "wood": [
+      "espresso",
+      "walnut",
+      "ebony"
+    ]
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 7,
+    "urban": 9,
+    "vintage": 8,
+    "suburban": 4,
+    "farm": 2,
+    "gulf": 6,
+    "lodge": 3,
+    "southwest": 5,
+    "vegas": 9,
+    "socal": 8,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "restroom": true,
+  "research": [
+    {
+      "fact": "A 200-capacity room has a stage about 12 by 17 ft.",
+      "source": "https://sunsettavern.com/?p=1010"
+    },
+    {
+      "fact": "The house supplies the sound desk, monitors, drum kit and amps a band plays through.",
+      "source": "https://www.cafedunord.com/tech-specs"
+    },
+    {
+      "fact": "The green room is close to the stage, and gear comes in by a direct path to it, not through the crowd.",
+      "source": "https://www.ticketfairy.com/blog/music-event-floor-plan-guide-creating-the-perfect-layout"
+    }
+  ],
+  "extras": {
+    "show posters": 1,
+    "party lights": 0.4,
+    "jukebox": 0.15
+  }
+}

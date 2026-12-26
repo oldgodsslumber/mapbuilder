@@ -1,0 +1,153 @@
+{
+  "id": "art-supply",
+  "label": "Art supply store",
+  "replaces": "shop",
+  "shop": true,
+  "signs": [
+    "ART SUPPLY",
+    "ART SUPPLIES",
+    "ARTISTS",
+    "PAINT & PAPER"
+  ],
+  "moods": "artstore",
+  "size": {
+    "us": [
+      42,
+      330
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "paint aisles",
+      "must": true,
+      "repeat": {
+        "from": 210,
+        "max": 2
+      }
+    },
+    {
+      "type": "brush bar",
+      "must": true
+    },
+    {
+      "type": "paper and pads",
+      "must": true
+    },
+    {
+      "type": "canvas racks",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 58,
+      "sure": 95
+    },
+    {
+      "type": "pens and pencils",
+      "odds": 0.9,
+      "from": 50,
+      "sure": 85
+    },
+    {
+      "type": "easels on show",
+      "odds": 0.7,
+      "from": 62,
+      "sure": 130
+    },
+    {
+      "type": "flat file corner",
+      "odds": 0.55,
+      "from": 75,
+      "sure": 170
+    },
+    {
+      "type": "framing",
+      "odds": 0.5,
+      "from": 95,
+      "sure": 220
+    },
+    {
+      "type": "clay and carving",
+      "odds": 0.5,
+      "from": 85
+    },
+    {
+      "type": "young artists",
+      "odds": 0.5,
+      "from": 85
+    },
+    {
+      "type": "small class",
+      "odds": 0.4,
+      "from": 175
+    },
+    {
+      "type": "student art",
+      "odds": 0.3,
+      "from": 110
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 130
+    }
+  ],
+  "must": [
+    "checkout counter",
+    "paint tube gondola",
+    "brush display",
+    "paper shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "sealed-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "maple",
+      "honey"
+    ]
+  },
+  "where": {
+    "colonial": 8,
+    "nautical": 8,
+    "urban": 10,
+    "vintage": 7,
+    "suburban": 5,
+    "farm": 2,
+    "gulf": 4,
+    "lodge": 4,
+    "southwest": 6,
+    "vegas": 3,
+    "socal": 8,
+    "tropical": 3,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "restroom": true,
+  "research": [
+    {
+      "fact": "Canvas, brushes and custom framing each have a department of their own.",
+      "source": "https://chainstoreage.com/news/crafting-new-experience-0"
+    },
+    {
+      "fact": "Paints, brushes, paper, canvas, easels and drawing things are the stock every one carries; many hold classes.",
+      "source": "https://www.zenbusiness.com/start-a-business/retail/art-supply-store/"
+    }
+  ],
+  "extras": {
+    "framed prints": 0.4,
+    "spinner rack": 0.5
+  }
+}
