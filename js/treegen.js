@@ -454,6 +454,13 @@
         const p = farm.world(c.u, c.v);
         out.push({ x: U.r2(p[0]), y: U.r2(p[1]), species: c.species, scale: c.scale, src: { source: 'lot', id: lot.id, index: i } });
       });
+    } else if (lot && r.home) {
+      // (laid out with the rest of its yard, js/home-plan.js: each crown the size it has there)
+      const f = B.frontFrame(lot), rng = U.mulberry32(B.hash('yard|' + b.seed + '|' + b.lot)), row = speciesFor(r.biome, rng), orch = r.home.areas.find((a) => a.kind === 'orchard');
+      r.home.trees.forEach((q, i) => {
+        const p = f.world(q.u, q.v), o = orch && orch.rect, fruit = o && q.u > o[0] && q.u < o[2] && q.v > o[1] && q.v < o[3], t = tree(p[0], p[1], fruit ? 'apple' : q.row ? row : speciesFor(r.biome, rng), rng, 'lot', lot.id, i);
+        t.scale = 1; const R1 = MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius(t) : Tr.species(t.species).crown / 2; t.scale = Math.floor(U.clamp(q.r / R1, 0.45, 1.5) * 100) / 100; out.push(t);
+      });
     } else if (lot) {
       const dsg = b.designId ? D.list('designs').find((x) => x.id === b.designId) : null; // (a design may keep fewer: a gassho house's, room for its kura)
       const [n0, n1] = (dsg && dsg.yardTrees) || type.yardTrees || [0, 0];

@@ -1207,7 +1207,7 @@
     const grand = type.id === 'mansion', share = type.garages || (grand ? { attached: 0.7, detached: 0.22 } : { attached: 0.25, detached: 0.08 });
     const rng = B.rng(b.seed | 0, 'garage'), t = rng(), u = rng();
     const kind = y.garage === 'attached' || y.garage === 'detached' ? y.garage : t < share.attached ? 'attached' : t < share.attached + share.detached ? 'detached' : null;
-    if (!kind) return null;
+    if (!kind || (b.homePlan && kind === 'detached' && MB.homePlan.takes(type))) return null; // (one standing apart is placed with the yard: js/home-plan.js)
     // (type.garageBays: the shares of one, two and three cars wide, where a pack's houses differ)
     const gb = Array.isArray(type.garageBays) ? type.garageBays : null;
     if (gb) { const sum = gb.reduce((a, x) => a + x, 0) || 1; return { garage: kind, bays: u < gb[0] / sum ? 1 : u < (gb[0] + gb[1]) / sum ? 2 : 3 }; }
@@ -2171,6 +2171,7 @@
     // scaled before it is placed, so it still sits on the lot the way the design says
     const scale = design && design.structure && +ov.scale > 0 && ov.scale !== 1 ? U.clamp(+ov.scale, B.SCALE_MIN, B.SCALE_MAX) : 1;
     const placed = scale !== 1 ? Object.assign({}, design, { footprint: design.footprint.map((p) => [p[0] * scale, p[1] * scale]) }) : design;
+    if (b.homePlan && !custom && !design && !has('setback')) r.setback = Math.round((r.setback + MB.homePlan.deeper(lot, type)) * 10) / 10; // (an estate with the depth for it: js/home-plan.js)
     let fp = custom ? B.customFootprint(b.footprint, lot) : design ? B.placeDesign(placed, lot, { rotation: ov.rotation, setback: hasOwn('setback') ? ov.setback : null, pin: b.pin || null }) : B.computeFootprint(lot, type, seed, r.setback, B.garagePlan(b, type, biome));
     if (fp && fp.xf && scale !== 1) { const xf = fp.xf; fp.xf = (p) => xf([p[0] * scale, p[1] * scale]); } // its sections with it
     // (its lot laid out as areas, the building's place on it with them: js/lot-plan.js; not one put somewhere by hand)
@@ -2179,6 +2180,7 @@
       const lp = MB.lotPlan.of(b, lot, type);
       if (lp) { fp = lp.fp; if (!Array.isArray(ov.offset) || !(ov.offset[0] || ov.offset[1])) r.lot = lp.lot; }
     }
+    if (fp && b.homeGarage) fp = MB.homePlan.addGarage(fp, b.homeGarage, lot);
     // moved by hand on its lot (dragged in Select): [east, north] metres from where it would stand
     const off = Array.isArray(ov.offset) ? ov.offset : null;
     if (fp && off && (off[0] || off[1])) fp = shiftFp(fp, +off[0] || 0, +off[1] || 0);
@@ -2599,6 +2601,7 @@
     if (made()) r.made = made();
     // (a lot that runs into the water, for a kind of place with a waterfront: js/shore-plan.js)
     const shore = MB.shorePlan && MB.lotRules.WATERSIDE[ch] ? MB.shorePlan.of(b, lot, type, r) : MB.campusPlan && design && design.grounds === 'campus' ? MB.campusPlan.of(b, lot, type, r) : null; if (shore) r.shore = shore;
+    if (b.homePlan && !b.homeInner && !custom && !design && MB.homePlan.takes(type)) return MB.homePlan.finish(b, lot, design, type, r); // (a home's yard laid out as areas: js/home-plan.js)
     return r;
   };
 
@@ -2671,13 +2674,14 @@
   // ---- edits -------------------------------------------------------------------------------
 
   // what changes with a building's type: it becomes another place, its lot laid out as a new one's (js/lot-plan.js)
-  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {});
+  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {});
   B.create = function (lot, typeId, manual, designId, extra) {
     const seed = B.hash('lot:' + lot.id) % 1000000;
     const b = { id: D.uid('h', BUILD), lot: lot.id, buildingType: typeId || B.typeFor(lot, seed), seed, designId: designId || null, overrides: {}, locked: [], resolved: null };
     if (manual) b.manual = true;
     if (extra) Object.assign(b, extra);
     if (!b.designId && MB.lotPlan.takes(B.type(b.buildingType))) b.lotPlan = 1; // (its lot laid out as areas, js/lot-plan.js: one made before keeps the lot it has)
+    if (!b.designId && MB.homePlan.takes(B.type(b.buildingType))) b.homePlan = 1; // (its yard too: js/home-plan.js)
     b.resolved = B.resolve(b);
     if (!manual && (!b.resolved || !b.resolved.footprint.length)) return null; // nothing fits: leave the lot empty
     // (what it is inside, rolled now and kept: B.rollInterior)
