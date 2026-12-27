@@ -9939,8 +9939,8 @@
     const fd = r.frontDir || [0, -1], home = !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)), ws = home ? wins.filter((w) => w.role !== 2.6) : wins;
     const zLow = Math.min(...ws.map((w) => w.z - w.h / 2));
     const sd = unit != null ? I.shopDoors(b, wins) : [];
-    // (an inn's, a casino's or a chapel's front door is solid wood: a business open to the public is walked into all the same, js/front-rules.js 'room')
-    const pub = !!(MB.frontRules && MB.frontRules.applies(b) && MB.frontRules.isPublic(b)), solidDoor = (w) => pub && w.solid && (w.role == null || w.role === 2 || w.role === 2.4) && w.w >= 0.9 && w.w <= 2.8;
+    // (an inn's, a casino's or a chapel's front door is solid wood: a business open to the public is walked into all the same, js/storefront-rules.js 'room')
+    const pub = !!(MB.storefrontRules && MB.storefrontRules.applies(b) && MB.storefrontRules.isPublic(b)), solidDoor = (w) => pub && w.solid && (w.role == null || w.role === 2 || w.role === 2.4) && w.w >= 0.9 && w.w <= 2.8;
     const door = sd.length ? sd[Math.max(0, Math.min(sd.length - 1, unit | 0))] : ws.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid || (wdef && w.role === 2.2 && w.w <= 1.2) || (home && (!w.role || w.role === 2) && w.w <= 1.8) || solidDoor(w))).sort((p, q) => (pub ? !!p.solid - !!q.solid : 0) || q.h - p.h || q.w - p.w)[0];
     if (!door) return null;
     const z0 = door.z - door.h / 2;

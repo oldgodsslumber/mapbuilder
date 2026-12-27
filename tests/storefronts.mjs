@@ -1,11 +1,11 @@
 // Every commercial building type of every pack, its front checked against the storefront rules
-// (js/front-rules.js FR.check, measured on the 3D view's own walls, windows and signs): a name that
+// (js/storefront-rules.js FR.check, measured on the 3D view's own walls, windows and signs): a name that
 // can be read, real shop windows, no blank wall, one of each thing by the door, a room to walk into,
 // plants no bigger than they should be. A new type or pack is checked without being listed here.
-//   node fronts.mjs                every pack            node fronts.mjs nola     packs with "nola" in the name
-//   node fronts.mjs --shard 0/3    a third of them (run.mjs splits it so)    --seeds 8    more of each type
+//   node storefronts.mjs                every pack            node storefronts.mjs nola     packs with "nola" in the name
+//   node storefronts.mjs --shard 0/3    a third of them (run.mjs splits it so)    --seeds 8    more of each type
 import { boot } from './harness.mjs';
-import { packsOf, checkPack } from './lib-fronts.mjs';
+import { packsOf, checkPack } from './lib-storefronts.mjs';
 
 // Rooms not designed yet: said every time, not failed. Take a type out when its room is made.
 const NO_ROOM_YET = { 'sub-mall': 'the enclosed mall' };

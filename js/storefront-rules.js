@@ -1,7 +1,7 @@
 // The storefront rules, for every pack (Japan's packs have their own fronts and signs). What a commercial
 // building's front must have, in one place; a region's style (its signs, awnings, ironwork, plants) is the
 // pack's own. The drawing keeps the rules (js/view3d.js, js/buildings.js); FR.check measures what was drawn
-// and says what breaks one. tests/fronts.mjs runs it over every type in every pack.
+// and says what breaks one. tests/storefronts.mjs runs it over every type in every pack.
 //   name    a business open to the public has a readable name on its front, nothing of the building over it
 //   glass   a shop has a real shop window, not a door alone
 //   blank   no big blank wall to the street, unless its sort of building has none (FR.BLIND)
@@ -11,7 +11,7 @@
 window.MB = window.MB || {};
 (function () {
   'use strict';
-  const B = MB.buildings, FR = (MB.frontRules = {});
+  const B = MB.buildings, FR = (MB.storefrontRules = {});
   // sorts of building with blind walls by nature
   FR.BLIND = ['bigbox', 'mall', 'garage', 'storage', 'theater', 'church'];
   const blind = (y, ch) => !!y.windowless || FR.BLIND.includes(ch) || /movie|theat|storage|garage|warehouse/.test(y.id || '');

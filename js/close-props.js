@@ -2287,7 +2287,7 @@
     const F = frame([o.a[0], o.a[1], 0], o.t, o.n).use(m), { box, P } = F, D = o.D;
     const fern = lin(0x4f8a3a), fern2 = lin(0x3c7030), wire = lin(0x2a2c2e), moss = lin(0x5a4a32);
     const h1 = (s, q) => hash1(s * 0.731 + q * 1.37);
-    o.hangs.forEach((hg, hi) => { // (hg.s: its size, by the bay it hangs in: js/front-rules.js FR.fernFor)
+    o.hangs.forEach((hg, hi) => { // (hg.s: its size, by the bay it hangs in: js/storefront-rules.js FR.fernFor)
       const sz = hg.s || 1, bs = 0.45 + 0.55 * sz, top = P(hg.u, D - 0.45, hg.z), bz = hg.z - 0.62, c = P(hg.u, D - 0.45, bz);
       revolve(m, c, UP, [[-0.14, 0.001], [-0.12, 0.12], [-0.05, 0.19], [0.04, 0.21]].map((v) => [v[0], v[1] * bs]), 10, moss, [false, false]); // the moss-lined wire basket
       ring(m, add(c, UP, 0.04), UP, 0.21 * bs, 0.006, 12, wire); // its rim

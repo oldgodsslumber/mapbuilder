@@ -8070,9 +8070,9 @@
             if (ground && jpTradF && !type.hisashi) hisashi(d, ww + 0.4, zc + wh / 2 + 0.2);
           }
         }
-        // (a shop has a shop window: js/front-rules.js 'glass'. Where its columns left the ground floor with none
+        // (a shop has a shop window: js/storefront-rules.js 'glass'. Where its columns left the ground floor with none
         // to speak of, or its door took the one bay, panes fill the wall either side of the door)
-        if (lower && isFront && hasDoor && !shopRow && !rules && !b._sec && MB.frontRules && MB.frontRules.applies(b) && MB.frontRules.isShop(b)) {
+        if (lower && isFront && hasDoor && !shopRow && !rules && !b._sec && MB.storefrontRules && MB.storefrontRules.applies(b) && MB.storefrontRules.isShop(b)) {
           const mine = [];
           for (let k = winStart; k < wins.length; k++) { const w = wins[k]; if (w.nx * nx + w.ny * ny < 0.9 || w.z - w.h / 2 > part.base + fh - 0.3 || w.z + w.h / 2 < part.base) continue; const u = (w.x - a[0]) * tx + (w.y - a[1]) * ty; if (Math.abs((w.x - a[0]) * nx + (w.y - a[1]) * ny) < 0.3) mine.push([u - w.w / 2 - 0.15, u + w.w / 2 + 0.15, w]); }
           const seen = mine.filter((q) => !q[2].solid && q[2].role == null && q[2].w * q[2].h > 0.5).reduce((s, q) => s + q[2].w, 0);
@@ -8226,14 +8226,14 @@
       roomPanes.set(b.id, wide);
     }
   }
-  // The name on the front of a business open to the public (js/front-rules.js 'name'): a painted board
+  // The name on the front of a business open to the public (js/storefront-rules.js 'name'): a painted board
   // across the wall over its door, as big as its front asks for, where no window is and nothing of the
   // building stands before it: between the ground floor's openings and the next floor's windows, or
   // higher; else hung on the front of what does stand there (a gallery's rail, a canopy's edge); else up
   // on two posts over the eaves. boardAt: where each one went (the same near and far).
   const boardAt = new WeakMap();
   function nameBoard(geo, b, r, fp, wins, from, geoFrom, z0, fh) {
-    const FR = MB.frontRules, name = FR && FR.nameOf(b); if (!name) return;
+    const FR = MB.storefrontRules, name = FR && FR.nameOf(b); if (!name) return;
     if (lowDetail && !boardAt.has(r) && FR.ownSign(b)) return;
     const fi = frontWallOf(fp, r.frontDir); if (fi < 0) return;
     const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
@@ -8792,7 +8792,7 @@
   // colour from afar; the close level draws them (close-props.js gallerylife).
   const POT_K = [0xa8603f, 0xb87050, 0x8a8478, 0x3a4a5a, 0xe8e4da];
   function galleryLife(geo, b, at, nx, ny, tx, ty, u0, W, D, nc, z0, fh, decks, roofZ) {
-    const bay = (W - 0.24) / Math.max(1, nc - 1), fs = MB.frontRules.fernFor(bay), lr = B.rng(b.seed, 'gallery-life'), hangs = [], pots = [], flags = [], zs = [];
+    const bay = (W - 0.24) / Math.max(1, nc - 1), fs = MB.storefrontRules.fernFor(bay), lr = B.rng(b.seed, 'gallery-life'), hangs = [], pots = [], flags = [], zs = [];
     for (let f = 1; f <= decks; f++) { const zf = z0 + f * fh - 0.1; if (zf > roofZ - 1.5) break; zs.push(zf); }
     const festive = lr() < 0.3, ang = Math.atan2(-ty, tx), leaf = col(0x4a7a3a), m = at(u0 + W / 2, D / 2), fg = foldGeo(geo, m[0], m[1]);
     // (every piece folds at the record's anchor, so the whole gallery's life swaps in at once)

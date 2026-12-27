@@ -1,6 +1,6 @@
-// The storefront check (js/front-rules.js has the rules): every type a pack's commercial streets are built of,
+// The storefront check (js/storefront-rules.js has the rules): every type a pack's commercial streets are built of,
 // from several seeds, its front measured as the 3D view draws it. checkPack(page, pack) -> { types, rows }, a row
-// for each type: how many were made and what each rule found. Used by tests/fronts.mjs and tools/fronts.mjs.
+// for each type: how many were made and what each rule found. Used by tests/storefronts.mjs and tools/storefronts.mjs.
 export const packsOf = (page) => page.evaluate(() => {
   const out = new Map();
   for (const y of MB.defaults.styleLibrary().buildingTypes) for (const f of y.fills || []) if (f.use === 'commercial' && f.biome) out.set(f.biome, (out.get(f.biome) || 0) + 1);
@@ -8,7 +8,7 @@ export const packsOf = (page) => page.evaluate(() => {
 });
 
 export const checkPack = (page, pack, seeds = 5) => page.evaluate(async ([pack, seeds]) => {
-  const B = MB.buildings, D = MB.doc, FR = MB.frontRules;
+  const B = MB.buildings, D = MB.doc, FR = MB.storefrontRules;
   MB.roomBake.enabled = false; await MB.interiorsLive.load(); await MB.view3d.cookbookReady();
   const w = D.newWorld('fronts ' + pack); w.meta.baseBiome = pack; D.load(w);
   const Z = ['low', 'medium', 'high'];
