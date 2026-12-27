@@ -4270,7 +4270,7 @@
     if (!surely(S, area, 'mat rack', rk, [1.4, 1.1, 0.8])) return false; wallsOf(S, area, mixBays(cl, bays((w) => [rk(w), 'mat rack'], 0.78, 1.45)), { deep: 0.62, what: 'the mats' }); floorOf2(S, area, []); return true;
   });
   const teaCorner = antiqueFloor((S, area, layout) => {
-    if (!surely(S, area, 'tea counter', (w) => fixture(S, 'tea counter', null, { w }), [1.5, 1.2, 0.95])) return false; if (/low table/.test(layout)) { const t = midst(S, area, single(S, area, () => [S.make('low table', area), 'low table']), 0.5); void t; } let n = 0; for (let i = 0; i < some(2, area, 4); i++) { const p = tryKit(S, area, longer(S, area), 'club chair', S.make('club chair', area), { front: 0.5 }); if (p) n++; }
+    if (!surely(S, area, 'tea corner counter', (w) => fixture(S, 'tea corner counter', null, { w }), [1.5, 1.2, 0.95])) return false; if (/low table/.test(layout)) { const t = midst(S, area, single(S, area, () => [S.make('low table', area), 'low table']), 0.5); void t; } let n = 0; for (let i = 0; i < some(2, area, 4); i++) { const p = tryKit(S, area, longer(S, area), 'club chair', S.make('club chair', area), { front: 0.5 }); if (p) n++; }
     if (!n) for (const g of [0.4, 0.2]) if (!n && atFloor(S, area, () => [S.make('club chair', area), 'club chair'], [g])) n++; greenBy(S, area); (S.bays = S.bays || {})[area.id] = [studioBays(S), { deep: 0.48 }]; floorOf2(S, area, []); return true;
   });
 
