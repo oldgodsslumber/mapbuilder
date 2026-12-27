@@ -82,7 +82,7 @@
   const FURNITURE = [{ frame: '#f0efea', seat: '#f0efea' }, { frame: '#2b2c2e', seat: '#5d6a74' }, { frame: '#8a6a48', seat: '#8a6a48' }, { frame: '#3b4a3c', seat: '#c9c2ae' }];
   // Adirondack lawn chairs: painted white, green, red, blue, or natural wood
   const LAWN_CHAIRS = ['#efece4', '#3d5a3f', '#a8382f', '#2f5f8a', '#9a7350'];
-  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c', gravel: '#aca79b', engawa: '#97724c', dg: '#b09474', 'dg-rose': '#a98a76', bark: '#5e4636', earth: '#9a8b70' }; // (earth: a Japanese farmhouse's work yard, packed and swept)
+  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c', gravel: '#aca79b', engawa: '#97724c', dg: '#b09474', 'dg-rose': '#a98a76', bark: '#5e4636', earth: '#9a8b70', drive: '#5c5d60' }; // (earth: a Japanese farmhouse's work yard, packed and swept)
   // a Japanese yard's things (japaneseYard): glazed and terracotta pots, clipped evergreens,
   // a steel shed's paint, washing on the line
   const JP_POTS = ['#a0583a', '#8a4a32', '#3f5a78', '#6b6f73', '#cfc8b8', '#2f3a44'];
@@ -135,7 +135,7 @@
     // stands over its table and chairs; shrubs may touch in a clump)
     const kept = [];
     return g.props.filter((p) => {
-      if (p.u == null || p.v == null || p.t === 'patio' || p.t === 'bed' || p.porch != null) return true;
+      if (p.u == null || p.v == null || p.t === 'patio' || p.t === 'bed' || p.t === 'home' || p.porch != null) return true; // (home: what a planned yard's own things stand on or beside, js/home-yard.js)
       const [x, y] = g.world(p.u, p.v), r = p.t === 'potstand' ? (p.w || 0.6) / 2 : p.r || 0.25;
       if (on(x, y, r * 0.5)) return false;
       if (p.t !== 'umbrella') {
@@ -209,6 +209,14 @@
     const jpStyle = !!(packB && packB.garden === 'japanese');
     const jpTrad = jpStyle && (type.jpGarden === 'traditional' || (type.jpGarden === 'some' && rng() < 0.3));
     const mountain = !!(packB && packB.garden === 'mountain'); // (no hedges, pickets or white rail in the mountains)
+
+    // a home whose yard is laid out as areas (js/home-plan.js): furnished and planted by its plan (js/home-yard.js)
+    if (r.home) {
+      const hy = MB.homeYard.make(b, { world, rng, pick, weighted });
+      props.push(...hy.props); fences.push(...hy.fences); fenceStyles.push(...hy.fenceStyles);
+      porchSets();
+      return props.length || fences.length ? { world, local, fences, fenceStyles, props, flen } : null;
+    }
 
     // ---- fences ----
     // the back yard: the lot line behind a cut across the lot, closed against the house; the cut
@@ -527,7 +535,8 @@
       if (clear(su, sv, 0.5, rr) && !nearTree(su, sv, 1.5) && !props.some((p) => (p.t === 'patio' || p.t === 'pool') && onRect(p, su, sv, 0.6))) props.push({ t: 'bush', u: su, v: sv, r: rr, h: rr * 1.5, shape: 'round', color: pick(SHRUBS) });
     }
     // ---- on the porches: a rocking chair or two, a chair and a side table, a bench ----
-    porches.forEach((pc, pi) => {
+    porchSets();
+    function porchSets() { porches.forEach((pc, pi) => {
       const pa = pc.pa;
       if (pa.style === 'stoop' || pa.W < 2.6) return;
       if (pa.style === 'deck') {
@@ -592,7 +601,7 @@
       }
       // (the pot of flowers beside the steps is gone too; its draws stay, as above)
       if (rng() < 0.45) pick(FLOWERS);
-    });
+    }); }
     if (!props.length && !fences.length) return null;
     return { world, local, fences, fenceStyles, props, flen };
 
@@ -1183,7 +1192,7 @@
           if (pts.length < 2) continue;
           let len = 0;
           for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-          if (len < 1.2) continue;
+          if (len < (b.resolved.home ? 0.15 : 1.2)) continue; // (a planned yard's runs end at its gates: js/home-carve.js)
           out.push({ id: 'garden-' + b.id + '-' + i + (m ? '-' + m : ''), points: pts, style: g.fenceStyles[i], garden: true });
           m++;
         }
@@ -1196,6 +1205,8 @@
     return out;
   };
 
+  // (a planned yard's things, seen from above)
+  const HOME = { terrace: '#a39d90', court: '#b3aa98', pool: '#4fb0cf', shed: '#7d6a54', poolhouse: '#6b6e72', greenhouse: '#bcd6d6', gazebo: '#6b6e72', boathouse: '#6b6e72', tennis: '#4a7a5a', raised: '#5d8a3e', row: '#5d8a3e', playset: '#a87b4a', sandbox: '#d9c79a', boat: '#e9e4d4', compost: '#5a4a30', woodpile: '#7a5a3c', bins: '#4a4d52', dock: '#9c8468', gangway: '#b4b8ba', float: '#9c8468', kayaks: '#d8502f', pergola: '#a89270', arbor: '#a89270', fountain: '#5f93a8' };
   // ---- the map ----------------------------------------------------------------------------
   V.addLayer({
     id: 'gardens', name: 'Gardens', order: 56,
@@ -1223,6 +1234,7 @@
           ctx.fillStyle = color;
           ctx.fill();
         };
+        const line = (a, c, w, color) => { const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, x = (-(c[1] - a[1]) / l) * (w / 2), y = ((c[0] - a[0]) / l) * (w / 2); ctx.beginPath(); V.tracePoly(ctx, [g.world(a[0] - x, a[1] - y), g.world(c[0] - x, c[1] - y), g.world(c[0] + x, c[1] + y), g.world(a[0] + x, a[1] + y)]); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); };
         for (const p of g.props) {
           if (p.t === 'patio') rect(p, PATIO[p.mat]);
           else if (p.t === 'bed') {
@@ -1244,6 +1256,7 @@
           else if (p.t === 'stone' || p.t === 'rock' || p.t === 'basin') dot(p.u, p.v, p.r, '#8f8c84');
           else if (p.t === 'lantern') dot(p.u, p.v, 0.3, '#9a978f');
           else if (p.t === 'ranchgate') { rect({ u0: p.u0 - 0.6, u1: p.u1 + 0.6, v0: p.v - 0.15, v1: p.v + 0.15 }, '#7a5a3c'); dot(p.u0, p.v, 0.2, '#5c3f28'); dot(p.u1, p.v, 0.2, '#5c3f28'); }
+          else if (p.t === 'home') { if (p.k === 'path') for (let i = 0; i + 1 < p.pts.length; i++) line(p.pts[i], p.pts[i + 1], p.w, PATIO[p.mat]); else if (p.k === 'strip') line(p.a, p.b, p.w, '#6f8a4a'); else if (p.rect && HOME[p.k]) rect({ u0: p.rect[0], v0: p.rect[1], u1: p.rect[2], v1: p.rect[3] }, HOME[p.k]); else if (p.rect && p.color && p.k !== 'bench') dot(p.u, p.v, 0.25, p.color); }
           else if (p.t === 'shed') rect({ u0: p.u - p.w / 2, u1: p.u + p.w / 2, v0: p.v - p.d / 2, v1: p.v + p.d / 2 }, p.color);
           else if (p.t === 'laundry') rect({ u0: p.u - p.len / 2, u1: p.u + p.len / 2, v0: p.v - 0.04, v1: p.v + 0.04 }, '#9aa0a6');
         }

@@ -80,6 +80,8 @@
     });
     const out = { world, drive: null, walk: null, apron: 0, seg: null, s: 0, side: 1 };
     const geo = frontage(lot, world, len, out);
+    if (b.resolved.home) MB.homePlan.dress(b, out); // (laid out with the rest of its yard: js/home-plan.js)
+    else {
     // A driveway runs down whichever side of the house has the room for one.
     // the yard's own choices (yard.js): a side for the driveway, its width, or none at all
     const yard = b.yard || {}, forced = yard.drive === 'left' || yard.drive === 'right';
@@ -186,6 +188,7 @@
         const r = { u0: a, u1: a + n * step, v0: be.v0 - 0.15 - depth, v1: be.v0 - 0.15, along: !nose, n };
         if (n >= (nose ? 2 : 1) && inLot(r)) out.bikes = r;
       }
+    }
     }
     if (!out.drive && !out.walk) return null;
     if (geo) {

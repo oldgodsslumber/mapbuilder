@@ -1985,11 +1985,11 @@
   // the ground falling away from them to the shore. padW: how much of the pad's height a point takes.
   // (a school's grounds, js/campus-plan.js: r.shore.levels lie level with it at r.shore.base; r.shore.flats, each
   // { poly, z, z1, m }, are graded after it to their own z, or from z at their first side to z1 at the one across)
-  Tn.padPolys = (r) => (r.shore && r.shore.campus ? [r.footprint, ...r.shore.levels] : r.shore && r.sections ? [r.footprint, ...r.sections.filter((s) => !(s.z > 0) && !s.structure && !s.detached).map((s) => s.footprint), ...(r.shore.level ? [r.shore.level] : [])] : [r.footprint]);
+  Tn.padPolys = (r) => (r.shore && r.shore.campus ? [r.footprint, ...r.shore.levels] : r.shore && r.sections ? [r.footprint, ...r.sections.filter((s) => !(s.z > 0) && !s.structure && !s.detached).map((s) => s.footprint), ...(r.shore.level ? [r.shore.level] : [])] : r.home && r.home.level ? [r.footprint, r.home.level] : [r.footprint]); // (a home's dining by its back door, on a slope: js/home-plan.js)
   const padW = (ps, x, y, margin) => { let w = 0; for (const fp of ps) { if (G.pointInPoly(fp, x, y)) return 1; w = Math.max(w, 1 - smooth(MB.ref.ringDist(fp, x, y) / margin)); } return w; };
-  const padBox = (r, m) => G.bbox(r.shore ? [...Tn.padPolys(r), ...(r.shore.flats || []).map((f) => f.poly)].flat() : r.footprint, m);
+  const padBox = (r, m) => G.bbox(r.home && (r.home.level || r.home.flats) ? [...r.footprint, ...(r.home.level || []), ...(r.home.flats || []).flatMap((f) => f.poly)] : r.shore ? [...Tn.padPolys(r), ...(r.shore.flats || []).map((f) => f.poly)].flat() : r.footprint, m);
   const flatten = (r, Gd, Wt, N, ox, oy, c, lim) => {
-    for (const f of (r.shore && r.shore.flats) || []) {
+    for (const f of (r.shore && r.shore.flats) || (r.home && r.home.flats) || []) {
       const bb = G.bbox(f.poly, f.m), [A, , B2, D2] = f.poly, vx = D2[0] - A[0], vy = D2[1] - A[1], l2 = vx * vx + vy * vy || 1; void B2;
       for (let j = Math.max(lim[1], Math.floor((bb[1] - oy) / c)); j <= Math.min(lim[3], Math.ceil((bb[3] - oy) / c)); j++) for (let i = Math.max(lim[0], Math.floor((bb[0] - ox) / c)); i <= Math.min(lim[2], Math.ceil((bb[2] - ox) / c)); i++) {
         const o = j * N + i; if (Wt[o] >= 1) continue; const x = ox + i * c, y = oy + j * c, w0 = padW([f.poly], x, y, f.m), w = w0 * (1 - Wt[o]); if (w <= 0) continue;

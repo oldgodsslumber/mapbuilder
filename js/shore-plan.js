@@ -19,7 +19,7 @@
   const groundOf = (arg, r, lot, { o, u, v, sea }) => {
     const Tn = MB.terrain, G = MB.geom, W = (a, c) => [o[0] + u[0] * a + v[0] * c, o[1] + u[1] * a + v[1] * c], ps = Tn.padPolys(Object.assign({}, r, { shore: { level: arg.level && arg.level.map((p) => W(p[0], p[1])) } })), M = 8, fr = lot.front, us = arg.lot.map((p) => p[0]), vs = arg.lot.map((p) => p[1]);
     let zp = 0; for (const p of r.footprint) zp += Tn.heightAt(p[0], p[1]) / r.footprint.length; if (fr) zp = Math.max(zp, Tn.groundAt((fr[0][0] + fr[1][0]) / 2, (fr[0][1] + fr[1][1]) / 2) + 0.1); zp = Math.max(zp, sea + 0.6) - 0.05;
-    const U0 = Math.floor(Math.min(...us)) - 20, V0 = Math.floor(Math.min(...vs)) - 25, nu = Math.ceil(Math.max(...us)) + 21 - U0, nv = Math.ceil(Math.max(...vs)) + 86 - V0, g = new Float32Array(nu * nv);
+    const [su, sv, tv] = arg.room ? [arg.room, Math.min(25, arg.room), arg.room] : [20, 25, 85], U0 = Math.floor(Math.min(...us)) - su, V0 = Math.floor(Math.min(...vs)) - sv, nu = Math.ceil(Math.max(...us)) + su + 1 - U0, nv = Math.ceil(Math.max(...vs)) + tv + 1 - V0, g = new Float32Array(nu * nv);
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = U0 + i, c = V0 + j, [x, y] = W(a, c); let z = Tn.heightAt(x, y), wr = 0, d = 1e9, q = null;
       for (const l of arg.street) for (let k = 0; k + 1 < l.length; k++) { const A = l[k], B = l[k + 1], X = B[0] - A[0], Y = B[1] - A[1], t = Math.max(0, Math.min(1, ((a - A[0]) * X + (c - A[1]) * Y) / (X * X + Y * Y || 1))), e = Math.hypot(A[0] + X * t - a, A[1] + Y * t - c); if (e < d) (d = e), (q = [A[0] + X * t, A[1] + Y * t]); }
@@ -28,6 +28,7 @@
     }
     return (a, c) => { const x = Math.max(0, Math.min(nu - 1.001, a - U0)), y = Math.max(0, Math.min(nv - 1.001, c - V0)), i = Math.floor(x), j = Math.floor(y), s = x - i, t = y - j, k = j * nu + i; return (g[k] * (1 - s) + g[k + 1] * s) * (1 - t) + (g[k + nu] * (1 - s) + g[k + nu + 1] * s) * t; };
   };
+  S.groundOf = groundOf; // (a home's lot too: js/home-plan.js)
   const near = (a, b, p) => { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(a[0] + x * t - p[0], a[1] + y * t - p[1]); };
   S.of = (b, lot, type, r) => {
     const B = MB.buildings, Tn = MB.terrain, R = MB.roads, kind = B.character(type), fd = r.frontDir; if (!Q.WATERSIDE[kind] || !lot || !fd || !Tn.exists() || !r.footprint || r.footprint.length < 3) return null;

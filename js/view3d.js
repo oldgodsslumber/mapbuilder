@@ -14773,9 +14773,15 @@
             }
           }
         }
+        // (a planned home's own things: js/home-3d.js; what stands on one of its terraces stands at its height)
+        const homeT = { solid, flat, plant, at, gz, w3, col, hex, shade: shadeRgb, ang: angU, cyl, beam, tube: tubeSeg, sea: MB.terrain.exists() ? MB.terrain.seaLevel() : 0,
+          ball: (pu, pv, r, h, k, base) => ball(pu, pv, r, h, k, false, base),
+          flower: (fu, fv, hh, fk) => { const fp = at(fu, fv); plant.anchor = [fp[0], -fp[1]]; put(plant, fu, fv, 0.05, 0.05, 0.04, 0.02 + hh, stem); put(plant, fu, fv, 0.07, 0.07, 0.01 + hh, 0.08 + hh, fk); plant.anchor = null; recs.flowers.push({ x: fp[0], y: fp[1], z: gz(fu, fv) + 0.08, h: hh, color: fk, rot: (fu * 7 + fv * 13) % 6.283, nola }); } };
+        for (const p of g.props) if (p.t === 'home') { const top = p.rect ? MB.home3d.top(p, homeT) : null; if (top != null) decks.push({ rc: { u0: p.rect[0], v0: p.rect[1], u1: p.rect[2], v1: p.rect[3] }, top: top - 0.01 }); }
         const onRc = (rc, pu, pv) => pu > rc.u0 && pu < rc.u1 && pv > rc.v0 && pv < rc.v1;
         for (const p of g.props) {
           if (p.t === 'patio') continue;
+          if (p.t === 'home') { MB.home3d.draw(p, homeT); continue; }
           if (p.t === 'bed') {
             slab(solid, p, 0.08, mulch, shadeRgb(mulch, 0.8));
             const area = (p.u1 - p.u0) * (p.v1 - p.v0), n = Math.min(90, Math.round(area * 9));
