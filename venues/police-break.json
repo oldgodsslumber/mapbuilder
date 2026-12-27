@@ -1,0 +1,73 @@
+{
+  "id": "police-break",
+  "label": "Station break room",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BREAK ROOM"
+  ],
+  "research": [
+    {
+      "fact": "The break room has 250 square feet, with couches and armchairs.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Shared rooms are sized by how many use them, in standard sizes.",
+      "source": "https://officer.com/home/article/21133021/ten-over-studio-9-steps-to-building-your-most-effective-station-a-police-facility-design-roadmap"
+    }
+  ],
+  "size": {
+    "us": [
+      20,
+      84
+    ]
+  },
+  "must": [
+    "kitchenette"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wanted board": 0.7,
+    "station badge": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policework",
+  "areas": [
+    {
+      "type": "station break room",
+      "must": true
+    }
+  ]
+}

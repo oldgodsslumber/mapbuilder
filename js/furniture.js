@@ -1300,6 +1300,8 @@
         const m = points[Math.floor((points.length - 1) / 2)], n = points[Math.floor((points.length - 1) / 2) + 1] || m;
         return y.local([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2])[1] < 2 ? 'split-rail' : 'stone-wall';
       };
+      // (a police station's yard: js/station-carve.js)
+      const sh = b.resolved && b.resolved.shore; if (sh && sh.fences) sh.fences.forEach((points, i) => out.push({ id: 'station-' + b.id + '-' + i, points, style: 'wrought-iron', height: 2.2, yard: true }));
       if (y && y.jp) continue; // (a Japanese farm stands open to the road)
       if (y) y.fences.forEach((points, i) => {
         const style = y.farm ? farmStyle(points) : y.boat ? 'privacy' : 'chain-link';

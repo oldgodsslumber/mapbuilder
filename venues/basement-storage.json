@@ -1,0 +1,75 @@
+{
+  "id": "basement-storage",
+  "label": "Basement storage",
+  "within": [
+    "civic-police-station",
+    "civic-museum",
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "STORAGE"
+  ],
+  "research": [
+    {
+      "fact": "A town's police keep a storage room for records in the basement.",
+      "source": "https://ci.carmel.ca.us/sites/main/files/file-attachments/attachment_2_-_pd_needs_final.pdf"
+    },
+    {
+      "fact": "A county museum keeps its collections in the basement.",
+      "source": "https://spacesaver.com/case-study/collections-storage-layout"
+    }
+  ],
+  "size": {
+    "us": [
+      13,
+      220
+    ]
+  },
+  "must": [
+    "stored boxes"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "evidence shelves": 0.9,
+    "sheeted furniture": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underworks",
+  "areas": [
+    {
+      "type": "basement storage",
+      "must": true
+    }
+  ]
+}

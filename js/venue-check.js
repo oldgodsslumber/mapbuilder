@@ -49,7 +49,7 @@
   // the largest square of open floor nothing uses: {size, at}; walls, pieces, the staff's side of a bar and
   // the ways through and the room kept for a truck, a car or a boat all count as used
   K.bare = (plan) => {
-    const { W, D } = plan.room, busy = plan.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat((plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), plan.staff || [], plan.ways || [], (plan.stands || []).map((s) => (!s.door ? s.rect : [Math.min(s.rect[0], s.door[0]), 0, Math.max(s.rect[2], s.door[1]), s.rect[3]])), plan.areas.filter((a) => R.AREAS[a.kind].open || R.AREAS[a.kind].big || ['ballroom', 'gym floor', 'school lobby', 'school stage', 'museum admissions'].includes(a.kind)).map((a) => a.rect));
+    const { W, D } = plan.room, busy = plan.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat((plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), plan.staff || [], plan.ways || [], (plan.stands || []).map((s) => (!s.door ? s.rect : [Math.min(s.rect[0], s.door[0]), 0, Math.max(s.rect[2], s.door[1]), s.rect[3]])), plan.areas.filter((a) => R.AREAS[a.kind].open || R.AREAS[a.kind].big || ['ballroom', 'gym floor', 'school lobby', 'school stage', 'museum admissions', 'station lobby', 'holding cells'].includes(a.kind)).map((a) => a.rect));
     let size = 0, at = null;
     for (let x = 0.3; x < W; x += 0.3) for (let y = 0.3; y < D; y += 0.3) {
       let r = Math.min(x, y, W - x, D - y);
@@ -79,7 +79,7 @@
     for (const b of by('bar')) for (const k of by('back bar')) if (k.group === b.group && (k.spec.species !== b.spec.species || (k.spec.finish === 'wood' && k.spec.colors.wood !== b.spec.colors.wood))) bad('match', 'a back bar of another wood than its bar');
     for (const c of by('cook line')) if (!by('hood').some((h) => h.zone === c.zone && c.x > h.rect[0] - 0.05 && c.x < h.rect[2] + 0.05 && c.y > h.rect[1] - 0.05 && c.y < h.rect[3] + 0.05)) bad('hood', 'a range with no hood');
     // no floor wasted: 3.4 m a side takes a table and its stools with room round them
-    const e = K.bare(plan); if (e.size > (def.serves ? R.BARE_SERVED : /^school/.test(def.moods || '') ? R.BARE_CLASS : /^museum/.test(def.moods || '') ? R.BARE_MUSEUM : R.BARE)) bad('bare', `${round(e.size)} m of bare floor at ${e.at}`);
+    const e = K.bare(plan); if (e.size > (def.serves ? R.BARE_SERVED : /^school/.test(def.moods || '') ? R.BARE_CLASS : /^museum/.test(def.moods || '') ? R.BARE_MUSEUM : /^police/.test(def.moods || '') ? R.BARE_POLICE : /^under/.test(def.moods || '') ? R.BARE_UNDER : R.BARE)) bad('bare', `${round(e.size)} m of bare floor at ${e.at}`);
     // a buffet with food enough for the size of it
     if (by('steam table').length) { const run = by('steam table').reduce((n, p) => n + Math.max(p.rect[2] - p.rect[0], p.rect[3] - p.rect[1]) * (plan.areas.some((a) => a.kind === 'buffet line' && a.layout === 'along the wall') ? 1 : 2), 0), want = R.foodRun(plan); if (run < want * 0.95) bad('food', `${round(run)} m of buffet to serve from, ${round(want)} m wanted`); }
     // enough for its size

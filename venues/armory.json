@@ -1,0 +1,74 @@
+{
+  "id": "armory",
+  "label": "Armory",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "ARMORY"
+  ],
+  "research": [
+    {
+      "fact": "An armory of 200 square feet is split by a cage from floor to ceiling, into where guns are stored and where they are cleaned.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "The armory adjoins the officers' locker rooms.",
+      "source": "https://webarchive.library.unt.edu/web/20130214132030/http://www.cfm.va.gov/til/space/SPchapter279.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      15,
+      48
+    ]
+  },
+  "must": [
+    "gun cage",
+    "ammunition shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "armorer's bench": 0.95,
+    "duty gear shelves": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policestore",
+  "areas": [
+    {
+      "type": "gun room",
+      "must": true
+    }
+  ]
+}

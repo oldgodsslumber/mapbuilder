@@ -1,0 +1,74 @@
+{
+  "id": "police-records",
+  "label": "Police records",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RECORDS"
+  ],
+  "research": [
+    {
+      "fact": "Records are kept in about 300 square feet, within earshot of dispatch.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Records stand next to the one place in the lobby where the public is met.",
+      "source": "https://santabarbaraca.gov/sites/default/files/2022-05/SBPD%20NA%20Narrative%207-30-2018.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      24,
+      110
+    ]
+  },
+  "must": [
+    "case file shelves",
+    "detective's desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "copier": 0.9,
+    "beat map": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policequiet",
+  "areas": [
+    {
+      "type": "records shelves",
+      "must": true
+    }
+  ]
+}

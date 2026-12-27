@@ -77,11 +77,11 @@
   function setFloor(f) {
     const d = cur();
     if (!d) return;
-    f = f == null ? null : U.clamp(f, 0, topFloor(d) + 1);
+    f = f == null ? null : U.clamp(f, state.mode === 'inside' ? -1 : 0, topFloor(d) + 1); // (-1: the basement, for the rooms in it)
     state.floor = f;
     state.open = null;
     state.drawing = state.cursor = null;
-    if (f != null) {
+    if (f != null && f >= 0) {
       const here = partsAt(d, f);
       if (here.length && !here.includes(partOf(d, state.sec))) {
         const p = here[0];
@@ -165,8 +165,10 @@
     pick(d);
   }
   // the design's floor f, for the Inside view (js/designer-inside.js): its outlines, and its doors and windows
-  const outlines = (d, f) => partsAt(d, f).filter((p) => p.footprint.length >= 3 && roomy(d, p)).map(outlinePts);
-  const ways = (d, f) => Object.assign(partsAt(d, f).filter((p) => roomy(d, p)).flatMap((p) => p.footprint.flatMap((_, i) => {
+  // (the basement, -1: under the whole of the ground floor, no doors or windows of its own)
+  const outlines = (d, f) => partsAt(d, Math.max(0, f)).filter((p) => p.footprint.length >= 3 && roomy(d, p)).map(outlinePts);
+  const ways = (d, f) => (f < 0 ? Object.assign([], { above: () => null }) : waysAt(d, f));
+  const waysAt = (d, f) => Object.assign(partsAt(d, f).filter((p) => roomy(d, p)).flatMap((p) => p.footprint.flatMap((_, i) => {
     const fh = fhOf(d, p), z0 = (f - levelOf(d, p)) * fh;
     return sideOpenings(d, p, i).filter((o) => o.z > z0 && o.z < z0 + fh).map((o) => { const s = alongSide(p, i, o.x); const porch = o.kind === 'door' && f === 0 && partsOf(d).some((q) => q.structure === 'porch' && MB.poly.inShape({ polygon: q.footprint, holes: [] }, s.at[0] + s.n[0] * 0.4, s.at[1] + s.n[1] * 0.4)); return { x: s.at[0], y: s.at[1], n: s.n, w: o.w, ...(porch ? { porch } : {}), kind: o.kind, sill: Math.max(0, o.z - o.h / 2 - z0), head: o.z + o.h / 2 - z0 }; });
   })), { above: () => (f < topFloor(d) ? { fh: fhOf(d, d), ways: ways(d, f + 1) } : null) }); // (above: the floor over it, for a room of several floors)
@@ -1137,7 +1139,7 @@
     if (ui.undoKeys(e, render)) return;
     if ((e.key === 'PageUp' || e.key === 'PageDown') && cur() && !state.drag) {
       const f = state.floor;
-      if (state.mode === 'inside') { const k = (f || 0) + (e.key === 'PageUp' ? 1 : -1); if (k >= 0 && k <= topRoom(cur())) setFloor(k); return e.preventDefault(); }
+      if (state.mode === 'inside') { const k = (f || 0) + (e.key === 'PageUp' ? 1 : -1); if (k >= -1 && k <= topRoom(cur())) setFloor(k); return e.preventDefault(); }
       if (e.key === 'PageUp') setFloor(f == null ? 0 : f + 1);
       else if (f != null) setFloor(f ? f - 1 : null);
       return e.preventDefault();
@@ -1177,7 +1179,7 @@
   // The building up to one floor, for the 3D view while that floor is worked on: the parts above
   // it left off, and those that go higher stopped at it with a flat top.
   function clipTo(d, f) {
-    if (!d || f == null || f >= topFloor(d)) return d;
+    if (!d || f == null || f >= topFloor(d)) return d; if (f < 0) f = 0;
     const lv = new Map(partsOf(d).map((p) => [p, levelOf(d, p)]));
     const cut = (p) => {
       const a = lv.get(p);
@@ -1434,9 +1436,9 @@
     if (!d) return null;
     const top = topFloor(d), f = state.floor;
     const inside = state.mode === 'inside', choices = inside ? [] : [['all', 'All floors']]; // (inside: one floor at a time, those there are)
-    for (let i = 0; i <= top + (inside ? 0 : 1); i++) choices.push([String(i), 'Floor ' + (i + 1) + (i > top ? ' (new)' : '')]);
+    const low = inside ? -1 : 0; for (let i = low; i <= top + (inside ? 0 : 1); i++) choices.push([String(i), (i < 0 ? 'Basement' : 'Floor ' + (i + 1)) + (i > top ? ' (new)' : '')]);
     return h('span', { class: 'seg dz-floors', id: 'dz-floors' },
-      h('button', { class: 'btn small', id: 'dz-floor-down', title: 'The floor below (Page Down)', disabled: f == null || (inside && !f), onclick: () => setFloor(f ? f - 1 : null) }, '▼'),
+      h('button', { class: 'btn small', id: 'dz-floor-down', title: 'The floor below (Page Down)', disabled: f == null || (inside && f <= low), onclick: () => setFloor(f || inside ? f - 1 : null) }, '▼'),
       ui.select(f == null ? 'all' : String(f), choices, (v) => setFloor(v === 'all' ? null : +v), { id: 'dz-floor', title: 'Work on one floor at a time' }),
       h('button', { class: 'btn small', id: 'dz-floor-up', title: 'The floor above (Page Up)', disabled: f != null && f > top - (inside ? 1 : 0), onclick: () => setFloor(f == null ? 0 : f + 1) }, '▲'));
   }
@@ -1478,7 +1480,7 @@
         ui.select(state.doorType, B.DOOR_LIST, (v) => ((state.doorType = v), (state.tool = 'door'), render()), { id: 'dz-new-door-type', title: 'The kind of door + Door adds' })]
       : [h('button', { class: 'chip', id: 'dz-hand2', title: 'Turn this wall’s rows into separate doors and windows you can move, resize, add and remove', onclick: () => ((state.tab = 'wall'), editByHand()) }, 'Place them by hand')];
     const inside = state.mode === 'inside';
-    if (inside) { state.floor = U.clamp(state.floor || 0, 0, d ? topRoom(d) : 0); Dz.inside.sync(); } // (always one floor, and one that is there)
+    if (!inside && state.floor < 0) state.floor = 0; if (inside) { state.floor = U.clamp(state.floor || 0, -1, d ? topRoom(d) : 0); Dz.inside.sync(); } // (always one floor, and one that is there)
     const note = inside ? Dz.inside.note() : state.drawing ? 'Click each corner in turn; click the first corner again (or Finish) to close the outline. Hold Shift for 10 cm steps.'
       : state.mode === 'wall' ? (hand ? 'Click a door or window to choose it · drag to move · drag the white handles to resize · right-click or Delete removes · arrow keys nudge · Shift for finer steps.' : 'These doors and windows follow the even rows set in the Wall tab. Press Place them by hand to move, add or remove them one by one.')
         : state.floor != null && d && !partsAt(d, state.floor).length ? 'Nothing on this floor yet: press Draw my own and click out its outline over the faint floor below to add it.'

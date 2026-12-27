@@ -10,7 +10,7 @@
   const label = (k) => (st.meta && st.meta.areas[k] ? st.meta.areas[k].label : k), zoneOf = (id) => live().find((z) => z.id === id) || null;
   let polys = [], ways = [];
   // every floor's outlines, and a floor's height to the next
-  const all = () => { const d = K.shown(); return d ? Array.from({ length: K.topFloor(d) + 1 }, (_, k) => K.outlines(d, k)) : []; }, FH = () => N.heights(null, K.fhOf(K.shown())).fh;
+  const all = () => { const d = K.shown(); return d ? Object.assign(Array.from({ length: K.topFloor(d) + 1 }, (_, k) => K.outlines(d, k)), { [-1]: K.outlines(d, -1) }) : []; }, FH = () => N.heights(null, K.fhOf(K.shown())).fh;
   const placeAreas = (p) => (st.meta && st.meta.places[p] ? st.meta.places[p].areas : []), once = (k) => (st.meta && st.meta.areas[k] ? st.meta.areas[k].building : null);
   // the people a place holds, near enough: what a second stair is asked for by
   const crowd = (z) => { const p = st.meta && st.meta.places[z.place], m2 = (z.rect[2] - z.rect[0]) * (z.rect[3] - z.rect[1]); return p && (p.kind === 'eat' || p.kind === 'bar' || /ballroom/.test(z.place)) ? m2 * 0.45 : m2 * 0.1; };
@@ -93,12 +93,12 @@
   };
 
   // ---- stairs and elevators -----------------------------------------------------------------
-  const FACES = ['s', 'e', 'n', 'w'], floorName = (k) => 'Floor ' + (k + 1);
+  const FACES = ['s', 'e', 'n', 'w'], floorName = N.floorName;
   // where the one held would go with the pointer at w. An open stair goes one floor up (from the top floor: down to
   // the one below), the rest every floor of the building.
-  const perch = (w) => { const t = st.tool, P = all(), top = P.length - 1, open = N.SHAFTS[t.shaft].open, from = open ? Math.min(floor(), Math.max(0, top - 1)) : 0; let to = open ? Math.min(top, from + 1) : top; for (; to > from || (!open && to >= floor() && to > 0); to--) { const z = N.perch({ shaft: t.shaft, floor: from, to, at: floor() }, list(), P, FH(), w, st.turn ? FACES[(((st.turn % 4) + 4) % 4)] : null); if (z) return z; } return null; };
+  const perch = (w) => { const t = st.tool, P = all(), top = P.length - 1, open = N.SHAFTS[t.shaft].open, low = Math.min(floor(), N.low(list())), from = open ? Math.min(floor(), Math.max(low, top - 1)) : low; let to = open ? Math.min(top, from + 1) : top; for (; to > from || (!open && to >= floor() && to > low); to--) { const z = N.perch({ shaft: t.shaft, floor: from, to, at: floor() }, list(), P, FH(), w, st.turn ? FACES[(((st.turn % 4) + 4) % 4)] : null); if (z) return z; } return null; };
   const dropShaft = () => {
-    const z = st.perch; if (all().length < 2) return ui.toast('This building has one floor. Add another in the Plan view first.'); if (!z) return ui.toast('It has to stand on floor all the way up, clear of other stairs.');
+    const z = st.perch; if (all().length < 2 && floor() > -1 && !N.low(list())) return ui.toast('This building has one floor. Add another in the Plan view first.'); if (!z) return ui.toast('It has to stand on floor all the way up, clear of other stairs.');
     const made = N.clear(list(), z), id = N.uid(made.list, 's'), n = Object.assign({ id, name: N.SHAFTS[z.shaft].name }, z, { id, seed: 1 }); st.sel = id; st.area = null; st.tool = st.perch = null;
     save([...made.list, n], 'Add ' + n.name.toLowerCase()); if (made.cut.length) ui.toast('Cut back to make room: ' + [...new Set(made.cut)].join(', ') + '.');
   };
@@ -116,14 +116,14 @@
   const shaftSettings = (z) => {
     const P = all(), S = N.SHAFTS[z.shaft], hits = [];
     // (an open stair against what is inside the places it stands in: their walls, their doors)
-    if (S.open) for (let k = z.floor; k <= z.to; k++) onFloor(k, () => { for (const q of list().filter((o) => !o.shaft && !o.hall && o.floor === k && Math.min(o.rect[2], z.rect[2]) - Math.max(o.rect[0], z.rect[0]) > 0.25 && Math.min(o.rect[3], z.rect[3]) - Math.max(o.rect[1], z.rect[1]) > 0.25)) { const a = planWith(q), r = z.rect, e = a.entry, on = ' on floor ' + (k + 1) + '.'; if (a.plan && a.plan.walls && a.plan.walls.some((w) => { const b = a.frame.backBox(w); return Math.min(b[2], r[2]) - Math.max(b[0], r[0]) > 0.03 && Math.min(b[3], r[3]) - Math.max(b[1], r[1]) > 0.03; })) hits.push('It runs into a wall inside ' + q.name + on); if (!e.none && e.x > r[0] - 0.8 && e.x < r[2] + 0.8 && e.y > r[1] - 0.8 && e.y < r[3] + 0.8) hits.push('It stands in front of the door of ' + q.name + on); } });
+    if (S.open) for (let k = z.floor; k <= z.to; k++) onFloor(k, () => { for (const q of list().filter((o) => !o.shaft && !o.hall && o.floor === k && Math.min(o.rect[2], z.rect[2]) - Math.max(o.rect[0], z.rect[0]) > 0.25 && Math.min(o.rect[3], z.rect[3]) - Math.max(o.rect[1], z.rect[1]) > 0.25)) { const a = planWith(q), r = z.rect, e = a.entry, on = (k < 0 ? ' in the basement.' : ' on floor ' + (k + 1) + '.'); if (a.plan && a.plan.walls && a.plan.walls.some((w) => { const b = a.frame.backBox(w); return Math.min(b[2], r[2]) - Math.max(b[0], r[0]) > 0.03 && Math.min(b[3], r[3]) - Math.max(b[1], r[1]) > 0.03; })) hits.push('It runs into a wall inside ' + q.name + on); if (!e.none && e.x > r[0] - 0.8 && e.x < r[2] + 0.8 && e.y > r[1] - 0.8 && e.y < r[3] + 0.8) hits.push('It stands in front of the door of ' + q.name + on); } });
     const redo = (patch, text) => { const n = Object.assign({}, z, patch), mid = [(z.rect[0] + z.rect[2]) / 2, (z.rect[1] + z.rect[3]) / 2]; let r = N.perch({ id: z.id, shaft: n.shaft, floor: n.floor, to: n.to, cars: n.cars, at: Math.max(n.floor, Math.min(n.to, floor())) }, list(), P, FH(), mid, n.face); if (('to' in patch || 'floor' in patch) && N.fitsShaft(n, list(), P)) r = n; if (!r) return ui.toast('There is no room for that here.'), K.render(); const made = N.clear(list(), r); save(made.list.map((q) => (q.id === z.id ? Object.assign(n, { rect: r.rect, face: r.face }) : q)), text); if (made.cut.length) ui.toast('Cut back to make room: ' + [...new Set(made.cut)].join(', ') + '.'); };
     const opts = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => [String(a + i), floorName(a + i)]), row = (text, el) => h('div', { class: 'lib-row' }, h('span', null, text), el), lift = /^(lift|service)$/.test(z.shaft);
     return [
       h('div', { class: 'dz-step' }, lift ? 'Elevator' : 'Stairs'), ui.text(z.name, (v) => v && set(z.id, { name: v }, 'Rename'), { class: 'lib-name', id: 'dz-in-name', spellcheck: false }),
       h('div', { class: 'dim' }, `${(z.rect[2] - z.rect[0]).toFixed(1)} × ${(z.rect[3] - z.rect[1]).toFixed(1)} m` + (lift ? '' : ` · ${N.steps(FH())} steps a floor`)), h('div', { class: 'dim' }, S.tip + '.'),
       ...N.shaftNotes(z, list(), P, FH()).concat(hits).map((n) => h('div', { class: 'note warn' }, n)),
-      ...(P.length < 2 ? [] : [row('From', ui.select(String(z.floor), opts(0, Math.max(0, z.to - 1)), (v) => redo({ floor: +v }, 'Change its floors'), { id: 'dz-in-from' })), row('To', ui.select(String(z.to), opts(z.floor + 1, P.length - 1), (v) => redo({ to: +v }, 'Change its floors'), { id: 'dz-in-to' }))]),
+      ...([row('From', ui.select(String(z.floor), opts(-1, Math.max(-1, z.to - 1)), (v) => redo({ floor: +v }, 'Change its floors'), { id: 'dz-in-from' })), row('To', ui.select(String(z.to), opts(z.floor + 1, P.length - 1), (v) => redo({ to: +v }, 'Change its floors'), { id: 'dz-in-to' }))]),
       row('Kind', ui.select(z.shaft, Object.entries(N.SHAFTS).map(([k, q]) => [k, q.name]), (v) => redo({ shaft: v, name: z.name === S.name ? N.SHAFTS[v].name : z.name, cars: 1 }, 'Change its kind'), { id: 'dz-in-kind' })),
       row(lift ? 'Doors on the' : 'First step on the', ui.select(z.face, SIDE.slice(1), (v) => redo({ face: v }, 'Turn it'), { id: 'dz-in-face' })),
       z.shaft === 'lift' ? row('Cars', ui.select(String(z.cars || 1), [['1', 'One'], ['2', 'A pair'], ['3', 'Three']], (v) => redo({ cars: +v }, 'Change its cars'), { id: 'dz-in-cars' })) : null,
@@ -234,7 +234,7 @@
     for (const p of polys) { ctx.beginPath(); p.map(K.toC).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fillStyle = '#e9e6df'; ctx.fill(); ctx.strokeStyle = '#f0ead8'; ctx.lineWidth = Math.max(4, K.view().s * 0.32); ctx.stroke(); }
     const zs = here(), up = shafts();
     // (the floor below, faint, where nothing stands on this one yet)
-    if (floor() > 0) { ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#9a948a'; ctx.lineWidth = 1; for (const z of live().filter((q) => q.floor === floor() - 1 && !q.shaft)) { const q = rectC(z.rect); ctx.strokeRect(...q); ctx.globalAlpha = 0.5; words(ctx, z.name, q, 11); ctx.globalAlpha = 1; } ctx.restore(); }
+    if (floor()) { ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#9a948a'; ctx.lineWidth = 1; for (const z of live().filter((q) => q.floor === (floor() < 0 ? 0 : floor() - 1) && !q.shaft)) { const q = rectC(z.rect); ctx.strokeRect(...q); ctx.globalAlpha = 0.5; words(ctx, z.name, q, 11); ctx.globalAlpha = 1; } ctx.restore(); }
     for (const z of zs) drawZone(ctx, z); for (const z of up) drawShaft(ctx, z); for (const z of zs) if (!z.hall) tag(ctx, z); if (st.perch && st.tool && st.tool.shaft) { drawShaft(ctx, Object.assign({ id: '?' }, st.perch), true); ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 2.5; ctx.strokeRect(...rectC(st.perch.rect)); }
     // the building's own doors and windows, over everything
     for (const o of ways) { const c = K.toC([o.x, o.y]), w = o.w * K.view().s, up = Math.abs(o.n[0]) > 0.7; ctx.fillStyle = o.kind === 'door' ? '#e4572e' : '#6fb1e4'; const t = o.kind === 'door' ? 7 : 4; up ? ctx.fillRect(c[0] - t / 2, c[1] - w / 2, t, w) : ctx.fillRect(c[0] - w / 2, c[1] - t / 2, w, t); }
@@ -331,14 +331,14 @@
   const sync3d = async () => {
     if (!st.three || !st.host3d || st.drag) return; const me = await MB.inside3d.show(st.host3d); if (!me || !me.set || st.drag) return;
     // (one floor: what is under its open stairs shows through the hole. Every floor: as built, or lifted apart to see into each)
-    const at = floor(), P = all(), F = FH(), pick9 = st.host3d.querySelector('select'), many = P.length > 1 && (st.view3d === 'apart' || st.view3d === 'whole'), xy = P.flat(2), box = [0, 1].map((i) => Math.min(...xy.map((p) => p[i]))).concat([0, 1].map((i) => Math.max(...xy.map((p) => p[i])))), gap = st.view3d === 'apart' ? F + Math.max(3, Math.min(22, (box[3] - box[1]) * 0.75)) : F, style = N.styleOf(K.cur()) || 'federal';
-    const floors = many ? P.map((_, k) => k) : [...(at > 0 && here().length && shafts().some((z) => z.floor < at) ? [at - 1] : []), at], all9 = live();
+    const at = floor(), P = all(), F = FH(), pick9 = st.host3d.querySelector('select'), low = N.low(live()), many = P.length - low > 1 && (st.view3d === 'apart' || st.view3d === 'whole'), xy = P.flat(2), box = [0, 1].map((i) => Math.min(...xy.map((p) => p[i]))).concat([0, 1].map((i) => Math.max(...xy.map((p) => p[i])))), gap = st.view3d === 'apart' ? F + Math.max(3, Math.min(22, (box[3] - box[1]) * 0.75)) : F, style = N.styleOf(K.cur()) || 'federal';
+    const floors = many ? Array.from({ length: P.length - low }, (_, k) => k + low) : [...(at > low && here().length && shafts().some((z) => z.floor < at) ? [at - 1] : []), at], all9 = live();
     const zs = floors.flatMap((k) => onFloor(k, () => {
       const on = all9.filter((z) => N.on(z, k)), sh = on.filter((z) => z.shaft), under = !many && k < at ? sh.filter((z) => z.to > k && N.SHAFTS[z.shaft].open) : null;
       const rms = on.filter((z) => !z.shaft && (!under || under.some((q) => Math.min(q.rect[2], z.rect[2]) > Math.max(q.rect[0], z.rect[0]) && Math.min(q.rect[3], z.rect[3]) > Math.max(q.rect[1], z.rect[1])))).map((z) => { const a = planWith(z), p = a.plan; return { id: z.id, floor: k, hall: !!z.hall, rect: z.rect, key: (a.key || 'h') + (p ? '' : '?'), json: p && p.json ? p.json : null, frame: a.frame, wait: !p && !z.hall, cuts: N.holes(z, all9) }; });
       return rms.concat(sh.map((z) => { const span = k === z.floor ? 'bottom' : k === z.to ? 'top' : 'middle', shaft = { kind: z.shaft, h: F, cars: z.cars || 1, span, look: N.shaftLook(style), against: N.against(z, all9, polys, k).join('+'), seed: 1 }; return { id: z.id + '@' + k, floor: k, shaft, turn: N.shaftFrame(z).turn, rect: z.rect, key: JSON.stringify(shaft) + z.face, json: null }; }));
     }));
-    const old = new Map(me.zones.map((z) => [z.id, z])), levels = floors.map((k) => ({ floor: k, up: (k - (many ? 0 : at)) * gap, cut: k === floors[floors.length - 1] || st.view3d === 'apart' ? 2.1 : F })), sig = JSON.stringify([levels, zs.map((z) => [z.id, z.key, z.rect, z.cuts])]); if (pick9) pick9.style.display = P.length > 1 ? '' : 'none'; if (sig === me.sig) return; me.sig = sig;
+    const old = new Map(me.zones.map((z) => [z.id, z])), levels = floors.map((k) => ({ floor: k, up: (k - (many ? 0 : at)) * gap, cut: k === floors[floors.length - 1] || st.view3d === 'apart' ? 2.1 : F })), sig = JSON.stringify([levels, zs.map((z) => [z.id, z.key, z.rect, z.cuts])]); if (pick9) pick9.style.display = P.length - low > 1 ? '' : 'none'; if (sig === me.sig) return; me.sig = sig;
     me.set(zs.map((z) => (z.wait && old.has(z.id) ? old.get(z.id) : z)), box, { levels, apart: st.view3d === 'apart' });
   };
   In.close = () => { if (MB.inside3d) MB.inside3d.close(); st.host3d = null; };
@@ -398,7 +398,7 @@
       if (p && p.fail && !gaps.length) notes.push('It can’t be built like this: ' + p.fail + '.');
       if (p && p.unbuilt) notes.push('Its furniture is still being made, so only its floor plan shows.'); else if (p && p.areas && p.bare) notes.push('Its furniture would not all fit in there. Give it more room, or fewer areas.');
       // (a second library: one is enough for a building)
-      const kinds = (q) => (q.areas ? q.areas.map((k) => k.type) : ((st.last && st.last[q.id] && st.last[q.id].p.areas) || []).map((k) => k.kind)); for (const k of new Set(kinds(z).filter(once))) { const o = list().find((q) => q.id !== z.id && !q.shaft && !q.hall && kinds(q).includes(k)); if (o) notes.push(`There is one already in ${o.name} on floor ${o.floor + 1}: ${label(k).toLowerCase()}. A building usually has one.`); }
+      const kinds = (q) => (q.areas ? q.areas.map((k) => k.type) : ((st.last && st.last[q.id] && st.last[q.id].p.areas) || []).map((k) => k.kind)); for (const k of new Set(kinds(z).filter(once))) { const o = list().find((q) => q.id !== z.id && !q.shaft && !q.hall && kinds(q).includes(k)); if (o) notes.push(`There is one already in ${o.name} ${o.floor < 0 ? 'in the basement' : 'on floor ' + (o.floor + 1)}: ${label(k).toLowerCase()}. A building usually has one.`); }
       const said = (p && p.notes) || []; for (const n of said.filter((s) => !said.some((q) => q !== s && q.endsWith(': ' + s)))) notes.push(n.replace(/^a\d+(?=: )/, (m) => { const q = (z.areas || []).find((k) => k.id === m); return q ? label(q.type) : m; }).replace(/^([\w ]+?)(-\d+)?: /, (m, k) => label(k) + ': ').replace(/ m2\b/g, ' m²').replace(/^./, (c) => c.toUpperCase()));
     }
     return [

@@ -40,7 +40,10 @@
     'playing field': { label: 'Playing field', who: 'public', must: 'level, clear of the building and the cars' },
     'basketball court': { label: 'Basketball court', who: 'public', must: 'level, by the gym' },
     'stands': { label: 'Stands', who: 'public', must: 'face the field' },
-    'sign': { label: 'School sign' }, 'flagpole': { label: 'Flagpole', must: 'in sight of the front door' },
+    // (a police station's: js/station-carve.js)
+    'gate court': { label: 'Behind the gate', who: 'staff', must: 'from the gate straight to the doors of the closed bay' },
+    'cruiser yard': { label: 'Cruiser yard', who: 'staff', must: 'fenced all round, reached only through the gate' },
+    'sign': { label: 'Sign by the street' }, 'flagpole': { label: 'Flagpole', must: 'in sight of the front door' },
     // (where the lot runs into the water: js/shore-carve.js)
     'porch': { label: 'Porch and deck', who: 'public', must: 'on posts down to the ground, however far that is' },
     'terrace': { label: 'Harbor terrace', who: 'public', must: 'from the porch steps to the head of the pier' },
@@ -83,6 +86,11 @@
     LOOP: { w: 6.1, cut: 6.4, least: 20, verge: 9 }, // (one way round, wide enough to pass a standing bus; the fewest meters between its two ends)
     FIELD: [[60, 36], [54, 32], [46, 28], [38, 23]], COURT: [[26, 15], [15, 14]], APART: 4, // (biggest first; how far a ball game keeps from the building)
     STALLS: [12, 40], GRADE: 0.13, TOP: 0.35, // (a drive's steepest; the least a field may stand over the school before it is its own terrace)
+  };
+  // ---- a police station's grounds (js/station-carve.js) --------------------------------------------------
+  Q.STATION = {
+    FRONT: [19.2, 21, 24, 16, 13, 9, 6], LAWN: 3.6, PATH: 2.6, STOOP: 2.9, // (from the front of the lot to the station, the best first; the lawn before it; the walk to the door)
+    VISIT: 5, GATE: 1.2, BACK: 2.5, NEAR: 9, // (visitors' cars each side of that walk; the gate back from the front; the walk behind; cruisers nosed to the building)
   };
   // what each kind of place on the water has out there: must, or odds
   Q.WATERSIDE = {

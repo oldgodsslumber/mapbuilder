@@ -72,7 +72,7 @@
     const w = (x, wide, z = 1.83, h = 2.55, up) => (up == null ? [0, 1] : [up]).map((k) => ({ id: 's' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + k * FH).toFixed(2), w: +wide.toFixed(2), h })), d = (door, x, wide, h = 2.3) => ({ id: 's' + ++id, kind: 'door', door, x, z: h / 2, w: wide, h });
     const front = [[0, 0], [8, 0], [11, -1.75], [14, -2.9], [27, -2.9], [30, -2.4], [33, -1.65], [36, -0.7], [38, 0], [54, 0], [54, 28.5], [0, 28.5]], len = (i) => Math.hypot(front[i + 1][0] - front[i][0], front[i + 1][1] - front[i][1]), bay = (i) => ({ side: i, openings: w(len(i) / 2, len(i) - 0.4) }), high = (x) => w(54 - x, 3, 6.2, 1.5, 0)[0];
     const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
-    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest = (zid, floor, name, rect) => Z(zid, floor, name, null, rect, { own: true, areas: [['restroom', rect]] }), stair = (zid, shaft, name, rect) => ({ id: zid, floor: 0, to: 1, shaft, name, rect: at(rect), face: 'n', seed: +zid.slice(1) });
+    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest = (zid, floor, name, rect) => Z(zid, floor, name, null, rect, { own: true, areas: [['restroom', rect]] }), stair = (zid, shaft, name, rect) => ({ id: zid, floor: -1, to: 1, shaft, name, rect: at(rect), face: 'n', seed: +zid.slice(1) });
     const inside = [
       hall('h1', 0, 'Main hall', [0, 9, 54, 12.5]), hall('h2', 0, 'Band hall', [21.6, 12.5, 23.6, 17.2]), hall('h3', 1, 'Upstairs hall', [0, 9, 54, 12.5]), hall('h4', 1, 'Science hall', [17, 12.5, 19.5, 28.5]),
       Z('z1', 0, 'Lobby', 'school-lobby', [14, -2.9, 24, 9], { face: 's', at: 0.5 }),
@@ -85,6 +85,9 @@
       Z('z11', 1, 'Classroom', 'classroom', [6, 0, 14, 9], { bow: ['s'] }), Z('z12', 1, 'Library', 'school-library', [14, -2.9, 27, 9]), Z('z13', 1, 'Classroom', 'classroom', [27, 0, 36, 9], { bow: ['s'] }), Z('z14', 1, 'Classroom', 'classroom', [36, 0, 45, 9], { bow: ['s'] }),
       rest('z15', 1, 'Girls’ restroom', [45, 0, 47.9, 9]), rest('z16', 1, 'Boys’ restroom', [47.9, 0, 50.8, 9]),
       Z('z17', 1, 'Science lab', 'science-lab', [19.5, 12.5, 29, 20.5]), Z('z18', 1, 'Art room', 'art-room', [19.5, 20.5, 29, 28.5]),
+      // (under the ground floor)
+      hall('h11', -1, 'Basement hall', [0, 9, 54, 12.5]), Z('z31', -1, 'Maker space', 'maker-space', [36, 0, 50.8, 9]), Z('z32', -1, 'Server room', 'server-room', [6, 1, 12, 9]), Z('z33', -1, 'Utility room', 'mechanical-room', [12, 0, 22, 9]), Z('z34', -1, 'Old desks', 'basement-storage', [22, 0, 36, 9]),
+      Z('z35', -1, 'Costumes and props', 'basement-storage', [17, 12.5, 29, 20.5]),
       stair('s1', 'stairwell', 'Stairs', [0.1, 3.4, 2.95, 9]), stair('s2', 'lift', 'Elevator', [3.05, 6.85, 5.95, 9]), stair('s3', 'stairwell', 'Stairs', [51, 3.4, 53.9, 9]),
     ];
     return Object.assign({}, base, {
@@ -110,12 +113,12 @@
     const X = -29, Y = -23, at = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => +v.toFixed(2)), poly = (l) => l.map(([x, y]) => [x + X, y + Y]), FH = 4.5; let id = 0;
     const w = (x, wide, z = 2.1, h = 2.6, up) => (up == null ? [0, 1] : [up]).map((k) => ({ id: 'm' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + k * FH).toFixed(2), w: wide, h })), d = (door, x, wide, h = 2.4) => ({ id: 'm' + ++id, kind: 'door', door, x, z: h / 2, w: wide, h }), row = (l, ...a) => l.flatMap((x) => w(x, ...a)), blank = (...l) => l.map((side) => ({ side, windows: false }));
     const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
-    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), own = (zid, floor, name, type, rect, more) => Z(zid, floor, name, null, rect, { own: true, areas: [[type, rect]], ...more }), shaft = (zid, kind, name, rect, face) => ({ id: zid, floor: 0, to: 1, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
+    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), own = (zid, floor, name, type, rect, more) => Z(zid, floor, name, null, rect, { own: true, areas: [[type, rect]], ...more }), shaft = (zid, kind, name, rect, face, floor = 0) => ({ id: zid, floor, to: 1, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
     const inside = [
       hall('h1', 0, 'Long hall', [0, 28, 58, 31.5]), hall('h2', 0, 'West hall', [16.5, 16, 20, 28]), hall('h3', 0, 'East hall', [38, 0, 41.5, 28]), hall('h4', 1, 'Upper long hall', [0, 28, 58, 31.5]), hall('h5', 1, 'Upper west hall', [16.5, 16, 20, 28]), hall('h6', 1, 'Upper east hall', [38, 0, 41.5, 28]),
       Z('z1', 0, 'Atrium', 'museum-lobby', [20, 3, 38, 28], { face: 's', at: 0.5, tall: 2, areas: [['museum admissions', [20, 3, 38, 11]], ['great hall', [20, 11, 38, 28]]] }),
       Z('z2', 0, 'Founders’ Hall', 'ballroom', [0, 0, 20, 16], { face: 'n', at: 0.91 }),
-      own('z3', 0, 'Catering kitchen', 'kitchen', [0, 16, 10.9, 21.5], { face: 's' }), own('z4', 0, 'Storage', 'storage', [10.9, 18.95, 16.5, 21.5], { face: 'e' }),
+      own('z3', 0, 'Catering kitchen', 'kitchen', [0, 16, 10.4, 21.5], { face: 's' }), own('z4', 0, 'Storage', 'storage', [10.4, 18.95, 16.5, 21.5], { face: 'e' }),
       Z('z5', 0, 'Art studio', 'art-room', [0, 21.5, 16.5, 28], { face: 'n' }),
       Z('z6', 0, 'Museum shop', 'gift-shop', [41.5, 0, 58, 9], { face: 'w' }), Z('z7', 0, 'Museum café', 'bakery', [41.5, 9, 58, 19.5], { face: 'w', at: 0.5, areas: [['bakery tables', [41.5, 9, 49, 15.2]], ['bakery tables', [41.5, 15.2, 48.6, 19.5]], ['bread counter', [49, 9, 52.6, 15.2]], ['coffee counter', [48.6, 15.2, 52.6, 19.5]], ['bakehouse', [52.6, 9, 58, 16.2]], ['storage', [52.6, 16.2, 58, 19.5]]] }),
       own('z8', 0, 'Women’s restroom', 'restroom', [41.5, 19.5, 48.9, 22.7]), own('z9', 0, 'Men’s restroom', 'restroom', [41.5, 22.7, 48.9, 25.85]), own('z10', 0, 'Utility room', 'utility', [41.5, 25.85, 45.95, 28], { face: 'w' }),
@@ -125,10 +128,15 @@
       Z('z14', 1, 'The Golden Age of Jazz', 'exhibit-jazz', [0, 0, 20, 16], { face: 'n', at: 0.91, areas: [['exhibit entrance', [13, 11.5, 20, 16]], ['bandstand', [0, 7.5, 13, 16]], ['jazz club', [0, 0, 12, 7.5]], ['listening room', [12, 0, 20, 7.5]], ['poster gallery', [13, 7.5, 20, 11.5]]] }),
       Z('z15', 1, 'The History of Photography', 'exhibit-photography', [41.5, 0, 58, 19.5], { face: 'w', at: 0.49, areas: [['exhibit entrance', [41.5, 6.5, 47, 12.5]], ['camera timeline room', [47, 6.5, 58, 12.5]], ['portrait studio', [41.5, 12.5, 58, 19.5]], ['moving pictures', [48.5, 0, 58, 6.5]], ['darkroom exhibit', [41.5, 0, 48.5, 6.5]]] }),
       Z('z16', 1, 'Erasmus Tillby Crowe', 'exhibit-painter', [0, 31.5, 25, 46], { face: 's', at: 0.14, areas: [['exhibit entrance', [0, 31.5, 7, 36.5]], ['harbor paintings', [0, 36.5, 15, 46]], ['storm paintings', [15, 36.5, 25, 46]], ["painter's studio", [7, 31.5, 16, 36.5]], ['boat and colors', [16, 31.5, 25, 36.5]]] }),
-      Z('z17', 1, 'Archive', 'museum-collections', [0, 16, 10.9, 28], { face: 'n', only: ['archive shelves', 'picture racks'] }), Z('z18', 1, 'Lecture room', 'classroom', [10.9, 18.95, 16.5, 28], { face: 'e' }),
-      own('z23', 0, 'Storage', 'storage', [55.1, 19.5, 58, 22.4], { face: 'w' }), own('z24', 1, 'Storage', 'storage', [55.1, 19.5, 58, 22.4], { face: 'w' }),
+      Z('z17', 1, 'Archive', 'museum-collections', [0, 16, 10.4, 28], { face: 'n', only: ['archive shelves', 'picture racks'] }), Z('z18', 1, 'Lecture room', 'classroom', [10.4, 18.95, 16.5, 28], { face: 'e' }),
+      own('z23', 0, 'Storage', 'storage', [55.1, 19.5, 58, 21.9], { face: 'w' }), own('z24', 1, 'Storage', 'storage', [55.1, 19.5, 58, 21.9], { face: 'w' }),
       own('z19', 1, 'Women’s restroom', 'restroom', [41.5, 19.5, 48.9, 22.7]), own('z20', 1, 'Men’s restroom', 'restroom', [41.5, 22.7, 48.9, 25.85]), own('z21', 1, 'Utility room', 'utility', [41.5, 25.85, 45.95, 28], { face: 'w' }), Z('z22', 1, 'Print room', 'conservation-lab', [48.9, 19.5, 55.05, 28], { face: 'n' }),
-      shaft('s1', 'stairwell', 'Stairs', [10.95, 16.05, 16.5, 18.9], 'e'), shaft('s2', 'lift', 'Elevator', [46.0, 25.9, 48.85, 28], 'n'), shaft('s3', 'stairwell', 'Stairs', [55.1, 22.45, 57.95, 28], 'n'),
+      // (under the ground floor)
+      hall('h11', -1, 'Basement long hall', [0, 28, 58, 31.5]), hall('h12', -1, 'Basement west hall', [16.5, 16, 20, 28]),
+      Z('z31', -1, 'Things too big to show', 'basement-storage', [0, 31.5, 13, 46], { face: 's', at: 0.7 }), Z('z32', -1, 'Collections store', 'museum-collections', [13, 31.5, 25, 46], { face: 's' }), Z('z33', -1, 'Exhibit workshop', 'exhibit-workshop', [25, 31.5, 37, 46], { face: 's' }),
+      Z('z34', -1, 'Old brick vault', 'old-vault', [0, 16, 10.4, 28], { face: 'n' }), Z('z35', -1, 'Trunks and frames', 'basement-storage', [10.45, 18.95, 16.5, 28], { face: 'e' }), Z('z36', -1, 'Mechanical room', 'mechanical-room', [20, 16, 30, 28], { face: 'n' }), Z('z37', -1, 'Stored furniture', 'basement-storage', [30, 16, 38, 28], { face: 'n' }),
+      Z('z38', -1, 'Supplies', 'basement-storage', [41.5, 19.5, 45.95, 28], { face: 'n' }), Z('z39', -1, 'Stored exhibits', 'basement-storage', [48.9, 19.5, 55.05, 28], { face: 'n' }),
+      shaft('s1', 'stairwell', 'Stairs', [10.45, 16.05, 16.5, 18.9], 'e', -1), shaft('s2', 'lift', 'Elevator', [46.0, 25.9, 48.85, 28], 'n', -1), shaft('s3', 'stairwell', 'Stairs', [55.1, 21.94, 57.95, 28], 'n', -1),
     ];
     const brick = { wallMaterial: 'brick', wallColor: '#a65f4a', trimColor: '#ece6d8', windowStyle: 'double-hung-6over6' }, granite = { wallMaterial: 'stone', wallColor: '#c2bdb0', trimColor: '#e6e1d4', windowStyle: 'arched' };
     const gable = (gid, a, b) => ({ id: gid, name: 'Gable', on: 'main', footprint: poly([[a, 0], [b, 0], [b, 31.5], [a, 31.5]]), floors: 1, floorHeight: 0.7, roof: 'gable', roofMaterial: 'slate', roofColor: '#4c5258', ...brick, facadeRules: blank(0, 1, 2, 3) });
@@ -153,6 +161,54 @@
     });
   };
 
+  // A police station of a town, two floors along one hall: the lobby behind a front of glass, booking and the cells at
+  // the back by the closed bay prisoners are driven into. Every room in it laid out (js/inside.js); its sign, shield,
+  // flagpole and mast: js/police-3d.js.
+  const policeStation = () => {
+    const X = -25, Y = -11, at = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => +v.toFixed(2)), poly = (l) => l.map(([x, y]) => [x + X, y + Y]), FH = 4; let id = 0;
+    const w = (x, wide, z = 1.95, h = 1.9, up) => (up == null ? [0, 1] : [up]).map((k) => ({ id: 'p' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + k * FH).toFixed(2), w: wide, h })), d = (door, x, wide, h = 2.4) => ({ id: 'p' + ++id, kind: 'door', door, x, z: h / 2, w: wide, h }), row = (l, ...a) => l.flatMap((x) => w(x, ...a));
+    const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
+    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest = (zid, floor, name, rect, face) => Z(zid, floor, name, null, rect, { own: true, face, areas: [['restroom', rect]] }), shaft = (zid, kind, name, rect, face, floor = 0) => ({ id: zid, floor, to: 1, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
+    const inside = [
+      hall('h1', 0, 'Main hall', [0, 8.2, 40, 11]), hall('h2', 0, 'Rear hall', [12, 11, 14, 22]), hall('h3', 0, 'Public hall', [9, 6.3, 13.4, 8.0]), hall('h4', 1, 'Upstairs hall', [0, 8.2, 40, 11]), hall('h5', 1, 'Upstairs rear hall', [12, 11, 14, 22]),
+      Z('z1', 0, 'Lobby', 'police-lobby', [13.4, 0, 23.4, 8.2], { face: 's', at: 0.5 }),
+      Z('z2', 0, 'Community room', 'community-room', [0, 0, 9, 8.2], { face: 'e' }),
+      rest('z3', 0, 'Women’s restroom', [9, 0, 11.2, 6.3], 'n'), rest('z4', 0, 'Men’s restroom', [11.2, 0, 13.4, 6.3], 'n'),
+      Z('z5', 0, 'Dispatch', 'dispatch-center', [23.4, 0, 31, 8.2], { face: 'n' }), Z('z6', 0, 'Records', 'police-records', [31, 0, 40, 8.2], { face: 'n' }),
+      Z('z7', 0, 'Patrol room', 'patrol-room', [0, 11, 8.6, 22], { face: 's', at: 0.8, areas: [['briefing floor', [0, 15.2, 8.6, 22]], ['report writing', [0, 11, 8.6, 15.2]]] }),
+      Z('z8', 0, 'Armory', 'armory', [8.6, 11, 12, 16.5], { face: 'e', at: 0.76 }), Z('z9', 0, 'Gear room', 'patrol-gear', [8.6, 16.5, 12, 22], { face: 'e' }),
+      Z('z10', 0, 'Interview room 1', 'interview-room', [16.2, 11, 19.2, 15], { face: 's' }), Z('z11', 0, 'Interview room 2', 'interview-room', [19.2, 11, 22.2, 15], { face: 's' }),
+      Z('z12', 0, 'Evidence', 'evidence-room', [14, 15, 22.2, 22], { face: 'w', at: 0.24, areas: [['evidence intake', [14, 15, 22.2, 18.4]], ['evidence store', [14, 18.4, 22.2, 22]]] }),
+      Z('z13', 0, 'Booking and cells', 'custody', [22.2, 11, 40, 22], { face: 's', at: 0.59, areas: [['holding cells', [22.2, 11, 30.6, 22]], ['booking', [30.6, 11, 40, 22]]] }),
+      Z('z14', 0, 'Vehicle bay', 'sally-port', [40, 9, 50, 22], { face: 'w', at: 0.45 }),
+      Z('z15', 1, 'Detectives', 'detective-bureau', [0, 0, 13.4, 8.2], { face: 'n' }),
+      Z('z16', 1, 'Chief’s office', 'chiefs-office', [13.4, 0, 23.4, 8.2], { face: 'n', at: 0.8, areas: [["chief's front office", [19.2, 0, 23.4, 8.2]], ["chief's office", [13.4, 0, 19.2, 8.2]]] }),
+      Z('z17', 1, 'Conference room', 'police-conference', [23.4, 0, 31, 8.2], { face: 'n' }), Z('z18', 1, 'Break room', 'police-break', [31, 0, 40, 8.2], { face: 'n', at: 0.17 }),
+      Z('z19', 1, 'Fitness room', 'police-gym', [0, 11, 8.6, 22], { face: 's', at: 0.8 }), Z('z20', 1, 'Sergeants’ office', 'sergeants-office', [8.6, 11, 12, 22], { face: 'e' }),
+      rest('z21', 1, 'Women’s restroom', [16.2, 11, 19.2, 15], 's'), rest('z22', 1, 'Men’s restroom', [19.2, 11, 22.2, 15], 's'),
+      Z('z23', 1, 'Crime lab', 'crime-lab', [14, 15, 22.2, 22], { face: 'w' }),
+      Z('z24', 1, 'Men’s lockers', 'police-lockers', [22.2, 11, 31, 22], { face: 's' }), Z('z25', 1, 'Women’s lockers', 'police-lockers', [31, 11, 40, 22], { face: 's', at: 0.25 }),
+      // (under the ground floor)
+      hall('h11', -1, 'Basement hall', [0, 8.2, 40, 11]), hall('h12', -1, 'Basement rear hall', [12, 11, 14, 22]),
+      Z('z31', -1, 'Firing range', 'firing-range', [0, 0, 20, 8.2], { face: 'n', at: 0.9 }), Z('z32', -1, 'Old cases', 'cold-case-store', [20, 0, 30, 8.2], { face: 'n' }), Z('z33', -1, 'Mechanical room', 'mechanical-room', [30, 0, 40, 8.2], { face: 'n', at: 0.24 }),
+      Z('z34', -1, 'Storage', 'basement-storage', [0, 11, 12, 22], { face: 'e', at: 0.6 }), Z('z35', -1, 'Supplies', 'basement-storage', [16.2, 11, 22.2, 15], { face: 's' }), Z('z36', -1, 'Old office furniture', 'basement-storage', [14, 15, 22.2, 22], { face: 'w' }),
+      Z('z37', -1, 'Old cell block', 'old-cells', [22.2, 11, 32.4, 22], { face: 's' }), Z('z38', -1, 'Found property', 'found-property', [32.4, 11, 40, 22], { face: 's', at: 0.12 }),
+      shaft('s1', 'stairwell', 'Stairs', [0.1, 8.2, 5.88, 11], 'e', -1), shaft('s2', 'lift', 'Elevator', [14.05, 11.1, 16.15, 13.95], 'w', -1), shaft('s3', 'stairwell', 'Stairs', [34.12, 8.2, 39.9, 11], 'w', -1),
+    ];
+    const high = (l, up, wide = 1.1) => row(l, wide, 2.75, 0.7, up);
+    return Object.assign({}, base, {
+      id: 'd-police-station', name: 'Police station (large)', buildingType: 'civic-police-station', frontSide: 0, floors: 2, floorHeight: FH, roof: 'parapet', parking: false, grounds: 'station', insideStyle: 'bluegold', wallMaterial: 'brick', wallColor: '#9a5a48', trimColor: '#e2dccd', windowStyle: 'double-hung-1over1', features: ['ac-units', 'police-front', 'radio-mast'],
+      footprint: poly([[0, 0], [40, 0], [40, 22], [0, 22]]),
+      facadeRules: [
+        { side: 0, openings: [...row([1.9, 4.5, 7.1], 1.6), ...high([10.1, 12.3], 0, 0.9), ...w(10.6, 1.6, 1.95, 1.9, 1), ...row([15.3, 21.5], 2.9, 1.65, 2.9, 0), d('double-glass', 18.4, 2.2, 2.5), ...row([15.1, 21.7], 2.8, 1.75, 2.7, 1), ...row([25.3, 29.1, 33.2, 37.6], 1.6)] },
+        { side: 1, openings: [...row([2.4, 6.1], 1.6), ...high([14, 18.5], 1)] },
+        { side: 2, openings: [...high([3, 7, 11.5, 15.5]), ...high([20.2, 23.8], 0), ...row([20.2, 23.8], 1.6, 1.95, 1.9, 1), d('metal', 27, 1.1, 2.2), ...w(27, 1.1, 1.95, 1.6, 1), ...w(29.7, 1.5, 1.95, 1.9, 1), ...row([33.3, 37.5], 1.6)] },
+        { side: 3, openings: [...row([2.5, 8.2, 15.9, 19.5], 1.6)] },
+      ],
+      sections: [{ id: 'bay', name: 'Vehicle bay', on: '', footprint: poly([[40, 9], [50, 9], [50, 22], [40, 22]]), floors: 1, floorHeight: 4.4, roof: 'flat', wallMaterial: 'brick', wallColor: '#9a5a48', trimColor: '#e2dccd', facadeRules: [{ side: 0, openings: [d('rollup', 2.75, 3.4, 3.4), d('rollup', 7.25, 3.4, 3.4)] }, { side: 1, openings: row([3, 6.5, 10], 1.3, 3.1, 0.8, 0) }, { side: 2, openings: row([3, 7], 1.3, 3.1, 0.8, 0) }, { side: 3, windows: false }] }],
+      inside,
+    });
+  };
   MB.defaults.civicDesigns = () => {
     n = 0;
     return [
@@ -167,23 +223,7 @@
           { side: 2, door: 0.25, doorType: 'metal' },
         ],
       }),
-      Object.assign({}, base, {
-        id: 'd-police-large', name: 'Police station (large)', buildingType: 'civic-police-station',
-        footprint: rect(-20, -9, 20, 9), floors: 2, floorHeight: 4, roof: 'parapet', setback: 16,
-        wallMaterial: 'brick', windowStyle: 'small-punched', features: ['portico', 'ac-units'],
-        facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
-        sections: [
-          {
-            // the vehicle bay out back, its roll-up doors facing the side of the lot
-            id: 'ds-police-bay', name: 'Vehicle bay', on: '', footprint: rect(6, 9, 20, 21), floors: 1, floorHeight: 4.6, roof: 'flat',
-            facadeRules: [
-              { side: 0, windows: false },
-              { side: 1, openings: [door('rollup', 3.6, 3.6, 3.6), door('rollup', 8.6, 3.6, 3.6)] },
-              { side: 3, door: 0.5, doorType: 'metal' },
-            ],
-          },
-        ],
-      }),
+      policeStation(),
       Object.assign({}, base, {
         id: 'd-fire-small', name: 'Fire station (small)', buildingType: 'civic-fire-station',
         footprint: rect(-11, -8, 11, 8), floors: 1, floorHeight: 5.4, roof: 'parapet', setback: 14,

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 122;
+  const VERSION = 123;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -271,6 +271,23 @@
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
       const e = legacyLibrary().buildingTypes.find((x) => x.id === 'civic-museum');
       if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+    },
+    // 122 -> 123: the large police station has rooms: a design of its own. The empty one it replaces goes, unless a
+    // building stands made from it or it was changed. The museum and the high school get their basements, if they are still as they came
+    122(w) {
+      const now = MB.defaults.civicDesigns ? MB.defaults.civicDesigns() : [], mark = (t) => { let x = 2166136261; for (let i = 0; i < t.length; i++) x = Math.imul(x ^ t.charCodeAt(i), 16777619) >>> 0; return x; };
+      // (a mark of the rooms each had as it came: one that was changed by hand keeps its own)
+      for (const [id, was] of [['d-museum', 3125911860], ['d-high-school-small', 3980674495]]) { const d = (w.designs || []).find((x) => x.id === id), fresh = now.find((x) => x.id === id); if (d && fresh && Array.isArray(d.inside) && mark(JSON.stringify(d.inside)) === was) d.inside = JSON.parse(JSON.stringify(fresh.inside)); }
+      const m = MB.defaults.civicDesigns && MB.defaults.civicDesigns().find((x) => x.id === 'd-police-station');
+      w.designs = w.designs || [];
+      if (!m || w.designs.some((x) => x.id === m.id)) return;
+      const k = w.designs.findIndex((x) => x.id === 'd-police-large'), old = w.designs[k];
+      if (old) {
+        const b = w.buildings || [], used = (Array.isArray(b) ? b : Object.values(b)).some((q) => q && q.designId === old.id), xs = (old.footprint || []).map((p) => p[0]), same = !old.inside && old.name === 'Police station (large)' && old.floors === 2 && (old.footprint || []).length === 4 && Math.max(...xs) - Math.min(...xs) === 40 && (old.sections || []).length === 1 && old.wallMaterial === 'brick';
+        if (same && !used) { w.designs.splice(k, 1, m); return; }
+        if (old.name === m.name) old.name = 'Police station (large, no rooms)';
+      }
+      w.designs.push(m);
     },
     // 120 -> 121: a design of a small high school with its grounds (placed by hand, never by zoning)
     120(w) {

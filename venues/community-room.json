@@ -1,0 +1,75 @@
+{
+  "id": "community-room",
+  "label": "Community room",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "COMMUNITY ROOM"
+  ],
+  "research": [
+    {
+      "fact": "The community room goes with the lobby, its display cabinet and its board for announcements.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "The classroom can be shared as the community's meeting room.",
+      "source": "https://files.portsmouthnh.gov/agendas/2025/Municipal%20Building%20Blue%20Ribbon%20Committee/IACP_DesignAdjacencies.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      160
+    ]
+  },
+  "must": [
+    "briefing chair",
+    "briefing podium"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "terrazzo"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "station flags": 0.95,
+    "kitchenette": 0.7,
+    "wanted board": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policefront",
+  "areas": [
+    {
+      "type": "community seating",
+      "must": true
+    }
+  ]
+}

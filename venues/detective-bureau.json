@@ -1,0 +1,75 @@
+{
+  "id": "detective-bureau",
+  "label": "Detective bureau",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "DETECTIVES"
+  ],
+  "research": [
+    {
+      "fact": "Investigations staff should have daylight.",
+      "source": "https://officer.com/home/article/21133021/ten-over-studio-9-steps-to-building-your-most-effective-station-a-police-facility-design-roadmap"
+    },
+    {
+      "fact": "A detective has 100 square feet of office, their supervisor 140.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    }
+  ],
+  "size": {
+    "us": [
+      50,
+      190
+    ]
+  },
+  "must": [
+    "detective's desk",
+    "case board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "copier": 0.9,
+    "beat map": 0.8,
+    "case file shelves": 0.95
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policequiet",
+  "areas": [
+    {
+      "type": "detectives' desks",
+      "must": true
+    }
+  ]
+}

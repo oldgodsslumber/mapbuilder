@@ -9602,6 +9602,11 @@
   // (a museum: clean white light in its halls and workrooms; its shows a little warmer, on dark walls)
   for (const k of ['museum-hall', 'museum-lobby', 'museum-collections', 'conservation-lab']) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xfbfcfc, 0.9] };
   for (const k of ['exhibit-whaling', 'exhibit-jazz', 'exhibit-photography', 'exhibit-painter']) I.LIGHT_LEVELS[k] = { gain: 1.15, bounce: 0.16, wall: 0.3, spill: 1, up: 1, tint: [0xfff6ea, 0.6] };
+  // (a police station: plain bright light; dispatch dimmer, for its screens)
+  // (under the ground floor: bare tubes, a little yellow)
+  for (const k of ['cellar-hall', 'mechanical-room', 'basement-storage', 'firing-range', 'old-cells', 'cold-case-store', 'found-property', 'exhibit-workshop', 'old-vault', 'server-room', 'maker-space']) I.LIGHT_LEVELS[k] = { gain: 1.0, bounce: 0.14, wall: 0.12, spill: 1, up: 0.8, tint: [0xfff8ea, 0.9] };
+  for (const k of ['police-hall', 'police-lobby', 'police-records', 'community-room', 'patrol-room', 'armory', 'patrol-gear', 'evidence-room', 'custody', 'interview-room', 'sally-port', 'detective-bureau', 'chiefs-office', 'police-conference', 'police-break', 'sergeants-office', 'police-gym', 'crime-lab', 'police-lockers']) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xfbfcfc, 0.9] };
+  I.LIGHT_LEVELS['dispatch-center'] = { gain: 0.95, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xf4f8fc, 0.8] };
   const tinted = (c, t) => {
     if (!t) return c;
     const ch = (v, k) => (v >> k) & 255, m = (k) => Math.round(ch(c, k) + (ch(t[0], k) - ch(c, k)) * t[1]);

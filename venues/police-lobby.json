@@ -1,0 +1,75 @@
+{
+  "id": "police-lobby",
+  "label": "Police station lobby",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "POLICE"
+  ],
+  "research": [
+    {
+      "fact": "The lobby has a display cabinet and a board for announcements, and the community room opens off it.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "The public is met at one place in the lobby, with records next to it and the work behind it out of sight.",
+      "source": "https://santabarbaraca.gov/sites/default/files/2022-05/SBPD%20NA%20Narrative%207-30-2018.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      150
+    ]
+  },
+  "must": [
+    "station front desk",
+    "station seats"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wall of honor": 0.9,
+    "station flags": 0.9,
+    "medicine drop box": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policefront",
+  "areas": [
+    {
+      "type": "station lobby",
+      "must": true
+    }
+  ]
+}

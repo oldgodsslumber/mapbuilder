@@ -1,9 +1,9 @@
-/* A school's grounds (js/campus-carve.js) in the app: worked out when the building is placed and kept in
+/* A school's grounds (js/campus-carve.js), or a police station's (js/station-carve.js), in the app: worked out when the building is placed and kept in
  * b.resolved.shore (campus: true), so a saved map keeps them, the ground graded to them (js/terrain.js). What lies flat
  * is a pad like any lot's (js/furniture.js F.pad); the field, the court and what stands up is js/campus-3d.js. For a
- * design marked grounds: 'campus'.
+ * design marked grounds: 'campus' or 'station'.
  *   campusPlan.of(b, lot, type, r)         { o, u, v: the frame, base, areas, stalls, levels, flats .. }, or null
- *   campusPlan.spot(lot, f, pts)           where placeDesign puts the design's turned outline pts: [x, y], or null
+ *   campusPlan.spot(lot, f, pts, door, wings, how)   where placeDesign puts the design's turned outline pts: [x, y], or null
  *   campusPlan.pad(b)                      the pad
  */
 (function () {
@@ -18,29 +18,31 @@
   const streets = (C, loc) => { const street = []; let half = 0; for (const s of D.list('roads.segments')) { const g = MB.roads.geo(s); if (!g || !g.poly || !g.poly.some((p, i) => i && near(g.poly[i - 1], p, C) < 90)) continue; half = Math.max(half, MB.roads.dims(s).total / 2); street.push(g.poly.map(loc)); } return { street, half: r2(half || 4.5) }; };
   const middle = (poly) => { const n = poly.length; return poly.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]); };
 
-  S.spot = (lot, f, pts, door) => {
+  const boxOf = (l) => [Math.min(...l.map((p) => p[0])), Math.min(...l.map((p) => p[1])), Math.max(...l.map((p) => p[0])), Math.max(...l.map((p) => p[1]))], carver = (how) => (how === 'station' ? MB.stationCarve : MB.campusCarve);
+  S.KINDS = ['campus', 'station'];
+  S.spot = (lot, f, pts, door, wings = [], how = 'campus') => {
     if (!lot || !lot.polygon) return null; const v = f.v, u = [v[1], -v[0]], loc = (p) => [r2((p[0] - f.a[0]) * u[0] + (p[1] - f.a[1]) * u[1]), r2((p[0] - f.a[0]) * v[0] + (p[1] - f.a[1]) * v[1])], own = (p) => [r2(p[0] * u[0] + p[1] * u[1]), r2(p[0] * v[0] + p[1] * v[1])], fp = pts.map(own);
-    const arg = Object.assign({ lot: lot.polygon.map(loc), footprint: fp, building: slices(fp), door: own(door) }, streets(middle(lot.polygon), loc)), at = keep('s' + JSON.stringify(arg), () => MB.campusCarve.spot(arg));
+    const arg = Object.assign({ lot: lot.polygon.map(loc), footprint: fp, building: [fp, ...(how === 'station' ? wings.map((w) => w.map(own)) : [])].flatMap(slices), door: own(door) }, how === 'station' ? { main: boxOf(fp), bay: boxOf(wings[0].map(own)) } : {}, streets(middle(lot.polygon), loc)), at = keep('s' + how + JSON.stringify(arg), () => carver(how).spot(arg));
     return at && [f.a[0] + u[0] * at[0] + v[0] * at[1], f.a[1] + u[1] * at[0] + v[1] * at[1]];
   };
   // the middle of the front door's stoop, from the wall it is in
   S.doorOf = (poly, fs, facade) => { const a = poly[fs], b = poly[(fs + 1) % poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, op = facade && (facade.openings || []).find((q) => q.kind === 'door'), t = op ? op.x / l : facade && facade.door != null ? facade.door : 0.5, n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; return [a[0] + (b[0] - a[0]) * t + n[0] * 0.5, a[1] + (b[1] - a[1]) * t + n[1] * 0.5]; };
 
-  S.of = (b, lot, type, r) => {
+  S.of = (b, lot, type, r, how = 'campus') => {
     const Tn = MB.terrain, K = Q.CAMPUS, fd = r.frontDir; if (!lot || !fd || !r.footprint || r.footprint.length < 3) return null;
     const v = [-fd[0], -fd[1]], u = [v[1], -v[0]], o = MB.poly.centroid(r.footprint).map(r2), loc = (p) => [r2((p[0] - o[0]) * u[0] + (p[1] - o[1]) * u[1]), r2((p[0] - o[0]) * v[0] + (p[1] - o[1]) * v[1])], W = (a, c) => [r2(o[0] + u[0] * a + v[0] * c), r2(o[1] + u[1] * a + v[1] * c)], fp = r.footprint.map(loc);
     let door = null; (r.facades || []).forEach((f, i) => { if (door || !f) return; const p = r.footprint[i], q = r.footprint[(i + 1) % r.footprint.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; if (((q[1] - p[1]) * fd[0] - (q[0] - p[0]) * fd[1]) / l < 0.95) return; if (f.door != null || (f.openings || []).some((g) => g.kind === 'door')) door = loc(S.doorOf(r.footprint, i, f)); });
-    const parts = [fp, ...(r.sections || []).filter((s) => !(s.z > 0) && !s.structure).map((s) => s.footprint.map(loc))], arg = Object.assign({ lot: lot.polygon.map(loc), building: parts.flatMap(slices), door: door || [0, Math.min(...fp.map((p) => p[1])) - 0.5] }, streets(o, loc));
-    const got = JSON.parse(JSON.stringify(keep('c' + JSON.stringify(arg), () => MB.campusCarve.carve(arg)))), of = (k) => got.areas.filter((a) => a.kind === k), one = (k) => of(k)[0], poly = (q, m = 0) => [W(q[0] - m, q[1] - m), W(q[2] + m, q[1] - m), W(q[2] + m, q[3] + m), W(q[0] - m, q[3] + m)];
+    const parts = [fp, ...(r.sections || []).filter((s) => !(s.z > 0) && !s.structure).map((s) => s.footprint.map(loc))], arg = Object.assign({ lot: lot.polygon.map(loc), building: parts.flatMap(slices), door: door || [0, Math.min(...fp.map((p) => p[1])) - 0.5] }, how === 'station' ? { main: boxOf(fp), bay: boxOf(parts[1] || fp) } : {}, streets(o, loc)); if (how === 'station' && !parts[1]) return null;
+    const got = JSON.parse(JSON.stringify(keep('c' + how + JSON.stringify(arg), () => carver(how).carve(arg)))), of = (k) => got.areas.filter((a) => a.kind === k), one = (k) => of(k)[0], poly = (q, m = 0) => [W(q[0] - m, q[1] - m), W(q[2] + m, q[1] - m), W(q[2] + m, q[3] + m), W(q[0] - m, q[3] + m)];
     // ---- how high it all stands: the school as high as the land it is on, unless a drive up from the street would be
     // too steep; the field on its own terrace over that where the land behind is higher
     const mean = (q) => { let z = 0; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) z += Tn.heightAt(...W(q[0] + ((q[2] - q[0]) * i) / 4, q[1] + ((q[3] - q[1]) * j) / 4)) / 25; return z; }, B = arg.building.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[2]), Math.max(a[3], q[3])], [1e9, 1e9, -1e9, -1e9]);
     let lo = -1e9, hi = 1e9; const cuts = of('driveway').map((a) => { const zs = Tn.groundAt(...W((a.rect[0] + a.rect[2]) / 2, a.rect[1] - 0.5)), run = a.rect[3] - a.rect[1]; lo = Math.max(lo, zs - run * K.GRADE); hi = Math.min(hi, zs + run * K.GRADE); return { a, zs }; });
     const base = r2(Math.max(Tn.exists() ? Tn.seaLevel() + 0.6 : -1e9, Math.max(lo, Math.min(hi, mean(B))))), F = one('playing field'), fz = F ? r2(Math.max(base, Math.min(mean(F.rect), base + Math.max(0, F.rect[1] - B[3] - 3) * 0.6))) : base, up = fz - base > K.TOP ? fz : base;
-    const flat = ['front walk', 'bus loop', 'aisle', 'parking', 'side walk', 'basketball court', 'dumpsters'], levels = got.areas.filter((a) => flat.includes(a.kind)).map((a) => poly(a.rect, a.kind === 'basketball court' ? 2.4 : 0.6)), flats = [];
+    const flat = ['front walk', 'bus loop', 'aisle', 'parking', 'side walk', 'basketball court', 'dumpsters', 'gate court', 'cruiser yard', ...(how === 'station' ? ['lawn'] : [])], levels = got.areas.filter((a) => flat.includes(a.kind)).map((a) => poly(a.rect, a.kind === 'basketball court' ? 2.4 : 0.6)), flats = [];
     if (F) flats.push({ poly: poly(F.rect, 1.8), z: up, m: 2.4 }); for (const a of of('stands')) flats.push({ poly: poly(a.rect, 1.6), z: a.rect[1] > F.rect[1] ? up : base, m: 2.5 });
     for (const { a, zs } of cuts) flats.push({ poly: poly([a.rect[0], a.rect[1], a.rect[2], a.rect[3] + 0.4], 0.5), z: r2(zs), z1: base, m: 2 });
-    return { campus: true, o, u: u.map(r4), v: v.map(r4), base, field: up, door: arg.door, half: arg.half, areas: got.areas, stalls: got.stalls, notes: got.problems, levels, flats };
+    return { campus: true, o, u: u.map(r4), v: v.map(r4), base, field: up, door: arg.door, half: arg.half, areas: got.areas, stalls: got.stalls, notes: got.problems, levels, flats, ...(how === 'station' ? { station: true, gate: got.gate, fences: got.fences.map((l) => l.map((p) => W(...p))) } : {}) };
   };
 
   const CARS = ['#8d9399', '#2b2d30', '#f1f0ea', '#7a2a26', '#2f4566', '#b9b4a6', '#5a6a5a', '#c8c9cb'];
@@ -48,11 +50,13 @@
     const L = b.resolved && b.resolved.shore, B = MB.buildings; if (!L) return null;
     const world = MB.shorePlan.world(L), local = (p) => [(p[0] - L.o[0]) * L.u[0] + (p[1] - L.o[1]) * L.u[1], (p[0] - L.o[0]) * L.v[0] + (p[1] - L.o[1]) * L.v[1]], of = (k) => L.areas.filter((a) => a.kind === k), box = (r) => ({ u0: r[0], u1: r[2], v0: r[1], v1: r[3] }), rng = B.rng(b.seed | 0, 'campus'), bl = of('building').map((a) => a.rect);
     const B0 = [Math.min(...bl.map((r) => r[0])), Math.min(...bl.map((r) => r[1])), Math.max(...bl.map((r) => r[2])), Math.max(...bl.map((r) => r[3]))];
-    const out = { world, local, kind: B.character(B.type(b.buildingType)), plan: 'campus', brand: B.brand(b), strip: 0, loop: null, paved: [], walk: box(of('front walk')[0].rect), walks: [], marks: [], entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], trees: [], wall: { v: B0[1], u0: B0[0], u1: B0[2], v1: B0[3] }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
-    for (const k of ['bus loop', 'driveway', 'aisle', 'parking']) for (const a of of(k)) out.paved.push(box(a.rect));
+    const out = { world, local, kind: B.character(B.type(b.buildingType)), plan: 'campus', brand: L.station ? '#24385f' : B.brand(b), strip: 0, loop: null, paved: [], walk: box(of('front walk')[0].rect), walks: [], marks: [], entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], trees: [], wall: { v: B0[1], u0: B0[0], u1: B0[2], v1: B0[3] }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
+    for (const k of ['bus loop', 'driveway', 'aisle', 'parking', 'gate court', 'cruiser yard']) for (const a of of(k)) out.paved.push(box(a.rect));
     for (const a of of('side walk')) out.walks.push(box(a.rect)); for (const a of of('path')) if (!a.climbs) out.walks.push(box(a.rect)); for (const a of of('crosswalk')) out.marks.push(Object.assign({ t: 'zebra' }, box(a.rect)));
     for (const s of L.stalls) {
       const r = s.rect, c = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], q = box(r); out.stalls.push(q); if (s.accessible) { q.accessible = true; out.marks.push(Object.assign({ t: 'hatch' }, box(s.stripe)), { t: 'access', u: c[0], v: c[1], face: s.face }); }
+      // (a station's own yard: cruisers mostly, and what the officers came to work in)
+      if (s.own) { if (rng() < 0.7) out.props.push(Object.assign({ t: 'car', u: c[0], v: c[1] + (rng() - 0.5) * 0.3, along: true, face: s.face[1], len: 4.6, w: 1.85, h: 1.5, color: CARS[Math.floor(rng() * CARS.length)] }, rng() < 0.68 ? { shape: 'police' } : {})); continue; }
       if (rng() < (s.accessible ? 0.3 : 0.62)) out.props.push({ t: 'car', u: c[0], v: c[1] + (rng() - 0.5) * 0.3, along: true, len: 4.6, w: 1.85, h: 1.5, color: CARS[Math.floor(rng() * CARS.length)] });
     }
     for (const a of of('dumpsters')) { const r = a.rect; out.props.push({ t: 'enclosure', u: (r[0] + r[2]) / 2, v: (r[1] + r[3]) / 2, along: false, len: 3.2, w: 2.8, h: 1.9, color: '#9a5a48', open: a.face }); }

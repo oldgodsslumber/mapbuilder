@@ -1,0 +1,77 @@
+{
+  "id": "maker-space",
+  "label": "Maker space",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "MAKER SPACE"
+  ],
+  "research": [
+    {
+      "fact": "Students need room to gather, to get at materials freely and to move about easily; furniture that moves helps.",
+      "source": "https://k12maker.mit.edu/facilities-and-storage.html"
+    },
+    {
+      "fact": "3D printers and machines that cut by computer are usual in a school's maker space.",
+      "source": "https://nais.org/learn/independent-ideas/january-2016/how-you-can-make-a-makerspace-work-for-your-school"
+    }
+  ],
+  "size": {
+    "us": [
+      60,
+      180
+    ]
+  },
+  "must": [
+    "3D printers",
+    "laser cutter",
+    "electronics bench",
+    "parts bins",
+    "maker table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "robot field": 0.95,
+    "caretaker's bench": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underschool",
+  "areas": [
+    {
+      "type": "maker space",
+      "must": true
+    }
+  ]
+}

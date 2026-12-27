@@ -16,7 +16,7 @@
   const kit = () => MB.designer.kit;
 
   // ---- worked out and saved ------------------------------------------------------------------
-  const facts = (d) => { const K = kit(), n = K.topFloor(d) + 1, P = Array.from({ length: n }, (_, k) => K.outlines(d, k)), Q = P.map((_, k) => K.ways(d, k)), { H, fh } = N.heights(d, K.fhOf(d)); return { P, Q, H, fh, style: N.styleOf(d) || null, house: N.house(d) }; };
+  const facts = (d) => { const K = kit(), n = K.topFloor(d) + 1, P = Array.from({ length: n }, (_, k) => K.outlines(d, k)), Q = P.map((_, k) => K.ways(d, k)); if (N.low(d.inside)) { P[-1] = K.outlines(d, -1); Q[-1] = K.ways(d, -1); } const { H, fh } = N.heights(d, K.fhOf(d)); return { P, Q, H, fh, style: N.styleOf(d) || null, house: N.house(d) }; };
   // (what it was drawn as: the design's own fields, never what this code makes of them, so a saved inside stays the one
   // it is. Its name and its colors change nothing inside)
   const plain = (v) => (Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter((k) => !/^(laid|name)$|colou?r|material/i.test(k)).sort().map((k) => [k, plain(v[k])])) : v);
@@ -55,12 +55,14 @@
     };
     // (stairs and elevators run only between floors with something on them: a stairwell with nowhere left to go stays locked)
     const used = (k) => list.some((z) => !z.shaft && z.floor === k), real = list.map((q) => { if (!q.shaft) return q; let a = q.floor, b = q.to; while (b > a && !used(b)) b--; while (a < b && !used(a)) a++; return a === q.floor && b === q.to ? q : Object.assign({}, q, { floor: a, to: b, nowhere: a === b }); }).filter((q) => !q.nowhere || !N.SHAFTS[q.shaft].open);
-    const floors = await Promise.all(P.map(async (polys, k) => {
+    const low = N.low(list), floors = await Promise.all((low ? [P[-1], ...P] : P).map(async (polys, i) => {
+      const k = i + low;
       const here = list.filter((z) => z.floor === k && !z.shaft), rooms = await Promise.all(here.filter((z) => !z.hall).map((z) => one(z, N.ask(z, list, polys, Q[k], more), polys)));
       const halls = await Promise.all(here.filter((z) => z.hall).map((z) => { const ids = new Set(N.besideHall(z, list, Q[k]).map((q) => q.id)); return one(z, N.askHall(z, list, polys, Q[k], N.intoHall(z, rooms.filter((a) => ids.has(a.z.id))), more), polys); }));
       return [...halls, ...rooms];
     }));
-    floors.forEach((all, k) => {
+    floors.forEach((all, i) => {
+      const k = i + low;
       const mine = new Map(all.map((a) => [a.z.id, a])), shafts = real.filter((q) => q.shaft && k >= q.floor && k <= q.to), got = [];
       for (const a of all) {
         if (!a.json) continue; const z = a.z, box = a.frame.toBox, plan = MB.roomFlat.plan(JSON.parse(a.json)), g = { id: z.id, floor: k, name: z.name, hall: !!z.hall, ...(z.tall > 1 ? { tall: z.tall } : {}), rect: z.rect, s: z.hall ? 's' : a.entry.s, o: a.frame.back(0, 0), W: a.frame.W, D: a.frame.D, leaves: [], plan };
@@ -83,7 +85,9 @@
       }
       for (const g of got) { g.plan = MB.roomFlat.flat(g.plan); zones.push(g); }
     });
-    return { format: FORMAT, fp: d.footprint, fh, style, zones };
+    // dug: the ground taken out for the basement, its rooms' rects and those of the stairs down to it, joined
+    const dug = low ? N.joined([...list.filter((z) => z.floor < 0 && !z.shaft), ...real.filter((z) => z.shaft && z.floor < 0)].map((z) => z.rect)) : null;
+    return { format: FORMAT, fp: d.footprint, fh, style, zones, ...(dug ? { dug } : {}) };
   }
 
   const loaded = new Map(), loading = new Set(), bad = new Set(), told = new Set(); // by ref
@@ -140,7 +144,7 @@
     const rec = wins.length ? read(e.ref) : null; if (!rec) return { rooms: [], wait: true };
     const X = fit(d.footprint, b.resolved.footprint), z0 = Math.min(...wins.filter((w) => w.h >= 1.9).map((w) => w.z - w.h / 2)); if (!X || !Number.isFinite(z0)) { places.set(b.resolved, { ref: e.ref, wins, of: null }); return null; }
     const TURN = { s: [[1, 0], [0, 1]], n: [[-1, 0], [0, -1]], e: [[0, 1], [-1, 0]], w: [[0, -1], [1, 0]] };
-    const of = { ref: e.ref, made: e.ref + '@' + z0.toFixed(2), cv: e.cv, X, z0, fh: rec.fh, style: rec.style, rooms: rec.zones.map((g) => ({ unit: 'in:' + g.id, g, fh: rec.fh, tall: Math.max(1, g.tall || 1), floor: g.floor, name: g.name, frame: { o: X.to(...g.o), u: X.dir(...TURN[g.s][0]), n: X.dir(...TURN[g.s][1]), z: z0 + g.floor * rec.fh } })) };
+    const of = { ref: e.ref, made: e.ref + '@' + z0.toFixed(2), cv: e.cv, X, z0, fh: rec.fh, style: rec.style, dug: rec.dug || null, rooms: rec.zones.map((g) => ({ unit: 'in:' + g.id, g, fh: rec.fh, tall: Math.max(1, g.tall || 1), floor: g.floor, name: g.name, frame: { o: X.to(...g.o), u: X.dir(...TURN[g.s][0]), n: X.dir(...TURN[g.s][1]), z: z0 + g.floor * rec.fh } })) };
     places.set(b.resolved, { ref: e.ref, wins, of }); return of;
   };
   // (whether it has one, nothing read for it)
@@ -161,6 +165,11 @@
   L.at = (b, unit, wins) => {
     const o = L.of(b), r = o && o.rooms.find((q) => q.unit === unit); if (!r) return null;
     const plan = MB.roomFlat.unflat(r.g.plan), fr = r.frame, { W, D: Dp } = r.g, at = { laid: r, panes: [], glazing: [b.resolved.windowStyle, b.resolved.trimColor], fh: o.fh, style: o.style, plan, room: plan.room, frame: fr, cuts: [], wins: [], carves: [], exits: [], pits: [], leaves: r.g.leaves, outs: [] };
+    // (down in the basement, and at the head of its stairs: the ground out from round it, and whatever of the building is there)
+    if (o.dug && (r.floor < 0 || plan.pieces.some((p) => p.role === 'stairs' && p.spec.span !== 'bottom'))) {
+      const t = o.X.dir(1, 0), box = (r9, z0, z1) => { const c = o.X.to((r9[0] + r9[2]) / 2, (r9[1] + r9[3]) / 2); return { cx: c[0], cy: c[1], ux: t[0], uy: t[1], hu: (r9[2] - r9[0]) / 2, hd: (r9[3] - r9[1]) / 2, z0, z1 }; };
+      at.pits = o.dug.map((q) => box(q, o.z0 - o.fh - 1, o.z0 + 0.2)); if (r.floor < 0) for (const q of o.dug) at.cuts.push(box(q, o.z0 - o.fh - 1, o.z0 - 0.03));
+    }
     const bows = plan.bows || []; if (r.tall > 1) at.fh = o.fh * r.tall;
     for (const w of wins) {
       if (w.z < fr.z || w.z > fr.z + at.fh) continue; const u = (w.x - fr.o[0]) * fr.u[0] + (w.y - fr.o[1]) * fr.u[1], v = (w.x - fr.o[0]) * fr.n[0] + (w.y - fr.o[1]) * fr.n[1], nu = w.nx * fr.u[0] + w.ny * fr.u[1], nv = w.nx * fr.n[0] + w.ny * fr.n[1];

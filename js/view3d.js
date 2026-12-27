@@ -7284,6 +7284,11 @@
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.museum3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
     }
+    // (a police station's sign, shield, flagpole and mast, js/police-3d.js)
+    if (r.features.some((f) => /^(police-front|radio-mast)$/.test(f))) {
+      const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
+      if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.police3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
+    }
     let towerKeep = null; // (an entry tower's span along the front: the ground floor's glass gives way to it)
     if (!rules && !b._sec) {
       const fi = frontWallOf(fp, r.frontDir);
@@ -9505,7 +9510,7 @@
   // box with a band of leaves from afar; the close level plants it (close-props.js winbox).
   const WINBOX_RE = /^(bos-brick|coastal-new-england)/, WINBOX_PAINT = [0x2a3a2c, 0x1e2022, 0xe8e4da, 0x6a3a2a, 0x3a4a5a];
   function windowBoxes(geo, b, r, fp, wins, from, z0, fh) {
-    if (!WINBOX_RE.test(r.biome || '') || !(r.floors >= 2)) return;
+    if (!WINBOX_RE.test(r.biome || '') || !(r.floors >= 2) || /^(police|school|hospital|firehouse|museum)$/.test(MB.buildings.character(MB.buildings.type(b.buildingType)))) return; // (a town's own buildings have none)
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
     const F = wallFrame(null, fp, fi), paint = col(WINBOX_PAINT[(b.seed >>> 0) % WINBOX_PAINT.length]), leaf = col(0x3d6a35);
@@ -19684,13 +19689,13 @@
       }
       return false;
     }`;
-  // Pits: a room's cellar under the ground (js/interiors-live.js): up to 4 boxes as uCut's, where the
+  // Pits: a room's cellar under the ground (js/interiors-live.js): up to 8 boxes as uCut's, where the
   // ground is not drawn, so the cellar shows from its stairs and from inside it
-  U3.uPit = { value: new Float32Array(32) };
+  U3.uPit = { value: new Float32Array(64) };
   U3.uPitN = { value: 0 };
-  const PIT_DECL = `uniform vec4 uPit[8]; uniform int uPitN;
+  const PIT_DECL = `uniform vec4 uPit[16]; uniform int uPitN;
     bool pitHere(vec3 p) {
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 8; i++) {
         if (i >= uPitN) break;
         vec4 a = uPit[i * 2], b = uPit[i * 2 + 1];
         vec2 d = p.xz - a.xy;
@@ -19701,7 +19706,8 @@
   V3.setPits = (list) => {
     const a = U3.uPit.value;
     a.fill(0);
-    const n = Math.min(4, (list || []).length);
+    // (the rooms of one basement each ask for all of it: once is enough)
+    const seen = new Set(); list = (list || []).filter((c) => { const k = [c.cx, c.cy, c.hu, c.hd].map((v) => v.toFixed(2)).join(); return !seen.has(k) && seen.add(k); }); const n = Math.min(8, list.length);
     for (let i = 0; i < n; i++) { const c = list[i]; a.set([c.cx, -c.cy, c.ux, -c.uy, c.hu, c.hd, c.z0, c.z1], i * 8); }
     U3.uPitN.value = n;
   };

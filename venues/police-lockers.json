@@ -1,0 +1,77 @@
+{
+  "id": "police-lockers",
+  "label": "Police locker room",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LOCKERS"
+  ],
+  "research": [
+    {
+      "fact": "Lockers are 24 inches wide, with a drawer for boots under each and a bench.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Officers go from the lockers to the briefing at the start of a shift.",
+      "source": "https://santabarbaraca.gov/sites/default/files/2022-05/SBPD%20NA%20Narrative%207-30-2018.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      30,
+      130
+    ]
+  },
+  "must": [
+    "duty lockers"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "towel stand": 0.8,
+    "wanted board": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policewet",
+  "areas": [
+    {
+      "type": "duty locker bays",
+      "must": true
+    },
+    {
+      "type": "shower room",
+      "must": true
+    }
+  ]
+}

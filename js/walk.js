@@ -268,7 +268,7 @@
   // the height you would stand at, at (x, y), coming from height z (only tops you can step onto)
   function groundAt(x, y, z, step) {
     const Sf = MB.surfaces;
-    if (pits.length && inPit(x, y)) { const t = topAt(x, y, z + step); return t != null ? t : host.meshGroundAt(x, y); }
+    if (pits.length && inPit(x, y)) { const t = topAt(x, y, z + step), out = host.meshGroundAt(x, y); if (t != null) return z - t > 2 && z > out - 0.3 ? out : t; return z < out - 1.5 ? z : out; } // (a floor not built yet, on the way: neither lifted out of a basement nor dropped into one)
     let g = host.meshGroundAt(x, y);
     const dk = Sf && Sf.deckAt ? Sf.deckAt(x, y) : null;
     if (dk != null) g = Math.max(g, dk);

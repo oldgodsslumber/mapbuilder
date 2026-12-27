@@ -1,0 +1,74 @@
+{
+  "id": "patrol-gear",
+  "label": "Patrol gear room",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "GEAR"
+  ],
+  "research": [
+    {
+      "fact": "Radios are on charge in the report room, near the squad room.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Patrol officers go from the lockers to the briefing, then to where equipment is issued, then to their cars.",
+      "source": "https://santabarbaraca.gov/sites/default/files/2022-05/SBPD%20NA%20Narrative%207-30-2018.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      13,
+      60
+    ]
+  },
+  "must": [
+    "duty gear shelves",
+    "radio chargers"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wanted board": 0.5,
+    "duty lockers": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policestore",
+  "areas": [
+    {
+      "type": "gear store",
+      "must": true
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "old-cells",
+  "label": "Old cell block",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "OLD CELLS"
+  ],
+  "research": [
+    {
+      "fact": "The cells in the basement of an old jail are let as storage, two solitary cells as cleaners' closets.",
+      "source": "https://www.thebanner.com/community/local-news/old-towson-jail-for-rent-office-space-JPDDKML23JEYZBVVFUNEUS6FSI/"
+    },
+    {
+      "fact": "Twelve cells under a town hall hold cleaning supplies and signs from roads that are gone.",
+      "source": "https://atlasobscura.com/places/ayr-town-hall-cells"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      160
+    ]
+  },
+  "must": [
+    "holding cell",
+    "stored boxes"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "old safe": 0.8,
+    "sheeted furniture": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underold",
+  "areas": [
+    {
+      "type": "old cells",
+      "must": true
+    }
+  ]
+}

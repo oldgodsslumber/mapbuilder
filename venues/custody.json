@@ -1,0 +1,87 @@
+{
+  "id": "custody",
+  "label": "Booking and cells",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CUSTODY"
+  ],
+  "research": [
+    {
+      "fact": "Processing has a 12-foot counter, fingerprinting, a gray background for photographs, a breath test and an eyewash, everything bolted down, next to the vehicle bay.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Property goes in a locker with the number of the cell.",
+      "source": "https://actonma.gov/DocumentCenter/View/10956/303-Detainee-Processing"
+    },
+    {
+      "fact": "No firearms are carried in booking or the cells; the doors of empty cells are left open.",
+      "source": "https://www.braintreema.gov/DocumentCenter/View/5128/Holding-Facility-and-Booking-Area"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      280
+    ]
+  },
+  "must": [
+    "booking counter",
+    "fingerprint station",
+    "photo station",
+    "property lockers",
+    "holding cell"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "breath tester": 0.95,
+    "station eyewash": 0.8,
+    "washdown hose": 0.8,
+    "prisoners' phone": 0.95
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policestore",
+  "areas": [
+    {
+      "type": "booking",
+      "must": true
+    },
+    {
+      "type": "holding cells",
+      "must": true
+    }
+  ]
+}

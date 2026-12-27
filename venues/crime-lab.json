@@ -1,0 +1,76 @@
+{
+  "id": "crime-lab",
+  "label": "Crime lab",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LAB"
+  ],
+  "research": [
+    {
+      "fact": "Evidence is worked on at a counter of laboratory grade, with a refrigerator and a drying cabinet.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Evidence is handed on from one secure room to the next.",
+      "source": "https://files.portsmouthnh.gov/agendas/2025/Municipal%20Building%20Blue%20Ribbon%20Committee/IACP_DesignAdjacencies.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      120
+    ]
+  },
+  "must": [
+    "lab bench",
+    "fume hood",
+    "evidence dryer"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "evidence bench": 0.95,
+    "evidence refrigerator": 0.95,
+    "hand sink": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policework",
+  "areas": [
+    {
+      "type": "crime lab",
+      "must": true
+    }
+  ]
+}

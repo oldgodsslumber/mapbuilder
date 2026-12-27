@@ -1,0 +1,76 @@
+{
+  "id": "server-room",
+  "label": "Server room",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SERVERS"
+  ],
+  "research": [
+    {
+      "fact": "A high school has one main room for its network, 225 square feet or more and square, with up to six racks and 3 feet clear round them.",
+      "source": "https://fdb-edspecs.k12.hi.us/high/building-support"
+    },
+    {
+      "fact": "The room is kept apart from others and has its own air conditioning.",
+      "source": "https://fpcprojects.sandi.net/cmas/Shared%20Documents/CMAS%20Attachments/Exh.04%20-%20D8022_MAIN%20DISTRIBUTION%20FRAME%20SYSTEMS.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      21,
+      70
+    ]
+  },
+  "must": [
+    "server cabinets",
+    "room cooler",
+    "battery cabinet",
+    "patch board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "cable tray": 0.95,
+    "stored boxes": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underschool",
+  "areas": [
+    {
+      "type": "server cabinet rows",
+      "must": true
+    }
+  ]
+}

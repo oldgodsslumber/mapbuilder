@@ -1,0 +1,79 @@
+{
+  "id": "patrol-room",
+  "label": "Patrol room",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PATROL"
+  ],
+  "research": [
+    {
+      "fact": "A report room next to the squad room has counters on both sides.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "A town's space plan gives the roll call room 416 square feet.",
+      "source": "https://www.belmont-ma.gov/DocumentCenter/View/241"
+    }
+  ],
+  "size": {
+    "us": [
+      50,
+      190
+    ]
+  },
+  "must": [
+    "briefing chair",
+    "beat map",
+    "report desks"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "radio chargers": 0.95,
+    "camera wall": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policework",
+  "areas": [
+    {
+      "type": "briefing floor",
+      "must": true
+    },
+    {
+      "type": "report writing",
+      "must": true
+    }
+  ]
+}

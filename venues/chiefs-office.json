@@ -1,0 +1,78 @@
+{
+  "id": "chiefs-office",
+  "label": "Chief's office",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CHIEF"
+  ],
+  "research": [
+    {
+      "fact": "A supervisor's office is 140 square feet, a detective's 100.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Rooms are sized by how many use them, in standard sizes.",
+      "source": "https://officer.com/home/article/21133021/ten-over-studio-9-steps-to-building-your-most-effective-station-a-police-facility-design-roadmap"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      130
+    ]
+  },
+  "must": [
+    "chief's desk",
+    "detective's desk",
+    "station seats"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "walnut",
+      "honey"
+    ]
+  },
+  "extras": {
+    "wall of honor": 0.95,
+    "station flags": 0.95
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policequiet",
+  "areas": [
+    {
+      "type": "chief's front office",
+      "must": true
+    },
+    {
+      "type": "chief's office",
+      "must": true
+    }
+  ]
+}

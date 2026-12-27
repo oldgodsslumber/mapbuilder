@@ -1,0 +1,81 @@
+{
+  "id": "evidence-room",
+  "label": "Evidence room",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "EVIDENCE"
+  ],
+  "research": [
+    {
+      "fact": "Evidence is dropped in lockers, packed at a counter with a laboratory sink, and has a refrigerator and a drying cabinet.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Evidence needs room for large things, and is handed on from one secure room to the next.",
+      "source": "https://files.portsmouthnh.gov/agendas/2025/Municipal%20Building%20Blue%20Ribbon%20Committee/IACP_DesignAdjacencies.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      130
+    ]
+  },
+  "must": [
+    "evidence lockers",
+    "evidence bench",
+    "evidence shelves",
+    "steel cage"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "evidence dryer": 0.95,
+    "evidence refrigerator": 0.95,
+    "hand sink": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policestore",
+  "areas": [
+    {
+      "type": "evidence intake",
+      "must": true
+    },
+    {
+      "type": "evidence store",
+      "must": true
+    }
+  ]
+}

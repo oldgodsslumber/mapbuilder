@@ -1,0 +1,74 @@
+{
+  "id": "sergeants-office",
+  "label": "Sergeants' office",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SERGEANTS"
+  ],
+  "research": [
+    {
+      "fact": "The report room is near the squad room, with counters on both sides and radios on charge.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Conference and other shared rooms are sized by how many use them, in standard sizes.",
+      "source": "https://officer.com/home/article/21133021/ten-over-studio-9-steps-to-building-your-most-effective-station-a-police-facility-design-roadmap"
+    }
+  ],
+  "size": {
+    "us": [
+      20,
+      90
+    ]
+  },
+  "must": [
+    "detective's desk",
+    "beat map"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "radio chargers": 0.7,
+    "wanted board": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policequiet",
+  "areas": [
+    {
+      "type": "sergeants' desks",
+      "must": true
+    }
+  ]
+}

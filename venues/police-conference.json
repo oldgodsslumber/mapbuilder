@@ -1,0 +1,73 @@
+{
+  "id": "police-conference",
+  "label": "Conference room",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CONFERENCE"
+  ],
+  "research": [
+    {
+      "fact": "Conference rooms come in a few standard sizes, set by how many meet in them.",
+      "source": "https://officer.com/home/article/21133021/ten-over-studio-9-steps-to-building-your-most-effective-station-a-police-facility-design-roadmap"
+    },
+    {
+      "fact": "A meeting room has screens and a marker board.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    }
+  ],
+  "size": {
+    "us": [
+      24,
+      90
+    ]
+  },
+  "must": [
+    "station table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "walnut",
+      "honey"
+    ]
+  },
+  "extras": {
+    "camera wall": 0.8,
+    "station flags": 0.8,
+    "beat map": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policequiet",
+  "areas": [
+    {
+      "type": "conference table",
+      "must": true
+    }
+  ]
+}

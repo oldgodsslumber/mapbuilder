@@ -1,0 +1,80 @@
+{
+  "id": "mechanical-room",
+  "label": "Mechanical room",
+  "within": [
+    "civic-police-station",
+    "civic-museum",
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "MECHANICAL"
+  ],
+  "research": [
+    {
+      "fact": "A boiler has 3 feet clear all round it to be worked on.",
+      "source": "https://facilities.brown.edu/sites/default/files/standards/235200_2013-07-23.pdf"
+    },
+    {
+      "fact": "Electrical gear has 42 inches clear round it, and there is a floor drain for every 144 square feet.",
+      "source": "https://www.facilities.umd.edu/sites/default/files/DCFS/2016/01_86_16_0.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      38,
+      150
+    ]
+  },
+  "must": [
+    "big boiler",
+    "switch cabinets",
+    "building pumps",
+    "water tanks"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "air handler": 0.95,
+    "sprinkler valves": 0.95,
+    "caretaker's bench": 0.8,
+    "sump pit": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underworks",
+  "areas": [
+    {
+      "type": "plant room",
+      "must": true
+    }
+  ]
+}

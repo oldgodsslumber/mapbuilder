@@ -1,0 +1,75 @@
+{
+  "id": "old-vault",
+  "label": "Old brick vault",
+  "within": [
+    "civic-museum"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "OLD VAULT"
+  ],
+  "research": [
+    {
+      "fact": "Salem's brick Custom House of 1819 was given a fireproof vault in 1854.",
+      "source": "https://npgallery.nps.gov/GetAsset/bb5bddca-ca28-43a2-9f32-1674f53a2794"
+    },
+    {
+      "fact": "A small brick house behind it, of 1829, kept the scales and weighing gear.",
+      "source": "https://www.nps.gov/places/scalehouse.htm"
+    }
+  ],
+  "size": {
+    "us": [
+      22,
+      170
+    ]
+  },
+  "must": [
+    "old barrels",
+    "old trunks"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "old safe": 0.9,
+    "steel cage": 0.8,
+    "sheeted furniture": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underold",
+  "areas": [
+    {
+      "type": "founders' vault",
+      "must": true
+    }
+  ]
+}

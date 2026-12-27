@@ -1,0 +1,74 @@
+{
+  "id": "interview-room",
+  "label": "Interview room",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "INTERVIEW"
+  ],
+  "research": [
+    {
+      "fact": "An interview room for suspects is 100 square feet, its table and chairs bolted to the floor.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "An interview room is away from booking and the cells, and big enough for three.",
+      "source": "https://reid.com/resources/investigator-tips/designing-an-interview-interrogation-room"
+    }
+  ],
+  "size": {
+    "us": [
+      11,
+      24
+    ]
+  },
+  "must": [
+    "interview table",
+    "observation mirror"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "case file shelves": 0.5,
+    "beat map": 0.2
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policequiet",
+  "areas": [
+    {
+      "type": "interview room",
+      "must": true
+    }
+  ]
+}

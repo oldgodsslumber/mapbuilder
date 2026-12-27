@@ -1,0 +1,79 @@
+{
+  "id": "sally-port",
+  "label": "Vehicle bay",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "VEHICLE BAY"
+  ],
+  "research": [
+    {
+      "fact": "A closed bay of 675 square feet fits an ambulance and drains to the floor; prisoners go straight from it to processing.",
+      "source": "https://www.essexvt.gov/DocumentCenter/View/1816/Wiemann-Lamphere-2010-Police-Facility-Needs-Assessment-PDF"
+    },
+    {
+      "fact": "Officers lock their firearms in lockers outside the booking area.",
+      "source": "https://actonma.gov/DocumentCenter/View/10956/303-Detainee-Processing"
+    },
+    {
+      "fact": "The doors of the bay and the corridor are kept secured.",
+      "source": "https://www.braintreema.gov/DocumentCenter/View/5128/Holding-Facility-and-Booking-Area"
+    }
+  ],
+  "size": {
+    "us": [
+      60,
+      220
+    ]
+  },
+  "must": [
+    "bay lane",
+    "gun lockers"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "station eyewash": 0.95,
+    "washdown hose": 0.95,
+    "yellow posts": 0.95
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policestore",
+  "areas": [
+    {
+      "type": "vehicle bay",
+      "must": true
+    }
+  ]
+}

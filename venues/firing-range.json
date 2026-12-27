@@ -1,0 +1,78 @@
+{
+  "id": "firing-range",
+  "label": "Firing range",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RANGE"
+  ],
+  "research": [
+    {
+      "fact": "A city's police have their firing range on the basement level.",
+      "source": "https://files.portsmouthnh.gov/police/910PortsmouthFullFina%20Report08-04-14.pdf"
+    },
+    {
+      "fact": "Shooters stand in booths; targets ride out on carriers, and a steel trap stops the bullets at the far end.",
+      "source": "https://stacks.cdc.gov/view/cdc/191706/cdc_191706_DS1.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      250
+    ]
+  },
+  "must": [
+    "shooting stalls",
+    "bullet trap",
+    "target lane",
+    "hanging target",
+    "ear protection"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "range desk": 0.95,
+    "ammunition shelves": 0.8,
+    "station seats": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underrange",
+  "areas": [
+    {
+      "type": "firing range",
+      "must": true
+    }
+  ]
+}

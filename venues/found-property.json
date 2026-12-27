@@ -1,0 +1,74 @@
+{
+  "id": "found-property",
+  "label": "Found property",
+  "within": [
+    "civic-police-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "FOUND PROPERTY"
+  ],
+  "research": [
+    {
+      "fact": "Evidence and property need room for large things.",
+      "source": "https://files.portsmouthnh.gov/agendas/2025/Municipal%20Building%20Blue%20Ribbon%20Committee/IACP_DesignAdjacencies.pdf"
+    },
+    {
+      "fact": "A town's police keep a storage room in the basement.",
+      "source": "https://ci.carmel.ca.us/sites/main/files/file-attachments/attachment_2_-_pd_needs_final.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      20,
+      120
+    ]
+  },
+  "must": [
+    "found bicycles",
+    "stored boxes"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "evidence shelves": 0.9,
+    "old trunks": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underworks",
+  "areas": [
+    {
+      "type": "found property",
+      "must": true
+    }
+  ]
+}
