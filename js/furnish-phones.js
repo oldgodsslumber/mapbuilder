@@ -14,7 +14,7 @@
   // a family of these: KIT kind -> sizes, det kind -> named parts, draw kind -> how it is built; own: more slots
   const famIn = (style, id, name, looks, KIT, det, draw, own = {}) => F.family({
     id, name, kind: 'display', budget: (s) => ({ l0: KIT[s.kind].l0, l1: KIT[s.kind].l1 }), slots: Object.assign({ kind: Object.keys(KIT), look: looks }, own, { finish: ['wood', 'painted'], species: Object.keys(SPECIES) }),
-    dims: { w: (s) => KIT[s.kind].w, d: (s) => KIT[s.kind].d, h: (s) => KIT[s.kind].h }, rules: () => [], styles: { [style]: Object.assign({ kind: Object.keys(KIT), look: looks }, own) }, palette, details: (s) => det[s.kind], build: (s, lod, m) => draw[s.kind](kitOf(start(s, lod, m)), s, m),
+    dims: { w: (s) => KIT[s.kind].w, d: (s) => KIT[s.kind].d, h: (s) => KIT[s.kind].h }, rules: () => [], styles: { [style]: Object.assign({ kind: Object.keys(KIT), look: looks, finish: ['wood'] }, own) }, palette, details: (s) => det[s.kind], build: (s, lod, m) => draw[s.kind](kitOf(start(s, lod, m)), s, m),
   });
   const kitOf = (c) => {
     const { V, C, B, Rd, hi } = c, b = V.build, woody = b === 'wood' || b === 'steel', M = woody ? c.bm : 'gloss', k = woody ? c.kB : lin(V.body), r = F.rng(c.seed + 5), pm = 'powder';
