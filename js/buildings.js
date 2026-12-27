@@ -170,7 +170,7 @@
     if (lot.front && lot.front.length === 2) {
       const fw = G.dist(lot.front[0][0], lot.front[0][1], lot.front[1][0], lot.front[1][1]), fd = fw > 0 ? Math.abs(P.area(lot.polygon)) / fw : 0;
       const fits = cands.filter((c) => {
-        const m = (D.get(TYPES, c.v) || {}).minLot;
+        const m = (D.get(TYPES, c.v) || {}).minLot || MB.fuelPlan.min(c.v);
         return !m || (fw >= m[0] * 0.92 && fd >= m[1] * 0.92);
       });
       if (fits.length) cands = fits;
@@ -1766,6 +1766,7 @@
   };
   // each shop's stretch of a front len long, [from, to]: equal shares, less the stair's strip
   B.shopSpans = function (r, len) {
+    if (r.spans) return r.spans; // (a gas station's store and its garage: js/fuel-plan.js)
     const n = r.shops && r.shops.length ? r.shops.length : 1, s = r.stair, out = [];
     for (let k = 0; k < n; k++) {
       if (!s) out.push([(k * len) / n, ((k + 1) * len) / n]);
@@ -1812,7 +1813,7 @@
   };
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
-  B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
+  B.brand = (b) => (MB.fuelPlan && MB.fuelPlan.colors(b) || {}).a || BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
   // A Northeast Colonial shop's painted sign and awning, by its trade: [board, lettering, awning] choices.
   const TRADE_SIGNS = {
     antique: [['#2f4a3a', '#c9a24a', '#2f4a3a'], ['#5a2a26', '#c9a24a', '#5a2a26'], ['#1f2224', '#c9a24a', '#3d3a2c']],
@@ -1937,6 +1938,7 @@
     return name;
   };
   B.tradeSign = (b, trade, k) => {
+    const gas = MB.fuelPlan && MB.fuelPlan.colors(b); if (gas) return [gas.a, gas.ink, gas.a]; // (a gas station's units: the company's own)
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
     return l[Math.floor(B.rng(b.seed | 0, k ? 'sign' + k : 'sign')() * l.length)];
   };
@@ -2049,7 +2051,7 @@
     const r = b.resolved, K = MB.interiorKinds, Y = MB.yard;
     if (!r || !r.footprint || r.footprint.length < 3 || !r.frontDir || !K || !Y) return null;
     const type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6;
-    const ru = B.roomUser(b, r, type, fh), use = Math.floor(ru.ground()), recipe = B.WALKIN.includes(use) ? K.recipeOf(use, r.trade, ru.chr, !!(Y.isHome && Y.isHome(b))) : null;
+    const ru = B.roomUser(b, r, type, fh), use = Math.floor(ru.ground()), recipe = B.WALKIN.includes(use) ? K.recipeOf(use, r.trade, r.lot && r.lot.fuel ? 'fuel' : ru.chr, !!(Y.isHome && Y.isHome(b))) : null;
     if (!recipe) return null;
     const fp = Y.ccw(r.footprint);
     // (a row of shops with no back wall for each shop's own door: no room to walk into)
@@ -2394,6 +2396,8 @@
         r.shops.push({ trade: tt, venue: venueOf(t), door: tr() < 0.5 ? 'left' : 'right', awning: tr() < (AWN[tt] || 0.3), sign: tr() < 0.8 });
       }
     }
+    r.spans = null;
+    if (r.lot && r.lot.fuel) { const row = MB.fuelPlan.row(b, r); r.trade = null; r.venue = 'place:gas-mart'; r.shops = row ? row.shops : null; r.spans = row ? row.spans : null; }
     // New Orleans: a house up on brick piers (type.piers [min, max] metres, the floor's height, with
     // lattice between them), and shutters beside the windows (type.shutters 'louvered' | 'batten' |
     // 'mixed': batten on the ground floor, louvered above; type.shutterShare how often), coloured

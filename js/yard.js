@@ -252,7 +252,7 @@
     for (let i = 0; i < fp.length; i++) if (sides[i] === 'rear' && L(i) >= 3.0 && (back < 0 || L(i) > L(back))) back = i;
     if (back < 0) return [];
     // (the back wall runs the other way: its k-th shop from this end is the front's last but k)
-    const n = r.shops.length, len = L(back), out = [], spans = r.stair ? B.shopSpans(r, len).map(([a, c]) => [len - c, len - a]).reverse() : null;
+    const n = r.shops.length, len = L(back), out = [], spans = r.stair || r.spans ? B.shopSpans(r, len).map(([a, c]) => [len - c, len - a]).reverse() : null;
     if (len / n < 2.2) return [];
     for (let k = 0; k < n; k++) {
       const rng = U.mulberry32(B.hash('backdoor|' + b.seed + '|' + k)), lo = rng() < 0.5, inset = 0.95 + rng() * 0.5, a = spans ? spans[k][0] : (k * len) / n, uw = spans ? spans[k][1] - a : len / n;

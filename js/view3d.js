@@ -5474,10 +5474,16 @@
   // pilasters (0.34 m wide), its door (centre dc, width dw) at the end r.shops says, and its glass
   // [g0, g1] filling the rest. Distances along the wall from its start.
   const PILASTER = 0.34;
+  // (a building's row with the stretches of its own, resolved.spans, a gas station's)
+  const rowOf = (r) => (r.spans ? Object.assign(r.shops.slice(), { spans: r.spans }) : r.shops);
   // (st: the stair's strip up to the flats, resolved.stair: a whole pilaster each side of it)
   function shopBays(shops, len, st) {
-    const n = shops.length, spans = B.shopSpans({ shops, stair: st }, len);
+    const n = shops.length, sp = shops.spans, spans = sp || B.shopSpans({ shops, stair: st }, len);
     return shops.map((s, k) => {
+      if (sp) { // (a gas station's, js/fuel-plan.js: the store's door among its glass; the garage's man door and its big ones)
+        const x0 = sp[k][0] + (k ? PILASTER / 2 : PILASTER), x1 = sp[k][1] - (k < n - 1 ? PILASTER / 2 : PILASTER), bays = s.bays || null, a = s.at - s.dw / 2 - 0.1, c = s.at + s.dw / 2 + 0.1;
+        return { k, trade: s.trade, x0, x1, dw: s.dw, dc: s.at, g0: bays ? s.at : c, g1: bays ? s.at : x1 - 0.06, g2: bays ? s.at : x0 + 0.06, g3: bays ? s.at : a, bays, left: true, s };
+      }
       const x0 = spans[k][0] + (k && !(st && k === st.k) ? PILASTER / 2 : PILASTER), x1 = spans[k][1] - (k < n - 1 && !(st && k === st.k - 1) ? PILASTER / 2 : PILASTER);
       const dw = 1.05, left = s.door !== 'right', dc = left ? x0 + 0.25 + dw / 2 : x1 - 0.25 - dw / 2; // (clear of the wall between the shops)
       return { k, trade: s.trade, x0, x1, dw, dc, g0: left ? dc + dw / 2 + 0.12 : x0 + 0.06, g1: left ? x1 - 0.06 : dc - dw / 2 - 0.12, left, s };
@@ -5700,7 +5706,7 @@
       const i = frontWallOf(fp, r.frontDir);
       if (i < 0) return out;
       const w = side(i);
-      for (const u of shopBays(r.shops, w.len, r.stair)) out.push({ x: w.p[0] + w.tx * u.dc, y: w.p[1] + w.ty * u.dc, nx: w.ty, ny: -w.tx });
+      for (const u of shopBays(rowOf(r), w.len, r.stair)) out.push({ x: w.p[0] + w.tx * u.dc, y: w.p[1] + w.ty * u.dc, nx: w.ty, ny: -w.tx });
       if (r.stair) { const d = r.stair.x + r.stair.w / 2; out.push({ x: w.p[0] + w.tx * d, y: w.p[1] + w.ty * d, nx: w.ty, ny: -w.tx, stair: true }); }
       return out;
     }
@@ -7330,7 +7336,7 @@
           if (!lowDetail && MIST_RE.test(r.biome || '') && len > 6) cityRec({ k: 'misting', x: mx + nx * (d - 0.12), y: my + ny * (d - 0.12), z: zc - 0.14, t: [tx, ty], n: [nx, ny], L: len - 0.6, wall: [mx + nx * 0.02, my + ny * 0.02], g: z0 });
           if (r.floors === 1 && fh >= 4) geo.box(mx + nx * 0.06, z0 + fh - 0.45, -(my + ny * 0.06), len / 2 - 0.4, 0.38, 0.06, ang, shadeRgb(trim, 0.92));
         }
-        const bays = r.shops && r.shops.length ? shopBays(r.shops, len, r.stair) : null;
+        const bays = r.shops && r.shops.length ? shopBays(rowOf(r), len, r.stair) : null;
         if (bays) {
           // the shops' fronts: pilasters between them, a painted name board over each (its lettering
           // a lighter band), and an awning in its colours over some
@@ -7362,6 +7368,7 @@
             (lettered ? foldGeo(geo, c[0], c[1]) : geo).box(c[0], zb, -c[1], hw * 0.55, Math.min(0.07, hb * 0.35), 0.06, ang, col(letterC));
             if (lettered) { const f = along(mid, 0.121); cityRec({ k: 'shopname', x: f[0], y: f[1], z: zb, t: [tx, ty], n: [nx, ny], w: hw * 2, h: hb * 2, letter: col(letterC), name: B.shopName(b, u.trade, u.k) }); }
             c = along(mid, 0.05);
+            if (r.spans) { for (const [p, q] of u.bays ? [] : [[u.g0, u.g1], [u.g2, u.g3]]) if (q - p > 0.7) { c = along((p + q) / 2, 0.05); geo.box(c[0], z0 + 0.25, -c[1], (q - p) / 2, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); } continue; } // (never across its doors)
             geo.box(c[0], z0 + 0.25, -c[1], hw, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); // the stall riser under the glass
             if (lettered && u.g1 - u.g0 > 0.5) { // its bulkhead panels under the glass: a raised moulding round each, a cap along the top
               const np = Math.max(1, Math.round((u.g1 - u.g0) / 0.9)), pw = (u.g1 - u.g0) / np, pk = shadeRgb(trim, 1.08), fg = geo; // (plain: the close level has nothing finer)
@@ -7494,7 +7501,7 @@
           const casinoName = type.id === 'lvs-downtown-casino' ? CASINO_FRONT_NAMES[Math.floor(B.rng(b.seed, 'marquee')() * CASINO_FRONT_NAMES.length)] : null;
           cityRec({ k: 'roofsign', x: sx, y: sy, z: zr + 1.9, w: sw2 * 2 - 0.9, t: [tx, ty], n: [nx, ny], name: casinoName || 'HOTEL', ink: col(B.brand(b)) });
         }
-        const gc = F('pump-canopy') ? gasCanopy(b, r, fp, type) : null;
+        const gc = F('pump-canopy') && !(r.lot && r.lot.fuel) ? gasCanopy(b, r, fp, type) : null;
         if (gc) {
           // out by the road: a flat roof on four posts over two pump islands (a town station's
           // beside the shop over its forecourt, one island if it is narrow: gasCanopy)
@@ -7861,10 +7868,18 @@
         // A row of shops along the front (Northeast Colonial's): between pilasters, each shop is glass from a
         // low stall riser to its name board, wall to wall, a glass door at one end, a transom of
         // small lights across the top. What is behind each one's glass is its own trade.
-        const shopRow = isFront && r.shops && r.shops.length ? shopBays(r.shops, len, r.stair) : null;
+        const shopRow = isFront && r.shops && r.shops.length ? shopBays(rowOf(r), len, r.stair) : null;
         if (shopRow) {
           const top = Math.min(fh - 0.6, 3.0), dh = Math.min(2.3, top - 0.05);
           for (const [k, u] of shopRow.entries()) {
+            if (r.spans) {
+              // (a gas station: a pair of glass doors, the store's glass either side of them; the garage's doors)
+              const g = !!u.bays, paint = MB.fuelPlan.colors(b); useOver = g ? null : RU.shop(k, u.trade);
+              at(u.dc, part.base + (g ? 1.05 : dh / 2), u.dw, g ? 2.1 : dh, g ? col(paint.a) : col(0x26323e), g ? trim : shopDoorK, g, g ? 2.2 : 1.75); wins[wins.length - 1].unit = k;
+              for (const x of u.bays || []) at(x, part.base + (top - 0.05) / 2, 3.3, top - 0.05, col(0xe4e4de), col(paint.a), true, 2.8);
+              for (const [p, q] of g ? [] : [[u.g0, u.g1], [u.g2, u.g3]]) if (q - p > 0.7) at((p + q) / 2, part.base + (0.5 + top) / 2, q - p, top - 0.5, glass, null, false, undefined, [Math.max(1, Math.round((q - p) / 1.6)), 0, 0]);
+              continue;
+            }
             useOver = RU.shop(k, u.trade);
             at(u.dc, part.base + dh / 2, u.dw, dh, col(0x26323e), col(SHOP_DOOR_PAINT[(seed + k * 3) % SHOP_DOOR_PAINT.length]), false, 1.5);
             const gw = u.g1 - u.g0;
@@ -11355,7 +11370,7 @@
     const hw = Math.min(7, room / 2), hd = Math.max(3, (front - 1 - back) / 2), off = len / 2 + 0.8 + hw, out = (front - 1 + back) / 2;
     return { hw, hd, cx: mx + tx * sd * off + nx * out, cy: my + ty * sd * off + ny * out, islands: hw * 2 >= 11 ? 2 : 1, t: [tx, ty], n: [nx, ny] };
   }
-  V3.gasCanopy = (b) => { const r = b && b.resolved, fp = r && r.footprint; return fp && r.features.includes('pump-canopy') ? gasCanopy(b, r, fp, B.type(b.buildingType)) : null; };
+  V3.gasCanopy = (b) => { const r = b && b.resolved, fp = r && r.footprint; return fp && !(r.lot && r.lot.fuel) && r.features.includes('pump-canopy') ? gasCanopy(b, r, fp, B.type(b.buildingType)) : null; };
   function ridgeVent(geo, r, top, peak, roofK) {
     const [a, q] = r.ridge, L = Math.hypot(q[0] - a[0], q[1] - a[1]);
     if (L < 4) return;
@@ -15503,6 +15518,35 @@
   // the shop front, entries from the street, the drive-through lane with its curb, arrows, menu
   // board or canopy, a sign in the business's colour, light poles, and what stands about.
   function buildPads(Fu) {
+    // a gas station's forecourt (js/fuel-plan.js): concrete where cars stand to fill up, the canopy on its posts at the
+    // ends of the islands, a band of the company's color round it and lights under it (what stands on the islands: js/works-live.js)
+    const forecourt = (y, o) => {
+      const { islands, canopy: c, colors } = y.fuel, wash = col(colors.wash), a = col(colors.a), b = col(colors.b), conc = col(0xb4b1a8), along = y.fuel.pumps[0].along;
+      const xs = islands.flatMap((r) => [r[0], r[2]]), vs = islands.flatMap((r) => [r[1], r[3]]), z = [Math.min(...xs) - (along ? 1.8 : 3), Math.min(...vs) - (along ? 3 : 1.8), Math.max(...xs) + (along ? 1.8 : 3), Math.max(...vs) + (along ? 3 : 1.8)];
+      o.sheet(z[0], z[2], Math.max(y.strip, z[1]), Math.min(y.wall.v - 2, z[3]), conc, 0.078);
+      // (the pumps' and islands' cores, inside the catalog's: what is seen of them from farther off)
+      const core = (u, v, zz, x, h, d, k) => { const p = y.world(u, v); o.solid.box(p[0], zz, -p[1], x, h, d, o.angV, k); };
+      for (const r of islands) { const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; core(m[0], m[1], o.gz(y.world(...m)) + 0.09, (r[2] - r[0]) / 2 - 0.06, 0.05, (r[3] - r[1]) / 2 - 0.06, conc); }
+      for (const q of y.fuel.pumps) core(q.at[0], q.at[1], o.gz(y.world(...q.at)) + 0.85, along ? 0.26 : 0.13, 0.62, along ? 0.13 : 0.26, a);
+      if (!c) return;
+      const m = y.world((c[0] + c[2]) / 2, (c[1] + c[3]) / 2), hu = (c[2] - c[0]) / 2, hv = (c[3] - c[1]) / 2, g = o.gz(m) + 0.05, zc = g + 4.6, box = (u, v, zz, x, h, d, k, to = o.solid) => { const p = y.world(u, v); to.box(p[0], zz, -p[1], x, h, d, o.angV, k); }, mu = (c[0] + c[2]) / 2, mv = (c[1] + c[3]) / 2;
+      box(mu, mv, zc + 0.44, hu - 0.06, 0.4, hv - 0.06, wash); // its roof and soffit
+      for (const s of [-1, 1]) { box(mu, mv + s * hv, zc + 0.46, hu + 0.05, 0.46, 0.05, a); box(mu + s * hu, mv, zc + 0.46, 0.05, 0.46, hv + 0.05, a); box(mu, mv + s * (hv + 0.03), zc + 0.2, hu + 0.07, 0.07, 0.05, b); box(mu + s * (hu + 0.03), mv, zc + 0.2, 0.05, 0.07, hv + 0.07, b); }
+      const nu = Math.max(1, Math.round((hu * 2) / 4.4)), nv = Math.max(1, Math.round((hv * 2) / 4.4)); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) box(c[0] + ((i + 0.5) * hu * 2) / nu, c[1] + ((j + 0.5) * hv * 2) / nv, zc + 0.02, 0.3, 0.03, 0.3, [1, 1, 1], o.lamps);
+      for (const r of islands) {
+        const long = along ? [r[0], r[2]] : [r[1], r[3]], mid = along ? (r[1] + r[3]) / 2 : (r[0] + r[2]) / 2, at = y.fuel.pumps.map((q) => q.at).filter((q) => q[0] > r[0] && q[0] < r[2] && q[1] > r[1] && q[1] < r[3]).map((q) => q[along ? 0 : 1]).sort((p, q) => p - q);
+        const ps = at.length < 2 ? [long[0] + 0.62, long[1] - 0.45] : at.slice(1).map((q, i) => (q + at[i]) / 2 + 0.55); if (at.length === 2) ps.splice(0, 1, long[0] + 0.62, long[1] - 0.45);
+        for (const q of ps) { const u = along ? q : mid, v = along ? mid : q; box(u, v, (g + zc) / 2 + 0.05, 0.15, (zc - g) / 2 + 0.05, 0.15, wash); box(u, v, g + 0.75, 0.17, 0.55, 0.17, a); }
+      }
+    };
+    // its price sign: two posts, the company's lit board on top, the prices under it (near the camera the catalog's)
+    const fuelSign = (y, sg, o) => {
+      const { colors } = y.fuel, a = col(colors.a), b = col(colors.b), wash = col(colors.wash), w = 1.32, top = o.g + sg.h, hb = sg.tall ? 0.95 : 0.5, box = (du, dv, z, x, h, d, k, to = o.solid) => { const q = y.world(sg.u + (sg.across ? du : 0), sg.v + (sg.across ? 0 : du)); to.box(q[0], z, -q[1], sg.across ? x : d, h, sg.across ? d : x, o.angV, k); void dv; };
+      if (sg.tall) for (const s of [-1, 1]) box(s * 1.05, 0, (o.g + top - hb * 2) / 2, 0.11, (top - hb * 2 - o.g) / 2, 0.11, wash); else box(0, 0, o.g + 0.3, 1.36, 0.3, 0.3, col(0xa8a39a));
+      box(0, 0, top - hb, w, hb, 0.24, a); box(0, 0, top - hb * 0.9, w - 0.16, hb * 0.42, 0.26, [1, 1, 1], o.lamps); box(0, 0, top - hb * 1.62, w - 0.16, hb * 0.12, 0.26, b);
+      for (const [q, k] of [[0.55, a], [0, b], [-0.55, a]]) box(0, 0, top - hb * 0.9 + q * hb * 0.42, 0.3 + (0.55 - q) * 0.34, hb * 0.09, 0.275, k); // (its mark: three bars)
+      const zb = (sg.tall ? 3.1 : 0.55) + o.g + 0.12; box(0, 0, zb + 1.4, 1.08, 1.32, 0.1, [0.02, 0.02, 0.025]); // (the core of its price board)
+    };
     if (!Fu.pad) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
     solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
@@ -15678,9 +15722,11 @@
           }
         }
       }
+      if (y.fuel) forecourt(y, { solid, lamps, sheet, angV, gz });
       // the sign
       for (const sg of y.signs) {
         const p = y.world(sg.u, sg.v), g = gz(p), k = col(y.brand);
+        if (sg.t === 'fuel') { fuelSign(y, sg, { solid, lamps, angV, g }); continue; }
         if (sg.t === 'googie' || sg.t === 'casino' || sg.t === 'heart') {
           gfold.anchor = [p[0], -p[1]];
           (sg.t === 'casino' ? casinoGeo : sg.t === 'heart' ? heartGeo : googieGeo)(lowDetail ? solid : gfold, y, sg, g);

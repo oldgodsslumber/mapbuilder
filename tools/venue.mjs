@@ -148,7 +148,7 @@ export function build(R, all, id, n = 2, part = [0, 1]) {
   // (a works, js/works-plan.js: the sizes of its building, its big doors in the front wall)
   const works = recipe === 'works' && LOTS[id];
   if (works) {
-    const l = works.map((q) => q.slice(2)), mid = (a, b) => a.map((v, i) => +((v + b[i]) / 2).toFixed(2));
+    const l = works.map((q) => q.slice(2)), mid = (a, b) => a.map((v, i) => (id === 'station-garage' && !i ? b[0] : +((v + b[i]) / 2).toFixed(2))); // (a station's garage is so many bays wide, never between)
     for (const [i, [w, d]] of [l[0], mid(l[0], l[1]), l[1], mid(l[1], l[2]), l[2]].entries()) for (let s = 0; s < n; s++) {
       if (job++ % part[1] !== part[0]) continue;
       const k = i * 7 + s, room = worksRoom(R, def, w, d, k); tryOne(`us ${w} x ${d} x ${room.H} m`, Object.assign({ region: 'us', look: 'colonial', seed: 311 + k * 97 }, room), room.door.x);

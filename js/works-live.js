@@ -17,7 +17,10 @@
   D.on('load', () => { for (const y of yards.values()) drop(y); yards.clear(); list = null; });
   D.on('change', () => { list = null; });
 
-  const works = () => list || (list = ((D.world && D.world.buildings) || []).filter((b) => b.resolved && b.resolved.lot && b.resolved.lot.works));
+  const works = () => list || (list = ((D.world && D.world.buildings) || []).filter((b) => b.resolved && b.resolved.lot && (b.resolved.lot.works || b.resolved.lot.fuel)));
+  // (a gas station's forecourt the same way: js/fuel-plan.js)
+  const outside = (b) => { const L = b.resolved && b.resolved.lot, y = L && (L.works ? MB.furniture.yard(b) : L.fuel ? MB.furniture.pad(b) : null); return y && y.plan ? y : null; };
+  WL.has = (b) => !!(b.resolved && b.resolved.lot && (b.resolved.lot.works || b.resolved.lot.fuel));
   const keyOf = (b) => { const s = JSON.stringify([b.seed | 0, b.resolved.lot]); let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length.toString(36); };
   const wipe = (g) => { if (!g) return; if (g.parent) g.parent.remove(g); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); };
   function drop(y) { y.gone = true; wipe(y.near); wipe(y.far); y.near = y.far = null; }
@@ -29,7 +32,7 @@
       try { const rec = await MB.media.get(had.r); if (rec) return { cv: had.cv, l: JSON.parse(new TextDecoder().decode(await new Response(new Blob([rec.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())) }; } catch (e) { console.warn('the saved yard of', b.id, e); }
     }
     if (!(await MB.interiorsLive.load())) return null;
-    const l = MB.worksPlan.pieces(b), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
+    const l = b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
     if (D.get('buildings', b.id) === b && keyOf(b) === k) { b.yardBaked = { k, cv: MB.catalogs.now, r }; if (!poke) poke = setTimeout(() => { poke = 0; D.poke('bake'); }, 1500); }
     return { cv: MB.catalogs.now, l };
   }
@@ -40,12 +43,12 @@
     return [o, Math.atan2(q[0] - o[0], o[1] - q[1])];
   }
   WL.placed = async function (b) {
-    const Y = b.resolved && b.resolved.lot && b.resolved.lot.works && MB.furniture.yard(b); if (!Y || !Y.plan) return null;
+    const Y = outside(b); if (!Y) return null;
     const got = await pieces(b); if (!got || !got.l.length) return null;
     const specs = [], at = new Map(), r3 = (x) => Math.round(x * 1000) / 1000;
     return { cv: got.cv, specs, pieces: got.l.map((p) => {
       const k = JSON.stringify(p.spec); if (!at.has(k)) { at.set(k, specs.length); specs.push(p.spec); }
-      const [o, a] = stand(Y, p); return { spec: at.get(k), kind: p.kind || null, at: [r3(o[0]), r3(o[1]), r3(MB.terrain.groundAt(o[0], o[1]) + LIFT)], angle: Math.round((a * 18000) / Math.PI) / 100 };
+      const [o, a] = stand(Y, p); return { spec: at.get(k), kind: p.kind || null, at: [r3(o[0]), r3(o[1]), r3(MB.terrain.groundAt(o[0], o[1]) + LIFT + (p.z || 0))], ...(p.z ? { up: p.z } : {}), angle: Math.round((a * 18000) / Math.PI) / 100 };
     }) };
   };
   // (no pictures in that model: each material's own average color, times the shape's)
@@ -59,7 +62,7 @@
     const got = await WL.placed(b); if (!got) return [];
     const { F, FM } = await MB.catalogs.get(got.cv), shapes = got.specs.map((s) => F.grouped(s, 1)), bags = new Map(), ground = V3.walkHost().meshGroundAt;
     for (const p of got.pieces) {
-      const G = shapes[p.spec], a = (p.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), z = ground(p.at[0], p.at[1]) + LIFT;
+      const G = shapes[p.spec], a = (p.angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), z = ground(p.at[0], p.at[1]) + LIFT + (p.up || 0);
       for (const [from, n, id] of G.groups) {
         const f = (FM.lib[id] && FM.lib[id].finish) || {}, m = flat(FM, got.cv, id), key = f.glass ? 'glass' : 'solid'; let bag = bags.get(key); if (!bag) bags.set(key, (bag = { pos: [], nrm: [], col: [], opacity: f.glass ? f.opacity || 0.25 : 1 }));
         for (let j = from * 9, e = (from + n) * 9; j < e; j += 3) {
@@ -74,7 +77,7 @@
   function* build(y, lod) {
     const host = V3.walkHost(), THREE = host.THREE, F = y.C.F, bags = new Map(), Y = y.frame;
     for (const p of y.pieces) {
-      const G = F.grouped(p.spec, lod), [o, a] = stand(Y, p), z = host.meshGroundAt(o[0], o[1]) + LIFT, c = Math.cos(a), s = Math.sin(a);
+      const G = F.grouped(p.spec, lod), [o, a] = stand(Y, p), z = host.meshGroundAt(o[0], o[1]) + LIFT + (p.z || 0), c = Math.cos(a), s = Math.sin(a);
       for (const [from, n, id] of G.groups) {
         let bag = bags.get(id); if (!bag) bags.set(id, (bag = { pos: [], nrm: [], col: [], uv: [] }));
         const P = new Float32Array(n * 9), N = new Float32Array(n * 9);
@@ -117,7 +120,7 @@
         const p = b.resolved.lot.doorAt || b.resolved.footprint[0], d = Math.hypot(p[0] - cam.x, -p[1] - cam.z, cam.y - 0); if (d > FAR) continue;
         want.add(b.id); let y = yards.get(b.id);
         if (y && y.lot !== b.resolved.lot) { drop(y); yards.delete(b.id); y = null; }
-        if (!y) { const frame = MB.furniture.yard(b); if (!frame || !frame.plan) { want.delete(b.id); continue; } y = { b, lot: b.resolved.lot, at: p, frame }; yards.set(b.id, y); ready(y).catch((e) => console.warn('the yard of', b.id, e)); }
+        if (!y) { const frame = outside(b); if (!frame) { want.delete(b.id); continue; } y = { b, lot: b.resolved.lot, at: p, frame }; yards.set(b.id, y); ready(y).catch((e) => console.warn('the yard of', b.id, e)); }
         y.b = b; y.d = d;
       }
       for (const [id, y] of yards) if (!want.has(id)) { drop(y); yards.delete(id); }

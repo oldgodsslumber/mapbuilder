@@ -14,12 +14,16 @@
 
   // where a car can get to from the street round all of `solid`
   F.reach = (o, cuts, solid) => {
-    const K = Q.FUEL, nu = Math.round(o.W / S), nv = Math.round(o.D / S), seen = new Uint8Array(nu * nv), q = [];
-    const free = (i, j) => { const u = (i + 0.5) * S, v = (j + 0.5) * S; if (u < K.CAR || u > o.W - K.CAR || v > o.D - K.CAR) return false; if (v < (o.strip || Q.STRIP) + K.CAR && !cuts.some((c) => u > c.u0 + K.CAR && u < c.u1 - K.CAR)) return false;
-      return !solid.some((r) => { const x = Math.max(r[0] - u, 0, u - r[2]), y = Math.max(r[1] - v, 0, v - r[3]); return x * x + y * y < K.CAR * K.CAR - 0.01; }); };
-    for (let i = 0; i < nu; i++) if (free(i, 0)) { seen[i] = 1; q.push(i); }
-    while (q.length) { const c = q.pop(), i = c % nu, j = (c / nu) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b, k = y * nu + x; if (x >= 0 && y >= 0 && x < nu && y < nv && !seen[k] && free(x, y)) { seen[k] = 1; q.push(k); } } }
-    return (r) => { for (let j = Math.floor(r[1] / S); j < r[3] / S; j++) for (let i = Math.floor(r[0] / S); i < r[2] / S; i++) if (i >= 0 && j >= 0 && i < nu && j < nv && seen[j * nu + i]) return true; return false; };
+    const K = Q.FUEL, C = K.CAR, nu = Math.round(o.W / S), nv = Math.round(o.D / S), seen = new Uint8Array(nu * nv), q = new Int32Array(nu * nv), R2 = C * C - 0.01, line = (o.strip || Q.STRIP) + C; let n = 0;
+    // (seen: 1 = a car gets there, 2 = no room for one: off the lot, on the planting by the street, too near anything solid)
+    for (let j = 0; j < nv; j++) { const v = (j + 0.5) * S; for (let i = 0; i < nu; i++) { const u = (i + 0.5) * S; if (u < C || u > o.W - C || v > o.D - C) seen[j * nu + i] = 2; else if (v < line) { let ok = false; for (const c of cuts) if (u > c.u0 + C && u < c.u1 - C) ok = true; if (!ok) seen[j * nu + i] = 2; } } }
+    for (const r of solid) {
+      const i0 = Math.max(0, Math.floor((r[0] - C) / S)), i1 = Math.min(nu - 1, Math.ceil((r[2] + C) / S)), j1 = Math.min(nv - 1, Math.ceil((r[3] + C) / S));
+      for (let j = Math.max(0, Math.floor((r[1] - C) / S)); j <= j1; j++) { const v = (j + 0.5) * S, y = v < r[1] ? r[1] - v : v > r[3] ? v - r[3] : 0; for (let i = i0; i <= i1; i++) { const u = (i + 0.5) * S, x = u < r[0] ? r[0] - u : u > r[2] ? u - r[2] : 0; if (x * x + y * y < R2) seen[j * nu + i] = 2; } }
+    }
+    for (let i = 0; i < nu; i++) if (!seen[i]) { seen[i] = 1; q[n++] = i; }
+    while (n) { const c = q[--n], i = c % nu; if (i && !seen[c - 1]) { seen[c - 1] = 1; q[n++] = c - 1; } if (i < nu - 1 && !seen[c + 1]) { seen[c + 1] = 1; q[n++] = c + 1; } if (c >= nu && !seen[c - nu]) { seen[c - nu] = 1; q[n++] = c - nu; } if (c + nu < seen.length && !seen[c + nu]) { seen[c + nu] = 1; q[n++] = c + nu; } }
+    return (r) => { for (let j = Math.floor(r[1] / S); j < r[3] / S; j++) for (let i = Math.floor(r[0] / S); i < r[2] / S; i++) if (i >= 0 && j >= 0 && i < nu && j < nv && seen[j * nu + i] === 1) return true; return false; };
   };
 
   // one way of doing it, worked out with the dumpsters' side on the right
@@ -72,13 +76,13 @@
     }
     if (stalls.length < Math.min(want, sw * sd < 50 ? 1 : 3)) return 'too little parking';
     // ---- what stands about: nowhere a car fills up, parks or has to go
-    const taken = () => [...spots, ...islands, ...aprons, ...stalls.flatMap((s) => [s.rect, ...(s.stripe ? [s.stripe] : [])]), store, ...(garage ? [garage] : []), walk, bins, ...cuts.map((c) => [c.u0, 0, c.u1, 4]), ...areas.map((a) => a.rect)], free = (r) => r[0] >= 0.1 && r[2] <= W - 0.1 && r[1] >= 0.1 && r[3] <= D - 0.1 && !taken().some((q) => hit(r, q, 0.02));
-    const first = (kind, list, more) => { const r = list.find(free); if (r) areas.push({ kind, rect: r, ...more }); return !!r; };
+    const taken = () => [...spots, ...islands, ...aprons, ...stalls.flatMap((s) => [s.rect, ...(s.stripe ? [s.stripe] : [])]), store, ...(garage ? [garage] : []), walk, bins, ...cuts.map((c) => [c.u0, 0, c.u1, 4]), ...areas.map((a) => a.rect)], freeOf = (T) => (r) => r[0] >= 0.1 && r[2] <= W - 0.1 && r[1] >= 0.1 && r[3] <= D - 0.1 && !T.some((q) => hit(r, q, 0.02));
+    const first = (kind, list, more) => { const r = list.find(freeOf(taken())); if (r) areas.push({ kind, rect: r, ...more }); return !!r; };
     const T = K.TANKS, tank = []; for (const t of [T, [T[1], T[0]]]) for (let v = strip + 0.6; v < front - t[1] - 1; v += 1) for (let u = Q.EDGE + 0.4; u < W - t[0] - 1; u += 1) tank.push([u, v, u + t[0], v + t[1]]);
-    const pull = (r) => { const m = mid(r); return Math.min(Math.abs(m[0] - zone[0]), Math.abs(m[0] - zone[2])) + Math.abs(m[1] - mid(zone)[1]) * 0.7 + (canopy && hit(r, canopy) ? 30 : 0); }; tank.sort((a, b) => pull(a) - pull(b)); if (!first('tank covers', tank)) return 'nowhere for the tanks';
-    const G = K.SIGN; if (!first('price sign', [[cuts[0].u1 + 0.5, 0.35, cuts[0].u1 + 0.5 + G[0], 0.35 + G[1]], [cuts[1].u0 - 0.5 - G[0], 0.35, cuts[1].u0 - 0.5, 0.35 + G[1]]].sort(() => (w.first ? 1 : -1)))) return 'nowhere for the price sign';
+    const pull = (r) => { const m = mid(r); return Math.min(Math.abs(m[0] - zone[0]), Math.abs(m[0] - zone[2])) + Math.abs(m[1] - mid(zone)[1]) * 0.7 + (canopy && hit(r, canopy) ? 30 : 0); }; const by1 = tank.map((r) => [pull(r), r]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); if (!first('tank covers', by1)) return 'nowhere for the tanks';
+    const G = K.SIGN; if (!first('price sign', [[cuts[0].u1 + 0.5, 0.35, cuts[0].u1 + 0.5 + G[0], 0.35 + G[1]], [cuts[1].u0 - 0.5 - G[0], 0.35, cuts[1].u0 - 0.5, 0.35 + G[1]]].sort(() => (w.first ? 1 : -1)).flatMap((r) => (strip > G[0] + 0.5 ? [[mid(r)[0] - G[1] / 2, 0.35, mid(r)[0] + G[1] / 2, 0.35 + G[0]], r] : [r])))) return 'nowhere for the price sign';
     const R = K.AIR, air = []; for (let v = front - 6; v > strip + 5; v -= 0.5) for (const hi of [true, false]) air.push(hi ? [W - Q.EDGE - R[0], v - R[1], W - Q.EDGE, v] : [Q.EDGE, v - R[1], Q.EDGE + R[0], v]);
-    let aired = false; for (const r of air) if (!aired && free(r) && F.reach({ W, D, strip }, cuts, [...solid(), ...spots, r])) { const all = F.reach({ W, D, strip }, cuts, [...solid(), ...spots, r]); if (stalls.every((s) => all(s.mouth)) && all([bins[0] + 0.5, bins[1] - 2.2, bins[2] - 0.5, bins[1] - 1])) { areas.push({ kind: 'air and water', rect: r, hi: r[0] > W / 2 }); aired = true; } }
+    let aired = false; const free = freeOf(taken()); for (const r of air) if (!aired && free(r)) { const all = F.reach({ W, D, strip }, cuts, [...solid(), ...spots, r]); if (stalls.every((s) => all(s.mouth)) && all([bins[0] + 0.5, bins[1] - 2.2, bins[2] - 0.5, bins[1] - 1])) { areas.push({ kind: 'air and water', rect: r, hi: r[0] > W / 2 }); aired = true; } }
     const box = [], fits = (z, kind) => { const us = []; for (let u = su + 0.4; u + z[0] < su + sw - 0.3; u += 0.3) if (u > door + 1.3 || u + z[0] < door - 1.3) us.push([u, front - z[1] - 0.05, u + z[0], front - 0.05]); us.sort((a, b) => Math.abs(mid(a)[0] - door) - Math.abs(mid(b)[0] - door)); const r = us.find((q) => !box.some((b) => hit(q, b))); if (r) { box.push(r); areas.push({ kind, rect: r }); } }; fits(K.ICE, 'ice chest'); fits(K.CAGE, 'propane cage');
     const vent = [garage && w.left ? garage[0] - 0.7 : b0 - 0.7, front + 1.2]; if (vent[0] > 0.2) areas.push({ kind: 'vent pipes', rect: [vent[0], vent[1], vent[0] + 0.5, vent[1] + 1.4] });
     // ---- planting: along the street, the edges and the corners nobody drives in

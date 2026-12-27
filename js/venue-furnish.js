@@ -5047,7 +5047,7 @@
   const MORE = {
     'hull bay': ['boat on a trailer', 'engine stand', 'work staging', 'shop crane'], 'gear bay': ['boat on a trailer', 'blocking pile', 'stand stack', 'tarp shelves', 'storage rack'], 'service bays': ['car', 'tool cart', 'engine stand', 'engine hoist', 'car tire rack', 'oil drain'], 'building bay': ['strongback', 'joiner bench', 'plank stack', 'bending jig'],
     'tire corner': ['car tire rack'], 'tire store': ['car tire rack'], 'big saws': ['plank stack', 'joiner bench'], 'joinery benches': ['joiner bench'], 'lofting floor': ['lofting board', 'plan table'], 'parts room': ['parts shelves'], 'stands and blocking': ['blocking pile', 'stand stack'], 'paint bay': ['work staging'],
-  }, USUAL = { 'boat-repair': ['engine stand', 'workbench'], 'boat-builder': ['joiner bench', 'plank stack'], 'boat-storage': ['blocking pile', 'stand stack', 'tarp shelves', 'storage rack'], 'auto-garage': ['car tire rack', 'engine stand', 'tool cart'] };
+  }, USUAL = { 'boat-repair': ['engine stand', 'workbench'], 'boat-builder': ['joiner bench', 'plank stack'], 'boat-storage': ['blocking pile', 'stand stack', 'tarp shelves', 'storage rack'], 'auto-garage': ['car tire rack', 'engine stand', 'tool cart'], 'station-garage': ['car tire rack', 'engine stand', 'tool cart'] };
   const yardRest = (S) => {
     const X = S.def.extras || {}, bays = S.plan.areas.filter((a) => R.AREAS[a.kind].works), out = new Set();
     for (const o in X) if (R.OBJECTS[o] && S.rnd() < X[o] && !S.L.pieces.some((p) => p.role === o)) for (const a of S.shuffle(bays)) if (o === 'framed prints' ? prints1(S, a) : stick(S, a, o, [0], { front: 0.7, floor: true, gaps: [0.7] })) break;

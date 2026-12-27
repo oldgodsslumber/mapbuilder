@@ -8,7 +8,7 @@
 (function () {
   const MB = window.MB, P = (MB.lotPlan = {}), Q = MB.lotRules, D = MB.doc;
   const r2 = (v) => Math.round(v * 100) / 100, memo = new Map();
-  P.takes = (type) => !!type && (!!Q.KINDS[MB.buildings.character(type)] || MB.worksPlan.takes(type)); // (a works and its yard: js/works-plan.js)
+  P.takes = (type) => !!type && (!!Q.KINDS[MB.buildings.character(type)] || MB.worksPlan.takes(type) || MB.fuelPlan.takes(type)); // (a gas station: js/fuel-plan.js; a works and its yard: js/works-plan.js)
   // the biggest rectangle of the lot with its front on the street: [u0, u1, depth]
   const roomOf = (pl, len) => {
     const cross = (i, t) => { const o = []; for (let k = 0; k < pl.length; k++) { const p = pl[k], q = pl[(k + 1) % pl.length]; if ((p[i] <= t && q[i] > t) || (q[i] <= t && p[i] > t)) o.push(p[1 - i] + ((q[1 - i] - p[1 - i]) * (t - p[i])) / (q[i] - p[i])); } return o; };
@@ -31,6 +31,7 @@
     function work() {
       const room = roomOf(lot.polygon.map(f.local), f.len); if (!room) return null;
       if (MB.worksPlan.takes(type)) return MB.worksPlan.of(b, lot, type, room, f);
+      if (MB.fuelPlan.takes(type)) return MB.fuelPlan.of(b, lot, type, room, f);
       const [lo, hi, deep] = room, W = hi - lo, sz = B.rng(b.seed, 'size'), dr = B.rng(b.seed | 0, 'drivelanes'), t = dr(), atm = dr() < 0.5;
       const d = type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth), w = type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth);
       const p = MB.lotCarve.carve({ W, D: deep, kind, w, d, door: w / 2, back: w / 2, look: K.lookOf(biome, left ? 'jp' : 'us'), drive: drives ? { at: (dd, ww) => K.drivePlan(kind, dd, ww).at, lanes: t < 0.35 ? 1 : t < 0.8 ? 2 : 3 } : null }, { seed: b.seed | 0 });
@@ -65,8 +66,10 @@
     const kind = B.character(B.type(b.buildingType)), bl = L.building, strip = Q.STRIP, rng = B.rng(b.seed | 0, 'lotpad'), of = (k) => L.areas.filter((a) => a.kind === k).map((a) => a.rect), box = (r) => ({ u0: r[0], u1: r[2], v0: r[1], v1: r[3] });
     const out = { world: f.world, local: f.local, kind, plan: L.layout, brand: B.brand(b), strip, loop: null, paved: [], walk: null, walks: [], marks: [], entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], trees: [], wall: { v: bl[1], u0: bl[0], u1: bl[2], v1: bl[3] }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
     const prop = (t, u, v, along, len, w, h, color, more) => out.props.push(Object.assign({ t, u, v, along, len, w, h, color }, more));
-    const geo = frontage(lot, f.world, f.len, out), drives = ['driveway', 'aisle', 'one-way drive', 'bypass'].flatMap(of), solid = drives.concat(of('drive-up lane')), stops = of('loading').concat(of('dumpsters'));
-    out.paved = tiles(solid.concat(stops, of('parking'), of('accessible parking')), strip);
+    const geo = frontage(lot, f.world, f.len, out), drives = ['driveway', 'aisle', 'one-way drive', 'bypass', 'forecourt', 'garage apron'].flatMap(of), solid = drives.concat(of('drive-up lane')), stops = of('loading').concat(of('dumpsters'));
+    // (a gas station's forecourt goes round the building: never through its floor)
+    const round = (r) => (over(r, bl) ? [[r[0], r[1], r[2], bl[1]], [r[0], bl[1], bl[0], bl[3]], [bl[2], bl[1], r[2], bl[3]], [r[0], bl[3], r[2], r[3]]].filter((q) => q[2] - q[0] > 0.02 && q[3] - q[1] > 0.02) : [r]);
+    out.paved = tiles((L.fuel ? solid.flatMap(round) : solid).concat(stops, of('parking'), of('accessible parking')), strip);
     for (const c of L.cuts) out.entries.push({ u0: c.u0, u1: c.u1, way: c.way });
     out.walk = box(of('front walk')[0]);
     // ---- walks: beside the building, and in from the street, painted across where cars go
@@ -108,6 +111,6 @@
       const m = (lo + hi) / 2, p = f.world(m, 0), p2 = f.world(m + 1, 0), st = MB.roads.stationAt(geo, p[0], p[1]);
       out.s = st.s; out.sU = m; out.dir = MB.roads.stationAt(geo, p2[0], p2[1]).s >= st.s ? 1 : -1; out.side = st.side;
     }
-    return out;
+    return L.fuel ? MB.fuelPlan.pad(b, out) : out;
   };
 })();

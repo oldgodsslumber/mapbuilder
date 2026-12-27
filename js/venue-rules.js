@@ -2767,10 +2767,10 @@
     {
       const OWN = ["cooler racks", "drink cases", "beer cases", "coffee station", "fountain machine", "slush machine", "doughnut case", "roller grill", "warming case", "car supply shelves", "lottery stand", "travel goods rack"];
       const LOOK = {
-        gasred: { shelf: 'steel', wall: [0xf4f1ea, 0xeadfca, 0xe6e4de], paint: [0xc4281f, 0xf0ece2], cover: [0xa8241c, 0x3a3c40], tint: [0xd6d0c4, 0xc8c2b6], wood: ['maple', 'honey'] },
-        gasblue: { shelf: 'lightbox', wall: [0xf0f3f5, 0xd6e0ea, 0xe8e6de], paint: [0x1f4f9a, 0xe8ecf0], cover: [0x1f4684, 0x5a6470], tint: [0xced2d6, 0xbcc2c8], wood: ['whiteoak', 'maple'] },
-        gasgreen: { shelf: 'canopy', wall: [0xf2f1e6, 0xdce6d2, 0xeae2c8], paint: [0x1f7a48, 0xeef0e4], cover: [0x1f6a40, 0x6a6a50], tint: [0xd2d0c0, 0xc0c4b2], wood: ['maple', 'natural'] },
-        gasorange: { shelf: 'woodcap', wall: [0xf5efe4, 0xf0dcc0, 0xdfe2e6], paint: [0xd8701e, 0x26457a], cover: [0x26457a, 0xc0641e], tint: [0xd4ccc0, 0xc4bcb0], wood: ['honey', 'natural'] },
+        gasred: { shelf: 'steel', wall: [0xf4f1ea, 0xeadfca, 0xe6e4de], paint: [0xc42822, 0xf0ece4], cover: [0xa8241c, 0x3a3c40], tint: [0xd6d0c4, 0xc8c2b6], wood: ['maple', 'honey'] },
+        gasblue: { shelf: 'lightbox', wall: [0xf0f3f5, 0xd6e0ea, 0xe8e6de], paint: [0x1f4f99, 0xe8ecf3], cover: [0x1f4684, 0x5a6470], tint: [0xced2d6, 0xbcc2c8], wood: ['whiteoak', 'maple'] },
+        gasgreen: { shelf: 'canopy', wall: [0xf2f1e6, 0xdce6d2, 0xeae2c8], paint: [0x1f7a47, 0xeef0e6], cover: [0x1f6a40, 0x6a6a50], tint: [0xd2d0c0, 0xc0c4b2], wood: ['maple', 'natural'] },
+        gasorange: { shelf: 'woodcap', wall: [0xf5efe4, 0xf0dcc0, 0xdfe2e6], paint: [0xd87021, 0x26457a], cover: [0x26457a, 0xc0641e], tint: [0xd4ccc0, 0xc4bcb0], wood: ['honey', 'natural'] },
       };
       R.MOODSETS.gasstore = BOTH(Object.fromEntries(Object.entries(LOOK).map(([id, q]) => [id, SHOP({ finish: 'painted', metal: 'chrome', lights: 1.9, paint: q.paint, wall: q.wall, cover: q.cover, tint: q.tint, wood: q.wood, floor: ['vct', 'tile', 'polished-concrete'], mats: { tile: [0, 1], vct: [3] }, fixture: { kinds: ['troffer'], finish: ['white'], temp: ['neutral', 'cool'] }, decor: ['cafe', ['clock', 'frame']],
         objects: Object.assign(CHAINED(['modern'], ['lobby']), { 'snack shelves': ['chain'], 'chair': ['diner', 'cafe'], 'table': ['diner', 'cafe'] }), fix: Object.assign(FIT('painted', 'plain', { 'snack shelves': { look: [q.shelf] }, 'store shelves': { look: [q.shelf] }, 'end display': { look: [q.shelf] } }), ALIKE(OWN, [id])) })])));
