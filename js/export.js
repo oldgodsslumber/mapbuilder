@@ -799,6 +799,10 @@ Trees
             }
             return `Wrote ${pk.files.length} files into "${dir.name}".`;
           }) }, 'Save into a folder…') : null)),
+      MB.vamExport ? h('div', { class: 'lib-section' },
+        h('div', { class: 'lib-h' }, 'Virt-A-Mate asset'),
+        h('div', { class: 'note' }, 'Part of the map as an environment for VaM, its rooms furnished. It has a panel of its own beside the map, where you draw the box.'),
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', id: 'export-vam', onclick: () => { m.close(); MB.tools.set('vam'); } }, 'Choose the part…'))) : null,
       h('div', { class: 'note' }, `This map: ${w.roads.segments.length} road segments · ${w.buildings.length} buildings · ${w.designs.length} designs · ${w.pois.length} points of interest${MB.terrain.exists() ? ' · terrain' : ' · no terrain yet'}.`),
       status);
     const m = ui.modal({ title: 'Export', body, wide: true, buttons: [h('button', { class: 'btn primary', onclick: () => m.close() }, 'Done')] });

@@ -378,7 +378,7 @@
     ['lots', ['zone', 'building', 'fence']],
     ['detail', ['tab:landscape', 'biome', 'sports', 'objects', 'poi']],
     ['edit', ['select', 'bulldoze', 'measure']],
-    ['present', ['snapshot']],
+    ['present', ['snapshot', 'vam']],
   ];
   UI.TABS = TABS;
   UI.tabOf = (toolId) => Object.keys(TABS).find((k) => TABS[k].tools.includes(toolId)) || null;

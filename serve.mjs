@@ -11,7 +11,10 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 http
   .createServer((req, res) => {
-    let rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const url = new URL(req.url, 'http://x');
+    // ("Export to VaM": tools/unity-vam/server.mjs)
+    if (url.pathname.startsWith('/vam/')) return void import('./tools/unity-vam/server.mjs').then((m) => m.handle(req, res, url, port)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
+    let rel = decodeURIComponent(url.pathname);
     if (rel.endsWith('/')) rel += 'index.html';
     const file = path.join(root, rel);
     if (!file.startsWith(root)) return res.writeHead(403).end();

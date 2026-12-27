@@ -1,0 +1,94 @@
+// "Export to VaM" (js/unitypack.js, js/vam-export.js; UNITY_VAM_EXPORT_PLAN.md): the cutting, the box's
+// edge, faces outward, whole buildings, holes where the rooms are, furniture detail, the panel.
+import { boot } from './harness.mjs';
+const t = await boot('unitypack');
+const { page, open, check, drag, at, shot } = t, W = (f, a) => page.evaluate(f, a);
+await open();
+await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+// 1: the cutting on its own
+const c = await W(() => {
+  const UP = MB.unityPack, pl = (d) => [[1, 0, 0, d], [-1, 0, 0, d], [0, 1, 0, d], [0, -1, 0, d], [0, 0, 1, d], [0, 0, -1, d]];
+  const v = (x, y) => [x, y, 0, 0, 0, 1, 0, 0, x, 0, 0], area = (p) => { let s = 0; for (let i = 2; i < p.length; i++) s += ((p[i - 1][0] - p[0][0]) * (p[i][1] - p[0][1]) - (p[i][0] - p[0][0]) * (p[i - 1][1] - p[0][1])) / 2; return s; };
+  const tri = [v(-3, -3), v(3, -3), v(0, 4)], hole = UP.without(tri, pl(0.5)), kept = UP.inside(tri, pl(0.5));
+  const off = UP.without(tri, pl(0.5).map((p) => [p[0], p[1], p[2], p[3] + 50 * p[0]]));
+  return { whole: area(tri), hole: hole.reduce((s, p) => s + area(p), 0), kept: area(kept), color: hole.every((p) => p.every((q) => Math.abs(q[8] - q[0]) < 1e-9)), off: off.length === 1 && off[0] === tri };
+});
+check('a hole cut in a triangle: what is left and what went add up, same way round', Math.abs(c.kept - 1) < 1e-9 && Math.abs(c.hole - (c.whole - 1)) < 1e-9, c);
+check('colors carried along the cuts; a cut that misses changes nothing', c.color && c.off, c);
+
+// 2: a street
+await W(() => {
+  const w = MB.doc.newWorld('vam test'); w.meta.baseBiome = 'northeast-colonial'; MB.doc.load(w);
+  MB.doc.transact('map', () => MB.roads.addRoad({ kind: 'free', x: -45, y: 0 }, { kind: 'free', x: 45, y: 0 }, null, 'residential'));
+  MB.doc.transact('zones', () => { for (const s of MB.doc.list('roads.segments')) MB.zones.setZone(s.id, 1, 'commercial', 'medium', { biome: 'northeast-colonial' }); });
+  Object.assign(MB.view.cam, { x: 0, y: 0, zoom: 6 }); MB.view.request();
+});
+await W(() => { MB.tools.set('vam'); });
+await W(() => MB.vamExport.status());
+// 3: the panel, by hand
+await drag(-14, -12, 14, 24);
+await page.waitForSelector('#vam-build', { timeout: 5000 }).catch(() => {});
+const p = await W(() => ({ s: MB.vamExport.get(), n: MB.unityPack.buildings(MB.vamExport.get()).length, undo: MB.doc.world.meta.vam != null, panel: !!document.getElementById('vam-build') }));
+check('a box dragged on the map: its size, the marker in its middle, the panel', Math.abs(p.s.area.w - 28) < 0.6 && Math.abs(p.s.area.d - 36) < 0.6 && Math.abs(p.s.stand.x) < 0.5 && p.panel && p.n > 0, p);
+await drag(p.s.stand.x, p.s.stand.y, 2, 5);
+await drag(14, -12, 18, -14);
+const q = await W(() => MB.vamExport.get());
+check('the marker moved, then a corner: the corner across stays', Math.abs(q.stand.x - 2) < 0.4 && Math.abs(q.stand.y - 5) < 0.4 && Math.abs(q.area.w - 32) < 0.8 && Math.abs(q.area.x - q.area.w / 2 + 14) < 0.5, q);
+await shot('unitypack-panel.png');
+await W(() => { MB.doc.undo(); });
+check('undo takes the last move back', Math.abs((await W(() => MB.vamExport.get().area.w)) - 28) < 0.6);
+
+// 4: packed
+const r = await W(async () => {
+  const UP = MB.unityPack, base = Object.assign(MB.vamExport.get(), { area: { x: 0, y: 4, w: 24, d: 30, turn: 10 }, stand: { x: 3, y: 1, z: null, heading: 90 }, collision: true }), out = {};
+  const read = async (p) => { const b = new Uint8Array(await p.bytes.arrayBuffer()), hl = new DataView(b.buffer).getUint32(4, true), j = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + hl))), at = 8 + hl, arr = (T, ref) => new T(b.buffer.slice(at + ref[0], at + ref[0] + ref[1])); return { b, j, arr, magic: String.fromCharCode(...b.subarray(0, 4)) }; };
+  const p1 = await UP.pack(Object.assign({}, base, { preset: 'street' })), A = await read(p1);
+  const p2 = await UP.pack(Object.assign({}, base, { preset: 'street' })), B = await read(p2);
+  out.magic = A.magic; out.street = p1.stats; out.same = A.b.length === B.b.length && A.b.every((v, i) => v === B.b[i]);
+  // Unity's x, z back to the map
+  const h = (base.stand.heading * Math.PI) / 180, map = (x, z) => [base.stand.x + x * Math.cos(h) + z * Math.sin(h), base.stand.y - x * Math.sin(h) + z * Math.cos(h)];
+  const L = UP.buildings(base), R = [base.area].concat(L.map((b) => { const f = b.resolved.footprint, xs = f.map((p) => p[0]), ys = f.map((p) => p[1]); return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs) + 2.02, d: Math.max(...ys) - Math.min(...ys) + 2.02, turn: 0 }; }));
+  const look = (S) => {
+    const o = { bad: 0, outside: 0, back: 0, faces: 0, ground: 0, lo: [9e9, 9e9, 9e9], hi: [-9e9, -9e9, -9e9] };
+    for (const m of S.j.meshes) {
+      const P = S.arr(Float32Array, m.pos), N = S.arr(Int8Array, m.nrm), I = S.arr(Uint32Array, m.idx);
+      if (P.length !== m.n * 3 || I.length !== m.i || I.some((i) => i >= m.n) || P.some((v) => !Number.isFinite(v))) o.bad++;
+      if (m.layer === 'ground') { o.ground += m.i / 3; for (let i = 0; i < P.length; i += 3) { const [x, y] = map(P[i], P[i + 2]); if (!R.some((a) => UP.holds(a, x, y, 0.02))) o.outside++; } }
+      for (let i = 0; i < P.length; i++) { o.lo[i % 3] = Math.min(o.lo[i % 3], P[i]); o.hi[i % 3] = Math.max(o.hi[i % 3], P[i]); }
+      for (let k = 0; k < I.length; k += 3) {
+        const [a, b, c] = [I[k] * 3, I[k + 1] * 3, I[k + 2] * 3], u = [0, 1, 2].map((q) => P[b + q] - P[a + q]), v = [0, 1, 2].map((q) => P[c + q] - P[a + q]);
+        // (clockwise from the front, in a left-handed space: the cross product points out)
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], len = Math.hypot(...n), j = I[k] * 4, d = n[0] * N[j] + n[1] * N[j + 1] + n[2] * N[j + 2];
+        if (len < 1e-5) continue;
+        o.faces++; if (d < 0) o.back++;
+      }
+    }
+    return o;
+  };
+  out.look = look(A);
+  await MB.roomBake.all();
+  const rolled = MB.interiors.plan; let planned = 0; MB.interiors.plan = (...a) => { planned++; return rolled(...a); };
+  const near = await UP.pack(Object.assign({}, base, { preset: 'rooms', detail: 'near' })), simple = await UP.pack(Object.assign({}, base, { preset: 'rooms', detail: 'simple' })), one = await UP.pack(Object.assign({}, base, { preset: 'room', detail: 'simple' }));
+  MB.interiors.plan = rolled;
+  out.planned = planned; out.near = near.stats; out.simple = simple.stats; out.one = one.stats; out.oneLayers = [...new Set(one.json.meshes.map((m) => m.layer))]; out.solids = near.json.solids.length;
+  const N = await read(near); out.nearLook = look(N);
+  // through every room's front door, at chest height: no building wall left across it
+  out.doors = 0; out.blocked = [];
+  const tris = []; for (const m of N.j.meshes) if (m.layer === 'building') { const P = N.arr(Float32Array, m.pos), I = N.arr(Uint32Array, m.idx); for (let k = 0; k < I.length; k += 3) tris.push([0, 1, 2].map((q) => [P[I[k + q] * 3], P[I[k + q] * 3 + 1], P[I[k + q] * 3 + 2]])); }
+  const hit = (o, d, t) => { const s = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], e1 = s(t[1], t[0]), e2 = s(t[2], t[0]), p = x(d, e2), q = dot(e1, p); if (Math.abs(q) < 1e-9) return null; const w = s(o, t[0]), u = dot(w, p) / q, r = x(w, e1), v = dot(d, r) / q; return u < 0 || v < 0 || u + v > 1 ? null : dot(e2, r) / q; };
+  const fl = near.json.stand.z;
+  for (const b of L) for (const w of MB.interiors.fromBuilding(b, MB.view3d.buildingWins(b.id), b.resolved.floorHeight || 3.6, (b.resolved.shops || []).length > 1 ? 0 : null)?.wins.slice(0, 1) || []) {
+    out.doors++;
+    const dx = w.x + w.nx - base.stand.x, dy = w.y + w.ny - base.stand.y, c = Math.cos(h), s = Math.sin(h), o = [dx * c - dy * s, w.z - fl, dx * s + dy * c], d = [-(w.nx * c - w.ny * s), 0, -(w.nx * s + w.ny * c)];
+    const k = tris.map((q) => hit(o, d, q)).filter((v) => v != null && v > 0.5 && v < 1.6); if (k.length) out.blocked.push([b.id, k.slice(0, 3)]);
+  }
+  return out;
+});
+check('a pack of the street: its mark, sound numbers, nothing upside down', r.magic === 'MBUP' && !r.look.bad && r.street.buildings > 0 && r.look.faces > 1000 && r.look.back < r.look.faces * 0.002, r.look);
+check('the ground ends at the box, and under the buildings that stick out of it', r.look.ground > 0 && r.look.outside === 0, r.look);
+check('packed twice, the same bytes', r.same);
+check('with rooms: furnished as they were saved, none laid out again', r.near.rooms > 0 && r.near.triangles > r.simple.triangles && r.simple.triangles > r.street.triangles && r.planned === 0 && r.solids === r.near.rooms, { near: r.near, simple: r.simple, planned: r.planned });
+check('the rooms\' faces turned right too', !r.nearLook.bad && r.nearLook.back < r.nearLook.faces * 0.01, r.nearLook);
+check('one building: its walls and rooms, no street', r.one.buildings === 1 && r.one.rooms > 0 && !r.oneLayers.includes('ground'), r.oneLayers);
+check('every front door opens through the building\'s wall', r.doors > 0 && !r.blocked.length, { doors: r.doors, blocked: r.blocked });
+await t.done();

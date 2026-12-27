@@ -1,7 +1,29 @@
 # Export a section of the map to Virt-A-Mate (Unity asset bundle)
 
 Draw a box on the map, press Build, and the section is in VaM's asset list. Written 2026-12-27.
-Nothing here is built yet.
+
+## Built so far (2026-12-27)
+
+Phases 1 to 3. `js/unitypack.js` (packer), `js/vam-export.js` (panel, key 9), `tools/unity-vam/`
+(Unity project, server part, `build.bat`), `IL.units` / `IL.far` / `IL.forExport` in
+`js/interiors-live.js`. Set VaM's folder in `tools/unity-vam/unity-vam.local.json`:
+`{ "vam": "C:/path/to/VaM" }`.
+
+Checked in VaM's desktop mode: a zoned street of 8 buildings and 6 furnished rooms loads, at the right
+scale beside a person, 12 MB, about 100 seconds to build. **Not checked: the headset, frame rate,
+collision in use, and a map with hills, water, vehicles or upstairs flats.**
+
+Different from the plan below:
+- **Furniture detail.** Every piece in full came to 10 million triangles for 30 rooms. Rooms within
+  8 m of the marker are full, the rest simple; the panel can change that. Upstairs flats are off
+  unless asked for.
+- **Everything is merged by material** in 16 m blocks; repeated furniture isn't kept as shared meshes.
+- **The weight shown before packing is a guess** from the box's size; real numbers show after.
+- **The box is saved in the map's `meta.vam`**, left out until there is one, so no version step.
+- **Walls** already have the editor's crisp close-up edges; the pattern sheet is split into one
+  picture a pattern, because it is taller than Unity takes.
+- **Not built:** the two real lights for *One building's rooms*, the material picture for road and
+  grass, `check.bat`, and lessening the shadows' light leaks.
 
 ## Decisions
 
@@ -74,8 +96,8 @@ behavior is not changed.
 - **Cutting buildings open**: the editor hides walls in front of a room inside its shader
   (`V3.setCuts`). Unity needs real holes, so the building's triangles are clipped against those same
   boxes here. Openings the room replaces are left out.
-- **Axes**: Unity x = east, y = up, z = north (three.js z negated). That one flip also turns the
-  triangles to Unity's winding, so they must not be reversed again.
+- **Axes**: Unity x = east, y = up, z = north (three.js z negated). Unity's front faces are
+  clockwise and three.js's anticlockwise, so each triangle's corners are reversed as well.
 - **Format**: `pack.json` plus one `.bin`, and textures as PNG. Unity 2018.1 has no glTF importer, and
   a small format of our own is simpler than adding one.
 
