@@ -170,7 +170,7 @@
   const ways = (d, f) => (f < 0 ? Object.assign([], { above: () => null }) : waysAt(d, f));
   const waysAt = (d, f) => Object.assign(partsAt(d, f).filter((p) => roomy(d, p)).flatMap((p) => p.footprint.flatMap((_, i) => {
     const fh = fhOf(d, p), z0 = (f - levelOf(d, p)) * fh;
-    return sideOpenings(d, p, i).filter((o) => o.z > z0 && o.z < z0 + fh).map((o) => { const s = alongSide(p, i, o.x); const porch = o.kind === 'door' && f === 0 && partsOf(d).some((q) => q.structure === 'porch' && MB.poly.inShape({ polygon: q.footprint, holes: [] }, s.at[0] + s.n[0] * 0.4, s.at[1] + s.n[1] * 0.4)); return { x: s.at[0], y: s.at[1], n: s.n, w: o.w, ...(porch ? { porch } : {}), kind: o.kind, sill: Math.max(0, o.z - o.h / 2 - z0), head: o.z + o.h / 2 - z0 }; });
+    return sideOpenings(d, p, i).filter((o) => o.z > z0 && o.z < z0 + fh).map((o) => { const s = alongSide(p, i, o.x); const porch = o.kind === 'door' && f === 0 && partsOf(d).some((q) => q.structure === 'porch' && MB.poly.inShape({ polygon: q.footprint, holes: [] }, s.at[0] + s.n[0] * 0.4, s.at[1] + s.n[1] * 0.4)); return { x: s.at[0], y: s.at[1], n: s.n, w: o.w, ...(porch ? { porch } : {}), kind: o.kind, ...(o.door === 'metal' ? { steel: true } : {}), sill: Math.max(0, o.z - o.h / 2 - z0), head: o.z + o.h / 2 - z0 }; });
   })), { above: () => (f < topFloor(d) ? { fh: fhOf(d, d), ways: ways(d, f + 1) } : null) }); // (above: the floor over it, for a room of several floors)
   function pick(d) {
     state.id = d.id;

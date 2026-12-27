@@ -26,8 +26,10 @@
     ]
   },
   "must": [
-    "lunch table",
-    "lunch line",
+    "cafeteria table",
+    "hot food counter",
+    "salad island",
+    "cashier stand",
     "cook line"
   ],
   "style": {
@@ -43,8 +45,9 @@
     ]
   },
   "extras": {
-    "milk cooler": 0.8,
-    "crew notices": 0.6
+    "tray drop": 0.9,
+    "window counter": 0.7,
+    "cafeteria booth": 0.6
   },
   "where": {
     "colonial": 0,
@@ -68,11 +71,11 @@
   "moods": "hospfront",
   "areas": [
     {
-      "type": "lunch tables",
+      "type": "cafeteria tables",
       "must": true
     },
     {
-      "type": "serving line",
+      "type": "cafeteria servery",
       "must": true
     },
     {

@@ -261,7 +261,7 @@
     const w = (x, wide, z = 1.95, h = 1.9, up = 0) => ({ id: 'h' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + up * FH).toFixed(2), w: wide, h }), d = (door, x, wide, h = 2.4) => ({ id: 'h' + ++id, kind: 'door', door, x: +x.toFixed(2), z: h / 2, w: wide, h }), row = (up, wide, l, ...a) => l.map((x) => w(x, wide, a[0], a[1], up)), high = (up, l, wide = 1.8) => l.map((x) => w(x, wide, 2.95, 0.7, up));
     const back = (l) => l.map((x) => 54 - x), west = (l) => l.map((y) => 30 - y), beds = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => 2.25 + 4.5 * i);
     const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
-    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest = (zid, floor, name, rect, face) => Z(zid, floor, name, null, rect, { own: true, face, areas: [['restroom', rect]] }), shaft = (zid, kind, name, rect, face) => ({ id: zid, floor: -1, to: 2, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
+    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest = (zid, floor, name, rect, face) => Z(zid, floor, name, null, rect, { own: true, face, areas: [['restroom', rect]] }), shaft = (zid, kind, name, rect, face, to = 2) => ({ id: zid, floor: -1, to, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
     const inside = [
       // (the ground floor)
       hall('h1', 0, 'Cross hall', [15.8, 10.8, 18.4, 19.2]), Z('z1', 0, 'Closet', 'supply-room', [18.4, 12.95, 21.25, 15], { face: 'w' }), hall('h2', 0, 'Cross hall', [35.6, 10.8, 38.2, 19.2]),
@@ -283,8 +283,8 @@
       Z('z55', 1, 'Family lounge', 'hospital-waiting', [25, 0, 32, 8], { face: 'n' }), Z('z56', 1, 'Intensive care', 'intensive-care', [32, 0, 54, 8], { face: 'n' }),
       Z('z57', 1, 'Sterile processing', 'sterile-processing', [0, 10.8, 13, 19.2], { face: 'n' }), Z('z58', 1, 'Linens', 'linen-closet', [13, 10.8, 15.8, 13.4], { face: 's' }),
       rest('z59', 1, 'Restroom', [23.9, 10.8, 26.1, 15], 's'), Z('z60', 1, 'Surgery waiting', 'hospital-waiting', [26.1, 10.8, 35.6, 15], { face: 's' }), Z('z61', 1, 'Anesthesia store', 'anesthesia-store', [18.4, 15, 26, 19.2], { face: 'n' }), Z('z62', 1, 'Equipment store', 'equipment-store', [26, 15, 35.6, 19.2], { face: 'n' }),
-      Z('z63', 1, 'Supplies', 'supply-room', [38.2, 10.8, 41, 13.4], { face: 's' }), Z('z64', 1, 'On-call 1', 'on-call-room', [41, 10.8, 44.6, 15], { face: 's' }), Z('z65', 1, 'On-call 2', 'on-call-room', [44.6, 10.8, 48.2, 15], { face: 's' }), Z('z66', 1, 'Staff showers', 'staff-shower', [48.2, 10.8, 54, 15], { face: 's' }),
-      Z('z67', 1, 'Staff break room', 'staff-lounge', [41, 15, 54, 19.2], { face: 'n' }), Z('z68', 1, 'Operating room 1', 'operating-room', [0, 22, 8, 30], { face: 's' }), Z('z69', 1, 'Scrub', 'scrub-room', [8, 22, 11, 30], { face: 's' }), Z('z70', 1, 'Operating room 2', 'operating-room', [11, 22, 19, 30], { face: 's' }),
+      Z('z63', 1, 'Supplies', 'supply-room', [38.2, 10.8, 41, 13.4], { face: 's' }), Z('z64', 1, 'On-call 1', 'on-call-room', [41, 10.8, 44.6, 15], { face: 's' }), Z('z65', 1, 'On-call 2', 'on-call-room', [41, 15, 44.6, 19.2], { face: 'n' }), Z('z66', 1, 'Staff showers', 'staff-shower', [44.6, 10.8, 54, 15], { face: 's' }),
+      Z('z67', 1, 'Staff break room', 'staff-lounge', [44.6, 15, 54, 19.2], { face: 'n' }), Z('z68', 1, 'Operating room 1', 'operating-room', [0, 22, 8, 30], { face: 's' }), Z('z69', 1, 'Scrub', 'scrub-room', [8, 22, 11, 30], { face: 's' }), Z('z70', 1, 'Operating room 2', 'operating-room', [11, 22, 19, 30], { face: 's' }),
       Z('z71', 1, 'Pre-op and recovery', 'recovery-ward', [19, 22, 36, 30], { face: 's' }), Z('z72', 1, 'Women’s scrubs', 'scrubs-lockers', [36, 22, 41, 30], { face: 's' }), Z('z73', 1, 'Men’s scrubs', 'scrubs-lockers', [41, 22, 46, 30], { face: 's' }), Z('z74', 1, 'Scope room', 'scope-room', [46, 22, 54, 30], { face: 's' }),
       // (the patients’ rooms)
       hall('h21', 2, 'Cross hall', [15.8, 10.8, 18.4, 19.2]), Z('z100', 2, 'Closet', 'supply-room', [18.4, 12.95, 21.25, 15], { face: 'w' }), hall('h22', 2, 'Cross hall', [35.6, 10.8, 38.2, 19.2]), hall('h23', 2, 'Front hall', [0, 8, 54, 10.8]), hall('h24', 2, 'Back hall', [0, 19.2, 54, 22]),
@@ -318,7 +318,9 @@
       Z('z161', -1, 'Cleaning', 'cleaning-closet', [38.2, 10.8, 41, 13.4], { face: 's' }), Z('z162', -1, 'Morgue', 'morgue', [41, 10.8, 54, 19.2], { face: 'n' }), Z('z163', -1, 'The old ward', 'old-ward', [0, 22, 18, 30], { face: 's' }),
       Z('z164', -1, 'Old operating theater', 'old-operating-theater', [18, 22, 30, 30], { face: 's' }), Z('z165', -1, 'Old water cure', 'old-water-cure', [30, 22, 40, 30], { face: 's' }), Z('z166', -1, 'Old apothecary', 'old-apothecary', [40, 22, 47, 30], { face: 's' }),
       Z('z167', -1, 'Specimens', 'specimen-room', [47, 22, 54, 30], { face: 's' }),
-      shaft('s1', 'stairwell', 'Stairs', [13, 13.4, 15.8, 19.2], 'n'), shaft('s2', 'stairwell', 'Stairs', [38.2, 13.4, 41, 19.2], 'n'), shaft('s3', 'lift', 'Elevator', [18.4, 10.8, 21.25, 12.9], 's'), shaft('s4', 'service', 'Bed elevator', [21.3, 10.8, 23.9, 13.85], 's'),
+      // (the heads of both stairs, out on the roof)
+      hall('h41', 3, 'Roof landing', [12.83, 19.2, 15.97, 21.2]), hall('h42', 3, 'Roof landing', [38.03, 19.2, 41.17, 21.2]),
+      shaft('s1', 'stairwell', 'Stairs', [13, 13.4, 15.8, 19.2], 'n', 3), shaft('s2', 'stairwell', 'Stairs', [38.2, 13.4, 41, 19.2], 'n', 3), shaft('s3', 'lift', 'Elevator', [18.4, 10.8, 21.25, 12.9], 's'), shaft('s4', 'service', 'Bed elevator', [21.3, 10.8, 23.9, 13.85], 's'),
     ];
     const walls = { wallMaterial: 'brick', wallColor: '#b98f6c', trimColor: '#efeae0' };
     return Object.assign({}, base, {
@@ -331,7 +333,8 @@
         { side: 3, openings: [...row(0, 2.6, west([3, 7.4])), ...high(0, west([13, 16.6, 26]), 1.6), ...row(1, 1.6, west([9.4, 20.6])), ...high(1, west([13, 17, 26]), 1.6), ...row(2, 1.6, west([9.4, 12.9, 17.1, 20.6]))] },
       ],
       sections: [{ id: 'emergency', name: 'Emergency', on: '', footprint: poly([[54, 0], [72, 0], [72, 30], [54, 30]]), floors: 1, floorHeight: FH, roof: 'parapet', ...walls, windowStyle: 'ribbon', features: ['ac-units', 'emergency-front'], facadeRules: [
-        { side: 0, openings: [...row(0, 2.2, [1.9, 8.1], 1.75, 2.4), d('double-glass', 5, 2.4, 2.6), ...high(0, [12.4, 15.8])] }, { side: 1, openings: [...high(0, [4]), d('double-glass', 9.4, 2.3, 2.5), ...high(0, [13.8, 19.8, 24.6, 28.2], 1.4)] }, { side: 2, openings: high(0, [3, 8.2, 12, 15.8]) }, { side: 3, windows: false }] }],
+        { side: 0, openings: [...row(0, 2.2, [1.9, 8.1], 1.75, 2.4), d('double-glass', 5, 2.4, 2.6), ...high(0, [12.4, 15.8])] }, { side: 1, openings: [...high(0, [4]), d('double-glass', 9.4, 2.3, 2.5), ...high(0, [13.8, 19.8, 24.6, 28.2], 1.4)] }, { side: 2, openings: high(0, [3, 8.2, 12, 15.8]) }, { side: 3, windows: false }] },
+        ...[[12.83, 15.97], [38.03, 41.17]].map(([a, b], i) => ({ id: 'roof-stairs-' + (i + 1), name: 'Way to the roof', on: 'main', footprint: poly([[a, 13.23], [b, 13.23], [b, 21.2], [a, 21.2]]), floors: 1, floorHeight: FH, roof: 'flat', ...walls, windowStyle: 'ribbon', features: [], facadeRules: [{ side: 0, windows: false }, { side: 1, windows: false }, { side: 2, openings: [d('metal', 1.57, 1.1, 2.2)] }, { side: 3, windows: false }] }))],
       inside,
     });
   };

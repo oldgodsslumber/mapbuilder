@@ -18,7 +18,7 @@
   };
   const hospital = {
     id: 'hospital', name: 'Hospital', type: H, design: 'd-hospital', icon: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
-    sizes: [s('Small', 50, 50, { stalls: 16 }, hsmall), s('Small, more parking', 60, 60, { stalls: 39 }, hsmall), s('Large, tight lot', 94, 62, { stalls: 30, bay: 1 }), s('Large', 104, 78, { stalls: 60, bay: 1, heli: 1 }), s('Large, with a garden', 114, 88, { stalls: 70, bay: 1, heli: 1, garden: 1 })],
+    sizes: [s('Small', 50, 50, { stalls: 16 }, hsmall), s('Small, more parking', 60, 60, { stalls: 39 }, hsmall), s('Large, tight lot', 94, 62, { stalls: 44, bay: 1, garden: 1 }), s('Large', 104, 78, { stalls: 44, bay: 1, heli: 1, garden: 1 }), s('Large, more parking', 114, 88, { stalls: 67, bay: 1, heli: 1, garden: 1 })],
   };
   const HALL = '<path d="M4 21V11h16v10zM9 11V6h6v5M12 6V2.500M12 21v-5M8 15v2M16 15v2"/>', SCHOOL = '<path d="M2 9l10-5 10 5-10 5zM6 11.500V17c3 2.500 9 2.500 12 0v-5.500M22 9v6"/>';
   C.LIST = [
