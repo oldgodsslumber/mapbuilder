@@ -1,0 +1,148 @@
+{
+  "id": "joke-shop",
+  "label": "Joke shop",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "spares": true,
+  "signs": [
+    "JOKE SHOP",
+    "JOKES & GAGS",
+    "NOVELTIES",
+    "THE LAST LAUGH"
+  ],
+  "research": [
+    {
+      "fact": "Jack's in Boston crammed every corner: 3,100 tricks, gags, disguises and costumes, over 250 wigs and 300 masks, with joy buzzers, whoopee cushions and snakes in cans on the shelves.",
+      "source": "https://www.thecrimson.com/article/1998/4/2/jack-attack-pbab-t-jacks-joke/"
+    },
+    {
+      "fact": "A Maine shop hangs its classic gags on the walls and lines its shelves with candy.",
+      "source": "https://lcnme.com/business/lol-novelties-and-jokes-gags-to-scare-your-mother/"
+    },
+    {
+      "fact": "A 1980s novelty window held rubber chickens, a fake arm cast, giant lips, fuzzy dice, posters and strings of flags.",
+      "source": "https://www.goodreads.com/author_blog_posts/13382012-anatomy-of-a-1980s-novelty-shop-window-display"
+    }
+  ],
+  "size": {
+    "us": [
+      28,
+      190
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "odds": 0.6,
+      "from": 65,
+      "sure": 110
+    },
+    {
+      "type": "joke counter",
+      "must": true
+    },
+    {
+      "type": "gag wall",
+      "must": true
+    },
+    {
+      "type": "novelty bins",
+      "must": true
+    },
+    {
+      "type": "joke window display",
+      "odds": 0.95,
+      "from": 28,
+      "sure": 50
+    },
+    {
+      "type": "disguises",
+      "odds": 0.8,
+      "from": 40,
+      "sure": 85
+    },
+    {
+      "type": "gag gifts",
+      "odds": 0.75,
+      "from": 48,
+      "sure": 100
+    },
+    {
+      "type": "storage",
+      "odds": 0.65,
+      "from": 58,
+      "sure": 100
+    },
+    {
+      "type": "gross candy",
+      "odds": 0.65,
+      "from": 46
+    },
+    {
+      "type": "funny shirts",
+      "odds": 0.55,
+      "from": 62
+    },
+    {
+      "type": "party supplies",
+      "odds": 0.55,
+      "from": 65
+    },
+    {
+      "type": "funhouse corner",
+      "odds": 0.5,
+      "from": 68
+    },
+    {
+      "type": "first tricks",
+      "odds": 0.45,
+      "from": 60
+    },
+    {
+      "type": "office",
+      "odds": 0.25,
+      "from": 140
+    }
+  ],
+  "must": [
+    "joke counter case",
+    "gag pegboard",
+    "novelty bin table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "wood-strip",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "rubber chicken string": 0.7,
+    "framed prints": 0.3
+  },
+  "where": {
+    "colonial": 4,
+    "nautical": 6,
+    "urban": 7,
+    "vintage": 8,
+    "suburban": 4,
+    "farm": 1,
+    "gulf": 7,
+    "lodge": 2,
+    "southwest": 4,
+    "vegas": 8,
+    "socal": 8,
+    "tropical": 4,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

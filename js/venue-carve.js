@@ -1059,6 +1059,8 @@
     // (a workshop: as much of it for the bay as can be)
     if (space.def && space.def.works === true) v += Math.max(0, 0.46 - B.tiles.reduce((s, c) => s + (typeOf(c).bay ? areaOf(c.net) : 0), 0) / (W * D)) * 16;
     // (two of a kind apart, or they read as one; every restroom off the hall where there is one)
+    // (by: a kind that belongs next to another where the place has both: the knives by the register)
+    for (const c of B.tiles) { const by = typeOf(c).by; if (by && B.tiles.some((q) => by.includes(q.type)) && !B.touches.some((t) => (t.p === c && by.includes(t.q.type)) || (t.q === c && by.includes(t.p.type)))) v += 2.5; }
     for (const t of B.touches) if (t.p.type === t.q.type && !t.p.walled && !t.p.part && !t.q.part) v += 4;
     if (B.tiles.some((c) => c.type === 'hall')) for (const d of B.plan.doors) if (d.kind === 'restroom' && d.from !== 'hall') v += 1.5;
     // (a client is shown to the meeting room from the front, not between the agents' desks)

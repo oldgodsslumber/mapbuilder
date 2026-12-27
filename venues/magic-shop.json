@@ -1,0 +1,149 @@
+{
+  "id": "magic-shop",
+  "label": "Magic shop",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "spares": true,
+  "signs": [
+    "MAGIC SHOP",
+    "MAGIC & TRICKS",
+    "TRICKS",
+    "HOUSE OF MAGIC"
+  ],
+  "research": [
+    {
+      "fact": "Tannen's in New York has a corner library of instruction books, a lone table for card tricks, a straitjacket, stage props, and a back room marked \"Secret Back Room\".",
+      "source": "https://www.nyctourism.com/pt/articles/tannens-nycs-oldest-magic-shop/"
+    },
+    {
+      "fact": "Tricks are shown at the counter before they are sold; signed cards are stuck to the ceiling by a trick.",
+      "source": "https://www.nyctourism.com/pt/articles/tannens-nycs-oldest-magic-shop/"
+    },
+    {
+      "fact": "A 1,200 sq ft shop was planned with a little theater for up to two shows a week.",
+      "source": "https://siouxfalls.business/magician-plans-retail-store-performance-space/"
+    }
+  ],
+  "size": {
+    "us": [
+      32,
+      200
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "odds": 0.6,
+      "from": 70,
+      "sure": 120
+    },
+    {
+      "type": "magic counter",
+      "must": true
+    },
+    {
+      "type": "trick wall",
+      "must": true
+    },
+    {
+      "type": "playing cards",
+      "must": true
+    },
+    {
+      "type": "magic books",
+      "odds": 0.85,
+      "from": 42,
+      "sure": 80
+    },
+    {
+      "type": "magic window display",
+      "odds": 0.95,
+      "from": 32,
+      "sure": 60
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 58,
+      "sure": 95
+    },
+    {
+      "type": "first tricks",
+      "odds": 0.65,
+      "from": 55
+    },
+    {
+      "type": "stage illusions",
+      "odds": 0.7,
+      "from": 60,
+      "sure": 130
+    },
+    {
+      "type": "card trick table",
+      "odds": 0.6,
+      "from": 58
+    },
+    {
+      "type": "juggling and balloons",
+      "odds": 0.45,
+      "from": 65
+    },
+    {
+      "type": "secret back room",
+      "odds": 0.6,
+      "from": 70
+    },
+    {
+      "type": "little magic theater",
+      "odds": 0.6,
+      "from": 105,
+      "sure": 170
+    },
+    {
+      "type": "office",
+      "odds": 0.3,
+      "from": 140
+    }
+  ],
+  "must": [
+    "magic counter case",
+    "trick pegboard"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "carpet",
+      "parquet"
+    ],
+    "wood": [
+      "walnut",
+      "espresso",
+      "cherry"
+    ]
+  },
+  "extras": {
+    "magic poster": 1,
+    "cards on the ceiling": 0.6
+  },
+  "where": {
+    "colonial": 4,
+    "nautical": 4,
+    "urban": 7,
+    "vintage": 7,
+    "suburban": 3,
+    "farm": 0.5,
+    "gulf": 4,
+    "lodge": 1,
+    "southwest": 3,
+    "vegas": 9,
+    "socal": 5,
+    "tropical": 2,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}
