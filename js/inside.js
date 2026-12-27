@@ -23,14 +23,17 @@
   // js/venue-rules.js): design.insideStyle, else one of them by the design's id.
   N.STYLES = { 'golf-clubhouse': [['baronial', 'Dark wood and bottle green'], ['federal', 'White paint and navy'], ['lodge', 'Timber and tan leather'], ['crest', 'Cream and black marble']],
     'yacht-club': [['mahogany', 'Mahogany and marble'], ['navy', 'Navy and white paint'], ['shingle', 'Shingle and tan leather'], ['teak', 'Teak and pale stone']],
-    'civic-school': [['maple', 'Maroon and gold'], ['navy', 'Navy and white'], ['forest', 'Green and gold'], ['scarlet', 'Red and black']] };
+    'civic-school': [['maple', 'Maroon and gold'], ['navy', 'Navy and white'], ['forest', 'Green and gold'], ['scarlet', 'Red and black']],
+    'civic-museum': [['granite', 'White stone and pale oak'], ['brick', 'Cream and old brick'], ['slate', 'Pale gray and slate blue'], ['olive', 'Cream and olive']] };
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
   N.styleOf = (d) => { const l = d && N.STYLES[N.kindOf(d)]; if (!l) return null; if (l.some(([k]) => k === d.insideStyle)) return d.insideStyle; let n = 0; for (const c of String(d.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return l[n % l.length][0]; };
+  // (whose halls are not a club's: js/venue-furnish.js V.hall)
+  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum' };
   // what a building's look adds to each thing the builder is asked; and the look its stairs and elevators are made in
-  N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(N.kindOf(d) === 'civic-school' ? { of: 'school' } : {}) } : {}; };
-  N.shaftLook = (style) => (/^(maple|forest|scarlet)$/.test(style || '') ? 'federal' : style || 'federal');
+  N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(HALLS[N.kindOf(d)] ? { of: HALLS[N.kindOf(d)] } : {}) } : {}; };
+  N.shaftLook = (style) => (/^(maple|forest|scarlet|granite|brick|slate|olive)$/.test(style || '') ? 'federal' : style || 'federal');
   const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], areaOf = (r) => wide(r) * deep(r);
   const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
   const over = (a, b, by = 0.05) => { const m = meet(a, b); return wide(m) > by && deep(m) > by; };
@@ -162,9 +165,13 @@
       if (o.kind === 'door') { if (wall === 'back') backAt = r2(Math.max(0.9, Math.min(W - 0.9, m))); continue; }
       const a = Math.max(0.2, m - o.w / 2), b = Math.min(lim - 0.2, m + o.w / 2); if (b - a > 0.3) windows.push({ wall, a: r2(a), b: r2(b), sill: r2(o.sill), head: r2(o.head) });
     }
+    // (a room of several floors: the windows of those above it are its own as well)
+    for (let k = 1, up = ways.above && ways.above(); k < (z.tall || 1) && up; k++, up = up.ways.above && up.ways.above()) for (const s of SIDES) for (const o of up.ways) {
+      if (o.kind === 'door' || onSide(z.rect, s, o) == null) continue; const wall = WALL[p.s][s], [u, v] = f.to(o.x, o.y), flat = wall === 'front' || wall === 'back', m = flat ? u : v, a = Math.max(0.2, m - o.w / 2), b = Math.min((flat ? W : D) - 0.2, m + o.w / 2); if (b - a > 0.3) windows.push({ wall, a: r2(a), b: r2(b), sill: r2(o.sill + k * up.fh), head: r2(o.head + k * up.fh) });
+    }
     // (a bent wall: glass from end to end as far as its furniture goes, the floor out to it added when it stands)
     const bows = (z.bow || []).map((s) => N.bowOf(z, s, polys, ways, f, WALL[p.s][s])).filter(Boolean); for (const b of bows) { const k = b.wall === 'front' || b.wall === 'back' ? 0 : 1, a = b.pts[0][k], c = b.pts[b.pts.length - 1][k], lim = k ? D : W; for (let i = windows.length - 1; i >= 0; i--) if (windows[i].wall === b.wall && windows[i].a < c && windows[i].b > a) windows.splice(i, 1); windows.push({ wall: b.wall, a: r2(Math.max(0.15, a)), b: r2(Math.min(lim - 0.15, c)), sill: 0.05, head: 2.8 }); }
-    const [du] = f.to(p.x, p.y), door = { x: r2(du), w: r2(p.w) }, q = { place: z.place || null, ...(z.only ? { only: z.only } : {}), ...(z.sure ? { sure: z.sure } : {}), seed: z.seed | 0, W, D, door, windows: windows.filter((w) => w.wall !== 'front' || w.b < door.x - door.w / 2 - 0.1 || w.a > door.x + door.w / 2 + 0.1), backAt };
+    const [du] = f.to(p.x, p.y), door = { x: r2(du), w: r2(p.w) }, q = { place: z.place || null, ...(z.only ? { only: z.only } : {}), ...(z.sure ? { sure: z.sure } : {}), seed: z.seed | 0, W, D, door, windows: windows.filter((w) => w.wall !== 'front' || w.sill > 2.8 || w.b < door.x - door.w / 2 - 0.1 || w.a > door.x + door.w / 2 + 0.1), backAt };
     // (off a hall the door may be anywhere along it: the builder moves it if nothing fits with it in the middle)
     if (p.run && z.at == null) { const s = p.s === 's' || p.s === 'n' ? p.run.map((m) => f.to(m, p.y)[0]) : p.run.map((m) => f.to(p.x, m)[0]); q.span = [r2(Math.min(...s)), r2(Math.max(...s))]; }
     // (entered from outside: a way on into each hall it stands against, wherever along there its floor allows)
@@ -450,6 +457,18 @@
       { name: 'Science lab', place: 'science-lab', up: true, rear: true, m2: 85, min: 9, max: 12 },
       { name: 'Art room', place: 'art-room', up: true, rear: true, m2: 80, min: 8.5, max: 12 },
       { name: 'Classroom', place: 'classroom', up: true, m2: 75, min: 8, max: 10.5 },
+    ],    'civic-museum': [
+      { name: 'Lobby', place: 'museum-lobby', lead: true },
+      { name: 'Museum shop', place: 'gift-shop', m2: 110, min: 8 },
+      { name: 'Museum café', place: 'bakery', m2: 120, min: 9 },
+      { name: 'Whaling', place: 'exhibit-whaling', rear: true, m2: 280, min: 14 },
+      { name: 'The Golden Age of Jazz', place: 'exhibit-jazz', rear: true, m2: 260, min: 14 },
+      { name: 'Collections and loading', place: 'museum-collections', rear: true, m2: 100, min: 8 },
+      { name: 'Art studio', place: 'art-room', m2: 80, min: 8.5 },
+      { name: 'The History of Photography', place: 'exhibit-photography', up: true, rear: true, m2: 260, min: 14 },
+      { name: 'Erasmus Tillby Crowe', place: 'exhibit-painter', up: true, rear: true, m2: 270, min: 14 },
+      { name: 'Founders’ Hall', place: 'ballroom', up: true, m2: 220, min: 13 },
+      { name: 'Conservation lab', place: 'conservation-lab', up: true, m2: 60, min: 7 },
     ],
   };
   // One hall across the building and the lineup along both sides of it, the lobby at the front door. Null where the

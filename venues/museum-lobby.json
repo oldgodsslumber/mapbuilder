@@ -1,0 +1,80 @@
+{
+  "id": "museum-lobby",
+  "label": "Museum lobby",
+  "within": [
+    "civic-museum"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "MUSEUM"
+  ],
+  "research": [
+    {
+      "fact": "The museum hires out its glass-roofed atrium in the evening: dinners of about 300 under the roof, the largest of its event rooms.",
+      "source": "https://www.pem.org/venues"
+    },
+    {
+      "fact": "A whaling museum hangs whole whale skeletons in the hall its visitors come in by.",
+      "source": "https://www.nps.gov/places/new-bedford-whaling-museum.htm"
+    }
+  ],
+  "size": {
+    "us": [
+      140,
+      520
+    ]
+  },
+  "must": [
+    "admissions desk",
+    "gallery bench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "marble-slab"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "whale skeleton": 1,
+    "museum banner": 1,
+    "model under glass": 0.8,
+    "hanging banner": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "museumhall",
+  "areas": [
+    {
+      "type": "museum admissions",
+      "must": true
+    },
+    {
+      "type": "great hall",
+      "must": true
+    }
+  ]
+}

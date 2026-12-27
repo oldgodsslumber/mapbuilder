@@ -1,0 +1,84 @@
+{
+  "id": "museum-collections",
+  "label": "Collections storage",
+  "within": [
+    "civic-museum"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "COLLECTIONS"
+  ],
+  "research": [
+    {
+      "fact": "Collections keep a store of their own, apart from the galleries, with sliding racks for pictures and boxes on shelves.",
+      "source": "https://museum.wa.gov.au/research/development-service/building-and-site-requirements"
+    },
+    {
+      "fact": "About half of a museum is galleries; the other half is lobby, stores, workshops and everything that keeps them going.",
+      "source": "https://www.building.co.uk/museums-and-art-galleries-cost-model-october-1997/1025387.article"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      220
+    ]
+  },
+  "must": [
+    "painting rack",
+    "archive shelving"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "conservation table": 0.6,
+    "art crates": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "museumwork",
+  "areas": [
+    {
+      "type": "picture racks",
+      "must": true
+    },
+    {
+      "type": "archive shelves",
+      "must": true
+    },
+    {
+      "type": "crating floor",
+      "odds": 0.8,
+      "from": 70,
+      "sure": 160
+    }
+  ]
+}

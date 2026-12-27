@@ -148,8 +148,14 @@
   L.is = (unit) => typeof unit === 'string' && unit.startsWith('in:');
   L.room = (b, unit) => { const o = L.of(b); return (o && o.rooms.find((r) => r.unit === unit)) || null; };
   // how far a room is from (x, y, z), a floor over or under counted as well
-  L.far = (r, x, y, z) => { const f = r.frame, u = (x - f.o[0]) * f.u[0] + (y - f.o[1]) * f.u[1], v = (x - f.o[0]) * f.n[0] + (y - f.o[1]) * f.n[1]; return Math.hypot(Math.max(0, -u, u - r.g.W), Math.max(0, -v, v - r.g.D)) + (z == null ? 0 : ((k) => (k > 0 && k < r.tall ? 0 : Math.abs(k > 0 ? k - r.tall + 1 : k)))(Math.round((z - f.z + 0.6) / (r.fh || 3.6) - 0.1)) * 7); };
-  L.holds = (r, x, y, z, fh) => z > r.frame.z - 0.9 && z < r.frame.z + fh - 0.6 && L.far(r, x, y) < 0.15;
+  // (its stairs and elevators are part of it, up to the floor over it: on their far landing you are still in reach of them)
+  const wells = new WeakMap(), wellsOf = (g) => { let l = wells.get(g); if (!l) wells.set(g, l = MB.roomFlat.unflat(g.plan).pieces.filter((p) => p.family === 'shaft' && p.rect).map((p) => p.rect)); return l; };
+  L.far = (r, x, y, z, bare) => {
+    const f = r.frame, u = (x - f.o[0]) * f.u[0] + (y - f.o[1]) * f.u[1], v = (x - f.o[0]) * f.n[0] + (y - f.o[1]) * f.n[1], k = z == null ? 0 : Math.round((z - f.z + 0.6) / (r.fh || 3.6) - 0.1);
+    const to = (b, tall) => Math.hypot(Math.max(0, b[0] - u, u - b[2]), Math.max(0, b[1] - v, v - b[3])) + (k > 0 && k < tall ? 0 : Math.abs(k > 0 ? k - tall + 1 : k)) * 7;
+    return Math.min(to([0, 0, r.g.W, r.g.D], r.tall), ...(bare ? [] : wellsOf(r.g).map((b) => to(b, 2))));
+  };
+  L.holds = (r, x, y, z, fh) => z > r.frame.z - 0.9 && z < r.frame.z + fh - 0.6 && L.far(r, x, y, null, true) < 0.15;
 
   // Where it stands, as js/interiors.js I.fromBuilding gives a shop's: the building's own windows and doors on it
   L.at = (b, unit, wins) => {
@@ -160,11 +166,19 @@
       if (w.z < fr.z || w.z > fr.z + at.fh) continue; const u = (w.x - fr.o[0]) * fr.u[0] + (w.y - fr.o[1]) * fr.u[1], v = (w.x - fr.o[0]) * fr.n[0] + (w.y - fr.o[1]) * fr.n[1], nu = w.nx * fr.u[0] + w.ny * fr.u[1], nv = w.nx * fr.n[0] + w.ny * fr.n[1];
       const out = bows.some((q) => q.wins.some((g) => { const A = q.pts[g.i], B = q.pts[g.i + 1], l = Math.hypot(B[0] - A[0], B[1] - A[1]), t = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], a = (u - A[0]) * t[0] + (v - A[1]) * t[1], d = Math.abs((u - A[0]) * t[1] - (v - A[1]) * t[0]); return d < 0.5 && Math.abs(a - (g.a + g.b) / 2) < 0.25 && Math.abs(w.z - fr.z - (g.z0 + g.z1) / 2) < 0.3; })); if (out) { at.cuts.push({ cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2, hd: 0.45, z0: w.z - w.h / 2, z1: w.z + w.h / 2 }); at.wins.push(w); continue; }
       const wall = nv < -0.9 ? 'front' : nv > 0.9 ? 'back' : nu < -0.9 ? 'left' : nu > 0.9 ? 'right' : null; if (!wall) continue; const flat = wall === 'front' || wall === 'back', m = flat ? u : v, off = { front: -v, back: v - Dp, left: -u, right: u - W }[wall]; if (off < -0.1 || off > 0.75 || m < 0 || m > (flat ? W : Dp)) continue;
-      const door = plan.doors.find((q) => q.wall === wall && Math.abs(q.x - m) < q.w / 2 + 0.1), win = (plan.windows || []).some((q) => q.wall === wall && m > q.a - 0.05 && m < q.b + 0.05), tall = w.z - w.h / 2 < fr.z + 0.3 && w.h > 1.7; if (tall ? !door : !win) continue;
+      const door = plan.doors.find((q) => q.wall === wall && Math.abs(q.x - m) < q.w / 2 + 0.1), win = (plan.windows || []).some((q) => q.wall === wall && m > q.a - 0.05 && m < q.b + 0.05), tall = w.z - w.h / 2 < fr.z + 0.3 && w.h > 1.7 && !(win && !door); if (tall ? !door : !win) continue;
       const cut = { cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2, hd: 0.45, z0: w.z - w.h / 2, z1: w.z + w.h / 2 }; at.wins.push(w); if (!tall) at.panes.push({ wall, m, hw: w.w / 2, z0: w.z - w.h / 2 - fr.z, z1: w.z + w.h / 2 - fr.z }); const mine = tall && wall === 'back' ? [door.x - m, Math.min(w.w, door.w) / 2] : [0, w.w / 2], cx = w.x + (flat ? mine[0] * fr.u[0] : 0), cy = w.y + (flat ? mine[0] * fr.u[1] : 0); // (a back door is the room's own, maybe narrower: the wall cut only as wide)
       if (tall && wall === 'back') Object.assign(cut, { cx, cy, hu: mine[1] + 0.02, z0: fr.z - 0.05, z1: fr.z + 2.14 });
       if (tall) at.cuts.unshift(cut); else at.cuts.push(cut);
       if (tall) { at.outs.push(wall + door.x); at.exits.push([cx + w.nx * 0.3, cy + w.ny * 0.3]); if (wall === 'back') { door.out = true; plan.room.backAt = door.x; } at.carves.push({ cx: cx - w.nx * 0.05, cy: cy - w.ny * 0.05, ux: -w.ny, uy: w.nx, hu: mine[1] - 0.03, hd: 0.6, z0: fr.z - 0.6, z1: fr.z + Math.min(2.2, w.h) }); if (wall === 'front') at.frontY = r3(v); if (wall === 'back') at.backY = r3(v); }
+    }
+    // (a building of several parts: where a way from room to room runs through one's own outer wall, that is cut as well)
+    const shells = [b.resolved.footprint, ...(b.resolved.sections || []).map((q) => q.footprint)].filter((q) => Array.isArray(q) && q.length > 2);
+    if (shells.length > 1) for (const d of plan.doors) {
+      if (at.outs.includes(d.wall + d.x)) continue; const m = { front: [d.x, 0, 0, -1], back: [d.x, Dp, 0, 1], left: [0, d.x, -1, 0], right: [W, d.x, 1, 0] }[d.wall]; if (!m) continue;
+      const x = fr.o[0] + m[0] * fr.u[0] + m[1] * fr.n[0], y = fr.o[1] + m[0] * fr.u[1] + m[1] * fr.n[1], nx = m[2] * fr.u[0] + m[3] * fr.n[0], ny = m[2] * fr.u[1] + m[3] * fr.n[1], hu = d.w / 2;
+      if (!shells.some((f) => f.some((p, i) => { const q = f[(i + 1) % f.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l, t = (x - p[0]) * tx + (y - p[1]) * ty; return Math.abs(tx * nx + ty * ny) < 0.05 && Math.abs((x - p[0]) * ty - (y - p[1]) * tx) < 0.6 && t > -hu && t < l + hu; }))) continue;
+      at.cuts.push({ cx: x, cy: y, ux: -ny, uy: nx, hu: hu + 0.02, hd: 0.5, z0: fr.z - 0.05, z1: fr.z + (d.top || 2.1) + 0.04 }); at.carves.push({ cx: x, cy: y, ux: -ny, uy: nx, hu: hu - 0.03, hd: 0.7, z0: fr.z - 0.6, z1: fr.z + 2.2 });
     }
     return at;
   };

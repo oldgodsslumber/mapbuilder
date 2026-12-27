@@ -2,7 +2,8 @@
   "id": "classroom",
   "label": "Classroom",
   "within": [
-    "civic-school"
+    "civic-school",
+    "civic-museum"
   ],
   "inner": true,
   "replaces": "shop",

@@ -3,7 +3,8 @@
   "label": "Ballroom",
   "within": [
     "golf-clubhouse",
-    "yacht-club"
+    "yacht-club",
+    "civic-museum"
   ],
   "replaces": "shop",
   "signs": [

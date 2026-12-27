@@ -82,12 +82,12 @@
     if (q.areas) {
       const p = C.drawn(def, space, q.areas, { seed: q.seed || 1 }); if (p.fail) return { fail: p.fail, like: def.id };
       const known = q.areas.every((a) => (R.AREAS[a.type].needs || []).every(built)), notes = p.notes.slice(); let out = null;
-      if (known) { try { out = V.furnish(p, def, { seed: q.seed || 1, H, look: q.look, mood: moodOf(def, q) }); } catch (e) { out = null; } }
+      if (known) { try { out = V.furnish(p, def, { seed: q.seed || 1, H, look: q.look, mood: moodOf(def, q), of: q.of }); } catch (e) { out = null; } }
       const e = out ? finish(out, q, notes) : null; return thin(e ? e.out : p, Object.assign(say, { notes, bare: !out, unbuilt: !known, json: e ? e.json : null }, e ? e.more : {}));
     }
     if (ready(def)) {
       // (fewer goes at it than a place on the map gets, and the best of them kept: what is wrong with it is said, not refused)
-      const was = V.TRIES; let out = null; V.TRIES = 5; try { out = V.build(def, space, { seed: q.seed || 1, look: q.look, mood: moodOf(def, q), H, near: [] }); } finally { V.TRIES = was; }
+      const was = V.TRIES; let out = null; V.TRIES = 5; try { out = V.build(def, space, { seed: q.seed || 1, look: q.look, mood: moodOf(def, q), H, near: [], of: q.of }); } finally { V.TRIES = was; }
       if (out) { const said = [], e = finish(out, q, said); return thin(e.out, Object.assign(say, { notes: [...new Set(out.wrong.map((w) => w.what)), ...said], sig: out.sig, json: e.json }, e.more)); }
     }
     for (let s = 0; s < 8; s++) { const p = C.carve(def, space, { seed: (q.seed || 1) + s * 101 }); if (p && p.areas) return thin(p, Object.assign(say, { notes: [], bare: true, unbuilt: !ready(def) })); }

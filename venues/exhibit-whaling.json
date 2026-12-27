@@ -1,0 +1,93 @@
+{
+  "id": "exhibit-whaling",
+  "label": "Exhibit: whaling",
+  "within": [
+    "civic-museum"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "WHALING"
+  ],
+  "research": [
+    {
+      "fact": "A half-size whaleship to climb aboard, whole skeletons, harpoons and scrimshaw are what a whaling museum shows for good.",
+      "source": "https://whalingmuseum.org/exhibitions/permanent"
+    },
+    {
+      "fact": "Scrimshaw, teeth carved at sea, has a gallery of its own in the island’s whaling museum.",
+      "source": "https://newengland.com/yankee-magazine/travel/nantucket-scrimshaw-collection/"
+    }
+  ],
+  "size": {
+    "us": [
+      110,
+      360
+    ]
+  },
+  "must": [
+    "exhibit title wall",
+    "whaleboat"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "teak-deck"
+    ],
+    "wood": [
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "gallery bench": 0.8,
+    "exhibit story panel": 0.9
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "museumwhaling",
+  "areas": [
+    {
+      "type": "exhibit entrance",
+      "must": true
+    },
+    {
+      "type": "whale hunt",
+      "must": true
+    },
+    {
+      "type": "life aboard",
+      "must": true
+    },
+    {
+      "type": "try-works deck",
+      "odds": 0.8,
+      "from": 150,
+      "sure": 240
+    },
+    {
+      "type": "scrimshaw room",
+      "odds": 0.8,
+      "from": 170,
+      "sure": 260
+    }
+  ]
+}

@@ -9528,6 +9528,8 @@
     const up0 = [...(plan.pieces || []).filter((p) => p.ceilHole).map((p) => p.ceilHole), ...(plan.ceilCuts || [])], upOwn = (areas || []).filter((a) => a.finish && a.finish.ceiling != null);
     for (const c of minus([[0, 0, W, D]], [...up0, ...upOwn.map((a) => a.rect)])) quadH(parts, 'ceiling', c[0], c[1], c[2], c[3], H, true);
     for (const a of upOwn) for (const c of minus([a.rect], up0)) quadH(parts, 'ceil:' + hex6(a.finish.ceiling), c[0], c[1], c[2], c[3], H, true);
+    // (a glass ceiling: white bars across it both ways, the panes about a meter and a half)
+    for (const a of upOwn) if (a.finish.laylight) { const [x0, y0, x1, y1] = a.rect, nx = Math.max(1, Math.round((x1 - x0) / 1.5)), ny = Math.max(1, Math.round((y1 - y0) / 1.5)); for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx, h = i % 3 ? 0.03 : 0.08; quadH(parts, 'ceil:f4f2ec', Math.max(x0, x - h), y0, Math.min(x1, x + h), y1, H - 0.006, true); } for (let i = 0; i <= ny; i++) { const y = y0 + ((y1 - y0) * i) / ny, h = i % 3 ? 0.03 : 0.08; quadH(parts, 'ceil:f4f2ec', x0, Math.max(y0, y - h), x1, Math.min(y1, y + h), H - 0.01, true); } }
     // (a big box: no ceiling under its roof, the painted steel deck and its open-web joists across
     // the room every 1.8 m (their top and bottom chords), the girders front to back every 12 m)
     if (bigBox) {
@@ -9597,6 +9599,9 @@
   };
   // (a school: plain white tubes all through, none of a shop's warm lamps)
   for (const k of ['school-hall', 'school-lobby', 'school-office', 'classroom', 'science-lab', 'art-room', 'school-library', 'school-cafeteria', 'gym', 'gym-lockers', 'auditorium', 'band-room']) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xfbfcfc, 0.9] };
+  // (a museum: clean white light in its halls and workrooms; its shows a little warmer, on dark walls)
+  for (const k of ['museum-hall', 'museum-lobby', 'museum-collections', 'conservation-lab']) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xfbfcfc, 0.9] };
+  for (const k of ['exhibit-whaling', 'exhibit-jazz', 'exhibit-photography', 'exhibit-painter']) I.LIGHT_LEVELS[k] = { gain: 1.15, bounce: 0.16, wall: 0.3, spill: 1, up: 1, tint: [0xfff6ea, 0.6] };
   const tinted = (c, t) => {
     if (!t) return c;
     const ch = (v, k) => (v >> k) & 255, m = (k) => Math.round(ch(c, k) + (ch(t[0], k) - ch(c, k)) * t[1]);

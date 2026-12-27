@@ -2,7 +2,8 @@
   "id": "art-room",
   "label": "Art room",
   "within": [
-    "civic-school"
+    "civic-school",
+    "civic-museum"
   ],
   "inner": true,
   "replaces": "shop",

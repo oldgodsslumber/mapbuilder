@@ -1,0 +1,95 @@
+{
+  "id": "exhibit-painter",
+  "label": "Exhibit: Erasmus Tillby Crowe",
+  "within": [
+    "civic-museum"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CROWE"
+  ],
+  "research": [
+    {
+      "fact": "Paintings hang with their middles at eye height, the largest where it is seen from the far end, benches before it.",
+      "source": "https://museum.wa.gov.au/research/development-service/building-and-site-requirements"
+    },
+    {
+      "fact": "The museum has shown marine paintings since the East India Marine Society of 1799.",
+      "source": "https://www.wikipedia.org/wiki/Peabody_Essex_Museum"
+    }
+  ],
+  "size": {
+    "us": [
+      110,
+      380
+    ]
+  },
+  "must": [
+    "exhibit title wall",
+    "great painting",
+    "gallery bench"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "parquet",
+      "wood-strip"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "gallery bench": 1,
+    "bronze cat": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "museumpainter",
+  "areas": [
+    {
+      "type": "exhibit entrance",
+      "must": true
+    },
+    {
+      "type": "harbor paintings",
+      "must": true
+    },
+    {
+      "type": "storm paintings",
+      "must": true
+    },
+    {
+      "type": "painter's studio",
+      "odds": 0.85,
+      "from": 150,
+      "sure": 240
+    },
+    {
+      "type": "boat and colors",
+      "odds": 0.8,
+      "from": 190,
+      "sure": 280
+    }
+  ]
+}

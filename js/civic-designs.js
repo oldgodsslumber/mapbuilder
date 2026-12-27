@@ -103,6 +103,56 @@
     });
   };
 
+  // A museum in the middle of an old port, half the size of the one it is after: a granite hall of the founders on its
+  // left, a pair of brick gables on its right, a hall roofed in glass between them, the galleries at the back and
+  // upstairs. Every room in it laid out (js/inside.js); its banners and its glass roof: js/museum-3d.js.
+  const museum = () => {
+    const X = -29, Y = -23, at = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => +v.toFixed(2)), poly = (l) => l.map(([x, y]) => [x + X, y + Y]), FH = 4.5; let id = 0;
+    const w = (x, wide, z = 2.1, h = 2.6, up) => (up == null ? [0, 1] : [up]).map((k) => ({ id: 'm' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + k * FH).toFixed(2), w: wide, h })), d = (door, x, wide, h = 2.4) => ({ id: 'm' + ++id, kind: 'door', door, x, z: h / 2, w: wide, h }), row = (l, ...a) => l.flatMap((x) => w(x, ...a)), blank = (...l) => l.map((side) => ({ side, windows: false }));
+    const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
+    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), own = (zid, floor, name, type, rect, more) => Z(zid, floor, name, null, rect, { own: true, areas: [[type, rect]], ...more }), shaft = (zid, kind, name, rect, face) => ({ id: zid, floor: 0, to: 1, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
+    const inside = [
+      hall('h1', 0, 'Long hall', [0, 28, 58, 31.5]), hall('h2', 0, 'West hall', [16.5, 16, 20, 28]), hall('h3', 0, 'East hall', [38, 0, 41.5, 28]), hall('h4', 1, 'Upper long hall', [0, 28, 58, 31.5]), hall('h5', 1, 'Upper west hall', [16.5, 16, 20, 28]), hall('h6', 1, 'Upper east hall', [38, 0, 41.5, 28]),
+      Z('z1', 0, 'Atrium', 'museum-lobby', [20, 3, 38, 28], { face: 's', at: 0.5, tall: 2, areas: [['museum admissions', [20, 3, 38, 11]], ['great hall', [20, 11, 38, 28]]] }),
+      Z('z2', 0, 'Founders’ Hall', 'ballroom', [0, 0, 20, 16], { face: 'n', at: 0.91 }),
+      own('z3', 0, 'Catering kitchen', 'kitchen', [0, 16, 10.9, 21.5], { face: 's' }), own('z4', 0, 'Storage', 'storage', [10.9, 18.95, 16.5, 21.5], { face: 'e' }),
+      Z('z5', 0, 'Art studio', 'art-room', [0, 21.5, 16.5, 28], { face: 'n' }),
+      Z('z6', 0, 'Museum shop', 'gift-shop', [41.5, 0, 58, 9], { face: 'w' }), Z('z7', 0, 'Museum café', 'bakery', [41.5, 9, 58, 19.5], { face: 'w', at: 0.5, areas: [['bakery tables', [41.5, 9, 49, 15.2]], ['bakery tables', [41.5, 15.2, 48.6, 19.5]], ['bread counter', [49, 9, 52.6, 15.2]], ['coffee counter', [48.6, 15.2, 52.6, 19.5]], ['bakehouse', [52.6, 9, 58, 16.2]], ['storage', [52.6, 16.2, 58, 19.5]]] }),
+      own('z8', 0, 'Women’s restroom', 'restroom', [41.5, 19.5, 48.9, 22.7]), own('z9', 0, 'Men’s restroom', 'restroom', [41.5, 22.7, 48.9, 25.85]), own('z10', 0, 'Utility room', 'utility', [41.5, 25.85, 45.95, 28], { face: 'w' }),
+      Z('z11', 0, 'Conservation lab', 'conservation-lab', [48.9, 19.5, 55.05, 28], { face: 'n' }),
+      Z('z12', 0, 'Whaling', 'exhibit-whaling', [0, 31.5, 25, 46], { face: 's', at: 0.5, areas: [['exhibit entrance', [8.5, 31.5, 16.5, 36.5]], ['whale hunt', [8.5, 36.5, 25, 46]], ['scrimshaw room', [16.5, 31.5, 25, 36.5]], ['life aboard', [0, 31.5, 8.5, 38.7]], ['try-works deck', [0, 38.7, 8.5, 46]]] }),
+      Z('z13', 0, 'Collections and loading', 'museum-collections', [25, 31.5, 37, 46], { face: 's' }),
+      Z('z14', 1, 'The Golden Age of Jazz', 'exhibit-jazz', [0, 0, 20, 16], { face: 'n', at: 0.91, areas: [['exhibit entrance', [13, 11.5, 20, 16]], ['bandstand', [0, 7.5, 13, 16]], ['jazz club', [0, 0, 12, 7.5]], ['listening room', [12, 0, 20, 7.5]], ['poster gallery', [13, 7.5, 20, 11.5]]] }),
+      Z('z15', 1, 'The History of Photography', 'exhibit-photography', [41.5, 0, 58, 19.5], { face: 'w', at: 0.49, areas: [['exhibit entrance', [41.5, 6.5, 47, 12.5]], ['camera timeline room', [47, 6.5, 58, 12.5]], ['portrait studio', [41.5, 12.5, 58, 19.5]], ['moving pictures', [48.5, 0, 58, 6.5]], ['darkroom exhibit', [41.5, 0, 48.5, 6.5]]] }),
+      Z('z16', 1, 'Erasmus Tillby Crowe', 'exhibit-painter', [0, 31.5, 25, 46], { face: 's', at: 0.14, areas: [['exhibit entrance', [0, 31.5, 7, 36.5]], ['harbor paintings', [0, 36.5, 15, 46]], ['storm paintings', [15, 36.5, 25, 46]], ["painter's studio", [7, 31.5, 16, 36.5]], ['boat and colors', [16, 31.5, 25, 36.5]]] }),
+      Z('z17', 1, 'Archive', 'museum-collections', [0, 16, 10.9, 28], { face: 'n', only: ['archive shelves', 'picture racks'] }), Z('z18', 1, 'Lecture room', 'classroom', [10.9, 18.95, 16.5, 28], { face: 'e' }),
+      own('z23', 0, 'Storage', 'storage', [55.1, 19.5, 58, 22.4], { face: 'w' }), own('z24', 1, 'Storage', 'storage', [55.1, 19.5, 58, 22.4], { face: 'w' }),
+      own('z19', 1, 'Women’s restroom', 'restroom', [41.5, 19.5, 48.9, 22.7]), own('z20', 1, 'Men’s restroom', 'restroom', [41.5, 22.7, 48.9, 25.85]), own('z21', 1, 'Utility room', 'utility', [41.5, 25.85, 45.95, 28], { face: 'w' }), Z('z22', 1, 'Print room', 'conservation-lab', [48.9, 19.5, 55.05, 28], { face: 'n' }),
+      shaft('s1', 'stairwell', 'Stairs', [10.95, 16.05, 16.5, 18.9], 'e'), shaft('s2', 'lift', 'Elevator', [46.0, 25.9, 48.85, 28], 'n'), shaft('s3', 'stairwell', 'Stairs', [55.1, 22.45, 57.95, 28], 'n'),
+    ];
+    const brick = { wallMaterial: 'brick', wallColor: '#a65f4a', trimColor: '#ece6d8', windowStyle: 'double-hung-6over6' }, granite = { wallMaterial: 'stone', wallColor: '#c2bdb0', trimColor: '#e6e1d4', windowStyle: 'arched' };
+    const gable = (gid, a, b) => ({ id: gid, name: 'Gable', on: 'main', footprint: poly([[a, 0], [b, 0], [b, 31.5], [a, 31.5]]), floors: 1, floorHeight: 0.7, roof: 'gable', roofMaterial: 'slate', roofColor: '#4c5258', ...brick, facadeRules: blank(0, 1, 2, 3) });
+    return Object.assign({}, base, {
+      id: 'd-museum', name: 'Salem History and Tradition Museum', buildingType: 'civic-museum', frontSide: 0, floors: 2, floorHeight: FH, roof: 'parapet', parking: true, setback: 8, insideStyle: 'granite', ...brick, features: ['ac-units', 'museum-banners'],
+      footprint: poly([[38, 0], [58, 0], [58, 31.5], [0, 31.5], [0, 16], [20, 16], [20, 28], [38, 28]]),
+      facadeRules: [
+        { side: 0, openings: [d('double-glass', 1.75, 1.8), ...w(1.75, 1.3, 2.1, 2.3, 1), ...row([5.2, 9.6, 14, 18.2], 2.4, 1.9, 2.7, 0), ...row([5.2, 9.6, 14, 18.2], 1.3, 2.1, 2.3, 1)] },
+        { side: 1, openings: [...row([2.2, 4.9], 1.5), ...row([11, 17.4], 2.0, 1.9, 2.7, 0), ...row([9.5, 16], 1.3, 2.1, 2.3, 1), d('glass', 14.2, 1.1), ...w(21.4, 1.2, 2.3, 1.6), d('double-glass', 29.75, 1.8), ...w(29.75, 1.8, 2.1, 2.3, 1)] },
+        { side: 2, openings: [...row([3, 7.5, 12, 16.5], 1.4, 2.1, 2.3, 0), ...row([3, 7.5, 12, 16.5, 21, 25.5, 30], 1.4, 2.3, 2.1, 1)] },
+        { side: 3, openings: [d('double-glass', 1.75, 1.8), ...w(1.75, 1.8, 2.1, 2.3, 1), ...row([5.2, 8.1], 1.8, 2.1, 2.4, 0), ...row([11.5, 14.1], 1.2, 2.9, 0.9, 0), ...row([6, 9.5, 13.5], 1.3, 2.1, 2.3, 1)] },
+        ...blank(4, 5, 6, 7),
+      ],
+      sections: [
+        { id: 'founders', name: 'Founders’ Hall', on: '', footprint: poly([[0, 0], [20, 0], [20, 16], [0, 16]]), floors: 2, floorHeight: 4.75, roof: 'hip', roofMaterial: 'slate', roofColor: '#565c60', ...granite, features: ['quoins', 'museum-banners'], facadeRules: [{ side: 0, openings: [...row([2, 6, 14, 18], 1.7, 2.2, 3.0), d('double-wood', 10, 1.9, 2.7), ...w(10, 1.7, 2.2, 3.0, 1)] }, { side: 3, openings: row([2.6, 6.2, 9.8, 13.4], 1.7, 2.2, 3.0) }, ...blank(1, 2)] },
+        { id: 'atrium', name: 'Atrium', on: '', footprint: poly([[20, 3], [38, 3], [38, 28], [20, 28]]), floors: 2, floorHeight: FH, roof: 'flat', ...granite, windowStyle: 'curtain-wall', features: ['museum-front', 'glass-vault'], facadeRules: [{ side: 0, openings: [...row([3, 6.05, 11.95, 15], 2.7, 2.0, 3.6, 0), d('double-glass', 9, 2.6, 2.6), ...row([3, 6.05, 11.95, 15], 2.7, 2.2, 3.2, 1), ...w(9, 2.9, 2.2, 3.2, 1)] }, ...blank(1, 2, 3)] },
+        { id: 'galleries', name: 'Galleries', on: '', footprint: poly([[25, 31.5], [25, 46], [0, 46], [0, 31.5]]), floors: 2, floorHeight: FH, roof: 'parapet', ...brick, features: ['ac-units'], facadeRules: [...blank(0, 3), { side: 1, openings: [...row([5, 12.5, 20], 1.2, 3.1, 1.2)] }, { side: 2, openings: [...row([4, 11], 1.2, 3.1, 1.2)] }] },
+        gable('g1', 38, 48), gable('g2', 48, 58),
+        { id: 'loading', name: 'Loading', on: '', footprint: poly([[25, 31.5], [37, 31.5], [37, 46], [25, 46]]), floors: 1, floorHeight: FH, roof: 'flat', ...brick, facadeRules: [...blank(0, 3), { side: 1, openings: [...row([4, 8], 1.2, 3.1, 1.2, 0)] }, { side: 2, openings: [d('rollup', 4, 3.2, 3.2), d('metal', 8.4, 1.0, 2.15)] }] },
+      ],
+      inside,
+    });
+  };
+
   MB.defaults.civicDesigns = () => {
     n = 0;
     return [
@@ -201,6 +251,7 @@
       }),
       yachtClub(),
       smallSchool(),
+      museum(),
     ];
   };
 })();

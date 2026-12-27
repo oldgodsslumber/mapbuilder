@@ -128,12 +128,12 @@
   W.be = (p) => { if (W.state === 'off' || !p) return false; setPerson(p); mesh.visible = isWalking(); if (isWalking()) mesh.castShadow = true; return true; };
   W.look = (yaw, pitch) => { view.yaw = yaw; if (pitch != null) view.pitch = pitch; view.lookedAt = performance.now() + 1e9; };
   // stand somewhere else at once (tests and the console; not while riding)
-  W.goTo = (x, y, heading) => {
+  W.goTo = (x, y, heading, z) => { // (z: which floor of a building)
     if (!isWalking() || (MB.ride && MB.ride.riding())) return false;
     me.x = x; me.y = y; me.vx = me.vy = me.vz = 0;
     if (heading != null) me.heading = heading;
     buildIndex(x, y);
-    me.z = groundAt(x, y, Math.max(me.z, host.meshGroundAt(x, y)) + 1, 2);
+    me.z = z != null ? groundAt(x, y, z + 0.3, 0.5) : groundAt(x, y, Math.max(me.z, host.meshGroundAt(x, y)) + 1, 2);
     return true;
   };
 

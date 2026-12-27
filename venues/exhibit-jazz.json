@@ -1,0 +1,93 @@
+{
+  "id": "exhibit-jazz",
+  "label": "Exhibit: the golden age of jazz",
+  "within": [
+    "civic-museum"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "JAZZ"
+  ],
+  "research": [
+    {
+      "fact": "A jazz museum shows photographs, vintage posters, album art, a player’s own saxophone and a singer’s dress, with stations to listen at.",
+      "source": "https://theculturetrip.com/articles/the-cradle-of-jazz-the-american-jazz-museum"
+    },
+    {
+      "fact": "About half of a museum is galleries; the other half is lobby, stores, workshops and everything that keeps them going.",
+      "source": "https://www.building.co.uk/museums-and-art-galleries-cost-model-october-1997/1025387.article"
+    }
+  ],
+  "size": {
+    "us": [
+      110,
+      360
+    ]
+  },
+  "must": [
+    "exhibit title wall",
+    "jazz bandstand"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "parquet",
+      "wood-strip"
+    ],
+    "wood": [
+      "walnut",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "gallery bench": 0.8,
+    "exhibit story panel": 0.9
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "museumjazz",
+  "areas": [
+    {
+      "type": "exhibit entrance",
+      "must": true
+    },
+    {
+      "type": "bandstand",
+      "must": true
+    },
+    {
+      "type": "jazz club",
+      "must": true
+    },
+    {
+      "type": "listening room",
+      "odds": 0.8,
+      "from": 150,
+      "sure": 240
+    },
+    {
+      "type": "poster gallery",
+      "odds": 0.8,
+      "from": 170,
+      "sure": 260
+    }
+  ]
+}
