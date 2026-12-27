@@ -75,18 +75,37 @@ const ex = await W(async () => {
 });
 check('rigged glb per design, 53 bones, clips', ex.glbs.length === 2 && ex.joints === 53 && ex.anims.includes('Walk'), ex);
 
-// walk around
+// Walk Around starts with Person 1 even though Person 2 was edited last.
+const names = await W(() => MB.personDesigns.list().map(person => ({ id: person.id, name: person.name })));
+check('new designs are numbered in creation order', names.map(p => p.name).join(',') === 'Person 1,Person 2', names);
 await page.click('#v3-walk');
-for (let i = 0; i < 20; i++) { await sleep(250); if (await W(() => MB.walk.state === 'placing')) break; }
-const box = await W(() => { const r = MB.view3d.walkHost().renderer.domElement.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.7]; });
+await page.waitForSelector('#walk-person');
+check('first saved design is the default walker', await page.$eval('#walk-person', select => select.value) === names[0].id);
+const firstPicker = await page.$('#walk-person');
+await page.select('#walk-person', names[1].id);
+await page.waitForFunction(select => !select.isConnected, {}, firstPicker);
+await page.waitForFunction(id => document.querySelector('#walk-person')?.value === id && MB.walk.state === 'placing', {}, names[1].id);
+check('another saved person can be selected', await page.$eval('#walk-person', select => select.value) === names[1].id);
+await W(() => MB.walk.stop());
+await page.click('#v3-walk');
+await page.waitForSelector('#walk-person');
+check('starting another walk returns to Person 1', await page.$eval('#walk-person', select => select.value) === names[0].id);
+const box = await W(() => { const r = MB.view3d.walkHost().renderer.domElement.getBoundingClientRect(); return [r.left + r.width * 0.73, r.top + r.height * 0.75]; });
 await page.mouse.move(box[0], box[1]);
-await sleep(400);
+await page.waitForFunction(() => document.querySelector('.walk-why')?.textContent === 'Click to land here');
 await page.mouse.click(box[0], box[1]);
 await sleep(1500);
-check('walking', await W(() => MB.walk.state), 'walking');
+check('walking as Person 1', await W(id => MB.walk.state === 'walking' && document.querySelector('#walk-person')?.value === id, names[0].id));
 await shot('mh1-walk-idle.png');
 await page.keyboard.down('w');
 await sleep(1300);
 await shot('mh1-walk-moving.png');
 await page.keyboard.up('w');
+const blank = await W(async () => {
+  MB.doc.load(MB.doc.newWorld('No saved walker'));
+  await MB.walk.start();
+  return MB.walk.state === 'placing' && MB.personDesigns.list().length === 0
+    && [...document.querySelectorAll('.walk-bar button')].some(button => button.textContent === 'Another person');
+});
+check('a map with no designs can still start with a generated walker', blank);
 await t.done();

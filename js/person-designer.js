@@ -13,7 +13,7 @@
   const r2 = U.r2, clone = U.clone;
 
   // draft: an unsaved copy while a slider is held
-  const state = { id: null, root: null, modal: null, host3d: null, preview: null, draft: null, picking: false, keep: {} };
+  const state = { id: null, root: null, modal: null, host3d: null, preview: null, draft: null, picking: false, keep: {}, openCategory: null, categoryPages: new Map() };
   const cur = () => (state.id ? PD.get(state.id) : null);
   const shown = () => state.draft || cur();
   const frameOf = (pd) => (pd.body && pd.body.frame) || 'man';
@@ -24,12 +24,23 @@
     D.transact(label || 'Edit person', () => D.update(PATH, state.id, patch));
     render();
   }
-  const setPart = (pd, slot, id, label) => upd({ parts: Object.assign({}, PD.fitParts(frameOf(pd), pd.parts), { [slot]: id }) }, label);
+  function setPart(pd, slot, id, label) {
+    const frame = frameOf(pd), piece = PD.piece(frame, slot, id);
+    const patch = { parts: Object.assign({}, PD.fitParts(frame, pd.parts), { [slot]: id }) };
+    if (piece && piece.defaultColor && pd.parts?.[slot] !== id) {
+      patch.colors = Object.assign({}, pd.colors, { [slot]: piece.defaultColor });
+      if (piece.defaultTrim) patch.colors[{top:'top2',outer:'outer2',bottom:'detail',shoes:'sole'}[slot]]=piece.defaultTrim;
+    }
+    upd(patch, label);
+  }
   const seed = () => (Math.random() * 4294967296) >>> 0;
 
   function newDesign(frame, random) {
     const pd = PD.fresh(frame, random ? seed() : 0);
-    if (random) pd.name = 'Person ' + (PD.list().length + 1);
+    const people = PD.list(), names = new Set(people.map(person => person.name));
+    let number = people.length + 1;
+    while (names.has('Person ' + number)) number++;
+    pd.name = 'Person ' + number;
     D.transact('New person', () => D.add(PATH, pd));
     state.id = pd.id;
     state.picking = false;
@@ -99,7 +110,7 @@
   // ---- the panel on the right -------------------------------------------------------------------
   // a colour chip that opens the shared picker (colour-picker.js): the person recolours live while
   // it's open, and closing it is one undo step
-  const KIND = { skin: ['skin'], hair: ['hair'] };
+  const KIND = { eyes: ['eyes'], skin: ['skin'], hair: ['hair'] };
   function colourPick(role, val, groups) {
     // colours other people on the map already wear for this kind of role (clothes match clothes)
     const kinds = KIND[role] || ['underwear', 'top', 'top2', 'detail', 'outer', 'bottom', 'socks', 'shoes', 'sole'];
@@ -126,34 +137,10 @@
       onCancel: () => { if (state.draft) { state.draft = null; refreshPreview(); } },
     });
   }
-  const groupsFor = (role) => role === 'skin' ? [['Skin', PD.SKIN]] : role === 'hair' ? [['Natural', PD.HAIR], ['Dyed', PD.HAIR_DYED]] : [['Colours', PD.CLOTH]];
+  const groupsFor = (role) => role === 'eyes' ? [['Iris', PD.EYES]] : role === 'skin' ? [['Skin', PD.SKIN]] : role === 'hair' ? [['Natural', PD.HAIR], ['Dyed', PD.HAIR_DYED]] : [['Colours', PD.CLOTH]];
   const lockBox = (key, tip) => h('label', { class: 'pd-lock', title: tip || 'Keep this when you press Randomise' },
     h('input', { type: 'checkbox', checked: !!state.keep[key], onchange: (e) => { state.keep[key] = e.target.checked; } }), 'keep');
 
-  // < name > arrows plus a dropdown for one slot
-  function slotRow(pd, slot, label) {
-    const frame = frameOf(pd), list = PD.pieces(frame, slot), parts = PD.fitParts(frame, pd.parts);
-    const none = true; // every slot can be left empty (bald, no top...)
-    const ids = [...(none ? [null] : []), ...list.map((p) => p.id)];
-    const now = (pd.parts && pd.parts[slot] === null) ? null : parts[slot] || null, at = Math.max(0, ids.indexOf(now));
-    const step = (d) => setPart(pd, slot, ids[(at + d + ids.length) % ids.length], label);
-    const opts = [...(none ? [['', slot === 'hair' ? 'None (bald)' : slot === 'facialHair' || slot === 'outer' ? 'None' : 'None (underwear)']] : []), ...list.map((p) => [p.id, p.name + (p.native ? '' : ' (fitted)')])];
-    const piece = PD.piece(frame, slot, now);
-    const roles = now ? PD.pieceRoles(frame, slot, now) : [];
-    // (the hair colour has its own row under Body, beside the skin; facial hair uses it too)
-    const colours = (slot === 'facialHair' ? [] : roles.filter((r) => r !== 'hair')).map((r) =>
-      h('div', { class: 'vd-row pd-sub' }, h('span', null, PD.ROLE_NAMES[r] || r), colourPick(r, Object.assign(PD.defaultColors(), pd.colors || {})[r], groupsFor(r))));
-    return h('div', { class: 'pd-slot' },
-      h('div', { class: 'vd-row' }, h('span', null, label),
-        h('span', { class: 'pd-pick' },
-          h('button', { class: 'btn small', title: 'Previous', disabled: ids.length < 2, onclick: () => step(-1) }, '‹'),
-          ui.select(now || '', opts, (v) => setPart(pd, slot, v || null, label)),
-          h('button', { class: 'btn small', title: 'Next', disabled: ids.length < 2, onclick: () => step(1) }, '›')),
-        lockBox(slot)),
-      (slot === 'facialHair' || slot === 'hair') && now ? h('div', { class: 'note pd-sub' }, 'Uses the hair colour (under Body).') : null,
-      piece && !piece.native ? h('div', { class: 'note pd-sub' }, slot === 'hair' || slot === 'facialHair' ? 'Made for the other body and fitted to this head; check it from the side.' : 'Made for the other body and refitted to this one.') : null,
-      ...colours);
-  }
   function heightRow(pd) {
     const F = PD.frame(frameOf(pd)), val = PD.heightOf(pd);
     const mn = r2(F.height * 0.8), mx = r2(F.height * 1.18);
@@ -199,15 +186,217 @@
       if (f) body.face = f.id; else delete body.face;
       const patch = { body };
       if (f && f.color) patch.colors = Object.assign({}, cur().colors || {}, { skin: f.color });
-      upd(patch, f ? 'Face: ' + f.name : 'Face: default');
+      upd(patch, f ? 'Face: ' + f.name : 'Face: original');
     };
     return h('div', { class: 'vd-row' }, h('span', null, 'Face'), h('span', { class: 'vd-styles' },
-      ui.chip('Default', !now, 'The body’s own face', () => now && pick(null)),
+      ui.chip('Original', !now, 'The body’s own face', () => now && pick(null)),
       ...faces.map((f) => ui.chip(f.name, !!now && now.id === f.id, 'Use the ' + f.name + ' face and its skin', () => (!now || now.id !== f.id) && pick(f)))));
   }
+  function setMakeHumanTarget(pd, asset, amount) {
+    const makeHumanTargets = { ...pd.body.makeHumanTargets };
+    if (amount) {
+      if (asset.slot === 'viseme') for (const existing of PD.makeHumanCatalog()) {
+        if (existing.slot === 'viseme') delete makeHumanTargets[existing.id];
+      }
+      makeHumanTargets[asset.id] = amount;
+    } else delete makeHumanTargets[asset.id];
+    upd({ body: { ...pd.body, makeHumanTargets } }, asset.name);
+  }
+
+  const assetCatalog = PD.makeHumanCatalog();
+  const assetById = new Map(assetCatalog.map(asset => [asset.id, asset]));
+  const categoryLabels = new Map([...PD.SLOTS,
+    ['top', 'Tops'], ['outer', 'Jackets'], ['pants', 'Pants'], ['skirts', 'Skirts'], ['dresses', 'Dresses'],
+    ['outfit', 'Outfits'], ['hat', 'Hats'], ['mask', 'Masks'], ['ring', 'Rings'], ['skinMaterial', 'Skin materials'],
+    ['pose', 'Pose'], ['target', 'Body and face shapes'], ['faceunit', 'Facial expressions'], ['viseme', 'Visemes'],
+  ]);
+
+  function categoryOf(item) {
+    const asset = assetById.get(item.baseAsset) || item;
+    const pack = asset.attribution?.pack || '';
+    if (asset.slot === 'bottom') return /^skirts\d/.test(pack) || /\bskirt\b/i.test(asset.name) ? 'skirts' : 'pants';
+    if ((asset.slot === 'top' || asset.slot === 'outfit') &&
+        (/^dress\d/.test(pack) || /\b(dress|gown)\b/i.test(asset.name))) return 'dresses';
+    return asset.slot;
+  }
+
+  function personCategories(frame) {
+    const groups = new Map();
+    const add = item => {
+      const category = categoryOf(item);
+      if (!groups.has(category)) groups.set(category, []);
+      groups.get(category).push(item);
+    };
+    for (const [slot] of PD.SLOTS) {
+      for (const piece of PD.pieces(frame, slot)) if (!piece.community) add(piece);
+    }
+    for (const asset of assetCatalog) if (asset.frames.includes(frame)) add(asset);
+    return groups;
+  }
+
+  function setSkin(pd, asset) {
+    const body = { ...pd.body };
+    if (asset) body.skinMaterial = asset.id;
+    else delete body.skinMaterial;
+    upd(asset ? { body, colors: { ...pd.colors, skin: asset.defaultColor } } : { body }, 'Skin material');
+  }
+
+  const pendingSelections = new Map();
+  async function chooseInCategory(pd, category, item, worn, control) {
+    if (category === 'pose') return upd({ pose: !item || worn ? 'stand' : item.id }, 'Pose');
+    if (category === 'skinMaterial') return setSkin(pd, worn ? null : item);
+    const key = item?.target ? (item.slot === 'viseme' ? 'viseme' : item.id) : item?.slot || worn.slot;
+    pendingSelections.delete(key);
+    if (!item || worn) {
+      if (item?.target) return setMakeHumanTarget(pd, item, 0);
+      return setPart(pd, key, null, categoryLabels.get(category));
+    }
+    if (!item.target && PD.piece(frameOf(pd), item.slot, item.id)) {
+      return setPart(pd, item.slot, item.id, categoryLabels.get(category));
+    }
+    const request = {};
+    pendingSelections.set(key, request);
+    control.disabled = true;
+    control.setAttribute('aria-busy', 'true');
+    try {
+      await PD.loadMakeHumanAsset(item.id);
+      const current = cur();
+      if (pendingSelections.get(key) !== request || current?.id !== pd.id || frameOf(current) !== frameOf(pd)) return;
+      if (item.target) setMakeHumanTarget(current, item, 1);
+      else setPart(current, item.slot, item.id, categoryLabels.get(category));
+    } catch (error) {
+      if (pendingSelections.get(key) === request) {
+        ui.toast(error.message);
+        render();
+      }
+    } finally {
+      if (pendingSelections.get(key) === request) pendingSelections.delete(key);
+      control.disabled = false;
+      control.removeAttribute('aria-busy');
+    }
+  }
+
+  function categoryBrowser(pd, category, label, entries, active) {
+    const stateForCategory = state.categoryPages.get(category) || { query: '', limit: 24 };
+    state.categoryPages.set(category, stateForCategory);
+    const results = h('div', { class: 'pd-mh-grid' });
+    const more = h('button', { class: 'btn small pd-mh-more', onclick: () => { stateForCategory.limit += 24; show(); } }, 'Show more');
+    function show() {
+      const query = stateForCategory.query.trim().toLowerCase();
+      const shown = entries.filter(item => [item.name, item.attribution?.author, item.attribution?.pack]
+        .some(value => value?.toLowerCase().includes(query)));
+      more.hidden = shown.length <= stateForCategory.limit;
+      results.replaceChildren(...shown.slice(0, stateForCategory.limit).map(item => {
+        const worn = active(item), credit = item.attribution;
+        return h('div', { class: 'pd-mh-card' }, h('button', {
+          class: 'btn' + (worn ? ' on' : ''), 'aria-pressed': String(worn), 'data-asset-id': item.id,
+          'data-mh-id': credit ? item.id : null,
+          onclick: event => chooseInCategory(pd, category, item, worn, event.currentTarget),
+        }, item.thumbnail ? h('img', { src: item.thumbnail, alt: '', loading: 'lazy', width: 68, height: 68 }) : null,
+        h('span', null, item.name)),
+        item.target && worn ? h('input', { type: 'range', min: 0, max: 1, step: .05, value: pd.body.makeHumanTargets[item.id],
+          'aria-label': item.name + ' intensity', onchange: event => setMakeHumanTarget(pd, item, +event.target.value) }) : null,
+        credit?.source ? h('a', { href: credit.source, target: '_blank', rel: 'noopener noreferrer' }, credit.author + ' · ' + credit.license) : null);
+      }));
+      if (!shown.length) results.append(ui.note(`No matches in ${label.toLowerCase()}.`));
+    }
+    const search = h('input', { type: 'search', value: stateForCategory.query, placeholder: `Search ${label.toLowerCase()}`,
+      'aria-label': `Search ${label.toLowerCase()}`, oninput: event => {
+        stateForCategory.query = event.target.value;
+        stateForCategory.limit = 24;
+        show();
+      } });
+    show();
+    return h('div', { class: 'pd-category-browser' }, search, results, more,
+      category === 'hair' && assetCatalog.length ? h('div', { class: 'note' }, h('a', {
+        href: 'assets/people/makehuman/haireditor-source.zip', download: 'haireditor.zip',
+      }, 'Download editable Hair Editor templates')) : null);
+  }
+
+  function categoryRow({ pd, categories, parts, worn }, category, presets) {
+    const entries = categories.get(category) || [];
+    if (!entries.length && !presets) return null;
+    const label = categoryLabels.get(category);
+    const active = item => item.target ? (pd.body?.makeHumanTargets?.[item.id] || 0) > 0
+      : (category === 'pose' ? pd.pose : category === 'skinMaterial' ? pd.body?.skinMaterial : parts[item.slot]) === item.id;
+    const selected = entries.filter(active), current = selected[0];
+    const shape = entries.some(item => item.target);
+    const lock = entries.some(item => item.slot === category && ['hair', 'facialHair', 'top', 'outer', 'socks', 'shoes'].includes(category))
+      ? category : category === 'pants' || category === 'skirts' ? 'bottom' : null;
+    const open = state.openCategory === category;
+    const browse = h('button', { class: 'btn small pd-category-toggle', 'aria-label': `Browse ${label.toLowerCase()}`,
+      'aria-controls': `pd-category-${category}`, 'aria-expanded': String(open), onclick: () => {
+        state.openCategory = open ? null : category;
+        render();
+        state.root.querySelector(`[data-category="${category}"] .pd-category-toggle`)?.focus({ preventScroll: true });
+      } }, open ? 'Close' : 'Browse');
+    const change = (item, control) => {
+      if (!item && !current && category !== 'pose' && category !== 'skinMaterial') return;
+      chooseInCategory(pd, category, item, item ? false : current, control);
+    };
+    const none = category === 'pose' ? 'Stand' : category === 'skinMaterial' ? 'Default' : category === 'hair' ? 'None (bald)' : 'None';
+    const options = [null, ...entries];
+    const at = current ? options.indexOf(current) : 0;
+    const step = direction => event => change(options[(at + direction + options.length) % options.length], event.currentTarget);
+    const select = shape ? null : ui.select(current?.id || '',
+      [['', none], ...entries.map(item => [item.id, item.name + (item.native === false ? ' (fitted)' : '')])],
+      value => change(entries.find(item => item.id === value), select), { 'aria-label': label });
+    const picker = shape ? h('span', { class: 'dim' }, selected.length ? `${selected.length} selected` : 'None')
+      : h('span', { class: 'pd-pick' },
+        h('button', { class: 'btn small', title: `Previous ${label.toLowerCase()}`, onclick: step(-1) }, '‹'),
+        select,
+        h('button', { class: 'btn small', title: `Next ${label.toLowerCase()}`, onclick: step(1) }, '›'));
+    const piece = current && PD.piece(frameOf(pd), current.slot, current.id);
+    const roles = piece ? PD.pieceRoles(frameOf(pd), piece.slot, piece.id).filter(role => role !== 'hair') : [];
+    const colors = Object.assign(PD.defaultColors(), pd.colors || {});
+    const covered = piece && !worn.some(({ slot, piece: activePiece }) => slot === piece.slot && activePiece.id === piece.id);
+    return h('div', { class: 'pd-slot pd-category', 'data-category': category },
+      h('div', { class: 'vd-row pd-category-heading' }, h('span', null, label), picker, browse, lock ? lockBox(lock) : null),
+      presets,
+      covered ? h('div', { class: 'note' }, 'Covered by another piece.') : null,
+      ...roles.map(role => h('div', { class: 'vd-row pd-sub' }, h('span', null, PD.ROLE_NAMES[role] || label),
+        colourPick(role, colors[role] || piece.defaultColor, groupsFor(role)))),
+      open ? h('div', { id: `pd-category-${category}` }, categoryBrowser(pd, category, label, entries, active)) : null);
+  }
+
+  function categoryRows(wardrobe, categories) {
+    return categories.map(category => categoryRow(wardrobe, category));
+  }
+
+  function outfitPresets(pd) {
+    const frame = frameOf(pd);
+    return h('div', { class: 'vd-actions' },
+        frame === 'man' ? h('button', { class: 'btn pd-outfit', onclick: () => {
+          upd({parts: {...pd.parts, outfit:null, top:'harbourtee', outer:null, bottom:'chinoshorts'}, colors: {...pd.colors, top:'#eee9df', bottom:'#be9664'}}, 'Wear Harbour outfit');
+        } }, 'Harbour outfit') : null,
+        h('button', { class: 'btn pd-outfit pd-city', onclick: () => {
+          const woman = frame === 'woman', fabric = woman ? '#69676c' : '#263c58';
+          const parts = {top:woman ? 'oxfordblouse' : 'oxfordshirt', outer:'cityblazer', bottom:'citytrousers'};
+          const colors = {top:woman ? '#f2f1ef' : '#f1f3f6', top2:'#e6e5ea', outer:fabric, outer2:'#49474c', bottom:fabric};
+          upd({parts: {...pd.parts, outfit:null, ...parts}, colors: {...pd.colors, ...colors}}, 'Wear City suit');
+        } }, 'City suit'),
+        h('button', { class: 'btn pd-captain', onclick: () => {
+          upd({parts: {...pd.parts, outfit:null, top:'captainarmor', outer:null, bottom:'captainpants', shoes:'boots'},
+            colors: {...pd.colors, top:'#808080', bottom:'#808080', shoes:'#233249', sole:'#171b22'}}, 'Wear Captain outfit');
+        } }, 'Captain'),
+        h('button', { class: 'btn pd-tracksuit', onclick: () => {
+          upd({parts: {...pd.parts, outfit:null, top:'trackzip', outer:null, bottom:'trackpants', shoes:'shoes'},
+            colors: {...pd.colors, top:'#214374', top2:'#f6f4ee', bottom:'#214374', detail:'#f6f4ee', shoes:'#e7e7e3', sole:'#393b40'}}, 'Wear tracksuit');
+        } }, 'Tracksuit'),
+        h('button', { class: 'btn pd-police', onclick: () => {
+          upd({parts: {...pd.parts, outfit:null, top:'dutyshirt', outer:null, bottom:'dutypants', shoes:'wheatboot', socks:null},
+            colors: {...pd.colors, top:'#314665', top2:'#e4bb65', bottom:'#22344e', detail:'#be9956', shoes:'#2b2c30', sole:'#19191c'}}, 'Wear police uniform');
+        } }, 'Police'),
+        h('button', { class: 'btn pd-chef', onclick: () => {
+          upd({parts: {...pd.parts, outfit:null, top:'cheftunic', outer:'cookapron', bottom:'citytrousers', shoes:'shoes', socks:null},
+            colors: {...pd.colors, top:'#edece4', top2:'#262c33', outer:'#354869', outer2:'#d6bb8a', bottom:'#292831', shoes:'#29272a', sole:'#1d1c20'}}, 'Wear chef uniform');
+        } }, 'Chef'));
+  }
+
   function panel(pd) {
     const frame = frameOf(pd), c = Object.assign(PD.defaultColors(), pd.colors || {});
-    const m = PD.build(pd);
+    const m = PD.build(pd), categories = personCategories(frame);
+    const wardrobe = { pd, categories, parts: PD.fitParts(frame, pd.parts), worn: PD.chosen(pd, 0) };
     return [
       h('div', { class: 'vd-sec' }, 'Body'),
       h('div', { class: 'vd-styles' }, PD.FRAMES().map(([f, name]) => ui.chip(name, frame === f, 'Use the ' + name.toLowerCase() + '’s body. Pieces the other body has are swapped for this one’s.', () => frame !== f && upd(PD.withFrame(pd, f), 'Body: ' + name.toLowerCase())))),
@@ -216,11 +405,24 @@
       faceRow(pd),
       h('div', { class: 'vd-row' }, h('span', null, ''), lockBox('build', 'Keep the sliders when you press Randomise')),
       h('div', { class: 'vd-row' }, h('span', null, 'Skin'), colourPick('skin', c.skin, groupsFor('skin')), lockBox('skin')),
+      h('div', { class: 'vd-row' }, h('span', null, 'Eye colour'), colourPick('eyes', c.eyes, groupsFor('eyes'))),
       h('div', { class: 'vd-row' }, h('span', null, 'Hair colour'), colourPick('hair', c.hair, groupsFor('hair')), lockBox('hairColor', 'Keep this hair colour when you press Randomise')),
       h('div', { class: 'vd-row' }, h('span', null, 'Underwear'), colourPick('underwear', c.underwear, groupsFor('underwear')), lockBox('underwear')),
-      h('div', { class: 'vd-sec' }, PD.SLOTS.some(([slot]) => slot !== 'hair' && slot !== 'facialHair' && PD.pieces(frame, slot).length) ? 'Hair and clothes' : 'Hair'),
-      ...PD.SLOTS.filter(([slot]) => PD.pieces(frame, slot).length || slot === 'hair').map(([slot, label]) => slotRow(pd, slot, label)),
-      PD.SLOTS.some(([slot]) => !PD.pieces(frame, slot).length && slot !== 'hair' && slot !== 'facialHair') ? ui.note('More clothes are on the way: layers fitted to this body, whatever its sliders.') : null,
+      categoryRow(wardrobe, 'skinMaterial'),
+      categoryRow(wardrobe, 'bodyProxy'),
+      h('div', { class: 'vd-sec' }, 'Hair'),
+      ...categoryRows(wardrobe, ['hair', 'facialHair', 'fur']),
+      h('div', { class: 'vd-sec' }, 'Clothes'),
+      ...categoryRows(wardrobe, ['top', 'outer', 'pants', 'skirts', 'dresses', 'underlayer', 'socks', 'shoes']),
+      categoryRow(wardrobe, 'outfit', outfitPresets(pd)),
+      h('div', { class: 'vd-sec' }, 'Accessories'),
+      ...categoryRows(wardrobe, ['hat', 'glasses', 'mask', 'handwear', 'equipment', 'horns', 'wings', 'tail']),
+      h('div', { class: 'vd-sec' }, 'Jewelry'),
+      ...categoryRows(wardrobe, ['earrings', 'earLeft', 'earRight', 'piercing', 'neckwear', 'ring', 'wristwear']),
+      h('div', { class: 'vd-sec' }, 'Face and body details'),
+      ...categoryRows(wardrobe, ['brows', 'lashes', 'eyeMesh', 'teeth', 'tongue', 'nails']),
+      h('div', { class: 'vd-sec' }, 'Pose and shape'),
+      ...categoryRows(wardrobe, ['pose', 'target', 'faceunit', 'viseme']),
       h('div', { class: 'vd-sec' }, 'Randomise'),
       h('div', { class: 'vd-actions' },
         h('button', { class: 'btn', title: 'A new random build, hair and colours (ticked “keep” boxes stay)', onclick: () => randomize(cur()) }, 'Random person'),

@@ -1,0 +1,69 @@
+.pd-category-heading > span:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+.pd-category-heading > .pd-pick {
+  flex: 0 1 182px;
+  min-width: 0;
+}
+.pd-category-heading .pd-pick select {
+  width: 100%;
+  min-width: 0;
+}
+.pd-category-browser {
+  display: grid;
+  gap: .45rem;
+  margin: .3rem 0;
+}
+.pd-category-browser > input[type='search'] {
+  min-width: 0;
+  padding: .35rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: .3rem;
+  background: var(--panel);
+  color: inherit;
+}
+.pd-mh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: .4rem;
+  max-height: 21rem;
+  overflow: auto;
+  padding: .15rem;
+}
+.pd-mh-card {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  min-width: 0;
+}
+.pd-mh-card button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 3rem;
+  height: 100%;
+  padding: .35rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.pd-mh-card button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.pd-mh-card img {
+  max-width: 100%;
+  object-fit: contain;
+}
+.pd-mh-card a {
+  color: var(--muted);
+  padding: .2rem;
+  font-size: .72rem;
+  overflow-wrap: anywhere;
+}
+.pd-mh-more {
+  justify-self: start;
+}
+.pd-category .vd-actions {
+  flex-wrap: wrap;
+}

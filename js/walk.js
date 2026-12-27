@@ -1,5 +1,5 @@
 // Walk around: be one of the map's people in the 3D view, in first or third person, like a game.
-// The 3D bar's "Walk around" gives you a random person and a reticle; click the ground to land.
+// The 3D bar's "Walk around" starts with the first saved person and a reticle; click the ground to land.
 // Then the mouse looks (pointer lock), W A S D walk where you look, Shift runs, Space jumps,
 // V swaps first / third person, R gives you another person, Esc lets the mouse go and a second
 // Esc stops. Nothing is saved to the map unless you press "Keep this person".
@@ -191,7 +191,9 @@
       }
     });
   }
+  let personRequest = 0;
   function setPerson(p) {
+    personRequest++;
     pd = p;
     makeMesh(p);
   }
@@ -566,6 +568,11 @@
     if (!v3.ready) return;
     const ok = await PD.loadClips();
     if (!ok || !PD.ready()) return ui.toast ? ui.toast('The people\'s animations could not be loaded.') : null;
+    const world = D.world;
+    const person = PD.list()[0] || newPerson();
+    try { await PD.loadMakeHumanParts(person); }
+    catch (error) { return ui.toast('Could not load ' + person.name + ': ' + error.message); }
+    if (D.world !== world || v3.mode !== 'full') return;
     host = v3.walkHost();
     THREE = host.THREE;
     if (!group) {
@@ -586,7 +593,7 @@
     aimKey = null;
     refreshDoc();
     W.state = 'placing';
-    setPerson(newPerson());
+    setPerson(person);
     mesh.visible = false;
     reticle.visible = false;
     target = null;
@@ -596,6 +603,7 @@
     if (W.state === 'off') return;
     const v3 = V3();
     W.state = 'off';
+    personRequest++;
     keys.clear();
     strafe = false;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -671,14 +679,34 @@
     spawn({ x: px, y: py, z });
   };
   let noRoomT = -1e9, keptPd = null, keptId = null, drawnRise = 0, overheadHere = false;
-  W.another = function () {
+  async function choosePerson(id) {
     if (W.state === 'off') return;
-    setPerson(newPerson());
-    if (W.state === 'placing') mesh.visible = !!(target);
+    const person = id ? PD.get(id) : newPerson();
+    if (!person) return;
+    const request = ++personRequest;
+    if (person === pd) return;
+    try { await PD.loadMakeHumanParts(person); }
+    catch (error) {
+      if (personRequest === request) {
+        ui.toast('Could not load ' + person.name + ': ' + error.message);
+        host.refreshHud();
+      }
+      return;
+    }
+    if (personRequest !== request || W.state === 'off') return;
+    setPerson(person);
+    if (W.state === 'placing') mesh.visible = !!target;
     host.refreshHud();
+  }
+  W.another = function () {
+    const people = PD.list();
+    if (!people.length) return choosePerson('');
+    const index = people.findIndex(person => person.id === pd?.id);
+    const next = people[(index + 1) % people.length];
+    return choosePerson(next.id);
   };
   W.keep = function () {
-    if (!pd) return;
+    if (!pd || PD.get(pd.id)) return;
     if (keptPd === pd && keptId && PD.get(keptId)) return ui.toast && ui.toast('This person is already in the map\'s people.');
     keptPd = pd;
     const copy = JSON.parse(JSON.stringify(pd));
@@ -1154,12 +1182,20 @@
   };
 
   // ---- the HUD -----------------------------------------------------------------------------------
+  function personPicker() {
+    const people = PD.list();
+    if (!people.length) return h('button', { class: 'chip', title: 'Roll another person (R)', onclick: () => W.another() }, 'Another person');
+    const options = people.map(person => [person.id, person.name]);
+    options.push(['', 'Random person']);
+    return ui.select(PD.get(pd?.id) ? pd.id : '', options, choosePerson,
+      { class: 'chip', id: 'walk-person', 'aria-label': 'Walking character', title: 'Choose a person from this map' });
+  }
   W.hud = function () {
     if (W.state === 'placing') {
       return [
         h('div', { class: 'v3-bar walk-bar' },
           h('span', { class: 'walk-title' }, 'Walk around'),
-          h('button', { class: 'chip', title: 'A different random person (R)', onclick: () => W.another() }, 'Another person'),
+          personPicker(),
           h('button', { class: 'chip', title: 'Back to the orbit camera (Esc)', onclick: () => W.stop() }, 'Cancel')),
         h('div', { class: 'walk-why' }, 'Point at the ground'),
         h('div', { class: 'v3-help' }, 'Click the ground where you want to land · drag to look around · wheel zooms · W A S D moves the camera · R: another person · Esc: cancel'),
@@ -1169,8 +1205,8 @@
       h('div', { class: 'v3-bar walk-bar' },
         ui.chip('First person', set.view === 'first', 'See through their eyes (V)', () => W.setView('first')),
         ui.chip('Third person', set.view !== 'first', 'Camera over the shoulder (V); the wheel zooms', () => W.setView('third')),
-        h('button', { class: 'chip', title: 'Swap to another random person on the same spot (R)', onclick: () => W.another() }, 'Another person'),
-        h('button', { class: 'chip', title: 'Add this person to the map\'s people, to edit or place with the Objects tool', onclick: () => W.keep() }, 'Keep this person'),
+        personPicker(),
+        !PD.get(pd?.id) ? h('button', { class: 'chip', title: 'Add this person to the map\'s people, to edit or place with the Objects tool', onclick: () => W.keep() }, 'Keep this person') : null,
         h('button', { class: 'chip', title: 'Back to the orbit camera where you left it (Esc)', onclick: () => W.stop() }, 'Stop walking')),
       set.view === 'first' && locked ? h('div', { class: 'walk-dot' }) : null,
       h('div', { class: 'walk-prompt', style: 'display:none' }),

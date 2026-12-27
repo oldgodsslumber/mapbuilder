@@ -14,8 +14,39 @@ await sleep(1500);
 
 const faces = await W(() => MB.personDesigns.faces('woman').map((f) => f.id));
 check('woman frame lists faces', faces.includes('reg'), faces);
-check('man frame lists none', (await W(() => MB.personDesigns.faces('man').length)) === 0);
+check('new woman uses Lillian', await W(() => MB.personDesigns.list()[0].body.face === 'lillian'));
+check('new man uses Jason and frame switches select the right head', await W(() => {
+  const P = MB.personDesigns, m = P.fresh('man'), w = P.withFrame(m, 'woman');
+  return P.faceOf(m)?.id === 'jason' && w.body.face === 'lillian' && P.withFrame(w, 'man').body.face === 'jason';
+}));
 
+check('swept ponytail is female only', await W(() => {
+ const P=MB.personDesigns;
+ return !!P.piece('woman','hair','sweptpony') && !P.piece('man','hair','sweptpony');
+}));
+check('stylized skin and painted brows on both defaults', await W(() => {
+ const P=MB.personDesigns;
+ return ['man','woman'].every(frame=>{const f=P.faceOf(P.fresh(frame));return f.skin.src.endsWith('_stylized.png') && f.hideRoles.includes('brow');});
+}));
+check('eye colour picker visible', await W(() => [...document.querySelectorAll('.vd-row')].some(r => r.textContent.includes('Eye colour'))));
+check('iris colour changes without changing the pupil, lashes survive ghost mode', await W(() => {
+  const P=MB.personDesigns, T=MB.personDesigner.state.preview.THREE;
+  return ['man','woman'].every(frame => {
+    const pd=P.fresh(frame);
+    const samples=['#916038','#4177ae'].map(eyes=>{
+      pd.colors.eyes=eyes;
+      const t=P.textured(pd,T);
+      t.setGhost(true);t.setGhost(false);
+      const mat=role=>t.mesh.material.find(m=>m.userData.role===role);
+      const ctx=mat('eyes').map.image.getContext('2d');
+      const sample=(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data).join(',');
+      const result=[sample(180,76),sample(180,91),mat('lash').transparent && !mat('lash').depthWrite];
+      t.dispose();
+      return result;
+    });
+    return samples[0][0]===samples[1][0] && samples[0][1]!==samples[1][1] && samples.every(s=>s[2]);
+  });
+}));
 // pick the face chip in the panel
 const picked = await W(() => {
   const b = [...document.querySelectorAll('.chip, button')].find((x) => x.textContent.trim() === 'Reg');
@@ -46,8 +77,11 @@ const shots = await W(async () => {
   const PD = MB.personDesigns, pd = PD.list()[0];
   const T = MB.personDesigner.state.preview.THREE;
   const out = {};
-  for (const [k, face] of [['reg', 'reg'], ['default', null]]) {
-    const p = JSON.parse(JSON.stringify(pd)); if (face) p.body.face = face; else delete p.body.face;
+  for (const [k, face] of [['reg', 'reg'], ['default', null], ['lillian', 'lillian'], ['jason', 'jason'], ['pony-blonde', 'lillian'], ['pony-auburn', 'lillian'], ['iris-blue','lillian'], ['iris-brown','lillian']]) {
+    const p = face === 'jason' ? PD.fresh('man') : face === 'lillian' ? PD.fresh('woman') : JSON.parse(JSON.stringify(pd)); if (face) p.body.face = face; else delete p.body.face;
+    if (k.startsWith('iris-')) p.colors.eyes=k==='iris-blue'?'#5984a6':'#825337';
+    const pony = k.startsWith('pony-');
+    if (pony) { p.parts.hair='sweptpony'; p.colors.hair=k==='pony-blonde'?'#d5ac6f':'#79311b'; }
     const r = PD.textured(p, T), o = r.mesh;
     await new Promise((res) => setTimeout(res, 1500)); // textures
     const sc = new T.Scene(); sc.background = new T.Color(0x5a5346);
@@ -57,6 +91,11 @@ const shots = await W(async () => {
     const rn = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rn.setSize(512, 512);
     const cm = new T.PerspectiveCamera(30, 1, 0.05, 50);
     for (const [v, x] of [['front', 0], ['three', 0.32]]) {
+      if (pony) {
+        cm.position.set(x ? .72 : .54, top-.16, x ? -.32 : .51);
+        cm.lookAt(0,top-.16,0);rn.render(sc,cm);
+        out[k+'-'+v]=rn.domElement.toDataURL('image/png');continue;
+      }
       cm.position.set(x, top - 0.12, 0.55); cm.lookAt(0, top - 0.13, 0); rn.render(sc, cm);
       out[k + '-' + v] = rn.domElement.toDataURL('image/png');
     }
@@ -74,8 +113,16 @@ const glb = await W(async () => {
 });
 check('textured glb with face', glb.images > 0, glb);
 
+check('pony exports with textures',await W(async()=>{
+ const P=MB.personDesigns,p=P.fresh('woman');p.parts.hair='sweptpony';
+ const buf=await P.riggedGlbTextured(p);
+ const model=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,new DataView(buf).getUint32(12,true))));
+ const mat = name => model.materials.find(m=>m.name===name);
+ return model.images.length>0 && model.materials.some(m=>m.name.includes('sweptpony')) &&
+   mat('lash').alphaMode==='BLEND' && ['eyes','sclera'].every(role => mat(role).pbrMetallicRoughness.baseColorTexture);
+}));
 // back to default
-await W(() => { const b = [...document.querySelectorAll('.chip, button')].find((x) => x.textContent.trim() === 'Default'); b && b.click(); });
+await W(() => { const b = [...document.querySelectorAll('.chip, button')].find((x) => x.textContent.trim() === 'Original'); b && b.click(); });
 await sleep(600);
-check('default clears face', !(await W(() => MB.personDesigns.list()[0].body.face)));
+check('original clears face', !(await W(() => MB.personDesigns.list()[0].body.face)));
 await t.done();

@@ -22545,7 +22545,7 @@
         MB.closeup ? ui.chip('Better GFX', MB.closeup.on, 'Better graphics near the camera: real trees, bushes and grass', () => MB.closeup.toggle()) : null,
         MB.closeup && MB.closeup.on ? ui.select(String(MB.closeup.radius), [['50', '50 m'], ['80', '80 m'], ['120', '120 m'], ['200', '200 m']], (v) => MB.closeup.setRadius(+v), { title: 'How far from the camera close-up detail reaches' }) : null,
         h('button', { class: 'chip', title: 'Move the 3D camera to what the 2D map is showing', onclick: () => { setFly(false); V3.lookAt(V.cam.x, V.cam.y); } }, 'Go to 2D view'),
-        MB.walk ? h('button', { class: 'chip', id: 'v3-walk', title: 'Walk the map as a random person: pick where to land, then W A S D and the mouse, like a game', onclick: () => MB.walk.start() }, 'Walk around') : null,
+        MB.walk ? h('button', { class: 'chip', id: 'v3-walk', title: 'Walk the map with a person from Person Builder: pick where to land, then W A S D and the mouse, like a game', onclick: () => MB.walk.start() }, 'Walk around') : null,
 h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows (the clock carries on from where you set it)' }, 'Sun',
           h('input', { id: 'v3-sun-in', type: 'range', min: '0', max: '24', step: '0.05', value: String(look.hour), oninput: (ev) => V3.setHour(ev.target.value) }),
           h('span', { id: 'v3-clock', class: 'v3-clock' }, hhmm(look.hour))),

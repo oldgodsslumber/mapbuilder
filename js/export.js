@@ -705,6 +705,21 @@ Trees
       const buf = PDm.riggedGlbTextured ? await PDm.riggedGlbTextured(pd) : PDm.riggedGlb(pd);
       if (buf) files.push({ path: 'people/' + pd.id + '.glb', data: new Uint8Array(buf) });
     }
+    const communityCredits = new Map();
+    if (PDm?.makeHumanCredits) for (const design of D.world.personDesigns || []) {
+      for (const credit of PDm.makeHumanCredits(design)) communityCredits.set(credit.source + '|' + credit.title, credit);
+    }
+    if (communityCredits.size) {
+      const credits = [...communityCredits.values()].map(credit => [
+        credit.title + ' by ' + credit.author,
+        `${credit.license}: ${credit.licenseURL}`,
+        `Source: ${credit.source}`,
+        credit.originalAuthor && `Original creator: ${credit.originalAuthor}`,
+        credit.originalSource && `Original source: ${credit.originalSource}`,
+        `Changes: ${credit.changes}`,
+      ].filter(Boolean).join('\n')).join('\n\n');
+      files.push({ path: 'people/MAKEHUMAN-CREDITS.txt', data: enc.encode(credits + '\n') });
+    }
     files.push({ path: 'README.txt', data: enc.encode(README(D.world.meta.name || 'Map', !!opts.glb)) });
     return { files, built };
   };

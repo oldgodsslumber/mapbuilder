@@ -29,19 +29,44 @@
   const PATH = 'personDesigns';
   PD.PATH = PATH;
   PD.PREFIX = 'pdesign:';
-  const kit = () => MB.personKit;
+  // Local transforms for the relaxed Stand only. Keep bind and animated clips intact.
+  const relaxedStand = {"man":{"1":[1.0,0.0,0.0,0.0,0.0,0.436949,0.899487,0.0,0.0,-0.899487,0.436949,0.0,0.0,-0.00014580559804152965,0.922999,1.0],"2":[1.0,0.0,0.0,0.0,0.0,0.76515589,0.64384487,0.0,0.0,-0.64384487,0.76515589,0.0,0.0,0.091757,0.00929,1.0],"3":[1.0,0.0,0.0,0.0,0.0,0.9823529,-0.18703906,0.0,0.0,0.18703906,0.9823529,0.0,0.0,0.070082,-0.00688,1.0],"4":[1.0,0.0,0.0,0.0,0.0,0.99680902,-0.07982844,0.0,0.0,0.07982844,0.99680902,0.0,0.0,0.060335,-0.009751,1.0],"5":[-0.148767,-0.988846,-0.007158,0.0,0.98846,-0.148492,-0.029956,0.0,0.028559,-0.011532,0.999526,0.0,0.022854,0.263415,0.070184,1.0],"6":[0.35269844,-0.88904821,-0.29188686,0.0,0.90846439,0.4000945,-0.12089761,0.0,0.22426531,-0.22252919,0.94877972,0.0,0.004408,0.165918,-0.00264,1.0],"7":[0.95814088,-0.18982682,0.21431664,0.0,0.10289775,0.92689044,0.36095283,0.0,-0.26716633,-0.3237909,0.90762419,0.0,0.002759,0.251485,-0.003138,1.0],"24":[-0.148767,0.988846,0.007158,0.0,-0.98846,-0.148492,-0.029956,0.0,-0.028559,-0.011532,0.999526,0.0,-0.022854,0.263415,0.070184,1.0],"25":[0.42505496,0.83325034,-0.35358371,0.0,-0.90441107,0.40692985,-0.12825623,0.0,0.03701539,0.37430189,0.92656694,0.0,-0.004408,0.165918,-0.00264,1.0],"26":[0.94084558,0.33830316,0.01897729,0.0,-0.33353295,0.91479935,0.22780952,0.0,0.05970844,-0.2206638,0.97352074,0.0,-0.002759,0.251485,-0.003138,1.0],"43":[1.0,0.0,0.0,0.0,0.0,0.92553417,0.37866423,0.0,0.0,-0.37866423,0.92553417,0.0,0.0,0.338465,0.063821,1.0],"44":[1.0,0.0,0.0,0.0,0.0,0.915317,-0.402734,0.0,0.0,0.402734,0.915317,0.0,0.0,0.103169,-0.001641,1.0],"45":[0.89618096,0.19112143,-0.40041537,0.0,0.04629588,-0.93782299,-0.34401383,0.0,-0.44126628,0.28976128,-0.84930523,0.0,0.108532,-0.000234,-0.011801,1.0],"46":[0.89559081,0.01492944,-0.44462778,0.0,0.05110621,0.98936774,0.13615983,0.0,0.441934,-0.14466655,0.88530559,0.0,-0.000595,0.417643,0.000276,1.0],"47":[0.99089038,-0.05504651,0.12290884,0.0,0.13464754,0.42265331,-0.89623329,0.0,-0.00261387,0.90461811,0.42621503,0.0,0.005832,0.435053,-0.003792,1.0],"48":[0.998192,0.052454,-0.029339,0.0,-0.060088,0.860794,-0.505395,0.0,-0.001255,0.506244,0.862389,0.0,-0.001673,0.140523,-0.001371,1.0],"49":[0.89435059,-0.21464695,0.39250972,0.0,-0.04647744,-0.91721096,-0.39568255,0.0,0.44494539,0.33563618,-0.8302824,0.0,-0.108532,-0.000234,-0.011801,1.0],"50":[0.89564529,-0.01469144,0.44452596,0.0,-0.05133138,0.98936142,0.13612104,0.0,-0.44179747,-0.14473412,0.88536269,0.0,0.000595,0.417643,0.000276,1.0],"51":[0.99119716,0.04819665,-0.12331147,0.0,-0.1323864,0.37211822,-0.91869579,0.0,0.00160886,0.92693304,0.37522309,0.0,-0.005832,0.435053,-0.003792,1.0],"52":[0.998192,-0.052454,0.029339,0.0,0.060088,0.860794,-0.505395,0.0,0.001255,0.506244,0.862389,0.0,0.001673,0.140523,-0.001371,1.0]},"woman":{"1":[1.0,0.0,0.0,0.0,0.0,0.436949,0.899487,0.0,0.0,-0.899487,0.436949,0.0,0.0,-0.021001762272859423,0.826229,1.0],"2":[1.0,0.0,0.0,0.0,0.0,0.76515589,0.64384487,0.0,0.0,-0.64384487,0.76515589,0.0,0.0,0.084137,-0.009331,1.0],"3":[1.0,0.0,0.0,0.0,0.0,0.9823529,-0.18703906,0.0,0.0,0.18703906,0.9823529,0.0,0.0,0.066131,0.007046,1.0],"4":[1.0,0.0,0.0,0.0,0.0,0.99680902,-0.07982844,0.0,0.0,0.07982844,0.99680902,0.0,0.0,0.090531,0.009912,1.0],"5":[-0.148767,-0.988846,-0.007158,0.0,0.98846,-0.148492,-0.029956,0.0,0.028559,-0.011532,0.999526,0.0,0.022774,0.225996,0.026364,1.0],"6":[0.33522353,-0.90021092,-0.27793281,0.0,0.91007012,0.3857147,-0.15164404,0.0,0.24371472,-0.20210469,0.94855287,0.0,-0.004989,0.131824,0.001652,1.0],"7":[0.98101969,-0.10954649,0.15999936,0.0,0.02131962,0.88106278,0.47251839,0.0,-0.19273216,-0.46013918,0.86667531,0.0,-0.002603,0.232232,0.003082,1.0],"24":[-0.148767,0.988846,0.007158,0.0,-0.98846,-0.148492,-0.029956,0.0,-0.028559,-0.011532,0.999526,0.0,-0.022774,0.225996,0.026364,1.0],"25":[0.40456247,0.83753635,-0.3672364,0.0,-0.91432508,0.37850539,-0.14401909,0.0,0.0183793,0.39404044,0.91890841,0.0,0.004989,0.131824,0.001652,1.0],"26":[0.9621041,0.2586158,0.08644537,0.0,-0.27231104,0.894758,0.35391386,0.0,0.01418007,-0.36404184,0.93127409,0.0,0.002603,0.232232,0.003082,1.0],"43":[1.0,0.0,0.0,0.0,0.0,0.92553417,0.37866423,0.0,0.0,-0.37866423,0.92553417,0.0,0.0,0.295369,0.008375,1.0],"44":[1.0,0.0,0.0,0.0,0.0,0.915317,-0.402734,0.0,0.0,0.402734,0.915317,0.0,0.0,0.113109,0.001046,1.0],"45":[0.89634166,0.18779509,-0.4016277,0.0,0.04276032,-0.93825827,-0.34328379,0.0,-0.44129664,0.29052605,-0.84902814,0.0,0.094582,-0.00776,-0.010221,1.0],"46":[0.89413768,-0.01585609,-0.44751097,0.0,0.07045482,0.99190699,0.10562407,0.0,0.44221528,-0.1259717,0.88801852,0.0,0.000789,0.372281,-5.7e-05,1.0],"47":[0.99211973,-0.03024887,0.12158893,0.0,0.12232855,0.44377281,-0.88775063,0.0,-0.02710504,0.89562862,0.44397619,0.0,-0.005321,0.379089,0.004173,1.0],"48":[0.998192,0.052454,-0.029339,0.0,-0.060088,0.860794,-0.505395,0.0,-0.001255,0.506244,0.862389,0.0,0.001564,0.122746,0.001405,1.0],"49":[0.89446817,-0.21142637,0.393987,0.0,-0.04294545,-0.91769248,-0.39496452,0.0,0.44506394,0.33636335,-0.82992451,0.0,-0.094582,-0.00776,-0.010221,1.0],"50":[0.8938031,0.01598912,0.44817411,0.0,-0.07068213,0.9918961,0.10557447,0.0,-0.44285491,-0.12604062,0.88768992,0.0,-0.000789,0.372281,-5.7e-05,1.0],"51":[0.9921449,0.02341211,-0.12288519,0.0,-0.12213772,0.39365606,-0.9111077,0.0,0.0270441,0.91895952,0.39342342,0.0,0.005321,0.379089,0.004173,1.0],"52":[0.998192,-0.052454,0.029339,0.0,0.060088,0.860794,-0.505395,0.0,0.001255,0.506244,0.862389,0.0,-0.001564,0.122746,0.001405,1.0]}};
+  let posedKit;
+  const community = MB.personMakeHuman;
+  const extraSlots = [
+    ['hat', 'Hat'], ['glasses', 'Glasses'], ['mask', 'Mask'], ['earrings', 'Earrings'],
+    ['earLeft', 'Left ear'], ['earRight', 'Right ear'], ['piercing', 'Piercing'], ['neckwear', 'Neckwear'],
+    ['ring', 'Ring'], ['handwear', 'Gloves'], ['wristwear', 'Wristwear'], ['outfit', 'Outfit'],
+    ['underlayer', 'Underwear'], ['equipment', 'Equipment'], ['horns', 'Horns'], ['tail', 'Tail'],
+    ['wings', 'Wings'], ['nails', 'Nails'], ['brows', 'Brows'], ['lashes', 'Lashes'],
+    ['eyeMesh', 'Eye mesh'], ['teeth', 'Teeth'], ['tongue', 'Tongue'],
+    ['bodyProxy', 'Alternate body mesh'], ['fur', 'Fur'],
+  ];
+  const extraSlotIDs = new Set(extraSlots.map(([slot]) => slot));
+  const kit = () => {
+    const source = MB.personKit;
+    if (source && posedKit !== source) {
+      for (const [frame, transforms] of Object.entries(relaxedStand)) {
+        const bones = source.frames?.[frame]?.bones;
+        if (bones?.length !== 53 || bones[6].name !== 'upperarm_l') continue;
+        for (const [i, matrix] of Object.entries(transforms)) bones[i].stand = matrix;
+      }
+      posedKit = source;
+    }
+    return source;
+  };
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const r2 = (v) => Math.round(v * 100) / 100;
 
   // a piece's two colour roles (the second where its mask says), by slot
   const ROLE_PAIR = { top: ['top', 'top2'], bottom: ['bottom', 'detail'], shoes: ['shoes', 'sole'], outer: ['outer', 'outer2'], hair: ['hair', 'hair2'] };
-  PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['outer', 'Jacket'], ['bottom', 'Bottom'], ['socks', 'Socks'], ['shoes', 'Shoes']];
-  // which colour each role uses (hair2 is the hair a shade lighter; eyes never change)
-  PD.ROLE_NAMES = { skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', sole: 'Sole', outer: 'Jacket', outer2: 'Jacket trim' };
+  PD.SLOTS = [['hair', 'Hair'], ['facialHair', 'Facial hair'], ['top', 'Top'], ['outer', 'Jacket'], ['bottom', 'Bottom'], ['socks', 'Socks'], ['shoes', 'Shoes'], ...extraSlots];
+  // which colour each role uses (hair2 is the hair a shade lighter)
+  PD.ROLE_NAMES = { eyes: 'Iris', skin: 'Skin', hair: 'Hair', underwear: 'Underwear', top: 'Top', top2: 'Second colour', detail: 'Detail', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', sole: 'Sole', outer: 'Jacket', outer2: 'Jacket trim' };
   // slots that are empty unless a piece is picked (the rest fall back to the frame's first piece)
-  const OPTIONAL = new Set(['facialHair', 'outer']);
+  const OPTIONAL = new Set(['facialHair', 'outer', ...extraSlotIDs]);
   // a face two pieces share is drawn only for the outer one, in this order
-  const PRIORITY = ['outer', 'top', 'bottom', 'shoes', 'socks', 'hair', 'facialHair', 'body'];
+  const PRIORITY = [...extraSlotIDs, 'outer', 'top', 'bottom', 'shoes', 'socks', 'hair', 'facialHair', 'body'];
 
   // ---- named colours ----------------------------------------------------------------------------
   PD.SKIN = [['Porcelain', '#f1d3bd'], ['Fair', '#e6bc98'], ['Light', '#d9a77e'], ['Medium', '#c08a5e'], ['Olive', '#a8784e'], ['Tan', '#8d5a3a'], ['Brown', '#6b4128'], ['Deep', '#4a2c1c']];
@@ -51,7 +76,8 @@
   const BOTTOMS = ['#3d5a80', '#27365a', '#b5a27a', '#26262a', '#3c3e44', '#8b8d90', '#5a3d29', '#5f6234'];
   const SHOES = ['#26262a', '#5a3d29', '#e8e6e0', '#8b8d90', '#a07850', '#6b1f1f'];
   const SOCKS = ['#e8e6e0', '#26262a', '#8b8d90'];
-  const EYES = '#191514', SCLERA = '#e6e1d8';
+  PD.EYES = [['Espresso', '#56382a'], ['Brown', '#825337'], ['Amber', '#ae8247'], ['Hazel', '#87814e'], ['Green', '#607d65'], ['Blue', '#5984a6'], ['Grey', '#808587']];
+  const EYES = '#607565', SCLERA = '#cec5b8';
   const UNDERWEAR = ['#26262a', '#e8e6e0', '#27365a', '#5e1f26', '#8b8d90', '#3c3e44'];
   // the sliders: name -> [label, frames that have it]
   PD.SLIDERS = [['weight', 'Weight', ['man', 'woman']], ['muscle', 'Muscle', ['man', 'woman']], ['breasts', 'Breasts', ['woman']]];
@@ -66,13 +92,40 @@
     return new Type(u8.buffer);
   }
   const decoded = new Map(); // piece -> arrays
+  // Shape the neutral torso and its fitted layers together, before slider deltas.
+  // Measurements are in bind-space metres. Keep the rig and head positions intact.
+  function fitNeutral(p, pos, zone) {
+    if (!['body','bodyProxy','top','outer','bottom'].includes(p.slot)) return;
+    const male = p.frame === 'man';
+    if (!male && p.frame !== 'woman') return;
+    const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
+    const bell = x => Math.exp(-x*x);
+    for (let i=0; i<pos.length; i+=3) {
+      const x=pos[i], y=pos[i+1], z=pos[i+2], a=Math.abs(x);
+      // The original shirt and jacket masks include the underside of the jaw.
+      if (p.slot === 'body' && zone && y > (male ? 1.474 : 1.343) && z > .038)
+        zone[i/3] &= ~(512 | 4096);
+      if (y<.39 || y>1.47 || a>.32) continue;
+      const trunk = smooth((.32-a)/.119);
+      if (male) {
+        const rib = bell((y-1.267)/.125)*smooth((1.47-y)/.104)*trunk;
+        const flank = bell((y-.916)/.177)*trunk;
+        pos[i] = x*(1-.065*rib-.102*flank);
+        pos[i+2] = z-(z-.023)*(.125*rib+.043*flank);
+      } else {
+        const hip = smooth((y-.39)/.36)*smooth((1.055-y)/.227)*trunk;
+        pos[i] = x*(1-.112*hip*smooth(a/.129));
+        pos[i+2] = z-(z-.021)*.042*hip;
+      }
+    }
+  }
   function decode(p) {
     let d = decoded.get(p);
     if (d) return d;
     const K = kit(), pos16 = fromB64(p.pos, Int16Array), pos = new Float32Array(pos16.length);
     for (let i = 0; i < pos.length; i++) pos[i] = pos16[i] * K.posUnit;
     // (a piece in one colour role carries just its name: 'role')
-    const index = fromB64(p.index, Uint16Array), roles = p.roles ? Array.from(fromB64(p.roles, Uint8Array), (r) => K.roles[r]) : new Array(index.length / 3).fill(p.role);
+    const index = fromB64(p.index, p.index32 ? Uint32Array : Uint16Array), roles = p.roles ? Array.from(fromB64(p.roles, Uint8Array), (r) => K.roles[r]) : new Array(index.length / 3).fill(p.role);
     d = { pos, joints: fromB64(p.joints, Uint8Array), weights: fromB64(p.weights, Uint8Array), index, roles, frame: p.frame, slot: p.slot, lod: p.lod || 0 };
     d.roleSet = [...new Set(d.roles)];
     if (p.over) d.over = fromB64(p.over, Uint16Array);
@@ -83,6 +136,9 @@
     else { d.tint = new Float32Array(nt * 3).fill(1); if (p.shade) fromB64(p.shade, Uint8Array).forEach((v, t) => d.tint.fill(v / 128, t * 3, t * 3 + 3)); }
     if (p.uv) d.uv = Float32Array.from(fromB64(p.uv, Uint16Array), (v) => v / 65535);
     if (p.zone) d.zone = fromB64(p.zone, Uint16Array);
+    if (p.proxyCoverage) d.proxyCoverage = fromB64(p.proxyCoverage, Uint16Array);
+    if (p.proxyVertices) d.proxyVertices = fromB64(p.proxyVertices, Uint16Array);
+    fitNeutral(p, pos, d.zone);
     if (p.flatSkip) d.flatSkip = fromB64(p.flatSkip, Uint8Array);
     d.morphs = {};
     // int16 in posUnits, or {s: scale, d: int8} (kit 3)
@@ -90,9 +146,164 @@
       if (typeof s === 'string') d.morphs[k] = Float32Array.from(fromB64(s, Int16Array), (v) => v * K.posUnit);
       else d.morphs[k] = Float32Array.from(fromB64(s.d, Int8Array), (v) => v * s.s);
     }
+    // The kit's low-muscle target also adds a belly, flares the pelvis
+    // and pulls the jaw backwards. Separate those changes from muscle tone.
+    const low = d.morphs.muscle_neg;
+    if (low) {
+      const male = p.frame === 'man';
+      const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
+      const cross = [d.morphs['weight*muscle:pn'], d.morphs['weight*muscle:nn']];
+      for (let i=0; i<pos.length; i+=3) {
+        const x=pos[i], y=pos[i+1], z=pos[i+2], a=Math.abs(x);
+        const trunk = smooth((y-(male ? .59 : .46))/.26)*smooth((.36-a)/.16);
+        const neck = smooth((y-(male ? 1.38 : 1.25))/.10)*smooth((.16-a)/.07);
+        const factor = (.63 - trunk*(male ? .55 : .48))*(1-neck);
+        for (let j=i;j<i+3;j++) {
+          low[j]*=factor;
+          for (const delta of cross) if (delta) delta[j]*=factor;
+        }
+        // Reduce pectoral volume gradually, with a softer waist.
+        const chest = trunk*Math.exp(-(((y-(male ? 1.27 : 1.19))/.124)**2));
+        low[i] -= x*chest*(male ? .051 : .026);
+        low[i+2] -= (z-.025)*chest*(male ? .083 : .024);
+      }
+    }
+    if (d.morphs.muscle && ['body','top','outer','bottom'].includes(p.slot)) {
+      const male = p.frame === 'man', gain = d.morphs.muscle;
+      const smooth = x => x<=0 ? 0 : x>=1 ? 1 : x*x*(3-2*x);
+      const bell = x => Math.exp(-x*x);
+      const upper = male ? [.186,1.379,.018,.351,1.189,.016] : [.154,1.263,.021,.311,1.092,.024];
+      const fore = male ? [.351,1.189,.016,.486,1.061,.207] : [.311,1.092,.024,.420,.972,.159];
+      const size = male ? 1 : .81;
+      for (let i=0; i<pos.length; i+=3) {
+        const x=pos[i], a=Math.abs(x), y=pos[i+1], z=pos[i+2], h=y/(male?1:.915);
+        if (h<.53 || h>1.54) continue;
+        let arm=0;
+        for (let k=4*i/3;k<4*i/3+4;k++) {
+          const j=d.joints[k];
+          if ((j>=6 && j<=23)||(j>=25 && j<=42)) arm+=d.weights[k]/255;
+        }
+        const core=1-arm, back=bell((h-1.285)/.142)*core;
+        const shoulder=smooth((a-.046)/.147)*smooth((h-1.115)/.195)*smooth((1.53-h)/.095);
+        const response=1-.38*core*bell((h-1.105)/.22)-.23*arm*bell((h-1.19)/.185);
+        for (let j=i;j<i+3;j++) {
+          gain[j]*=response;
+          for (const key of ['weight*muscle:pp','weight*muscle:np']) {
+            const cross=d.morphs[key];
+            if (cross) cross[j]*=response;
+          }
+        }
+        const shift=size*.024*(shoulder*core+arm*(.55+.45*smooth((h-.96)/.31)));
+        gain[i]+=Math.sign(x)*shift+x*(.073*back-.022*core*bell((h-1.088)/.092));
+        gain[i+1]+=size*.008*shoulder;
+        gain[i+2]+=(z-.025)*back*.063;
+        if (arm>.001) for (const b of [upper,fore]) {
+          const dx=b[3]-b[0],dy=b[4]-b[1],dz=b[5]-b[2];
+          const t=((a-b[0])*dx+(y-b[1])*dy+(z-b[2])*dz)/(dx*dx+dy*dy+dz*dz);
+          const u=a-b[0]-dx*t,v=y-b[1]-dy*t,w=z-b[2]-dz*t;
+          const bulk=(b===upper ? .225*bell((t-.56)/.40)+.155*bell((t-.1)/.31) : .116*bell((t-.32)/.39)*smooth((.96-t)/.32));
+          const f=bulk*arm*size*(1-smooth((Math.hypot(u,v,w)-.088)/.075));
+          gain[i]+=Math.sign(x)*u*f; gain[i+1]+=v*f; gain[i+2]+=w*f;
+        }
+        const leg=core*smooth((a-.018)/.067)*bell((h-.70)/.13)*smooth((h-.53)/.10);
+        gain[i]+=(x-Math.sign(x)*.12)*leg*.075;
+        gain[i+2]+=(z-.04)*leg*.066;
+      }
+    }
     decoded.set(p, d);
     return d;
   }
+  const assetList = community?.catalog || [];
+  const assetByID = new Map(assetList.map(asset => [asset.id, asset]));
+  const assetLoads = new Map();
+  const targetData = new Map();
+  const targetDeltas = new Map();
+  PD.makeHumanCatalog = () => assetList;
+  PD.loadMakeHumanAsset = function (id) {
+    const asset = assetByID.get(id);
+    if (!asset || (!asset.mesh && !asset.baseAsset && !asset.target)) return Promise.resolve();
+    if (assetLoads.has(id)) return assetLoads.get(id);
+    if (asset.target) {
+      assetLoads.set(id, fetch(asset.target + verQ()).then(response => {
+        if (!response.ok) throw new Error(`${asset.name} could not load (${response.status})`);
+        return response.json();
+      }).then(data => {
+        targetData.set(id, data);
+        morphCache.clear();
+        buildCache.clear();
+        MB.doc?.poke('makehuman-target');
+      }).catch(error => {
+        assetLoads.delete(id);
+        throw error;
+      }));
+      return assetLoads.get(id);
+    }
+    const load = asset.baseAsset ? PD.loadMakeHumanAsset(asset.baseAsset).then(() =>
+      kit().pieces.filter(piece => piece.id === asset.baseAsset).map(piece => ({
+        ...piece, id: asset.id, name: asset.name, defaultColor: asset.defaultColor,
+        attribution: asset.attribution, tex: piece.lod ? undefined : { ...piece.tex, ...asset.texture },
+        tint: undefined,
+      }))) : fetch(asset.mesh + verQ()).then(response => {
+      if (!response.ok) throw new Error(`${asset.name} could not load (${response.status})`);
+      return response.json();
+    });
+    assetLoads.set(id, load.then(pieces => {
+      if (!Array.isArray(pieces) || !pieces.length || pieces.some(piece => piece.id !== id || piece.slot !== asset.slot))
+        throw new Error(`${asset.name} mesh is invalid`);
+      kit().pieces.push(...pieces);
+      buildCache.clear();
+      MB.doc?.poke('makehuman-asset');
+    }).catch(error => {
+      assetLoads.delete(id);
+      throw error;
+    }));
+    return assetLoads.get(id);
+  };
+  PD.makeHumanTargets = (pd) => Object.entries(pd.body?.makeHumanTargets || {}).filter(([id, amount]) =>
+    assetByID.get(id)?.target && Number.isFinite(amount) && amount > 0).map(([id, amount]) => [id, Math.min(amount, 1)]);
+  PD.loadMakeHumanParts = (pd) => Promise.all([
+    ...Object.values(pd.parts || {}), ...PD.makeHumanTargets(pd).map(([id]) => id),
+  ].map(PD.loadMakeHumanAsset));
+  const poseValues = new Map();
+  function makeHumanPose(frame, id) {
+    const packed = assetByID.get(id)?.poses?.[frame];
+    if (!packed) return null;
+    const key = frame + '|' + id;
+    if (!poseValues.has(key)) {
+      const pose = Float32Array.from(fromB64(packed, Int16Array), (value, i) => value / (i % 7 < 4 ? 32767 : 10000));
+      for (let i = 0; i < pose.length; i += 7) {
+        const length = Math.hypot(pose[i], pose[i + 1], pose[i + 2], pose[i + 3]) || 1;
+        for (let q = 0; q < 4; q++) pose[i + q] /= length;
+      }
+      poseValues.set(key, pose);
+    }
+    return poseValues.get(key);
+  }
+  function targetDelta(id, frame, lod) {
+    const key = `${id}|${frame}|${lod}`;
+    if (!targetDeltas.has(key)) {
+      const source = targetData.get(id)?.[frame]?.[lod];
+      if (!source) return null;
+      targetDeltas.set(key, [fromB64(source.indices, Uint16Array), fromB64(source.delta, Int16Array)]);
+    }
+    return targetDeltas.get(key);
+  }
+  const communitySkin = (pd) => {
+    const asset = assetByID.get(pd.body?.skinMaterial);
+    return asset?.slot === 'skinMaterial' ? asset : null;
+  };
+  PD.makeHumanCredits = function (pd) {
+    const items = PD.chosen(pd, 0).flatMap(({ piece }) => [piece, assetByID.get(assetByID.get(piece.id)?.baseAsset)]);
+    items.push(communitySkin(pd), assetByID.get(pd.pose));
+    for (const [id] of PD.makeHumanTargets(pd)) items.push(assetByID.get(id));
+    return items.filter(item => item?.attribution).map(item => {
+      const credit = item.attribution;
+      const licenseURL = credit.license === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/'
+        : credit.license === 'CC-BY 4.0' ? 'https://creativecommons.org/licenses/by/4.0/'
+        : 'https://creativecommons.org/licenses/by/2.5/se/';
+      return { title: item.name, ...credit, licenseURL };
+    });
+  };
   PD.ready = () => !!(kit() && kit().pieces);
   PD.FRAMES = () => (PD.ready() ? Object.keys(kit().frames).map((f) => [f, kit().frames[f].name]) : []);
   PD.frame = (f) => (PD.ready() ? kit().frames[f] || null : null);
@@ -123,25 +334,48 @@
     }
     return faceMorphs.get(k);
   }
-  // a skip test that also leaves out the body triangles a face hides (its own painted-in brows)
+  // MakeHuman delete groups follow the body triangle order at each level of detail.
+  const communityMasks = new WeakMap();
   function skipFor(chosen, pd) {
-    const skip = skipper(chosen), f = PD.faceOf(pd), hide = f && f.hideRoles && f.hideRoles.length ? new Set(f.hideRoles) : null;
-    return hide ? (slot, d, t) => (slot === 'body' && hide.has(d.roles[t])) || skip(slot, d, t) : skip;
+    const skip = skipper(chosen), face = PD.faceOf(pd), hide = new Set(face?.hideRoles || []);
+    if (chosen.some(({ slot }) => slot === 'brows')) hide.add('brow');
+    if (chosen.some(({ slot }) => slot === 'lashes')) hide.add('lash');
+    if (chosen.some(({ slot }) => slot === 'bodyProxy')) hide.add('skin');
+    if (chosen.some(({ slot }) => slot === 'eyeMesh')) {
+      hide.add('eyes');
+      hide.add('sclera');
+    }
+    const masks = chosen.filter(({ piece }) => piece.coverSkin).map(({ piece }) => {
+      if (!communityMasks.has(piece)) communityMasks.set(piece, fromB64(piece.coverSkin, Uint8Array));
+      return { lod: piece.lod || 0, bits: communityMasks.get(piece) };
+    });
+    if (!hide.size && !masks.length) return skip;
+    return (slot, d, t) => {
+      if (slot === 'body' && hide.has(d.roles[t])) return true;
+      const triangle = slot === 'body' ? t : d.proxyCoverage?.[t];
+      if (triangle != null && masks.some(({ lod, bits }) => lod === d.lod && (bits[triangle >> 3] & (1 << (triangle & 7))))) return true;
+      return skip(slot, d, t);
+    };
   }
 
   // bind-pose positions with the design's sliders (the morphs) and face applied
   const morphCache = new Map();
   function posOf(d, pd) {
-    const w = sliders(pd), f = d.slot === 'body' ? PD.faceOf(pd) : null;
+    const w = sliders(pd), f = d.slot === 'body' || d.proxyVertices ? PD.faceOf(pd) : null;
     const fm = f && f.frame === d.frame ? faceMorph(f, d.lod) : null;
-    if (!(fm && fm.length === d.pos.length) && !w.some((v, i) => v && d.morphs[PD.SLIDERS[i][0]])) return d.pos;
+    const targets = d.slot === 'body' || d.proxyVertices ? PD.makeHumanTargets(pd).filter(([id]) => targetData.has(id)) : [];
+    if (!targets.length && !(fm && (d.proxyVertices || fm.length === d.pos.length)) && !w.some((v, i) => v && d.morphs[PD.SLIDERS[i][0]])) return d.pos;
     let m = morphCache.get(d);
     if (!m) morphCache.set(d, (m = new Map()));
-    const key = w.join(',') + (fm ? '|' + f.id : '');
+    const key = w.join(',') + (fm ? '|' + f.id : '') + (targets.length ? '|' + JSON.stringify(targets) : '');
     let out = m.get(key);
     if (!out) {
       out = Float32Array.from(d.pos);
-      if (fm && fm.length === out.length) for (let j = 0; j < out.length; j++) out[j] += fm[j];
+      if (fm && d.proxyVertices) {
+        for (let i = 0; i < d.proxyVertices.length; i++) {
+          for (let axis = 0; axis < 3; axis++) out[i * 3 + axis] += fm[d.proxyVertices[i] * 3 + axis];
+        }
+      } else if (fm && fm.length === out.length) for (let j = 0; j < out.length; j++) out[j] += fm[j];
       // below 0 a piece may have its own shape for the slider's low end (k + '_neg': the offset at -1)
       PD.SLIDERS.forEach(([k], i) => {
         const lo = w[i] < 0 && d.morphs[k + '_neg'], dm = lo || d.morphs[k], f = lo ? -w[i] : w[i];
@@ -152,6 +386,22 @@
         if (!wa || !wb) continue;
         const dm = d.morphs[a + '*' + b + ':' + (wa > 0 ? 'p' : 'n') + (wb > 0 ? 'p' : 'n')], f = Math.abs(wa * wb);
         if (dm) for (let j = 0; j < out.length; j++) out[j] += dm[j] * f;
+      }
+      for (const [id, amount] of targets) {
+        const delta = targetDelta(id, d.frame, d.lod);
+        if (!delta) continue;
+        const [indices, offsets] = delta, scale = amount * kit().posUnit;
+        if (d.proxyVertices) {
+          const source = new Map(Array.from(indices, (vertex, i) => [vertex, i]));
+          for (let i = 0; i < d.proxyVertices.length; i++) {
+            const from = source.get(d.proxyVertices[i]);
+            if (from == null) continue;
+            for (let axis = 0; axis < 3; axis++) out[i * 3 + axis] += offsets[from * 3 + axis] * scale;
+          }
+        } else for (let i = 0; i < indices.length; i++) {
+          const vertex = indices[i] * 3;
+          for (let axis = 0; axis < 3; axis++) out[vertex + axis] += offsets[i * 3 + axis] * scale;
+        }
       }
       if (m.size > 6) m.clear();
       m.set(key, out);
@@ -192,8 +442,14 @@
     const key = frame + '|' + (pose || 'stand');
     let k = skinCache.get(key);
     if (!k) {
-      const wb = worlds(frame, 'bind'), wp = pose === 'bind' ? wb : worlds(frame, 'stand');
-      k = wb.map((m, i) => mul(wp[i], inv(m)));
+      const imported = makeHumanPose(frame, pose);
+      if (imported) {
+        const { skin } = PD.poseMatrices(frame, imported);
+        k = kit().frames[frame].bones.map((_, i) => skin.subarray(i * 16, i * 16 + 16));
+      } else {
+        const wb = worlds(frame, 'bind'), wp = pose === 'bind' ? wb : worlds(frame, 'stand');
+        k = wb.map((m, i) => mul(wp[i], inv(m)));
+      }
       skinCache.set(key, k);
     }
     return k;
@@ -469,6 +725,50 @@
   // mesh is one indexed geometry with a material group per colour role. Skin = the skin texture
   // times the chosen skin colour over the texture's mean, so every skin tone keeps the detail.
   // Returns null when the kit has no textures (the caller falls back to PD.live).
+  // Both MakeHuman frames share these eye UV islands. Paint in glTF UV space
+  // and use the same canvas for the preview and the embedded GLB texture.
+  const SOFT_LASH = 'assets/people/lash_soft.png';
+  const eyeCanvases = new Map();
+  function eyeCanvas(role, color) {
+    const key = role === 'eyes' ? color : 'sclera';
+    if (eyeCanvases.has(key)) return eyeCanvases.get(key);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.scale(256, 256);
+    ctx.fillStyle = SCLERA;
+    ctx.fillRect(0, 0, 1, 1);
+    const disk = (x, y, radius, fill) => {
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = fill; ctx.fill();
+    };
+    for (const [x, y, slope] of [[.705, .298, .13], [.294, .700, -.13]]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(slope);
+      if (role === 'eyes') {
+        disk(0, 0, .102, '#293032');
+        disk(0, 0, .088, color);
+        const depth = ctx.createLinearGradient(0, -.09, 0, .09);
+        depth.addColorStop(0, 'rgba(12,16,22,.56)');
+        depth.addColorStop(.58, 'rgba(16,20,23,.04)');
+        depth.addColorStop(1, 'rgba(245,225,177,.22)');
+        disk(0, 0, .088, depth);
+        disk(0, 0, .043, '#121619');
+      }
+      const lid = ctx.createLinearGradient(0, -.085, 0, .015);
+      lid.addColorStop(0, 'rgba(55,37,34,.48)');
+      lid.addColorStop(1, 'rgba(55,37,34,0)');
+      ctx.fillStyle = lid;
+      ctx.fillRect(-.26, -.26, .52, .52);
+      ctx.restore();
+      if (role === 'eyes') disk(x - .028, y - .029, .014, '#fff9ed');
+    }
+    if (eyeCanvases.size >= 24) eyeCanvases.delete(eyeCanvases.keys().next().value);
+    eyeCanvases.set(key, cv);
+    return cv;
+  }
+  const irisColor = pd => (pd.colors && pd.colors.eyes) || EYES;
   const texCache = new Map();
   PD.textured = function (pd, THREE, opts) {
     opts = opts || {};
@@ -545,7 +845,7 @@
         // mask (where the second colour goes) is mixed in per pixel
         const T = piece.tex, mean = T.mean || [0.5, 0.5, 0.5], [r1, r2] = ROLE_PAIR[slot] || [role, role];
         const c1 = pal[r1] || c, c2 = pal[r2] || c1;
-        m = new THREE.MeshStandardMaterial(Object.assign(base, { map: load(T.map, true), color: over(c1, mean), side: THREE.DoubleSide, roughness: slot === 'hair' ? 0.6 : slot === 'shoes' ? 0.55 : 0.88 }));
+        m = new THREE.MeshStandardMaterial(Object.assign(base, { map: load(T.map, true), color: over(c1, mean), side: THREE.DoubleSide, roughness: slot === 'hair' ? 0.6 : slot === 'shoes' ? 0.55 : (piece.roughness ?? 0.88) }));
         if (T.normal) { m.normalMap = load(T.normal, false); m.normalScale = new THREE.Vector2(T.normalScale || 1, T.normalScale || 1); }
         if (T.alpha) m.alphaTest = T.alpha;
         if (T.mask) {
@@ -560,10 +860,28 @@
         }
       } else if (role === 'skin') {
         // (a face brings its own skin map, in the body's uv layout)
-        const fc = PD.faceOf(pd), fs = fc && fc.skin, mean = (fs || K.textures.skin).mean || [0.5, 0.35, 0.3];
-        m = new THREE.MeshStandardMaterial(Object.assign(base, { map: fs ? load(fs.src, true) : tex('skin'), color: linHex([c[0] / mean[0], c[1] / mean[1], c[2] / mean[2]]), roughness: 0.62 }));
-      } else if (role === 'sclera' || role === 'eyes') m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex(role), roughness: 0.25 }));
-      else if (role === 'brow' || role === 'lash') m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex(role), color: linHex(c), alphaTest: 0.35, transparent: false, side: THREE.DoubleSide }));
+        const fs = communitySkin(pd) || PD.faceOf(pd)?.skin, mean = (fs || K.textures.skin).mean || [0.5, 0.35, 0.3];
+        if (fs?.matcap) {
+          m = new THREE.MeshMatcapMaterial(Object.assign(base, { matcap: load(fs.matcap, true), color: linHex(c) }));
+        } else if (fs?.toon) {
+          const bands = new THREE.DataTexture(new Uint8Array([70, 150, 255]), 3, 1, THREE.RedFormat);
+          bands.minFilter = bands.magFilter = THREE.NearestFilter;
+          bands.needsUpdate = true;
+          m = new THREE.MeshToonMaterial(Object.assign(base, { gradientMap: bands, color: linHex(c) }));
+          m.userData.ownGradient = true;
+        } else {
+          m = new THREE.MeshStandardMaterial(Object.assign(base, { map: fs ? load(fs.src, true) : tex('skin'), color: linHex([c[0] / mean[0], c[1] / mean[1], c[2] / mean[2]]), roughness: 0.62 }));
+        }
+      } else if (role === 'sclera' || role === 'eyes') {
+        const map = new THREE.CanvasTexture(eyeCanvas(role, irisColor(pd)));
+        map.flipY = false;
+        map.colorSpace = THREE.SRGBColorSpace;
+        m = new THREE.MeshStandardMaterial(Object.assign(base, { map, roughness: 0.63 }));
+        m.userData.ownMap = true;
+      } else if (role === 'lash') {
+        m = new THREE.MeshStandardMaterial({ map: load(SOFT_LASH, true), transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide });
+        m.forceSinglePass = true;
+      } else if (role === 'brow') m = new THREE.MeshStandardMaterial(Object.assign(base, { map: tex(role), color: linHex(c), alphaTest: 0.35, transparent: false, side: THREE.DoubleSide }));
       else m = new THREE.MeshStandardMaterial(Object.assign(base, { color: linHex(c), roughness: 0.85, side: THREE.DoubleSide }));
       m.userData.role = role;
       mats.push(m);
@@ -595,9 +913,9 @@
       g.attributes.normal.needsUpdate = true;
     };
     out.setGhost = function (on) {
-      for (const m of mats) { m.transparent = !!on; m.opacity = on ? 0.55 : 1; m.depthWrite = !on; m.needsUpdate = true; }
+      for (const m of mats) { m.transparent = !!on || m.userData.role === 'lash'; m.opacity = on ? 0.55 : 1; m.depthWrite = !m.transparent; m.needsUpdate = true; }
     };
-    out.dispose = function () { g.dispose(); for (const m of mats) m.dispose(); };
+    out.dispose = function () { g.dispose(); for (const m of mats) { if (m.userData.ownMap) m.map.dispose(); if (m.userData.ownGradient) m.gradientMap.dispose(); m.dispose(); } };
     // standing pose to begin with
     const st = PD.skinMatrices(frame, pd.pose || 'stand'), flat = new Float32Array(st.length * 16);
     st.forEach((m, i) => flat.set(m, i * 16));
@@ -621,7 +939,8 @@
     return out;
   }
   // triangles left out when drawing flat colours (mostly see-through hair cards)
-  const thin = (d, t) => !!d.flatSkip && ((d.flatSkip[t >> 3] >> (t & 7)) & 1) === 1;
+  // A flat lash card would cover the eyelids with a solid polygon.
+  const thin = (d, t) => d.roles[t] === 'lash' || (!!d.flatSkip && ((d.flatSkip[t >> 3] >> (t & 7)) & 1) === 1);
   const covers = (bits, t) => !!bits && ((bits[t >> 3] >> (t & 7)) & 1) === 1;
   // Is triangle t of a worn piece hidden? Body triangles under clothes, bottoms above the top's hem
   // (a top's 'coverAbove': bind-pose height), socks inside the shoes (their 'coverBelow').
@@ -632,8 +951,19 @@
     // under a jacket, the trousers' waist under a sweater).
     if (chosen.some((c) => c.piece.layer != null)) {
       const worn = chosen.filter((c) => c.piece.hides).map((c) => ({ layer: c.piece.layer || 0, hides: c.piece.hides }));
+      const athletic = chosen.find(c => c.slot === 'top' && c.piece.athletic);
       const layerOf = new Map(chosen.map((c) => [c.slot, c.piece.layer || 0]));
       return (slot, d, t) => {
+        // Sleeveless tops cover the torso but leave shoulders and arms exposed.
+        if (athletic && (slot === 'body' || slot === 'bottom')) {
+          const a = d.index[t*3]*3, b = d.index[t*3+1]*3, c = d.index[t*3+2]*3;
+          const h = (d.pos[a+1]+d.pos[b+1]+d.pos[c+1])*(d.frame==='man'?1:1.099)/3;
+          const x = Math.abs(d.pos[a]+d.pos[b]+d.pos[c])/3;
+          if (slot === 'bottom') {
+            if (!athletic.piece.cropped && h > .961) return true;
+          } else if (h > (athletic.piece.cropped ? 1.112 : .957) && h < 1.307 &&
+                     x < (d.frame==='man' ? .163 : .145) && h < (d.frame==='man' ? 1.32 - .62*x : 1.337 - .32*x)) return true;
+        }
         if (!d.zone || !worn.length) return false;
         const i = d.index, common = d.zone[i[t * 3]] & d.zone[i[t * 3 + 1]] & d.zone[i[t * 3 + 2]];
         if (!common) return false;
@@ -676,6 +1006,31 @@
   }
   // [{slot, piece}] in drawing priority (outer first); missing or unknown ids fall back to the
   // frame's first piece for the slot (facial hair to none)
+  // Reuse the skinned fingers on a gloved top. Leave bare body data untouched.
+  const gloveBodies = new WeakMap();
+  function withGloves(piece) {
+    if (gloveBodies.has(piece)) return gloveBodies.get(piece);
+    const d = decode(piece), copy = {...piece};
+    const roles = d.roles.map((role, t) => {
+      if (role !== 'skin') return role;
+      let count = 0;
+      for (let i=0;i<3;i++) {
+        const joint = d.joints[4*d.index[t*3+i]];
+        if ((joint>=8 && joint<=23) || (joint>=27 && joint<=42) || ((joint===7 || joint===26) && Math.abs(d.pos[3*d.index[t*3+i]]) > (d.frame==='man' ? .431 : .369))) count++;
+      }
+      return count ? 'gloves' : role;
+    });
+    // The full sleeves cover the armpit even when the arm swings forward.
+    const zone = d.zone && d.zone.slice();
+    if (zone) for (let i=0;i<zone.length;i++) {
+      const scale = d.frame==='man' ? 1 : 1.099;
+      const x=Math.abs(d.pos[i*3])*scale, y=d.pos[i*3+1]*scale;
+      if (x>.095 && x<.315 && y>1.17 && y<1.405) zone[i] |= 512;
+    }
+    decoded.set(copy, {...d,zone,roles,roleSet:[...d.roleSet,'gloves']});
+    gloveBodies.set(piece,copy);
+    return copy;
+  }
   PD.chosen = function (pd, lod) {
     const frame = (pd.body && pd.body.frame) || 'man', parts = pd.parts || {}, out = [];
     for (const slot of PRIORITY) {
@@ -689,11 +1044,18 @@
     const taken = new Set();
     for (const c of out) for (const o of c.piece.occupies || []) taken.add(o);
     const ids = new Set(out.map((c) => c.piece.id));
-    return out.filter((c) => {
+    const outfit = out.find((c) => c.slot === 'outfit');
+    const selected = out.filter((c) => {
+      if (outfit?.piece.occupies?.includes(c.slot)) return false;
       if (taken.has(c.slot) && !(c.piece.occupies || []).length) return false;
       if (c.slot === 'outer') for (const o of out) if (o !== c && ((c.piece.conflicts || []).includes(o.piece.id) || (o.piece.conflicts || []).includes(c.piece.id))) return false;
       return ids.size > 0;
     });
+    if (selected.some(c => c.slot === 'top' && c.piece.gloves)) {
+      const body = selected.find(c => c.slot === 'body');
+      if (body) body.piece = withGloves(body.piece);
+    }
+    return selected;
   };
   PD.heightOf = (pd) => +(pd.body && pd.body.height) || (PD.frame((pd.body && pd.body.frame) || 'man') || { height: 1.7 }).height;
 
@@ -756,13 +1118,18 @@
     const c = Object.assign(PD.defaultColors(), pd.colors || {}), out = {};
     for (const k of Object.keys(c)) out[k] = hexRgb(c[k]).map(lin);
     out.hair2 = hexRgb(c.hair).map((v) => lin(Math.min(1, v * 1.25 + 0.04)));
-    out.eyes = hexRgb(EYES).map(lin);
+    out.eyes = hexRgb(irisColor(pd)).map(lin);
+    out.gloves = hexRgb('#20314a').map(lin);
+    for (const [slot] of extraSlots) {
+      const piece = PD.piece(pd.body?.frame || 'man', slot, pd.parts?.[slot]);
+      if (piece) out[slot] = hexRgb(c[slot] || piece.defaultColor).map(lin);
+    }
     out.sclera = hexRgb(SCLERA).map(lin);
     out.brow = hexRgb(c.hair).map((v) => lin(v * 0.85));
     out.lash = hexRgb('#1a1614').map(lin);
     return out;
   };
-  PD.defaultColors = () => ({ skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a', sole: '#e8e6e0', outer: '#3c3e44', outer2: '#26262a' });
+  PD.defaultColors = () => ({ eyes: EYES, skin: '#c08a5e', hair: '#3b2618', underwear: '#26262a', top: '#3d5a80', top2: '#e8e6e0', detail: '#a5282a', bottom: '#26262a', socks: '#e8e6e0', shoes: '#26262a', sole: '#e8e6e0', outer: '#3c3e44', outer2: '#26262a' });
 
   // Put one person into a triangle sink {solid}, each with .tri(a, b, c, colour) like
   // MB.vehicles.emit. id: a design id or a design record. o: {x, y, z, ang, s}.
@@ -784,6 +1151,9 @@
   const D = () => MB.doc;
   PD.list = () => (D() ? D().list(PATH) : []);
   PD.get = (id) => (D() ? D().get(PATH, id) : null);
+  if (D()) D().on('load', () => {
+    for (const pd of PD.list()) PD.loadMakeHumanParts(pd).catch(error => console.warn(error.message));
+  });
   PD.measure = function (pd) {
     const m = PD.build(pd);
     if (!m || !m.count) return { wid: 0.5, dep: 0.3, hgt: PD.heightOf(pd) };
@@ -793,8 +1163,10 @@
   PD.fitParts = function (frame, parts) {
     const out = {};
     for (const [slot] of PD.SLOTS) {
+      if (extraSlotIDs.has(slot) && !Object.prototype.hasOwnProperty.call(parts || {}, slot)) continue;
       const want = parts && parts[slot];
-      if (want && PD.piece(frame, slot, want)) out[slot] = want;
+      const asset = assetByID.get(want);
+      if (want && (PD.piece(frame, slot, want) || (asset?.slot === slot && asset.frames.includes(frame)))) out[slot] = want;
       else if (parts && parts[slot] === null && !OPTIONAL.has(slot)) out[slot] = null; // bald, or no top
       else out[slot] = OPTIONAL.has(slot) ? null : (PD.pieces(frame, slot)[0] || {}).id || null;
     }
@@ -811,8 +1183,8 @@
     const frame = (pd.body && pd.body.frame) || 'man', out = clone(pd);
     out.parts = PD.fitParts(frame, out.parts);
     for (const [slot] of PD.SLOTS) {
-      if (keep[slot]) continue;
-      const all = PD.pieces(frame, slot);
+      if (keep[slot] || extraSlotIDs.has(slot)) continue;
+      const all = PD.pieces(frame, slot).filter((p) => !p.community);
       let list = all.filter((p) => p.native || rnd() < 0.35);
       if (slot === 'top' || slot === 'bottom' || slot === 'shoes') {
         // clothes made for the other body: about a third of the time, however many there are
@@ -854,16 +1226,27 @@
     if (!keep.shoes) (c.shoes = pick(SHOES)), (c.socks = pick(SOCKS)), (c.sole = rnd() < 0.7 ? '#e8e6e0' : pick(SHOES));
     return c;
   };
+  // Only new designs and explicit frame changes opt into the fitted heads.
+  // Existing designs without a face keep their original geometry.
+  const initialFace = (frame) => PD.faces(frame).find(f => f.id === (frame === 'woman' ? 'lillian' : 'jason'));
   PD.fresh = function (frame, seed) {
     frame = frame || 'man';
     const base = { id: D() ? D().uid('pd', PATH) : 'pd' + Date.now().toString(36), name: frame === 'woman' ? 'New woman' : 'New man', body: { frame, height: (PD.frame(frame) || { height: 1.7 }).height }, parts: PD.fitParts(frame, {}), colors: PD.defaultColors(), pose: 'stand' };
+    const face = initialFace(frame);
+    if (face) { base.body.face = face.id; base.colors.skin = face.color; }
     return seed ? PD.randomize(base, seed) : base;
   };
   // switching frame keeps the parts the new frame has and swaps the rest
   PD.withFrame = function (pd, frame) {
     const F = PD.frame(frame), old = PD.frame((pd.body && pd.body.frame) || 'man');
     const k = old ? PD.heightOf(pd) / old.height : 1;
-    return { body: Object.assign({}, pd.body, { frame, height: r2(F.height * k) }), parts: PD.fitParts(frame, pd.parts) };
+    const body = Object.assign({}, pd.body, { frame, height: r2(F.height * k) });
+    if (frame !== (pd.body?.frame || 'man')) {
+      const face = initialFace(frame);
+      if (face) body.face = face.id;
+      else delete body.face;
+    }
+    return { body, parts: PD.fitParts(frame, pd.parts) };
   };
 
   // As a placeable for the Objects tool: {id: 'pdesign:<id>', name, len, w, h, personDesign}
@@ -1012,17 +1395,24 @@
         images.baseColor = await bake(T.map, T.mask, c1, T.mask ? c2 : null, mean, !!T.alpha);
         if (T.normal) { images.normal = await raw(T.normal); mat.normalScale = T.normalScale || 1; }
         if (T.alpha) { mat.alphaMode = 'MASK'; mat.alphaCutoff = T.alpha; }
-        mat.pbrMetallicRoughness.roughnessFactor = slot === 'hair' ? 0.6 : slot === 'shoes' ? 0.55 : 0.88;
+        mat.pbrMetallicRoughness.roughnessFactor = slot === 'hair' ? 0.6 : slot === 'shoes' ? 0.55 : (piece.roughness ?? 0.88);
       } else if (g.role === 'skin' && K.textures.skin) {
-        const fc = PD.faceOf(pd), sk = (fc && fc.skin) || K.textures.skin;
-        images.baseColor = await bake(sk.src, null, c, null, sk.mean || [0.5, 0.35, 0.3], false);
+        const sk = communitySkin(pd) || PD.faceOf(pd)?.skin || K.textures.skin;
+        if (sk.toon) mat.pbrMetallicRoughness.baseColorFactor = [c[0], c[1], c[2], 1];
+        else images.baseColor = await bake(sk.src, null, c, null, sk.mean || [0.5, 0.35, 0.3], false);
         mat.doubleSided = false;
         mat.pbrMetallicRoughness.roughnessFactor = 0.62;
-      } else if ((g.role === 'sclera' || g.role === 'eyes') && K.textures[g.role]) {
-        images.baseColor = await raw(K.textures[g.role].src);
+      } else if (g.role === 'sclera' || g.role === 'eyes') {
+        const cv = eyeCanvas(g.role, irisColor(pd));
+        const png = await new Promise(resolve => cv.toBlob(resolve, 'image/png'));
+        images.baseColor = { mime: 'image/png', bytes: new Uint8Array(await png.arrayBuffer()) };
         mat.doubleSided = false;
-        mat.pbrMetallicRoughness.roughnessFactor = 0.25;
-      } else if ((g.role === 'brow' || g.role === 'lash') && K.textures[g.role]) {
+        mat.pbrMetallicRoughness.roughnessFactor = 0.63;
+      } else if (g.role === 'lash') {
+        images.baseColor = await raw(SOFT_LASH);
+        mat.alphaMode = 'BLEND';
+        mat.pbrMetallicRoughness.roughnessFactor = 1;
+      } else if (g.role === 'brow' && K.textures[g.role]) {
         images.baseColor = await raw(K.textures[g.role].src);
         mat.pbrMetallicRoughness.baseColorFactor = [c[0], c[1], c[2], 1];
         mat.alphaMode = 'MASK'; mat.alphaCutoff = 0.35;
@@ -1037,6 +1427,7 @@
   PD.riggedGlb = function (pd) { return glbOf(pd, null); };
   PD.riggedGlbTextured = async function (pd) {
     if (!PD.ready() || !pd) return null;
+    await PD.loadMakeHumanParts(pd);
     const K = kit();
     if (!K.textures || typeof document === 'undefined' || typeof createImageBitmap === 'undefined') return glbOf(pd, null);
     const groups = glbGroups(pd, true);
@@ -1107,15 +1498,16 @@
     });
     // the standing pose as a one-frame clip (rotation + translation per bone)
     const time = acc(new Float32Array([0]), 'SCALAR', { ct: 5126, count: 1, more: { min: [0], max: [0] } });
-    const channels = [], samplers = [];
+    const channels = [], samplers = [], importedPose = makeHumanPose(frame, pd.pose);
     bones.forEach((b, i) => {
-      const d = decompose(b.stand);
+      const offset = i * 7;
+      const d = importedPose ? { r: importedPose.subarray(offset, offset + 4), t: importedPose.subarray(offset + 4, offset + 7) } : decompose(b.stand);
       samplers.push({ input: time, output: acc(new Float32Array(d.r), 'VEC4', { ct: 5126, count: 1 }), interpolation: 'STEP' });
       channels.push({ sampler: samplers.length - 1, target: { node: 2 + i, path: 'rotation' } });
       samplers.push({ input: time, output: acc(new Float32Array(d.t), 'VEC3', { ct: 5126, count: 1 }), interpolation: 'STEP' });
       channels.push({ sampler: samplers.length - 1, target: { node: 2 + i, path: 'translation' } });
     });
-    const animations = [{ name: 'Stand', channels, samplers }];
+    const animations = [{ name: importedPose ? assetByID.get(pd.pose).name : 'Stand', channels, samplers }];
     // the animation clips (js/person-clips.js, when loaded): loops repeat their first frame at the
     // end so engines wrap them seamlessly
     for (const name of PD.clipNames(frame)) {
@@ -1149,7 +1541,7 @@
     if (tail) { parts.push(new Uint8Array(tail)); offset += tail; }
     const json = {
       asset: { version: '2.0', generator: 'Open World Map Builder · Person Builder' },
-      extras: { personDesign: clone(pd), frame, kit: kit().format + '@' + kit().version, colors: Object.assign(PD.defaultColors(), pd.colors || {}), note: 'Bind pose is a T-pose; the Stand clip is the pose the map shows; the other clips (Idle, Walk, Run...) are in place, extras.speed is the ground speed in m/s at the kit height (scale it by the root scale). ' + (look ? 'Materials are named after the piece (textured, colours baked into the image) or the body colour role.' : 'Materials are named after colour roles.') },
+      extras: { personDesign: clone(pd), frame, assetCredits: PD.makeHumanCredits(pd), kit: kit().format + '@' + kit().version, colors: Object.assign(PD.defaultColors(), pd.colors || {}), note: 'Bind pose is a T-pose; the first clip is the pose the map shows; the other clips (Idle, Walk, Run...) are in place, extras.speed is the ground speed in m/s at the kit height (scale it by the root scale). ' + (look ? 'Materials are named after the piece (textured, colours baked into the image) or the body colour role.' : 'Materials are named after colour roles.') },
       scene: 0, scenes: [{ name: pd.name || 'Person', nodes: [0] }], nodes,
       meshes: [{ name: pd.name || 'Person', primitives: prims }],
       skins: [{ name: frame + ' skeleton', joints: bones.map((_, i) => 2 + i), inverseBindMatrices: IBM, skeleton: 2 }],
@@ -1172,3 +1564,4 @@
     return out.buffer;
   };
 })();
+
