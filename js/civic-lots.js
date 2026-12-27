@@ -3,7 +3,7 @@
  * of them on a map and fails when a lot does not hold what it says here; `node civic-lots.mjs --pics` (in tests/) draws
  * the overhead pictures again (assets/civic/<building>-<w>x<d>.webp).
  *
- *   gets: { stalls, visitors, yard, field, court, bus }   what the lot holds (stalls: about how many cars)
+ *   gets: { stalls, visitors, yard, field, court, bus, bay, heli, garden }   what the lot holds (stalls: about how many cars)
  *   when: a regional pack's id must match it (the first building of an id that fits a place is its own)
  */
 (function (g) {
@@ -17,8 +17,8 @@
     sizes: [s('Small, no parking', 28, 34, {}, fsmall), s('Small', 46, 50, { stalls: 16 }, fsmall), s('Large, tight lot', 60, 46, { stalls: 10, yard: 'Fenced training yard' }), s('Large', 64, 60, { stalls: 10, yard: 'Fenced training yard' })],
   };
   const hospital = {
-    id: 'hospital', name: 'Hospital', type: H, design: 'd-hospital-large', icon: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
-    sizes: [s('Small', 50, 50, { stalls: 16 }, hsmall), s('Small, more parking', 60, 60, { stalls: 39 }, hsmall), s('Large', 70, 60, { stalls: 41 }), s('Large, more parking', 90, 80, { stalls: 95 }), s('Campus', 110, 90, { stalls: 113 })],
+    id: 'hospital', name: 'Hospital', type: H, design: 'd-hospital', icon: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
+    sizes: [s('Small', 50, 50, { stalls: 16 }, hsmall), s('Small, more parking', 60, 60, { stalls: 39 }, hsmall), s('Large, tight lot', 94, 62, { stalls: 30, bay: 1 }), s('Large', 104, 78, { stalls: 60, bay: 1, heli: 1 }), s('Large, with a garden', 114, 88, { stalls: 70, bay: 1, heli: 1, garden: 1 })],
   };
   const HALL = '<path d="M4 21V11h16v10zM9 11V6h6v5M12 6V2.500M12 21v-5M8 15v2M16 15v2"/>', SCHOOL = '<path d="M2 9l10-5 10 5-10 5zM6 11.500V17c3 2.500 9 2.500 12 0v-5.500M22 9v6"/>';
   C.LIST = [
@@ -69,6 +69,9 @@
     if (q.yard) out.push(q.yard === 1 ? 'Fenced yard for cruisers' : q.yard);
     if (q.visitors) out.push('Visitor parking in front');
     if (q.bus) out.push('Bus loop');
+    if (q.bay) out.push('Covered ambulance bay');
+    if (q.heli) out.push('Helipad');
+    if (q.garden) out.push('Garden');
     if (q.field) out.push('Playing field and stands');
     if (q.court) out.push('Basketball court');
     return out;

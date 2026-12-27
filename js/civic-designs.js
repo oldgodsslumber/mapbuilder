@@ -252,6 +252,90 @@
       inside,
     });
   };
+  // <hospital>
+  // A small general hospital: three floors and a basement, two elevators in the middle, two halls the length of it with the
+  // rooms outside them and the stores between; emergency in a wing of its own at one end. The hospital that stood here
+  // before, closed in the 1950s, is along the back of the basement. Its grounds: js/hospital-carve.js; its front: js/hospital-3d.js.
+  const hospital = () => {
+    const X = -36, Y = -15, at = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => +v.toFixed(2)), poly = (l) => l.map(([x, y]) => [x + X, y + Y]), FH = 4; let id = 0;
+    const w = (x, wide, z = 1.95, h = 1.9, up = 0) => ({ id: 'h' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + up * FH).toFixed(2), w: wide, h }), d = (door, x, wide, h = 2.4) => ({ id: 'h' + ++id, kind: 'door', door, x: +x.toFixed(2), z: h / 2, w: wide, h }), row = (up, wide, l, ...a) => l.map((x) => w(x, wide, a[0], a[1], up)), high = (up, l, wide = 1.8) => l.map((x) => w(x, wide, 2.95, 0.7, up));
+    const back = (l) => l.map((x) => 54 - x), west = (l) => l.map((y) => 30 - y), beds = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => 2.25 + 4.5 * i);
+    const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
+    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest = (zid, floor, name, rect, face) => Z(zid, floor, name, null, rect, { own: true, face, areas: [['restroom', rect]] }), shaft = (zid, kind, name, rect, face) => ({ id: zid, floor: -1, to: 2, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
+    const inside = [
+      // (the ground floor)
+      hall('h1', 0, 'Cross hall', [15.8, 10.8, 18.4, 19.2]), Z('z1', 0, 'Closet', 'supply-room', [18.4, 12.95, 21.25, 15], { face: 'w' }), hall('h2', 0, 'Cross hall', [35.6, 10.8, 38.2, 19.2]),
+      Z('z2', 0, 'Cafeteria', 'hospital-cafeteria', [0, 0, 13, 19.2], { face: 'e', at: 0.49 }), Z('z3', 0, 'Gift shop', 'gift-shop', [13, 0, 19, 8], { face: 'n' }),
+      Z('z4', 0, 'Main lobby', 'hospital-lobby', [19, 0, 33, 8], { face: 's', at: 0.5 }), Z('z5', 0, 'Check-in', 'hospital-check-in', [33, 0, 39, 8], { face: 'n' }), Z('z6', 0, 'Pharmacy', 'hospital-pharmacy', [39, 0, 46, 8], { face: 'n' }),
+      Z('z7', 0, 'Chapel', 'hospital-chapel', [46, 0, 54, 8], { face: 'n' }), Z('z8', 0, 'Emergency waiting', 'emergency-waiting', [54, 0, 64, 8], { face: 's', at: 0.5 }), Z('z9', 0, 'Triage', 'triage', [64, 0, 72, 8], { face: 'n' }), hall('h3', 0, 'Front hall', [13, 8, 72, 10.8]),
+      Z('z11', 0, 'Cleaning', 'cleaning-closet', [13, 10.8, 15.8, 13.4], { face: 's' }), rest('z12', 0, 'Women’s restroom', [23.9, 10.8, 25.9, 15], 's'), rest('z13', 0, 'Men’s restroom', [25.9, 10.8, 27.9, 15], 's'),
+      Z('z14', 0, 'Blood draw', 'blood-draw', [27.9, 10.8, 35.6, 15], { face: 's' }), Z('z15', 0, 'Lab', 'hospital-lab', [18.4, 15, 29, 19.2], { face: 'n' }), Z('z16', 0, 'Blood bank', 'blood-bank', [29, 15, 35.6, 19.2], { face: 'n' }), Z('z17', 0, 'Security', 'security-post', [38.2, 10.8, 41, 13.4], { face: 's' }),
+      Z('z18', 0, 'Doctors’ lounge', 'staff-lounge', [41, 10.8, 54, 15], { face: 's' }), Z('z19', 0, 'Imaging waiting', 'hospital-waiting', [41, 15, 54, 19.2], { face: 'n' }), hall('h4', 0, 'Back hall', [0, 19.2, 54, 22]), Z('z20', 0, 'Receiving', 'hospital-receiving', [0, 22, 12, 30], { face: 's' }),
+      hall('h5', 0, 'Exit', [12, 22, 14.4, 30]), Z('z21', 0, 'Ultrasound', 'ultrasound-room', [14.4, 22, 20, 30], { face: 's' }), Z('z22', 0, 'X-ray', 'x-ray-room', [20, 22, 27, 30], { face: 's' }),
+      Z('z23', 0, 'CT scan', 'ct-suite', [27, 22, 36, 30], { face: 's', at: 0.33 }), Z('z24', 0, 'MRI', 'mri-suite', [36, 22, 46, 30], { face: 's', at: 0.84 }),
+      Z('z25', 0, 'Reading room', 'reading-room', [46, 22, 54, 30], { face: 's' }), Z('z26', 0, 'Emergency ward', 'emergency-ward', [54, 10.8, 66, 30], { face: 's' }), Z('z27', 0, 'Trauma 1', 'trauma-room', [66, 10.8, 72, 16.8], { face: 'w' }), Z('z28', 0, 'Trauma 2', 'trauma-room', [66, 16.8, 72, 22.8], { face: 'w' }),
+      Z('z29', 0, 'Cast room', 'cast-room', [66, 22.8, 72, 26.4], { face: 'w' }), Z('z30', 0, 'Isolation', 'isolation-room', [66, 26.4, 72, 30], { face: 'w' }),
+      // (surgery, intensive care, births)
+      hall('h11', 1, 'Cross hall', [15.8, 10.8, 18.4, 19.2]), Z('z50', 1, 'Closet', 'supply-room', [18.4, 12.95, 21.25, 15], { face: 'w' }), hall('h12', 1, 'Cross hall', [35.6, 10.8, 38.2, 19.2]), hall('h13', 1, 'Front hall', [0, 8, 54, 10.8]), hall('h14', 1, 'Back hall', [0, 19.2, 54, 22]),
+      Z('z51', 1, 'Birth room 1', 'birth-room', [0, 0, 6, 8], { face: 'n', at: 0.68, areas: [['birthing room', [0, 0, 6, 5.7]], ['patient entry', [2.2, 5.7, 6, 8]], ['restroom', [0, 5.7, 2.2, 8]]] }),
+      Z('z52', 1, 'Birth room 2', 'birth-room', [6, 0, 12, 8], { face: 'n', at: 0.32, areas: [['birthing room', [6, 0, 12, 5.7]], ['patient entry', [6, 5.7, 9.8, 8]], ['restroom', [9.8, 5.7, 12, 8]]] }),
+      Z('z53', 1, 'Birth room 3', 'birth-room', [12, 0, 18, 8], { face: 'n', at: 0.68, areas: [['birthing room', [12, 0, 18, 5.7]], ['patient entry', [14.2, 5.7, 18, 8]], ['restroom', [12, 5.7, 14.2, 8]]] }), Z('z54', 1, 'Nursery', 'nursery', [18, 0, 25, 8], { face: 'n' }),
+      Z('z55', 1, 'Family lounge', 'hospital-waiting', [25, 0, 32, 8], { face: 'n' }), Z('z56', 1, 'Intensive care', 'intensive-care', [32, 0, 54, 8], { face: 'n' }),
+      Z('z57', 1, 'Sterile processing', 'sterile-processing', [0, 10.8, 13, 19.2], { face: 'n' }), Z('z58', 1, 'Linens', 'linen-closet', [13, 10.8, 15.8, 13.4], { face: 's' }),
+      rest('z59', 1, 'Restroom', [23.9, 10.8, 26.1, 15], 's'), Z('z60', 1, 'Surgery waiting', 'hospital-waiting', [26.1, 10.8, 35.6, 15], { face: 's' }), Z('z61', 1, 'Anesthesia store', 'anesthesia-store', [18.4, 15, 26, 19.2], { face: 'n' }), Z('z62', 1, 'Equipment store', 'equipment-store', [26, 15, 35.6, 19.2], { face: 'n' }),
+      Z('z63', 1, 'Supplies', 'supply-room', [38.2, 10.8, 41, 13.4], { face: 's' }), Z('z64', 1, 'On-call 1', 'on-call-room', [41, 10.8, 44.6, 15], { face: 's' }), Z('z65', 1, 'On-call 2', 'on-call-room', [44.6, 10.8, 48.2, 15], { face: 's' }), Z('z66', 1, 'Staff showers', 'staff-shower', [48.2, 10.8, 54, 15], { face: 's' }),
+      Z('z67', 1, 'Staff break room', 'staff-lounge', [41, 15, 54, 19.2], { face: 'n' }), Z('z68', 1, 'Operating room 1', 'operating-room', [0, 22, 8, 30], { face: 's' }), Z('z69', 1, 'Scrub', 'scrub-room', [8, 22, 11, 30], { face: 's' }), Z('z70', 1, 'Operating room 2', 'operating-room', [11, 22, 19, 30], { face: 's' }),
+      Z('z71', 1, 'Pre-op and recovery', 'recovery-ward', [19, 22, 36, 30], { face: 's' }), Z('z72', 1, 'Women’s scrubs', 'scrubs-lockers', [36, 22, 41, 30], { face: 's' }), Z('z73', 1, 'Men’s scrubs', 'scrubs-lockers', [41, 22, 46, 30], { face: 's' }), Z('z74', 1, 'Scope room', 'scope-room', [46, 22, 54, 30], { face: 's' }),
+      // (the patients’ rooms)
+      hall('h21', 2, 'Cross hall', [15.8, 10.8, 18.4, 19.2]), Z('z100', 2, 'Closet', 'supply-room', [18.4, 12.95, 21.25, 15], { face: 'w' }), hall('h22', 2, 'Cross hall', [35.6, 10.8, 38.2, 19.2]), hall('h23', 2, 'Front hall', [0, 8, 54, 10.8]), hall('h24', 2, 'Back hall', [0, 19.2, 54, 22]),
+      Z('z101', 2, 'Room 301', 'patient-room', [0, 0, 4.5, 8], { face: 'n', at: 0.74, areas: [['patient bed', [0, 0, 4.5, 5.7]], ['patient entry', [2.2, 5.7, 4.5, 8]], ['restroom', [0, 5.7, 2.2, 8]]] }),
+      Z('z102', 2, 'Room 302', 'patient-room', [4.5, 0, 9, 8], { face: 'n', at: 0.26, areas: [['patient bed', [4.5, 0, 9, 5.7]], ['patient entry', [4.5, 5.7, 6.8, 8]], ['restroom', [6.8, 5.7, 9, 8]]] }),
+      Z('z103', 2, 'Room 303', 'patient-room', [9, 0, 13.5, 8], { face: 'n', at: 0.74, areas: [['patient bed', [9, 0, 13.5, 5.7]], ['patient entry', [11.2, 5.7, 13.5, 8]], ['restroom', [9, 5.7, 11.2, 8]]] }),
+      Z('z104', 2, 'Room 304', 'patient-room', [13.5, 0, 18, 8], { face: 'n', at: 0.26, areas: [['patient bed', [13.5, 0, 18, 5.7]], ['patient entry', [13.5, 5.7, 15.8, 8]], ['restroom', [15.8, 5.7, 18, 8]]] }),
+      Z('z105', 2, 'Room 305', 'patient-room', [18, 0, 22.5, 8], { face: 'n', at: 0.74, areas: [['patient bed', [18, 0, 22.5, 5.7]], ['patient entry', [20.2, 5.7, 22.5, 8]], ['restroom', [18, 5.7, 20.2, 8]]] }),
+      Z('z106', 2, 'Room 306', 'patient-room', [22.5, 0, 27, 8], { face: 'n', at: 0.26, areas: [['patient bed', [22.5, 0, 27, 5.7]], ['patient entry', [22.5, 5.7, 24.8, 8]], ['restroom', [24.8, 5.7, 27, 8]]] }),
+      Z('z107', 2, 'Room 307', 'patient-room', [27, 0, 31.5, 8], { face: 'n', at: 0.74, areas: [['patient bed', [27, 0, 31.5, 5.7]], ['patient entry', [29.2, 5.7, 31.5, 8]], ['restroom', [27, 5.7, 29.2, 8]]] }),
+      Z('z108', 2, 'Room 308', 'patient-room', [31.5, 0, 36, 8], { face: 'n', at: 0.26, areas: [['patient bed', [31.5, 0, 36, 5.7]], ['patient entry', [31.5, 5.7, 33.8, 8]], ['restroom', [33.8, 5.7, 36, 8]]] }),
+      Z('z109', 2, 'Room 309', 'patient-room', [0, 22, 4.5, 30], { face: 's', at: 0.74, areas: [['patient bed', [0, 24.3, 4.5, 30]], ['patient entry', [2.2, 22, 4.5, 24.3]], ['restroom', [0, 22, 2.2, 24.3]]] }),
+      Z('z110', 2, 'Room 310', 'patient-room', [4.5, 22, 9, 30], { face: 's', at: 0.26, areas: [['patient bed', [4.5, 24.3, 9, 30]], ['patient entry', [4.5, 22, 6.8, 24.3]], ['restroom', [6.8, 22, 9, 24.3]]] }),
+      Z('z111', 2, 'Room 311', 'patient-room', [9, 22, 13.5, 30], { face: 's', at: 0.74, areas: [['patient bed', [9, 24.3, 13.5, 30]], ['patient entry', [11.2, 22, 13.5, 24.3]], ['restroom', [9, 22, 11.2, 24.3]]] }),
+      Z('z112', 2, 'Room 312', 'patient-room', [13.5, 22, 18, 30], { face: 's', at: 0.26, areas: [['patient bed', [13.5, 24.3, 18, 30]], ['patient entry', [13.5, 22, 15.8, 24.3]], ['restroom', [15.8, 22, 18, 24.3]]] }),
+      Z('z113', 2, 'Room 313', 'patient-room', [18, 22, 22.5, 30], { face: 's', at: 0.74, areas: [['patient bed', [18, 24.3, 22.5, 30]], ['patient entry', [20.2, 22, 22.5, 24.3]], ['restroom', [18, 22, 20.2, 24.3]]] }),
+      Z('z114', 2, 'Room 314', 'patient-room', [22.5, 22, 27, 30], { face: 's', at: 0.26, areas: [['patient bed', [22.5, 24.3, 27, 30]], ['patient entry', [22.5, 22, 24.8, 24.3]], ['restroom', [24.8, 22, 27, 24.3]]] }),
+      Z('z115', 2, 'Room 315', 'patient-room', [27, 22, 31.5, 30], { face: 's', at: 0.74, areas: [['patient bed', [27, 24.3, 31.5, 30]], ['patient entry', [29.2, 22, 31.5, 24.3]], ['restroom', [27, 22, 29.2, 24.3]]] }),
+      Z('z116', 2, 'Room 316', 'patient-room', [31.5, 22, 36, 30], { face: 's', at: 0.26, areas: [['patient bed', [31.5, 24.3, 36, 30]], ['patient entry', [31.5, 22, 33.8, 24.3]], ['restroom', [33.8, 22, 36, 24.3]]] }), Z('z117', 2, 'Playroom', 'hospital-playroom', [36, 0, 45, 8], { face: 'n' }),
+      Z('z118', 2, 'Kids 1', 'kids-room', [45, 0, 49.5, 8], { face: 'n', at: 0.74, areas: [["child's bed", [45, 0, 49.5, 5.7]], ['patient entry', [47.2, 5.7, 49.5, 8]], ['restroom', [45, 5.7, 47.2, 8]]] }),
+      Z('z119', 2, 'Kids 2', 'kids-room', [49.5, 0, 54, 8], { face: 'n', at: 0.26, areas: [["child's bed", [49.5, 0, 54, 5.7]], ['patient entry', [49.5, 5.7, 51.8, 8]], ['restroom', [51.8, 5.7, 54, 8]]] }),
+      Z('z120', 2, 'Physical therapy', 'hospital-therapy', [36, 22, 54, 30], { face: 's' }), Z('z121', 2, 'Visitors’ lounge', 'hospital-waiting', [0, 10.8, 13, 15], { face: 's' }),
+      Z('z122', 2, 'Staff room', 'staff-lounge', [0, 15, 13, 19.2], { face: 'n' }), Z('z123', 2, 'Linens', 'linen-closet', [13, 10.8, 15.8, 13.4], { face: 's' }), Z('z124', 2, 'Nurses’ station', 'nurses-station', [23.9, 10.8, 35.6, 15], { face: 's' }),
+      Z('z125', 2, 'Medicine room', 'medicine-room', [18.4, 15, 27, 19.2], { face: 'n' }), Z('z126', 2, 'Clean supplies', 'supply-room', [27, 15, 35.6, 19.2], { face: 'n' }), rest('z127', 2, 'Restroom', [38.2, 10.8, 41, 13.4], 's'), Z('z128', 2, 'Director', 'hospital-director', [41, 10.8, 47, 15], { face: 's' }),
+      Z('z129', 2, 'Billing', 'hospital-billing', [47, 10.8, 54, 15], { face: 's' }), Z('z130', 2, 'Conference room', 'hospital-meetings', [41, 15, 54, 19.2], { face: 'n' }),
+      // (the basement, the hospital closed in the 1950s along its back)
+      hall('h31', -1, 'Cross hall', [15.8, 10.8, 18.4, 19.2]), Z('z150', -1, 'Closet', 'supply-room', [18.4, 12.95, 21.25, 15], { face: 'w' }), hall('h32', -1, 'Cross hall', [35.6, 10.8, 38.2, 19.2]), hall('h33', -1, 'Front hall', [0, 8, 54, 10.8]), hall('h34', -1, 'Back hall', [0, 19.2, 54, 22]),
+      Z('z151', -1, 'Boiler room', 'mechanical-room', [0, 0, 13, 8], { face: 'n' }), Z('z152', -1, 'Generator', 'generator-room', [13, 0, 22, 8], { face: 'n' }), Z('z153', -1, 'Laundry', 'hospital-laundry', [22, 0, 36, 8], { face: 'n' }), Z('z154', -1, 'Workshop', 'hospital-workshop', [36, 0, 45, 8], { face: 'n' }),
+      Z('z155', -1, 'Records', 'hospital-records', [45, 0, 54, 8], { face: 'n' }), Z('z156', -1, 'Main stores', 'main-stores', [0, 10.8, 13, 19.2], { face: 'n' }), Z('z157', -1, 'Electrical', 'electrical-closet', [13, 10.8, 15.8, 13.4], { face: 's' }),
+      Z('z158', -1, 'Server room', 'server-room', [23.9, 10.8, 30, 15], { face: 's' }), Z('z159', -1, 'Oxygen', 'oxygen-store', [30, 10.8, 35.6, 15], { face: 's' }), Z('z160', -1, 'Old beds and equipment', 'old-equipment', [18.4, 15, 35.6, 19.2], { face: 'n' }),
+      Z('z161', -1, 'Cleaning', 'cleaning-closet', [38.2, 10.8, 41, 13.4], { face: 's' }), Z('z162', -1, 'Morgue', 'morgue', [41, 10.8, 54, 19.2], { face: 'n' }), Z('z163', -1, 'The old ward', 'old-ward', [0, 22, 18, 30], { face: 's' }),
+      Z('z164', -1, 'Old operating theater', 'old-operating-theater', [18, 22, 30, 30], { face: 's' }), Z('z165', -1, 'Old water cure', 'old-water-cure', [30, 22, 40, 30], { face: 's' }), Z('z166', -1, 'Old apothecary', 'old-apothecary', [40, 22, 47, 30], { face: 's' }),
+      Z('z167', -1, 'Specimens', 'specimen-room', [47, 22, 54, 30], { face: 's' }),
+      shaft('s1', 'stairwell', 'Stairs', [13, 13.4, 15.8, 19.2], 'n'), shaft('s2', 'stairwell', 'Stairs', [38.2, 13.4, 41, 19.2], 'n'), shaft('s3', 'lift', 'Elevator', [18.4, 10.8, 21.25, 12.9], 's'), shaft('s4', 'service', 'Bed elevator', [21.3, 10.8, 23.9, 13.85], 's'),
+    ];
+    const walls = { wallMaterial: 'brick', wallColor: '#b98f6c', trimColor: '#efeae0' };
+    return Object.assign({}, base, {
+      id: 'd-hospital', name: 'Hospital (large)', buildingType: 'civic-hospital', frontSide: 0, floors: 3, floorHeight: FH, roof: 'parapet', parking: false, grounds: 'hospital', insideStyle: 'lagoon', ...walls, windowStyle: 'ribbon', features: ['ac-units', 'hospital-front'],
+      footprint: poly([[0, 0], [54, 0], [54, 30], [0, 30]]),
+      facadeRules: [
+        { side: 0, openings: [...row(0, 2.9, [2.5, 6.5, 10.5], 1.75, 2.4), ...row(0, 4, [16], 1.7, 2.5), ...row(0, 3.4, [21.6, 30.4], 1.75, 2.6), d('double-glass', 26, 2.4, 2.6), ...row(0, 3, [36, 42.5]), ...row(0, 1.1, [48.4, 51.6], 1.9, 2.3), ...row(1, 2.2, [3, 9, 15]), ...row(1, 2.8, [21.5, 28.5]), ...high(1, [34.4, 38, 41.6, 45.2, 48.8, 52.2]), ...row(2, 2.2, [...beds, 38.4, 42.6, 47.25, 51.75])] },
+        { side: 1, openings: [...row(1, 1.6, [9.4, 17.1, 20.6]), ...high(1, [26]), ...row(2, 1.6, [9.4, 12.9, 17.1, 20.6]), ...row(2, 2.4, [26])] },
+        { side: 2, openings: [d('rollup', 54 - 4, 3, 3), ...high(0, back([9.6]), 1.6), d('metal', 54 - 13.2, 1.2, 2.2), ...high(0, back([17.2, 23.5, 30, 50]), 1.6), ...high(1, back([4, 9.5, 15, 21.6, 25.2, 28.8, 32.6, 38.5, 43.5, 48, 51.8]), 1.6), ...row(2, 2.2, back([...beds, 38.6, 42.4, 46.2, 50.6]))] },
+        { side: 3, openings: [...row(0, 2.6, west([3, 7.4])), ...high(0, west([13, 16.6, 26]), 1.6), ...row(1, 1.6, west([9.4, 20.6])), ...high(1, west([13, 17, 26]), 1.6), ...row(2, 1.6, west([9.4, 12.9, 17.1, 20.6]))] },
+      ],
+      sections: [{ id: 'emergency', name: 'Emergency', on: '', footprint: poly([[54, 0], [72, 0], [72, 30], [54, 30]]), floors: 1, floorHeight: FH, roof: 'parapet', ...walls, windowStyle: 'ribbon', features: ['ac-units', 'emergency-front'], facadeRules: [
+        { side: 0, openings: [...row(0, 2.2, [1.9, 8.1], 1.75, 2.4), d('double-glass', 5, 2.4, 2.6), ...high(0, [12.4, 15.8])] }, { side: 1, openings: [...high(0, [4]), d('double-glass', 9.4, 2.3, 2.5), ...high(0, [13.8, 19.8, 24.6, 28.2], 1.4)] }, { side: 2, openings: high(0, [3, 8.2, 12, 15.8]) }, { side: 3, windows: false }] }],
+      inside,
+    });
+  };
+  // </hospital>
   MB.defaults.civicDesigns = () => {
     n = 0;
     return [
@@ -289,28 +373,7 @@
           { side: 2, openings: [win(6, 2.2, 6, 1.4), win(16, 2.2, 6, 1.4), door('double-metal', 26, 1.8, 2.2), win(36, 2.2, 6, 1.4), win(6, 6.4, 6, 1.4), win(16, 6.4, 6, 1.4), win(28, 6.4, 6, 1.4), win(38, 6.4, 6, 1.4)] },
         ],
       }),
-      Object.assign({}, base, {
-        id: 'd-hospital-large', name: 'Hospital (large)', buildingType: 'civic-hospital',
-        footprint: rect(-32, -16, 32, 16), floors: 3, floorHeight: 4.2, roof: 'flat', setback: 24,
-        wallMaterial: 'concrete', windowStyle: 'ribbon', features: ['portico', 'ac-units'],
-        facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }],
-        sections: [
-          {
-            // the ward tower on the podium
-            id: 'ds-hosp-tower', name: 'Ward tower', on: 'main', footprint: rect(-22, -8, 22, 8), floors: 5, floorHeight: 3.8, roof: 'parapet',
-            facadeRules: [],
-          },
-          {
-            // emergency: its own way in at the front, the ambulance bays down the side
-            id: 'ds-hosp-er', name: 'Emergency', on: '', footprint: rect(32, -10, 48, 12), floors: 1, floorHeight: 5, roof: 'flat',
-            facadeRules: [
-              { side: 0, openings: [win(3.2, 2.4, 3.2, 1.6), door('double-glass', 8, 1.9, 2.3), win(12.8, 2.4, 3.2, 1.6)] },
-              { side: 1, openings: [door('rollup', 6, 3.6, 3.6), door('rollup', 12, 3.6, 3.6), door('metal', 18, 1.0, 2.2)] },
-              { side: 3, windows: false },
-            ],
-          },
-        ],
-      }),
+      hospital(),
       yachtClub(),
       smallSchool(),
       museum(),
