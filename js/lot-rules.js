@@ -100,6 +100,16 @@
     FRONT: [14, 16, 12.5, 18, 11, 9, 7], APRON: 9.5, LEVEL: 6, // (from the front of the lot to the station, the best first; the least from the doors to the street: an engine's length; how much of it is level)
     PATH: 2.4, STOOP: 2.6, SIDE: 1.6, LANE: [6, 5, 4], BACK: 2.6, SPLIT: 0.6, CARS: 11, YARD: [18, 15, 12, 9], GATE: 4.5, // (the walk to the door; the paving before it; the drive by the side; the walk behind; crew cars; how deep the training yard is, the best first)
   };
+  // ---- a gas station's lot (js/fuel-carve.js) ------------------------------------------------------------
+  Q.FUEL = {
+    ISLAND: 1.2, SPOT: [3, 6.5], PITCH: 7.3, ROWS: 8.8, // (a pump island's width; where a car stands to fill up; one pump to the next along an island; one island's middle to the next's, 24 ft clear between)
+    BUILDING: 6.1, PASS: 3.4, TURN: 5.4, // (the least from an island to the building, 20 ft; past the end or the side of a car filling up; round the end of an island)
+    CANOPY: { over: 3.3, end: 2, off: 1.2, clear: 4.6 }, // (past the island each way, past the last pump, off the building; how high its underside is)
+    NEAR: 12, GREEN: 5, // (the farthest the accessible space may be from the door; the most planting along the street)
+    APRON: 7, YARD: 4.8, REAR: 1.6, REST: 1, // (clear before a garage door; the side the dumpsters are on; behind the building; the narrow side)
+    CUTS: [7.2, 6, 4.2], TANKS: [2.6, 5.6], AIR: [2.75, 5.45], SIGN: [2.6, 1.1], CAGE: [2.2, 0.8], ICE: [2, 0.9],
+    CAR: 1.05, PER: 28, BAYCARS: 2, // (half a car, with room to steer; m2 of store to a parking space; cars left by each garage bay)
+  };
   // what each kind of place on the water has out there: must, or odds
   Q.WATERSIDE = {
     yachtclub: { pier: 1, ramp: 1, yard: 1, hoist: 1, racks: 1, mast: 1, hut: 1, terrace: 1, stalls: [8, 24] },

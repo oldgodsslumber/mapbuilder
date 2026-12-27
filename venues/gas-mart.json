@@ -1,0 +1,144 @@
+{
+  "id": "gas-mart",
+  "label": "Gas station store",
+  "moods": "drugstore",
+  "replaces": "shop",
+  "shop": true,
+  "spares": true,
+  "nearer": {
+    "checkout": 4
+  },
+  "signs": [
+    "GAS",
+    "FUEL",
+    "GAS & GO",
+    "FOOD MART"
+  ],
+  "research": [
+    {
+      "fact": "Most stores with gas are about 2,500 to 3,600 sq ft; the smallest are 800 to 1,200.",
+      "source": "https://info.ornl.gov/sites/publications/Files/Pub189705.pdf"
+    },
+    {
+      "fact": "The cooler doors run along the back wall with the walk-in behind them, the checkout is by the door and faces the pumps, restrooms and stock are in a back corner.",
+      "source": "https://jaycompdevelopment.com/convenience-store-planning/traditional-convenience-store-floor-plan/"
+    }
+  ],
+  "size": {
+    "us": [
+      16,
+      280
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "snack aisles",
+      "must": true
+    },
+    {
+      "type": "cooler wall",
+      "odds": 1,
+      "from": 24,
+      "sure": 30
+    },
+    {
+      "type": "coffee and fountain",
+      "odds": 0.95,
+      "from": 28,
+      "sure": 55
+    },
+    {
+      "type": "walk-in cooler",
+      "odds": 0.9,
+      "from": 80,
+      "sure": 105
+    },
+    {
+      "type": "storage",
+      "odds": 0.9,
+      "from": 40,
+      "sure": 60
+    },
+    {
+      "type": "hot food counter",
+      "odds": 0.6,
+      "from": 150,
+      "sure": 260
+    },
+    {
+      "type": "eat-in seats",
+      "odds": 0.5,
+      "from": 190,
+      "sure": 255
+    },
+    {
+      "type": "car supplies",
+      "odds": 0.7,
+      "from": 36,
+      "sure": 90
+    },
+    {
+      "type": "office",
+      "odds": 0.7,
+      "from": 110,
+      "sure": 190
+    },
+    {
+      "type": "beer cave",
+      "odds": 0.45,
+      "from": 170
+    },
+    {
+      "type": "travelers' goods",
+      "odds": 0.6,
+      "from": 230,
+      "sure": 255
+    }
+  ],
+  "must": [
+    "register"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "tile",
+      "polished-concrete",
+      "terrazzo"
+    ],
+    "wood": [
+      "maple",
+      "natural",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "spinner rack": 0.6,
+    "screen": 0.3,
+    "cash machine": 0.8,
+    "lottery stand": 0.7
+  },
+  "where": {
+    "colonial": 3,
+    "nautical": 3,
+    "urban": 5,
+    "vintage": 5,
+    "suburban": 9,
+    "farm": 8,
+    "gulf": 8,
+    "lodge": 6,
+    "southwest": 9,
+    "vegas": 8,
+    "socal": 7,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}
