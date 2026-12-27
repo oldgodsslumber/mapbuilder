@@ -73,7 +73,6 @@
     out.fuel = { look: L.look, colors: FP.colors(b), islands: L.islands, canopy: L.canopy, pumps: L.pumps };
     // (someone at a third of the pumps, facing either way)
     for (const s of L.spots) if (rng() < 0.32) { const along = s[3] - s[1] > s[2] - s[0]; prop('car', s, along, 4.6, 1.85, 1.5, any(CARS), { face: rng() < 0.5 ? 1 : -1 }); }
-    for (const r of of('ice chest')) prop('icebox', r, false, 1.8, 0.8, 1.6, '#eef2f4'); for (const r of of('propane cage')) prop('propane', r, false, 2, 0.75, 1.75, '#e8e8e4');
     // (the price sign: its board near the camera is the catalog's, FP.pieces)
     out.signs = of('price sign').map((r) => ({ t: 'fuel', u: mid(r)[0], v: mid(r)[1], h: L.tall ? 8.2 : 4.7, tall: !!L.tall, across: r[2] - r[0] > r[3] - r[1], panels: 1 }));
     // (light comes from the canopy: no pole under it or against it)
@@ -86,7 +85,7 @@
   FP.pieces = (b) => {
     const L = lotOf(b), F = MB.furnish; if (!L || !F || !F.families.forecourt) return []; if (memo.has(L)) return memo.get(L);
     const out = []; let n = 0; const put = (kind, dims, u, v, a, z) => { const s = F.roll('forecourt', MB.buildings.hash(`${b.seed}|station|${n++}`), { kind: [kind], look: [L.look] }), spec = Object.assign({}, s, dims); out.push({ spec, u: r2(u), v: r2(v), a, ...(z ? { z } : {}), kind: 'gas station' }); return spec; };
-    const pump = {}, CURB = 0.16;
+    const pump = {}, CURB = 0.16, WALK = 0.13;
     L.islands.forEach((r) => {
       const along = L.pumps[0].along, len = along ? r[2] - r[0] : r[3] - r[1], c = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], t = along ? 0 : Math.PI / 2, on = L.pumps.filter((p) => p.at[0] > r[0] && p.at[0] < r[2] && p.at[1] > r[1] && p.at[1] < r[3]).map((p) => p.at[along ? 0 : 1]).sort((x, y) => x - y), at = (k) => (along ? [k, c[1]] : [c[0], k]);
       put('island', { w: r2(len), d: 1.2, h: 0.95 }, c[0], c[1], t);
@@ -98,6 +97,7 @@
       const r = a.rect, m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
       if (a.kind === 'tank covers') put('covers', { w: r2(r[2] - r[0] - 0.2), d: r2(r[3] - r[1] - 0.2) }, m[0], m[1], 0, 0.02);
       if (a.kind === 'air and water') { const hi = m[0] > (L.building[0] + L.building[2]) / 2; put('air', null, hi ? r[2] + 0.05 : r[0] - 0.05, m[1], hi ? -Math.PI / 2 : Math.PI / 2); }
+      if (a.kind === 'ice chest' || a.kind === 'propane cage') { const w = r2(r[2] - r[0] - 0.04), d = r2(r[3] - r[1] - 0.04); put(a.kind === 'ice chest' ? 'icechest' : 'propane', { w, d }, m[0], m[1], 0, WALK); }
       if (a.kind === 'vent pipes') put('vents', { w: 1.1 }, m[0], m[1], Math.PI / 2);
       if (a.kind === 'price sign') put('prices', { w: 2.4, d: 0.36, h: 2.9 }, m[0], m[1], r[3] - r[1] > r[2] - r[0] ? Math.PI / 2 : 0, L.tall ? 3.1 : 0.55);
     }
