@@ -1,13 +1,14 @@
 // The local server's Unity builds (tools/unity-vam/server.mjs), with a stand-in for Unity (tests/data/fake-unity.mjs): only
 // the app's own page may ask, names stay file names inside VaM's folder, one build at a time, a build
 // can be stopped, a failure is told, and a bundle VaM has open is saved beside it.
+import { ownPort } from './lib-port.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-const here = path.dirname(fileURLToPath(import.meta.url)), APP = path.resolve(here, '..'), PORT = +(process.env.MB_TEST_PORT || 8443);
+const here = path.dirname(fileURLToPath(import.meta.url)), APP = path.resolve(here, '..'), PORT = await ownPort();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-vam-')), vam = path.join(dir, 'VaM'), cfg = path.join(dir, 'cfg.json');
 fs.mkdirSync(vam);
 fs.writeFileSync(cfg, JSON.stringify({ unity: process.execPath, args: [path.join(here, 'data', 'fake-unity.mjs')], vam, anyFolder: true }));

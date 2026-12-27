@@ -13,8 +13,8 @@ cd tests
 npm install
 ```
 
-If Chrome is not in its usual place, set `CHROME` to its path. The server uses port 8443; set
-`MB_TEST_PORT` to change it.
+If Chrome is not in its usual place, set `CHROME` to its path. Every test asks the system
+for a free port of its own; set `MB_TEST_PORT` to name one (a taken one stops the test).
 
 ## Running
 

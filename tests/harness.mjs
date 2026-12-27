@@ -5,11 +5,12 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ownPort } from './lib-port.mjs';
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
 export const APP = path.resolve(here, '..');
 export const OUT = path.join(here, 'out');
-export const PORT = +(process.env.MB_TEST_PORT || 8443);
+export const PORT = await ownPort();
 export const URL_ = `http://127.0.0.1:${PORT}/`;
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -30,10 +31,10 @@ export function chromePath() {
   return p;
 }
 
-async function serverUp(ms) {
+async function serverUp(ms, server) {
   const t0 = Date.now();
-  while (Date.now() - t0 < ms) {
-    try { if ((await fetch(URL_)).ok) return true; } catch (e) { /* not yet */ }
+  while (Date.now() - t0 < ms && server.exitCode === null) { // (ours has stopped: whatever answers there is not it)
+    try { if ((await fetch(URL_)).ok) { await new Promise((r) => setTimeout(r, 150)); return server.exitCode === null; } } catch (e) { /* not yet */ }
     await new Promise((r) => setTimeout(r, 100));
   }
   return false;
@@ -41,7 +42,7 @@ async function serverUp(ms) {
 
 export async function boot(name, { fresh = true } = {}) {
   const server = spawn(process.execPath, [path.join(APP, 'serve.mjs')], { cwd: APP, env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
-  if (!(await serverUp(10000))) { server.kill(); throw new Error('the app server did not start on port ' + PORT); }
+  if (!(await serverUp(10000, server))) { server.kill(); throw new Error('the app server did not start on port ' + PORT); }
   const profile = path.join(OUT, 'profile-' + name);
   if (fresh) fs.rmSync(profile, { recursive: true, force: true });
   const browser = await puppeteer.launch({

@@ -6,9 +6,8 @@
 //   --all        the furniture check inspects every shape again, not just those that changed since they passed
 //   --changed [ref]  only the tests touched by what changed since ref (default origin/main),
 //                    committed or not; anything it can't place runs everything
-// Each test gets its own app server port (8600 and up: the agents' worktrees use 85xx, the old
-// default 8443 is left free for a test run by hand) and its own browser profile (boot(name)), so
-// runs at once don't meet. A test's output is printed whole when it ends. The slowest tests go
+// Each test asks the system for a free app server port of its own (lib-port.mjs) and has its own
+// browser profile (boot(name)), so runs at once, in other worktrees too, don't meet. A test's output is printed whole when it ends. The slowest tests go
 // first (their times from the last run, out/test-times.json), so the run ends together.
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -71,23 +70,23 @@ console.log(`${tests.length} tests (${jobs.length} jobs), ${JOBS} at a time, ${c
 
 const rows = [];
 const T0 = Date.now();
-const runOne = (job, port) => new Promise((resolve) => {
+const runOne = (job) => new Promise((resolve) => {
   const t0 = Date.now();
-  const env = { ...process.env, MB_TEST_PORT: String(port), MB_CHROME_ARGS: chromeArgs };
+  const env = { ...process.env, MB_CHROME_ARGS: chromeArgs };
+  delete env.MB_TEST_PORT;
   const p = spawn(process.execPath, [path.join(here, job.file), ...job.args], { cwd: here, env });
   let out = '';
   p.stdout.on('data', (d) => (out += d));
   p.stderr.on('data', (d) => (out += d));
   p.on('close', (code) => {
     const t = (Date.now() - t0) / 1000;
-    console.log(`\n=== ${job.name}  (${t.toFixed(0)} s, port ${port})\n${out.trimEnd()}`);
+    console.log(`\n=== ${job.name}  (${t.toFixed(0)} s)\n${out.trimEnd()}`);
     rows.push([job.name, code === 0, t]);
     resolve();
   });
 });
-const PORT0 = +(process.env.MB_PORT_BASE || 8600); // (a second run beside a suite: MB_PORT_BASE=8700)
-await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, async (_, k) => {
-  for (let j = queue.shift(); j; j = queue.shift()) await runOne(j, PORT0 + k);
+await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, async () => {
+  for (let j = queue.shift(); j; j = queue.shift()) await runOne(j);
 }));
 
 for (const [f, , t] of rows) times[f] = Math.round(t);
