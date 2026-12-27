@@ -418,6 +418,8 @@
       out.front = type && Array.isArray(type.porchKinds) ? pickW(type.porchKinds) : colonial ? pickW([['stoop', 6], ['door', 4]]) : grand ? pickW([['door', 3], ['full', 2]]) : pickW([['door', 45], ['full', 35], ['stoop', 20]]);
     // (under a bracketed front overhang only steps: feature 'front-overhang')
     if (!y.porch && out.front && out.front !== 'stoop' && (r.features || []).includes('front-overhang')) out.front = 'stoop';
+    // a shop in a narrow row building gets steps, not a railed porch across its shop windows (js/front-rules.js)
+    if (!y.porch && out.front === 'door' && r.trade && MB.frontRules && MB.frontRules.applies(b)) { const fp = r.footprint, xs = fp.map((p) => p[0] * r.frontDir[1] - p[1] * r.frontDir[0]); if (Math.max(...xs) - Math.min(...xs) < 9) out.front = 'stoop'; }
     const rear = house ? (Y.extraDoors(b, Y.ccw(r.footprint)).find((x) => x.side === 'rear') || null) : null;
     // a roomy property (an estate's lot, a mansion) gets a bigger deck, and gets one more often
     const lot = b.lot && D.get('lots', b.lot);

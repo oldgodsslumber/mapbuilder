@@ -1076,7 +1076,8 @@
     // Built as a part of its own (r.massing) at the house's full height under a flat top; the door
     // goes on the flat half (r.bowDoor, yard.js Y.door).
     let bow = null;
-    if (type.bow && !wings && !parts && shapes.length === 1 && !(house.holes && house.holes.length) && bw >= 5.2 && front >= 1.6 && B.rng(seed, 'bow')() < (type.bowShare != null ? type.bowShare : 1)) {
+    // (never a shop's: its door and glass need the whole front, js/front-rules.js 'glass')
+    if (type.bow && !(Array.isArray(type.trades) && type.trades.length) && !wings && !parts && shapes.length === 1 && !(house.holes && house.holes.length) && bw >= 5.2 && front >= 1.6 && B.rng(seed, 'bow')() < (type.bowShare != null ? type.bowShare : 1)) {
       const kind = Array.isArray(type.bow) ? type.bow[Math.floor(B.rng(seed, 'bow-kind')() * type.bow.length)] : type.bow;
       const bwid = Math.min(bw * 0.56, 4.8), pier = 0.35, right = B.rng(seed, 'bow-side')() < 0.7;
       const ua = right ? u0 + bw - pier - bwid : u0 + pier, ub = ua + bwid, dp = Math.min(1.25, front - 0.4);
@@ -1920,10 +1921,11 @@
   };
   // the half width of the marquee over a theater's doors (js/view3d.js usFront), or 0
   B.marquee = (b) => (B.playhouse(b) ? 3 : /movie|theat/.test(b.buildingType || '') ? 5.5 : b.buildingType === 'lvs-downtown-casino' ? 8 : 0);
-  B.shopName = (b, trade, k) => {
+  // (sign: the words its front has of its own, js/front-rules.js FR.WORDS)
+  B.shopName = (b, trade, k, sign) => {
     // (the book it was built with: its changes to the words, and the names it never uses, js/catalog-edits.js)
     const E = MB.catalogEdits, e = (b.book && E && E.books[b.book] && E.books[b.book].names) || {}, own = e.words || {}, place = placeWords(b, k);
-    const words = (place && ((own['place:' + place.id] || []).length ? own['place:' + place.id] : place.signs)) || own[trade] || TRADE_WORDS[trade] || ['SHOP', 'STORE', 'GOODS'], owners = e.owners || OWNERS, plain = e.plain || PLAIN;
+    const words = sign || (place && ((own['place:' + place.id] || []).length ? own['place:' + place.id] : place.signs)) || own[trade] || TRADE_WORDS[trade] || ['SHOP', 'STORE', 'GOODS'], owners = e.owners || OWNERS, plain = e.plain || PLAIN;
     const roll = (salt) => {
       const rng = B.rng(b.seed | 0, 'shop-name' + (k || '') + salt);
       const w = words[Math.floor(rng() * words.length)], r = rng();
@@ -2387,6 +2389,7 @@
       for (let k = 0; k < n; k++) {
         let t = k ? B.pick(tr, trades) : tr0;
         if (k && tradeOf(t) === r.shops[k - 1].trade) t = B.pick(tr, trades);
+        for (let i = 0; k && i < 12 && tradeOf(t) === r.shops[k - 1].trade; i++) t = B.pick(B.rng(seed, 'trade-again' + k + '/' + i), trades); // (never two of one trade side by side: js/front-rules.js)
         const tt = tradeOf(t);
         r.shops.push({ trade: tt, venue: venueOf(t), door: tr() < 0.5 ? 'left' : 'right', awning: tr() < (AWN[tt] || 0.3), sign: tr() < 0.8 });
       }

@@ -58,7 +58,11 @@ if (flag('--changed')) {
 
 // (the furniture check is hours on its own the first time, before out/furniture-passed is filled: run as FC_SHARDS jobs, each a share of the families)
 const FC_SHARDS = 8;
-const jobs = tests.flatMap((f) => (f === 'furniture-check.mjs' ? Array.from({ length: FC_SHARDS }, (_, k) => ({ name: `${f} [${k + 1}/${FC_SHARDS}]`, file: f, args: ['--shard', `${k}/${FC_SHARDS}`, ...(flag('--all') ? ['--all'] : [])] })) : [{ name: f, file: f, args: [] }]));
+const jobs = tests.flatMap((f) => {
+  const n = f === 'furniture-check.mjs' ? FC_SHARDS : f === 'fronts.mjs' ? 3 : 0; // (the storefront check: every pack, in three parts)
+  if (!n) return [{ name: f, file: f, args: [] }];
+  return Array.from({ length: n }, (_, k) => ({ name: `${f} [${k + 1}/${n}]`, file: f, args: ['--shard', `${k}/${n}`, ...(f === 'furniture-check.mjs' && flag('--all') ? ['--all'] : [])] }));
+});
 const timesFile = path.join(OUT, 'test-times.json');
 let times = {};
 try { times = JSON.parse(fs.readFileSync(timesFile, 'utf8')); } catch (e) { /* first run */ }
