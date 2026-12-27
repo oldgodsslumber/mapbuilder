@@ -9288,11 +9288,6 @@
   }
   // which of Manhattan's walls get a sidewalk shed (their awnings and blade signs give way to it)
   const shedOn = (b, r) => /^nyc-manhattan/.test(r.biome || '') && r.floors >= 5 && !b._sec && r.footprint && (B.hash('shed|' + Math.round(r.footprint[0][0]) + ',' + Math.round(r.footprint[0][1])) >>> 0) % 2 === 0; // (by where it stands: the same walls each time; most lose it to a street tree or a canopy)
-  // a black box theater of 200 m² or more, the building all its own: the name on its marquee (else null)
-  const playhouseOf = (b) => {
-    const iv = b.interior, r = b.resolved; if (!iv || !/^(place:)?black-box-theater$/.test((iv.pick && iv.pick.venue) || iv.venue || '') || (r.shops && r.shops.length > 1)) return null;
-    const box = MB.interiorKinds.roomBox(b); return box && box.W * box.D >= 200 ? MB.buildings.shopName(b, iv.recipe, null).toUpperCase() : null;
-  };
   function usFront(geo, b, r, fp, wins, from, z0, fh) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
@@ -9445,7 +9440,7 @@
     // A downtown casino (Las Vegas) wears the same over its doors, wider, gold-trimmed, its boards
     // calling the games and the buffet, no booth.
     // A big black box theater's is small: its name over the show on now, no blade, no booth.
-    const casinoFront = b.buildingType === 'lvs-downtown-casino', house = playhouseOf(b);
+    const casinoFront = b.buildingType === 'lvs-downtown-casino', house = B.playhouse(b);
     if ((/movie|theat/.test(b.buildingType || '') || casinoFront || house) && !shaded) {
       const dr = entries.slice().sort((a, b2) => b2.w - a.w)[0], mw = Math.min(F.len / 2 - 0.6, casinoFront ? 8 : house ? 3 : 5.5);
       let depth = Math.min(house ? 2.0 : 3.4, kerbAt(dr.u) - 1.0);

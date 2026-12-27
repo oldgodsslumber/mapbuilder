@@ -587,7 +587,16 @@
   }
 
   // (the windows the room stands in for: hidden while it stands; again each check, as the city redraws)
-  const hideAll = () => MB.view3d.hideWins([...standing.values()].flatMap((q) => (q.plan.up && q === cur && q.floor ? [...q.at.wins, ...q.at.floors[q.floor].wins] : q.at.wins)));
+  // (a building drawn again since its room was built, its baked room's vents on the roof: the same windows, new ones in the list)
+  const winKey = (w) => [w.x, w.y, w.z, w.w, w.h].map((v) => Math.round(v * 50)).join();
+  const fresh = (q) => {
+    const now = MB.view3d.buildingWins(q.id);
+    if (q.drawn === now || !now.length) return;
+    q.drawn = now;
+    const by = new Map(now.map((w) => [winKey(w), w])), of = (l) => l.forEach((w, i) => { const n = by.get(winKey(w)); if (n) l[i] = n; });
+    of(q.at.wins); if (q.at.floors) for (const f of Object.values(q.at.floors)) if (f && f.wins) of(f.wins);
+  };
+  const hideAll = () => (standing.forEach(fresh), MB.view3d.hideWins)([...standing.values()].flatMap((q) => (q.plan.up && q === cur && q.floor ? [...q.at.wins, ...q.at.floors[q.floor].wins] : q.at.wins)));
 
   function teardown() {
     gen++;

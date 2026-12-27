@@ -1913,6 +1913,13 @@
     const e = MB.roomBake && b.baked && (n > 1 ? k != null && b.baked.some((q) => q.v) : iv && K.placeOf(iv.recipe, iv.venue)) ? MB.roomBake.entry(b, n > 1 ? k : null) : null, v = n > 1 || e ? e && e.v : iv && iv.venue, p = v && K.placeNamed(v);
     return p ? p.signs : null;
   };
+  // a black box theater of 200 m² or more, the building all its own: the name on its marquee (else null)
+  B.playhouse = (b) => {
+    const iv = b.interior, r = b.resolved; if (!iv || !r || !MB.interiorKinds || !/^(place:)?black-box-theater$/.test((iv.pick && iv.pick.venue) || iv.venue || '') || (r.shops && r.shops.length > 1)) return null;
+    const box = MB.interiorKinds.roomBox(b); return box && box.W * box.D >= 200 ? B.shopName(b, iv.recipe, null).toUpperCase() : null;
+  };
+  // the half width of the marquee over a theater's doors (js/view3d.js usFront), or 0
+  B.marquee = (b) => (B.playhouse(b) ? 3 : /movie|theat/.test(b.buildingType || '') ? 5.5 : b.buildingType === 'lvs-downtown-casino' ? 8 : 0);
   B.shopName = (b, trade, k) => {
     const rng = B.rng(b.seed | 0, 'shop-name' + (k || '')), words = placeWords(b, k) || TRADE_WORDS[trade] || ['SHOP', 'STORE', 'GOODS'];
     const w = words[Math.floor(rng() * words.length)], r = rng();
