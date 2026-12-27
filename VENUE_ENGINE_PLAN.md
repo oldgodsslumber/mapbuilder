@@ -357,6 +357,14 @@ js/lot-rules.js has the rules, js/lot-carve.js lays a lot out by them, `node tes
 
 **Tattoo parlor, laundromat, pet shop and groomer, bike shop:** furnished, tested and in the app (js/furnish-ink.js, js/furnish-washpets.js, js/furnish-bikes.js; US only), each with its own moods (`ink`, `coin`, `pets`, `bikes`). They make chunk 4 8 of 10. The laundromat takes the old coin laundry's part where it fits (`replaces: "laundromat/coin"`); Japan and the smallest ones keep the old one. Pet and bike shops stop at 260 m2: bigger ones took up to 50 s to carve. The biggest martial arts studios, and pharmacies with a drive-through lane, are still slow. A pharmacy its place can't be built in stays a pharmacy, of the older kind.
 
+## Phone store, physical therapy, black box theater, comic shop
+
+Furnished, tested and in the app (js/furnish-phones.js, js/furnish-rehab.js, js/furnish-blackbox.js, js/furnish-comics.js; US only). They fill chunk 9, tested whole, and start chunk 10 with the comic shop.
+
+The theater's dressing rooms are backstage: a door shuts off the far end of the hall, and the actors have their own way onto the stage and out to the street behind (`wings` and `also` in js/venue-rules.js). A theater of 200 m2 or more in a building of its own has a marquee (`MB.buildings.playhouse`, drawn by js/view3d.js `usFront`). No lamp post, pole, tree or bench stands before any marquee (`MB.buildings.marquee`, js/furniture.js `allCuts`). The comic shop has the first window display; it and the theater hang fliers in their windows. The phone store uses the big box phone displays. The Pilates reformer is there for yoga studios to use. Therapy and comics stop at 240 m2, and therapy has one exam room: bigger ones were slow to carve.
+
+An object's name belongs to one kind of thing: the yoga studio's "tea counter" had taken the tea shop's place in the table and stopped it building (now "tea corner counter").
+
 ## Later: the lot as areas
 
 The user's idea (2026-12-25), not started: the outside is carved the same way as the inside, from named modular areas: the drive-through lane (order board, window, room to queue), parking, the front walk, a patio, loading, dumpsters. What the inside and outside share ties them together: the lane passes the window, and the window opens onto an area with `drives: true` in js/venue-rules.js (the teller line, the pharmacy counter); the patio is by the dining area's door, loading and dumpsters by the back door. Today the lot is laid out by js/furniture.js `F.pad`, and the window's place by `K.drivePlan` (js/interior-kinds.js).

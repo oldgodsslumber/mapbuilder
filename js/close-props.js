@@ -2587,7 +2587,7 @@
       rbox(m, add(add(f.c, UP, zb + H / 2), f.out, 0.004), f.right, f.half - 0.12, f.out, 0.004, UP, H / 2 - 0.2, 0, board); // the letter board
       for (let u = -f.half + 0.1; u <= f.half - 0.09; u += 0.2) for (const z of [zb + 0.1, zb + H - 0.1]) bulb(add(add(add(f.c, f.right, u), UP, z), f.out, 0.01), f.out);
       const lines = fi === 0 ? [o.shows[0], o.shows[1]] : [o.shows[2]];
-      lines.forEach((ln, li) => paintText(m, add(add(f.c, UP, zb + H / 2 + (lines.length === 2 ? (li ? -0.32 : 0.12) : -0.1)), f.out, 0.01), f.right, UP, f.out, ln, 0.22, ink, f.half * 2 - 0.4));
+      lines.forEach((ln, li) => paintText(m, add(add(f.c, UP, zb + H / 2 + (lines.length === 2 ? (H < 1.3 ? (li ? -0.16 : 0.16) : li ? -0.32 : 0.12) : H < 1.3 ? 0 : -0.1)), f.out, 0.01), f.right, UP, f.out, ln, 0.22, ink, f.half * 2 - 0.4));
     });
     if (o.blade) {
       const [z0, z1, bw] = o.blade, n = Math.min(o.name.length, Math.floor((z1 - z0 - 0.4) / 0.75)), lh = Math.min(0.62, (z1 - z0 - 0.6) / n - 0.12);

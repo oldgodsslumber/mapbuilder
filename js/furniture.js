@@ -227,7 +227,7 @@
   };
   // Where driveways meet a road: [{s, side}], distance along it and which side. Street trees
   // keep clear of these.
-  let cuts = null, mouths = null, cutsVersion = -1, cutsStale = true;
+  let cuts = null, mouths = null, fronts = null, cutsVersion = -1, cutsStale = true;
   // (and the stretch of kerb each way in from the road spans, for the curb cut: F.mouthsOn)
   const mouth = (seg, world, u0, u1) => {
     const g = R.geo(seg);
@@ -240,9 +240,13 @@
     if (cutsVersion !== version || cutsStale) {
       cuts = new Map();
       mouths = new Map();
+      fronts = new Map();
       cutsVersion = version;
       cutsStale = false;
       for (const b of D.list('buildings')) {
+        // (a theater's marquee: no lamp post, power pole, street tree or bench before it)
+        const mq = B.marquee ? B.marquee(b) : 0, lt = mq && D.get('lots', b.lot), sg = lt && lt.frontageSegment ? R.seg(lt.frontageSegment) : null, fd = sg && b.resolved && b.resolved.footprint && b.resolved.frontDir;
+        if (fd) { const fp = b.resolved.footprint, far = Math.max(...fp.map((p) => p[0] * fd[0] + p[1] * fd[1])), l = fp.filter((p) => p[0] * fd[0] + p[1] * fd[1] > far - 0.3), st = R.stationAt(R.geo(sg), l.reduce((s, p) => s + p[0], 0) / l.length, l.reduce((s, p) => s + p[1], 0) / l.length); if (!fronts.has(sg.id)) fronts.set(sg.id, []); fronts.get(sg.id).push({ s: st.s, side: st.side, half: mq + 0.8 }); if (!cuts.has(sg.id)) cuts.set(sg.id, []); for (let o = -mq; o <= mq + 0.01; o += mq / Math.ceil(mq / 3)) cuts.get(sg.id).push({ s: st.s + o, side: st.side }); }
         const y = F.yard(b);
         if (y && y.seg) {
           mouth(y.seg, y.world, y.gate.u0, y.gate.u1);
@@ -2093,7 +2097,7 @@
     // (a pack whose shop streets have arcades over the lots' fronts, Snow Country's gangi: with no
     // sidewalk the lamps stand at the road's edge, clear of the arcade: biome.shopLampKerb)
     const off = d.roadway / 2 + (post ? (d.sidewalk > 0 ? d.verge + 0.45 : shop && pack.shopLampKerb ? 0.15 : 0.9) : d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : jp ? 0.3 : 1.3);
-    const cuts = F.cutsOn(seg.id);
+    const cuts = F.cutsOn(seg.id), shows = fronts.get(seg.id) || [];
     const onGround = MB.levels && MB.levels.groundTest(seg); // none on bridges, in cuts or tunnels
     // nor on another road's asphalt (a ramp running in alongside a highway, say)
     const box = G.bbox(g.poly, off + 2);
@@ -2113,7 +2117,7 @@
       const s0 = t0 + (usable * (i + 0.5)) / n, p0 = G.polyAt(g.poly, g.cum, s0);
       // a pole never stands in a driveway: it steps along the street to the nearest clear spot
       const side0 = -p0.ty * 0.34 + p0.tx * 0.94 >= 0 ? 1 : -1;
-      const blocked = (q) => cuts.some((c) => (both || c.side === side0) && Math.abs(c.s - q) < 2.6) || (decks.length && (() => { const pq = G.polyAt(g.poly, g.cum, q); return underDeck(pq.x, pq.y) || underDeck(pq.x - pq.ty * off, pq.y + pq.tx * off) || underDeck(pq.x + pq.ty * off, pq.y - pq.tx * off); })());
+      const blocked = (q) => cuts.some((c) => (both || c.side === side0) && Math.abs(c.s - q) < 2.6) || shows.some((c) => (both ? n === 1 || c.side === (i % 2 ? -1 : 1) : c.side === side0) && Math.abs(c.s - q) < c.half) || (decks.length && (() => { const pq = G.polyAt(g.poly, g.cum, q); return underDeck(pq.x, pq.y) || underDeck(pq.x - pq.ty * off, pq.y + pq.tx * off) || underDeck(pq.x + pq.ty * off, pq.y - pq.tx * off); })());
       let s = s0;
       for (let k = 1; k <= 14 && blocked(s); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, t0, g.len - t1);
       if (blocked(s) || (onGround && !onGround(s))) continue;

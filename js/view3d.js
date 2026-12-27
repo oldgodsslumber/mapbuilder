@@ -9449,37 +9449,41 @@
     // bulbs, the titles and the name, and the booth's glass and brass (close-props.js marquee).
     // A downtown casino (Las Vegas) wears the same over its doors, wider, gold-trimmed, its boards
     // calling the games and the buffet, no booth.
-    const casinoFront = b.buildingType === 'lvs-downtown-casino';
-    if ((/movie|theat/.test(b.buildingType || '') || casinoFront) && !shaded) {
-      const dr = entries.slice().sort((a, b2) => b2.w - a.w)[0], mw = Math.min(F.len / 2 - 0.6, casinoFront ? 8 : 5.5);
-      let depth = Math.min(3.4, kerbAt(dr.u) - 1.0);
+    // A big black box theater's is small: its name over the show on now, no blade, no booth.
+    const casinoFront = b.buildingType === 'lvs-downtown-casino', house = B.playhouse(b);
+    if ((/movie|theat/.test(b.buildingType || '') || casinoFront || house) && !shaded) {
+      const dr = entries.slice().sort((a, b2) => b2.w - a.w)[0], mw = Math.min(F.len / 2 - 0.6, casinoFront ? 8 : house ? 3 : 5.5);
+      let depth = Math.min(house ? 2.0 : 3.4, kerbAt(dr.u) - 1.0);
       for (const t of TG && TG.forSeg ? TG.forSeg(seg) : []) { // (short of the street trees' crowns; a palm's is far over it)
         if (/palm(?!etto)/i.test(t.species || '')) continue;
         const u = (t.x - F.p[0]) * F.tx + (t.y - F.p[1]) * F.ty, d = (t.x - F.p[0]) * F.nx + (t.y - F.p[1]) * F.ny;
         if (Math.abs(u - dr.u) < mw + V3.crownRadius(t) + 0.3 && d > 0) depth = Math.min(depth, d - V3.crownRadius(t) - 0.3);
       }
       const uc = U.clamp(dr.u, mw + 0.3, F.len - mw - 0.3), top = z0 + r.floors * (r.floorHeight || 4);
-      if (depth >= 1.6 && mw >= 2.5) {
+      // (and short of any lamp post, power pole or sign post standing before it)
+      for (const o of fixed.concat(props)) { if (o.species) continue; const u = (o.x - F.p[0]) * F.tx + (o.y - F.p[1]) * F.ty, d = (o.x - F.p[0]) * F.nx + (o.y - F.p[1]) * F.ny; if (Math.abs(u - uc) < mw + 0.4 && d > 0) depth = Math.min(depth, d - 0.35); }
+      if (depth >= (house ? 0.45 : 1.2) && mw >= (house ? 2 : 2.5)) {
         shaded = true;
-        const z = walkTop(F.at(uc, 0.8)), zb = z + 3.5, H = 1.5, k = col(0xe8dcc0), trimK = col(casinoFront ? 0xb8902a : 0x8a2a24), fb = frameBox(geo, F);
+        const z = walkTop(F.at(uc, 0.8)), zb = z + (house ? 3.0 : 3.5), H = house ? 1.15 : 1.5, k = col(house ? 0x24262a : 0xe8dcc0), trimK = col(casinoFront ? 0xb8902a : house ? 0x24262a : 0x8a2a24), fb = frameBox(geo, F);
         fb(uc, depth / 2, zb + H / 2, mw, H / 2, depth / 2, k); // the marquee
         fb(uc, depth / 2, zb + H + 0.06, mw + 0.08, 0.06, depth / 2 + 0.08, trimK); // its cap
         fb(uc, depth / 2, zb - 0.02, mw - 0.05, 0.02, depth / 2 - 0.05, col(0xfff0c8)); // the lit soffit
         // the blade: out from the wall over the marquee, up the front
         const bz0 = zb + H + 0.6, bz1 = Math.min(top - 0.6, bz0 + 11), bw = 1.5;
-        if (bz1 - bz0 > 4) {
+        const blade = !house && bz1 - bz0 > 4;
+        if (blade) {
           fb(uc, bw / 2 + 0.15, (bz0 + bz1) / 2, 0.22, (bz1 - bz0) / 2, bw / 2, trimK);
           for (const z2 of [bz0 + 1, bz1 - 1]) fb(uc, 0.08, z2, 0.06, 0.06, 0.08, col(0x3a3a3a)); // its brackets
         }
         // the ticket booth, out on the sidewalk under the marquee's middle
         // (beside the doors, never in front of them)
         let bu = null;
-        for (const sd of casinoFront ? [] : [1, -1]) { const u = dr.u + sd * (dr.w / 2 + 1.05); if (bu == null && Math.abs(u - uc) < mw - 0.8 && !doorAt(u, 0.75) && clearAt(F.at(u, 1.0), 0.75, 0.9, 0.6)) bu = u; }
+        for (const sd of casinoFront || house ? [] : [1, -1]) { const u = dr.u + sd * (dr.w / 2 + 1.05); if (bu == null && Math.abs(u - uc) < mw - 0.8 && !doorAt(u, 0.75) && clearAt(F.at(u, 1.0), 0.75, 0.9, 0.6)) bu = u; }
         const bc = bu != null ? F.at(bu, 1.0) : null, bk = bu != null;
         if (bk) { cyl(geo, bc[0], bc[1], z, z + 1.0, 0.72, 8, col(0x9a7a3a), col(0x9a7a3a)); cyl(geo, bc[0], bc[1], z + 1.0, z + 2.2, 0.64, 8, col(0x2c3a42), col(0x2c3a42)); cyl(geo, bc[0], bc[1], z + 2.2, z + 2.45, 0.76, 8, col(0x9a7a3a), col(0x6a4a2a)); }
         for (let j = 0; j <= depth; j += 0.7) { const q = F.at(uc, j); placed.push([q[0], q[1], mw]); }
-        const sr = B.rng(b.seed, 'marquee'), names = casinoFront ? CASINO_FRONT_NAMES : MARQUEE_NAMES, shows = casinoFront ? CASINO_FRONT_SHOWS : MARQUEE_SHOWS;
-        cityRec({ k: 'marquee', x: F.at(uc, 0)[0], y: F.at(uc, 0)[1], z, zb, H, mw, depth, t: [F.tx, F.ty], n: [F.nx, F.ny], blade: bz1 - bz0 > 4 ? [bz0, bz1, bw] : null, booth: bk ? bu - uc : null, name: names[Math.floor(sr() * names.length)], shows: [0, 1, 2].map(() => shows[Math.floor(sr() * shows.length)]), trim: trimK, casino: casinoFront });
+        const sr = B.rng(b.seed, 'marquee'), names = casinoFront ? CASINO_FRONT_NAMES : MARQUEE_NAMES, shows = casinoFront ? CASINO_FRONT_SHOWS : house ? PLAYHOUSE_SHOWS : MARQUEE_SHOWS;
+        cityRec({ k: 'marquee', x: F.at(uc, 0)[0], y: F.at(uc, 0)[1], z, zb, H, mw, depth, t: [F.tx, F.ty], n: [F.nx, F.ny], blade: blade ? [bz0, bz1, bw] : null, booth: bk ? bu - uc : null, name: names[Math.floor(sr() * names.length)], shows: house ? ((q) => [house, q, q])(shows[Math.floor(sr() * shows.length)]) : [0, 1, 2].map(() => shows[Math.floor(sr() * shows.length)]), trim: trimK, casino: casinoFront });
       }
     }
     // New York's shops: steel cellar doors in the sidewalk before the front, between the doors
@@ -10779,6 +10783,7 @@
   // a movie palace's made-up name (its blade) and the made-up titles on its marquee
   const CASINO_FRONT_NAMES = ['GOLD PANNER', 'LUCKY HORSE', 'SILVER BELLE', 'DIAMOND SAL', 'THE HIGH CARD', 'EL TOPAZ', 'BONANZA ROW', 'THREE JACKS', 'BRASS SPUR', 'THE LODESTAR'];
   const CASINO_FRONT_SHOWS = ['LOOSE SLOTS', 'KENO & POKER', 'BLACKJACK 2 DOLLARS', 'SHRIMP COCKTAIL 99C', 'FREE PULL', 'CRAPS 24 HRS', 'LIVE MUSIC TONITE', 'BINGO NITE', 'STEAK & EGGS', 'FREE PARKING'];
+  const PLAYHOUSE_SHOWS = ['THE LAST FERRY', 'SMALL HOURS', 'A HOUSE OF SALT', 'NINE CHAIRS', 'THE UNDERSTUDY', 'TWO DOORS DOWN', 'WINTER GARDEN', 'THE LONG TABLE', 'PAPER BOATS', 'NEW PLAYS FESTIVAL'];
   const MARQUEE_NAMES = ['VELMONT', 'SOLANA', 'ESTRELLA', 'MARLOWE', 'AVALINE', 'CORONEL', 'BELLAIRE', 'MIRADOR', 'LUMIERE', 'TALISMAN'];
   const MARQUEE_SHOWS = ['THE GLASS HARBOR', 'MIDNIGHT ON MAIN', 'A STAR IN JUNE', 'THE COPPER KEY', 'RIVERS OF GOLD', 'LAST TRAIN WEST', 'SKYLARK SUMMER', 'THE PAPER MOON CLUB', 'NIGHT OF THE TIDES', 'STARS OVER MAIN', 'DOUBLE FEATURE TONITE', 'THE SILVER CANYON'];
   // A Chicago bungalow's or brick flat's limestone: a sill course, one band of stone at the first

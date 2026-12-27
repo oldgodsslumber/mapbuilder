@@ -144,20 +144,22 @@
   // a block of studios (big rooms): one hall from the lobby to the back, the studios down one side of it, one
   // behind the other, the small rooms down the other, the restroom first. Every one of them opens off the hall
   const studios = (rect, items, space, rnd) => {
-    const reg = R.REGIONS[space.region], hall = items.find((p) => p.type === 'hall'), big = shuffled(items.filter((p) => typeOf(p).big), rnd), few = shuffled(items.filter((p) => !typeOf(p).big && p !== hall), rnd), [x0, y0, x1, y1] = rect, H = y1 - y0, out = [];
+    const reg = R.REGIONS[space.region], hall = items.find((p) => p.type === 'hall'), wings = items.find((p) => typeOf(p).wings), big = shuffled(items.filter((p) => typeOf(p).big), rnd), few = shuffled(items.filter((p) => !typeOf(p).big && p !== hall && p !== wings), rnd), [x0, y0, x1, y1] = rect, H = y1 - y0, out = [];
     if (!hall || !few.length) return null;
-    const rank = (p) => ({ restroom: 0, 'changing room': 1 }[p.type] ?? 2); few.sort((a, b) => rank(a) - rank(b)); if (rnd() < 0.25) few.reverse();
+    const show = big.some((p) => p.type === 'black box'), rank = (p) => ({ restroom: 0, 'changing room': 1, ...(show ? { office: 1, utility: 2, 'props and costumes': 3, 'dressing room': 3, 'scene shop': 4 } : {}) }[p.type] ?? 2); few.sort((a, b) => rank(a) - rank(b)); if (rnd() < 0.25 && !show) few.reverse(); if (show) big.sort((a, b) => (b.type === 'black box') - (a.type === 'black box')); // (a theater: the audience's rooms by the lobby, the actors' at the far end)
     const own = (p) => p.type === 'restroom' || p.type === 'utility', sum = few.reduce((s, p) => s + p.want, 0), right = rnd() < 0.5, w = hall.width + T;
-    let m = Math.max(Math.max(...few.map((p) => p.short)) + T + 0.05, Math.min(3.1, sum / H)) + 0.3 * rnd();
+    let m = Math.max(Math.max(...few.map((p) => p.short)) + T + 0.05, Math.min(show ? 4.9 : 3.1, sum / H * (show ? 1.06 : 1))) + 0.3 * rnd();
     // (now and then the hall ends at the back door, where there is room for it)
-    const b = space.backAt; if (b != null && rnd() < 0.5) { const q = (right ? x1 - b : b - x0) - w / 2; if (q > m && q < m + 1.6) m = q; }
+    const b = space.backAt; if (b != null && rnd() < (wings ? 0.85 : 0.5)) { const q = (right ? x1 - b : b - x0) - w / 2; if (q > m && q < m + 1.6) m = q; } // (backstage: its own door to the street behind)
     const a = snap(right ? x1 - m : x0 + m), h = rd(right ? a - w : a + w), ok = (u) => u > x0 + 1 && u < x1 - 1 && R.wallOk([], b != null ? [{ wall: 'back', x: b, w: 0.9 }] : [], 'back', u - T / 2, u + T / 2);
     if (!ok(a) || !ok(h)) return null;
     out.push(Object.assign({}, hall, { rect: right ? [h, y0, a, y1] : [a, y0, h, y1] }));
     const stack = (l, xa, xb, sizes) => { let v = y0; for (const [i, p] of l.entries()) { const e = i === l.length - 1 ? y1 : beside(space, 'y', snap(v + sizes[i]), xa < 0.01, xb > space.W - 0.01); if (e == null || e - v < p.short + T) return false; out.push(Object.assign({}, p, { rect: [xa, v, xb, e] })); v = e; } return true; };
-    const wide = right ? x1 - a : a - x0, least = few.map((p) => Math.max(p.short + T + 0.03, p.type === 'restroom' ? Math.max(p.want / (wide - T) + T + 0.04, wide - T < reg.restroom.size[1] ? reg.restroom.size[1] + T + 0.03 : 0) : 0)), spare = H - least.reduce((s, v) => s + v, 0), grow = few.reduce((s, p) => s + (own(p) ? 0 : p.want), 0);
+    const wide = right ? x1 - a : a - x0, least = few.map((p) => Math.max(p.short + T + 0.03, wings ? (wide - T) / 3.4 + T : 0, p.type === 'restroom' ? Math.max(p.want / (wide - T) + T + 0.04, wide - T < reg.restroom.size[1] ? reg.restroom.size[1] + T + 0.03 : 0) : 0)), spare = H - least.reduce((s, v) => s + v, 0), grow = few.reduce((s, p) => s + (own(p) ? 0 : p.want), 0);
     if (spare < 0 || !grow) return null;
     if (!stack(few, right ? a : x0, right ? x1 : a, few.map((p, i) => least[i] + (own(p) ? 0 : (spare * p.want) / grow)))) return null;
+    // (wings: the far end of the hall shut off by a door, the rooms that open only off it at that end)
+    if (wings) { const first = out.filter((c) => (typeOf(c).next || []).includes(wings.type) && !typeOf(c).big).reduce((v, c) => Math.min(v, c.rect[1]), 1e9), i = out.findIndex((c) => c.type === 'hall'), h0 = out[i].rect; if (!(first > y0 + 1.5 && first < y1 - 1.5)) return null; out[i] = Object.assign({}, out[i], { rect: [h0[0], h0[1], h0[2], first] }); out.push(Object.assign({}, wings, { rect: [h0[0], first, h0[2], y1] })); }
     const S0 = big.reduce((s, p) => s + p.want, 0); return stack(big, right ? x0 : h, right ? h : x1, big.map((p, i) => Math.max(p.short + T + 0.05, Math.min(H - big.reduce((s, q) => s + (q === p ? 0 : q.short + T + 0.05), 0), (H * p.want) / S0)))) ? out : null;
   };
   // the walled rooms in their block (rect; open: which of its sides face the floor), round their hall
@@ -527,7 +529,7 @@
     const { W, D, region } = space, reg = R.REGIONS[region], tmpl = pieces.find((p) => p.rooms), A = typeOf(tmpl), kinds = Object.values(A.rooms[region]), [d0, d1] = A.deep[region].map((v) => v + T);
     const open = pieces.filter((p) => !p.walled && p.type !== 'entry'), staff = pieces.filter((p) => p.walled && !p.rooms && p.type !== 'hall'), wide = [reg.hallRooms[0] + T + 0.05, reg.hallRooms[1] + T + 0.05], back = space.backAt, short = tmpl.short + T;
     if (!open.length) return null;
-    const wantOpen = open.reduce((s, p) => s + p.want, 0), across = W > 6 && rnd() < (D / W < 1.05 ? 0.5 : 0.15), meets = (side, y) => R.wallOk(space.windows, [], side, y - T / 2, y + T / 2), y00 = Math.max(...open.map((p) => (typeOf(p).greets && (open.length === 1 || p.type === 'reception') ? Math.max(p.short, region === 'jp' ? 2.3 : 2.75) : p.short))) + T / 2 + 0.02; // (a lobby that is all the front: deep enough for its desk, and to stand at it)
+    const wantOpen = open.reduce((s, p) => s + p.want, 0), across = W > 6 && rnd() < (D / W < 1.05 ? 0.5 : 0.15), meets = (side, y) => R.wallOk(space.windows, [], side, y - T / 2, y + T / 2), y00 = Math.max(...open.map((p) => (typeOf(p).greets && (open.length === 1 || p.type === 'reception' || p.type === 'box office') ? Math.max(p.short, region === 'jp' ? 2.3 : 2.75) : p.short))) + T / 2 + 0.02; // (a lobby that is all the front: deep enough for its desk, and to stand at it)
     const pushed = across || rnd() < 0.4; // (its line moved past the side windows, or a side row run to the front beside them)
     let y0 = null; for (let u = Math.max(y00 + 0.05, Math.min(D * 0.45, (wantOpen / W) * (0.95 + 0.5 * rnd()))); (y0 == null || y0 < y00) && u < D * 0.6; u += 0.25) y0 = pushed ? beside(space, 'y', snap(u), true, true) : snap(u);
     if (y0 == null || D - y0 < short + 1) return null;
@@ -817,6 +819,14 @@
       if (c.type === 'hall' || A.opening) d.fixed = true; else if (Math.abs(u - hi) < 0.01) d.hinge = 'end';
       doors.push(d); links.push([c, o, d]);
     }
+    // (also: a second door, from the staff's side: the actors' way onto the stage, as far from the audience's as it goes)
+    for (const c of tiles) for (const k of typeOf(c).also || []) {
+      if (!tiles.some((q) => q.type === k)) continue;
+      const w = reg.door[0], l = around(c).filter(({ t, o }) => o.type === k && t.b - t.a >= w + 0.24 + T).sort((a, b) => b.t.b - b.t.a - a.t.b + a.t.a)[0]; if (!l) return fail(`${c.id}: no wall for its door from the ${k}`);
+      const { t, o } = l, u = t.b - T / 2 - 0.1 - w / 2, wi = wallAt(t, u); if (wi < 0) return fail(`${c.id}: no wall under its door from the ${k}`);
+      const d = { wall: 'inner', wi, kind: 'staff', x: rd(u), w, swing: t.low === c ? -1 : 1, at: t.side === 'x' ? [rd(t.at), rd(u)] : [rd(u), rd(t.at)], into: c.id, from: o.id, hinge: 'end', also: true };
+      doors.push(d); links.push([c, o, d]);
+    }
     // the one door between the public's part and a workshop's floor: from the counter, the widest wall there is
     if (touches.some((t) => t.split)) {
       const l = touches.filter((t) => t.split && t.b - t.a >= reg.door[0] + 0.24 + T).map((t) => ({ t, o: onWorks(t.p) ? t.q : t.p, c: onWorks(t.p) ? t.p : t.q })), v = (q) => (typeOf(q.o).greets ? 0 : 10) + (typeOf(q.c).bay ? -3 : 0) - 0.3 * (q.t.b - q.t.a), q = l.length ? l.reduce((a, b) => (v(b) < v(a) ? b : a)) : null;
@@ -940,7 +950,7 @@
       // (long enough for what stands in it past its door's swing)
       if (A.long && Math.max(w, d) < (A.long[space.region] || 0)) return `${c.id}: ${Math.max(w, d).toFixed(2)} m long`;
       if (c.type === 'restroom' && Math.max(w, d) < reg.restroom.size[1]) return `${c.id}: ${Math.max(w, d).toFixed(2)} m long`;
-      if (c.walled && c.type !== 'hall' && Math.max(w, d) / Math.min(w, d) > 3.6) return `${c.id}: a corridor, not a room`;
+      if (c.walled && c.type !== 'hall' && !A.wings && Math.max(w, d) / Math.min(w, d) > 3.6) return `${c.id}: a corridor, not a room`;
       if (A.at === 'back' && !space.lone && !B.suites && !tiles.some((q) => typeOf(q).big) && c.rect[1] < Math.min(3, D * 0.3)) return `${c.id}: at the front`;
       if (A.at === 'front' && c.rect[1] > 0.01) return `${c.id}: not at the front`;
       if (A.private && c.rect[1] < 0.01) return `${c.id}: a private room on the street`;
@@ -984,7 +994,7 @@
       if (tiles.some((q) => q !== c && !seen.has(q)) || (space.backAt != null && c.rect[3] > D - 0.01 && space.backAt > c.rect[0] && space.backAt < c.rect[2])) return `${c.id}: walked across to get by`;
     }
     // (studios: who comes in goes from the desk to the hall)
-    if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => [t.p.type, t.q.type].sort().join() === 'hall,reception' && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
+    if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => ['hall,reception', 'box office,hall', 'hall,theater lobby'].includes([t.p.type, t.q.type].sort().join()) && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
     if (B.suites && tiles.reduce((s, c) => s + (typeOf(c).rooms ? areaOf(c.net) : 0), 0) < W * D * R.ROOMSHARE * (space.few ? 0.65 : 1)) return 'too little of the floor in rooms';
     for (const t of touches) if (t.p.type === t.q.type && typeOf(t.p).open && !t.p.part && !t.q.part) return 'two dance floors side by side';
     // the way out at the back: past 50 people down the hall, never through a kitchen or a storeroom;
@@ -992,7 +1002,7 @@
     if (space.backAt != null) {
       const c = tiles.find((q) => q.rect[3] > D - 0.01 && space.backAt > q.rect[0] && space.backAt < q.rect[2]);
       if (!c || ['restroom', 'office', 'utility'].includes(c.type) || typeOf(c).rooms || typeOf(c).opening || (typeOf(c).door && !typeOf(c).big) || typeOf(c).sealed || (space.def && space.def.last === c.type)) return 'the back door opens into ' + (c ? c.id : 'nothing');
-      if (space.exit2 && c.walled && c.type !== 'hall' && !typeOf(c).big) return `the second way out is through the ${c.id}`;
+      if (space.exit2 && c.walled && c.type !== 'hall' && !typeOf(c).big && !typeOf(c).wings) return `the second way out is through the ${c.id}`;
     }
     // (a drive-up window: somebody who serves is behind it, all of it)
     const hands = tiles.some((c) => typeOf(c).drives) ? 'drives' : 'hands';
@@ -1032,7 +1042,7 @@
       if (c.type === 'hall') v += (m / (W * D)) * 8; else v += Math.max(0, k - (staff ? 1.9 : 2.6)) * 0.9;
       if (c.extra) v += 0.6;
       if (staff && !typeOf(c).door && !typeOf(c).bay && !typeOf(c).work) for (const q of space.windows || []) if (sideWin(c, q)) v += 2.5;
-      if (c.type === 'restroom' && c.rect[1] < D * 0.45) v += 1;
+      if (c.type === 'restroom' && c.rect[1] < D * 0.45 && !B.tiles.some((q) => typeOf(q).wings)) v += 1;
     }
     // (a counter lies along the kitchen's wall, longer the larger the place, rather than off the end of it)
     for (const c of B.tiles) for (const k of (typeOf(c).onto || {}).kitchen ? ['kitchen'] : []) {

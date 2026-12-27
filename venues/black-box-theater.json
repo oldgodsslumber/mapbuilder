@@ -1,0 +1,129 @@
+{
+  "id": "black-box-theater",
+  "label": "Black box theater",
+  "replaces": "shop",
+  "restroom": true,
+  "signs": [
+    "PLAYHOUSE",
+    "BLACK BOX",
+    "THE STAGE DOOR",
+    "THEATER WORKS"
+  ],
+  "research": [
+    {
+      "fact": "A 60-seat black box in a storefront has a dressing room and backstage, a lighting booth and its own light and sound.",
+      "source": "https://aguijontheater.org/?p=247279"
+    },
+    {
+      "fact": "A house of three black boxes seats up to 98 in each, with a shared lobby and box office.",
+      "source": "https://www.theaterwit.org/space"
+    },
+    {
+      "fact": "The seats move: 200 of them facing one end, or 140 round three sides, in the same room.",
+      "source": "https://www.carleton.edu/arts-director/weitz-center/venue-details/black-box-theater/"
+    }
+  ],
+  "size": {
+    "us": [
+      120,
+      360
+    ]
+  },
+  "areas": [
+    {
+      "type": "box office",
+      "must": true
+    },
+    {
+      "type": "theater lobby",
+      "must": true
+    },
+    {
+      "type": "black box",
+      "must": true
+    },
+    {
+      "type": "backstage",
+      "must": true
+    },
+    {
+      "type": "dressing room",
+      "must": true,
+      "repeat": {
+        "from": 290,
+        "max": 2
+      }
+    },
+    {
+      "type": "lobby bar",
+      "odds": 0.65,
+      "from": 145,
+      "sure": 240
+    },
+    {
+      "type": "props and costumes",
+      "odds": 0.85,
+      "from": 140,
+      "sure": 180
+    },
+    {
+      "type": "scene shop",
+      "odds": 0.4,
+      "from": 235
+    },
+    {
+      "type": "rehearsal room",
+      "odds": 0.4,
+      "from": 290
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 190
+    }
+  ],
+  "must": [
+    "ticket counter",
+    "seating riser",
+    "theater chair",
+    "stage lighting grid",
+    "vanity"
+  ],
+  "style": {
+    "light": "dim",
+    "floor": [
+      "sealed-concrete",
+      "wood-strip",
+      "polished-concrete"
+    ],
+    "wood": [
+      "walnut",
+      "espresso",
+      "ebony"
+    ]
+  },
+  "extras": {
+    "theater window fliers": 1,
+    "show posters": 0.6
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 5,
+    "urban": 9,
+    "vintage": 8,
+    "suburban": 3,
+    "farm": 2,
+    "gulf": 5,
+    "lodge": 3,
+    "southwest": 5,
+    "vegas": 5,
+    "socal": 8,
+    "tropical": 3,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "blackbox"
+}

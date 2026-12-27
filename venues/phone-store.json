@@ -1,0 +1,144 @@
+{
+  "id": "phone-store",
+  "label": "Cell phone store",
+  "replaces": "shop/phones",
+  "shop": true,
+  "signs": [
+    "WIRELESS",
+    "CELL PHONES",
+    "PHONE HUB",
+    "MOBILE"
+  ],
+  "research": [
+    {
+      "fact": "A mid-sized inline or mall store is about 800 to 1,000 sq ft, with a simple way round it and a setup area for activation and service.",
+      "source": "https://files.iqmetrix.com/documents/Resources/Creating-the-Ultimate-Wireless-Retail-Space.pdf"
+    },
+    {
+      "fact": "Phones are tried out at tables on the open floor; a semi-private spot is kept for sitting down with a customer.",
+      "source": "https://chainstoreage.com/news/att-store-design-gets-customer-focused-reboot"
+    },
+    {
+      "fact": "A 1,200 sq ft store does without a sales counter: customers sit or stand at tables with the staff.",
+      "source": "https://chainstoreage.com/store-spaces/c-spire-wireless-puts-fresh-spin-wireless-retail"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      240
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "phones on show",
+      "must": true
+    },
+    {
+      "type": "cases and chargers",
+      "must": true
+    },
+    {
+      "type": "storage",
+      "odds": 0.85,
+      "from": 46,
+      "sure": 70
+    },
+    {
+      "type": "sign-up desks",
+      "odds": 0.85,
+      "from": 48,
+      "sure": 80
+    },
+    {
+      "type": "tablets and watches",
+      "odds": 0.75,
+      "from": 52,
+      "sure": 120
+    },
+    {
+      "type": "headphones and speakers",
+      "odds": 0.6,
+      "from": 60,
+      "sure": 170
+    },
+    {
+      "type": "prepaid phones",
+      "odds": 0.45,
+      "from": 46
+    },
+    {
+      "type": "phone repair counter",
+      "odds": 0.5,
+      "from": 60
+    },
+    {
+      "type": "home internet",
+      "odds": 0.5,
+      "from": 75
+    },
+    {
+      "type": "waiting chairs",
+      "odds": 0.45,
+      "from": 85
+    },
+    {
+      "type": "phone repair room",
+      "odds": 0.4,
+      "from": 95
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 130
+    }
+  ],
+  "must": [
+    "phone demo table",
+    "phone case wall",
+    "register"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "tile",
+      "polished-concrete",
+      "carpet-tile"
+    ],
+    "wood": [
+      "whiteoak",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "phone window poster": 0.7,
+    "potted plant": 0.4
+  },
+  "restroom": true,
+  "where": {
+    "colonial": 5,
+    "nautical": 4,
+    "urban": 12,
+    "vintage": 4,
+    "suburban": 12,
+    "farm": 4,
+    "gulf": 7,
+    "lodge": 3,
+    "southwest": 8,
+    "vegas": 6,
+    "socal": 10,
+    "tropical": 6,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "phones"
+}

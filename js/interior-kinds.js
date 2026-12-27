@@ -432,6 +432,7 @@
   // the trade's others at its own odds.
   // (a works on its lot, js/works-plan.js: a building type's own `works` names its place)
   I.VENUES.works = {}; VENUE_COLS.works = []; VENUE_ODDS.works = { suburban: [], 'jp-urban': [] };
+  const darkIn = (d) => (d.areas || []).some((a) => ['singing room', 'dance floor', 'black box'].includes(a.type));
   I.PLACES = [];
   for (const [id, d] of Object.entries(MB.venueDefs || {})) {
     const [rec, was] = String(d.replaces || 'bar').split('/');
@@ -439,12 +440,12 @@
     if (was) { I.VENUES[rec]['place:' + id] = { label: d.label, place: id, replaces: was, food: true, size: d.size, signs: d.signs || null }; I.VENUES[rec][was].replaced = 'place:' + id; continue; }
     if (d.replaces) {
       if (!VENUE_ODDS[rec]) { console.error(`venue-defs: ${id} is a kind of no trade there is (${d.replaces})`); continue; }
-      I.VENUES[rec]['place:' + id] = { label: d.label, place: id, food: true, size: d.size, signs: d.signs || null };
+      I.VENUES[rec]['place:' + id] = { label: d.label, place: id, food: true, size: d.size, signs: d.signs || null, dark: darkIn(d) };
       VENUE_COLS[rec].push('place:' + id);
       for (const look in VENUE_ODDS[rec]) VENUE_ODDS[rec][look].push((d.where || {})[look] || 0);
       continue;
     }
-    I.VENUES.bar[id] = { label: d.label, place: id, food: false, size: d.size, signs: d.signs || null, dark: (d.areas || []).some((a) => ['singing room', 'dance floor'].includes(a.type)) }; // (dark: no side window opens into it, the glass outside stays painted)
+    I.VENUES.bar[id] = { label: d.label, place: id, food: false, size: d.size, signs: d.signs || null, dark: darkIn(d) }; // (dark: no side window opens into it, the glass outside stays painted)
     I.PLACES.push(id);
     VENUE_COLS.bar.push(id);
     for (const look in VENUE_ODDS.bar) VENUE_ODDS.bar[look].push((d.where || {})[look] || 0);

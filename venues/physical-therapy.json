@@ -1,0 +1,150 @@
+{
+  "id": "physical-therapy",
+  "brisk": true,
+  "label": "Physical therapy",
+  "replaces": "shop",
+  "shop": true,
+  "restroom": true,
+  "signs": [
+    "PHYSIO",
+    "THERAPY",
+    "REHAB",
+    "MOVE WELL"
+  ],
+  "research": [
+    {
+      "fact": "About 1,000 to 1,500 sq ft for a clinic of two or three therapists, 2,500 to 3,500 for four to seven.",
+      "source": "https://www.wbdg.org/FFC/VA/VADEGUID/dg_pmrs_appendix.pdf"
+    },
+    {
+      "fact": "A 6,100 sq ft clinic has a 3,000 sq ft gym, four exam rooms and several treatment bays: the gym is about half of it.",
+      "source": "https://healthcaredesignmagazine.com/news/burke-rehabilitation-opens-new-outpatient-therapy-site-in-scarsdale-new-york/159306/"
+    },
+    {
+      "fact": "A room for one patient has 80 sq ft clear at least.",
+      "source": "https://www.mass.gov/doc/op17-outpatient-rehabilitation-therapy-facilities/download"
+    }
+  ],
+  "size": {
+    "us": [
+      84,
+      240
+    ]
+  },
+  "areas": [
+    {
+      "type": "reception",
+      "must": true
+    },
+    {
+      "type": "waiting chairs",
+      "must": true,
+      "share": 0.09
+    },
+    {
+      "type": "therapy gym",
+      "must": true
+    },
+    {
+      "type": "treatment tables",
+      "must": true
+    },
+    {
+      "type": "exam room",
+      "must": true
+    },
+    {
+      "type": "hot and cold packs",
+      "odds": 0.75,
+      "from": 95,
+      "sure": 150
+    },
+    {
+      "type": "therapists' desks",
+      "odds": 0.8,
+      "from": 105,
+      "sure": 160
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 105,
+      "sure": 160
+    },
+    {
+      "type": "hand therapy",
+      "odds": 0.5,
+      "from": 135
+    },
+    {
+      "type": "braces and bands",
+      "odds": 0.4,
+      "from": 130
+    },
+    {
+      "type": "children's therapy",
+      "odds": 0.35,
+      "from": 180
+    },
+    {
+      "type": "pool therapy room",
+      "odds": 0.3,
+      "from": 220
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 170
+    },
+    {
+      "type": "break room",
+      "odds": 0.4,
+      "from": 230,
+      "unless": "pool therapy room"
+    }
+  ],
+  "must": [
+    "front desk",
+    "treadmill",
+    "treatment table",
+    "parallel bars"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "wood-strip",
+      "carpet-tile"
+    ],
+    "wood": [
+      "maple",
+      "natural",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "anatomy chart": 0.9,
+    "model skeleton": 0.5,
+    "potted plant": 0.5
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 5,
+    "urban": 9,
+    "vintage": 4,
+    "suburban": 12,
+    "farm": 4,
+    "gulf": 6,
+    "lodge": 6,
+    "southwest": 8,
+    "vegas": 3,
+    "socal": 9,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "rehab"
+}
