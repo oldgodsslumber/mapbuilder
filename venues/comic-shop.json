@@ -1,0 +1,177 @@
+{
+  "id": "comic-shop",
+  "label": "Comic shop",
+  "replaces": "shop",
+  "shop": true,
+  "signs": [
+    "COMICS",
+    "COMIC SHOP",
+    "COMIC BOOKS",
+    "HEROES & INK",
+    "PANEL ONE"
+  ],
+  "research": [
+    {
+      "fact": "A lean shop of regular customers takes 600 to 1,000 sq ft, a full one with room for events 1,500 to 2,500, one with game tables 3,000 or more.",
+      "source": "https://displayarama.com/?p=35566"
+    },
+    {
+      "fact": "The week's new comics go near the front or the register, where customers with a standing order are served.",
+      "source": "https://www.zenbusiness.com/start-a-business/retail/comic-book-store/"
+    },
+    {
+      "fact": "One tour, front to back: the new comic rack, back issues, dollar comics, action figures, graphic novels, board games.",
+      "source": "https://www.cbr.com/store-tour-comic-depot-in-saratoga-springs-new-york/"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      300
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "new comics",
+      "must": true
+    },
+    {
+      "type": "back issue bins",
+      "must": true
+    },
+    {
+      "type": "graphic novels",
+      "must": true
+    },
+    {
+      "type": "comic window display",
+      "odds": 0.95,
+      "from": 36,
+      "sure": 60
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 55,
+      "sure": 90
+    },
+    {
+      "type": "manga",
+      "odds": 0.8,
+      "from": 52,
+      "sure": 100
+    },
+    {
+      "type": "pull boxes",
+      "odds": 0.7,
+      "from": 48,
+      "sure": 120
+    },
+    {
+      "type": "rare comics",
+      "odds": 0.7,
+      "from": 50,
+      "sure": 140
+    },
+    {
+      "type": "statues and figures",
+      "odds": 0.75,
+      "from": 58,
+      "sure": 130
+    },
+    {
+      "type": "kids' comics",
+      "odds": 0.55,
+      "from": 72
+    },
+    {
+      "type": "dollar boxes",
+      "odds": 0.6,
+      "from": 62
+    },
+    {
+      "type": "games and role-playing",
+      "odds": 0.55,
+      "from": 80
+    },
+    {
+      "type": "posters and prints",
+      "odds": 0.45,
+      "from": 70
+    },
+    {
+      "type": "comic shirts",
+      "odds": 0.4,
+      "from": 90
+    },
+    {
+      "type": "reading nook",
+      "odds": 0.3,
+      "from": 90
+    },
+    {
+      "type": "signing table",
+      "odds": 0.35,
+      "from": 115
+    },
+    {
+      "type": "play tables",
+      "odds": 0.45,
+      "from": 140,
+      "sure": 250
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 140
+    }
+  ],
+  "must": [
+    "new comic wall",
+    "back issue bin",
+    "graphic novel shelves",
+    "register"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "carpet-tile",
+      "sealed-concrete",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "espresso",
+      "honey"
+    ]
+  },
+  "extras": {
+    "comic window fliers": 1,
+    "comic spinner rack": 0.6,
+    "framed prints": 0.3
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 5,
+    "urban": 10,
+    "vintage": 8,
+    "suburban": 8,
+    "farm": 2,
+    "gulf": 5,
+    "lodge": 3,
+    "southwest": 6,
+    "vegas": 5,
+    "socal": 9,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

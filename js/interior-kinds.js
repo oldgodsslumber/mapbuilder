@@ -444,7 +444,7 @@
       for (const look in VENUE_ODDS[rec]) VENUE_ODDS[rec][look].push((d.where || {})[look] || 0);
       continue;
     }
-    I.VENUES.bar[id] = { label: d.label, place: id, food: false, size: d.size, signs: d.signs || null, dark: (d.areas || []).some((a) => ['singing room', 'dance floor'].includes(a.type)) }; // (dark: no side window opens into it, the glass outside stays painted)
+    I.VENUES.bar[id] = { label: d.label, place: id, food: false, size: d.size, signs: d.signs || null, dark: (d.areas || []).some((a) => ['singing room', 'dance floor', 'black box'].includes(a.type)) }; // (dark: no side window opens into it, the glass outside stays painted)
     I.PLACES.push(id);
     VENUE_COLS.bar.push(id);
     for (const look in VENUE_ODDS.bar) VENUE_ODDS.bar[look].push((d.where || {})[look] || 0);

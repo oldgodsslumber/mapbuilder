@@ -130,7 +130,7 @@ const stamp = (R, all, id) => createHash('sha256').update(JSON.stringify(R.resol
 export function build(R, all, id, n = 2, part = [0, 1]) {
   const def = R.resolve(all[id], all), tall = def.areas.some((a) => ['gym floor', 'auditorium seating'].includes(a.type)), most = def.inner ? [32, 24] : [20, 18], defs = `;(globalThis.window || globalThis).MB = (globalThis.window || globalThis).MB || {}; MB.venueDefs = ${JSON.stringify({ [id]: def })};\n`;
   const I = loadCatalog((f) => (f === 'js/interior-kinds.js' ? defs : '') + read(f).replace(/\r\n/g, '\n')).interiors, wrong = [], back = [];
-  const dark = def.areas.some((a) => ['singing room', 'dance floor'].includes(a.type)); // (as js/interior-kinds.js: no side windows)
+  const dark = def.areas.some((a) => ['singing room', 'dance floor', 'black box'].includes(a.type)); // (as js/interior-kinds.js: no side windows)
   const recipe = String(def.replaces || 'bar').split('/')[0], key = def.replaces ? 'place:' + id : id;
   let count = 0, slow = 0, job = 0;
   // one place laid out, and what is wrong with it
