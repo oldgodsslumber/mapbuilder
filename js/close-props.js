@@ -2184,7 +2184,7 @@
   // a shop's name painted on its board (view3d.js shop bays): o at the board's face, t along it, n out
   function shopname(m, o) {
     const n = [o.n[0], o.n[1], 0], t = [o.t[0], o.t[1], 0], c = [o.x, o.y, o.z];
-    paintText(m, add(c, n, 0.004), cross(n.map((v) => -v), UP), UP, n, o.name, Math.min(0.42, o.h * 0.5), o.letter, o.w * 0.84);
+    paintText(m, add(c, n, 0.004), cross(n.map((v) => -v), UP), UP, n, o.name, o.lh || Math.min(0.42, o.h * 0.5), o.letter, o.w * (o.lh ? 0.94 : 0.84));
     void t;
   }
 
@@ -2287,20 +2287,20 @@
     const F = frame([o.a[0], o.a[1], 0], o.t, o.n).use(m), { box, P } = F, D = o.D;
     const fern = lin(0x4f8a3a), fern2 = lin(0x3c7030), wire = lin(0x2a2c2e), moss = lin(0x5a4a32);
     const h1 = (s, q) => hash1(s * 0.731 + q * 1.37);
-    o.hangs.forEach((hg, hi) => {
-      const top = P(hg.u, D - 0.45, hg.z), bz = hg.z - 0.62, c = P(hg.u, D - 0.45, bz);
-      revolve(m, c, UP, [[-0.14, 0.001], [-0.12, 0.12], [-0.05, 0.19], [0.04, 0.21]], 10, moss, [false, false]); // the moss-lined wire basket
-      ring(m, add(c, UP, 0.04), UP, 0.21, 0.006, 12, wire); // its rim
-      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; tube(m, add(add(add(c, UP, 0.04), F.T, Math.cos(a) * 0.2), F.N, Math.sin(a) * 0.2), top, 0.004, 4, wire); } // its three chains
+    o.hangs.forEach((hg, hi) => { // (hg.s: its size, by the bay it hangs in: js/storefront-rules.js FR.fernFor)
+      const sz = hg.s || 1, bs = 0.45 + 0.55 * sz, top = P(hg.u, D - 0.45, hg.z), bz = hg.z - 0.62, c = P(hg.u, D - 0.45, bz);
+      revolve(m, c, UP, [[-0.14, 0.001], [-0.12, 0.12], [-0.05, 0.19], [0.04, 0.21]].map((v) => [v[0], v[1] * bs]), 10, moss, [false, false]); // the moss-lined wire basket
+      ring(m, add(c, UP, 0.04), UP, 0.21 * bs, 0.006, 12, wire); // its rim
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; tube(m, add(add(add(c, UP, 0.04), F.T, Math.cos(a) * 0.2 * bs), F.N, Math.sin(a) * 0.2 * bs), top, 0.004, 4, wire); } // its three chains
       tube(m, add(top, UP, -0.01), add(top, UP, 0.02), 0.012, 5, wire); // the hook
-      revolve(m, add(c, UP, 0.03), UP, [[0, 0.2], [0.08, 0.2], [0.16, 0.14], [0.2, 0.001]], 10, fern2, [false, false]); // the crown
+      revolve(m, add(c, UP, 0.03), UP, [[0, 0.2], [0.08, 0.2], [0.16, 0.14], [0.2, 0.001]].map((v) => [v[0] * bs, v[1] * bs]), 10, fern2, [false, false]); // the crown
       const nf = 26;
       for (let i = 0; i < nf; i++) { // fronds out from the crown, arching and drooping: flat blades, leaflets either side
-        const a = (i / nf) * Math.PI * 2 + h1(hi, i), L = 0.4 + h1(hi, i + 30) * 0.35, dir = add(F.T.map((x) => x * Math.cos(a)), F.N.map((x) => x * Math.sin(a)));
-        const sd = unit(cross(dir, UP)), up0 = 0.12 + (i % 3) * 0.04, k = (i + hi) % 3 ? fern : fern2;
+        const a = (i / nf) * Math.PI * 2 + h1(hi, i), L = (0.4 + h1(hi, i + 30) * 0.35) * sz, dir = add(F.T.map((x) => x * Math.cos(a)), F.N.map((x) => x * Math.sin(a)));
+        const sd = unit(cross(dir, UP)), up0 = (0.12 + (i % 3) * 0.04) * bs, k = (i + hi) % 3 ? fern : fern2;
         let p = add(c, UP, up0);
         for (let j = 0; j < 5; j++) {
-          const q = add(add(p, dir, L / 5), UP, 0.07 - j * 0.1 * (1 + h1(hi, i + 60))), w = 0.06 - j * 0.01, mdl = add(add(p, sub(q, p), 0.5), UP, 0);
+          const q = add(add(p, dir, L / 5), UP, (0.07 - j * 0.1 * (1 + h1(hi, i + 60))) * sz), w = (0.06 - j * 0.01) * (0.4 + 0.6 * sz), mdl = add(add(p, sub(q, p), 0.5), UP, 0);
           const nrm = unit(cross(sub(q, p), sd));
           m.quad(add(p, sd, -w), add(p, sd, w), add(q, sd, w * 0.8), add(q, sd, -w * 0.8), nrm, k);
           m.quad(add(p, sd, w), add(p, sd, -w), add(q, sd, -w * 0.8), add(q, sd, w * 0.8), nrm.map((x) => -x), shade(k, 0.8));

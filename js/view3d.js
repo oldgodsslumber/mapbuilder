@@ -5483,6 +5483,8 @@
       return { k, trade: s.trade, x0, x1, dw, dc, g0: left ? dc + dw / 2 + 0.12 : x0 + 0.06, g1: left ? x1 - 0.06 : dc - dw / 2 - 0.12, left, s };
     });
   }
+  // (a section too narrow for the building's row of shops, a pad out in a plaza's lot: one business, not the whole row again)
+  const rowFits = (r, s) => { const fp = ccw(s.footprint), i = frontWallOf(fp, s.frontDir || r.frontDir); if (i < 0) return true; const q = fp[(i + 1) % fp.length]; return Math.hypot(q[0] - fp[i][0], q[1] - fp[i][1]) / r.shops.length >= 3.2; };
   // The street's windows on the floors over the ground one, for where a stair may go (js/buildings.js
   // B.stairOf): the front wall's length, the depth behind it, the columns (as addBuilding sets them)
   V3.frontBays = function (b) {
@@ -5509,7 +5511,7 @@
     if (ch === 'bank' || ch === 'hotel') return 'block';
     if (ch === 'firehouse' || ch === 'school' || ch === 'hall' || ch === 'police' || ch === 'hospital') return ws === 'ribbon' ? 'band' : 'block';
     if (ws === 'industrial-grid' || (fh >= 5 && r.floors <= 2 && ws !== 'arched' && ws !== 'storefront')) return 'industrial';
-    if (ws === 'arched' && fh >= 5) return 'hall';
+    if (ws === 'arched' && fh >= 5 && ch !== 'shop') return 'hall'; // (a market in an old warehouse has its windows on every floor)
     if (ws === 'curtain-wall' || ws === 'ribbon') return 'band';
     if (ws === 'storefront') return 'shop';
     return Math.abs(P.area(fp)) < 260 && r.floors <= 3 ? 'house' : 'block';
@@ -5569,6 +5571,8 @@
     // (2.3 m a bay): rounding down left a small drive-through's front one bay, the door's, and no glass.
     // A narrow shop (a konbini on a tight lot) still gets glass either side of its door down to 2 m bays.
     if (kind === 'shop' && o.door && n < 3 && inner / 3 >= 2.0) n = 3;
+    // (and a walk-up on a narrow lot, a shop under it or not: one bay was the door's alone, a blank wall round it)
+    if (kind === 'block' && role === 'front' && o.door && n < 3 && inner / 3 >= 1.75) n = 3;
     if (o.door && n > 1 && n % 2 === 0) n = kind === 'shop' && inner / (n + 1) >= 2.3 ? n + 1 : n - 1;
     const even = () => {
       const gap = inner / n;
@@ -6849,7 +6853,8 @@
     // house is lifted with it); one standing on another part starts where that part ends.
     const groundSec = b._sec && !(b._lift > 0) && b._zG != null;
     const zG = groundSec ? b._zG : zBase != null ? zBase : padOf(b), lift = groundSec ? b._found : !b._sec ? foundLift(type, r) : 0;
-    const fp = ccw(r.footprint), z0 = zG + lift, fh = r.floorHeight || type.floorHeight || 3.2, winStart = wins.length;
+    const fp = ccw(r.footprint), z0 = zG + lift, fh = r.floorHeight || type.floorHeight || 3.2, winStart = wins.length, geoStart = geo.pos.length;
+    if (!b._sec) signDrawn = false;
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null; // a designed building: one rule per side
     const wallCol = col(r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
     const wc = wallClass(r.wallMaterial), fk = facadeKind(r, type, fp, fh), storefront = !!(type.setbacks && type.setbacks.front === 0);
@@ -6862,7 +6867,7 @@
     if (r.sections && !b._sec) {
       // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
       // (its porches first: the downspouts from the roofs above end on them)
-      for (const s of r.sections.some((q) => q.structure === 'porch') ? r.sections.slice().sort((p, q) => (q.structure === 'porch') - (p.structure === 'porch')) : r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _solid: [r.structure ? null : r.footprint, ...r.sections.map((q) => (q.structure ? null : q.footprint))], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
+      for (const s of r.sections.some((q) => q.structure === 'porch') ? r.sections.slice().sort((p, q) => (q.structure === 'porch') - (p.structure === 'porch')) : r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _solid: [r.structure ? null : r.footprint, ...r.sections.map((q) => (q.structure ? null : q.footprint))], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, r.shops && !s.shops && !rowFits(r, s) ? { shops: null, stair: null } : null, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (a waterfront lot's drive, pier, ramp, racks and mast: js/shore-3d.js)
     if (r.shore && !b._sec) (r.shore.campus ? MB.campus3d : MB.shore3d).draw({ geo, w3, beam, prism, col, shade: shadeRgb, ground: meshGroundAt, mast: (q, z, h) => mastGeo(geo, q, z, h) }, b, lowDetail);
@@ -7323,7 +7328,7 @@
         }
         if (F('shop-canopy')) {
           // a flat canopy over the shop windows, the length of the front, with a sign band above it
-          const d = 1.3, zc = z0 + Math.min(fh - 0.55, 3.4), k = shadeRgb(trim, 0.55);
+          const d = 1.3, zc = z0 + (r.shops && r.shops.length ? Math.min(fh - 0.6, 3.0) - 0.25 : Math.min(fh - 0.55, 3.4)), k = shadeRgb(trim, 0.55); // (over a row of shops: under their name boards, never across them)
           geo.box(mx + nx * (d / 2), zc, -(my + ny * (d / 2)), len / 2 - 0.15, 0.11, d / 2, ang, k);
           // (the desert's: a misting line along the canopy's outer edge, its nozzles spraying the walk;
           // close-props.js 'misting')
@@ -7334,7 +7339,7 @@
         if (bays) {
           // the shops' fronts: pilasters between them, a painted name board over each (its lettering
           // a lighter band), and an awning in its colours over some
-          const zt = z0 + fh - 0.1, top = Math.min(fh - 0.6, 3.0);
+          const zt = z0 + fh - (B.flatRoof(r.roof) || fh < 4 ? 0.1 : 0.45), top = Math.min(fh - 0.6, 3.0); // (a pitched roof's eave hangs down over the wall's top)
           const along = (d, out) => [p[0] + tx * d + nx * out, p[1] + ty * d + ny * out];
           // (a pilaster at each end and between two shops; one each side of the stair's door)
           const st = r.stair, posts = bays.slice(1).filter((u) => !(st && u.k === st.k)).map((u) => u.x0 - PILASTER / 2);
@@ -8038,7 +8043,8 @@
             continue;
           }
           if (ground && (kind === 'shop' || (((shopfront && spec !== WINDOWS['french-door']) || TRADE_FRONTS.includes(chr)) && role === 'front') || (kind === 'band' && role === 'front' && part.floors >= 6))) sp = WINDOWS.storefront;
-          else if (kind === 'shop') continue; // a shop's upper wall is its sign band
+          else if (kind === 'shop' && (part.floors < 2 || B.leftHandPack(B.biome(r.biome)))) continue; // a shop's upper wall is its sign band
+          else if (kind === 'shop') sp = WINDOWS.chicago; // (windows on every floor over it, not a blank cliff)
           // (an Edo town house's low upper floor, type.upperWindows: its own windows across the front,
           // the mushiko's plaster slats)
           const upStyle = type.upperWindows && f >= 1 && role === 'front' && sp !== WINDOWS.storefront && WINDOWS[type.upperWindows] ? type.upperWindows : null;
@@ -8067,6 +8073,18 @@
             if (f > 0 && stairAt[f - 1] && stairAt[f - 1].some((q) => Math.abs(d - q) < w2 / 2 + 0.14)) continue;
             at(d, zc, w2, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [w2 > 2.2 ? 2 : 1, 0, 1] : pn);
             if (ground && jpTradF && !type.hisashi) hisashi(d, ww + 0.4, zc + wh / 2 + 0.2);
+          }
+        }
+        // (a shop has a shop window: js/storefront-rules.js 'glass'. Where its columns left the ground floor with none
+        // to speak of, or its door took the one bay, panes fill the wall either side of the door)
+        if (lower && isFront && hasDoor && !shopRow && !rules && !b._sec && MB.storefrontRules && MB.storefrontRules.applies(b) && MB.storefrontRules.isShop(b)) {
+          const mine = [];
+          for (let k = winStart; k < wins.length; k++) { const w = wins[k]; if (w.nx * nx + w.ny * ny < 0.9 || w.z - w.h / 2 > part.base + fh - 0.3 || w.z + w.h / 2 < part.base) continue; const u = (w.x - a[0]) * tx + (w.y - a[1]) * ty; if (Math.abs((w.x - a[0]) * nx + (w.y - a[1]) * ny) < 0.3) mine.push([u - w.w / 2 - 0.15, u + w.w / 2 + 0.15, w]); }
+          const seen = mine.filter((q) => !q[2].solid && q[2].role == null && q[2].w * q[2].h > 0.5).reduce((s, q) => s + q[2].w, 0);
+          if (seen < Math.min(3, len * 0.22)) {
+            const busy = mine.map((q) => [q[0], q[1]]).concat(keepOut.map((q) => [q[0] - q[1] + 0.2, q[0] + q[1] - 0.2])).sort((q, s) => q[0] - s[0]), h = Math.min(2.2, fh - 1.05);
+            let u = 0.35;
+            for (const [q0, q1] of busy.concat([[len - 0.35, len]])) { const w = Math.min(3.6, q0 - u); if (w >= 0.75) at((u + q0) / 2, part.base + 0.55 + h / 2, w, h, glass, null, false, undefined, [Math.max(1, Math.round(w / 1.3)), 0, 1]); u = Math.max(u, q1); }
           }
         }
         // an Edo town house's front (rural Japan phase 2): a pent roof the width of the front over the
@@ -8125,17 +8143,19 @@
           const ang = Math.atan2(-ty, tx), ox = nx * 0.12, oy = ny * 0.12, pitch = plan.pitch;
           const stops = [plan.cols[0] - pitch / 2];
           for (let k = 0; k < plan.cols.length; k++) stops.push(k + 1 < plan.cols.length ? (plan.cols[k] + plan.cols[k + 1]) / 2 : plan.cols[k] + pitch / 2);
+          // (over a row of shops the iron starts above their name boards: the shops' own posts carry it)
+          const over = lower && !b._sec && r.shops && r.shops.length ? fh : 0;
           for (const d0 of stops) {
             const d = U.clamp(d0, 0.25, len - 0.25);
-            geo.box(a[0] + tx * d + ox, part.base + H / 2, -(a[1] + ty * d + oy), 0.22, H / 2, 0.12, ang, castK);
-            geo.box(a[0] + tx * d + ox * 1.4, part.base + 0.3, -(a[1] + ty * d + oy * 1.4), 0.3, 0.3, 0.16, ang, shadeRgb(castK, 0.85)); // its plinth
+            geo.box(a[0] + tx * d + ox, part.base + (H + over) / 2, -(a[1] + ty * d + oy), 0.22, (H - over) / 2, 0.12, ang, castK);
+            if (!over) geo.box(a[0] + tx * d + ox * 1.4, part.base + 0.3, -(a[1] + ty * d + oy * 1.4), 0.3, 0.3, 0.16, ang, shadeRgb(castK, 0.85)); // its plinth
             const zs = [];
-            for (let f = 1; f <= part.floors; f++) zs.push(part.base + f * fh - (f === part.floors ? 0.2 : 0.3) - (f === 1 ? 0.3 : 0.2));
-            cityRec({ k: 'pilaster', x: a[0] + tx * d + ox, y: a[1] + ty * d + oy, z0: part.base + 0.6, zs, t: [tx, ty], n: [nx, ny], w: 0.22, d: 0.12, col: castK });
+            for (let f = over ? 2 : 1; f <= part.floors; f++) zs.push(part.base + f * fh - (f === part.floors ? 0.2 : 0.3) - (f === 1 ? 0.3 : 0.2));
+            cityRec({ k: 'pilaster', x: a[0] + tx * d + ox, y: a[1] + ty * d + oy, z0: part.base + (over ? over + 0.14 : 0.6), zs, t: [tx, ty], n: [nx, ny], w: 0.22, d: 0.12, col: castK });
           }
           for (let f = 1; f <= part.floors; f++) {
-            const zf = part.base + f * fh - (f === part.floors ? 0.2 : 0.3);
-            geo.box(a[0] + tx * len / 2 + ox, zf, -(a[1] + ty * len / 2 + oy), len / 2, f === 1 ? 0.3 : 0.2, 0.13, ang, shadeRgb(castK, 0.95));
+            const zf = part.base + f * fh - (f === part.floors ? 0.2 : f === 1 && over ? -0.03 : 0.3);
+            geo.box(a[0] + tx * len / 2 + ox, zf, -(a[1] + ty * len / 2 + oy), len / 2, f === 1 ? (over ? 0.12 : 0.3) : 0.2, 0.13, ang, shadeRgb(castK, 0.95));
           }
         }
       }
@@ -8201,6 +8221,7 @@
       windowBoxes(geo, b, r, fp, wins, winStart, z0, fh);
       if (BUOY_RE.test(type.id) || (r.biome === 'coastal-new-england' && B.character(type) === 'fishhouse')) buoyWall(geo, b, r, fp, wins, winStart, z0);
     }
+    if (!b._sec && !signDrawn) nameBoard(geo, b, r, fp, wins, winStart, geoStart, z0, fh);
     if (!b._sec) {
       const ws = wins.slice(winStart).filter((w) => w.use != null);
       roomUses.set(b.id, [...new Set(ws.map((w) => Math.floor(w.use + 0.0005)))]);
@@ -8209,6 +8230,84 @@
       for (const w of ws) { const k = Math.floor(w.use + 0.0005); if (!(w.solid && w.role >= 1.9) && (!wide[k] || w.w * w.h > wide[k].w * wide[k].h)) wide[k] = { x: w.x, y: w.y, z: w.z, w: w.w, h: w.h, nx: w.nx, ny: w.ny }; }
       roomPanes.set(b.id, wide);
     }
+  }
+  // The name on the front of a business open to the public (js/storefront-rules.js 'name'): a painted board
+  // across the wall over its door, as big as its front asks for, where no window is and nothing of the
+  // building stands before it: between the ground floor's openings and the next floor's windows, or
+  // higher; else hung on the front of what does stand there (a gallery's rail, a canopy's edge); else up
+  // on two posts over the eaves. boardAt: where each one went (the same near and far).
+  const boardAt = new WeakMap();
+  function nameBoard(geo, b, r, fp, wins, from, geoFrom, z0, fh) {
+    const FR = MB.storefrontRules, name = FR && FR.nameOf(b); if (!name) return;
+    if (lowDetail && !boardAt.has(r) && FR.ownSign(b)) return;
+    const fi = frontWallOf(fp, r.frontDir); if (fi < 0) return;
+    const p = fp[fi], q = fp[(fi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len, nx = ty, ny = -tx, ang = Math.atan2(-ty, tx);
+    let S = boardAt.get(r);
+    if (!S || S.name !== name) {
+      const C = 0.12, zb = z0 + 2.1, zt = z0 + Math.min(r.floors, 4) * fh + 2.2, NU = Math.max(1, Math.ceil(len / C)), NZ = Math.ceil((zt - zb) / C), deep = new Float32Array(NU * NZ), open = new Uint8Array(NU * NZ), pos = geo.pos;
+      let doorU = null, wallTop = z0 + 2.2;
+      for (let i = from; i < wins.length; i++) {
+        const w = wins[i]; if (w.nx * nx + w.ny * ny < 0.9) continue;
+        const u = (w.x - p[0]) * tx + (w.y - p[1]) * ty, d = (w.x - p[0]) * nx + (w.y - p[1]) * ny; if (Math.abs(d) > 0.8 || u < -0.3 || u > len + 0.3) continue;
+        if (w.z - w.h / 2 < z0 + 0.35 && w.h >= 1.9 && (doorU == null || Math.abs(u - len / 2) < Math.abs(doorU - len / 2))) doorU = u;
+        for (let j = Math.max(0, Math.floor((w.z - w.h / 2 - 0.12 - zb) / C)); j <= Math.min(NZ - 1, Math.floor((w.z + w.h / 2 + 0.12 - zb) / C)); j++) for (let k = Math.max(0, Math.floor((u - w.w / 2 - 0.1) / C)); k <= Math.min(NU - 1, Math.floor((u + w.w / 2 + 0.1) / C)); k++) open[j * NU + k] = 1;
+      }
+      // how far out the building stands before each spot of the front, and where its wall ends
+      const wall = new Uint8Array(NU * NZ);
+      for (let i = geoFrom; i + 8 < pos.length; i += 9) {
+        const T = []; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9, d0 = 1e9, d1 = -1e9;
+        for (let k = 0; k < 9; k += 3) { const X = pos[i + k] - p[0], Y = -pos[i + k + 2] - p[1], u = X * tx + Y * ty, d = X * nx + Y * ny, v = pos[i + k + 1]; T.push(u, v, d); if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; if (d < d0) d0 = d; if (d > d1) d1 = d; }
+        if (d1 < -0.3 || d0 > 3.2 || u1 < 0 || u0 > len || v1 < zb || v0 > zt) continue;
+        const den = (T[4] - T[7]) * (T[0] - T[6]) + (T[6] - T[3]) * (T[1] - T[7]); if (Math.abs(den) < 1e-7) continue; // (edge on)
+        for (let j = Math.max(0, Math.floor((v0 - zb) / C)); j <= Math.min(NZ - 1, Math.floor((v1 - zb) / C)); j++) for (let k = Math.max(0, Math.floor(u0 / C)); k <= Math.min(NU - 1, Math.floor(u1 / C)); k++) {
+          const u = Math.min(u1, Math.max(u0, (k + 0.5) * C)), v = Math.min(v1, Math.max(v0, zb + (j + 0.5) * C)), s = ((T[4] - T[7]) * (u - T[6]) + (T[6] - T[3]) * (v - T[7])) / den, t = ((T[7] - T[1]) * (u - T[6]) + (T[0] - T[6]) * (v - T[7])) / den;
+          if (s < -0.02 || t < -0.02 || s + t > 1.02) continue;
+          const d = T[2] * s + T[5] * t + T[8] * (1 - s - t), at = j * NU + k;
+          if (d > -0.3 && d < 0.13) { wall[at] = 1; if (zb + (j + 1) * C > wallTop) wallTop = zb + (j + 1) * C; }
+          if (d >= 0.1 && d < 3.2 && d > deep[at]) deep[at] = d;
+        }
+      }
+      // (seen from the walk across the street, looking up: what stands out d from the wall hides d / 5 of the wall over it)
+      for (let k = 0; k < NU; k++) for (let j = NZ - 1; j >= 0; j--) { const d = deep[j * NU + k]; if (d > 0.3) for (let i = 1; i <= Math.ceil((d * FR.LOOK) / C) && j + i < NZ; i++) if (!deep[(j + i) * NU + k]) deep[(j + i) * NU + k] = 0.11; }
+      if (doorU == null) doorU = len / 2;
+      const n = FR.textWidth(name), want = U.clamp(0.2 + len * 0.016, 0.3, 0.9), mids = [doorU, len / 2, (doorU + len / 2) / 2, len * 0.3, len * 0.7];
+      let best = null;
+      // (kind 0: on the wall; 1: on the front of what stands before it)
+      for (const kind of [0, 1]) {
+        for (const lh of [want, want * 0.8, want * 0.64, 0.24, 0.2]) {
+          if (lh > want + 1e-6) continue;
+          const w = Math.min(n * lh * 1.08 + lh * 1.6, len - 0.4), fit = (w - lh * 0.8) / n, l2 = Math.min(lh, fit); if (l2 < 0.17) continue;
+          const h = l2 / 0.58;
+          for (const u0 of mids) {
+            const u = U.clamp(u0, w / 2 + 0.2, len - w / 2 - 0.2), k0 = Math.max(0, Math.floor((u - w / 2) / C)), k1 = Math.min(NU - 1, Math.floor((u + w / 2) / C));
+            for (let z = z0 + 2.3 + h / 2; z + h / 2 < Math.min(zt, wallTop) - 0.02; z += C) {
+              const j0 = Math.floor((z - h / 2 - zb) / C), j1 = Math.floor((z + h / 2 - zb) / C); let bad = 0, far = 0, near = 9, on = 0, all = 0;
+              for (let j = j0; j <= j1 && bad >= 0; j++) for (let k = k0; k <= k1; k++) { const at = j * NU + k, dd = deep[at]; all++; if (open[at] && kind === 0) { bad = -1; break; } if (wall[at]) on++; if (dd > 0.1) { bad++; if (dd > far) far = dd; if (dd < near) near = dd; } }
+              if (bad < 0) continue;
+              if (kind === 0 ? bad > 0 || on < all * 0.85 : bad < all * 0.45 || far > 3.1 || far < 0.12) continue;
+              if (kind === 1 && z > z0 + fh * 2) continue;
+              const cost = Math.abs(z - (z0 + Math.min(fh, 3.6) - 0.1)) + Math.abs(u - doorU) * 0.12;
+              if (!best || cost < best.cost) best = { cost, u, z, w, h, d: kind ? far : 0, lh: l2 };
+            }
+          }
+          if (best) break;
+        }
+        if (best) break;
+      }
+      if (!best) { // up over the eaves, on two posts
+        const lh = Math.min(want, (len - 0.8) / (n + 0.8)), h = lh / 0.58, w = n * lh * 1.08 + lh * 1.2; let zr = wallTop;
+        for (let j = 0; j < NZ; j++) for (let k = Math.max(0, Math.floor((len / 2 - w / 2) / C)); k <= Math.min(NU - 1, Math.floor((len / 2 + w / 2) / C)); k++) if (deep[j * NU + k] > 0) zr = Math.max(zr, zb + (j + 1) * C);
+        best = { u: len / 2, z: zr + 0.2 + h / 2, w, h, d: 0.1, lh, posts: zr - 0.5 };
+      }
+      S = Object.assign(best, { name });
+      boardAt.set(r, S);
+    }
+    const [boardC, letterC] = FR.colors(b), at = (d, u = S.u) => [p[0] + tx * u + nx * d, p[1] + ty * u + ny * d], c = at(S.d + 0.06), e = at(S.d + 0.055), f = at(S.d + 0.121);
+    geo.box(e[0], S.z, -e[1], S.w / 2 + 0.05, S.h / 2 + 0.05, 0.05, ang, col(letterC)); // its edge, in the lettering's color
+    geo.box(c[0], S.z, -c[1], S.w / 2, S.h / 2, 0.06, ang, col(boardC));
+    if (S.posts != null) for (const sd of [-1, 1]) { const o = at(S.d, S.u + sd * S.w * 0.36); geo.box(o[0], (S.posts + S.z) / 2, -o[1], 0.05, (S.z - S.posts) / 2, 0.04, ang, col(0x3a3d42)); }
+    const s = at(S.d + 0.075); foldGeo(geo, c[0], c[1]).box(s[0], S.z, -s[1], S.w * 0.4, S.lh * 0.28, 0.06, ang, col(letterC)); // (a band from afar; the close level letters it)
+    cityRec({ k: 'shopname', x: f[0], y: f[1], z: S.z, t: [tx, ty], n: [nx, ny], w: S.w, h: S.h, lh: S.lh, letter: col(letterC), name });
   }
   // A restaurant's or shop's fabric awning over the ground-floor front, in its colour: fixed to the
   // wall at up to 3.1 m (under the first floor's windows), but always above the top of every
@@ -8387,7 +8486,9 @@
   // (V3.stepsOf, for the clash tests): [{x, y, nx, ny, hw, reach}] from the door or deck edge out
   let stepsOut = null;
   const stepsRec = (o) => { if (stepsOut && !lowDetail) stepsOut.push(o); };
-  const cityRec = (o) => { if (cityOut && !lowDetail) cityOut.push(o); };
+  let signDrawn = false; // (a sign with the business's name is on the building being built: nameBoard)
+  const cityRec = (o) => { if (OWN_SIGN.has(o.k)) signDrawn = true; if (cityOut && !lowDetail) cityOut.push(o); };
+  const OWN_SIGN = new Set(['shopname', 'marquee', 'dinersign', 'pawnsign', 'roofsign']);
   // Pieces the close level draws in full (js/close-props.js: vending machines, wall air
   // conditioners): while a building is drawn at full detail they go into foldOut, a geometry whose
   // corners carry the piece's anchor, and give way inside the close radius (mats.plant). The far
@@ -8696,23 +8797,23 @@
   // colour from afar; the close level draws them (close-props.js gallerylife).
   const POT_K = [0xa8603f, 0xb87050, 0x8a8478, 0x3a4a5a, 0xe8e4da];
   function galleryLife(geo, b, at, nx, ny, tx, ty, u0, W, D, nc, z0, fh, decks, roofZ) {
-    const lr = B.rng(b.seed, 'gallery-life'), hangs = [], pots = [], flags = [], zs = [];
+    const bay = (W - 0.24) / Math.max(1, nc - 1), fs = MB.storefrontRules.fernFor(bay), lr = B.rng(b.seed, 'gallery-life'), hangs = [], pots = [], flags = [], zs = [];
     for (let f = 1; f <= decks; f++) { const zf = z0 + f * fh - 0.1; if (zf > roofZ - 1.5) break; zs.push(zf); }
     const festive = lr() < 0.3, ang = Math.atan2(-ty, tx), leaf = col(0x4a7a3a), m = at(u0 + W / 2, D / 2), fg = foldGeo(geo, m[0], m[1]);
     // (every piece folds at the record's anchor, so the whole gallery's life swaps in at once)
     if (zs.length && zs[0] - z0 > 3.4) for (let j = 0; j < nc - 1; j++) if (lr() < 0.45) { // and over the sidewalk, under the lowest deck
       const u = u0 + 0.12 + ((W - 0.24) * (j + 0.5)) / (nc - 1), over = zs[0] - 0.09, p = at(u, D - 0.45);
-      hangs.push({ u, z: over });
-      fg.box(p[0], over - 0.62, -p[1], 0.3, 0.2, 0.3, ang, leaf);
+      hangs.push({ u, z: over, s: fs, bay });
+      fg.box(p[0], over - 0.55, -p[1], 0.55 * fs, 0.35 * fs, 0.55 * fs, ang, leaf);
     }
     zs.forEach((zf, i) => {
       const over = i + 1 < zs.length ? zs[i + 1] - 0.09 : roofZ - 0.06;
       for (let j = 0; j < nc - 1; j++) {
         const u = u0 + 0.12 + ((W - 0.24) * (j + 0.5)) / (nc - 1);
         if (lr() < 0.6) {
-          hangs.push({ u, z: over });
+          hangs.push({ u, z: over, s: fs, bay });
           const p = at(u, D - 0.45);
-          fg.box(p[0], over - 0.62, -p[1], 0.3, 0.2, 0.3, ang, leaf);
+          fg.box(p[0], over - 0.55, -p[1], 0.55 * fs, 0.35 * fs, 0.55 * fs, ang, leaf);
         }
         if (lr() < 0.55) {
           const pu = u + (lr() - 0.5) * 1.4, k = POT_K[Math.floor(lr() * POT_K.length)], p = at(pu, D - 0.35);
@@ -20834,7 +20935,7 @@
             } else if (ku < 1.5 && trade > 30.5) {
               float chk = step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25));
               float brd = 0.86 + 0.14 * step(0.5, fract(hp.x / 0.16 + 0.37 * floor(hp.z / 1.8)));
-              if (ut < 1.5) c = mix(vec3(0.92), vec3(0.12), chk);                                              // salon: black and white
+              if (ut < 1.5) c = mix(vec3(0.88, 0.87, 0.85), vec3(0.76, 0.75, 0.73), chk);                       // salon: two pale tiles
               else if (ut < 2.5 || (ut > 11.5 && ut < 12.5)) c = mix(vec3(0.86, 0.86, 0.84), vec3(0.80, 0.80, 0.78), chk);
               else if (ut < 5.5 && ut > 4.5) c = vec3(0.70, 0.56, 0.40) * brd;                                 // phones: pale boards
               else if ((ut > 5.5 && ut < 6.5) || (ut > 13.5 && ut < 14.5)) c = vec3(0.34, 0.22, 0.13) * brd;    // books, bar: dark boards
@@ -20847,7 +20948,7 @@
               else if (ut > 16.5 && ut < 17.5) c = mix(vec3(0.92), vec3(0.15), step(0.82, abs(fract(hp.x / 0.12) - 0.5) + abs(fract(hp.z / 0.12) - 0.5)));   // oyster bar: little tiles
               else if (ut > 17.5 && ut < 18.5) { float dm = abs(fract((hp.x + hp.z) / 0.5) - 0.5) + abs(fract((hp.x - hp.z) / 0.5) - 0.5); c = dm < 0.3 ? vec3(0.75, 0.55, 0.15) : dm < 0.45 ? vec3(0.15, 0.35, 0.55) : vec3(0.45, 0.08, 0.14); }   // casino carpet
               else if (ut > 18.5 && ut < 19.5) c = vec3(0.55, 0.10, 0.12) * (0.9 + 0.1 * step(0.5, fract((hp.x + hp.z) / 0.3)));
-              else if (ut > 19.5) c = mix(vec3(0.88, 0.86, 0.82), vec3(0.30, 0.28, 0.27), step(0.5, fract(floor(hp.x / 0.6) * 0.5 + floor(hp.z / 0.6) * 0.5 + 0.25)));   // hotel: marble squares
+              else if (ut > 19.5) c = mix(vec3(0.86, 0.84, 0.80), vec3(0.76, 0.73, 0.68), step(0.5, fract(floor(hp.x / 0.6) * 0.5 + floor(hp.z / 0.6) * 0.5 + 0.25)));   // hotel: marble squares
               else c = vec3(0.72, 0.72, 0.70) * (0.92 + 0.08 * chk);                                            // linoleum
             } else if (ku < 1.5 && trade > 20.5) {
               float chk = step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25));
@@ -20857,10 +20958,10 @@
               else if (jt > 8.5 && jt < 9.5) { float dm = abs(fract((hp.x + hp.z) / 0.7) - 0.5) + abs(fract((hp.x - hp.z) / 0.7) - 0.5); c = dm < 0.35 ? vec3(0.62, 0.48, 0.16) : dm < 0.5 ? vec3(0.50, 0.08, 0.12) : vec3(0.18, 0.14, 0.38); }   // pachinko carpet: gold diamonds
               else if (jt > 9.5) c = vec3(0.16, 0.12, 0.22) + 0.10 * step(abs(fract((hp.x + hp.z) / 0.5) - 0.5), 0.06) + 0.10 * step(abs(fract((hp.x - hp.z) / 0.5) - 0.5), 0.06);   // karaoke carpet: a lattice
               else c = vec3(0.54, 0.53, 0.50) * (0.9 + 0.1 * wh(floor(hp.x * 3.0) + floor(hp.z * 3.0) * 1.7));   // a concrete floor (doma)
-            } else if (ku < 1.5 && trade > 9.5) c = mix(vec3(0.86, 0.84, 0.79), vec3(0.30, 0.30, 0.32), step(0.5, fract(floor(hp.x / 0.5) * 0.5 + floor(hp.z / 0.5) * 0.5 + 0.25)));   // a banking hall's marble squares
+            } else if (ku < 1.5 && trade > 9.5) c = mix(vec3(0.84, 0.82, 0.77), vec3(0.73, 0.71, 0.67), step(0.5, fract(floor(hp.x / 0.5) * 0.5 + floor(hp.z / 0.5) * 0.5 + 0.25)));   // a banking hall's marble squares
             else if (ku < 1.5 && trade > 7.5) c = vec3(0.44, 0.30, 0.19) * (0.84 + 0.16 * step(0.5, fract(hp.x / 0.16 + 0.37 * floor(hp.z / 1.8))));   // old floorboards (antiques, marine supply)
             else if (ku < 1.5 && trade > 6.5) c = mix(vec3(0.62, 0.32, 0.22), vec3(0.55, 0.28, 0.20), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25))) * (0.9 + 0.1 * step(0.05, fract(hp.x / 0.3)) * step(0.05, fract(hp.z / 0.3)));   // a pizzeria's terracotta tiles
-            else if (ku < 1.5 && trade > 5.5) c = mix(vec3(0.90, 0.89, 0.86), vec3(0.10), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25)));   // a diner's checkerboard
+            else if (ku < 1.5 && trade > 5.5) c = mix(vec3(0.88, 0.87, 0.84), vec3(0.52, 0.50, 0.49), step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25)));   // a diner's checkerboard
             else if (ku < 1.5 && trade > 4.5) c = vec3(0.78, 0.77, 0.74) * (0.9 + 0.1 * step(0.5, fract(floor(hp.x / 0.45) * 0.5 + floor(hp.z / 0.45) * 0.5 + 0.25)));
             else if (ku < 1.5 && trade > 3.5 && hv3 < 0.35) c = mix(vec3(0.38, 0.16, 0.14), vec3(0.20, 0.24, 0.30), step(0.5, hv)) * (0.92 + 0.08 * wh(floor(hp.x * 8.0) + floor(hp.z * 8.0) * 3.1));   // a restaurant's carpet
             else if (ku < 1.5 && trade > 2.5 && trade < 3.5 && hv3 < 0.5) c = vec3(0.58, 0.26, 0.20) * (0.9 + 0.1 * step(0.5, fract(floor(hp.x / 0.3) * 0.5 + floor(hp.z / 0.3) * 0.5 + 0.25)));   // fast food on red quarry tiles

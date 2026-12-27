@@ -9924,7 +9924,9 @@
     const r = b && b.resolved;
     if (!r || !r.shops || r.shops.length < 2 || !wins || !wins.length) return [];
     const fd = r.frontDir || [0, -1], zLow = Math.min(...wins.map((w) => w.z - w.h / 2)), t = [-fd[1], fd[0]];
-    return wins.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid)).sort((p, q) => p.x * t[0] + p.y * t[1] - (q.x * t[0] + q.y * t[1]));
+    const all = wins.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid)), own = all.filter((w) => w.role === 1.5);
+    return (own.length >= r.shops.length ? own : all).sort( // (the row's own doors, not a big store's beside them nor its panes)
+      (p, q) => p.x * t[0] + p.y * t[1] - (q.x * t[0] + q.y * t[1]));
   };
   I.fromBuilding = (b, wins, fh, unit) => {
     const E = 0.15, r = b.resolved, fp = r && r.footprint;
@@ -9937,7 +9939,9 @@
     const fd = r.frontDir || [0, -1], home = !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)), ws = home ? wins.filter((w) => w.role !== 2.6) : wins;
     const zLow = Math.min(...ws.map((w) => w.z - w.h / 2));
     const sd = unit != null ? I.shopDoors(b, wins) : [];
-    const door = sd.length ? sd[Math.max(0, Math.min(sd.length - 1, unit | 0))] : ws.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid || (wdef && w.role === 2.2 && w.w <= 1.2) || (home && (!w.role || w.role === 2) && w.w <= 1.8))).sort((p, q) => q.h - p.h || q.w - p.w)[0];
+    // (an inn's, a casino's or a chapel's front door is solid wood: a business open to the public is walked into all the same, js/storefront-rules.js 'room')
+    const pub = !!(MB.storefrontRules && MB.storefrontRules.applies(b) && MB.storefrontRules.isPublic(b)), solidDoor = (w) => pub && w.solid && (w.role == null || w.role === 2 || w.role === 2.4) && w.w >= 0.9 && w.w <= 2.8;
+    const door = sd.length ? sd[Math.max(0, Math.min(sd.length - 1, unit | 0))] : ws.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid || (wdef && w.role === 2.2 && w.w <= 1.2) || (home && (!w.role || w.role === 2) && w.w <= 1.8) || solidDoor(w))).sort((p, q) => (pub ? !!p.solid - !!q.solid : 0) || q.h - p.h || q.w - p.w)[0];
     if (!door) return null;
     const z0 = door.z - door.h / 2;
     // the front wall: the footprint's side the door is on
@@ -9997,7 +10001,7 @@
     const roll = !shop && b.interior && b.interior.recipe && b.interior.recipe !== 'home' ? b.interior : null; // (a home's old roll: houses are not walk-in)
     const recipe = roll ? roll.recipe : K.recipeOf(useU, shop ? shop.trade : r.trade, MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '', !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)));
     if (!recipe) return null;
-    if (W < (recipe === 'izakaya' ? 2.6 : 4) || D < 4) return null;
+    if (W < (recipe === 'izakaya' ? 2.6 : pub ? 3.6 : 4) || D < (pub ? 3.6 : 4)) return null;
     // (a row of shops with no back wall for each shop's own door: none, as js/buildings.js rolls it)
     if (r.shops && r.shops.length > 1 && MB.yard && MB.yard.rowDoors && !MB.yard.rowDoors(b, MB.yard.ccw(r.footprint)).length) return null;
     const o = [A[0] + u[0] * x0 + n[0] * E, A[1] + u[1] * x0 + n[1] * E];

@@ -28,7 +28,7 @@
     while (jobs.length) {
       let w = pool.find((q) => !q.on);
       if (!w && pool.length < 3) {
-        w = { on: null, w: new Worker('js/furnish-worker.js?v=529') }; const me = w, end = (p) => { const j = me.on; me.on = null; if (j) j.ok(p); pump(); };
+        w = { on: null, w: new Worker('js/furnish-worker.js?v=530') }; const me = w, end = (p) => { const j = me.on; me.on = null; if (j) j.ok(p); pump(); };
         w.w.onmessage = (e) => end(e.data.plan || { fail: e.data.error || 'nothing came back' });
         w.w.onerror = () => { const j = me.on; me.on = null; me.w.terminate(); if (pool.includes(me)) pool.splice(pool.indexOf(me), 1); if (j && !j.again) { j.again = true; jobs.unshift(j); } else if (j) j.ok({ fail: 'the worker stopped', dead: true }); pump(); };
         pool.push(w);

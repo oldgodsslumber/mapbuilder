@@ -17,7 +17,7 @@
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
   // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
   const MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-comics', 'furnish-painter', 'furnish-police', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'furnish-ward', 'furnish-scan', 'furnish-oldward', 'stair-shape', 'furnish-shafts', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-comics', 'furnish-painter', 'furnish-police', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'furnish-ward', 'furnish-scan', 'furnish-oldward', 'furnish-cafeteria', 'stair-shape', 'furnish-shafts', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
   let loading = null, cur = null, gen = 0, timer = 0, raf = 0, lastT = 0;
@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=529';
+        s.src = 'js/' + n + '.js?v=530';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -315,7 +315,7 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=529' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=530' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null;
@@ -337,7 +337,7 @@
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
     for (const a of plan.areas || []) if (a.finish && a.finish.floorMat) ids.add(a.finish.floorMat);
-    const keys = [...new Set(C.I.piecesFor(plan, lod > 0).map((p) => JSON.stringify(p.spec)))];
+    const keys = [...new Set(C.I.piecesFor(plan, lod > 0 && !pt.whole).map((p) => JSON.stringify(p.spec)))];
     const w = startWorker(C), p0 = performance.now();
     pt.n = keys.length;
     if (w) {
@@ -364,8 +364,8 @@
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
   // (lod 0: in full; 1: the simple room of a shop down the street. Nothing is shown yet: `show`.)
   let bench = Promise.resolve();
-  async function build(b, unit = null, lod = 0) {
-    const mine = gen, gone = () => gen !== mine || MB.walk.state !== 'walking';
+  async function build(b, unit = null, lod = 0, still = false) { // (still: for an export, nobody walking)
+    const mine = gen, gone = () => !still && (gen !== mine || MB.walk.state !== 'walking');
     const V3 = MB.view3d, host = V3.walkHost(), I = MB.interiors, B = MB.buildings;
     const wins = V3.buildingWins(b.id);
     if (!wins || !wins.length) return null;
@@ -373,7 +373,7 @@
     const fh = b.resolved.floorHeight || type.floorHeight || 3.6;
     const up = unit === 'up', laid = LL && LL.is(unit), at = laid ? LL.at(b, unit, wins) : up ? MB.upstairs.at(b, wins, fh) : I.fromBuilding(b, wins, fh, unit);
     if (!at) return null;
-    const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0 });
+    const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0, whole: still }), front = lod > 0 && !still;
     // (the layout saved when the building was placed, js/room-bake.js)
     const plan = laid ? Object.assign(at.plan, { cv: laidOf(b).cv }) : up ? MB.upstairs.plan(b, at, MB.roomBake ? await MB.roomBake.flats(b, at) : MB.flats.plan(MB.upstairs.shell(b, at))) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
     // (the furniture catalog that made it: the shapes, the materials, the walls)
@@ -419,11 +419,11 @@
     // (a drawn building's rooms: many of them near at once, their pieces drawn together, one mesh a material for every
     // 9 m of floor. Nothing in them is taken out by hand while it is walked)
     const parts = function* () {
-      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0, bare: true }), by = new Map();
-      for (const p of C.I.piecesFor(plan, lod > 0)) { const k = Math.floor(p.x / 9) + ',' + Math.floor(p.y / 9); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front, bare: true }), by = new Map();
+      for (const p of C.I.piecesFor(plan, front)) { const k = Math.floor(p.x / 9) + ',' + Math.floor(p.y / 9); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
       for (const l of by.values()) g.add(yield* merged(host.THREE, C, l, built, set, lod)); return g;
     };
-    const it = laid ? parts() : C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0 });
+    const it = laid ? parts() : C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front });
     const slow = [];
     let r, work = 0, longest = 0;
     // (rooms are got ready together, but put together one at a time: a frame's share is one room's)
@@ -466,7 +466,7 @@
     lightRoom(C, grp, set, lod);
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
-    if (host.renderer.compileAsync) {
+    if (host.renderer.compileAsync && !still) {
       try { await Promise.race([host.renderer.compileAsync(grp, host.camera, host.scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
       if (gone()) { drop(grp); giveSet(C, set); return null; }
     }
@@ -474,6 +474,50 @@
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
     return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
   }
+  // ---- for an export (js/unitypack.js) ----------------------------------------------------------
+  // the rooms building b has: a unit each (null: the whole building; k: a row's shop; 'up': the flats;
+  // 'in:<id>': one drawn in the Building Designer)
+  IL.units = async (b) => {
+    if (!(await load()) || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return [];
+    for (let i = 0, l; (l = laidOf(b)); i++) { if (!l.wait) return l.rooms.map((r) => r.unit); if (i > 600) return []; await new Promise((r) => setTimeout(r, 50)); }
+    const uses = (MB.view3d.roomUses(b.id) || []).map(Math.floor);
+    if (!uses.some((k) => IL.CODES.includes(k)) && !worksDoor(b)) return [];
+    const sd = shopDoors(b), out = sd.length ? sd.map((w, k) => k) : [null];
+    if (stairDoor(b)) out.push('up');
+    return out;
+  };
+  // how far (x, y) is from it: a shop of a row by its door, a room on its own by its building
+  IL.far = (b, unit, x, y) => {
+    if (LL && LL.is(unit)) { const r = LL.room(b, unit); return r ? LL.far(r, x, y, null) : Infinity; }
+    const d = doorOf(b, unit);
+    return d ? Math.hypot(d.x - x, d.y - y) : insideFp(b.resolved.footprint, x, y) ? 0 : edgeDist(b.resolved.footprint, x, y);
+  };
+  // One room, its saved layout, stood where it belongs: {grp (three.js, in the scene's space),
+  // cuts (as V3.setCuts takes them), pits, wins (the painted openings it replaces), tris (what is bumped
+  // into, map space)}, or null. open: its doors stand open. Its materials are used again by the next
+  // room: read them before asking for another, then call done().
+  // lod 1: its pieces' simple shapes.
+  IL.forExport = async (b, unit, { open = false, lod = 0 } = {}) => {
+    const room = await build(b, unit, lod, true);
+    if (!room) return null;
+    const { grp, at, plan, C } = room, THREE = MB.view3d.walkHost().THREE;
+    let cuts = at.cuts, wins = at.wins;
+    if (plan.up) {
+      const fl = at.floors.slice(1);
+      cuts = [...cuts, ...fl.flatMap((f) => f.cuts)]; wins = [...wins, ...fl.flatMap((f) => f.wins)];
+      for (const k of Object.keys(plan.furniture || {})) {
+        const list = plan.furniture[k];
+        if (!list || !list.length) continue;
+        const built = await prepare({ pieces: list }, C, lod, room.key, {}), it = merged(THREE, C, list, built, room.set, lod);
+        let r;
+        do r = it.next(); while (!r.done);
+        grp.add(r.value);
+      }
+    }
+    (grp.userData.doors || []).forEach((rec, i) => { if (rec.fixed) return; const on = !!open && !plan.doors[i].locked; C.I.setDoor(rec, on ? 1 : 0); room.open[i] = on; });
+    grp.updateMatrixWorld(true);
+    return { grp, cuts, pits: at.pits || [], wins, tris: trisOf(room), recipe: plan.room.recipe, done: () => { drop(grp); giveSet(C, room.set); } };
+  };
   // (geometry only: the materials are the set's, used again)
   const drop = (grp) => { if (grp.parent) grp.parent.remove(grp); grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); };
   // the walls cut, the cellars dug and the painted windows hidden for every room standing, nearest first
