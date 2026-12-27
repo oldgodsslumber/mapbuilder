@@ -28,7 +28,7 @@
   "size": {
     "us": [
       84,
-      340
+      240
     ]
   },
   "areas": [
@@ -51,11 +51,7 @@
     },
     {
       "type": "exam room",
-      "must": true,
-      "repeat": {
-        "from": 145,
-        "max": 3
-      }
+      "must": true
     },
     {
       "type": "hot and cold packs",

@@ -754,10 +754,12 @@
     kit(S, area, W, 'filer', S.L.roll('office', 'office', { kind: ['filer'], drawers: ['two', 'three', 'four'] })); kit(S, area, W, 'safe', S.L.roll('office', 'office', { kind: ['safe'] }));
     return true;
   };
+  // (a theater or a clinic: its closet's sink before the panel)
+  const sinkFirst = (S) => ['theater', 'rehab'].includes(sells(S));
   const utility = (S, area) => {
     area.layout = V.layoutsOf(S, area)[0];
     const W = wallOrder(S, area, area.layout), ok = kit(S, area, W, 'mop sink', S.make('mop sink', area), { must: true, front: 0.45 }) || kit(S, area, W, 'mop sink', S.make('mop sink', area, null, { w: 0.61, d: 0.61 }), { must: true, front: 0.4, step: 0.05 });
-    if (house(S)) panel(S, area); // (its sink before the panel's own floor is spoken for)
+    if (house(S) || sinkFirst(S)) panel(S, area); // (its sink before the panel's own floor is spoken for)
     kit(S, area, W, 'water heater', S.L.roll('utility', 'utility', { kind: ['heater'] })); kit(S, area, W, 'broom rack', S.L.roll('utility', 'utility', { kind: ['broomrack'] }), { front: 0.4 });
     return !!ok;
   };
@@ -4371,7 +4373,8 @@
   const poolRoom = (S, area) => { const layout = begun(S, area); let p = null; for (const w of [2.9, 2.6, 2.42]) for (const g of [0.8, 0.65, 0.5]) if (!p) { const s = oneOf(S, area, 'therapy pool', { w, d: w > 2.8 ? 2.0 : 1.72 }); p = /middle/.test(layout) ? midst(S, area, s, g) : (placed(S, area, s, [g, 0.02], byWall(area)) || {}).p; } if (!p) return false; p.must = true; kits(S, area, 'shower stall', () => S.make('shower stall', area), [1], [0.7, 0.55]); kits(S, area, 'bench', () => S.make('bench', area), [1], 0.5); plainWalls(S, area); return true; };
 
   // the lobby of a little theater: benches under pictures of its shows
-  const boxOffice = (S, area) => { if (!ticketDesk(S, area)) return false; tryKit(S, area, longer(S, area), 'brochure stand', S.make('brochure stand', area), { front: 0.5 }); return true; };
+  // (no wall left to stand before, the way to the bar along it: the counter out on the floor)
+  const boxOffice = (S, area) => { if (!ticketDesk(S, area)) { const p = atFloor(S, area, () => [fixture(S, 'ticket counter', null, { w: 1.5 }), 'ticket counter'], [0.9, 0.75, 0.6]); if (!p) return false; kept(p); } tryKit(S, area, longer(S, area), 'brochure stand', S.make('brochure stand', area), { front: 0.5 }); return true; };
   const theaterLobby = antiqueFloor((S, area, layout) => {
     const bench = (w) => S.size(S.make('lobby bench', area), { w }); if (!hungOnQ(S, area, 'show photo wall', [2.4, 1.8, 1.3, 1.02], 1.15, some(1, area, 16))) return false;
     let ok = false; for (const f of [0.7, 0.55, 0.4]) for (const w of [1.6, 1.3, 1.0]) if (!ok) ok = !!tryKit(S, area, longer(S, area), 'lobby bench', bench(w), { front: f, must: true }); for (const g of [0.6, 0.4]) if (!ok) ok = !!atFloor(S, area, () => [bench(1.2), 'lobby bench'], [g]); if (!ok) return false;
@@ -6051,7 +6054,7 @@
     const table = ['tabletop', 'paintclass', 'pottery', 'cards', 'comics', 'phones', 'nails', 'artstore'].includes(sells(S)), early = (WARES[sells(S)] || table) && !plan.areas.some((a) => ['storage', 'utility', 'office', 'kitchen', 'break room'].includes(a.kind));
     for (const kind of [...ORDER.slice(0, FIRST), '+', ...ORDER.slice(FIRST)]) {
       if (early && kind === (table ? 'trading cards' : 'tasting bar')) plan.areas.filter((q) => !q.room && !q.inset).some((a) => panel(S, a));
-      if (kind === '+') { always(S); if (!house(S) && !plan.areas.some((a) => a.kind === 'storage')) for (const a of [...plan.areas.filter((q) => ['utility', 'office', 'kitchen', 'break room'].includes(q.kind)), ...(def.office ? plan.areas.filter((q) => ['hall', 'private office', 'copy corner'].includes(q.kind)) : []), ...plan.areas.filter((q) => !q.room && !q.inset)]) if (panel(S, a)) break; } else for (const a of plan.areas) if (a.kind === kind && (!a.inset || a.on) && !a.part) if (!((S.food && SERVED[kind]) || DO[kind])(S, a)) { if (opt.quick && (def.areas.some((q) => q.must && q.type === kind) || (def.spares && ['checkout', 'reception'].includes(kind)))) return null; failed.push(a.id); }
+      if (kind === '+') { always(S); if (!house(S) && !(sinkFirst(S) && plan.areas.some((a) => a.kind === 'utility')) && !plan.areas.some((a) => a.kind === 'storage')) for (const a of [...plan.areas.filter((q) => ['utility', 'office', 'kitchen', 'break room'].includes(q.kind)), ...(def.office ? plan.areas.filter((q) => ['hall', 'private office', 'copy corner'].includes(q.kind)) : []), ...plan.areas.filter((q) => !q.room && !q.inset)]) if (panel(S, a)) break; } else for (const a of plan.areas) if (a.kind === kind && (!a.inset || a.on) && !a.part) if (!((S.food && SERVED[kind]) || DO[kind])(S, a)) { if (opt.quick && (def.areas.some((q) => q.must && q.type === kind) || (def.spares && ['checkout', 'reception'].includes(kind)))) return null; failed.push(a.id); }
     }
     // (no room for the panel among the stores: another staff room's wall)
     for (const a of [...plan.areas.filter((q) => ['utility', 'office', 'kitchen', 'break room'].includes(q.kind)), ...(def.office ? plan.areas.filter((q) => ['hall', 'private office', 'copy corner'].includes(q.kind)) : []), ...plan.areas.filter((q) => !q.room && !q.inset)]) if (panel(S, a)) break;

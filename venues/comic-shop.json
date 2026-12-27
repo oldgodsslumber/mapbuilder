@@ -29,7 +29,7 @@
   "size": {
     "us": [
       36,
-      300
+      240
     ]
   },
   "areas": [
@@ -124,7 +124,7 @@
       "type": "play tables",
       "odds": 0.45,
       "from": 140,
-      "sure": 250
+      "sure": 230
     },
     {
       "type": "office",
