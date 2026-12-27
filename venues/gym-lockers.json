@@ -1,0 +1,78 @@
+{
+  "id": "gym-lockers",
+  "label": "School locker room",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LOCKERS"
+  ],
+  "research": [
+    {
+      "fact": "One for girls and one for boys, each with its own way into the gym.",
+      "source": "https://webarchive.library.unt.edu/web/20121025063632/http:/www.dodea.edu/EdSpec/pdf/Section4/4-3e-C-Gymnasium-ES-MS-HS.pdf"
+    },
+    {
+      "fact": "Benches, lockers and showers in rows staff can see down.",
+      "source": "https://cdpsdocs.state.co.us/safeschools/Resources/NCEF%20National%20Clearinghouse%20for%20Educational%20Facilities/NCEF%20indoor_athletic.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      110
+    ]
+  },
+  "must": [
+    "school lockers",
+    "school bench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "school pinboard": 0.6,
+    "towel stand": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolwet",
+  "areas": [
+    {
+      "type": "team lockers",
+      "must": true
+    },
+    {
+      "type": "shower room",
+      "must": true
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "school-lobby",
+  "label": "School lobby",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LOBBY"
+  ],
+  "research": [
+    {
+      "fact": "Visitors sign in by the entrance before they go on to the office.",
+      "source": "https://cps.edu/link/b087bdf80c85415f8941ed5c9fd59609.aspx"
+    },
+    {
+      "fact": "The lobby is a room of its own in a high school's list of spaces.",
+      "source": "https://www.stoneham-ma.gov/DocumentCenter/View/3494/3_Mod-3-PDP-SHS_313-Initial-Space-Summary"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      260
+    ]
+  },
+  "must": [
+    "school trophy case",
+    "school bench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "school flag": 0.9,
+    "championship pennants": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolshow",
+  "areas": [
+    {
+      "type": "school lobby",
+      "must": true
+    }
+  ]
+}

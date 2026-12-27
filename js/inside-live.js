@@ -16,7 +16,7 @@
   const kit = () => MB.designer.kit;
 
   // ---- worked out and saved ------------------------------------------------------------------
-  const facts = (d) => { const K = kit(), n = K.topFloor(d) + 1, P = Array.from({ length: n }, (_, k) => K.outlines(d, k)), Q = P.map((_, k) => K.ways(d, k)), { H, fh } = N.heights(d, K.fhOf(d)); return { P, Q, H, fh, style: N.styleOf(d) || null }; };
+  const facts = (d) => { const K = kit(), n = K.topFloor(d) + 1, P = Array.from({ length: n }, (_, k) => K.outlines(d, k)), Q = P.map((_, k) => K.ways(d, k)), { H, fh } = N.heights(d, K.fhOf(d)); return { P, Q, H, fh, style: N.styleOf(d) || null, house: N.house(d) }; };
   // (what it was drawn as: the design's own fields, never what this code makes of them, so a saved inside stays the one
   // it is. Its name and its colors change nothing inside)
   const plain = (v) => (Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter((k) => !/^(laid|name)$|colou?r|material/i.test(k)).sort().map((k) => [k, plain(v[k])])) : v);
@@ -43,7 +43,7 @@
   // (the hall's paint for the shafts in it, a shade up: a piece is lit less than a wall is, and would read as another color)
   const paler = (fin) => { let c = fin && fin.wall; if (typeof c === 'string') c = parseInt(c.replace('#', ''), 16); return Number.isFinite(c) ? [16, 8, 0].reduce((n, k) => n | (Math.min(246, Math.round(((c >> k) & 255) * 1.4 + 12)) << k), 0) : null; };
   async function workOut(d, f) {
-    const { P, Q, H, fh, style } = f, list = N.reach(d.inside, P.length - 1), more = { H, ...(style ? { mood: style } : {}) }, F = MB.furnish, zones = [];
+    const { P, Q, H, fh, style, house } = f, list = N.reach(d.inside, P.length - 1), more = { H, ...house }, F = MB.furnish, zones = [];
     const one = async (z, a, polys) => {
       const key = JSON.stringify(a.q); let p = await ask(a.q); if (!z.hall) N.settled(a, p); if (!p || !p.json) {
         // (it can't be built: a plain furnished room in its place, never a hole in the floor)
@@ -63,7 +63,7 @@
     floors.forEach((all, k) => {
       const mine = new Map(all.map((a) => [a.z.id, a])), shafts = real.filter((q) => q.shaft && k >= q.floor && k <= q.to), got = [];
       for (const a of all) {
-        if (!a.json) continue; const z = a.z, box = a.frame.toBox, plan = MB.roomFlat.plan(JSON.parse(a.json)), g = { id: z.id, floor: k, name: z.name, hall: !!z.hall, rect: z.rect, s: z.hall ? 's' : a.entry.s, o: a.frame.back(0, 0), W: a.frame.W, D: a.frame.D, leaves: [], plan };
+        if (!a.json) continue; const z = a.z, box = a.frame.toBox, plan = MB.roomFlat.plan(JSON.parse(a.json)), g = { id: z.id, floor: k, name: z.name, hall: !!z.hall, ...(z.tall > 1 ? { tall: z.tall } : {}), rect: z.rect, s: z.hall ? 's' : a.entry.s, o: a.frame.back(0, 0), W: a.frame.W, D: a.frame.D, leaves: [], plan };
         plan.cuts = N.holes(z, real).map(box); plan.ceilCuts = shafts.filter((q) => (N.SHAFTS[q.shaft].open || q.shaft === 'stairwell') && q.to > k && Math.min(q.rect[2], z.rect[2]) > Math.max(q.rect[0], z.rect[0]) && Math.min(q.rect[3], z.rect[3]) > Math.max(q.rect[1], z.rect[1])).map((q) => box(q.rect));
         // (the building's own doors on a hall: hung here, a hall's plan has only ways through)
         // (and on a place's side walls, where its floor let one be cut: js/inside-plan.js through)
@@ -74,7 +74,7 @@
       for (const q of shafts) {
         const m = [(q.rect[0] + q.rect[2]) / 2, (q.rect[1] + q.rect[3]) / 2], open = N.SHAFTS[q.shaft].open, land = N.landing(q, list, P[k], k).on, inIt = N.at(list.filter((z) => !z.shaft), k, ...m), g = got.find((z) => inIt && z.id === inIt.id) || got.find((z) => land && z.id === land.id) || got[0]; if (!g) continue;
         const a = mine.get(g.id), f9 = N.shaftFrame(q), [x, y] = a.frame.to(...m), ang = ((f9.turn - a.frame.turn) * Math.PI) / 180, span = q.nowhere ? 'top' : k === q.floor ? 'bottom' : k === q.to ? 'top' : 'middle';
-        const spec = F.shaftSpec({ kind: q.shaft, h: fh, cars: q.cars || 1, span, look: style || 'federal', against: open ? N.against(q, list, P[k], k).join('+') : '', seed: 1, leaf: false, wall: g.hall ? paler(((g.plan.areas || [])[0] || {}).finish) : null });
+        const spec = F.shaftSpec({ kind: q.shaft, h: fh, cars: q.cars || 1, span, look: N.shaftLook(style), against: open ? N.against(q, list, P[k], k).join('+') : '', seed: 1, leaf: false, wall: g.hall ? paler(((g.plan.areas || [])[0] || {}).finish) : null });
         g.plan.pieces.push({ zone: 0, family: 'shaft', spec, x: r3(x), y: r3(y), z: 0, a: ang, rect: a.frame.toBox(q.rect), z0: 0, z1: fh, group: null, role: 'stairs', on: null, key: 'shaft:' + q.id, seats: [], surfaces: [], fixed: true, inWall: true });
         // (over the top of open stairs, one more of the hall's own chandeliers)
         const hung = open && k === q.to && g.plan.pieces.find((p) => p.family === 'light' && p.spec.kind === 'chandelier');
@@ -140,7 +140,7 @@
     const rec = wins.length ? read(e.ref) : null; if (!rec) return { rooms: [], wait: true };
     const X = fit(d.footprint, b.resolved.footprint), z0 = Math.min(...wins.filter((w) => w.h >= 1.9).map((w) => w.z - w.h / 2)); if (!X || !Number.isFinite(z0)) { places.set(b.resolved, { ref: e.ref, wins, of: null }); return null; }
     const TURN = { s: [[1, 0], [0, 1]], n: [[-1, 0], [0, -1]], e: [[0, 1], [-1, 0]], w: [[0, -1], [1, 0]] };
-    const of = { ref: e.ref, made: e.ref + '@' + z0.toFixed(2), cv: e.cv, X, z0, fh: rec.fh, style: rec.style, rooms: rec.zones.map((g) => ({ unit: 'in:' + g.id, g, fh: rec.fh, floor: g.floor, name: g.name, frame: { o: X.to(...g.o), u: X.dir(...TURN[g.s][0]), n: X.dir(...TURN[g.s][1]), z: z0 + g.floor * rec.fh } })) };
+    const of = { ref: e.ref, made: e.ref + '@' + z0.toFixed(2), cv: e.cv, X, z0, fh: rec.fh, style: rec.style, rooms: rec.zones.map((g) => ({ unit: 'in:' + g.id, g, fh: rec.fh, tall: Math.max(1, g.tall || 1), floor: g.floor, name: g.name, frame: { o: X.to(...g.o), u: X.dir(...TURN[g.s][0]), n: X.dir(...TURN[g.s][1]), z: z0 + g.floor * rec.fh } })) };
     places.set(b.resolved, { ref: e.ref, wins, of }); return of;
   };
   // (whether it has one, nothing read for it)
@@ -148,15 +148,17 @@
   L.is = (unit) => typeof unit === 'string' && unit.startsWith('in:');
   L.room = (b, unit) => { const o = L.of(b); return (o && o.rooms.find((r) => r.unit === unit)) || null; };
   // how far a room is from (x, y, z), a floor over or under counted as well
-  L.far = (r, x, y, z) => { const f = r.frame, u = (x - f.o[0]) * f.u[0] + (y - f.o[1]) * f.u[1], v = (x - f.o[0]) * f.n[0] + (y - f.o[1]) * f.n[1]; return Math.hypot(Math.max(0, -u, u - r.g.W), Math.max(0, -v, v - r.g.D)) + (z == null ? 0 : Math.abs(Math.round((z - f.z + 0.6) / (r.fh || 3.6) - 0.1)) * 7); };
+  L.far = (r, x, y, z) => { const f = r.frame, u = (x - f.o[0]) * f.u[0] + (y - f.o[1]) * f.u[1], v = (x - f.o[0]) * f.n[0] + (y - f.o[1]) * f.n[1]; return Math.hypot(Math.max(0, -u, u - r.g.W), Math.max(0, -v, v - r.g.D)) + (z == null ? 0 : ((k) => (k > 0 && k < r.tall ? 0 : Math.abs(k > 0 ? k - r.tall + 1 : k)))(Math.round((z - f.z + 0.6) / (r.fh || 3.6) - 0.1)) * 7); };
   L.holds = (r, x, y, z, fh) => z > r.frame.z - 0.9 && z < r.frame.z + fh - 0.6 && L.far(r, x, y) < 0.15;
 
   // Where it stands, as js/interiors.js I.fromBuilding gives a shop's: the building's own windows and doors on it
   L.at = (b, unit, wins) => {
     const o = L.of(b), r = o && o.rooms.find((q) => q.unit === unit); if (!r) return null;
     const plan = MB.roomFlat.unflat(r.g.plan), fr = r.frame, { W, D: Dp } = r.g, at = { laid: r, panes: [], glazing: [b.resolved.windowStyle, b.resolved.trimColor], fh: o.fh, style: o.style, plan, room: plan.room, frame: fr, cuts: [], wins: [], carves: [], exits: [], pits: [], leaves: r.g.leaves, outs: [] };
+    const bows = plan.bows || []; if (r.tall > 1) at.fh = o.fh * r.tall;
     for (const w of wins) {
-      if (w.z < fr.z || w.z > fr.z + o.fh) continue; const u = (w.x - fr.o[0]) * fr.u[0] + (w.y - fr.o[1]) * fr.u[1], v = (w.x - fr.o[0]) * fr.n[0] + (w.y - fr.o[1]) * fr.n[1], nu = w.nx * fr.u[0] + w.ny * fr.u[1], nv = w.nx * fr.n[0] + w.ny * fr.n[1];
+      if (w.z < fr.z || w.z > fr.z + at.fh) continue; const u = (w.x - fr.o[0]) * fr.u[0] + (w.y - fr.o[1]) * fr.u[1], v = (w.x - fr.o[0]) * fr.n[0] + (w.y - fr.o[1]) * fr.n[1], nu = w.nx * fr.u[0] + w.ny * fr.u[1], nv = w.nx * fr.n[0] + w.ny * fr.n[1];
+      const out = bows.some((q) => q.wins.some((g) => { const A = q.pts[g.i], B = q.pts[g.i + 1], l = Math.hypot(B[0] - A[0], B[1] - A[1]), t = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], a = (u - A[0]) * t[0] + (v - A[1]) * t[1], d = Math.abs((u - A[0]) * t[1] - (v - A[1]) * t[0]); return d < 0.5 && Math.abs(a - (g.a + g.b) / 2) < 0.25 && Math.abs(w.z - fr.z - (g.z0 + g.z1) / 2) < 0.3; })); if (out) { at.cuts.push({ cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2, hd: 0.45, z0: w.z - w.h / 2, z1: w.z + w.h / 2 }); at.wins.push(w); continue; }
       const wall = nv < -0.9 ? 'front' : nv > 0.9 ? 'back' : nu < -0.9 ? 'left' : nu > 0.9 ? 'right' : null; if (!wall) continue; const flat = wall === 'front' || wall === 'back', m = flat ? u : v, off = { front: -v, back: v - Dp, left: -u, right: u - W }[wall]; if (off < -0.1 || off > 0.75 || m < 0 || m > (flat ? W : Dp)) continue;
       const door = plan.doors.find((q) => q.wall === wall && Math.abs(q.x - m) < q.w / 2 + 0.1), win = (plan.windows || []).some((q) => q.wall === wall && m > q.a - 0.05 && m < q.b + 0.05), tall = w.z - w.h / 2 < fr.z + 0.3 && w.h > 1.7; if (tall ? !door : !win) continue;
       const cut = { cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2, hd: 0.45, z0: w.z - w.h / 2, z1: w.z + w.h / 2 }; at.wins.push(w); if (!tall) at.panes.push({ wall, m, hw: w.w / 2, z0: w.z - w.h / 2 - fr.z, z1: w.z + w.h / 2 - fr.z }); const mine = tall && wall === 'back' ? [door.x - m, Math.min(w.w, door.w) / 2] : [0, w.w / 2], cx = w.x + (flat ? mine[0] * fr.u[0] : 0), cy = w.y + (flat ? mine[0] * fr.u[1] : 0); // (a back door is the room's own, maybe narrower: the wall cut only as wide)

@@ -43,6 +43,8 @@
   R.MIN_LOOKS = 4;
   // The room a place gets today (js/interior-kinds.js K.roomBox): 20 x 18 m.
   R.MAX_ROOM = 360;
+  // (a hall of a building drawn in the designer: a gym)
+  R.MAX_HALL = 520;
   // The share of a place's floor its areas may fill at the smallest size: the rest is ways through.
   R.FILL = 0.9;
 
@@ -620,6 +622,41 @@
     "sail hoist": { label: "Sails hung to dry", anchor: "middle", clear: { front: 0.3 }, who: "staff", from: EVERYWHERE('sailfix', { kind: ['drying'] }, ['club']) },
     "crest clothing table": { label: "Club clothing", anchor: "middle", clear: { front: 0.8 }, who: "public", main: true, from: EVERYWHERE('sailfix', { kind: ['clothing'] }, ['club']) },
     "compass floor": { label: "Compass rose", anchor: "middle", clear: { front: 0 }, who: "public", from: EVERYWHERE('yachtfix', { kind: ['medallion'] }, ['club']) },
+    // a high school
+    "pupil desk": { label: "Student desk", anchor: "middle", clear: { front: 0.3 }, who: "public", main: true, from: EVERYWHERE('schoolfix', { kind: ['pupil'] }, ['school']) },
+    "teacher's desk": { label: "Teacher's desk", anchor: "middle", clear: { front: 0.8 }, who: "both", from: EVERYWHERE('schoolfix', { kind: ['teacher'] }, ['school']) },
+    "classroom whiteboard": { label: "Whiteboard", anchor: "wall", clear: { front: 1.2 }, who: "both", main: true, from: EVERYWHERE('schoolfix', { kind: ['board'] }, ['school']) },
+    "school pinboard": { label: "Pinboard", anchor: "wall", clear: { front: 0.4 }, who: "public", from: EVERYWHERE('schoolfix', { kind: ['pins'] }, ['school']) },
+    "lab bench": { label: "Lab bench", anchor: "middle", clear: { front: 0.7 }, who: "public", main: true, from: EVERYWHERE('schoolfix', { kind: ['lab'] }, ['school']) },
+    "lab stool": { label: "Stool", anchor: "middle", clear: { front: 0.2 }, who: "public", from: EVERYWHERE('schoolfix', { kind: ['stool'] }, ['school']) },
+    "fume hood": { label: "Fume hood", anchor: "wall", clear: { front: 0.9 }, who: "both", main: true, from: EVERYWHERE('schoolfix', { kind: ['hood'] }, ['school']) },
+    "lab glassware case": { label: "Glassware case", anchor: "wall", clear: { front: 0.8 }, who: "both", from: EVERYWHERE('schoolfix', { kind: ['labcase'] }, ['school']) },
+    "model skeleton": { label: "Skeleton", anchor: "middle", clear: { front: 0.3 }, who: "public", from: EVERYWHERE('schoolfix', { kind: ['bones'] }, ['school']) },
+    "art table": { label: "Art table", anchor: "middle", clear: { front: 0.7 }, who: "public", main: true, from: EVERYWHERE('schoolfix', { kind: ['art'] }, ['school']) },
+    "computer row": { label: "Computers", anchor: "wall", clear: { front: 0.9 }, who: "public", main: true, from: EVERYWHERE('schoolfix', { kind: ['comp'] }, ['school']) },
+    "school counter": { label: "Front counter", anchor: "middle", clear: { front: 1.0 }, who: "both", main: true, from: EVERYWHERE('schoolfix', { kind: ['front'] }, ['school']) },
+    "teachers' mailboxes": { label: "Teachers' mailboxes", anchor: "wall", clear: { front: 0.8 }, who: "staff", from: EVERYWHERE('schoolfix', { kind: ['mail'] }, ['school']) },
+    "school flag": { label: "Flag", anchor: "middle", clear: { front: 0.2 }, who: "public", from: EVERYWHERE('schoolfix', { kind: ['flag'] }, ['school']) },
+    "school trophy case": { label: "Trophy case", anchor: "wall", clear: { front: 0.9 }, who: "public", main: true, from: EVERYWHERE('schoolfix', { kind: ['trophy'] }, ['school']) },
+    "school lockers": { label: "Lockers", anchor: "wall", clear: { front: 0.9 }, who: "public", main: true, from: EVERYWHERE('schoolfix', { kind: ['lockers'] }, ['school']) },
+    "drinking fountains": { label: "Drinking fountains", anchor: "wall", clear: { front: 0.8 }, who: "public", from: EVERYWHERE('schoolfix', { kind: ['fountain'] }, ['school']) },
+    "school bench": { label: "Bench", anchor: "middle", clear: { front: 0.5 }, who: "public", from: EVERYWHERE('schoolfix', { kind: ['bench'] }, ['school']) },
+    "basketball court": { label: "Basketball court", anchor: "middle", clear: { front: 0 }, who: "public", main: true, from: EVERYWHERE('gymfix', { kind: ['court'] }, ['school']) },
+    "basketball hoop": { label: "Hoop", anchor: "wall", clear: { front: 0 }, who: "public", main: true, from: EVERYWHERE('gymfix', { kind: ['hoop'] }, ['school']) },
+    "gym bleachers": { label: "Bleachers", anchor: "wall", clear: { front: 0.9 }, who: "public", main: true, from: EVERYWHERE('gymfix', { kind: ['bleacher'] }, ['school']) },
+    "scoreboard": { label: "Scoreboard", anchor: "wall", clear: { front: 0 }, who: "public", from: EVERYWHERE('gymfix', { kind: ['score'] }, ['school']) },
+    "championship pennants": { label: "Pennants", anchor: "wall", clear: { front: 0 }, who: "public", from: EVERYWHERE('gymfix', { kind: ['pennants'] }, ['school']) },
+    "ball rack": { label: "Ball rack", anchor: "wall", clear: { front: 0.7 }, who: "both", from: EVERYWHERE('gymfix', { kind: ['balls'] }, ['school']) },
+    "gym wall pads": { label: "Wall pads", anchor: "wall", clear: { front: 0.4 }, who: "public", from: EVERYWHERE('gymfix', { kind: ['pads'] }, ['school']) },
+    "auditorium seats": { label: "Auditorium seats", anchor: "middle", clear: { front: 0.4 }, who: "public", main: true, from: EVERYWHERE('gymfix', { kind: ['seats'] }, ['school']) },
+    "stage curtain": { label: "Stage curtain", anchor: "wall", clear: { front: 0.6 }, who: "both", main: true, from: EVERYWHERE('gymfix', { kind: ['curtain'] }, ['school']) },
+    "band chair": { label: "Chair and music stand", anchor: "middle", clear: { front: 0.3 }, who: "public", main: true, from: EVERYWHERE('gymfix', { kind: ['player'] }, ['school']) },
+    "conductor's podium": { label: "Conductor's podium", anchor: "middle", clear: { front: 0.5 }, who: "staff", main: true, from: EVERYWHERE('gymfix', { kind: ['conductor'] }, ['school']) },
+    "instrument cases": { label: "Instrument cases", anchor: "wall", clear: { front: 0.8 }, who: "both", main: true, from: EVERYWHERE('gymfix', { kind: ['cases'] }, ['school']) },
+    "kettledrums": { label: "Kettledrums", anchor: "middle", clear: { front: 0.4 }, who: "public", from: EVERYWHERE('gymfix', { kind: ['timpani'] }, ['school']) },
+    "lunch table": { label: "Lunch table", anchor: "middle", clear: { front: 0.7 }, who: "public", main: true, from: EVERYWHERE('gymfix', { kind: ['cafe'] }, ['school']) },
+    "lunch line": { label: "Lunch line", anchor: "middle", clear: { front: 0.9 }, who: "both", main: true, from: EVERYWHERE('gymfix', { kind: ['serve'] }, ['school']) },
+    "milk cooler": { label: "Milk cooler", anchor: "wall", clear: { front: 0.8 }, who: "public", from: EVERYWHERE('gymfix', { kind: ['milk'] }, ['school']) },
     "banquet table": { label: "Banquet table", anchor: "middle", clear: { front: 0.9 }, who: "public", main: true, from: EVERYWHERE('banquet', { kind: ['table'] }, ['club']) },
     "banquet chair": { label: "Banquet chair", anchor: "middle", clear: { front: 0.3 }, who: "public", from: EVERYWHERE('banquet', { kind: ['chair'] }, ['club']) },
     "head table": { label: "Head table", anchor: "middle", clear: { front: 0.8 }, who: "public", from: EVERYWHERE('banquet', { kind: ['head'] }, ['club']) },
@@ -1351,7 +1388,7 @@
     "locker lounge": {"label": "Locker room lounge", "greets": true, "first": true, "once": true, "short": {"us": 3.0, "jp": 2.6}, "share": 0.2, "m2": {"us": [12, 80], "jp": [8.4, 48.0]}, "at": "front", "who": "public", "needs": ["club chair", "club sofa", "attendant desk"], "may": ["screen", "low table", "rug", "juice and coffee bar"], "layouts": ["round the screen", "two groups"]},
     "locker bays": {"label": "Lockers", "next": ["locker lounge", "grooming counter"], "short": {"us": 3.6, "jp": 3.1}, "share": 0.4, "m2": {"us": [18, 230], "jp": [12.6, 138.0]}, "at": "any", "who": "public", "needs": ["club lockers", "club locker bench"], "may": ["rug", "shoe tray"], "layouts": ["bays off an aisle", "banks down the middle", "round the walls"]},
     "grooming counter": {"label": "Grooming counter", "backed": true, "once": true, "next": ["locker bays", "locker lounge"], "short": {"us": 1.9, "jp": 1.6}, "share": 0.09, "m2": {"us": [5, 24], "jp": [3.5, 14.4]}, "at": "side", "who": "public", "needs": ["grooming vanity", "vanity stool"], "may": ["towel stand", "tall mirror"], "layouts": ["down one wall", "facing pairs"]},
-    "shower room": {"label": "Showers", "walled": true, "private": true, "next": ["locker bays", "grooming counter"], "once": true, "short": {"us": 2.2, "jp": 1.9}, "share": 0.11, "m2": {"us": [6, 48], "jp": [4.2, 28.8]}, "at": "any", "who": "public", "needs": ["shower stall"], "may": ["towel stand", "robe hooks"], "layouts": ["stalls down one wall", "stalls facing"]},
+    "shower room": {"label": "Showers", "walled": true, "private": true, "next": ["locker bays", "grooming counter", "team lockers"], "once": true, "short": {"us": 2.2, "jp": 1.9}, "share": 0.11, "m2": {"us": [6, 48], "jp": [4.2, 28.8]}, "at": "any", "who": "public", "needs": ["shower stall"], "may": ["towel stand", "robe hooks"], "layouts": ["stalls down one wall", "stalls facing"]},
     "shoe service": {"label": "Shoe service", "walled": true, "next": ["locker bays", "locker lounge"], "once": true, "short": {"us": 1.7, "jp": 1.5}, "share": 0.05, "m2": {"us": [3.2, 16], "jp": [2.2, 9.6]}, "at": "any", "who": "staff", "needs": ["shoe service bench", "shoe shelves"], "may": [], "layouts": ["a bench and shelves", "shelves on two walls"]},
     "card room": {"label": "Card room", "walled": true, "door": "office", "next": ["locker lounge", "fireside lounge", "grand lobby", "locker bays", "gallery hall", "hall"], "short": {"us": 3.2, "jp": 2.8}, "share": 0.14, "m2": {"us": [11, 64], "jp": [7.7, 38.4]}, "at": "any", "who": "public", "needs": ["card table", "card chair"], "may": ["club fireplace", "side lamp table", "portrait"], "layouts": ["tables in rows", "tables round the room"]},
     "golf club wall": {"label": "Golf clubs", "along": true, "once": true, "short": {"us": 1.7, "jp": 1.5}, "share": 0.15, "m2": {"us": [4, 40], "jp": [2.8, 24.0]}, "at": "side", "who": "public", "needs": ["golf club display"], "may": ["putter rack"], "layouts": ["clubs on the wall", "clubs and a putter rack"]},
@@ -1389,6 +1426,26 @@
     "sail drop": {"label": "Sail drop-off", "greets": true, "first": true, "once": true, "short": {"us": 2.2, "jp": 1.9}, "share": 0.13, "m2": {"us": [6, 28], "jp": [4.2, 16.8]}, "at": "front", "who": "public", "needs": ["launch desk"], "may": ["dock cart"], "layouts": ["a counter by the door", "a counter down the side"]},
     "spars and rigging": {"label": "Spars and rigging", "backed": true, "once": true, "short": {"us": 2.0, "jp": 1.7}, "share": 0.14, "m2": {"us": [5, 40], "jp": [3.5, 24.0]}, "at": "any", "who": "staff", "needs": ["spar rack", "rigging bench"], "may": ["rope spools"], "layouts": ["a bench under the spars", "a bench on each wall"], "next": ["sail racks", "sail floor", "sail drop"]},
     "club clothing": {"label": "Club clothing", "short": {"us": 2.4, "jp": 2.1}, "share": 0.3, "m2": {"us": [8, 90], "jp": [5.6, 54.0]}, "at": "any", "who": "public", "needs": ["crest clothing table", "golf shirt rack"], "may": ["mannequin", "tall mirror"], "layouts": ["racks in rows", "tables and racks"]},
+    // a high school
+    "classroom": {"label": "Classroom", "short": {"us": 4.6, "jp": 4.0}, "share": 0.55, "m2": {"us": [24, 130], "jp": [16.8, 78.0]}, "at": "any", "who": "public", "needs": ["pupil desk", "teacher's desk", "desk chair", "classroom whiteboard"], "may": ["school pinboard", "school flag", "library shelves"], "layouts": ["rows facing the board", "pairs facing the board", "groups of four", "a horseshoe"], "first": true, "once": true},
+    "science lab": {"label": "Science lab", "short": {"us": 5.0, "jp": 4.3}, "share": 0.55, "m2": {"us": [36, 150], "jp": [25.2, 90.0]}, "at": "any", "who": "public", "needs": ["lab bench", "lab stool", "classroom whiteboard", "fume hood"], "may": ["lab glassware case", "model skeleton", "teacher's desk", "desk chair", "school pinboard"], "layouts": ["benches facing the board", "islands with stools round them", "two long rows"], "first": true, "once": true},
+    "art classroom": {"label": "Art room", "short": {"us": 4.6, "jp": 4.0}, "share": 0.55, "m2": {"us": [34, 150], "jp": [23.8, 90.0]}, "at": "any", "who": "public", "needs": ["art table", "lab stool", "paint sink", "canvas drying rack"], "may": ["class easel", "art supply shelves", "school pinboard", "apron hooks"], "layouts": ["tables in rows", "one long table", "tables and a ring of easels"], "first": true, "once": true},
+    "library desk": {"label": "Library desk", "short": {"us": 2.4, "jp": 2.1}, "share": 0.12, "m2": {"us": [7, 42], "jp": [4.9, 18.0]}, "at": "side", "who": "public", "needs": ["school counter"], "may": ["spinner rack", "desk chair", "school pinboard"], "layouts": ["facing the door", "at the side"], "greets": true, "once": true, "near": {"us": 9, "jp": 7}},
+    "library stacks": {"label": "Bookshelves", "short": {"us": 2.6, "jp": 2.2}, "share": 0.34, "m2": {"us": [14, 170], "jp": [9.8, 72.0]}, "at": "any", "who": "public", "needs": ["library shelves"], "may": ["bookcase"], "layouts": ["shelves on the walls", "shelves in rows"], "once": true},
+    "study tables": {"label": "Study tables", "short": {"us": 3.2, "jp": 2.8}, "share": 0.28, "m2": {"us": [14, 150], "jp": [9.8, 66.0]}, "at": "any", "who": "public", "needs": ["meeting table", "meeting chair"], "may": ["club chair", "globe stand"], "layouts": ["tables in rows", "tables and armchairs"], "first": true, "once": true},
+    "school computers": {"label": "Computers", "short": {"us": 2.2, "jp": 1.9}, "share": 0.14, "m2": {"us": [8, 90], "jp": [5.6, 36.0]}, "at": "any", "who": "public", "needs": ["computer row", "desk chair"], "may": ["school pinboard"], "layouts": ["along the wall", "rows back to back"], "once": true},
+    "lunch tables": {"label": "Lunch tables", "short": {"us": 4.4, "jp": 3.8}, "share": 0.5, "m2": {"us": [36, 300], "jp": [25.2, 180.0]}, "at": "any", "who": "public", "needs": ["lunch table"], "may": ["championship pennants", "school pinboard"], "layouts": ["tables in rows", "tables down the room"], "first": true, "once": true},
+    "serving line": {"label": "Serving line", "short": {"us": 3.3, "jp": 2.8}, "share": 0.16, "m2": {"us": [14, 70], "jp": [9.8, 42.0]}, "at": "side", "who": "public", "needs": ["lunch line"], "may": ["milk cooler"], "layouts": ["along the kitchen", "across the end"], "once": true, "next": ["kitchen"], "onto": {"kitchen": {"run": {"us": 2.4, "jp": 2.0}, "deep": {"us": 2.6, "jp": 2.2}}}},
+    "school front desk": {"label": "Front desk", "short": {"us": 3.15, "jp": 2.4}, "share": 0.3, "m2": {"us": [12, 72], "jp": [8.4, 30.0]}, "at": "front", "who": "public", "needs": ["school counter", "desk chair"], "may": ["teachers' mailboxes", "school bench", "school flag", "school pinboard"], "layouts": ["facing the door", "at the side"], "greets": true, "once": true, "first": true},
+    "principal's office": {"label": "Principal's office", "short": {"us": 2.7, "jp": 2.3}, "share": 0.18, "m2": {"us": [9, 34], "jp": [6.6, 16.8]}, "at": "any", "who": "staff", "needs": ["teacher's desk", "desk chair", "client chair"], "may": ["library shelves", "school flag"], "layouts": ["desk facing the door", "desk on the wall"], "walled": true, "door": "office", "once": true, "next": ["school front desk", "hall"]},
+    "nurse's office": {"label": "Nurse's office", "short": {"us": 2.6, "jp": 2.2}, "share": 0.18, "m2": {"us": [9, 36], "jp": [6.3, 18.0]}, "at": "any", "who": "public", "needs": ["exam table", "hand sink"], "may": ["teacher's desk", "desk chair", "client chair"], "layouts": ["bed on the wall", "bed in the corner"], "walled": true, "door": "office", "once": true, "next": ["school front desk", "hall"]},
+    "school lobby": {"label": "Lobby", "short": {"us": 3.6, "jp": 3.1}, "share": 0.6, "m2": {"us": [24, 260], "jp": [16.8, 156.0]}, "at": "front", "who": "public", "needs": ["school trophy case", "school bench"], "may": ["school flag", "school pinboard", "championship pennants", "potted plant"], "layouts": ["cases on the walls", "benches in the middle"], "first": true, "once": true, "building": "ground"},
+    "auditorium seating": {"label": "Auditorium", "short": {"us": 6.0, "jp": 5.2}, "share": 0.6, "m2": {"us": [60, 320], "jp": [42.0, 156.0]}, "at": "front", "who": "public", "needs": ["auditorium seats"], "may": [], "layouts": ["two aisles", "one aisle down the middle"], "first": true, "once": true},
+    "school stage": {"label": "Stage", "short": {"us": 3.0, "jp": 2.6}, "share": 0.22, "m2": {"us": [20, 110], "jp": [14.0, 66.0]}, "at": "back", "who": "public", "needs": ["stage deck", "stage curtain", "podium"], "may": ["stage lights", "stage piano"], "layouts": ["podium at the side", "podium in the middle"], "once": true, "facing": "auditorium seating", "next": ["auditorium seating"]},
+    "band floor": {"label": "Band room", "short": {"us": 4.6, "jp": 4.0}, "share": 0.55, "m2": {"us": [34, 150], "jp": [23.8, 90.0]}, "at": "any", "who": "public", "needs": ["band chair", "conductor's podium", "instrument cases"], "may": ["kettledrums", "drum kit", "school pinboard"], "layouts": ["arcs round the conductor", "rows facing the conductor"], "first": true, "once": true},
+    "team lockers": {"label": "Lockers", "short": {"us": 3.0, "jp": 2.6}, "share": 0.55, "m2": {"us": [16, 120], "jp": [11.2, 72.0]}, "at": "any", "who": "public", "needs": ["school lockers", "school bench"], "may": ["school pinboard"], "layouts": ["lockers on the walls", "lockers in rows"], "first": true, "once": true},
+    "gym floor": {"label": "Gym", "short": {"us": 10, "jp": 8.6}, "share": 0.6, "m2": {"us": [150, 520], "jp": [105.0, 312.0]}, "at": "any", "who": "public", "needs": ["basketball court", "basketball hoop", "gym bleachers"], "may": ["scoreboard", "championship pennants", "gym wall pads", "ball rack"], "layouts": ["bleachers down one side", "bleachers down both sides"], "first": true, "once": true},
+    "school hall": {"label": "Hall", "short": {"us": 1.8, "jp": 1.5}, "share": 0.2, "m2": {"us": [6, 260], "jp": [4.2, 156.0]}, "at": "any", "who": "public", "needs": ["school lockers"], "may": ["school trophy case", "drinking fountains", "school pinboard", "school bench"], "layouts": ["lockers down both sides", "lockers and display cases", "lockers and pinboards"]},
     "paint aisles": {"label": "Paints", "short": {"us": 2.4, "jp": 2.1}, "share": 0.27, "m2": {"us": [7, 110], "jp": [4.9, 66.0]}, "at": "any", "who": "public", "needs": ["paint tube gondola"], "may": [], "layouts": ["aisles running back", "aisles across", "low racks in groups"]},
     "brush bar": {"label": "Brushes", "once": true, "short": {"us": 1.6, "jp": 1.4}, "share": 0.09, "m2": {"us": [3, 24], "jp": [2.1, 14.4]}, "at": "any", "who": "public", "needs": ["brush display"], "may": [], "layouts": ["on the wall", "a wall and an island"]},
     "paper and pads": {"label": "Paper and pads", "short": {"us": 1.7, "jp": 1.5}, "share": 0.12, "m2": {"us": [3.4, 40], "jp": [2.4, 24.0]}, "at": "side", "who": "public", "needs": ["paper shelves"], "may": [], "layouts": ["shelves on the wall", "shelves and a table"]},
@@ -1403,9 +1460,10 @@
   // (the staff's rooms and the restroom open off a shop's floor as off any other, never off a room the public browses)
   // building: a kind a building of several floors has one of, and the floor it goes on: quiet rooms up, those by the
   // door at the bottom (js/inside.js N.share). Every other kind may be on any floor, as often as its places ask.
-  for (const [k, v] of Object.entries({ 'club library': 'up', 'card room': 'up', 'trophy hall': 'ground', 'welcome desk': 'ground', 'coat check': 'ground', 'grand lobby': 'ground', 'chart room': 'up', 'half model gallery': 'ground' })) if (R.AREAS[k]) R.AREAS[k].building = v;
+  for (const [k, v] of Object.entries({ 'club library': 'up', 'card room': 'up', 'trophy hall': 'ground', 'welcome desk': 'ground', 'coat check': 'ground', 'grand lobby': 'ground', 'chart room': 'up', 'half model gallery': 'ground', 'library desk': 'up' })) if (R.AREAS[k]) R.AREAS[k].building = v;
   for (const k of ['storage', 'office', 'hall', 'restroom', 'utility', 'repair shop', 'alterations', 'rigging shop', "goldsmith's shop", 'workroom', 'cheese cave', 'blending room']) if (R.AREAS[k].next) R.AREAS[k].next.push(...R.SHOPFLOOR.filter((s) => !/room$/.test(s)), ...R.OFFICEFLOOR);
   // (a banker's office and the room to sign in open off the banking hall)
+  R.AREAS.kitchen.next.push('serving line', 'lunch tables');
   R.AREAS.bar.next.push('standing floor', 'ticket desk', 'merch table');
   R.AREAS['small class'].next.push('paint aisles', 'paper and pads', 'canvas racks', 'brush bar', 'easels on show');
   for (const k of ['private office', 'meeting room']) R.AREAS[k].next.push('banking hall', "bankers' desks");
@@ -1496,7 +1554,7 @@
   // paint; low: a wainscot under it, by its chance; floor, wood: narrowed to these where the type's own
   // lists allow; lamp: over the bar and the tables; decor: what hangs on the walls [style, kinds]
   // the largest square of open floor a finished place may leave: past it a table and its stools would fit
-  R.BARE = 3.4;
+  R.BARE = 3.4; R.BARE_CLASS = 4.2; // (a class: the floor before the board, the way in from the door)
   R.M2COUNTER = 7.6; // (eaten at the cook's counter: this much floor to a seat at most, where nobody serves)
   R.BARE_SERVED = 2.9; // (where food is brought to the table: no gap a table for two would go in)
   // under this many m2 a place may lie as the one next door does: a slot 3.2 m wide has two ways to hold a
@@ -2160,6 +2218,28 @@
     R.MOODSETS.yachtshop = club((q) => ({ lights: 1.9, floor: q.deck, fixture: { kinds: ['pendant'], finish: ['brass'] } }), true);
     for (const l of Object.values(R.MOODSETS.yachtshop)) for (const m of Object.values(l)) { m.objects = Object.assign(GEAR(['chandlery', 'shop'], ['marine'], ['harbor', 'colonial'], {}), m.objects); m.fix = Object.assign(FIT(m.finish, 'cornice', { 'gear shelves': { look: ['cubby', 'plank'] }, 'gear wall': { look: ['peg', 'cubby'] } }), m.fix); }
   }
+  // a high school's rooms: the school's own colors all through (js/furnish-school.js LOOKS), by the kind of room
+  {
+    const FIXED = ["pupil desk", "teacher's desk", "classroom whiteboard", "school pinboard", "lab bench", "lab stool", "fume hood", "lab glassware case", "model skeleton", "art table", "computer row", "school counter", "teachers' mailboxes", "school flag", "school trophy case", "school lockers", "drinking fountains", "school bench", "basketball court", "basketball hoop", "gym bleachers", "scoreboard", "championship pennants", "ball rack", "gym wall pads", "auditorium seats", "stage curtain", "band chair", "conductor's podium", "instrument cases", "kettledrums", "lunch table", "lunch line", "milk cooler"];
+    const LOOK = {
+      maple: { wall: [0xeee8d8, 0xe2d8c2, 0xd8c8a8], own: 0x7a2430, cover: [0x6a1f2a, 0xc8963a], tint: [0xd2ccbe, 0xbcb4a4], carpet: [0x5a3238, 0x6e6458], wood: ['honey', 'maple'], chair: 'dated', sofa: ['lobby'] },
+      navy: { wall: [0xeef0f0, 0xd4dce4, 0xe6e4da], own: 0x2a4468, cover: [0x22365a, 0x8a96a4], tint: [0xd4d6d6, 0xb4bcc4], carpet: [0x2e4058, 0x5e6872], wood: ['maple', 'natural'], chair: 'modern', sofa: ['lobby', 'lounge'] },
+      forest: { wall: [0xf0ecdc, 0xd4dcc4, 0xe6dcc0], own: 0x2c5a40, cover: [0x24503a, 0xcaa03c], tint: [0xd4d0c0, 0xb4bca8], carpet: [0x34503e, 0x66644e], wood: ['honey', 'natural'], chair: 'dated', sofa: ['lounge'] },
+      scarlet: { wall: [0xf2f0ec, 0xe0dcd6, 0xd0d0cc], own: 0xa8262c, cover: [0xa8262c, 0x2a2a2c], tint: [0xdad8d4, 0xb8b8b6], carpet: [0x3a3a3c, 0x6a3034], wood: ['maple', 'natural'], chair: 'modern', sofa: ['lobby'] },
+    };
+    // (a room's plain wall is drawn darker than its color, js/interiors.js 'wall': these are named the lighter for it)
+    { const up = (c) => [16, 8, 0].reduce((a, k) => a | (Math.round(255 * (1.055 * Math.pow(((c >> k) & 255) / 255, 1 / 2.4) - 0.055)) << k), 0); for (const q of Object.values(LOOK)) q.wall = q.wall.map(up); }
+    // (own: a wall of the school's color where it shows itself off)
+    const school = (f) => BOTH(Object.fromEntries(Object.entries(LOOK).map(([id, q]) => [id, SHOP(Object.assign({ finish: 'wood', metal: 'chrome', paint: [0xf0eee6], wall: q.wall, cover: q.cover, carpet: q.carpet, tint: q.tint, wood: q.wood, stains: ['natural', 'honey'], lights: 2.1, floor: ['vct', 'sheet-vinyl'], mats: { vct: [3] }, fixture: { kinds: ['troffer'], finish: ['white'] }, lamp: ['pendant', ['white', 'black']], decor: ['cafe', ['clock', 'frame']],
+      objects: { 'desk chair': [q.chair], 'client chair': ['cafe'], 'chair': ['cafe'], 'club chair': q.sofa, 'meeting chair': ['cafe'], 'meeting table': ['modern'], 'library shelves': ['library'] },
+      fix: Object.assign(ALIKE(FIXED, [id]), { 'library shelves': { ladder: ['none'], build: ['plain'], finish: ['wood'], species: ['oak'] } }) }, f(q)))])));
+    R.MOODSETS.schoolroom = school(() => ({}));
+    R.MOODSETS.schoolquiet = school((q) => ({ floor: ['carpet-tile', 'carpet'], lights: 2.0 }));
+    R.MOODSETS.schoolshow = school((q) => ({ floor: ['terrazzo', 'vct'], wall: [q.wall[0], q.wall[1], q.own], lights: 1.9 }));
+    R.MOODSETS.schoolstage = school((q) => ({ floor: ['carpet-tile', 'polished-concrete'], wall: [q.wall[1], q.wall[2], q.own], lights: 1.5, fixture: undefined, lamp: ['pendant', ['black']] }));
+    R.MOODSETS.schoolgym = school((q) => ({ floor: ['wood-strip', 'parquet'], stains: ['natural', 'honey'], lights: 2.2 }));
+    R.MOODSETS.schoolwet = school((q) => ({ floor: ['tile', 'sealed-concrete'], lights: 2.0 }));
+  }
   // the moods a type of place rolls one of
   R.moodsFor = (def, region) => (R.MOODSETS[def.moods || 'bar'] || R.MOODS)[region];
 
@@ -2194,7 +2274,7 @@
   R.HALLROOMS = 5;
   // (people come and go there: nobody is seated to be served. A shop, or an office)
   // (rooms of a country club: seats here and there to wait in, not a count to fill)
-  R.gathers = (def) => !!(def && ['clublobby', 'clublockers', 'ballroom', 'bagroom', 'yachtlobby', 'yachtwork'].includes(def.moods));
+  R.gathers = (def) => !!(def && ['clublobby', 'clublockers', 'ballroom', 'bagroom', 'yachtlobby', 'yachtwork'].includes(def.moods) || /^school/.test(def.moods || ''));
   // (a club's golf shop or store too: pictures of its own on the walls)
   R.clubby = (def) => R.gathers(def) || !!(def && ['golfshop', 'yachtshop'].includes(def.moods));
   R.calls = (def) => !!(def && (def.shop || def.office || def.works));
@@ -2236,7 +2316,7 @@
     }
     // (where it doesn't fit, the mop sink stands in the storeroom)
     // (none in a bank: its back rooms are the cash room and the vault, and cleaners bring their own)
-    if (reg.utility != null && !def.noCloset && !(def.areas || []).some((a) => (R.AREAS[a.type] || {}).door === 'vault') && m2 >= reg.utility * (R.calls(def) ? 2 : 1)) add('utility', 1, false);
+    if (reg.utility != null && !def.noCloset && !def.inner && !(def.areas || []).some((a) => (R.AREAS[a.type] || {}).door === 'vault') && m2 >= reg.utility * (R.calls(def) ? 2 : 1)) add('utility', 1, false);
     // (an office of many rooms: they open off a hall)
     if (def.office && !out.some((a) => a.type === 'hall') && out.reduce((s, a) => s + ((R.AREAS[a.type] || {}).walled ? a.n : 0), 0) >= R.HALLROOMS) add('hall', 1, false);
     return R.settle(out);
@@ -2244,7 +2324,8 @@
   const span = (list, region, k) => list.reduce((s, a) => { const A = R.AREAS[a.type]; return s + (A && !A.lies ? (a.each || A.m2[region])[k] * a.n : 0); }, 0);
 
   // ---- the checks --------------------------------------------------------------------------------
-  const FIELDS = ['within', 'last', 'brisk', 'redeal', 'spares', 'nearer', 'id', 'label', 'signs', 'like', 'research', 'size', 'areas', 'addAreas', 'dropAreas', 'must', 'restroom', 'style', 'extras', 'where', 'use', 'mixed', 'new', 'moods', 'serves', 'line', 'behind', 'ontop', 'tablets', 'alike', 'replaces', 'shop', 'office', 'works', 'outside'];
+  // inner: true: a room of a bigger building, whose panel and mop sink are elsewhere in it
+  const FIELDS = ['within', 'inner', 'last', 'brisk', 'redeal', 'spares', 'nearer', 'id', 'label', 'signs', 'like', 'research', 'size', 'areas', 'addAreas', 'dropAreas', 'must', 'restroom', 'style', 'extras', 'where', 'use', 'mixed', 'new', 'moods', 'serves', 'line', 'behind', 'ontop', 'tablets', 'alike', 'replaces', 'shop', 'office', 'works', 'outside'];
   // works: true: a workshop round a bay with a big door in the front wall (space.bays): most of it is the staff's floor
   // works: { stands: ['oil truck', 'van'], pitch }: a trade with a bay behind overhead doors (R.worksFront): what stands
   // in at each door, the first at the first; behind: what stands past it in a deep bay (another of them, if not said); pitch: m from one door to the next, 5 if not said
@@ -2336,7 +2417,7 @@
     for (const r of regions.length ? regions : ['us']) {
       const S = R.sizeOf(def, r), L = Array.isArray(def.size) ? '' : ` for ${R.REGIONS[r].label}`;
       if (!(Array.isArray(S) && S.length === 2 && S.every(isNum) && S[0] > 0 && S[0] < S[1])) { bad('size', `size${L}: [smallest, largest] in square meters`); if (!L) break; continue; }
-      if (S[1] > R.MAX_ROOM) bad('size', `size${L}: ${S[1]} m² is over the largest room there is (${R.MAX_ROOM} m²)`);
+      if (S[1] > (def.inner ? R.MAX_HALL : R.MAX_ROOM)) bad('size', `size${L}: ${S[1]} m² is over the largest room there is (${R.MAX_ROOM} m²)`);
       sizes[r] = S;
     }
     const sized = Object.keys(sizes).length > 0, top = Math.max(0, ...Object.values(sizes).map((q) => q[1]));

@@ -1,0 +1,68 @@
+/* A school's grounds (js/campus-carve.js) in the app: worked out when the building is placed and kept in
+ * b.resolved.shore (campus: true), so a saved map keeps them, the ground graded to them (js/terrain.js). What lies flat
+ * is a pad like any lot's (js/furniture.js F.pad); the field, the court and what stands up is js/campus-3d.js. For a
+ * design marked grounds: 'campus'.
+ *   campusPlan.of(b, lot, type, r)         { o, u, v: the frame, base, areas, stalls, levels, flats .. }, or null
+ *   campusPlan.spot(lot, f, pts)           where placeDesign puts the design's turned outline pts: [x, y], or null
+ *   campusPlan.pad(b)                      the pad
+ */
+(function () {
+  const MB = window.MB, S = (MB.campusPlan = {}), Q = MB.lotRules, D = MB.doc, r2 = (v) => Math.round(v * 100) / 100, r4 = (v) => Math.round(v * 1e4) / 1e4, memo = new Map(), keep = (k, f) => { if (!memo.has(k)) { memo.set(k, f()); if (memo.size > 60) memo.delete(memo.keys().next().value); } return memo.get(k); };
+  // an outline in slices as wide as from one corner to the next, each its own box
+  const slices = (poly) => {
+    const us = [...new Set(poly.map((p) => r2(p[0])))].sort((a, b) => a - b).filter((u, i, l) => !i || u - l[i - 1] > 0.05), out = [];
+    for (let i = 0; i + 1 < us.length; i++) { let lo = 1e9, hi = -1e9; for (let k = 0; k < poly.length; k++) { const p = poly[k], q = poly[(k + 1) % poly.length], a = Math.max(us[i], Math.min(p[0], q[0])), c = Math.min(us[i + 1], Math.max(p[0], q[0])); if (c - a < 0.03) continue; for (const u of [a, c]) { const v = p[1] + ((q[1] - p[1]) * (u - p[0])) / (q[0] - p[0]); lo = Math.min(lo, v); hi = Math.max(hi, v); } } const l = out[out.length - 1]; if (l && Math.abs(l[1] - lo) < 0.05 && Math.abs(l[3] - hi) < 0.05) l[2] = us[i + 1]; else if (hi > lo) out.push([us[i], r2(lo), us[i + 1], r2(hi)]); }
+    return out;
+  };
+  const near = (a, b, p) => { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(a[0] + x * t - p[0], a[1] + y * t - p[1]); };
+  const streets = (C, loc) => { const street = []; let half = 0; for (const s of D.list('roads.segments')) { const g = MB.roads.geo(s); if (!g || !g.poly || !g.poly.some((p, i) => i && near(g.poly[i - 1], p, C) < 90)) continue; half = Math.max(half, MB.roads.dims(s).total / 2); street.push(g.poly.map(loc)); } return { street, half: r2(half || 4.5) }; };
+  const middle = (poly) => { const n = poly.length; return poly.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]); };
+
+  S.spot = (lot, f, pts, door) => {
+    if (!lot || !lot.polygon) return null; const v = f.v, u = [v[1], -v[0]], loc = (p) => [r2((p[0] - f.a[0]) * u[0] + (p[1] - f.a[1]) * u[1]), r2((p[0] - f.a[0]) * v[0] + (p[1] - f.a[1]) * v[1])], own = (p) => [r2(p[0] * u[0] + p[1] * u[1]), r2(p[0] * v[0] + p[1] * v[1])], fp = pts.map(own);
+    const arg = Object.assign({ lot: lot.polygon.map(loc), footprint: fp, building: slices(fp), door: own(door) }, streets(middle(lot.polygon), loc)), at = keep('s' + JSON.stringify(arg), () => MB.campusCarve.spot(arg));
+    return at && [f.a[0] + u[0] * at[0] + v[0] * at[1], f.a[1] + u[1] * at[0] + v[1] * at[1]];
+  };
+  // the middle of the front door's stoop, from the wall it is in
+  S.doorOf = (poly, fs, facade) => { const a = poly[fs], b = poly[(fs + 1) % poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, op = facade && (facade.openings || []).find((q) => q.kind === 'door'), t = op ? op.x / l : facade && facade.door != null ? facade.door : 0.5, n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; return [a[0] + (b[0] - a[0]) * t + n[0] * 0.5, a[1] + (b[1] - a[1]) * t + n[1] * 0.5]; };
+
+  S.of = (b, lot, type, r) => {
+    const Tn = MB.terrain, K = Q.CAMPUS, fd = r.frontDir; if (!lot || !fd || !r.footprint || r.footprint.length < 3) return null;
+    const v = [-fd[0], -fd[1]], u = [v[1], -v[0]], o = MB.poly.centroid(r.footprint).map(r2), loc = (p) => [r2((p[0] - o[0]) * u[0] + (p[1] - o[1]) * u[1]), r2((p[0] - o[0]) * v[0] + (p[1] - o[1]) * v[1])], W = (a, c) => [r2(o[0] + u[0] * a + v[0] * c), r2(o[1] + u[1] * a + v[1] * c)], fp = r.footprint.map(loc);
+    let door = null; (r.facades || []).forEach((f, i) => { if (door || !f) return; const p = r.footprint[i], q = r.footprint[(i + 1) % r.footprint.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; if (((q[1] - p[1]) * fd[0] - (q[0] - p[0]) * fd[1]) / l < 0.95) return; if (f.door != null || (f.openings || []).some((g) => g.kind === 'door')) door = loc(S.doorOf(r.footprint, i, f)); });
+    const parts = [fp, ...(r.sections || []).filter((s) => !(s.z > 0) && !s.structure).map((s) => s.footprint.map(loc))], arg = Object.assign({ lot: lot.polygon.map(loc), building: parts.flatMap(slices), door: door || [0, Math.min(...fp.map((p) => p[1])) - 0.5] }, streets(o, loc));
+    const got = JSON.parse(JSON.stringify(keep('c' + JSON.stringify(arg), () => MB.campusCarve.carve(arg)))), of = (k) => got.areas.filter((a) => a.kind === k), one = (k) => of(k)[0], poly = (q, m = 0) => [W(q[0] - m, q[1] - m), W(q[2] + m, q[1] - m), W(q[2] + m, q[3] + m), W(q[0] - m, q[3] + m)];
+    // ---- how high it all stands: the school as high as the land it is on, unless a drive up from the street would be
+    // too steep; the field on its own terrace over that where the land behind is higher
+    const mean = (q) => { let z = 0; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) z += Tn.heightAt(...W(q[0] + ((q[2] - q[0]) * i) / 4, q[1] + ((q[3] - q[1]) * j) / 4)) / 25; return z; }, B = arg.building.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[2]), Math.max(a[3], q[3])], [1e9, 1e9, -1e9, -1e9]);
+    let lo = -1e9, hi = 1e9; const cuts = of('driveway').map((a) => { const zs = Tn.groundAt(...W((a.rect[0] + a.rect[2]) / 2, a.rect[1] - 0.5)), run = a.rect[3] - a.rect[1]; lo = Math.max(lo, zs - run * K.GRADE); hi = Math.min(hi, zs + run * K.GRADE); return { a, zs }; });
+    const base = r2(Math.max(Tn.exists() ? Tn.seaLevel() + 0.6 : -1e9, Math.max(lo, Math.min(hi, mean(B))))), F = one('playing field'), fz = F ? r2(Math.max(base, Math.min(mean(F.rect), base + Math.max(0, F.rect[1] - B[3] - 3) * 0.6))) : base, up = fz - base > K.TOP ? fz : base;
+    const flat = ['front walk', 'bus loop', 'aisle', 'parking', 'side walk', 'basketball court', 'dumpsters'], levels = got.areas.filter((a) => flat.includes(a.kind)).map((a) => poly(a.rect, a.kind === 'basketball court' ? 2.4 : 0.6)), flats = [];
+    if (F) flats.push({ poly: poly(F.rect, 1.8), z: up, m: 2.4 }); for (const a of of('stands')) flats.push({ poly: poly(a.rect, 1.6), z: a.rect[1] > F.rect[1] ? up : base, m: 2.5 });
+    for (const { a, zs } of cuts) flats.push({ poly: poly([a.rect[0], a.rect[1], a.rect[2], a.rect[3] + 0.4], 0.5), z: r2(zs), z1: base, m: 2 });
+    return { campus: true, o, u: u.map(r4), v: v.map(r4), base, field: up, door: arg.door, half: arg.half, areas: got.areas, stalls: got.stalls, notes: got.problems, levels, flats };
+  };
+
+  const CARS = ['#8d9399', '#2b2d30', '#f1f0ea', '#7a2a26', '#2f4566', '#b9b4a6', '#5a6a5a', '#c8c9cb'];
+  S.pad = (b) => {
+    const L = b.resolved && b.resolved.shore, B = MB.buildings; if (!L) return null;
+    const world = MB.shorePlan.world(L), local = (p) => [(p[0] - L.o[0]) * L.u[0] + (p[1] - L.o[1]) * L.u[1], (p[0] - L.o[0]) * L.v[0] + (p[1] - L.o[1]) * L.v[1]], of = (k) => L.areas.filter((a) => a.kind === k), box = (r) => ({ u0: r[0], u1: r[2], v0: r[1], v1: r[3] }), rng = B.rng(b.seed | 0, 'campus'), bl = of('building').map((a) => a.rect);
+    const B0 = [Math.min(...bl.map((r) => r[0])), Math.min(...bl.map((r) => r[1])), Math.max(...bl.map((r) => r[2])), Math.max(...bl.map((r) => r[3]))];
+    const out = { world, local, kind: B.character(B.type(b.buildingType)), plan: 'campus', brand: B.brand(b), strip: 0, loop: null, paved: [], walk: box(of('front walk')[0].rect), walks: [], marks: [], entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], trees: [], wall: { v: B0[1], u0: B0[0], u1: B0[2], v1: B0[3] }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
+    for (const k of ['bus loop', 'driveway', 'aisle', 'parking']) for (const a of of(k)) out.paved.push(box(a.rect));
+    for (const a of of('side walk')) out.walks.push(box(a.rect)); for (const a of of('path')) if (!a.climbs) out.walks.push(box(a.rect)); for (const a of of('crosswalk')) out.marks.push(Object.assign({ t: 'zebra' }, box(a.rect)));
+    for (const s of L.stalls) {
+      const r = s.rect, c = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], q = box(r); out.stalls.push(q); if (s.accessible) { q.accessible = true; out.marks.push(Object.assign({ t: 'hatch' }, box(s.stripe)), { t: 'access', u: c[0], v: c[1], face: s.face }); }
+      if (rng() < (s.accessible ? 0.3 : 0.62)) out.props.push({ t: 'car', u: c[0], v: c[1] + (rng() - 0.5) * 0.3, along: true, len: 4.6, w: 1.85, h: 1.5, color: CARS[Math.floor(rng() * CARS.length)] });
+    }
+    for (const a of of('dumpsters')) { const r = a.rect; out.props.push({ t: 'enclosure', u: (r[0] + r[2]) / 2, v: (r[1] + r[3]) / 2, along: false, len: 3.2, w: 2.8, h: 1.9, color: '#9a5a48', open: a.face }); }
+    for (const a of of('sign')) out.signs.push({ t: 'monument', u: (a.rect[0] + a.rect[2]) / 2, v: (a.rect[1] + a.rect[3]) / 2, h: 1.7, panels: 1 });
+    // lamps between the rows of parking and along the front walk
+    const hard = L.areas.filter((a) => !/lawn|sign|flag/.test(a.kind)).map((a) => a.rect), clear = (u, v) => !hard.some((q) => u > q[0] - 0.3 && u < q[2] + 0.3 && v > q[1] - 0.3 && v < q[3] + 0.3);
+    for (const a of of('parking')) for (const u of [a.rect[0] - 0.8, a.rect[2] + 0.9]) { const v = (a.rect[1] + a.rect[3]) / 2; if (clear(u, v) && !out.lights.some((q) => Math.hypot(q.u - u, q.v - v) < 10)) out.lights.push({ u, v, h: 5.5 }); }
+    const lp = of('bus loop')[0]; if (lp) for (let u = lp.rect[0] + 14; u < lp.rect[2] - 10; u += 13) if (clear(u, lp.rect[1] - 0.8)) out.lights.push({ u, v: lp.rect[1] - 0.8, h: 4.5 });
+    // trees about the lawn, clear of the games, the cars and the walls
+    const lot = D.get('lots', b.lot), P = lot && lot.polygon.map(local), G = MB.geom; if (P) for (let k = 0; k < 260 && out.trees.length < 16; k++) { const us = P.map((p) => p[0]), vs = P.map((p) => p[1]), u = Math.min(...us) + rng() * (Math.max(...us) - Math.min(...us)), v = Math.min(...vs) + rng() * (Math.max(...vs) - Math.min(...vs)); if (!G.pointInPoly(P, u, v) || P.some((p, i) => near(p, P[(i + 1) % P.length], [u, v]) < 3) || hard.some((q) => u > q[0] - 4.2 && u < q[2] + 4.2 && v > q[1] - 4.2 && v < q[3] + 4.2) || out.trees.some((t) => Math.hypot(t.u - u, t.v - v) < 7.5)) continue; out.trees.push({ u: r2(u), v: r2(v) }); }
+    return out;
+  };
+})();

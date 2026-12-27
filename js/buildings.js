@@ -1300,7 +1300,9 @@
     // (a design may carry its own distance back from the street: one with a parking lot in front)
     const sb = ov && ov.setback != null ? ov.setback : design.setback != null ? design.setback : null;
     const dv = sb != null ? le.v0 + sb - v0 : (le.v0 + le.v1) / 2 - (v0 + v1) / 2;
-    const tx = pin ? pin.x : f.a[0] + f.u[0] * du + f.v[0] * dv, ty = pin ? pin.y : f.a[1] + f.u[1] * du + f.v[1] * dv;
+    // (a school with its grounds stands where the lot holds the most of them: js/campus-plan.js)
+    const spot = !pin && sb == null && design.grounds === 'campus' && MB.campusPlan && !((ov && ov.rotation) || 0) ? MB.campusPlan.spot(lot, f, rot, MB.campusPlan.doorOf(rot, fs, B.sideRule(design, fs))) : null;
+    const tx = pin ? pin.x : spot ? spot[0] : f.a[0] + f.u[0] * du + f.v[0] * dv, ty = pin ? pin.y : spot ? spot[1] : f.a[1] + f.u[1] * du + f.v[1] * dv;
     const polygon = P.round(rot.map((p) => [p[0] + tx, p[1] + ty]));
     // A frame along the design's own front side, so the ridge follows the building, not the lot.
     const fa = polygon[fs], fb = polygon[(fs + 1) % n];
@@ -2589,7 +2591,7 @@
     if (!design && !custom && fp && B.UPSTAIRS.includes(type.id)) r.stair = B.stairOf(b, r);
     if (made()) r.made = made();
     // (a lot that runs into the water, for a kind of place with a waterfront: js/shore-plan.js)
-    const shore = MB.shorePlan && MB.lotRules.WATERSIDE[ch] ? MB.shorePlan.of(b, lot, type, r) : null; if (shore) r.shore = shore;
+    const shore = MB.shorePlan && MB.lotRules.WATERSIDE[ch] ? MB.shorePlan.of(b, lot, type, r) : MB.campusPlan && design && design.grounds === 'campus' ? MB.campusPlan.of(b, lot, type, r) : null; if (shore) r.shore = shore;
     return r;
   };
 

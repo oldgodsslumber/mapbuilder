@@ -34,6 +34,13 @@
     'dumpsters': { label: 'Dumpsters', who: 'staff', must: 'a truck drives straight at them; never at the front' },
     'patio': { label: 'Patio', who: 'public', must: 'by the dining room, off the lane' },
     'planting': { label: 'Planting' },
+    // (a school's: js/campus-carve.js)
+    'bus loop': { label: 'Bus loop', who: 'cars', must: 'one way, the school on the door side of a standing bus' },
+    'crosswalk': { label: 'Crosswalk', who: 'public', must: 'straight from the street to the front door' },
+    'playing field': { label: 'Playing field', who: 'public', must: 'level, clear of the building and the cars' },
+    'basketball court': { label: 'Basketball court', who: 'public', must: 'level, by the gym' },
+    'stands': { label: 'Stands', who: 'public', must: 'face the field' },
+    'sign': { label: 'School sign' }, 'flagpole': { label: 'Flagpole', must: 'in sight of the front door' },
     // (where the lot runs into the water: js/shore-carve.js)
     'porch': { label: 'Porch and deck', who: 'public', must: 'on posts down to the ground, however far that is' },
     'terrace': { label: 'Harbor terrace', who: 'public', must: 'from the porch steps to the head of the pier' },
@@ -69,6 +76,13 @@
     YARD: { w: [14, 26], d: [9, 16] }, GRADE: 0.15, FLAT: 0.9, // (a drive's steepest; how much ground may fall across an area cars stand on)
     HUT: { w: 4.4, d: 3.2, off: 15 }, // (how far along the shore from the pier it likes to be)
     WALK: 2, TERRACE: { w: 9 }, STEP: 0.17,
+  };
+  // ---- a school's grounds (js/campus-carve.js) ----------------------------------------------------------
+  Q.CAMPUS = {
+    FRONT: [11.6, 13.5, 14.5], WALK: 2.4, // (from the front of the lot to the school; the walk along its front)
+    LOOP: { w: 6.1, cut: 6.4, least: 20, verge: 9 }, // (one way round, wide enough to pass a standing bus; the fewest meters between its two ends)
+    FIELD: [[60, 36], [54, 32], [46, 28], [38, 23]], COURT: [[26, 15], [15, 14]], APART: 4, // (biggest first; how far a ball game keeps from the building)
+    STALLS: [12, 40], GRADE: 0.13, TOP: 0.35, // (a drive's steepest; the least a field may stand over the school before it is its own terrace)
   };
   // what each kind of place on the water has out there: must, or odds
   Q.WATERSIDE = {

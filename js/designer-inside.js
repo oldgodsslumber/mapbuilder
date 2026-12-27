@@ -30,7 +30,7 @@
   const pump = () => { while (waiting.length) { let w = pool.find((q) => !q.on); if (!w && pool.length < 3) w = start(); if (!w) return; w.on = waiting.shift(); w.w.postMessage({ inside: w.on.inside, id: w.on.id }); } };
   In.busy = () => waiting.length + pool.filter((w) => w.on).length;
   const H = () => N.heights(K.shown()).H;
-  const house = () => { const m = N.styleOf(K.cur()); return m ? { mood: m } : {}; };
+  const house = () => N.house(K.cur());
   // a zone's plan: { plan, entry, frame }, plan null while it is being worked out
   const planOf = (z) => {
     // (a hall waits for the places round it: their doors are its doors)
@@ -336,7 +336,7 @@
     const zs = floors.flatMap((k) => onFloor(k, () => {
       const on = all9.filter((z) => N.on(z, k)), sh = on.filter((z) => z.shaft), under = !many && k < at ? sh.filter((z) => z.to > k && N.SHAFTS[z.shaft].open) : null;
       const rms = on.filter((z) => !z.shaft && (!under || under.some((q) => Math.min(q.rect[2], z.rect[2]) > Math.max(q.rect[0], z.rect[0]) && Math.min(q.rect[3], z.rect[3]) > Math.max(q.rect[1], z.rect[1])))).map((z) => { const a = planWith(z), p = a.plan; return { id: z.id, floor: k, hall: !!z.hall, rect: z.rect, key: (a.key || 'h') + (p ? '' : '?'), json: p && p.json ? p.json : null, frame: a.frame, wait: !p && !z.hall, cuts: N.holes(z, all9) }; });
-      return rms.concat(sh.map((z) => { const span = k === z.floor ? 'bottom' : k === z.to ? 'top' : 'middle', shaft = { kind: z.shaft, h: F, cars: z.cars || 1, span, look: style, against: N.against(z, all9, polys, k).join('+'), seed: 1 }; return { id: z.id + '@' + k, floor: k, shaft, turn: N.shaftFrame(z).turn, rect: z.rect, key: JSON.stringify(shaft) + z.face, json: null }; }));
+      return rms.concat(sh.map((z) => { const span = k === z.floor ? 'bottom' : k === z.to ? 'top' : 'middle', shaft = { kind: z.shaft, h: F, cars: z.cars || 1, span, look: N.shaftLook(style), against: N.against(z, all9, polys, k).join('+'), seed: 1 }; return { id: z.id + '@' + k, floor: k, shaft, turn: N.shaftFrame(z).turn, rect: z.rect, key: JSON.stringify(shaft) + z.face, json: null }; }));
     }));
     const old = new Map(me.zones.map((z) => [z.id, z])), levels = floors.map((k) => ({ floor: k, up: (k - (many ? 0 : at)) * gap, cut: k === floors[floors.length - 1] || st.view3d === 'apart' ? 2.1 : F })), sig = JSON.stringify([levels, zs.map((z) => [z.id, z.key, z.rect, z.cuts])]); if (pick9) pick9.style.display = P.length > 1 ? '' : 'none'; if (sig === me.sig) return; me.sig = sig;
     me.set(zs.map((z) => (z.wait && old.has(z.id) ? old.get(z.id) : z)), box, { levels, apart: st.view3d === 'apart' });

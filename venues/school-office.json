@@ -1,0 +1,83 @@
+{
+  "id": "school-office",
+  "label": "School office",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "OFFICE"
+  ],
+  "research": [
+    {
+      "fact": "Visitors check in at a counter with a lower part anyone can reach.",
+      "source": "https://cps.edu/link/b087bdf80c85415f8941ed5c9fd59609.aspx"
+    },
+    {
+      "fact": "The principal's office opens straight off the reception.",
+      "source": "https://webarchive.library.unt.edu/web/20121025063632/http:/www.dodea.edu/EdSpec/pdf/Section4/4-4b-D-Administration.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      45,
+      130
+    ]
+  },
+  "must": [
+    "school counter",
+    "teacher's desk",
+    "exam table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "teachers' mailboxes": 0.9,
+    "school flag": 0.95
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolquiet",
+  "areas": [
+    {
+      "type": "school front desk",
+      "must": true
+    },
+    {
+      "type": "principal's office",
+      "must": true
+    },
+    {
+      "type": "nurse's office",
+      "must": true
+    }
+  ]
+}

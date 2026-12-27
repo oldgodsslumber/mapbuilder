@@ -1983,9 +1983,20 @@
   }
   // The outlines a building's pad lies level under: its own, and on a waterfront lot (js/shore-plan.js) its wings' too,
   // the ground falling away from them to the shore. padW: how much of the pad's height a point takes.
-  Tn.padPolys = (r) => (r.shore && r.sections ? [r.footprint, ...r.sections.filter((s) => !(s.z > 0) && !s.structure && !s.detached).map((s) => s.footprint), ...(r.shore.level ? [r.shore.level] : [])] : [r.footprint]);
+  // (a school's grounds, js/campus-plan.js: r.shore.levels lie level with it at r.shore.base; r.shore.flats, each
+  // { poly, z, z1, m }, are graded after it to their own z, or from z at their first side to z1 at the one across)
+  Tn.padPolys = (r) => (r.shore && r.shore.campus ? [r.footprint, ...r.shore.levels] : r.shore && r.sections ? [r.footprint, ...r.sections.filter((s) => !(s.z > 0) && !s.structure && !s.detached).map((s) => s.footprint), ...(r.shore.level ? [r.shore.level] : [])] : [r.footprint]);
   const padW = (ps, x, y, margin) => { let w = 0; for (const fp of ps) { if (G.pointInPoly(fp, x, y)) return 1; w = Math.max(w, 1 - smooth(MB.ref.ringDist(fp, x, y) / margin)); } return w; };
-  const padBox = (r, m) => G.bbox(r.shore ? Tn.padPolys(r).flat() : r.footprint, m);
+  const padBox = (r, m) => G.bbox(r.shore ? [...Tn.padPolys(r), ...(r.shore.flats || []).map((f) => f.poly)].flat() : r.footprint, m);
+  const flatten = (r, Gd, Wt, N, ox, oy, c, lim) => {
+    for (const f of (r.shore && r.shore.flats) || []) {
+      const bb = G.bbox(f.poly, f.m), [A, , B2, D2] = f.poly, vx = D2[0] - A[0], vy = D2[1] - A[1], l2 = vx * vx + vy * vy || 1; void B2;
+      for (let j = Math.max(lim[1], Math.floor((bb[1] - oy) / c)); j <= Math.min(lim[3], Math.ceil((bb[3] - oy) / c)); j++) for (let i = Math.max(lim[0], Math.floor((bb[0] - ox) / c)); i <= Math.min(lim[2], Math.ceil((bb[2] - ox) / c)); i++) {
+        const o = j * N + i; if (Wt[o] >= 1) continue; const x = ox + i * c, y = oy + j * c, w0 = padW([f.poly], x, y, f.m), w = w0 * (1 - Wt[o]); if (w <= 0) continue;
+        const t = f.z1 == null ? 0 : Math.max(0, Math.min(1, ((x - A[0]) * vx + (y - A[1]) * vy) / l2)); Gd[o] += (f.z + (f.z1 == null ? 0 : (f.z1 - f.z) * t) - 0.05 - Gd[o]) * w;
+      }
+    }
+  };
   // Bring the graded surface up to date. Returns the world box that changed (null = nothing).
   // Terraced paddies (furniture.js farmyard, out.terraced: {poly, z}): the ground inside each
   // paddy levelled to its z, then lowered to at most z within `dil` of it (the ground's mesh
@@ -2078,7 +2089,7 @@
       z /= fp.length;
       const lot = D.get('lots', b.lot);
       if (lot && lot.front) z = Math.max(z, sample(Gd, (lot.front[0][0] + lot.front[1][0]) / 2, (lot.front[0][1] + lot.front[1][1]) / 2) + 0.1);
-      z = Math.max(z, meta.seaLevel + 0.6);
+      z = Math.max(z, meta.seaLevel + 0.6); if (b.resolved.shore && b.resolved.shore.base != null) z = b.resolved.shore.base;
       grade.pads.set(b.id, z);
       const r = range(bb);
       if (!r) continue;
@@ -2093,6 +2104,7 @@
           Gd[o] += (z - 0.05 - Gd[o]) * w;
         }
       }
+      flatten(b.resolved, Gd, Wt, N, meta.originX, meta.originY, c, lim);
     }
     if (farms.length) gradeTerraces(farms, X, lim, 1.5 * step);
     if (detail()) regradeFine(limBox, farms);
@@ -2177,7 +2189,7 @@
         z /= fp.length;
         const lot = D.get('lots', b.lot);
         if (lot && lot.front) z = Math.max(z, at((lot.front[0][0] + lot.front[1][0]) / 2, (lot.front[0][1] + lot.front[1][1]) / 2) + 0.1);
-        padZ.set(b.id, Math.max(z, meta.seaLevel + 0.6));
+        padZ.set(b.id, b.resolved.shore && b.resolved.shore.base != null ? b.resolved.shore.base : Math.max(z, meta.seaLevel + 0.6));
       }
       const margin = 2 * step;
       for (const b of blds) {
@@ -2193,6 +2205,7 @@
             Gd[o] += (z - 0.05 - Gd[o]) * w;
           }
         }
+        flatten(b.resolved, Gd, Wt, X.s, X.ox, X.oy, FINE, r);
       }
       { const near = tfarms.filter(([, bb]) => G.boxOverlap(bb, wb)).map(([ts]) => ts); if (near.length) gradeTerraces(near, X, lim, 1.5 * step); }
       // keep the tile's own cells where they differ from the painted ground

@@ -1,0 +1,75 @@
+{
+  "id": "classroom",
+  "label": "Classroom",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CLASSROOM"
+  ],
+  "research": [
+    {
+      "fact": "The teacher's station is at the main teaching wall, in sight of the door and of every desk.",
+      "source": "https://www.cps.edu/sites/design-and-construction/new-construction-guidelines/high-schools/core-classroom-teaching-stations/grades-9-12-classroom/"
+    },
+    {
+      "fact": "About 25 square feet a student in a high school classroom, and no room narrower than 24 feet.",
+      "source": "https://ed.sc.gov/sites/scdoe/assets/file/agency/os/School-Facilities/documents/BestPracticesInstructionalSpace-Apr26.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      125
+    ]
+  },
+  "must": [
+    "pupil desk",
+    "classroom whiteboard",
+    "teacher's desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "terrazzo"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "school pinboard": 0.9,
+    "school flag": 0.9
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolroom",
+  "areas": [
+    {
+      "type": "classroom",
+      "must": true
+    }
+  ]
+}

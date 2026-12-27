@@ -4,6 +4,8 @@
 //       lineup) in rect = [x0, y0, x1, y1], the design's own meters. areas: its areas drawn by hand, each
 //       { id, type, rect }, in the same meters; without them the builder divides the floor itself, from seed.
 //       only: the kinds of area it keeps to, of all its type can have; sure: those it has whatever its odds.
+//       bow: the sides ('s' ..) where the building's own wall bends away from rect: its floor runs out to that wall.
+//       tall: the floors it is high (a gym, an auditorium: 2), nothing over it.
 //       edits: single pieces changed by hand, { key, x, y, a, z?, spec? } where a piece of its layout stands now,
 //       { key, del: true } one taken out, { key: 'add#n', add: true, spec, ... } one brought in: in the design's
 //       meters, a counterclockwise. laid: the layout those keys are of (N.hash of what the builder was asked).
@@ -20,11 +22,15 @@
   // The looks a kind of building has one of all through, its halls and its own places alike (the club's moods,
   // js/venue-rules.js): design.insideStyle, else one of them by the design's id.
   N.STYLES = { 'golf-clubhouse': [['baronial', 'Dark wood and bottle green'], ['federal', 'White paint and navy'], ['lodge', 'Timber and tan leather'], ['crest', 'Cream and black marble']],
-    'yacht-club': [['mahogany', 'Mahogany and marble'], ['navy', 'Navy and white paint'], ['shingle', 'Shingle and tan leather'], ['teak', 'Teak and pale stone']] };
+    'yacht-club': [['mahogany', 'Mahogany and marble'], ['navy', 'Navy and white paint'], ['shingle', 'Shingle and tan leather'], ['teak', 'Teak and pale stone']],
+    'civic-school': [['maple', 'Maroon and gold'], ['navy', 'Navy and white'], ['forest', 'Green and gold'], ['scarlet', 'Red and black']] };
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
   N.styleOf = (d) => { const l = d && N.STYLES[N.kindOf(d)]; if (!l) return null; if (l.some(([k]) => k === d.insideStyle)) return d.insideStyle; let n = 0; for (const c of String(d.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return l[n % l.length][0]; };
+  // what a building's look adds to each thing the builder is asked; and the look its stairs and elevators are made in
+  N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(N.kindOf(d) === 'civic-school' ? { of: 'school' } : {}) } : {}; };
+  N.shaftLook = (style) => (/^(maple|forest|scarlet)$/.test(style || '') ? 'federal' : style || 'federal');
   const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], areaOf = (r) => wide(r) * deep(r);
   const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
   const over = (a, b, by = 0.05) => { const m = meet(a, b); return wide(m) > by && deep(m) > by; };
@@ -133,6 +139,21 @@
     return { W: r2(flat ? wide(q) : deep(q)), D: r2(flat ? deep(q) : wide(q)), to, back, toBox: box(to), backBox: box(back), turn: { s: 0, e: 90, n: 180, w: 270 }[s] };
   };
   const WALL = { s: { s: 'front', n: 'back', w: 'left', e: 'right' }, n: { n: 'front', s: 'back', e: 'left', w: 'right' }, e: { e: 'front', w: 'back', s: 'left', n: 'right' }, w: { w: 'front', e: 'back', n: 'left', s: 'right' } };
+  // The floor between side s of a place (z.bow) and the building's bent wall beyond it, in the place's own meters:
+  // { wall, pts: from its line out along the wall and back to it, wins: that wall's windows, i: which stretch of pts,
+  // a, b along it }
+  N.bowOf = (z, s, polys, ways, f, wall) => {
+    const e = edge(z.rect, s), sg = e.x ? e.n[1] : e.n[0], lie = wall === 'front' || wall === 'back', base = { front: 0, back: f.D, left: 0, right: f.W }[wall], lim = lie ? f.W : f.D, out = wall === 'front' || wall === 'left' ? -1 : 1;
+    // (the wall straight out from m along the side: the first one met past the line)
+    const far = (m) => { let c = null; for (const p of polys) for (let i = 0; i < p.length; i++) { const A = p[i], B = p[(i + 1) % p.length], [a0, a1, b0, b1] = e.x ? [A[0], A[1], B[0], B[1]] : [A[1], A[0], B[1], B[0]]; if (a0 > m === b0 > m) continue; const q = a1 + ((b1 - a1) * (m - a0)) / (b0 - a0), d = (q - e.c) * sg; if (d > -0.3 && (c == null || d > c)) c = d; } return c; };
+    const ms = [e.a + T, e.b - T]; for (const p of polys) for (const [x, y] of p) { const m = e.x ? x : y, d = ((e.x ? y : x) - e.c) * sg; if (m > e.a + 0.3 && m < e.b - 0.3 && d > -0.3 && d < 6 && !ms.some((q) => Math.abs(q - m) < 0.05)) ms.push(m); } ms.sort((a, b) => a - b);
+    // (its face inside: the wall is 0.15 thick)
+    let l = ms.map((m) => { const d = far(m); if (d == null) return null; const [x, y] = e.x ? [m, e.c + sg * Math.max(-T, d - E * 1.06)] : [e.c + sg * Math.max(-T, d - E * 1.06), m], q = f.to(x, y), k = lie ? 0 : 1; q[k] = Math.max(0, Math.min(lim, q[k])); const v = (q[1 - k] - base) * out; q[1 - k] = v < 0.02 ? base : q[1 - k]; return q; }).filter(Boolean); const k = lie ? 0 : 1; l.sort((a, b) => a[k] - b[k]);
+    const off = (q) => (q[1 - k] - base) * out; while (l.length > 1 && off(l[0]) < 0.02 && off(l[1]) < 0.02) l.shift(); while (l.length > 1 && off(l[l.length - 1]) < 0.02 && off(l[l.length - 2]) < 0.02) l.pop(); if (l.length < 2) return null;
+    const foot = (q) => (lie ? [q[0], base] : [base, q[1]]); if (off(l[0]) > 0.02) l.unshift(foot(l[0])); if (off(l[l.length - 1]) > 0.02) l.push(foot(l[l.length - 1])); const pts = l.map((q) => q.map((v) => Math.round(v * 1000) / 1000)), wins = [];
+    for (const o of ways) { if (o.kind === 'door') continue; const [x, y] = f.to(o.x, o.y); for (let i = 0; i < pts.length - 1; i++) { const [A, B] = [pts[i], pts[i + 1]], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 0.8) continue; const t = [(B[0] - A[0]) / len, (B[1] - A[1]) / len], u = (x - A[0]) * t[0] + (y - A[1]) * t[1], d = Math.abs((x - A[0]) * t[1] - (y - A[1]) * t[0]); if (d > 0.4 || u < 0.1 || u > len - 0.1) continue; const a = Math.max(0.05, u - o.w / 2), b = Math.min(len - 0.05, u + o.w / 2); if (b - a > 0.3) { wins.push({ i, a: r2(a), b: r2(b), z0: r2(o.sill), z1: r2(o.head) }); break; } } }
+    return { wall, pts, wins };
+  };
   // what the builder is asked (js/inside-plan.js): the room, its door, its windows, its areas where drawn
   N.ask = (z, list, polys, ways, more) => {
     const p = N.entry(z, list, ways), f = N.frame(z, p.s, polys), W = f.W, D = f.D, windows = []; let backAt = null;
@@ -141,6 +162,8 @@
       if (o.kind === 'door') { if (wall === 'back') backAt = r2(Math.max(0.9, Math.min(W - 0.9, m))); continue; }
       const a = Math.max(0.2, m - o.w / 2), b = Math.min(lim - 0.2, m + o.w / 2); if (b - a > 0.3) windows.push({ wall, a: r2(a), b: r2(b), sill: r2(o.sill), head: r2(o.head) });
     }
+    // (a bent wall: glass from end to end as far as its furniture goes, the floor out to it added when it stands)
+    const bows = (z.bow || []).map((s) => N.bowOf(z, s, polys, ways, f, WALL[p.s][s])).filter(Boolean); for (const b of bows) { const k = b.wall === 'front' || b.wall === 'back' ? 0 : 1, a = b.pts[0][k], c = b.pts[b.pts.length - 1][k], lim = k ? D : W; for (let i = windows.length - 1; i >= 0; i--) if (windows[i].wall === b.wall && windows[i].a < c && windows[i].b > a) windows.splice(i, 1); windows.push({ wall: b.wall, a: r2(Math.max(0.15, a)), b: r2(Math.min(lim - 0.15, c)), sill: 0.05, head: 2.8 }); }
     const [du] = f.to(p.x, p.y), door = { x: r2(du), w: r2(p.w) }, q = { place: z.place || null, ...(z.only ? { only: z.only } : {}), ...(z.sure ? { sure: z.sure } : {}), seed: z.seed | 0, W, D, door, windows: windows.filter((w) => w.wall !== 'front' || w.b < door.x - door.w / 2 - 0.1 || w.a > door.x + door.w / 2 + 0.1), backAt };
     // (off a hall the door may be anywhere along it: the builder moves it if nothing fits with it in the middle)
     if (p.run && z.at == null) { const s = p.s === 's' || p.s === 'n' ? p.run.map((m) => f.to(m, p.y)[0]) : p.run.map((m) => f.to(p.x, m)[0]); q.span = [r2(Math.min(...s)), r2(Math.max(...s))]; }
@@ -149,7 +172,8 @@
     // (a door of the building on one of its side walls: there, and as wide)
     for (const s of SIDES) for (const o of ways) { const wall = WALL[p.s][s]; if (o.kind !== 'door' || !/left|right/.test(wall) || onSide(z.rect, s, o) == null) continue; const v = r2(f.to(o.x, o.y)[1]); if (v - o.w / 2 > 0.1 && v + o.w / 2 < D - 0.1) q.thru = [...(q.thru || []), { to: 'outside', wall, lo: v, hi: v, at: v, w: r2(o.w) }]; }
     if (z.areas) { const snap = (v, lim) => (v < 0.2 ? 0 : v > lim - 0.2 ? lim : r2(v)); q.areas = z.areas.map((a) => { const b = f.toBox(a.rect); return { id: a.id, type: a.type, rect: [snap(b[0], W), snap(b[1], D), snap(b[2], W), snap(b[3], D)] }; }); }
-    return { q: Object.assign(q, more), entry: p, frame: f };
+    if (bows.length) q.bows = bows; Object.assign(q, more); if (z.tall > 1 && q.H) q.H = r2(z.tall * (q.H + 0.3) - 0.3);
+    return { q, entry: p, frame: f };
   };
 
   // The same for a hall. entries: the ways in of the places round it, [{ to, x, y, w }] (N.entry, as the builder
@@ -410,6 +434,22 @@
       { name: "Members' lounge", place: 'yacht-lobby', up: true, lead: true, only: ['fireside lounge', 'half model gallery', 'chart room'] },
       { name: 'Banquet room', place: 'ballroom', up: true, m2: 150, min: 11 },
       { name: 'Library and card room', place: 'club-lobby', up: true, m2: 120, min: 8.5, only: ['fireside lounge', 'club library', 'card room'] },
+    ],
+    'civic-school': [
+      { name: 'Lobby', place: 'school-lobby', lead: true },
+      { name: 'Main office', place: 'school-office', m2: 75, min: 7 },
+      { name: 'Cafeteria', place: 'school-cafeteria', m2: 220, min: 14 },
+      { name: 'Gym', place: 'gym', rear: true, m2: 380, min: 18 },
+      { name: 'Auditorium', place: 'auditorium', rear: true, m2: 260, min: 13 },
+      { name: 'Band room', place: 'band-room', rear: true, m2: 70, min: 7 },
+      { name: "Girls' locker room", place: 'gym-lockers', rear: true, m2: 60, min: 5 },
+      { name: "Boys' locker room", place: 'gym-lockers', rear: true, m2: 60, min: 5 },
+      { name: 'Library', place: 'school-library', up: true, m2: 130, min: 11 },
+      { name: 'Classroom', place: 'classroom', up: true, m2: 75, min: 8, max: 10.5 },
+      { name: 'Classroom', place: 'classroom', up: true, rear: true, m2: 75, min: 8, max: 10.5 },
+      { name: 'Science lab', place: 'science-lab', up: true, rear: true, m2: 85, min: 9, max: 12 },
+      { name: 'Art room', place: 'art-room', up: true, rear: true, m2: 80, min: 8.5, max: 12 },
+      { name: 'Classroom', place: 'classroom', up: true, m2: 75, min: 8, max: 10.5 },
     ],
   };
   // One hall across the building and the lineup along both sides of it, the lobby at the front door. Null where the

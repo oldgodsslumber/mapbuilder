@@ -9180,6 +9180,13 @@
   // pivot, three's axes), parts}]}, a leaf's parts in its pivot's frame. lights: where a room's
   // lights hang (three's axes), warm or not. Pure (no three.js): the browser builds meshes from it
   // (I.threeSteps) and so does Godot (the cookbook's interiors).
+  // plan.bows ready to build: a, b: how much of the wall is open; runs: each stretch of the bent wall, from A along t,
+  // quad: the floor before it, back to the wall's line; in: a point of the room by it
+  const bowsOf = (plan) => (plan.bows || []).map((q) => {
+    const { W, D } = plan.room, lie = q.wall === 'front' || q.wall === 'back', base = { front: 0, back: D, left: 0, right: W }[q.wall], k = lie ? 0 : 1, foot = (p, by = 0) => { const c = base + (base ? -by : by); return lie ? [p[0], c] : [c, p[1]]; };
+    const runs = q.pts.slice(1).map((B, i) => { const A = q.pts[i], len = Math.hypot(B[0] - A[0], B[1] - A[1]), quad = [A, B, foot(B), foot(A)], area = quad.reduce((s, p, j) => { const n = quad[(j + 1) % 4]; return s + p[0] * n[1] - n[0] * p[1]; }, 0) / 2, m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], ins = foot(m, 0.12); ins[k] = Math.max(0.05, Math.min((lie ? W : D) - 0.05, ins[k])); return { A, B, len, t: len ? [(B[0] - A[0]) / len, (B[1] - A[1]) / len] : [1, 0], quad, ccw: area > 0, deep: Math.abs(area), in: ins }; });
+    return { wall: q.wall, a: q.pts[0][k], b: q.pts[q.pts.length - 1][k], runs, wins: q.wins || [] };
+  });
   I.shell = (plan) => {
     const { W, D, H } = plan.room, WL = WALLS(W, D), bigBox = plan.room.recipe === 'bigbox';
     const parts = {};
@@ -9245,6 +9252,9 @@
     const holes = { front: [], back: [], left: [], right: [] };
     for (const w of plan.windows || []) holes[w.wall].push({ a: w.a, b: w.b, z0: w.sill, z1: w.head });
     for (const d of plan.doors) if (holes[d.wall]) holes[d.wall].push({ a: d.x - d.w / 2, b: d.x + d.w / 2, z0: 0, z1: d.wall === 'front' && plan.transom && d.kind !== 'bay' ? plan.transom.z1 : d.wall === 'front' ? d.top || 2.2 : 2.1 });
+    // (plan.bows: the floor run out past a wall's line to a bent wall of the building, js/inside.js N.bowOf)
+    const bows = bowsOf(plan);
+    for (const q of bows) holes[q.wall].push({ a: q.a, b: q.b, z0: 0, z1: H });
     // (behind the partition the walls are the back of house's plain paint: key backwall)
     const Df = frontDepth(plan);
     // (the accent: a customers' wall it names in its color, all of it or below its chair rail z1)
@@ -9310,6 +9320,16 @@
         if (z < H) paintV(key, wall, A, B, z, H);
       }
     }
+    for (const q of bows) q.runs.forEach((r, i) => {
+      const own = areas && areaAt(plan, r.in[0], r.in[1]), fk = own ? areaFloor(own, plan.rooms[own.room]) : 'floor', level = (key, z, down) => { const p3 = r.quad.map(([x, y]) => [x, z, -y]), n = [0, down ? -1 : 1, 0], o = r.ccw !== !!down ? [0, 1, 2, 3] : [0, 3, 2, 1]; for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) tri(parts, key, p3[o[a]], p3[o[b]], p3[o[c]], n, r.quad[o[a]], r.quad[o[b]], r.quad[o[c]]); };
+      if (r.deep > 0.004) { level(fk, 0.001, false); level('ceiling', H, true); } if (r.len < 0.02) return;
+      const P = (u) => [r.A[0] + r.t[0] * u, r.A[1] + r.t[1] * u], face = (u0, u1, za, zb) => { if (u1 - u0 > 0.004 && zb - za > 0.004 && !areaV(r.in[0], r.in[1], P(u0), P(u1), za, zb)) quadV(parts, 'wall', ...P(u0), ...P(u1), za, zb); }, wins = q.wins.filter((w) => w.i === i).sort((a, b) => a.a - b.a); let u = 0;
+      for (const w of wins) {
+        face(u, w.a, 0, H); face(w.a, w.b, 0, w.z0); face(w.a, w.b, Math.min(H, w.z1), H); u = w.b; const z1 = Math.min(H, w.z1), phi = Math.atan2(r.t[1], r.t[0]), B = (u0, u1, z0, zt, t = 0.07) => { const c = P((u0 + u1) / 2); box(parts, 'frame', [c[0], (z0 + zt) / 2, -c[1]], [u1 - u0, zt - z0, t], phi); };
+        quadV(parts, 'glass', ...P(w.a), ...P(w.b), w.z0, z1); B(w.a, w.b, w.z0 - 0.03, w.z0 + 0.03, 0.12); B(w.a, w.b, z1 - 0.05, z1); const n = Math.ceil((w.b - w.a) / 1.5); for (let k = 0; k <= n; k++) { const m = w.a + ((w.b - w.a) * k) / n; B(Math.max(w.a, m - 0.025), Math.min(w.b, m + 0.025), w.z0, z1); }
+      }
+      face(u, r.len, 0, H);
+    });
     // the glass in its frames: sill, head, jambs, mullions no more than 1.5 m apart
     // (a big door in the front wall, shut: a roll-up's slats with its tracks and its drum, or a boat shed's pair of
     // board doors, their rails and battens on the inside)
@@ -9575,6 +9595,8 @@
     works: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f7fb, 0.8] },
     flats: { gain: 2.1, bounce: 1.3, wall: 1.2, spill: 1, up: 1, tint: [0xfff6ea, 0.45] },
   };
+  // (a school: plain white tubes all through, none of a shop's warm lamps)
+  for (const k of ['school-hall', 'school-lobby', 'school-office', 'classroom', 'science-lab', 'art-room', 'school-library', 'school-cafeteria', 'gym', 'gym-lockers', 'auditorium', 'band-room']) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xfbfcfc, 0.9] };
   const tinted = (c, t) => {
     if (!t) return c;
     const ch = (v, k) => (v >> k) & 255, m = (k) => Math.round(ch(c, k) + (ch(t[0], k) - ch(c, k)) * t[1]);
@@ -9791,9 +9813,10 @@
     // (the floor cut round its holes: stairs down, an open hatch; their treads and shafts are the
     // pieces' own boxes)
     for (const [x0, y0, x1, y1] of minus([[0, 0, W, D]], floorHoles(plan))) { tri([x0, y0, 0], [x1, y0, 0], [x1, y1, 0]); tri([x0, y0, 0], [x1, y1, 0], [x0, y1, 0]); }
-    const WL = WALLS(W, D), at = (wall, u) => { const [p, d] = WL[wall]; return [p[0] + d[0] * u, p[1] + d[1] * u]; };
+    const WL = WALLS(W, D), at = (wall, u) => { const [p, d] = WL[wall]; return [p[0] + d[0] * u, p[1] + d[1] * u]; }, bows = bowsOf(plan);
+    for (const q of bows) for (const r of q.runs) { if (r.deep > 0.004) { const [a, b, c, e] = r.quad.map((p) => [p[0], p[1], 0]); tri(a, b, c); tri(a, c, e); } if (r.len > 0.02) quadV(r.A, r.B, 0, H); }
     for (const wall in WL) {
-      const len = WL[wall][2], gaps = plan.doors.filter((d, i) => d.wall === wall && (d.wall === 'front' || (d.wall === 'back' && d.out) || d.kind === 'opening')).map((d) => [d.x - d.w / 2, d.x + d.w / 2, d.top || 2.2]);
+      const len = WL[wall][2], gaps = plan.doors.filter((d, i) => d.wall === wall && (d.wall === 'front' || (d.wall === 'back' && d.out) || d.kind === 'opening')).map((d) => [d.x - d.w / 2, d.x + d.w / 2, d.top || 2.2]).concat(bows.filter((q) => q.wall === wall).map((q) => [q.a, q.b, H]));
       let u = 0;
       for (const [a, b, top] of gaps.sort((p, q) => p[0] - q[0])) { if (a > u) quadV(at(wall, u), at(wall, a), 0, H); quadV(at(wall, a), at(wall, b), top, H); u = b; }
       if (u < len) quadV(at(wall, u), at(wall, len), 0, H);

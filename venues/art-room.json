@@ -1,0 +1,74 @@
+{
+  "id": "art-room",
+  "label": "Art room",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "ART"
+  ],
+  "research": [
+    {
+      "fact": "Drying racks and apron hooks are next to the sinks.",
+      "source": "https://www.cps.edu/sites/design-and-construction/new-construction-guidelines/elementary-schools/core-classroom-teaching-stations/visual-arts-classroom/"
+    },
+    {
+      "fact": "55 square feet of work space for each student in a high school art room.",
+      "source": "https://ed.sc.gov/sites/scdoe/assets/file/agency/os/School-Facilities/documents/BestPracticesInstructionalSpace-Apr26.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      48,
+      145
+    ]
+  },
+  "must": [
+    "art table",
+    "paint sink"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "class easel": 0.8,
+    "art supply shelves": 0.9
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolroom",
+  "areas": [
+    {
+      "type": "art classroom",
+      "must": true
+    }
+  ]
+}

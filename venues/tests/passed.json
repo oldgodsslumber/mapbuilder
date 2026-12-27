@@ -80,5 +80,16 @@
  "yacht-lobby": "32afb9016a96",
  "race-office": "86fc39fc0b2b",
  "launch-office": "4b386d1df789",
- "ship-store": "ce7fa86f42b3"
+ "ship-store": "ce7fa86f42b3",
+ "science-lab": "e0e5252b399f",
+ "art-room": "295d67651091",
+ "gym-lockers": "b8989a747ceb",
+ "classroom": "c3b001fb5078",
+ "school-lobby": "4075677bbcda",
+ "school-cafeteria": "5ace120a326b",
+ "auditorium": "807e7b4c2ad4",
+ "gym": "a84f42bf64c0",
+ "band-room": "a106aec6365e",
+ "school-office": "ef731648294c",
+ "school-library": "fde0a1666b79"
 }

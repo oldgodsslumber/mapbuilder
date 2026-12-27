@@ -3,6 +3,7 @@
 //   -j N         tests at once (default 6, or $MB_TEST_JOBS); -j 1 runs them one after another
 //   --cpu        draw in software (the old way); by default the browser draws on the real GPU
 //                (ANGLE over Direct3D 11), unless $MB_CHROME_ARGS says otherwise
+//   --all        the furniture check inspects every shape again, not just those that changed since they passed
 //   --changed [ref]  only the tests touched by what changed since ref (default origin/main),
 //                    committed or not; anything it can't place runs everything
 // Each test gets its own app server port (8600 and up: the agents' worktrees use 85xx, the old
@@ -55,9 +56,9 @@ if (flag('--changed')) {
   console.log(`changed since ${ref}: ${changed.length} files -> ${everything ? 'every test' : tests.length + ' tests'}`);
 }
 
-// (the furniture check is an hour on its own: run as FC_SHARDS jobs, each a share of the families)
+// (the furniture check is hours on its own the first time, before out/furniture-passed is filled: run as FC_SHARDS jobs, each a share of the families)
 const FC_SHARDS = 8;
-const jobs = tests.flatMap((f) => (f === 'furniture-check.mjs' ? Array.from({ length: FC_SHARDS }, (_, k) => ({ name: `${f} [${k + 1}/${FC_SHARDS}]`, file: f, args: ['--shard', `${k}/${FC_SHARDS}`] })) : [{ name: f, file: f, args: [] }]));
+const jobs = tests.flatMap((f) => (f === 'furniture-check.mjs' ? Array.from({ length: FC_SHARDS }, (_, k) => ({ name: `${f} [${k + 1}/${FC_SHARDS}]`, file: f, args: ['--shard', `${k}/${FC_SHARDS}`, ...(flag('--all') ? ['--all'] : [])] })) : [{ name: f, file: f, args: [] }]));
 const timesFile = path.join(OUT, 'test-times.json');
 let times = {};
 try { times = JSON.parse(fs.readFileSync(timesFile, 'utf8')); } catch (e) { /* first run */ }

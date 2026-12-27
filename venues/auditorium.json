@@ -1,0 +1,80 @@
+{
+  "id": "auditorium",
+  "label": "Auditorium",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "AUDITORIUM"
+  ],
+  "research": [
+    {
+      "fact": "An auditorium of 4,633 square feet with a stage of 1,600.",
+      "source": "https://www.stoneham-ma.gov/DocumentCenter/View/3494/3_Mod-3-PDP-SHS_313-Initial-Space-Summary"
+    },
+    {
+      "fact": "A raised stage across one end.",
+      "source": "https://cps.edu/link/a7b9c68962384d5b902f0e4b2b028c15.aspx"
+    }
+  ],
+  "size": {
+    "us": [
+      130,
+      420
+    ]
+  },
+  "must": [
+    "auditorium seats",
+    "stage curtain",
+    "podium"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "carpet-tile",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "stage piano": 0.8,
+    "stage lights": 0.9
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolstage",
+  "areas": [
+    {
+      "type": "auditorium seating",
+      "must": true
+    },
+    {
+      "type": "school stage",
+      "must": true
+    }
+  ],
+  "last": "school stage"
+}

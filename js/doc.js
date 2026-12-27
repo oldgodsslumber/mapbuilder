@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 120;
+  const VERSION = 121;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -261,6 +261,12 @@
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
       const e = legacyLibrary().buildingTypes.find((x) => x.id === 'yacht-club');
       if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+    },
+    // 120 -> 121: a design of a small high school with its grounds (placed by hand, never by zoning)
+    120(w) {
+      const school = MB.defaults.civicDesigns && MB.defaults.civicDesigns().find((x) => x.id === 'd-high-school-small');
+      w.designs = w.designs || [];
+      if (school && !w.designs.some((x) => x.id === school.id)) w.designs.push(school);
     },
     // 118 -> 119: Northeast Colonial's shops: fewer antiques, clothes and realtors, with cafes, bakeries
     // and gifts among them (the map's own copy of the type, unless its trades were changed by hand;

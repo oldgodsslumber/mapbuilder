@@ -1,0 +1,87 @@
+{
+  "id": "school-library",
+  "label": "School library",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LIBRARY"
+  ],
+  "research": [
+    {
+      "fact": "The media area has a circulation desk of its own.",
+      "source": "https://okc.gov/home/showdocument?id=1810"
+    },
+    {
+      "fact": "A library of 4,244 square feet for a school of 700.",
+      "source": "https://www.stoneham-ma.gov/DocumentCenter/View/3494/3_Mod-3-PDP-SHS_313-Initial-Space-Summary"
+    }
+  ],
+  "size": {
+    "us": [
+      70,
+      340
+    ]
+  },
+  "must": [
+    "library shelves",
+    "computer row",
+    "school counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "globe stand": 0.6,
+    "spinner rack": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolquiet",
+  "areas": [
+    {
+      "type": "library desk",
+      "must": true
+    },
+    {
+      "type": "library stacks",
+      "must": true
+    },
+    {
+      "type": "study tables",
+      "must": true
+    },
+    {
+      "type": "school computers",
+      "must": true
+    }
+  ]
+}

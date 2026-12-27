@@ -1,0 +1,75 @@
+{
+  "id": "band-room",
+  "label": "Band room",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BAND"
+  ],
+  "research": [
+    {
+      "fact": "Lockable cases for the instruments stand in the room or beside it.",
+      "source": "https://www.cps.edu/sites/design-and-construction/new-construction-guidelines/high-schools/core-classroom-teaching-stations/music-suite/"
+    },
+    {
+      "fact": "The instruments are kept by the band room, near a way out.",
+      "source": "https://webarchive.library.unt.edu/web/20121025063632/http:/www.dodea.edu/EdSpec/pdf/Section4/4-2f-D-Music-ES-MS-HS.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      42,
+      145
+    ]
+  },
+  "must": [
+    "band chair",
+    "conductor's podium",
+    "instrument cases"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "carpet-tile"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "kettledrums": 0.8,
+    "drum kit": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolroom",
+  "areas": [
+    {
+      "type": "band floor",
+      "must": true
+    }
+  ]
+}

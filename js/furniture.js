@@ -1447,7 +1447,7 @@
     const c = pcache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
     const value = held(b, 'pad', () => {
-      const out = b.resolved && b.resolved.shore ? MB.shorePlan.pad(b) : b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
+      const out = b.resolved && b.resolved.shore ? (b.resolved.shore.campus ? MB.campusPlan : MB.shorePlan).pad(b) : b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
       if (out) shadeRows(b, out);
       if (out) routedSigns(b, out);
       return out;

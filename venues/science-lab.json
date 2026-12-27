@@ -1,0 +1,75 @@
+{
+  "id": "science-lab",
+  "label": "Science lab",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SCIENCE"
+  ],
+  "research": [
+    {
+      "fact": "A lab that is a classroom as well wants 60 square feet a student.",
+      "source": "https://static.nsta.org/pdfs/overcrowdingintheinstructionalspace.pdf"
+    },
+    {
+      "fact": "Each fume hood is exhausted straight to the outside.",
+      "source": "https://www.dpi.nc.gov/documents/schoolplanning/science-safety-checklist/download"
+    }
+  ],
+  "size": {
+    "us": [
+      54,
+      145
+    ]
+  },
+  "must": [
+    "lab bench",
+    "lab stool",
+    "fume hood"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "model skeleton": 0.8,
+    "lab glassware case": 0.95
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolroom",
+  "areas": [
+    {
+      "type": "science lab",
+      "must": true
+    }
+  ]
+}

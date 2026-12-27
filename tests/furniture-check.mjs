@@ -6,10 +6,14 @@
 // details, F15 collision, F16 same spec same mesh, F17 rules hold. Runs in Node (no browser).
 // Options: --rolls N (seeded rolls per family, default 200), --quick (40 rolls), --verbose,
 // --shard k/n (the k-th of n shares of the families), --part k/n (the k-th of n shares of each
-// family's specs: run the parts of a slow family side by side).
+// family's specs: run the parts of a slow family side by side), --all (inspect every shape again).
+// Every piece is built every time, but a shape that has passed is not inspected again: out/furniture-passed/
+// keeps a fingerprint of each one that did (its spec, both meshes to the last digit, what it says of itself, its
+// budget and the inspection's own code). A piece whose shape changes at all, or a changed inspection, is looked at anew.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -17,7 +21,7 @@ const APP = path.resolve(here, '..');
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Float32Array, Int16Array, Uint16Array, Uint8Array };
 ctx.globalThis = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-party.js', 'js/furnish-antiques.js', 'js/furnish-books.js', 'js/furnish-agency.js', 'js/furnish-curios.js', 'js/furnish-shopfit.js', 'js/furnish-boutique.js', 'js/furnish-gallery.js', 'js/furnish-chandlery.js', 'js/furnish-jeweler.js', 'js/furnish-candy.js', 'js/furnish-florist.js', 'js/furnish-toys.js', 'js/furnish-provisions.js', 'js/furnish-barber.js', 'js/furnish-mercantile.js', 'js/furnish-townshops.js', 'js/furnish-drugstore.js', 'js/furnish-studios.js', 'js/furnish-sweets.js', 'js/furnish-ink.js', 'js/furnish-washpets.js', 'js/furnish-bikes.js', 'js/furnish-workshop.js', 'js/furnish-works.js', 'js/furnish-signworks.js', 'js/furnish-buildstone.js', 'js/furnish-machines.js', 'js/furnish-boatshop.js', 'js/furnish-boatstore.js', 'js/furnish-worksyard.js', 'js/furnish-arcadebar.js', 'js/furnish-tabletop.js', 'js/furnish-artclass.js', 'js/furnish-pottery.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js', 'js/furnish-homebeds.js', 'js/furnish-homebedroom.js', 'js/furnish-homesofas.js', 'js/furnish-hometables.js', 'js/furnish-homemedia.js', 'js/furnish-homeliving.js', 'js/furnish-homecabinets.js', 'js/furnish-homeappliances.js', 'js/furnish-homecounter.js', 'js/furnish-homedining.js', 'js/furnish-homewindows.js', 'js/furnish-homeheat.js', 'js/furnish-homelamps.js', 'js/furnish-homewalls.js', 'js/furnish-homestudy.js', 'js/furnish-yardtrades.js', 'js/furnish-stagehall.js', 'js/furnish-cards.js', 'js/furnish-nailbar.js', 'js/furnish-artstore.js', 'js/furnish-spa.js', 'js/furnish-popcorn.js', 'js/furnish-yoga.js', 'js/furnish-clubhouse.js', 'js/furnish-golf.js', 'js/furnish-yacht.js', 'js/stair-shape.js', 'js/furnish-shafts.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-party.js', 'js/furnish-antiques.js', 'js/furnish-books.js', 'js/furnish-agency.js', 'js/furnish-curios.js', 'js/furnish-shopfit.js', 'js/furnish-boutique.js', 'js/furnish-gallery.js', 'js/furnish-chandlery.js', 'js/furnish-jeweler.js', 'js/furnish-candy.js', 'js/furnish-florist.js', 'js/furnish-toys.js', 'js/furnish-provisions.js', 'js/furnish-barber.js', 'js/furnish-mercantile.js', 'js/furnish-townshops.js', 'js/furnish-drugstore.js', 'js/furnish-studios.js', 'js/furnish-sweets.js', 'js/furnish-ink.js', 'js/furnish-washpets.js', 'js/furnish-bikes.js', 'js/furnish-workshop.js', 'js/furnish-works.js', 'js/furnish-signworks.js', 'js/furnish-buildstone.js', 'js/furnish-machines.js', 'js/furnish-boatshop.js', 'js/furnish-boatstore.js', 'js/furnish-worksyard.js', 'js/furnish-arcadebar.js', 'js/furnish-tabletop.js', 'js/furnish-artclass.js', 'js/furnish-pottery.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js', 'js/furnish-homebeds.js', 'js/furnish-homebedroom.js', 'js/furnish-homesofas.js', 'js/furnish-hometables.js', 'js/furnish-homemedia.js', 'js/furnish-homeliving.js', 'js/furnish-homecabinets.js', 'js/furnish-homeappliances.js', 'js/furnish-homecounter.js', 'js/furnish-homedining.js', 'js/furnish-homewindows.js', 'js/furnish-homeheat.js', 'js/furnish-homelamps.js', 'js/furnish-homewalls.js', 'js/furnish-homestudy.js', 'js/furnish-yardtrades.js', 'js/furnish-stagehall.js', 'js/furnish-cards.js', 'js/furnish-nailbar.js', 'js/furnish-artstore.js', 'js/furnish-spa.js', 'js/furnish-popcorn.js', 'js/furnish-yoga.js', 'js/furnish-clubhouse.js', 'js/furnish-golf.js', 'js/furnish-yacht.js', 'js/furnish-school.js', 'js/stair-shape.js', 'js/furnish-shafts.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
 
 const args = process.argv.slice(2);
@@ -221,10 +225,9 @@ function coplanarOverlap(t, u) {
   return true;
 }
 
-function check(spec, def) {
+function check(spec, def, B0, B1) {
   const fails = [];
   const fail = (code, msg) => fails.push(code + ' ' + msg);
-  const B0 = F.build(spec, 0), B1 = F.build(spec, 1);
   const lv = [[0, B0], [1, B1]];
   const T0 = unpack(B0.mesh), T1 = unpack(B1.mesh);
   const TT = [T0, T1];
@@ -385,6 +388,30 @@ function check(spec, def) {
   return { fails, t0: T0.length, t1: T1.length };
 }
 
+// ---- what has passed before --------------------------------------------------------------------
+const KEEP = path.join(here, 'out/furniture-passed'), ALL = flag('--all');
+const INSPECTION = (() => { const src = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').replace(/\r\n/g, '\n'); return createHash('sha256').update(src.slice(src.indexOf('// ---- geometry helpers'), src.indexOf('// ---- what has passed before'))).digest('hex'); })();
+const exact = (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : typeof v === 'function' ? 'fn ' + v : v);
+function fingerprint(spec, def, builds) {
+  const h = createHash('sha256').update(INSPECTION), put = (v) => h.update(JSON.stringify(v, exact) + '\n');
+  put(spec); put((typeof def.budget === 'function' ? def.budget(spec) : def.budget) || null);
+  for (const { mesh, meta } of builds) {
+    put(meta);
+    for (const k of Object.keys(mesh)) {
+      const v = mesh[k]; h.update(k);
+      if (Array.isArray(v) && typeof v[0] === 'number' && v.every((x) => typeof x === 'number')) { put(v.length); h.update(Float64Array.from(v)); }
+      else if (Array.isArray(v) && typeof v[0] === 'string') { const runs = []; let at = 0; for (let i = 1; i <= v.length; i++) if (v[i] !== v[at]) { runs.push(v[at], i); at = i; } put(runs); }
+      else put(v === undefined ? null : v);
+    }
+    // (whether the materials it is made of are whole)
+    for (const id of new Set([...(mesh.mats || []), mesh.mat])) { const M = LIB[id]; put([id, !!M, !!(M && M.paint), !!(M && M.relief), !!(M && M.finish)]); }
+  }
+  return h.digest('hex').slice(0, 24);
+}
+const passedOf = (fid) => { try { return new Set(JSON.parse(fs.readFileSync(path.join(KEEP, fid + '.json'), 'utf8'))); } catch (e) { return new Set(); } };
+// (a whole run drops what is no longer made; a part or a short one adds to it)
+const keepPassed = (fid, now) => { fs.mkdirSync(KEEP, { recursive: true }); const f = path.join(KEEP, fid + '.json'), tmp = f + '.' + process.pid; fs.writeFileSync(tmp, JSON.stringify([...(part || ROLLS !== 200 ? new Set([...passedOf(fid), ...now]) : now)])); fs.renameSync(tmp, f); };
+
 // ---- the specs to build -----------------------------------------------------------------------
 function specsFor(fid) {
   const def = F.families[fid], out = [];
@@ -409,7 +436,8 @@ for (const fid of fams) {
   const def = F.families[fid];
   const t0 = Date.now();
   const byCode = new Map(), counts0 = [], counts1 = [];
-  let built = 0;
+  let built = 0, known = 0;
+  const before = passedOf(fid), passed = new Set();
   const note = (code, label, msg) => { if (!byCode.has(code)) byCode.set(code, []); byCode.get(code).push(label + ': ' + msg); };
   // F17: rules
   const seen = {};
@@ -428,16 +456,21 @@ for (const fid of fams) {
     const pr = F.problems(s);
     if (pr.length) { note('F17', label, 'invalid: ' + pr.join('; ')); continue; }
     let r;
-    try { r = check(s, def); } catch (e) { note('ERR', label, e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
+    try {
+      const B0 = F.build(s, 0), B1 = F.build(s, 1), print = fingerprint(s, def, [B0, B1]);
+      if (!ALL && before.has(print)) { known++; r = { fails: [], t0: B0.mesh.pos.length / 9, t1: B1.mesh.pos.length / 9 }; } else r = check(s, def, B0, B1);
+      if (!r.fails.length) passed.add(print);
+    } catch (e) { note('ERR', label, e.stack.split('\n').slice(0, 3).join(' | ')); continue; }
     built++;
     counts0.push(r.t0); counts1.push(r.t1);
     for (const f of r.fails) { const sp = f.indexOf(' '); if (DIGEST) { const k = f.slice(0, sp) + ' ' + (s.kind || '') + ': ' + f.slice(sp + 1).replace(/ (at|near) \([^)]*\)/, '').replace(/-?\d+\.\d+|(?<=L1 |has |: |\.|part [a-z.]*)\d+/g, '#'); if (!digest.has(k)) digest.set(k, [0, f]); digest.get(k)[0]++; } note(f.slice(0, sp), label + (VERBOSE ? ' ' + JSON.stringify(s) : ''), f.slice(sp + 1)); }
   }
+  keepPassed(fid, passed);
   if (DIGEST) { console.log(`\n=== ${fid}`); for (const [k, [n, f]] of [...digest].sort((x, y) => (x[0] < y[0] ? -1 : 1))) console.log(`${n} x ${k}   e.g. ${(f.match(/-?\d+\.?\d* mm| at .*| near .*|L1 .*/) || [''])[0]}`); digest.clear(); total += [...byCode.values()].reduce((a, l) => a + l.length, 0); continue; }
   const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1] || 0; };
   const nf = [...byCode.values()].reduce((a, l) => a + l.length, 0);
   total += nf;
-  console.log(`\n=== ${fid}: ${built} specs built in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  console.log(`\n=== ${fid}: ${built} specs built in ${((Date.now() - t0) / 1000).toFixed(1)} s${known ? `, ${known} the same as passed before` : ''}`);
   console.log(`L0 triangles ${Math.min(...counts0)} / ${med(counts0)} / ${Math.max(...counts0)} (least / median / most); L1 ${Math.min(...counts1)} / ${med(counts1)} / ${Math.max(...counts1)}`);
   for (const [code, L] of [...byCode].sort()) {
     console.log(`FAIL ${code} x${L.length}`);

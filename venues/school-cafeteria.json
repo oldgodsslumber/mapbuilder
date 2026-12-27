@@ -1,0 +1,97 @@
+{
+  "id": "school-cafeteria",
+  "label": "School cafeteria",
+  "within": [
+    "civic-school"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CAFETERIA"
+  ],
+  "research": [
+    {
+      "fact": "Each serving line has a clear aisle of 44 inches in front of it.",
+      "source": "https://cps.edu/link/6bd6ea1da5d843f09227d49a50de2dd0.aspx"
+    },
+    {
+      "fact": "At least 15 square feet for each student seated.",
+      "source": "https://regulations.justia.com/states/new-mexico/title-6/chapter-27/part-30/section-6-27-30-17"
+    }
+  ],
+  "size": {
+    "us": [
+      150,
+      355
+    ]
+  },
+  "must": [
+    "lunch table",
+    "lunch line",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "terrazzo"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural"
+    ]
+  },
+  "extras": {
+    "milk cooler": 0.95,
+    "championship pennants": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "schoolroom",
+  "areas": [
+    {
+      "type": "lunch tables",
+      "must": true
+    },
+    {
+      "type": "serving line",
+      "must": true
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.28
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 190,
+      "sure": 240,
+      "off": "kitchen"
+    }
+  ],
+  "line": [
+    "cook line",
+    "convection oven",
+    "griddle",
+    "stock pot"
+  ]
+}

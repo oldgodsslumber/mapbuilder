@@ -63,6 +63,46 @@
     }, { id: 'd-yacht-club', insideStyle: 'navy', inside });
   };
 
+  // A high school, made small to stand on a lot with its fields and its parking: brick, its middle a curved front of
+  // glass, two floors along one hall, the auditorium and the gym at the back as high as both. Every room in it laid out
+  // (js/inside.js); the ground round it js/school-lot.js.
+  const smallSchool = () => {
+    const X = -27, Y = -12.8, at = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => +v.toFixed(2)), FH = 3.9; let id = 0;
+    // (z: the middle of it over its floor's; both floors alike where up is not said)
+    const w = (x, wide, z = 1.83, h = 2.55, up) => (up == null ? [0, 1] : [up]).map((k) => ({ id: 's' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + k * FH).toFixed(2), w: +wide.toFixed(2), h })), d = (door, x, wide, h = 2.3) => ({ id: 's' + ++id, kind: 'door', door, x, z: h / 2, w: wide, h });
+    const front = [[0, 0], [8, 0], [11, -1.75], [14, -2.9], [27, -2.9], [30, -2.4], [33, -1.65], [36, -0.7], [38, 0], [54, 0], [54, 28.5], [0, 28.5]], len = (i) => Math.hypot(front[i + 1][0] - front[i][0], front[i + 1][1] - front[i][1]), bay = (i) => ({ side: i, openings: w(len(i) / 2, len(i) - 0.4) }), high = (x) => w(54 - x, 3, 6.2, 1.5, 0)[0];
+    const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
+    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest = (zid, floor, name, rect) => Z(zid, floor, name, null, rect, { own: true, areas: [['restroom', rect]] }), stair = (zid, shaft, name, rect) => ({ id: zid, floor: 0, to: 1, shaft, name, rect: at(rect), face: 'n', seed: +zid.slice(1) });
+    const inside = [
+      hall('h1', 0, 'Main hall', [0, 9, 54, 12.5]), hall('h2', 0, 'Band hall', [21.6, 12.5, 23.6, 17.2]), hall('h3', 1, 'Upstairs hall', [0, 9, 54, 12.5]), hall('h4', 1, 'Science hall', [17, 12.5, 19.5, 28.5]),
+      Z('z1', 0, 'Lobby', 'school-lobby', [14, -2.9, 24, 9], { face: 's', at: 0.5 }),
+      Z('z2', 0, 'Main office', 'school-office', [6, 0, 14, 9], { bow: ['s'], at: 0.62, areas: [['school front desk', [9, 0, 14, 9]], ["principal's office", [6, 4.5, 9, 9]], ["nurse's office", [6, 0, 9, 4.5]]] }),
+      Z('z3', 0, 'Cafeteria', 'school-cafeteria', [24, 0, 50.8, 9], { bow: ['s'], at: 0.2, areas: [['lunch tables', [24, 0, 34.5, 9]], ['serving line', [34.5, 0, 38.5, 9]], ['kitchen', [38.5, 0, 50.8, 9]]] }),
+      Z('z4', 0, 'Auditorium', 'auditorium', [0, 12.5, 17, 28.5], { tall: 2, at: 0.8, areas: [['auditorium seating', [5, 12.5, 17, 28.5]], ['school stage', [0, 12.5, 5, 28.5]]] }),
+      rest('z5', 0, 'Girls’ restroom', [17, 12.5, 19.3, 17.2]), rest('z6', 0, 'Boys’ restroom', [19.3, 12.5, 21.6, 17.2]),
+      Z('z7', 0, 'Band room', 'band-room', [17, 17.2, 23.6, 28.5]), Z('z8', 0, 'Girls’ locker room', 'gym-lockers', [23.6, 12.5, 29, 20.5]), Z('z9', 0, 'Boys’ locker room', 'gym-lockers', [23.6, 20.5, 29, 28.5], { face: 'e' }),
+      Z('z10', 0, 'Gym', 'gym', [29, 12.5, 54, 28.5], { tall: 2 }),
+      Z('z11', 1, 'Classroom', 'classroom', [6, 0, 14, 9], { bow: ['s'] }), Z('z12', 1, 'Library', 'school-library', [14, -2.9, 27, 9]), Z('z13', 1, 'Classroom', 'classroom', [27, 0, 36, 9], { bow: ['s'] }), Z('z14', 1, 'Classroom', 'classroom', [36, 0, 45, 9], { bow: ['s'] }),
+      rest('z15', 1, 'Girls’ restroom', [45, 0, 47.9, 9]), rest('z16', 1, 'Boys’ restroom', [47.9, 0, 50.8, 9]),
+      Z('z17', 1, 'Science lab', 'science-lab', [19.5, 12.5, 29, 20.5]), Z('z18', 1, 'Art room', 'art-room', [19.5, 20.5, 29, 28.5]),
+      stair('s1', 'stairwell', 'Stairs', [0.1, 3.4, 2.95, 9]), stair('s2', 'lift', 'Elevator', [3.05, 6.85, 5.95, 9]), stair('s3', 'stairwell', 'Stairs', [51, 3.4, 53.9, 9]),
+    ];
+    return Object.assign({}, base, {
+      id: 'd-high-school-small', name: 'High school (small)', buildingType: 'civic-school', footprint: front.map(([x, y]) => [x + X, +(y + Y).toFixed(2)]), frontSide: 3, floors: 2, floorHeight: FH, roof: 'parapet', parking: false, grounds: 'campus',
+      wallMaterial: 'brick', wallColor: '#b8765c', trimColor: '#e9e5da', windowStyle: 'ribbon', features: ['ac-units'], insideStyle: 'maple',
+      facadeRules: [
+        { side: 0, windows: false }, bay(1), bay(2), bay(4), bay(5), bay(6), bay(7),
+        { side: 3, openings: [d('double-glass', 5, 1.8), ...w(2.05, 3.3), ...w(8, 3.3), ...w(5, 1.8, 1.83, 2.55, 1), ...w(11.4, 2.4)] },
+        // (the kitchen's windows high in its wall, the classroom's over them, the restrooms' small)
+        { side: 8, openings: [...w(3, 1.6, 2.3, 0.7, 0), ...w(7, 1.6, 2.3, 0.7, 0), ...w(10.6, 1.6, 2.3, 0.7, 0), ...w(1.9, 2.6, 1.83, 2.55, 1), ...w(5, 2.6, 1.83, 2.55, 1), ...w(8.4, 0.8, 2.5, 0.6, 1), ...w(11.3, 0.8, 2.5, 0.6, 1)] },
+        { side: 9, openings: [d('double-glass', 10.75, 1.8), ...w(10.75, 1.8, 1.7, 1.6, 1), ...[17, 22, 26].map((y) => w(y, 2.6, 6.2, 1.5, 0)[0])] },
+        { side: 10, openings: [...[32.5, 37, 41.5, 46, 50.5].map(high), d('metal', 22.2, 1.0, 2.15), d('metal', 40, 1.0, 2.15), ...w(33.7, 3, 1.95, 1.3, 0), ...w(35.75, 1.4, 1.83, 1.9, 1), ...w(31.9, 3.6, 1.83, 1.9, 1), ...w(27.4, 3.6, 1.83, 1.9, 1)] },
+        { side: 11, openings: [d('double-glass', 17.75, 1.8), ...w(17.75, 1.8, 1.7, 1.6, 1)] },
+      ],
+      inside,
+    });
+  };
+
   MB.defaults.civicDesigns = () => {
     n = 0;
     return [
@@ -160,6 +200,7 @@
         ],
       }),
       yachtClub(),
+      smallSchool(),
     ];
   };
 })();

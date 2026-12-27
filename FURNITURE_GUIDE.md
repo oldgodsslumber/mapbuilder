@@ -2119,6 +2119,8 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
   `F.homeSet(s, lod, m)` (js/furnish-hometables.js) gives a case piece all of these, its measures, and `openCase`, whose
   bays `F.fillShelf` (js/furnish-homemedia.js) fills with books and things.
 - Wood pieces in one room take one `colors.wood`: a room of five different stains looks wrong.
+- A shape that has passed is not inspected again until it changes: every piece is still built on every
+  run and its fingerprint compared (tests/out/furniture-passed). `--all` inspects everything anew.
 - `node tests/furniture-check.mjs <family> --digest` lists each kind of failure once, counted.
 - A built-in tub or a walk-in shower stands between walls: its open end (away from the fittings) and its fittings'
   end both go against a wall, or a stub wall is built there.
