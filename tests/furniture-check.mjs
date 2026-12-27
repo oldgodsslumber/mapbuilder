@@ -27,8 +27,9 @@ const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const ROLLS = flag('--quick') ? 40 : +(args[args.indexOf('--rolls') + 1] || 0) || 200;
+const only = flag('--only') ? args[args.indexOf('--only') + 1].split(',') : null; // (--only 41,46: just these rolls of the families named, their specs printed)
 const VERBOSE = flag('--verbose'), DIGEST = flag('--digest'); // (--digest: each kind of failure once, counted, by the spec's kind)
-const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard' && args[i - 1] !== '--part');
+const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard' && args[i - 1] !== '--only' && args[i - 1] !== '--part');
 // (--shard k/n: every n-th family from the k-th, so run.mjs can check the catalog n at a time)
 const shard = flag('--shard') ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;
 const fams = (want.length ? F.list.filter((f) => want.includes(f)) : F.list).filter((f, i) => !shard || i % shard[1] === shard[0]);
@@ -410,7 +411,7 @@ function fingerprint(spec, def, builds) {
 }
 const passedOf = (fid) => { try { return new Set(JSON.parse(fs.readFileSync(path.join(KEEP, fid + '.json'), 'utf8'))); } catch (e) { return new Set(); } };
 // (a whole run drops what is no longer made; a part or a short one adds to it)
-const keepPassed = (fid, now) => { fs.mkdirSync(KEEP, { recursive: true }); const f = path.join(KEEP, fid + '.json'), tmp = f + '.' + process.pid; fs.writeFileSync(tmp, JSON.stringify([...(part || ROLLS !== 200 ? new Set([...passedOf(fid), ...now]) : now)])); fs.renameSync(tmp, f); };
+const keepPassed = (fid, now) => { fs.mkdirSync(KEEP, { recursive: true }); const f = path.join(KEEP, fid + '.json'), tmp = f + '.' + process.pid; fs.writeFileSync(tmp, JSON.stringify([...(only || part || ROLLS !== 200 ? new Set([...passedOf(fid), ...now]) : now)])); fs.renameSync(tmp, f); };
 
 // ---- the specs to build -----------------------------------------------------------------------
 function specsFor(fid) {
@@ -425,7 +426,8 @@ function specsFor(fid) {
     else out.push([`${slot}=${o} (could not be rolled)`, null]);
   }
   const styles = [null, ...Object.keys(def.styles || {})];
-  for (let i = 0; i < ROLLS; i++) out.push([`roll ${i}`, F.roll(fid, 1000 + i, styles[i % styles.length])]);
+  for (let i = 0; i < ROLLS; i++) if (!only || only.includes(String(i))) out.push([`roll ${i}`, F.roll(fid, 1000 + i, styles[i % styles.length])]);
+  if (only) { const l = out.filter(([k]) => k.startsWith('roll ')); for (const [k, v] of l) console.log(k, JSON.stringify(v)); return l; }
   return part ? out.filter((_, i) => i % part[1] === part[0] - 1) : out;
 }
 
