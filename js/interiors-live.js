@@ -337,7 +337,7 @@
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
     for (const a of plan.areas || []) if (a.finish && a.finish.floorMat) ids.add(a.finish.floorMat);
-    const keys = [...new Set(C.I.piecesFor(plan, lod > 0).map((p) => JSON.stringify(p.spec)))];
+    const keys = [...new Set(C.I.piecesFor(plan, lod > 0 && !pt.whole).map((p) => JSON.stringify(p.spec)))];
     const w = startWorker(C), p0 = performance.now();
     pt.n = keys.length;
     if (w) {
@@ -364,8 +364,8 @@
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
   // (lod 0: in full; 1: the simple room of a shop down the street. Nothing is shown yet: `show`.)
   let bench = Promise.resolve();
-  async function build(b, unit = null, lod = 0) {
-    const mine = gen, gone = () => gen !== mine || MB.walk.state !== 'walking';
+  async function build(b, unit = null, lod = 0, still = false) { // (still: for an export, nobody walking)
+    const mine = gen, gone = () => !still && (gen !== mine || MB.walk.state !== 'walking');
     const V3 = MB.view3d, host = V3.walkHost(), I = MB.interiors, B = MB.buildings;
     const wins = V3.buildingWins(b.id);
     if (!wins || !wins.length) return null;
@@ -373,7 +373,7 @@
     const fh = b.resolved.floorHeight || type.floorHeight || 3.6;
     const up = unit === 'up', laid = LL && LL.is(unit), at = laid ? LL.at(b, unit, wins) : up ? MB.upstairs.at(b, wins, fh) : I.fromBuilding(b, wins, fh, unit);
     if (!at) return null;
-    const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0 });
+    const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0, whole: still }), front = lod > 0 && !still;
     // (the layout saved when the building was placed, js/room-bake.js)
     const plan = laid ? Object.assign(at.plan, { cv: laidOf(b).cv }) : up ? MB.upstairs.plan(b, at, MB.roomBake ? await MB.roomBake.flats(b, at) : MB.flats.plan(MB.upstairs.shell(b, at))) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
     // (the furniture catalog that made it: the shapes, the materials, the walls)
@@ -419,11 +419,11 @@
     // (a drawn building's rooms: many of them near at once, their pieces drawn together, one mesh a material for every
     // 9 m of floor. Nothing in them is taken out by hand while it is walked)
     const parts = function* () {
-      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0, bare: true }), by = new Map();
-      for (const p of C.I.piecesFor(plan, lod > 0)) { const k = Math.floor(p.x / 9) + ',' + Math.floor(p.y / 9); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front, bare: true }), by = new Map();
+      for (const p of C.I.piecesFor(plan, front)) { const k = Math.floor(p.x / 9) + ',' + Math.floor(p.y / 9); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
       for (const l of by.values()) g.add(yield* merged(host.THREE, C, l, built, set, lod)); return g;
     };
-    const it = laid ? parts() : C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0 });
+    const it = laid ? parts() : C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front });
     const slow = [];
     let r, work = 0, longest = 0;
     // (rooms are got ready together, but put together one at a time: a frame's share is one room's)
@@ -466,7 +466,7 @@
     lightRoom(C, grp, set, lod);
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
-    if (host.renderer.compileAsync) {
+    if (host.renderer.compileAsync && !still) {
       try { await Promise.race([host.renderer.compileAsync(grp, host.camera, host.scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
       if (gone()) { drop(grp); giveSet(C, set); return null; }
     }
@@ -474,6 +474,50 @@
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
     return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
   }
+  // ---- for an export (js/unitypack.js) ----------------------------------------------------------
+  // the rooms building b has: a unit each (null: the whole building; k: a row's shop; 'up': the flats;
+  // 'in:<id>': one drawn in the Building Designer)
+  IL.units = async (b) => {
+    if (!(await load()) || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return [];
+    for (let i = 0, l; (l = laidOf(b)); i++) { if (!l.wait) return l.rooms.map((r) => r.unit); if (i > 600) return []; await new Promise((r) => setTimeout(r, 50)); }
+    const uses = (MB.view3d.roomUses(b.id) || []).map(Math.floor);
+    if (!uses.some((k) => IL.CODES.includes(k)) && !worksDoor(b)) return [];
+    const sd = shopDoors(b), out = sd.length ? sd.map((w, k) => k) : [null];
+    if (stairDoor(b)) out.push('up');
+    return out;
+  };
+  // how far (x, y) is from it: a shop of a row by its door, a room on its own by its building
+  IL.far = (b, unit, x, y) => {
+    if (LL && LL.is(unit)) { const r = LL.room(b, unit); return r ? LL.far(r, x, y, null) : Infinity; }
+    const d = doorOf(b, unit);
+    return d ? Math.hypot(d.x - x, d.y - y) : insideFp(b.resolved.footprint, x, y) ? 0 : edgeDist(b.resolved.footprint, x, y);
+  };
+  // One room, its saved layout, stood where it belongs: {grp (three.js, in the scene's space),
+  // cuts (as V3.setCuts takes them), pits, wins (the painted openings it replaces), tris (what is bumped
+  // into, map space)}, or null. open: its doors stand open. Its materials are used again by the next
+  // room: read them before asking for another, then call done().
+  // lod 1: its pieces' simple shapes.
+  IL.forExport = async (b, unit, { open = false, lod = 0 } = {}) => {
+    const room = await build(b, unit, lod, true);
+    if (!room) return null;
+    const { grp, at, plan, C } = room, THREE = MB.view3d.walkHost().THREE;
+    let cuts = at.cuts, wins = at.wins;
+    if (plan.up) {
+      const fl = at.floors.slice(1);
+      cuts = [...cuts, ...fl.flatMap((f) => f.cuts)]; wins = [...wins, ...fl.flatMap((f) => f.wins)];
+      for (const k of Object.keys(plan.furniture || {})) {
+        const list = plan.furniture[k];
+        if (!list || !list.length) continue;
+        const built = await prepare({ pieces: list }, C, lod, room.key, {}), it = merged(THREE, C, list, built, room.set, lod);
+        let r;
+        do r = it.next(); while (!r.done);
+        grp.add(r.value);
+      }
+    }
+    (grp.userData.doors || []).forEach((rec, i) => { if (rec.fixed) return; const on = !!open && !plan.doors[i].locked; C.I.setDoor(rec, on ? 1 : 0); room.open[i] = on; });
+    grp.updateMatrixWorld(true);
+    return { grp, cuts, pits: at.pits || [], wins, tris: trisOf(room), recipe: plan.room.recipe, done: () => { drop(grp); giveSet(C, room.set); } };
+  };
   // (geometry only: the materials are the set's, used again)
   const drop = (grp) => { if (grp.parent) grp.parent.remove(grp); grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); };
   // the walls cut, the cellars dug and the painted windows hidden for every room standing, nearest first
