@@ -1,7 +1,7 @@
 {
   "id": "gas-mart",
   "label": "Gas station store",
-  "moods": "drugstore",
+  "moods": "gasstore",
   "replaces": "shop",
   "shop": true,
   "spares": true,
