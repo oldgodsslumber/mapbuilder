@@ -20,6 +20,23 @@
   follow the morphs, lighter copies made for the map, skin and clothing colour baked per triangle
   from the textures.
 
+- **Community clothes** (`js/person-community.js` and `assets/people/makehuman/`): pieces from the
+  [MakeHuman community](http://www.makehumancommunity.org) packs. Changes: fitted to this app's man
+  and woman, rigged, and lighter copies made for the map.
+  - Fisherman sweater: [MargaretToigo](http://www.makehumancommunity.org/node/1187), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - Winter coat: [punkduck](http://www.makehumancommunity.org/node/443), [CC-BY](https://creativecommons.org/licenses/by/2.5/se/)
+  - Overalls: [makehuman_system](http://www.makehumancommunity.org), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - Cargo pants: [Cortu](http://www.makehumancommunity.org/node/2798), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - Swim shorts: [Elvaerwyn](http://www.makehumancommunity.org/node/1321), [CC-BY](https://creativecommons.org/licenses/by/2.5/se/)
+  - Running shoes: [punkduck](http://www.makehumancommunity.org/node/570), [CC-BY](https://creativecommons.org/licenses/by/2.5/se/)
+  - Oxford shoes: [Mindfront](http://www.makehumancommunity.org/node/620), [CC-BY](https://creativecommons.org/licenses/by/2.5/se/)
+  - Newsboy cap: [jujube](http://www.makehumancommunity.org/node/78), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - Fishing hat: [Mindfront](http://www.makehumancommunity.org/node/337), [CC-BY](https://creativecommons.org/licenses/by/2.5/se/)
+  - Patrol cap: [Mindfront](http://www.makehumancommunity.org/node/841), [CC-BY](https://creativecommons.org/licenses/by/2.5/se/)
+  - Glasses: [spamrakuen](http://www.makehumancommunity.org/node/3331), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - Sport sunglasses: [punkduck](http://www.makehumancommunity.org/node/695), [CC-BY](https://creativecommons.org/licenses/by/2.5/se/)
+  - Short gloves: [MargaretToigo](http://www.makehumancommunity.org/node/1852), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
 - **Faces** (`js/person-faces.js` and `assets/people/face_*.jpg`): original work by the project
   owner, made on the MakeHuman CC0 base mesh above. Each face's shape and skin were fitted from
   photo references and baked onto the MakeHuman UV layout; the file holds only the shape offsets

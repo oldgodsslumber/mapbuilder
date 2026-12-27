@@ -308,7 +308,7 @@
       } });
     show();
     return h('div', { class: 'pd-category-browser' }, search, results, more,
-      category === 'hair' && assetCatalog.length ? h('div', { class: 'note' }, h('a', {
+      category === 'hair' && assetCatalog.some(asset => asset.slot === 'hair') ? h('div', { class: 'note' }, h('a', {
         href: 'assets/people/makehuman/haireditor-source.zip', download: 'haireditor.zip',
       }, 'Download editable Hair Editor templates')) : null);
   }
