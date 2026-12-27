@@ -164,7 +164,8 @@
   // the front room's floor as rects round the rooms set into it
   const frontFloor = (plan) => minus([plan.rooms[0].rect], insetRooms(plan).map((z) => z.rect));
   // the holes in the floor (stairs down, an open hatch: a piece's p.hole), room rects
-  const floorHoles = (plan) => (plan.pieces || []).filter((p) => p.hole).map((p) => p.hole);
+  // (plan.cuts: what comes up through its floor that is no piece of its own, js/inside-3d.js)
+  const floorHoles = (plan) => [...(plan.pieces || []).filter((p) => p.hole).map((p) => p.hole), ...(plan.cuts || [])];
   I.floorHoles = floorHoles;
 
   // a piece's outline as rects: its own boxes' for a hollow piece (an L bar), else its rect
@@ -312,7 +313,7 @@
   const NB = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   I.flood = (g, door) => {
     const { nx, ny, step, free } = g, seen = new Uint8Array(nx * ny), q = []; let count = 0;
-    const i0 = Math.min(nx - 1, Math.max(0, Math.floor(door.x / step))), j0 = Math.min(ny - 1, Math.floor(0.3 / step));
+    const cell = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v / step))), side = door.wall === 'left' || door.wall === 'right', i0 = side ? cell(door.wall === 'left' ? 0.3 : nx * step - 0.35, nx) : cell(door.x, nx), j0 = side ? cell(door.x, ny) : door.wall === 'back' ? cell(ny * step - 0.35, ny) : cell(0.3, ny); // (a hall's first door may be in any of its walls)
     if (free[j0 * nx + i0]) { seen[j0 * nx + i0] = 1; q.push(j0 * nx + i0); }
     while (q.length) {
       count++;
@@ -9128,6 +9129,11 @@
     const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
     for (const p of [...plan.pieces, ...((plan.cellar && plan.cellar.pieces) || [])]) {
       if (p.family === 'ceiling') { raw.push({ at: [p.x, p.z0 - 0.05, -p.y], warm: true, color: 0xffe6c0, power: 4, range: 6, zone: p.zone || 0, spot: { dir: [0, -1, 0], angle: 1.35, spill: 0.05, pen: 0.5 } }); continue; }
+      // (the clubhouse's shaded lamps: two shades on a wall, one on a side table)
+      if (p.family === 'clubfix' && (p.spec.kind === 'sconce' || p.spec.kind === 'side')) {
+        const up = p.spec.kind === 'side', q = toRoom([0, up ? 0 : -0.16], p.x, p.y, p.a);
+        raw.push({ at: [q[0], up ? p.z1 - 0.1 : (p.z0 + p.z1) / 2 + 0.12, -q[1]], warm: true, color: 0xffdcb0, power: 1.6, range: 4, zone: p.zone || 0 }); continue;
+      }
       const fl = LAMPS.has(p.family) && footprint(p.spec).lights;
       if (!fl) continue;
       for (const l of fl) {
@@ -9340,11 +9346,21 @@
     for (const d of plan.doors) {
       const a = d.x - d.w / 2, b = d.x + d.w / 2, rec = { door: d, auto: (d.wall === 'front' && d.open === 'slide') || !!d.auto, leaves: [] };
       doors.push(rec);
+      if (d.kind === 'opening') { rec.fixed = true; rec.auto = false; continue; } // (just a way through: no leaf)
       if (d.kind === 'bay') { bigDoor(a, b, d.top || 3.6, d.look); rec.auto = false; continue; }
       // (a works' front door: a solid leaf in the paint it has outside)
       if (d.wall === 'front' && d.glass === false && plan.room.leaf) {
         const top = d.top || 2.2, end = d.x > W / 2, s = end ? -1 : 1, lp = {};
         for (const [u0, u1, z0, z1] of [[a - 0.05, a, 0, top + 0.05], [b, b + 0.05, 0, top + 0.05], [a, b, top, top + 0.05]]) box(parts, 'frame', [(u0 + u1) / 2, (z0 + z1) / 2, 0], [u1 - u0, z1 - z0, 0.07]);
+        if (plan.room.slim) { // (drawn in the designer: a wide one a pair, each with two raised panels a side)
+          const two = d.w >= 1.4, lw = two ? d.w / 2 : d.w;
+          for (const q of two ? [1, -1] : [s]) {
+            const p = {}, m = lw / 2; box(p, 'leaf', [q * m, top / 2, 0], [lw - 0.012, top - 0.01, 0.045]);
+            for (const [z0, z1] of [[0.2, 0.86], [1.12, top - 0.16]]) for (const v of [-1, 1]) box(p, 'leaf', [q * m, (z0 + z1) / 2, v * 0.027], [lw - 0.28, z1 - z0, 0.01]);
+            hardware(p, q * (lw - 0.07), -q, false); rec.leaves.push({ kind: 'swing', sign: q, rot0: 0, lw, x0: q > 0 ? a : b, at: [q > 0 ? a : b, 0, 0], parts: p });
+          }
+          rec.auto = false; continue;
+        }
         box(lp, 'leaf', [(s * d.w) / 2, top / 2, 0], [d.w - 0.02, top - 0.01, 0.045]);
         hardware(lp, s * (d.w - 0.09), -s, false);
         rec.leaves.push({ kind: 'swing', sign: s, rot0: 0, lw: d.w, x0: end ? b : a, at: [end ? b : a, 0, 0], parts: lp });
@@ -9441,7 +9457,9 @@
         quadV(lp, 'glass', gx0, 0, gx1, 0, 0.12, top - 0.08);
         L(0, 0.05, 0, top, 'frame', 0.05); L(lw - 0.05, lw, 0, top, 'frame', 0.05);
         L(0.05, lw - 0.05, 0, 0.12, 'frame', 0.05); L(0.05, lw - 0.05, top - 0.08, top, 'frame', 0.05);
-        if (d.open === 'swing') L(lw - 0.12, lw - 0.09, 0.9, 1.25, 'pull', 0.14);
+        // (slim, a room drawn in the designer: a bar each side of the glass, held off it at both ends)
+        if (d.open === 'swing' && !plan.room.slim) L(lw - 0.12, lw - 0.09, 0.9, 1.25, 'pull', 0.14);
+        else if (d.open === 'swing') for (const v of [-1, 1]) { const P = (x0, x1, z0, z1, y, t) => box(lp, 'pull', [(s * (x0 + x1)) / 2, (z0 + z1) / 2, v * y], [x1 - x0, z1 - z0, t]); P(lw - 0.094, lw - 0.076, 0.88, 1.28, 0.062, 0.018); for (const z of [0.93, 1.21]) P(lw - 0.091, lw - 0.079, z, z + 0.012, 0.028, 0.056); }
         rec.leaves.push({ kind: d.open === 'slide' ? 'slide' : 'swing', sign: s, rot0: isw ? Math.PI / 2 : 0, lw, x0: isw ? iw.x0 - 0.03 : hu, at: isw ? [iw.x0 - 0.03, 0, -hu] : [hu, 0, iw ? -iw.y0 + 0.03 : 0], parts: lp });
       }
       if (iw) continue;
@@ -9487,7 +9505,7 @@
       for (const [a, b] of spans(y0, y1, gapsAt(x1 + WALL_T / 2))) quadV(parts, 'tile', x1 - e, b, x1 - e, a, 0, TZ);
     }
     // (cut round the stairs up)
-    const up0 = (plan.pieces || []).filter((p) => p.ceilHole).map((p) => p.ceilHole), upOwn = (areas || []).filter((a) => a.finish && a.finish.ceiling != null);
+    const up0 = [...(plan.pieces || []).filter((p) => p.ceilHole).map((p) => p.ceilHole), ...(plan.ceilCuts || [])], upOwn = (areas || []).filter((a) => a.finish && a.finish.ceiling != null);
     for (const c of minus([[0, 0, W, D]], [...up0, ...upOwn.map((a) => a.rect)])) quadH(parts, 'ceiling', c[0], c[1], c[2], c[3], H, true);
     for (const a of upOwn) for (const c of minus([a.rect], up0)) quadH(parts, 'ceil:' + hex6(a.finish.ceiling), c[0], c[1], c[2], c[3], H, true);
     // (a big box: no ceiling under its roof, the painted steel deck and its open-web joists across
@@ -9550,6 +9568,9 @@
     // (a restaurant warm and even, its kind's dim taking a steakhouse and a bistro down)
     restaurant: { gain: 1.0, bounce: 0.12, wall: 0.6, spill: 0.75, up: 0.6, tint: [0xfff0d8, 0.15] },
     // (the stair and the floors over a shop: warm white lamps, pale walls, js/upstairs.js)
+    // (a drawn building's halls: dark paneling still reads, js/inside-live.js)
+    restroom: { gain: 1.8, bounce: 0.3, wall: 0.5, spill: 1, up: 1, tint: [0xfff8ee, 0.5] }, // (a room of its own: few lamps, close walls)
+    'club-hall': { gain: 1.5, bounce: 0.16, wall: 1.6, spill: 1, up: 1 },
     // (a works: a tall shed under plain white lamps)
     works: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f7fb, 0.8] },
     flats: { gain: 2.1, bounce: 1.3, wall: 1.2, spill: 1, up: 1, tint: [0xfff6ea, 0.45] },
@@ -9560,7 +9581,7 @@
     return (m(16) << 16) | (m(8) << 8) | m(0);
   };
   I.roomLevel = (plan) => {
-    const L = I.LIGHT_LEVELS[plan.room.recipe] || { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1 };
+    const L = I.LIGHT_LEVELS[plan.room.light] || I.LIGHT_LEVELS[plan.room.place] || I.LIGHT_LEVELS[plan.room.recipe] || { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1 };
     // (a dive darker still, a cocktail lounge darker again: the kind's dim, I.VENUES)
     const v = I.venue(plan.room);
     return v && v.dim ? Object.assign({}, L, { gain: L.gain * v.dim }) : L;
@@ -9571,12 +9592,22 @@
     // (rm.lit: just how far its lamps reach, where rooms stand wall to wall, js/upstairs.js)
     const box = (zi) => { const q = rms[zi] || rms[0], r = q.rect; if (q.lit) return [q.lit[0], -q.lit[3], q.lit[2], -q.lit[1]]; return [r[0] - m, -r[3] - m, r[2] + m, -r[1] + m]; };
     const panels = (shellLights || []).filter((l) => l.panel).map((l) => Object.assign({}, l, { spot: l.spot || { dir: [0, -1, 0], angle: 1.4, spill: 0, pen: 0.5 } }));
-    const own = I.planLights(plan, { cap: (F.ROOM_LIGHTS || 64) - panels.length });
+    // (stairs and elevators: an open stair lit from the chandelier over it, a stairwell by the lamp on its back wall, a
+    // car by its ceiling. An enclosed one has its own box: it stands outside the hall's)
+    const wells = plan.pieces.filter((p) => p.family === 'shaft' && !(p.spec.span === 'top' && /^(grand|straight)$/.test(p.spec.kind)) && !(p.spec.span !== 'bottom' && /^(lift|service)$/.test(p.spec.kind))).map((p) => {
+      const r = p.rect, open = /^(grand|straight)$/.test(p.spec.kind), well = p.spec.kind === 'stairwell', h = p.z1 || plan.room.H, q = toRoom([0, well ? p.spec.d / 2 - 0.55 : 0], p.x, p.y, p.a);
+      return { at: [q[0], open ? h + 0.4 : well ? (p.spec.span === 'top' ? h - 0.75 : 2.45) : 2.2, -q[1]], warm: true, color: 0xffe6c0, power: open ? 7 : well ? 5 : 2.5, range: open ? 8 : well ? 8 : 3.5, zone: p.zone || 0, own: open ? null : [r[0] - 0.4, -r[3] - 0.4, r[2] + 0.4, -r[1] + 0.4] };
+    });
+    // (and one over the floor before each elevator, on every floor)
+    for (const p of plan.pieces) if (p.family === 'shaft' && /^(lift|service)$/.test(p.spec.kind)) { const q = toRoom([0, -p.spec.d / 2 - 1.5], p.x, p.y, p.a); wells.push({ at: [q[0], plan.room.H - 0.9, -q[1]], warm: true, color: 0xffe6c0, power: 5, range: 5.5, zone: p.zone || 0, own: null }); }
+    // (restrooms of their own: a soft light over the whole of each, their downlights reach only the floor)
+    if (plan.room.light === 'restroom') for (let k = 0, n = Math.max(1, Math.round(Math.max(W, D) / 3)); k < n; k++) { const f = (k + 0.5) / n; wells.push({ at: [W > D ? W * f : W / 2, plan.room.H - 0.45, -(W > D ? D / 2 : D * f)], warm: false, color: 0xfff4e2, power: 5, range: 6, zone: 0, own: [-m, -D - m, W + m, m] }); }
+    const own = I.planLights(plan, { cap: (F.ROOM_LIGHTS || 64) - panels.length - wells.length }).concat(wells);
     // (a bare lamp in a trade that keeps its ceiling dark: a wide cone down, the rest spilled up)
     const bare = lv.up < 1 ? { dir: [0, -1, 0], angle: 1.9, pen: 0.4, spill: lv.up } : null;
     return own.concat(panels).slice(0, F.ROOM_LIGHTS || 64).map((l) => (bare && !l.spot ? Object.assign({}, l, { spot: bare, upOnly: 1 }) : l)).map((l) => ({
       at: l.at, color: tinted(l.color != null ? l.color : l.warm ? 0xffe6c0 : 0xfffaf0, lv.tint), power: (l.power != null ? l.power : 5) * lv.gain, range: l.range || 6,
-      dir: l.spot ? l.spot.dir : null, angle: l.spot ? l.spot.angle : 0, pen: l.spot ? l.spot.pen : 0.45, spill: l.spot ? (l.upOnly ? l.spot.spill : (l.spot.spill || 0) * lv.spill) : 0, box: box(l.zone || 0), zone: l.zone || 0,
+      dir: l.spot ? l.spot.dir : null, angle: l.spot ? l.spot.angle : 0, pen: l.spot ? l.spot.pen : 0.45, spill: l.spot ? (l.upOnly ? l.spot.spill : (l.spot.spill || 0) * lv.spill) : 0, box: l.own || box(l.zone || 0), zone: l.zone || 0,
     }));
   };
   // the shell's materials (three's terms: colour, roughness, metalness; glass see-through; dark
@@ -9629,11 +9660,12 @@
       const own = plan.mats && plan.mats[key], m = own || (paint && I.SHELL_MATS[paint[1] === 'ceil' ? 'ceiling' : 'wall']) || I.SHELL_MATS[key === 'ceiling' && plan.room && plan.room.recipe === 'bigbox' ? 'deck' : key] || WORKS_MATS[key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
       const ownFrame = (key === 'frame' || key === 'leaf') && plan.room && Array.isArray(plan.room[key]) && plan.room[key];
       // (a set's shell materials are used again by its next room, in that one's colors)
-      const kept = o.set && o.set.shell, name = own ? 'own:' + key : paint ? paint[1] + ':' + Object.keys(mats).filter((k) => k.startsWith(paint[1] + ':')).length : ownFrame ? key + ':own' : m === I.SHELL_MATS.deck ? 'deck' : key;
+      const kept = o.set && o.set.shell, name = own ? 'own:' + key : paint ? paint[1] + ':' + Object.keys(mats).filter((k) => k.startsWith(paint[1] + ':')).length : ownFrame ? key + (plan.room.slim ? ':slim' : ':own') : m === I.SHELL_MATS.deck ? 'deck' : key;
       const made = (sm) => { if (kept) { if (kept.has(name)) { const q = kept.get(name); q.color.copy(sm.color); sm = q; } else kept.set(name, sm); } return (mats[key] = sm); };
       if (m.unlit) return made(new THREE.MeshBasicMaterial({ color: m.color, side }));
       if (ownFrame) {
         const fc = new THREE.Color().setRGB(ownFrame[0], ownFrame[1], ownFrame[2]), sm = new THREE.MeshStandardMaterial({ color: fc, roughness: key === 'leaf' ? 0.6 : 0.4, metalness: key === 'leaf' ? 0 : 0.25 });
+        if (plan.room.slim) { sm.emissive = fc.clone(); sm.emissiveIntensity = 0.45; } // (the room's own lamps never reach the side toward the hall)
         sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: false, set: o.set });
         return made(sm);
       }
@@ -9689,7 +9721,7 @@
     const zones = (grp.userData.zones = {});
     grp.userData.doors.forEach((rec) => { const zi = I.doorZone(plan, rec.door); if (zi) rec.zone = zi; });
     const made = new Map(), at = new Map();
-    for (const p of I.piecesFor(plan, o.front)) {
+    for (const p of o.bare ? [] : I.piecesFor(plan, o.front)) { // (bare: its pieces are drawn together by the caller)
       const key = JSON.stringify(p.spec);
       if (!made.has(key)) { made.set(key, F.three(THREE, p.spec, lod, o.renderer, o.built ? o.built.get(key) : null, o.set)); yield p.spec.family; }
       // (the copies of a spec in one room drawn together: an InstancedMesh, one draw a material)
@@ -9761,7 +9793,7 @@
     for (const [x0, y0, x1, y1] of minus([[0, 0, W, D]], floorHoles(plan))) { tri([x0, y0, 0], [x1, y0, 0], [x1, y1, 0]); tri([x0, y0, 0], [x1, y1, 0], [x0, y1, 0]); }
     const WL = WALLS(W, D), at = (wall, u) => { const [p, d] = WL[wall]; return [p[0] + d[0] * u, p[1] + d[1] * u]; };
     for (const wall in WL) {
-      const len = WL[wall][2], gaps = plan.doors.filter((d, i) => d.wall === wall && (d.wall === 'front' || (d.wall === 'back' && d.out))).map((d) => [d.x - d.w / 2, d.x + d.w / 2, d.top || 2.2]);
+      const len = WL[wall][2], gaps = plan.doors.filter((d, i) => d.wall === wall && (d.wall === 'front' || (d.wall === 'back' && d.out) || d.kind === 'opening')).map((d) => [d.x - d.w / 2, d.x + d.w / 2, d.top || 2.2]);
       let u = 0;
       for (const [a, b, top] of gaps.sort((p, q) => p[0] - q[0])) { if (a > u) quadV(at(wall, u), at(wall, a), 0, H); quadV(at(wall, a), at(wall, b), top, H); u = b; }
       if (u < len) quadV(at(wall, u), at(wall, len), 0, H);
@@ -9771,6 +9803,7 @@
         if (o.leaves && d.wall === 'inner') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
         return;
       }
+      if (d.kind === 'opening') return;
       if (d.wall === 'front') quadV(at('front', d.x - d.w / 2), at('front', d.x + d.w / 2), 0, d.top || 2.2);
       // (a shut back door to the outside, js/interiors-live.js d.out: its leaf in the back wall's gap)
       if (d.wall === 'back' && d.out) quadV(at('back', d.x - d.w / 2), at('back', d.x + d.w / 2), 0, d.top || 2.2);

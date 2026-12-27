@@ -17,7 +17,7 @@
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
   // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
   const MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'stair-shape', 'furnish-shafts', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
   let loading = null, cur = null, gen = 0, timer = 0, raf = 0, lastT = 0;
@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=521';
+        s.src = 'js/' + n + '.js?v=522';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -109,6 +109,9 @@
   // the rooms round the walker, nearest first: [{key, b, unit, d (to the building's walls), s (how near:
   // to its door; nearer when you walk toward it)}]
   let vel = [0, 0], last = null;
+  const LL = MB.insideLive, laidOf = (b) => (LL ? LL.of(b) : null), isLaid = (room) => !!(room && room.at.laid);
+  // (what a room is of: when it changes, it is built again)
+  const madeOf = (b, unit) => (LL && LL.is(unit) ? ((o) => (o && o.wait ? (standing.get(keyOf(b.id, unit)) || {}).ivKey : (o || {}).made) || '')(laidOf(b)) : JSON.stringify(b.interior || null));
   function around(me) {
     const V3 = MB.view3d, codes = IL.CODES, out = [], now = performance.now();
     // (where you will be in a second and a half: the rooms ahead come first)
@@ -120,6 +123,10 @@
       if (!fp || fp.length < 3 || Math.abs(fp[0][0] - me.x) > 400 || Math.abs(fp[0][1] - me.y) > 400) continue;
       const d = edgeDist(fp, me.x, me.y), big = isBig(b), inside = insideFp(fp, me.x, me.y); // (however deep in: the middle of a big store is far from its walls)
       if (d > (big ? BIG_NEAR + 2 : LEAVE) && !inside) continue;
+      // (its inside drawn in the Building Designer: each hall and place of it a room, js/inside-live.js)
+      const laid = laidOf(b);
+      // (being read or worked out: the rooms of it standing stay)
+      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: Math.min(a, c) }); } continue; }
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k)) && !worksDoor(b)) continue;
       const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });
@@ -133,6 +140,7 @@
   // is (x, y) in a standing room
   const inRoom = (room, x, y) => {
     const z = MB.walk.where().z - room.at.frame.z;
+    if (isLaid(room)) return LL.holds(room.at.laid, x, y, z + room.at.frame.z, room.at.fh);
     if (room.plan.up) { const c = room.at.core.stair, f = room.at.frame, sx = (x - f.o[0]) * f.u[0] + (y - f.o[1]) * f.u[1], sy = (x - f.o[0]) * f.n[0] + (y - f.o[1]) * f.n[1]; if (z < 2.6 && !(sx > c.x0 && sx < c.x1 && sy > -0.25 && sy < c.yT + 0.3)) return false; } else if (z > 2.6 && room.b.resolved.stair) return false; // (over a shop: the flats' floors)
     const fr = room.at.frame, rx = (x - fr.o[0]) * fr.u[0] + (y - fr.o[1]) * fr.u[1], ry = (x - fr.o[0]) * fr.n[0] + (y - fr.o[1]) * fr.n[1], { W, D } = room.plan.room;
     return rx > -0.3 && rx < W + 0.3 && ry > -0.3 && ry < D + 0.3;
@@ -183,8 +191,8 @@
   // the floor you are on is shown, and the next one while you are on the stair between them: a floor
   // and a ceiling always stand between you and the rest.
   // One flat's pieces as one mesh a material, a step at a time (built: prepare's).
-  function* merged(THREE, C, list, built, set) {
-    const F = C.F, host = MB.view3d.walkHost(), G = list.map((p) => { const b = built.get(JSON.stringify(p.spec)); return b.groups ? b : F.grouped(p.spec, 0, b); }), n = new Map();
+  function* merged(THREE, C, list, built, set, lod = 0) {
+    const F = C.F, host = MB.view3d.walkHost(), G = list.map((p) => { const b = built.get(JSON.stringify(p.spec)); return b.groups ? b : F.grouped(p.spec, lod, b); }), n = new Map();
     for (const g of G) for (const [, c, id] of g.groups) n.set(id, (n.get(id) || 0) + c);
     const out = new Map();
     for (const [id, c] of n) out.set(id, { o: 0, pos: new Float32Array(c * 9), nrm: new Int16Array(c * 9), col: new Uint16Array(c * 9), uv: new Float32Array(c * 6) });
@@ -307,7 +315,7 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=521' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=522' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null;
@@ -363,11 +371,11 @@
     if (!wins || !wins.length) return null;
     const type = B.type(b.buildingType) || {};
     const fh = b.resolved.floorHeight || type.floorHeight || 3.6;
-    const up = unit === 'up', at = up ? MB.upstairs.at(b, wins, fh) : I.fromBuilding(b, wins, fh, unit);
+    const up = unit === 'up', laid = LL && LL.is(unit), at = laid ? LL.at(b, unit, wins) : up ? MB.upstairs.at(b, wins, fh) : I.fromBuilding(b, wins, fh, unit);
     if (!at) return null;
     const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0 });
     // (the layout saved when the building was placed, js/room-bake.js)
-    const plan = up ? MB.upstairs.plan(b, at, MB.roomBake ? await MB.roomBake.flats(b, at) : MB.flats.plan(MB.upstairs.shell(b, at))) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
+    const plan = laid ? Object.assign(at.plan, { cv: laidOf(b).cv }) : up ? MB.upstairs.plan(b, at, MB.roomBake ? await MB.roomBake.flats(b, at) : MB.flats.plan(MB.upstairs.shell(b, at))) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
     // (the furniture catalog that made it: the shapes, the materials, the walls)
     const C = await MB.catalogs.get(plan.cv);
     if (!C) return null;
@@ -377,8 +385,7 @@
     // (you see out through it, and walk out); any other back door (no door outside there: a row's
     // unit, a layout that could not take it), a room short of the back wall (the building runs on
     // past its 18 m) or ground behind too far down for steps: the door stays locked
-    at.carves = [at.carve];
-    at.exits = [];
+    if (!laid) { at.carves = [at.carve]; at.exits = []; }
     // the cellar (plan.cellar, js/interiors.js cellarOf): the building's own walls and the ground cut
     // away round it, so it shows down its stairs; the walker stands there on its floors, not the ground
     at.pits = [];
@@ -389,7 +396,7 @@
       at.cuts.splice(1, 0, Object.assign({}, bx, { z0: fr.z + plan.cellar.z - 1, z1: fr.z - 0.03 }));
     }
     for (const d of plan.doors) {
-      if (d.wall !== 'back' || d.fixed) continue;
+      if (d.wall !== 'back' || d.fixed || laid) continue; // (a laid one's: LL.at)
       if (d.kind !== 'back' || plan.room.backAt == null || Math.abs(d.x - plan.room.backAt) > 0.05 || !backOut(at, plan.room.D, d, host)) { d.locked = true; continue; }
       d.out = true;
       at.exits.push(I.toMap(at.frame, d.x, at.backY + 0.3, 0));
@@ -409,7 +416,14 @@
     if (gone()) return null;
     T.push(performance.now());
     const set = takeSet(C);
-    const it = C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0 });
+    // (a drawn building's rooms: many of them near at once, their pieces drawn together, one mesh a material for every
+    // 9 m of floor. Nothing in them is taken out by hand while it is walked)
+    const parts = function* () {
+      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0, bare: true }), by = new Map();
+      for (const p of C.I.piecesFor(plan, lod > 0)) { const k = Math.floor(p.x / 9) + ',' + Math.floor(p.y / 9); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+      for (const l of by.values()) g.add(yield* merged(host.THREE, C, l, built, set, lod)); return g;
+    };
+    const it = laid ? parts() : C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front: lod > 0 });
     const slow = [];
     let r, work = 0, longest = 0;
     // (rooms are got ready together, but put together one at a time: a frame's share is one room's)
@@ -448,6 +462,7 @@
     // (under the roof: the sun's shadow map need not draw the room's pieces)
     grp.traverse((o) => { if (o.isMesh) { o.userData.interior = true; o.castShadow = false; } });
     backSteps(plan, at, grp, host.THREE);
+    const hung = laid ? LL.join({ at, plan, grp }, host.THREE, C, set) : null;
     lightRoom(C, grp, set, lod);
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
@@ -457,7 +472,7 @@
     }
     T.push(performance.now());
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
-    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: isBig(b), ivKey: JSON.stringify(b.interior || null), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
+    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
   }
   // (geometry only: the materials are the set's, used again)
   const drop = (grp) => { if (grp.parent) grp.parent.remove(grp); grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); };
@@ -487,8 +502,9 @@
   // the room you are at changes: its collision, its lamps on the walker
   function enter(room) {
     if (cur === room) return;
-    if (cur) { cur.set.env.value = 1; designOff(); }
+    if (cur) { for (const q of standing.values()) if (!room || q.id !== room.id || !isLaid(q)) q.set.env.value = 1; if (!standing.has(cur.key)) cur.set.env.value = 1; designOff(); }
     const was = cur;
+    if (isLaid(was) && isLaid(room) && was.id === room.id) { room.indoor = was.indoor; room.named = was.named ? 0 : 0; }
     cur = room;
     if ((was && was.floor) || (room && room.plan.up)) { if (was) was.floor = 0; if (room && room.plan.up) { room.floor = MB.upstairs.floorAt(room.at, MB.walk.where().z); upLamps(room); fitFloors(room); } openings(); }
     if (room) { solids(room); lightWalker(room); return; }
@@ -540,9 +556,9 @@
   }
   // the walker's collision: the room's own, the city's wall carved at the front door (and a back door
   // to the outside, with its sill and steps)
-  function solids(room) {
+  function trisOf(room) {
     const I = MB.interiors, fr = room.at.frame, t0 = room.plan.up ? MB.upstairs.solids(room.plan, room.open) : room.C.I.solids(room.plan, room.open, { leaves: true });
-    const st = [];
+    const st = isLaid(room) ? LL.shut(room) : [];
     for (const s of room.plan.stands || []) { const [x0, y0, x1, y1] = s.rect, c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; if (!s.z) c.forEach(([x, y], i) => { const [p, q] = c[(i + 1) % 4]; st.push(x, y, 0, p, q, 0, p, q, 2, x, y, 0, p, q, 2, x, y, 2); }); } // (a car, a truck: walked round)
     for (const [x0, y0, x1, y1, z] of room.at.stepTops || []) st.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
     const t = st.length ? [...t0, ...st] : t0, out = new Float32Array(t.length);
@@ -550,7 +566,17 @@
       const p = I.toMap(fr, t[i], t[i + 1], t[i + 2]);
       out[i] = p[0]; out[i + 1] = p[1]; out[i + 2] = p[2];
     }
-    MB.walk.setRoom(out, room.at.carves || [room.at.carve], room.at.pits || []);
+    return out;
+  }
+  // (a laid building's rooms open on one another: all of those standing near at once, each one's kept till a door of it moves)
+  const mates = (room) => (isLaid(room) ? [...standing.values()].filter((q) => q.id === room.id && isLaid(q) && (q === room || LL.far(q.at.laid, MB.walk.where().x, MB.walk.where().y, MB.walk.where().z) < 12)) : [room]);
+  function solids(room) {
+    room.tris = null;
+    const all = mates(room), lists = all.map((q) => q.tris || (q.tris = trisOf(q)));
+    room.mates = all.map((q) => q.key).join();
+    let out = lists[0];
+    if (lists.length > 1) { out = new Float32Array(lists.reduce((n, l) => n + l.length, 0)); let o = 0; for (const l of lists) { out.set(l, o); o += l.length; } }
+    MB.walk.setRoom(out, all.flatMap((q) => q.at.carves || [q.at.carve]), all.flatMap((q) => q.at.pits || []));
   }
   // a back door that opens to the outside: the room reaches the building's back wall (not a building
   // that runs on past the room's 18 m) and the ground behind is within 1.5 m of the floor (steps down)
@@ -592,17 +618,21 @@
   function nearestDoor(room, x, y) {
     let best = -1, bd = REACH;
     const up = room.plan.up ? MB.walk.where().z - room.at.frame.z : 0; // (only the doors of the floor you are on)
-    room.plan.doors.forEach((d, i) => { if (d.fixed || d.locked || (d.z != null && Math.abs(d.z - up) > 1.5)) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
+    room.plan.doors.forEach((d, i) => { if (d.fixed || d.locked || d.kind === 'opening' || (d.z != null && Math.abs(d.z - up) > 1.5)) return; const p = doorAt(room, d), dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = i; } });
     return best;
   }
+  // (a laid building's rooms open on one another: the nearest door of any of them on your floor)
+  function doorHere(me) {
+    let best = null; for (const room of mates(cur)) { if (room !== cur && Math.abs(me.z - room.at.frame.z) > 1.5) continue; const i = nearestDoor(room, me.x, me.y); if (i < 0) continue; const p = doorAt(room, room.plan.doors[i]), d = Math.hypot(p[0] - me.x, p[1] - me.y); if (!best || d < best.d) best = { room, i, d }; } return best;
+  }
   // a door within reach (E is the door's then, not the scooter's)
-  IL.doorNear = () => { if (!cur || MB.walk.state !== 'walking') return false; const me = MB.walk.where(); return nearestDoor(cur, me.x, me.y) >= 0; };
+  IL.doorNear = () => { if (!cur || MB.walk.state !== 'walking') return false; return !!doorHere(MB.walk.where()); };
   // E: open or shut the nearest door (a glass door held as you leave it)
   IL.use = () => {
     if (!cur || MB.walk.state !== 'walking') return false;
-    const me = MB.walk.where(), i = nearestDoor(cur, me.x, me.y);
-    if (i < 0) return false;
-    cur.hold[i] = !(cur.hold[i] != null ? cur.hold[i] : cur.open[i]);
+    const q = doorHere(MB.walk.where());
+    if (!q) return false;
+    const { room, i } = q; room.hold[i] = !(room.hold[i] != null ? room.hold[i] : room.open[i]);
     return true;
   };
   // the room's name: its kind's label (a sports bar, a takeout counter), else its trade's
@@ -611,11 +641,11 @@
   IL.prompt = () => {
     if (!cur || MB.walk.state !== 'walking') return '';
     if (DZ.on) return designHint();
-    const me = MB.walk.where(), i = nearestDoor(cur, me.x, me.y);
+    const at = doorHere(MB.walk.where());
     // (no door at hand: the place's name for a moment as you step in)
-    if (i < 0) return cur.named && performance.now() - cur.named < 3000 ? IL.nameOf(cur.plan.room) : '';
-    const shut = cur.hold[i] != null ? !cur.hold[i] : !cur.open[i];
-    const what = { vault: 'the vault door', daygate: 'the day gate' }[cur.plan.doors[i].kind] || 'the door';
+    if (!at) return cur.named && performance.now() - cur.named < 3000 ? (isLaid(cur) ? cur.at.laid.name : IL.nameOf(cur.plan.room)) : '';
+    const { room, i } = at, shut = room.hold[i] != null ? !room.hold[i] : !room.open[i];
+    const what = { vault: 'the vault door', daygate: 'the day gate' }[room.plan.doors[i].kind] || 'the door';
     return (shut ? 'E: open ' : 'E: shut ') + what;
   };
   // a room's doors, the one you are at (another's, left open, swing shut). Every room behind them stands
@@ -625,16 +655,18 @@
     let changed = false;
     recs.forEach((rec, i) => {
       const p = doorAt(room, rec.door), near = Math.hypot(p[0] - me.x, p[1] - me.y) < AUTO;
-      const want = rec.fixed ? true : room.hold[i] != null ? room.hold[i] : rec.auto && near;
+      const want = rec.fixed ? true : room.hold[i] != null ? room.hold[i] : (rec.auto || (isLaid(room) && (rec.door.wall === 'front' || rec.door.out))) && near && Math.abs(me.z - room.at.frame.z) < (isLaid(room) ? 1.5 : 1e9);
       // (an auto door let go of once you are clear of it)
-      if (room.hold[i] != null && rec.auto && !near && room.hold[i] === true && Math.hypot(p[0] - me.x, p[1] - me.y) > AUTO * 2.5) room.hold[i] = null;
+      if (room.hold[i] != null && !near && ((rec.auto && room.hold[i] === true) || (isLaid(room) && (rec.door.wall === 'front' || rec.door.out))) && Math.hypot(p[0] - me.x, p[1] - me.y) > AUTO * 2.5) room.hold[i] = null;
       const t = rec.t + (want ? 1 : -1) * dt * (rec.door.open === 'slide' ? 1.8 : 1.4);
       if (Math.abs(t - rec.t) > 1e-4 && ((want && rec.t < 1) || (!want && rec.t > 0))) I.setDoor(rec, t);
       // collision follows the door: open once it is half open, shut once it is nearly shut
       const open = rec.t > 0.5;
       if (open !== room.open[i]) { room.open[i] = open; changed = true; }
     });
-    if (changed && room === cur) solids(room);
+    if (room.hung && LL.swing(room, me, dt)) changed = true;
+    if (changed) room.tris = null;
+    if (changed && (room === cur || (isLaid(room) && room.id === (cur || {}).id))) solids(cur);
   }
   function animate(now) {
     raf = 0;
@@ -645,17 +677,18 @@
     const me = MB.walk.where();
     if (cur.big) airlock(me);
     if (cur.plan.up) { const f = MB.upstairs.floorAt(cur.at, me.z); if (f !== cur.floor) { cur.floor = f; openings(); upLamps(cur); lightWalker(cur); fitFloors(cur); } if (cur.fitted) showFloors(cur); }
-    for (const room of standing.values()) if (room === cur || room.grp.userData.doors.some((rec) => rec.t > 0 && !rec.fixed)) doorsTick(room, me, dt);
+    for (const room of standing.values()) if (room === cur || (isLaid(cur) && isLaid(room) && room.id === cur.id) || room.grp.userData.doors.some((rec) => rec.t > 0 && !rec.fixed)) doorsTick(room, me, dt);
     // indoors: the sky's fill light eased down while you stand inside the room's walls, back up as
     // you leave (the room's own lamps then light it)
     {
       const fr = cur.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
-      const { W, D } = cur.plan.room, want = rx > 0.15 && rx < W - 0.15 && ry > 0.15 && ry < D - 0.15 ? 1 : 0;
+      const { W, D } = cur.plan.room, want = (isLaid(cur) ? insideFp(cur.b.resolved.footprint, me.x, me.y) : rx > 0.15 && rx < W - 0.15 && ry > 0.15 && ry < D - 0.15) ? 1 : 0;
       cur.indoor = (cur.indoor || 0) + (want - (cur.indoor || 0)) * Math.min(1, dt * 2.5);
       if (cur.indoor > 0.5 && !cur.named) cur.named = performance.now();
       else if (cur.indoor < 0.1 && cur.named && performance.now() - cur.named > 3000) cur.named = 0;
       (cur.host || (cur.host = MB.view3d.walkHost())).setIndoor(cur.indoor);
-      cur.set.env.value = MB.furnish.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
+      MB.furnish.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
+      for (const q of isLaid(cur) ? standing.values() : [cur]) if (q === cur || (isLaid(q) && q.id === cur.id)) q.set.env.value = 1 - INDOOR_ENV * cur.indoor;
     }
     raf = requestAnimationFrame(animate);
   }
@@ -746,6 +779,7 @@
   }
   // G: start or stop
   IL.design = () => {
+    if (isLaid(cur)) { MB.ui.toast('This inside was drawn in the Building Designer. Change it there, in its Inside view.'); return false; }
     if (!cur || cur.plan.up || MB.walk.state !== 'walking') return false;
     if (DZ.on) designOff();
     else { DZ.on = true; panel(); }
@@ -887,8 +921,9 @@
   // one before keeping its place until another's is 0.3 m nearer (two shops' doors may stand side by side)
   function atRoom(list, me) {
     for (const q of cur ? [cur, ...standing.values()] : standing.values()) if (inRoom(q, me.x, me.y)) return q;
+    if (cur && isLaid(cur) && insideFp(cur.b.resolved.footprint, me.x, me.y)) { const near = [...standing.values()].filter((q) => q.id === cur.id && isLaid(q)).sort((p, q) => LL.far(p.at.laid, me.x, me.y, me.z) - LL.far(q.at.laid, me.x, me.y, me.z))[0]; if (near) return near; }
     if (cur && standing.has(cur.key) && insideFp(cur.b.resolved.footprint, me.x, me.y)) return cur;
-    const dist = (q) => { const e = list.find((w) => w.key === q.key), sd = doorOf(q.b, q.unit), s = sd ? Math.hypot(sd.x - me.x, sd.y - me.y) : nearness(q.b, me.x, me.y); return e ? Math.min(s, ...(q.at.exits || []).map((x) => Math.hypot(x[0] - me.x, x[1] - me.y))) : Infinity; };
+    const dist = (q) => { const e = list.find((w) => w.key === q.key), sd = doorOf(q.b, q.unit), s = isLaid(q) ? LL.far(q.at.laid, me.x, me.y, me.z) : sd ? Math.hypot(sd.x - me.x, sd.y - me.y) : nearness(q.b, me.x, me.y); return e ? Math.min(s, ...(q.at.exits || []).map((x) => Math.hypot(x[0] - me.x, x[1] - me.y))) : Infinity; };
     let best = cur && standing.has(cur.key) ? cur : null, bd = best ? dist(best) - 0.3 : Infinity;
     for (const q of standing.values()) { const d = dist(q); if (d < bd) { bd = d; best = q; } }
     return best;
@@ -922,13 +957,14 @@
     }
     const at = atRoom(list, me);
     if (at !== cur) enter(at);
+    if (isLaid(cur) && cur.mates !== mates(cur).map((q) => q.key).join()) solids(cur);
     if (standing.size) hideAll();
     if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
     if (busy.size >= TOGETHER + NEAR_TOO || !list.length) return;
     // the next to build: the nearest one missing, too simple for how near it is, or changed
     const want = (e) => (e.unit === 'up' || e.big || e.s < FULL_IN || (e.s < FULL_OUT && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
     const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).filter((e) => e.unit !== 'up' || standing.has(e.key) || e.s < FULL_OUT).slice(0, MAX).filter((e) => !((failed.get(e.key) || 0) > now));
-    const changed = (e) => standing.get(e.key).ivKey !== JSON.stringify(e.b.interior || null);
+    const changed = (e) => standing.get(e.key).ivKey !== madeOf(e.b, e.unit);
     const job = near.find((e) => !busy.has(e.key) && (busy.size < TOGETHER || e.s < FULL_IN) && (!standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e)))
       // (nothing else to do: the ones passed made simple again)
       || (busy.size ? null : near.find((e) => standing.get(e.key).lod < want(e)));
@@ -941,9 +977,9 @@
       if (W.state !== 'walking') return;
       const t0 = performance.now(), b = MB.doc.get('buildings', job.b.id);
       // (the shops of a row are known only once the catalog is loaded)
-      if (!b || (job.unit == null && shopDoors(b).length)) return;
+      if (!b || (job.unit == null && (shopDoors(b).length || laidOf(b)))) return;
       const lod = want(job), room = await build(b, job.unit, lod);
-      if (!room) { failed.set(job.key, performance.now() + 3000); const q = standing.get(job.key); if (q && gen === mine && q.ivKey !== JSON.stringify(b.interior || null)) remove(q); return; }
+      if (!room) { failed.set(job.key, performance.now() + 3000); const q = standing.get(job.key); if (q && gen === mine && q.ivKey !== madeOf(b, job.unit)) remove(q); return; }
       // (changed or left while it was being built: not shown)
       const now2 = MB.doc.get('buildings', b.id);
       if (gen !== mine || !now2 || now2.resolved !== b.resolved) { drop(room.grp); giveSet(room.C, room.set); return; }

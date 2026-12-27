@@ -155,7 +155,7 @@
   function laidOut(room) {
     if (!worker && !noWorker) {
       try {
-        worker = new Worker('js/furnish-worker.js?v=521');
+        worker = new Worker('js/furnish-worker.js?v=522');
         worker.onmessage = (e) => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (w) { if (e.data.error) { console.warn('baking a room', e.data.error); fallBack(w); } else w.ok(e.data.json); } };
         worker.onerror = () => { noWorker = true; worker = null; const all = [...waiting.values()]; waiting.clear(); all.forEach(fallBack); };
       } catch (e) { noWorker = true; }
@@ -178,6 +178,7 @@
   const missing = () => {
     const out = [];
     for (const b of (D.world && D.world.buildings) || []) {
+      if (b.designId && MB.insideLive && MB.insideLive.has(b)) continue; // (its inside drawn by hand: js/inside-live.js)
       if (!b.interior || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) continue;
       for (const u of [...unitsOf(b), ...(b.resolved.stair && MB.upstairs ? ['up'] : [])]) if (!Bk.entry(b, u) && !none.has(Bk.keyOf(b, u) + JSON.stringify(outline(b)))) out.push([b, u]);
     }

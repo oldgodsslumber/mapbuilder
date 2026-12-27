@@ -276,6 +276,7 @@
       for (let i = 0; i < l.length; i++) { const v = i === l.length - 1 ? W : snap(x + wide(l[i]) * k); if (v - x < l[i].short + T || (v - x) * f > hiOf(l[i]) + 1.5) { x = null; break; } cells.push(Object.assign({}, l[i], { rect: [x, 0, v, f] })); x = v; }
       if (x == null) continue;
       const i = cells.findIndex((c) => typeOf(c).greets), at = cells.findIndex((c) => space.door.x > c.rect[0] && space.door.x < c.rect[2]);
+      if (cells.some((c, j) => typeOf(c).first && j !== at)) continue;
       if (cells.some((c, j) => kind(c) === 'side' && !typeOf(c).greets && j > 0 && j < cells.length - 1)) continue;
       if (i >= 0) { const [x0, , x1] = cells[i].rect, far = Math.max(0, x0 - space.door.x, space.door.x - x1); if (Math.abs(i - at) > 1 || far > ((space.def.nearer || {})[cells[i].type] || 5) || (i > 0 && i < cells.length - 1 && Math.min(x1 - x0, f) < free(cells[i]))) continue; }
       strip = cells;
@@ -526,7 +527,7 @@
     const { W, D, region } = space, reg = R.REGIONS[region], tmpl = pieces.find((p) => p.rooms), A = typeOf(tmpl), kinds = Object.values(A.rooms[region]), [d0, d1] = A.deep[region].map((v) => v + T);
     const open = pieces.filter((p) => !p.walled && p.type !== 'entry'), staff = pieces.filter((p) => p.walled && !p.rooms && p.type !== 'hall'), wide = [reg.hallRooms[0] + T + 0.05, reg.hallRooms[1] + T + 0.05], back = space.backAt, short = tmpl.short + T;
     if (!open.length) return null;
-    const wantOpen = open.reduce((s, p) => s + p.want, 0), across = W > 6 && rnd() < (D / W < 1.05 ? 0.5 : 0.15), meets = (side, y) => R.wallOk(space.windows, [], side, y - T / 2, y + T / 2), y00 = Math.max(...open.map((p) => (open.length === 1 && typeOf(p).greets ? Math.max(p.short, region === 'jp' ? 2.3 : 2.75) : p.short))) + T / 2 + 0.02; // (a lobby that is all the front: deep enough for its desk, and to stand at it)
+    const wantOpen = open.reduce((s, p) => s + p.want, 0), across = W > 6 && rnd() < (D / W < 1.05 ? 0.5 : 0.15), meets = (side, y) => R.wallOk(space.windows, [], side, y - T / 2, y + T / 2), y00 = Math.max(...open.map((p) => (typeOf(p).greets && (open.length === 1 || p.type === 'reception') ? Math.max(p.short, region === 'jp' ? 2.3 : 2.75) : p.short))) + T / 2 + 0.02; // (a lobby that is all the front: deep enough for its desk, and to stand at it)
     const pushed = across || rnd() < 0.4; // (its line moved past the side windows, or a side row run to the front beside them)
     let y0 = null; for (let u = Math.max(y00 + 0.05, Math.min(D * 0.45, (wantOpen / W) * (0.95 + 0.5 * rnd()))); (y0 == null || y0 < y00) && u < D * 0.6; u += 0.25) y0 = pushed ? beside(space, 'y', snap(u), true, true) : snap(u);
     if (y0 == null || D - y0 < short + 1) return null;
@@ -802,6 +803,8 @@
       }
       // (a hall off another hall: open to it)
       if (!best && c.type === 'hall' && around(c).some(({ t }) => t.open)) continue;
+      // (a room that is all there is, drawn by hand: the way in is its own door)
+      if (!best && space.lone) continue;
       if (!best) return fail(`${c.id}: no wall for its door`);
       const { t, o } = best, w = c.type === 'hall' ? rd(t.b - t.a - T - 0.1) : wide, lo = t.a + T / 2 + 0.1 + w / 2, hi = t.b - T / 2 - 0.1 - w / 2, out = c.type === 'restroom' && reg.restroom.out, // (Japan's small restrooms open outward: no floor inside to spare for the door)
         // (what rolls in goes straight on: in line with the big door)
@@ -827,7 +830,7 @@
     // the entry, just inside the front door
     const ew = Math.max(space.door.w + 0.3, space.region === 'jp' ? 1.0 : 1.5), ed = Math.min(1.5, D * 0.2), ex = Math.max(0, Math.min(W - ew, space.door.x - ew / 2)), entry = cells.find((c) => c.type === 'entry' && c.rect) || { type: 'entry', id: 'entry', rect: [rd(ex), 0, rd(ex + ew), rd(ed)] };
     const start = tiles.find((c) => space.door.x >= c.rect[0] && space.door.x <= c.rect[2] && c.rect[1] < 0.01);
-    if (!start || start.walled) return fail('the front door opens into no open area');
+    if (!start || (start.walled && !space.lone)) return fail('the front door opens into no open area');
     const got = new Set([start]);
     for (let grew = true; grew; ) { grew = false; for (const [a, b] of links) if (got.has(a) !== got.has(b)) { got.add(a); got.add(b); grew = true; } }
     if (got.size < tiles.length) return fail(`${tiles.find((c) => !got.has(c)).id}: not reached from the front door`);
@@ -938,7 +941,7 @@
       if (A.long && Math.max(w, d) < (A.long[space.region] || 0)) return `${c.id}: ${Math.max(w, d).toFixed(2)} m long`;
       if (c.type === 'restroom' && Math.max(w, d) < reg.restroom.size[1]) return `${c.id}: ${Math.max(w, d).toFixed(2)} m long`;
       if (c.walled && c.type !== 'hall' && Math.max(w, d) / Math.min(w, d) > 3.6) return `${c.id}: a corridor, not a room`;
-      if (A.at === 'back' && !B.suites && !tiles.some((q) => typeOf(q).big) && c.rect[1] < Math.min(3, D * 0.3)) return `${c.id}: at the front`;
+      if (A.at === 'back' && !space.lone && !B.suites && !tiles.some((q) => typeOf(q).big) && c.rect[1] < Math.min(3, D * 0.3)) return `${c.id}: at the front`;
       if (A.at === 'front' && c.rect[1] > 0.01) return `${c.id}: not at the front`;
       if (A.private && c.rect[1] < 0.01) return `${c.id}: a private room on the street`;
       // (at the side: its back against a wall long enough to work along, or big enough to stand free)
@@ -955,6 +958,7 @@
       // (def.nearer: closer to the front door than an area of its kind has to be)
       const nearer = (space.def && space.def.nearer || {})[c.type]; if (nearer && Math.hypot(Math.max(0, c.rect[0] - space.door.x, space.door.x - c.rect[2]), c.rect[1]) > nearer) return `${c.id}: too far from the front door`;
       if (A.near && Math.hypot(Math.max(0, c.rect[0] - space.door.x, space.door.x - c.rect[2]), c.rect[1]) > Math.min(A.near[space.region], 0.5 * space.D + 0.6)) return `${c.id}: too far from the front door`;
+      if (A.first && c !== B.start) return `${c.id}: not where the front door opens`;
       if (A.greets && c !== B.start && !touches.some((t) => ((t.p === c && t.q === B.start) || (t.q === c && t.p === B.start)) && t.b - t.a >= reg.aisle)) return `${c.id}: not seen from the front door`;
       if (A.next && !c.walled && !touches.some((t) => (t.p === c && A.next.includes(t.q.type)) || (t.q === c && A.next.includes(t.p.type)))) return `${c.id}: next to none of ${A.next.join(', ')}`;
     }
@@ -1061,6 +1065,16 @@
   };
 
   const TRIES = 7000, ENOUGH = 40, DEALS = 9000;
+  // Areas drawn by hand (the Building Designer): cells = [{ type, rect: [x0, y0, x1, y1], id? }], the room's own
+  // meters, its front at y = 0. The plan C.carve gives, its areas just where they were drawn, or { fail } where a
+  // wall or a door can't be made of them. plan.notes: the rules a rolled place keeps that this one doesn't; whoever
+  // drew it may mean it, so they are said, never enforced.
+  C.drawn = (def, space0, cells, opt = {}) => {
+    const n = {}, space = Object.assign({}, space0, { def, lone: cells.length === 1 }), list = cells.map((c) => { const k = (n[c.type] = (n[c.type] || 0) + 1); return { type: c.type, id: c.id || (k > 1 ? `${c.type}-${k}` : c.type), rect: c.rect.map(rd) }; });
+    const B = C.build(space, list, rng(opt.seed || 1)); if (B.fail) return { fail: B.fail };
+    const note = broken(space, B, []), ways = C.ways(B.plan, []); if (!ways) return { fail: 'no way through it' };
+    return Object.assign(B.plan, { ways, plan: 'drawn', drawn: true, dropped: [], notes: note ? [note] : [] });
+  };
   C.why = {}; // (the rules that turned divisions down, counted: for tests; C.fresh: of the last pieces tried only)
   C.carve = (def, space0, opt = {}) => {
     const seed = (opt.seed || 1) >>> 0, rnd = rng(seed * 7919 + 17), space = Object.assign({ windows: [] }, space0, { def }), reg = R.REGIONS[space.region], people = R.people(space.W * space.D, space.region, def);

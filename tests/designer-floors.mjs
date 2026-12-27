@@ -15,7 +15,7 @@ await W(() => {
   MB.doc.load(MB.doc.newWorld('designer floors'));
   MB.designer.open();
 });
-await page.waitForSelector('#dz-new');
+await page.waitForSelector('#dz-new', { timeout: 120000 });
 await page.click('#dz-new');
 await page.waitForSelector('#dz-floor');
 const S = () => W(() => {

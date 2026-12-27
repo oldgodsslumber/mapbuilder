@@ -1,0 +1,119 @@
+// The builder's side of the Building Designer's Inside view, in js/furnish-worker.js: what there is to choose from
+// (meta) and one place worked out (plan), as js/inside.js N.ask puts it.
+(function (g) {
+  const MB = (g.MB = g.MB || {}), P = (MB.insidePlan = {}), R = MB.venueRules, C = MB.venueCarve, V = MB.venueFurnish, K = MB.venueCheck;
+  const defs = () => MB.venueDefs || {}, name = (o) => (R.OBJECTS[o] || {}).label || o;
+  // furniture not built yet: a place of it is divided up, not furnished
+  const built = (o) => Object.keys((R.OBJECTS[o] || { from: { a: 1 } }).from || {}).length > 0;
+  const ready = (def) => def.areas.every((a) => !a.must || (R.AREAS[a.type].needs || []).every(built));
+  P.meta = () => ({
+    names: Object.fromEntries(Object.keys(R.OBJECTS).map((o) => [o, name(o)])), things: Object.fromEntries(Object.keys(R.OBJECTS).filter((o) => built(o) && R.OBJECTS[o].from).map((o) => [o, name(o)])),
+    areas: Object.fromEntries(Object.keys(R.AREAS).map((k) => { const A = R.AREAS[k]; return [k, { label: A.label || k, walled: !!A.walled, building: A.building || null, short: (A.short || {}).us || 1, color: (MB.venueColors || {})[k] || '#d8d4cb', things: [...(A.needs || []), ...(A.may || [])].map((o) => ({ id: o, label: name(o), built: built(o) })) }]; })),
+    places: Object.fromEntries(Object.values(defs()).map((d) => [d.id, { label: d.label, areas: [...new Set(d.areas.map((a) => a.type))], restroom: true, size: (d.size || {}).us || null, jp: !(d.size || {}).us, within: d.within || null, works: !!d.works, kind: d.works ? 'works' : /^restaurant/.test(d.replaces || '') ? 'eat' : !d.replaces ? 'bar' : /^cafe/.test(d.replaces) ? 'eat' : d.shop && !/^(salon|laundromat)|studio|martial|tattoo|painting/.test(d.replaces + ' ' + d.id) ? 'shop' : 'service', ready: ready(d) }])),
+  });
+  // (the whole layout, for the 3D view: js/inside-3d.js)
+  // (glass in its door, but for the rooms nobody should see into)
+  const PRIVATE = /^(restroom|utility|hall|locker bays|shower room|locker lounge|massage room|facial room|sauna|spa changing room|storage)$/;
+  const whole = (out) => {
+    const kinds = out.areas.filter((a) => !a.inset && a.kind !== 'entry').map((a) => a.kind), quiet = kinds.some((k) => /^(locker bays|massage room|facial room|sauna)$/.test(k)) || kinds.every((k) => PRIVATE.test(k));
+    Object.assign(out.doors[0], { leaves: out.doors[0].w >= 1.5 ? 2 : 1, open: 'swing', glass: !quiet, top: 2.2 }); if (quiet) out.room.leaf = [0.17, 0.078, 0.036]; if (kinds.every((k) => /^(restroom|utility|hall)$/.test(k))) { out.room.light = 'restroom'; out.pieces = out.pieces.filter((p) => p.role !== 'exit sign'); } out.transom = out.transom || null; out.accent = null; out.scheme = null; MB.interiors.pieceKeys(out.pieces); try { return MB.roomFlat.json(out); } catch (e) { return null; }
+  };
+  // the type whose areas these are most like: its furniture and finish
+  const like = (types) => Object.values(defs()).filter((d) => !d.works && (d.size || {}).us).map((d) => { const s = new Set([...d.areas.map((a) => a.type), 'restroom', 'utility', 'hall']); return { d, v: types.filter((t) => s.has(t)).length * 10 - d.areas.length * 0.1 - d.areas.filter((a) => a.must && !types.includes(a.type)).length * 2 - (/night|club|karaoke|music|arcade/.test(d.id) ? 6 : 0) }; }) // (a night out only where its own areas are painted)
+   .sort((a, b) => b.v - a.v)[0].d;
+  const thin = (p, more) => Object.assign({ over: (p.pieces || []).filter((q) => q.rect && (q.hung || q.role === 'light')).map((q) => ({ key: q.key, rect: q.rect })), W: p.room && p.room.W, D: p.room && p.room.D, H: p.room && p.room.H, areas: p.areas.filter((a) => a.kind !== 'entry').map((a) => ({ id: a.id, kind: a.kind, rect: a.rect, inset: !!a.inset })), walls: p.walls.map((w) => [w.x0, w.y0, w.x1, w.y1]), doors: p.doors.map((d) => ({ wall: d.wall, x: d.x, w: d.w, at: d.at, up: d.wi != null && p.walls[d.wi] ? p.walls[d.wi].x1 - p.walls[d.wi].x0 < p.walls[d.wi].y1 - p.walls[d.wi].y0 : false })), pieces: (p.pieces || []).filter((q) => q.rect && (q.role === 'added' || q.edited || (!q.hung && q.role !== 'light' && q.role !== 'decor'))).map((q) => ({ key: q.key, role: q.role, rect: q.rect, x: q.x, y: q.y, a: q.a, at: q.z || 0, z: q.z0 || 0, top: q.z1 || 0, flat: !!q.flat, on: !!q.on, edited: !!q.edited, spec: q.spec, tops: (q.surfaces || []).map((s) => [...s.rect, s.z]) })) }, more);
+  // the door along the hall outside it: where it was asked for, then other places along there
+  // (kept to some of its areas and none of them can fill it: the rest too, though another floor has them)
+  P.plan = (q) => {
+    const p = plan1(q); if (!p.fail || !q.only || q.areas) return p; const all = plan1(Object.assign({}, q, { only: undefined })); if (all.fail) return p;
+    all.notes = [...(all.notes || []), 'It has areas here that are elsewhere in the building too: the ones left over would not fill it']; return all;
+  };
+  const plan1 = (q) => {
+    const at = [q.door.x], w = q.door.w / 2 + 0.6; if (q.span) for (const t of [0.28, 0.72, 0.14, 0.86, 0.4, 0.6]) { const x = +(q.span[0] + (q.span[1] - q.span[0]) * t).toFixed(2); if (x > w && x < q.W - w && at.every((v) => Math.abs(v - x) > 0.8)) at.push(x); }
+    // (rooms whose walls can only meet the building's windows: laid out as if there were none, and said so)
+    let first = null, best = null, near = 0; const tries = at.map((x) => ({ x })); if ((q.windows || []).length) for (const x of at.slice(0, 3)) tries.push({ x, blind: true });
+    for (const { x, blind } of tries) {
+      const r = one(Object.assign({}, q, { door: { x, w: q.door.w } }, blind ? { windows: [], backAt: null, seen: q.windows } : {})); if (!first) first = r; if (r.fail) continue;
+      if (blind) r.notes = [...(r.notes || []), 'One of its inside walls meets a window of the building, which is walled up inside: move that window in the Wall view']; r.door = x;
+      if (!r.bare || r.unbuilt) { if (!(r.notes || []).length || blind) return r; if (!best || r.notes.length < best.notes.length) best = r; if (++near >= 2) return best; } if (first.fail) first = r;
+    }
+    return best || first;
+  };
+  // a type kept to some of its areas (and to the things those can have), the sure ones past their odds
+  const cut = (type, only, sure) => {
+    const areas = type.areas.filter((a) => !only || only.includes(a.type)).map((a) => (sure.includes(a.type) ? Object.assign({}, a, { odds: 1, from: 0, sure: 0 }) : a)), can = new Set(areas.flatMap((a) => [...(R.AREAS[a.type].needs || []), ...(R.AREAS[a.type].may || [])]));
+    if (!areas.some((a) => a.must) && areas.length) areas[0] = Object.assign({}, areas[0], { must: true });
+    return Object.assign({}, type, { areas }, type.must ? { must: type.must.filter((o) => can.has(o)) } : {});
+  };
+  // Its ways on into the halls beside it (q.thru, js/inside.js N.ask): each cut where a room the public walks meets
+  // that wall and the least stands in the way, which goes. Given back: { to, wall, x, w }.
+  const through = (out, q) => {
+    const { W, D } = out.room, side = (t) => t.wall === 'left' || t.wall === 'right', at = (t, x, a, b) => { const lim = side(t) ? W : D, v = t.wall === 'back' || t.wall === 'right' ? [lim - b, lim - a] : [a, b]; return side(t) ? [v[0], x[0], v[1], x[1]] : [x[0], v[0], x[1], v[1]]; };
+    const meets = (a, b, by = 0.03) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > by && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > by, // (a framed print stands 28 mm off its wall: things are met by less than walls)
+      open = out.areas.filter((a) => { const A = R.AREAS[a.kind] || {}; return !A.walled && A.who !== 'staff' && a.kind !== 'entry' && !a.inset; }), made = [], gone = new Set();
+    for (const t of q.thru) {
+      let best = null;
+      for (const w of t.at != null ? [t.w] : [2.4, 1.6, 1.1]) for (let x = t.at != null ? t.at : t.lo + w / 2 + 0.3; x <= (t.at != null ? t.at : t.hi - w / 2 - 0.3) + 1e-6; x += 0.2) {
+        const clear = at(t, [x - w / 2 - 0.08, x + w / 2 + 0.08], 0, 1.1); if (!open.some((a) => a.rect[0] < clear[0] + 0.12 && a.rect[1] < clear[1] + 0.12 && a.rect[2] > clear[2] - 0.12 && a.rect[3] > clear[3] - 0.12) || out.walls.some((k) => meets([k.x0, k.y0, k.x1, k.y1], clear))) continue;
+        const hit = out.pieces.filter((p) => p.rect && p.role !== 'light' && !(p.z0 > 2.2) && !(p.z1 < 0.05) && meets(p.rect, clear, 0.004)), v = hit.reduce((n, p) => n + ((R.OBJECTS[p.role] || {}).main ? 12 : p.hung ? 0.03 : 1), 0) + Math.abs(x - (t.lo + t.hi) / 2) * 0.12 + (2.4 - w) * 3; if (!best || v < best.v) best = { v, x, w, hit };
+      }
+      if (!best && t.at != null) (out.shut = out.shut || []).push(t.wall);
+      if (best) { made.push({ to: t.to, wall: t.wall, x: +best.x.toFixed(2), w: best.w }); for (const p of best.hit) gone.add(p.key); }
+    }
+    if (!made.length) return { out, made };
+    const shut = out.shut, p = MB.interiors.withEdits(MB.roomFlat.plan(JSON.parse(MB.roomFlat.json(out))), [...gone].map((key) => ({ key, del: true }))); for (const m of made) p.doors.push({ wall: m.wall, x: m.x, w: m.w, leaves: 1, open: 'none', kind: 'opening', glass: false }); p.shut = shut; return { out: p, made };
+  };
+  // (furnished: its ways on cut, and the whole of it for the 3D view)
+  // (laid out as if it had no windows: those no inside wall ends in and nothing tall stands before are there after all)
+  const glazed = (out, q) => { const { W, D } = out.room, side = { front: (r) => [r[1], r[0], r[2]], back: (r) => [D - r[3], r[0], r[2]], left: (r) => [r[0], r[1], r[3]], right: (r) => [W - r[2], r[1], r[3]] }; for (const w of q.seen || []) { const on = (r, by) => { const [gap, lo, hi] = side[w.wall](r); return gap < by && hi > w.a - 0.06 && lo < w.b + 0.06; }; if (out.walls.some((k) => on([k.x0, k.y0, k.x1, k.y1], 0.1)) || (out.pieces || []).some((p) => p.rect && p.role !== 'light' && !p.flat && (p.z1 || 0) > (w.sill || 0) + 0.15 && on(p.rect, 0.35))) continue; (out.windows = out.windows || []).push(Object.assign({}, w)); } };
+  const finish = (out, q, said = []) => { glazed(out, q); out.room.slim = true; const json = whole(out); if (!json || !(q.thru || []).length) return { out, json, more: {} }; const r = through(out, q); if (r.out.shut) said.push('The building has a door on its ' + r.out.shut.join(' and ') + ' side, where a closed-off room or an inside wall stands: from inside it is walled up. Move the door in the Wall view, or turn the place round'); delete r.out.shut; return { out: r.out, json: r.made.length ? MB.roomFlat.json(r.out) : json, more: { thru: r.made } }; };
+  // the building's own look, for the places that come in it
+  const moodOf = (def, q) => (q.mood && R.moodsFor(def, 'us')[q.mood] ? q.mood : undefined);
+  const one = (q) => {
+    const type = defs()[q.place], def = type && (q.only || q.sure) ? cut(type, q.only, q.sure || []) : type || like((q.areas || []).map((a) => a.type)), space = { W: q.W, D: q.D, region: 'us', door: q.door, windows: q.windows || [], backAt: q.backAt != null ? q.backAt : null }, H = q.H || 3.2, say = { like: def.id };
+    if (q.areas) {
+      const p = C.drawn(def, space, q.areas, { seed: q.seed || 1 }); if (p.fail) return { fail: p.fail, like: def.id };
+      const known = q.areas.every((a) => (R.AREAS[a.type].needs || []).every(built)), notes = p.notes.slice(); let out = null;
+      if (known) { try { out = V.furnish(p, def, { seed: q.seed || 1, H, look: q.look, mood: moodOf(def, q) }); } catch (e) { out = null; } }
+      const e = out ? finish(out, q, notes) : null; return thin(e ? e.out : p, Object.assign(say, { notes, bare: !out, unbuilt: !known, json: e ? e.json : null }, e ? e.more : {}));
+    }
+    if (ready(def)) {
+      // (fewer goes at it than a place on the map gets, and the best of them kept: what is wrong with it is said, not refused)
+      const was = V.TRIES; let out = null; V.TRIES = 5; try { out = V.build(def, space, { seed: q.seed || 1, look: q.look, mood: moodOf(def, q), H, near: [] }); } finally { V.TRIES = was; }
+      if (out) { const said = [], e = finish(out, q, said); return thin(e.out, Object.assign(say, { notes: [...new Set(out.wrong.map((w) => w.what)), ...said], sig: out.sig, json: e.json }, e.more)); }
+    }
+    for (let s = 0; s < 8; s++) { const p = C.carve(def, space, { seed: (q.seed || 1) + s * 101 }); if (p && p.areas) return thin(p, Object.assign(say, { notes: [], bare: true, unbuilt: !ready(def) })); }
+    return { fail: `${/^[aeiou]/i.test(def.label || def.id) ? 'an' : 'a'} ${(def.label || def.id).toLowerCase()} won't go in this space`, like: def.id };
+  };
+
+  // ---- single pieces ------------------------------------------------------------------------
+  // a plan with the pieces moved, turned, changed, taken out and brought in by hand over it (js/interiors.js I.editRoom)
+  P.edit = ({ json, edits }) => { const p = MB.interiors.withEdits(MB.roomFlat.plan(JSON.parse(json)), edits); return thin(p, { json: MB.roomFlat.json(p) }); };
+  const F = MB.furnish, good = (s) => !F.problems(s).length;
+  const about = (spec) => {
+    const f = MB.interiors.Layout({ W: 10, D: 10, H: 3 }).fp(spec), def = F.families[spec.family], slots = [], dims = [];
+    for (const k in def.slots) { const opts = def.slots[k].filter((o) => o === spec[k] || good(F.refit(Object.assign({}, spec, { [k]: o }), k))); if (opts.length > 1) slots.push({ k, v: spec[k], opts }); }
+    for (const d in def.dims) { const r = typeof def.dims[d] === 'function' ? def.dims[d](spec) : def.dims[d]; if (r[1] - r[0] > 1e-3) dims.push({ k: d, v: spec[d], lo: r[0], hi: r[1] }); }
+    return { spec, name: def.name || spec.family, box: [f.mn[0], f.mn[1], f.mx[0], f.mx[1]], low: f.mn[2] || 0, high: f.mx[2], slots, dims };
+  };
+  // one of an object of the lineup: as `like`, where the place has one already, else a roll of its own
+  P.piece = ({ obj, like: spec, seed }) => {
+    if (!spec) {
+      const O = R.OBJECTS[obj], f = O && O.from && (O.from.us || Object.values(O.from)[0]); if (!f) return { fail: 'that one is still being made' };
+      const def = F.families[f.family], styles = [...(f.styles || []), null]; let any = null;
+      for (let i = 0; i < 80 && !spec; i++) { let s; try { s = F.roll(f.family, (seed || 1) + i * 7919, styles[Math.min(styles.length - 1, Math.floor(i / 12))] || undefined); } catch (e) { continue; } if (!s) continue; any = any || s; for (const k in f.fix || {}) if (!f.fix[k].includes(s[k])) for (const o of f.fix[k]) { const n = F.refit(Object.assign({}, s, { [k]: o }), k); if (def.fix) def.fix(n); if (good(n)) { s = n; break; } } if (good(s) && Object.keys(f.fix || {}).every((k) => f.fix[k].includes(s[k]))) spec = s; }
+      spec = spec || any; if (!spec) return { fail: 'that one could not be made' };
+    }
+    return Object.assign(about(spec), { anchor: (R.OBJECTS[obj] || {}).anchor || 'middle' });
+  };
+  P.about = ({ spec }) => about(spec);
+  // the same kind of piece again, its sizes kept
+  P.look = ({ spec }) => { const def = F.families[spec.family]; for (let k = 1; k < 12; k++) { let n; try { n = F.roll(spec.family, ((spec.seed | 0) * 31 + 7919 * k) % 1000000007, spec.style || undefined); } catch (e) { continue; } for (const d in def.dims) if (spec[d] != null) n[d] = spec[d]; for (const s of ['kind', 'height', 'form']) if (spec[s] != null && def.slots[s] && n[s] !== spec[s]) { n = F.refit(Object.assign({}, n, { [s]: spec[s] }), s); if (def.fix) def.fix(n); } if (good(n) && JSON.stringify(n) !== JSON.stringify(spec)) return { spec: n }; } return { fail: 'it comes one way only' }; };
+  P.change = ({ spec, k, v }) => { const def = F.families[spec.family], n = def.slots[k] ? F.refit(Object.assign({}, spec, { [k]: v }), k) : Object.assign({}, spec, { [k]: +(+v).toFixed(3) }); if (def.slots[k]) { if (def.fix) def.fix(n); if (def.palette) n.colors = def.palette(n, F.rng((n.seed | 0) + 1)); } return good(n) ? { spec: n } : { fail: 'it isn’t made that way' }; };
+  P.hall = (q) => {
+    let out = null; try { out = V.hall({ W: q.W, D: q.D, doors: q.doors, windows: q.windows, seed: q.seed || 1, H: q.H || 3.2, look: q.look, mood: q.mood, keep: q.keep }); } catch (e) { out = null; } if (!out) return { fail: 'a hall won’t go in this space' };
+    MB.interiors.pieceKeys(out.pieces); let json = null; try { json = MB.roomFlat.json(out); } catch (e) { json = null; }
+    return thin(out, { notes: [], json });
+  };
+  P.run = (q) => (q === 'meta' ? P.meta() : q.op ? P[q.op](q) : q.hall ? P.hall(q) : P.plan(q));
+})(typeof self !== 'undefined' ? self : globalThis);

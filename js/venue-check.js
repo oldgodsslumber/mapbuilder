@@ -49,7 +49,7 @@
   // the largest square of open floor nothing uses: {size, at}; walls, pieces, the staff's side of a bar and
   // the ways through and the room kept for a truck, a car or a boat all count as used
   K.bare = (plan) => {
-    const { W, D } = plan.room, busy = plan.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat((plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), plan.staff || [], plan.ways || [], (plan.stands || []).map((s) => (!s.door ? s.rect : [Math.min(s.rect[0], s.door[0]), 0, Math.max(s.rect[2], s.door[1]), s.rect[3]])), plan.areas.filter((a) => R.AREAS[a.kind].open || R.AREAS[a.kind].big).map((a) => a.rect));
+    const { W, D } = plan.room, busy = plan.pieces.filter((q) => q.z0 < 1.5 && !q.flat).flatMap((q) => I.pieceRects(q)).concat((plan.walls || []).map((w) => [w.x0, w.y0, w.x1, w.y1]), plan.staff || [], plan.ways || [], (plan.stands || []).map((s) => (!s.door ? s.rect : [Math.min(s.rect[0], s.door[0]), 0, Math.max(s.rect[2], s.door[1]), s.rect[3]])), plan.areas.filter((a) => R.AREAS[a.kind].open || R.AREAS[a.kind].big || a.kind === 'ballroom').map((a) => a.rect));
     let size = 0, at = null;
     for (let x = 0.3; x < W; x += 0.3) for (let y = 0.3; y < D; y += 0.3) {
       let r = Math.min(x, y, W - x, D - y);
@@ -85,7 +85,7 @@
     // enough for its size
     // (but for the floor people dance on)
     const sat = plan.room.W * plan.room.D - plan.areas.filter((a) => R.AREAS[a.kind].open).reduce((n, a) => n + (a.rect[2] - a.rect[0]) * (a.rect[3] - a.rect[1]), 0);
-    if (plan.seats && !R.calls(def) && !waits(plan) && sat / plan.seats > (def.serves ? reg.m2served : def.areas.some((a) => a.must && /^(kitchen|sushi|horseshoe) counter$/.test(a.type)) ? R.M2COUNTER : reg.m2seat)) bad('seats', `${plan.seats} seats in ${Math.round(sat)} m2`);
+    if (plan.seats && !R.calls(def) && !R.gathers(def) && !waits(plan) && sat / plan.seats > (def.serves ? reg.m2served : def.areas.some((a) => a.must && /^(kitchen|sushi|horseshoe) counter$/.test(a.type)) ? R.M2COUNTER : reg.m2seat)) bad('seats', `${plan.seats} seats in ${Math.round(sat)} m2`);
     return out;
   };
 })();

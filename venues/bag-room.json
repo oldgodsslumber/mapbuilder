@@ -1,0 +1,85 @@
+{
+  "id": "bag-room",
+  "label": "Bag room",
+  "within": [
+    "golf-clubhouse"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "BAG ROOM"
+  ],
+  "research": [
+    {
+      "fact": "Members' bags are kept at the club: a shop with no space for them is undersized.",
+      "source": "https://archive.lib.msu.edu/tic/golfd/article/1962sep21.pdf"
+    },
+    {
+      "fact": "Its rooms open off a foyer or hall; a small clubhouse is 6,600 sq ft, a large one 11,000 (UFC 4-750-01NF).",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/INACTIVE/ufc_4_750_01nf_2004.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      300
+    ]
+  },
+  "must": [
+    "golf bag rack",
+    "bag drop counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "polished-concrete",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "maple"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.2,
+    "tall clock": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "bagroom",
+  "areas": [
+    {
+      "type": "bag drop",
+      "must": true
+    },
+    {
+      "type": "bag racks",
+      "must": true
+    },
+    {
+      "type": "club cleaning",
+      "must": true
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 110
+    }
+  ]
+}

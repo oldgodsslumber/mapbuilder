@@ -1,0 +1,133 @@
+{
+  "id": "golf-shop",
+  "label": "Golf shop",
+  "within": [
+    "golf-clubhouse"
+  ],
+  "replaces": "shop",
+  "shop": true,
+  "signs": [
+    "GOLF SHOP"
+  ],
+  "research": [
+    {
+      "fact": "A city's brief for its clubhouse: at least 900 sq ft of display, the counter in view of who comes in.",
+      "source": "https://cms6.revize.com/revize/glencoe/Documents/%20Government/Committees%20&%20Commissions/Golf%20Clubhouse%20Task%20Force/Clubhouse_requirements.pdf"
+    },
+    {
+      "fact": "Fixtures spaced to steer shoppers through; the sales counter doubles as check-in.",
+      "source": "https://clubandresortbusiness.com/2018/10/browse-and-buy/"
+    }
+  ],
+  "size": {
+    "us": [
+      60,
+      340
+    ]
+  },
+  "must": [
+    "checkout counter",
+    "golf club display",
+    "golf shirt rack",
+    "golf ball display"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "parquet",
+      "carpet"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.7,
+    "rug": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "golfshop",
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "golf club wall",
+      "must": true
+    },
+    {
+      "type": "golf clothing",
+      "must": true,
+      "repeat": {
+        "from": 170,
+        "max": 2
+      }
+    },
+    {
+      "type": "balls and gloves",
+      "must": true
+    },
+    {
+      "type": "hats and shoes",
+      "odds": 1,
+      "from": 75
+    },
+    {
+      "type": "golf bags",
+      "odds": 0.9,
+      "from": 90,
+      "sure": 130
+    },
+    {
+      "type": "putting green",
+      "odds": 0.7,
+      "from": 110,
+      "sure": 190
+    },
+    {
+      "type": "fitting rooms",
+      "odds": 0.8,
+      "from": 90,
+      "sure": 140
+    },
+    {
+      "type": "fitting bay",
+      "odds": 0.6,
+      "from": 150,
+      "sure": 230
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 90,
+      "sure": 130
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 150
+    }
+  ]
+}

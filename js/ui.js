@@ -96,7 +96,7 @@
     setTimeout(() => el.remove(), 3700);
   };
 
-  UI.modal = function ({ title, body, buttons, wide }) {
+  UI.modal = function ({ title, body, buttons, wide, escape }) {
     const box = h('div', { class: 'modal' + (wide ? ' wide' : '') }, h('div', { class: 'modal-title' }, title), h('div', { class: 'modal-body' }, body), h('div', { class: 'modal-buttons' }, buttons || []));
     const back = h('div', { class: 'modal-back' }, box);
     const api = {
@@ -109,7 +109,7 @@
       // Only the topmost dialog closes on Esc: every open dialog hears the key (they all listen on
       // window), so a confirm over a designer must not take the designer down with it.
       // (Esc closes an open colour picker first, not the dialog under it)
-      if (e.key === 'Escape' && $('modal-root').lastElementChild === back && !(MB.colourPicker && MB.colourPicker.isOpen())) api.close();
+      if (e.key === 'Escape' && $('modal-root').lastElementChild === back && !(MB.colourPicker && MB.colourPicker.isOpen()) && !(escape && escape())) api.close();
       e.stopPropagation(); // editor shortcuts stay off while a dialog is open
     }
     window.addEventListener('keydown', onKey, true);
@@ -157,6 +157,7 @@
       title: o.title,
       body: state.root,
       wide: true,
+      escape: o.escape, // (true: Esc was the window's own, to let go of what is held)
       buttons: [
         h('button', { class: 'btn', id: o.undoId || null, title: 'Undo the last change (Ctrl+Z)', onclick: () => (D.undo(), o.afterHistory()) }, 'Undo'),
         h('button', { class: 'btn', id: o.redoId || null, title: 'Redo (Ctrl+Y)', onclick: () => (D.redo(), o.afterHistory()) }, 'Redo'),
@@ -186,7 +187,7 @@
       if (unbind) unbind();
       cancel();
       if (ro) ro.disconnect();
-      if (state.preview) state.preview.dispose();
+      if (o.closed) o.closed(); if (state.preview) state.preview.dispose();
       state.preview = state.host3d = null;
       MB.view.request();
     };

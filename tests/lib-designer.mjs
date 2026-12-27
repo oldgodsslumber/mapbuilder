@@ -1,0 +1,31 @@
+// The Building Designer opened on a design of its own, and what a person does there (tests/inside-edits.mjs).
+import { boot } from './harness.mjs';
+export const start = async (name, patch) => {
+  const t = await boot(name), { page, open, shot, check } = t, W = (fn, a) => page.evaluate(fn, a), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 30000 });
+  await W(() => { MB.doc.load(MB.doc.newWorld('rv')); MB.designer.open(); });
+  await page.waitForSelector('#dz-new', { timeout: 120000 }); await page.click('#dz-new'); await page.waitForSelector('#dz-floor');
+  const upd = (p) => W((p) => { MB.doc.transact('t', () => MB.doc.update('designs', MB.designer.state.id, p)); MB.designer.kit.render(); }, p);
+  if (patch) await upd(patch);
+  const inside = async () => { await page.click('#dz-mode-inside'); await page.waitForFunction(() => MB.designer.inside.state.meta, { timeout: 60000 }); await sleep(100); };
+  await inside();
+  const L = () => W(() => JSON.parse(JSON.stringify((MB.doc.get('designs', MB.designer.state.id) || {}).inside || [])));
+  const idle = async () => { await sleep(150); await page.waitForFunction(() => !MB.designer.inside.busy(), { timeout: 240000, polling: 100 }); await sleep(150); };
+  const at = (p) => W(([x, y]) => { const st = MB.designer.state, r = st.canvas.getBoundingClientRect(), q = MB.designer.kit.toC([x, y]); return [r.left + q[0], r.top + q[1]]; }, p);
+  const drag = async (a, b) => { const p = await at(a), q = await at(b); await page.mouse.move(...p); await page.mouse.down(); await page.mouse.move((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, { steps: 3 }); await page.mouse.move(...q, { steps: 3 }); await page.mouse.up(); await sleep(120); };
+  const click = async (a) => { await page.mouse.click(...(await at(a))); await sleep(450); };
+  const act = async (label) => { const press = () => W((n) => { const e = [...document.querySelectorAll('.dz-line')].find((e) => e.querySelector('.dz-name').textContent === n && e.querySelector('.dz-act')); if (!e) return null; e.querySelector('.dz-act').click(); return e.dataset.key; }, label), find = (v) => W((v) => { const i = document.getElementById('dz-find'); i.value = v; i.dispatchEvent(new Event('input')); }, v); await find(''); let ok = await press(); if (!ok) { await find(label); ok = await press(); await sleep(60); await find(''); } await sleep(60); if (!ok) console.log('NO LINE', label); return ok; };
+  const go = async (k) => { await page.select('#dz-floor', String(k)); await sleep(200); };
+  const notes = () => W(() => [...document.querySelectorAll('.dz-settings .note')].map((e) => e.textContent));
+  const toasts = () => W(() => [...document.querySelectorAll('.toast, #toasts > *')].map((e) => e.textContent));
+  const undo = async () => { await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await sleep(200); };
+  const pcs = (id) => W((id) => { const I = MB.designer.inside, a = I.planOf(id); return a.plan && a.plan.pieces ? a.plan.pieces.map((p) => { const r = a.frame.backBox(p.rect); return { key: p.key, role: p.role, r, c: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], flat: p.flat, on: p.on, spec: JSON.stringify(p.spec) }; }) : []; }, id);
+  const sel = (id) => W((id) => { MB.designer.inside.state.sel = id; MB.designer.inside.state.area = null; MB.designer.kit.render(); }, id);
+  const st = () => W(() => { const s = MB.designer.inside.state; return { sel: s.sel, area: s.area, piece: s.piece, mode: s.mode, tool: s.tool && s.tool.key, floor: MB.designer.state.floor, dz: MB.designer.state.mode }; });
+  const wait3d = async () => { await sleep(800); await page.waitForFunction(() => { const v = MB.inside3d.view(); return v && v.busy && !v.busy() && !MB.designer.inside.busy(); }, { timeout: 120000, polling: 200 }); await sleep(500); };
+  const log = (...a) => console.log(...a.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))));
+  const step = async (n, fn) => { try { await fn(); } catch (e) { console.log('STEP FAILED', n, e.message.slice(0, 300)); await shot(name + '-err.png'); } };
+  return { ...t, W, sleep, upd, inside, L, idle, at, drag, click, act, go, notes, toasts, undo, pcs, sel, st, wait3d, log, step };
+};
+export const CLUB = { name: 'Clubhouse', buildingType: 'golf-clubhouse', floors: 2, floorHeight: 3.6, footprint: [[30.53, 10.23], [-30, 10.5], [-30, -11], [-10, -11], [-10, -18], [7, -18], [7, -11], [30.33, -10.78]], frontSide: 4, facadeRules: [{ side: 4, door: 0.5 }] };
+export const BOX = (w, d, f = 2, more) => ({ name: 'Box', buildingType: 'golf-clubhouse', floors: f, floorHeight: 3.6, footprint: [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], frontSide: 0, facadeRules: [{ side: 0, door: 0.5 }], ...more });

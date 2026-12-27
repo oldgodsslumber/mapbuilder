@@ -88,7 +88,7 @@
       }
       // an empty floor above the top: drawing its outline adds it
       if (!here.length) {
-        state.mode = 'plan';
+        state.mode = 'plan'; // (nothing to go inside yet)
         state.drawing = [];
       }
     }
@@ -158,10 +158,16 @@
     upd(full, label);
   }
   function add(source) {
-    const d = source ? Object.assign(U.clone(source), { id: D.uid('d', DESIGNS), name: source.name + ' copy' }) : fresh();
+    const d = source ? Object.assign(U.clone(source), { id: D.uid('d', DESIGNS), name: source.name + ' copy' }, source.inside && MB.inside.styleOf(source) ? { insideStyle: MB.inside.styleOf(source) } : {}) : fresh();
     D.transact('Add design', () => D.add(DESIGNS, d));
     pick(d);
   }
+  // the design's floor f, for the Inside view (js/designer-inside.js): its outlines, and its doors and windows
+  const outlines = (d, f) => partsAt(d, f).filter((p) => p.footprint.length >= 3).map(outlinePts);
+  const ways = (d, f) => partsAt(d, f).flatMap((p) => p.footprint.flatMap((_, i) => {
+    const fh = fhOf(d, p), z0 = (f - levelOf(d, p)) * fh;
+    return sideOpenings(d, p, i).filter((o) => o.z > z0 && o.z < z0 + fh).map((o) => { const s = alongSide(p, i, o.x); return { x: s.at[0], y: s.at[1], n: s.n, w: o.w, kind: o.kind, sill: Math.max(0, o.z - o.h / 2 - z0), head: o.z + o.h / 2 - z0 }; });
+  }));
   function pick(d) {
     state.id = d.id;
     state.sec = '';
@@ -526,8 +532,9 @@
       y0 = Math.min(y0, p[1]);
       y1 = Math.max(y1, p[1]);
     }
-    const s = Math.min(CW / ((x1 - x0) * 1.5), CH / ((y1 - y0) * 1.5));
+    const m = state.mode === 'inside' ? 1.24 : 1.5, s = Math.min(CW / ((x1 - x0) * m), CH / ((y1 - y0) * m));
     state.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: state.drawing ? Math.min(s, 9) : s };
+    if (state.mode === 'inside') Dz.inside.zoomed(state.view); // (closer in: the wheel)
   }
   const toC = (p) => [CW / 2 + (p[0] - state.view.cx) * state.view.s, CH / 2 - (p[1] - state.view.cy) * state.view.s];
   const toW = (x, y) => [state.view.cx + (x - CW / 2) / state.view.s, state.view.cy - (y - CH / 2) / state.view.s];
@@ -578,7 +585,8 @@
     ctx.font = '11px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (state.mode === 'wall' && shown() && !state.drawing) drawWall(ctx);
+    if (state.mode === 'inside' && shown()) Dz.inside.draw(ctx);
+    else if (state.mode === 'wall' && shown() && !state.drawing) drawWall(ctx);
     else drawPlan(ctx);
   }
   function drawPlan(ctx) {
@@ -995,9 +1003,14 @@
       const r = cv.getBoundingClientRect();
       return [((e.clientX - r.left) / r.width) * CW, ((e.clientY - r.top) / r.height) * CH];
     };
+    cv.addEventListener('wheel', (e) => { if (state.mode !== 'inside') return; e.preventDefault(); Dz.inside.wheel(e, ...at(e)); }, { passive: false });
     cv.addEventListener('mousedown', (e) => {
+      // (a name half typed is taken in first: it draws the window anew)
+      const typed = document.activeElement; if (typed && typed !== document.body && state.root && state.root.contains(typed)) typed.blur();
+      if (state.mode === 'inside' && (e.button === 1 || e.button === 2)) { e.preventDefault(); return Dz.inside.pan(...at(e)); }
       if (e.button !== 0 || !cur()) return;
       const [x, y] = at(e);
+      if (state.mode === 'inside') return Dz.inside.down(e, x, y);
       if (state.mode === 'wall' && !state.drawing) return wallDown(e, x, y);
       if (state.drawing) {
         if (state.drawing.length >= 3) {
@@ -1043,6 +1056,7 @@
     function onMove(e) {
       if (!cv.isConnected) return;
       const [x, y] = at(e);
+      if (state.mode === 'inside') return Dz.inside.move(e, x, y);
       if (state.drawing) {
         state.cursor = snap(toW(x, y), e.shiftKey);
         return drawCanvas();
@@ -1059,6 +1073,7 @@
       schedulePreview();
     }
     function onUp() {
+      if (state.mode === 'inside') return cv.isConnected && Dz.inside.up();
       if (!state.drag || !cv.isConnected) return;
       const draft = state.draft, was = cur(), g = state.drag;
       state.drag = state.draft = null;
@@ -1087,7 +1102,7 @@
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
     cv.addEventListener('dblclick', (e) => {
-      if (state.mode === 'wall' && !state.drawing) return;
+      if (state.mode === 'inside' || (state.mode === 'wall' && !state.drawing)) return;
       if (state.drawing) return state.drawing.length > 3 ? (state.drawing.pop(), finishDrawing()) : null;
       const [x, y] = at(e);
       if (hitCorner(x, y) >= 0) return;
@@ -1096,7 +1111,7 @@
     });
     cv.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (state.drawing) return;
+      if (state.drawing || state.mode === 'inside') return;
       const [x, y] = at(e);
       if (state.mode === 'wall') {
         const hit = byHand() && hitOpening(x, y);
@@ -1120,10 +1135,12 @@
     if (ui.undoKeys(e, render)) return;
     if ((e.key === 'PageUp' || e.key === 'PageDown') && cur() && !state.drag) {
       const f = state.floor;
+      if (state.mode === 'inside') { const k = (f || 0) + (e.key === 'PageUp' ? 1 : -1); if (k >= 0 && k <= topFloor(cur())) setFloor(k); return e.preventDefault(); }
       if (e.key === 'PageUp') setFloor(f == null ? 0 : f + 1);
       else if (f != null) setFloor(f ? f - 1 : null);
       return e.preventDefault();
     }
+    if (state.mode === 'inside') return void Dz.inside.key(e);
     if (state.mode !== 'wall' || !state.open || !byHand()) return;
     const o = (B.sideRule(partOf(cur(), state.sec), state.side).openings || []).find((q) => q.id === state.open);
     if (!o) return;
@@ -1408,14 +1425,20 @@
   function floorBar(d) {
     if (!d) return null;
     const top = topFloor(d), f = state.floor;
-    const choices = [['all', 'All floors']];
-    for (let i = 0; i <= top + 1; i++) choices.push([String(i), 'Floor ' + (i + 1) + (i > top ? ' (new)' : '')]);
+    const inside = state.mode === 'inside', choices = inside ? [] : [['all', 'All floors']]; // (inside: one floor at a time, those there are)
+    for (let i = 0; i <= top + (inside ? 0 : 1); i++) choices.push([String(i), 'Floor ' + (i + 1) + (i > top ? ' (new)' : '')]);
     return h('span', { class: 'seg dz-floors', id: 'dz-floors' },
-      h('button', { class: 'btn small', id: 'dz-floor-down', title: 'The floor below (Page Down)', disabled: f == null, onclick: () => setFloor(f ? f - 1 : null) }, '▼'),
+      h('button', { class: 'btn small', id: 'dz-floor-down', title: 'The floor below (Page Down)', disabled: f == null || (inside && !f), onclick: () => setFloor(f ? f - 1 : null) }, '▼'),
       ui.select(f == null ? 'all' : String(f), choices, (v) => setFloor(v === 'all' ? null : +v), { id: 'dz-floor', title: 'Work on one floor at a time' }),
-      h('button', { class: 'btn small', id: 'dz-floor-up', title: 'The floor above (Page Up)', disabled: f != null && f > top, onclick: () => setFloor(f == null ? 0 : f + 1) }, '▲'));
+      h('button', { class: 'btn small', id: 'dz-floor-up', title: 'The floor above (Page Up)', disabled: f != null && f > top - (inside ? 1 : 0), onclick: () => setFloor(f == null ? 0 : f + 1) }, '▲'));
   }
+  // (taking a box out of the page while it is typed in saves it, which asks for another drawing: done after this one)
+  let drawing = false, again = false;
   function render() {
+    if (drawing) { again = true; return; }
+    drawing = true; try { renderOnce(); } finally { drawing = false; } if (again) { again = false; render(); }
+  }
+  function renderOnce() {
     if (!state.root || !state.root.isConnected) return;
     const items = D.list(DESIGNS);
     let d = items.find((i) => i.id === state.id) || items[0] || null;
@@ -1446,7 +1469,9 @@
       ? [toolChip('move', 'Move', 'Drag a door or window to move it; drag its handles to resize it'), toolChip('window', '+ Window', 'Click the wall to add a window'), toolChip('door', '+ Door', 'Click the wall to add a door of the kind picked beside this'),
         ui.select(state.doorType, B.DOOR_LIST, (v) => ((state.doorType = v), (state.tool = 'door'), render()), { id: 'dz-new-door-type', title: 'The kind of door + Door adds' })]
       : [h('button', { class: 'chip', id: 'dz-hand2', title: 'Turn this wall’s rows into separate doors and windows you can move, resize, add and remove', onclick: () => ((state.tab = 'wall'), editByHand()) }, 'Place them by hand')];
-    const note = state.drawing ? 'Click each corner in turn; click the first corner again (or Finish) to close the outline. Hold Shift for 10 cm steps.'
+    const inside = state.mode === 'inside';
+    if (inside) { state.floor = U.clamp(state.floor || 0, 0, d ? topFloor(d) : 0); Dz.inside.sync(); } // (always one floor, and one that is there)
+    const note = inside ? Dz.inside.note() : state.drawing ? 'Click each corner in turn; click the first corner again (or Finish) to close the outline. Hold Shift for 10 cm steps.'
       : state.mode === 'wall' ? (hand ? 'Click a door or window to choose it · drag to move · drag the white handles to resize · right-click or Delete removes · arrow keys nudge · Shift for finer steps.' : 'These doors and windows follow the even rows set in the Wall tab. Press Place them by hand to move, add or remove them one by one.')
         : state.floor != null && d && !partsAt(d, state.floor).length ? 'Nothing on this floor yet: press Draw my own and click out its outline over the faint floor below to add it.'
         : (state.floor != null ? 'Changes here go from this floor up; the part is split at this floor if it starts lower. ' : '') + 'Click a wall to choose it · drag the diamond in its middle to curve it · drag a corner to move it · double-click a wall to add a corner · right-click a corner to remove it' + (p !== d ? ' · drag inside a section to slide it' : '') + '. Blue ticks are windows, red blocks are doors; the chosen wall is blue here and in 3D.';
@@ -1455,7 +1480,7 @@
     const wallChips = p ? p.footprint.map((_, i) => h('button', { class: 'chip small' + (i === state.side ? ' on' : ''), id: 'dz-side-' + i, title: r1(sideLen(p, i)) + ' m' + (p === d && i === d.frontSide ? ' · faces the street' : ''), onclick: () => choose(state.sec, i, 'wall') }, String(i + 1) + (p === d && i === d.frontSide ? ' front' : ''))) : [];
     state.root.replaceChildren(
       h('div', { class: 'lib-main' },
-        h('div', { class: 'lib-list' },
+        inside ? Dz.inside.lineup() : h('div', { class: 'lib-list' },
           items.map((i) => h('button', { class: 'lib-item' + (d && i.id === d.id ? ' on' : ''), onclick: () => pick(i) }, i.name)),
           h('button', { class: 'btn small', id: 'dz-new', onclick: () => add() }, '+ New design')),
         d ? h('div', { class: 'dz-work' },
@@ -1463,21 +1488,21 @@
             ui.text(d.name, (v) => v && upd({ name: v }, 'Rename design'), { class: 'lib-name', id: 'dz-name', spellcheck: false }),
             h('button', { class: 'btn small', onclick: () => add(d) }, 'Duplicate'),
             h('button', { class: 'btn small danger', onclick: () => remove(d) }, 'Delete')),
-          h('div', { class: 'dz-tools dz-pick', id: 'dz-parts' },
+          inside ? null : h('div', { class: 'dz-tools dz-pick', id: 'dz-parts' },
             h('span', { class: 'dz-step' }, 'Part'),
             parts.map((q) => h('button', { class: 'chip' + (q === p ? ' on' : ''), title: q === d ? 'The main part: the one the design is placed by' : 'A section with its own outline, floors and roof', onclick: () => choose(q === d ? '' : q.id, q === d ? d.frontSide : 0, 'part') },
               partName(d, q) + ' · ' + floorRange(d, q) + (q !== d && q.on ? ' ↑' : ''))),
             h('button', { class: 'chip', id: 'dz-add-sec', title: 'Add a section with its own outline and number of floors, on top of the part chosen now. It can be set down on the ground beside it instead.', onclick: addSection }, '+ Section'),
             h('span', { class: 'dz-step' }, 'Wall'),
             wallChips),
-          h('div', { class: 'dz-split' },
+          h('div', { class: 'dz-split' + (inside && Dz.inside.wide() ? ' dz-over' : '') },
             h('div', { class: 'dz-pane' },
-              h('div', { class: 'dz-tools' }, h('span', { class: 'seg' }, tab('plan', 'Plan', 'The outlines, seen from above'), tab('wall', 'Wall', 'The chosen wall, face on: place its doors and windows')), floorBar(d), h('span', { class: 'dz-gap' }), state.mode === 'wall' && !state.drawing ? wallTools : planTools),
+              h('div', { class: 'dz-tools' }, h('span', { class: 'seg' }, tab('plan', 'Plan', 'The outlines, seen from above'), tab('wall', 'Wall', 'The chosen wall, face on: place its doors and windows'), tab('inside', 'Inside', 'What goes in it, one floor at a time: whole places, or areas you paint')), floorBar(d), h('span', { class: 'dz-gap' }), inside ? Dz.inside.tools() : state.mode === 'wall' && !state.drawing ? wallTools : planTools),
               state.canvas,
               h('div', { class: 'note' }, note)),
-            h('div', { class: 'dz-pane' }, state.host3d)))
+            inside ? Dz.inside.pane3d() : h('div', { class: 'dz-pane' }, state.host3d)))
           : h('div', { class: 'dz-work' }, h('div', { class: 'note' }, 'No designs yet. A design is a building you shape yourself: a town hall, a church, a tower block.'), h('div', null, h('button', { class: 'btn primary', onclick: () => add() }, 'Start a design'))),
-        d ? h('div', { class: 'dz-settings' }, settings(d)) : null));
+        d ? h('div', { class: 'dz-settings' + (inside ? ' dz-inside' : '') }, inside ? Dz.inside.settings() : settings(d)) : null));
     const st = state.root.querySelector('.dz-settings');
     if (st) st.scrollTop = top;
     const placeBtn = document.getElementById('dz-place');
@@ -1492,6 +1517,7 @@
     state.side = first ? first.frontSide : 0;
     state.floor = null;
     state.mode = 'plan';
+    if (Dz.inside) Dz.inside.reset();
     state.tab = 'part';
     state.faced = null;
     state.tool = 'move';
@@ -1501,14 +1527,17 @@
     shell = ui.designerShell(state, {
       title: 'Building Designer', cls: 'building-designer', undoId: 'dz-undo', redoId: 'dz-redo', placeId: 'dz-place',
       note: 'Designs are saved with the map. Changes show on every placed copy.',
-      afterHistory: render, place: () => cur() && place(cur()), onKey,
+      afterHistory: render, escape: () => state.mode === 'inside' && Dz.inside.escape(), place: () => cur() && place(cur()), onKey, closed: () => Dz.inside && Dz.inside.close(),
       canvas: state.canvas, bindCanvas, drawCanvas, refresh: refreshPreview,
     });
     render();
     requestAnimationFrame(() => (fit(), drawCanvas()));
     shell.start((host) => MB.view3d.preview(host));
   };
+
+
   Dz.state = state;
+  Dz.kit = { topFloor, fhOf: (d) => fhOf(d, d), cur, shown, upd, render, drawCanvas, toC, toW, outlines, ways, view: () => state.view };
 
   ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'designer-btn', title: 'Design your own buildings: outline, sections, floors, roof, doors and windows', onclick: () => Dz.open() }, 'Building Designer'));
 })();

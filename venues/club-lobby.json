@@ -1,0 +1,111 @@
+{
+  "id": "club-lobby",
+  "label": "Club lobby",
+  "within": [
+    "golf-clubhouse"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "CLUB LOBBY"
+  ],
+  "research": [
+    {
+      "fact": "Who comes in is met at a desk that sees the door.",
+      "source": "https://cms6.revize.com/revize/glencoe/Documents/%20Government/Committees%20&%20Commissions/Golf%20Clubhouse%20Task%20Force/Clubhouse_requirements.pdf"
+    },
+    {
+      "fact": "Its rooms open off a foyer or hall; a small clubhouse is 6,600 sq ft, a large one 11,000 (UFC 4-750-01NF).",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/INACTIVE/ufc_4_750_01nf_2004.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      45,
+      340
+    ]
+  },
+  "must": [
+    "concierge desk",
+    "center table"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "parquet",
+      "carpet"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.7,
+    "rug": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "clublobby",
+  "areas": [
+    {
+      "type": "welcome desk",
+      "must": true
+    },
+    {
+      "type": "grand lobby",
+      "must": true
+    },
+    {
+      "type": "trophy hall",
+      "odds": 1,
+      "from": 60
+    },
+    {
+      "type": "fireside lounge",
+      "odds": 0.9,
+      "from": 75,
+      "sure": 110
+    },
+    {
+      "type": "coat check",
+      "odds": 0.7,
+      "from": 85,
+      "sure": 150
+    },
+    {
+      "type": "club library",
+      "odds": 0.6,
+      "from": 120,
+      "sure": 200
+    },
+    {
+      "type": "card room",
+      "odds": 0.4,
+      "from": 170
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 130
+    }
+  ]
+}

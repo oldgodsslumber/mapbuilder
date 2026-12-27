@@ -1,0 +1,107 @@
+{
+  "id": "club-lockers",
+  "label": "Locker room",
+  "within": [
+    "golf-clubhouse"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "LOCKER ROOM"
+  ],
+  "research": [
+    {
+      "fact": "Locker rooms take 10 to 15% of a club; aisles between banks about 6 ft.",
+      "source": "https://www.healthandfitness.org/improve-your-club/everything-you-need-to-know-about-health-club-locker-room-size/"
+    },
+    {
+      "fact": "Lockers round the outside, showers and restrooms at the center; card rooms often next door.",
+      "source": "https://clubandresortbusiness.com/2011/01/locker-room-design/"
+    }
+  ],
+  "size": {
+    "us": [
+      80,
+      340
+    ]
+  },
+  "must": [
+    "club lockers",
+    "club locker bench",
+    "grooming vanity",
+    "shower stall",
+    "attendant desk"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "parquet",
+      "carpet"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.7,
+    "tall clock": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "clublockers",
+  "restroom": true,
+  "areas": [
+    {
+      "type": "locker lounge",
+      "must": true
+    },
+    {
+      "type": "locker bays",
+      "must": true
+    },
+    {
+      "type": "grooming counter",
+      "must": true
+    },
+    {
+      "type": "shower room",
+      "must": true
+    },
+    {
+      "type": "shoe service",
+      "odds": 0.8,
+      "from": 120,
+      "sure": 190
+    },
+    {
+      "type": "card room",
+      "odds": 0.6,
+      "from": 150,
+      "sure": 240
+    },
+    {
+      "type": "sauna",
+      "odds": 0.4,
+      "from": 170
+    }
+  ]
+}

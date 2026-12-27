@@ -1,0 +1,87 @@
+{
+  "id": "ballroom",
+  "label": "Ballroom",
+  "within": [
+    "golf-clubhouse"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "BALLROOM"
+  ],
+  "research": [
+    {
+      "fact": "A club's grand ballroom runs to 4,000 sq ft, with a bar and a private dining room by it.",
+      "source": "https://clubandresortbusiness.com/brookfield-country-club-reimagines-the-clubhouse-experience/"
+    },
+    {
+      "fact": "Its rooms open off a foyer or hall; a small clubhouse is 6,600 sq ft, a large one 11,000 (UFC 4-750-01NF).",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/INACTIVE/ufc_4_750_01nf_2004.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      360
+    ]
+  },
+  "must": [
+    "banquet table",
+    "banquet chair",
+    "portable bar"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "parquet",
+      "carpet"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.7,
+    "tall clock": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "ballroom",
+  "areas": [
+    {
+      "type": "foyer",
+      "must": true
+    },
+    {
+      "type": "ballroom",
+      "must": true
+    },
+    {
+      "type": "function bar",
+      "must": true
+    },
+    {
+      "type": "chair store",
+      "must": true
+    }
+  ]
+}
