@@ -185,6 +185,7 @@
         lettuce: () => each(0.3, 0.32, (u, v, z, i) => T.ball(u, v, 0.13, 0.17, K(i % 2 ? 0x8ab84a : 0x7a3f42), z - 0.02)), kale: () => each(0.38, 0.42, (u, v, z) => tall(u, v, z, 0.35, 9, 0.24, 0x4a6f5a)), carrot: () => each(0.24, 0.2, (u, v, z) => tall(u, v, z, 0.12, 4, 0.1, g[3])), squash: () => each(0.85, 0.9, (u, v, z) => { for (let i = 0; i < 10; i++) { const t = rnd() * 6.28, o = rnd() * 0.32; leaf(u + Math.cos(t) * o, v + Math.sin(t) * o, z + 0.1 + rnd() * 0.18, 0.14, K(g[i % 3])); } T.ball(u + 0.2, v + 0.1, 0.1, 0.14, K(0xd89a2f), z - 0.02); }), herb: () => each(0.36, 0.36, (u, v, z, i, j) => T.ball(u, v, 0.15, 0.2 + ((i + j) % 3) * 0.05, K([0x6f8a5a, 0x5d8a3e, 0x8a9a80][(i + j) % 3]), z - 0.02)),
       }[p.crop] || (() => {}))();
     }
-    if (D[p.k]) D[p.k]();
+    if (p.front && H.more && H.more[p.k]) H.more[p.k](p, { T, box, post, bar, fbox, fr, K, shade, W, two, tri2, gz, rnd, m, w, d, r, lohi, col, solid, plant, WHITE, WOOD, DARK, STEEL }); // (a business's front: js/front-3d.js)
+    else if (D[p.k] && !p.front) D[p.k]();
   };
 })();

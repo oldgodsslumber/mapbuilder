@@ -158,7 +158,9 @@ window.MB = window.MB || {};
       if (!at || !at.room || !at.room.recipe) { say('room', `no walk-in room${u != null ? ' in shop ' + u : ''} (${ch}, uses ${[...new Set(got.wins.map((w) => Math.floor(w.use || 0)))]})`); break; }
     }
     // name
-    const names = recs.filter((q) => NAMED.includes(q.k));
+    // (a sign on a post out front, js/front-plan.js, is a second one, read from the walk: smaller letters, and the wall has the name as well)
+    const names = recs.filter((q) => NAMED.includes(q.k) && !q.post);
+    for (const q of recs) if (q.post && Math.min(q.lh, (q.w * 0.94) / FR.textWidth(q.name)) < MB.frontRules.YARD.sign.least) say('name', `"${q.name}" on its post in letters ${q.lh.toFixed(2)} m high`);
     if (pub) {
       if (!names.length) say('name', `${ch}: no name on it`);
       const tri = names.some((q) => q.k === 'shopname') ? V.buildingParts(b).pos : null;
