@@ -3,6 +3,8 @@
   "label": "Comic shop",
   "replaces": "shop",
   "shop": true,
+  "brisk": true,
+  "spares": true,
   "signs": [
     "COMICS",
     "COMIC SHOP",

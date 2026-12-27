@@ -9455,7 +9455,9 @@
         if (Math.abs(u - dr.u) < mw + V3.crownRadius(t) + 0.3 && d > 0) depth = Math.min(depth, d - V3.crownRadius(t) - 0.3);
       }
       const uc = U.clamp(dr.u, mw + 0.3, F.len - mw - 0.3), top = z0 + r.floors * (r.floorHeight || 4);
-      if (depth >= (house ? 1.1 : 1.6) && mw >= (house ? 2 : 2.5)) {
+      // (and short of any lamp post, power pole or sign post standing before it)
+      for (const o of fixed.concat(props)) { if (o.species) continue; const u = (o.x - F.p[0]) * F.tx + (o.y - F.p[1]) * F.ty, d = (o.x - F.p[0]) * F.nx + (o.y - F.p[1]) * F.ny; if (Math.abs(u - uc) < mw + 0.4 && d > 0) depth = Math.min(depth, d - 0.35); }
+      if (depth >= (house ? 0.45 : 1.2) && mw >= (house ? 2 : 2.5)) {
         shaded = true;
         const z = walkTop(F.at(uc, 0.8)), zb = z + (house ? 3.0 : 3.5), H = house ? 1.15 : 1.5, k = col(house ? 0x24262a : 0xe8dcc0), trimK = col(casinoFront ? 0xb8902a : house ? 0x24262a : 0x8a2a24), fb = frameBox(geo, F);
         fb(uc, depth / 2, zb + H / 2, mw, H / 2, depth / 2, k); // the marquee
