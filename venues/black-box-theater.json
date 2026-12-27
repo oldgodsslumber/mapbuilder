@@ -87,7 +87,7 @@
     "seating riser",
     "theater chair",
     "stage lighting grid",
-    "dressing table"
+    "vanity"
   ],
   "style": {
     "light": "dim",
@@ -124,5 +124,6 @@
     "okinawa": 0,
     "jp-snow": 0,
     "onsen": 0
-  }
+  },
+  "moods": "blackbox"
 }
