@@ -2688,7 +2688,7 @@
   // ---- edits -------------------------------------------------------------------------------
 
   // what changes with a building's type: it becomes another place, its lot laid out as a new one's (js/lot-plan.js)
-  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {});
+  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.frontPlan && MB.frontPlan && MB.frontPlan.takes(B.type(ty)) ? { frontPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {});
   B.create = function (lot, typeId, manual, designId, extra) {
     const seed = B.hash('lot:' + lot.id) % 1000000;
     const b = { id: D.uid('h', BUILD), lot: lot.id, buildingType: typeId || B.typeFor(lot, seed), seed, designId: designId || null, overrides: {}, locked: [], resolved: null };
@@ -2697,6 +2697,7 @@
     if (extra) Object.assign(b, extra);
     if (!b.designId && MB.lotPlan.takes(B.type(b.buildingType))) b.lotPlan = 1; // (its lot laid out as areas, js/lot-plan.js: one made before keeps the lot it has)
     if (!b.designId && MB.homePlan.takes(B.type(b.buildingType))) b.homePlan = 1; // (its yard too: js/home-plan.js)
+    if (!b.designId && MB.frontPlan && MB.frontPlan.takes(B.type(b.buildingType))) b.frontPlan = 1; // (a business's front: js/front-plan.js)
     b.resolved = B.resolve(b);
     if (!manual && (!b.resolved || !b.resolved.footprint.length)) return null; // nothing fits: leave the lot empty
     // (what it is inside, rolled now and kept: B.rollInterior)

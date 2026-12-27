@@ -493,9 +493,11 @@
       // (and a casino's pylon, with room for a crown beside its legs and board)
       if (pad) for (const sg of pad.signs) if (sg.t === 'heart') clear.push({ polygon: [pad.world(sg.u - 4.6, -1), pad.world(sg.u + 4.6, -1), pad.world(sg.u + 4.6, 3), pad.world(sg.u - 4.6, 3)] });
       else if (sg.t === 'casino') clear.push({ polygon: [pad.world(sg.u - 5, -1), pad.world(sg.u + 5, -1), pad.world(sg.u + 5, sg.v + sg.w + 4), pad.world(sg.u - 5, sg.v + sg.w + 4)] });
+      // (and a business's sign, so it is seen from the road: js/front-plan.js)
+      if (pad && MB.frontPlan) for (const q of MB.frontPlan.sightOf(b)) clear.push({ polygon: q });
       // a shopping centre's planted islands, a tree in each (furniture.js center)
       if (pad && pad.trees) pad.trees.forEach((t, i) => {
-        const p = pad.world(t.u, t.v);
+        const p = pad.world(t.u, t.v); if (MB.frontPlan && MB.frontPlan.sightOf(b).some((q) => G.pointInPoly(q, p[0], p[1]))) return;
         const t2 = tree(p[0], p[1], speciesFor(r.biome, rng), rng, 'lot', lot.id, 1000 + i);
         // (its crown clear of the walls round it: drawn smaller where it must be, or left out)
         if (MB.view3d && MB.view3d.crownRadius) {

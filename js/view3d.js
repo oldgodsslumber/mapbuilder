@@ -8497,7 +8497,7 @@
   let stepsOut = null;
   const stepsRec = (o) => { if (stepsOut && !lowDetail) stepsOut.push(o); };
   let signDrawn = false; // (a sign with the business's name is on the building being built: nameBoard)
-  const cityRec = (o) => { if (OWN_SIGN.has(o.k)) signDrawn = true; if (cityOut && !lowDetail) cityOut.push(o); };
+  const cityRec = (o) => { if (OWN_SIGN.has(o.k) && !o.post) signDrawn = true; if (cityOut && !lowDetail) cityOut.push(o); };
   const OWN_SIGN = new Set(['shopname', 'marquee', 'dinersign', 'pawnsign', 'roofsign']);
   // Pieces the close level draws in full (js/close-props.js: vending machines, wall air
   // conditioners): while a building is drawn at full detail they go into foldOut, a geometry whose
@@ -9414,6 +9414,29 @@
   }
   // which of Manhattan's walls get a sidewalk shed (their awnings and blade signs give way to it)
   const shedOn = (b, r) => /^nyc-manhattan/.test(r.biome || '') && r.floors >= 5 && !b._sec && r.footprint && (B.hash('shed|' + Math.round(r.footprint[0][0]) + ',' + Math.round(r.footprint[0][1])) >>> 0) % 2 === 0; // (by where it stands: the same walls each time; most lose it to a street tree or a canopy)
+  // a planned front's sandwich boards, cafe tables and the name on its post sign (js/front-plan.js; the rest is its garden)
+  function frontPieces(geo, b, F) {
+    const g = MB.garden && MB.garden.of(b); if (!g || !g.front) return;
+    for (const p of g.props) {
+      if (p.t !== 'home' || !/^(aframe|cafe|postsign)$/.test(p.k)) continue;
+      const c = g.world(p.u, p.v), z = meshGroundAt(c[0], c[1]), u = (c[0] - F.p[0]) * F.tx + (c[1] - F.p[1]) * F.ty, d = (c[0] - F.p[0]) * F.nx + (c[1] - F.p[1]) * F.ny, fg = foldGeo(geo, c[0], c[1]), at = { x: c[0], y: c[1], z, t: [F.tx, F.ty], n: [F.nx, F.ny], seed: p.seed % 1e6 };
+      if (p.k === 'aframe') { // (two boards leaning together, a line or two on each; whole close up: close-props.js aframe)
+        const V = (x, y, h) => { const q = F.at(u + x, d + y); return w3(q[0], q[1], z + h); }, Q4 = (x0, x1, y, h0, h1, k) => { fg.quad(V(x0, -y, h0), V(x0, y, h0), V(x1, y, h1), V(x1, -y, h1), k); fg.quad(V(x1, -y, h1), V(x1, y, h1), V(x0, y, h0), V(x0, -y, h0), k); };
+        for (const s of [-1, 1]) { Q4(s * 0.2, 0, 0.28, 0, 0.92, col(0x6a4a30)); Q4(s * 0.194, s * 0.02, 0.235, 0.08, 0.87, col(0x1e2824)); Q4(s * 0.075, s * 0.057, 0.16, 0.7, 0.78, col(0xf2d24a)); for (const h of [0.34, 0.5]) Q4(s * (0.225 - h * 0.21), s * (0.225 - (h + 0.05) * 0.21), 0.13, h, h + 0.05, col(0xe8e6de)); }
+        cityRec(Object.assign({ k: 'aframe' }, at));
+      }
+      else if (p.k === 'cafe') {
+        cyl(fg, c[0], c[1], z + 0.72, z + 0.75, 0.3, 10, col(0xd8d4cc), col(0xe8e4dc)); cyl(fg, c[0], c[1], z, z + 0.72, 0.035, 6, col(0x2a2c2e));
+        for (const s of [-1, 1]) { const bx = frameBox(fg, F), k = col(0x3a3430), x = u + s * 0.52; bx(x, d, z + 0.45, 0.19, 0.018, 0.19, k); for (const i of [-1, 1]) for (const j of [-1, 1]) bx(x + i * 0.17, d + j * 0.17, z + 0.22, 0.012, 0.22, 0.012, k); for (const j of [-1, 1]) bx(x + s * 0.18, d + j * 0.17, z + 0.66, 0.012, 0.2, 0.012, k); for (const h of [0.62, 0.74, 0.86]) bx(x + s * 0.18, d, z + h, 0.01, 0.025, 0.18, k); }
+        cityRec(Object.assign({ k: 'cafe' }, at));
+      } else if (p.lines) for (const s of [1, -1]) p.lines.forEach((line, k) => { // (its name, a line at a time, on both faces: bars from further off, letters close up)
+        const e = g.world(p.u + 0.055, p.v), x = e[0] - c[0], y = e[1] - c[1], h = groundTop(p, g) + p.h - 0.3 - p.bh / 2 - (k - (p.lines.length - 1) / 2) * p.lh * 1.5, q = F.at(u, d + s * 0.034), long = Math.min(p.w - 0.24, MB.storefrontRules.textWidth(line) * p.lh);
+        frameBox(fg, F)(u + x * F.tx + y * F.ty, d + s * 0.034, h, long / 2, p.lh * 0.3, 0.003, col(0xf1e6c8));
+        cityRec(Object.assign({}, at, { k: 'shopname', post: 1, x: q[0] + x, y: q[1] + y, z: h, t: [F.tx * s, F.ty * s], n: [F.nx * s, F.ny * s], w: p.w - 0.24, h: p.lh * 1.4, lh: p.lh, letter: col(0xf1e6c8), name: line }));
+      });
+    }
+  }
+  const groundTop = (p, g) => Math.max(...[[0, 1], [2, 1], [2, 3], [0, 3]].map(([i, j]) => { const c = g.world(p.rect[i], p.rect[j]); return meshGroundAt(c[0], c[1]); }));
   function usFront(geo, b, r, fp, wins, from, z0, fh) {
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
@@ -9427,6 +9450,8 @@
       if (q.shop) doors.push(q);
     }
     if (!entries.length) return;
+    const planned = MB.frontPlan && MB.frontPlan.applies(b);
+    if (planned) frontPieces(geo, b, F);
     const lot = b.lot && D.get('lots', b.lot), seg = lot && lot.frontageSegment ? R.seg(lot.frontageSegment) : null;
     if (!seg || !MB.furniture || !MB.furniture.streetPropsOn) return;
     const mid = F.at(F.len / 2, 0.01);
@@ -9441,7 +9466,7 @@
       return !placed.some((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) < p[2] + rad + 0.2);
     };
     const doorAt = (u, half) => entries.some((q) => Math.abs(q.u - u) < q.w / 2 + half + 0.35);
-    for (const dr of doors.slice(0, 3)) {
+    for (const dr of planned ? [] : doors.slice(0, 3)) {
       const cafe = CAFE_USES.has(dr.use) && rng() < 0.8;
       if (cafe) {
         // one or two tables each side of the door along the wall, two chairs at each
