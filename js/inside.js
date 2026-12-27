@@ -19,7 +19,8 @@
   N.HALL = 'gallery hall';
   // The looks a kind of building has one of all through, its halls and its own places alike (the club's moods,
   // js/venue-rules.js): design.insideStyle, else one of them by the design's id.
-  N.STYLES = { 'golf-clubhouse': [['baronial', 'Dark wood and bottle green'], ['federal', 'White paint and navy'], ['lodge', 'Timber and tan leather'], ['crest', 'Cream and black marble']] };
+  N.STYLES = { 'golf-clubhouse': [['baronial', 'Dark wood and bottle green'], ['federal', 'White paint and navy'], ['lodge', 'Timber and tan leather'], ['crest', 'Cream and black marble']],
+    'yacht-club': [['mahogany', 'Mahogany and marble'], ['navy', 'Navy and white paint'], ['shingle', 'Shingle and tan leather'], ['teak', 'Teak and pale stone']] };
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
@@ -393,6 +394,23 @@
       { name: 'Fitness studio', place: 'yoga-studio', up: true, m2: 80, min: 9, max: 10.5 },
       { name: 'Club salon', place: 'nail-salon', up: true, m2: 70, min: 7 },
     ],
+    'yacht-club': [
+      { name: 'Lobby', place: 'yacht-lobby', lead: true },
+      { name: 'Dining room', place: 'seafood', rear: true, m2: 220 },
+      { name: "Members' bar", place: 'upscale-bar', rear: true, m2: 170 },
+      { name: 'Sailing school', place: 'sailing-school', m2: 130, min: 10 },
+      { name: 'Launch office', place: 'launch-office', rear: true, m2: 75, min: 8 },
+      { name: 'Race office', place: 'race-office', m2: 85, min: 8 },
+      { name: "Men's locker room", place: 'club-lockers', rear: true, m2: 150, min: 11 },
+      { name: "Women's locker room", place: 'club-lockers', rear: true, m2: 150, min: 11 },
+      { name: 'Club store', place: 'ship-store', m2: 90, min: 8 },
+      { name: 'Sail room', place: 'sail-room', m2: 110, min: 9 },
+      { name: 'Ballroom', place: 'ballroom', up: true, rear: true, m2: 300, min: 14 },
+      { name: 'Grill room', place: 'bistro', up: true, rear: true, m2: 200 },
+      { name: "Members' lounge", place: 'yacht-lobby', up: true, lead: true, only: ['fireside lounge', 'half model gallery', 'chart room'] },
+      { name: 'Banquet room', place: 'ballroom', up: true, m2: 150, min: 11 },
+      { name: 'Library and card room', place: 'club-lobby', up: true, m2: 120, min: 8.5, only: ['fireside lounge', 'club library', 'card room'] },
+    ],
   };
   // One hall across the building and the lineup along both sides of it, the lobby at the front door. Null where the
   // floor is too small or too odd a shape for that.
@@ -403,7 +421,7 @@
   N.layout = (polys, ways, lineup, floor, roll = 0, tall = null) => {
     const xs = polys.flat().map((p) => p[0]), ys = polys.flat().map((p) => p[1]), c = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
     const main = N.room(polys, [], floor, c, (w, d) => w * d) || null; if (!main) return null;
-    const front = ways.filter((o) => o.kind === 'door').sort((a, b) => b.w - a.w)[0], s = front ? (Math.abs(front.n[0]) > 0.7 ? (front.n[0] > 0 ? 'e' : 'w') : front.n[1] > 0 ? 'n' : 's') : 's';
+    const front = ways.filter((o) => o.kind === 'door').sort((a, b) => !!a.porch - !!b.porch || b.w - a.w)[0], s = front ? (Math.abs(front.n[0]) > 0.7 ? (front.n[0] > 0 ? 'e' : 'w') : front.n[1] > 0 ? 'n' : 's') : 's';
     // (worked out with the front down, then turned)
     const f = N.frame({ rect: main }, s, []), W = wide(s === 's' || s === 'n' ? main : [main[1], main[0], main[3], main[2]]), D = areaOf(main) / W; if (W < 14 || D < 11) return null;
     // (how far to move walls at `at` so that none ends in a window of the sides `lines` they run into: k 0, walls

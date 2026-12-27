@@ -198,6 +198,57 @@
     });
   }
 
+  // ==== finer floors and walls =====================================================================
+  // Not in the floor family's slots (what it rolls stays as it was): given by name, 'floor.<id>.<n>', by the places
+  // that ask for them (js/venue-furnish.js dress). Marbles: marble-check (a checkerboard set on the diagonal),
+  // marble-cabochon (big squares, a small dark stone let into every corner), marble-slab (large veined slabs),
+  // travertine. Woods: teak-deck (narrow boards, black seams), wood-herringbone. Walls, u along and v up:
+  // wall-bead (beadboard), wall-lap (shiplap), wall-grass (grasscloth), wall-chart (a sea chart's lines).
+  // (veins: long streaks across the stone, one way for each piece, bent by noise, thick here and gone there)
+  const stoneAt = (P, k, vein, key, x, y, fine = 1) => {
+    const o = hash(key, 2) * P.px, T = (Math.PI * 2) / P.px, g = hash(key, 5) < 0.5 ? 1 : -1, w = P.fbm(x + o, y + o * 0.6, 3, 3, 5) - 0.5, w2 = P.fbm(x + o * 0.4, y + o, 6, 6, 4) - 0.5, m = P.fbm(x + o * 0.7, y, 3, 3, 3);
+    const a = Math.abs(Math.sin((x + 2 * g * y) * T * 0.5 * 2 + o + w * 11)), b = Math.abs(Math.sin((3 * x + 2 * g * y) * T + o * 1.7 + w * 9 + w2 * 7)), body = clamp((m - 0.36) * 4);
+    const v1 = Math.pow(clamp(1 - a / (0.1 * fine)), 1.6) * body, glow = Math.pow(clamp(1 - a / 0.55), 2) * 0.22 * body, v2 = clamp(1 - b / (0.05 * fine)) * 0.4 * clamp((0.62 - m) * 4);
+    return mixK(k, vein, clamp(Math.max(v1 * 0.85, v2) + glow + (P.fbm(x + o, y, 5, 5, 4) - 0.5) * 0.16)).map((v) => clamp(v * (0.96 + hash(key, 3) * 0.08)));
+  };
+  const diagonal = (n) => (x, y, px) => { const s = px / n, a = x + y, b = x - y, i = Math.floor(a / s), j = Math.floor(b / s), fa = a - i * s, fb = b - j * s, m = (v) => ((v % (2 * n)) + 2 * n) % (2 * n); return { key: m(i) * 977 + m(j), i, j, d: Math.min(fa, s - fa, fb, s - fb) / Math.SQRT2 }; };
+  // (planks n cells long and one wide, each butting the side of the next)
+  const herring = (n, cells) => (x, y, px) => {
+    const s = px / cells, i = Math.floor(x / s), j = Math.floor(y / s), k = (((i - j) % (2 * n)) + 2 * n) % (2 * n), m = (v) => ((v % cells) + cells) % cells, flat = k < n, a = flat ? i - k : i, b = flat ? j : j - (2 * n - 1 - k);
+    const al = flat ? x - a * s : y - b * s, ac = flat ? y - b * s : x - a * s; return { key: (m(a) * 977 + m(b)) * 2 + (flat ? 0 : 1), d: Math.min(al, n * s - al, ac, s - ac), along: flat ? 'x' : 'y' };
+  };
+  const boardsUp = (n) => (x, y, px) => { const s = px / n, i = Math.floor(x / s), f = x - i * s; return { key: ((i % n) + n) % n, d: Math.min(f, s - f), u: f / s, along: 'y' }; };
+  const boardsAcross = (n) => (x, y, px) => { const s = px / n, i = Math.floor(y / s), f = y - i * s; return { key: ((i % n) + n) % n, d: Math.min(f, s - f), v: f / s, along: 'x' }; };
+  const each = (P, f) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, f(x, y)); };
+  const FINE = {
+    'marble-check': { size: 1.6, cell: diagonal(2), ways: [[0xf1eee8, 0x9a9a9e, 0x202124, 0xc8c6c2], [0xf0e6d2, 0xb89a70, 0x5a3a28, 0xb08a64], [0xf1eee8, 0x9a9a9e, 0x6f8494, 0xd4dce2], [0xf1eee8, 0xa0a09c, 0x2c4c42, 0x9cc0ae], [0xf1eee8, 0x9a9a9e, 0x22344e, 0x9fb2c8]], finish: { rough: 0.1, env: 0.65, normal: 0.25 },
+      paint: (P, w, c) => paintField(P, c, (q, x, y) => ((q.i + q.j) & 1 ? stoneAt(P, w[2], w[3], q.key, x, y, 0.6) : stoneAt(P, w[0], w[1], q.key, x, y, 0.8)), 1.6, [0.45, 0.44, 0.42]), relief: (P, c) => reliefField(P, c, 1.6, 1.5) },
+    'marble-cabochon': { size: 1.2, cell: grid(2), ways: [[0xf1eee8, 0x9a9a9e, 0x202124, 0xb0b0b0], [0xefe4d0, 0xb89a70, 0x6a2c22, 0xc08a70], [0xeeece6, 0x9aa4aa, 0x22344e, 0x9fb2c8], [0xf0ebe0, 0xb8a888, 0x2c4c42, 0x9cc0ae]], finish: { rough: 0.1, env: 0.65, normal: 0.25 },
+      paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px), s = P.px / 2, r = P.px * 0.075, du = Math.min(q.u, 1 - q.u) * s, dv = Math.min(q.v, 1 - q.v) * s, e = r - du - dv; if (Math.abs(e) < 1.4) return [0.42, 0.41, 0.4]; return e > 0 ? stoneAt(P, w[2], w[3], 7, x, y, 0.5) : q.d < 0.8 ? [0.45, 0.44, 0.42] : stoneAt(P, w[0], w[1], q.key, x, y, 0.8); }), relief: (P, c) => reliefField(P, c, 1.6, 1.5) },
+    'marble-slab': { size: 2.4, cell: grid(2), ways: [[0xf4f1ea, 0xb8924e, 0], [0xf1f0ee, 0x74787e, 0], [0x24443a, 0xb8d0c0, 0], [0x22324a, 0xb4c2d2, 0], [0x3a241c, 0xd8b898, 0]], finish: { rough: 0.08, env: 0.7, normal: 0.2 },
+      paint: (P, w, c) => paintField(P, c, (q, x, y) => stoneAt(P, w[0], w[1], q.key, x, y, 1.1), 1, [0.4, 0.39, 0.37]), relief: (P, c) => reliefField(P, c, 1, 1.5) },
+    travertine: { size: 1.8, cell: grid(3), ways: [[0xe2d2b4, 0xb89a70, 0], [0xcdb48e, 0x94703f, 0]], finish: { rough: 0.3, env: 0.35, normal: 0.35 },
+      paint: (P, w, c) => paintField(P, c, (q, x, y) => { const o = hash(q.key, 2) * P.px, b = P.fbm(x + o, y + (P.fbm(x, y, 3, 3, 3) - 0.5) * P.px * 0.06 + o, 2, 26, 4), h = P.noise(x + o, y, 60, 190); return mixK(w[0], w[1], clamp((b - 0.35) * 1.1)).map((v) => v * (h > 0.9 ? 0.72 : 1) * (0.95 + hash(q.key, 3) * 0.1)); }, 2, [0.52, 0.44, 0.32]), relief: (P, c) => reliefField(P, c, 2, 2, (q, x, y) => (P.noise(x + hash(q.key, 2) * P.px, y, 60, 190) > 0.9 ? -0.2 : 0)) },
+    'teak-deck': { size: 1.2, cell: planks(20, 5), ways: [[0xb07a42, 0, 0], [0xa89c8a, 0, 0], [0x8a5228, 0, 0]], finish: { rough: 0.45, env: 0.25, normal: 0.5 },
+      paint: (P, w, c) => paintField(P, c, (q, x, y) => w[0].map((v) => clamp(v * (grain(P, q, x, y) / 0.8))), 9, [0.012, 0.012, 0.013]), relief: (P, c) => reliefField(P, c, 9, 2, (q, x, y) => (grain(P, q, x, y) - 0.8) * 0.5) },
+    'wood-herringbone': { size: 1.2, cell: herring(5, 10), tint: true, finish: { rough: 0.35, env: 0.35, normal: 0.45 },
+      paint: (P, w, c) => paintField(P, c, (q, x, y) => clamp(grain(P, q, x, y) * (q.along === 'x' ? 1.04 : 0.95)), 1.2, [0.18, 0.15, 0.12]), relief: (P, c) => reliefField(P, c, 1.2, 1.5, (q, x, y) => (grain(P, q, x, y) - 0.8) * 0.6) },
+    'wall-bead': { size: 0.8, px: 512, cell: boardsUp(10), tint: true, finish: { rough: 0.45, env: 0.2, normal: 1 },
+      paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px); return clamp(0.9 * (q.u < 0.05 || q.u > 0.95 ? 0.66 : q.u > 0.82 && q.u < 0.86 ? 0.84 : 1) * (0.985 + P.noise(x, y, 60, 12) * 0.03)); }), relief: (P, c) => each(P, (x, y) => { const q = c(x, y, P.px); return q.u < 0.05 || q.u > 0.95 ? 0.15 : q.u > 0.84 ? 0.5 + 0.35 * Math.sin(((q.u - 0.84) / 0.11) * Math.PI) : 0.5; }) },
+    'wall-lap': { size: 1.2, px: 512, cell: boardsAcross(8), tint: true, finish: { rough: 0.5, env: 0.18, normal: 0.8 },
+      paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px); return clamp(0.9 * (q.v < 0.035 ? 0.45 : 1) * (0.97 + hash(q.key, 4) * 0.04 + (P.noise(x, y, 10, 90) - 0.5) * 0.03)); }), relief: (P, c) => each(P, (x, y) => { const q = c(x, y, P.px); return q.v < 0.035 ? 0.1 : 0.6 + (P.noise(x, y, 10, 90) - 0.5) * 0.06; }) },
+    'wall-grass': { size: 0.9, px: 1024, cell: boardsUp(1), tint: true, finish: { rough: 0.9, env: 0.05, normal: 0.6 },
+      paint: (P, w, c) => each(P, (x, y) => { const f = P.noise(x, y, 14, 300), g = P.noise(x, y, 5, 130), t = P.noise(x, y, 190, 24); return clamp(0.82 + (f - 0.5) * 0.3 + (g - 0.5) * 0.2 + (t > 0.78 ? -0.06 : 0)); }), relief: (P, c) => each(P, (x, y) => 0.5 + (P.noise(x, y, 14, 300) - 0.5) * 0.7) },
+    // (land, the shallows and the soundings' curves about it, bearings ruled across)
+    'wall-chart': { size: 2.4, px: 1024, cell: boardsUp(1), ways: [[0xf0e8d2, 0xdcc48c, 0x5a7284], [0xe4ecec, 0xd8cfa8, 0x3e5a78]], finish: { rough: 0.8, env: 0.05, normal: 0.05 },
+      paint: (P, w) => each(P, (x, y) => { const h = P.fbm(x, y, 3, 3, 6), line = (q, t) => clamp(1 - Math.abs(h - q) / t), land = h > 0.6; let k = land ? w[1] : h > 0.555 ? mixK(w[0], [0.36, 0.56, 0.66], 0.5) : h > 0.51 ? mixK(w[0], [0.36, 0.56, 0.66], 0.24) : w[0], l = Math.max(line(0.6, 0.004), 0.7 * line(0.555, 0.0025), 0.6 * line(0.51, 0.0025), 0.45 * line(0.46, 0.0025), 0.4 * line(0.4, 0.0025));
+        if (!land) { const a = ((x + y) / P.px) % 1, b = (((x - y) / P.px) % 1 + 1) % 1, u = (x / P.px) * 2 % 1, v = (y / P.px) * 2 % 1; if (Math.min(a, 1 - a) < 0.0011 || Math.min(b, 1 - b) < 0.0011 || Math.min(u, 1 - u) < 0.0016 || Math.min(v, 1 - v) < 0.0016) l = Math.max(l, 0.32); } return mixK(k, w[2], l * 0.8); }), relief: (P) => each(P, () => 0.5) },
+  };
+  F.FINE = FINE;
+  for (const id in FINE) {
+    const q = FINE[id]; (q.ways || [null]).forEach((w, i) => { const k = w && w.map(hx); fdef(`floor.${id}.${i}`, { group: 'floor', size: q.size, px: q.px || 1024, tint: !!q.tint, paint: (P) => q.paint(P, k, q.cell), relief: (P) => q.relief(P, q.cell), finish: q.finish }); });
+  }
+
   // ==== the floor family ============================================================================
   // A sample corner: 2.4 m (x) by 2.0 m (y) of floor, walls along its back (+y) and left (-x) edges
   // (the trims run there), the door at its front (-y). Raised: a platform over the back half (the

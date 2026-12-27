@@ -18,6 +18,11 @@
     federal: { paint: 0xf4f1e8, bal: 'square', runner: [0x2c4058, 0xf0ece0], wall: 0xf0ece2, metal: ['brass', 0xc8a050], car: 'panel' },
     lodge: { paint: null, bal: 'iron', runner: [0x6a3a2a, 0xc89a68], wall: 0xead9b8, metal: ['iron', 0x3a3632], car: 'board' },
     crest: { paint: 0x2a2c2e, bal: 'iron', runner: [0x8c8676, 0x2a2c2e], wall: 0xf2eee6, metal: ['chrome', 0xc8ccd0], car: 'panel' },
+    // (a yacht club's four: js/inside.js N.STYLES)
+    mahogany: { paint: null, bal: 'turned', runner: [0x7a2a24, 0xc8a050], wall: 0xefe4d0, metal: ['brass', 0xc8a050], car: 'panel' },
+    navy: { paint: 0xf4f1e8, bal: 'square', runner: [0x22344e, 0xf0ece0], wall: 0xe8ecee, metal: ['brass', 0xc8a050], car: 'panel' },
+    shingle: { paint: 0xefe8da, bal: 'square', runner: [0x4a6a70, 0xe2d2b4], wall: 0xefe6d4, metal: ['brass', 0x94713c], car: 'board' },
+    teak: { paint: null, bal: 'iron', runner: [0xd8ccb4, 0x22344e], wall: 0xf2ece0, metal: ['chrome', 0xc8ccd0], car: 'board' },
   };
   // a convex outline cut by a*y + b*z <= c
   const clip = (P, a, b, c) => { const out = [], f = (p) => a * p[0] + b * p[1] - c; P.forEach((p, i) => { const q = P[(i + 1) % P.length], u = f(p), v = f(q); if (u <= 1e-9) out.push(p); if ((u < -1e-9 && v > 1e-9) || (u > 1e-9 && v < -1e-9)) { const t = u / (u - v); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }); return out.filter((p, i) => { const q = out[(i + 1) % out.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.002; }); };
@@ -177,12 +182,12 @@
 
   // the piece for a floor of one: its spec (js/inside-3d.js)
   // (leaf false: a stairwell's doorway without its door, which js/inside-live.js hangs to open)
-  F.shaftSpec = ({ kind, h, cars = 1, span, look, against = '', seed = 1, wall = null, species, leaf = true }) => { const el = kind === 'lift' || kind === 'service', [w, d] = S.shaftSize(kind, h, el ? cars : 1), l = { baronial: ['wood', 'walnut'], federal: ['painted', 'oak'], lodge: ['wood', 'oak'], crest: ['wood', 'walnut'] }[look] || ['wood', 'oak'], s = F.roll('shaft', seed, { kind: [kind], span: [span], look: [look], cars: [el ? cars : 1], species: [species || l[1]], finish: [l[0]], against: ['none'] }); return Object.assign(s, { kind, span, look, cars: el ? cars : 1, against: against || 'none', species: species || l[1], h, w, d }, leaf ? {} : { leaf: false }, wall != null ? { colors: Object.assign({}, s.colors, { wall }) } : {}); };
+  F.shaftSpec = ({ kind, h, cars = 1, span, look, against = '', seed = 1, wall = null, species, leaf = true }) => { const el = kind === 'lift' || kind === 'service', [w, d] = S.shaftSize(kind, h, el ? cars : 1), l = { baronial: ['wood', 'walnut'], federal: ['painted', 'oak'], lodge: ['wood', 'oak'], crest: ['wood', 'walnut'], mahogany: ['wood', 'cherry'], navy: ['painted', 'oak'], shingle: ['painted', 'pine'], teak: ['wood', 'oak'] }[look] || ['wood', 'oak'], s = F.roll('shaft', seed, { kind: [kind], span: [span], look: [look], cars: [el ? cars : 1], species: [species || l[1]], finish: [l[0]], against: ['none'] }); return Object.assign(s, { kind, span, look, cars: el ? cars : 1, against: against || 'none', species: species || l[1], h, w, d }, leaf ? {} : { leaf: false }, wall != null ? { colors: Object.assign({}, s.colors, { wall }) } : {}); };
   const el = (s) => s.kind === 'lift' || s.kind === 'service', size = (s) => S.shaftSize(s.kind, s.h || 3.6, el(s) ? s.cars : 1), UPB = { grand: 90000, straight: 40000, stairwell: 40000, lift: 10500, service: 10500 };
   F.family({
     id: 'shaft', name: 'Stairs and elevators, floor to floor', kind: 'fixture',
     // (what tests/furniture-check.mjs builds of it: one of each kind at each floor, by turns in every look and floor height)
-    sweep: () => KINDS.flatMap((kind, i) => ['bottom', 'middle', 'top'].map((span, j) => F.shaftSpec({ kind, span, h: [3.6, 3, 4.2][(i + j) % 3], look: Object.keys(LOOK)[(i + j) % 4], cars: kind === 'lift' ? 1 + j : 1, against: ['', 'left', 'right', 'back', 'left+back'][(i * 3 + j) % 5], seed: 1 + i * 3 + j }))),
+    sweep: () => KINDS.flatMap((kind, i) => ['bottom', 'middle', 'top'].map((span, j) => F.shaftSpec({ kind, span, h: [3.6, 3, 4.2][(i + j) % 3], look: Object.keys(LOOK)[(i * 3 + j) % 8], cars: kind === 'lift' ? 1 + j : 1, against: ['', 'left', 'right', 'back', 'left+back'][(i * 3 + j) % 5], seed: 1 + i * 3 + j }))),
     budget: (s) => ({ l0: UPB[s.kind] * (el(s) ? s.cars : 1), l1: (UPB[s.kind] / 4) * (el(s) ? s.cars : 1) }),
     slots: { kind: KINDS, span: ['bottom', 'middle', 'top'], look: Object.keys(LOOK), cars: [1, 2, 3], against: ['none', 'left', 'right', 'back', 'left+back', 'right+back'], finish: ['wood', 'painted'], species: Object.keys(SPECIES) },
     dims: { h: [3.0, 5.0], w: (s) => { const v = size(s)[0]; return [v, v]; }, d: (s) => { const v = size(s)[1]; return [v, v]; } },

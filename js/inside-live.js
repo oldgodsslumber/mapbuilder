@@ -28,7 +28,7 @@
     while (jobs.length) {
       let w = pool.find((q) => !q.on);
       if (!w && pool.length < 3) {
-        w = { on: null, w: new Worker('js/furnish-worker.js?v=522') }; const me = w, end = (p) => { const j = me.on; me.on = null; if (j) j.ok(p); pump(); };
+        w = { on: null, w: new Worker('js/furnish-worker.js?v=523') }; const me = w, end = (p) => { const j = me.on; me.on = null; if (j) j.ok(p); pump(); };
         w.w.onmessage = (e) => end(e.data.plan || { fail: e.data.error || 'nothing came back' });
         w.w.onerror = () => { const j = me.on; me.on = null; me.w.terminate(); if (pool.includes(me)) pool.splice(pool.indexOf(me), 1); if (j && !j.again) { j.again = true; jobs.unshift(j); } else if (j) j.ok({ fail: 'the worker stopped', dead: true }); pump(); };
         pool.push(w);
@@ -168,7 +168,7 @@
   };
 
   // ---- what joins the rooms: the doorways' linings, and the doors hung here --------------------
-  const TRIM = { baronial: 0x4a2f1e, federal: 0xf0ece0, lodge: 0x8a6038, crest: 0x2a2c2e };
+  const TRIM = { baronial: 0x4a2f1e, federal: 0xf0ece0, lodge: 0x8a6038, crest: 0x2a2c2e, mahogany: 0x4a2216, navy: 0xf4f1e8, shingle: 0xefe8da, teak: 0xb88a54 };
   // draws them into the room's group; keeps at.sills (the walker's floor in the doorways) and gives the doors hung
   L.join = (room, THREE, C, set) => {
     const { at, plan, grp } = room, { W, D: Dp } = plan.room, mats = {}; at.stepTops = at.stepTops || [];

@@ -1,0 +1,100 @@
+{
+  "id": "sail-room",
+  "label": "Sail room",
+  "within": [
+    "yacht-club"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "SAIL ROOM"
+  ],
+  "research": [
+    {
+      "fact": "A sailing center's own brief: classrooms, offices, large sail lockers and a workshop.",
+      "source": "https://www.srqmagazine.com/articles/1914/It"
+    },
+    {
+      "fact": "A sailing center keeps wet gear in a room of its own, dehumidified, with space to repair boats.",
+      "source": "https://www.thebluebook.com/iProView/358162/trac-builders-inc/general-contractors/construction-projects/rwu-sailing-center-302974/"
+    }
+  ],
+  "size": {
+    "us": [
+      60,
+      340
+    ]
+  },
+  "must": [
+    "sail rack",
+    "sail table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-strip",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "maple"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "tall clock": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "yachtwork",
+  "areas": [
+    {
+      "type": "sail drop",
+      "must": true
+    },
+    {
+      "type": "sail floor",
+      "must": true
+    },
+    {
+      "type": "sail racks",
+      "must": true,
+      "repeat": {
+        "from": 260,
+        "max": 2
+      }
+    },
+    {
+      "type": "spars and rigging",
+      "odds": 1,
+      "from": 75
+    },
+    {
+      "type": "wet gear room",
+      "odds": 0.7,
+      "from": 110,
+      "sure": 160
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 130
+    }
+  ]
+}

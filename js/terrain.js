@@ -1981,6 +1981,11 @@
       }
     }
   }
+  // The outlines a building's pad lies level under: its own, and on a waterfront lot (js/shore-plan.js) its wings' too,
+  // the ground falling away from them to the shore. padW: how much of the pad's height a point takes.
+  Tn.padPolys = (r) => (r.shore && r.sections ? [r.footprint, ...r.sections.filter((s) => !(s.z > 0) && !s.structure && !s.detached).map((s) => s.footprint), ...(r.shore.level ? [r.shore.level] : [])] : [r.footprint]);
+  const padW = (ps, x, y, margin) => { let w = 0; for (const fp of ps) { if (G.pointInPoly(fp, x, y)) return 1; w = Math.max(w, 1 - smooth(MB.ref.ringDist(fp, x, y) / margin)); } return w; };
+  const padBox = (r, m) => G.bbox(r.shore ? Tn.padPolys(r).flat() : r.footprint, m);
   // Bring the graded surface up to date. Returns the world box that changed (null = nothing).
   // Terraced paddies (furniture.js farmyard, out.terraced: {poly, z}): the ground inside each
   // paddy levelled to its z, then lowered to at most z within `dil` of it (the ground's mesh
@@ -2066,7 +2071,7 @@
     for (const b of D.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || fp.length < 3) continue;
-      const bb = G.bbox(fp, 2 * step);
+      const bb = padBox(b.resolved, 2 * step), ps = Tn.padPolys(b.resolved);
       if (!G.boxOverlap(bb, limBox)) continue;
       let z = 0;
       for (const p of fp) z += sample(Gd, p[0], p[1]);
@@ -2083,8 +2088,7 @@
           const o = j * N + i;
           if (Wt[o] >= 1) continue;
           const x = meta.originX + i * c, y = meta.originY + j * c;
-          const inside = G.pointInPoly(fp, x, y);
-          const w = inside ? 1 : (1 - smooth(MB.ref.ringDist(fp, x, y) / margin)) * (1 - Wt[o]);
+          const w0 = padW(ps, x, y, margin), w = w0 >= 1 ? 1 : w0 * (1 - Wt[o]);
           if (w <= 0) continue;
           Gd[o] += (z - 0.05 - Gd[o]) * w;
         }
@@ -2134,7 +2138,7 @@
     }
     for (const b of D.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
-      if (fp && fp.length >= 3) add(G.bbox(fp, 2 * step), b);
+      if (fp && fp.length >= 3) add(padBox(b.resolved, 2 * step), b);
     }
     const tfarms = (farms || []).map((ts) => [ts, G.bbox(terraceBox(ts), 2 * step)]);
     for (const [, bb] of tfarms) add(bb, null);
@@ -2148,7 +2152,7 @@
       const [kx, ky] = keyTile(k);
       let wb = [kx * TW, ky * TW, kx * TW + TW - FINE, ky * TW + TW - FINE];
       for (const b of blds) {
-        wb = union(wb, G.bbox(b.resolved.footprint, 2 * step));
+        wb = union(wb, padBox(b.resolved, 2 * step));
         const lot = D.get('lots', b.lot);
         if (lot && lot.front) wb = union(wb, G.bbox(lot.front, FINE));
       }
@@ -2177,14 +2181,14 @@
       }
       const margin = 2 * step;
       for (const b of blds) {
-        const fp = b.resolved.footprint, z = padZ.get(b.id), r = hw.range(G.bbox(fp, margin));
+        const ps = Tn.padPolys(b.resolved), z = padZ.get(b.id), r = hw.range(padBox(b.resolved, margin));
         if (!r) continue;
         for (let j = r[1]; j <= r[3]; j++) {
           for (let i = r[0]; i <= r[2]; i++) {
             const o = j * X.s + i;
             if (Wt[o] >= 1) continue;
             const x = X.ox + i * FINE, y = X.oy + j * FINE;
-            const w = G.pointInPoly(fp, x, y) ? 1 : (1 - smooth(MB.ref.ringDist(fp, x, y) / margin)) * (1 - Wt[o]);
+            const w0 = padW(ps, x, y, margin), w = w0 >= 1 ? 1 : w0 * (1 - Wt[o]);
             if (w <= 0) continue;
             Gd[o] += (z - 0.05 - Gd[o]) * w;
           }

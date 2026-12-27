@@ -1349,7 +1349,7 @@
   // `towerHeight` metres to the top of the lantern) or 'antler-arch' (an arch of piled elk antlers
   // over a walk, as at the corners of Jackson's Town Square, `archHeight` metres high). All stand one
   // storey; the 3D view builds them.
-  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel'], ['yubatake', 'Hot-water field (timber troughs)'], ['fire-ladder', 'Fire-watch ladder with a bell'], ['stone-steps', 'Flight of stone steps (rising from the front)'], ['stone-lantern', 'Stone lantern'], ['komainu', 'Guardian dog on a pedestal'], ['tetrapods', 'Bank of tetrapods']];
+  B.STRUCTURES = [['', 'Walls, floors and roof'], ['shelter', 'Open shelter (roof on posts)'], ['porch', 'Covered porch (deck, railing and roof)'], ['signal-mast', 'Signal mast with flags'], ['light-tower', 'Skeletal light tower'], ['antler-arch', 'Antler arch'], ['obelisk', 'Obelisk'], ['colonnade', 'Colonnade on a podium'], ['water-tower', 'Water tower on legs'], ['lookout', 'Fire lookout on a timber tower'], ['lattice-tower', 'Lattice broadcast tower'], ['torii', 'Torii gate'], ['temple-gate', 'Temple gate with a great lantern'], ['ishigaki', 'Battered stone castle wall'], ['gusuku-wall', 'Curving gusuku castle wall'], ['arch-gate', 'Stone arched gate'], ['lighthouse', 'Lighthouse'], ['ferris-wheel', 'Ferris wheel'], ['yubatake', 'Hot-water field (timber troughs)'], ['fire-ladder', 'Fire-watch ladder with a bell'], ['stone-steps', 'Flight of stone steps (rising from the front)'], ['stone-lantern', 'Stone lantern'], ['komainu', 'Guardian dog on a pedestal'], ['tetrapods', 'Bank of tetrapods']];
   B.BENCHES = [['none', 'None'], ['facing', 'One row, facing the front'], ['facing-back', 'One row, facing the back'], ['back-to-back', 'Back to back, facing out'], ['facing-in', 'Along both sides, facing in'], ['picnic', 'Two benches and a picnic table']];
   function structureOf(o, part) {
     o.structure = part.structure;
@@ -1383,7 +1383,9 @@
     else if (part.structure === 'komainu') o.height = U.clamp(part.floorHeight || 1.5, 0.8, 3);
     // a bank of tetrapods piled along a breakwater, to the top of the pile
     else if (part.structure === 'tetrapods') o.height = U.clamp(part.floorHeight || 2, 1, 4);
+    else if (part.structure === 'signal-mast') o.height = U.clamp(part.floorHeight || 16, 8, 30);
     else {
+      if (part.stepsAt) o.stepsAt = U.clone(part.stepsAt); // (a covered porch's flights of steps)
       o.height = Math.round((part.floorHeight || o.floorHeight || 3) * 10) / 10;
       o.benches = part.benches || 'none';
       if (part.postColor) o.postColor = part.postColor; // (an open shelter's posts and frame: a rest hut's dark timber)
@@ -1793,7 +1795,7 @@
   };
   // What a building type is built as (see defaults.js): the type's own setting, or the built-in one for its id.
   const CHARACTER_BY_ID = { 'corner-shop': 'shop', 'strip-retail': 'strip', 'gas-station': 'gas', 'office-low-rise': 'office', 'office-tower': 'office', warehouse: 'warehouse', workshop: 'workshop', factory: 'factory', 'distribution-center': 'warehouse', 'fast-food': 'fastfood', 'donut-shop': 'donut', 'convenience-store': 'convenience', bank: 'bank', 'northeast-colonial-shop': 'shop', 'northeast-colonial-bank': 'bankhall', pharmacy: 'pharmacy', restaurant: 'restaurant', hotel: 'hotel', 'parking-garage': 'garage', 'civic-school': 'school', 'civic-town-hall': 'hall', 'civic-church': 'church', 'civic-fire-station': 'firehouse', 'civic-police-station': 'police', 'civic-hospital': 'hospital' };
-  B.PADS = ['strip', 'plaza', 'mall', 'apartments', 'townhomes', 'walkup', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'bigbox', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse', 'carlot']; // on a paved lot of their own (furniture.js F.pad)
+  B.PADS = ['strip', 'plaza', 'mall', 'apartments', 'townhomes', 'walkup', 'gas', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'bigbox', 'restaurant', 'shack', 'hotel', 'police', 'hospital', 'firehouse', 'clubhouse', 'yachtclub', 'carlot']; // on a paved lot of their own (furniture.js F.pad)
   // A drive-through (DRIVE_THRU_PLAN.md): which pad businesses have one, by kind and the zone's
   // density; a type's own drive.odds ({low, medium, high}, or one number) over these. Rolled on the
   // building's seed: the same every load, a new building rolls again. Food always has one. The lot
@@ -2381,6 +2383,7 @@
       r.piers = true;
     }
     r.shutters = type.shutters && !design && B.rng(seed, 'shutters')() < (type.shutterShare != null ? type.shutterShare : 1) ? type.shutters : null;
+    if (design && ['louvered', 'batten', 'mixed'].includes(design.shutters)) r.shutters = design.shutters; // (a design's own)
     // Okinawan modernism's sun screens (type.sunScreen 'fins' | 'hana-block', or a list to pick
     // from; type.sunScreenShare how often): deep concrete fins up the walls, or a skin of breeze
     // block over the front
@@ -2388,7 +2391,7 @@
       const ss = type.sunScreen, sr = B.rng(seed, 'sun-screen');
       r.sunScreen = ss && !design && sr() < (type.sunScreenShare != null ? type.sunScreenShare : 1) ? (Array.isArray(ss) ? ss[Math.floor(sr() * ss.length)] : ss) : null;
     }
-    r.shutterColor = r.shutters ? B.pick(B.rng(seed, 'shutterColor'), options(biome.shutterColors, null, r.shutters === 'rolling' ? '#b9bcbf' : '#2f4a3a')) : null;
+    r.shutterColor = r.shutters && design && design.shutterColor ? design.shutterColor : r.shutters ? B.pick(B.rng(seed, 'shutterColor'), options(biome.shutterColors, null, r.shutters === 'rolling' ? '#b9bcbf' : '#2f4a3a')) : null;
     // Small seeded variations.
     const fr = B.rng(seed, 'features');
     const feats = [];
@@ -2585,6 +2588,8 @@
     if (!design && !custom && fp && (ch === 'apartments' || ch === 'townhomes')) homesComplex(r, lot, fp, type, seed);
     if (!design && !custom && fp && B.UPSTAIRS.includes(type.id)) r.stair = B.stairOf(b, r);
     if (made()) r.made = made();
+    // (a lot that runs into the water, for a kind of place with a waterfront: js/shore-plan.js)
+    const shore = MB.shorePlan && MB.lotRules.WATERSIDE[ch] ? MB.shorePlan.of(b, lot, type, r) : null; if (shore) r.shore = shore;
     return r;
   };
 

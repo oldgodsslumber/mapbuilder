@@ -1,0 +1,115 @@
+{
+  "id": "yacht-lobby",
+  "label": "Yacht club lobby",
+  "within": [
+    "yacht-club"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "CLUB LOBBY"
+  ],
+  "research": [
+    {
+      "fact": "Half models are the preferred wall display in yacht clubs.",
+      "source": "https://abordage.com/?p=73323"
+    },
+    {
+      "fact": "A club's wall of other clubs' burgees.",
+      "source": "https://www.eugeneyachtclub.org/burgees"
+    }
+  ],
+  "size": {
+    "us": [
+      45,
+      340
+    ]
+  },
+  "must": [
+    "concierge desk",
+    "center table",
+    "half model wall"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "marble-check",
+      "marble-cabochon",
+      "marble-slab",
+      "travertine",
+      "teak-deck",
+      "wood-herringbone"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.7,
+    "rug": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "yachtlobby",
+  "areas": [
+    {
+      "type": "welcome desk",
+      "must": true
+    },
+    {
+      "type": "grand lobby",
+      "must": true
+    },
+    {
+      "type": "half model gallery",
+      "must": true
+    },
+    {
+      "type": "trophy hall",
+      "odds": 0.9,
+      "from": 75,
+      "sure": 120
+    },
+    {
+      "type": "fireside lounge",
+      "odds": 0.9,
+      "from": 80,
+      "sure": 115
+    },
+    {
+      "type": "coat check",
+      "odds": 0.6,
+      "from": 95,
+      "sure": 160
+    },
+    {
+      "type": "chart room",
+      "odds": 0.7,
+      "from": 115,
+      "sure": 185
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 130
+    }
+  ]
+}

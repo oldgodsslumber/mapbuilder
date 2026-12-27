@@ -1,0 +1,104 @@
+{
+  "id": "sailing-school",
+  "label": "Sailing school",
+  "within": [
+    "yacht-club"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "SAILING SCHOOL"
+  ],
+  "research": [
+    {
+      "fact": "A Connecticut club put its junior sailing area, office and showers downstairs beside a room for race registration.",
+      "source": "https://mofflylifestylemedia.com/?p=69422"
+    },
+    {
+      "fact": "A sailing center keeps wet gear in a room of its own, dehumidified, with space to repair boats.",
+      "source": "https://www.thebluebook.com/iProView/358162/trac-builders-inc/general-contractors/construction-projects/rwu-sailing-center-302974/"
+    }
+  ],
+  "size": {
+    "us": [
+      80,
+      290
+    ]
+  },
+  "must": [
+    "life jacket rack",
+    "sailing whiteboard",
+    "training table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "teak-deck",
+      "wood-strip"
+    ],
+    "wood": [
+      "natural",
+      "maple"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "tall clock": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "yachtwork",
+  "areas": [
+    {
+      "type": "school check-in",
+      "must": true
+    },
+    {
+      "type": "gear hall",
+      "must": true
+    },
+    {
+      "type": "sailing classroom",
+      "must": true
+    },
+    {
+      "type": "knot corner",
+      "odds": 0.8,
+      "from": 110,
+      "sure": 150
+    },
+    {
+      "type": "wet gear room",
+      "odds": 1,
+      "from": 90
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 120,
+      "sure": 170
+    },
+    {
+      "type": "office",
+      "odds": 0.7,
+      "from": 130,
+      "sure": 190
+    }
+  ]
+}

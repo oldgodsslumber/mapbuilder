@@ -1,0 +1,98 @@
+{
+  "id": "launch-office",
+  "label": "Launch office",
+  "within": [
+    "yacht-club"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "LAUNCH OFFICE"
+  ],
+  "research": [
+    {
+      "fact": "At a UK sailing club the race office looks out over the car park and the harbor.",
+      "source": "https://www.pooleyc.co.uk/facilities/club_house"
+    },
+    {
+      "fact": "A Connecticut club put its junior sailing area, office and showers downstairs beside a room for race registration.",
+      "source": "https://mofflylifestylemedia.com/?p=69422"
+    }
+  ],
+  "size": {
+    "us": [
+      28,
+      150
+    ]
+  },
+  "must": [
+    "launch desk",
+    "hall bench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "teak-deck",
+      "tile"
+    ],
+    "wood": [
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "tall clock": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "yachtwork",
+  "areas": [
+    {
+      "type": "launch desk",
+      "must": true
+    },
+    {
+      "type": "launch waiting",
+      "must": true
+    },
+    {
+      "type": "dock carts",
+      "odds": 1,
+      "from": 36
+    },
+    {
+      "type": "radio room",
+      "odds": 0.8,
+      "from": 48,
+      "sure": 75
+    },
+    {
+      "type": "storage",
+      "odds": 0.6,
+      "from": 65,
+      "sure": 100
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 90
+    }
+  ]
+}

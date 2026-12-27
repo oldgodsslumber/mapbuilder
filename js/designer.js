@@ -65,6 +65,8 @@
   const onFloor = (d, p, f) => f >= levelOf(d, p) && f < levelOf(d, p) + floorsOf(p);
   const partsAt = (d, f) => partsOf(d).filter((p) => onFloor(d, p, f));
   // the highest floor anything reaches
+  // the parts that are rooms inside: not a porch or a mast, nor a gable or dormer too low to stand up in
+  const roomy = (d, p) => !p.structure && fhOf(d, p) >= 2.4, topRoom = (d) => Math.max(0, ...partsOf(d).filter((p) => roomy(d, p)).map((p) => levelOf(d, p) + floorsOf(p) - 1));
   const topFloor = (d) => Math.max(0, ...partsOf(d).map((p) => levelOf(d, p) + floorsOf(p) - 1));
   function floorRange(d, p) {
     const a = levelOf(d, p) + 1, b = a + floorsOf(p) - 1;
@@ -163,10 +165,10 @@
     pick(d);
   }
   // the design's floor f, for the Inside view (js/designer-inside.js): its outlines, and its doors and windows
-  const outlines = (d, f) => partsAt(d, f).filter((p) => p.footprint.length >= 3).map(outlinePts);
-  const ways = (d, f) => partsAt(d, f).flatMap((p) => p.footprint.flatMap((_, i) => {
+  const outlines = (d, f) => partsAt(d, f).filter((p) => p.footprint.length >= 3 && roomy(d, p)).map(outlinePts);
+  const ways = (d, f) => partsAt(d, f).filter((p) => roomy(d, p)).flatMap((p) => p.footprint.flatMap((_, i) => {
     const fh = fhOf(d, p), z0 = (f - levelOf(d, p)) * fh;
-    return sideOpenings(d, p, i).filter((o) => o.z > z0 && o.z < z0 + fh).map((o) => { const s = alongSide(p, i, o.x); return { x: s.at[0], y: s.at[1], n: s.n, w: o.w, kind: o.kind, sill: Math.max(0, o.z - o.h / 2 - z0), head: o.z + o.h / 2 - z0 }; });
+    return sideOpenings(d, p, i).filter((o) => o.z > z0 && o.z < z0 + fh).map((o) => { const s = alongSide(p, i, o.x); const porch = o.kind === 'door' && f === 0 && partsOf(d).some((q) => q.structure === 'porch' && MB.poly.inShape({ polygon: q.footprint, holes: [] }, s.at[0] + s.n[0] * 0.4, s.at[1] + s.n[1] * 0.4)); return { x: s.at[0], y: s.at[1], n: s.n, w: o.w, ...(porch ? { porch } : {}), kind: o.kind, sill: Math.max(0, o.z - o.h / 2 - z0), head: o.z + o.h / 2 - z0 }; });
   }));
   function pick(d) {
     state.id = d.id;
@@ -1135,7 +1137,7 @@
     if (ui.undoKeys(e, render)) return;
     if ((e.key === 'PageUp' || e.key === 'PageDown') && cur() && !state.drag) {
       const f = state.floor;
-      if (state.mode === 'inside') { const k = (f || 0) + (e.key === 'PageUp' ? 1 : -1); if (k >= 0 && k <= topFloor(cur())) setFloor(k); return e.preventDefault(); }
+      if (state.mode === 'inside') { const k = (f || 0) + (e.key === 'PageUp' ? 1 : -1); if (k >= 0 && k <= topRoom(cur())) setFloor(k); return e.preventDefault(); }
       if (e.key === 'PageUp') setFloor(f == null ? 0 : f + 1);
       else if (f != null) setFloor(f ? f - 1 : null);
       return e.preventDefault();
@@ -1332,6 +1334,12 @@
         ] : p.structure === 'colonnade' ? [
           row('Height', ui.num(p.colonnadeHeight || 14, { min: 6, max: 30, step: 0.5, title: 'From the ground to the top of the attic' }, (v) => v != null && updPart({ colonnadeHeight: U.clamp(v, 6, 30) })), 'metres'),
           h('div', { class: 'note' }, 'A stepped podium the size of the outline with round columns all round its edge, an entablature and an attic on them, open between the columns. Draw a section inside it for the room the columns stand round.'),
+        ] : p.structure === 'signal-mast' ? [
+          row('Height', ui.num(p.floorHeight || 16, { min: 8, max: 30, step: 0.5 }, (v) => v != null && updPart({ floorHeight: v })), 'metres'),
+          h('div', { class: 'note' }, 'A yacht club\'s signal mast: a white pole with a yardarm and a gaff, flying a pennant, an ensign and signal flags.'),
+        ] : p.structure === 'porch' ? [
+          row('Ceiling height', ui.num(fh, { min: 2.4, max: 6, step: 0.1 }, (v) => v != null && updPart({ floorHeight: U.clamp(v, 2.4, 6) })), 'metres'),
+          h('div', { class: 'note' }, 'A deck with a railing, posts and a roof. Draw it against a wall and its roof slopes away from the wall; draw it with more than four corners for a round pavilion with a pointed roof. Porches that overlap open into each other.'),
         ] : p.structure === 'shelter' ? [
           row('Eaves height', ui.num(fh, { min: 2.4, max: 12, step: 0.1 }, (v) => v != null && updPart({ floorHeight: U.clamp(v, 2.4, 12) })), 'metres'),
           row('Roof', ui.select(p.roof || 'flat', opts('roofTypes'), (v) => updPart({ roof: v }))),
@@ -1470,7 +1478,7 @@
         ui.select(state.doorType, B.DOOR_LIST, (v) => ((state.doorType = v), (state.tool = 'door'), render()), { id: 'dz-new-door-type', title: 'The kind of door + Door adds' })]
       : [h('button', { class: 'chip', id: 'dz-hand2', title: 'Turn this wall’s rows into separate doors and windows you can move, resize, add and remove', onclick: () => ((state.tab = 'wall'), editByHand()) }, 'Place them by hand')];
     const inside = state.mode === 'inside';
-    if (inside) { state.floor = U.clamp(state.floor || 0, 0, d ? topFloor(d) : 0); Dz.inside.sync(); } // (always one floor, and one that is there)
+    if (inside) { state.floor = U.clamp(state.floor || 0, 0, d ? topRoom(d) : 0); Dz.inside.sync(); } // (always one floor, and one that is there)
     const note = inside ? Dz.inside.note() : state.drawing ? 'Click each corner in turn; click the first corner again (or Finish) to close the outline. Hold Shift for 10 cm steps.'
       : state.mode === 'wall' ? (hand ? 'Click a door or window to choose it · drag to move · drag the white handles to resize · right-click or Delete removes · arrow keys nudge · Shift for finer steps.' : 'These doors and windows follow the even rows set in the Wall tab. Press Place them by hand to move, add or remove them one by one.')
         : state.floor != null && d && !partsAt(d, state.floor).length ? 'Nothing on this floor yet: press Draw my own and click out its outline over the faint floor below to add it.'
@@ -1537,7 +1545,7 @@
 
 
   Dz.state = state;
-  Dz.kit = { topFloor, fhOf: (d) => fhOf(d, d), cur, shown, upd, render, drawCanvas, toC, toW, outlines, ways, view: () => state.view };
+  Dz.kit = { topFloor: topRoom, fhOf: (d) => fhOf(d, d), cur, shown, upd, render, drawCanvas, toC, toW, outlines, ways, view: () => state.view };
 
   ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'designer-btn', title: 'Design your own buildings: outline, sections, floors, roof, doors and windows', onclick: () => Dz.open() }, 'Building Designer'));
 })();

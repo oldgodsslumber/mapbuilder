@@ -34,6 +34,21 @@
     'dumpsters': { label: 'Dumpsters', who: 'staff', must: 'a truck drives straight at them; never at the front' },
     'patio': { label: 'Patio', who: 'public', must: 'by the dining room, off the lane' },
     'planting': { label: 'Planting' },
+    // (where the lot runs into the water: js/shore-carve.js)
+    'porch': { label: 'Porch and deck', who: 'public', must: 'on posts down to the ground, however far that is' },
+    'terrace': { label: 'Harbor terrace', who: 'public', must: 'from the porch steps to the head of the pier' },
+    'lawn': { label: 'Lawn', who: 'public' },
+    'pier': { label: 'Pier', who: 'public', must: 'starts on dry land and runs straight out until a boat floats beside it' },
+    'gangway': { label: 'Gangway', who: 'public', must: 'hinged at the pier, no steeper than 1 in 3 at low water' },
+    'float': { label: 'Float', who: 'public', must: 'afloat at low water, open water all round it' },
+    'launching ramp': { label: 'Launching ramp', who: 'cars', must: 'a truck can back straight down it; clear of the pier' },
+    'hoist': { label: 'Boat hoist', who: 'staff', must: 'on a wall with water deep enough for a keel at its foot, by the boat yard' },
+    'boat yard': { label: 'Boat yard', who: 'staff', must: 'meets the head of the ramp' },
+    'dinghy racks': { label: 'Dinghy racks', who: 'public', must: 'on the edge of the boat yard, their open side in' },
+    'harbor walk': { label: 'Harbor walk', who: 'public', must: 'joins the boat yard, the porch steps and the pier' },
+    'steps': { label: 'Steps down the bank', who: 'public' },
+    'race hut': { label: 'Race committee hut', must: 'on dry ground between the harbor walk and the water, its hatch to the water; left out where there is no room' },
+    'signal mast': { label: 'Signal mast', must: 'in sight of the water and the porch, clear of both' },
   };
 
   // ---- what each kind of place asks of its lot ----------------------------------------------------------
@@ -42,6 +57,22 @@
   Q.KINDS = {
     bank: { per: 26, least: 4, wait: [3, 2], lanes: 3, load: false },
     pharmacy: { per: 30, least: 5, wait: [3, 2], lanes: 1, load: true },
+  };
+  // ---- where a lot runs into the water ------------------------------------------------------------------
+  // (depths and heights from the still water; tide: how far it falls below that)
+  Q.SHORE = {
+    dry: 0.5, tide: 0.3, near: 45, // (ground this high is dry; a lot is on the water with that much of it this near the building)
+    PIER: { w: 2.6, least: 14, most: 60, deck: 2.1, float: 1.1 }, // (its deck over the water; the depth a float wants)
+    GANG: { w: 1.4, l: 9 }, FLOAT: { l: 15, w: 4, room: 8 },
+    RAMP: { w: 5.2, slope: 0.14, foot: 1.1, back: 10, apart: 14 }, // (down to that depth; the straight run behind it; how far from the pier)
+    HOIST: { w: 5, l: 6, deep: 1 }, RACK: { d: 3, bay: 2.4 },
+    YARD: { w: [14, 26], d: [9, 16] }, GRADE: 0.15, FLAT: 0.9, // (a drive's steepest; how much ground may fall across an area cars stand on)
+    HUT: { w: 4.4, d: 3.2, off: 15 }, // (how far along the shore from the pier it likes to be)
+    WALK: 2, TERRACE: { w: 9 }, STEP: 0.17,
+  };
+  // what each kind of place on the water has out there: must, or odds
+  Q.WATERSIDE = {
+    yachtclub: { pier: 1, ramp: 1, yard: 1, hoist: 1, racks: 1, mast: 1, hut: 1, terrace: 1, stalls: [8, 24] },
   };
   // where the parking is, by the look of the town (odds): before the building, beside it or behind it
   Q.LAYOUTS = ['parking in front', 'parking beside', 'parking behind'];

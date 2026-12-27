@@ -570,8 +570,8 @@
       beam(geo, [p[0], p[1], zAt(posts[i]) + 0.88], [q[0], q[1], zAt(posts[i + 1]) + 0.88], 0.05, 0.05, rail);
     }
   }
-  function frameSheet(geo, world, u0, u1, v0, v1, k, lift) {
-    const nu = Math.max(1, Math.ceil((u1 - u0) / 3)), nv = Math.max(1, Math.ceil((v1 - v0) / 3));
+  function frameSheet(geo, world, u0, u1, v0, v1, k, lift, step = 3) {
+    const nu = Math.max(1, Math.ceil((u1 - u0) / step)), nv = Math.max(1, Math.ceil((v1 - v0) / step));
     const Pt = (pu, pv) => {
       const p = world(pu, pv);
       return w3(p[0], p[1], meshGroundAt(p[0], p[1]) + lift);
@@ -6612,6 +6612,71 @@
     const nb = Math.floor((2 * L - 1) / 2.4);
     for (const [b, face] of rows) for (let i = 0; i < nb; i++) bench(-((nb - 1) * 2.4) / 2 + i * 2.4, b, face);
   }
+  // A covered porch (a part's structure 'porch'), any outline with no dents: a painted deck at the
+  // floor's height on a boarded skirt down to the ground, posts, a railing between them and a roof:
+  // sloping down from the wall it stands against, or to a point over a pavilion. No posts or rail
+  // where another part stands (`near`: does one, here?; `wall`: one with walls), and a flight of steps
+  // at each [side, how far along] of `stepsAt`.
+  const PORCH = { deck: col(0x9b9c98), ceil: col(0xdfe6e4) };
+  function porchGeo(geo, r, fp, z0, roofCol, wallCol, trim, near, wall, faces) {
+    const H = r.height, zE = z0 + H, k = r.postColor ? col(r.postColor) : trim, n = fp.length, c = fp.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
+    const box = (p, z, ha, hz, hb, ang, kk) => geo.box(p[0], z, -p[1], ha, hz, hb, ang, kk), quad = (a, b, z1, z2, kk) => geo.quad(w3(a[0], a[1], z1), w3(b[0], b[1], z1), w3(b[0], b[1], z2), w3(a[0], a[1], z2), kk);
+    let high = null;
+    for (let i = 0; i < n; i++) {
+      const a = fp[i], b = fp[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.3) continue;
+      const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], o = [u[1], -u[0]], ang = Math.atan2(-u[1], u[0]), m = Math.max(1, Math.round(l / 2.6)), at = (t, d) => [a[0] + u[0] * t + o[0] * d, a[1] + u[1] * t + o[1] * d];
+      const open = Array.from({ length: m }, (_, j) => { const t = ((j + 0.5) * l) / m; return !near(at(t, 0.3)) && !near(at(t, -0.3)); });
+      let on = 0; for (let t = 0.5; t < l; t += 1) if (wall(at(t, 0.3))) on++;
+      if (n === 4 && on * 2 > l && (!high || l > high.l)) high = { l, a, o, u };
+      const steps = (r.stepsAt || []).filter((x) => x[0] === i).map((x) => Math.min(m - 1, Math.floor(x[1] * m)));
+      for (let j = 0; j <= m; j++) if (open[j - 1] || open[j]) { const q = at(U.clamp((j * l) / m, 0.11, l - 0.11), -0.12); box(q, z0 + H / 2, 0.1, H / 2, 0.1, ang, k); box(q, z0 + 0.12, 0.14, 0.12, 0.14, ang, k); box(q, zE - 0.34, 0.14, 0.05, 0.14, ang, k); }
+      for (let j = 0; j < m; j++) {
+        if (!open[j]) continue;
+        const t0 = (j * l) / m, t1 = ((j + 1) * l) / m, tm = (t0 + t1) / 2, hw = (t1 - t0) / 2, A = at(t0, 0), Z = at(t1, 0);
+        const low = Math.max(z0 - 7, Math.min(meshGroundAt(A[0], A[1]), meshGroundAt(Z[0], Z[1]), z0 - 0.2) - 0.4);
+        for (let z = z0 - 0.2, e = 0; z > low; z -= 0.2, e++) quad(A, Z, Math.max(low, z - 0.2), z, shadeRgb(wallCol, e % 2 ? 0.9 : 0.97)); // the skirt's boards
+        box(at(tm, 0.03), z0 - 0.1, hw + 0.03, 0.12, 0.05, ang, k);
+        if (j) box(at(t0, 0.02), (z0 + low) / 2, 0.09, (z0 - low) / 2, 0.03, ang, k);
+        box(at(tm, -0.12), zE - 0.14, hw, 0.14, 0.07, ang, k);
+        if (steps.includes(j)) {
+          const g = meshGroundAt(...at(tm, 2)), N = Math.max(1, Math.ceil((z0 - g) / 0.18)), rise = (z0 - g) / N, w = Math.min(1.15, hw - 0.12);
+          for (let q = 1; q < N; q++) { const zt = z0 - q * rise; box(at(tm, q * 0.29 - 0.12), (zt + g - 0.3) / 2, w, (zt - g + 0.3) / 2, 0.155, ang, q % 2 ? PORCH.deck : shadeRgb(PORCH.deck, 0.95)); }
+          const P0 = (sd, d, z) => { const q = at(tm + sd * (w + 0.04), d); return [q[0], q[1], z]; };
+          for (const sd of [-1, 1]) { const e = Math.max(0.3, N * 0.29 - 0.2); beam(geo, P0(sd, -0.05, z0 + 0.95), P0(sd, e, g + 0.95), 0.07, 0.07, k); const q = P0(sd, e, 0); box(q, g + 0.45, 0.06, 0.6, 0.06, ang, k); }
+          continue;
+        }
+        for (const [z, h, d] of [[0.95, 0.035, 0.05], [0.12, 0.03, 0.03]]) box(at(tm, -0.12), z0 + z, hw, h, d, ang, k);
+        for (let t = t0 + 0.22; t < t1 - 0.15; t += 0.17) box(at(t, -0.12), z0 + 0.53, 0.02, 0.38, 0.02, ang, k);
+      }
+    }
+    const fan = (P, z, kk) => { for (let i = 1; i < P.length - 1; i++) geo.tri(w3(P[0][0], P[0][1], z), w3(P[i][0], P[i][1], z), w3(P[i + 1][0], P[i + 1][1], z), kk); };
+    fan(fp, z0 + 0.02, PORCH.deck); fan(fp.slice().reverse(), zE - 0.02, PORCH.ceil);
+    const tip = (a, b, za, zb) => { geo.quad(w3(a[0], a[1], za - 0.16), w3(b[0], b[1], zb - 0.16), w3(b[0], b[1], zb), w3(a[0], a[1], za), k); };
+    if (high) {
+      const { a, o, u } = high, far = (p) => -((p[0] - a[0]) * o[0] + (p[1] - a[1]) * o[1]), D0 = Math.max(...fp.map(far)), rise = D0 * 0.27, mid = (c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1];
+      const Q = fp.map((p) => { const d = far(p), s = Math.sign((p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1] - mid) * 0.35, e = d > 0.1 ? 0.45 : 0; return { p: [p[0] + u[0] * s - o[0] * e, p[1] + u[1] * s - o[1] * e], z: zE + 0.12 + rise * (1 - (d + e) / D0) }; });
+      geo.quad(...Q.map((q) => w3(q.p[0], q.p[1], q.z)), roofCol); faces.push(Q.map((q) => [q.p[0], q.p[1], q.z])); // (a downspout from above ends on it)
+      Q.forEach((q, i) => { const w = Q[(i + 1) % 4]; if (Math.abs(q.z - w.z) > 0.05) geo.quad(w3(q.p[0], q.p[1], zE - 0.02), w3(w.p[0], w.p[1], zE - 0.02), w3(w.p[0], w.p[1], w.z - 0.02), w3(q.p[0], q.p[1], q.z - 0.02), wallCol); else if (q.z < zE + 0.2) tip(q.p, w.p, q.z, w.z); });
+    } else {
+      const R = Math.max(...fp.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1]))), e = 1 + 0.5 / R, za = zE + 0.12 + R * 0.5, Q = fp.map((p) => [c[0] + (p[0] - c[0]) * e, c[1] + (p[1] - c[1]) * e]);
+      Q.forEach((q, i) => { const w = Q[(i + 1) % n]; geo.tri(w3(q[0], q[1], zE + 0.02), w3(w[0], w[1], zE + 0.02), w3(c[0], c[1], za), shadeRgb(roofCol, i % 2 ? 0.95 : 1)); faces.push([[q[0], q[1], zE + 0.02], [w[0], w[1], zE + 0.02], [c[0], c[1], za]]); tip(q, w, zE + 0.02, zE + 0.02); });
+      box(c, za + 0.2, 0.05, 0.35, 0.05, 0, k); prism(geo, c[0], c[1], za + 0.5, za + 0.72, 0.13, 0.02, 8, k);
+    }
+  }
+  // A club's signal mast (structure 'signal-mast', its floor height tall): a white pole with a yardarm
+  // across it and a gaff aft, a pennant at the head, the ensign on the gaff, signal flags off the yard.
+  function mastGeo(geo, fp, zG, H) {
+    const F = frameOf(fp), W = col(0xf6f4ee), hy = H * 0.62, at = (a, b, z) => { const p = frAt(F, a, b); return [p[0], p[1], zG + z]; }, V = (a, b, z) => w3(...at(a, b, z));
+    const flag = (a, b, z, w, h, kk) => { geo.quad(V(a, b, z - h), V(a + w, b, z - h), V(a + w, b, z), V(a, b, z), kk); };
+    prism(geo, F.c[0], F.c[1], zG - 0.5, zG + 0.35, 0.5, 0.42, 8, col(0xa8a49a)); prism(geo, F.c[0], F.c[1], zG + 0.3, zG + H, 0.15, 0.07, 10, W); prism(geo, F.c[0], F.c[1], zG + H, zG + H + 0.22, 0.14, 0.05, 8, col(0xc9a24a));
+    beam(geo, at(-3, 0, hy), at(3, 0, hy), 0.1, 0.1, W); beam(geo, at(0, 0, hy - 0.4), at(0, 3.4, hy + 2.4), 0.09, 0.09, W);
+    for (const s of [-1, 1]) { beam(geo, at(s * 2.9, 0, hy), at(0, 0, hy + 2.6), 0.02, 0.02, col(0x8d8f90)); beam(geo, at(s * 2.8, 0, hy), at(s * 1.2, 0, -0.1), 0.02, 0.02, col(0x8d8f90)); }
+    geo.tri(V(0.08, 0, H - 0.1), V(0.08, 0, H - 1.0), V(1.7, 0, H - 0.55), col(0x22344e)); geo.tri(V(0.08, 0.01, H - 0.4), V(0.08, 0.01, H - 0.7), V(1.1, 0.01, H - 0.55), W);
+    // the ensign: stripes and a blue corner
+    const E = (b, z, w, h, kk, off) => { for (const s of [-off, off]) geo.quad(V(s, b, z - h), V(s, b + w, z - h), V(s, b + w, z), V(s, b, z), kk); };
+    for (let i = 0; i < 7; i++) E(3.3, hy + 2.2 - i * 0.2, 2.5, 0.2, i % 2 ? W : col(0xb0282e), 0.004); E(3.3, hy + 2.2, 1.05, 0.8, col(0x27386b), 0.012);
+    [[0xd8b13a, 0x27386b], [0xb0282e, 0xf6f4ee], [0x27386b, 0xf6f4ee], [0xf6f4ee, 0xb0282e]].forEach(([p, q], i) => { const z = hy - 0.5 - i * 1.02, a = -2.8 + (i * 1.02 + 0.5) * 0.24; flag(a, 0, z, 0.95, 0.8, col(p)); for (const s of [-0.012, 0.012]) geo.quad(V(a + 0.28, s, z - 0.55), V(a + 0.67, s, z - 0.55), V(a + 0.67, s, z - 0.25), V(a + 0.28, s, z - 0.25), col(q)); });
+  }
   // A skeletal light tower, after the 1895 iron towers: a central cylinder for the stair, four
   // corner legs leaning in to the watch room and four shorter ones to the cylinder, on concrete
   // footings, tied by rings, struts and crossed rods; an eight-sided watch room, a gallery with a
@@ -6768,7 +6833,7 @@
   V3.roomPane = (id, k) => (roomPanes.get(id) || {})[k] || null;
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
-  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern', 'komainu', 'tetrapods']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
+  const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern', 'komainu', 'tetrapods', 'porch', 'signal-mast']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -6796,19 +6861,24 @@
     const shareBraces = b._braces || [];
     if (r.sections && !b._sec) {
       // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
-      for (const s of r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
+      // (its porches first: the downspouts from the roofs above end on them)
+      for (const s of r.sections.some((q) => q.structure === 'porch') ? r.sections.slice().sort((p, q) => (q.structure === 'porch') - (p.structure === 'porch')) : r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _solid: [r.structure ? null : r.footprint, ...r.sections.map((q) => (q.structure ? null : q.footprint))], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
+    // (a waterfront lot's drive, pier, ramp, racks and mast: js/shore-3d.js)
+    if (r.shore && !b._sec) MB.shore3d.draw({ geo, w3, beam, prism, col, shade: shadeRgb, ground: meshGroundAt, mast: (q, z, h) => mastGeo(geo, q, z, h) }, b, lowDetail);
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
     if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout' || TOKYO_STRUCT.has(r.structure)) {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
       // every triangle (and window) scaled about the middle of its base, so the lantern, rails and
       // benches keep their proportions
-      const s = r.scale && r.scale !== 1 ? r.scale : 1, base = r.structure === 'shelter' ? z0 : zG;
+      const s = r.scale && r.scale !== 1 ? r.scale : 1, base = r.structure === 'shelter' || r.structure === 'porch' ? z0 : zG;
       const c = fp.reduce((a, p) => [a[0] + p[0] / fp.length, a[1] + p[1] / fp.length], [0, 0]);
       const g2 = s === 1 ? geo : new Geo(), w0 = wins.length;
       const cr0 = cityOut ? cityOut.length : 0; // (close-level records are made at design size: kept only when it is built at that)
       const fp1 = s === 1 ? fp : fp.map((p) => [c[0] + (p[0] - c[0]) / s, c[1] + (p[1] - c[1]) / s]), r1 = s === 1 ? r : Object.assign({}, r, { height: r.height / s });
       if (r.structure === 'shelter') shelterGeo(g2, r1, fp1, base, roofCol);
+      else if (r.structure === 'porch') { const inn = (L) => (p) => (L || []).some((q) => q && q !== r.footprint && P.inShape({ polygon: q, holes: [] }, p[0], p[1])); porchGeo(g2, r1, fp1, base, roofCol, wallCol, trim, inn(b._parts), inn(b._solid), shareFaces); }
+      else if (r.structure === 'signal-mast') mastGeo(g2, fp1, zBase != null || !fp1.length ? base : meshGroundAt(...frameOf(fp1).c), r1.height);
       else if (r.structure === 'antler-arch') antlerArchGeo(g2, r1, fp1, base, archSplit ? 'mass' : null); // (the view's antlers: archLayer)
       else if (r.structure === 'obelisk') obeliskGeo(g2, r1, fp1, base, wallCol);
       else if (r.structure === 'colonnade') colonnadeGeo(g2, r1, fp1, base, wallCol, trim);
@@ -15323,7 +15393,7 @@
       const gz = (p) => meshGroundAt(p[0], p[1]);
       const sheet = (u0, u1, v0, v1, k, lift, geo2) => {
         if (u1 - u0 < 0.05 || v1 - v0 < 0.05) return;
-        frameSheet(geo2 || pave, y.world, u0, u1, v0, v1, k, lift);
+        frameSheet(geo2 || pave, y.world, u0, u1, v0, v1, k, lift, b.resolved && b.resolved.shore ? 1 : 3); // (a shore's banks bend more than a street lot)
       };
       for (const r of y.paved) sheet(r.u0, r.u1, r.v0, r.v1, asphalt, 0.07);
       // entries: across the sidewalk at its height, then down into the lot

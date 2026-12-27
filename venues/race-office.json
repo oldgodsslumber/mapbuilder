@@ -1,0 +1,105 @@
+{
+  "id": "race-office",
+  "label": "Race office",
+  "within": [
+    "yacht-club"
+  ],
+  "replaces": "shop",
+  "signs": [
+    "RACE OFFICE"
+  ],
+  "research": [
+    {
+      "fact": "At a UK sailing club the race office looks out over the car park and the harbor.",
+      "source": "https://www.pooleyc.co.uk/facilities/club_house"
+    },
+    {
+      "fact": "A club's wall of other clubs' burgees.",
+      "source": "https://www.eugeneyachtclub.org/burgees"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      130
+    ]
+  },
+  "must": [
+    "race desk",
+    "signal flag locker",
+    "results board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "wood-herringbone",
+      "teak-deck",
+      "wood-strip"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "tall clock": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "yachtlobby",
+  "areas": [
+    {
+      "type": "race desk",
+      "must": true
+    },
+    {
+      "type": "results wall",
+      "must": true
+    },
+    {
+      "type": "flag locker",
+      "must": true
+    },
+    {
+      "type": "committee table",
+      "odds": 1,
+      "from": 45
+    },
+    {
+      "type": "radio room",
+      "odds": 0.8,
+      "from": 60,
+      "sure": 95
+    },
+    {
+      "type": "storage",
+      "odds": 0.6,
+      "from": 80,
+      "sure": 120
+    },
+    {
+      "type": "office",
+      "odds": 0.6,
+      "from": 95
+    }
+  ]
+}

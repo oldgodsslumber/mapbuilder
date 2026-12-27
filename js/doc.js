@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 119;
+  const VERSION = 120;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -251,6 +251,16 @@
         if (t.setbacks && t.setbacks.front > n.setbacks.front) t.setbacks = Object.assign({}, t.setbacks, { front: n.setbacks.front });
         if (Array.isArray(t.minLot)) t.minLot = [Math.min(t.minLot[0], n.minLot[0]), Math.min(t.minLot[1], n.minLot[1])];
       }
+    },
+    // 119 -> 120: a Yacht club type and a design of one (placed by hand, never by zoning)
+    119(w) {
+      const club = MB.defaults.civicDesigns && MB.defaults.civicDesigns().find((x) => x.id === 'd-yacht-club');
+      w.designs = w.designs || [];
+      if (club && !w.designs.some((x) => x.id === club.id)) w.designs.push(club);
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'yacht-club');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
     },
     // 118 -> 119: Northeast Colonial's shops: fewer antiques, clothes and realtors, with cafes, bakeries
     // and gifts among them (the map's own copy of the type, unless its trades were changed by hand;

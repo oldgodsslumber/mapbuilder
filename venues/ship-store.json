@@ -1,0 +1,124 @@
+{
+  "id": "ship-store",
+  "label": "Club store",
+  "within": [
+    "yacht-club"
+  ],
+  "replaces": "shop",
+  "shop": true,
+  "signs": [
+    "CLUB STORE"
+  ],
+  "research": [
+    {
+      "fact": "A club's wall of other clubs' burgees.",
+      "source": "https://www.eugeneyachtclub.org/burgees"
+    },
+    {
+      "fact": "Fixtures spaced to steer shoppers through; the sales counter doubles as check-in.",
+      "source": "https://clubandresortbusiness.com/2018/10/browse-and-buy/"
+    }
+  ],
+  "size": {
+    "us": [
+      45,
+      240
+    ]
+  },
+  "must": [
+    "checkout counter",
+    "golf shirt rack",
+    "crest clothing table"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-herringbone",
+      "teak-deck",
+      "wood-strip"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "natural"
+    ]
+  },
+  "extras": {
+    "framed prints": 0.6,
+    "rug": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "yachtshop",
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "club clothing",
+      "must": true,
+      "repeat": {
+        "from": 150,
+        "max": 2
+      }
+    },
+    {
+      "type": "hats and shoes",
+      "odds": 1,
+      "from": 60
+    },
+    {
+      "type": "foul weather gear",
+      "odds": 1,
+      "from": 60
+    },
+    {
+      "type": "charts and books",
+      "odds": 0.8,
+      "from": 70,
+      "sure": 110
+    },
+    {
+      "type": "gear aisles",
+      "odds": 0.6,
+      "from": 110,
+      "sure": 170,
+      "share": 0.18
+    },
+    {
+      "type": "fitting rooms",
+      "odds": 0.8,
+      "from": 80,
+      "sure": 130
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 85,
+      "sure": 125
+    },
+    {
+      "type": "office",
+      "odds": 0.4,
+      "from": 150
+    }
+  ]
+}

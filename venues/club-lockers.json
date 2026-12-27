@@ -2,7 +2,8 @@
   "id": "club-lockers",
   "label": "Locker room",
   "within": [
-    "golf-clubhouse"
+    "golf-clubhouse",
+    "yacht-club"
   ],
   "replaces": "shop",
   "signs": [

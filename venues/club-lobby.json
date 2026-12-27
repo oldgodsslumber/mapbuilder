@@ -2,7 +2,8 @@
   "id": "club-lobby",
   "label": "Club lobby",
   "within": [
-    "golf-clubhouse"
+    "golf-clubhouse",
+    "yacht-club"
   ],
   "replaces": "shop",
   "signs": [

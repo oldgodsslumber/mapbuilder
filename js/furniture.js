@@ -1385,17 +1385,17 @@
   const CHAPEL_NAMES = ['EVERLOVE', 'JUNIPER HEART', 'MOONLIT VOWS', 'ROSEWOOD', 'VOWS & VELVET', 'FOREVER CANYON', 'TRUE BLUE', 'LUCKY IN LOVE'];
   const CASINO_SHOWS = ['LIVE TONITE', 'POKER ROOM', 'BUFFET 24 HRS', 'LOOSE SLOTS', 'KENO & BINGO', 'FREE PARKING', 'BLACKJACK', 'COMEDY NITE'];
   // (or any type with parking: true, as a Las Vegas casino hall: its sea of stalls out front)
-  F.isPad = (b) => !!b && (b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))) || !!(B.type(b.buildingType) || {}).parking);
+  F.isPad = (b) => !!b && (b.resolved && b.resolved.shore ? true : b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))) || !!(B.type(b.buildingType) || {}).parking);
   // the stand-out colour of a public building's sign
   const LOT_CARS = ['#f4f2ec', '#f4f2ec', '#c8ccd0', '#1e2124', '#b8202a', '#2a5aa8', '#e8c43a', '#3a7a4a', '#8a8f96', '#f0f0ea'];
-  const CIVIC_SIGN = { police: '#1f3f6e', hospital: '#1d5fa6', firehouse: '#a8302a', clubhouse: '#2f5a3a' };
+  const CIVIC_SIGN = { police: '#1f3f6e', hospital: '#1d5fa6', firehouse: '#a8302a', clubhouse: '#2f5a3a', yachtclub: '#22344e' };
   // A golf clubhouse (character 'clubhouse'): golf carts parked side by side along one end wall,
   // nosed in, and a flagpole out front. Laid out from the building itself, not the lot, so it is
   // there whether or not the clubhouse has a parking lot of its own (a course's parking is often
-  // painted by hand). {world(u, v), props}: u along the front, v into the building.
+  // painted by hand). A yacht club has the flagpole and no carts. {world(u, v), props}: u along the front, v into the building.
   const ccache = new Map();
   F.club = function (b) {
-    if (!b || !b.resolved || B.character(B.type(b.buildingType)) !== 'clubhouse') return null;
+    if (!b || !b.resolved || b.resolved.shore || !/^(clubhouse|yachtclub)$/.test(B.character(B.type(b.buildingType)))) return null;
     const c = ccache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
     const value = held(b, 'club', () => club(b));
@@ -1419,7 +1419,7 @@
     // the carts: along the end wall at the back half, nosed in to it, a club colour or white
     const side = rng() < 0.5 ? 1 : -1, cu = side > 0 ? u1 + 1.5 : u0 - 1.5;
     const cartK = rng() < 0.6 ? '#f2f1ec' : rng() < 0.5 ? '#2f5a3a' : '#c9b98f';
-    const n = U.clamp(Math.floor((v1 - v0 - 2) / 1.55), 2, 10);
+    const n = B.character(B.type(b.buildingType)) === 'yachtclub' ? 0 : U.clamp(Math.floor((v1 - v0 - 2) / 1.55), 2, 10);
     for (let i = 0; i < n; i++) if (rng() > 0.12) prop('golfcart', cu, v1 - 1.2 - i * 1.55, false, 2.4, 1.2, 1.86, cartK, { nose: -side });
     // the flagpole: out in front, toward the other end
     prop('flag', (u0 + u1) / 2 - side * Math.min(10, (u1 - u0) * 0.3), v0 - 7, false, 0.2, 0.2, 9.5, '#2f4566');
@@ -1447,7 +1447,7 @@
     const c = pcache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
     const value = held(b, 'pad', () => {
-      const out = b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
+      const out = b.resolved && b.resolved.shore ? MB.shorePlan.pad(b) : b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
       if (out) shadeRows(b, out);
       if (out) routedSigns(b, out);
       return out;
