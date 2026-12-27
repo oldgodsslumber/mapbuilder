@@ -483,13 +483,18 @@
   // the room's kind: the one it names, else rolled once from its seed by its look and its area
   // (a place of js/venue-defs.js: within its sizes, and wide enough for its areas side by side)
   const placeFits = (k, room, area) => { const s = Array.isArray(k.size) ? k.size : (k.size || {})[isJP(room) ? 'jp' : 'us']; return !!s && area >= s[0] * 1.08 && area <= s[1] + 1 && Math.min(room.W, room.D) >= (isJP(room) ? 3.2 : 5); };
+  // a trade's odds in a look, in its columns' order, with the changes of a building's book (js/catalog-edits.js)
+  K.oddsOf = (recipe, look, book) => {
+    const base = VENUE_ODDS[recipe][look], E = MB.catalogEdits, e = book && E && E.books[book], own = e && e.odds && e.odds[recipe] && e.odds[recipe][look];
+    return own ? base.map((v, i) => (own[VENUE_COLS[recipe][i]] != null ? own[VENUE_COLS[recipe][i]] : v)) : base;
+  };
   I.venueOf = (room) => {
     const kinds = I.VENUES[room.recipe];
     if (!kinds) return null;
     const named = I.venueId(room.recipe, room.venue) || I.venueId(room.recipe, room.barStyle);
     if (named) return named;
     const look = I.lookOfRoom(room), area = (room.W || 0) * (room.D || 0), cols = VENUE_COLS[room.recipe];
-    const odds = VENUE_ODDS[room.recipe][look] || VENUE_ODDS[room.recipe][isJP(room) ? 'jp-urban' : 'suburban'];
+    const odds = K.oddsOf(room.recipe, VENUE_ODDS[room.recipe][look] ? look : isJP(room) ? 'jp-urban' : 'suburban', room.book);
     const H = room.H || 3.2, fits = (k) => (kinds[k].minArea == null || area >= kinds[k].minArea) && (kinds[k].maxArea == null || area <= kinds[k].maxArea) && (kinds[k].minH == null || H >= kinds[k].minH) && (!kinds[k].place || (!room.noPlace && placeFits(kinds[k], room, area)));
     let w = cols.map((k, i) => (fits(k) && (!room.kinds || room.kinds.includes(k)) ? odds[i] : 0));
     // (room.or: one kind in place of all the look's others, K.openBar)

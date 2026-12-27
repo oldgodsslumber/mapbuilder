@@ -1,0 +1,76 @@
+{
+  "id": "fire-lobby",
+  "label": "Fire station lobby",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LOBBY"
+  ],
+  "research": [
+    {
+      "fact": "The engine room and the first aid room are reached under the eye of the public lobby.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    },
+    {
+      "fact": "The lobby opens to the training room, so that the town can use it.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    }
+  ],
+  "size": {
+    "us": [
+      32,
+      120
+    ]
+  },
+  "must": [
+    "old fire bell",
+    "station seats"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wall of honor": 0.95,
+    "fire badge": 0.95,
+    "leather buckets": 0.7,
+    "station flags": 0.9
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policefront",
+  "areas": [
+    {
+      "type": "firehouse lobby",
+      "must": true
+    }
+  ]
+}

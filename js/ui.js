@@ -375,7 +375,7 @@
   const BAR = [
     ['land', ['reference', 'terrain', 'water', 'generate']],
     ['streets', ['tab:road', 'tab:train']],
-    ['lots', ['zone', 'building', 'fence']],
+    ['lots', ['zone', 'building', 'civic', 'fence']],
     ['detail', ['tab:landscape', 'biome', 'sports', 'objects', 'poi']],
     ['edit', ['select', 'bulldoze', 'measure']],
     ['present', ['snapshot']],
@@ -412,7 +412,8 @@
         const tab = TABS[t.tab];
         const keys = t.tools.map((id) => T.byId[id].key.toUpperCase()).join(', ');
         $('toolbar').append(h('button', { class: 'tool tab', dataset: { tab: t.tab }, title: `${tab.tip} (${keys})`, html: svg(T.byId[tab.icon] ? T.byId[tab.icon].icon : T.byId[t.tools[0]].icon, 22) + `<span>${tab.name}</span><i class="tab-mark"></i>`, onclick: () => T.set(t.tools.includes(lastInTab[t.tab]) ? lastInTab[t.tab] : t.tools[0]) }));
-      } else $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${toolLabel(t)}</span>`, onclick: () => T.set(t.id) }));
+      } else $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${toolLabel(t)}</span>`, onclick: () => (t.press ? t.press() : T.set(t.id)) }));
+      if (!t.tab && t.onButton) t.onButton($('toolbar').lastElementChild);
     }
   }
 

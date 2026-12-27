@@ -3,6 +3,7 @@
   "label": "Basement storage",
   "within": [
     "civic-police-station",
+    "civic-fire-station",
     "civic-museum",
     "civic-school"
   ],

@@ -1,0 +1,78 @@
+{
+  "id": "engine-bays",
+  "label": "Engine bays",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "ENGINE BAYS"
+  ],
+  "research": [
+    {
+      "fact": "A bay is 18 feet wide with a door 14 feet square, a wide drain down it, and power, water and air hung overhead at each engine.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    },
+    {
+      "fact": "Bays only 16 feet wide are a danger to people gearing up beside an engine that is leaving.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    }
+  ],
+  "size": {
+    "us": [
+      125,
+      420
+    ]
+  },
+  "must": [
+    "engine lane",
+    "exhaust hose",
+    "hose and cord reels"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "tool board": 0.9,
+    "ladders on hooks": 0.9,
+    "washdown hose": 0.9,
+    "yellow posts": 0.8,
+    "air packs": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policestore",
+  "areas": [
+    {
+      "type": "engine bays",
+      "must": true
+    }
+  ]
+}

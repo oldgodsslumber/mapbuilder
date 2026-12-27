@@ -1,0 +1,73 @@
+{
+  "id": "pole-room",
+  "label": "Pole room",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "POLE"
+  ],
+  "research": [
+    {
+      "fact": "The hole is guarded so that nobody can walk straight into it, and its light stays on.",
+      "source": "https://lawfilesext.leg.wa.gov/Law/WAC/WAC%20296%20%20TITLE/WAC%20296%20-305%20%20CHAPTER/WAC%20296%20-305%20-06503.htm"
+    },
+    {
+      "fact": "A pole is best in a room or behind a door, so that nobody falls down the hole.",
+      "source": "https://cr4.globalspec.com/blogentry/27411/The-Fire-Pole-Slides-Into-History"
+    }
+  ],
+  "size": {
+    "us": [
+      12,
+      40
+    ]
+  },
+  "must": [
+    "pole opening"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "crew notices": 0.7,
+    "duty gear shelves": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policework",
+  "areas": [
+    {
+      "type": "pole head",
+      "must": true
+    }
+  ]
+}

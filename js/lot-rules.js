@@ -43,6 +43,9 @@
     // (a police station's: js/station-carve.js)
     'gate court': { label: 'Behind the gate', who: 'staff', must: 'from the gate straight to the doors of the closed bay' },
     'cruiser yard': { label: 'Cruiser yard', who: 'staff', must: 'fenced all round, reached only through the gate' },
+    // (a fire station's: js/fire-carve.js)
+    'apron': { label: 'Engine apron', who: 'staff', must: 'straight from the engines’ doors to the street, nothing parked on it' },
+    'training yard': { label: 'Training yard', who: 'staff', must: 'behind the engine bays, fenced, its gate to the cars’ aisle' },
     'sign': { label: 'Sign by the street' }, 'flagpole': { label: 'Flagpole', must: 'in sight of the front door' },
     // (where the lot runs into the water: js/shore-carve.js)
     'porch': { label: 'Porch and deck', who: 'public', must: 'on posts down to the ground, however far that is' },
@@ -91,6 +94,11 @@
   Q.STATION = {
     FRONT: [19.2, 21, 24, 16, 13, 9, 6], LAWN: 3.6, PATH: 2.6, STOOP: 2.9, // (from the front of the lot to the station, the best first; the lawn before it; the walk to the door)
     VISIT: 5, GATE: 1.2, BACK: 2.5, NEAR: 9, // (visitors' cars each side of that walk; the gate back from the front; the walk behind; cruisers nosed to the building)
+  };
+  // ---- a fire station's grounds (js/fire-carve.js) -------------------------------------------------------
+  Q.FIREHOUSE = {
+    FRONT: [14, 16, 12.5, 18, 11, 9, 7], APRON: 9.5, LEVEL: 6, // (from the front of the lot to the station, the best first; the least from the doors to the street: an engine's length; how much of it is level)
+    PATH: 2.4, STOOP: 2.6, SIDE: 1.6, LANE: [6, 5, 4], BACK: 2.6, SPLIT: 0.6, CARS: 11, YARD: [18, 15, 12, 9], GATE: 4.5, // (the walk to the door; the paving before it; the drive by the side; the walk behind; crew cars; how deep the training yard is, the best first)
   };
   // what each kind of place on the water has out there: must, or odds
   Q.WATERSIDE = {

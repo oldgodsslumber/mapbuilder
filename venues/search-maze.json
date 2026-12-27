@@ -1,0 +1,74 @@
+{
+  "id": "search-maze",
+  "label": "Search maze",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "TRAINING"
+  ],
+  "research": [
+    {
+      "fact": "Panels cut from sheets of plywood, made to crawl round, through, under and over.",
+      "source": "https://fireengineering.com/firefighter-training/search-and-rescue-maze"
+    },
+    {
+      "fact": "The parts can be put together another way, so that nobody learns the course by heart.",
+      "source": "https://gbgfire.com/?p=8833"
+    }
+  ],
+  "size": {
+    "us": [
+      47,
+      180
+    ]
+  },
+  "must": [
+    "search maze",
+    "rescue dummies"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "practice door": 0.9,
+    "air packs": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underworks",
+  "areas": [
+    {
+      "type": "maze floor",
+      "must": true
+    }
+  ]
+}

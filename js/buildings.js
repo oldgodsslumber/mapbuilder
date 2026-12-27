@@ -1911,13 +1911,20 @@
     const K = MB.interiorKinds, n = ((b.resolved && b.resolved.shops) || []).length, iv = b.interior;
     if (!K || !K.placeOf) return null;
     const e = MB.roomBake && b.baked && (n > 1 ? k != null && b.baked.some((q) => q.v) : iv && K.placeOf(iv.recipe, iv.venue)) ? MB.roomBake.entry(b, n > 1 ? k : null) : null, v = n > 1 || e ? e && e.v : iv && iv.venue, p = v && K.placeNamed(v);
-    return p ? p.signs : null;
+    return p ? { id: p.place, signs: p.signs } : null;
   };
   B.shopName = (b, trade, k) => {
-    const rng = B.rng(b.seed | 0, 'shop-name' + (k || '')), words = placeWords(b, k) || TRADE_WORDS[trade] || ['SHOP', 'STORE', 'GOODS'];
-    const w = words[Math.floor(rng() * words.length)], r = rng();
-    const pre = r < 0.42 ? OWNERS[Math.floor(rng() * OWNERS.length)] : r < 0.62 ? PLAIN[Math.floor(rng() * PLAIN.length)] : '';
-    const name = pre && pre.length + w.length < 19 ? pre + ' ' + w : w;
+    // (the book it was built with: its changes to the words, and the names it never uses, js/catalog-edits.js)
+    const E = MB.catalogEdits, e = (b.book && E && E.books[b.book] && E.books[b.book].names) || {}, own = e.words || {}, place = placeWords(b, k);
+    const words = (place && ((own['place:' + place.id] || []).length ? own['place:' + place.id] : place.signs)) || own[trade] || TRADE_WORDS[trade] || ['SHOP', 'STORE', 'GOODS'], owners = e.owners || OWNERS, plain = e.plain || PLAIN;
+    const roll = (salt) => {
+      const rng = B.rng(b.seed | 0, 'shop-name' + (k || '') + salt);
+      const w = words[Math.floor(rng() * words.length)], r = rng();
+      const pre = r < 0.42 ? owners[Math.floor(rng() * owners.length)] : r < 0.62 ? plain[Math.floor(rng() * plain.length)] : '';
+      return pre && pre.length + w.length < 19 ? pre + ' ' + w : w;
+    };
+    let name = roll('');
+    for (let i = 1; i < 40 && (e.never || []).includes(name); i++) name = roll('~' + i);
     return name;
   };
   B.tradeSign = (b, trade, k) => {
@@ -2045,7 +2052,7 @@
       // at most 20 m of it and 18 m deep, under the ground floor's ceiling: K.roomBox)
       const { W, D, H } = K.roomBox(Object.assign({}, b, { interior: null }));
       const bio = B.biome(r.biome), region = recipe === 'izakaya' || B.leftHandPack(bio) ? 'jp' : 'us';
-      venue = K.venueOf({ recipe, region, look: K.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W, D, H, ...(or ? { or } : K.kindsOf(use) ? { kinds: K.kindsOf(use) } : {}) });
+      venue = K.venueOf({ recipe, region, look: K.lookOf(bio && bio.id, region), seed: K.roomSeed(b.id), W, D, H, ...(b.book ? { book: b.book } : {}), ...(or ? { or } : K.kindsOf(use) ? { kinds: K.kindsOf(use) } : {}) });
     }
     // (a place made with tools/venue.mjs in the older kind's stead, where it fits)
     if (venue && K.hasPlaces(recipe)) venue = K.placeFor(recipe, venue, roomSize(b, r, recipe)) || venue;
@@ -2671,6 +2678,7 @@
   B.create = function (lot, typeId, manual, designId, extra) {
     const seed = B.hash('lot:' + lot.id) % 1000000;
     const b = { id: D.uid('h', BUILD), lot: lot.id, buildingType: typeId || B.typeFor(lot, seed), seed, designId: designId || null, overrides: {}, locked: [], resolved: null };
+    if (bookNow()) b.book = bookNow();
     if (manual) b.manual = true;
     if (extra) Object.assign(b, extra);
     if (!b.designId && MB.lotPlan.takes(B.type(b.buildingType))) b.lotPlan = 1; // (its lot laid out as areas, js/lot-plan.js: one made before keeps the lot it has)
@@ -2683,10 +2691,12 @@
     D.add(BUILD, b);
     return b;
   };
+  // the catalog's changes as they are now (js/catalog-edits.js): a new building's, and one rolled again
+  const bookNow = () => (MB.catalogEdits && MB.catalogEdits.now) || 0;
   B.randomize = function (list) {
     D.transact('Randomize', () => {
       for (const b of list) {
-        D.update(BUILD, b.id, { seed: Math.floor(Math.random() * 1000000) });
+        D.update(BUILD, b.id, Object.assign({ seed: Math.floor(Math.random() * 1000000) }, bookNow() !== (b.book || 0) ? { book: bookNow() || undefined } : {}));
         MB.treegen.clearRemovals('lot', b.lot);
       }
     });
@@ -3039,9 +3049,15 @@
   }
   const boxOf = (r) => G.boxOf(r.footprint);
 
+  // the parts of a design that stand on the ground beside its main part (a fire station's engine bays, a police
+  // station's closed bay), each drawn as the building is
+  const partCache = new WeakMap(), partsOf = (b) => {
+    const r = b.resolved; if (!r.design || !r.sections) return [];
+    let l = partCache.get(r); if (!l) partCache.set(r, (l = r.sections.filter((s) => !(s.z > 0) && !s.structure && s.footprint && s.footprint.length > 2).map((s) => ({ resolved: Object.assign({}, s, { wallColor: s.wallColor || r.wallColor, roofColor: s.roofColor || r.roofColor, frontDir: r.frontDir }) })))); return l;
+  };
   // Paint buildings as coloured footprints with a roof-type glyph.
   B.paint = function (ctx, list, opts) {
-    const z = V.cam.zoom;
+    const z = V.cam.zoom; if (list.some((b) => partsOf(b).length)) list = list.flatMap((b) => [...partsOf(b), b]);
     V.worldSpace(ctx);
     const byColor = new Map();
     for (const b of list) {

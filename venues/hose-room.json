@@ -1,0 +1,74 @@
+{
+  "id": "hose-room",
+  "label": "Hose room",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "HOSE"
+  ],
+  "research": [
+    {
+      "fact": "Racks on the walls for coils of hose of three sizes, a rack that moves, and storage for nozzles and valves, in 12 feet by 12.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    },
+    {
+      "fact": "Hose has a store of its own among the rooms by the engines.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    }
+  ],
+  "size": {
+    "us": [
+      18,
+      100
+    ]
+  },
+  "must": [
+    "hose rack",
+    "nozzle shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "tool board": 0.4,
+    "hose and cord reels": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policestore",
+  "areas": [
+    {
+      "type": "hose racks",
+      "must": true
+    }
+  ]
+}

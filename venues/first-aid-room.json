@@ -1,0 +1,75 @@
+{
+  "id": "first-aid-room",
+  "label": "First aid room",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "FIRST AID"
+  ],
+  "research": [
+    {
+      "fact": "A room 10 feet by 12 that takes an ambulance’s cot, cabinets on one wall with a sink, two chairs.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    },
+    {
+      "fact": "People walk in to a fire station to be treated.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    }
+  ],
+  "size": {
+    "us": [
+      14,
+      32
+    ]
+  },
+  "must": [
+    "ambulance cot",
+    "medical shelves",
+    "hand sink"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "station seats": 0.6,
+    "crew notices": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policewet",
+  "areas": [
+    {
+      "type": "first aid room",
+      "must": true
+    }
+  ]
+}

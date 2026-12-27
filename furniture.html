@@ -135,6 +135,7 @@
 <script src="js/furnish-custody.js?v=527"></script>
 <script src="js/furnish-basement.js?v=527"></script>
 <script src="js/furnish-maker.js?v=527"></script>
+<script src="js/furnish-firehouse.js?v=527"></script>
 <script src="js/stair-shape.js?v=527"></script>
 <script src="js/furnish-shafts.js?v=527"></script>
 <script src="js/furnish-workshop.js?v=527"></script>
@@ -540,6 +541,9 @@ if (q.get('sheet')) {
     g.fillText(`${s.style || '-'} | ${slots}`, 6, row * cell + 13);
   });
   window.__sheetDone = { rows: specs.length, w: out.width, h: out.height };
+} else if (q.get('embed')) {
+  // ---- inside the catalog (catalog/app.js, catalog.bat): the page says what to show ------------------
+  (await import(new URL('catalog/viewer.mjs', document.baseURI).href)).start({ THREE, F, scene, renderer, camera, floor, hemi, sun, view, setSun, buildRoom, defs: MB.venueDefs });
 } else {
   // ---- the browser --------------------------------------------------------------------------
   const $ = (id) => document.getElementById(id);

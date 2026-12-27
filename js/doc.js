@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 123;
+  const VERSION = 124;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -271,6 +271,21 @@
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
       const e = legacyLibrary().buildingTypes.find((x) => x.id === 'civic-museum');
       if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+    },
+    // 123 -> 124: the large fire station has rooms: a design of its own in place of the empty one, as the police station's was
+    123(w) {
+      // (its roof lies lower too)
+      const ty = w.styleLibrary && (w.styleLibrary.buildingTypes || []).find((x) => x.id === 'civic-fire-station'); if (ty && ty.roofPitch == null) ty.roofPitch = 0.6;
+      const m = MB.defaults.civicDesigns && MB.defaults.civicDesigns().find((x) => x.id === 'd-fire-station');
+      w.designs = w.designs || [];
+      if (!m || w.designs.some((x) => x.id === m.id)) return;
+      const k = w.designs.findIndex((x) => x.id === 'd-fire-large'), old = w.designs[k];
+      if (old) {
+        const b = w.buildings || [], used = (Array.isArray(b) ? b : Object.values(b)).some((q) => q && q.designId === old.id), xs = (old.footprint || []).map((p) => p[0]), same = !old.inside && old.name === m.name && old.floors === 1 && (old.footprint || []).length === 4 && Math.max(...xs) - Math.min(...xs) === 24 && (old.sections || []).length === 1 && old.wallMaterial === 'brick';
+        if (same && !used) { w.designs.splice(k, 1, m); return; }
+        if (old.name === m.name) old.name = 'Fire station (large, no rooms)';
+      }
+      w.designs.push(m);
     },
     // 122 -> 123: the large police station has rooms: a design of its own. The empty one it replaces goes, unless a
     // building stands made from it or it was changed. The museum and the high school get their basements, if they are still as they came

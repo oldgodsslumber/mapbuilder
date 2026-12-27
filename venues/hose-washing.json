@@ -1,0 +1,74 @@
+{
+  "id": "hose-washing",
+  "label": "Hose washing room",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "HOSE WASHING"
+  ],
+  "research": [
+    {
+      "fact": "Hose is wound, racked and hung near a sink and a floor drain.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    },
+    {
+      "fact": "A room for washing hose is on a station’s list.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    }
+  ],
+  "size": {
+    "us": [
+      20,
+      84
+    ]
+  },
+  "must": [
+    "hose washer",
+    "hose rack"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wash-down sinks": 0.8,
+    "washdown hose": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underworks",
+  "areas": [
+    {
+      "type": "hose washing",
+      "must": true
+    }
+  ]
+}

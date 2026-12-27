@@ -1,0 +1,75 @@
+{
+  "id": "day-room",
+  "label": "Day room",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "DAY ROOM"
+  ],
+  "research": [
+    {
+      "fact": "Recliners and seats for ten in 600 square feet, near the kitchen, cabinets on one wall.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    },
+    {
+      "fact": "Newer stations leave carpet out, because it holds what comes in on boots and clothes.",
+      "source": "https://www.iaff.org/wp-content/uploads/FFCancer_FireStationDesign.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      92
+    ]
+  },
+  "must": [
+    "crew TV",
+    "recliner"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "library shelves": 0.7,
+    "wall of honor": 0.6,
+    "crew notices": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policework",
+  "areas": [
+    {
+      "type": "day room seats",
+      "must": true
+    }
+  ]
+}

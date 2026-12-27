@@ -1,0 +1,73 @@
+{
+  "id": "crew-lockers",
+  "label": "Fire station lockers",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LOCKERS"
+  ],
+  "research": [
+    {
+      "fact": "Lockers two feet deep and three wide, 20 and 5 of them, with rooms for men and for women.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    },
+    {
+      "fact": "Lockers are outside the bedrooms, by the showers.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    }
+  ],
+  "size": {
+    "us": [
+      15,
+      100
+    ]
+  },
+  "must": [
+    "duty lockers"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "club locker bench": 0.7,
+    "crew notices": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policewet",
+  "areas": [
+    {
+      "type": "crew lockers",
+      "must": true
+    }
+  ]
+}

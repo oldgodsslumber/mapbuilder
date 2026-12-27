@@ -26,12 +26,13 @@
     'civic-school': [['maple', 'Maroon and gold'], ['navy', 'Navy and white'], ['forest', 'Green and gold'], ['scarlet', 'Red and black']],
     'civic-museum': [['granite', 'White stone and pale oak'], ['brick', 'Cream and old brick'], ['slate', 'Pale gray and slate blue'], ['olive', 'Cream and olive']],
     'civic-police-station': [['bluegold', 'Navy and gold'], ['steel', 'Gray and silver'], ['ranger', 'Green and tan'], ['burgundy', 'Burgundy and brass']] };
+  N.STYLES['civic-fire-station'] = N.STYLES['civic-police-station'];
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
   N.styleOf = (d) => { const l = d && N.STYLES[N.kindOf(d)]; if (!l) return null; if (l.some(([k]) => k === d.insideStyle)) return d.insideStyle; let n = 0; for (const c of String(d.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return l[n % l.length][0]; };
   // (whose halls are not a club's: js/venue-furnish.js V.hall)
-  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police' };
+  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-fire-station': 'fire' };
   // what a building's look adds to each thing the builder is asked; and the look its stairs and elevators are made in
   N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(HALLS[N.kindOf(d)] ? { of: HALLS[N.kindOf(d)] } : {}) } : {}; };
   N.shaftLook = (style) => (/^(maple|forest|scarlet|granite|brick|slate|olive|bluegold|steel|ranger|burgundy)$/.test(style || '') ? 'federal' : style || 'federal');
@@ -469,7 +470,30 @@
       { name: 'Science lab', place: 'science-lab', up: true, rear: true, m2: 85, min: 9, max: 12 },
       { name: 'Art room', place: 'art-room', up: true, rear: true, m2: 80, min: 8.5, max: 12 },
       { name: 'Classroom', place: 'classroom', up: true, m2: 75, min: 8, max: 10.5 },
-    ],    'civic-police-station': [
+    ],
+    'civic-fire-station': [
+      { name: 'Lobby', place: 'fire-lobby', lead: true },
+      { name: 'Engine bays', place: 'engine-bays', rear: true, m2: 260, min: 13 },
+      { name: 'Training room', place: 'training-room', m2: 105, min: 8 },
+      { name: 'Watch office', place: 'watch-office', m2: 26, min: 4.6 },
+      { name: 'Gear room', place: 'turnout-room', rear: true, m2: 36, min: 4.4 },
+      { name: 'Wash-down', place: 'wash-down', rear: true, m2: 20, min: 4.2 },
+      { name: 'Air tanks', place: 'air-room', rear: true, m2: 20, min: 4.2 },
+      { name: 'Hose room', place: 'hose-room', rear: true, m2: 46, min: 5.4 },
+      { name: 'Tool shop', place: 'fire-shop', rear: true, m2: 60, min: 5 },
+      { name: 'First aid', place: 'first-aid-room', m2: 17, min: 4 },
+      { name: 'Medical supplies', place: 'medical-supply', m2: 30, min: 4 },
+      { name: 'Day room', place: 'day-room', up: true, m2: 66, min: 7.5 },
+      { name: 'Kitchen', place: 'fire-kitchen', up: true, m2: 80, min: 8 },
+      { name: 'Chief’s office', place: 'fire-chief', up: true, m2: 40, min: 5 },
+      { name: 'Officers', place: 'fire-officers', up: true, m2: 42, min: 5 },
+      { name: 'Bunk room', place: 'bunk-room', up: true, rear: true, m2: 14, min: 3.1 },
+      { name: 'Bunk room', place: 'bunk-room', up: true, rear: true, m2: 14, min: 3.1 },
+      { name: 'Bunk room', place: 'bunk-room', up: true, rear: true, m2: 14, min: 3.1 },
+      { name: 'Fitness room', place: 'fire-gym', up: true, rear: true, m2: 48, min: 5.6 },
+      { name: 'Locker room', place: 'crew-lockers', up: true, rear: true, m2: 26, min: 4 },
+    ],
+    'civic-police-station': [
       { name: 'Lobby', place: 'police-lobby', lead: true },
       { name: 'Community room', place: 'community-room', m2: 76, min: 7 },
       { name: 'Dispatch', place: 'dispatch-center', m2: 64, min: 7 },

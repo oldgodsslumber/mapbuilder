@@ -1,0 +1,75 @@
+{
+  "id": "wash-down",
+  "label": "Wash-down room",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "WASH-DOWN"
+  ],
+  "research": [
+    {
+      "fact": "A heavy steel washer for gear, racks to dry it and a counter, in a room 12 feet by 12 near the gear room.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    },
+    {
+      "fact": "Washers belong by where the gear is kept, right next to the room where people clean up.",
+      "source": "https://www.iaff.org/wp-content/uploads/FFCancer_FireStationDesign.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      17,
+      36
+    ]
+  },
+  "must": [
+    "gear washers",
+    "gear dryer",
+    "wash-down sinks"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "station eyewash": 0.9,
+    "washdown hose": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policewet",
+  "areas": [
+    {
+      "type": "gear washing",
+      "must": true
+    }
+  ]
+}

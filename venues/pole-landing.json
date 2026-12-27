@@ -1,0 +1,73 @@
+{
+  "id": "pole-landing",
+  "label": "Pole landing",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "POLE"
+  ],
+  "research": [
+    {
+      "fact": "A cushioned mat three feet across lies at the foot of every pole, and nothing stands within three feet of it.",
+      "source": "https://lawfilesext.leg.wa.gov/Law/WAC/WAC%20296%20%20TITLE/WAC%20296%20-305%20%20CHAPTER/WAC%20296%20-305%20-06503.htm"
+    },
+    {
+      "fact": "The mat is round the pole at all times, the floor clear for three feet.",
+      "source": "https://www.law.cornell.edu/regulations/michigan/Mich-Admin-Code-R-408-17415"
+    }
+  ],
+  "size": {
+    "us": [
+      12,
+      40
+    ]
+  },
+  "must": [
+    "fire pole"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "crew notices": 0.7,
+    "duty gear shelves": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policestore",
+  "areas": [
+    {
+      "type": "pole foot",
+      "must": true
+    }
+  ]
+}

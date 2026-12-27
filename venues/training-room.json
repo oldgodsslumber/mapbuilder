@@ -1,0 +1,74 @@
+{
+  "id": "training-room",
+  "label": "Training room",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "TRAINING"
+  ],
+  "research": [
+    {
+      "fact": "The training room opens off the lobby and is shared with the town for its meetings.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    },
+    {
+      "fact": "Firefighters’ stairs, ladders and lofts are built so that they can train on them; classes need a room too.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      140
+    ]
+  },
+  "must": [
+    "briefing chair",
+    "briefing podium"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "station flags": 0.8,
+    "fire badge": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policefront",
+  "areas": [
+    {
+      "type": "training seats",
+      "must": true
+    }
+  ]
+}

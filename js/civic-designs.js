@@ -209,6 +209,49 @@
       inside,
     });
   };
+  // A fire station: three engine bays open to their own roof, a tower the hose dries in at their corner, and the crew's
+  // house beside them: the lobby and the training room to the street, a pole down from the bunks to the engines, the
+  // first company's hand pumper in the basement. Every room laid out (js/inside.js); its front: js/fire-3d.js.
+  const fireStation = () => {
+    const X = -20.2, Y = -10, at = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => +v.toFixed(2)), poly = (l) => l.map(([x, y]) => [+(x + X).toFixed(2), y + Y]), FH = 4; let id = 0;
+    const w = (x, wide, z = 1.95, h = 1.9, up) => (up == null ? [0, 1] : [up]).map((k) => ({ id: 'f' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + k * FH).toFixed(2), w: wide, h })), d = (door, x, wide, h = 2.4) => ({ id: 'f' + ++id, kind: 'door', door, x, z: h / 2, w: wide, h }), row = (l, ...a) => l.flatMap((x) => w(x, ...a)), high = (l, up, wide = 1.1) => row(l, wide, 2.75, 0.7, up);
+    const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
+    const hall = (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest = (zid, floor, name, rect, face) => Z(zid, floor, name, null, rect, { own: true, face, areas: [['restroom', rect]] }), shaft = (zid, kind, name, rect, face, floor = 0) => ({ id: zid, floor, to: 1, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
+    const inside = [
+      hall('h1', 0, 'Main hall', [17, 8.4, 39.1, 11]), hall('h2', 0, 'Rear hall', [28, 11, 30, 20]), hall('h3', 1, 'Upstairs hall', [17, 8.4, 39.1, 11]), hall('h4', 1, 'Upstairs rear hall', [28, 11, 30, 20]), hall('h5', 1, 'Bunk hall', [30, 14.2, 45, 15.8]),
+      Z('z1', 0, 'Engine bays', 'engine-bays', [0, 0, 17, 15.5], { face: 'e', at: 0.625, tall: 1.45 }), Z('z2', 0, 'Hose tower', 'hose-tower', [-4.6, 0, 0, 4.6], { face: 'e', tall: 2.8 }),
+      Z('z3', 0, 'Gear room', 'turnout-room', [0, 15.5, 8, 20], { face: 's' }), Z('z4', 0, 'Wash-down', 'wash-down', [8, 15.5, 12.4, 20], { face: 's' }), Z('z5', 0, 'Air tanks', 'air-room', [12.4, 15.5, 17, 20], { face: 's' }),
+      Z('z6', 0, 'Watch office', 'watch-office', [17, 0, 22, 5.2], { face: 'e', at: 0.7 }), Z('z7', 0, 'Crew laundry', 'crew-laundry', [17, 5.2, 22, 8.4], { face: 'n' }),
+      Z('z8', 0, 'Lobby', 'fire-lobby', [22, 0, 32, 8.4], { face: 's', at: 0.5 }), Z('z9', 0, 'Training room', 'training-room', [32, 0, 45, 8.4], { face: 'w', at: 0.75 }),
+      Z('z10', 0, 'Pole landing', 'pole-landing', [17, 11, 22.5, 14.2], { face: 'w' }), rest('z11', 0, 'Women’s restroom', [22.5, 11, 25.2, 14.2], 's'), rest('z12', 0, 'Men’s restroom', [25.2, 11, 28, 14.2], 's'),
+      Z('z13', 0, 'Hose room', 'hose-room', [19.8, 14.2, 28, 20], { face: 'e' }), Z('z14', 0, 'First aid', 'first-aid-room', [32.2, 11, 36.4, 15], { face: 's' }), Z('z15', 0, 'Medical supplies', 'medical-supply', [36.4, 11, 45, 15], { face: 's', at: 0.16 }), Z('z16', 0, 'Tool shop', 'fire-shop', [30, 15, 45, 20], { face: 'w' }),
+      Z('z17', 1, 'Chief’s office', 'fire-chief', [17, 0, 22, 8.4], { face: 'n' }), Z('z18', 1, 'Officers', 'fire-officers', [22, 0, 27, 8.4], { face: 'n' }), Z('z19', 1, 'Day room', 'day-room', [27, 0, 35, 8.4], { face: 'n' }), Z('z20', 1, 'Kitchen', 'fire-kitchen', [35, 0, 45, 8.4], { face: 'n', at: 0.2 }),
+      Z('z21', 1, 'Pole room', 'pole-room', [17, 11, 22.5, 14.2], { face: 's' }), Z('z22', 1, 'Captain’s room', 'bunk-room', [22.5, 11, 26.3, 14.2], { face: 's' }), rest('z23', 1, 'Restroom', [26.3, 11, 28, 14.2], 's'), Z('z24', 1, 'Fitness room', 'fire-gym', [19.8, 14.2, 28, 20], { face: 'e' }),
+      Z('z25', 1, 'Men’s lockers', 'crew-lockers', [32.2, 11, 37, 14.2], { face: 's' }), Z('z26', 1, 'Women’s lockers', 'crew-lockers', [37, 11, 45, 14.2], { face: 's', at: 0.13 }),
+      ...[0, 1, 2, 3, 4].map((i) => Z('z' + (27 + i), 1, 'Bunk room ' + (i + 1), 'bunk-room', [30 + 3 * i, 15.8, 33 + 3 * i, 20], { face: 's' })),
+      // (under the crew's house)
+      hall('h11', -1, 'Basement hall', [17, 8.4, 39.1, 11]), hall('h12', -1, 'Basement rear hall', [28, 11, 30, 20]),
+      Z('z41', -1, 'Boiler room', 'mechanical-room', [17, 0, 26, 8.4], { face: 'n' }), Z('z42', -1, 'The old engine company', 'old-engine-company', [26, 0, 45, 8.4], { face: 'n', at: 0.3 }), Z('z43', -1, 'Old records', 'basement-storage', [17, 11, 28, 14.2], { face: 's' }),
+      Z('z44', -1, 'Supplies', 'basement-storage', [19.8, 14.2, 28, 20], { face: 'e' }), Z('z45', -1, 'Hose washing', 'hose-washing', [32.2, 11, 45, 14.2], { face: 's', at: 0.25 }), Z('z46', -1, 'Search maze', 'search-maze', [30, 14.2, 45, 20], { face: 'w' }),
+      shaft('s1', 'stairwell', 'Stairs', [39.12, 8.4, 44.9, 11], 'w', -1), shaft('s2', 'lift', 'Elevator', [30.05, 11.1, 32.15, 13.95], 'w', -1), shaft('s3', 'stairwell', 'Stairs', [17.0, 14.21, 19.8, 19.99], 's', -1),
+    ];
+    const brick = { wallMaterial: 'brick', wallColor: '#8c4538', trimColor: '#e9e3d5' };
+    return Object.assign({}, base, {
+      id: 'd-fire-station', name: 'Fire station (large)', buildingType: 'civic-fire-station', frontSide: 0, floors: 2, floorHeight: FH, roof: 'hip', roofMaterial: 'slate', roofColor: '#565c60', parking: false, grounds: 'firehouse', insideStyle: 'burgundy', ...brick, windowStyle: 'double-hung-6over6', features: ['fire-front'],
+      footprint: poly([[17, 0], [45, 0], [45, 20], [17, 20]]),
+      facadeRules: [
+        { side: 0, openings: [...w(2.5, 2.6, 1.8, 1.9, 0), ...row([7, 13], 2.2, 1.7, 2.6, 0), d('double-glass', 10, 2.2, 2.5), ...row([17.4, 21.5, 25.6], 1.5, 1.95, 1.9, 0), ...row([2.5, 7.5, 12, 16, 20.4, 25.4], 1.5, 1.95, 1.9, 1)] },
+        { side: 1, openings: [...row([2.6, 5.9], 1.4), ...high([13], 0), ...high([17.5], 0), ...high([12.6], 1), ...w(17.9, 1.2, 1.95, 1.7, 1)] },
+        { side: 2, openings: [...high([3, 7.4, 11.8], 0), d('metal', 16, 1.1, 2.2), ...high([20, 23.4], 0), ...row([1.5, 4.5, 7.5, 10.5, 13.5], 1.1, 1.95, 1.6, 1), ...w(16, 1.1, 1.95, 1.6, 1), ...row([19.6, 23], 1.4, 1.95, 1.9, 1)] },
+        { side: 3, windows: false },
+      ],
+      sections: [
+        { id: 'bays', name: 'Engine bays', on: '', footprint: poly([[0, 0], [17, 0], [17, 20], [0, 20]]), floors: 1, floorHeight: 6, roof: 'parapet', ...brick, features: ['ac-units', 'engine-front'], facadeRules: [{ side: 0, openings: [2.95, 8.5, 14.05].map((x) => d('engine', x, 4.27, 4.27)) }, { side: 1, windows: false }, { side: 2, openings: high([2.3, 6.8, 11, 15], 0) }, { side: 3, openings: [...high([2.3], 0), ...row([7.2, 10.6, 14], 1.5, 3.1, 1.7, 0)] }] },
+        { id: 'tower', name: 'Hose tower', on: '', footprint: poly([[-4.6, 0], [0, 0], [0, 4.6], [-4.6, 4.6]]), floors: 3, floorHeight: 4, roof: 'hip', roofMaterial: 'slate', roofColor: '#565c60', ...brick, features: ['hose-tower'], facadeRules: [0, 2, 3].map((side) => ({ side, openings: [0, 1].flatMap((k) => w(2.3, 0.8, 2.2, 1.6, 0).map((q) => Object.assign(q, { z: 2.2 + k * FH }))) })).concat([{ side: 1, windows: false }]) },
+      ],
+      inside,
+    });
+  };
   MB.defaults.civicDesigns = () => {
     n = 0;
     return [
@@ -234,28 +277,7 @@
           { side: 2, door: 0.8, doorType: 'metal' },
         ],
       }),
-      Object.assign({}, base, {
-        id: 'd-fire-large', name: 'Fire station (large)', buildingType: 'civic-fire-station',
-        footprint: rect(-17, -10, 7, 10), floors: 1, floorHeight: 5.6, roof: 'parapet', setback: 16,
-        wallMaterial: 'brick', windowStyle: 'double-hung-1over1',
-        facadeRules: [
-          { side: 0, openings: [door('engine', 3, 4, 4.4), door('engine', 9, 4, 4.4), door('engine', 15, 4, 4.4), door('engine', 21, 4, 4.4)] },
-          { side: 1, windows: false },
-          { side: 2, openings: [door('engine', 9, 4, 4.4), door('engine', 15, 4, 4.4), door('metal', 20.5, 1.0, 2.2)] },
-        ],
-        sections: [
-          {
-            // two floors of offices and crew quarters beside the bays
-            id: 'ds-fire-quarters', name: 'Quarters', on: '', footprint: rect(7, -10, 19, 10), floors: 2, floorHeight: 4, roof: 'hip',
-            facadeRules: [{ side: 0, door: 0.5, doorType: 'double-glass' }, { side: 3, windows: false }],
-          },
-          {
-            // the hose-drying tower, standing up out of the bays' roof
-            id: 'ds-fire-tower', name: 'Hose tower', on: 'main', footprint: rect(1.5, 4, 5.5, 8), floors: 3, floorHeight: 3.4, roof: 'hip',
-            facadeRules: [],
-          },
-        ],
-      }),
+      fireStation(),
       Object.assign({}, base, {
         id: 'd-hospital-small', name: 'Hospital (small)', buildingType: 'civic-hospital',
         footprint: rect(-22, -10, 22, 10), floors: 2, floorHeight: 4.2, roof: 'parapet', setback: 20,

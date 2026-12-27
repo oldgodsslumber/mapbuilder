@@ -1,0 +1,76 @@
+{
+  "id": "old-engine-company",
+  "label": "Old engine company",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "OLD COMPANY"
+  ],
+  "research": [
+    {
+      "fact": "A fire museum’s oldest things are a hand tub of 1792 and the leather buckets that filled it.",
+      "source": "https://www.harvardmagazine.com/2016/08/boston-fire-museum"
+    },
+    {
+      "fact": "The hand pumper a station first used is kept in the station itself.",
+      "source": "https://www.atlasobscura.com/places/new-bedford-fire-museum"
+    }
+  ],
+  "size": {
+    "us": [
+      47,
+      220
+    ]
+  },
+  "must": [
+    "hand pumper",
+    "leather buckets",
+    "old fire bell"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "old trunks": 0.9,
+    "old sign": 0.8,
+    "old barrels": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underworks",
+  "areas": [
+    {
+      "type": "old engine company",
+      "must": true
+    }
+  ]
+}

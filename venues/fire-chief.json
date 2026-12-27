@@ -1,0 +1,75 @@
+{
+  "id": "fire-chief",
+  "label": "Fire chief’s office",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CHIEF"
+  ],
+  "research": [
+    {
+      "fact": "The fire chief has a private office of 220 square feet, for one and three visitors.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    },
+    {
+      "fact": "Offices for the chief, the deputy and the captain stand together, apart from the crew’s rooms.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    }
+  ],
+  "size": {
+    "us": [
+      24,
+      56
+    ]
+  },
+  "must": [
+    "chief's desk",
+    "client chair"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wall of honor": 0.9,
+    "station flags": 0.9,
+    "fire badge": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policequiet",
+  "areas": [
+    {
+      "type": "fire chief's desk",
+      "must": true
+    }
+  ]
+}

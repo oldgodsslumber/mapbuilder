@@ -1301,7 +1301,7 @@
         return y.local([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2])[1] < 2 ? 'split-rail' : 'stone-wall';
       };
       // (a police station's yard: js/station-carve.js)
-      const sh = b.resolved && b.resolved.shore; if (sh && sh.fences) sh.fences.forEach((points, i) => out.push({ id: 'station-' + b.id + '-' + i, points, style: 'wrought-iron', height: 2.2, yard: true }));
+      const sh = b.resolved && b.resolved.shore; if (sh && sh.fences) sh.fences.forEach((points, i) => out.push({ id: 'station-' + b.id + '-' + i, points, style: sh.firehouse ? 'chain-link' : 'wrought-iron', height: sh.firehouse ? 1.8 : 2.2, yard: true }));
       if (y && y.jp) continue; // (a Japanese farm stands open to the road)
       if (y) y.fences.forEach((points, i) => {
         const style = y.farm ? farmStyle(points) : y.boat ? 'privacy' : 'chain-link';
@@ -1996,6 +1996,7 @@
     for (const w of y.walks || []) out.push({ kind: 'walk', polygon: box(w.u0, w.u1, w.v0, w.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
     for (const s of y.islands || []) out.push({ kind: 'field', color: '#7f9a5c', polygon: box(s.u0, s.u1, s.v0, s.v1) });
+    if (y.plan === 'campus') out.push(...MB.campusPlan.games(b));
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });
     for (const o of y.props) {
       const hu = (o.along ? o.w : o.len) / 2, hv = (o.along ? o.len : o.w) / 2;

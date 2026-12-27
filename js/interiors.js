@@ -9604,8 +9604,8 @@
   for (const k of ['exhibit-whaling', 'exhibit-jazz', 'exhibit-photography', 'exhibit-painter']) I.LIGHT_LEVELS[k] = { gain: 1.15, bounce: 0.16, wall: 0.3, spill: 1, up: 1, tint: [0xfff6ea, 0.6] };
   // (a police station: plain bright light; dispatch dimmer, for its screens)
   // (under the ground floor: bare tubes, a little yellow)
-  for (const k of ['cellar-hall', 'mechanical-room', 'basement-storage', 'firing-range', 'old-cells', 'cold-case-store', 'found-property', 'exhibit-workshop', 'old-vault', 'server-room', 'maker-space']) I.LIGHT_LEVELS[k] = { gain: 1.0, bounce: 0.14, wall: 0.12, spill: 1, up: 0.8, tint: [0xfff8ea, 0.9] };
-  for (const k of ['police-hall', 'police-lobby', 'police-records', 'community-room', 'patrol-room', 'armory', 'patrol-gear', 'evidence-room', 'custody', 'interview-room', 'sally-port', 'detective-bureau', 'chiefs-office', 'police-conference', 'police-break', 'sergeants-office', 'police-gym', 'crime-lab', 'police-lockers']) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xfbfcfc, 0.9] };
+  for (const k of ['cellar-hall', 'mechanical-room', 'basement-storage', 'firing-range', 'old-cells', 'cold-case-store', 'found-property', 'exhibit-workshop', 'old-vault', 'server-room', 'maker-space', 'old-engine-company', 'hose-washing', 'search-maze']) I.LIGHT_LEVELS[k] = { gain: 1.0, bounce: 0.14, wall: 0.12, spill: 1, up: 0.8, tint: [0xfff8ea, 0.9] };
+  for (const k of ['police-hall', 'police-lobby', 'police-records', 'community-room', 'patrol-room', 'armory', 'patrol-gear', 'evidence-room', 'custody', 'interview-room', 'sally-port', 'detective-bureau', 'chiefs-office', 'police-conference', 'police-break', 'sergeants-office', 'police-gym', 'crime-lab', 'police-lockers', 'fire-hall', 'engine-bays', 'turnout-room', 'wash-down', 'air-room', 'watch-office', 'crew-laundry', 'fire-lobby', 'training-room', 'pole-landing', 'pole-room', 'hose-room', 'first-aid-room', 'medical-supply', 'fire-shop', 'day-room', 'fire-kitchen', 'bunk-room', 'hose-tower', 'fire-chief', 'fire-officers', 'fire-gym', 'crew-lockers']) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xfbfcfc, 0.9] };
   I.LIGHT_LEVELS['dispatch-center'] = { gain: 0.95, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xf4f8fc, 0.8] };
   const tinted = (c, t) => {
     if (!t) return c;
@@ -10015,12 +10015,12 @@
     // saved room has it, else rolled as I.plan would)
     const or = shop && recipe === 'bar' ? K.openBar(b, shop.trade, venue) : null;
     if (shop && recipe === 'bar' && (!venue || or)) {
-      const saved = MB.roomBake ? MB.roomBake.entry(b, unit) : null, v = saved ? saved.v || null : I.venueOf({ recipe, region, look: I.lookOf(pack, region), seed: K.roomSeed(b.id + '#' + shop.k), W, D, H, ...(or ? { or } : K.kindsOf(useU) ? { kinds: K.kindsOf(useU) } : {}) });
+      const saved = MB.roomBake ? MB.roomBake.entry(b, unit) : null, v = saved ? saved.v || null : I.venueOf({ recipe, region, look: I.lookOf(pack, region), seed: K.roomSeed(b.id + '#' + shop.k), W, D, H, book: b.book, ...(or ? { or } : K.kindsOf(useU) ? { kinds: K.kindsOf(useU) } : {}) });
       if (K.placeOf(recipe, v)) venue = v;
     }
     // (the same for a shop of another trade whose kind has a place in its stead)
     else if (shop && K.hasPlaces(recipe)) {
-      const saved = MB.roomBake ? MB.roomBake.entry(b, unit) : null, size = { recipe, region, look: I.lookOf(pack, region), seed: K.roomSeed(b.id + '#' + shop.k), W, D, H }, was = (venue && I.venueId(recipe, venue)) || (saved ? null : I.venueOf(size)), v = saved ? saved.v || null : K.placeFor(recipe, was, size);
+      const saved = MB.roomBake ? MB.roomBake.entry(b, unit) : null, size = { recipe, region, look: I.lookOf(pack, region), seed: K.roomSeed(b.id + '#' + shop.k), W, D, H, book: b.book }, was = (venue && I.venueId(recipe, venue)) || (saved ? null : I.venueOf(size)), v = saved ? saved.v || null : K.placeFor(recipe, was, size);
       if (v && K.placeOf(recipe, v)) venue = v;
     }
     const place = K.placeOf(recipe, venue && I.venueId(recipe, venue));
@@ -10068,7 +10068,7 @@
     // trade's, its type's, its room number's: K.namedVenue); else I.plan rolls one)
     // (the hand edits: the building's, or in a row this shop's own, e.unit)
     const eds = ((b.interior && b.interior.edits) || []).filter((e) => (e.unit == null ? null : e.unit) === (shop ? shop.k : null));
-    const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : K.kindsOf(useU) ? { kinds: K.kindsOf(useU) } : {}), seed: K.roomSeed(shop ? b.id + '#' + shop.k : b.id), W, D, H,
+    const room = { recipe, region, look: I.lookOf(pack, region), ...(venue && I.venueId(recipe, venue) ? { venue: I.venueId(recipe, venue) } : K.kindsOf(useU) ? { kinds: K.kindsOf(useU) } : {}), seed: K.roomSeed(shop ? b.id + '#' + shop.k : b.id), W, D, H, ...(b.book ? { book: b.book } : {}),
       freestanding: whole && I.freestanding(b), ...(slabOf(b, venue) ? { slab: true } : {}), ...(backAt != null ? { backAt } : {}), ...(eds.length ? { edits: eds } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null,

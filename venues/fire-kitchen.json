@@ -1,0 +1,76 @@
+{
+  "id": "fire-kitchen",
+  "label": "Firehouse kitchen",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "KITCHEN"
+  ],
+  "research": [
+    {
+      "fact": "A range with six burners and a hood, a big deep sink, steel behind the counter; tables for a double shift of twelve.",
+      "source": "https://westfordma.gov/DocumentCenter/View/2558/Fire-Station-Space-Needs-Program-PDF"
+    },
+    {
+      "fact": "The kitchen and the hall outside it have a rubber floor.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    }
+  ],
+  "size": {
+    "us": [
+      43,
+      140
+    ]
+  },
+  "must": [
+    "firehouse range",
+    "crew refrigerators",
+    "crew kitchen counter",
+    "mess table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "hand sink": 0.5,
+    "crew notices": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policework",
+  "areas": [
+    {
+      "type": "firehouse kitchen",
+      "must": true
+    }
+  ]
+}

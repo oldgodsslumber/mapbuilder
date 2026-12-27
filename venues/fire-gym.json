@@ -1,0 +1,75 @@
+{
+  "id": "fire-gym",
+  "label": "Fire station gym",
+  "within": [
+    "civic-fire-station"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "FITNESS"
+  ],
+  "research": [
+    {
+      "fact": "Police and fire share one fitness room.",
+      "source": "https://www.boxborough-ma.gov/DocumentCenter/View/1212/Public-Safety-Space-Needs-Assessment---May-2015"
+    },
+    {
+      "fact": "Gear and everything dirty stays apart from the rooms the crew lives in.",
+      "source": "https://firehouse.com/stations/building-components/cleaning-laundry/article/53042778/ensuring-that-firefighters-dont-bring-contaminants-from-a-fire-into-their-living-quarters"
+    }
+  ],
+  "size": {
+    "us": [
+      29,
+      130
+    ]
+  },
+  "must": [
+    "treadmill",
+    "dumbbell rack",
+    "weight bench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sheet-vinyl",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "kettlebells": 0.9,
+    "heavy bag": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "policegym",
+  "areas": [
+    {
+      "type": "crew gym",
+      "must": true
+    }
+  ]
+}
