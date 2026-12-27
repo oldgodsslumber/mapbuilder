@@ -1,0 +1,82 @@
+{
+  "id": "birth-room",
+  "label": "Birth room",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BIRTH ROOM"
+  ],
+  "research": [
+    {
+      "fact": "A room for one patient has 120 square feet clear round its bed, and its own bathroom.",
+      "source": "https://datadrivenaec.com/insights/fgi-patient-room-requirements"
+    },
+    {
+      "fact": "Halls where beds are moved are 8 feet wide.",
+      "source": "http://fgicodes.org/wp-content/uploads/2022/03/2010_FGI_Guidelines.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      35,
+      65
+    ]
+  },
+  "must": [
+    "hospital bed",
+    "bed headwall",
+    "baby warmer",
+    "bassinet",
+    "soaking tub"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sheet-vinyl",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "sleeper chair": 0.8,
+    "vitals monitor": 0.6,
+    "drip stand": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hospexam",
+  "areas": [
+    {
+      "type": "birthing room",
+      "must": true
+    },
+    {
+      "type": "patient entry",
+      "odds": 0.95
+    }
+  ]
+}

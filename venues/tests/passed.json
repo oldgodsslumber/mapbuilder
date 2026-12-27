@@ -156,5 +156,15 @@
  "black-box-theater": "53c6cd064b0c",
  "comic-shop": "172a626c6560",
  "phone-store": "c434d18f2d2a",
- "physical-therapy": "6ca7b4e78f62"
+ "physical-therapy": "6ca7b4e78f62",
+ "hospital-waiting": "e775fde62643",
+ "hospital-check-in": "0430469d4fa5",
+ "trauma-room": "d6d3130eef9d",
+ "cast-room": "0f6ecf05e65e",
+ "isolation-room": "75775b4664a8",
+ "blood-draw": "d6f9838c0cb3",
+ "hospital-lab": "79048268ba3a",
+ "blood-bank": "fb7d4ff73a88",
+ "security-post": "90f5b3230716",
+ "staff-lounge": "8ced56c78873"
 }

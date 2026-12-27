@@ -1,0 +1,77 @@
+{
+  "id": "hospital-playroom",
+  "label": "Hospital playroom",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PLAYROOM"
+  ],
+  "research": [
+    {
+      "fact": "A room for one patient has 120 square feet clear round its bed, and its own bathroom.",
+      "source": "https://datadrivenaec.com/insights/fgi-patient-room-requirements"
+    },
+    {
+      "fact": "Halls where beds are moved are 8 feet wide.",
+      "source": "http://fgicodes.org/wp-content/uploads/2022/03/2010_FGI_Guidelines.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      52,
+      97
+    ]
+  },
+  "must": [
+    "block table",
+    "craft table",
+    "children's bookcase",
+    "toy castle"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "rocking horse": 0.7,
+    "doll house": 0.5,
+    "train table": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hospquiet",
+  "areas": [
+    {
+      "type": "hospital playroom",
+      "must": true
+    }
+  ]
+}

@@ -27,15 +27,16 @@
     'civic-museum': [['granite', 'White stone and pale oak'], ['brick', 'Cream and old brick'], ['slate', 'Pale gray and slate blue'], ['olive', 'Cream and olive']],
     'civic-police-station': [['bluegold', 'Navy and gold'], ['steel', 'Gray and silver'], ['ranger', 'Green and tan'], ['burgundy', 'Burgundy and brass']] };
   N.STYLES['civic-fire-station'] = N.STYLES['civic-police-station'];
+  N.STYLES['civic-hospital'] = [['lagoon', 'White and teal'], ['maplewood', 'Maple and green'], ['sunup', 'Cream and orange'], ['regent', 'Oak and navy']];
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
   N.styleOf = (d) => { const l = d && N.STYLES[N.kindOf(d)]; if (!l) return null; if (l.some(([k]) => k === d.insideStyle)) return d.insideStyle; let n = 0; for (const c of String(d.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return l[n % l.length][0]; };
   // (whose halls are not a club's: js/venue-furnish.js V.hall)
-  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-fire-station': 'fire' };
+  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-fire-station': 'fire', 'civic-hospital': 'hospital' };
   // what a building's look adds to each thing the builder is asked; and the look its stairs and elevators are made in
   N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(HALLS[N.kindOf(d)] ? { of: HALLS[N.kindOf(d)] } : {}) } : {}; };
-  N.shaftLook = (style) => (/^(maple|forest|scarlet|granite|brick|slate|olive|bluegold|steel|ranger|burgundy)$/.test(style || '') ? 'federal' : style || 'federal');
+  N.shaftLook = (style) => (/^(maple|forest|scarlet|granite|brick|slate|olive|bluegold|steel|ranger|burgundy|lagoon|maplewood|sunup|regent)$/.test(style || '') ? 'federal' : style || 'federal');
   const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], areaOf = (r) => wide(r) * deep(r);
   const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
   const over = (a, b, by = 0.05) => { const m = meet(a, b); return wide(m) > by && deep(m) > by; };
@@ -492,6 +493,34 @@
       { name: 'Bunk room', place: 'bunk-room', up: true, rear: true, m2: 14, min: 3.1 },
       { name: 'Fitness room', place: 'fire-gym', up: true, rear: true, m2: 48, min: 5.6 },
       { name: 'Locker room', place: 'crew-lockers', up: true, rear: true, m2: 26, min: 4 },
+    ],
+    'civic-hospital': [
+      { name: 'Main lobby', place: 'hospital-lobby', lead: true },
+      { name: 'Check-in', place: 'hospital-check-in', m2: 48, min: 5 },
+      { name: 'Emergency waiting', place: 'emergency-waiting', m2: 80, min: 7 },
+      { name: 'Triage', place: 'triage', m2: 60, min: 6 },
+      { name: 'Emergency ward', place: 'emergency-ward', rear: true, m2: 210, min: 11 },
+      { name: 'Trauma room', place: 'trauma-room', rear: true, m2: 36, min: 5.4 },
+      { name: 'X-ray', place: 'x-ray-room', rear: true, m2: 56, min: 6 },
+      { name: 'CT scan', place: 'ct-suite', rear: true, m2: 72, min: 7 },
+      { name: 'Lab', place: 'hospital-lab', rear: true, m2: 46, min: 4.2 },
+      { name: 'Pharmacy', place: 'hospital-pharmacy', m2: 56, min: 6 },
+      { name: 'Cafeteria', place: 'hospital-cafeteria', m2: 130, min: 9 },
+      { name: 'Kitchen', place: 'hospital-kitchen', rear: true, m2: 100, min: 7 },
+      { name: 'Operating room', place: 'operating-room', up: true, rear: true, m2: 64, min: 6.4 },
+      { name: 'Scrub', place: 'scrub-room', up: true, rear: true, m2: 24, min: 3 },
+      { name: 'Recovery', place: 'recovery-ward', up: true, rear: true, m2: 130, min: 7 },
+      { name: 'Intensive care', place: 'intensive-care', up: true, m2: 160, min: 7.4 },
+      { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
+      { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
+      { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
+      { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
+      { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
+      { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
+      { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
+      { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
+      { name: 'Nurses’ station', place: 'nurses-station', up: true, m2: 56, min: 4.2 },
+      { name: 'Supplies', place: 'supply-room', up: true, rear: true, m2: 34, min: 4 },
     ],
     'civic-police-station': [
       { name: 'Lobby', place: 'police-lobby', lead: true },
