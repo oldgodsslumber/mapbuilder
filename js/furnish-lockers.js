@@ -224,10 +224,15 @@
         const zb = 0.55, t = 0.025;
         // (the box filled to 4 cm under its rim, the rim's four sides round the soil)
         const hk = lin(s.colors.hedge || 0x2e4a26);
+        // (clumps, a little uneven along the top)
+        const clumps = Math.max(2, Math.round(W / 0.6)), cw = (W - 0.08) / clumps;
+        const clump = (to, i) => { const a = x0 + 0.04 + i * cw, top = H - (i % 2 ? 0.05 : 0); F.leafmass(to, { c: [a + cw / 2, 0, (zb - 0.02 + top) / 2], r: [cw / 2 + 0.012, D / 2 - t - 0.01, (top - zb + 0.02) / 2], box: 0.9, k: hk.map((v) => v * 1.25), size: 0.066, w: 0.62, n: 1000, seed: i * 17 + 3, core: 0.9 }); };
         if (!hi) {
           // (far off: the box, the hedge standing on it)
           box('box', 'fiberglass', x0, x1, yf, yb, 0, zb, 0, kP, sharp);
-          box('hedge', 'felt', x0 + 0.04, x1 - 0.04, yf + t + 0.01, yb - t - 0.01, zb, H - 0.019, 0, hk, sharp);
+          const far = new K.Mesh({ measure: true }); for (let i = 0; i < clumps; i++) clump(far, i);
+          let up = -1e9; for (let i = 1; i < far.pos.length; i += 3) up = Math.max(up, far.pos[i]);
+          box('hedge', 'felt', x0 + 0.04, x1 - 0.04, yf + t + 0.01, yb - t - 0.01, zb, up - 0.004, 0, hk, sharp);
           return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
         }
         box('box', 'fiberglass', x0, x1, yf, yb, 0, zb - 0.04, 0.006, kP);
@@ -237,11 +242,9 @@
         box('box.r', 'fiberglass', x1 - t, x1, yf + t, yb - t, zb - 0.04, zb, 0, kP, sharp);
         box('soil', 'felt', x0 + t, x1 - t, yf + t, yb - t, zb - 0.04, zb - 0.02, 0, lin(0x3a2a1e), sharp);
         {
-          // (clumps, a little uneven along the top)
-          const n = Math.max(2, Math.round(W / 0.6)), cw = (W - 0.08) / n;
-          for (let i = 0; i < n; i++) {
-            const a = x0 + 0.04 + i * cw, top = H - (i % 2 ? 0.05 : 0);
-            m.as('hedge.' + i, 'felt', () => F.leafmass(m, { c: [a + cw / 2, 0, (zb - 0.02 + top) / 2], r: [cw / 2 + 0.012, D / 2 - t - 0.01, (top - zb + 0.02) / 2], box: 0.9, k: hk.map((v) => v * 1.25), size: 0.066, w: 0.62, n: 1000, seed: i * 17 + 3, core: 0.9 }), { joint: true, solid: false, sharp: true });
+          for (let i = 0; i < clumps; i++) {
+            const a = x0 + 0.04 + i * cw;
+            m.as('hedge.' + i, 'felt', () => clump(m, i), { joint: true, solid: false, sharp: true });
             m.as('hedge.' + i, 'cork', () => K.revolve(m, [a + cw / 2, 0, zb - 0.0195], [0, 0, 1], [[0, 0.02], [0.3, 0.012]], 7, lin(0x5a4230)), { joint: true, solid: false });
           }
         }
