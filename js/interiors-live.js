@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=531';
+        s.src = 'js/' + n + '.js?v=537';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -319,7 +319,7 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=531' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=537' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null;

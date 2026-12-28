@@ -22,7 +22,7 @@
   const pool = [], waiting = [], got = new Map(), asked = new Set(); let nextId = 1;
   const job = (inside, done) => { waiting.push({ inside, done, id: nextId++ }); pump(); };
   const start = () => {
-    const w = { on: null, w: new Worker('js/furnish-worker.js?v=531') };
+    const w = { on: null, w: new Worker('js/furnish-worker.js?v=537') };
     w.w.onmessage = (e) => { const j = w.on; w.on = null; try { if (j) j.done(e.data.plan || { fail: 'something went wrong working it out', error: e.data.error }); } finally { pump(); } };
     w.w.onerror = () => { const j = w.on; w.on = null; try { if (j) j.done({ fail: 'something went wrong working it out' }); } finally { pump(); } };
     pool.push(w); return w;
