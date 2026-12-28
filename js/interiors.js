@@ -9708,7 +9708,9 @@
       // (a metal with nothing to reflect draws black: the door pulls, the vault's steel take the
       // furniture's reflected room, js/furnish.js F.envMap)
       if ((m.metal || 0) > 0.2) { sm.envMap = F.envMap(THREE, o.renderer); sm.envMapIntensity = 0.7; }
-      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall, shell: isWall || key === 'ceiling' || (paint && paint[1] === 'ceil'), set: o.set });
+      // (paint's stipple and scuffs on what is painted: js/furnish.js F.wearShader)
+      const worn = key === 'tile' ? { smudge: 0.2, scuff: 0.1 } : isWall || /^cellar/.test(key) ? { paint: 1, scuff: 0.3, smudge: 0.12 } : key === 'ceiling' || (paint && paint[1] === 'ceil') ? { paint: 1 } : {};
+      sm.onBeforeCompile = (s2) => { F.roomLightShader(THREE, s2, { wall: isWall, shell: isWall || key === 'ceiling' || (paint && paint[1] === 'ceil'), set: o.set }); F.wearShader(THREE, s2, worn); };
       return made(sm);
     };
     const meshes = (parts, parent) => {

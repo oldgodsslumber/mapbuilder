@@ -201,7 +201,7 @@
       const liquor = o.liquor;
       // one or two products on a level, repeated in facings
       const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
-      // (what is printed on each: a package front or a bag front of the shared sheet, js/furnish-screens.js)
+      // (what is printed on each: a package front or a bag front of the shared sheet, js/furnish-pictures.js)
       const FS = F.screens; for (const p of prods) { const q = Math.floor(p.f * 7919 + p.w * 48611), L = FS.AISLE[goods] || FS.AISLE.packaged; p.i = goods === 'snacks' ? q % 32 : L[q % L.length] + 16 * ((q >> 4) % 4); }
       let x = gx0 + 0.006, i = 0;
       while (i < 400) {
