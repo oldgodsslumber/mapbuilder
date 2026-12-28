@@ -1,0 +1,168 @@
+{
+  "id": "winter-sports",
+  "label": "Winter sports shop",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "spares": true,
+  "signs": [
+    "SKI & BOARD",
+    "SKI SHOP",
+    "SNOW SPORTS",
+    "SKIS",
+    "WINTER SPORTS"
+  ],
+  "research": [
+    {
+      "fact": "The boot area sits in the middle of the shop, skis to one side and boards to the other.",
+      "source": "https://www.saminfo.com/page/12105-790-snow-trails-efficiency"
+    },
+    {
+      "fact": "The boot wall leans out over its benches; one shop of 1,200 sq ft sold nothing but boots.",
+      "source": "https://www10.aeccafe.com/blogs/arch-showcase/2012/03/17/surefoot-beaver-creek-in-colorado-by-the-los-angeles-design-group-llc"
+    },
+    {
+      "fact": "Boot fitting needs plenty of seats and its stock close by.",
+      "source": "https://christysports.com/learn/as-seen-in-march24.html"
+    }
+  ],
+  "size": {
+    "us": [
+      55,
+      340
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "ski wall",
+      "must": true
+    },
+    {
+      "type": "ski boots",
+      "must": true
+    },
+    {
+      "type": "winter jackets",
+      "must": true
+    },
+    {
+      "type": "winter window display",
+      "odds": 0.95,
+      "from": 55,
+      "sure": 80
+    },
+    {
+      "type": "snowboard wall",
+      "odds": 0.8,
+      "from": 75,
+      "sure": 140
+    },
+    {
+      "type": "goggles and helmets",
+      "odds": 0.8,
+      "from": 72,
+      "sure": 130
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 80,
+      "sure": 125
+    },
+    {
+      "type": "hats and gloves",
+      "odds": 0.75,
+      "from": 72,
+      "sure": 140
+    },
+    {
+      "type": "ski rentals",
+      "odds": 0.55,
+      "from": 120,
+      "sure": 240
+    },
+    {
+      "type": "ski tuning shop",
+      "odds": 0.65,
+      "from": 105,
+      "sure": 190
+    },
+    {
+      "type": "fitting rooms",
+      "odds": 0.55,
+      "from": 95,
+      "sure": 190
+    },
+    {
+      "type": "skate wall",
+      "odds": 0.3,
+      "from": 130
+    },
+    {
+      "type": "sleds and snowshoes",
+      "odds": 0.45,
+      "from": 90
+    },
+    {
+      "type": "wax and tools",
+      "odds": 0.55,
+      "from": 80
+    },
+    {
+      "type": "fireplace seats",
+      "odds": 0.35,
+      "from": 130
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 180
+    }
+  ],
+  "must": [
+    "ski rack wall",
+    "ski boot wall",
+    "winter jacket rack",
+    "register"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "carpet",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "hanging skis": 0.8,
+    "framed prints": 0.4
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 3,
+    "urban": 6,
+    "vintage": 4,
+    "suburban": 5,
+    "farm": 3,
+    "gulf": 0.2,
+    "lodge": 14,
+    "southwest": 3,
+    "vegas": 2,
+    "socal": 3,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

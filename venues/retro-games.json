@@ -1,0 +1,174 @@
+{
+  "id": "retro-games",
+  "label": "Retro video game store",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "spares": true,
+  "signs": [
+    "RETRO GAMES",
+    "GAMES",
+    "VIDEO GAMES",
+    "BUY SELL TRADE",
+    "CARTRIDGES"
+  ],
+  "research": [
+    {
+      "fact": "Arcade cabinets and booths of old and new machines stand toward the back of the shop.",
+      "source": "https://retrododo.com/inside-the-uks-biggest-retro-games-store-forgotten-worlds/"
+    },
+    {
+      "fact": "Glass cabinets of rare titles, western and imported, stand at the rear with the most valuable things.",
+      "source": "https://timeextension.com/features/retail-therapy-sore-thumb-retro-games-york-united-kingdom"
+    },
+    {
+      "fact": "Old tube TVs are switched on and playing; the owner sells sets too.",
+      "source": "https://retrododo.com/inside-retro-sect-the-uks-hidden-gem-retro-games-store/"
+    }
+  ],
+  "size": {
+    "us": [
+      32,
+      220
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "game wall",
+      "must": true
+    },
+    {
+      "type": "rare games",
+      "odds": 0.85,
+      "from": 42,
+      "sure": 80
+    },
+    {
+      "type": "consoles for sale",
+      "odds": 0.85,
+      "from": 44,
+      "sure": 90
+    },
+    {
+      "type": "game window display",
+      "odds": 0.95,
+      "from": 32,
+      "sure": 60
+    },
+    {
+      "type": "storage",
+      "odds": 0.7,
+      "from": 58,
+      "sure": 95
+    },
+    {
+      "type": "game try-out corner",
+      "odds": 0.8,
+      "from": 52,
+      "sure": 110
+    },
+    {
+      "type": "arcade row",
+      "odds": 0.65,
+      "from": 68,
+      "sure": 150
+    },
+    {
+      "type": "retro living room",
+      "odds": 0.5,
+      "from": 72
+    },
+    {
+      "type": "controllers and cables",
+      "odds": 0.7,
+      "from": 50,
+      "sure": 120
+    },
+    {
+      "type": "bargain games",
+      "odds": 0.65,
+      "from": 56,
+      "sure": 120
+    },
+    {
+      "type": "handheld games",
+      "odds": 0.6,
+      "from": 60,
+      "sure": 150
+    },
+    {
+      "type": "game guides",
+      "odds": 0.5,
+      "from": 60,
+      "sure": 160
+    },
+    {
+      "type": "game figures",
+      "odds": 0.55,
+      "from": 66,
+      "sure": 140
+    },
+    {
+      "type": "game shirts and posters",
+      "odds": 0.45,
+      "from": 72,
+      "sure": 180
+    },
+    {
+      "type": "console repair",
+      "odds": 0.5,
+      "from": 78,
+      "sure": 170
+    },
+    {
+      "type": "office",
+      "odds": 0.3,
+      "from": 140
+    }
+  ],
+  "must": [
+    "cartridge shelves",
+    "register"
+  ],
+  "style": {
+    "light": "warm",
+    "floor": [
+      "carpet-tile",
+      "vct",
+      "sealed-concrete",
+      "carpet"
+    ],
+    "wood": [
+      "espresso",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "neon game sign": 0.8,
+    "game poster": 0.8
+  },
+  "where": {
+    "colonial": 5,
+    "nautical": 4,
+    "urban": 10,
+    "vintage": 9,
+    "suburban": 8,
+    "farm": 2,
+    "gulf": 5,
+    "lodge": 4,
+    "southwest": 7,
+    "vegas": 7,
+    "socal": 10,
+    "tropical": 5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}
