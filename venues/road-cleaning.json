@@ -1,0 +1,76 @@
+{
+  "id": "road-cleaning",
+  "label": "Cleaning room",
+  "within": [
+    "rest-area",
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CREW ONLY"
+  ],
+  "research": [
+    {
+      "fact": "Cleaning supplies, tools and equipment have a store of their own near the restrooms.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    },
+    {
+      "fact": "Restrooms are cleaned a side at a time, so that they never close.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    }
+  ],
+  "size": {
+    "us": [
+      8,
+      50
+    ]
+  },
+  "areas": [
+    {
+      "type": "cleaning room",
+      "must": true
+    }
+  ],
+  "must": [
+    "mop sink"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "hand sink": 0.4,
+    "filing cabinet": 0.2
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadback"
+}

@@ -27,12 +27,15 @@
     'civic-museum': [['granite', 'White stone and pale oak'], ['brick', 'Cream and old brick'], ['slate', 'Pale gray and slate blue'], ['olive', 'Cream and olive']],
     'civic-police-station': [['bluegold', 'Navy and gold'], ['steel', 'Gray and silver'], ['ranger', 'Green and tan'], ['burgundy', 'Burgundy and brass']] };
   N.STYLES['civic-fire-station'] = N.STYLES['civic-police-station'];
+  // (rest areas in a road department's colors, truck stops in a fuel company's: js/furnish-rest.js)
+  N.STYLES['rest-area'] = [['parkway', 'Stone and dark green'], ['interstate', 'Brick and road-sign blue'], ['prairie', 'Limestone and gold'], ['mesa', 'Adobe and turquoise']];
+  N.STYLES['truck-stop'] = N.STYLES['service-plaza'] = [['gasred', 'Red and yellow'], ['gasblue', 'Blue and red'], ['gasgreen', 'Green and gold'], ['gasorange', 'Orange and navy']];
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
   N.styleOf = (d) => { const l = d && N.STYLES[N.kindOf(d)]; if (!l) return null; if (l.some(([k]) => k === d.insideStyle)) return d.insideStyle; let n = 0; for (const c of String(d.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return l[n % l.length][0]; };
   // (whose halls are not a club's: js/venue-furnish.js V.hall)
-  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-fire-station': 'fire' };
+  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-fire-station': 'fire', 'rest-area': 'rest', 'service-plaza': 'rest', 'truck-stop': 'showers' };
   // what a building's look adds to each thing the builder is asked; and the look its stairs and elevators are made in
   N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(HALLS[N.kindOf(d)] ? { of: HALLS[N.kindOf(d)] } : {}) } : {}; };
   N.shaftLook = (style) => (/^(maple|forest|scarlet|granite|brick|slate|olive|bluegold|steel|ranger|burgundy)$/.test(style || '') ? 'federal' : style || 'federal');

@@ -1,0 +1,76 @@
+{
+  "id": "drivers-shower",
+  "label": "Private shower",
+  "within": [
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SHOWER"
+  ],
+  "research": [
+    {
+      "fact": "A new travel stop has seven showers.",
+      "source": "https://www.loves.com/news/2026/april/loves-opens-new-travel-stop-in-alabama"
+    },
+    {
+      "fact": "Showers are made with premium fixtures that stand up to use.",
+      "source": "https://www.natso.com/thoughtful-truck-stop-design-enhances-customer-satisfaction-and-boosts-loyalty/"
+    }
+  ],
+  "size": {
+    "us": [
+      8,
+      15
+    ]
+  },
+  "areas": [
+    {
+      "type": "private shower",
+      "must": true
+    }
+  ],
+  "must": [
+    "shower stall",
+    "toilet",
+    "washbasin"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "robe hooks": 0.8,
+    "towel stand": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadwet"
+}

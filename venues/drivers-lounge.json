@@ -1,0 +1,75 @@
+{
+  "id": "drivers-lounge",
+  "label": "Drivers' lounge",
+  "within": [
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "DRIVERS"
+  ],
+  "research": [
+    {
+      "fact": "Rest zones and game rooms are laid out for professional drivers.",
+      "source": "https://www.natso.com/thoughtful-truck-stop-design-enhances-customer-satisfaction-and-boosts-loyalty/"
+    },
+    {
+      "fact": "Professional drivers are offered showers and laundry facilities besides the store and its food.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    }
+  ],
+  "size": {
+    "us": [
+      28,
+      70
+    ]
+  },
+  "areas": [
+    {
+      "type": "drivers' seats",
+      "must": true
+    }
+  ],
+  "must": [
+    "crew TV",
+    "recliner"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "potted plant": 0.6,
+    "brochure stand": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadquiet"
+}

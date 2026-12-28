@@ -1,0 +1,76 @@
+{
+  "id": "road-quiet",
+  "label": "Quiet room",
+  "within": [
+    "rest-area",
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "QUIET ROOM"
+  ],
+  "research": [
+    {
+      "fact": "What travelers stop for besides fuel includes rest zones.",
+      "source": "https://www.natso.com/thoughtful-truck-stop-design-enhances-customer-satisfaction-and-boosts-loyalty/"
+    },
+    {
+      "fact": "Rest areas have benches and drinking fountains for whoever stops.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      16,
+      60
+    ]
+  },
+  "areas": [
+    {
+      "type": "lounge",
+      "must": true
+    }
+  ],
+  "must": [
+    "sofa"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "potted plant": 0.8,
+    "screen": 0.3
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadquiet"
+}
