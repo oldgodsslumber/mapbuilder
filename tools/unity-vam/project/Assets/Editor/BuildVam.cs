@@ -14,7 +14,9 @@ using UnityEngine.Rendering;
 public static class BuildVam {
   const string Gen = "Assets/Gen";
   // (the header, as JsonUtility reads it)
-  [Serializable] class Head { public int version; public string name; public bool collision; public MeshRec[] meshes; public MeshRec[] solids; public MatRec[] materials; public TexRec[] textures; public int[] thumb; }
+  [Serializable] class Head { public int version; public string name; public bool collision; public MeshRec[] meshes; public MeshRec[] solids; public MatRec[] materials; public TexRec[] textures; public int[] thumb; public SkyRec sky; public HazeRec haze; }
+  [Serializable] class SkyRec { public float[] zenith, horizon, sunCol, sun; public float night; }
+  [Serializable] class HazeRec { public float from, to; public float[] color; }
   [Serializable] class MeshRec { public string name, layer; public int mat, n, i; public int[] pos, nrm, col, uv, idx; }
   [Serializable] class MatRec { public int id; public string shader; public int map = -1, normal = -1; public bool clampV; public float rough, metal, opacity, glow; public bool @double, sharp; }
   [Serializable] class TexRec { public int id, w, h; public string kind; public bool clampV, cutout; public int[] png; }
@@ -68,6 +70,7 @@ public static class BuildVam {
       if (m.normal >= 0 && m.shader == "opaque") { q.SetTexture("_BumpMap", tex[m.normal]); q.EnableKeyword("MB_NORMAL"); }
       if (m.shader == "opaque") { q.SetFloat("_Sharp", m.sharp ? 1 : 0); q.SetFloat("_Bump", m.clampV ? 0.4f : 1f); } // (the wall patterns' relief is drawn for the editor's softer light)
       q.SetFloat("_Rough", m.rough); q.SetFloat("_Glow", m.glow);
+      if (m.shader == "opaque" && head.haze != null && head.haze.to > 0) { q.SetFloat("_HazeFrom", head.haze.from); q.SetFloat("_HazeTo", head.haze.to); q.SetVector("_HazeColor", Vec(head.haze.color)); }
       if (m.shader != "cutout") { q.SetFloat("_Metal", m.metal); q.SetFloat("_Cull", m.@double ? 0 : 2); }
       if (m.shader == "glass") q.SetFloat("_Opacity", m.opacity);
       AssetDatabase.CreateAsset(q, Gen + "/m" + m.id + ".mat");
@@ -89,9 +92,9 @@ public static class BuildVam {
       go.AddComponent<MeshFilter>().sharedMesh = m;
       var mr = go.AddComponent<MeshRenderer>();
       mr.sharedMaterial = mats[r.mat];
-      mr.shadowCastingMode = recs[r.mat].shader == "glass" ? ShadowCastingMode.Off : recs[r.mat].@double ? ShadowCastingMode.TwoSided : ShadowCastingMode.On;
+      mr.shadowCastingMode = recs[r.mat].shader == "glass" || r.layer == "view" ? ShadowCastingMode.Off : recs[r.mat].@double ? ShadowCastingMode.TwoSided : ShadowCastingMode.On;
       // (a room's furniture is bumped into by its plain solids below; leaves and water by nothing)
-      if (head.collision && r.layer != "room" && r.layer != "plant" && r.layer != "water") go.AddComponent<MeshCollider>().sharedMesh = m;
+      if (head.collision && r.layer != "room" && r.layer != "plant" && r.layer != "water" && r.layer != "view") go.AddComponent<MeshCollider>().sharedMesh = m;
     }
     foreach (var r in head.solids ?? new MeshRec[0]) {
       var m = Make(all, at, r, false);
@@ -100,6 +103,7 @@ public static class BuildVam {
       go.transform.SetParent(root.transform, false);
       go.AddComponent<MeshCollider>().sharedMesh = m;
     }
+    if (head.sky != null && head.sky.zenith != null && head.sky.zenith.Length == 3) Sky(head.sky, holder, root.transform);
     PrefabUtility.CreatePrefab(Gen + "/" + name + ".prefab", root);
     UnityEngine.Object.DestroyImmediate(root);
     AssetDatabase.SaveAssets();
@@ -118,6 +122,30 @@ public static class BuildVam {
     if (head.thumb != null && head.thumb.Length == 2) File.WriteAllBytes(Path.Combine(outDir, name + ".jpg"), Bytes(all, at, head.thumb));
     AssetDatabase.DeleteAsset(Gen);
   }
+
+  // the sky: a ball its shader keeps round whoever looks, behind everything
+  static void Sky(SkyRec s, MeshHolder holder, Transform root) {
+    var sh = Shader.Find("MapBuilder/Sky");
+    if (sh == null) throw new Exception("the shader MapBuilder/Sky is missing");
+    var q = new Material(sh) { name = "sky" };
+    q.SetVector("_Zenith", Vec(s.zenith)); q.SetVector("_Horizon", Vec(s.horizon)); q.SetVector("_SunCol", Vec(s.sunCol)); q.SetVector("_Sun", Vec(s.sun)); q.SetFloat("_Night", s.night);
+    AssetDatabase.CreateAsset(q, Gen + "/sky.mat");
+    const int U = 32, V = 16;
+    var v = new List<Vector3>(); var ix = new List<int>();
+    for (int j = 0; j <= V; j++) for (int i = 0; i <= U; i++) { float a = Mathf.PI * 2 * i / U, b = Mathf.PI * j / V; v.Add(new Vector3(Mathf.Sin(b) * Mathf.Cos(a), Mathf.Cos(b), Mathf.Sin(b) * Mathf.Sin(a))); }
+    for (int j = 0; j < V; j++) for (int i = 0; i < U; i++) { int k = j * (U + 1) + i; ix.AddRange(new[] { k, k + 1, k + U + 1, k + 1, k + U + 2, k + U + 1 }); }
+    var m = new Mesh { name = "sky" };
+    m.SetVertices(v); m.SetTriangles(ix, 0);
+    m.bounds = new Bounds(Vector3.zero, Vector3.one * 8000); // (never out of sight)
+    AssetDatabase.AddObjectToAsset(m, holder);
+    var go = new GameObject("sky");
+    go.transform.SetParent(root, false);
+    go.AddComponent<MeshFilter>().sharedMesh = m;
+    var mr = go.AddComponent<MeshRenderer>();
+    mr.sharedMaterial = q; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+    mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+  }
+  static Vector4 Vec(float[] c) { return new Vector4(c[0], c[1], c[2], 1); }
 
   static string TexPath(TexRec t) { return Gen + "/t" + t.id + (t.kind == "normal" ? "_n" : "") + (t.clampV ? "_v" : "") + (t.cutout ? "_a" : "") + ".png"; }
   static byte[] Bytes(byte[] all, int at, int[] r) { var b = new byte[r[1]]; Buffer.BlockCopy(all, at + r[0], b, 0, r[1]); return b; }
