@@ -2785,7 +2785,7 @@
     }
     { const a = R.AREAS['service bays']; a.m2 = Object.assign({}, a.m2, { jp: [17, a.m2.jp[1]] }); a.run = { us: a.run, jp: 5.2 }; } // (one small car on a lift in a gas stand's pit)
     // (a Japanese stand's pit: the bright ones of a garage's)
-    { const G = R.MOODSETS.garage, few = (r) => Object.fromEntries(['service', 'neighborhood', 'tireshop', 'motorworks'].map((k, i) => [k, Object.assign({}, G[r][k], { wall: [[0xf3f5f4, 0xe6ecee, 0xf1efe6], [0xf5f3ec, 0xe9eae4, 0xe4ebe6], [0xf2f2ee, 0xdfe6ea, 0xf4efe0], [0xeceeee, 0xf4f4f0, 0xe2e8ec]][i] })])); R.MOODSETS.gaspit = { us: few('us'), jp: few('jp') }; }
+    { const G = R.MOODSETS.garage, few = (r) => Object.fromEntries(['service', 'neighborhood', 'tireshop', 'motorworks'].map((k, i) => [k, Object.assign({}, G[r][k], { wall: [[0xf3f5f4, 0xe6ecee, 0xf1efe6], [0xf5f3ec, 0xe9eae4, 0xe4ebe6], [0xf2f2ee, 0xdfe6ea, 0xf4efe0], [0xeceeee, 0xf4f4f0, 0xe2e8ec]][i], lights: 1.9, fixture: { kinds: ['troffer'], finish: ['white'], temp: ['neutral', 'cool'] } })])); R.MOODSETS.gaspit = { us: few('us'), jp: few('jp') }; }
     // </gas moods>
     // <basement moods>
     // under the ground floor: painted block or old brick, a band of the building's own color round it; the looks of the
