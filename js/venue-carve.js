@@ -304,6 +304,7 @@
   // ---- a workshop (def.works): the bay first, square behind the big doors (space.bays: [{x, w}] on the front
   // wall), what is round it down the sides and across the back; the public's part inside the front door, at the
   // side of the bays it is on. Worked out as if that were the right, turned over if it is not. {plan, cells} or null
+  const runOf = (c, space) => { const r = typeOf(c).run; return typeof r === 'object' ? r[space.region] : r; }; // (how deep a bay is, at least)
   const boatWorks = (space, pieces, rnd) => {
     const { W, D } = space, bays = space.bays || [], bay = pieces.find((p) => typeOf(p).bay); if (!bays.length || !bay) return null;
     const turn = space.door.x < Math.min(...bays.map((b) => b.x)), X = (v) => (turn ? rd(W - v) : v), R4 = (x0, y0, x1, y1) => (turn ? [rd(W - x1), y0, rd(W - x0), y1] : [x0, y0, x1, y1]).map(rd);
@@ -345,7 +346,7 @@
     if (xl) { const c = pile(0, 0, xl, yl, left); if (!c) return null; cells.push(...c); }
     // the bay itself, and what is straight behind it
     let yb = y1; if (rear.length) { yb = lineY(y1 - (sum(rear) / (xr - xl)) * grow(), xl, xr); if (yb == null || y1 - yb < narrow(rear)) return null; const c = cut(R4(xl, yb, xr, y1), rear, rnd, space); if (!c) return null; cells.push(...c); }
-    if (yb < typeOf(bay).run) return null;
+    if (yb < runOf(bay, space)) return null;
     cells.push(Object.assign({}, bay, { rect: R4(xl, 0, xr, yb) }));
     return { plan: 'works' + (xl ? ' three' : ' two') + (back.length ? ' back' : ''), cells };
   };
@@ -974,7 +975,7 @@
     }
     // (a workshop: each big door into the one bay, clear for its length; whoever comes in, at the public's part)
     if (space.def && space.def.works === true) {
-      for (const b of space.bays || []) if (!tiles.some((c) => typeOf(c).bay && c.rect[1] < 0.01 && c.rect[0] <= b.x - b.w / 2 + 0.01 && c.rect[2] >= b.x + b.w / 2 - 0.01 && c.net[3] >= typeOf(c).run)) return 'a big door opens into no bay';
+      for (const b of space.bays || []) if (!tiles.some((c) => typeOf(c).bay && c.rect[1] < 0.01 && c.rect[0] <= b.x - b.w / 2 + 0.01 && c.rect[2] >= b.x + b.w / 2 - 0.01 && c.net[3] >= runOf(c, space))) return 'a big door opens into no bay';
       for (const c of tiles) if (c.type === 'service desk' && Math.max(c.net[2] - c.net[0], c.net[3] - c.net[1]) > 3 * Math.min(c.net[2] - c.net[0], c.net[3] - c.net[1])) return `${c.id}: a corridor, not a counter`;
       for (const c of tiles) if (typeOf(c).fore && c.rect[1] > space.D * 0.5) return `${c.id}: at the back`;
       if (typeOf(B.start).works && (typeOf(B.start).bay || tiles.some((c) => !c.walled && !typeOf(c).works))) return 'the front door opens onto the shop floor';

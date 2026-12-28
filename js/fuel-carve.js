@@ -14,7 +14,7 @@
 
   // where a car can get to from the street round all of `solid`
   F.reach = (o, cuts, solid) => {
-    const K = Q.FUEL, C = K.CAR, nu = Math.round(o.W / S), nv = Math.round(o.D / S), seen = new Uint8Array(nu * nv), q = new Int32Array(nu * nv), R2 = C * C - 0.01, line = (o.strip || Q.STRIP) + C; let n = 0;
+    const K = o.jp ? Q.FUELJP : Q.FUEL, C = K.CAR, nu = Math.round(o.W / S), nv = Math.round(o.D / S), seen = new Uint8Array(nu * nv), q = new Int32Array(nu * nv), R2 = C * C - 0.01, line = (o.strip || Q.STRIP) + C; let n = 0;
     // (seen: 1 = a car gets there, 2 = no room for one: off the lot, on the planting by the street, too near anything solid)
     for (let j = 0; j < nv; j++) { const v = (j + 0.5) * S; for (let i = 0; i < nu; i++) { const u = (i + 0.5) * S; if (u < C || u > o.W - C || v > o.D - C) seen[j * nu + i] = 2; else if (v < line) { let ok = false; for (const c of cuts) if (u > c.u0 + C && u < c.u1 - C) ok = true; if (!ok) seen[j * nu + i] = 2; } } }
     for (const r of solid) {

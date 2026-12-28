@@ -1432,6 +1432,10 @@
     "consultation room": { label: "Consultation room", walled: true, door: 'office', next: ["pharmacy counter", "waiting chairs", "medicine aisles", "hall", "soap and lotions", "store aisles", "beauty aisle"], short: { us: 2.1, jp: 1.8 }, share: 0.06, m2: { us: [5.5, 13], jp: [3.8, 7.8] }, at: 'any', who: 'public', needs: ["consulting table", "client chair"], may: ["framed prints"], layouts: ["table in the middle", "table to the wall"] },
     // chain drugstores: a pharmacy with a convenience store in front of it
     // ---- gas stations (VENUE_ENGINE_PLAN.md, "Gas stations"; outside: js/fuel-carve.js) ---------------------
+    // (Japan's sales room: somewhere to sit while the car is seen to, drinks out of machines, tires to order)
+    "customer lounge": { label: "Customer lounge", once: true, seats: true, short: { us: 2.2, jp: 1.8 }, share: 0.3, m2: { us: [5, 30], jp: [3.4, 28] }, at: 'front', who: 'public', needs: ["sofa", "low table"], may: ["screen", "potted plant"], layouts: ["sofas round a table", "a row by the window"] },
+    "drink machines": { label: "Drink machines", once: true, short: { us: 1.4, jp: 1.1 }, share: 0.08, m2: { us: [2, 8], jp: [1.3, 5] }, at: 'side', who: 'public', needs: ["coffee station"], may: [], layouts: ["along the wall"] },
+    "tires for sale": { label: "Tires for sale", once: true, short: { us: 1.6, jp: 1.3 }, share: 0.12, m2: { us: [3, 16], jp: [2.1, 11] }, at: 'any', who: 'public', needs: ["car tire rack"], may: [], layouts: ["racks on the wall", "racks by the window"] },
     "snack aisles": { label: "Snack aisles", short: { us: 2.4, jp: 2.0 }, share: 0.3, m2: { us: [5, 210], jp: [3.5, 60] }, at: 'any', who: 'public', needs: ["snack shelves"], may: ["end display", "chip rack"], layouts: ["aisles running back", "aisles across", "one low run"] },
     "cooler wall": { label: "Cooler doors", along: true, once: true, short: { us: 1.9, jp: 1.6 }, share: 0.09, m2: { us: [3.4, 36], jp: [2.4, 20] }, at: 'back', who: 'public', needs: ["cooler doors"], may: ["ice cream freezer"], layouts: ["doors across the back", "doors and a freezer"] },
     "walk-in cooler": { label: "Walk-in cooler", walled: true, once: true, next: ["cooler wall"], apart: ['restroom'], short: { us: 1.8, jp: 1.5 }, share: 0.08, m2: { us: [5, 34], jp: [3.5, 18] }, at: 'back', who: 'staff', needs: ["cooler racks"], may: ["drink cases"], layouts: ["racks behind the doors", "racks both sides"] },
@@ -2776,6 +2780,7 @@
         objects: Object.assign(CHAINED(['modern'], ['lobby']), { 'snack shelves': ['chain'], 'chair': ['diner', 'cafe'], 'table': ['diner', 'cafe'] }), fix: Object.assign(FIT('painted', 'plain', { 'snack shelves': { look: [q.shelf] }, 'store shelves': { look: [q.shelf] }, 'end display': { look: [q.shelf] } }), ALIKE(OWN, [id])) })])));
       R.GASLOOKS = Object.keys(LOOK);
     }
+    { const a = R.AREAS['service bays']; a.m2 = Object.assign({}, a.m2, { jp: [17, a.m2.jp[1]] }); a.run = { us: a.run, jp: 5.2 }; } // (one small car on a lift in a gas stand's pit)
     // </gas moods>
     // <basement moods>
     // under the ground floor: painted block or old brick, a band of the building's own color round it; the looks of the
@@ -2861,7 +2866,8 @@
     for (let i = out.length - 1; i >= 0; i--) { const A = R.AREAS[out[i].type]; if (A && A.only && !A.only.includes(region)) out.splice(i, 1); else if (A && A.rooms) { const s = Object.values(A.rooms[region]), mid = s.reduce((v, q) => v + ((q[0] + q[1]) / 2) * q[2], 0); out[i].n = Math.max(2, Math.round((m2 * A.share) / mid)); } }
     const seats = out.some((a) => (R.AREAS[a.type] || {}).seats), add = (type, n = 1, must = true, more = {}) => out.push(Object.assign({ type, n, must, auto: true }, more));
     add('entry');
-    const people = R.people(m2, region, def), rs = reg.restroom, chance = def.restroom ? 1 : R.calls(def) && rs.shop ? rs.shop.reduce((v, [from, o]) => (m2 >= from ? o : v), 0) : rs.needed === 'seating' ? (seats ? 1 : 0) : (rs.odds || []).reduce((v, [from, o]) => (m2 >= from ? o : v), 0);
+    const people = R.people(m2, region, def), rs = reg.restroom, chance = def.restroom === false ? 0 : def.restroom ? 1 : R.calls(def) && rs.shop ? rs.shop.reduce((v, [from, o]) => (m2 >= from ? o : v), 0) : rs.needed === 'seating' ? (seats ? 1 : 0) : (rs.odds || []).reduce((v, [from, o]) => (m2 >= from ? o : v), 0);
+    // (restroom: false: the place next door in the same building has it)
     if (chance && (chance >= 1 || !rnd || rnd() < chance)) {
       // (a shop: one, however large: a toilet for 500 shoppers, IBC 2902.1)
       const [, n, each] = R.calls(def) ? rs.rooms[0] : rs.rooms.reduce((v, q) => (people >= q[0] ? q : v));

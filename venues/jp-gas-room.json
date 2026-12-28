@@ -1,0 +1,108 @@
+{
+  "id": "jp-gas-room",
+  "label": "Gas station sales room",
+  "replaces": "shop",
+  "restroom": true,
+  "shop": true,
+  "spares": true,
+  "signs": [
+    "GAS",
+    "SELF",
+    "FULL SERVICE"
+  ],
+  "research": [
+    {
+      "fact": "A building at a gas stand is under 300 square meters and only for selling gas and what goes with it: work on cars, washing, a shop or cafe for drivers.",
+      "source": "https://www.fdma.go.jp/singi_kento/kento/items/post-42/houkokusyo/sankou1.pdf"
+    },
+    {
+      "fact": "Pumps hang from the canopy where the lot is small; attendants serve the car at a full-service stand.",
+      "source": "https://people.csail.mit.edu/milch/japan/slide08.html"
+    }
+  ],
+  "size": {
+    "jp": [
+      14,
+      130
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "customer lounge",
+      "must": true
+    },
+    {
+      "type": "car supplies",
+      "odds": 0.9,
+      "from": 20,
+      "sure": 34
+    },
+    {
+      "type": "drink machines",
+      "odds": 0.9,
+      "from": 24,
+      "sure": 36
+    },
+    {
+      "type": "office",
+      "odds": 0.8,
+      "from": 30,
+      "sure": 46
+    },
+    {
+      "type": "tires for sale",
+      "odds": 0.85,
+      "from": 34,
+      "sure": 56
+    },
+    {
+      "type": "storage",
+      "odds": 0.8,
+      "from": 44,
+      "sure": 66
+    },
+    {
+      "type": "snack aisles",
+      "odds": 0.7,
+      "from": 80
+    }
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "tile"
+    ],
+    "wood": [
+      "natural",
+      "maple"
+    ]
+  },
+  "extras": {
+    "screen": 0.7,
+    "potted plant": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 7,
+    "jp-old": 5,
+    "okinawa": 7,
+    "jp-snow": 7,
+    "onsen": 4
+  }
+}

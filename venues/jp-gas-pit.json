@@ -1,0 +1,93 @@
+{
+  "id": "jp-gas-pit",
+  "label": "Gas station pit",
+  "replaces": "works",
+  "moods": "garage",
+  "restroom": false,
+  "works": true,
+  "brisk": true,
+  "signs": [
+    "PIT",
+    "TIRES",
+    "OIL"
+  ],
+  "research": [
+    {
+      "fact": "Work on cars and washing them may go on at a gas stand, in rooms of their own beside the sales room.",
+      "source": "https://www.fdma.go.jp/singi_kento/kento/items/post-42/houkokusyo/sankou1.pdf"
+    }
+  ],
+  "size": {
+    "jp": [
+      24,
+      110
+    ]
+  },
+  "areas": [
+    {
+      "type": "service bays",
+      "must": true
+    },
+    {
+      "type": "bench wall",
+      "must": true
+    },
+    {
+      "type": "oil and fluids",
+      "odds": 1,
+      "from": 30,
+      "sure": 40
+    },
+    {
+      "type": "tire corner",
+      "odds": 0.9,
+      "from": 40,
+      "sure": 60
+    },
+    {
+      "type": "tire store",
+      "odds": 0.6,
+      "from": 75
+    },
+    {
+      "type": "lockers and sink",
+      "odds": 0.4,
+      "from": 60
+    }
+  ],
+  "must": [
+    "vehicle lift"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "natural"
+    ]
+  },
+  "extras": {
+    "tool cart": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 7,
+    "jp-old": 5,
+    "okinawa": 7,
+    "jp-snow": 7,
+    "onsen": 4
+  }
+}

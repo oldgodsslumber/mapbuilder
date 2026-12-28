@@ -110,6 +110,13 @@
     CUTS: [7.2, 6, 4.2], TANKS: [2.6, 5.6], AIR: [2.75, 5.45], SIGN: [2.6, 1.1], CAGE: [2.2, 0.8], ICE: [2, 0.9],
     CAR: 1.05, PER: 28, BAYCARS: 2, // (half a car, with room to steer; m2 of store to a parking space; cars left by each garage bay)
   };
+  // Japan's (js/fuel-carve-jp.js): a pump at least 5 m in from the road, 4 where it hangs from the canopy; a solid wall 2 m high
+  // on every side but the street; 10 m of open front, 6 deep; a building under 300 m2 (the fire service law's rules for a gas stand)
+  Q.FUELJP = {
+    WALL: 0.16, OPEN: 1, GAP: 0.4, REAR: 0.5, STEP: 0.9, FRONT: 0.7, ROAD: 5, ROADHANG: 4, // (the wall; where it starts back from the street; off the walls; the step before the sales room)
+    SPOT: [2.5, 5], ISLAND: 0.9, HANG: 0.8, PITCH: 5.9, LANE: 1.1, PASS: 2.7, TURN: 3.9, CLEAR: 3.2, APRON: 4.8, JOIN: 5.5, CANOPY: 1.1,
+    CUT: [4.2, 9], STALL: { w: 2.5, d: 5 }, WASH: [4.2, 7.6], VAC: [2.2, 0.9], OIL: [1.3, 0.8], AIR: [0.8, 0.6], VENT: [1.2, 0.4], VEND: [1.1, 0.8], VEND2: [2.2, 0.8], TANKS: [2, 4.4], SIGN: [1.5, 0.6], CAR: 0.95,
+  };
   // what each kind of place on the water has out there: must, or odds
   Q.WATERSIDE = {
     yachtclub: { pier: 1, ramp: 1, yard: 1, hoist: 1, racks: 1, mast: 1, hut: 1, terrace: 1, stalls: [8, 24] },
