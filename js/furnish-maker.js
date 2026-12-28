@@ -73,7 +73,7 @@
           const S = (n, mat, u, v, p, q, e, f, k, r) => { const [lo, h2] = g > 0 ? [o - q, o - p] : [o + p, o + q]; return al ? B(n, mat, u, v, lo, h2, e, f, k, r) : B(n, mat, lo, h2, u, v, e, f, k, r); }, q = Math.round((b - a) / 0.6), w = (b - a) / q;
           S('field.wall', 'aluminum', a, b, 0, 0.03, 0, 0.045, C.steel); S('field.wall', 'aluminum', a, b, 0, 0.03, 0.265, 0.3, C.steel); S('field.wall', 'plastic', a, b, 0, 0.03, 0.2996, 0.33, C.a, 0.006); S('field.wall', 'aluminum', a, b, -0.0, 0.0035, 0.018, 0.026, dim(C.steel, 0.55));
           for (let i = 0; i <= q; i++) { const u = Math.min(b - 0.03, Math.max(a, a + i * w - 0.015)); S('field.wall', 'aluminum', u, u + 0.03, 0.0002, 0.0298, 0.0446, 0.2654, dim(C.steel, 0.92)); for (const z of [0.022, 0.282]) c.Lt('field.wall', 'iron', al ? [u + 0.015, o - g * 0.0295, z] : [o - g * 0.0295, u + 0.015, z], al ? [0, -g, 0] : [-g, 0, 0], [[0, 0.0085], [0.005, 0.0075]], C.dark, 6); }
-          for (let i = 0; i < q; i++) S('field.panel', 'plastic', a + i * w + 0.0145, a + (i + 1) * w - 0.0145, 0.011, 0.017, 0.0446, 0.2654, (i + (al ? 0 : 1)) % 3 === 1 ? dim(C.a, 0.9) : C.wash);
+          for (let i = 0; i < q; i++) S('field.wall', 'plastic', a + i * w + 0.0145, a + (i + 1) * w - 0.0145, 0.011, 0.017, 0.0446, 0.2654, (i + (al ? 0 : 1)) % 3 === 1 ? dim(C.a, 0.9) : C.wash);
         };
         side(true, x0, x1, y0, -1); side(true, x0, x1, y1, 1); side(false, y0 + 0.0296, y1 - 0.0296, x0, -1); side(false, y0 + 0.0296, y1 - 0.0296, x1, 1);
       }
