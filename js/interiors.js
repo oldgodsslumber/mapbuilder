@@ -9622,12 +9622,12 @@
   // drawn toward, whatever the look's lamps: a konbini's cool fluorescent white)
   I.LIGHT_LEVELS = {
     bar: { gain: 0.8, bounce: 0.04, wall: 3.5, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.1, spill: 1, up: 1 },
-    konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { gain: 1.1, bounce: 0.12, wall: 0.4, spill: 0.7, up: 0.7 },
-    bank: { gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
+    konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { even: 0.4, lift: 1, gain: 1.1, bounce: 0.13, wall: 0.4, spill: 0.7, up: 0.7, tint: [0xfff4e4, 0.4] },
+    bank: { even: 0.62, gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
     cleaners: { gain: 1.15, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f6fa, 0.4] },
     izakaya: { gain: 0.95, bounce: 0.1, wall: 1.2, spill: 0.6, up: 0.5, tint: [0xffe2b8, 0.3] },
     // (a restaurant warm and even, its kind's dim taking a steakhouse and a bistro down)
-    restaurant: { gain: 1.0, bounce: 0.12, wall: 0.6, spill: 0.75, up: 0.6, tint: [0xfff0d8, 0.15] },
+    restaurant: { even: 0.65, lift: 1, gain: 1.0, bounce: 0.13, wall: 0.6, spill: 0.75, up: 0.6, tint: [0xfff4e4, 0.42] },
     // (the stair and the floors over a shop: warm white lamps, pale walls, js/upstairs.js)
     // (a drawn building's halls: dark paneling still reads, js/inside-live.js)
     restroom: { gain: 1.8, bounce: 0.3, wall: 0.5, spill: 1, up: 1, tint: [0xfff8ee, 0.5] }, // (a room of its own: few lamps, close walls)
@@ -9654,13 +9654,26 @@
   // (a place with no light of its own above: as its definition says it is lit (venues/*.json, style.light), else a shop's
   // plain bright. Its lamps drawn toward white, the way an eye takes a room it stands in: a warm lamp's own color laid on
   // every wall is orange)
-  const MOODS = { bright: { gain: 1.2, bounce: 0.17, wall: 0.1, spill: 1, up: 1, tint: [0xfffaf3, 0.7] }, warm: { gain: 1.15, bounce: 0.15, wall: 0.1, spill: 1, up: 1, tint: [0xfff6ea, 0.65] }, dim: { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1, tint: [0xfff4e4, 0.25] } };
+  const MOODS = { bright: { even: 0.62, gain: 1.2, bounce: 0.17, wall: 0.1, spill: 1, up: 1, tint: [0xfffaf3, 0.7] }, warm: { even: 0.5, gain: 1.15, bounce: 0.15, wall: 0.1, spill: 1, up: 1, tint: [0xfff6ea, 0.65] }, dim: { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1, tint: [0xfff4e4, 0.25] } };
   const moodOf = (room) => { const d = room.place && MB.venueDefs && MB.venueDefs[room.place], l = d && d.style && d.style.light; return MOODS[l] ? l : room.recipe === 'gaming' ? 'dim' : /^(home|hall)$/.test(room.recipe) ? 'warm' : 'bright'; };
+  // (even: about as much light on every square meter whatever lamps were rolled, thirty track lights or six cans, the way
+  // an eye settles to a room: each room's lamps up or down toward it, not all the way; what cans leave dark, the ceiling
+  // and the walls, more off the floor. A lamp's light: its power by the share of the ball it shines into)
+  const flux = (l) => l.power * (l.dir ? ((1 - Math.cos(l.angle)) / 2) * 0.8 + (l.spill || 0) * 0.5 : 0.75);
+  const lightOn = (lamps, rect) => lamps.reduce((s, l) => s + flux(l), 0) / Math.max(1, (rect[2] - rect[0]) * (rect[3] - rect[1]));
+  const evened = (lamps, rms, to, lift) => { const k = rms.map((r, z) => { const e = lightOn(lamps.filter((l) => l.zone === z), r.rect); return e > 0 ? Math.max(lift ? 1 : 0.5, Math.min(lift ? 2.8 : 1.5, Math.pow(to / e, 0.55))) : 1; }); return lamps.map((l) => (k[l.zone] ? Object.assign(l, { power: l.power * k[l.zone] }) : l)); };
+  // (lift: a place meant to be dim, only ever up: a steakhouse of a few cans was black)
+  // (the level as its lamps, I.roomLights', leave it)
+  I.roomLevelOf = (plan, lamps) => {
+    const L = I.roomLevel(plan); if (!L.even || !lamps || !lamps.length) return L;
+    const rms = plan.rooms && plan.rooms.length ? plan.rooms : [{ rect: [0, 0, plan.room.W, plan.room.D] }], big = rms.reduce((b, r, i) => ((r.rect[2] - r.rect[0]) * (r.rect[3] - r.rect[1]) > (rms[b].rect[2] - rms[b].rect[0]) * (rms[b].rect[3] - rms[b].rect[1]) ? i : b), 0), e = lightOn(lamps.filter((l) => l.zone === big), rms[big].rect);
+    return e > 0 ? Object.assign({}, L, { bounce: L.bounce * Math.max(L.lift ? 1 : 0.8, Math.min(L.lift ? 4 : 2.4, Math.pow(L.even / e, 0.5))) }) : L;
+  };
   I.roomLevel = (plan) => {
-    const L = I.LIGHT_LEVELS[plan.room.light] || I.LIGHT_LEVELS[plan.room.place] || I.LIGHT_LEVELS[plan.room.recipe] || MOODS[moodOf(plan.room)];
+    const L = I.LIGHT_LEVELS[plan.room.light] || I.LIGHT_LEVELS[plan.room.place] || (/^(restaurant|cafe)$/.test(plan.room.recipe) && moodOf(plan.room) === 'bright' && plan.room.place ? MOODS.bright : null) || I.LIGHT_LEVELS[plan.room.recipe] || MOODS[moodOf(plan.room)];
     // (a dive darker still, a cocktail lounge darker again: the kind's dim, I.VENUES)
     const v = I.venue(plan.room);
-    return v && v.dim ? Object.assign({}, L, { gain: L.gain * v.dim }) : L;
+    return v && v.dim ? Object.assign({}, L, { gain: L.gain * v.dim }, L.even ? { even: L.even * v.dim } : null) : L;
   };
   I.roomLights = (plan, shellLights) => {
     const lv = I.roomLevel(plan);
@@ -9681,10 +9694,11 @@
     const own = I.planLights(plan, { cap: (F.ROOM_LIGHTS || 64) - panels.length - wells.length }).concat(wells);
     // (a bare lamp in a trade that keeps its ceiling dark: a wide cone down, the rest spilled up)
     const bare = lv.up < 1 ? { dir: [0, -1, 0], angle: 1.9, pen: 0.4, spill: lv.up } : null;
-    return own.concat(panels).slice(0, F.ROOM_LIGHTS || 64).map((l) => (bare && !l.spot ? Object.assign({}, l, { spot: bare, upOnly: 1 }) : l)).map((l) => ({
+    const list = own.concat(panels).slice(0, F.ROOM_LIGHTS || 64).map((l) => (bare && !l.spot ? Object.assign({}, l, { spot: bare, upOnly: 1 }) : l)).map((l) => ({
       at: l.at, color: tinted(l.color != null ? l.color : l.warm ? 0xffe6c0 : 0xfffaf0, lv.tint), power: (l.power != null ? l.power : 5) * lv.gain, range: l.range || 6,
       dir: l.spot ? l.spot.dir : null, angle: l.spot ? l.spot.angle : 0, pen: l.spot ? l.spot.pen : 0.45, spill: l.spot ? (l.upOnly ? l.spot.spill : (l.spot.spill || 0) * lv.spill) : 0, box: l.own || box(l.zone || 0), zone: l.zone || 0,
     }));
+    return lv.even ? evened(list, rms, lv.even, lv.lift) : list;
   };
   // the shell's materials (three's terms: colour, roughness, metalness; glass see-through; dark
   // unlit; panel glowing; double: drawn from both sides)
@@ -9790,7 +9804,7 @@
     // shared, so loaded here for a room shown where it is built, at the world's origin: the review
     // sheet; the game loads them itself once the room stands in the city, js/interiors-live.js)
     grp.userData.roomLights = I.roomLights(plan, sh.lights);
-    grp.userData.roomLevel = I.roomLevel(plan);
+    grp.userData.roomLevel = I.roomLevelOf(plan, grp.userData.roomLights);
     if (o.lights !== false) F.setRoomLights(THREE, grp.userData.roomLights, null, grp.userData.roomLevel);
     // (the glow round those that hang where you see them: not the cans and panels in the ceiling)
     if (F.glows && plan.room && !plan.up) {
