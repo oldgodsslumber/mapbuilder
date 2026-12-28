@@ -123,7 +123,7 @@
     "light": "bright",
     "floor": [
       "sealed-concrete",
-      "vct",
+      "sheet-vinyl",
       "polished-concrete"
     ],
     "wood": [

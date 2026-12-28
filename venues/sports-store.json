@@ -162,7 +162,7 @@
   "style": {
     "light": "bright",
     "floor": [
-      "vct",
+      "sheet-vinyl",
       "carpet-tile",
       "sealed-concrete",
       "polished-concrete"

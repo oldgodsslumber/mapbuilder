@@ -139,7 +139,7 @@
     "light": "warm",
     "floor": [
       "carpet-tile",
-      "vct",
+      "sheet-vinyl",
       "sealed-concrete",
       "carpet"
     ],
