@@ -29,7 +29,7 @@
     // a box (r: its edges' radius), its grain along its length
     const B = (n, mat, x0, x1, y0, y1, z0, z1, k, r = 0) => c.box(n, mat, x0, x1, y0, y1, z0, z1, hi ? r : 0, k, Object.assign({}, r ? JR : SJ, wooden.has(mat) ? { grain: axisOf(x1 - x0, y1 - y0, z1 - z0) } : {}));
     const R = (n, mat, a, b, r, k, sides) => c.rod(n, mat, a, b, r, k, { n: N(sides || 8, 4) });
-    const L = (n, mat, at, ax, prof, k, sides = 18) => c.lathe(n, mat, at, ax, prof, N(sides, sides > 20 ? 12 : 6), k);
+    const L = (n, mat, at, ax, prof, k, sides = 18, o = undefined) => c.lathe(n, mat, at, ax, prof, N(sides, sides > 20 ? 12 : 6), k, o);
     // a round bar through points, thick as tk(i, N) times r
     const S = (n, mat, path, r, k, tk, sides = 8) => { const q = hi ? path : path.filter((_, i) => i === 0 || i === path.length - 1 || i % 2 === 0), e = K.sub(q[1], q[0]), sd = Math.abs(e[2]) > 0.9 * Math.hypot(...e) ? X : Z, idx = hi ? null : path.map((_, i) => i).filter((i) => i === 0 || i === path.length - 1 || i % 2 === 0); m.as(n, mat, () => K.sweepPath(m, q, K.circle(r, N(sides, 4)), k, sd, tk ? { scale: (i) => tk(idx ? idx[i] : i, path.length) } : {}), { joint: true }); };
     const O = (n, mat, at, ax, r, t, k, a = 24, b = 8) => m.as(n, mat, () => torus(m, at, ax, r, t, N(a, 8), N(b, 4), k), { joint: true });

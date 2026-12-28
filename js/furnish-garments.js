@@ -15,6 +15,8 @@
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, relief(x / P.px, y / P.px, P, x, y)); },
     finish: Object.assign({ rough: 0.9, metal: 0, env: 0.12, normal: 0.4 }, fin) }; };
   // (cotton, close and soft, with the odd slub; wool in ribs of stitches; denim's twill; a checked flannel; a nylon shell)
+  // (camouflage: four tones of whatever color it is dyed, in blots that run into each other)
+  cloth('cloth.camo', 0.5, {}, (u, v, P, x, y) => { const a = P.noise(x, y, 5, 7), b = P.noise(x + 37, y + 91, 7, 5), c = P.noise(x + 11, y + 53, 9, 11); return (a > 0.6 ? 0.42 : b > 0.6 ? 0.62 : c > 0.62 ? 0.3 : 0.95) * (0.96 + 0.08 * P.noise(x, y, 90, 90)); }, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 60, 90) - 0.5) * 0.3);
   cloth('cloth.jersey', 0.12, {}, (u, v, P, x, y) => 0.93 + (P.noise(x, y, 9, 9) - 0.5) * 0.1 + (P.noise(x, y, 40, 90) - 0.5) * 0.08, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 6, 7) - 0.5) * 0.28 + (P.noise(x, y, 60, 90) - 0.5) * 0.12);
   cloth('cloth.knit', 0.1, { normal: 0.9 }, (u, v) => { const c = (u * 12) % 1, s = Math.abs(((v * 16 + Math.abs(c - 0.5) * 1.2) % 1) - 0.5) * 2; return 0.7 + 0.24 * Math.sin(c * PI) * (0.65 + 0.35 * s); }, (u, v) => { const c = (u * 12) % 1, s = Math.abs(((v * 16 + Math.abs(c - 0.5) * 1.2) % 1) - 0.5) * 2; return 0.2 + 0.6 * Math.sin(c * PI) * (0.6 + 0.4 * s); });
   cloth('cloth.denim', 0.1, { normal: 0.35 }, (u, v, P, x, y) => 0.8 + 0.14 * Math.sin((u * 48 + v * 48) * 2 * PI) + (P.noise(x, y, 24, 5) - 0.5) * 0.16, (u, v) => 0.5 + 0.18 * Math.sin((u * 48 + v * 48) * 2 * PI));
@@ -58,9 +60,16 @@
     slicker: { L: 0.9, hem: 0.215, sl: 'l', t: 0.023, f: 0.35, neck: 'hood', placket: 1, flaps: true, mat: 'cloth.shell' },
     puffer: { L: 0.7, hem: 0.185, sl: 'l', t: 0.027, f: 0.1, neck: 'rib', zip: true, quilt: true, mat: 'cloth.shell' },
     vest: { L: 0.52, hem: 0.17, sl: 'n', t: 0.03, f: 0, neck: 'v', zip: true, straps: true, sh: 0.15 },
+    snowcoat: { L: 0.78, hem: 0.2, sl: 'l', t: 0.034, f: 0.2, neck: 'hood', zip: true, block: true, flaps: true, cuff: true, mat: 'cloth.shell' },
+    bibs: { L: 1.04, hem: 0.095, sl: 'p', t: 0.026, f: 0.25, mat: 'cloth.shell' },
+    field: { L: 0.8, hem: 0.2, sl: 'l', t: 0.024, f: 0.45, neck: 'shirt', placket: 1, pocket: true, flaps: true, cuff: true },
+    parka: { L: 0.98, hem: 0.215, sl: 'l', t: 0.032, f: 0.4, neck: 'hood', placket: 1, flaps: true },
+    frock: { L: 1.0, hem: 0.235, sl: 'l', t: 0.024, f: 1.1, neck: 'lapel', two: true, cuff: true, waist: [0.4, 0.15], braid: true, hemmed: true },
+    cape: { L: 1.2, hem: 0.25, sl: 'n', t: 0.024, f: 1.7, neck: 'rib', sh: 0.13, mat: 'cloth.shell', hemmed: true, clasp: true },
+    tunic: { L: 0.88, hem: 0.21, sl: 'l', t: 0.018, f: 1, neck: 'v', cuff: true, block: true, waist: [0.44, 0.15], belt: true, hemmed: true },
     jersey: { L: 0.76, hem: 0.195, sl: 's', t: 0.013, f: 0.75, neck: 'v', number: true, block: true },
     dress: { L: 1.02, hem: 0.21, sl: 'n', t: 0.013, f: 1.5, neck: 'deep', waist: [0.42, 0.125], sh: 0.12, belt: true },
-    gown: { L: 1.28, hem: 0.215, sl: 'n', t: 0.015, f: 1.6, neck: 'deep', waist: [0.44, 0.12], sh: 0.1, belt: true, mat: 'cloth.shell' },
+    gown: { L: 1.28, hem: 0.215, sl: 'n', t: 0.015, f: 1.6, neck: 'deep', waist: [0.44, 0.12], sh: 0.1, belt: true, mat: 'cloth.shell', hemmed: true, laced: true },
     turnout: { L: 0.72, hem: 0.2, sl: 'l', t: 0.06, f: 0.25, neck: 'rib', zip: true, straps: true, flaps: true, cuff: true },
     robe: { L: 1.15, hem: 0.2, sl: 'l', t: 0.022, f: 0.6, neck: 'shawl', sash: true },
     gi: { L: 0.8, hem: 0.2, sl: 'l', t: 0.019, f: 0.4, neck: 'shawl', sash: true },
@@ -107,9 +116,9 @@
   // one garment on its hanger. at: the rail's middle over its neck; u: across its body (level, a unit vector);
   // o: { rr the rail's radius, k2 its second color, len its length, hw how far it may reach to a side, t half
   // its thickness at most, seed, near: false for one mostly hidden by its neighbors, tag: a price tag on it,
-  // face: 1 or -1, which way its front looks, bare: no hook (it hangs from something else) }
+  // face: 1 or -1, which way its front looks, flat: shown facing out, hardly a fold in it, bare: no hook (it hangs from something else) }
   const hang = (m, name, at, u, cut, k, o = {}) => {
-    const C = CUTS[cut] || CUTS.tee, R = F.rng((o.seed | 0) * 7919 + 13), near = o.near !== false, rr = o.rr ?? 0.0125, fc = o.face || 1, S = spaceOf(at, fc > 0 ? u : u.map((v) => -v)), L = o.len || C.L, T = Math.min(C.t, o.t || 1), sx = (o.hw || 0.22) / 0.22, mat = o.mat || matOf(C.mat), k2 = o.k2 || mul(k, 0.72), dk = mul(k, 0.8), pit = mul(k, 0.22), z0 = -(rr + 0.046), ph = [R() * 6.3, R() * 6.3, R() * 6.3], K1 = 24 + 10 * R(), K2 = 47 + 14 * R(), A0 = Math.min(0.014, T * 0.95) * C.f, lean = (R() - 0.5) * 0.016;
+    const C = CUTS[cut] || CUTS.tee, R = F.rng((o.seed | 0) * 7919 + 13), near = o.near !== false, rr = o.rr ?? 0.0125, fc = o.face || 1, S = spaceOf(at, fc > 0 ? u : u.map((v) => -v)), L = o.len || C.L, T = Math.min(C.t, o.t || 1), sx = (o.hw || 0.22) / 0.22, mat = o.mat || matOf(C.mat), k2 = o.k2 || mul(k, 0.72), dk = mul(k, 0.8), pit = mul(k, 0.22), z0 = -(rr + 0.046), ph = [R() * 6.3, R() * 6.3, R() * 6.3], K1 = 24 + 10 * R(), K2 = 47 + 14 * R(), A0 = Math.min(0.014, T * 0.95) * C.f * (o.flat === 2 ? 0 : o.flat ? 0.2 : 1), lean = (R() - 0.5) * 0.016;
     const sway = (f) => (a) => A0 * f * (0.65 * Math.sin(a * K1 + ph[0]) + 0.45 * Math.sin(a * K2 + ph[1])) + lean * f, dimmed = (f) => (a, s) => 1 + s * 0.3 * f * Math.min(1.25, C.f) * (0.65 * Math.sin(a * K1 + ph[0]) + 0.45 * Math.sin(a * K2 + ph[1])), as = (mt, fn) => m.as(name, mt, fn, { joint: true, solid: false, sharp: true });
     if (!o.bare) as('chrome', () => hook(m, S, rr, z0 - 0.012, lin(0xb4b8bc)));
     // the body's rings, top to bottom: [b, half width, half thickness, how deep its folds]
@@ -162,6 +171,11 @@
     if (C.placket && near) { const d = C.placket === 1 ? bz : z0 - C.placket, a = C.neck === 'v' ? z0 - 0.13 : z0 - 0.03; strip(-0.013, 0.013, a, d, mul(k, 0.9), 0.0024, 1, C.placket === 1 ? 6 : 2); studs(0, a - 0.02, d + (C.placket === 1 ? 0.08 : 0.02), C.placket === 1 ? 6 : 2, btn); }
     if (C.zip) strip(-0.005, 0.005, z0 - 0.004, bz - 0.028, lin(0x3a3c40), 0.0062, 1, near ? 12 : 4, 'chrome');
     if (C.two && near) { strip(-0.002, 0.003, z0 - 0.26, bz - 0.02, pit, 0.0018, 1, 4); studs(0.014, z0 - 0.3, z0 - 0.42, 2, btn); }
+    // (costumes: a band round the hem, braid across the chest with a button at each end, a clasp, lacing)
+    if (C.hemmed && near) { const g = at9(-L + 0.022), h = at9(-L + 0.05); as(mat, () => shell(m, S, [oval(n, 0, -L + 0.05, 0, h.w + 0.0015, h.t + 0.0016, { sway: sway(h.f) }), oval(n, 0, -L + 0.018, 0, g.w + 0.0015, g.t + 0.0016, { sway: sway(g.f) })], () => k2, [k2, k2])); }
+    if (C.braid && near) for (let i = 0; i < 4; i++) { const b = z0 - 0.2 - i * 0.052, a = 0.082 - i * 0.008; for (const g of [-1, 1]) { patch([[g * 0.006, b], [g * a, b + 0.018]], [[g * 0.006, b - 0.012], [g * a, b + 0.007]], k2, 0.0034, 1, mat, 1); studs(g * a, b + 0.012, b + 0.012, 1, btn); } }
+    if (C.clasp && near) { studs(-0.03, z0 - 0.05, z0 - 0.05, 1, lin(0xd8a838)); studs(0.03, z0 - 0.05, z0 - 0.05, 1, lin(0xd8a838)); strip(-0.03, 0.03, z0 - 0.045, z0 - 0.055, lin(0xd8a838), 0.004, 1, 1); strip(-0.003, 0.003, z0 - 0.06, bz, pit, 0.0018, 1, 6); }
+    if (C.laced && near) for (let i = 0; i < 4; i++) { const b = z0 - 0.17 - i * 0.045; for (const g of [-1, 1]) patch([[g * 0.03, b], [-g * 0.03, b - 0.036]], [[g * 0.03, b - 0.007], [-g * 0.03, b - 0.043]], k2, 0.0028 + (g > 0 ? 0.001 : 0), 1, mat, 2); }
     if (C.pocket && near) strip(0.055, 0.12, -0.215, -0.29, mul(k, 0.88), 0.0024, 1, 2);
     if (C.flaps && near) for (const g of [-1, 1]) { const b = -Math.min(0.46, L * 0.62); strip(g > 0 ? 0.055 : -0.14, g > 0 ? 0.14 : -0.055, b, b - 0.045, dk, 0.0034, 1, 1); }
     if (C.pouch && near) { const b = -L + 0.075; patch([[-0.075, b + 0.17], [-0.12, b + 0.06], [-0.12, b]], [[0.075, b + 0.17], [0.12, b + 0.06], [0.12, b]], mul(k, 0.88), 0.0034, 1, mat, 4); }
@@ -172,7 +186,9 @@
     // (from the cleaner's: a clear bag over it)
     if (o.bag) { const b0 = L * 0.86; as('voile', () => shell(m, S, [oval(8, 0, z0 + 0.002, 0, 0.04, T * 0.5), oval(8, 0, z0 - 0.04, 0, 0.15 * sx, T * 0.9), oval(8, 0, z0 - 0.09, 0, 0.226 * sx, T + 0.004), oval(8, 0, -b0, 0, 0.232 * sx, T + 0.006)], () => lin(0xf2f6f8), null)); }
     // a print on the chest, or a number on the front and back
-    if (C.number) { const D = [[1, 1, 1, 0, 1, 1, 1], [0, 0, 1, 0, 0, 1, 0], [1, 0, 1, 1, 1, 0, 1], [1, 0, 1, 1, 0, 1, 1], [0, 1, 1, 1, 0, 1, 0], [1, 1, 0, 1, 0, 1, 1], [1, 1, 0, 1, 1, 1, 1], [1, 0, 1, 0, 0, 1, 0], [1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 0, 1, 1]], num = [1 + Math.floor(R() * 8), Math.floor(R() * 10)]; for (const side of near ? [1, -1] : [1]) num.forEach((d, i) => { const w = 0.05, h = side > 0 ? 0.13 : 0.18, x0 = side * (i ? 0.012 : -0.012 - w), x1 = x0 + side * w, a = Math.min(x0, x1), b = Math.max(x0, x1), zt = side > 0 ? -0.26 : -0.22, e = 0.013, sg = D[d], hz = (z) => strip(a, b, z, z - e, k2, 0.0026, side, 1), vt = (l, z) => { const p = (side > 0 ? l : !l) ? a : b - e; strip(p, p + e, z, z - h / 2 - e / 2, k2, 0.0028, side, 1); }; if (sg[0]) hz(zt); if (sg[1]) vt(true, zt); if (sg[2]) vt(false, zt); if (sg[3]) hz(zt - h / 2 + e / 2); if (sg[4]) vt(true, zt - h / 2); if (sg[5]) vt(false, zt - h / 2); if (sg[6]) hz(zt - h + e); }); }
+    if (C.number) { const D = [[1, 1, 1, 0, 1, 1, 1], [0, 0, 1, 0, 0, 1, 0], [1, 0, 1, 1, 1, 0, 1], [1, 0, 1, 1, 0, 1, 1], [0, 1, 1, 1, 0, 1, 0], [1, 1, 0, 1, 0, 1, 1], [1, 1, 0, 1, 1, 1, 1], [1, 0, 1, 0, 0, 1, 0], [1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 0, 1, 1]], num = [1 + Math.floor(R() * 8), Math.floor(R() * 10)]; for (const side of near ? [1, -1] : [1]) num.forEach((d, i) => { const w = o.flat ? 0.078 : 0.05, h = side > 0 ? (o.flat ? 0.22 : 0.13) : 0.18, x0 = side * (i ? 0.012 : -0.012 - w), x1 = x0 + side * w, a = Math.min(x0, x1), b = Math.max(x0, x1), zt = side > 0 ? (o.flat ? -0.235 : -0.26) : -0.22, e = o.flat ? 0.024 : 0.013, sg = D[d], hz = (z) => strip(a, b, z, z - e, k2, 0.0026, side, 1), vt = (l, z) => { const p = (side > 0 ? l : !l) ? a : b - e; strip(p, p + e, z, z - h / 2 - e / 2, k2, 0.0028, side, 1); }; if (sg[0]) hz(zt); if (sg[1]) vt(true, zt); if (sg[2]) vt(false, zt); if (sg[3]) hz(zt - h / 2 + e / 2); if (sg[4]) vt(true, zt - h / 2); if (sg[5]) vt(false, zt - h / 2); if (sg[6]) hz(zt - h + e); }); }
+    // a drawing of its own, as [a0, a1, b0, b1] blocks measured from the hook
+    if (o.decal && near) for (const [a0, a1, b0, b1] of o.decal) strip(a0, a1, b0, b1, o.decalK || k2, 0.0024, 1, 1);
     if (o.print && near) print(patch, o.print, k2, o.k3 || mul(k, 1.4), -0.27);
     if (o.tag) { const b = C.sl === 'n' ? -0.2 : C.sl === 'l' ? -0.52 : -0.24, a = (C.sl === 'n' ? ch : 0.216) * sx * (o.tagSide || -1); as('paper', () => K.rbox(m, S.P(a, b, 0.004), S.V(1, 0, 0), 0.0014, S.V(0, 0, 1), 0.011, [0, 0, 1], 0.019, 0, lin(0xf6f4ec))); }
   };

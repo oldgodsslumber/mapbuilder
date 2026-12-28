@@ -256,7 +256,7 @@
     }
     if (s.kind === 'curtain') {
       const zt = H - 0.03, zv = H - Math.min(0.55, H * 0.16), r = 0.075, n = Math.max(6, Math.round((W - 0.04) / 0.135)), w = (W - 0.04) / n, y = y1 - 0.12; box('track', 'powder', x0, x1, y1 - 0.2, y1 - 0.02, zt, H, 0, kD, SJ);
-      if (hi) for (let i = 0; i < n; i++) lathe('curtain', 'velvet', [x0 + 0.02 + (i + 0.5) * w, y + 0.018 * (i % 2 ? 1 : -1), 0], Z, [[0, r], [zv * 0.6, r * 0.96], [zt + 0.0005, r * 0.9]], 9, dim(kA, i % 2 ? 0.82 : 1)); else box('curtain', 'velvet', x0 + 0.02, x1 - 0.02, y - 0.08, y + 0.08, 0, zt + 0.0005, 0, kA, SJ);
+      void n; void w; void r; F.pleats(m, hi, 'curtain', 'velvet', x0 + 0.02, x1 - 0.02, y, 0, zt + 0.0005, kA, { fold: 0.2, amp: 0.07, t: 0.012, seed });
       // (a swagged valance over it, its fringe the school's other color)
       const q = Math.max(2, Math.round(W / 1.1)), v = W / q; for (let i = 0; i < q; i++) { const a = x0 + (i + 0.5) * v, pts = hi ? Array.from({ length: 7 }, (_, j) => [-v / 2 + (v * j) / 6, zv + 0.14 - 0.14 * Math.sin((j / 6) * PI)]) : [[-v / 2, zv + 0.1], [0, zv], [v / 2, zv + 0.1]]; Q.poly('valance', 'velvet', [a, y0 + 0.035, 0], X, Z, [...pts, [v / 2, H], [-v / 2, H]], 0.05, dim(kA, i % 2 ? 0.94 : 1.06)); if (hi) for (let j = 0; j < 6; j++) { const p = [pts[j][0] + (j ? 0 : 0.001), pts[j][1]], e = [pts[j + 1][0] - (j < 5 ? 0 : 0.001), pts[j + 1][1]]; Q.poly('valance.fringe', 'fabric', [a, y0 + 0.0065, 0], X, Z, [[p[0], p[1] + 0.012], [e[0], e[1] + 0.012], [e[0], e[1] + 0.07], [p[0], p[1] + 0.07]], 0.0125, kB); } } box('valance.top', 'powder', x0 + 0.01, x1 - 0.01, y0 + 0.0595, y1 - 0.0195, H - 0.02, H - 0.001, 0, kD, SJ);
       return wall(0.1);

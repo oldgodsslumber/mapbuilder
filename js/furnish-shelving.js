@@ -135,12 +135,15 @@
   // an axis-aligned box from x0..x1, y0..y1, z0..z1, laid without slivers: a panel (two sides past
   // 0.25 m) as a slab on a split outline, a long bar swept in short lengths, else a rounded box
   F.boxer = (m, hi) => boxer(m, hi);
+  // what stands on a shelf: its underside not drawn, never seen
+  const SAT = [false, 'fan'], SITS = { joint: true, solid: false };
   function boxer(m, hi) {
     const E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     return (name, mat, x0, x1, y0, y1, z0, z1, r, k, opts = {}) => m.as(name, mat, () => {
       const h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], C = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
       if (!hi) r = 0;
       const run = () => {
+        if (opts.plain && hi) return rbox(m, C, E[0], h[0], E[1], h[1], E[2], h[2], 0, k); // (one of many, mostly hidden by the rest: six faces, unsplit)
         const big = [0, 1, 2].filter((i) => h[i] * 2 > 0.25);
         if (big.length >= 2) {
           // a panel: its thin axis as the slab's w
@@ -265,16 +268,16 @@
           put(xx, xx + it.w, ...ys(0.004, Math.min(dAv - 0.004, it.deep || it.d + 0.004)), z, z + it.h, k, () => {
             if (it.jar) {
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
-              m.as(name, 'glass', () => revolve(m, c, [0, 0, 1], [[0, r * 0.92], [0.006, r], [it.h * 0.8, r], [it.h * 0.86, r * 0.8], [it.h - 0.022, r * 0.8]], 10, k), { joint: true });
+              m.as(name, 'glass', () => revolve(m, c, [0, 0, 1], [[0, r * 0.96], [it.h * 0.8, r], [it.h * 0.86, r * 0.8], [it.h - 0.022, r * 0.8]], 10, k, SAT), SITS);
               m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z + it.h - 0.022], [0, 0, 1], [[0, r * 0.84], [0.022, r * 0.84]], 10, kl), { joint: true });
             } else if (it.can) {
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
               // (the label is most of a can: the whole can its color, matte, its rims beveled in)
-              m.as(name, 'paper', () => revolve(m, c, [0, 0, 1], [[0, r * 0.94], [0.008, r], [it.h - 0.008, r], [it.h, r * 0.94]], 12, k), { joint: true });
+              m.as(name, 'paper', () => revolve(m, c, [0, 0, 1], [[0, r * 0.96], [it.h - 0.008, r], [it.h, r * 0.94]], 12, k, SAT), SITS);
               FS.wrap(m, name, 'pack', p.i, c, r, z + 0.009, z + it.h - 0.009, [0, sg], (2 * Math.PI) / 3, 4);
             } else if (it.spray) {
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
-              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [0.008, r], [it.h * 0.7, r], [it.h * 0.78, r * 0.45], [it.h - 0.05, r * 0.4]], 8, k), { joint: true });
+              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.96], [it.h * 0.7, r], [it.h * 0.78, r * 0.45], [it.h - 0.05, r * 0.4]], 8, k, SAT), SITS);
               box(name, 'plastic', c[0] - 0.012, c[0] + 0.012, ...ys(0.0, 0.004 + 2 * r * 0.7), z + it.h - 0.05, z + it.h, 0.004, kl, S);
             } else {
               const rr = it.r ? Math.min(it.r, it.h * 0.15, it.w * 0.15, it.d * 0.15) : 0;
@@ -344,7 +347,7 @@
             if (x + 2 * r + 0.006 > gx1 - 0.006 || r < 0.025 || h < 0.05) break;
             const c = [xx + r + 0.003, yAt(0.006 + r), z];
             put(xx, xx + 2 * r + 0.006, c[1] - r - 0.003, c[1] + r + 0.003, z, z + h, kA, () => {
-              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.014, r]], 10, kA), { joint: true });
+              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.014, r]], 10, kA, SAT), SITS);
               m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z + h - 0.014], [0, 0, 1], [[0, r + 0.003], [0.014, r + 0.003]], 10, kB2), { joint: true });
             });
             x += 2 * r + 0.012;
@@ -369,12 +372,12 @@
           if (x + 2 * r > gx1 - 0.006) break;
           const prof = wine ? [[0, r * 0.94], [0.004, r], [h * 0.62, r], [h * 0.72, r * 0.55], [h * 0.76, r * 0.36], [h, r * 0.34]] : [[0, r * 0.9], [0.006, r], [h * 0.66, r], [h * 0.84, r * 0.45], [h, r * 0.42]];
           const c = [x + r, yAt(0.006 + r), z];
-          put(x, x + 2 * r, c[1] - r, c[1] + r, z, z + h, k, () => m.as(name, wine ? 'glass' : 'plastic', () => revolve(m, c, [0, 0, 1], prof, 8, k), { joint: true }));
+          put(x, x + 2 * r, c[1] - r, c[1] + r, z, z + h, k, () => m.as(name, wine ? 'glass' : 'plastic', () => revolve(m, c, [0, 0, 1], prof, 8, k, SAT), SITS));
           x += 2 * r + 0.006;
         } else if (goods === 'cans') {
           const r = 0.033, h = 0.122, tiers = Math.max(1, Math.min(2, Math.floor((hMax + 0.001) / (h + 0.001))));
           if (x + 2 * r > gx1 - 0.006) break;
-          for (let t = 0; t < tiers; t++) { const c = [x + r, yAt(0.006 + r), z + t * h]; put(x, x + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'aluminum', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.008, r], [h, r * 0.86]], 8, k), { joint: true })); }
+          for (let t = 0; t < tiers; t++) { const c = [x + r, yAt(0.006 + r), z + t * h]; put(x, x + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'aluminum', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.008, r], [h, r * 0.86]], 8, k, SAT), SITS)); }
           x += 2 * r + 0.004;
         } else if (goods === 'bread') {
           // loaves side by side across the shelf, a rounded crust each
@@ -435,7 +438,7 @@
             if (x + 2 * r > gx1 - 0.006) break;
             for (let j = 0; j < Math.min(2, Math.floor((dAv - 0.006) / (2 * r + 0.004))); j++) {
               const c = [xx + r, yAt(0.006 + r + j * (2 * r + 0.004)), z];
-              put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, k, () => m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.8], [h - 0.005, r * 0.98], [h, r]], 8, k), { joint: true }));
+              put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, k, () => m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.8], [h - 0.005, r * 0.98], [h, r]], 8, k, SAT), SITS));
             }
             x += 2 * r + 0.004;
           }
@@ -455,7 +458,7 @@
             if (x + 2 * r > gx1 - 0.006) break;
             for (let j = 0; j < Math.min(2, Math.floor((dAv - 0.006) / (2 * r + 0.004))); j++) for (let t = 0; t < tiers; t++) {
               const c = [xx + r, yAt(0.006 + r + j * (2 * r + 0.004)), z + t * h];
-              put(xx, xx + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'carton', () => revolve(m, c, [0, 0, 1], [[0, r * 0.84], [h - 0.012, r * 0.97], [h - 0.012, r], [h, r]], 8, k), { joint: true }));
+              put(xx, xx + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'carton', () => revolve(m, c, [0, 0, 1], [[0, r * 0.84], [h - 0.012, r * 0.97], [h - 0.012, r], [h, r]], 8, k, SAT), SITS));
             }
             x += 2 * r + 0.004;
           }
