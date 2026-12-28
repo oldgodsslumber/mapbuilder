@@ -25,6 +25,7 @@
     sailfix: { a: 0.07, l: 0.24, k: 11, only: /sail|cloth/, kinds: ['drying'] }, oldward: { a: 0.02, l: 0.17, k: 16, only: /cloth|panel|curtain/, by: true, kinds: ['screen'] },
   };
   F.softLists = { PLUMP, HANG };
+  const add3 = (a, b, c) => [a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]];
 
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const pt = (m, t, i) => { const o = t * 9 + i * 3; return [m.pos[o], m.pos[o + 1], m.pos[o + 2]]; };
@@ -120,6 +121,16 @@
     if (h && h.kinds.includes(spec[h.key || 'kind'])) hang(m, h, seed);
     if (p) plump(m, p, seed, spec);
   };
+
+  // one piece of draped cloth of any shape: at(u, v) gives a point of its middle, u across and v down it, 0..1 each;
+  // o.nu and o.nv how many steps, o.t how thick, o.k2 its other side's color (the side cross(du, dv) points away from)
+  F.sheet = (m, hi, name, mat, at, k, o = {}) => m.as(name, mat, () => {
+    const nu = hi ? o.nu || 24 : 5, nv = hi ? o.nv || 8 : 3, t = (o.t || 0.006) / 2, e = 1e-3, C = new Map(), V = (i, j) => { const q = i * 999 + j; let r = C.get(q); if (r) return r; const u = i / nu, v = j / nv, p = at(u, v), a = sub(at(Math.min(1, u + e), v), at(Math.max(0, u - e), v)), b = sub(at(u, Math.min(1, v + e)), at(u, Math.max(0, v - e))); C.set(q, (r = [p, unit(cross(a, b))])); return r; };
+    const P = (i, j, s) => { const [p, n] = V(i, j); return { p: p.map((x, q) => x + n[q] * t * s), n: n.map((x) => x * s) }; }, tri = (a, b, c, kk) => { const f = unit(add3(a.n, b.n, c.n)), g = unit(cross(sub(b.p, a.p), sub(c.p, a.p))), h = dot(f, g) < 0 ? g.map((x) => -x) : g; m.tri(a.p, b.p, c.p, h, kk, ...[a, b, c].map((v) => (dot(v.n, h) > 0.05 ? v.n : h))); };
+    for (const s of [1, -1]) for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = P(i, j, s), b = P(i + 1, j, s), c = P(i + 1, j + 1, s), d = P(i, j + 1, s), kk = s < 0 && o.k2 ? o.k2 : k; tri(a, b, c, kk); tri(a, c, d, kk); }
+    const edge = (i, j, i2, j2, out) => { const a = P(i, j, 1).p, b = P(i2, j2, 1).p, c = P(i2, j2, -1).p, d = P(i, j, -1).p; let n = unit(cross(sub(b, a), sub(d, a))); if (dot(n, sub(V(i, j)[0], V(...out)[0])) < 0) n = n.map((x) => -x); m.tri(a, b, c, n, k); m.tri(a, c, d, n, k); };
+    for (let i = 0; i < nu; i++) { edge(i, 0, i + 1, 0, [i, 1]); edge(i, nv, i + 1, nv, [i, nv - 1]); } for (let j = 0; j < nv; j++) { edge(0, j, 0, j + 1, [1, j]); edge(nu, j, nu, j + 1, [nu - 1, j]); }
+  }, Object.assign({ joint: true, sharp: true }, o.as || {}));
 
   // a curtain hung in pleats over x0..x1 at y, one closed cloth: o.fold (a pleat's width), o.amp (how deep), o.t
   // (its thickness), o.gather (pinched at the top), o.k2 (the hem's color, o.hem high), o.even (every pleat alike, its front crest a quarter from its end), o.turn (run along y at x = turn, x0..x1 being its y)

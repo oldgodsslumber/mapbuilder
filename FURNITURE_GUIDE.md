@@ -1976,6 +1976,12 @@ Soft goods (js/furnish-softgoods.js): `F.build` ends by softening the near mesh 
 Build the piece as plain panels, then add a line to a table; do not model cushions by hand. A curtain is one call
 to `F.pleats`. Look at the picture after adding a line: patches laid on cloth can sink into it, which the checks miss.
 
+Any other draped cloth (a cape, a dust sheet, a flag) is `F.sheet`: one function gives the cloth's shape, the tool
+gives it thickness, folds that shade round and a lining.
+
+Masonry has its own materials: `stone`, `concrete`, `brick`, `gravel`, `soil`, and `blockwork` (a painted block wall,
+its joints in the picture). Never draw stone in `felt`: it was, and it read as gray cloth.
+
 Goods come from the shared kits, never redrawn flat: clothes `F.garments`, books and packs the prints,
 pictures, flowers `F.blooms`, plants the foliage kit, screens the screens. Pieces that were weak when the check
 was made are in `tests/plain-known.json` with their marks: they may stay but not get worse. `--rank` lists the
