@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 125;
+  const VERSION = 126;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -299,6 +299,16 @@
         if (old.name === m.name) old.name = 'Hospital (large, no rooms)';
       }
       w.designs.push(m);
+    },
+    // 125 -> 126: a Navy base type and a design of one (placed by hand, never by zoning)
+    125(w) {
+      const m = MB.defaults.civicDesigns && MB.defaults.civicDesigns().find((x) => x.id === 'd-navy-base');
+      w.designs = w.designs || [];
+      if (m && !w.designs.some((x) => x.id === m.id)) w.designs.push(m);
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'civic-navy-base');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
     },
     // 122 -> 123: the large police station has rooms: a design of its own. The empty one it replaces goes, unless a
     // building stands made from it or it was changed. The museum and the high school get their basements, if they are still as they came

@@ -339,6 +339,37 @@
     });
   };
   // </hospital>
+  // <navybase>
+  // A small Navy harbor base: a headquarters with a harbor control tower on its roof, a barracks, a mess hall, a boat shop
+  // on the water, the pass office at the gate and a weapons magazine, each a building by itself on one lot. The ground
+  // between them, from the gate to the pier: js/navy-carve.js; what stands on it: js/navy-3d.js. In meters from the lot's
+  // front corner, as Q.NAVYBASE has them.
+  const navyBase = () => {
+    const X = -85, Y = -87, at = (a, b, c, d) => rect(a + X, b + Y, c + X, d + Y), FH = 4; let id = 0;
+    const w = (x, up = 0, wide = 1.5, z = 1.95, h = 1.8, fh = FH) => ({ id: 'n' + ++id, kind: 'window', x: +x.toFixed(2), z: +(z + up * fh).toFixed(2), w: wide, h }), d = (door, x, wide, h = 2.4) => ({ id: 'n' + ++id, kind: 'door', door, x: +x.toFixed(2), z: h / 2, w: wide, h });
+    // (an even row of windows along a wall on each of these floors, but not where a door is)
+    const rows = (len, n, ups, skip = [], ...a) => ups.flatMap((up) => Array.from({ length: n }, (_, i) => (len * (i + 0.5)) / n).filter((x) => up || !skip.some((q) => Math.abs(q - x) < 1.9)).map((x) => w(x, up, ...a)));
+    const brick = { wallMaterial: 'brick', wallColor: '#9c5f49', trimColor: '#e8e2d4', windowStyle: 'double-hung-1over1' }, gray = { wallMaterial: 'metal', wallColor: '#8f9ba3', trimColor: '#dfe3e4', windowStyle: 'ribbon' }, all = [0, 1, 2];
+    const stand = (sid, name, box, more) => ({ id: sid, name, on: '', detached: true, footprint: at(...box), floors: 1, floorHeight: FH, roof: 'parapet', ...brick, features: [], ...more });
+    return Object.assign({}, base, {
+      id: 'd-navy-base', name: 'Navy harbor base', buildingType: 'civic-navy-base', frontSide: 0, floors: 3, floorHeight: FH, roof: 'parapet', parking: false, grounds: 'navybase', ...brick, features: ['ac-units'], footprint: at(65, 78, 105, 96),
+      facadeRules: [
+        { side: 0, openings: [d('double-glass', 20, 2.4, 2.6), ...rows(40, 14, all, [18.6, 20, 21.4])] }, { side: 1, openings: rows(18, 5, all) },
+        { side: 2, openings: [d('metal', 40 - 11.3, 1.1, 2.2), ...rows(40, 12, all, [28.7])] }, { side: 3, openings: rows(18, 5, all) },
+      ],
+      sections: [
+        stand('barracks', 'Barracks', [10, 50, 54, 66], { floors: 3, features: ['ac-units'], facadeRules: [{ side: 0, openings: [d('double-glass', 22, 2, 2.4), ...rows(44, 14, all, [21, 22, 23])] }, { side: 1, openings: rows(16, 3, all) }, { side: 2, openings: [d('metal', 44 - 6.2, 1.1, 2.2), ...rows(44, 14, all, [37.8])] }, { side: 3, openings: rows(16, 3, all) }] }),
+        stand('mess', 'Mess hall', [117, 46, 153, 70], { floors: 2, features: ['ac-units', 'kitchen-exhaust'], facadeRules: [{ side: 0, openings: [d('double-glass', 23.2, 2, 2.4), ...rows(36, 11, [0, 1], [23.2])] }, { side: 1, openings: rows(24, 6, [0, 1]) }, { side: 2, openings: [d('double-metal', 36 - 27, 1.9, 2.3), ...rows(36, 9, [0, 1], [9], 1.5, 2.7, 0.8)] }, { side: 3, openings: rows(24, 7, [0, 1]) }] }),
+        stand('shop', 'Boat shop', [117, 84, 157, 108], { floorHeight: 9, ...gray, roof: 'gable', features: [], facadeRules: [
+          { side: 0, openings: [...rows(40, 8, [0], [], 2.2, 6.9, 1.2), d('metal', 24, 1.1, 2.2)] }, { side: 1, openings: [...rows(24, 4, [0], [], 2.2, 6.9, 1.2), d('metal', 8, 1.1, 2.2)] },
+          { side: 2, openings: [d('rollup', 40 - 6.5, 9, 7), d('rollup', 40 - 19.5, 9, 7), d('metal', 40 - 30, 1.1, 2.2), d('rollup', 40 - 36.5, 3, 3.2)] }, { side: 3, openings: [...rows(24, 4, [0], [], 2.2, 6.9, 1.2), d('metal', 24 - 16.2, 1.1, 2.2)] }] }),
+        stand('pass', 'Pass office', [97, 13, 109, 21], { floorHeight: 3.4, facadeRules: [{ side: 0, openings: [w(1.6), d('double-glass', 3.5, 1.8, 2.3), w(5.6), w(9.6)] }, { side: 1, openings: [w(4)] }, { side: 2, openings: [w(3), w(9)] }, { side: 3, openings: [d('metal', 6.4, 1, 2.2), w(2.4, 0, 2)] }] }),
+        stand('magazine', 'Weapons magazine', [40, 84, 50, 91], { floorHeight: 3.6, roof: 'flat', wallMaterial: 'concrete', wallColor: '#a7a69c', facadeRules: [{ side: 0, openings: [d('double-metal', 5, 2, 2.4)] }, { side: 1, windows: false }, { side: 2, windows: false }, { side: 3, windows: false }] }),
+        { id: 'tower', name: 'Harbor control tower', on: 'main', footprint: at(95.2, 86.2, 104.8, 95.8), floors: 2, floorHeight: FH, roof: 'parapet', ...brick, features: [], facadeRules: [0, 1, 2, 3].map((side) => ({ side, openings: [w(4.8, 1, 8.9, 2.1, 2.2), ...(side === 3 ? [d('metal', 7.6, 1, 2.1)] : side === 0 ? [w(2.4), w(7.2)] : [])] })) },
+      ],
+    });
+  };
+  // </navybase>
   MB.defaults.civicDesigns = () => {
     n = 0;
     return [
@@ -378,6 +409,7 @@
       }),
       hospital(),
       yachtClub(),
+      navyBase(),
       smallSchool(),
       museum(),
     ];

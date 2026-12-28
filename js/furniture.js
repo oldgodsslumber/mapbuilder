@@ -1305,7 +1305,7 @@
         return y.local([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2])[1] < 2 ? 'split-rail' : 'stone-wall';
       };
       // (a police station's yard: js/station-carve.js)
-      const sh = b.resolved && b.resolved.shore; if (sh && sh.fences) sh.fences.forEach((points, i) => out.push({ id: 'station-' + b.id + '-' + i, points, style: sh.firehouse ? 'chain-link' : 'wrought-iron', height: sh.firehouse ? 1.8 : 2.2, yard: true }));
+      const sh = b.resolved && b.resolved.shore; if (sh && sh.fences) sh.fences.forEach((points, i) => out.push({ id: 'station-' + b.id + '-' + i, points, style: sh.navybase ? 'base-fence' : sh.firehouse ? 'chain-link' : 'wrought-iron', height: sh.navybase ? 2.7 : sh.firehouse ? 1.8 : 2.2, yard: true }));
       if (y && y.jp) continue; // (a Japanese farm stands open to the road)
       if (y) y.fences.forEach((points, i) => {
         const style = y.farm ? farmStyle(points) : y.boat ? 'privacy' : 'chain-link';
