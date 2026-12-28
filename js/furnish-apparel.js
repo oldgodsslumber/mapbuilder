@@ -35,7 +35,7 @@
 
   F.family({
     id: 'apparel', name: 'Clothes and gift fixtures', kind: 'shelving',
-    budget: (s) => ({ l0: { round: 26000, fourway: 22000, wall: 42000, table: 14000, fitting: 16000, mirror: 5000, mannequin: 5000 }[s.kind], l1: { round: 2600, fourway: 2200, wall: 2600, table: 1200, fitting: 1400, mirror: 400, mannequin: 700 }[s.kind] }),
+    budget: (s) => ({ l0: { round: 30000, fourway: 22000, wall: 44000, table: 14000, fitting: 16000, mirror: 5000, mannequin: 5000 }[s.kind], l1: { round: 2600, fourway: 2200, wall: 2600, table: 1200, fitting: 1400, mirror: 400, mannequin: 700 }[s.kind] }),
     slots: {
       kind: Object.keys(AK),
       finish: ['chrome', 'black', 'brass', 'wood'],
