@@ -1,0 +1,74 @@
+{
+  "id": "navy-generator",
+  "label": "Generator room",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "GENERATOR"
+  ],
+  "research": [
+    {
+      "fact": "Rooms for command and communications are kept apart and laid out for quiet and security.",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/ufc_4_141_03_2024.pdf"
+    },
+    {
+      "fact": "A command center for emergencies is planned round one operations room, with its support rooms by it.",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/ufc_4_141_04_2008_c1.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      48,
+      118
+    ]
+  },
+  "must": [
+    "standby generator",
+    "switch cabinets"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "water tanks": 0.6,
+    "building pumps": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "undernavy",
+  "areas": [
+    {
+      "type": "backup power floor",
+      "must": true
+    }
+  ]
+}

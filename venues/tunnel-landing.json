@@ -1,0 +1,74 @@
+{
+  "id": "tunnel-landing",
+  "label": "Tunnel door",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "KEEP OUT"
+  ],
+  "research": [
+    {
+      "fact": "One battery's bunker had 20 rooms: shells, plotting, a switchboard and a latrine among them.",
+      "source": "https://warhistoryonline.com/world-war-ii/battery-223-new-jersey.html"
+    },
+    {
+      "fact": "Shell rooms had trolley rails on the ceiling over each row of shells.",
+      "source": "https://www.militarymuseum.org/BtyChamberlin.html"
+    }
+  ],
+  "size": {
+    "us": [
+      27,
+      68
+    ]
+  },
+  "must": [
+    "blast door",
+    "ammunition crates"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "stored boxes": 0.6,
+    "old barrels": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "undernavy",
+  "areas": [
+    {
+      "type": "tunnel landing",
+      "must": true
+    }
+  ]
+}

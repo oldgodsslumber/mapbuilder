@@ -19982,7 +19982,9 @@
   const WATER_FS = `uniform vec3 uSun, uSunCol, uZenith, uHorizon; uniform float uTime, uLight, uLevel, uHasHeight;
     uniform sampler2D uHeight; uniform vec4 uExt; varying vec3 vW;
     #include <fog_pars_fragment>
+    ${PIT_DECL}
     void main() {
+      if (pitHere(vW)) discard; // (a basement by the sea is dry)
       vec2 p = vW.xz;
       vec3 toEye = cameraPosition - vW;
       float dist = length(toEye);
@@ -22036,7 +22038,7 @@
       m = new THREE.ShaderMaterial({
         uniforms: {
           uSun: U3.uSun, uSunCol: U3.uSunCol, uZenith: U3.uZenith, uHorizon: U3.uHorizon, uTime: U3.uTime, uLight: U3.uLight,
-          uHeight: U3.uHeight, uHasHeight: U3.uHasHeight, uExt: U3.uExt, uLevel: { value: level },
+          uHeight: U3.uHeight, uHasHeight: U3.uHasHeight, uExt: U3.uExt, uLevel: { value: level }, uPit: U3.uPit, uPitN: U3.uPitN,
           fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 }, fogDensity: { value: 0 },
         },
         vertexShader: WATER_VS, fragmentShader: WATER_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,

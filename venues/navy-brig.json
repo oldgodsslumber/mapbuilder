@@ -1,0 +1,74 @@
+{
+  "id": "navy-brig",
+  "label": "Holding cells",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SECURITY"
+  ],
+  "research": [
+    {
+      "fact": "A small waterfront brig has rules of its own for its doors, its fittings and its fixed furniture.",
+      "source": "https://standards.globalspec.com/std/766176/mil-hdbk-1037-4"
+    },
+    {
+      "fact": "Beds, tables and stools in a cell are bolted-down detention furniture.",
+      "source": "https://legacy.wbdg.org/FFC/DOD/UFGS/UFGS%2012%2055%2000.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      76,
+      148
+    ]
+  },
+  "must": [
+    "holding cell",
+    "booking counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "holding bench": 0.6,
+    "fingerprint station": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navywork",
+  "areas": [
+    {
+      "type": "brig floor",
+      "must": true
+    }
+  ]
+}

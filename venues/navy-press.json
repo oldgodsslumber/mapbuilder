@@ -1,0 +1,75 @@
+{
+  "id": "navy-press",
+  "label": "Photo and press room",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PRESS"
+  ],
+  "research": [
+    {
+      "fact": "Official portraits are taken by a command's own public affairs staff and published.",
+      "source": "https://www.navy.mil/Resources/Photo-Gallery/igphoto/2002913113"
+    },
+    {
+      "fact": "At a change of command ashore the ceremony is fitted to the building.",
+      "source": "https://history.navy.mil/browse-by-topic/heritage/customs-and-traditions0/change-of-command.html"
+    }
+  ],
+  "size": {
+    "us": [
+      46,
+      108
+    ]
+  },
+  "must": [
+    "press backdrop",
+    "studio lights",
+    "detective's desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "briefing podium": 0.6,
+    "station flags": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navywork",
+  "areas": [
+    {
+      "type": "press studio",
+      "must": true
+    }
+  ]
+}

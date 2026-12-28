@@ -278,7 +278,7 @@ if (q.get('room')) {
     // (areas with ceilings of their own: from overhead, the same room without them)
     const lidded = views.includes('overhead') && (plan.areas || []).some((a) => a.finish && a.finish.ceiling != null), open = lidded ? buildRoom(Object.assign({}, plan, { areas: plan.areas.map((a) => Object.assign({}, a, { finish: Object.assign({}, a.finish, { ceiling: undefined }) })) })) : null;
     if (open) { open.visible = false; open.getObjectByName('ceiling').visible = false; scene.add(open); }
-    const ceil = room.getObjectByName('ceiling');
+    const ceil = room.getObjectByName('ceiling') || room.children.find((m) => (m.name || '').startsWith('ceil:')) || {}; // (areas with ceilings of their own can cover it all)
     views.forEach((v, col) => {
       ceil.visible = v !== 'overhead' && v !== 'backplan';
       if (open) { open.visible = v === 'overhead'; room.visible = v !== 'overhead'; }

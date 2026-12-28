@@ -28,12 +28,13 @@
     'civic-police-station': [['bluegold', 'Navy and gold'], ['steel', 'Gray and silver'], ['ranger', 'Green and tan'], ['burgundy', 'Burgundy and brass']] };
   N.STYLES['civic-fire-station'] = N.STYLES['civic-police-station'];
   N.STYLES['civic-hospital'] = [['lagoon', 'White and teal'], ['maplewood', 'Maple and green'], ['sunup', 'Cream and orange'], ['regent', 'Oak and navy']];
+  N.STYLES['civic-navy-base'] = [['bluegold', 'Navy and gold'], ['steel', 'Ship gray'], ['ranger', 'Sea green and brass'], ['burgundy', 'Signal red']];
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
   N.styleOf = (d) => { const l = d && N.STYLES[N.kindOf(d)]; if (!l) return null; if (l.some(([k]) => k === d.insideStyle)) return d.insideStyle; let n = 0; for (const c of String(d.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return l[n % l.length][0]; };
   // (whose halls are not a club's: js/venue-furnish.js V.hall)
-  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-fire-station': 'fire', 'civic-hospital': 'hospital' };
+  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-fire-station': 'fire', 'civic-hospital': 'hospital', 'civic-navy-base': 'navy' };
   // what a building's look adds to each thing the builder is asked; and the look its stairs and elevators are made in
   N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(HALLS[N.kindOf(d)] ? { of: HALLS[N.kindOf(d)] } : {}) } : {}; };
   N.shaftLook = (style) => (/^(maple|forest|scarlet|granite|brick|slate|olive|bluegold|steel|ranger|burgundy|lagoon|maplewood|sunup|regent)$/.test(style || '') ? 'federal' : style || 'federal');
@@ -104,7 +105,22 @@
   N.joined = (rects) => {
     const l = rects.map((r) => r.slice()), T = 0.2; let more = true;
     while (more) { more = false; for (let i = 0; i < l.length && !more; i++) for (let j = 0; j < l.length && !more; j++) if (i !== j) { const a = l[i], b = l[j], inn = b[0] > a[0] - T && b[1] > a[1] - T && b[2] < a[2] + T && b[3] < a[3] + T, k = [0, 1].find((q) => Math.abs(a[q] - b[q]) < T && Math.abs(a[q + 2] - b[q + 2]) < T && b[1 - q] < a[3 - q] + T && a[1 - q] < b[3 - q] + T); if (inn || k != null) { l[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; l.splice(j, 1); more = true; } } }
+    if (l.length > 8) return N.cover(l);
     return l.sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1])).slice(0, 8);
+  };
+  // more rects than eight: as few as cover the same floor, the slivers between them (the thickness of a wall) taken in
+  N.cover = (l, most = 8) => {
+    const xs = [...new Set(l.flatMap((r) => [r[0], r[2]]))].sort((a, b) => a - b), ys = [...new Set(l.flatMap((r) => [r[1], r[3]]))].sort((a, b) => a - b), nx = xs.length - 1, ny = ys.length - 1, out = [];
+    const on = xs.slice(1).map((x, i) => ys.slice(1).map((y, j) => l.some((r) => (x + xs[i]) / 2 > r[0] && (x + xs[i]) / 2 < r[2] && (y + ys[j]) / 2 > r[1] && (y + ys[j]) / 2 < r[3])));
+    const thin = (n, at, c) => { const got = []; for (let i = 0; i < n; i++) if (!at(i)) { let k = i; while (k < n && !at(k)) k++; if (c[k] - c[i] < 0.46) for (let q = i; q < k; q++) got.push(q); i = k; } return got; };
+    for (let pass = 0; pass < 2; pass++) { const fill = [];
+    for (let j = 0; j < ny; j++) for (const i of thin(nx, (i) => on[i][j], xs)) fill.push([i, j]); for (let i = 0; i < nx; i++) for (const j of thin(ny, (j) => on[i][j], ys)) fill.push([i, j]); for (const [i, j] of fill) on[i][j] = true; }
+    const left = on.map((c) => c.slice());
+    while (out.length < most) {
+      let best = null; for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) { let top = ny; for (let c = a; c < nx && on[c][b]; c++) { let d = b; while (d < top && on[c][d]) d++; top = d; let v = 0; for (let i = a; i <= c; i++) for (let j = b; j < top; j++) if (left[i][j]) v += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]); if (v > 0.01 && (!best || v > best.v + 1e-6)) best = { v, a, b, c, d: top }; } }
+      if (!best) break; out.push([xs[best.a], ys[best.b], xs[best.c + 1], ys[best.d]]); for (let i = best.a; i <= best.c; i++) for (let j = best.b; j < best.d; j++) left[i][j] = false;
+    }
+    return out;
   };
   // the list with no stairs or elevator going past the building's top floor (floors taken off since it was drawn)
   N.reach = (list, top) => (!(list || []).some((z) => z.shaft && z.to > top) ? list || [] : list.map((z) => (z.shaft && z.to > top ? Object.assign({}, z, { to: top, floor: Math.min(z.floor, Math.max(0, top - 1)) }) : z)));
@@ -184,7 +200,8 @@
     // (off a hall the door may be anywhere along it: the builder moves it if nothing fits with it in the middle)
     if (p.run && z.at == null) { const s = p.s === 's' || p.s === 'n' ? p.run.map((m) => f.to(m, p.y)[0]) : p.run.map((m) => f.to(p.x, m)[0]); q.span = [r2(Math.min(...s)), r2(Math.max(...s))]; }
     // (entered from outside: a way on into each hall it stands against, wherever along there its floor allows)
-    if (p.out) { const on = p.found.filter((k) => k.hall && k.run).map((k) => { const flat = k.s === 's' || k.s === 'n', l = k.run.map((m) => (flat ? f.to(m, p.y) : f.to(p.x, m))).map(([u, v]) => (/front|back/.test(WALL[p.s][k.s]) ? u : v)); return { to: k.to, wall: WALL[p.s][k.s], lo: r2(Math.min(...l)), hi: r2(Math.max(...l)) }; }); if (on.length) q.thru = on; }
+    // (through: a room between two halls, a way on into the other)
+    if (p.out || z.through) { const on = p.found.filter((k) => k.hall && k.run && (p.out || k.s !== p.s)).map((k) => { const flat = k.s === 's' || k.s === 'n', l = k.run.map((m) => (flat ? f.to(m, p.y) : f.to(p.x, m))).map(([u, v]) => (/front|back/.test(WALL[p.s][k.s]) ? u : v)); return { to: k.to, wall: WALL[p.s][k.s], lo: r2(Math.min(...l)), hi: r2(Math.max(...l)), ...(z.through ? { staff: true } : {}) }; }); if (on.length) q.thru = on; }
     // (a door of the building on one of its side walls: there, and as wide)
     for (const s of SIDES) for (const o of ways) { const wall = WALL[p.s][s]; if (o.kind !== 'door' || !/left|right/.test(wall) || onSide(z.rect, s, o) == null) continue; const v = r2(f.to(o.x, o.y)[1]); if (v - o.w / 2 > 0.1 && v + o.w / 2 < D - 0.1) q.thru = [...(q.thru || []), { to: 'outside', wall, lo: v, hi: v, at: v, w: r2(o.w) }]; }
     if (z.areas) { const snap = (v, lim) => (v < 0.2 ? 0 : v > lim - 0.2 ? lim : r2(v)); q.areas = z.areas.map((a) => { const b = f.toBox(a.rect); return { id: a.id, type: a.type, rect: [snap(b[0], W), snap(b[1], D), snap(b[2], W), snap(b[3], D)] }; }); }
@@ -195,7 +212,7 @@
   // The same for a hall. entries: the ways in of the places round it, [{ to, x, y, w }] (N.entry, as the builder
   // left them). Where it runs into another hall or a lobby it is open; stairs and elevators beside it have a door on it.
   N.askHall = (z, list, polys, ways, entries, more) => {
-    if (z.floor < 0) more = Object.assign({}, more, { of: 'cellar' });
+    if (z.floor < 0) more = Object.assign({}, more, { of: z.of || 'cellar' }); // (of: 'tunnel', a way through to a bunker)
     const f = N.frame(z, 's', polys), W = f.W, D = f.D, doors = [], windows = [], side = { s: 'front', n: 'back', w: 'left', e: 'right' };
     const add = (s, m, w, open) => { const [u, v] = s === 's' || s === 'n' ? f.to(m, z.rect[1]) : f.to(z.rect[0], m), lim = s === 's' || s === 'n' ? W : D, x = s === 's' || s === 'n' ? u : v; w = Math.min(w, lim - 0.1); if (w > 0.5) doors.push({ wall: side[s], x: r2(Math.max(w / 2 + 0.05, Math.min(lim - w / 2 - 0.05, x))), w: r2(w), ...(open ? { open: true } : {}) }); };
     const near = (x, y) => SIDES.map((s) => { const e = edge(z.rect, s), m = e.x ? x : y; return { s, m, d: Math.abs((e.x ? y : x) - e.c), on: m > e.a - 0.1 && m < e.b + 0.1 }; }).filter((q) => q.on && q.d < 1).sort((p, q) => p.d - q.d)[0];
@@ -371,7 +388,7 @@
   };
   // Before a hall is asked for: the places whose doors are on it (js/designer-inside.js, js/inside-live.js), and, those
   // worked out ({ entry, frame, plan }), where they let into it
-  N.besideHall = (z, list, ways) => list.filter((q) => { if (q.floor !== z.floor || q.shaft || q.hall) return false; const e = N.entry(q, list, ways); return e.to === z.id || (e.out && e.found.some((k) => k.to === z.id)); });
+  N.besideHall = (z, list, ways) => list.filter((q) => { if (q.floor !== z.floor || q.shaft || q.hall) return false; const e = N.entry(q, list, ways); return e.to === z.id || ((e.out || q.through) && e.found.some((k) => k.to === z.id)); });
   N.intoHall = (z, by) => by.flatMap((b) => [b.entry, ...((b.plan && b.plan.thru) || []).filter((k) => k.to === z.id).map((k) => { const [x, y] = b.frame.back(...(k.wall === 'back' ? [k.x, b.frame.D] : k.wall === 'left' ? [0, k.x] : k.wall === 'right' ? [b.frame.W, k.x] : [k.x, 0])); return { to: z.id, x, y, w: k.w }; })]);
   // the builder's own door, where it moved it along the hall
   N.settled = (a, p) => { if (p && p.door != null) { const [x, y] = a.frame.back(p.door, 0); if (a.entry.s === 's' || a.entry.s === 'n') a.entry.x = x; else a.entry.y = y; } };
@@ -493,6 +510,30 @@
       { name: 'Bunk room', place: 'bunk-room', up: true, rear: true, m2: 14, min: 3.1 },
       { name: 'Fitness room', place: 'fire-gym', up: true, rear: true, m2: 48, min: 5.6 },
       { name: 'Locker room', place: 'crew-lockers', up: true, rear: true, m2: 26, min: 4 },
+    ],
+    'civic-navy-base': [
+      { name: 'Quarterdeck', place: 'quarterdeck', lead: true },
+      { name: 'Duty office', place: 'duty-office', m2: 38, min: 4.4 },
+      { name: 'Personnel office', place: 'navy-personnel', m2: 72, min: 6.5 },
+      { name: 'Classroom', place: 'navy-classroom', m2: 60, min: 6.5 },
+      { name: 'Security office', place: 'base-security', rear: true, m2: 54, min: 6 },
+      { name: 'Armory', place: 'navy-armory', rear: true, m2: 48, min: 6 },
+      { name: 'Holding cells', place: 'navy-brig', rear: true, m2: 92, min: 7.6 },
+      { name: 'Chapel', place: 'navy-chapel', m2: 60, min: 6.5 },
+      { name: 'Command room', place: 'command-room', up: true, m2: 122, min: 7.8 },
+      { name: 'Briefing room', place: 'navy-briefing', up: true, m2: 96, min: 7 },
+      { name: 'Radio room', place: 'navy-radio-room', up: true, rear: true, m2: 38, min: 4.6 },
+      { name: 'Intelligence office', place: 'navy-intelligence', up: true, m2: 68, min: 6.5 },
+      { name: 'Charts and plans', place: 'charts-and-plans', up: true, m2: 62, min: 6.5 },
+      { name: 'Captain’s office', place: 'captains-office', up: true, m2: 74, min: 7 },
+      { name: 'Second in command', place: 'navy-senior-office', up: true, m2: 58, min: 6.5 },
+      { name: 'Officers’ wardroom', place: 'wardroom', up: true, m2: 90, min: 7 },
+      { name: 'Operations office', place: 'navy-operations', up: true, m2: 92, min: 7 },
+      { name: 'Meeting room', place: 'navy-meeting-room', up: true, m2: 70, min: 6.8 },
+      { name: 'Secure files', place: 'secure-files', up: true, rear: true, m2: 32, min: 4 },
+      { name: 'Night bunks', place: 'night-bunks', up: true, rear: true, m2: 40, min: 5 },
+      { name: 'Legal office', place: 'navy-legal', up: true, m2: 54, min: 6.5 },
+      { name: 'Records', place: 'navy-records', up: true, rear: true, m2: 40, min: 5 },
     ],
     'civic-hospital': [
       { name: 'Main lobby', place: 'hospital-lobby', lead: true },

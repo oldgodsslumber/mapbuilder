@@ -1,0 +1,74 @@
+{
+  "id": "night-bunks",
+  "label": "Night bunks",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BUNKS"
+  ],
+  "research": [
+    {
+      "fact": "Each day has a duty officer, a chaplain, an administrator and a security section on watch.",
+      "source": "https://cnreurafcent.cnic.navy.mil/Portals/78/NSA_Naples/Documents/NSA%20Naples%20Instructions/NAVSUPPACTNAPLESINST%201601_4J%20COMMAND%20WATCH%20ORGANIZATION%20AND%20STANDING%20ORDERS.pdf"
+    },
+    {
+      "fact": "The watch bill is kept in a binder at the duty desk.",
+      "source": "https://www.netc.navy.mil/Portals/46/NETC/staff%20inst/16011K.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      27,
+      62
+    ]
+  },
+  "must": [
+    "crew bunk",
+    "duty lockers"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "recliner": 0.6,
+    "library shelves": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyquiet",
+  "areas": [
+    {
+      "type": "night watch bunks",
+      "must": true
+    }
+  ]
+}

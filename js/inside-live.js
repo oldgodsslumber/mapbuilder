@@ -89,7 +89,8 @@
     // (what is buried beside the building apart from what is under it: a hall that runs on into a tunnel is cut at the wall)
     const holes = low ? [...list.filter((z) => z.floor < 0 && !z.shaft), ...real.filter((z) => z.shaft && z.floor < 0)].map((z) => z.rect) : [], apart = (d.sections || []).filter((s) => s.buried).map((s) => N.around(s.footprint));
     const part = (r, b) => [Math.max(r[0], b[0]), Math.max(r[1], b[1]), Math.min(r[2], b[2]), Math.min(r[3], b[3])], some = (r) => r[2] - r[0] > 0.1 && r[3] - r[1] > 0.1;
-    const dug = low ? (apart.length ? [...N.joined(holes.filter((r) => !apart.some((b) => some(part(r, b))))), ...N.joined(apart.flatMap((b) => N.joined(holes.map((r) => part(r, b)).filter(some))))].slice(0, 8) : N.joined(holes)) : null;
+    const under = holes.filter((r) => !apart.some((b) => some(part(r, b)))), beside = apart.flatMap((b) => N.joined(holes.map((r) => part(r, b)).filter(some))), all = (l) => (l.length + beside.length > 8 ? N.cover(l, 8 - beside.length) : l);
+    const dug = low ? (apart.length ? [...all(N.joined(under)), ...N.joined(beside)].slice(0, 8) : N.joined(holes)) : null;
     return { format: FORMAT, fp: d.footprint, fh, style, zones, ...(dug ? { dug } : {}) };
   }
 
@@ -162,6 +163,12 @@
     const to = (b, tall) => Math.hypot(Math.max(0, b[0] - u, u - b[2]), Math.max(0, b[1] - v, v - b[3])) + (k > 0 && k < tall ? 0 : Math.abs(k > 0 ? k - tall + 1 : k)) * 7;
     return Math.min(to([0, 0, r.g.W, r.g.D], r.tall), ...(bare ? [] : wellsOf(r.g).map((b) => to(b, 2))));
   };
+  // is its door straight ahead of (x, y, z), at the end of a hall: seen into from far down it, however many rooms are nearer
+  const ways = new WeakMap(), doorsOf = (g) => { let l = ways.get(g); if (!l) ways.set(g, l = MB.roomFlat.unflat(g.plan).doors.filter((d) => d.wall === 'front').map((d) => d.x)); return l; };
+  L.ahead = (r, x, y, z) => {
+    const f = r.frame, u = (x - f.o[0]) * f.u[0] + (y - f.o[1]) * f.u[1], v = (x - f.o[0]) * f.n[0] + (y - f.o[1]) * f.n[1];
+    return v < -4 && Math.abs(z - f.z) < 1.5 && doorsOf(r.g).some((d) => Math.abs(d - u) < 1.6);
+  };
   L.holds = (r, x, y, z, fh) => z > r.frame.z - 0.9 && z < r.frame.z + fh - 0.6 && L.far(r, x, y, null, true) < 0.15;
 
   // Where it stands, as js/interiors.js I.fromBuilding gives a shop's: the building's own windows and doors on it
@@ -175,13 +182,15 @@
       // (over what is buried beside the building the ground stays, its lawn seen from up here: it lies above their ceilings)
       at.pits = o.dug.map((q) => box(q, o.z0 - o.fh - 1, o.z0 + (o.beside.some((p) => N.inPolys([p], (q[0] + q[2]) / 2, (q[1] + q[3]) / 2)) ? -0.35 : 0.2))); if (r.floor < 0) for (const q of o.dug) at.cuts.push(box(q, o.z0 - o.fh - 1, o.z0 - 0.03));
     }
+    // (a tower or a wing may have windows of its own kind)
+    const styleAt = (w) => { const q = (b.resolved.sections || []).find((e) => e.windowStyle && e.footprint && !e.buried && w.z > at.frame.z && e.z != null && w.z > o.z0 + e.z - 0.5 && w.z < o.z0 + e.z + (e.height || 0) + 0.5 && e.footprint.some((A, i) => { const B = e.footprint[(i + 1) % e.footprint.length], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, t = ((w.x - A[0]) * (B[0] - A[0]) + (w.y - A[1]) * (B[1] - A[1])) / l, d = Math.abs(((w.x - A[0]) * (B[1] - A[1]) - (w.y - A[1]) * (B[0] - A[0])) / l); return d < 0.3 && t > 0 && t < l; })); return q ? q.windowStyle : null; };
     const bows = plan.bows || []; if (r.tall > 1) at.fh = o.fh * r.tall;
     for (const w of wins) {
       if (w.z < fr.z || w.z > fr.z + at.fh) continue; const u = (w.x - fr.o[0]) * fr.u[0] + (w.y - fr.o[1]) * fr.u[1], v = (w.x - fr.o[0]) * fr.n[0] + (w.y - fr.o[1]) * fr.n[1], nu = w.nx * fr.u[0] + w.ny * fr.u[1], nv = w.nx * fr.n[0] + w.ny * fr.n[1];
       const out = bows.some((q) => q.wins.some((g) => { const A = q.pts[g.i], B = q.pts[g.i + 1], l = Math.hypot(B[0] - A[0], B[1] - A[1]), t = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], a = (u - A[0]) * t[0] + (v - A[1]) * t[1], d = Math.abs((u - A[0]) * t[1] - (v - A[1]) * t[0]); return d < 0.5 && Math.abs(a - (g.a + g.b) / 2) < 0.25 && Math.abs(w.z - fr.z - (g.z0 + g.z1) / 2) < 0.3; })); if (out) { at.cuts.push({ cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2, hd: 0.45, z0: w.z - w.h / 2, z1: w.z + w.h / 2 }); at.wins.push(w); continue; }
       const wall = nv < -0.9 ? 'front' : nv > 0.9 ? 'back' : nu < -0.9 ? 'left' : nu > 0.9 ? 'right' : null; if (!wall) continue; const flat = wall === 'front' || wall === 'back', m = flat ? u : v, off = { front: -v, back: v - Dp, left: -u, right: u - W }[wall]; if (off < -0.1 || off > 0.75 || m < 0 || m > (flat ? W : Dp)) continue;
       const door = plan.doors.find((q) => q.wall === wall && Math.abs(q.x - m) < q.w / 2 + 0.1), win = (plan.windows || []).some((q) => q.wall === wall && m > q.a - 0.05 && m < q.b + 0.05), tall = w.z - w.h / 2 < fr.z + 0.3 && w.h > 1.7 && !(win && !door); if (tall ? !door : !win) continue;
-      const cut = { cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2, hd: 0.45, z0: w.z - w.h / 2, z1: w.z + w.h / 2 }; at.wins.push(w); if (!tall) at.panes.push({ wall, m, hw: w.w / 2, z0: w.z - w.h / 2 - fr.z, z1: w.z + w.h / 2 - fr.z }); const mine = tall && wall === 'back' ? [door.x - m, Math.min(w.w, door.w) / 2] : [0, w.w / 2], cx = w.x + (flat ? mine[0] * fr.u[0] : 0), cy = w.y + (flat ? mine[0] * fr.u[1] : 0); // (a back door is the room's own, maybe narrower: the wall cut only as wide)
+      const cut = { cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2, hd: 0.45, z0: w.z - w.h / 2, z1: w.z + w.h / 2 }; at.wins.push(w); if (!tall) at.panes.push({ style: styleAt(w), wall, m, hw: w.w / 2, z0: w.z - w.h / 2 - fr.z, z1: w.z + w.h / 2 - fr.z }); const mine = tall && wall === 'back' ? [door.x - m, Math.min(w.w, door.w) / 2] : [0, w.w / 2], cx = w.x + (flat ? mine[0] * fr.u[0] : 0), cy = w.y + (flat ? mine[0] * fr.u[1] : 0); // (a back door is the room's own, maybe narrower: the wall cut only as wide)
       if (tall && wall === 'back') Object.assign(cut, { cx, cy, hu: mine[1] + 0.02, z0: fr.z - 0.05, z1: fr.z + 2.14 });
       if (tall) at.cuts.unshift(cut); else at.cuts.push(cut);
       if (tall) { at.outs.push(wall + door.x); at.exits.push([cx + w.nx * 0.3, cy + w.ny * 0.3]); if (wall === 'back') { door.out = true; plan.room.backAt = door.x; } at.carves.push({ cx: cx - w.nx * 0.05, cy: cy - w.ny * 0.05, ux: -w.ny, uy: w.nx, hu: mine[1] - 0.03, hd: 0.6, z0: fr.z - 0.6, z1: fr.z + Math.min(2.2, w.h) }); if (wall === 'front') at.frontY = r3(v); if (wall === 'back') at.backY = r3(v); }
@@ -214,7 +223,7 @@
     const bars = { 'double-hung-6over6': [3, 2], 'double-hung-2over2': [2, 1], 'double-hung-1over1': [1, 1] }[at.glazing[0]], white = bars && mat('bars', new THREE.Color(at.glazing[1] || '#f2efe6').getHex());
     // (and the casing round it, which went with the building's own window)
     if (white || (at.panes.length && mat('bars', new THREE.Color(at.glazing[1] || '#f2efe6').getHex()))) for (const w of at.panes) { const flat = w.wall === 'front' || w.wall === 'back', m = white || mats.bars, [c0, c1] = { front: [-0.27, -0.06], back: [Dp + 0.06, Dp + 0.27], left: [-0.27, -0.06], right: [W + 0.06, W + 0.27] }[w.wall], a = w.m - w.hw, b = w.m + w.hw, put = (p, q, z0, z1) => (flat ? box(grp, m, p, q, c0, c1, z0, z1) : box(grp, m, c0, c1, p, q, z0, z1)); put(a - 0.05, a + 0.035, w.z0, w.z1); put(b - 0.035, b + 0.05, w.z0, w.z1); put(a + 0.035, b - 0.035, w.z1 - 0.035, w.z1 + 0.03); put(a + 0.035, b - 0.035, w.z0 - 0.02, w.z0 + 0.04); }
-    if (bars) for (const w of at.panes) { const flat = w.wall === 'front' || w.wall === 'back', c = { front: -0.1, back: Dp + 0.1, left: -0.1, right: W + 0.1 }[w.wall], put = (p, q, z0, z1, t) => (flat ? box(grp, white, p, q, c - t, c + t, z0, z1) : box(grp, white, c - t, c + t, p, q, z0, z1)), [nx, ny] = bars, a = w.m - w.hw, b = w.m + w.hw, mid = (w.z0 + w.z1) / 2; put(a, b, mid - 0.022, mid + 0.022, 0.02); for (let i = 1; i < nx; i++) { const x = a + ((b - a) * i) / nx; put(x - 0.011, x + 0.011, w.z0, w.z1, 0.012); } for (const [z0, z1] of [[w.z0, mid], [mid, w.z1]]) for (let j = 1; j < ny; j++) { const z = z0 + ((z1 - z0) * j) / ny; put(a, b, z - 0.011, z + 0.011, 0.012); } }
+    if (bars) for (const w of at.panes) { if (w.style && !/^double-hung/.test(w.style)) continue; const flat = w.wall === 'front' || w.wall === 'back', c = { front: -0.1, back: Dp + 0.1, left: -0.1, right: W + 0.1 }[w.wall], put = (p, q, z0, z1, t) => (flat ? box(grp, white, p, q, c - t, c + t, z0, z1) : box(grp, white, c - t, c + t, p, q, z0, z1)), [nx, ny] = bars, a = w.m - w.hw, b = w.m + w.hw, mid = (w.z0 + w.z1) / 2; put(a, b, mid - 0.022, mid + 0.022, 0.02); for (let i = 1; i < nx; i++) { const x = a + ((b - a) * i) / nx; put(x - 0.011, x + 0.011, w.z0, w.z1, 0.012); } for (const [z0, z1] of [[w.z0, mid], [mid, w.z1]]) for (let j = 1; j < ny; j++) { const z = z0 + ((z1 - z0) * j) / ny; put(a, b, z - 0.011, z + 0.011, 0.012); } }
     return at.leaves.map((l) => {
       const two = l.w >= 1.4, lw = l.w / (two ? 2 : 1), steel = l.out && l.steel ? mat('leaf-out', 0x848c8a, { emissive: 0x848c8a, emissiveIntensity: 0.14 }) : mat('leaf', l.out ? 0x3c3a36 : 0x6f7a78), glass = mat('glass', 0xcfe0dc, { transparent: true, opacity: 0.35, roughness: 0.1 }), bar = mat('bar', 0xb8bcc0, { metalness: 0.7, roughness: 0.35 });
       const leaves = (two ? [-1, 1] : [-1]).map((s) => {

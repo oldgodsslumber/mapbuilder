@@ -112,6 +112,10 @@
   const LL = MB.insideLive, laidOf = (b) => (LL ? LL.of(b) : null), isLaid = (room) => !!(room && room.at.laid);
   // (what a room is of: when it changes, it is built again)
   const madeOf = (b, unit) => (LL && LL.is(unit) ? ((o) => (o && o.wait ? (standing.get(keyOf(b.id, unit)) || {}).ivKey : (o || {}).made) || '')(laidOf(b)) : JSON.stringify(b.interior || null));
+  // (a building's outlines: its own, and with rooms drawn in it those of its other parts, the ones in the ground too)
+  const partsOf = (b) => { const r = b.resolved, more = LL && r.sections && r.sections.length && LL.has(b) ? r.sections.map((q) => q.footprint).filter((q) => q && q.length > 2) : []; return [r.footprint, ...more]; };
+  // (inside one of them: in one in the ground only when you are down there, not on the grass over it)
+  const within = (b, me) => { if (insideFp(b.resolved.footprint, me.x, me.y)) return true; const o = laidOf(b); return !!(o && !o.wait) && (b.resolved.sections || []).some((q) => q.footprint && q.footprint.length > 2 && (!q.buried || me.z < o.z0 - 1) && insideFp(q.footprint, me.x, me.y)); };
   function around(me) {
     const V3 = MB.view3d, codes = IL.CODES, out = [], now = performance.now();
     // (where you will be in a second and a half: the rooms ahead come first)
@@ -121,12 +125,12 @@
     for (const b of MB.doc.list('buildings')) {
       const fp = b.resolved && b.resolved.footprint;
       if (!fp || fp.length < 3 || Math.abs(fp[0][0] - me.x) > 400 || Math.abs(fp[0][1] - me.y) > 400) continue;
-      const d = edgeDist(fp, me.x, me.y), big = isBig(b), inside = insideFp(fp, me.x, me.y); // (however deep in: the middle of a big store is far from its walls)
+      const parts = partsOf(b), d = Math.min(...parts.map((p) => edgeDist(p, me.x, me.y))), big = isBig(b), inside = parts.some((p) => insideFp(p, me.x, me.y)); // (however deep in: the middle of a big store is far from its walls)
       if (d > (big ? BIG_NEAR + 2 : LEAVE) && !inside) continue;
       // (its inside drawn in the Building Designer: each hall and place of it a room, js/inside-live.js)
       const laid = laidOf(b);
       // (being read or worked out: the rooms of it standing stay)
-      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: Math.min(a, c) }); } continue; }
+      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(FULL_OUT + 0.5, a * 0.3)) : Math.min(a, c) }); } continue; }
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k)) && !worksDoor(b)) continue;
       const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });
@@ -735,7 +739,7 @@
     // you leave (the room's own lamps then light it)
     {
       const fr = cur.at.frame, rx = (me.x - fr.o[0]) * fr.u[0] + (me.y - fr.o[1]) * fr.u[1], ry = (me.x - fr.o[0]) * fr.n[0] + (me.y - fr.o[1]) * fr.n[1];
-      const { W, D } = cur.plan.room, want = (isLaid(cur) ? insideFp(cur.b.resolved.footprint, me.x, me.y) : rx > 0.15 && rx < W - 0.15 && ry > 0.15 && ry < D - 0.15) ? 1 : 0;
+      const { W, D } = cur.plan.room, want = (isLaid(cur) ? within(cur.b, me) : rx > 0.15 && rx < W - 0.15 && ry > 0.15 && ry < D - 0.15) ? 1 : 0;
       cur.indoor = (cur.indoor || 0) + (want - (cur.indoor || 0)) * Math.min(1, dt * 2.5);
       if (cur.indoor > 0.5 && !cur.named) cur.named = performance.now();
       else if (cur.indoor < 0.1 && cur.named && performance.now() - cur.named > 3000) cur.named = 0;
@@ -974,8 +978,8 @@
   // one before keeping its place until another's is 0.3 m nearer (two shops' doors may stand side by side)
   function atRoom(list, me) {
     for (const q of cur ? [cur, ...standing.values()] : standing.values()) if (inRoom(q, me.x, me.y)) return q;
-    if (cur && isLaid(cur) && insideFp(cur.b.resolved.footprint, me.x, me.y)) { const near = [...standing.values()].filter((q) => q.id === cur.id && isLaid(q)).sort((p, q) => LL.far(p.at.laid, me.x, me.y, me.z) - LL.far(q.at.laid, me.x, me.y, me.z))[0]; if (near) return near; }
-    if (cur && standing.has(cur.key) && insideFp(cur.b.resolved.footprint, me.x, me.y)) return cur;
+    if (cur && isLaid(cur) && within(cur.b, me)) { const near = [...standing.values()].filter((q) => q.id === cur.id && isLaid(q)).sort((p, q) => LL.far(p.at.laid, me.x, me.y, me.z) - LL.far(q.at.laid, me.x, me.y, me.z))[0]; if (near) return near; }
+    if (cur && standing.has(cur.key) && (isLaid(cur) ? within(cur.b, me) : insideFp(cur.b.resolved.footprint, me.x, me.y))) return cur;
     const dist = (q) => { const e = list.find((w) => w.key === q.key), sd = doorOf(q.b, q.unit), s = isLaid(q) ? LL.far(q.at.laid, me.x, me.y, me.z) : sd ? Math.hypot(sd.x - me.x, sd.y - me.y) : nearness(q.b, me.x, me.y); return e ? Math.min(s, ...(q.at.exits || []).map((x) => Math.hypot(x[0] - me.x, x[1] - me.y))) : Infinity; };
     let best = cur && standing.has(cur.key) ? cur : null, bd = best ? dist(best) - 0.3 : Infinity;
     for (const q of standing.values()) { const d = dist(q); if (d < bd) { bd = d; best = q; } }

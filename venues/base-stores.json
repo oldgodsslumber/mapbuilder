@@ -1,0 +1,74 @@
+{
+  "id": "base-stores",
+  "label": "Main stores",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "STORES"
+  ],
+  "research": [
+    {
+      "fact": "Thousands of military cots are kept in stock for disasters as well as for war.",
+      "source": "https://www.dla.mil/About-DLA/News/News-Article-View/Article/902899/ce-provides-cots-for-alaska-exercise-maintains-stock-for-humanitarian-relief/"
+    },
+    {
+      "fact": "Packed rations feed a base when its dining hall cannot open.",
+      "source": "https://www.dla.mil/About-DLA/News/News-Article-View/Article/3536262/meals-ready-to-eat-prepare-warfighters-for-natural-disasters/"
+    }
+  ],
+  "size": {
+    "us": [
+      59,
+      148
+    ]
+  },
+  "must": [
+    "pallet rack",
+    "sea bag shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "duty gear shelves": 0.6,
+    "stored boxes": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "undernavy",
+  "areas": [
+    {
+      "type": "base stores floor",
+      "must": true
+    }
+  ]
+}

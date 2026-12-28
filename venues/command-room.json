@@ -1,0 +1,79 @@
+{
+  "id": "command-room",
+  "label": "Command room",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "COMMAND"
+  ],
+  "research": [
+    {
+      "fact": "A command center for emergencies is planned round one operations room, with its support rooms by it.",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/ufc_4_141_04_2008_c1.pdf"
+    },
+    {
+      "fact": "A harbor operations center puts the Navy's watch and the Coast Guard's side by side.",
+      "source": "https://www.marinelink.com/news/309762"
+    },
+    {
+      "fact": "Radar, radio, cameras and the day's schedule of ships are put together to watch over a harbor.",
+      "source": "https://www.marinelink.com/news/jhoc-eyes-wide322659"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      188
+    ]
+  },
+  "must": [
+    "harbor display wall",
+    "watch desks",
+    "glowing chart table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "radio racks": 0.6,
+    "ship status board": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navydim",
+  "areas": [
+    {
+      "type": "command floor",
+      "must": true
+    }
+  ]
+}

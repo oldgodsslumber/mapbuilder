@@ -1,0 +1,79 @@
+{
+  "id": "duty-office",
+  "label": "Duty office",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "DUTY OFFICE"
+  ],
+  "research": [
+    {
+      "fact": "The officer taking over the watch signs for the log book, the binder, the master keys and the phone.",
+      "source": "https://www.netc.navy.mil/Portals/46/NSTC/01.%20Directives/Instructions/NSTCINST%201601.1E%20-%20NSTC%20CDO%20(1).pdf"
+    },
+    {
+      "fact": "The watch bill is kept in a binder at the duty desk.",
+      "source": "https://www.netc.navy.mil/Portals/46/NETC/staff%20inst/16011K.pdf"
+    },
+    {
+      "fact": "Every key on a base is signed for, and the registers are kept for years.",
+      "source": "https://cnrse.cnic.navy.mil/Installations/NCBC-Gulfport/Operations-and-Management/Force-Protection/Key-and-Lock-Program"
+    }
+  ],
+  "size": {
+    "us": [
+      27,
+      62
+    ]
+  },
+  "must": [
+    "dispatch console",
+    "key and tag board",
+    "ship status board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "radio racks": 0.6,
+    "case file shelves": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navywork",
+  "areas": [
+    {
+      "type": "duty desk",
+      "must": true
+    }
+  ]
+}
