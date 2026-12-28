@@ -9651,8 +9651,13 @@
     const ch = (v, k) => (v >> k) & 255, m = (k) => Math.round(ch(c, k) + (ch(t[0], k) - ch(c, k)) * t[1]);
     return (m(16) << 16) | (m(8) << 8) | m(0);
   };
+  // (a place with no light of its own above: as its definition says it is lit (venues/*.json, style.light), else a shop's
+  // plain bright. Its lamps drawn toward white, the way an eye takes a room it stands in: a warm lamp's own color laid on
+  // every wall is orange)
+  const MOODS = { bright: { gain: 1.2, bounce: 0.17, wall: 0.1, spill: 1, up: 1, tint: [0xfffaf3, 0.7] }, warm: { gain: 1.15, bounce: 0.15, wall: 0.1, spill: 1, up: 1, tint: [0xfff6ea, 0.65] }, dim: { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1, tint: [0xfff4e4, 0.25] } };
+  const moodOf = (room) => { const d = room.place && MB.venueDefs && MB.venueDefs[room.place], l = d && d.style && d.style.light; return MOODS[l] ? l : room.recipe === 'gaming' ? 'dim' : /^(home|hall)$/.test(room.recipe) ? 'warm' : 'bright'; };
   I.roomLevel = (plan) => {
-    const L = I.LIGHT_LEVELS[plan.room.light] || I.LIGHT_LEVELS[plan.room.place] || I.LIGHT_LEVELS[plan.room.recipe] || { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1 };
+    const L = I.LIGHT_LEVELS[plan.room.light] || I.LIGHT_LEVELS[plan.room.place] || I.LIGHT_LEVELS[plan.room.recipe] || MOODS[moodOf(plan.room)];
     // (a dive darker still, a cocktail lounge darker again: the kind's dim, I.VENUES)
     const v = I.venue(plan.room);
     return v && v.dim ? Object.assign({}, L, { gain: L.gain * v.dim }) : L;
