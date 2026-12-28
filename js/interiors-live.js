@@ -155,7 +155,7 @@
   // scene at zero, and adding it with the first room changed the scene's light count, so every material
   // in the city was compiled again: a stall of ten seconds and more the first time you walked near a shop.)
   const takeSet = (C) => { C.sets = C.sets || []; const set = C.sets.pop() || C.F.roomSet(MB.view3d.walkHost().THREE); set.env.value = 1; return set; };
-  const giveSet = (C, set) => { if (set) { shadeWith(C, set, null); C.sets.push(set); } };
+  const giveSet = (C, set) => { if (set) { set.of = null; shadeWith(C, set, null); C.sets.push(set); } };
   // The light worked out for a room past its furniture (js/room-light.js), by a worker, as two textures of its own. The
   // last ones are kept, for a room walked back into. (An older catalog's rooms have none.)
   const solved = new Map(), SOLVED = 40;
@@ -493,7 +493,14 @@
       try { await Promise.race([host.renderer.compileAsync(grp, host.camera, host.scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
       if (gone()) { drop(grp); giveSet(C, set); return null; }
     }
-    if (light) { const got = await light; if (gone()) { drop(grp); giveSet(C, set); return null; } if (got) shadeWith(C, set, got); }
+    // (its light waited for a moment only: a busy machine's comes on when it is worked out, the room there already)
+    if (light && set) {
+      set.of = grp;
+      const LATE = {}, got = await (still ? light : Promise.race([light, new Promise((q) => setTimeout(() => q(LATE), 700))]));
+      if (got === LATE) light.then((r) => { if (r && set.of === grp) { shadeWith(C, set, r); if (cur && cur.set === set) lightWalker(cur); } });
+      if (gone()) { drop(grp); giveSet(C, set); return null; }
+      if (got && got !== LATE) shadeWith(C, set, got);
+    }
     T.push(performance.now());
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
     return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
