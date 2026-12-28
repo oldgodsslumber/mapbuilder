@@ -170,7 +170,7 @@
     if (lot.front && lot.front.length === 2) {
       const fw = G.dist(lot.front[0][0], lot.front[0][1], lot.front[1][0], lot.front[1][1]), fd = fw > 0 ? Math.abs(P.area(lot.polygon)) / fw : 0;
       const fits = cands.filter((c) => {
-        const m = (D.get(TYPES, c.v) || {}).minLot;
+        const m = (D.get(TYPES, c.v) || {}).minLot || MB.fuelPlan.min(c.v);
         return !m || (fw >= m[0] * 0.92 && fd >= m[1] * 0.92);
       });
       if (fits.length) cands = fits;
@@ -1302,7 +1302,7 @@
     const sb = ov && ov.setback != null ? ov.setback : design.setback != null ? design.setback : null;
     const dv = sb != null ? le.v0 + sb - v0 : (le.v0 + le.v1) / 2 - (v0 + v1) / 2;
     // (a school with its grounds stands where the lot holds the most of them: js/campus-plan.js)
-    const spot = !pin && sb == null && MB.campusPlan && MB.campusPlan.KINDS.includes(design.grounds) && !((ov && ov.rotation) || 0) ? MB.campusPlan.spot(lot, f, rot, MB.campusPlan.doorOf(rot, fs, B.sideRule(design, fs)), (design.sections || []).filter((s) => !s.buried).map((s) => (s.footprint || []).map((p) => [p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs])), design.grounds) : null;
+    const spot = !pin && sb == null && design.grounds === 'rest' && MB.restPlan && !((ov && ov.rotation) || 0) ? MB.restPlan.spot(lot, f, design) : !pin && sb == null && MB.campusPlan && MB.campusPlan.KINDS.includes(design.grounds) && !((ov && ov.rotation) || 0) ? MB.campusPlan.spot(lot, f, rot, MB.campusPlan.doorOf(rot, fs, B.sideRule(design, fs)), (design.sections || []).filter((s) => !s.buried).map((s) => (s.footprint || []).map((p) => [p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs])), design.grounds) : null;
     const tx = pin ? pin.x : spot ? spot[0] : f.a[0] + f.u[0] * du + f.v[0] * dv, ty = pin ? pin.y : spot ? spot[1] : f.a[1] + f.u[1] * du + f.v[1] * dv;
     const polygon = P.round(rot.map((p) => [p[0] + tx, p[1] + ty]));
     // A frame along the design's own front side, so the ridge follows the building, not the lot.
@@ -1460,6 +1460,7 @@
     'garage-wood': { name: 'Garage door, wood', w: 2.7, h: 2.2, role: 2.6, color: '#7a5234', car: true },
     rollup: { name: 'Roll-up shutter (metal)', w: 3.6, h: 3.6, role: 2.8, color: '#9aa0a6', car: true },
     engine: { name: 'Engine bay door (fire station)', w: 3.8, h: 4.2, role: 2.6, color: '#a8302a', car: true },
+    'truck-bay': { name: 'Truck bay door', w: 4, h: 4.3, role: 2.6, color: '#c9ccc8', car: true },
   };
   B.DOOR_LIST = Object.keys(B.DOORS).map((id) => [id, B.DOORS[id].name]);
   B.doorType = (id) => B.DOORS[id] || B.DOORS.painted;
@@ -1766,6 +1767,7 @@
   };
   // each shop's stretch of a front len long, [from, to]: equal shares, less the stair's strip
   B.shopSpans = function (r, len) {
+    if (r.spans) return r.spans; // (a gas station's store and its garage: js/fuel-plan.js)
     const n = r.shops && r.shops.length ? r.shops.length : 1, s = r.stair, out = [];
     for (let k = 0; k < n; k++) {
       if (!s) out.push([(k * len) / n, ((k + 1) * len) / n]);
@@ -1812,7 +1814,7 @@
   };
   // A business's own colour, for its sign, fascia and umbrellas: the same every time for one building.
   const BRANDS = ['#c8302a', '#e3a91c', '#2f6db3', '#2f8a4a', '#e06a1f', '#6a3a8a', '#1f8a8a', '#b8233f', '#24407a'];
-  B.brand = (b) => BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
+  B.brand = (b) => (MB.fuelPlan && MB.fuelPlan.colors(b) || {}).a || (b.resolved && b.resolved.shore && b.resolved.shore.rest ? MB.restPlan.colors(b.resolved.shore).a : null) || BRANDS[Math.floor(B.rng(b.seed | 0, 'brand')() * BRANDS.length)];
   // A Northeast Colonial shop's painted sign and awning, by its trade: [board, lettering, awning] choices.
   const TRADE_SIGNS = {
     antique: [['#2f4a3a', '#c9a24a', '#2f4a3a'], ['#5a2a26', '#c9a24a', '#5a2a26'], ['#1f2224', '#c9a24a', '#3d3a2c']],
@@ -1937,6 +1939,7 @@
     return name;
   };
   B.tradeSign = (b, trade, k) => {
+    const gas = MB.fuelPlan && MB.fuelPlan.colors(b); if (gas) return [gas.a, gas.ink, gas.a]; // (a gas station's units: the company's own)
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
     return l[Math.floor(B.rng(b.seed | 0, k ? 'sign' + k : 'sign')() * l.length)];
   };
@@ -2049,7 +2052,7 @@
     const r = b.resolved, K = MB.interiorKinds, Y = MB.yard;
     if (!r || !r.footprint || r.footprint.length < 3 || !r.frontDir || !K || !Y) return null;
     const type = B.type(b.buildingType) || {}, fh = r.floorHeight || type.floorHeight || 3.6;
-    const ru = B.roomUser(b, r, type, fh), use = Math.floor(ru.ground()), recipe = B.WALKIN.includes(use) ? K.recipeOf(use, r.trade, ru.chr, !!(Y.isHome && Y.isHome(b))) : null;
+    const ru = B.roomUser(b, r, type, fh), use = Math.floor(ru.ground()), recipe = B.WALKIN.includes(use) ? K.recipeOf(use, r.trade, r.lot && r.lot.fuel ? 'fuel' : ru.chr, !!(Y.isHome && Y.isHome(b))) : null;
     if (!recipe) return null;
     const fp = Y.ccw(r.footprint);
     // (a row of shops with no back wall for each shop's own door: no room to walk into)
@@ -2186,7 +2189,7 @@
     // (its lot laid out as areas, the building's place on it with them: js/lot-plan.js; not one put somewhere by hand)
     r.lot = null;
     if (b.lotPlan && !custom && !design && !has('setback')) {
-      const lp = MB.lotPlan.of(b, lot, type);
+      const lp = MB.lotPlan.of(b, lot, type, fp);
       if (lp) { fp = lp.fp; if (!Array.isArray(ov.offset) || !(ov.offset[0] || ov.offset[1])) r.lot = lp.lot; }
     }
     if (fp && b.homeGarage) fp = MB.homePlan.addGarage(fp, b.homeGarage, lot);
@@ -2394,6 +2397,8 @@
         r.shops.push({ trade: tt, venue: venueOf(t), door: tr() < 0.5 ? 'left' : 'right', awning: tr() < (AWN[tt] || 0.3), sign: tr() < 0.8 });
       }
     }
+    r.spans = null;
+    if (r.lot && r.lot.fuel) { const row = MB.fuelPlan.row(b, r); r.trade = null; r.venue = r.lot.jp ? 'place:jp-gas-room' : 'place:gas-mart'; r.shops = row ? row.shops : null; r.spans = row ? row.spans : null; }
     // New Orleans: a house up on brick piers (type.piers [min, max] metres, the floor's height, with
     // lattice between them), and shutters beside the windows (type.shutters 'louvered' | 'batten' |
     // 'mixed': batten on the ground floor, louvered above; type.shutterShare how often), coloured
@@ -2611,7 +2616,7 @@
     if (!design && !custom && fp && B.UPSTAIRS.includes(type.id)) r.stair = B.stairOf(b, r);
     if (made()) r.made = made();
     // (a lot that runs into the water, for a kind of place with a waterfront: js/shore-plan.js)
-    const shore = MB.shorePlan && MB.lotRules.WATERSIDE[ch] ? MB.shorePlan.of(b, lot, type, r) : MB.campusPlan && design && MB.campusPlan.KINDS.includes(design.grounds) ? MB.campusPlan.of(b, lot, type, r, design.grounds) : null; if (shore) r.shore = shore;
+    const shore = MB.shorePlan && MB.lotRules.WATERSIDE[ch] ? MB.shorePlan.of(b, lot, type, r) : MB.campusPlan && design && MB.campusPlan.KINDS.includes(design.grounds) ? MB.campusPlan.of(b, lot, type, r, design.grounds) : design && design.grounds === 'rest' && MB.restPlan ? MB.restPlan.of(b, lot, r, design) : null; if (shore) r.shore = shore;
     if (b.homePlan && !b.homeInner && !custom && !design && MB.homePlan.takes(type)) return MB.homePlan.finish(b, lot, design, type, r); // (a home's yard laid out as areas: js/home-plan.js)
     return r;
   };
@@ -2685,7 +2690,7 @@
   // ---- edits -------------------------------------------------------------------------------
 
   // what changes with a building's type: it becomes another place, its lot laid out as a new one's (js/lot-plan.js)
-  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {});
+  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.frontPlan && MB.frontPlan && MB.frontPlan.takes(B.type(ty)) ? { frontPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {});
   B.create = function (lot, typeId, manual, designId, extra) {
     const seed = B.hash('lot:' + lot.id) % 1000000;
     const b = { id: D.uid('h', BUILD), lot: lot.id, buildingType: typeId || B.typeFor(lot, seed), seed, designId: designId || null, overrides: {}, locked: [], resolved: null };
@@ -2694,6 +2699,7 @@
     if (extra) Object.assign(b, extra);
     if (!b.designId && MB.lotPlan.takes(B.type(b.buildingType))) b.lotPlan = 1; // (its lot laid out as areas, js/lot-plan.js: one made before keeps the lot it has)
     if (!b.designId && MB.homePlan.takes(B.type(b.buildingType))) b.homePlan = 1; // (its yard too: js/home-plan.js)
+    if (!b.designId && MB.frontPlan && MB.frontPlan.takes(B.type(b.buildingType))) b.frontPlan = 1; // (a business's front: js/front-plan.js)
     b.resolved = B.resolve(b);
     if (!manual && (!b.resolved || !b.resolved.footprint.length)) return null; // nothing fits: leave the lot empty
     // (what it is inside, rolled now and kept: B.rollInterior)

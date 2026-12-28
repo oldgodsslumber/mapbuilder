@@ -1,0 +1,156 @@
+{
+  "id": "army-surplus",
+  "label": "Army surplus",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "spares": true,
+  "signs": [
+    "ARMY SURPLUS",
+    "ARMY NAVY",
+    "SURPLUS",
+    "SURPLUS GOODS"
+  ],
+  "research": [
+    {
+      "fact": "Floor bins hold gas masks, canteens, duffel bags and belts; shelves hold boots, trousers and helmets; coat racks are stuffed with pea coats and camouflage; the front counter is a glass case of old knives and medals.",
+      "source": "https://www.artofmanliness.com/culture/history/rise-fall-army-surplus-store/"
+    },
+    {
+      "fact": "Flags hang from the ceiling, and every space that can hold stock does.",
+      "source": "https://www.artofmanliness.com/culture/history/rise-fall-army-surplus-store/"
+    },
+    {
+      "fact": "A Chicago shop is 3,500 sq ft, with a practice drone hung over the coats and boots.",
+      "source": "https://chicago.suntimes.com/small-business/2026/09/19/army-navy-sales-military-surplus-adam-hirsch-lake-view"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "field clothing",
+      "must": true
+    },
+    {
+      "type": "surplus bins",
+      "must": true
+    },
+    {
+      "type": "boot wall",
+      "must": true
+    },
+    {
+      "type": "surplus window display",
+      "odds": 0.9,
+      "from": 40,
+      "sure": 70
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 60,
+      "sure": 95
+    },
+    {
+      "type": "packs and duffels",
+      "odds": 0.8,
+      "from": 55,
+      "sure": 110
+    },
+    {
+      "type": "knives and medals",
+      "odds": 0.75,
+      "from": 55,
+      "sure": 130
+    },
+    {
+      "type": "helmets and gas masks",
+      "odds": 0.7,
+      "from": 62,
+      "sure": 150
+    },
+    {
+      "type": "camping gear",
+      "odds": 0.65,
+      "from": 80,
+      "sure": 190
+    },
+    {
+      "type": "dog tags and patches",
+      "odds": 0.55,
+      "from": 75
+    },
+    {
+      "type": "fitting rooms",
+      "odds": 0.5,
+      "from": 100
+    },
+    {
+      "type": "work clothes",
+      "odds": 0.5,
+      "from": 95
+    },
+    {
+      "type": "footlockers and crates",
+      "odds": 0.5,
+      "from": 90
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 150
+    }
+  ],
+  "must": [
+    "surplus coat rack",
+    "surplus bin",
+    "boot shelves",
+    "register"
+  ],
+  "moods": "surplus",
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "wood-strip",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "natural",
+      "espresso",
+      "honey"
+    ]
+  },
+  "extras": {
+    "hanging flags": 1,
+    "hanging model plane": 0.5
+  },
+  "where": {
+    "colonial": 3,
+    "nautical": 3,
+    "urban": 8,
+    "vintage": 6,
+    "suburban": 7,
+    "farm": 5,
+    "gulf": 6,
+    "lodge": 6,
+    "southwest": 7,
+    "vegas": 4,
+    "socal": 5,
+    "tropical": 3,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

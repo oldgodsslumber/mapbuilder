@@ -236,6 +236,29 @@
     if (!mouths.has(seg.id)) mouths.set(seg.id, []);
     mouths.get(seg.id).push({ s0: Math.min(a.s, b.s), s1: Math.max(a.s, b.s), side: a.side });
   };
+  let boards = null, boardsOf = null;
+  const show = (id, q) => { if (!boards.has(id)) boards.set(id, []); boards.get(id).push(q); };
+  // the signs of businesses along a road: [{ s, side, hw }], which its trees stand clear of (treegen.js forSeg)
+  // (after the cuts, never with them: a post sign's place asks where the lot's own trees stand, those where the poles
+  // stand, and those where the cuts are)
+  F.signsOn = (segId) => {
+    allCuts();
+    if (boardsOf !== cuts) {
+      boardsOf = cuts; boards = new Map();
+      for (const b of D.list('buildings')) {
+        if (!b.lotPlan && !b.frontPlan) continue;
+        const pd = F.yard(b) ? null : F.pad(b);
+        if (pd && pd.seg) {
+          for (const sg of pd.signs) if (sg.t !== 'casino' && sg.t !== 'heart') show(pd.seg.id, { s: pd.s + (sg.u - pd.sU) * (pd.dir || 1), side: pd.side, hw: sg.t === 'googie' ? 1.8 : sg.panels > 1 ? 1.9 : 1.6 });
+          if (b.lotPlan) for (const q of pd.walks || []) if (q.v0 < 0.1) show(pd.seg.id, { s: pd.s + ((q.u0 + q.u1) / 2 - pd.sU) * (pd.dir || 1), side: pd.side, hw: -0.8 }); // (nor a trunk where people come in)
+          continue;
+        }
+        // (a shop's sign on its post in the front yard: js/front-plan.js)
+        if (b.frontPlan && MB.frontPlan && MB.frontPlan.postOf) { const q = MB.frontPlan.postOf(b); if (q) { const st = R.stationAt(R.geo(q.seg), q.x, q.y); show(q.seg.id, { s: st.s, side: st.side, hw: 0.8 }); } }
+      }
+    }
+    return boards.get(segId) || [];
+  };
   const allCuts = () => {
     if (cutsVersion !== version || cutsStale) {
       cuts = new Map();
@@ -1394,7 +1417,7 @@
   const CHAPEL_NAMES = ['EVERLOVE', 'JUNIPER HEART', 'MOONLIT VOWS', 'ROSEWOOD', 'VOWS & VELVET', 'FOREVER CANYON', 'TRUE BLUE', 'LUCKY IN LOVE'];
   const CASINO_SHOWS = ['LIVE TONITE', 'POKER ROOM', 'BUFFET 24 HRS', 'LOOSE SLOTS', 'KENO & BINGO', 'FREE PARKING', 'BLACKJACK', 'COMEDY NITE'];
   // (or any type with parking: true, as a Las Vegas casino hall: its sea of stalls out front)
-  F.isPad = (b) => !!b && (b.resolved && b.resolved.shore ? true : b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))) || !!(B.type(b.buildingType) || {}).parking);
+  F.isPad = (b) => !!b && (b.resolved && b.resolved.shore ? true : b.designId ? !!(B.design(b.designId) || {}).parking : B.PADS.includes(B.character(B.type(b.buildingType))) || !!(B.type(b.buildingType) || {}).parking || !!(b.resolved && b.resolved.lot && !b.resolved.lot.works)); // (or an office with its lot laid out, js/lot-plan.js)
   // the stand-out colour of a public building's sign
   const LOT_CARS = ['#f4f2ec', '#f4f2ec', '#c8ccd0', '#1e2124', '#b8202a', '#2a5aa8', '#e8c43a', '#3a7a4a', '#8a8f96', '#f0f0ea'];
   const CIVIC_SIGN = { police: '#1f3f6e', hospital: '#1d5fa6', firehouse: '#a8302a', clubhouse: '#2f5a3a', yachtclub: '#22344e' };
@@ -1456,7 +1479,7 @@
     const c = pcache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
     const value = held(b, 'pad', () => {
-      const out = b.resolved && b.resolved.shore ? (b.resolved.shore.campus ? MB.campusPlan : MB.shorePlan).pad(b) : b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
+      const out = b.resolved && b.resolved.shore ? (b.resolved.shore.rest ? MB.restPlan : b.resolved.shore.campus ? MB.campusPlan : MB.shorePlan).pad(b, frontage) : b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
       if (out) shadeRows(b, out);
       if (out) routedSigns(b, out);
       return out;
@@ -1613,8 +1636,19 @@
     // pylon signs by the entries: the centre's name and its stores' panels
     const ens = c.kind === 'mall' ? [out.entries[0], out.entries[out.entries.length - 1]] : [out.entries[0]];
     for (const en of ens) if (en) out.signs.push({ t: 'pylon', u: en.u1 + 4 > lu1 - 2 ? en.u0 - 4 : en.u1 + 4, v: 1.2, h: c.kind === 'mall' ? 13 : 9.5, panels: c.kind === 'mall' ? 3 : 5 });
+    // a walk in from the street through the rows of cars (a center made since: js/lot-rules.js Q.PATHS), as near the
+    // middle of the shops as the islands, the pads and the driveways leave room for
+    if (b.lotPlan) {
+      const w2 = 1.2, mid = (main.u0 + main.u1) / 2, no = out.entries.concat(out.signs.map((q) => ({ u0: q.u - 2.2, u1: q.u + 2.2 })), c.pads.map((e) => ({ u0: e.u0 - 3, u1: e.u1 + 3 })), out.islands.filter((q) => q.v0 < out.walk.v0));
+      let u = null; for (let k = 0; k < 400 && u == null; k++) { const x = mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.45; if (x - w2 > out.walk.u0 && x + w2 < out.walk.u1 && !no.some((q) => q.u0 < x + w2 + 0.3 && q.u1 > x - w2 - 0.3)) u = x; }
+      if (u != null) {
+        const on = (q, h) => q > u - w2 - h && q < u + w2 + h;
+        out.stalls = out.stalls.filter((q) => !(q.v0 < out.walk.v0 && q.u0 < u + w2 && q.u1 > u - w2)); out.props = out.props.filter((q) => !((q.t === 'car' || q.t === 'corral') && q.v < out.walk.v0 && on(q.u, 1.35)));
+        layPath(out, { u0: u - w2, u1: u + w2 }, strip);
+      }
+    }
     // lights along the street drive too
-    for (let pu = lu0 + 20; pu < lu1 - 10; pu += 45) if (!out.entries.some((en) => pu > en.u0 - 2 && pu < en.u1 + 2)) out.lights.push({ u: pu, v: strip + 0.6, h: 10 });
+    for (let pu = lu0 + 20; pu < lu1 - 10; pu += 45) if (!out.entries.some((en) => pu > en.u0 - 2 && pu < en.u1 + 2) && !(b.lotPlan && (out.walks || []).some((q) => pu > q.u0 - 1 && pu < q.u1 + 1))) out.lights.push({ u: pu, v: strip + 0.6, h: 10 });
     if (geo) {
       const p = world((lu0 + lu1) / 2, 0), st = R.stationAt(geo, p[0], p[1]);
       out.s = st.s;
@@ -1715,6 +1749,31 @@
     }
     return { u0: lo, u1: hi, v1: top };
   }
+  // The sign by the street of a lot laid out as areas (js/lot-plan.js): what its kind has, as pad() below gives an older one
+  F.signFor = (b, kind, rng) => {
+    const vill = !!B.type(b.buildingType).hug;
+    if (!vill && GOOGIE.test((b.resolved && b.resolved.biome) || '') && (kind === 'fastfood' || kind === 'donut') && rng() < 0.6) return { t: 'googie', h: 7.5 + rng() * 2, style: ['arrow', 'star', 'board'][Math.floor(rng() * 3)], hotel: false, seed: Math.floor(rng() * 1e6) };
+    if (!vill && /^(fastfood|donut|strip)$/.test(kind)) return { t: 'pylon', h: kind === 'fastfood' ? 9 + rng() * 4 : kind === 'donut' ? 6 + rng() * 2 : 7.5, panels: kind === 'strip' ? 3 : 1 };
+    return { t: 'monument', h: 1.6, panels: 1 };
+  };
+  // A way in on foot across an older sort of lot: from the sidewalk to the front walk, near the door, clear of the
+  // driveways, the lane, the pumps and what stands there. { u0, u1 } or null; its lights moved out of the driveways.
+  const PATH = 1.6;
+  function pathIn(b, out, more) {
+    const w = out.walk, door = (out.wall.u0 + out.wall.u1) / 2, no = out.entries.concat(out.lane ? [{ u0: out.lane.u - out.lane.w / 2, u1: out.lane.u + out.lane.w / 2 }] : [], out.signs.map((s) => ({ u0: s.u - 1.9, u1: s.u + 1.9 })), out.props.filter((p) => p.t !== 'car' && p.v < w.v0).map((p) => ({ u0: p.u - Math.max(p.len, 0.6) / 2, u1: p.u + Math.max(p.len, 0.6) / 2 })), more || []);
+    let got = null; for (let k = 0; k < 120 && !got; k++) { const u = door + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4; if (u - PATH / 2 >= w.u0 && u + PATH / 2 <= w.u1 && !no.some((q) => q.u0 < u + PATH / 2 + 0.3 && q.u1 > u - PATH / 2 - 0.3)) got = { u0: u - PATH / 2, u1: u + PATH / 2 }; }
+    return got;
+  }
+  // (once the stalls are in: raised between two rows of them, painted across where cars go)
+  function layPath(out, q, v0) {
+    out.walks = out.walks || []; out.marks = out.marks || [];
+    const rows = out.stalls.filter((s) => !s.across && s.v0 < out.walk.v0 && s.u1 > q.u0 - 3.2 && s.u0 < q.u1 + 3.2).map((s) => [s.v0, s.v1]).sort((a, b) => a[0] - b[0]), isl = out.loop && out.loop.island;
+    if (isl) rows.unshift([isl.v0, isl.v1]);
+    let v = v0; out.walks.push({ u0: q.u0, u1: q.u1, v0: 0, v1: v0 });
+    for (const [a, c] of [...rows, [out.walk.v0, out.walk.v0]]) { if (a > v + 0.05) { out.marks.push({ t: 'zebra', u0: q.u0, u1: q.u1, v0: v, v1: a }); v = a; } if (c > v + 0.05) { out.walks.push({ u0: q.u0, u1: q.u1, v0: v, v1: c }); v = c; } }
+  }
+  // (a light post stands beside a driveway or the path, never in it)
+  const offWays = (out, q) => { const no = out.entries.concat(q ? [q] : []), dv = out.loop ? 1 : 0; for (const l of out.lights) for (let k = 0; k < 4; k++) { const e = no.find((w) => l.u > w.u0 - 0.5 && l.u < w.u1 + 0.5 && l.v < Math.max(w.v1 || 0, out.strip) + 1); if (!e) break; const m = (out.wall.u0 + out.wall.u1) / 2; l.u = (e.u0 + e.u1) / 2 < m ? e.u1 + 0.7 : e.u0 - 0.7; if (dv) l.v = out.strip + 0.4; } };
   function pad(b) {
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
@@ -1735,7 +1794,7 @@
     const any = (l) => l[Math.floor(rng() * l.length)];
     // (the lot's inner bounds, not its box: a corner pulled in brings the paving in with it)
     const ib = innerBounds(lot.polygon.map(local), Math.max(le.u0, 0), Math.min(le.u1, len), le.v1, be);
-    const lu0 = ib.u0 + 0.6, lu1 = ib.u1 - 0.6, lv1 = ib.v1 - 0.8, strip = 1.8;
+    const lu0 = ib.u0 + 0.6, lu1 = ib.u1 - 0.6, lv1 = Math.min(ib.v1 - 0.8, b.lotPlan && kind === 'gas' ? be.v1 + 7 : 1e9), strip = 1.8; // (a gas station made since: no more paving behind it than a truck needs)
     const out = { world, local, kind, brand: CIVIC_SIGN[kind] || B.brand(b), strip, loop: null, paved: [], walk: null, entries: [], stalls: [], lane: null, window: null, signs: [], lights: [], props: [], wall: { v: be.v0, u0: be.u0, u1: be.u1, v1: be.v1 }, apron: 0, seg: null, s: 0, sU: 0, side: 1 };
     const prop = (t, pu, pv, along, l, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len: l, w, h, color });
     const geo = frontage(lot, world, len, out);
@@ -1887,6 +1946,10 @@
         taken.push({ u0: enc.u - hu + Math.min(0, enc.open[0]) * 2, u1: enc.u + hu + Math.max(0, enc.open[0]) * 2, v0: enc.v - hv, v1: enc.v + hv + Math.max(0, enc.open[1]) * 2 });
       }
     }
+    // a way in on foot (js/lot-rules.js Q.PATHS: a place made since)
+    const gc = kind === 'gas' ? [{ u0: (be.u0 + be.u1) / 2 - 7.4, u1: (be.u0 + be.u1) / 2 + 7.4 }] : [];
+    const way = b.lotPlan && !MB.buildings.leftHandPack(MB.buildings.biome((b.resolved && b.resolved.biome) || '')) ? pathIn(b, kind === 'gas' ? Object.assign({}, out, { walk: { u0: lu0, u1: lu1, v0: out.walk.v0 } }) : out, gc.concat(taken.filter((r) => r.v0 < out.walk.v0 - 0.1))) : null;
+    if (way) taken.push({ u0: way.u0, u1: way.u1, v0: 0, v1: out.walk.v0 });
     // stalls: a row nosed up to the front walk, a row along the street strip if deep enough, one
     // along the back if there is room behind the building (and behind the lane) for it and an aisle
     const row = (ua, ub, v0, v1, skip) => {
@@ -1970,6 +2033,8 @@
     // lights: at the front corners of the lot, and one at the back
     out.lights.push({ u: lu0 + 0.5, v: strip + 0.4, h: 7.5 }, { u: lu1 - 0.5, v: strip + 0.4, h: 7.5 });
     if (lv1 - be.v1 > 3) out.lights.push({ u: out.lane && out.lane.side === 'lo' ? lu1 - 0.5 : lu0 + 0.5, v: lv1 - 0.4, h: 7.5 });
+    if (way) { if (kind === 'gas') { out.walk.u0 = Math.min(out.walk.u0, way.u0); out.walk.u1 = Math.max(out.walk.u1, way.u1); } layPath(out, way, strip); }
+    if (b.lotPlan) offWays(out, way);
     // what stands by the door
     if (kind === 'convenience' || kind === 'gas') {
       const side = door + (be.u1 - be.u0) * 0.3;
@@ -1995,12 +2060,16 @@
     const box = (u0, u1, v0, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)];
     const out = [];
     for (const r of y.paved) out.push({ kind: 'lot', polygon: box(r.u0, r.u1, r.v0, r.v1) });
+    for (const q of y.polys || []) out.push({ kind: q.k === 'asphalt' ? 'lot' : 'walk', polygon: q.polygon.map((p) => y.world(...p)), holes: (q.holes || []).map((h) => h.map((p) => y.world(...p))) });
     for (const en of y.entries) out.push({ kind: 'lot', polygon: box(en.u0, en.u1, -y.apron, (en.v1 || y.strip) + 0.1) });
     out.push({ kind: 'walk', polygon: box(y.walk.u0, y.walk.u1, y.walk.v0, y.walk.v1) });
     for (const w of y.walks || []) out.push({ kind: 'walk', polygon: box(w.u0, w.u1, w.v0, w.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
     for (const s of y.islands || []) out.push({ kind: 'field', color: '#7f9a5c', polygon: box(s.u0, s.u1, s.v0, s.v1) });
-    if (y.plan === 'campus') out.push(...MB.campusPlan.games(b));
+    if (y.plan === 'campus' && !y.rest) out.push(...MB.campusPlan.games(b));
+    // (a rest area's: the sides of its spaces, its canopies)
+    for (const l of y.lines || []) { const x = l.b[0] - l.a[0], z = l.b[1] - l.a[1], n = Math.hypot(x, z) || 1, w = Math.max(0.16, l.w) / 2, q = [(-z / n) * w, (x / n) * w]; out.push({ kind: 'field', color: l.k === 'blue' ? '#4a78c4' : '#d9d9d2', polygon: [[l.a[0] + q[0], l.a[1] + q[1]], [l.b[0] + q[0], l.b[1] + q[1]], [l.b[0] - q[0], l.b[1] - q[1]], [l.a[0] - q[0], l.a[1] - q[1]]].map((p) => y.world(...p)) }); }
+    for (const f of y.fuels || []) out.push({ kind: 'prop', color: f.colors.wash, polygon: box(f.canopy[0], f.canopy[2], f.canopy[1], f.canopy[3]) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });
     for (const o of y.props) {
       const hu = (o.along ? o.w : o.len) / 2, hv = (o.along ? o.len : o.w) / 2;
@@ -2023,8 +2092,9 @@
           ctx.beginPath();
           V.tracePoly(ctx, sh.polygon);
           ctx.closePath();
+          for (const h of sh.holes || []) { V.tracePoly(ctx, h); ctx.closePath(); }
           ctx.fillStyle = sh.kind === 'prop' || sh.kind === 'field' ? sh.color : sh.kind === 'pier' ? '#8a6d4b' : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : sh.kind === 'walk' ? '#b3b0a8' : sh.kind === 'lot' ? '#63666c' : '#5c5f64';
-          ctx.fill();
+          ctx.fill('evenodd');
           if (sh.kind === 'trailer' || sh.kind === 'stall' || sh.kind === 'prop' || sh.kind === 'pier') {
             ctx.strokeStyle = sh.kind === 'stall' ? '#d9d9d2' : '#3a3936';
             ctx.lineWidth = 0.8 / z;

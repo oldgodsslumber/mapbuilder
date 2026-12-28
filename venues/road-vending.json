@@ -1,0 +1,78 @@
+{
+  "id": "road-vending",
+  "label": "Vending room",
+  "within": [
+    "rest-area",
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "VENDING"
+  ],
+  "research": [
+    {
+      "fact": "Rest areas offer drinking water, travel information and vending machines beside the toilets.",
+      "source": "https://dot.state.mn.us/project-development/subject-guidance/rest-areas/index.html"
+    },
+    {
+      "fact": "An accessible way leads to the restrooms, the benches and the vending machines.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      14,
+      80
+    ]
+  },
+  "areas": [
+    {
+      "type": "vending hall",
+      "must": true
+    }
+  ],
+  "must": [
+    "snack machine",
+    "drink machine"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "tile",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "litter bins": 0.7,
+    "potted plant": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadfront"
+}

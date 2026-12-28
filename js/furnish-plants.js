@@ -336,6 +336,7 @@
         }
         cs.forEach((q, i) => {
           const c = [q.c[0], q.c[1], q.c[2] + zCr], t0 = tops[i % nT], pf = puff(c, q.rx, q.rz, jit(kLeaf, 0.2), 10, 0.18);
+          pf.leaf = q.rx * (olive ? 0.5 : 0.56); pf.lw = olive ? 0.32 : 0.5; pf.ln = olive ? 90 : 110;
           // the branch from the trunk's top into the mass's foot
           crown('branch.' + i, 'cork', [{ t: 'rod', a: [t0[0] + between(-0.003, 0.003), t0[1] + between(-0.003, 0.003), t0[2] - 0.006 - 0.0023 * (i % 5)], b: footOf(pf, 0.012), r: table ? 0.004 : 0.007, k: lin(C.bark) }], { solid: true });
           crown('leaf.' + i, 'felt', [pf]);
@@ -584,14 +585,14 @@
               const a = (i / nm) * Math.PI * 2 + R(), rr = cr * 0.35, rx = Math.max(0.03, cr * between(0.55, 0.75)), rz = Math.min(rx * 0.7, (kind === 'window' ? ht * 0.7 : ht * 0.55));
               const cc = [cx + Math.cos(a) * rr, Math.sin(a) * rr * (P.sq ? 0.5 : 1), zS - 0.004 + rz * 0.9];
               cc[2] = zS - 0.004 + rz; // (its foot in the soil)
-              items.push(puff(cc, rx, rz, jit(k2, 0.15), 10, 0.18));
+              items.push(puff(cc, rx, rz, jit(k2, 0.15), 10, 0.18)); { const pf = items[items.length - 1]; pf.leaf = Math.min(0.045, rx * 0.5); pf.ln = 90; }
               if (sort === 'flower') {
                 // blossoms over the mound's upper half
                 const nb = 12 + Math.floor(R() * 5), kb = lin(c % 2 ? C.bloom2 : C.bloom);
                 for (let q = 0; q < nb; q++) {
                   const u = R() * Math.PI * 2, v = between(0.2, 1.3), br = Math.min(0.024, rx * 0.28);
                   const p = [cc[0] + Math.cos(u) * Math.cos(v) * rx * 0.9, cc[1] + Math.sin(u) * Math.cos(v) * rx * 0.9, zS - 0.004 + rz + Math.sin(v) * rz * 0.9];
-                  { const bl = puff([p[0], p[1], p[2] - br * 0.3], br, br * 0.55, jit(kb, 0.1), 7, 0.1); bl.rings = 3; items.push(bl); }
+                  R(); items.push({ t: 'bloom', c: p, ax: unit([Math.cos(u) * Math.cos(v), Math.sin(u) * Math.cos(v), Math.sin(v) + 0.35]), r: br * 1.25, k: jit(kb, 0.1), k2: lin(0xe8b838) });
                 }
                 // leaves poking out round the mound's lower half
                 for (let q = 0; q < 9; q++) {
@@ -637,7 +638,7 @@
               if (kind === 'window') items.push(blade(keep(arc(p, a2, 0.3, 0.4, 0.045, 4), 0.02), a2, 0.018, 0.0015, SH.heart, jit(lin(0x2e5a2a), 0.2)));
               else {
                 items.push(blade(keep(arc(p, a2, 0.2, 0.5, 0.05, 4), 0.02), a2, 0.016, 0.0015, SH.ovate, jit(kLeaf, 0.2)));
-                items.push(puff([p[0], p[1], p[2] - 0.006], 0.026, 0.014, jit(lin(q % 3 ? C.bloom : C.bloom2), 0.1), 8, 0.1));
+                { const o = Math.hypot(p[0], p[1]) || 1; items.push({ t: 'bloom', c: p, ax: unit([p[0] / o, p[1] / o, 0.7]), r: 0.028, k: jit(lin(q % 3 ? C.bloom : C.bloom2), 0.1), k2: lin(0xe8b838) }); }
               }
             }
             // (a hanging basket's trailing stems are of a piece with its mound)
@@ -692,6 +693,7 @@
           const c = apex ? [p[0], p[1], top - rz * 2] : [p[0] + Math.cos(az) * out, p[1] + Math.sin(az) * out, Math.min(top - rz * 2, p[2] + between(0.02, 0.07))];
           const rt = 0.024 + (0.009 - 0.024) * t;
           const a0 = apex ? sub(p, [0, 0, 0.02]) : add(p, scl(horiz(az), rt * 0.4)), pf = puff(c, rx, rz, jit(kLeaf, 0.15), 12, 0.15);
+          pf.leaf = 0.017; pf.lw = 0.45; pf.ln = 190;
           crown('branch.' + i, 'cork', [{ t: 'rod', a: a0, b: footOf(pf, 0.01), r: apex ? 0.006 : 0.005, k: lin(C.bark) }], { solid: true });
           crown('pad.' + i, 'felt', [pf]);
         }
@@ -912,6 +914,7 @@
         break;
       }
       case 'puff': {
+        if (p.leaf) { F.leafmass(fm, { c: q(p.c), r: [p.rx, p.rx, p.rz], k: p.k, size: p.leaf, w: p.lw || 0.5, seed: Math.round((p.spin || 0) * 1e4), n: p.ln }); break; } // (a mass of leaves: js/furnish-foliage.js)
         const n = p.rings || 6, prof = [];
         for (let j = 0; j <= n; j++) {
           const a = -Math.PI / 2 + (Math.PI * j) / n;
@@ -920,6 +923,12 @@
         // (its axis tipped a little, so no two masses' caps lie in one plane)
         const ax = unit([p.tilt ? p.tilt[0] : 0, p.tilt ? p.tilt[1] : 0, 1]);
         K.revolve(fm, q(sub(p.c, scl(ax, p.rz))).map((v) => (Math.round(v * 1e4) + 0.3) / 1e4), ax, prof, p.n, p.k, [true, true], p.spin || 0, (p.spin || 0) + Math.PI * 2);
+        break;
+      }
+      case 'bloom': { // (an open flower: five cupped petals, a yellow middle)
+        const ax = p.ax, u = unit(cross(Math.abs(ax[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], ax)), v = cross(ax, u), c = q(p.c), at = (a, r, h) => [0, 1, 2].map((i) => c[i] + (u[i] * Math.cos(a) + v[i] * Math.sin(a)) * r + ax[i] * h), fc = (A, B, C, k) => { let n = unit(cross(sub(B, A), sub(C, A))); if (n[0] * ax[0] + n[1] * ax[1] + n[2] * ax[2] < 0) n = scl(n, -1); fm.tri(A, B, C, n, k); }, r = p.r, w = p.c[0] * 91;
+        for (let i = 0; i < 5; i++) { const a = w + i * 1.2566, A = at(a, r * 0.1, r * 0.1), B = at(a - 0.52, r * 0.72, r * 0.3), T = at(a, r, r * 0.22), C = at(a + 0.52, r * 0.72, r * 0.3); fc(A, B, T, p.k); fc(A, T, C, p.k.map((x) => x * 0.86)); }
+        for (let i = 0; i < 5; i++) fc(at(0, 0, r * 0.42), at(w + i * 1.2566, r * 0.24, r * 0.2), at(w + (i + 1) * 1.2566, r * 0.24, r * 0.2), p.k2);
         break;
       }
       case 'tube': {

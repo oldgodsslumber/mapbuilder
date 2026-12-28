@@ -263,7 +263,7 @@
   };
   F.family({
     id: 'laundry', name: 'Laundry', kind: 'laundry',
-    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 2400, conveyor: 4000 + Math.round(s.w * 2200), drycleaner: 9000, cart: 8000, bulkhead: 2000 + Math.round(s.w * 600) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
+    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 2400, conveyor: 6000 + Math.round(s.w * 9000), drycleaner: 9000, cart: 8000, bulkhead: 2000 + Math.round(s.w * 600) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
     slots: { kind: Object.keys(LK), coin: ['yes', 'no'], shelf: ['yes', 'no'] },
     dims: { w: (s) => LK[s.kind].w, d: (s) => LK[s.kind].d, h: (s) => (typeof LK[s.kind].h === 'function' ? LK[s.kind].h(s) : LK[s.kind].h) },
     rules(s) {
@@ -382,9 +382,8 @@
         for (const [y, side] of [[-ry, 0], [ry, 1]]) for (let i = 0; i < nG; i++) {
           if (!hi || R() < 0.15) continue;
           const x = -L + 0.1 + i * pitch, gl = 0.75 + R() * 0.45, kG = lin(pick([0x2a2c30, 0x3a4a6a, 0xd8d4cc, 0x6a2a2a, 0x2a4a3a, 0xc8b89a], R));
-          if (hi) rod('hook.' + side + '.' + i, 'chrome', [x, y, rz + 0.018], [x, y, rz - 0.09], 0.004, kRail, { n: 4 });
-          box('garment.' + side + '.' + i, 'fabric', x - 0.012, x + 0.012, y - 0.24, y + 0.24, rz - 0.09 - gl, rz - 0.086, N(0.004, 0), kG);
-          if (hi) box('garment.' + side + '.' + i + '.bag', 'plastic', x - 0.016, x - 0.012, y - 0.25, y + 0.25, rz - 0.09 - gl * 0.75, rz - 0.09, 0, lin(0xe8eef0), { as: { sharp: true, solid: false } });
+          rod('hook.' + side + '.' + i, 'chrome', [x, y, rz + 0.018], [x, y, rz - 0.05], 0.003, kRail, { n: 4 });
+          F.garments.hang(m, 'garment.' + side + '.' + i, [x, y, rz], [0, 1, 0], ['shirt', 'suit', 'dress', 'shirt', 'coat', 'trousers'][(i * 5 + side * 2) % 6], kG, { rr: 0.018, len: gl + 0.09, hw: 0.232, t: 0.024, seed: i + side * 50, bag: i % 4 !== 1, near: i === 0 || i === nG - 1 });
         }
         if (!hi) for (const [y, side] of [[-ry, 0], [ry, 1]]) box('garment.' + side, 'fabric', -L + 0.08, L - 0.08, y - 0.25, y + 0.25, rz - 1.1, rz - 0.012, 0, lin(0x3a4a6a));
       }

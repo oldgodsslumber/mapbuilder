@@ -1,0 +1,173 @@
+{
+  "id": "costume-shop",
+  "label": "Costume shop",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "spares": true,
+  "signs": [
+    "COSTUMES",
+    "COSTUME SHOP",
+    "WIGS & MASKS",
+    "MASQUERADE"
+  ],
+  "research": [
+    {
+      "fact": "A Las Vegas shop of about 4,000 sq ft held three thousand costumes, seven hundred hats and five hundred wigs.",
+      "source": "https://www.bestoflasvegas.com/article/after-40-years-in-business-las-vegas-costume-shop-is-closing.html"
+    },
+    {
+      "fact": "A year-round Michigan shop sold stage makeup, theater costumes, wigs, boots, shoes and hats beside its Halloween stock.",
+      "source": "https://www.fox17online.com/news/local-news/one-last-halloween-the-kostume-room-is-closing"
+    },
+    {
+      "fact": "Costume shops have washers, fitting rooms and racks for storage behind the public side; some rent.",
+      "source": "https://en.wikipedia.org/wiki/Costume_shop"
+    }
+  ],
+  "size": {
+    "us": [
+      50,
+      320
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "costume racks",
+      "must": true
+    },
+    {
+      "type": "wig wall",
+      "must": true
+    },
+    {
+      "type": "mask wall",
+      "must": true
+    },
+    {
+      "type": "fitting rooms",
+      "must": true
+    },
+    {
+      "type": "costume window display",
+      "odds": 0.95,
+      "from": 50,
+      "sure": 75
+    },
+    {
+      "type": "storage",
+      "odds": 0.6,
+      "from": 70
+    },
+    {
+      "type": "hats and finery",
+      "odds": 0.75,
+      "from": 68,
+      "sure": 140
+    },
+    {
+      "type": "stage makeup",
+      "odds": 0.7,
+      "from": 70,
+      "sure": 150
+    },
+    {
+      "type": "bagged costumes",
+      "odds": 0.7,
+      "from": 75,
+      "sure": 140
+    },
+    {
+      "type": "children's costumes",
+      "odds": 0.6,
+      "from": 90,
+      "sure": 200
+    },
+    {
+      "type": "rental counter",
+      "odds": 0.6,
+      "from": 100,
+      "sure": 120
+    },
+    {
+      "type": "rental stock room",
+      "odds": 0.65,
+      "from": 120,
+      "sure": 210
+    },
+    {
+      "type": "props and weapons",
+      "odds": 0.5,
+      "from": 85
+    },
+    {
+      "type": "mascot suits",
+      "odds": 0.4,
+      "from": 115
+    },
+    {
+      "type": "alterations",
+      "odds": 0.5,
+      "from": 120,
+      "sure": 230
+    },
+    {
+      "type": "costume laundry",
+      "odds": 0.4,
+      "from": 160
+    },
+    {
+      "type": "office",
+      "odds": 0.3,
+      "from": 190
+    }
+  ],
+  "must": [
+    "costume shop rack",
+    "wig shelves",
+    "mask display wall",
+    "fitting room",
+    "register"
+  ],
+  "moods": "costume",
+  "style": {
+    "light": "warm",
+    "floor": [
+      "wood-strip",
+      "carpet",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "espresso",
+      "walnut",
+      "natural"
+    ]
+  },
+  "extras": {
+    "costume mannequin": 0.9,
+    "framed prints": 0.3
+  },
+  "where": {
+    "colonial": 4,
+    "nautical": 3,
+    "urban": 8,
+    "vintage": 6,
+    "suburban": 7,
+    "farm": 1,
+    "gulf": 8,
+    "lodge": 1,
+    "southwest": 3,
+    "vegas": 10,
+    "socal": 7,
+    "tropical": 2,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

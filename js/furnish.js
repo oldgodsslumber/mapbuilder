@@ -90,6 +90,7 @@
     const def = F.families[spec.family];
     const m = new Mesh({ full: true, measure });
     const meta = def.build(spec, lod, m) || {};
+    if (F.screens && !measure) F.screens.light(spec, m); // (a picture on every blank screen: js/furnish-pictures.js)
     meta.details = def.details ? def.details(spec).filter(Boolean) : [];
     // collision boxes: the piece's outline in bands split at meta.collideSplit (heights), so a
     // walker is stopped by what is there and not by the air over a seat
@@ -345,7 +346,28 @@
     return {
       uRLCount: { value: 0 }, uRLPos: { value: v4() }, uRLCol: { value: v4() }, uRLDir: { value: v4() }, uRLBox: { value: v4() },
       uRLRoom: { value: new THREE.Matrix4() }, uRLInv: { value: new THREE.Matrix4() }, uRLBounce: bounce, uRLWall: wall,
+      // (the light worked out for the room, js/room-light.js: F.setRoomShade; none till it is there)
+      uRSOn: { value: 0 }, uRSVol: { value: noShade(THREE).vol }, uRSFloor: { value: noShade(THREE).floor }, uRSSize: { value: new THREE.Vector3(1, 1, 1) },
     };
+  };
+  let none = null;
+  const noShade = (THREE) => {
+    if (none) return none;
+    const v = new THREE.Data3DTexture(new Uint8Array([85, 85, 85, 255]), 1, 1, 1), f = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
+    v.needsUpdate = f.needsUpdate = true;
+    return (none = { vol: v, floor: f });
+  };
+  // F.roomShade(THREE, got): MB.roomLight.solve's answer as textures; F.setRoomShade(THREE, tex | null, set): a room lit by
+  // it (set: that room's own, else the shared ones). The textures are the room's to dispose.
+  F.roomShade = (THREE, got) => {
+    const v = new THREE.Data3DTexture(got.vol, got.vx, got.vy, got.vz), f = new THREE.DataTexture(got.floor, got.fw, got.fh);
+    for (const t of [v, f]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true; }
+    return { vol: v, floor: f, size: [got.W, got.H, got.D], dispose() { v.dispose(); f.dispose(); } };
+  };
+  F.setRoomShade = (THREE, tex, set) => {
+    const U = roomLightUniforms(THREE, set), t = tex || noShade(THREE);
+    U.uRSVol.value = t.vol; U.uRSFloor.value = t.floor; U.uRSOn.value = tex ? 1 : 0;
+    if (tex) U.uRSSize.value.set(...tex.size);
   };
   const roomLightUniforms = (THREE, set) => (set ? set.lamps : F.roomLights || (F.roomLights = lampUniforms(THREE, F.roomBounce, F.roomWall)));
   // Several rooms standing at once, each lit by its own lamps (js/interiors-live.js): a room's set, its
@@ -386,6 +408,7 @@
   F.roomLightShader = (THREE, sh, o = {}) => {
     Object.assign(sh.uniforms, roomLightUniforms(THREE, o.set));
     sh.uniforms.uRLWallOn = { value: o.wall ? 1 : 0 };
+    sh.uniforms.uRSShell = { value: o.shell || o.wall ? 1 : 0 }; // (o.shell: the room's own floor, walls, ceiling: darker toward its corners)
     sh.vertexShader = 'varying vec3 vRLWorld;\n' + sh.vertexShader.replace('#include <project_vertex>', [
       '#include <project_vertex>',
       '{ vec4 rlw = vec4( transformed, 1.0 );',
@@ -403,6 +426,8 @@
       'uniform int uRLCount;',
       'uniform vec4 uRLPos[ RL_MAX ]; uniform vec4 uRLCol[ RL_MAX ]; uniform vec4 uRLDir[ RL_MAX ]; uniform vec4 uRLBox[ RL_MAX ];',
       'uniform mat4 uRLRoom; uniform mat4 uRLInv; uniform float uRLBounce; uniform float uRLWall; uniform float uRLWallOn;',
+      'uniform float uRSOn; uniform highp sampler3D uRSVol; uniform sampler2D uRSFloor; uniform vec3 uRSSize; uniform float uRSShell;',
+      'float rsOpen = 1.0;',
     ].join('\n') + '\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', [
       '#include <lights_fragment_begin>',
       '#if defined( RE_Direct )',
@@ -410,7 +435,25 @@
       '  vec3 rlp = ( uRLInv * vec4( vRLWorld, 1.0 ) ).xyz;',
       '  mat3 rlView = mat3( viewMatrix ) * mat3( uRLRoom );',
       '  vec3 rlNrm = normalize( transpose( rlView ) * geometryNormal );',
-      '  vec3 rlBounce = vec3( 0.0 );',
+      '  vec3 rlBounce = vec3( 0.0 ), rsTint = vec3( 1.0 );',
+      '  float rsLamp = 1.0;',
+      '  if ( uRSOn > 0.5 ) {',
+      '    vec3 rsAt = vec3( rlp.x, rlp.y, - rlp.z );',
+      '    vec4 rsv = texture( uRSVol, ( rsAt + vec3( rlNrm.x, rlNrm.y, - rlNrm.z ) * 0.14 ) / uRSSize );',
+      '    rsLamp = rsv.a; rsTint = rsv.rgb * 3.0;',
+      '    if ( rlNrm.y > 0.2 && rsAt.y < 0.03 && rsAt.y > -0.05 ) { vec2 rsf = texture2D( uRSFloor, rsAt.xz / uRSSize.xz ).rg; rsLamp = rsf.r; rsOpen = rsf.g; }',
+      '    else if ( uRSShell > 0.5 ) for ( int i = 0; i < RL_MAX; i ++ ) {',
+      '      if ( i >= uRLCount ) break;',
+      '      vec4 b = uRLBox[ i ];',
+      '      if ( rlp.x < b.x || rlp.x > b.z || rlp.z < b.y || rlp.z > b.w ) continue;',
+      // (a wall by the floor, the ceiling and the next wall; the ceiling by the walls. Its box is 8 cm wider than the room)
+      '      vec3 e = vec3( min( rlp.x - b.x, b.z - rlp.x ) - 0.08, min( rlp.y, uRSSize.y - rlp.y ), min( rlp.z - b.y, b.w - rlp.z ) - 0.08 );',
+      '      e = mix( exp( - max( e, 0.0 ) * 4.5 ), vec3( 0.0 ), step( 0.7, abs( rlNrm ) ) );',
+      '      rsOpen = ( 1.0 - 0.42 * e.x ) * ( 1.0 - 0.42 * e.y ) * ( 1.0 - 0.42 * e.z );',
+      '      break;',
+      '    }',
+      '    rsLamp *= 0.35 + 0.65 * rsOpen;',
+      '  }',
       '  IncidentLight rlLight;',
       '  rlLight.visible = true;',
       '  for ( int i = 0; i < RL_MAX; i ++ ) {',
@@ -433,20 +476,90 @@
       '      k *= mix( fract( a.w ), 1.0, smoothstep( c.w, mix( c.w, 1.0, floor( a.w ) * 0.01 ), cd ) );',
       '    }',
       '    if ( k <= 0.0 ) continue;',
-      '    rlLight.color = c.rgb * k;',
+      '    rlLight.color = c.rgb * k * rsLamp;',
       '    rlLight.direction = normalize( rlView * l );',
       '    RE_Direct( rlLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );',
       '  }',
       // (more on what faces down, the floor's bounce, than on the floor itself)
-      '  reflectedLight.indirectDiffuse += rlBounce * ( uRLBounce * ( 0.6 - 0.3 * rlNrm.y ) + uRLWallOn * uRLWall * clamp( 0.03 / max( dot( material.diffuseColor, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.003 ), 0.0, 1.0 ) * ( 1.0 - abs( rlNrm.y ) ) ) * BRDF_Lambert( material.diffuseColor );',
+      '  reflectedLight.indirectDiffuse += rlBounce * rsTint * ( uRLBounce * ( 0.6 - 0.3 * rlNrm.y ) + uRLWallOn * uRLWall * clamp( 0.03 / max( dot( material.diffuseColor, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.003 ), 0.0, 1.0 ) * ( 1.0 - abs( rlNrm.y ) ) ) * BRDF_Lambert( material.diffuseColor );',
       '}',
       '#endif',
+    ].join('\n')).replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= rsOpen;');
+  };
+  // ---- what use does to a surface: uneven shine, edges rubbed pale, scuffs near the floor, and no two copies of a
+  // thing quite one tone; paint's faint stipple on walls and ceilings. All in the shader, from one small texture laid
+  // over the room by where a spot is, near you only (gone by 7 m): no triangles, no textures of its own.
+  // o: {wear (edges), smudge (shine), scuff (low down), copy (tone from copy to copy), paint (a wall's stipple)}
+  let grainTex = null;
+  const grain = (THREE) => {
+    if (grainTex) return grainTex;
+    const n = 128, d = new Uint8Array(n * n * 4), rnd = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+    const cloud = (x, y, c, s) => { const X = (x / n) * c, Y = (y / n) * c, i = Math.floor(X), j = Math.floor(Y), f = X - i, g = Y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g), q = (p, w) => rnd(p % c, w % c, s); return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
+    // (r: broad smudges; g: fine grain; b: thin marks, this way and that)
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = (y * n + x) * 4; d[k] = 255 * (cloud(x, y, 6, 1) * 0.6 + cloud(x, y, 13, 2) * 0.4); d[k + 1] = 255 * (cloud(x, y, 34, 3) * 0.6 + cloud(x, y, 64, 4) * 0.4); d[k + 3] = 255; }
+    const put = (x, y, v) => { const k = ((((y | 0) + n) % n) * n + (((x | 0) + n) % n)) * 4 + 2; d[k] = Math.max(d[k], v); };
+    for (let i = 0; i < 26; i++) { let x = rnd(i, 1, 9) * n, y = rnd(i, 2, 9) * n; const a = (rnd(i, 3, 9) - 0.5) * 1.1, l = 5 + rnd(i, 4, 9) * 18, v = 90 + rnd(i, 5, 9) * 165; for (let t = 0; t < l; t += 0.5) { const e = Math.sin((t / l) * Math.PI); put(x + Math.cos(a) * t, y + Math.sin(a) * t + 0.6 * e, v * e); } }
+    grainTex = new THREE.DataTexture(d, n, n);
+    grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.magFilter = THREE.LinearFilter; grainTex.minFilter = THREE.LinearMipmapLinearFilter; grainTex.generateMipmaps = true; grainTex.anisotropy = 4; grainTex.needsUpdate = true;
+    return grainTex;
+  };
+  F.wearOn = { value: 1 }; // (0: none of it anywhere)
+  F.wearOf = (id, f) => {
+    if (f.glass || f.lit) return {};
+    const soft = /vinyl|leather|fabric|velvet|felt|cloth|carpet|paper|plaid|weave|print\.|curtain|towel|wool|tatami/.test(id), wood = /oak|beech|walnut|maple|cherry|pine|hinoki|wood|ply|board|bamboo/.test(id);
+    return { wear: soft ? 0.05 : f.metal > 0.4 ? 0.22 : wood ? 0.34 : 0.3, smudge: soft ? 0.06 : f.metal > 0.4 ? 0.1 : 0.17, scuff: soft ? 0.12 : 0.26, copy: /print\./.test(id) ? 0.03 : 0.1 };
+  };
+  F.wearShader = (THREE, sh, o = {}) => {
+    sh.uniforms.uGrain = { value: grain(THREE) }; sh.uniforms.uWearOn = F.wearOn;
+    sh.uniforms.uWear = { value: new THREE.Vector4(o.wear || 0, o.smudge || 0, o.scuff || 0, o.copy || 0) }; sh.uniforms.uPaint = { value: o.paint || 0 };
+    sh.vertexShader = 'varying float vCopy;\n' + sh.vertexShader.replace('#include <begin_vertex>', [
+      '#include <begin_vertex>',
+      'vCopy = 0.0;',
+      '#ifdef USE_BATCHING',
+      '  vCopy = fract( sin( dot( batchingMatrix[ 3 ].xz, vec2( 12.99, 78.23 ) ) ) * 437.5453 ) - 0.5;',
+      '#endif',
+      '#ifdef USE_INSTANCING',
+      '  vCopy = fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.99, 78.23 ) ) ) * 437.5453 ) - 0.5;',
+      '#endif',
     ].join('\n'));
+    sh.fragmentShader = 'varying float vCopy; uniform vec4 uWear; uniform float uPaint; uniform float uWearOn; uniform sampler2D uGrain;\nvec2 wrUv; vec3 wrG; float wrNear = 0.0;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', [
+        '#include <color_fragment>',
+        'wrG = vec3( 0.5, 0.5, 0.0 );',
+        'if ( uWearOn > 0.5 ) {',
+        '  wrNear = 1.0 - smoothstep( 3.5, 7.0, length( vViewPosition ) );',
+        '  if ( wrNear > 0.0 ) {',
+        '    vec3 wrP = ( uRLInv * vec4( vRLWorld, 1.0 ) ).xyz, wrN = mat3( uRLInv ) * ( normalize( vNormal ) * mat3( viewMatrix ) ), wrA = abs( wrN );',
+        '    wrUv = wrA.y > 0.6 ? wrP.xz : wrA.x > wrA.z ? wrP.zy : wrP.xy;',
+        '    wrG = texture2D( uGrain, wrUv * 0.55 ).rgb;',
+        '    vec3 wnx = dFdx( vNormal ), wny = dFdy( vNormal ), wpx = dFdx( - vViewPosition ), wpy = dFdy( - vViewPosition );',
+        '    float curv = ( dot( wnx, wpx ) + dot( wny, wpy ) ) / max( dot( wpx, wpx ) + dot( wpy, wpy ), 1e-9 );',
+        '    float edge = smoothstep( 90.0, 260.0, curv ) * smoothstep( 0.32, 0.75, wrG.r * 0.6 + wrG.g * 0.4 ) * uWear.x;',
+        '    diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 1.5 + 0.06, vec3( 0.85 ) ), edge * wrNear );',
+        '    float low = ( 1.0 - smoothstep( 0.02, uPaint > 0.0 ? 0.5 : 0.24, wrP.y ) ) * ( 1.0 - smoothstep( 0.35, 0.7, wrA.y ) );',
+        '    diffuseColor.rgb *= 1.0 - wrNear * uWear.z * low * ( uPaint > 0.0 ? wrG.b * 1.2 + max( 0.0, wrG.r - 0.45 ) * 0.5 : wrG.g + wrG.b * 0.6 );',
+        '    diffuseColor.rgb *= 1.0 + uPaint * wrNear * 0.09 * ( wrG.r - 0.5 );',
+        '  }',
+        '  diffuseColor.rgb *= 1.0 + vCopy * uWear.w;',
+        '}',
+      ].join('\n'))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp( roughnessFactor + wrNear * uWear.y * ( ( wrG.r - 0.46 ) + 0.5 * ( wrG.g - 0.5 ) - 0.25 * wrG.b ), 0.05, 1.0 );')
+      .replace('#include <normal_fragment_maps>', [
+        '#include <normal_fragment_maps>',
+        'if ( uPaint > 0.0 && wrNear > 0.0 ) {',
+        // (the roller's stipple, half a millimeter deep; gone sooner than the rest, before it could shimmer)
+        '  float ph = texture2D( uGrain, wrUv * 1.9 ).g * 0.00055 * uPaint * ( 1.0 - smoothstep( 1.5, 4.0, length( vViewPosition ) ) );',
+        '  vec3 px = dFdx( - vViewPosition ), py = dFdy( - vViewPosition ), r1 = cross( py, normal ), r2 = cross( normal, px );',
+        '  float pd = dot( px, r1 ) * ( gl_FrontFacing ? 1.0 : - 1.0 );',
+        '  vec3 pg = abs( pd ) * normal - sign( pd ) * ( dFdx( ph ) * r1 + dFdy( ph ) * r2 );',
+        '  if ( dot( pg, pg ) > 1e-20 ) { pg = normalize( pg ); if ( dot( pg, normal ) > 0.7 ) normal = pg; }',
+        '}',
+      ].join('\n'));
   };
   // (set: a room's own copy of it, lit by that room's lamps)
   F.material = (THREE, id, renderer, set) => {
     if (set) {
-      if (!set.mats.has(id)) { const src = F.material(THREE, id, renderer), m = src.clone(); lit(THREE, m, MB.furnishMaterials.lib[id].finish, set); set.mats.set(id, m); }
+      if (!set.mats.has(id)) { const src = F.material(THREE, id, renderer), m = src.clone(); lit(THREE, m, MB.furnishMaterials.lib[id].finish, set, id); set.mats.set(id, m); }
       return set.mats.get(id);
     }
     if (matCache.has(id)) return matCache.get(id);
@@ -464,7 +577,7 @@
       envMap: F.envMap(THREE, renderer), envMapIntensity: f.env != null ? f.env : 0.3,
     });
     if (f.normal) { mat.normalMap = tex(cv.normal, false); mat.normalScale = new THREE.Vector2(1, 1); }
-    lit(THREE, mat, f, null);
+    lit(THREE, mat, f, null, id);
     if (f.glass) { mat.transparent = true; mat.opacity = f.opacity || 0.25; mat.depthWrite = false; mat.side = THREE.DoubleSide; }
     if (f.lit) {
       mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveMap = mat.map; mat.emissiveIntensity = f.lit;
@@ -473,11 +586,31 @@
     return mat;
   };
   // (the shader's additions; the text of these functions is three's key to a program: the same for all sets)
-  const lit = (THREE, mat, f, set) => {
+  const lit = (THREE, mat, f, set, id) => {
+    const worn = F.wearOf(id, f);
     if (f.lit) {
+      // (brightest where it faces you, a globe's edge dimmer: a bulb is round, not a white disc)
       // (the glow takes each part's own color: a dark screen stays dark, a pink tube glows pink)
-      mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif'); };
-    } else mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); };
+      mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif\n  { float lf = clamp( dot( normalize( vNormal ), normalize( vViewPosition ) ), 0.0, 1.0 ); totalEmissiveRadiance *= 0.62 + 0.5 * lf * lf; }'); };
+    } else mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); F.wearShader(THREE, sh, worn); };
+  };
+  // F.glows(THREE, lamps): the soft glow in the air round each bare or hanging lamp ({at, color, power, size?}: the room's
+  // frame), as one set of points facing you, hidden behind what stands before them
+  let glowMat = null;
+  F.glows = (THREE, lamps) => {
+    if (!lamps.length) return null;
+    if (!glowMat) glowMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uHigh: { value: 900 }, uGlow: { value: 0.2 } },
+      vertexShader: 'attribute vec4 lamp; varying vec3 vC; uniform float uHigh; void main() { vec4 p = modelViewMatrix * vec4( position, 1.0 ); float d = length( p.xyz ); p.xyz *= 1.0 - 0.16 / max( d, 0.4 ); gl_Position = projectionMatrix * p; gl_PointSize = min( 1024.0, uHigh * projectionMatrix[ 1 ][ 1 ] * lamp.a / max( - p.z, 0.05 ) ); vC = lamp.rgb * smoothstep( 0.35, 1.1, d ) * ( 1.0 - smoothstep( 18.0, 30.0, d ) ); }',
+      fragmentShader: 'varying vec3 vC; uniform float uGlow; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; if ( r > 1.0 ) discard; float g = ( 1.0 - r ) * ( 1.0 - r ); gl_FragColor = vec4( vC * ( g * 0.45 + g * g * g * 0.9 ) * uGlow, 1.0 );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    });
+    const g = new THREE.BufferGeometry(), c = new THREE.Color(), pos = [], col = [];
+    for (const l of lamps) { c.setHex(l.color != null ? l.color : 0xffe6c0).convertSRGBToLinear(); pos.push(...l.at); const k = Math.min(1.3, 0.55 + l.power * 0.08); col.push(c.r * k, c.g * k, c.b * k, l.size || 0.5); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('lamp', new THREE.Float32BufferAttribute(col, 4));
+    const m = new THREE.Points(g, glowMat), v = new THREE.Vector2();
+    m.name = 'glows'; m.renderOrder = 5; m.castShadow = m.receiveShadow = false;
+    m.onBeforeRender = (rn) => { rn.getDrawingBufferSize(v); glowMat.uniforms.uHigh.value = v.y; };
+    return m;
   };
   // A built spec's triangles grouped by material, as plain arrays (no three.js: the interiors' worker
   // makes these off the main thread): {pos, nrm, col, uv, groups: [[first, count, material]], meta,
@@ -504,8 +637,10 @@
   };
   // A built spec as a THREE.Mesh: one geometry, a group per material. built: F.build's result, or
   // F.grouped's (from the worker), when the caller has it already.
+  // F.shaded: F.grouped's with the piece's own corners darker (js/room-light.js), as a room shows it up close
+  F.shaded = (spec, lod = 0, built = null) => { const G = F.grouped(spec, lod, built); return lod === 0 && MB.roomLight ? MB.roomLight.shadePiece(G) : G; };
   F.three = (THREE, spec, lod = 0, renderer = null, built = null, set = null) => {
-    const G = built && built.groups ? built : F.grouped(spec, lod, built);
+    const G = built && built.groups ? built : F.shaded(spec, lod, built);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(G.pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(G.nrm, 3));

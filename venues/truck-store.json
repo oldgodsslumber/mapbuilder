@@ -1,0 +1,147 @@
+{
+  "id": "truck-store",
+  "label": "Travel store",
+  "moods": "gasstore",
+  "replaces": "shop",
+  "shop": true,
+  "spares": true,
+  "nearer": {
+    "checkout": 4
+  },
+  "signs": [
+    "TRAVEL STORE"
+  ],
+  "research": [
+    {
+      "fact": "Restrooms near the entrance encourage people to shop.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    },
+    {
+      "fact": "A new travel stop sells fresh food and has self-checkout.",
+      "source": "https://www.loves.com/news/2026/april/loves-opens-new-travel-stop-in-alabama"
+    }
+  ],
+  "size": {
+    "us": [
+      70,
+      340
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "snack aisles",
+      "must": true
+    },
+    {
+      "type": "cooler wall",
+      "odds": 1,
+      "from": 24,
+      "sure": 30
+    },
+    {
+      "type": "coffee and fountain",
+      "odds": 0.95,
+      "from": 28,
+      "sure": 55
+    },
+    {
+      "type": "walk-in cooler",
+      "odds": 0.9,
+      "from": 80,
+      "sure": 105
+    },
+    {
+      "type": "storage",
+      "odds": 0.9,
+      "from": 40,
+      "sure": 60
+    },
+    {
+      "type": "hot food counter",
+      "odds": 0.6,
+      "from": 150,
+      "sure": 260
+    },
+    {
+      "type": "eat-in seats",
+      "odds": 0.5,
+      "from": 190,
+      "sure": 255
+    },
+    {
+      "type": "car supplies",
+      "odds": 0.7,
+      "from": 36,
+      "sure": 90
+    },
+    {
+      "type": "beer cave",
+      "odds": 0.45,
+      "from": 170
+    },
+    {
+      "type": "travelers' goods",
+      "odds": 0.6,
+      "from": 230,
+      "sure": 255
+    },
+    {
+      "type": "truckers' goods",
+      "odds": 0.95,
+      "from": 90,
+      "sure": 110
+    }
+  ],
+  "must": [
+    "register"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "tile",
+      "polished-concrete",
+      "terrazzo"
+    ],
+    "wood": [
+      "maple",
+      "natural",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "spinner rack": 0.6,
+    "screen": 0.3,
+    "cash machine": 0.8,
+    "lottery stand": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "within": [
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "restroom": false
+}

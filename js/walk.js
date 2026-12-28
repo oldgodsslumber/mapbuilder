@@ -269,7 +269,14 @@
     return x < e[0] + 1 || y < e[1] + 1 || x > e[2] - 1 || y > e[3] - 1;
   }
   // the height you would stand at, at (x, y), coming from height z (only tops you can step onto)
+  // (stepping off into a room of a drawn building that is not built yet: its floor holds you already, or a busy machine
+  // dropped you through to the floor below)
   function groundAt(x, y, z, step) {
+    const g = groundNow(x, y, z, step), IL = MB.interiorsLive;
+    if (z - g > 0.6 && IL && IL.floorDue) { const f = IL.floorDue(x, y, z); if (f != null) return Math.max(g, f); }
+    return g;
+  }
+  function groundNow(x, y, z, step) {
     const Sf = MB.surfaces;
     if (pits.length && inPit(x, y)) { const t = topAt(x, y, z + step), out = host.meshGroundAt(x, y); if (t != null) return z - t > 2 && z > out - 0.3 ? out : t; return z < out - 1.5 ? z : out; } // (a floor not built yet, on the way: neither lifted out of a basement nor dropped into one)
     let g = host.meshGroundAt(x, y);

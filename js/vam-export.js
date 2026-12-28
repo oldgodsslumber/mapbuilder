@@ -9,7 +9,7 @@
   const MB = window.MB;
   const U = MB.util, D = MB.doc, V = MB.view, T = MB.tools, ui = MB.ui, UP = MB.unityPack, h = U.h;
   const X = (MB.vamExport = {});
-  const DEFAULTS = { preset: 'rooms', detail: 'near', upstairs: false, trees: true, vehicles: true, furniture: true, people: false, doors: true, collision: true };
+  const DEFAULTS = { preset: 'rooms', detail: 'near', upstairs: false, trees: true, vehicles: true, furniture: true, people: false, doors: true, collision: true, reflect: true, beyond: 300, sky: 'day' };
   const r2 = U.r2, SMALL = 4, GRIP = 9;
   // what is saved, with the rest filled in; null: no box drawn yet
   const get = (X.get = () => { const s = D.world && D.world.meta && D.world.meta.vam; return s && s.area && s.stand ? Object.assign({}, DEFAULTS, { name: D.world.meta.name || 'section' }, s) : null; });
@@ -113,7 +113,7 @@
         const w = Math.abs(ev.x - A.x), d = Math.abs(ev.y - A.y);
         if (w < SMALL || d < SMALL) { this.live = null; V.request(); return; }
         s.area = { x: r2((ev.x + A.x) / 2), y: r2((ev.y + A.y) / 2), w: r2(w), d: r2(d), turn: 0 };
-        s.stand = { x: s.area.x, y: s.area.y, z: null, heading: (s.stand && s.stand.heading) || 0 };
+        s.stand = s.preset === 'room' ? { x: s.area.x, y: s.area.y, z: null, heading: (s.stand && s.stand.heading) || 0 } : UP.lookout(s.area);
       } else {
         const dx = ev.x - A.x, dy = ev.y - A.y;
         if (A.on === 'box') { a.x = r2(a.x + dx); a.y = r2(a.y + dy); st.x = r2(st.x + dx); st.y = r2(st.y + dy); }
@@ -165,24 +165,27 @@
   // ---- the panel -------------------------------------------------------------------------------------
   function panel() {
     const s = get(), out = [ui.title('Export to VaM')], busy = X.busy();
-    if (!s) return [...out, ui.note('Drag a box over the part of the map you want in Virt-A-Mate. Buildings the box touches come whole; the ground is cut at its edge.')];
+    if (!s) return [...out, ui.note('Drag a box over the part of the map you want in Virt-A-Mate. Buildings the box touches come whole; the map beyond it goes on as a simple view.')];
     const check = (label, k, tip) => h('label', { class: 'check', title: tip || null }, h('input', { type: 'checkbox', id: 'vam-' + k, checked: !!s[k], disabled: busy, onchange: (e) => set({ [k]: e.target.checked }) }), label);
-    const choose = (id, k, list) => h('select', { id, disabled: busy, onchange: (e) => set({ [k]: e.target.value }) }, list.map(([v, l]) => h('option', { value: v, selected: s[k] === v }, l)));
+    const choose = (id, k, list) => h('select', { id, disabled: busy, onchange: (e) => set({ [k]: k === 'beyond' ? +e.target.value : e.target.value }) }, list.map(([v, l]) => h('option', { value: v, selected: String(s[k]) === String(v) }, l)));
     const list = UP.buildings(s), rooms = s.preset !== 'street', side = Math.max(s.area.w, s.area.d), st = last && last.key === keyOf(s) ? last.stats : null;
     out.push(
       ui.field('Name', h('input', { type: 'text', id: 'vam-name', value: s.name, maxlength: 60, disabled: busy, onchange: (e) => set({ name: e.target.value.trim() || 'section' }) })),
       ui.field('What', choose('vam-preset', 'preset', [['rooms', 'Street and rooms'], ['street', 'Street, outsides only'], ['room', 'One building\'s rooms']])),
     );
     if (rooms) out.push(ui.field('Furniture', choose('vam-detail', 'detail', [['near', 'Full near the marker'], ['simple', 'Simple everywhere'], ['full', 'Full everywhere']])));
+    out.push(ui.field('Beyond the box', choose('vam-beyond', 'beyond', [['0', 'Nothing'], ['150', '150 m of view'], ['300', '300 m of view'], ['600', '600 m of view']])));
+    out.push(ui.field('Sky', choose('vam-sky', 'sky', [['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night'], ['none', 'None (VaM\'s own)']])));
     out.push(ui.readout('Box', `${U.fmtLen(s.area.w)} × ${U.fmtLen(s.area.d)}`), ui.readout('Buildings', String(list.length)));
     out.push(h('div', { class: 'checks wrap' },
       ...(s.preset !== 'room' ? [check('Trees and plants', 'trees'), check('Vehicles', 'vehicles'), check('Street furniture', 'furniture', 'Benches, lamps, fences, signs'), check('People', 'people')] : []),
       ...(rooms ? [check('Apartments upstairs', 'upstairs', 'The flats over the shops, furnished: a lot more to draw'), check('Doors open', 'doors', 'Doors do not move in VaM: open or shut')] : []),
+      check('Reflections', 'reflect', 'Glass and polished floors mirror the street and the room they are in. Off: VaM\'s own'),
       check('Collision', 'collision', 'Things can be bumped into and stood on')));
-    out.push(ui.note(s.preset === 'room' ? 'The building the marker stands in, or the nearest one. The marker is where a person stands and which way they face.' : 'The marker is where a person stands and which way they face: the asset\'s middle in VaM.'));
+    out.push(ui.note(s.preset === 'room' ? 'The building the marker stands in, or the nearest one. The marker is where a person stands; its arrow is what you see behind them when the scene opens.' : 'The marker is where a person stands, the asset\'s middle in VaM. Its arrow is the way you look when the scene opens.'));
     // how heavy
     const marks = st ? [grade(st.triangles, LIMITS.triangles), grade(st.materials, LIMITS.materials)] : [grade(s.preset === 'room' ? 0 : side, LIMITS.side), rooms && s.detail === 'full' && list.length > 3 ? 2 : 0], g = Math.max(...marks);
-    out.push(h('div', { class: 'note' + (g ? ' warn' : ''), id: 'vam-weight' }, st ? `Last packed: ${st.triangles.toLocaleString()} triangles, ${st.materials} materials, ${st.textureMB} MB of pictures, ${st.rooms} rooms. That is ${WORD[g]} for VaM.` : g ? `This is likely to be ${WORD[g]} for VaM. A smaller box or simpler furniture helps.` : 'This looks light enough for VaM.'));
+    out.push(h('div', { class: 'note' + (g ? ' warn' : ''), id: 'vam-weight' }, st ? `Last packed: ${st.triangles.toLocaleString()} triangles${st.viewTriangles ? ` (${st.viewTriangles.toLocaleString()} of them the view)` : ''}, ${st.materials} materials, ${st.textureMB} MB of pictures, ${st.rooms} rooms. That is ${WORD[g]} for VaM.` : g ? `This is likely to be ${WORD[g]} for VaM. A smaller box or simpler furniture helps.` : 'This looks light enough for VaM.'));
     // the build
     const job = server && server.job;
     if (working) out.push(ui.note(working.text + '…'), ui.actions([h('button', { class: 'btn', id: 'vam-stop', onclick: X.cancel }, 'Stop')]));

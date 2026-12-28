@@ -1,0 +1,76 @@
+{
+  "id": "road-stock",
+  "label": "Stockroom",
+  "within": [
+    "rest-area",
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "STOCK"
+  ],
+  "research": [
+    {
+      "fact": "Storage and equipment rooms stand apart from the public's rooms and are kept from view.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    },
+    {
+      "fact": "Staff time is saved where what they handle is kept close to where it is used.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    }
+  ],
+  "size": {
+    "us": [
+      12,
+      60
+    ]
+  },
+  "areas": [
+    {
+      "type": "goods stock",
+      "must": true
+    }
+  ],
+  "must": [
+    "storage rack"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "hand sink": 0.3,
+    "filing cabinet": 0.3
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadback"
+}

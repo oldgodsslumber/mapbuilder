@@ -197,7 +197,7 @@
       midcentury: { kind: ['three', 'rail'], finish: ['wood'], face: ['flat'], pull: ['none', 'wood'] }, modern: { kind: ['sliding', 'rail', 'three'], finish: ['painted', 'wood'], face: ['flat'], pull: ['none', 'bar'] }, dated: { kind: ['mirrored', 'three', 'crown'], finish: ['wood', 'painted'], face: ['flat', 'shaker'], pull: ['knob', 'bar'] },
     },
     palette: casePal,
-    details: (s) => ({ crown: ['case', 'door', 'crown', 'pull', 'drawer'], plank: ['case', 'door', 'pull'], mirrored: ['case', 'door'], sliding: ['case', 'door', 'track'], three: ['case', 'door', 'drawer'], rail: ['frame', 'rail', 'shelf', 'clothes', 'hanger'] })[s.kind],
+    details: (s) => ({ crown: ['case', 'door', 'crown', 'pull', 'drawer'], plank: ['case', 'door', 'pull'], mirrored: ['case', 'door'], sliding: ['case', 'door', 'track'], three: ['case', 'door', 'drawer'], rail: ['frame', 'rail', 'shelf', 'clothes'] })[s.kind],
     build(s, lod, m) {
       const e = setUp(s, lod, m), { hi, T, C, kW, wm, W, D, H, x0, x1, yf, yb, N, box, rod, rnd } = e, R = WR[s.kind].h, cf = yf + 0.036;
       if (s.kind === 'rail') {
@@ -208,6 +208,7 @@
         const n = hi ? Math.round(W / 0.075) - 2 : 4, CL = [0x2a3550, 0xe8e4dc, 0x8a3a34, 0x5a6a5a, 0x3a3c40, 0xb8a088, 0x9ab0b8, 0xc89a5a, 0x6a5a7a];
         for (let i = 0; i < n; i++) {
           const x = x0 + 0.09 + ((W - 0.18) * i) / (n - 1), len = 0.62 + rnd() * 0.45, wd = 0.19 + rnd() * 0.02, k = lin(pick(CL, rnd)), t = hi ? 0.011 + rnd() * 0.012 : 0.05, z = zr - 0.1;
+          if (hi) { F.garments.hang(m, 'clothes.' + i, [x, 0, zr], [0, 1, 0], ['shirt', 'dress', 'plaid', 'cardigan', 'coat', 'blouse', 'sweater', 'jeans'][Math.floor(len * 997) % 8], k, { rr: r, len: Math.min(len + 0.06, zr - zs - 0.08), hw: 0.215, t: 0.024, seed: i, near: i % 3 === 0 || i === n - 1 }); continue; }
           if (hi) { m.as('hanger.' + i, 'powder', () => K.sweepPath(m, [[x, -0.012, zr + 0.012], [x, 0.002, zr + 0.0155], [x, 0.014, zr + 0.004], [x, 0.008, zr - 0.03], [x, 0, zr - 0.05], [x, 0, zr - 0.105]], K.circle(0.0022, 6), lin(0xb8bcc0), [1, 0, 0]), { joint: true }); }
           const o = [[-wd * 1.02, z - len], [wd * 1.02, z - len], [wd, z - 0.07], [wd * 0.85, z - 0.035], [0.05, z + 0.012], [-0.05, z + 0.012], [-wd * 0.85, z - 0.035], [-wd, z - 0.07]];
           if (hi) T.prism('clothes.' + i, 'fabric', o, x - t, x + t, 0.006, k, { axis: 'x', step: 0.2, nE: 1 }); else box('clothes.' + i, 'fabric', x - t, x + t, -wd, wd, z - 0.8, zr, 0, k);

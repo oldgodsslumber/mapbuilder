@@ -437,7 +437,7 @@
   for (const [id, d] of Object.entries(MB.venueDefs || {})) {
     const [rec, was] = String(d.replaces || 'bar').split('/');
     if (was && !(I.VENUES[rec] || {})[was]) { console.error(`venue-defs: ${id} replaces no kind there is (${d.replaces})`); continue; }
-    if (was) { I.VENUES[rec]['place:' + id] = { label: d.label, place: id, replaces: was, food: true, size: d.size, signs: d.signs || null }; I.VENUES[rec][was].replaced = 'place:' + id; continue; }
+    if (was) { I.VENUES[rec]['place:' + id] = { label: d.label, place: id, replaces: was, food: true, size: d.size, signs: d.signs || null }; if (!d.inner) I.VENUES[rec][was].replaced = 'place:' + id; continue; } // (one only inside a bigger place, a truck stop's: the town's own stays as it is)
     if (d.replaces) {
       if (!VENUE_ODDS[rec]) { console.error(`venue-defs: ${id} is a kind of no trade there is (${d.replaces})`); continue; }
       I.VENUES[rec]['place:' + id] = { label: d.label, place: id, food: true, size: d.size, signs: d.signs || null, dark: darkIn(d) };

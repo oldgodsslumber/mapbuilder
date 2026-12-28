@@ -375,7 +375,7 @@
   const BAR = [
     ['land', ['reference', 'terrain', 'water', 'generate']],
     ['streets', ['tab:road', 'tab:train']],
-    ['lots', ['zone', 'building', 'civic', 'fence']],
+    ['lots', ['zone', 'building', 'civic', 'roadside', 'fence']],
     ['detail', ['tab:landscape', 'biome', 'sports', 'objects', 'poi']],
     ['edit', ['select', 'bulldoze', 'measure']],
     ['present', ['snapshot', 'vam']],

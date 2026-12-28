@@ -8,17 +8,31 @@ Shader "MapBuilder/Opaque" {
     _Metal ("Metal", Range(0,1)) = 0
     _Glow ("Glow", Float) = 0
     _Sharp ("Crisp texels close up", Float) = 0
+    // (linear; the metres from the asset's middle between which it fades into the sky's horizon)
+    _HazeColor ("Haze", Vector) = (0,0,0,1)
+    _HazeFrom ("Haze from", Float) = 0
+    _HazeTo ("Haze to (0: none)", Float) = 0
     [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
   }
   SubShader {
-    Tags { "RenderType"="Opaque" "Queue"="Geometry" }
+    Tags { "RenderType"="Opaque" "Queue"="Geometry" "DisableBatching"="True" }
     Cull [_Cull]
     CGPROGRAM
-    #pragma surface surf Standard fullforwardshadows addshadow
+    #pragma surface surf Standard fullforwardshadows addshadow vertex:vert finalcolor:haze
     #pragma target 3.0
     #pragma multi_compile __ MB_NORMAL
-    sampler2D _MainTex; sampler2D _BumpMap; half _Rough, _Metal, _Glow, _Sharp, _Bump; float4 _MainTex_TexelSize;
-    struct Input { float2 uv_MainTex; float4 color : COLOR; float facing : VFACE; };
+    sampler2D _MainTex; sampler2D _BumpMap; half _Rough, _Metal, _Glow, _Sharp, _Bump; float4 _MainTex_TexelSize, _HazeColor; float _HazeFrom, _HazeTo;
+    struct Input { float2 uv_MainTex; float4 color : COLOR; float facing : VFACE; float2 mid; };
+    void vert (inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.mid = v.vertex.xz; }
+    void haze (Input IN, SurfaceOutputStandard o, inout fixed4 c) {
+      float k = _HazeTo > 0 ? saturate((length(IN.mid) - _HazeFrom) / (_HazeTo - _HazeFrom)) : 0;
+      k = 1 - (1 - k) * (1 - k * 0.5);
+      #ifdef UNITY_PASS_FORWARDADD
+      c.rgb *= 1 - k;
+      #else
+      c.rgb = lerp(c.rgb, _HazeColor.rgb, k);
+      #endif
+    }
     // the editor's (js/view3d.js buildingDetail sharpUv): magnified, texels blend only across the last
     // pixel at their edges, so a brick stays crisp at arm's length; far off, plain filtering
     float2 sharp (float2 uv) {

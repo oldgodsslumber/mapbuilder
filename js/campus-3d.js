@@ -6,6 +6,7 @@
 (function () {
   const MB = window.MB, C3 = (MB.campus3d = {}), PI = Math.PI;
   C3.draw = (K, b, low) => {
+    if (b.resolved.shore.rest) return; // (a rest area's: its pad and its pieces, js/rest-plan.js)
     const L = b.resolved.shore, { geo, w3, beam, prism, col, shade, ground } = K, world = MB.shorePlan.world(L), ang = Math.atan2(-L.u[1], L.u[0]), of = (k) => L.areas.filter((a) => a.kind === k), one = (k) => of(k)[0], Z0 = L.base, ZF = L.field;
     const W = (u, v, z) => { const p = world(u, v); return w3(p[0], p[1], z); }, P = (a) => { const p = world(a[0], a[1]); return [p[0], p[1], a[2]]; }, G = (u, v) => ground(...world(u, v));
     const box = (u0, v0, u1, v1, z0, z1, k) => { const p = world((u0 + u1) / 2, (v0 + v1) / 2); geo.box(p[0], (z0 + z1) / 2, -p[1], (u1 - u0) / 2, (z1 - z0) / 2, (v1 - v0) / 2, ang, k); }, bar = (a, c, t, k) => beam(geo, P(a), P(c), t, t, k), post = (u, v, z0, z1, r, k, n = 8) => { const p = world(u, v); prism(geo, p[0], p[1], z0, z1, r, r, n, k); };

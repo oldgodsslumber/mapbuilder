@@ -46,6 +46,11 @@
 <script src="js/furnish-materials.js?v=537"></script>
 <script src="js/furnish.js?v=537"></script>
 <script src="js/furnish-floors.js?v=537"></script>
+<script src="js/room-light.js?v=537"></script>
+<script src="js/furnish-garments.js?v=537"></script>
+<script src="js/furnish-prints.js?v=537"></script>
+<script src="js/furnish-pictures.js?v=537"></script>
+<script src="js/furnish-foliage.js?v=537"></script>
 <script src="js/furnish-counters.js?v=537"></script>
 <script src="js/furnish-shelving.js?v=537"></script>
 <script src="js/furnish-coolers.js?v=537"></script>
@@ -133,6 +138,13 @@
 <script src="js/furnish-rehab.js?v=537"></script>
 <script src="js/furnish-blackbox.js?v=537"></script>
 <script src="js/furnish-comics.js?v=537"></script>
+<script src="js/furnish-surplus.js?v=537"></script>
+<script src="js/furnish-magic.js?v=537"></script>
+<script src="js/furnish-costume.js?v=537"></script>
+<script src="js/furnish-joke.js?v=537"></script>
+<script src="js/furnish-retro.js?v=537"></script>
+<script src="js/furnish-sports.js?v=537"></script>
+<script src="js/furnish-sportsgear.js?v=537"></script>
 <script src="js/furnish-painter.js?v=537"></script>
 <script src="js/furnish-police.js?v=537"></script>
 <script src="js/furnish-squad.js?v=537"></script>
@@ -140,6 +152,8 @@
 <script src="js/furnish-basement.js?v=537"></script>
 <script src="js/furnish-maker.js?v=537"></script>
 <script src="js/furnish-firehouse.js?v=537"></script>
+<script src="js/furnish-gas.js?v=537"></script>
+<script src="js/furnish-rest.js?v=537"></script>
 <script src="js/furnish-ward.js?v=537"></script>
 <script src="js/furnish-scan.js?v=537"></script>
 <script src="js/furnish-oldward.js?v=537"></script>
@@ -427,6 +441,15 @@ if (q.get('room')) {
         if (!d) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
         const back = v === 'walkin' ? 3.0 : 2.4;
         camera.position.set(d.x - (v === 'walkin' ? 0.8 : 0.3), 1.6, -(d.at[1] - back)); camera.lookAt(d.x + (v === 'walkin' ? 0 : 0.3), v === 'walkin' ? 1.2 : 1.4, -d.at[1]);
+      }
+      // (door:<look>:<t>:<away>: that door t open, from its public side)
+      if (v.startsWith('door:')) {
+        const [, lk, t, away] = v.split(':'), rec = (room.userData.doors || []).find((r) => r.door.look === lk);
+        if (!rec) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        const d = rec.door, w = plan.walls[d.wi], side = w.x1 - w.x0 < w.y1 - w.y0, k = -(d.swing || 1), m = +(away || 2.2);
+        MB.interiors.setDoor(rec, +t); room.updateMatrixWorld(true);
+        const c = side ? [(w.x0 + w.x1) / 2, d.x] : [d.x, (w.y0 + w.y1) / 2], e = side ? [c[0] + k * m, c[1] + 0.35] : [c[0] + 0.35, c[1] + k * m];
+        camera.position.set(e[0], 1.6, -e[1]); camera.lookAt(c[0], 1.1, -c[1]);
       }
       if (v === 'close') {
         // (the counter or the bar, from the open floor nearest a point before it: never from inside a piece)

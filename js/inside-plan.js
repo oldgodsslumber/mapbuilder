@@ -13,7 +13,7 @@
   });
   // (the whole layout, for the 3D view: js/inside-3d.js)
   // (glass in its door, but for the rooms nobody should see into)
-  const PRIVATE = /^(restroom|utility|hall|locker bays|shower room|locker lounge|massage room|facial room|sauna|spa changing room|storage)$/;
+  const PRIVATE = /^(restroom|utility|hall|locker bays|shower room|locker lounge|massage room|facial room|sauna|spa changing room|storage|women’s toilets|men’s toilets|family toilet|cleaning room|goods stock|towel store|private shower|truck bays)$/;
   // (and a steel door on what a base keeps locked; sea green on the old battery's)
   const STEEL = /^(armory issue|brig floor|intelligence desks|base security desks|radio benches|command floor|backup power floor|pump floor|emergency store floor|secure file rows|base stores floor|tunnel landing)$/, OLD = /^(old (bunk|galley|wash|shell|powder|engine|plotting|exchange) floor|old guard post|(battery officer|gun battery) floor)$/;
   const whole = (out) => {

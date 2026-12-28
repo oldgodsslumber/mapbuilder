@@ -1,0 +1,77 @@
+{
+  "id": "truck-shop",
+  "label": "Truck service bays",
+  "within": [
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "TRUCK SERVICE"
+  ],
+  "research": [
+    {
+      "fact": "A travel center may offer truck and tire service in bays of its own.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    },
+    {
+      "fact": "A new travel stop has nine diesel bays and a truck scale on the same lot as its store.",
+      "source": "https://www.loves.com/news/2026/april/loves-opens-new-travel-stop-in-alabama"
+    }
+  ],
+  "size": {
+    "us": [
+      115,
+      300
+    ]
+  },
+  "areas": [
+    {
+      "type": "truck bays",
+      "must": true
+    }
+  ],
+  "must": [
+    "service pit",
+    "truck tires",
+    "tool chest",
+    "air compressor"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "hand sink": 0.5,
+    "filing cabinet": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadback"
+}

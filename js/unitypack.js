@@ -5,7 +5,7 @@
 // Everything is made triangles in the section's own frame and merged by material, a block of BLOCK
 // metres at a time, so an engine draws few meshes and can still skip those out of sight.
 //
-// Axes: map x east, y north, z up -> Unity x right, y up, z forward (the marker's heading). That is
+// Axes: map x east, y north, z up -> Unity x right, y up, z back along the marker's arrow. That is
 // the same place with its axes named otherwise, so three's anticlockwise faces are still that, and
 // Unity's front is clockwise: every triangle's 2nd and 3rd corners are swapped.
 //
@@ -13,14 +13,27 @@
 // is [byte offset into the numbers, bytes].
 //   {version, name, meshes: [{name, layer, mat, cell, n (corners), i (indexes), pos f32x3, nrm i8x4,
 //    col u8x4 (the square root of the linear color), uv f32x2, idx u32}], solids: [{name, n, i, pos, idx}],
-//    materials: [{id, shader 'opaque'|'cutout'|'glass', map, normal, clampV, rough, metal, opacity, glow,
-//    double, sharp (its texels' edges kept crisp close up)}], textures: [{id, kind 'color'|'normal', clampV, cutout, png}], thumb, stats}
+//    materials: [{id, shader 'opaque'|'cutout'|'glass'|'leaf'|one of LOOKS, map, normal, clampV, rough, metal, opacity, glow,
+//    double, sharp (its texels' edges kept crisp close up)}], textures: [{id, kind 'color'|'normal', clampV, cutout, png}], thumb, stats,
+//    sky (V3.skyAt, its sun in Unity's axes; null: none), haze {from, to (m from the marker), color},
+//    frame [x, height, -y of the marker, cos, sin of its heading], light {sun (three's space), zenith,
+//    horizon}, sea, surf {asph, conc, grass: textures (view3d.js surfTextures) or null}, windows [{layer,
+//    cell, n, data f32xWIN: middle x y z, outward x z, width, height, role, seed, use, panes x3, frame's
+//    color x3, own color x3}], probes [{x, y, z, w, h, d, room}] (where what glass and polish mirror is seen from)}
+//
+// The ground, paving, painted surfaces, simple trees and painted windows keep the editor's own shaders
+// (tools/unity-vam/port-shaders.mjs): 'surface' has its pattern's own metres in uv and its number in col's
+// 4th byte (255 for everything else).
+//
+// Beyond the box (s.beyond metres of it) the map goes on as a view, layer 'view': the 3D view's own far
+// shapes, nothing to bump into, fading into the sky's horizon so there is no edge to see.
 (function () {
   'use strict';
   const MB = window.MB;
   const UP = (MB.unityPack = {});
   const BLOCK = (UP.BLOCK = 16), VERSION = (UP.VERSION = 1);
-  const K = 11; // a corner while it is being cut: x y z (three's space), nx ny nz, u v, r g b
+  const K = 12; // a corner while it is being cut: x y z (three's space), nx ny nz, u v, r g b, a pattern's number (or nothing)
+  const WIN = 19, LOOKS = ['ground', 'paved', 'yard', 'surface', 'tree'];
 
   // ---- cutting triangles -------------------------------------------------------------------------
   // a plane is [a, b, c, d]: inside where a x + b y + c z <= d
@@ -98,6 +111,27 @@
     return all.length ? [all.reduce((p, q) => (dist(q) < dist(p) ? q : p))] : [];
   };
 
+  // Where a new box's marker goes: in the road nearest the box's middle, looking along it to where more of
+  // the box's buildings are; no road in the box: its middle, looking at them. -> {x, y, z, heading}
+  UP.lookout = (area) => {
+    const all = allBuildings().map(footOf).filter((f) => touches(area, f)).map((f) => [f.reduce((n, p) => n + p[0], 0) / f.length, f.reduce((n, p) => n + p[1], 0) / f.length, f]), box = UP.corners(area);
+    let at = null;
+    for (const seg of MB.doc.list(MB.roads.SEGS)) {
+      const geo = MB.roads.geo(seg);
+      if (!geo || geo.poly.length < 2) continue;
+      const n = MB.geom.nearestOnPoly(geo.poly, area.x, area.y);
+      if ((at && n.d >= at.n.d) || !inPoly(box, n.x, n.y) || all.some((q) => inPoly(q[2], n.x, n.y))) continue;
+      const a = geo.poly[n.i], b = geo.poly[n.i + 1];
+      at = { n, along: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+    }
+    const x = at ? at.n.x : area.x, y = at ? at.n.y : area.y;
+    // (how much there is to see that way: each building in front, the near ones more)
+    const seen = (h) => all.reduce((n, q) => { const dx = q[0] - x, dy = q[1] - y, d = Math.hypot(dx, dy) || 1; return n + Math.max(0, (dx * Math.sin(h) + dy * Math.cos(h)) / d - 0.3) / (1 + d / 30); }, 0);
+    const ways = at ? [at.along, at.along + Math.PI] : [0, 1, 2, 3, 4, 5, 6, 7].map((k) => (k * Math.PI) / 4);
+    const h = ways.reduce((p, q) => (seen(q) > seen(p) + 1e-9 ? q : p));
+    return { x: MB.util.r2(x), y: MB.util.r2(y), z: null, heading: ((Math.round((h * 180) / Math.PI) % 360) + 360) % 360 };
+  };
+
   // ---- three.js materials as plain ones ------------------------------------------------------------
   function Mats() {
     const list = [], byKey = new Map(), textures = [], texOf = new Map();
@@ -105,13 +139,13 @@
     const M = { list, textures };
     M.add = (d) => {
       const m = Object.assign({ shader: 'opaque', map: null, normal: null, clampV: false, rough: 0.9, metal: 0, opacity: 1, glow: 0, double: false, sharp: false }, d);
-      m.rough = round(m.rough, 20); m.metal = round(m.metal, 10); m.opacity = round(m.opacity, 20); m.glow = round(m.glow, 5);
+      m.rough = round(m.rough, 20); m.metal = round(m.metal, 10); m.opacity = round(m.opacity, 20); m.glow = round(m.glow, 50);
       const key = JSON.stringify(m);
       if (!byKey.has(key)) { byKey.set(key, list.length); list.push(Object.assign({ id: list.length }, m)); }
       return byKey.get(key);
     };
     M.image = (img, kind, o = {}) => {
-      const key = (o.name || '') + kind + (o.tint || '') + (o.cutout ? 'c' : '');
+      const key = (o.name || '') + kind + (o.tint || '') + (o.flip ? 'f' : '') + (o.cutout ? 'c' : '');
       let by = texOf.get(img);
       if (!by) texOf.set(img, (by = new Map()));
       if (by.has(key)) return by.get(key);
@@ -122,6 +156,7 @@
       const cx = cv.getContext('2d', { willReadFrequently: true });
       if (img.data) { const d = new ImageData(new Uint8ClampedArray(img.data.buffer, img.data.byteOffset, w0 * h0 * 4), w0, h0), c2 = document.createElement('canvas'); c2.width = w0; c2.height = h0; c2.getContext('2d').putImageData(d, 0, 0); cx.drawImage(c2, 0, 0, cv.width, cv.height); } else cx.drawImage(img, 0, 0, cv.width, cv.height);
       if (o.tint) { const id = cx.getImageData(0, 0, cv.width, cv.height); o.tint(id.data); cx.putImageData(id, 0, 0); }
+      if (o.flip) { const c2 = document.createElement('canvas'), x2 = c2.getContext('2d'); c2.width = cv.width; c2.height = cv.height; x2.translate(0, cv.height); x2.scale(1, -1); x2.drawImage(cv, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(c2, 0, 0); }
       const id = textures.length;
       textures.push({ id, kind, clampV: !!o.clampV, cutout: !!o.cutout, canvas: cv });
       by.set(key, id);
@@ -129,14 +164,19 @@
     };
     // -> {mat, color [r g b] linear, vc (its corners' colors count), rep [u, v]}
     const known = new Map();
+    M.looks = new Map(); // (the editor's own materials that keep their shader: one of LOOKS)
     M.of = (m) => {
       if (known.has(m)) { const q = known.get(m); return Object.assign({}, q, { color: m.color ? [m.color.r, m.color.g, m.color.b] : q.color }); }
       const std = !!m.isMeshStandardMaterial, basic = !!m.isMeshBasicMaterial, glass = !!m.transparent && m.opacity < 0.95;
       const t = m.map && m.map.image ? m.map : null, clampV = !!t && t.wrapT !== 1000; // (three's RepeatWrapping)
       const e = m.emissive ? Math.max(m.emissive.r, m.emissive.g, m.emissive.b) * (m.emissiveIntensity == null ? 1 : m.emissiveIntensity) : 0;
       const d = { shader: glass ? 'glass' : m.alphaTest > 0 ? 'cutout' : 'opaque', rough: std ? m.roughness : 0.9, metal: std ? m.metalness : 0, opacity: glass ? m.opacity : 1, glow: basic ? 1 : e, double: m.side !== 0, clampV };
+      // (a shopfront's panes, js/interiors.js SHELL_MATS: they mirror the street, not the room behind)
+      const G0 = MB.interiors ? MB.interiors.SHELL_MATS.glass : {};
+      if (glass && std && !t && m.roughness === G0.rough && m.metalness === G0.metal) d.pane = true;
       if (t) d.map = M.image(t.image, 'color', { clampV, cutout: m.alphaTest > 0 });
       if (m.normalMap && m.normalMap.image) d.normal = M.image(m.normalMap.image, 'normal', { clampV });
+      if (M.looks.has(m)) Object.assign(d, { shader: M.looks.get(m), rough: 0.9, metal: 0, glow: 0 });
       const q = { mat: M.add(d), color: m.color ? [m.color.r, m.color.g, m.color.b] : [1, 1, 1], vc: !!m.vertexColors, rep: t ? [t.repeat.x, t.repeat.y, t.offset.x, t.offset.y] : null, lift: m.polygonOffset ? Math.max(0, -m.polygonOffsetFactor) * 0.006 : 0 };
       known.set(m, q);
       return q;
@@ -158,8 +198,11 @@
     const h = ((st.heading || 0) * Math.PI) / 180, s = Math.sin(h), c = Math.cos(h);
     return { s, c, x: st.x, y: st.y, z: st.z };
   };
+  // (the view is seen from the middle of it: eight slices round the marker, each near and far, are all
+  // that need skipping)
+  const wedge = (x, z) => 'v' + (Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 8) + (Math.hypot(x, z) < 150 ? 'n' : 'f');
   function Store(st) {
-    const F = framer(st), bags = new Map(), S = { bags, tris: 0 };
+    const F = framer(st), bags = new Map(), S = { bags, tris: 0, turn: (v) => [v[0] * F.c + v[2] * F.s, v[1], v[0] * F.s - v[2] * F.c] };
     const q8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127)));
     const c8 = (v) => Math.round(Math.sqrt(v < 0 ? 0 : v > 1 ? 1 : v) * 255) - 128;
     const put = (B, v) => {
@@ -167,18 +210,26 @@
       const f = B.f, b = B.b, i = B.n * 5, j = B.n * 8, dx = v[0] - F.x, dy = -v[2] - F.y;
       f[i] = dx * F.c - dy * F.s; f[i + 1] = v[1] - F.z; f[i + 2] = dx * F.s + dy * F.c; f[i + 3] = v[6]; f[i + 4] = v[7];
       b[j] = q8(v[3] * F.c + v[5] * F.s); b[j + 1] = q8(v[4]); b[j + 2] = q8(v[3] * F.s - v[5] * F.c); b[j + 3] = 0;
-      b[j + 4] = c8(v[8]); b[j + 5] = c8(v[9]); b[j + 6] = c8(v[10]); b[j + 7] = 127;
+      b[j + 4] = c8(v[8]); b[j + 5] = c8(v[9]); b[j + 6] = c8(v[10]); b[j + 7] = v[11] > 0 ? Math.round(v[11]) - 128 : 127;
       B.n++;
     };
     // a triangle, corners as K numbers in three's space
     S.tri = (layer, mat, a, b, c) => {
-      const cx = (a[0] + b[0] + c[0]) / 3 - F.x, cz = (a[2] + b[2] + c[2]) / 3 + F.y, key = layer + '|' + mat + '|' + Math.floor(cx / BLOCK) + ',' + Math.floor(cz / BLOCK);
+      const cx = (a[0] + b[0] + c[0]) / 3 - F.x, cz = (a[2] + b[2] + c[2]) / 3 + F.y, key = layer + '|' + mat + '|' + (layer === 'view' ? wedge(cx, cz) : Math.floor(cx / BLOCK) + ',' + Math.floor(cz / BLOCK));
       let B = bags.get(key);
       if (!B) bags.set(key, (B = Object.assign(new Bag(), { layer, mat, cell: key.split('|')[2] })));
       put(B, a); put(B, c); put(B, b);
       S.tris++;
     };
     S.poly = (layer, mat, p) => { for (let i = 2; i < p.length; i++) S.tri(layer, mat, p[0], p[i - 1], p[i]); };
+    // a painted opening (js/view3d.js windowMesh): WIN numbers
+    S.windows = new Map();
+    S.window = (layer, w, role) => {
+      const out = 0.07, x = w.x + w.nx * out - F.x, y = w.y + w.ny * out - F.y, X = x * F.c - y * F.s, Z = x * F.s + y * F.c, cell = layer === 'view' ? wedge(X, Z) : Math.floor(X / BLOCK) + ',' + Math.floor(Z / BLOCK), key = layer + '|' + cell;
+      const seed = Math.floor(Math.abs(Math.sin(w.x * 12.9898 + w.y * 78.233 + w.z * 37.719) * 43758.5453) % 1 * 4095 + 0.5) / 4096, p = w.pn || [0, 0, 0];
+      if (!S.windows.has(key)) S.windows.set(key, { layer, cell, d: [] });
+      S.windows.get(key).d.push(X, w.z - F.z, Z, w.nx * F.c - w.ny * F.s, w.nx * F.s + w.ny * F.c, w.w, w.h, role, seed, w.use || 0, p[0], p[1], p[2], w.frame[0], w.frame[1], w.frame[2], w.k[0], w.k[1], w.k[2]);
+    };
     S.point = (x, y, z, out, o) => { const dx = x - F.x, dy = y - F.y; out[o] = dx * F.c - dy * F.s; out[o + 1] = z - F.z; out[o + 2] = dx * F.s + dy * F.c; };
     return S;
   }
@@ -231,7 +282,7 @@
     if (!P || !P.count) return;
     const an = planted ? g.getAttribute('anchor') : null, anI = !!an && !!an.isInstancedBufferAttribute; // (1e6 and over: no plant's)
     const own = (n) => { const a = g.getAttribute(n); return a && !a.isInstancedBufferAttribute ? a : null; };
-    const N = own('normal'), C = own('color'), T = own('uv'), ix = g.index, dr = g.drawRange || { start: 0, count: Infinity };
+    const N = own('normal'), C = own('color'), T = own('uv'), SP = own('sp'), ix = g.index, dr = g.drawRange || { start: 0, count: Infinity };
     const total = ix ? ix.count : P.count, first = dr.start, last = Math.min(total, dr.start + dr.count);
     const all = Array.isArray(o.material) ? g.groups.map((q) => [Math.max(first, q.start), Math.min(last, q.start + q.count), o.material[q.materialIndex]]) : [[first, last, o.material]];
     const m4 = new THREE.Matrix4(), im = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3(), c3 = new THREE.Color();
@@ -255,7 +306,7 @@
           v.fromBufferAttribute(P, i).applyMatrix4(m4); r[0] = v.x; r[1] = v.y + q.lift; r[2] = v.z;
           if (N) { v.fromBufferAttribute(N, i).applyMatrix3(n3).normalize(); r[3] = v.x; r[4] = v.y; r[5] = v.z; } else r[3] = r[4] = r[5] = 0;
           if (T) { r[6] = q.rep ? T.getX(i) * q.rep[0] + q.rep[2] : T.getX(i); r[7] = q.rep ? T.getY(i) * q.rep[1] + q.rep[3] : T.getY(i); } else r[6] = r[7] = 0;
-          if (mats.list[q.mat].map == null) r[6] = r[7] = 0; // (no picture: nothing to keep corners apart for)
+          if (mats.list[q.mat].shader === 'surface' && SP) { r[6] = SP.getX(i); r[7] = SP.getY(i); r[11] = Math.max(1, SP.getZ(i)); } else if (mats.list[q.mat].map == null) r[6] = r[7] = 0; // (no picture: nothing to keep corners apart for)
           for (let j = 0; j < 3; j++) r[8 + j] = col[j] * (C && q.vc ? (j ? (j === 1 ? C.getY(i) : C.getZ(i)) : C.getX(i)) : 1);
           return r;
         };
@@ -276,16 +327,18 @@
   };
 
   // ---- windows and doors as plain shapes ---------------------------------------------------------
-  // (the editor paints rooms behind its glass in a shader: here dark glass, its sashes and doors the
-  // close level's own parts, js/openings.js)
+  // (the editor paints rooms behind its glass and doors' panels in a shader: a rectangle for it goes to
+  // S.windows; its sashes and doors are the close level's own parts, js/openings.js. Far off: dark glass)
   const GLASS = [0.022, 0.028, 0.034];
-  function addWindow(S, solid, glass, w) {
+  // plain: far off, its frame (if near enough to tell) and its glass, both flat
+  function addWindow(S, solid, glass, w, plain = null) {
+    const layer = plain ? 'view' : 'building';
     const n = [w.nx, 0, -w.ny], u = [-w.ny, 0, -w.nx];
     const quad = (mat, col, x0, x1, y0, y1, d0, d1, nn) => {
       const at = (x, y, d) => [w.x + u[0] * x + n[0] * d, w.z + y, -w.y + u[2] * x + n[2] * d, ...nn, 0, 0, ...col];
       return { at, mat };
     };
-    const face = (mat, col, x0, x1, y0, y1, d) => { const { at } = quad(mat, col, 0, 0, 0, 0, 0, 0, n); S.poly('building', mat, [at(x0, y0, d), at(x1, y0, d), at(x1, y1, d), at(x0, y1, d)]); };
+    const face = (mat, col, x0, x1, y0, y1, d) => { const { at } = quad(mat, col, 0, 0, 0, 0, 0, 0, n); S.poly(layer, mat, [at(x0, y0, d), at(x1, y0, d), at(x1, y1, d), at(x0, y1, d)]); };
     // a board on the wall: its face and its four sides
     const board = (col, x0, x1, y0, y1, d) => {
       face(solid, col, x0, x1, y0, y1, d);
@@ -296,8 +349,10 @@
       S.poly('building', solid, [at(x0, y0, 0, [0, -1, 0]), at(x1, y0, 0, [0, -1, 0]), at(x1, y0, d, [0, -1, 0]), at(x0, y0, d, [0, -1, 0])]);
     };
     const role = w.role != null ? w.role : w.solid ? 2.2 : 1, W = w.w / 2, H = w.h / 2, g = (w.fg != null ? w.fg : 0.22) / 2;
+    const pane = () => S.window(layer, w, role === 1 && w.up ? 1.25 : role);
+    if (plain) { if (plain.frame && g > 0) face(solid, w.frame, -W - g, W + g, -H - g, H + g, 0.06); if (plain.frame) { pane(); return; } const s = role < 1.9; face(s ? glass : solid, s ? GLASS : w.k, -W, W, -H, H, 0.12); return; }
     if (g > 0) face(solid, w.frame, -W - g, W + g, -H - g, H + g, w.fo || 0.04);
-    if (role < 1.9) face(glass, GLASS, -W, W, -H, H, 0.07); else face(solid, w.k, -W, W, -H, H, 0.07);
+    pane();
     if (w.cs) { const c = 0.11, D = 0.135; board(w.frame, -W - c, -W, -H - c, H + c, D); board(w.frame, W, W + c, -H - c, H + c, D); board(w.frame, -W, W, H, H + c, D); board(w.frame, -W, W, -H - c, -H, D); }
   }
 
@@ -307,10 +362,13 @@
   UP.full = (s, b, unit) => s.detail === 'full' || (s.detail !== 'simple' && MB.interiorsLive.far(b, unit, s.stand.x, s.stand.y) <= NEAR);
 
   // ---- the pack --------------------------------------------------------------------------------------
+  const NEXT = 70, THINGS = 90, HOURS = { day: 14, sunset: 18.4, night: 0 }; // (past the box: close shapes this far, street things this far)
+  const LEAVES = 300000; // (triangles of close trees past the box, the nearest first)
   const pause = () => new Promise((r) => setTimeout(r, 0));
-  // s: {name, area, stand {x, y, z (null: the ground), heading (degrees clockwise from north)}, preset
+  // s: {name, area, stand {x, y, z (null: the ground), heading (what is seen first, degrees clockwise from north)}, preset
   // 'street' | 'rooms' | 'room', trees, vehicles, furniture, people, doors (open), collision,
-  // upstairs (the flats over the shops too), detail 'near' | 'full' | 'simple' (UP.full)}
+  // upstairs (the flats over the shops too), detail 'near' | 'full' | 'simple' (UP.full), beyond (metres
+  // of plain view round the box, 0: none), sky 'day' | 'sunset' | 'night' | 'none'}
   // o: {log(text), stopped() -> true to give up}
   // -> {bytes: Blob, stats}
   UP.pack = async function (s, o = {}) {
@@ -325,7 +383,11 @@
     stop();
     const list = UP.buildings(s);
     if (one && !list.length) throw new Error('There is no building in the box');
-    const st = Object.assign({}, s.stand), mats = Mats();
+    // (VaM opens a scene looking back down z, at a person who stands in the middle facing it: so the
+    // arrow, what is seen first, is -z)
+    const st = Object.assign({}, s.stand, { heading: ((s.stand.heading || 0) + 180) % 360 }), mats = Mats();
+    for (const k of LOOKS) if (sc.mats[k]) mats.looks.set(sc.mats[k], k);
+    if (sc.groups.flat) mats.looks.set(sc.groups.flat.material, 'ground');
     const solid = mats.add({ rough: 0.8 }), glass = mats.add({ rough: 0.05 });
     const solids = [], stats = { buildings: list.length, rooms: 0, roomKinds: {}, plants: 0 };
 
@@ -342,7 +404,7 @@
       const b = list.find((q) => inPoly(footOf(q), st.x, st.y));
       if (b && rooms.some((r) => r[0] === b)) { const w = V3.buildingWins(b.id).filter((q) => q.h >= 1.9); if (w.length) st.z = Math.min(...w.map((q) => q.z - q.h / 2)); }
     }
-    const S = Store(st);
+    const S = Store(st), probes = [], roomBox = new THREE.Box3(), mid = new THREE.Vector3(), big = new THREE.Vector3(), pt3 = [0, 0, 0];
     for (const [i, [b, unit]] of rooms.entries()) {
       stop();
       log(`Room ${i + 1} of ${rooms.length}`);
@@ -354,6 +416,12 @@
       pits.push(...r.pits);
       r.grp.traverse((m) => { if (m.isMesh && m.visible) addMesh(THREE, S, mats, m, 'room'); });
       if (s.collision && r.tris.length) solids.push(r.tris);
+      if (s.reflect !== false) {
+        roomBox.setFromObject(r.grp).getCenter(mid); roomBox.getSize(big);
+        S.point(mid.x, -mid.z, roomBox.min.y, pt3, 0);
+        const turnC = Math.abs(Math.cos((st.heading || 0) * Math.PI / 180)), turnS = Math.abs(Math.sin((st.heading || 0) * Math.PI / 180));
+        probes.push({ x: pt3[0], y: pt3[1] + Math.min(1.7, big.y * 0.6), z: pt3[2], w: big.x * turnC + big.z * turnS, h: big.y, d: big.x * turnS + big.z * turnC, room: true });
+      }
       r.done();
       await pause();
     }
@@ -370,32 +438,50 @@
       }
       return wallMat.get(row);
     };
+    // a building's triangles (9 numbers each, 6 of uv) in: skip(t) -> not this one; plain(x, z): there, one
+    // color for its pattern, all in one material
+    const plainOf = new Map(), mean = (row) => {
+      if (!plainOf.has(row)) {
+        const cv = mats.textures[mats.list[wall(1 - (row + 0.5) / rowsN).mat].map].canvas, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, q = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) q[k] += Math.pow(d[i + k] / 255, 2.2);
+        plainOf.set(row, q.map((v) => v / (d.length / 4)));
+      }
+      return plainOf.get(row);
+    };
+    const far2 = mats.add({ rough: 0.9, double: true });
+    const walls = (layer, P, C, T, cut, skip, plain) => {
+      for (let t = 0; t + 8 < P.length; t += 9) {
+        if (skip && skip(t)) continue;
+        const c = [0, 1, 2].map((k) => [P[t + k * 3], P[t + k * 3 + 1], P[t + k * 3 + 2], 0, 0, 0, T ? T[(t / 9) * 6 + k * 2] : 0, T ? T[(t / 9) * 6 + k * 2 + 1] : 0, C[t + k * 3], C[t + k * 3 + 1], C[t + k * 3 + 2]]);
+        flat(c[0], c[1], c[2]);
+        const at = wall((c[0][7] + c[1][7] + c[2][7]) / 3);
+        if (plain && plain(c[0][0], c[0][2])) { const m = mean(at.row); for (const q of c) { q[6] = q[7] = 0; for (let k = 0; k < 3; k++) q[8 + k] *= m[k]; } S.tri(layer, far2, c[0], c[1], c[2]); continue; }
+        for (const q of c) q[7] = q[7] * rowsN - (rowsN - 1 - at.row);
+        if (!cut.length) S.tri(layer, at.mat, c[0], c[1], c[2]);
+        else for (const q of away([c], cut)) S.poly(layer, at.mat, q);
+      }
+    };
     for (const [i, b] of list.entries()) {
       stop();
       if (i % 10 === 0) { log(`Building ${i + 1} of ${list.length}`); await pause(); }
       const p = V3.buildingParts(b);
       if (!p) continue;
-      const cut = cutter(cuts.get(b.id) || []), P = p.pos, C = p.col, T = p.uv;
-      for (let t = 0; t + 8 < P.length; t += 9) {
-        const c = [0, 1, 2].map((k) => [P[t + k * 3], P[t + k * 3 + 1], P[t + k * 3 + 2], 0, 0, 0, T ? T[(t / 9) * 6 + k * 2] : 0, T ? T[(t / 9) * 6 + k * 2 + 1] : 0, C[t + k * 3], C[t + k * 3 + 1], C[t + k * 3 + 2]]);
-        flat(c[0], c[1], c[2]);
-        const at = wall((c[0][7] + c[1][7] + c[2][7]) / 3);
-        for (const q of c) q[7] = q[7] * rowsN - (rowsN - 1 - at.row);
-        if (!cut.length) S.tri('building', at.mat, c[0], c[1], c[2]);
-        else for (const q of away([c], cut)) S.poly('building', at.mat, q);
-      }
+      walls('building', p.pos, p.col, p.uv, cutter(cuts.get(b.id) || []));
       const kept = V3.buildingWins(b.id), wins = (kept.length ? kept : p.wins).filter((w) => !hidden.has(w));
       for (const w of wins) addWindow(S, solid, glass, w);
       const g = wins.length && MB.openings.build(THREE, wins, 0, 0, 1e12);
       if (g) { addMesh(THREE, S, mats, new THREE.Mesh(g, sc.mats.flat), 'building'); g.dispose(); }
     }
 
-    if (!one) {
+    // how far the view goes: from the marker, past the box's farthest corner; street things less far
+    const reach = one ? 6 : Math.max(...UP.corners(s.area).map((p) => Math.hypot(p[0] - st.x, p[1] - st.y))), beyond = Math.max(0, +s.beyond || 0), R1 = reach + beyond, R2 = reach + Math.min(beyond, THINGS);
+    const sky = s.sky && s.sky !== 'none' ? V3.skyAt(s.sky in HOURS ? HOURS[s.sky] : HOURS.day) : null;
+    if (!one || beyond) {
       log('Ground, streets and what stands on them');
       await pause();
       // the ground: the box, and under every building that sticks out of it
-      const regions = [polyPlanes(UP.corners(s.area))];
-      for (const b of list) {
+      const regions = one ? [] : [polyPlanes(UP.corners(s.area))];
+      if (!one) for (const b of list) {
         const fp = footOf(b);
         if (fp.every((p) => UP.holds(s.area, p[0], p[1]))) continue;
         const xs = fp.map((p) => p[0]), ys = fp.map((p) => p[1]), x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1;
@@ -413,25 +499,66 @@
         }
         return pit.length ? away(out, pit) : out;
       };
-      const boxOnly = [regions[0]], people = new Set(), cars = new Set();
+      // the view: a round of ground about the marker, less what the box has
+      const disc = polyPlanes(Array.from({ length: 48 }, (_, i) => [st.x + R1 * Math.cos((i * Math.PI) / 24), st.y + R1 * Math.sin((i * Math.PI) / 24)]));
+      const round = (x, z, r) => Math.hypot(x - st.x, -z - st.y) <= r, outBox = (x, z) => one || !UP.holds(s.area, x, -z);
+      const past = (tri, area, things) => {
+        const x = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, z = (tri[0][2] + tri[1][2] + tri[2][2]) / 3;
+        if (things && !round(x, z, R2)) return [];
+        const p = things ? tri : inside(tri, disc);
+        let got = p ? [p] : [];
+        for (const a of area) got = got.flatMap((q) => without(q, a));
+        return pit.length ? away(got, pit) : got;
+      };
+      // (the endless plane lies 1 cm under the ground: too little for a far camera to tell apart)
+      const sink = (m, tri) => { if (m === sc.groups.flat) for (const v of tri) v[1] -= 0.12; };
+      const boxOnly = regions.slice(0, 1), people = new Set(), cars = new Set();
       for (const q of MB.doc.list('objects')) { const a = MB.objects.asset(q); if (a && a.personDesign) people.add(q.id); else if (a && (a.vehicle || a.vehicleDesign || a.rideable)) cars.add(q.id); }
       const pos = new THREE.Vector3(), whole = (x, z) => UP.holds(s.area, x, -z);
-      const water = mats.add({ rough: 0.08 });
+      const water = mats.add({ rough: 0.08 }), wet = { list: mats.list, of: () => ({ mat: water, color: [0.02, 0.06, 0.07], vc: false, rep: null, lift: 0 }) };
+      const size = new THREE.Box3(), ext = new THREE.Vector3();
+      const view = (m, id, layer) => {
+        if (id != null) {
+          // (of the things put down by hand, only what shows from afar)
+          if (people.has(id) || cars.has(id) || !s.furniture) return;
+          const at = MB.doc.get('objects', id), g = m.geometry, n = ((g.index || g.getAttribute('position')).count / 3) * (m.isInstancedMesh ? m.count : 1);
+          let top = m;
+          while (top.parent && !(top.userData && top.userData.objId != null)) top = top.parent;
+          if (!at || !outBox(at.x, -at.y) || !round(at.x, -at.y, R1) || n > 20000) return;
+          size.setFromObject(top).getSize(ext);
+          if (Math.max(ext.x, ext.y, ext.z) >= 6) addMesh(THREE, S, mats, m, 'view');
+          return;
+        }
+        const things = layer === 'object';
+        if (things && !s.furniture) return;
+        if (m.isInstancedMesh) { addMesh(THREE, S, mats, m, 'view', { place: (x, z) => outBox(x, z) && round(x, z, things ? R2 : R1) }); return; }
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        const bs = m.geometry.boundingSphere.clone().applyMatrix4(m.matrixWorld);
+        if (Math.hypot(bs.center.x - st.x, -bs.center.z - st.y) > bs.radius + (things ? R2 : R1)) return;
+        const keep = (tri) => { sink(m, tri); return past(tri, things ? boxOnly : regions, things); };
+        if (layer !== 'water') { addMesh(THREE, S, mats, m, 'view', { keep }); return; }
+        const plain = new THREE.Mesh(m.geometry, water3(THREE));
+        plain.matrixWorld.copy(m.matrixWorld);
+        addMesh(THREE, S, wet, plain, 'view', { keep });
+      };
       for (const [gk, grp] of Object.entries(sc.groups)) {
         if (gk === 'buildings' || gk === 'windows' || gk === 'trees') continue;
+        if (!grp || !grp.traverse) continue;
         if ((gk === 'furniture' || gk === 'fences') && !s.furniture && !s.vehicles) continue;
         stop();
         grp.updateMatrixWorld(true);
         const meshes = [];
         const walk = (m, obj) => {
           const u = m.userData || {}, id = u.objId != null ? u.objId : obj;
-          if (u.lod === 'far' || (!m.visible && u.lod !== 'near') || /^close-/.test(m.name || '')) return;
+          if ((u.lod === 'far' && !beyond) || (!m.visible && !u.lod) || /^close-/.test(m.name || '')) return;
           if (m.isMesh && !m.isSkinnedMesh) meshes.push([m, id]);
           for (const c of m.children) walk(c, id);
         };
         walk(grp, null);
-        const layer = gk === 'ground' || gk === 'surfaces' || gk === 'roads' || gk === 'rail' ? 'ground' : gk === 'water' ? 'water' : 'object';
+        const layer = gk === 'ground' || gk === 'surfaces' || gk === 'roads' || gk === 'rail' || gk === 'flat' ? 'ground' : gk === 'water' ? 'water' : 'object';
         for (const [m, id] of meshes) {
+          if (beyond && m.userData.lod !== 'near') view(m, id, layer);
+          if (one || m.userData.lod === 'far') continue;
           if (id != null) {
             if (people.has(id) ? !s.people : cars.has(id) ? !s.vehicles : !s.furniture) continue;
             let top = m;
@@ -451,19 +578,67 @@
           if (Math.hypot(bs.center.x - s.area.x, -bs.center.z - s.area.y) > bs.radius + R) continue;
           const area = layer === 'object' ? boxOnly : regions, keep = (tri) => {
             for (const pl of [0, 2]) { const c = pl ? -s.area.y : s.area.x; if (tri.every((v) => v[pl] < c - R) || tri.every((v) => v[pl] > c + R)) return []; }
+            sink(m, tri);
             return within(tri, area);
           };
           if (layer === 'water') {
             const plain = new THREE.Mesh(m.geometry, water3(THREE));
             plain.matrixWorld.copy(m.matrixWorld);
-            addMesh(THREE, S, { list: mats.list, of: () => ({ mat: water, color: [0.02, 0.06, 0.07], vc: false, rep: null, lift: 0 }) }, plain, layer, { keep });
+            addMesh(THREE, S, wet, plain, layer, { keep });
           } else addMesh(THREE, S, mats, m, layer, { keep, planted });
         }
         await pause();
       }
-      if (s.trees) stats.plants = await plants(THREE, S, mats, s, sc);
+      if (s.trees && !one) stats.plants = await plants(THREE, S, mats, s, sc);
+      if (beyond) {
+        log('The view beyond');
+        await pause();
+        const mine = new Set(list.map((b) => b.id)), seen = new Map(), nearest = (b) => Math.min(...footOf(b).map((p) => Math.hypot(p[0] - st.x, p[1] - st.y)));
+        for (const b of MB.doc.list('buildings')) { if (!footOf(b) || mine.has(b.id)) continue; const d = nearest(b); if (d < R1 * 0.95) seen.set(b.id, d); }
+        const plainAt = (x, z) => !round(x, z, reach + NEXT + 20);
+        for (const m of sc.groups.buildings.children) {
+          if (!m.userData || !m.userData.ids || !m.geometry.getAttribute('bid')) continue;
+          stop();
+          // (next door to the box as the 3D view draws it close by, further on its far shapes)
+          const near = m.userData.lod !== 'far', want = (id) => seen.has(id) && seen.get(id) < reach + NEXT === near;
+          const ids = m.userData.ids, g = m.geometry, B = g.getAttribute('bid').array;
+          if (!ids.some(want)) continue;
+          walls('view', g.getAttribute('position').array, g.getAttribute('color').array, g.getAttribute('uv').array, [], (t) => !want(ids[Math.round(B[t] * 255) + Math.round(B[t + 1] * 255) * 256 + Math.round(B[t + 2] * 255) * 65536 - 1]), plainAt);
+          await pause();
+        }
+        for (const [id, d] of seen) for (const w of V3.buildingWins(id)) addWindow(S, solid, glass, w, { frame: d < reach + NEXT + 20 });
+        if (s.trees) {
+          sc.groups.trees.updateMatrixWorld(true);
+          const copies = sc.groups.trees.children.filter((m) => m.isInstancedMesh), M4 = new THREE.Matrix4(), spots = new Map(), spot = (x, y) => Math.round(x) + ',' + Math.round(y), next = (x, z) => outBox(x, z) && round(x, z, Math.min(R1, reach + NEXT));
+          // (the trees next to the box as those in it; the rest as the 3D view draws them from afar)
+          for (const m of copies) if (m.userData.lod !== 'far') for (let k = 0; k < m.count; k++) { m.getMatrixAt(k, M4); M4.premultiply(m.matrixWorld); const e = M4.elements; if (next(e[12], e[14])) spots.set(spot(e[12], -e[14]), 0); }
+          const by = (x, y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = Math.round(x) + i + ',' + (Math.round(y) + j); if (spots.has(k)) return k; } return null; };
+          if (spots.size) stats.viewTrees = await plants(THREE, S, mats, s, sc, { layer: 'view', from: st, most: LEAVES, pick: (it) => next(it.x, -it.y) && by(it.x, it.y) != null, took: (it) => spots.set(by(it.x, it.y), 1) });
+          for (const m of copies) { const near = m.userData.lod !== 'far'; addMesh(THREE, S, mats, m, 'view', { place: (x, z) => outBox(x, z) && round(x, z, R1) && round(x, z, reach + NEXT) === near && !spots.get(spot(x, -z)) }); }
+        }
+        stats.view = seen.size;
+      }
     }
     stop();
+    if (s.reflect !== false) {
+      // (the street's: the nearest spot in a road to the marker, else as near it as it can stand clear of
+      // the walls; a dozen rooms, the nearest)
+      const near = allBuildings().filter((b) => footOf(b).some((p) => Math.hypot(p[0] - st.x, p[1] - st.y) < 120)).map(footOf);
+      const clear = (x, y) => Math.min(6, ...near.map((f) => (inPoly(f, x, y) ? 0 : Math.min(...f.map((p, i) => { const q = f[(i + 1) % f.length], dx = q[0] - p[0], dy = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] + dx * t - x, p[1] + dy * t - y); })))));
+      let best = null;
+      for (let r = 0; r <= 40; r += 4) for (let k = 0; k < (r ? 12 : 1); k++) { const x = st.x + r * Math.cos((k * Math.PI) / 6), y = st.y + r * Math.sin((k * Math.PI) / 6), v = clear(x, y) - r * 0.08; if (!best || v > best.v + 1e-9) best = { x, y, v }; }
+      let road = null;
+      for (const seg of MB.doc.list(MB.roads.SEGS)) {
+        const geo = MB.roads.geo(seg);
+        if (!geo || geo.poly.length < 2) continue;
+        const n = MB.geom.nearestOnPoly(geo.poly, st.x, st.y);
+        if (n.d < 40 && (!road || n.d < road.d) && clear(n.x, n.y) >= 2) road = n;
+      }
+      if (road) best = road;
+      S.point(best.x, best.y, ground(best.x, best.y) + 2.2, pt3, 0);
+      const own = probes.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).splice(0);
+      probes.push({ x: pt3[0], y: pt3[1], z: pt3[2], w: 4000, h: 2000, d: 4000, room: false }, ...own.slice(0, 12));
+    }
 
     log('Putting it together');
     await pause();
@@ -471,21 +646,22 @@
     let bytes = 0;
     const put = (a) => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), pad = (4 - (b.length % 4)) % 4, at = bytes; bufs.push(b); if (pad) bufs.push(new Uint8Array(pad)); bytes += b.length + pad; return [at, b.length]; };
     const meshes = [];
-    let nTri = 0, nCorner = 0;
+    let nTri = 0, nCorner = 0, nView = 0;
     for (const key of [...S.bags.keys()].sort()) {
-      const B = S.bags.get(key), w = weld(B, mats.list[B.mat].double && (B.layer === 'building' || B.layer === 'object'));
+      const B = S.bags.get(key), w = weld(B, mats.list[B.mat].double && (B.layer === 'building' || B.layer === 'object' || B.layer === 'view'));
       S.bags.delete(key);
       if (!w.i) continue;
-      nTri += w.i / 3; nCorner += w.n;
-      meshes.push({ name: B.layer + ' ' + B.mat + ' ' + B.cell, layer: B.layer, mat: B.mat, cell: B.cell, n: w.n, i: w.i, pos: put(w.pos), nrm: put(w.nrm), col: put(w.col), uv: mats.list[B.mat].map != null ? put(w.uv) : null, idx: put(w.idx) });
+      nTri += w.i / 3; nCorner += w.n; if (B.layer === 'view') nView += w.i / 3;
+      meshes.push({ name: B.layer + ' ' + B.mat + ' ' + B.cell, layer: B.layer, mat: B.mat, cell: B.cell, n: w.n, i: w.i, pos: put(w.pos), nrm: put(w.nrm), col: put(w.col), uv: mats.list[B.mat].map != null || mats.list[B.mat].shader === 'surface' ? put(w.uv) : null, idx: put(w.idx) });
     }
+    const windows = [...S.windows.keys()].sort().map((k) => { const w = S.windows.get(k); nTri += (w.d.length / WIN) * 2; if (w.layer === 'view') nView += (w.d.length / WIN) * 2; return { name: w.layer + ' windows ' + w.cell, layer: w.layer, cell: w.cell, n: w.d.length / WIN, data: put(new Float32Array(w.d)) }; });
     if (!meshes.length) throw new Error('There is nothing in the box to export');
     const solidsOut = solids.map((a, k) => {
       const f = new Float32Array(a.length), idx = new Uint32Array(a.length / 3);
       for (let i = 0; i < a.length; i += 3) { S.point(a[i], a[i + 1], a[i + 2], f, i); idx[i / 3] = i / 3 + [0, 1, -1][(i / 3) % 3]; }
       return { name: 'room solid ' + k, n: idx.length, i: idx.length, pos: put(f), idx: put(idx) };
     });
-    const used = new Set(meshes.map((m) => m.mat)), materials = mats.list.filter((m) => used.has(m.id)), texUsed = new Set(materials.flatMap((m) => [m.map, m.normal]).filter((t) => t != null)), textures = [];
+    const used = new Set(meshes.map((m) => m.mat)), materials = mats.list.filter((m) => used.has(m.id)), surf = materials.some((m) => LOOKS.includes(m.shader) && m.shader !== 'tree') ? Object.fromEntries(Object.entries(V3.surfTextures()).map(([k, t]) => [k, mats.image(t.image, 'data', { flip: true })])) : null, texUsed = new Set([...materials.flatMap((m) => [m.map, m.normal]), ...Object.values(surf || {})].filter((t) => t != null)), textures = [];
     let texBytes = 0;
     for (const t of mats.textures) {
       if (!texUsed.has(t.id)) continue;
@@ -495,8 +671,11 @@
       await pause();
     }
     const thumb = o.thumb ? put(new Uint8Array(await o.thumb.arrayBuffer())) : null;
-    Object.assign(stats, { triangles: nTri, corners: nCorner, meshes: meshes.length, materials: materials.length, textures: textures.length, textureMB: +(texBytes / 1048576).toFixed(1) });
-    const json = { version: VERSION, name: s.name, collision: !!s.collision, stand: st, meshes, solids: solidsOut, materials, textures, thumb, stats };
+    Object.assign(stats, { triangles: nTri, viewTriangles: nView, corners: nCorner, meshes: meshes.length, materials: materials.length, textures: textures.length, textureMB: +(texBytes / 1048576).toFixed(1) });
+    const json = { version: VERSION, name: s.name, collision: !!s.collision, stand: st, meshes, solids: solidsOut, materials, textures, thumb, stats,
+      sky: sky && { zenith: sky.zenith, horizon: sky.horizon, sunCol: sky.sunCol, sun: S.turn(sky.sun), night: sky.night },
+      frame: [st.x, st.z, -st.y, Math.cos(((st.heading || 0) * Math.PI) / 180), Math.sin(((st.heading || 0) * Math.PI) / 180)], light: V3.skyAt(s.sky in HOURS ? HOURS[s.sky] : HOURS.day), sea: MB.terrain.exists() ? MB.terrain.seaLevel() : -1e5, surf, windows, probes,
+      haze: sky && beyond ? { from: reach + beyond * 0.12, to: R1 * 0.97, color: sky.horizon } : null };
     let head = new TextEncoder().encode(JSON.stringify(json));
     const pad = (4 - (head.length % 4)) % 4;
     if (pad) { const h = new Uint8Array(head.length + pad).fill(32); h.set(head); head = h; }
@@ -512,8 +691,16 @@
   // ---- trees and garden plants: the close level's models ---------------------------------------------
   // A leaf texture takes its plant's color: its own light and dark over its average, times the color
   // (js/closeup.js material). Kept at half that here, and the color doubled, so nothing is clipped.
-  async function plants(THREE, S, mats, s, sc) {
-    const c = await MB.closeup.cookbook(sc.host), items = c.items.filter((it) => UP.holds(s.area, it.x, it.y));
+  // o: past the box instead: {layer, pick(item), from {x, y}, most triangles, took(item)}
+  async function plants(THREE, S, mats, s, sc, o = null) {
+    const c = await MB.closeup.cookbook(sc.host);
+    let items = c.items.filter((it) => (o ? o.pick(it) : UP.holds(s.area, it.x, it.y)));
+    if (o) {
+      const far = (it) => Math.hypot(it.x - o.from.x, it.y - o.from.y), size = (id) => c.models[id].reduce((n, p) => n + (p.geo.index || p.geo.getAttribute('position')).count / 3, 0);
+      let left = o.most;
+      items = items.sort((a, b) => far(a) - far(b) || a.x - b.x || a.y - b.y).filter((it) => (left -= size(it.id)) >= 0);
+      items.forEach(o.took);
+    }
     if (!items.length) return 0;
     const lin = (v) => Math.pow(v / 255, 2.2), srgb = (v) => Math.round(255 * Math.pow(Math.min(1, v), 1 / 2.2));
     const load = (n) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('could not load ' + n)); i.src = 'assets/nature/' + n; });
@@ -533,7 +720,7 @@
         if (p.kind === 'plain' || !p.tex) mat = mats.add({ rough: 0.9 });
         else {
           const leaf = p.kind === 'tint', map = mats.image(await get(p.tex), 'color', { name: p.tex, tint: grey, cutout: leaf, max: 1024 });
-          mat = mats.add({ shader: leaf ? 'cutout' : 'opaque', map, normal: p.ntex && !leaf ? mats.image(await get(p.ntex), 'normal', { name: p.ntex, max: 1024 }) : null, rough: 0.9, double: leaf });
+          mat = mats.add({ shader: leaf ? 'leaf' : 'opaque', glow: leaf || !s.sky || s.sky === 'none' || s.sky === 'night' ? 0 : 0.08, map, normal: p.ntex && !leaf ? mats.image(await get(p.ntex), 'normal', { name: p.ntex, max: 1024 }) : null, rough: 0.9, double: leaf });
           k = 2;
         }
         parts.push({ geo: p.geo, mat, k });
@@ -545,7 +732,7 @@
       made.get(it.id).forEach((p, i) => {
         const m = new THREE.Mesh(p.geo), col = (it.colours[i] || [1, 1, 1]).map((v) => v * p.k);
         m.matrixWorld.copy(M4);
-        addMesh(THREE, S, { list: mats.list, of: () => ({ mat: p.mat, color: col, vc: false, rep: null, lift: 0 }) }, m, 'plant');
+        addMesh(THREE, S, { list: mats.list, of: () => ({ mat: p.mat, color: col, vc: false, rep: null, lift: 0 }) }, m, o ? o.layer : 'plant');
       });
     }
     return items.length;

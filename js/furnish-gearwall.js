@@ -42,7 +42,7 @@
   F.family({
     id: 'gearwall', name: 'Trade gear', kind: 'shelving',
     budget: (s) => ({
-      l0: { ropes: 26000, anchors: 18000, rods: 16000, outboard: 9000, parts: 16000, headphones: 16000, spinner: 9000, balloons: 12000 }[s.kind],
+      l0: { ropes: 26000, anchors: 18000, rods: 16000, outboard: 9000, parts: 16000, headphones: 17000, spinner: 9000, balloons: 12000 }[s.kind],
       l1: { ropes: 2400, anchors: 1800, rods: 1600, outboard: 900, parts: 1600, headphones: 1600, spinner: 900, balloons: 1200 }[s.kind],
     }),
     slots: {
@@ -87,11 +87,12 @@
     const hook = (name, cx, z, len = 0.07) => { rod(name, 'chrome', [cx, yH + 0.002, z], [cx, yH - len, z], 0.006, lin(0xd8dadc), { n: N(6, 4) }); return yH - len; };
     // a propeller, its hub along y at c, four blades (r long) round it
     const prop = (name, c, r, k) => {
-      lathe(name + '.hub', 'galvanized', [c[0], c[1] - 0.04, c[2]], [0, 1, 0], [[0, 0.02], [0.03, 0.035], [0.08, 0.035]], N(12, 6), k);
+      lathe(name + '.hub', 'galvanized', [c[0], c[1] - 0.04, c[2]], [0, 1, 0], hi ? [[0, 0.008], [0.006, 0.018], [0.016, 0.025], [0.032, 0.03], [0.078, 0.03]] : [[0, 0.02], [0.03, 0.035], [0.08, 0.035]], N(12, 6), k);
       if (!hi) return;
-      for (const [dx, dz, i] of [[1, 0, 0], [-1, 0, 1], [0, 1, 2], [0, -1, 3]]) {
-        const a = [c[0] + dx * 0.03, c[2] + dz * 0.03], b = [c[0] + dx * r, c[2] + dz * r], w = 0.035;
-        box(name + '.blade.' + i, 'galvanized', Math.min(a[0], b[0]) - (dx ? 0 : w), Math.max(a[0], b[0]) + (dx ? 0 : w), c[1] - 0.03, c[1] - 0.02, Math.min(a[1], b[1]) - (dz ? 0 : w), Math.max(a[1], b[1]) + (dz ? 0 : w), 0.003, k);
+      // (three swept blades, broad past the middle, pitched to bite)
+      for (let i = 0; i < 3; i++) {
+        const a = Math.PI / 2 + (i * 2 * Math.PI) / 3, d = [Math.cos(a), Math.sin(a)], t = [-d[1], d[0]];
+        m.as(name + '.blade.' + i, 'galvanized', () => K.sweepPath(m, [[0.18, 0], [0.4, 0.05], [0.62, 0.05], [0.82, 0], [0.95, -0.08], [1, -0.12]].map(([f, q]) => [c[0] + (d[0] * f + t[0] * q) * r, c[1] - 0.004, c[2] + (d[1] * f + t[1] * q) * r]), K.circle(1, 10).map(([p, q]) => [p * r * 0.3, q * 0.004]), k, [t[0] * 0.88, 0.47, t[1] * 0.88], { scale: [0.6, 0.95, 1.12, 1.02, 0.6, 0.12] }), { joint: true });
       }
     };
     switch (s.kind) {
@@ -123,10 +124,14 @@
           // ending in a fluke)
           rod('anchor.' + i + '.shank', 'galvanized', [cx, ty, zt + 0.02], [cx, ty, zt - ah], s0, kA, { n: N(8, 4) });
           rod('anchor.' + i + '.stock', 'galvanized', [cx - aw * 0.45, ty, zt - 0.06], [cx + aw * 0.45, ty, zt - 0.06], s0 * 0.8, kA, { n: N(8, 4) });
-          for (const sx of [-1, 1]) {
+          // (the arms, one curve through the crown; a spade at each end; the ring its line ties to)
+          if (hi) {
+            m.as('anchor.' + i + '.shank', 'galvanized', () => K.sweepPath(m, Array.from({ length: 11 }, (_, q) => { const t = (q / 5 - 1) * 1.12; return [cx + Math.sin(t) * aw * 0.52, ty, zt - ah + 0.008 + (1 - Math.cos(t)) * 0.19]; }), K.circle(1, 8).map(([p, q]) => [p * s0 * 0.9, q * s0 * 1.25]), kA, [0, 1, 0], { scale: (q) => 0.62 + 0.55 * Math.cos((q / 5 - 1) * 1.2) }), { joint: true });
+            for (const sx of [-1, 1]) { const b = [cx + sx * aw * 0.44, ty, zt - ah + 0.085], d = K.unit([sx * 0.42, 0, 0.9]); m.as('anchor.' + i + '.fluke.' + (sx < 0 ? 0 : 1), 'galvanized', () => K.sweepPath(m, [-0.012, 0.004, 0.028, 0.055, 0.085, 0.1].map((t) => K.add(b, K.scl(d, t))), K.circle(1, 8).map(([p, q]) => [p * 0.034, q * 0.0065]), kA, [d[2], 0, -d[0]], { scale: [0.35, 0.9, 1.1, 0.95, 0.45, 0.1] }), { joint: true }); }
+            m.as('anchor.' + i + '.shank', 'galvanized', () => K.torus(m, [cx, ty, zt + 0.012], [1, 0, 0], 0.017, 0.0035, 16, 6, kA), { joint: true });
+          } else for (const sx of [-1, 1]) {
             const tip = [cx + (sx * aw) / 2, ty, zt - ah + 0.14];
-            rod('anchor.' + i + '.arm.' + (sx < 0 ? 0 : 1), 'galvanized', [cx, ty, zt - ah], tip, s0, kA, { n: N(8, 4) });
-            box('anchor.' + i + '.fluke.' + (sx < 0 ? 0 : 1), 'galvanized', tip[0] - 0.035, tip[0] + 0.035, ty - 0.01, ty + 0.01, tip[2] - 0.02, tip[2] + 0.06, N(0.003, 0), kA);
+            rod('anchor.' + i + '.arm.' + (sx < 0 ? 0 : 1), 'galvanized', [cx, ty, zt - ah], tip, s0, kA, { n: 4 });
           }
         }
         const zr = bz0 + 0.52, nf = Math.max(1, Math.floor((W - 2 * pw) / 0.26)), yR = yH - 0.011;
@@ -134,7 +139,7 @@
         for (let i = 0; i < nf; i++) {
           const cx = x0 + pw + ((W - 2 * pw) * (i + 0.5)) / nf, fr = 0.07 + 0.02 * R(), kFe = lin(pick(FENDER, R)), cy = yR - 0.012 - fr - 0.005;
           rod('fender.' + i + '.line', 'fabric', [cx, yR - 0.01, zr], [cx, cy, zr - 0.08], 0.004, lin(0xf2efe6), { n: N(6, 4) });
-          lathe('fender.' + i, 'rubber', [cx, cy, zr - 0.38], [0, 0, 1], [[0, fr * 0.5], [0.04, fr], [0.26, fr], [0.3, fr * 0.5]], N(20, 8), kFe);
+          lathe('fender.' + i, 'rubber', [cx, cy, zr - 0.38], [0, 0, 1], hi ? [[0, fr * 0.3], [0.006, fr * 0.42], [0.022, fr * 0.72], [0.045, fr * 0.93], [0.07, fr], [0.23, fr], [0.255, fr * 0.93], [0.278, fr * 0.72], [0.294, fr * 0.42], [0.3, fr * 0.3]] : [[0, fr * 0.5], [0.04, fr], [0.26, fr], [0.3, fr * 0.5]], N(20, 8), kFe);
         }
         return out;
       }
@@ -167,12 +172,22 @@
         }
         box('stand.board', 'oak', x0, x1, yf + 0.06, yf + 0.19, zb, zb + 0.04, N(0.004, 0), lin(F.STAIN.honey));
         const kM = lin(pick([0x2a2a2c, 0xe8e6e0, 0x6a6c70, 0x8a1a1a], R)), cw = Math.min(0.36, W - 0.16);
-        box('motor.clamp', 'galvanized', -0.06, 0.06, yf + 0.04, yf + 0.21, zb + 0.04, zb + 0.08, N(0.004, 0), lin(0x9aa0a6));
+        box('motor.clamp', 'galvanized', -0.06, 0.06, yf + 0.04, yf + N(0.245, 0.21), zb + 0.04, zb + 0.08, N(0.004, 0), lin(0x9aa0a6));
         box('motor.clamp.screw', 'galvanized', -0.06, 0.06, yf + 0.04, yf + 0.06, zb - 0.06, zb + 0.041, N(0.004, 0), lin(0x9aa0a6));
-        box('motor.cowl', 'gloss', -cw / 2, cw / 2, yf + 0.2, yf + 0.66, zb + 0.08, Math.min(H, zb + 0.5), N(0.04, 0), kM);
-        box('motor.leg', 'gloss', -0.05, 0.05, yf + 0.21, yf + 0.35, 0.3, zb + 0.081, N(0.01, 0), kM);
-        box('motor.lower', 'gloss', -0.06, 0.06, yf + 0.18, yf + 0.52, 0.12, 0.3, N(0.015, 0), kM);
-        box('motor.skeg', 'gloss', -0.012, 0.012, yf + 0.36, yf + 0.5, 0.045, 0.121, N(0.003, 0), kM);
+        if (!hi) {
+          box('motor.cowl', 'gloss', -cw / 2, cw / 2, yf + 0.2, yf + 0.66, zb + 0.08, Math.min(H, zb + 0.5), 0, kM);
+          box('motor.leg', 'gloss', -0.05, 0.05, yf + 0.21, yf + 0.35, 0.3, zb + 0.081, 0, kM); box('motor.lower', 'gloss', -0.06, 0.06, yf + 0.18, yf + 0.52, 0.12, 0.3, 0, kM); box('motor.skeg', 'gloss', -0.012, 0.012, yf + 0.36, yf + 0.5, 0.045, 0.121, 0, kM);
+        } else {
+          // (the cowl: a molded shell, narrower at its foot, swept back over the top, a seam round it and two stripes;
+          // the leg fairing down to the plate over the propeller; the bullet below it, its fin; the tiller to the front)
+          const z0 = zb + 0.08, ch = Math.min(H, zb + 0.5) - z0, yc = yf + 0.43, kT = lin(0x1c1d20), kA = lin(pick([0xc83a32, 0x2a6ac8, 0xd8a82a, 0xc8ccd0], R));
+          F.tub(m, 'motor.cowl', 'gloss', 0, yc, [[z0, 0, 0], [z0, cw * 0.33, 0.16], [z0 + 0.012, cw * 0.38, 0.185], [z0 + ch * 0.2, cw * 0.44, 0.21], [z0 + ch * 0.205, cw * 0.425, 0.203], [z0 + ch * 0.23, cw * 0.425, 0.203], [z0 + ch * 0.235, cw * 0.45, 0.215], [z0 + ch * 0.45, cw * 0.49, 0.228], [z0 + ch * 0.5, cw * 0.495, 0.229], [z0 + ch * 0.53, cw * 0.495, 0.229], [z0 + ch * 0.56, cw * 0.495, 0.229], [z0 + ch * 0.66, cw * 0.485, 0.224, 0, 0.002], [z0 + ch * 0.8, cw * 0.455, 0.208, 0, 0.006], [z0 + ch * 0.9, cw * 0.4, 0.182, 0, 0.01], [z0 + ch * 0.96, cw * 0.32, 0.145, 0, 0.014], [z0 + ch, cw * 0.19, 0.085, 0, 0.016], [z0 + ch, 0, 0, 0, 0.016]], 28, (u) => { const r = Math.floor(u * 16); return r === 4 || r === 3 ? kT : r === 8 || r === 10 ? kA : r < 4 ? kT : kM; }, { e: 3.4 });
+          F.tub(m, 'motor.leg', 'gloss', 0, yf + 0.3, [[0.2, 0, 0], [0.2, 0.026, 0.075], [0.3, 0.03, 0.085], [0.6, 0.036, 0.09], [0.85, 0.05, 0.1], [zb + 0.0, 0.07, 0.11, 0, 0.03], [zb + 0.083, 0.09, 0.13, 0, 0.07], [zb + 0.083, 0, 0, 0, 0.07]], 18, kM, { e: 2.4 });
+          m.as('motor.leg', 'gloss', () => K.rbox(m, [0, yf + 0.36, 0.352], [1, 0, 0], 0.075, [0, 1, 0], 0.15, [0, 0, 1], 0.005, 0.004, kM), { joint: true });
+          lathe('motor.leg', 'gloss', [0, yf + 0.17, 0.21], [0, 1, 0], [[0, 0.006], [0.012, 0.022], [0.04, 0.041], [0.09, 0.053], [0.16, 0.056], [0.26, 0.05], [0.345, 0.04]], 18, kM);
+          m.as('motor.leg', 'gloss', () => K.sweepPath(m, [[0, yf + 0.36, 0.17], [0, yf + 0.385, 0.12], [0, yf + 0.42, 0.07], [0, yf + 0.44, 0.045]], K.circle(1, 10).map(([a, b]) => [a * 0.009, b * 0.075]), kM, [1, 0, 0], { scale: [1.15, 0.95, 0.7, 0.45] }), { joint: true });
+          m.as('motor.tiller', 'rubber', () => K.sweepPath(m, [[0.03, yc - 0.19, z0 + 0.05], [0.03, yf + 0.13, z0 + 0.06], [0.03, yf + 0.03, z0 + 0.075], [0.03, yf + 0.012, z0 + 0.078]], K.circle(0.018, 12), kT, [1, 0, 0], { scale: [0.8, 0.85, 1.1, 0.8] }), { joint: true });
+        }
         prop('motor.prop', [0, yf + 0.555, 0.21], Math.min(0.13, 0.21 - 0.05), lin(0x9aa0a6));
         out.clearance = { front: 0.9, back: 0.3, side: 0.3 };
         return out;
@@ -182,9 +197,9 @@
         const n = Math.max(1, Math.floor((W - 2 * pw) / 0.36));
         for (let i = 0; i < n; i++) {
           const cx = x0 + pw + ((W - 2 * pw) * (i + 0.5)) / n, z = H - 0.32;
-          const ty = hook('hook.' + i, cx, z + 0.14, 0.04);
+          const ty = hook('hook.' + i, cx, z + 0.11, 0.04);
           prop('prop.' + i, [cx, ty, z], 0.13, lin(pick([0x9aa0a6, 0x2a2a2c, 0xc8ccce], R)));
-          const ty2 = hook('hook.' + i + '.b', cx, z - 0.4, 0.04);
+          const ty2 = hook('hook.' + i + '.b', cx, z - 0.45, 0.04);
           prop('prop.' + i + '.b', [cx, ty2, z - 0.54], 0.11, lin(pick([0x9aa0a6, 0x2a2a2c, 0xc8ccce], R)));
         }
         const zs = 0.4;
@@ -207,11 +222,14 @@
             // (far off, one block for the pair, flat to the board)
             if (!hi) { box('phones.' + k, 'plastic', cx - hw - 0.015, cx + hw + 0.015, yH - 0.09, yH + 0.001, z - 0.2, z + 0.025, 0, kP); continue; }
             const ty = hook('hook.' + k, cx, z, 0.08), y = ty + 0.012;
-            box('phones.' + k + '.band', 'plastic', cx - hw, cx + hw, y - 0.012, y + 0.012, z, z + 0.025, N(0.006, 0), kP);
+            // (a sprung band over the hook, its pad, a yoke to each cup; the cup's shell, its ring and its soft pad)
+            const nm = 'phones.' + k, zc = z + 0.006 - 0.082, kL = lin(0x222226), kS = lin(pick([0xb8bcc0, 0x3a3c40, 0xc8a878], R)), arc = (r, a0, a1, n) => Array.from({ length: n + 1 }, (_, q) => { const a = a0 + ((a1 - a0) * q) / n; return [cx + Math.cos(a) * r, y, zc + Math.sin(a) * r * 1.05]; });
+            m.as(nm, 'plastic', () => K.sweepPath(m, [[cx + hw + 0.001, y, zc - 0.055], ...arc(hw + 0.001, 0, Math.PI, 11), [cx - hw - 0.001, y, zc - 0.055]], K.circle(1, 6).map(([a, b]) => [a * 0.0036, b * 0.012]), kP, [1, 0, 0]), { joint: true });
+            m.as(nm, 'leather', () => K.sweepPath(m, arc(hw + 0.007, 0.75, Math.PI - 0.75, 6), K.circle(1, 6).map(([a, b]) => [a * 0.0055, b * 0.015]), kL, [1, 0, 0], { scale: (q, n) => (q === 0 || q === n - 1 ? 0.55 : 1) }), { joint: true });
             for (const sx of [-1, 1]) {
-              const xs = cx + sx * hw;
-              box('phones.' + k + '.side.' + (sx < 0 ? 0 : 1), 'plastic', xs - (sx < 0 ? 0 : 0.015), xs + (sx < 0 ? 0.015 : 0), y - 0.01, y + 0.01, z - 0.12, z + 0.001, N(0.004, 0), kP);
-              lathe('phones.' + k + '.cup.' + (sx < 0 ? 0 : 1), 'plastic', [xs + (sx < 0 ? 0.015 : -0.015), y, z - 0.16], [-sx, 0, 0], [[0, 0.045], [0.03, 0.045]], N(16, 6), kP);
+              const o = [cx + sx * (hw + 0.012), y, z - 0.158], ax = [-sx, 0, 0.1];
+              lathe(nm, 'gloss', o, ax, [[0, 0.016], [0.002, 0.026], [0.008, 0.036], [0.02, 0.0415]], 14, kP); lathe(nm, 'gloss', K.add(o, [sx * 0.0012, 0, 0]), ax, [[0, 0.017], [0.003, 0.018]], 10, kS);
+              lathe(nm, 'leather', K.add(o, K.scl(K.unit(ax), 0.0215)), ax, [[0, 0.038], [0.006, 0.0455], [0.015, 0.043], [0.018, 0.034], [0.01, 0.024]], 14, kL);
             }
           }
         });
@@ -250,7 +268,7 @@
         pts.forEach(([bx, by, bz], i) => {
           const kB = lin(pick(BRIGHT, R));
           if (hi) rod('string.' + i, 'fabric', [wx + (bx - wx) * 0.02, by * 0.02, 0.1], [bx, by, bz], 0.002, lin(0xf2efe6), { n: 4 });
-          if (hi) lathe('balloon.' + i, 'gloss', [bx, by, bz], [0, 0, 1], [[0, 0.015], [0.04, 0.09], [0.13, 0.14], [0.24, 0.12], [0.3, 0.03]], 16, kB);
+          if (hi) lathe('balloon.' + i, 'gloss', [bx, by, bz], [0, 0, 1], [[0, 0.013], [0.007, 0.01], [0.014, 0.012], [0.03, 0.034], [0.06, 0.075], [0.1, 0.112], [0.145, 0.135], [0.19, 0.14], [0.23, 0.128], [0.265, 0.1], [0.288, 0.06], [0.3, 0.014]], 22, kB);
         });
         // (far off, the strings as one cord of short lengths up to the bunch, one drum as wide)
         const zb0 = top - 0.46;
@@ -258,7 +276,8 @@
           for (let z = 0.1, k = 0; z < zb0 - 0.001; z += 0.2, k++) box('string.' + k, 'fabric', wx - 0.02, wx + 0.02, -0.02, 0.02, z, Math.min(zb0 + 0.001, z + 0.2), 0, lin(0xf2efe6));
           box('balloon', 'gloss', wx - rr - 0.14, wx + rr + 0.14, -0.866 * rr - 0.14, 0.866 * rr + 0.14, zb0, top + 0.3, 0, lin(pick(BRIGHT, R)));
         }
-        lathe('tank', 'gloss', [x1 - 0.13, 0, 0], [0, 0, 1], [[0, 0.11], [1.1, 0.11], [1.22, 0.06], [1.3, 0.02]], N(20, 8), lin(pick([0x2a6a3a, 0x9aa0a6, 0x2f5fa8], R)));
+        lathe('tank', 'gloss', [x1 - 0.13, 0, 0], [0, 0, 1], hi ? [[0, 0.1], [0.012, 0.11], [1.08, 0.11], [1.13, 0.103], [1.17, 0.086], [1.2, 0.06], [1.215, 0.035], [1.23, 0.028], [1.255, 0.028]] : [[0, 0.11], [1.1, 0.11], [1.22, 0.06], [1.3, 0.02]], N(24, 8), lin(pick([0x2a6a3a, 0x9aa0a6, 0x2f5fa8], R)));
+        if (hi) { const tx = x1 - 0.13, kV = lin(0xc8a048); lathe('tank', 'gloss', [tx, 0, 1.25], [0, 0, 1], [[0, 0.014], [0.05, 0.014]], 12, kV); lathe('tank', 'gloss', [tx, 0, 1.225 + 0.05], [0, -1, 0], [[0, 0.009], [0.05, 0.009], [0.052, 0.013], [0.07, 0.013]], 10, kV); lathe('tank', 'gloss', [tx, 0, 1.285], [0, 0, 1], [[0, 0.03], [0.004, 0.034], [0.011, 0.034], [0.015, 0.03]], 14, lin(0xb82a22)); lathe('tank', 'paper', [tx, 0, 0.72], [0, 0, 1], [[0, 0.1108], [0.2, 0.1108]], 24, lin(0xf2f0ea)); }
         out.clearance = { front: 0.6, back: 0, side: 0.3 };
         return out;
       }

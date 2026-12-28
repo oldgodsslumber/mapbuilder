@@ -128,7 +128,7 @@ window.MB = window.MB || {};
     return B.shopName(b, r.trade || TRADE_OF[ch], null, own || (r.trade || placed ? null : BY_CHAR[ch] ? BY_CHAR[ch].split('|') : null));
   };
   // [board, letters]
-  FR.colors = (b) => { const r = b.resolved, ch = B.character(B.type(b.buildingType) || {}); return BRANDED.includes(ch) ? [B.brand(b), '#f6f4ee'] : B.tradeSign(b, r.trade || TRADE_OF[ch] || 'general', null); };
+  FR.colors = (b) => { const r = b.resolved; if (r.shore && r.shore.rest) { const q = MB.restPlan.colors(r.shore); return [q.a, q.ink]; } const ch = B.character(B.type(b.buildingType) || {}); return BRANDED.includes(ch) ? [B.brand(b), '#f6f4ee'] : B.tradeSign(b, r.trade || TRADE_OF[ch] || 'general', null); };
   // a line's width at letters 1 m high (js/close-props.js paintText)
   FR.textWidth = (s) => [...s].reduce((w, c) => w + (" I1'.".includes(c) ? 0.5 : 0.82), 0) - 0.22;
   // types drawn with a sign of their own design (only the near level draws it)
@@ -158,7 +158,9 @@ window.MB = window.MB || {};
       if (!at || !at.room || !at.room.recipe) { say('room', `no walk-in room${u != null ? ' in shop ' + u : ''} (${ch}, uses ${[...new Set(got.wins.map((w) => Math.floor(w.use || 0)))]})`); break; }
     }
     // name
-    const names = recs.filter((q) => NAMED.includes(q.k));
+    // (a sign on a post out front, js/front-plan.js, is a second one, read from the walk: smaller letters, and the wall has the name as well)
+    const names = recs.filter((q) => NAMED.includes(q.k) && !q.post);
+    for (const q of recs) if (q.post && Math.min(q.lh, (q.w * 0.94) / FR.textWidth(q.name)) < MB.frontRules.YARD.sign.least) say('name', `"${q.name}" on its post in letters ${q.lh.toFixed(2)} m high`);
     if (pub) {
       if (!names.length) say('name', `${ch}: no name on it`);
       const tri = names.some((q) => q.k === 'shopname') ? V.buildingParts(b).pos : null;
@@ -181,7 +183,7 @@ window.MB = window.MB || {};
       if (gap > 8.5) { say('blank', `floor ${f + 1}: ${gap.toFixed(1)} m of a ${F.len.toFixed(1)} m front has nothing in it (${ch}, ${r.windowStyle})`); break; }
     }
     // one
-    if (shops.length > 1) {
+    if (shops.length > 1 && !(r.lot && r.lot.fuel)) { // (a gas station's store and its own garage are one business)
       const kinds = new Set((y.trades || []).map((t) => String(t && t.v != null ? t.v : t)));
       if (kinds.size < 2) say('one', 'a row of one trade only');
       for (let k = 1; k < shops.length; k++) if (shops[k].trade === shops[k - 1].trade) { say('one', `two ${shops[k].trade} shops side by side`); break; }

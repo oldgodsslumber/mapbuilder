@@ -20,11 +20,16 @@
   // (the side a drive-up lane is on: the lane by the wall, then what is past it)
   const PAST = [['none', 0, []], ['bypass', Q.ONEWAY - 0.4, ['bypass']], ['aisle', S.aisle, ['aisle']], ['row', AR, ['aisle', 'row']]];
 
-  // (a lot too tight for the building asked for: a smaller one, then one with no drive-up; .building says which)
+  // (with tables outside, down one side of the building, by the front walk)
+  const patioed = (w) => SIDES.side.concat([['patio', w, ['patio']], ['patio, aisle', w + S.aisle, ['patio', 'aisle']], ['patio, row', w + AR, ['patio', 'aisle', 'row']]]);
+
+  // (a lot too tight for the building asked for: a smaller one, then one with no drive-up; .building says which.
+  // least [w, d]: no smaller than that; a row of shops gives up length alone)
   L.carve = (o, opt = {}) => {
-    const sizes = o.fixed ? [1] : [1, 0.92, 0.84, 0.76]; let bad = null;
-    for (const dr of o.drive ? [o.drive, null] : [null]) for (const s of sizes) {
-      const p = one(Object.assign({}, o, { w: o.w * s, d: o.d * s, door: o.door != null ? o.door * s : null, back: o.back != null ? o.back * s : null, drive: dr && Object.assign({}, dr, { at: typeof dr.at === 'function' ? dr.at(o.d * s, o.w * s) : dr.at * s }) }), opt);
+    const K = Q.KINDS[o.kind] || {}, sizes = o.fixed ? [1] : K.long ? [1, 0.92, 0.84, 0.76, 0.68, 0.6] : [1, 0.92, 0.84, 0.76]; let bad = null;
+    for (const dr of o.drive ? (K.must ? [o.drive] : [o.drive, null]) : [null]) for (const s of sizes) {
+      const sd = K.long ? 1 : s; if (o.least && s < 1 && (o.w * s < o.least[0] - 0.01 || o.d * sd < o.least[1] - 0.01)) continue;
+      const p = one(Object.assign({}, o, { w: o.w * s, d: o.d * sd, door: o.door != null ? o.door * s : null, back: o.back != null ? o.back * s : null, drive: dr && Object.assign({}, dr, { at: typeof dr.at === 'function' ? dr.at(o.d * sd, o.w * s) : dr.at * sd }) }), opt);
       if (p && !p.problems.length) { p.scale = s; p.lost = !!(o.drive && !dr); return p; }
       bad = bad || p;
     }
@@ -35,17 +40,19 @@
     const rnd = rng((opt.seed | 0) * 7919 + 17), W = o.W, D = o.D, E = Q.EDGE, odds = Q.WHERE[o.look] || Q.WHERE.suburban, m2 = o.w * o.d, want = Math.max(K.least, Math.round(m2 / K.per));
     let x = rnd() * odds.reduce((a, b) => a + b, 0), fav = 0; for (let i = 0; i < 3; i++) { x -= odds[i]; if (x < 0) { fav = i; break; } }
     const hand = o.drive ? (o.drive.side ? [o.drive.side] : ['hi', 'lo']) : [null], tie = rnd(), all = [];
+    const sides = K.patio ? patioed(K.patio) : SIDES.side, tables = (q) => q[2][0] === 'patio';
     const most = o.drive ? Math.min(K.lanes, o.drive.lanes || 1) : 0;
     for (const side of hand) for (let n = most; n >= (o.drive ? 1 : 0); n--) {
       const lw = !n ? 0 : n > 1 ? n * Q.LANE : Q.LANE1;
-      for (const f of SIDES.front) for (const a of side ? PAST : SIDES.side) for (const b of SIDES.side) for (const k of SIDES.back) {
+      for (const f of SIDES.front) for (const a of side ? PAST : sides) for (const b of sides) for (const k of SIDES.back) {
+        if (tables(a) && tables(b)) continue;
         // (a: the lane's side, or the left; b: the other)
         const ga = (n ? lw + Q.CURB : 0) + a[1], gb = b[1] ? b[1] + Q.CURB : 0, needW = ga + gb + o.w + 2 * E, needD = Q.STRIP + f[1] + Q.WALK.front + o.d + (k[1] ? k[1] + Q.CURB : 0) + E;
         if (needW > W + 1e-6 || needD > D + 1e-6) continue;
         const stallsAt = (p, len) => p.filter((q) => q === 'row').length * Math.max(0, Math.floor(len / S.w)), guess = stallsAt(f[2], W - 9) + stallsAt(a[2], o.d) + stallsAt(b[2], o.d) + stallsAt(k[2], W - 9);
         if (guess < K.least) continue;
         const rows = [stallsAt(f[2], W - 9), stallsAt(a[2], o.d) + stallsAt(b[2], o.d), stallsAt(k[2], W - 9)], main = rows.indexOf(Math.max(...rows));
-        all.push({ side, n, lw, f, a, b, k, ga, gb, v: -(main === fav ? 60 : 0) - Math.min(guess, want * 1.5) * 1.5 - (n - 1) * 7 - (side === (tie < 0.5 ? 'hi' : 'lo') ? 4 : 0) + rnd() * 6 - (guess < want ? -30 : 0) });
+        all.push({ side, n, lw, f, a, b, k, ga, gb, v: -(main === fav ? 60 : 0) - Math.min(guess, want * 1.5) * 1.5 - (n - 1) * 7 - (side === (tie < 0.5 ? 'hi' : 'lo') ? 4 : 0) + rnd() * 6 - (guess < want ? -30 : 0) - (tables(a) || tables(b) ? 30 : 0) });
       }
     }
     all.sort((p, q) => p.v - q.v);
@@ -53,7 +60,7 @@
     for (const c of all) {
       if (++tried > 260) break;
       const p = lay(o, K, c, want, rnd); if (!p) continue;
-      p.layout = Q.LAYOUTS[p.main]; p.score = (p.main === fav ? 40 : 0) + Math.min(p.stalls.length, want * 1.4) * 2 + Math.min(p.waiting || 0, K.wait[0]) * 6 + (c.n || 0) * 5 - p.problems.length * 1000 - (p.stalls.length < want ? 12 : 0) - (p.soft || 0) * 5 - (p.spare || 0) * 22 - Math.max(0, p.stalls.length - want * 1.8) * 2;
+      p.layout = Q.LAYOUTS[p.main]; p.score = (p.main === fav ? 40 : 0) + Math.min(p.stalls.length, want * 1.4) * 2 + Math.min(p.waiting || 0, K.wait[0]) * 6 + (c.n || 0) * 5 + (p.areas.some((q) => q.kind === 'patio') ? 16 : 0) - p.problems.length * 1000 - (p.stalls.length < want ? 12 : 0) - (p.soft || 0) * 5 - (p.spare || 0) * 22 - Math.max(0, p.stalls.length - want * 1.8) * 2;
       // (whether cars and people get everywhere is slow to try: only for one that would be the best)
       if (best && p.score <= best.score) continue;
       const no = L.check(p); p.problems.push(...no); p.score -= no.length * 1000;
@@ -74,7 +81,7 @@
     add('building', B);
     const drive = (kind, rect, more) => { const q = add(kind, rect, more); drives.push(q); return q; }, problems = [];
     // ---- the lines each side's parts lie on: [part, from, to] outward from the wall
-    const run = (parts, at, dir) => { const out = []; let p = at; for (const q of parts) { const w = { aisle: S.aisle, row: S.d, oneway: Q.ONEWAY, bypass: Q.ONEWAY - 0.4, load: Q.LOAD.w, walk: Q.WALK.side }[q]; out.push([q, Math.min(p, p + dir * w), Math.max(p, p + dir * w)]); p += dir * w; } return out; };
+    const run = (parts, at, dir) => { const out = []; let p = at; for (const q of parts) { const w = { aisle: S.aisle, row: S.d, oneway: Q.ONEWAY, bypass: Q.ONEWAY - 0.4, load: Q.LOAD.w, walk: Q.WALK.side, patio: K.patio }[q]; out.push([q, Math.min(p, p + dir * w), Math.max(p, p + dir * w)]); p += dir * w; } return out; };
     const F = run(f[2], v0 - Q.WALK.front, -1), Kb = run(k[2], B[3] + Q.CURB, 1), sLane = n ? run(a[2], hi ? B[2] + Q.CURB + lw : B[0] - Q.CURB - lw, hi ? 1 : -1) : run(a[2], hi ? B[2] + Q.CURB : B[0] - Q.CURB, hi ? 1 : -1), sOther = run(b[2], hi ? B[0] - Q.CURB : B[2] + Q.CURB, hi ? -1 : 1);
     const isDrive = (q) => ['aisle', 'oneway', 'bypass'].includes(q[0]), fa = F.find(isDrive), ka = Kb.find(isDrive), la = sLane.find(isDrive), oa = sOther.find(isDrive), two = (q) => q && q[0] === 'aisle';
     const lane = n ? { side: hi ? 'hi' : 'lo', n, u0: hi ? B[2] + Q.CURB : B[0] - Q.CURB - lw, u1: hi ? B[2] + Q.CURB + lw : B[0] - Q.CURB, at: v0 + o.drive.at, dir: hi ? 1 : -1 } : null;
@@ -120,12 +127,13 @@
     // ---- walks: along the front, down a side with stalls against it, and in from the street to the door
     const door = u0 + (o.door != null ? o.door : o.w * 0.4), walk = add('front walk', [B[0] - (lane && !hi ? 0 : 0.3), v0 - Q.WALK.front, B[2] + (lane && hi ? 0 : 0.3), v0]);
     for (const [l, vertical] of [[sOther, true], [sLane, true], [Kb, false]]) for (const q of l) if (q[0] === 'walk') add('side walk', vertical ? [q[1], v0 - Q.WALK.front, q[2], B[3]] : [B[0], q[1], B[2], q[2]]);
+    for (const l of [sOther, sLane]) for (const q of l) if (q[0] === 'patio') { add('patio', [q[1], B[1], q[2], B[1] + Math.min(o.d - 0.3, 9.4)]); walk.rect = [r2(Math.min(walk.rect[0], q[1])), walk.rect[1], r2(Math.max(walk.rect[2], q[2])), walk.rect[3]]; }
     const solid = drives.map((q) => q.rect).concat(lane ? [lane.rect] : []);
     let path = null; // (clear of the driveways)
     for (const dx of [0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6, 5, -5]) { const m = door + dx; if (m < B[0] + 0.8 || m > B[2] - 0.8) continue; const r = [m - Q.WALK.path / 2, 0, m + Q.WALK.path / 2, v0 - Q.WALK.front]; if (cuts.some((z) => z.u0 < r[2] + 0.4 && z.u1 > r[0] - 0.4)) continue; path = add('path', r); break; }
     if (!path) return null;
     // ---- dumpsters: at the end of a drive a truck comes straight down, else off the side of an aisle at the back
-    const free = (r, l = []) => r[0] >= 0.3 && r[1] >= Q.STRIP && r[2] <= W - 0.3 && r[3] <= D - 0.3 && ![B, walk.rect, path.rect, ...solid, ...l].some((q) => over(r, q));
+    const free = (r, l = []) => r[0] >= 0.3 && r[1] >= Q.STRIP && r[2] <= W - 0.3 && r[3] <= D - 0.3 && ![B, walk.rect, path.rect, ...solid, ...areas.filter((q) => q.kind === 'patio').map((q) => q.rect), ...l].some((q) => over(r, q));
     const inside = (r) => { for (let i = 0; i <= 6; i++) for (let j = 0; j <= 8; j++) { const p = [r[0] + 0.05 + ((r[2] - r[0] - 0.1) * i) / 6, r[1] + 0.05 + ((r[3] - r[1] - 0.1) * j) / 8]; if (!drives.some(({ rect: q }) => p[0] > q[0] - 0.02 && p[0] < q[2] + 0.02 && p[1] > q[1] - 0.02 && p[1] < q[3] + 0.02)) return false; } return true; };
     const { w: bw, d: bd } = Q.BINS, spots = [];
     for (const q of drives.filter((z) => !z.cut)) {
@@ -147,10 +155,10 @@
       for (const q of Kb) if (q[0] === 'load') for (let u = B[0]; u + ll <= B[2] + 0.01; u += 0.5) sp.push([u, q[1], u + ll, q[2]]);
       for (const q of drives) if (!q.cut && q.rect[3] > B[3] - ll) { const r = q.rect; if (q.vertical) for (const e of [r[2] + 0.02, r[0] - wl - 0.02]) for (let v = r[3] - ll; v > B[1] + o.d * 0.35; v -= 0.7) sp.push([e, v, e + wl, v + ll]); else for (let u = r[0]; u + ll <= r[2]; u += 0.8) sp.push([u, r[3] + 0.02, u + ll, r[3] + wl]); }
       for (const r of sp) if (free(r, taken) && far(r) <= dd && (!load || far(r) < far(load))) load = r;
-      if (load) add('loading', load); else problems.push('no loading by the back door');
+      if (load) add('loading', load); else if (K.load === true) problems.push('no loading by the back door');
     }
     // ---- stalls: along both sides of every aisle there is a row for, off the walks, the lane and the rest
-    const stalls = [], bar = [B, walk.rect, path.rect, ...solid, ...areas.filter((q) => ['dumpsters', 'loading', 'side walk'].includes(q.kind)).map((q) => q.rect)];
+    const stalls = [], bar = [B, walk.rect, path.rect, ...solid, ...areas.filter((q) => ['dumpsters', 'loading', 'side walk', 'patio'].includes(q.kind)).map((q) => q.rect)];
     const row = (r, face, where) => {
       const ax = face[1] !== 0, lo = ax ? r[0] : r[1], hi2 = ax ? r[2] : r[3], got = [];
       // (the stretches of it that are clear, cut into stalls)
@@ -201,8 +209,9 @@
     const st = 0.5, by = 4, nx = Math.ceil(W / st), ny = Math.ceil(D / st) + by, m = new Uint8Array(nx * ny).fill(1, 0, by * nx), dist = new Float32Array(nx * ny).fill(1e9), at = (u, v) => Math.max(0, Math.min(ny - 1, Math.floor(v / st) + by)) * nx + Math.max(0, Math.min(nx - 1, Math.floor(u / st)));
     for (const a of areas) if (!['building', 'drive-up lane', 'dumpsters', 'planting', 'loading'].includes(a.kind)) for (let j = Math.floor(a.rect[1] / st); j < a.rect[3] / st; j++) for (let i = Math.floor(a.rect[0] / st); i < a.rect[2] / st; i++) if (i >= 0 && j >= 0 && i < nx && j + by < ny) m[(j + by) * nx + i] = 1;
     for (const a of areas) if (['building', 'drive-up lane'].includes(a.kind)) for (let j = Math.ceil(a.rect[1] / st - 0.01); j < Math.floor(a.rect[3] / st + 0.01); j++) for (let i = Math.ceil(a.rect[0] / st - 0.01); i < Math.floor(a.rect[2] / st + 0.01); i++) if (i >= 0 && j >= 0 && i < nx && j + by < ny) m[(j + by) * nx + i] = 0;
-    const s = at(from[0], from[1]), q = [s]; dist[s] = 0;
-    for (let h = 0; h < q.length; h++) { const c = q[h], i = c % nx, j = (c - i) / nx; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b, k = y * nx + x; if (x >= 0 && y >= 0 && x < nx && y < ny && m[k] && dist[k] > 1e8) { dist[k] = dist[c] + st; q.push(k); } } }
+    const s = at(from[0], from[1]), q = new Int32Array(nx * ny + 1); let end = 1; q[0] = s; dist[s] = 0;
+    const go = (k, d) => { if (m[k] && dist[k] > 1e8) { dist[k] = d; q[end++] = k; } };
+    for (let h = 0; h < end; h++) { const c = q[h], i = c % nx, d = dist[c] + st; if (i + 1 < nx) go(c + 1, d); if (i > 0) go(c - 1, d); if (c + nx < nx * ny) go(c + nx, d); if (c >= nx) go(c - nx, d); }
     return (u, v) => dist[at(u, v)];
   }
 

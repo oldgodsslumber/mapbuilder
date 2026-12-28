@@ -93,7 +93,8 @@
   Gd.PATIO = PATIO;
 
   // which houses get a garden: homes on their own lots (not apartment blocks, works or shops)
-  Gd.applies = (b) => !!(b && b.lot && MB.yard && MB.yard.isHome(b)) && !(b.yard && b.yard.garden === 'none');
+  // (and a business's front: js/front-plan.js)
+  Gd.applies = (b) => (!!(b && b.lot && MB.yard && MB.yard.isHome(b)) && !(b.yard && b.yard.garden === 'none')) || !!(MB.frontPlan && MB.frontPlan.applies(b));
 
   const cache = new Map();
   Gd.stats = { made: 0, fenced: 0 }; // (gardens and garden fences worked out, for tests)
@@ -159,6 +160,7 @@
     const reroll = b.yard && typeof b.yard.garden === 'number' ? b.yard.garden : 0;
     const rng = U.mulberry32(B.hash('garden|' + b.seed + '|' + b.lot + '|' + reroll));
     const pick = (list) => list[Math.floor(rng() * list.length)];
+    if (MB.frontPlan && MB.frontPlan.applies(b)) { const fr = MB.frontPlan.make(b, reroll); return fr && (fr.props.length || fr.fences.length) ? { world, local, fences: fr.fences, fenceStyles: fr.fenceStyles, props: fr.props, flen, front: fr.plan.mode } : null; }
     const weighted = (pairs) => { let t = rng() * pairs.reduce((s, p) => s + p[1], 0); for (const p of pairs) if ((t -= p[1]) <= 0) return p[0]; return pairs[pairs.length - 1][0]; };
 
     // what is already there: the driveway and walk, yard trees, the house itself
@@ -1206,7 +1208,7 @@
   };
 
   // (a planned yard's things, seen from above)
-  const HOME = { terrace: '#a39d90', court: '#b3aa98', pool: '#4fb0cf', shed: '#7d6a54', poolhouse: '#6b6e72', greenhouse: '#bcd6d6', gazebo: '#6b6e72', boathouse: '#6b6e72', tennis: '#4a7a5a', raised: '#5d8a3e', row: '#5d8a3e', playset: '#a87b4a', sandbox: '#d9c79a', boat: '#e9e4d4', compost: '#5a4a30', woodpile: '#7a5a3c', bins: '#4a4d52', dock: '#9c8468', gangway: '#b4b8ba', float: '#9c8468', kayaks: '#d8502f', pergola: '#a89270', arbor: '#a89270', fountain: '#5f93a8' };
+  const HOME = { tub: '#5d8a3e', barrel: '#5d8a3e', topiary: '#2f5a33', trough: '#5d8a3e', bench: '#9c8468', terrace: '#a39d90', court: '#b3aa98', pool: '#4fb0cf', shed: '#7d6a54', poolhouse: '#6b6e72', greenhouse: '#bcd6d6', gazebo: '#6b6e72', boathouse: '#6b6e72', tennis: '#4a7a5a', raised: '#5d8a3e', row: '#5d8a3e', playset: '#a87b4a', sandbox: '#d9c79a', boat: '#e9e4d4', compost: '#5a4a30', woodpile: '#7a5a3c', bins: '#4a4d52', dock: '#9c8468', gangway: '#b4b8ba', float: '#9c8468', kayaks: '#d8502f', pergola: '#a89270', arbor: '#a89270', fountain: '#5f93a8' };
   // ---- the map ----------------------------------------------------------------------------
   V.addLayer({
     id: 'gardens', name: 'Gardens', order: 56,

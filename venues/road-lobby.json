@@ -1,0 +1,93 @@
+{
+  "id": "road-lobby",
+  "label": "Travel lobby",
+  "within": [
+    "rest-area",
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LOBBY"
+  ],
+  "research": [
+    {
+      "fact": "Rest areas offer drinking water, travel information and vending machines beside the toilets.",
+      "source": "https://dot.state.mn.us/project-development/subject-guidance/rest-areas/index.html"
+    },
+    {
+      "fact": "The doors to the restrooms are in plain sight, never at a dead end.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      48,
+      300
+    ]
+  },
+  "areas": [
+    {
+      "type": "travel lobby",
+      "must": true
+    },
+    {
+      "type": "vending hall",
+      "odds": 0.9,
+      "from": 80
+    },
+    {
+      "type": "maps and weather",
+      "odds": 0.9,
+      "from": 90
+    },
+    {
+      "type": "visitor hall",
+      "odds": 0.6,
+      "from": 180
+    }
+  ],
+  "must": [
+    "road map"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "tile",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "potted plant": 0.8,
+    "brochure stand": 0.7,
+    "litter bins": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadfront"
+}

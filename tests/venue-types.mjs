@@ -27,6 +27,13 @@ for (const id of ['bookstore', 'real-estate', 'antiques', 'gift-shop', 'gallery'
 // big doors, the door for people beside them, the office glass), its walls 0.15 m in; k: which one, turned over or not
 export const worksSpace = (id, W, D, k = 0) => {
   const bw = W + 0.3, turn = k % 2 === 1, X = (v) => (turn ? bw - v : v) - 0.15, side = [], out = { W, D, region: 'us', windows: side, backAt: k % 4 === 3 ? null : W * [0.6, 0.25, 0.8][k % 4] };
+  if (id === 'station-garage') { // (joined to its store on the left: js/fuel-carve.js, tests/fuel-plans.mjs bays())
+    const n = Math.max(1, Math.round((bw - 2.6) / 4.6)); out.door = { x: X(1), w: 1 }; out.bays = Array.from({ length: n }, (_, i) => ({ x: X(1.9 + 4.6 * (i + 0.5)), w: 3.3, h: 3.4 }));
+    for (let i = 0, m = Math.floor(D / 3.4); i < m; i++) { const c = (D * (i + 0.5)) / m; side.push({ wall: turn ? 'left' : 'right', a: c - 0.45, b: c + 0.45, sill: 1.2, head: 2.5 }); } return out;
+  }
+  if (id === 'jp-gas-pit') { // (a Japanese stand's: js/fuel-plan.js FP.pits)
+    const n = Math.max(1, Math.round((bw - 2.8) / 3.9)); out.region = 'jp'; out.backAt = null; out.door = { x: X(0.8), w: 0.9 }; out.bays = Array.from({ length: n }, (_, i) => ({ x: X(2.4 + 3.9 * (i + 0.5)), w: 3, h: 3.0 })); return out;
+  }
   if (id === 'auto-garage') {
     const office = Math.min(10, bw * 0.28), d0 = office + 1, d1 = bw - 1.6, n = Math.max(1, Math.min(4, Math.floor((d1 - d0) / 5))), at = Array.from({ length: n }, (_, i) => d0 + ((d1 - d0) * (i + 0.5)) / n), o1 = at[0] - 3.1, glass = 0.8 + (o1 - 0.8 - 2.6) / 2;
     out.door = { x: X(o1 - 1.2), w: 1 }; out.bays = at.map((u) => ({ x: X(u), w: 3.6, h: 4 })); side.push({ wall: 'front', a: Math.max(0.1, X(glass) - 0.75), b: X(glass) + 0.75 });
@@ -42,10 +49,10 @@ export const LOTS = {
   'oil-heating': [[30, 46, 12, 13], [32, 52, 15.5, 18], [40, 55, 20, 18]], 'sign-shop': [[25, 40, 11.5, 12], [29, 46, 15.5, 17], [36, 48, 20, 18]],
   'construction-company': [[26, 44, 12, 13], [32, 54, 15.5, 18], [40, 64, 20, 18]], 'stone-yard': [[27, 46, 12, 13], [34, 58, 15.5, 18], [42, 64, 20, 18]],
   'boat-repair': [[26, 50, 9.7, 14.7], [33, 56, 11.7, 17.7], [37, 74, 14.7, 23.7]], 'boat-builder': [[25, 52, 8.7, 19.7], [28, 58, 10.7, 27], [32, 64, 12.7, 28]],
-  'boat-storage': [[27, 52, 7.7, 8.7], [30, 60, 9.7, 9.7], [35, 70, 11.7, 13.7]], 'auto-garage': [[24, 41, 11.7, 13.7], [30, 44, 15.7, 15.7], [36, 46, 19.7, 15.7]],
+  'boat-storage': [[27, 52, 7.7, 8.7], [30, 60, 9.7, 9.7], [35, 70, 11.7, 13.7]], 'station-garage': [[28, 33, 6.9, 9.5], [38, 37, 11.5, 9.5], [44, 41, 16.1, 11.5]], 'jp-gas-pit': [[21, 23.5, 6.4, 6.4], [31, 29, 10.3, 7.2], [42, 34, 14.2, 8]], 'auto-garage': [[24, 41, 11.7, 13.7], [30, 44, 15.7, 15.7], [36, 46, 19.7, 15.7]],
 };
 // the same as the room the app gives it (js/interiors.js I.fromBuilding): its glass, its big doors, its ceiling
-const WORKS_H = { 'boat-repair': 5.9, 'boat-builder': 5.1, 'boat-storage': 4.1, 'auto-garage': 4.3, 'oil-heating': 5.1, 'sign-shop': 4.7, 'construction-company': 4.9, 'stone-yard': 4.9 };
+const WORKS_H = { 'boat-repair': 5.9, 'boat-builder': 5.1, 'boat-storage': 4.1, 'auto-garage': 4.3, 'station-garage': 4.0, 'jp-gas-pit': 4.0, 'oil-heating': 5.1, 'sign-shop': 4.7, 'construction-company': 4.9, 'stone-yard': 4.9 };
 export const worksRoom = (R, def, w, d, k) => {
   const { space } = lotOf(R, def, [0, 0, w, d], k), H = WORKS_H[def.id] || 4.9, top = def.works === true && def.id !== 'auto-garage' ? H - 0.45 : Math.min(4.05, H - 0.12);
   return { W: w, D: d, H, door: { x: space.door.x, w: space.door.w, leaves: 1 }, windows: space.windows.map((q) => Object.assign({ sill: q.overhead ? 0 : 0.95, head: q.overhead ? top : 2.25 }, q)), ...(space.bays ? { bays: space.bays.map((b) => Object.assign({}, b, { h: Math.min(b.h, top) })) } : {}), ...(space.backAt != null ? { backAt: space.backAt } : {}) };
