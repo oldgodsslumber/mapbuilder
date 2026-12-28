@@ -68,7 +68,8 @@ const walk = async () => {
   await W(() => { MB.walk.spawnScooter = false; }); await page.click('#v3-walk');
   await until(() => MB.walk.state === 'placing', null, 5000);
   const b = await W(() => { const r = MB.view3d.walkHost().renderer.domElement.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.8]; });
-  await page.mouse.move(...b); await sleep(400); await page.mouse.click(...b); await until(() => MB.walk.state === 'walking', null, 5000);
+  // (a roof may stand where it looks: the next spot up the screen, then)
+  for (const dy of [0, -120, -200, -260]) { const p = [b[0], b[1] + dy]; await page.mouse.move(...p); await sleep(400); await page.mouse.click(...p); if (await until(() => MB.walk.state === 'walking', null, 2500)) break; }
   await W(() => MB.walk.setView('first'));
 };
 const go = (p) => W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, p);

@@ -374,6 +374,7 @@
     return true;
   }
   TG.offPoles = offPoles;
+  const SIGHT = 2.6; // (a young crown's half and a bit: how far past a sign's edge a street tree stands)
   TG.forSeg = function (seg) {
     const type = R.type(seg);
     const dims = R.dims(seg, type), spacing = dims.treeSpacing;
@@ -385,7 +386,7 @@
     let c = segCache.get(g);
     const fv = MB.furniture ? MB.furniture.version() : 0;
     // (the driveways along it: a building edit can move them, on its own road only)
-    const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [], cutSig = cuts.map((w) => w.side + ':' + w.s.toFixed(3)).join(' ');
+    const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [], boards = MB.furniture && MB.furniture.signsOn ? MB.furniture.signsOn(seg.id) : [], cutSig = cuts.concat(boards).map((w) => w.side + ':' + w.s.toFixed(3)).join(' ');
     const dm0 = R.dims(seg, type), walls = wallsNear(G.bbox(g.poly, dm0.total / 2 + 10));
     if (c && c.version === version && c.type === type && c.fv === fv && c.side === side && c.cutSig === cutSig && c.wallSig === walls.sig) return c.trees;
     // in the grass strip where there is one, else in its pit by the curb (TG.pit)
@@ -410,7 +411,10 @@
       if (medSp) for (const side of [1, -1]) rows.push({ side, off: type.median / 2 - 1.9, n: Math.max(1, Math.floor(usable / medSp)), med: true });
       for (const { side, off, n, med } of rows) {
         for (let i = 0; i < n; i++, index++) {
-          const s = t0 + (usable * (i + 0.5)) / n + (rng() - 0.5) * (med ? medSp : spacing) * 0.2;
+          let s = t0 + (usable * (i + 0.5)) / n + (rng() - 0.5) * (med ? medSp : spacing) * 0.2;
+          // (before a business's sign: along to where it can be read past, no further than to the next tree's half)
+          const sign = !med && boards.find((w) => w.side === side && Math.abs(w.s - s) < w.hw + SIGHT);
+          if (sign) { const to = [-1, 1].map((e) => sign.s + e * (sign.hw + SIGHT + 0.05)).sort((p, q) => Math.abs(p - s) - Math.abs(q - s)).find((p) => p > t0 && p < t0 + usable && Math.abs(p - s) < spacing * 0.4 && !boards.some((w) => w.side === side && Math.abs(w.s - p) < w.hw + SIGHT)); if (to == null) { rng(); continue; } s = to; }
           const species = speciesFor(biome, rng, type.streetTreeSpecies);
           const tr = (() => {
             const p = G.polyAt(g.poly, g.cum, s), o = med ? side * off + (dims.shift || 0) : side * off;
@@ -607,7 +611,7 @@
         } else {
           // (a street-strip tree leans over the sidewalk, but never into the next lot's walls: a
           // downtown casino built to its lot line beside a chapel's parking)
-          const R0 = crownR(t), fit = padNeighbourRoom(x, y, R0 + 1) / 0.8 - 0.1;
+          const R0 = crownR(t), own = r.lot && foot ? G.nearestOnPoly(foot, x, y).d : Infinity, fit = Math.min(padNeighbourRoom(x, y, R0 + 1), own) / 0.8 - 0.1; // (nor, where a lot is laid out with its building near the street, into its own)
           if (R0 > fit) {
             const s = (t.scale * fit) / R0;
             if (s < 0.7) continue;

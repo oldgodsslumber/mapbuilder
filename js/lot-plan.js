@@ -2,13 +2,16 @@
  * it, and the pad js/furniture.js F.pad gives everything that draws or drives on it. Only a building made since
  * (b.lotPlan, js/buildings.js B.create) has one: it is kept in b.resolved.lot, so a saved map keeps its lots.
  *   lotPlan.takes(type)            a kind of place the rules cover
- *   lotPlan.of(b, lot, type)       { fp: a footprint like B.computeFootprint's, lot: the plan }, or null (the old way)
+ *   lotPlan.of(b, lot, type, fp)   (fp: where it would stand otherwise) { fp: a footprint like B.computeFootprint's, lot: the plan }, or null (the old way)
  *   lotPlan.pad(b, base)           the pad, from b.resolved.lot
  */
 (function () {
   const MB = window.MB, P = (MB.lotPlan = {}), Q = MB.lotRules, D = MB.doc;
   const r2 = (v) => Math.round(v * 100) / 100, memo = new Map();
-  P.takes = (type) => !!type && (!!Q.KINDS[MB.buildings.character(type)] || MB.worksPlan.takes(type)); // (a works and its yard: js/works-plan.js)
+  // (a bank, a pharmacy: always; the rest where they stand back from the street behind parking, not in a street's wall)
+  const own = (kind) => kind === 'bank' || kind === 'pharmacy', back = (type) => !!type.hug || (((type.setbacks || {}).front || 0) >= 8 && !type.flush && !type.streetWall);
+  const carved = (type, kind) => !!Q.KINDS[kind] && (own(kind) || (kind === 'office' ? Q.OFFICES.includes(type.id) : back(type)));
+  P.takes = (type) => { if (!type) return false; const kind = MB.buildings.character(type); return carved(type, kind) || Q.PATHS.includes(kind) || MB.worksPlan.takes(type); }; // (a works and its yard: js/works-plan.js)
   // the biggest rectangle of the lot with its front on the street: [u0, u1, depth]
   const roomOf = (pl, len) => {
     const cross = (i, t) => { const o = []; for (let k = 0; k < pl.length; k++) { const p = pl[k], q = pl[(k + 1) % pl.length]; if ((p[i] <= t && q[i] > t) || (q[i] <= t && p[i] > t)) o.push(p[1 - i] + ((q[1 - i] - p[1 - i]) * (t - p[i])) / (q[i] - p[i])); } return o; };
@@ -21,10 +24,12 @@
     }
     return best;
   };
-  P.of = (b, lot, type) => {
+  P.of = (b, lot, type, was) => {
     const B = MB.buildings, K = MB.interiorKinds, f = lot && B.frontFrame(lot); if (!f || !P.takes(type)) return null;
-    const kind = B.character(type), left = MB.roads.driveSide() === 'left', drives = B.drives(b, kind), biome = B.biomeIdOf(b, lot);
-    const key = JSON.stringify([kind, type.id, b.seed, lot.polygon, lot.front, left, drives, biome]);
+    const kind = B.character(type), left = MB.roads.driveSide() === 'left', drives = B.drives(b, kind), biome = B.biomeIdOf(b, lot), shaped = !own(kind) && !MB.worksPlan.takes(type);
+    // (an L, a wing, a corner cut off: such a building keeps its shape and its old sort of lot; so does Japan's)
+    if (shaped && (!carved(type, kind) || left || !was || was.area < was.w * was.d * 0.97)) return null;
+    const key = JSON.stringify([kind, type.id, b.seed, lot.polygon, lot.front, left, drives, biome, shaped && [was.w, was.d]]);
     let got = memo.get(key);
     if (got === undefined) { got = work(); if (memo.size > 400) memo.clear(); memo.set(key, got); }
     return got && { fp: Object.assign({}, got.fp, { frame: f }), lot: JSON.parse(JSON.stringify(got.lot)) };
@@ -32,8 +37,8 @@
       const room = roomOf(lot.polygon.map(f.local), f.len); if (!room) return null;
       if (MB.worksPlan.takes(type)) return MB.worksPlan.of(b, lot, type, room, f);
       const [lo, hi, deep] = room, W = hi - lo, sz = B.rng(b.seed, 'size'), dr = B.rng(b.seed | 0, 'drivelanes'), t = dr(), atm = dr() < 0.5;
-      const d = type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth), w = type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth);
-      const p = MB.lotCarve.carve({ W, D: deep, kind, w, d, door: w / 2, back: w / 2, look: K.lookOf(biome, left ? 'jp' : 'us'), drive: drives ? { at: (dd, ww) => K.drivePlan(kind, dd, ww).at, lanes: t < 0.35 ? 1 : t < 0.8 ? 2 : 3 } : null }, { seed: b.seed | 0 });
+      let d = type.minDepth + sz() * Math.max(0, type.maxDepth - type.minDepth), w = type.minWidth + sz() * Math.max(0, type.maxWidth - type.minWidth); if (shaped && !(d > 0)) d = was.d; if (shaped && !(w > 0)) w = was.w;
+      const p = MB.lotCarve.carve({ W, D: deep, kind, w, d, least: shaped ? [Math.min(w, type.minWidth || 14), Math.min(d, type.minDepth || d)] : null, door: w / 2, back: w / 2, look: K.lookOf(biome, left ? 'jp' : 'us'), drive: drives ? { at: (dd, ww) => K.drivePlan(kind, dd, ww).at, lanes: t < 0.35 ? 1 : t < 0.8 ? 2 : 3 } : null }, { seed: b.seed | 0 });
       if (!p) return null;
       // (the plan is seen from above with the street below it: turned over where the lot's own frame runs the
       // other way, and once more where people drive on the left)
@@ -92,8 +97,8 @@
     // ---- the sign by the street, lights and trees in what is planted
     const clear = (u0, u1, v0, v1) => ![...solid, ...stops, ...L.stalls.map((s) => s.rect), ...of('accessible parking'), ...of('path'), ...of('front walk'), ...of('side walk'), bl].some((q) => over(q, [u0, v0, u1, v1])) && !L.cuts.some((c) => c.u0 < u1 && c.u1 > u0 && v0 < strip);
     const [lo, hi, deep] = L.room, spots = []; for (let u = lo + 2.2; u <= hi - 2.2; u += 0.5) if (clear(u - 1.7, u + 1.7, 0.3, 1.6)) spots.push(u);
-    const cu = L.cuts.length ? (L.cuts[0].u0 + L.cuts[0].u1) / 2 : lo; spots.sort((p, q) => Math.abs(p - cu) - Math.abs(q - cu));
-    if (spots.length) out.signs.push({ t: 'monument', u: spots[0], v: 0.95, h: 1.6, panels: 1 });
+    const parked = (u) => L.stalls.some((s) => s.rect[0] < u + 0.7 && s.rect[2] > u - 0.7 && s.rect[1] < 2.4), cu = L.cuts.length ? (L.cuts[0].u0 + L.cuts[0].u1) / 2 : lo; spots.sort((p, q) => parked(p) - parked(q) || Math.abs(p - cu) - Math.abs(q - cu)); // (never at a car's nose where there is another place)
+    if (spots.length) out.signs.push(Object.assign({ u: spots[0], v: 0.95 }, own(kind) ? { t: 'monument', h: 1.6, panels: 1 } : MB.furniture.signFor(b, kind, B.rng(b.seed | 0, 'lotsign'))));
     const vill = bl[1] < 9, h = vill ? 5 : 7.5, sg = out.signs[0];
     for (const [eu, ev] of [[lo + 0.4, strip + 0.5], [hi - 0.4, strip + 0.5], [lo + 0.4, deep - 0.4], [hi - 0.4, deep - 0.4]]) {
       let best = null; for (let i = 0; i < 40 && !best; i++) for (const p of [[eu, ev + (ev < deep / 2 ? i : -i) * 0.5], [eu + (eu < (lo + hi) / 2 ? i : -i) * 0.5, ev]]) if (!best && clear(p[0] - 0.25, p[0] + 0.25, p[1] - 0.25, p[1] + 0.25) && !(sg && Math.hypot(p[0] - sg.u, p[1] - sg.v) < 2.6) && Math.hypot(Math.max(bl[0] - p[0], 0, p[0] - bl[2]), Math.max(bl[1] - p[1], 0, p[1] - bl[3])) > 1) best = p;
@@ -102,8 +107,15 @@
     for (const r of of('planting')) if (r[2] - r[0] > 4.4 && r[3] - r[1] > 4.4 && out.trees.length < 5) {
       const u = (r[0] + r[2]) / 2, v = (r[1] + r[3]) / 2; if (Math.hypot(Math.max(bl[0] - u, 0, u - bl[2]), Math.max(bl[1] - v, 0, v - bl[3])) > 4.4 && !out.lights.some((q) => Math.hypot(q.u - u, q.v - v) < 3)) out.trees.push({ u, v });
     }
+    // ---- tables on the terrace beside a restaurant; what stands by a store's door
+    for (const r of of('patio')) {
+      const tw = r[2] - r[0], td = r[3] - r[1], dir = r[0] > (bl[0] + bl[2]) / 2 ? 1 : -1, wallU = dir > 0 ? r[0] : r[2], nu = Math.max(1, Math.floor((tw - 0.4) / 3.2)), nv = Math.max(1, Math.floor((td - 0.4) / 3.2));
+      prop('terrace', (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, false, tw, td, 0.9, '#b9b1a2', { away: dir });
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) prop('table', wallU + (dir * tw * (i + 0.5)) / nu, r[1] + (td * (j + 0.5)) / nv, false, 1, 1, 2.4, out.brand, { terrace: true, chairs: true });
+    }
+    if (kind === 'convenience') { const u = (bl[0] + bl[2]) / 2 + (bl[2] - bl[0]) * 0.3; prop('icebox', u, bl[1] - 0.5, false, 1.6, 0.8, 1.3, '#eef2f4'); prop('propane', u + 2, bl[1] - 0.5, false, 1.3, 0.8, 1.7, '#e8e8e4'); }
     // (posts along the walk where cars come up to it)
-    const wk = out.walk; if (kind === 'pharmacy') for (let u = wk.u0 + 1; u < wk.u1 - 0.5; u += 2.4) if (out.paved.some((r) => u > r.u0 && u < r.u1 && Math.abs(r.v1 - wk.v0) < 0.3) && !of('path').some((r) => u > r[0] - 0.3 && u < r[2] + 0.3)) prop('bollard', u, wk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
+    const wk = out.walk; if (['pharmacy', 'convenience', 'fastfood', 'donut'].includes(kind)) for (let u = wk.u0 + 1; u < wk.u1 - 0.5; u += 2.4) if (out.paved.some((r) => u > r.u0 && u < r.u1 && Math.abs(r.v1 - wk.v0) < 0.3) && !of('path').some((r) => u > r[0] - 0.3 && u < r[2] + 0.3)) prop('bollard', u, wk.v0 + 0.15, false, 0.2, 0.2, 1.0, '#e3b21c');
     if (geo) {
       const m = (lo + hi) / 2, p = f.world(m, 0), p2 = f.world(m + 1, 0), st = MB.roads.stationAt(geo, p[0], p[1]);
       out.s = st.s; out.sU = m; out.dir = MB.roads.stationAt(geo, p2[0], p2[1]).s >= st.s ? 1 : -1; out.side = st.side;

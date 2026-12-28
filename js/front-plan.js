@@ -14,6 +14,12 @@
   const here = (b) => { const B = MB.buildings, bm = B.biome((b.resolved && b.resolved.biome) || ''); return !(B.leftHandPack && B.leftHandPack(bm)); }; // (Japan's fronts are its own)
   P.applies = (b) => !!(b && b.frontPlan && b.lot && !b.designId && b.resolved && b.resolved.footprint && !b.resolved.shore && !b.resolved.home && !(b.yard && b.yard.garden === 'none') && P.takes(MB.buildings.type(b.buildingType)) && here(b));
 
+  // its sign on a post in the front yard, if it has one: { x, y, seg } (furniture.js signsOn: no street tree before it)
+  P.postOf = (b) => {
+    if (!P.applies(b) || MB.furniture.isPad(b)) return null; const lot = D.get('lots', b.lot), seg = lot.frontageSegment && MB.roads.seg(lot.frontageSegment); if (!seg) return null;
+    const f = MB.buildings.frontFrame(lot), e = f.ext(b.resolved.footprint); if (e.v0 < Q.YARD.least || e.v0 > Q.YARD.most) return null; // (one on the sidewalk has none, and asking would go round in a circle: P.input reads the street's trees)
+    const g = MB.garden.of(b), p = g && g.props.find((q) => q.k === 'postsign'); if (!p) return null; const w = g.world(p.u, p.v); return { x: w[0], y: w[1], seg };
+  };
   P.sightOf = (b) => {
     const y = P.applies(b) && MB.furniture.pad(b); if (!y) return []; const box = (u0, v0, u1, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)], c = Q.SIGN.crown, m = y.wall ? (y.wall.u0 + y.wall.u1) / 2 : null;
     return y.signs.filter((s) => WIDE[s.t]).map((s) => box(s.u - WIDE[s.t] / 2 - c, -1, s.u + WIDE[s.t] / 2 + c, s.v + c)).concat(m != null ? [box(m - Q.SIGN.door, -1, m + Q.SIGN.door, y.wall.v)] : []); // (and the front door)

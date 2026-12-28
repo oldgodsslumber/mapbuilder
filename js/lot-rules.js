@@ -70,7 +70,19 @@
   Q.KINDS = {
     bank: { per: 26, least: 4, wait: [3, 2], lanes: 3, load: false },
     pharmacy: { per: 30, least: 5, wait: [3, 2], lanes: 1, load: true },
+    // (must: no such place without its drive-up; load 'try': where there is room; patio: tables outside, beside it)
+    fastfood: { per: 11, least: 5, wait: [5, 3], lanes: 1, load: 'try', must: true },
+    donut: { per: 11, least: 4, wait: [4, 2], lanes: 1, load: false, must: true },
+    convenience: { per: 18, least: 5, wait: [0, 0], lanes: 0, load: 'try' },
+    restaurant: { per: 10, least: 5, wait: [0, 0], lanes: 0, load: 'try', patio: 5.2 },
+    strip: { per: 22, least: 6, wait: [0, 0], lanes: 0, load: 'try', long: true },
+    office: { per: 28, least: 5, wait: [0, 0], lanes: 0, load: false },
   };
+  // An older sort of lot (js/furniture.js pad), one that keeps its own layout (pumps, a hotel's drop-off, a big box's
+  // rows): it still gets a way in on foot. So does one of the above on a lot too tight to be laid out as areas.
+  Q.PATHS = ['gas', 'hotel', 'shack', 'bigbox', 'hospital', 'plaza', 'mall'];
+  // the offices that stand on a parking lot of their own (the rest stand on the street)
+  Q.OFFICES = ['us-office-park', 'us-medical-office', 'us-corporate-campus', 'us-corridor-tower', 'office-low-rise', 'smw-dental-office', 'smw-office-condos', 'smw-flex-building', 'dsw-professional-office', 'dsw-adobe-office', 'dsw-corridor-midrise', 'sgf-brick-office', 'pnw-wood-office', 'rfl-insurance-office', 'rfl-vet-clinic', 'rfl-clinic', 'lvs-stucco-office', 'lvs-law-office', 'lvv-medical-office', 'lvv-call-center', 'sdb-medical-office'];
   // ---- where a lot runs into the water ------------------------------------------------------------------
   // (depths and heights from the still water; tide: how far it falls below that)
   Q.SHORE = {

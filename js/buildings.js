@@ -2186,7 +2186,7 @@
     // (its lot laid out as areas, the building's place on it with them: js/lot-plan.js; not one put somewhere by hand)
     r.lot = null;
     if (b.lotPlan && !custom && !design && !has('setback')) {
-      const lp = MB.lotPlan.of(b, lot, type);
+      const lp = MB.lotPlan.of(b, lot, type, fp);
       if (lp) { fp = lp.fp; if (!Array.isArray(ov.offset) || !(ov.offset[0] || ov.offset[1])) r.lot = lp.lot; }
     }
     if (fp && b.homeGarage) fp = MB.homePlan.addGarage(fp, b.homeGarage, lot);
