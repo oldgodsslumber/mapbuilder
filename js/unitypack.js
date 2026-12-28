@@ -14,7 +14,11 @@
 //   {version, name, meshes: [{name, layer, mat, cell, n (corners), i (indexes), pos f32x3, nrm i8x4,
 //    col u8x4 (the square root of the linear color), uv f32x2, idx u32}], solids: [{name, n, i, pos, idx}],
 //    materials: [{id, shader 'opaque'|'cutout'|'glass', map, normal, clampV, rough, metal, opacity, glow,
-//    double, sharp (its texels' edges kept crisp close up)}], textures: [{id, kind 'color'|'normal', clampV, cutout, png}], thumb, stats}
+//    double, sharp (its texels' edges kept crisp close up)}], textures: [{id, kind 'color'|'normal', clampV, cutout, png}], thumb, stats,
+//    sky (V3.skyAt, its sun in Unity's axes; null: none), haze {from, to (m from the marker), color}}
+//
+// Beyond the box (s.beyond metres of it) the map goes on as a view, layer 'view': the 3D view's own far
+// shapes, nothing to bump into, fading into the sky's horizon so there is no edge to see.
 (function () {
   'use strict';
   const MB = window.MB;
@@ -158,8 +162,11 @@
     const h = ((st.heading || 0) * Math.PI) / 180, s = Math.sin(h), c = Math.cos(h);
     return { s, c, x: st.x, y: st.y, z: st.z };
   };
+  // (the view is seen from the middle of it: eight slices round the marker, each near and far, are all
+  // that need skipping)
+  const wedge = (x, z) => 'v' + (Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 8) + (Math.hypot(x, z) < 150 ? 'n' : 'f');
   function Store(st) {
-    const F = framer(st), bags = new Map(), S = { bags, tris: 0 };
+    const F = framer(st), bags = new Map(), S = { bags, tris: 0, turn: (v) => [v[0] * F.c + v[2] * F.s, v[1], v[0] * F.s - v[2] * F.c] };
     const q8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127)));
     const c8 = (v) => Math.round(Math.sqrt(v < 0 ? 0 : v > 1 ? 1 : v) * 255) - 128;
     const put = (B, v) => {
@@ -172,7 +179,7 @@
     };
     // a triangle, corners as K numbers in three's space
     S.tri = (layer, mat, a, b, c) => {
-      const cx = (a[0] + b[0] + c[0]) / 3 - F.x, cz = (a[2] + b[2] + c[2]) / 3 + F.y, key = layer + '|' + mat + '|' + Math.floor(cx / BLOCK) + ',' + Math.floor(cz / BLOCK);
+      const cx = (a[0] + b[0] + c[0]) / 3 - F.x, cz = (a[2] + b[2] + c[2]) / 3 + F.y, key = layer + '|' + mat + '|' + (layer === 'view' ? wedge(cx, cz) : Math.floor(cx / BLOCK) + ',' + Math.floor(cz / BLOCK));
       let B = bags.get(key);
       if (!B) bags.set(key, (B = Object.assign(new Bag(), { layer, mat, cell: key.split('|')[2] })));
       put(B, a); put(B, c); put(B, b);
@@ -279,13 +286,15 @@
   // (the editor paints rooms behind its glass in a shader: here dark glass, its sashes and doors the
   // close level's own parts, js/openings.js)
   const GLASS = [0.022, 0.028, 0.034];
-  function addWindow(S, solid, glass, w) {
+  // plain: far off, its frame (if near enough to tell) and its glass, both flat
+  function addWindow(S, solid, glass, w, plain = null) {
+    const layer = plain ? 'view' : 'building';
     const n = [w.nx, 0, -w.ny], u = [-w.ny, 0, -w.nx];
     const quad = (mat, col, x0, x1, y0, y1, d0, d1, nn) => {
       const at = (x, y, d) => [w.x + u[0] * x + n[0] * d, w.z + y, -w.y + u[2] * x + n[2] * d, ...nn, 0, 0, ...col];
       return { at, mat };
     };
-    const face = (mat, col, x0, x1, y0, y1, d) => { const { at } = quad(mat, col, 0, 0, 0, 0, 0, 0, n); S.poly('building', mat, [at(x0, y0, d), at(x1, y0, d), at(x1, y1, d), at(x0, y1, d)]); };
+    const face = (mat, col, x0, x1, y0, y1, d) => { const { at } = quad(mat, col, 0, 0, 0, 0, 0, 0, n); S.poly(layer, mat, [at(x0, y0, d), at(x1, y0, d), at(x1, y1, d), at(x0, y1, d)]); };
     // a board on the wall: its face and its four sides
     const board = (col, x0, x1, y0, y1, d) => {
       face(solid, col, x0, x1, y0, y1, d);
@@ -296,6 +305,7 @@
       S.poly('building', solid, [at(x0, y0, 0, [0, -1, 0]), at(x1, y0, 0, [0, -1, 0]), at(x1, y0, d, [0, -1, 0]), at(x0, y0, d, [0, -1, 0])]);
     };
     const role = w.role != null ? w.role : w.solid ? 2.2 : 1, W = w.w / 2, H = w.h / 2, g = (w.fg != null ? w.fg : 0.22) / 2;
+    if (plain) { if (plain.frame && g > 0) face(solid, w.frame, -W - g, W + g, -H - g, H + g, 0.06); const s = role < 1.9; face(s ? glass : solid, s ? GLASS : w.k, -W, W, -H, H, 0.12); return; }
     if (g > 0) face(solid, w.frame, -W - g, W + g, -H - g, H + g, w.fo || 0.04);
     if (role < 1.9) face(glass, GLASS, -W, W, -H, H, 0.07); else face(solid, w.k, -W, W, -H, H, 0.07);
     if (w.cs) { const c = 0.11, D = 0.135; board(w.frame, -W - c, -W, -H - c, H + c, D); board(w.frame, W, W + c, -H - c, H + c, D); board(w.frame, -W, W, H, H + c, D); board(w.frame, -W, W, -H - c, -H, D); }
@@ -307,10 +317,12 @@
   UP.full = (s, b, unit) => s.detail === 'full' || (s.detail !== 'simple' && MB.interiorsLive.far(b, unit, s.stand.x, s.stand.y) <= NEAR);
 
   // ---- the pack --------------------------------------------------------------------------------------
+  const NEXT = 25, THINGS = 90, HOURS = { day: 14, sunset: 18.4, night: 0 }; // (street things this far past the box)
   const pause = () => new Promise((r) => setTimeout(r, 0));
   // s: {name, area, stand {x, y, z (null: the ground), heading (degrees clockwise from north)}, preset
   // 'street' | 'rooms' | 'room', trees, vehicles, furniture, people, doors (open), collision,
-  // upstairs (the flats over the shops too), detail 'near' | 'full' | 'simple' (UP.full)}
+  // upstairs (the flats over the shops too), detail 'near' | 'full' | 'simple' (UP.full), beyond (metres
+  // of plain view round the box, 0: none), sky 'day' | 'sunset' | 'night' | 'none'}
   // o: {log(text), stopped() -> true to give up}
   // -> {bytes: Blob, stats}
   UP.pack = async function (s, o = {}) {
@@ -370,32 +382,50 @@
       }
       return wallMat.get(row);
     };
+    // a building's triangles (9 numbers each, 6 of uv) in: skip(t) -> not this one; plain(x, z): there, one
+    // color for its pattern, all in one material
+    const plainOf = new Map(), mean = (row) => {
+      if (!plainOf.has(row)) {
+        const cv = mats.textures[mats.list[wall(1 - (row + 0.5) / rowsN).mat].map].canvas, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, q = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) q[k] += Math.pow(d[i + k] / 255, 2.2);
+        plainOf.set(row, q.map((v) => v / (d.length / 4)));
+      }
+      return plainOf.get(row);
+    };
+    const far2 = mats.add({ rough: 0.9, double: true });
+    const walls = (layer, P, C, T, cut, skip, plain) => {
+      for (let t = 0; t + 8 < P.length; t += 9) {
+        if (skip && skip(t)) continue;
+        const c = [0, 1, 2].map((k) => [P[t + k * 3], P[t + k * 3 + 1], P[t + k * 3 + 2], 0, 0, 0, T ? T[(t / 9) * 6 + k * 2] : 0, T ? T[(t / 9) * 6 + k * 2 + 1] : 0, C[t + k * 3], C[t + k * 3 + 1], C[t + k * 3 + 2]]);
+        flat(c[0], c[1], c[2]);
+        const at = wall((c[0][7] + c[1][7] + c[2][7]) / 3);
+        if (plain && plain(c[0][0], c[0][2])) { const m = mean(at.row); for (const q of c) { q[6] = q[7] = 0; for (let k = 0; k < 3; k++) q[8 + k] *= m[k]; } S.tri(layer, far2, c[0], c[1], c[2]); continue; }
+        for (const q of c) q[7] = q[7] * rowsN - (rowsN - 1 - at.row);
+        if (!cut.length) S.tri(layer, at.mat, c[0], c[1], c[2]);
+        else for (const q of away([c], cut)) S.poly(layer, at.mat, q);
+      }
+    };
     for (const [i, b] of list.entries()) {
       stop();
       if (i % 10 === 0) { log(`Building ${i + 1} of ${list.length}`); await pause(); }
       const p = V3.buildingParts(b);
       if (!p) continue;
-      const cut = cutter(cuts.get(b.id) || []), P = p.pos, C = p.col, T = p.uv;
-      for (let t = 0; t + 8 < P.length; t += 9) {
-        const c = [0, 1, 2].map((k) => [P[t + k * 3], P[t + k * 3 + 1], P[t + k * 3 + 2], 0, 0, 0, T ? T[(t / 9) * 6 + k * 2] : 0, T ? T[(t / 9) * 6 + k * 2 + 1] : 0, C[t + k * 3], C[t + k * 3 + 1], C[t + k * 3 + 2]]);
-        flat(c[0], c[1], c[2]);
-        const at = wall((c[0][7] + c[1][7] + c[2][7]) / 3);
-        for (const q of c) q[7] = q[7] * rowsN - (rowsN - 1 - at.row);
-        if (!cut.length) S.tri('building', at.mat, c[0], c[1], c[2]);
-        else for (const q of away([c], cut)) S.poly('building', at.mat, q);
-      }
+      walls('building', p.pos, p.col, p.uv, cutter(cuts.get(b.id) || []));
       const kept = V3.buildingWins(b.id), wins = (kept.length ? kept : p.wins).filter((w) => !hidden.has(w));
       for (const w of wins) addWindow(S, solid, glass, w);
       const g = wins.length && MB.openings.build(THREE, wins, 0, 0, 1e12);
       if (g) { addMesh(THREE, S, mats, new THREE.Mesh(g, sc.mats.flat), 'building'); g.dispose(); }
     }
 
-    if (!one) {
+    // how far the view goes: from the marker, past the box's farthest corner; street things less far
+    const reach = one ? 6 : Math.max(...UP.corners(s.area).map((p) => Math.hypot(p[0] - st.x, p[1] - st.y))), beyond = Math.max(0, +s.beyond || 0), R1 = reach + beyond, R2 = reach + Math.min(beyond, THINGS);
+    const sky = s.sky && s.sky !== 'none' ? V3.skyAt(s.sky in HOURS ? HOURS[s.sky] : HOURS.day) : null;
+    if (!one || beyond) {
       log('Ground, streets and what stands on them');
       await pause();
       // the ground: the box, and under every building that sticks out of it
-      const regions = [polyPlanes(UP.corners(s.area))];
-      for (const b of list) {
+      const regions = one ? [] : [polyPlanes(UP.corners(s.area))];
+      if (!one) for (const b of list) {
         const fp = footOf(b);
         if (fp.every((p) => UP.holds(s.area, p[0], p[1]))) continue;
         const xs = fp.map((p) => p[0]), ys = fp.map((p) => p[1]), x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1;
@@ -413,25 +443,66 @@
         }
         return pit.length ? away(out, pit) : out;
       };
-      const boxOnly = [regions[0]], people = new Set(), cars = new Set();
+      // the view: a round of ground about the marker, less what the box has
+      const disc = polyPlanes(Array.from({ length: 48 }, (_, i) => [st.x + R1 * Math.cos((i * Math.PI) / 24), st.y + R1 * Math.sin((i * Math.PI) / 24)]));
+      const round = (x, z, r) => Math.hypot(x - st.x, -z - st.y) <= r, outBox = (x, z) => one || !UP.holds(s.area, x, -z);
+      const past = (tri, area, things) => {
+        const x = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, z = (tri[0][2] + tri[1][2] + tri[2][2]) / 3;
+        if (things && !round(x, z, R2)) return [];
+        const p = things ? tri : inside(tri, disc);
+        let got = p ? [p] : [];
+        for (const a of area) got = got.flatMap((q) => without(q, a));
+        return pit.length ? away(got, pit) : got;
+      };
+      // (the endless plane lies 1 cm under the ground: too little for a far camera to tell apart)
+      const sink = (m, tri) => { if (m === sc.groups.flat) for (const v of tri) v[1] -= 0.12; };
+      const boxOnly = regions.slice(0, 1), people = new Set(), cars = new Set();
       for (const q of MB.doc.list('objects')) { const a = MB.objects.asset(q); if (a && a.personDesign) people.add(q.id); else if (a && (a.vehicle || a.vehicleDesign || a.rideable)) cars.add(q.id); }
       const pos = new THREE.Vector3(), whole = (x, z) => UP.holds(s.area, x, -z);
-      const water = mats.add({ rough: 0.08 });
+      const water = mats.add({ rough: 0.08 }), wet = { list: mats.list, of: () => ({ mat: water, color: [0.02, 0.06, 0.07], vc: false, rep: null, lift: 0 }) };
+      const size = new THREE.Box3(), ext = new THREE.Vector3();
+      const view = (m, id, layer) => {
+        if (id != null) {
+          // (of the things put down by hand, only what shows from afar)
+          if (people.has(id) || cars.has(id) || !s.furniture) return;
+          const at = MB.doc.get('objects', id), g = m.geometry, n = ((g.index || g.getAttribute('position')).count / 3) * (m.isInstancedMesh ? m.count : 1);
+          let top = m;
+          while (top.parent && !(top.userData && top.userData.objId != null)) top = top.parent;
+          if (!at || !outBox(at.x, -at.y) || !round(at.x, -at.y, R1) || n > 20000) return;
+          size.setFromObject(top).getSize(ext);
+          if (Math.max(ext.x, ext.y, ext.z) >= 6) addMesh(THREE, S, mats, m, 'view');
+          return;
+        }
+        const things = layer === 'object';
+        if (things && !s.furniture) return;
+        if (m.isInstancedMesh) { addMesh(THREE, S, mats, m, 'view', { place: (x, z) => outBox(x, z) && round(x, z, things ? R2 : R1) }); return; }
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        const bs = m.geometry.boundingSphere.clone().applyMatrix4(m.matrixWorld);
+        if (Math.hypot(bs.center.x - st.x, -bs.center.z - st.y) > bs.radius + (things ? R2 : R1)) return;
+        const keep = (tri) => { sink(m, tri); return past(tri, things ? boxOnly : regions, things); };
+        if (layer !== 'water') { addMesh(THREE, S, mats, m, 'view', { keep }); return; }
+        const plain = new THREE.Mesh(m.geometry, water3(THREE));
+        plain.matrixWorld.copy(m.matrixWorld);
+        addMesh(THREE, S, wet, plain, 'view', { keep });
+      };
       for (const [gk, grp] of Object.entries(sc.groups)) {
         if (gk === 'buildings' || gk === 'windows' || gk === 'trees') continue;
+        if (!grp || !grp.traverse) continue;
         if ((gk === 'furniture' || gk === 'fences') && !s.furniture && !s.vehicles) continue;
         stop();
         grp.updateMatrixWorld(true);
         const meshes = [];
         const walk = (m, obj) => {
           const u = m.userData || {}, id = u.objId != null ? u.objId : obj;
-          if (u.lod === 'far' || (!m.visible && u.lod !== 'near') || /^close-/.test(m.name || '')) return;
+          if ((u.lod === 'far' && !beyond) || (!m.visible && !u.lod) || /^close-/.test(m.name || '')) return;
           if (m.isMesh && !m.isSkinnedMesh) meshes.push([m, id]);
           for (const c of m.children) walk(c, id);
         };
         walk(grp, null);
-        const layer = gk === 'ground' || gk === 'surfaces' || gk === 'roads' || gk === 'rail' ? 'ground' : gk === 'water' ? 'water' : 'object';
+        const layer = gk === 'ground' || gk === 'surfaces' || gk === 'roads' || gk === 'rail' || gk === 'flat' ? 'ground' : gk === 'water' ? 'water' : 'object';
         for (const [m, id] of meshes) {
+          if (beyond && m.userData.lod !== 'near') view(m, id, layer);
+          if (one || m.userData.lod === 'far') continue;
           if (id != null) {
             if (people.has(id) ? !s.people : cars.has(id) ? !s.vehicles : !s.furniture) continue;
             let top = m;
@@ -451,17 +522,38 @@
           if (Math.hypot(bs.center.x - s.area.x, -bs.center.z - s.area.y) > bs.radius + R) continue;
           const area = layer === 'object' ? boxOnly : regions, keep = (tri) => {
             for (const pl of [0, 2]) { const c = pl ? -s.area.y : s.area.x; if (tri.every((v) => v[pl] < c - R) || tri.every((v) => v[pl] > c + R)) return []; }
+            sink(m, tri);
             return within(tri, area);
           };
           if (layer === 'water') {
             const plain = new THREE.Mesh(m.geometry, water3(THREE));
             plain.matrixWorld.copy(m.matrixWorld);
-            addMesh(THREE, S, { list: mats.list, of: () => ({ mat: water, color: [0.02, 0.06, 0.07], vc: false, rep: null, lift: 0 }) }, plain, layer, { keep });
+            addMesh(THREE, S, wet, plain, layer, { keep });
           } else addMesh(THREE, S, mats, m, layer, { keep, planted });
         }
         await pause();
       }
-      if (s.trees) stats.plants = await plants(THREE, S, mats, s, sc);
+      if (s.trees && !one) stats.plants = await plants(THREE, S, mats, s, sc);
+      if (beyond) {
+        log('The view beyond');
+        await pause();
+        const mine = new Set(list.map((b) => b.id)), seen = new Map(), nearest = (b) => Math.min(...footOf(b).map((p) => Math.hypot(p[0] - st.x, p[1] - st.y)));
+        for (const b of MB.doc.list('buildings')) { if (!footOf(b) || mine.has(b.id)) continue; const d = nearest(b); if (d < R1 * 0.95) seen.set(b.id, d); }
+        const plainAt = (x, z) => !round(x, z, reach + 60);
+        for (const m of sc.groups.buildings.children) {
+          if (!m.userData || !m.userData.ids || !m.geometry.getAttribute('bid')) continue;
+          stop();
+          // (next door to the box as the 3D view draws it close by, further on its far shapes)
+          const near = m.userData.lod !== 'far', want = (id) => seen.has(id) && seen.get(id) < reach + NEXT === near;
+          const ids = m.userData.ids, g = m.geometry, B = g.getAttribute('bid').array;
+          if (!ids.some(want)) continue;
+          walls('view', g.getAttribute('position').array, g.getAttribute('color').array, g.getAttribute('uv').array, [], (t) => !want(ids[Math.round(B[t] * 255) + Math.round(B[t + 1] * 255) * 256 + Math.round(B[t + 2] * 255) * 65536 - 1]), plainAt);
+          await pause();
+        }
+        for (const [id, d] of seen) for (const w of V3.buildingWins(id)) addWindow(S, solid, glass, w, { frame: d < reach + 60 });
+        if (s.trees) { sc.groups.trees.updateMatrixWorld(true); for (const m of sc.groups.trees.children) if (m.isInstancedMesh) { const near = m.userData.lod !== 'far'; addMesh(THREE, S, mats, m, 'view', { place: (x, z) => outBox(x, z) && round(x, z, R1) && round(x, z, reach + 2 * NEXT) === near }); } }
+        stats.view = seen.size;
+      }
     }
     stop();
 
@@ -471,12 +563,12 @@
     let bytes = 0;
     const put = (a) => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), pad = (4 - (b.length % 4)) % 4, at = bytes; bufs.push(b); if (pad) bufs.push(new Uint8Array(pad)); bytes += b.length + pad; return [at, b.length]; };
     const meshes = [];
-    let nTri = 0, nCorner = 0;
+    let nTri = 0, nCorner = 0, nView = 0;
     for (const key of [...S.bags.keys()].sort()) {
-      const B = S.bags.get(key), w = weld(B, mats.list[B.mat].double && (B.layer === 'building' || B.layer === 'object'));
+      const B = S.bags.get(key), w = weld(B, mats.list[B.mat].double && (B.layer === 'building' || B.layer === 'object' || B.layer === 'view'));
       S.bags.delete(key);
       if (!w.i) continue;
-      nTri += w.i / 3; nCorner += w.n;
+      nTri += w.i / 3; nCorner += w.n; if (B.layer === 'view') nView += w.i / 3;
       meshes.push({ name: B.layer + ' ' + B.mat + ' ' + B.cell, layer: B.layer, mat: B.mat, cell: B.cell, n: w.n, i: w.i, pos: put(w.pos), nrm: put(w.nrm), col: put(w.col), uv: mats.list[B.mat].map != null ? put(w.uv) : null, idx: put(w.idx) });
     }
     if (!meshes.length) throw new Error('There is nothing in the box to export');
@@ -495,8 +587,10 @@
       await pause();
     }
     const thumb = o.thumb ? put(new Uint8Array(await o.thumb.arrayBuffer())) : null;
-    Object.assign(stats, { triangles: nTri, corners: nCorner, meshes: meshes.length, materials: materials.length, textures: textures.length, textureMB: +(texBytes / 1048576).toFixed(1) });
-    const json = { version: VERSION, name: s.name, collision: !!s.collision, stand: st, meshes, solids: solidsOut, materials, textures, thumb, stats };
+    Object.assign(stats, { triangles: nTri, viewTriangles: nView, corners: nCorner, meshes: meshes.length, materials: materials.length, textures: textures.length, textureMB: +(texBytes / 1048576).toFixed(1) });
+    const json = { version: VERSION, name: s.name, collision: !!s.collision, stand: st, meshes, solids: solidsOut, materials, textures, thumb, stats,
+      sky: sky && { zenith: sky.zenith, horizon: sky.horizon, sunCol: sky.sunCol, sun: S.turn(sky.sun), night: sky.night },
+      haze: sky && beyond ? { from: reach + beyond * 0.12, to: R1 * 0.97, color: sky.horizon } : null };
     let head = new TextEncoder().encode(JSON.stringify(json));
     const pad = (4 - (head.length % 4)) % 4;
     if (pad) { const h = new Uint8Array(head.length + pad).fill(32); h.set(head); head = h; }

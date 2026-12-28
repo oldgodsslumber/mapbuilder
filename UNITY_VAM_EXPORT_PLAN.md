@@ -22,6 +22,13 @@ Different from the plan below:
 - **The box is saved in the map's `meta.vam`**, left out until there is one, so no version step.
 - **Walls** already have the editor's crisp close-up edges; the pattern sheet is split into one
   picture a pattern, because it is taller than Unity takes.
+- **The view beyond the box** (`s.beyond`, 300 m unless changed; layer `view`): the 3D view's far
+  buildings, trees and parked cars, the ground, roads and water, with nothing to bump into and no
+  shadows cast. Past 60 m walls lose their patterns, all in one material. Everything fades into the
+  sky's horizon color before it ends (`_Haze*` in `MBOpaque.shader`, measured from the marker), so no
+  edge shows. 71 buildings round a Marblehead street: 230,000 triangles in 101 meshes.
+- **The sky** (`s.sky`: day, sunset, night or none; `V3.skyAt`, `MBSky.shader`): a ball kept round the
+  eye, in the bundle. It doesn't light the scene: VaM's lights do.
 - **Not built:** the two real lights for *One building's rooms*, the material picture for road and
   grass, `check.bat`, and lessening the shadows' light leaks.
 
@@ -167,8 +174,7 @@ Red warns but doesn't block.
 3. **The panel and one-press build**: box tool, marker, presets, budget, server routes, progress.
    *Usable from here.*
 4. **Looks**: baked ground picture, wall detail, window rooms. Compare side by side with the editor.
-5. **Extras, each only if wanted**: baked lighting as a `.scene`; low-detail buildings beyond the
-   box as a backdrop; a `.var` package for sharing; a `.unitypackage`.
+5. **Extras, each only if wanted**: baked lighting as a `.scene`; a `.var` package for sharing; a `.unitypackage`.
 
 ## Tests
 

@@ -22233,6 +22233,14 @@
     return { el, az: (Math.PI * (hr - 6)) / 13 }; // (east, round by south, to west)
   }
   V3.sunAt = sunAt;
+  // the sky at an hour, for an export (js/unitypack.js): applySun's colours, linear; directions in three's space
+  V3.skyAt = (hr) => {
+    const K = skyK(), { el, az } = sunAt(hr), day = smooth(0.1, 0.6, el), blue = smooth(0.04, -0.12, el), night = smooth(-0.1, -0.32, el), c = new THREE.Color(), rgb = () => [c.r, c.g, c.b];
+    c.copy(K.zenLow).lerp(K.zenDay, day).lerp(K.zenBlue, blue).lerp(K.zenNight, night); const zenith = rgb();
+    c.copy(K.horLow).lerp(K.horDay, day).lerp(K.horBlue, blue).lerp(K.horNight, night); const horizon = rgb();
+    c.copy(K.sunRed).lerp(K.sunLow, smooth(0, 0.12, el)).lerp(K.sunDay, day).multiplyScalar(smooth(-0.015, 0.06, el));
+    return { zenith, horizon, sunCol: rgb(), sun: [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)], night };
+  };
   // where the shadows fall from: the sun by day, the moon (opposite it) by night
   let lightDir = null; // (made in setupLook: three.js is loaded later)
   // Put the sun where the time of day says, and tint light, sky and haze to match. Only light values

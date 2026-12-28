@@ -40,7 +40,7 @@ check('undo takes the last move back', Math.abs((await W(() => MB.vamExport.get(
 
 // 4: packed
 const r = await W(async () => {
-  const UP = MB.unityPack, base = Object.assign(MB.vamExport.get(), { area: { x: 0, y: 4, w: 24, d: 30, turn: 10 }, stand: { x: 3, y: 1, z: null, heading: 90 }, collision: true }), out = {};
+  const UP = MB.unityPack, base = Object.assign(MB.vamExport.get(), { area: { x: 0, y: 4, w: 24, d: 30, turn: 10 }, stand: { x: 3, y: 1, z: null, heading: 90 }, collision: true, beyond: 0, sky: 'none' }), out = {};
   const read = async (p) => { const b = new Uint8Array(await p.bytes.arrayBuffer()), hl = new DataView(b.buffer).getUint32(4, true), j = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + hl))), at = 8 + hl, arr = (T, ref) => new T(b.buffer.slice(at + ref[0], at + ref[0] + ref[1])); return { b, j, arr, magic: String.fromCharCode(...b.subarray(0, 4)) }; };
   const p1 = await UP.pack(Object.assign({}, base, { preset: 'street' })), A = await read(p1);
   const p2 = await UP.pack(Object.assign({}, base, { preset: 'street' })), B = await read(p2);
@@ -66,6 +66,16 @@ const r = await W(async () => {
     return o;
   };
   out.look = look(A);
+  // the view: the same street with the map going on round it
+  const pv = await UP.pack(Object.assign({}, base, { preset: 'street', beyond: 60, sky: 'day' })), V = await read(pv), far = pv.json.haze.to, box = V.j.meshes.filter((m) => m.layer !== 'view');
+  const v = { sky: V.j.sky, haze: V.j.haze, none: [A.j.sky, A.j.haze], stats: pv.stats, box: box.reduce((q, m) => q + m.i / 3, 0), away: 0, inBox: 0, look: look({ j: { meshes: V.j.meshes.filter((m) => m.layer === 'view') }, arr: V.arr }) };
+  const flatMats = new Set(box.filter((m) => m.layer === 'ground').map((m) => m.mat));
+  for (const m of V.j.meshes) if (m.layer === 'view') {
+    const P = V.arr(Float32Array, m.pos);
+    for (let i = 0; i < P.length; i += 3) { if (Math.hypot(P[i], P[i + 2]) > far / 0.97 + 45) v.away++; const [x, y] = map(P[i], P[i + 2]); if (flatMats.has(m.mat) && P[i + 1] < 0.3 && UP.holds(base.area, x, y, -0.05)) v.inBox++; }
+  }
+  out.view = v; v.night = (await UP.pack(Object.assign({}, base, { preset: 'street', sky: 'night' }))).json;
+  v.night = [v.night.sky.night, v.night.sky.zenith[2] < v.sky.zenith[2] / 10, v.night.haze];
   await MB.roomBake.all();
   const rolled = MB.interiors.plan; let planned = 0; MB.interiors.plan = (...a) => { planned++; return rolled(...a); };
   const near = await UP.pack(Object.assign({}, base, { preset: 'rooms', detail: 'near' })), simple = await UP.pack(Object.assign({}, base, { preset: 'rooms', detail: 'simple' })), one = await UP.pack(Object.assign({}, base, { preset: 'room', detail: 'simple' }));
@@ -86,6 +96,8 @@ const r = await W(async () => {
 });
 check('a pack of the street: its mark, sound numbers, nothing upside down', r.magic === 'MBUP' && !r.look.bad && r.street.buildings > 0 && r.look.faces > 1000 && r.look.back < r.look.faces * 0.002, r.look);
 check('the ground ends at the box, and under the buildings that stick out of it', r.look.ground > 0 && r.look.outside === 0, r.look);
+check('the view beyond: buildings and ground round the box, none of it in the box, nor past its end', r.view.stats.view > 0 && r.view.stats.viewTriangles > 100 && !r.view.look.bad && r.view.look.back < r.view.look.faces * 0.01 && !r.view.inBox && !r.view.away, r.view);
+check('the box itself the same with a view or without; a sky and haze only when asked for', r.view.box === r.street.triangles && r.view.sky.zenith.length === 3 && Math.abs(Math.hypot(...r.view.sky.sun) - 1) < 1e-6 && r.view.haze.from < r.view.haze.to && r.view.none.every((q) => q === null) && r.view.night[0] === 1 && r.view.night[1] && r.view.night[2] === null, { box: r.view.box, street: r.street.triangles });
 check('packed twice, the same bytes', r.same);
 check('with rooms: furnished as they were saved, none laid out again', r.near.rooms > 0 && r.near.triangles > r.simple.triangles && r.simple.triangles > r.street.triangles && r.planned === 0 && r.solids === r.near.rooms, { near: r.near, simple: r.simple, planned: r.planned });
 check('the rooms\' faces turned right too', !r.nearLook.bad && r.nearLook.back < r.nearLook.faces * 0.01, r.nearLook);
