@@ -75,28 +75,23 @@
     switch (s.kind) {
       case 'plant': {
         // the pot (flared, a rim), the soil a disc on its top; a tree: a stem up from the soil into
-        // a crown of foliage in tiers (one mass, its outline bulging at each tier); a bush: the
-        // tiered mass straight from the soil
+        // a crown of leaves (js/furnish-foliage.js); a bush: the
+        // same straight from the soil
         const sp = Math.min(W, D) / 2, rp = Math.min(0.24, sp * 0.62), ph = Math.min(0.5, Math.max(0.3, H * 0.28)), kP = lin(s.colors.pot), kL = lin(s.colors.leaf);
         lathe('pot', 'china', [0, 0, 0], [0, 0, 1], [[0, rp * 0.74], [0.02, rp * 0.78], [ph - 0.04, rp], [ph - 0.04, rp * 1.06], [ph, rp * 1.06]], N(24, 8), kP);
         const top = ph + 0.012;
         lathe('soil', 'fabric', [0, 0, ph], [0, 0, 1], [[0, rp * 0.98], [0.012, rp * 0.98]], N(20, 8), lin(0x3a2a1e));
-        // a tiered outline from z0 (radius r0) to the top, its widest rc; n tiers
-        const tiers = (z0, r0, hc, rc, n) => {
-          const pr = [[0, r0]];
-          for (let i = 0; i < n; i++) {
-            const f0 = i / n, f1 = (i + 1) / n, w = rc * (1 - 0.35 * f0) * (0.92 + 0.08 * R());
-            pr.push([hc * (f0 + 0.55 * (f1 - f0)), w], [hc * f1 - 0.001, rc * (1 - 0.35 * f1) * 0.62]);
-          }
-          pr[pr.length - 1] = [hc, rc * 0.08];
-          return pr;
-        };
         if (s.form === 'bush') {
-          lathe('leaf', 'fabric', [0, 0, top - 0.004], [0, 0, 1], tiers(0, rp * 0.7, H - top + 0.004, sp, 3), N(16, 8), kL);
+          const hc = H - top + 0.004, zm = top - 0.004 + hc / 2;
+          const fz = top + 0.0004, draw = (m) => { F.leafcrown(m, 'leaf', 'felt', { c: [0, 0, zm], r: [sp, sp, hc / 2], k: kL, n: 9, size: 0.085, floor: fz, seed: s.colors.stock ?? s.colors.seed }); m.as('leaf', 'felt', () => F.leafmass(m, { c: [0, 0, zm - hc * 0.14], r: [sp * 0.72, sp * 0.72, hc * 0.36], k: kL.map((v) => v * 0.8), n: 60, size: 0.085, floor: fz, seed: 5 }), { solid: false, joint: true, sharp: true }); };
+          if (hi) draw(m); else F.leafblock(m, 'leaf', kL, draw);
+          for (let i = 0; i < (hi ? 4 : 1); i++) { const a = i * 1.7, r = hi ? 0.05 : 0; m.as('leaf', 'oak', () => K.revolve(m, [Math.cos(a) * r, Math.sin(a) * r, top + 0.0006], [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 1], [[0, 0.011], [hc * 0.45, 0.006]], N(6, 4), lin(0x6a4a2e)), { solid: false, joint: true }); }
         } else {
           const zc = top + (H - top) * 0.45, hc = H - zc;
           rod('stem', 'oak', [0, 0, top - 0.008], [0, 0, zc + 0.015], 0.018, lin(0x6a4a2e), { n: N(10, 5) });
-          lathe('leaf', 'fabric', [0, 0, zc], [0, 0, 1], tiers(0, 0.03, hc, sp, 4), N(16, 8), kL);
+          const draw = (m) => F.leafcrown(m, 'leaf', 'felt', { c: [0, 0, zc + hc / 2], r: [sp, sp, hc / 2], k: kL, n: 11, size: 0.08, seed: s.colors.stock ?? s.colors.seed });
+          if (hi) { draw(m).forEach((b, i) => { const p = [b.c[0] * 0.8, b.c[1] * 0.8, Math.max(zc + 0.03, b.c[2] - b.r[2] * 0.5)]; m.as('leaf', 'oak', () => K.revolve(m, [0, 0, zc + 0.0153 + 0.0003 * i], K.sub(p, [0, 0, zc + 0.0153]), [[0, 0.0085], [Math.max(0.01, Math.hypot(...K.sub(p, [0, 0, zc + 0.0153]))), 0.005]], 6, lin(0x6a4a2e)), { solid: false, joint: true }); }); }
+          else { F.leafblock(m, 'leaf', kL, draw); m.as('leaf', 'oak', () => K.revolve(m, [0, 0, zc + 0.0153], [0, 0, 1], [[0, 0.015], [hc * 0.4, 0.015]], 4, lin(0x6a4a2e)), { solid: false, joint: true }); }
         }
         probes.push({ name: 'height', size: 'h', value: H, range: s.form === 'bush' ? [0.9, 1.2] : FK.plant.h });
         meta = { mount: 'floor', clearance: { front: 0.3, back: 0, side: 0 } };

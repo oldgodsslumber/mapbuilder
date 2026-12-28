@@ -78,7 +78,7 @@
       const e = F.homeSet(s, lod, m), { hi, T, kW, wm, W, D, H, x0, x1, yf, yb, N, box, rod, lathe, loft, lift, rrect, ellipse, rnd, soft, cushion, pillow } = e, B = LG[s.kind], c = s.colors, kK = lin(0x17181a), kM = lin(c.metal), mm = c.metal === 0xc9a14a ? 'brass' : 'powder', kGl = lin(0xe4ecee);
       const meta = { probes: [{ name: 'height', size: 'h', value: H, range: B.h }], mount: B.on ? 'surface' : 'floor', clearance: { front: B.on ? 0 : 0.4, back: 0, side: 0 } }, top = (z, q = 0.04) => (meta.surfaces = [{ z, rect: [x0 + q, yf + q, x1 - q, yb - q] }]);
       const cup = (nm, x, y, z, r, h) => lathe(nm, 'glass', [x, y, z], [0, 0, 1], [[0, r * 0.8], [0.004, r * 0.82], [h, r]], 14, kGl, { as: { solid: false } });
-      const blade = (nm, pts, w, k, side) => m.as(nm, 'fabric', () => K.sweepPath(m, pts, [[-w, -0.0016], [w, -0.0016], [w, 0.0016], [-w, 0.0016]], k, side), { joint: true });
+      const blade = (nm, pts, w, k, side) => m.as(nm, 'felt', () => K.sweepPath(m, pts, hi ? [[-w * 1.25, 0.002], [0, -0.0016], [w * 1.25, 0.002], [w * 1.25, 0.005], [0, 0.0016], [-w * 1.25, 0.005]] : [[-w, -0.0016], [w, -0.0016], [w, 0.0016], [-w, 0.0016]], k, side, { smooth: false, scale: (i, n) => [0.55, 1, 0.95, 0.4, 0.4][Math.round((i / (n - 1)) * 3)] }), { joint: true, solid: false });
       const candle = (nm, x, y, z, r, h, k = 0xf2ead8) => { lathe(nm, 'gloss', [x, y, z], [0, 0, 1], [[0, r], [h - 0.004, r], [h, r - 0.004]], N(16, 6), lin(k)); if (hi) { rod(nm.replace('candle', 'candle.wick'), 'rubber', [x, y, z + h - 0.002], [x, y, z + h + 0.01], 0.0019, kK, { n: 6 }); } };
       switch (s.kind) {
         case 'barcart': {

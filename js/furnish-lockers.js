@@ -158,7 +158,7 @@
   const NOREN = [0x1e2a4a, 0x2a3a6a, 0x8a1e1e, 0xf0eee6, 0x2a2c30, 0x6a4a1e];
   F.family({
     id: 'partition', name: 'Partitions', kind: 'partition',
-    budget: (s) => ({ l0: { noren: 3000, sudare: 2400, shoji: 3600, lattice: 6000, halfwall: 1500, glasswall: 2600, slats: 9000, planter: 3000 }[s.kind], l1: { noren: 160, sudare: 120, shoji: 300, lattice: 640, halfwall: 120, glasswall: 240, slats: 240, planter: 160 }[s.kind] }),
+    budget: (s) => ({ l0: { noren: 3000, sudare: 2400, shoji: 3600, lattice: 6000, halfwall: 1500, glasswall: 2600, slats: 9000, planter: 9500 }[s.kind], l1: { noren: 160, sudare: 120, shoji: 300, lattice: 640, halfwall: 120, glasswall: 240, slats: 240, planter: 160 }[s.kind] }),
     slots: { kind: Object.keys(PK), panels: ['two', 'three', 'four'] },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => PK[s.kind].h },
     rules(s) { return s.panels !== undefined && s.kind !== undefined && s.panels !== 'two' && s.kind !== 'noren' ? ['panel counts are for a noren'] : []; },
@@ -227,7 +227,7 @@
         if (!hi) {
           // (far off: the box, the hedge standing on it)
           box('box', 'fiberglass', x0, x1, yf, yb, 0, zb, 0, kP, sharp);
-          box('hedge', 'felt', x0 + 0.04, x1 - 0.04, yf + t + 0.01, yb - t - 0.01, zb, H, 0, hk, sharp);
+          box('hedge', 'felt', x0 + 0.04, x1 - 0.04, yf + t + 0.01, yb - t - 0.01, zb, H - 0.019, 0, hk, sharp);
           return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
         }
         box('box', 'fiberglass', x0, x1, yf, yb, 0, zb - 0.04, 0.006, kP);
@@ -241,7 +241,8 @@
           const n = Math.max(2, Math.round(W / 0.6)), cw = (W - 0.08) / n;
           for (let i = 0; i < n; i++) {
             const a = x0 + 0.04 + i * cw, top = H - (i % 2 ? 0.05 : 0);
-            m.as('hedge.' + i, 'felt', () => K.rbox(m, [a + cw / 2, 0, (zb - 0.02 + top) / 2], [1, 0, 0], cw / 2 + 0.03, [0, 1, 0], D / 2 - t - 0.01, [0, 0, 1], (top - zb + 0.02) / 2, 0.06, hk), { joint: true, solid: false });
+            m.as('hedge.' + i, 'felt', () => F.leafmass(m, { c: [a + cw / 2, 0, (zb - 0.02 + top) / 2], r: [cw / 2 + 0.012, D / 2 - t - 0.01, (top - zb + 0.02) / 2], box: 0.9, k: hk.map((v) => v * 1.25), size: 0.066, w: 0.62, n: 1000, seed: i * 17 + 3, core: 0.9 }), { joint: true, solid: false, sharp: true });
+            m.as('hedge.' + i, 'cork', () => K.revolve(m, [a + cw / 2, 0, zb - 0.0195], [0, 0, 1], [[0, 0.02], [0.3, 0.012]], 7, lin(0x5a4230)), { joint: true, solid: false });
           }
         }
         return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
