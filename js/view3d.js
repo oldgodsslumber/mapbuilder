@@ -13448,6 +13448,8 @@
         continue;
       }
       if (role < 1.45 || role > 2.45 || porch || covered(w)) continue;
+      // (a door out on to the roof of the part below, a hospital's stair houses: no flight down through the building)
+      if (b._sec && b._lift > 0 && (b._parts || []).some((p) => G.pointInPoly(p, w.x + w.nx * 0.4, w.y + w.ny * 0.4))) continue;
       const ang = Math.atan2(w.nx, w.ny), hw = w.w / 2 + 0.3, tread = 0.3;
       // the flight is sized to the ground where it ends, not just outside the door: on falling
       // ground that is lower, and sized from the door the last step would be knee-high
