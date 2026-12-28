@@ -183,7 +183,7 @@ window.MB = window.MB || {};
       if (gap > 8.5) { say('blank', `floor ${f + 1}: ${gap.toFixed(1)} m of a ${F.len.toFixed(1)} m front has nothing in it (${ch}, ${r.windowStyle})`); break; }
     }
     // one
-    if (shops.length > 1) {
+    if (shops.length > 1 && !(r.lot && r.lot.fuel)) { // (a gas station's store and its own garage are one business)
       const kinds = new Set((y.trades || []).map((t) => String(t && t.v != null ? t.v : t)));
       if (kinds.size < 2) say('one', 'a row of one trade only');
       for (let k = 1; k < shops.length; k++) if (shops[k].trade === shops[k - 1].trade) { say('one', `two ${shops[k].trade} shops side by side`); break; }
