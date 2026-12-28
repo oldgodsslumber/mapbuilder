@@ -112,7 +112,7 @@
     else { for (const [dz, e] of [[0.6, 1], [0.15, 0.7], [-0.3, 0.9]]) Q.poly(n + '.print', 'gloss', [x, y2 - 0.0002, zc + dz * a], X, Z, [[-a * e, -a * 0.13], [a * e, -a * 0.13], [a * e, a * 0.13], [-a * e, a * 0.13]], 0.0034, k2); } };
   F.family({
     id: 'showfront', name: 'Tickets, merch and dressing tables', kind: 'counter',
-    budget: (s) => ({ l0: { ticket: 9000, merch: 18500, shirts: 16000, rail: 5000, vanity: 14000 }[s.kind], l1: { ticket: 700, merch: 900, shirts: 1300, rail: 340, vanity: 900 }[s.kind] }),
+    budget: (s) => ({ l0: { ticket: 9000, merch: 18500, shirts: 18500, rail: 5000, vanity: 14000 }[s.kind], l1: { ticket: 700, merch: 900, shirts: 1300, rail: 340, vanity: 900 }[s.kind] }),
     slots: Object.assign({ kind: Object.keys(FRONT), look: LOOKS }, WOODY),
     dims: { w: (s) => pickOne(FRONT, s).w, d: (s) => pickOne(FRONT, s).d, h: (s) => pickOne(FRONT, s).h },
     rules: () => [], styles: { stagehall: { kind: Object.keys(FRONT), look: LOOKS } }, palette, details: (s) => ({ ticket: ['body', 'top'], merch: ['table', 'goods'], shirts: ['rack', 'shirt'], rail: ['ledge', 'leg'], vanity: ['table', 'mirror', 'bulb'] })[s.kind],

@@ -34,7 +34,7 @@
   };
   // a cover on the face at y: its middle, its width and height, which book (far: a plain field and its band)
   const cover = (c, n, y, cx, cz, w, h, i, o = {}) => {
-    if (c.hi && !o.mat) { const PR = F.prints, id = PR.POOL[c.pool || 'comic'], j = (((i * 7 + (i >> 3)) % id.length) + id.length) % id.length; PR.front(c.m, n, id[j], cx - w / 2, cx + w / 2, cz - h / 2, cz + h / 2, y, back ? 1 : -1, 1); return; } // (made-up comics, printed: js/furnish-prints.js)
+    if (c.hi && !o.mat) { const PR = F.prints, id = PR.POOL[c.pool || 'comic'], j = (((i * 7 + (i >> 3)) % id.length) + id.length) % id.length; PR.front(c.m, n, id[j], cx - w / 2, cx + w / 2, cz - h / 2, cz + h / 2, y, o.back ? 1 : -1, 1); return; } // (made-up comics, printed: js/furnish-prints.js)
     const { mat = 'paper', back = false, l0 = 0, v = 1, art } = o, q = ((i % 97) + 97) % 97, [bg, k1, k2] = PAGE[(q * 3 + (q >> 3)) % 10].map((t) => dim(lin(t), v)), ink = dim(lin(INK), v), wh = dim(lin(0xf6f0e2), v), f = (pts, k, l) => c.flat(n, mat, y, pts.map(([a, b]) => [cx + a * w * 0.5, cz + b * h * 0.5]), k, l0 + l, back), box = (a, b, d, e, k, l) => f([[a, d], [b, d], [b, e], [a, e]], k, l);
     if (l0 >= 0) box(-1, 1, -1, 1, bg, 1); if (!c.hi) { box(-0.6, 0.6, -0.7, 0.4, k1, 2); return; }
     const e = Math.min(w * 0.9, h * 0.72) / 2, z0 = -0.1 * h, P = (pts, k, l) => c.flat(n, mat, y, pts.map(([a, b]) => [cx + a * e * 0.98, cz + z0 + b * e]), k, l0 + l + 1, back), D = (u, t, r, r2, k, l) => c.flat(n, mat, y, c.disc(cx + u * e, cz + z0 + t * e, r * e, r2 * e, o.round || 10), k, l0 + l + 1, back);
