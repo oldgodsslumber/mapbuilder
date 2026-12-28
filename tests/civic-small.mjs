@@ -30,6 +30,8 @@ for (const [key, design, type, hw, hd] of [['police', 'd-police-small', 'civic-p
   // (a place too tight for its kind falls back to a plain hall with next to nothing in it)
   const plain = await W((id) => { const o = MB.insideLive.of(MB.doc.get('buildings', window.SC)), d = MB.doc.get('designs', id), bad = []; for (const r of o.rooms) { const z = d.inside.find((q) => q.name === r.name && q.floor === r.floor && !q.hall && !q.shaft); if (z) for (const a of r.g.plan.areas || []) if (/^(station|hospital) hall$/.test(a.kind)) bad.push([r.name, r.g.W, r.g.D]); } return bad; }, design);
   check(say('each is the place it was asked for, not a plain hall in its stead'), !plain.length, plain);
+  const desks = await W(() => MB.insideLive.of(MB.doc.get('buildings', window.SC)).rooms.flatMap((r) => MB.roomFlat.unflat(r.g.plan).pieces.filter((e) => e.role === 'station front desk').map((e) => e.spec.colors.seed)));
+  check(say('its front desks wear ' + (key === 'hospital' ? 'a cross' : 'the shield')), desks.length > 0 && desks.every((v) => (key === 'hospital' ? v >= 2000 && v < 3000 : v >= 3000 || v < 1000)), desks);
   check(say('nothing stands across a way through'), !R.some((q) => q.block.length), R.filter((q) => q.block.length).map((q) => [q.name, q.block]));
   // from the front door out through every door that a room can be crossed to; the stairs join the floors
   const seen = new Set(), Q = [], id = (i, c) => i + ':' + c, front = R.findIndex((q) => /obby/.test(q.name) && q.floor === 0); const start = R[front].doors.find((d) => d.at[1] < -hd + 0.6); check(say('a front door in to the lobby'), !!(start && start.c), R[front].doors.map((d) => [d.at, d.c]));
