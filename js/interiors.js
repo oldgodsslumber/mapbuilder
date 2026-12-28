@@ -8584,7 +8584,7 @@
       const retSpec = svc({ kind: ['return'], face: [rface] }, { d: 0.6 });
       const units = sv.units.filter((u) => u.kind === 'rtu');
       // (a return grille under each unit)
-      for (const u of units) { if (ceil(retSpec, u.x, Math.min(u.y, frontR[3] - 0.5), 'return grille', SVC_RING, 0) || ceilFar(retSpec, u.x, u.y, 'return grille')) got.returns++; else got.missed.push('return'); }
+      for (const u of units) { if (ceil(retSpec, u.x, Math.min(u.y, frontR[3] - 0.5), 'return grille', SVC_RING, 0) || ceilFar(retSpec, u.x, u.y, 'return grille') || (place && ceilFar(svc({ kind: ['round'] }, { w: 0.25 }), u.x, u.y, 'return grille'))) got.returns++; /* (a closet's: a small round one) */ else got.missed.push('return'); }
       got.units = units.length;
       if (sk === 'duct') {
         // (an exposed spiral duct across each unit's zone, its drops down to round diffusers)
@@ -8613,10 +8613,10 @@
       got.splits = reuse;
       for (const u of sv.units) {
         if (u.kind === 'split' && reuse > 0) { reuse--; continue; }
-        if (u.kind === 'cassette') { const cs = svc({ kind: ['cassette'] }, { w: 0.84 }); if (ceil(cs, u.x, u.y, 'air conditioner', SVC_WIDE, 0) || ceilFar(cs, u.x, u.y, 'air conditioner')) got.cassettes++; else got.missed.push('cassette'); continue; }
+        if (u.kind === 'cassette') { const cs = svc({ kind: ['cassette'] }, { w: 0.84 }); if (ceil(cs, u.x, u.y, 'air conditioner', SVC_WIDE, 0) || ceilFar(cs, u.x, u.y, 'air conditioner')) { got.cassettes++; continue; } if (!place) { got.missed.push('cassette'); continue; } } // (no room in the ceiling: one on a wall, and the other way about)
         const ac = L.roll('wallkit', 'jp-urban', { kind: ['ac'] }), f = L.fp(ac), h = f.mx[2] - f.mn[2];
         const p = onWallNear(ac, 0, u.wall === 'left' ? 0 : W, u.y, H - 0.15 - h, 'air conditioner', { walls: [u.wall === 'left' ? 'w' : 'e', 's', 'w', 'e'] });
-        if (p) got.splits++; else got.missed.push('split');
+        if (p) got.splits++; else if (place && u.kind === 'split' && ceilFar(svc({ kind: ['cassette'] }, { w: 0.84 }), u.x, u.y, 'air conditioner')) got.cassettes++; else got.missed.push(u.kind);
       }
     }
     // the restrooms' exhaust fans
