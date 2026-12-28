@@ -9,11 +9,17 @@
 (function () {
   const MB = window.MB, P = (MB.frontPlan = {}), Q = MB.frontRules, D = MB.doc, G = MB.geom, r2 = (v) => Math.round(v * 100) / 100;
   const KINDS = new Set(['shop', 'restaurant', 'bankhall', 'inn', 'hotel', 'strip', 'fastfood', 'donut', 'convenience', 'bank', 'pharmacy', 'bigbox', 'shack', 'gas', 'office', 'carlot', 'police', 'hospital']);
-  const WIDE = { monument: 2.4, pylon: 2.4, googie: 1.6 }, TRADE = { bankhall: 'bank', bank: 'bank', inn: 'inn', hotel: 'inn', restaurant: 'restaurant', pharmacy: 'pharmacy', shack: 'icecream' };
+  const WIDE = { monument: 2.4, pylon: 2.4, googie: 1.6, fuel: 2.7 }, TRADE = { bankhall: 'bank', bank: 'bank', inn: 'inn', hotel: 'inn', restaurant: 'restaurant', pharmacy: 'pharmacy', shack: 'icecream' };
   P.takes = (type) => !!type && !type.works && KINDS.has(MB.buildings.character(type));
   const here = (b) => { const B = MB.buildings, bm = B.biome((b.resolved && b.resolved.biome) || ''); return !(B.leftHandPack && B.leftHandPack(bm)); }; // (Japan's fronts are its own)
   P.applies = (b) => !!(b && b.frontPlan && b.lot && !b.designId && b.resolved && b.resolved.footprint && !b.resolved.shore && !b.resolved.home && !(b.yard && b.yard.garden === 'none') && P.takes(MB.buildings.type(b.buildingType)) && here(b));
 
+  // its sign on a post in the front yard, if it has one: { x, y, seg } (furniture.js signsOn: no street tree before it)
+  P.postOf = (b) => {
+    if (!P.applies(b) || MB.furniture.isPad(b)) return null; const lot = D.get('lots', b.lot), seg = lot.frontageSegment && MB.roads.seg(lot.frontageSegment); if (!seg) return null;
+    const f = MB.buildings.frontFrame(lot), e = f.ext(b.resolved.footprint); if (e.v0 < Q.YARD.least || e.v0 > Q.YARD.most) return null; // (one on the sidewalk has none, and asking would go round in a circle: P.input reads the street's trees)
+    const g = MB.garden.of(b), p = g && g.props.find((q) => q.k === 'postsign'); if (!p) return null; const w = g.world(p.u, p.v); return { x: w[0], y: w[1], seg };
+  };
   P.sightOf = (b) => {
     const y = P.applies(b) && MB.furniture.pad(b); if (!y) return []; const box = (u0, v0, u1, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)], c = Q.SIGN.crown, m = y.wall ? (y.wall.u0 + y.wall.u1) / 2 : null;
     return y.signs.filter((s) => WIDE[s.t]).map((s) => box(s.u - WIDE[s.t] / 2 - c, -1, s.u + WIDE[s.t] / 2 + c, s.v + c)).concat(m != null ? [box(m - Q.SIGN.door, -1, m + Q.SIGN.door, y.wall.v)] : []); // (and the front door)
@@ -22,6 +28,7 @@
   // what else is on a business's lot: its stalls, the things that stand there, its walls and door, what is left in grass
   function around(b, pad, poly) {
     const inside = (u, v) => G.pointInPoly(poly, u, v), W = pad.wall, L = b.resolved.lot, paved = pad.paved.map((p) => [p.u0, p.v0, p.u1, p.v1]), things = pad.props.filter((p) => p.t !== 'car' && p.t !== 'bollard').map((p) => { const a = (p.along ? p.w : p.len) / 2, c = (p.along ? p.len : p.w) / 2; return [p.u - a, p.v - c, p.u + a, p.v + c]; });
+    if (L && L.fuel) for (const a of L.areas) if (['garage apron', 'front walk', 'ice chest', 'propane cage', 'air and water', 'vent pipes', 'tank covers', 'car wash', 'vacuum and mats', 'kerosene pump', 'vending machines'].includes(a.kind)) things.push(a.rect.slice()); // (a gas station's: nothing grows before its garage or on its walk)
     if (pad.window) things.push([pad.window.u - 1, pad.window.v - 1.2, pad.window.u + 1, pad.window.v + 1.2]); if (pad.lane) things.push([pad.lane.u - pad.lane.w / 2 - 0.2, pad.lane.v0, pad.lane.u + pad.lane.w / 2 + 0.2, pad.lane.v1]);
     const f = MB.buildings.frontFrame(D.get('lots', b.lot)), steps = (MB.yard.stepZones ? MB.yard.stepZones(b) : []).map((z) => { const q = f.local([z.x, z.y]), n = f.local([z.x + z.nx, z.y + z.ny]), du = n[0] - q[0], dv = n[1] - q[1], r = z.reach + 0.6, h = z.hw + 0.3; return [q[0] - Math.abs(dv) * h + Math.min(0, du * r), q[1] - Math.abs(du) * h + Math.min(0, dv * r), q[0] + Math.abs(dv) * h + Math.max(0, du * r), q[1] + Math.abs(du) * h + Math.max(0, dv * r)]; });
     const doors = (MB.view3d.doors ? MB.view3d.doors(b) : []).map((d) => ({ q: f.local([d.x, d.y]), n: d.nx * f.v[0] + d.ny * f.v[1] })).filter((d) => d.n < -0.7).map((d) => ({ u: d.q[0], w: 1.9 }));

@@ -151,7 +151,7 @@
     const meshes = await MB.view3d.exportMeshes(include);
     // (a works' yard is only drawn near the camera: every one goes in here, its plain shapes)
     if (MB.worksLive && MB.worksLive.plain && !(include && include.buildings === false)) for (const b of D.world.buildings) {
-      if (b.resolved && b.resolved.lot && b.resolved.lot.works) meshes.push(...(await MB.worksLive.plain(b)));
+      if (MB.worksLive.has(b)) meshes.push(...(await MB.worksLive.plain(b)));
     }
     let tris = 0;
     for (const m of meshes) tris += (m.index ? m.index.length : m.position.length / 3) / 3;
@@ -556,7 +556,7 @@ Trees
   Ex.yardsReady = async function (w) {
     const out = new Map(), WL = MB.worksLive; if (!WL || !WL.placed) return out;
     for (const b of w.buildings) {
-      if (!b.resolved || !b.resolved.lot || !b.resolved.lot.works) continue;
+      if (!WL.has(b)) continue;
       try { const y = await WL.placed(b); if (y) out.set(b.id, y); } catch (e) { console.warn('yard of', b.id, e); }
     }
     return out;

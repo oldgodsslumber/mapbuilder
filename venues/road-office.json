@@ -1,0 +1,76 @@
+{
+  "id": "road-office",
+  "label": "Travel office",
+  "within": [
+    "rest-area",
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "OFFICE"
+  ],
+  "research": [
+    {
+      "fact": "The crew has a room of its own, apart from the equipment and the supplies.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    },
+    {
+      "fact": "A travel center has a fuel desk for professional drivers.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    }
+  ],
+  "size": {
+    "us": [
+      14,
+      48
+    ]
+  },
+  "areas": [
+    {
+      "type": "travel office",
+      "must": true
+    }
+  ],
+  "must": [
+    "detective's desk"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "potted plant": 0.6,
+    "filing cabinet": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadquiet"
+}

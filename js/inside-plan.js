@@ -13,7 +13,7 @@
   });
   // (the whole layout, for the 3D view: js/inside-3d.js)
   // (glass in its door, but for the rooms nobody should see into)
-  const PRIVATE = /^(restroom|utility|hall|locker bays|shower room|locker lounge|massage room|facial room|sauna|spa changing room|storage)$/;
+  const PRIVATE = /^(restroom|utility|hall|locker bays|shower room|locker lounge|massage room|facial room|sauna|spa changing room|storage|women’s toilets|men’s toilets|family toilet|cleaning room|goods stock|towel store|private shower|truck bays)$/;
   const whole = (out) => {
     const kinds = out.areas.filter((a) => !a.inset && a.kind !== 'entry').map((a) => a.kind), quiet = kinds.some((k) => /^(locker bays|massage room|facial room|sauna)$/.test(k)) || kinds.every((k) => PRIVATE.test(k));
     Object.assign(out.doors[0], { leaves: out.doors[0].w >= 1.5 ? 2 : 1, open: 'swing', glass: !quiet, top: 2.2 }); if (quiet) out.room.leaf = [0.17, 0.078, 0.036]; if (kinds.every((k) => /^(restroom|utility|hall)$/.test(k))) { out.room.light = 'restroom'; out.pieces = out.pieces.filter((p) => p.role !== 'exit sign'); } out.transom = out.transom || null; out.accent = null; out.scheme = null; MB.interiors.pieceKeys(out.pieces); try { return MB.roomFlat.json(out); } catch (e) { return null; }

@@ -123,6 +123,42 @@
   // (a floor globe in its cradle), weathervane (copper, on a post: a whale, a cod or a running horse)
   const WK = { horse: { w: [1.25, 1.42], d: [0.5, 0.56], h: [1.8, 2.0] }, shipmodel: { w: [1.0, 1.2], d: [0.42, 0.48], h: [1.55, 1.7] }, globe: { w: [0.68, 0.78], d: [0.68, 0.78], h: [1.0, 1.12] }, weathervane: { w: [0.9, 1.05], d: [0.56, 0.66], h: [1.5, 1.7] } };
   const oval = (a, b, n) => Array.from({ length: n }, (_, i) => [a * Math.cos((i / n) * 2 * PI), b * Math.sin((i / n) * 2 * PI)]);
+  // one carved horse on its pole: { m, hi, T, W, D, H, coat, mane, trim, wood }
+  F.carvedHorse = ({ m, hi, T, W, D, H, coat, mane, trim, wood }) => {
+    const c = { coat, mane, trim }, N = (a, b) => (hi ? a : b), { lathe } = T, kB = lin(BRASS), kW = lin(wood), Z = [0, 0, 1], J = { joint: true };
+    const sweep = (path, prof, k, scale, o = {}) => K.sweepPath(m, path, prof, k, [0, 1, 0], Object.assign({ scale }, o)), turn = (c0, ax, prof, n, k) => K.revolve(m, c0, ax, prof, n, k), round = (nm, mat, ...a) => m.as(nm, mat, () => turn(...a), J);
+    const q = W / 1.3, X = (x) => (x - 0.02) * q, zc = 0.98 + (H - 1.9) * 0.5, P = (l, y = 0) => l.map(([x, z]) => [X(x), y, zc + z * q]), kC = lin(c.coat), kM = lin(c.mane), kT = lin(c.trim), kG = lin(0xc8a040), n = N(22, 7), leg = N(12, 4);
+    lathe('base', 'walnut', [0, 0, 0], Z, [[0, D * 0.46], [0.03, D * 0.46], [0.045, D * 0.42], [0.06, D * 0.42]], N(36, 12), kW);
+    const zu = zc - 0.165 * q, zo = zc + 0.2 * q; round('pole', 'brass', [0, 0, 0.0595], Z, [[0, 0.04], [0.03, 0.04], [0.045, 0.021], [zu - 0.0595 + 0.012, 0.021]], N(12, 6), kB);
+    round('pole.top', 'brass', [0, 0, zo - 0.007], Z, [[0, 0.021], [H - zo + 0.007 - 0.09, 0.021], [H - zo + 0.007 - 0.085, 0.034], [H - zo + 0.007 - 0.045, 0.04], [H - zo + 0.007 - 0.01, 0.022], [H - zo + 0.007, 0.012]], N(12, 6), kB);
+    m.as('carving', 'gloss', () => {
+    // (the barrel of it from the rump to the chest)
+    sweep(P([[0.455, -0.03], [0.44, -0.02], [0.4, 0], [0.32, 0.015], [0.2, 0.01], [0.06, -0.015], [-0.08, -0.01], [-0.2, 0.015], [-0.3, 0.03], [-0.36, 0.035], [-0.39, 0.035]]), oval(0.145 * q, 0.165 * q, n), kC, [0.22, 0.55, 0.85, 1.02, 1.0, 0.95, 0.97, 1.02, 0.86, 0.55, 0.2]);
+    // (its neck, arched; its head, held in)
+    sweep(P([[-0.2, 0.05], [-0.285, 0.16], [-0.35, 0.28], [-0.395, 0.38], [-0.43, 0.44], [-0.465, 0.462]]), oval(0.085 * q, 0.125 * q, n), kC, [1.12, 1.0, 0.86, 0.74, 0.6, 0.3]);
+    sweep(P([[-0.4, 0.47], [-0.43, 0.445], [-0.48, 0.39], [-0.53, 0.32], [-0.575, 0.255], [-0.6, 0.215], [-0.612, 0.195]]), oval(0.055 * q, 0.07 * q, n), kC, [0.5, 1.0, 1.08, 0.86, 0.66, 0.6, 0.3]);
+    if (hi) for (const e of [-1, 1]) {
+      const i = e > 0 ? 1 : 0; turn([X(-0.415), e * 0.036 * q, zc + 0.5 * q], [0.12, e * 0.2, 1], [[0, 0.02], [0.03, 0.017], [0.075, 0.004]], 8, kC);
+      turn([X(-0.482), e * 0.049 * q, zc + 0.41 * q], [0, e, 0], [[0, 0.014], [0.007, 0.012], [0.011, 0.005]], 10, lin(0x1a1412));
+    }
+    // (legs: the front pair thrown forward and folded, the back pair driving)
+    for (const e of [-1, 1]) {
+      const i = e > 0 ? 1 : 0, y = e * 0.078 * q, f = e > 0 ? 0 : 0.05, fr = [[-0.24, -0.06], [-0.32, -0.12 + f], [-0.44, -0.16 + f], [-0.5, -0.19 + f], [-0.47, -0.27 + f], [-0.415, -0.35 + f]], bk = [[0.34, -0.03], [0.375, -0.15], [0.35 + f, -0.27], [0.4 + f, -0.35], [0.47 + f, -0.44], [0.5 + f, -0.5]];
+      for (const [nm, l, sc] of [['front', fr, [1.3, 1.0, 0.66, 0.6, 0.44, 0.44]], ['back', bk, [1.6, 1.25, 0.72, 0.6, 0.44, 0.44]]]) {
+        sweep(P(l, y), oval(0.05 * q, 0.06 * q, leg), kC, sc);
+        const a = l[4], b = l[5], d = [b[0] - a[0], 0, b[1] - a[1]]; turn([X(b[0]) - d[0] * 0.1, y, zc + b[1] * q - d[2] * 0.1], d, [[0, 0.029], [0.055, 0.042]], N(10, 5), kM);
+      }
+    }
+    // (mane down the back of the neck in locks, a full tail)
+    for (let i = 0; i < N(7, 2); i++) { const t = i / N(6, 1), x = -0.4 + 0.24 * t, z = 0.5 - 0.3 * t; sweep(P([[x - 0.03, z + 0.015], [x + 0.02, z + 0.02], [x + 0.065, z - 0.02], [x + 0.085, z - 0.075], [x + 0.08, z - 0.12]]), oval(0.034 * q, 0.034 * q, N(9, 5)), kM, [0.45, 1, 1.05, 0.75, 0.2]); }
+    sweep(P([[0.43, 0.04], [0.5, 0.05], [0.56, 0.0], [0.585, -0.1], [0.57, -0.22], [0.59, -0.33], [0.62, -0.38]]), oval(0.045 * q, 0.05 * q, N(12, 6)), kM, [0.6, 0.85, 1.05, 1.2, 1.1, 0.7, 0.15]);
+    // (its blanket, girth and saddle, gold at the edges)
+    const band = (a, b, r, k) => sweep(P([[a, 0.003], [b, -0.012]]), oval(0.145 * q * r, 0.165 * q * r, n), k, null);
+    band(0.17, -0.13, 1.045, kT); if (hi) { band(0.185, 0.155, 1.07, kG); band(-0.115, -0.145, 1.07, kG); }
+    sweep(P([[0.155, 0.235], [0.125, 0.205], [0.07, 0.18], [-0.02, 0.175], [-0.075, 0.195], [-0.1, 0.245]]), oval(0.1 * q, 0.028 * q, N(12, 6)), lin(0x5a3018), [0.75, 1.05, 1.1, 0.95, 0.8, 0.5]);
+    if (hi) { sweep(P([[-0.548, 0.294], [-0.562, 0.274]]), oval(0.055 * q, 0.07 * q, n), kT, [0.84, 0.8]); sweep(P([[-0.448, 0.427], [-0.463, 0.409]]), oval(0.055 * q, 0.07 * q, n), kT, [1.13, 1.15]); for (let i = 0; i < 5; i++) for (const e of [-1, 1]) turn([X(0.13 - i * 0.055), e * 0.1475 * q, zc - 0.03 * q], [0, e, 0], [[0, 0.021], [0.01, 0.019], [0.015, 0.008]], 9, i % 2 ? kG : kM); }
+    }, J);
+  };
   F.family({
     id: 'showpiece', name: 'Showpieces', kind: 'decor', budget: { l0: 12000, l1: 1200 },
     slots: { kind: Object.keys(WK), tone: ['light', 'dark'] },
@@ -135,37 +171,7 @@
       // (one carving: all that is cut from it is one part)
       const sweep = (path, prof, k, scale, o = {}) => K.sweepPath(m, path, prof, k, [0, 1, 0], Object.assign({ scale }, o)), turn = (c0, ax, prof, n, k) => K.revolve(m, c0, ax, prof, n, k), round = (nm, mat, ...a) => m.as(nm, mat, () => turn(...a), J);
       if (s.kind === 'horse') {
-        const q = W / 1.3, X = (x) => (x - 0.02) * q, zc = 0.98 + (H - 1.9) * 0.5, P = (l, y = 0) => l.map(([x, z]) => [X(x), y, zc + z * q]), kC = lin(c.coat), kM = lin(c.mane), kT = lin(c.trim), kG = lin(0xc8a040), n = N(22, 7), leg = N(12, 4);
-        lathe('base', 'walnut', [0, 0, 0], Z, [[0, D * 0.46], [0.03, D * 0.46], [0.045, D * 0.42], [0.06, D * 0.42]], N(36, 12), kW);
-        const zu = zc - 0.165 * q, zo = zc + 0.2 * q; round('pole', 'brass', [0, 0, 0.0595], Z, [[0, 0.04], [0.03, 0.04], [0.045, 0.021], [zu - 0.0595 + 0.012, 0.021]], N(12, 6), kB);
-        round('pole.top', 'brass', [0, 0, zo - 0.007], Z, [[0, 0.021], [H - zo + 0.007 - 0.09, 0.021], [H - zo + 0.007 - 0.085, 0.034], [H - zo + 0.007 - 0.045, 0.04], [H - zo + 0.007 - 0.01, 0.022], [H - zo + 0.007, 0.012]], N(12, 6), kB);
-        m.as('carving', 'gloss', () => {
-        // (the barrel of it from the rump to the chest)
-        sweep(P([[0.455, -0.03], [0.44, -0.02], [0.4, 0], [0.32, 0.015], [0.2, 0.01], [0.06, -0.015], [-0.08, -0.01], [-0.2, 0.015], [-0.3, 0.03], [-0.36, 0.035], [-0.39, 0.035]]), oval(0.145 * q, 0.165 * q, n), kC, [0.22, 0.55, 0.85, 1.02, 1.0, 0.95, 0.97, 1.02, 0.86, 0.55, 0.2]);
-        // (its neck, arched; its head, held in)
-        sweep(P([[-0.2, 0.05], [-0.285, 0.16], [-0.35, 0.28], [-0.395, 0.38], [-0.43, 0.44], [-0.465, 0.462]]), oval(0.085 * q, 0.125 * q, n), kC, [1.12, 1.0, 0.86, 0.74, 0.6, 0.3]);
-        sweep(P([[-0.4, 0.47], [-0.43, 0.445], [-0.48, 0.39], [-0.53, 0.32], [-0.575, 0.255], [-0.6, 0.215], [-0.612, 0.195]]), oval(0.055 * q, 0.07 * q, n), kC, [0.5, 1.0, 1.08, 0.86, 0.66, 0.6, 0.3]);
-        if (hi) for (const e of [-1, 1]) {
-          const i = e > 0 ? 1 : 0; turn([X(-0.415), e * 0.036 * q, zc + 0.5 * q], [0.12, e * 0.2, 1], [[0, 0.02], [0.03, 0.017], [0.075, 0.004]], 8, kC);
-          turn([X(-0.482), e * 0.049 * q, zc + 0.41 * q], [0, e, 0], [[0, 0.014], [0.007, 0.012], [0.011, 0.005]], 10, lin(0x1a1412));
-        }
-        // (legs: the front pair thrown forward and folded, the back pair driving)
-        for (const e of [-1, 1]) {
-          const i = e > 0 ? 1 : 0, y = e * 0.078 * q, f = e > 0 ? 0 : 0.05, fr = [[-0.24, -0.06], [-0.32, -0.12 + f], [-0.44, -0.16 + f], [-0.5, -0.19 + f], [-0.47, -0.27 + f], [-0.415, -0.35 + f]], bk = [[0.34, -0.03], [0.375, -0.15], [0.35 + f, -0.27], [0.4 + f, -0.35], [0.47 + f, -0.44], [0.5 + f, -0.5]];
-          for (const [nm, l, sc] of [['front', fr, [1.3, 1.0, 0.66, 0.6, 0.44, 0.44]], ['back', bk, [1.6, 1.25, 0.72, 0.6, 0.44, 0.44]]]) {
-            sweep(P(l, y), oval(0.05 * q, 0.06 * q, leg), kC, sc);
-            const a = l[4], b = l[5], d = [b[0] - a[0], 0, b[1] - a[1]]; turn([X(b[0]) - d[0] * 0.1, y, zc + b[1] * q - d[2] * 0.1], d, [[0, 0.029], [0.055, 0.042]], N(10, 5), kM);
-          }
-        }
-        // (mane down the back of the neck in locks, a full tail)
-        for (let i = 0; i < N(7, 2); i++) { const t = i / N(6, 1), x = -0.4 + 0.24 * t, z = 0.5 - 0.3 * t; sweep(P([[x - 0.03, z + 0.015], [x + 0.02, z + 0.02], [x + 0.065, z - 0.02], [x + 0.085, z - 0.075], [x + 0.08, z - 0.12]]), oval(0.034 * q, 0.034 * q, N(9, 5)), kM, [0.45, 1, 1.05, 0.75, 0.2]); }
-        sweep(P([[0.43, 0.04], [0.5, 0.05], [0.56, 0.0], [0.585, -0.1], [0.57, -0.22], [0.59, -0.33], [0.62, -0.38]]), oval(0.045 * q, 0.05 * q, N(12, 6)), kM, [0.6, 0.85, 1.05, 1.2, 1.1, 0.7, 0.15]);
-        // (its blanket, girth and saddle, gold at the edges)
-        const band = (a, b, r, k) => sweep(P([[a, 0.003], [b, -0.012]]), oval(0.145 * q * r, 0.165 * q * r, n), k, null);
-        band(0.17, -0.13, 1.045, kT); if (hi) { band(0.185, 0.155, 1.07, kG); band(-0.115, -0.145, 1.07, kG); }
-        sweep(P([[0.155, 0.235], [0.125, 0.205], [0.07, 0.18], [-0.02, 0.175], [-0.075, 0.195], [-0.1, 0.245]]), oval(0.1 * q, 0.028 * q, N(12, 6)), lin(0x5a3018), [0.75, 1.05, 1.1, 0.95, 0.8, 0.5]);
-        if (hi) { sweep(P([[-0.548, 0.294], [-0.562, 0.274]]), oval(0.055 * q, 0.07 * q, n), kT, [0.84, 0.8]); sweep(P([[-0.448, 0.427], [-0.463, 0.409]]), oval(0.055 * q, 0.07 * q, n), kT, [1.13, 1.15]); for (let i = 0; i < 5; i++) for (const e of [-1, 1]) turn([X(0.13 - i * 0.055), e * 0.1475 * q, zc - 0.03 * q], [0, e, 0], [[0, 0.021], [0.01, 0.019], [0.015, 0.008]], 9, i % 2 ? kG : kM); }
-        }, J);
+        F.carvedHorse({ m, hi, T, W, D, H, coat: c.coat, mane: c.mane, trim: c.trim, wood: c.wood });
       } else if (s.kind === 'shipmodel') {
         // (a table on four legs, the case on it, the schooner in the case)
         const zt = 0.78, x1 = W / 2, y1 = D / 2, kG = lin(0xd8e4e4), t = 0.018;

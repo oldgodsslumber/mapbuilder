@@ -13,8 +13,8 @@ cd tests
 npm install
 ```
 
-If Chrome is not in its usual place, set `CHROME` to its path. The server uses port 8443; set
-`MB_TEST_PORT` to change it.
+If Chrome is not in its usual place, set `CHROME` to its path. Every test asks the system
+for a free port of its own; set `MB_TEST_PORT` to name one (a taken one stops the test).
 
 ## Running
 
@@ -51,6 +51,7 @@ harness.
 | `unitypack` | The Unity 18 export's packer (js/unitypack.js, js/unity-export.js): the box and marker on the map and their undo; sound numbers, faces turned right, ground cut to the box; the same map packed twice gives the same bytes; rooms as saved; front doors open through the wall; the view beyond the box starts where the box ends and the box is the same without it; the sky; the editor's shaders, painted windows and reflections; what is seen first. |
 | `unity-server` | The Unity 18 build server (Node, no browser, a stand-in for Unity; tools/unity18/server.mjs): other sites refused, names made safe, one build at a time, stop, failures told, a file another program holds open. |
 | `unity-shaders` | The editor's surface shaders turned into Unity's (Node only; tools/unity18/port-shaders.mjs): all seven come out, every one of them takes the baked light, nothing of the old language left. |
+| `room-shade` | The light worked out for a room (js/room-light.js; Node, no browser): the same room twice the same answer, no black floor, as bright on the whole as its level, darker under the furniture; every place of js/venue-defs.js lit as its definition says (bright, warm, dim). |
 | `room-fill` | Rooms that read as furnished: every interior recipe across three sizes and four seeds has no front-room wall bare for more than 2.5 m (`I.bareWalls`), no layout problems, a konbini's ATM and service terminal, a bar's booths, games and a seat per 3.2 sq m, and none of the customers' pieces on the staff's floor behind a counter. Open floor (fillOpen, INTERIORS_GUIDE.md 1.7c): no front room with an empty square over 3.8 m (a hall 4.8, a salon 4.2), no stock room over 3.0 m. |
 | `kitchen-fill` | Back of house that works (Node, no browser): every food-serving restaurant kind, diner and pub kitchen, US and Japan, across sizes, ceilings and seeds lays out clean; from 15 sq m it has a dish pit (soiled dishtable, door-type machine, clean dishtable; or a three-compartment sink and a drying rack) with the soiled end nearest the door from the floor, and cold storage (walk-in or reach-in; the line's refrigerated prep table under 22 sq m); from 20 sq m dry-goods and produce racks (or one pantry rack); big kitchens mostly a walk-in; a sit-down dining room of 60 sq m mostly (90%) has a bus station or bus cart within 5 m of the kitchen door, counter kinds none; deterministic. `--n N` seeds per size, `--verbose`. |
 | `back-hall` | The back zone round a back hall (Node, no browser; INTERIORS_GUIDE.md 1.2). Over five trades and a size grid: the rear exit at the hall leg's end, the restrooms and closet opening off the hall, the trade's room its own door, the hall 0.9 m wide or 1.1 at 50 occupants. A konbini keeps its walk-in, and every back has a service sink (the closet's or a mop sink in the trade's room). Rooms 8 m wide and up have a hall. The back's share: a bar's under a diner's. Big bars and diners get two restrooms. The building's back door pinned near either end of the back wall (`room.backAt`, seven trades with the restaurant and the bank): the back exit there (the hall's leg moved to take it), no new problems, its own spot (locked) in at most 10%. |

@@ -3,6 +3,7 @@
 //   {build, lod}   -> catalog spec `build` (its JSON) built and grouped by material (furnish.js
 //                     F.grouped): {build, pos, nrm, col, uv, groups, meta, tris, mats}, the arrays
 //                     transferred. The whole catalog is loaded the first time one is asked for.
+//   {light, id}    -> a room's light worked out (js/room-light.js RL.solve of `light`): {id, light: its answer}
 //   {plan, id}     -> the room `plan` (js/interiors.js I.plan's room) laid out: {id, json}, its layout
 //                     as js/room-bake.js keeps it (Bk.flat's list)
 //   {inside, id}   -> a place of the Building Designer's Inside view worked out (js/inside-plan.js), or with
@@ -14,17 +15,17 @@
 // (an older catalog version, js/catalogs.js: its files, named after the #, all of them at once)
 const OLD = self.location.hash.slice(1).split(',').filter((f) => /^[\w-]+\.[0-9a-f]+\.js$/.test(f));
 if (OLD.length) importScripts(...OLD.map((f) => 'catalog/files/' + f));
-else importScripts('meshkit.js?v=530', 'furnish-materials.js?v=530', 'furnish.js?v=530', 'furnish-floors.js?v=530');
-const CATALOG = ['furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-comics', 'furnish-painter', 'furnish-police', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'stair-shape', 'furnish-shafts'];
+else importScripts('meshkit.js?v=537', 'furnish-materials.js?v=537', 'furnish.js?v=537', 'furnish-floors.js?v=537', 'room-light.js?v=537');
+const CATALOG = ['furnish-garments', 'furnish-prints', 'furnish-pictures', 'furnish-foliage', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-comics', 'furnish-surplus', 'furnish-magic', 'furnish-costume', 'furnish-joke', 'furnish-retro', 'furnish-sports', 'furnish-sportsgear', 'furnish-painter', 'furnish-police', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'furnish-gas', 'furnish-rest', 'furnish-ward', 'furnish-scan', 'furnish-oldward', 'furnish-cafeteria', 'stair-shape', 'furnish-shafts'];
 let catalog = OLD.length > 0, rooms = false;
-const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=530')); catalog = true; } };
-const layouts = () => { if (!rooms) { importScripts('venue-defs.js?v=530', 'catalog-edits.js?v=530', 'interior-kinds.js?v=530', 'interiors.js?v=530', 'venue-rules.js?v=530', 'venue-carve.js?v=530', 'venue-furnish.js?v=530', 'venue-check.js?v=530', 'room-flat.js?v=530'); rooms = true; } };
+const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=537')); catalog = true; } };
+const layouts = () => { if (!rooms) { importScripts('venue-defs.js?v=537', 'catalog-edits.js?v=537', 'interior-kinds.js?v=537', 'interiors.js?v=537', 'venue-rules.js?v=537', 'venue-carve.js?v=537', 'venue-furnish.js?v=537', 'venue-check.js?v=537', 'room-flat.js?v=537'); rooms = true; } };
 self.onmessage = (e) => {
   const q = e.data;
   if (q.flats) {
     try {
       whole(); layouts();
-      if (!self.MB.flatFurnish) importScripts('flats.js?v=530', 'flat-furnish.js?v=530', 'flat-rooms.js?v=530');
+      if (!self.MB.flatFurnish) importScripts('flats.js?v=537', 'flat-furnish.js?v=537', 'flat-rooms.js?v=537');
       const { sh, have } = q.flats, M = self.MB;
       self.postMessage({ id: q.id, json: M.roomFlat.json(M.flatFurnish.floors(have || M.flats.plan(sh), sh)) });
     } catch (err) {
@@ -32,10 +33,20 @@ self.onmessage = (e) => {
     }
     return;
   }
+  if (q.light) {
+    try {
+      whole();
+      const F = self.MB.furnish, r = self.MB.roomLight.solve(Object.assign(q.light, { shape: (s) => F.grouped(s, 1) }));
+      self.postMessage({ id: q.id, light: r }, [r.vol.buffer, r.floor.buffer]);
+    } catch (err) {
+      self.postMessage({ id: q.id, error: String((err && err.stack) || err) });
+    }
+    return;
+  }
   if (q.inside) {
     try {
       whole(); layouts();
-      if (!self.MB.insidePlan) importScripts('venue-colors.js?v=530', 'inside-plan.js?v=530');
+      if (!self.MB.insidePlan) importScripts('venue-colors.js?v=537', 'inside-plan.js?v=537');
       self.postMessage({ id: q.id, plan: self.MB.insidePlan.run(q.inside) });
     } catch (err) {
       self.postMessage({ id: q.id, error: String((err && err.stack) || err) });
@@ -54,7 +65,7 @@ self.onmessage = (e) => {
   if (q.build != null) {
     try {
       whole();
-      const F = self.MB.furnish, G = F.grouped(JSON.parse(q.build), q.lod || 0);
+      const F = self.MB.furnish, G = (F.shaded || F.grouped)(JSON.parse(q.build), q.lod || 0);
       const mats = G.groups.map((g) => g[2]);
       self.postMessage({ build: q.build, pos: G.pos, nrm: G.nrm, col: G.col, uv: G.uv, groups: G.groups, meta: JSON.parse(JSON.stringify(G.meta)), tris: G.tris, mats }, [G.pos.buffer, G.nrm.buffer, G.col.buffer, G.uv.buffer]);
     } catch (err) {
@@ -65,7 +76,7 @@ self.onmessage = (e) => {
   const id = q.id;
   try {
     const p = self.MB.furnishMaterials.pixels(id);
-    self.postMessage({ id, px: p.px, color: p.color, normal: p.normal }, [p.color.buffer, p.normal.buffer]);
+    self.postMessage({ id, px: p.px, npx: p.npx, color: p.color, normal: p.normal }, [p.color.buffer, p.normal.buffer]);
   } catch (err) {
     self.postMessage({ id, error: String(err) });
   }

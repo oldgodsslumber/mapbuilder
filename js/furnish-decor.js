@@ -171,47 +171,62 @@
           if (hi) wslab('plaque', 'oak', F.densify(fl, 0.25), 0, 0.022, 0.006, kWood, { as: WALL.as, inset: 0.03 });
           else T.box('plaque', 'oak', -W / 2 + 0.03, W / 2 - 0.03, yb - 0.022, yb, pz - 0.12, pz + 0.12, 0, kWood, WALL);
           // the fish: a long body of revolution along x, flattened by being thin in depth (a sweep)
-          const L = W - 0.12, fc = pz, kF = lin(pick([0x3a6a8a, 0x5a7a4a, 0x8a8a9a], R)), fy = yb - 0.022 - 0.045;
-          const path = Array.from({ length: 13 }, (_, i) => [x0 + 0.06 + (L * i) / 12, fy, fc + 0.03 * Math.sin((i / 12) * Math.PI)]);
-          m.as('body', 'gloss', () => K.sweepPath(m, hi ? path : [path[0], path[3], path[6], path[9], path[12]], K.circle(1, N(16, 4)).map(([a, b2]) => [a * 0.045, b2 * 0.075]), kF, [0, -1, 0], { scale: (i, n) => 0.25 + 0.75 * Math.sin(((i + 0.6) / (n - 0.2)) * Math.PI) }), { joint: true });
-          // the tail and a dorsal fin: plates in the wall's plane
-          wslab('fin.tail', 'gloss', [[x0 + 0.09, fc], [x0 + 0.005, fc - 0.1], [x0 + 0.005, fc + 0.1]], 0.063, 0.071, 0, kF, { as: { sharp: true } });
-          wslab('fin.dorsal', 'gloss', [[-0.1, fc + 0.09], [0.12, fc + 0.09], [0.0, fc + 0.15]], 0.063, 0.071, 0, kF, { as: { sharp: true } });
+          // (a trout: dark along its back, silver sides, a pale belly, spots; its mouth open a little, fins with their rays)
+          const L = W - 0.16, fc = pz, kF = lin(pick([0x3a6a5a, 0x5a7a3a, 0x4a5a6a], R)), kS = lin(0xb8bcb4), kP = lin(0xe8e0cc), fy = yb - 0.022 - 0.042, xh = x1 - 0.02, xt = xh - L, sd = R() * 9;
+          const hh = (t) => 0.02 + 0.062 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(t, 0.72) * 0.93 + 0.03)), 0.9) * (1 - 0.25 * t), mid = (t) => fc + 0.03 * Math.sin(t * Math.PI), end = (t) => Math.min(1, Math.sqrt(Math.max(0, t) / 0.05), Math.sqrt(Math.max(0, 1 - t) / 0.012));
+          const skinAt = (t, a) => { const h = hh(t) * end(t); return [xh - L * t, fy - Math.cos(a) * h * 0.52, mid(t) + Math.sin(a) * h]; };
+          const col = (u, v) => { const z = Math.sin(v * 2 * Math.PI); return z > 0.62 ? kF : z > 0.25 ? kF.map((c, e) => (c + kS[e]) / 2) : z > -0.12 ? (u > 0.22 ? [kS[0] * 1.02, kS[1] * 0.86, kS[2] * 0.8] : kS) : z > -0.6 ? kS : kP; };
+          F.skin(m, 'body', 'gloss', N(26, 6), N(20, 6), (u, v) => skinAt(u, v * 2 * Math.PI), col, { wrap: true, flip: true });
+          box('body', 'iron', -0.02, 0.02, fy + 0.018, yb - 0.02, fc - 0.012, fc + 0.02, 0, kDark, sharp);
+          const fin = (nm, pts, dy) => wslab(nm, 'gloss', pts, dy, dy + 0.006, 0, kF.map((c) => c * 0.85), { as: { sharp: true } }), xT = xt + 0.012, za = mid(1), dt = yb - fy - 0.003;
+          fin('fin.tail', hi ? [[xT, za - 0.018], [xT, za + 0.018], [xT - 0.05, za + 0.066], [x0 + 0.005, za + 0.098], [x0 + 0.022, za + 0.045], [x0 + 0.03, za], [x0 + 0.022, za - 0.045], [x0 + 0.005, za - 0.098], [xT - 0.05, za - 0.066]] : [[xT, za - 0.018], [xT, za + 0.018], [x0 + 0.005, za + 0.098], [x0 + 0.03, za], [x0 + 0.005, za - 0.098]], dt);
+          const up = (t) => [xh - L * t, mid(t) + hh(t) - 0.008], dn = (t) => [xh - L * t, mid(t) - hh(t) + 0.008], P2 = (p, a, b) => [p[0] + a, p[1] + b];
+          fin('fin.dorsal', [up(0.36), P2(up(0.42), -0.01, 0.055), P2(up(0.5), -0.015, 0.038), up(0.52)], dt);
+          if (hi) {
+            fin('fin.low', [dn(0.68), dn(0.78), P2(dn(0.78), -0.03, -0.034), P2(dn(0.72), -0.02, -0.045)], dt); fin('fin.belly', [dn(0.44), dn(0.52), P2(dn(0.54), -0.025, -0.032)], dt); fin('fin.adipose', [up(0.76), P2(up(0.79), -0.014, 0.02), up(0.8)], dt);
+            const g = skinAt(0.22, -0.35); m.as('fin.side', 'gloss', () => K.sweepPath(m, [[g[0] + 0.004, g[1] + 0.004, g[2]], [g[0] - 0.02, g[1] - 0.007, g[2] - 0.012], [g[0] - 0.05, g[1] - 0.012, g[2] - 0.03], [g[0] - 0.066, g[1] - 0.012, g[2] - 0.042]], K.circle(1, 8).map(([a, b]) => [a * 0.0022, b * 0.018]), kF.map((c) => c * 0.8), [0, -1, 0], { scale: [0.5, 1, 0.9, 0.2] }), { joint: true });
+            const e = skinAt(0.085, 0.45); lathe('body.eye', 'gloss', [e[0], e[1] + 0.001, e[2]], [0.1, -1, 0.35], [[0, 0.0105], [0.003, 0.0095], [0.0045, 0.005]], 14, lin(0xd8b050)); lathe('body.eye', 'gloss', [e[0], e[1] - 0.003, e[2] + 0.001], [0.1, -1, 0.35], [[0, 0.006], [0.0025, 0.0045]], 12, kDark);
+            for (let q = 0; q < 34; q++) { const t = 0.2 + 0.7 * R(), a = 0.05 + 1.05 * R(), c = skinAt(t, a), r = 0.0032 + 0.0016 * (q % 3) / 2; lathe('body', 'gloss', [c[0], c[1] + 0.0004, c[2]], [0, -0.52 * Math.cos(a) / 0.52, Math.sin(a) * 0.52], [[0, r], [0.0012, r * 0.7]], 6, lin(0x22221c)); }
+            const line = (nm, f, r) => m.as(nm, 'gloss', () => K.sweepPath(m, f, K.circle(r, 6), lin(0x2a2a26), [0, -1, 0], { smooth: true }), { joint: true });
+            line('body', [0, 1, 2, 3, 4].map((q) => skinAt(0.012 + q * 0.018, -0.28 - q * 0.09)), 0.0022); line('body', Array.from({ length: 8 }, (_, q) => { const a = -0.95 + q * 0.27; return skinAt(0.17 + 0.022 * Math.cos(a), a); }), 0.002);
+          }
           meta = { wall: true };
           break;
         }
         wslab('plaque', 'oak', F.densify(pl, 0.25), 0, 0.025, 0.008, kWood, { as: WALL.as, inset: 0.03 });
         const kHide = sp === 'deer' ? lin(0x8a5a32) : lin(pick([0x6a3a1e, 0xd8c8b0, 0x3a2a1e], R)), hy0 = yb - 0.025, len = Math.min(D - 0.06, 0.4);
         // the neck and head: along -y, falling 0.12 m toward the nose
-        const nz = pz + 0.03, prof = [[0, 0.1], [len * 0.35, 0.085], [len * 0.6, 0.07], [len * 0.85, 0.05], [len, 0.032]];
-        if (hi) lathe('neck', 'fabric', [0, hy0, nz], [0, -1, -0.25], prof, 16, kHide);
-        // (L1: a cone, not the kit lathe's cylinder at its widest, which would swallow the horns)
-        else m.as('neck', 'fabric', () => K.revolve(m, [0, hy0, nz].map((v) => (Math.round(v * 1e4) + 0.3) / 1e4), [0, -1, -0.25], [[0, 0.1], [len * 0.6, 0.07], [len, 0.032]], 8, kHide), { joint: true });
-        const tip = (f) => [0, hy0 - len * f / Math.hypot(1, 0.25), nz - (len * f * 0.25) / Math.hypot(1, 0.25)];
-        const ht = tip(0.62), hr = 0.07;
+        // (the neck off the plaque, up and forward; the head carried level on it, its muzzle, ears turned out)
+        const wd = sp === 'deer' ? 1 : 1.3, Yh = (f) => hy0 - (len - 0.012) * f, ov = (a, b) => K.circle(1, N(18, 6)).map(([p, q]) => [p * a, q * b]), sweep = (nm, mat, p, prof, k, sc) => m.as(nm, mat, () => K.sweepPath(m, p.map(([f, z, x]) => [x || 0, Yh(f), pz + z]), prof, k, [1, 0, 0], { scale: sc }), { joint: true });
+        sweep('neck', 'fabric', [[-0.005, -0.012], [0.07, -0.008], [0.15, 0.003], [0.23, 0.021], [0.31, 0.045], [0.39, 0.075], [0.48, 0.118]], ov(0.082 * wd, 0.1), kHide, [1.06, 1.02, 0.94, 0.84, 0.73, 0.62, 0.52]);
+        sweep('neck', 'fabric', [[0.36, 0.17], [0.39, 0.17], [0.48, 0.168], [0.6, 0.152], [0.74, 0.12], [0.87, 0.086], [0.95, 0.07]].filter((_, q) => hi || q % 2 === 0), ov(0.062 * wd, 0.072), kHide, [0.35, 0.72, 1, 0.94, 0.7, 0.58, 0.52].filter((_, q) => hi || q % 2 === 0));
+        sweep('neck', 'fabric', [[0.86, 0.088], [0.93, 0.073], [0.98, 0.063], [1, 0.06]].filter((_, q) => hi || q % 3 === 0), ov(0.037 * wd, 0.043), sp === 'deer' ? lin(0xe8dcc8) : kHide.map((v) => Math.min(1, v * 1.5 + 0.05)), [1.02, 1, 0.84, 0.5].filter((_, q) => hi || q % 3 === 0));
         if (hi) {
           for (const sx of [-1, 1]) {
-            lathe('eye.' + (sx > 0 ? 1 : 0), 'gloss', [sx * hr * 0.8, ht[1] - 0.02, ht[2] + 0.02], [sx, -0.3, 0], [[0, 0.012], [0.012, 0.011], [0.018, 0.005]], 8, kDark);
-            T.tslab('ear.' + (sx > 0 ? 1 : 0), 'fabric', sx > 0 ? 0.04 : -0.1, sx > 0 ? 0.1 : -0.04, [0, ht[1] + 0.06, ht[2] + 0.07], [0, ht[1] + 0.08, ht[2] + 0.14], 0.012, kHide);
+            const q = sx > 0 ? 1 : 0; lathe('eye.' + q, 'gloss', [sx * 0.053 * wd, Yh(0.6), pz + 0.168], [sx, -0.25, 0.15], [[0, 0.0125], [0.005, 0.0115], [0.009, 0.006]], 12, kDark);
+            // (an ear: a leaf, cupped, paler inside)
+            for (const [e, k, g] of [[0, kHide, 1], [1, lin(0xe0c8b0), 0.72]]) m.as('ear.' + q + (e ? '.in' : ''), 'fabric', () => K.sweepPath(m, [[sx * 0.042 * wd, Yh(0.42) - e * 0.009, pz + 0.205], [sx * 0.075 * wd, Yh(0.4) - e * 0.009, pz + 0.23], [sx * 0.11 * wd, Yh(0.39) - e * 0.009, pz + 0.25], [sx * 0.142 * wd, Yh(0.38) - e * 0.009, pz + 0.262]], K.circle(1, 10).map(([a, b]) => [a * 0.031 * g, b * 0.0075]), k, [0, 0, 1], { scale: [0.55, 1, 0.85, 0.12] }), { joint: true });
           }
-          lathe('neck.nose', 'gloss', tip(1), [0, -1, -0.25], [[0, 0.03], [0.008, 0.025], [0.012, 0.012]], 10, kDark);
+          lathe('neck.nose', 'gloss', [0, Yh(0.99), pz + 0.07], [0, -1, 0.1], [[0, 0.021 * wd], [0.009, 0.017 * wd], [0.0115, 0.008]], 14, kDark);
         }
         if (sp === 'deer') {
           // antlers: a main beam curving up and out from each side of the head, three tines up
           const kA = lin(0xd8c8a8);
           for (const sx of [-1, 1]) {
-            const b0 = [sx * 0.03, ht[1] + 0.05, ht[2] + 0.09], spread = W / 2 - 0.04, top = H - 0.02;
-            const pts = Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [b0[0] + sx * spread * Math.sin(t * Math.PI * 0.55), b0[1] - 0.03 * t, b0[2] + (top - 0.06 - b0[2]) * Math.sin(t * Math.PI * 0.5)]; });
-            m.as('antler.' + (sx > 0 ? 1 : 0), 'gloss', () => K.sweepPath(m, hi ? pts : [[pts[0][0], pts[0][1], pts[0][2] - 0.015], pts[3], pts[6]], K.circle(0.014, N(8, 4)), kA, [0, -1, 0], { scale: (i, n) => 1 - 0.55 * (i / (n - 1)), smooth: false }), { joint: true });
-            if (hi) for (const [i, j] of [[2, 0], [3, 1], [5, 2]]) { const p = pts[i]; rod('antler.tine.' + (sx > 0 ? 1 : 0) + '.' + j, 'gloss', p, [p[0] + sx * 0.008, p[1] + 0.005, Math.min(pts[6][2], p[2] + 0.09 + 0.02 * j)], 0.006, kA, { n: 6 }); }
+            // (the beam: up and back off the brow, out, then round to the front with its tip turned in; tines stand up from it)
+            const b0 = [sx * 0.028, Yh(0.46), pz + 0.215], spread = W / 2 - 0.05, top = H - 0.015, bz = Math.max(0.1, top - 0.13 - b0[2]);
+            const pts = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [b0[0] + sx * spread * Math.pow(Math.sin(t * Math.PI * 0.62), 1.25), b0[1] + 0.09 * Math.sin(Math.min(1, t * 1.6) * Math.PI) - 0.15 * t * t, b0[2] + bz * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5)]; });
+            m.as('antler.' + (sx > 0 ? 1 : 0), 'gloss', () => K.sweepPath(m, hi ? pts : [[pts[0][0], pts[0][1], pts[0][2] - 0.02], pts[2], pts[5], pts[7], pts[8]], K.circle(0.014, N(8, 4)), kA, [0, -1, 0], { scale: (i, n) => 1.15 - 0.7 * (i / (n - 1)) }), { joint: true });
+            if (!hi) { const p = pts[7]; m.as('antler.' + (sx > 0 ? 1 : 0), 'gloss', () => K.sweepPath(m, [p, [p[0], p[1] - 0.018, Math.max(...[[1, 0.09], [3, 0.17], [5, 0.14], [7, 0.08]].map(([e, h]) => Math.min(top, pts[e][2] + h)))]], K.circle(0.007, 3), kA, [0, 1, 0]), { joint: true }); }
+            if (hi) for (const [i, j, h] of [[1, 0, 0.09], [3, 1, 0.17], [5, 2, 0.14], [7, 3, 0.08]]) { const p = pts[i], z1 = Math.min(top, p[2] + h), v = z1 - p[2]; m.as('antler.' + (sx > 0 ? 1 : 0), 'gloss', () => K.sweepPath(m, [p, [p[0] + sx * 0.012, p[1] - 0.012, p[2] + v * 0.45], [p[0] + sx * 0.008, p[1] - 0.018, p[2] + v * 0.8], [p[0], p[1] - 0.018, z1]], K.circle(0.009, 7), kA, [0, 1, 0], { scale: [1, 0.85, 0.55, 0.2] }), { joint: true }); }
           }
         } else {
           // longhorn: horns sweeping out level, then up at the tips
           const kH2 = lin(0xe8dcc0);
           for (const sx of [-1, 1]) {
-            const b0 = [sx * 0.05, ht[1] + 0.03, ht[2] + 0.085], spread = W / 2 - 0.02;
-            const pts = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [b0[0] + sx * (spread - 0.06) * t, b0[1] - 0.04 * Math.sin(t * Math.PI), b0[2] + 0.02 * t + 0.14 * Math.max(0, t - 0.7) / 0.3]; });
-            m.as('horn.' + (sx > 0 ? 1 : 0), 'gloss', () => K.sweepPath(m, hi ? pts : [pts[0], pts[4], pts[7], pts[8]], K.circle(0.022, N(8, 4)), kH2, [0, -1, 0], { scale: (i, n) => 1 - 0.75 * (i / (n - 1)) }), { joint: true });
+            const b0 = [sx * 0.056, Yh(0.45), pz + 0.205], spread = W / 2 - 0.02;
+            const pts = Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [b0[0] + sx * (spread - 0.06) * Math.sin(t * Math.PI * 0.5), b0[1] - 0.04 * Math.sin(t * Math.PI), b0[2] + 0.02 * t + 0.14 * Math.pow(t, 3.2)]; });
+            m.as('horn.' + (sx > 0 ? 1 : 0), 'gloss', () => K.sweepPath(m, hi ? pts : [pts[0], pts[5], pts[9], pts[12]], K.circle(0.022, N(8, 4)), kH2, [0, -1, 0], { scale: (i, n) => 1 - 0.75 * (i / (n - 1)) }), { joint: true });
           }
         }
         break;
@@ -316,15 +331,8 @@
         box('frame.l', 'oak', x0, x0 + t, yb - D, yb, t, H - t, 0, kF, { as: { wall: true, sharp: true } });
         box('frame.r', 'oak', x1 - t, x1, yb - D, yb, t, H - t, 0, kF, { as: { wall: true, sharp: true } });
         box('print', 'paper', x0 + t, x1 - t, yb - 0.012, yb, t, H - t, 0, lin(pick([0xf0ece0, 0xe8e0d0, 0x2a3a4a, 0xd8c8a8], R)), { as: { wall: true, sharp: true } });
-        if (hi) {
-          // blocks of color in a grid of cells, some left empty
-          const nx = 2 + Math.floor(R() * 2), nz = 2, iw = (W - 2 * t - 0.06) / nx, ih = (H - 2 * t - 0.06) / nz;
-          for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-            if (R() < 0.35) continue;
-            const a = x0 + t + 0.03 + i * iw + 0.01, z0 = t + 0.03 + j * ih + 0.01;
-            box('print.block.' + i + '.' + j, 'paper', a, a + iw - 0.02, yb - 0.016, yb - 0.012, z0, z0 + ih - 0.02, 0, lin(pick([0xc83a32, 0x2f5fa8, 0xe3a91c, 0x3a8a4a, 0x1e1e20, 0xe8742a], R)), sharp);
-          }
-        }
+        // (a picture in its mat, or to the frame's edge)
+        const mg = R() < 0.6 ? Math.min(W, H) * 0.1 : 0.004; F.screens.put(m, 'print', 'art', Math.floor(R() * 24), x0 + t + mg, x1 - t - mg, t + mg, H - t - mg, yb - 0.012, -1, { fit: true });
       }
     }
     return Object.assign({ wall: true, mount: 'wall', probes: [{ name: 'height', size: 'h', value: H, range: WK[s.kind].h }], clearance: { front: 0, back: 0, side: 0 } }, meta);

@@ -123,12 +123,12 @@ window.MB = window.MB || {};
   FR.wordsOf = (b) => { const y = B.type(b.buildingType) || {}, w = y.sign || FR.WORDS[y.id]; return w ? (Array.isArray(w) ? w : String(w).split('|')) : null; };
   // the name on the front, or null (no business, a row of shops with a board each, Japan's own signs)
   FR.nameOf = (b) => {
-    const r = b.resolved; if (!FR.applies(b) || (r.shops && r.shops.length) || !FR.isPublic(b)) return null;
+    const r = b.resolved; if (!FR.applies(b) || (r.shops && r.shops.length) || !FR.isPublic(b) || (r.features || []).includes('hospital-front')) return null; // (a hospital's word is on the roof over its doors: js/hospital-3d.js)
     const own = FR.wordsOf(b), ch = B.character(B.type(b.buildingType) || {}), iv = b.interior, placed = iv && iv.venue && MB.interiorKinds && MB.interiorKinds.placeNamed && MB.interiorKinds.placeNamed(iv.venue);
     return B.shopName(b, r.trade || TRADE_OF[ch], null, own || (r.trade || placed ? null : BY_CHAR[ch] ? BY_CHAR[ch].split('|') : null));
   };
   // [board, letters]
-  FR.colors = (b) => { const r = b.resolved, ch = B.character(B.type(b.buildingType) || {}); return BRANDED.includes(ch) ? [B.brand(b), '#f6f4ee'] : B.tradeSign(b, r.trade || TRADE_OF[ch] || 'general', null); };
+  FR.colors = (b) => { const r = b.resolved; if (r.shore && r.shore.rest) { const q = MB.restPlan.colors(r.shore); return [q.a, q.ink]; } const ch = B.character(B.type(b.buildingType) || {}); return BRANDED.includes(ch) ? [B.brand(b), '#f6f4ee'] : B.tradeSign(b, r.trade || TRADE_OF[ch] || 'general', null); };
   // a line's width at letters 1 m high (js/close-props.js paintText)
   FR.textWidth = (s) => [...s].reduce((w, c) => w + (" I1'.".includes(c) ? 0.5 : 0.82), 0) - 0.22;
   // types drawn with a sign of their own design (only the near level draws it)
@@ -183,7 +183,7 @@ window.MB = window.MB || {};
       if (gap > 8.5) { say('blank', `floor ${f + 1}: ${gap.toFixed(1)} m of a ${F.len.toFixed(1)} m front has nothing in it (${ch}, ${r.windowStyle})`); break; }
     }
     // one
-    if (shops.length > 1) {
+    if (shops.length > 1 && !(r.lot && r.lot.fuel)) { // (a gas station's store and its own garage are one business)
       const kinds = new Set((y.trades || []).map((t) => String(t && t.v != null ? t.v : t)));
       if (kinds.size < 2) say('one', 'a row of one trade only');
       for (let k = 1; k < shops.length; k++) if (shops[k].trade === shops[k - 1].trade) { say('one', `two ${shops[k].trade} shops side by side`); break; }

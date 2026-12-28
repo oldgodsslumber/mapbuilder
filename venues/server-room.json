@@ -2,7 +2,8 @@
   "id": "server-room",
   "label": "Server room",
   "within": [
-    "civic-school"
+    "civic-school",
+    "civic-hospital"
   ],
   "inner": true,
   "replaces": "shop",

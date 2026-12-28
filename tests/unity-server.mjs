@@ -1,13 +1,14 @@
 // The local server's Unity builds (tools/unity18/server.mjs), with a stand-in for Unity (tests/data/fake-unity.mjs): only
 // the app's own page may ask, names stay file names inside the folder set, one build at a time, a build
 // can be stopped, a failure is told, and a bundle another program has open is saved beside it.
+import { ownPort } from './lib-port.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-const here = path.dirname(fileURLToPath(import.meta.url)), APP = path.resolve(here, '..'), PORT = +(process.env.MB_TEST_PORT || 8443);
+const here = path.dirname(fileURLToPath(import.meta.url)), APP = path.resolve(here, '..'), PORT = await ownPort();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mb-u18-')), top = path.join(dir, 'top'), assets = path.join(top, 'MapBuilder'), cfg = path.join(dir, 'cfg.json');
 fs.mkdirSync(top);
 fs.writeFileSync(cfg, JSON.stringify({ unity: process.execPath, args: [path.join(here, 'data', 'fake-unity.mjs')], out: assets }));
@@ -39,7 +40,7 @@ try {
   await build('../../..\\Windows/evil: "name"', 'ok');
   const a = await wait((j) => j.state !== 'building' && j.state !== 'taking'), files = fs.existsSync(assets) ? fs.readdirSync(assets).sort() : [];
   check('a wicked name is a plain file in the folder set', a.state === 'done' && files.includes('Windowsevil name.assetbundle') && fs.readdirSync(top).join() === 'MapBuilder', { a, files });
-  check('its picture and the credits beside it, the work folder tidied', files.includes('Windowsevil name.jpg') && files.includes('credits.txt') && !fs.existsSync(path.join(APP, 'tools', 'unity18', 'work', 'job')), files);
+  check('its picture and the credits beside it, the work folder tidied', files.includes('Windowsevil name.jpg') && files.includes('credits.txt') && !fs.existsSync(path.join(dir, 'work', 'job')), files);
 
   await build('slow', 'slow');
   const second = await build('other', 'ok');

@@ -1,0 +1,79 @@
+{
+  "id": "emergency-ward",
+  "label": "Emergency ward",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "EMERGENCY"
+  ],
+  "research": [
+    {
+      "fact": "In a small hospital the emergency department takes about 4,400 square feet.",
+      "source": "https://journals.sagepub.com/doi/full/10.1177/19375867231188148"
+    },
+    {
+      "fact": "A treatment room has at least 100 square feet of clear floor; bays are parted by curtains.",
+      "source": "http://fgicodes.org/wp-content/uploads/2022/03/2010_FGI_Guidelines.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      166,
+      265
+    ]
+  },
+  "must": [
+    "nurses' desk",
+    "stretcher",
+    "bed headwall",
+    "vitals monitor",
+    "crash cart",
+    "patient board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sheet-vinyl",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "curtain track": 0.9,
+    "medicine cabinet": 0.7,
+    "ward supply rack": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hospexam",
+  "areas": [
+    {
+      "type": "emergency beds",
+      "must": true
+    }
+  ]
+}

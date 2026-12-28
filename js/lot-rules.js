@@ -46,6 +46,10 @@
     // (a fire station's: js/fire-carve.js)
     'apron': { label: 'Engine apron', who: 'staff', must: 'straight from the engines’ doors to the street, nothing parked on it' },
     'training yard': { label: 'Training yard', who: 'staff', must: 'behind the engine bays, fenced, its gate to the cars’ aisle' },
+    // (a hospital's: js/hospital-carve.js)
+    'ambulance bay': { label: 'Ambulance bay', who: 'staff', must: 'under a roof at the emergency ward’s own door, off a road straight to the street' },
+    'helipad': { label: 'Helipad', who: 'staff', must: 'clear all round, its walk to the emergency ward' },
+    'garden': { label: 'Garden', who: 'public' },
     'sign': { label: 'Sign by the street' }, 'flagpole': { label: 'Flagpole', must: 'in sight of the front door' },
     // (where the lot runs into the water: js/shore-carve.js)
     'porch': { label: 'Porch and deck', who: 'public', must: 'on posts down to the ground, however far that is' },
@@ -70,7 +74,19 @@
   Q.KINDS = {
     bank: { per: 26, least: 4, wait: [3, 2], lanes: 3, load: false },
     pharmacy: { per: 30, least: 5, wait: [3, 2], lanes: 1, load: true },
+    // (must: no such place without its drive-up; load 'try': where there is room; patio: tables outside, beside it)
+    fastfood: { per: 11, least: 5, wait: [5, 3], lanes: 1, load: 'try', must: true },
+    donut: { per: 11, least: 4, wait: [4, 2], lanes: 1, load: false, must: true },
+    convenience: { per: 18, least: 5, wait: [0, 0], lanes: 0, load: 'try' },
+    restaurant: { per: 10, least: 5, wait: [0, 0], lanes: 0, load: 'try', patio: 5.2 },
+    strip: { per: 22, least: 6, wait: [0, 0], lanes: 0, load: 'try', long: true },
+    office: { per: 28, least: 5, wait: [0, 0], lanes: 0, load: false },
   };
+  // An older sort of lot (js/furniture.js pad), one that keeps its own layout (pumps, a hotel's drop-off, a big box's
+  // rows): it still gets a way in on foot. So does one of the above on a lot too tight to be laid out as areas.
+  Q.PATHS = ['gas', 'hotel', 'shack', 'bigbox', 'hospital', 'plaza', 'mall'];
+  // the offices that stand on a parking lot of their own (the rest stand on the street)
+  Q.OFFICES = ['us-office-park', 'us-medical-office', 'us-corporate-campus', 'us-corridor-tower', 'office-low-rise', 'smw-dental-office', 'smw-office-condos', 'smw-flex-building', 'dsw-professional-office', 'dsw-adobe-office', 'dsw-corridor-midrise', 'sgf-brick-office', 'pnw-wood-office', 'rfl-insurance-office', 'rfl-vet-clinic', 'rfl-clinic', 'lvs-stucco-office', 'lvs-law-office', 'lvv-medical-office', 'lvv-call-center', 'sdb-medical-office'];
   // ---- where a lot runs into the water ------------------------------------------------------------------
   // (depths and heights from the still water; tide: how far it falls below that)
   Q.SHORE = {
@@ -95,10 +111,33 @@
     FRONT: [19.2, 21, 24, 16, 13, 9, 6], LAWN: 3.6, PATH: 2.6, STOOP: 2.9, // (from the front of the lot to the station, the best first; the lawn before it; the walk to the door)
     VISIT: 5, GATE: 1.2, BACK: 2.5, NEAR: 9, // (visitors' cars each side of that walk; the gate back from the front; the walk behind; cruisers nosed to the building)
   };
+  // ---- a hospital's grounds (js/hospital-carve.js) ---------------------------------------------------------
+  Q.HOSPITAL = {
+    FRONT: [31, 33, 30, 28, 22, 20, 18, 16.5, 15, 13, 12], STOOP: 4.4, DROP: 6.6, IN: 6.4, PATH: 2.4, ISLAND: 1.4, // (from the front of the lot to the hospital; the walk along it; the lane at the doors; the way in from the street; the walk across to the doors; the bed between the lane and the cars)
+    BAY: [8.6, 7.4, 1.6], ROAD: [6.6, 6, 5], SHELTER: [4.6, 14.2], BACK: 2.4, // (from the wing to the road by it, an ambulance's length first; how wide that is; the ambulances' roof, from the front of the wing; the walk behind)
+    ACCESSIBLE: 3, STAFF: 24, HELI: [15, 13.5], GARDEN: [16, 13, 10, 7, 5], // (stalls each side of the doors for whoever needs one; staff cars; how wide the helipad is, and the garden)
+  };
   // ---- a fire station's grounds (js/fire-carve.js) -------------------------------------------------------
   Q.FIREHOUSE = {
     FRONT: [14, 16, 12.5, 18, 11, 9, 7], APRON: 9.5, LEVEL: 6, // (from the front of the lot to the station, the best first; the least from the doors to the street: an engine's length; how much of it is level)
     PATH: 2.4, STOOP: 2.6, SIDE: 1.6, LANE: [6, 5, 4], BACK: 2.6, SPLIT: 0.6, CARS: 11, YARD: [18, 15, 12, 9], GATE: 4.5, // (the walk to the door; the paving before it; the drive by the side; the walk behind; crew cars; how deep the training yard is, the best first)
+  };
+  // ---- a gas station's lot (js/fuel-carve.js) ------------------------------------------------------------
+  Q.FUEL = {
+    ISLAND: 1.2, SPOT: [3, 6.5], PITCH: 7.3, ROWS: 8.8, // (a pump island's width; where a car stands to fill up; one pump to the next along an island; one island's middle to the next's, 24 ft clear between)
+    BUILDING: 6.1, PASS: 3.4, TURN: 5.4, // (the least from an island to the building, 20 ft; past the end or the side of a car filling up; round the end of an island)
+    CANOPY: { over: 3.3, end: 2, off: 1.2, clear: 4.6 }, // (past the island each way, past the last pump, off the building; how high its underside is)
+    NEAR: 12, GREEN: 5, // (the farthest the accessible space may be from the door; the most planting along the street)
+    APRON: 7, YARD: 4.8, REAR: 1.6, REST: 1, // (clear before a garage door; the side the dumpsters are on; behind the building; the narrow side)
+    CUTS: [7.2, 6, 4.2], TANKS: [2.6, 5.6], AIR: [2.75, 5.45], SIGN: [2.6, 1.1], CAGE: [2.2, 0.8], ICE: [2, 0.9],
+    CAR: 1.05, PER: 28, BAYCARS: 2, // (half a car, with room to steer; m2 of store to a parking space; cars left by each garage bay)
+  };
+  // Japan's (js/fuel-carve-jp.js): a pump at least 5 m in from the road, 4 where it hangs from the canopy; a solid wall 2 m high
+  // on every side but the street; 10 m of open front, 6 deep; a building under 300 m2 (the fire service law's rules for a gas stand)
+  Q.FUELJP = {
+    WALL: 0.16, OPEN: 1, GAP: 0.4, REAR: 0.5, STEP: 0.9, FRONT: 0.7, ROAD: 5, ROADHANG: 4, // (the wall; where it starts back from the street; off the walls; the step before the sales room)
+    SPOT: [2.5, 5], ISLAND: 0.9, HANG: 0.8, PITCH: 5.9, LANE: 1.1, PASS: 2.7, TURN: 3.9, CLEAR: 3.2, APRON: 4.8, JOIN: 5.5, CANOPY: 1.1,
+    CUT: [4.2, 9], STALL: { w: 2.5, d: 5 }, WASH: [4.2, 7.6], VAC: [2.2, 0.9], OIL: [1.3, 0.8], AIR: [0.8, 0.6], VENT: [1.2, 0.4], VEND: [1.1, 0.8], VEND2: [2.2, 0.8], TANKS: [2, 4.4], SIGN: [1.5, 0.6], CAR: 0.95,
   };
   // what each kind of place on the water has out there: must, or odds
   Q.WATERSIDE = {

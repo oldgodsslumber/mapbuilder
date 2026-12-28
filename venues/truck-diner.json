@@ -1,0 +1,131 @@
+{
+  "id": "truck-diner",
+  "label": "Truck stop restaurant",
+  "replaces": "restaurant/family",
+  "signs": [
+    "FAMILY DINING",
+    "RESTAURANT",
+    "GRILL"
+  ],
+  "research": [
+    {
+      "fact": "More and more families stop to sit down to a healthy meal.",
+      "source": "https://www.natso.com/thoughtful-truck-stop-design-enhances-customer-satisfaction-and-boosts-loyalty/"
+    },
+    {
+      "fact": "A new travel stop opens with a restaurant under the same roof.",
+      "source": "https://www.loves.com/news/2026/april/loves-opens-new-travel-stop-in-alabama"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      400
+    ]
+  },
+  "areas": [
+    {
+      "type": "hostess",
+      "must": true
+    },
+    {
+      "type": "booths",
+      "must": true,
+      "repeat": {
+        "from": 170,
+        "max": 2
+      }
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 220,
+        "max": 2
+      }
+    },
+    {
+      "type": "drink station",
+      "only": "jp",
+      "odds": 1
+    },
+    {
+      "type": "server station",
+      "from": 110,
+      "odds": 1
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.27
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "from": 140,
+      "odds": 0.6
+    }
+  ],
+  "must": [
+    "host stand",
+    "booth",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "wood-strip",
+      "vct",
+      "tile"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural",
+      "cherry"
+    ]
+  },
+  "extras": {
+    "screen": 0.2,
+    "fireplace": 0.12
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "serves": true,
+  "line": [
+    "griddle",
+    "cook line",
+    "fryer",
+    "fryer",
+    "convection oven",
+    "charbroiler"
+  ],
+  "moods": "family",
+  "within": [
+    "truck-stop"
+  ],
+  "inner": true,
+  "restroom": false
+}

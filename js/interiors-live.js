@@ -17,7 +17,7 @@
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
   // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
   const MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-comics', 'furnish-painter', 'furnish-police', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'stair-shape', 'furnish-shafts', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'room-light', 'furnish-garments', 'furnish-prints', 'furnish-pictures', 'furnish-foliage', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-comics', 'furnish-surplus', 'furnish-magic', 'furnish-costume', 'furnish-joke', 'furnish-retro', 'furnish-sports', 'furnish-sportsgear', 'furnish-painter', 'furnish-police', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'furnish-gas', 'furnish-rest', 'furnish-ward', 'furnish-scan', 'furnish-oldward', 'furnish-cafeteria', 'stair-shape', 'furnish-shafts', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
   let loading = null, cur = null, gen = 0, timer = 0, raf = 0, lastT = 0;
@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=530';
+        s.src = 'js/' + n + '.js?v=537';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -137,6 +137,24 @@
     }
     return out.sort((p, q) => p.s - q.s);
   }
+  // the floor of a drawn building's room at (x, y), about level with z, that is still being built or not yet stood on,
+  // or the sill of a doorway: the rooms' floors stop at their walls, and someone slow between two of them fell through
+  // to the floor below. null: none such (a little below the floor still counts: a slow machine's first step down)
+  IL.floorDue = (x, y, z) => {
+    if (!LL) return null;
+    for (const b of new Set([...standing.values()].filter((q) => isLaid(q)).map((q) => q.b))) {
+      const o = LL.of(b); if (!o) continue;
+      let by = 0, sill = null;
+      for (const r of o.rooms) {
+        if (z - r.frame.z > 0.6 || r.frame.z - z > 0.9) continue;
+        const d = LL.far(r, x, y, null, true); if (d > 0.3) continue;
+        if (d < 0.05 && !(cur && cur.solid && cur.solid.has(keyOf(b.id, r.unit)))) return r.frame.z;
+        if (d > 0) { by++; sill = sill == null ? r.frame.z : Math.max(sill, r.frame.z); } else by = -9; // (in a room whose floor is stood on: that floor alone decides, the stairs' opening included)
+      }
+      if (by > 1) return sill;
+    }
+    return null;
+  };
   // is (x, y) in a standing room
   const inRoom = (room, x, y) => {
     const z = MB.walk.where().z - room.at.frame.z;
@@ -155,7 +173,29 @@
   // scene at zero, and adding it with the first room changed the scene's light count, so every material
   // in the city was compiled again: a stall of ten seconds and more the first time you walked near a shop.)
   const takeSet = (C) => { C.sets = C.sets || []; const set = C.sets.pop() || C.F.roomSet(MB.view3d.walkHost().THREE); set.env.value = 1; return set; };
-  const giveSet = (C, set) => { if (set) C.sets.push(set); };
+  const giveSet = (C, set) => { if (set) { set.of = null; shadeWith(C, set, null); C.sets.push(set); } };
+  // The light worked out for a room past its furniture (js/room-light.js), by a worker, as two textures of its own. The
+  // last ones are kept, for a room walked back into. (An older catalog's rooms have none.)
+  const solved = new Map(), SOLVED = 40;
+  const shadeWith = (C, set, got) => {
+    if (!C.F.setRoomShade) return;
+    const THREE = MB.view3d.walkHost().THREE, was = set.shade;
+    set.shade = got ? C.F.roomShade(THREE, got) : null;
+    C.F.setRoomShade(THREE, set.shade, set);
+    if (was) was.dispose();
+  };
+  async function shadeRoom(C, plan, lamps, key) {
+    const w = startWorker(C);
+    if (!w || !C.F.setRoomShade || !MB.roomLight || !lamps || !lamps.length) return null;
+    const q = MB.roomLight.ask(plan, lamps), id = 'light:' + JSON.stringify(q), t0 = performance.now();
+    if (solved.has(id)) { const r = solved.get(id); solved.delete(id); solved.set(id, r); return r; }
+    const d = await w.ask(id, { light: q, id: 'light' }, key);
+    if (!d || !d.light) return null;
+    IL.lightMs = Math.round(performance.now() - t0);
+    solved.set(id, d.light);
+    if (solved.size > SOLVED) solved.delete(solved.keys().next().value);
+    return d.light;
+  }
   // a simple room's lamps: all of the front room's as at most four, their light added up
   function fewLamps(list) {
     const front = list.filter((l) => !l.zone);
@@ -192,7 +232,7 @@
   // and a ceiling always stand between you and the rest.
   // One flat's pieces as one mesh a material, a step at a time (built: prepare's).
   function* merged(THREE, C, list, built, set, lod = 0) {
-    const F = C.F, host = MB.view3d.walkHost(), G = list.map((p) => { const b = built.get(JSON.stringify(p.spec)); return b.groups ? b : F.grouped(p.spec, lod, b); }), n = new Map();
+    const F = C.F, host = MB.view3d.walkHost(), G = list.map((p) => { const b = built.get(JSON.stringify(p.spec)); return b.groups ? b : (F.shaded || F.grouped)(p.spec, lod, b); }), n = new Map();
     for (const g of G) for (const [, c, id] of g.groups) n.set(id, (n.get(id) || 0) + c);
     const out = new Map();
     for (const [id, c] of n) out.set(id, { o: 0, pos: new Float32Array(c * 9), nrm: new Int16Array(c * 9), col: new Uint16Array(c * 9), uv: new Float32Array(c * 6) });
@@ -276,8 +316,8 @@
   // (the walker is lit by today's catalog's shared uniforms, js/walk.js: the lamps of the room you are at)
   function lightWalker(room) {
     const THREE = MB.view3d.walkHost().THREE;
-    if (room) MB.furnish.setRoomLights(THREE, room.grp.userData.roomLights || [], room.grp.matrixWorld, room.grp.userData.roomLevel);
-    else { MB.furnish.setRoomLights(THREE, null); MB.furnish.envDiffuse.value = 1; }
+    if (room) { MB.furnish.setRoomLights(THREE, room.grp.userData.roomLights || [], room.grp.matrixWorld, room.grp.userData.roomLevel); MB.furnish.setRoomShade(THREE, (room.set && room.set.shade) || null); }
+    else { MB.furnish.setRoomLights(THREE, null); MB.furnish.setRoomShade(THREE, null); MB.furnish.envDiffuse.value = 1; }
   }
 
   // ---- building one ------------------------------------------------------------------------------
@@ -286,7 +326,8 @@
   // pieces are built here, a frame's share at a time, and the maps painted as they are used.
   // (a worker a catalog version: a room baked by an older one is built by that one's files, js/catalogs.js)
   const workers = new Map();
-  // (several of them, sharing one list of jobs: the room nearest you is always served first)
+  // (several of them, sharing one list of jobs: the room nearest you is always served first; a room's light after the
+  // pieces of the next few: a room missing shows more than its light coming on a moment late)
   const HANDS = Math.max(1, Math.min(4, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >> 1));
   const rank = (key) => { const i = order.indexOf(key); return i < 0 ? 999 : i; };
   const startWorker = (C) => {
@@ -297,7 +338,7 @@
       for (const h of hands) {
         if (h.job) continue;
         let best = null, br = Infinity;
-        for (const j of jobs.values()) if (!j.taken) { const r = Math.min(...[...j.rooms].map(rank)); if (r < br) { br = r; best = j; } }
+        for (const j of jobs.values()) if (!j.taken) { const r = Math.min(...[...j.rooms].map(rank)) + (j.msg.light ? 4 : 0); if (r < br) { br = r; best = j; } }
         if (!best) return;
         best.taken = true; h.job = best;
         h.worker.postMessage(best.msg);
@@ -315,11 +356,11 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=530' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=537' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null;
-          if (d.build == null && !d.error) C.FM.prime(d.id, d);
+          if (d.build == null && !d.error && !d.light) C.FM.prime(d.id, d);
           if (j) end(j, d.error ? null : d);
           give();
         };
@@ -464,11 +505,20 @@
     backSteps(plan, at, grp, host.THREE);
     const hung = laid ? LL.join({ at, plan, grp }, host.THREE, C, set) : null;
     lightRoom(C, grp, set, lod);
+    const light = lod || plan.up ? null : shadeRoom(C, plan, grp.userData.roomLights, keyOf(b.id, unit));
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
     if (host.renderer.compileAsync && !still) {
       try { await Promise.race([host.renderer.compileAsync(grp, host.camera, host.scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
       if (gone()) { drop(grp); giveSet(C, set); return null; }
+    }
+    // (its light waited for a moment only: a busy machine's comes on when it is worked out, the room there already)
+    if (light && set) {
+      set.of = grp;
+      const LATE = {}, got = await (still ? light : Promise.race([light, new Promise((q) => setTimeout(() => q(LATE), 700))]));
+      if (got === LATE) light.then((r) => { if (r && set.of === grp) { shadeWith(C, set, r); if (cur && cur.set === set) lightWalker(cur); } });
+      if (gone()) { drop(grp); giveSet(C, set); return null; }
+      if (got && got !== LATE) shadeWith(C, set, got);
     }
     T.push(performance.now());
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
@@ -618,6 +668,7 @@
     room.tris = null;
     const all = mates(room), lists = all.map((q) => q.tris || (q.tris = trisOf(q)));
     room.mates = all.map((q) => q.key).join();
+    room.solid = new Set(all.map((q) => q.key)); // (whose floors are stood on: IL.floorDue)
     let out = lists[0];
     if (lists.length > 1) { out = new Float32Array(lists.reduce((n, l) => n + l.length, 0)); let o = 0; for (const l of lists) { out.set(l, o); o += l.length; } }
     MB.walk.setRoom(out, all.flatMap((q) => q.at.carves || [q.at.carve]), all.flatMap((q) => q.at.pits || []));

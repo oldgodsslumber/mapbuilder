@@ -1,0 +1,81 @@
+{
+  "id": "old-operating-theater",
+  "label": "Old operating theater",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "THEATER"
+  ],
+  "research": [
+    {
+      "fact": "An old ward was one long open room, its beds down both sides with windows between them.",
+      "source": "https://kingscollections.org/exhibitions/specialcollections/nightingale-and-hospital-design"
+    },
+    {
+      "fact": "Medical students watched operations from benches round the room.",
+      "source": "https://www.aorn.org/article/pennsylvania-hospitals-surgical-amphitheater-surgerys-humble-beginnings"
+    },
+    {
+      "fact": "For the water cure a patient lay for hours in a tub under a canvas sheet with a hole for the head.",
+      "source": "https://www.lib.uwo.ca/archives/virtualexhibits/londonasylum/hydrotherapy.html"
+    }
+  ],
+  "size": {
+    "us": [
+      69,
+      130
+    ]
+  },
+  "must": [
+    "old operating table",
+    "student benches",
+    "old operating lamp",
+    "old instrument cabinet"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "specimen jars": 0.5,
+    "old enamel cart": 0.6,
+    "old gowns": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underward",
+  "areas": [
+    {
+      "type": "old theater benches",
+      "must": true
+    }
+  ]
+}

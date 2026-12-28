@@ -35,7 +35,7 @@
 
   F.family({
     id: 'apparel', name: 'Clothes and gift fixtures', kind: 'shelving',
-    budget: (s) => ({ l0: { round: 26000, fourway: 22000, wall: 30000, table: 14000, fitting: 16000, mirror: 5000, mannequin: 5000 }[s.kind], l1: { round: 2600, fourway: 2200, wall: 2600, table: 1200, fitting: 1400, mirror: 400, mannequin: 700 }[s.kind] }),
+    budget: (s) => ({ l0: { round: 30000, fourway: 22000, wall: 44000, table: 14000, fitting: 16000, mirror: 5000, mannequin: 5000 }[s.kind], l1: { round: 2600, fourway: 2200, wall: 2600, table: 1200, fitting: 1400, mirror: 400, mannequin: 700 }[s.kind] }),
     slots: {
       kind: Object.keys(AK),
       finish: ['chrome', 'black', 'brass', 'wood'],
@@ -95,7 +95,8 @@
     // a garment on a hanger: its outline across the shoulders (u, a level unit vector), sloping from
     // the neck at its top (c: the neck's point, the rail's underside) down to the shoulders' width
     // 2hw, its length len, its thickness 2t; at L1 a plain box
-    const garment = (name, c, u, hw, len, t, k) => {
+    const garment = (name, c, u, hw, len, t, k, g) => {
+      if (hi && g) { F.garments.hang(m, name, [c[0], c[1], c[2] + (g.rr ?? 0.013) - 0.004], u, g.cut, g.k, { rr: g.rr ?? 0.013, hw, t, k2: g.k2, print: g.print, seed: g.seed, tag: g.tag, near: g.near, face: g.face, len: Math.min(len, F.garments.CUTS[g.cut].L * (0.97 + 0.06 * J())) }); return; }
       if (!hi) { obox(name, 'fabric', [c[0], c[1], c[2] - len / 2], Math.atan2(u[1], u[0]), hw, t, len / 2, k); return; }
       const w = [-u[1], u[0], 0], sl = Math.min(0.08, len * 0.12);
       const out = [[-hw, 0], [hw, 0], [hw, len - sl], [0.06, len], [-0.06, len], [-hw, len - sl]];
@@ -104,9 +105,11 @@
     // a stack of folded clothes: layers 3-4 cm thick, each a little off the one under it (one block at L1)
     const stack = (name, cx, cy, z, hw, hd, h, k) => {
       if (!hi) { box(name, 'fabric', cx - hw, cx + hw, cy - hd, cy + hd, z, z + h, 0, k); return; }
-      const n = Math.max(2, Math.round(h / 0.035)), lh = h / n;
-      for (let i = 0; i < n; i++) { const ox = (J() - 0.5) * 0.012, oy = (J() - 0.5) * 0.012; box(name, 'fabric', cx - hw + ox, cx + hw + ox, cy - hd + oy, cy + hd + oy, z + i * lh, z + (i + 1) * lh + (i < n - 1 ? 0.001 : 0), 0.008, k); }
+      // (one color a pile, or a few sizes and shades of it)
+      const mix = J() < 0.4 ? [k, cloth(), k, cloth()] : k, tp = pick(['crew', 'crew', 'shirt', 'waist'], J); F.garments.folded(m, name, cx, cy, z, hw + 0.004, hd + 0.004, h, mix, { seed: Math.floor(J() * 1e6), top: tp, mat: tp === 'waist' ? 'cloth.denim' : null });
     };
+    // (what hangs here: this shop's own line of clothes)
+    const line = pick(s.style === 'outfitter' ? ['outdoor', 'outdoor', 'casual'] : ['casual', 'women', 'casual', 'work'], F.rng((s.colors.seed | 0) + 77));
     const probes = [];
     let meta = { mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0.9 } };
     switch (s.kind) {
@@ -124,10 +127,10 @@
         }
         // (about one garment every 6 cm round the ring, the hang a top's or a dress's)
         // (spaced by their inner ends, where the ring's round brings them closest)
-        const gl = Math.min(1.0, zr - 0.3) * (0.7 + 0.25 * R()), gt = zr - tr + 0.004, ri = rr - 0.22, ng = hi ? Math.floor((2 * Math.PI * ri) / 0.031) : 12;
+        const gl = Math.min(1.0, zr - 0.3) * (0.7 + 0.25 * R()), gt = zr - tr + 0.004, ri = rr - 0.22, ng = hi ? Math.floor((2 * Math.PI * ri) / 0.04) : 12, GS = hi ? F.garments.run(line, ng, J, { drop: gt - 0.12, not: ['coat', 'puffer', 'suit', 'skirt', 'jeans', 'trousers', 'tank', 'vest'] }) : [];
         for (let i = 0; i < ng; i++) {
           const a = (2 * Math.PI * (i + 0.5)) / ng, l = gl * (hi ? 0.85 + 0.3 * J() : 1);
-          garment('garment.' + i, [Math.cos(a) * rr, Math.sin(a) * rr, gt], [Math.cos(a), Math.sin(a), 0], 0.22, Math.min(l, gt - 0.1), hi ? 0.0135 : (Math.PI * ri) / ng - 0.003, cloth());
+          garment('garment.' + i, [Math.cos(a) * rr, Math.sin(a) * rr, gt], [Math.cos(a), Math.sin(a), 0], 0.22, Math.min(hi ? 9 : l, gt - 0.1), hi ? 0.0165 : (Math.PI * ri) / ng - 0.003, cloth(), GS[i] && Object.assign(GS[i], { near: i % 6 === 0 }));
         }
         probes.push({ name: 'height', size: 'h', value: zr + tr, range: [AK.round.h[0] - 0.03, AK.round.h[1]] });
         meta = { mount: 'floor', clearance: { front: 0.8, back: 0.8, side: 0.8 } };
@@ -150,10 +153,10 @@
         dirs.forEach(([dx, dy], i) => {
           const za = zt - 0.05 - 0.07 * i, L = (dx ? W : D) / 2 - 0.02, a = [dx * (pr - 0.002), dy * (pr - 0.002), za], b = [dx * L, dy * L, za];
           rod('arm.' + i, mM, a, b, 0.011, kC, { n: N(8, 4) });
-          const g0 = 0.26, n = hi ? Math.max(3, Math.floor((L - 0.03 - g0) / 0.055)) : 1, step = (L - 0.03 - g0) / n, gt = za - 0.011 + 0.004;
+          const g0 = 0.26, n = hi ? Math.max(3, Math.floor((L - 0.03 - g0) / 0.055)) : 1, step = (L - 0.03 - g0) / n, gt = za - 0.011 + 0.004, GS = hi ? F.garments.run(line, 1, J, { drop: gt - 0.15, not: ['coat'] }) : [];
           for (let k = 0; k < n; k++) {
             const u = g0 + step * (k + 0.5);
-            if (hi) garment('garment.' + i + '.' + k, [dx * u, dy * u, gt], [-dy, dx, 0], 0.22, gl * (0.9 + 0.15 * J()), 0.018, cloth());
+            if (hi) garment('garment.' + i + '.' + k, [dx * u, dy * u, gt], [-dy, dx, 0], 0.22, gt - 0.12, 0.024, cloth(), Object.assign({}, GS[0], { near: k === n - 1, rr: 0.011, seed: GS[0].seed + k, tag: J() < 0.5 }));
             else obox('garment.' + i + '.' + k, 'fabric', [dx * u, dy * u, gt - gl / 2], Math.atan2(dy, dx), step * n / 2, 0.22, gl / 2, cloth(), 0.004);
           }
         });
@@ -172,10 +175,10 @@
         rails.forEach((zr, j) => {
           for (const [x, i] of [[x0 + 0.06, 0], [x1 - 0.06, 1]]) box('bracket.' + j + '.' + i, mM, x - 0.006, x + 0.006, yr - 0.02, yP + 0.001, zr - 0.03, zr + 0.012, N(0.003, 0), kM);
           rod('rail.' + j, mM, [x0 + 0.03, yr, zr], [x1 - 0.03, yr, zr], 0.013, kM, { n: N(10, 5) });
-          const n = hi ? Math.floor((W - 0.2) / 0.06) : 1, pitch = (W - 0.2) / n, gt = zr - 0.013 + 0.004, gl = Math.min(lens[j] * (0.9 + 0.15 * R()), j === 0 && rails.length > 1 ? rails[0] - rails[1] - 0.07 : 9);
+          const n = hi ? Math.floor((W - 0.2) / 0.06) : 1, pitch = (W - 0.2) / n, gt = zr - 0.013 + 0.004, gl = Math.min(lens[j] * (0.9 + 0.15 * R()), j === 0 && rails.length > 1 ? rails[0] - rails[1] - 0.07 : 9), GS = hi ? F.garments.run(line, n, J, { drop: j === 0 && rails.length > 1 ? rails[0] - rails[1] - 0.06 : zr - 0.1 }) : [];
           for (let i = 0; i < n; i++) {
             const x = x0 + 0.1 + pitch * (i + 0.5), ya = yr - 0.22, yz = Math.min(yr + 0.22, yP - 0.004);
-            if (hi) garment('garment.' + j + '.' + i, [x, (ya + yz) / 2, gt], [0, 1, 0], (yz - ya) / 2, gl * (0.9 + 0.15 * J()), 0.018, cloth());
+            if (hi) garment('garment.' + j + '.' + i, [x, (ya + yz) / 2, gt], [0, 1, 0], (yz - ya) / 2, 9, 0.027, cloth(), Object.assign(GS[i], { near: i < 2 || i > n - 3 || GS[i - 1].cut !== GS[i].cut || i % 4 === 0, face: -1 }));
             else box('garment.' + j + '.' + i, 'fabric', x0 + 0.1, x1 - 0.1, ya, yz, gt - gl, gt, 0, cloth());
           }
         });
@@ -232,17 +235,18 @@
           const cx = x0 + 0.05 + ((W - 0.1) * (i + 0.5)) / nx, cy = yf + 0.05 + ((D - 0.1) * (j + 0.5)) / ny, k = i * ny + j;
           if (s.goods === 'books') {
             // a stack of one title (same cover), or a copy standing face-up on a little wire easel
-            const BK = [0x8a2020, 0x1e3a6a, 0x2a5a3a, 0xe8e0c8, 0x1e1e20, 0xc89a30, 0x6a4a8a, 0xd06030, 0x4a6a8a], St = F.rng((s.colors.stock ?? s.colors.seed) + k * 13), kb = lin(pick(BK, St)), bw = 0.14 + 0.03 * St(), bd = 0.19 + 0.03 * St();
+            const BK = [0x8a2020, 0x1e3a6a, 0x2a5a3a, 0xe8e0c8, 0x1e1e20, 0xc89a30, 0x6a4a8a, 0xd06030, 0x4a6a8a], St = F.rng((s.colors.stock ?? s.colors.seed) + k * 13), id = F.prints.pick('all', St()), kb = (void BK, F.prints.color(id)), bw = 0.14 + 0.03 * St(), bd = 0.19 + 0.03 * St();
             if ((i + j) % 3 === 1) {
               const yb0 = cy + 0.03, a = 0.3;
               if (hi) box('stand.' + k, 'powder', cx - 0.05, cx + 0.05, yb0 - 0.004, yb0 + 0.06, H, H + 0.006, 0, lin(0x26272a), SHARP);
               const ca = Math.cos(a), sa = Math.sin(a), bh = Math.min(bd, 0.24), yc = yb0 + 0.012 + sa * bh / 2;
               bTop = Math.max(bTop, H + 0.006 + ca * bh + sa * 0.01);
               if (hi) m.as('book.' + k, 'paper', () => K.rbox(m, [cx, yc, H + 0.006 + ca * bh / 2], [1, 0, 0], bw / 2, [0, ca, -sa], 0.01, [0, sa, ca], bh / 2, 0, kb), { joint: true });
+              if (hi) F.prints.face(m, 'book.' + k, id, [cx, yc - 0.01 * ca, H + 0.006 + ca * bh / 2 + 0.01 * sa], [1, 0, 0], bw / 2, [0, sa, ca], bh / 2);
             } else {
               const n = 3 + Math.floor(St() * 6), hh = 0.022 + 0.012 * St();
               bTop = Math.max(bTop, H + n * hh);
-              if (hi) for (let q = 0; q < n; q++) box('book.' + k, 'paper', cx - bw / 2 + (St() - 0.5) * 0.008, cx + bw / 2 + (St() - 0.5) * 0.008, cy - bd / 2, cy + bd / 2, H + q * hh, H + (q + 1) * hh + (q < n - 1 ? 0.001 : 0), 0, kb, SHARP);
+              if (hi) for (let q = 0; q < n; q++) { const a = cx - bw / 2 + (St() - 0.5) * 0.008, b = cx + bw / 2 + (St() - 0.5) * 0.008; box('book.' + k, 'paper', a, b, cy - bd / 2, cy + bd / 2, H + q * hh, H + (q + 1) * hh + (q < n - 1 ? 0.001 : 0), 0, kb, SHARP); F.prints.lying(m, 'book.' + k, id, a, b, H + q * hh + 0.0005, H + (q + 1) * hh, cy - bd / 2); if (q === n - 1) F.prints.flat(m, 'book.' + k, id, a, b, cy - bd / 2, cy + bd / 2, H + n * hh); }
             }
           } else if (s.goods === 'gifts') {
             const bw = 0.1 + 0.12 * R(), bd = 0.08 + 0.1 * R(), bh = 0.06 + 0.16 * R();

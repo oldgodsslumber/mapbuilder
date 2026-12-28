@@ -5364,8 +5364,9 @@
     }
     return top;
   }
-  function cap(geo, poly, z, k) {
-    const tris = THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(p[0], p[1])), []);
+  // (holes: outlines cut out of it, where stairs come up through a roof)
+  function cap(geo, poly, z, k, holes) {
+    const V2 = (l) => l.map((p) => new THREE.Vector2(p[0], p[1])), tris = THREE.ShapeUtils.triangulateShape(V2(poly), holes && holes.length ? holes.map(V2) : []); if (holes && holes.length) poly = poly.concat(...holes);
     for (const t of tris) geo.tri(w3(poly[t[0]][0], poly[t[0]][1], z), w3(poly[t[1]][0], poly[t[1]][1], z), w3(poly[t[2]][0], poly[t[2]][1], z), k);
   }
   // Walls from z0 up to z1. With `siding` ({row, base, floors, fh}) each storey above `base` is its
@@ -5474,10 +5475,16 @@
   // pilasters (0.34 m wide), its door (centre dc, width dw) at the end r.shops says, and its glass
   // [g0, g1] filling the rest. Distances along the wall from its start.
   const PILASTER = 0.34;
+  // (a building's row with the stretches of its own, resolved.spans, a gas station's)
+  const rowOf = (r) => (r.spans ? Object.assign(r.shops.slice(), { spans: r.spans }) : r.shops);
   // (st: the stair's strip up to the flats, resolved.stair: a whole pilaster each side of it)
   function shopBays(shops, len, st) {
-    const n = shops.length, spans = B.shopSpans({ shops, stair: st }, len);
+    const n = shops.length, sp = shops.spans, spans = sp || B.shopSpans({ shops, stair: st }, len);
     return shops.map((s, k) => {
+      if (sp) { // (a gas station's, js/fuel-plan.js: the store's door among its glass; the garage's man door and its big ones)
+        const x0 = sp[k][0] + (k ? PILASTER / 2 : PILASTER), x1 = sp[k][1] - (k < n - 1 ? PILASTER / 2 : PILASTER), bays = s.bays || null, a = s.at - s.dw / 2 - 0.1, c = s.at + s.dw / 2 + 0.1;
+        return { k, trade: s.trade, x0, x1, dw: s.dw, dc: s.at, g0: bays ? s.at : c, g1: bays ? s.at : x1 - 0.06, g2: bays ? s.at : x0 + 0.06, g3: bays ? s.at : a, bays, left: true, s };
+      }
       const x0 = spans[k][0] + (k && !(st && k === st.k) ? PILASTER / 2 : PILASTER), x1 = spans[k][1] - (k < n - 1 && !(st && k === st.k - 1) ? PILASTER / 2 : PILASTER);
       const dw = 1.05, left = s.door !== 'right', dc = left ? x0 + 0.25 + dw / 2 : x1 - 0.25 - dw / 2; // (clear of the wall between the shops)
       return { k, trade: s.trade, x0, x1, dw, dc, g0: left ? dc + dw / 2 + 0.12 : x0 + 0.06, g1: left ? x1 - 0.06 : dc - dw / 2 - 0.12, left, s };
@@ -5700,7 +5707,7 @@
       const i = frontWallOf(fp, r.frontDir);
       if (i < 0) return out;
       const w = side(i);
-      for (const u of shopBays(r.shops, w.len, r.stair)) out.push({ x: w.p[0] + w.tx * u.dc, y: w.p[1] + w.ty * u.dc, nx: w.ty, ny: -w.tx });
+      for (const u of shopBays(rowOf(r), w.len, r.stair)) out.push({ x: w.p[0] + w.tx * u.dc, y: w.p[1] + w.ty * u.dc, nx: w.ty, ny: -w.tx });
       if (r.stair) { const d = r.stair.x + r.stair.w / 2; out.push({ x: w.p[0] + w.tx * d, y: w.p[1] + w.ty * d, nx: w.ty, ny: -w.tx, stair: true }); }
       return out;
     }
@@ -7096,7 +7103,10 @@
     if (peak === false) {
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
-      cap(geo, roofPoly, top + 0.12, roofCol);
+      // (what stands on this roof: where a stairwell comes up inside it, the roof is open under it)
+      const upon = b._sec ? [] : (r.sections || []).filter((s) => !s.structure && s.z > 0 && Math.abs(s.z - r.floors * fh) < 0.1 && s.footprint.length >= 3 && s.footprint.every((q) => G.pointInPoly(roofPoly, q[0], q[1]))), dz = upon.length && b.designId ? D.get('designs', b.designId) : null;
+      const open = dz && (dz.inside || []).some((q) => q.shaft && q.to >= r.floors) ? upon.map((s) => s.footprint) : [];
+      cap(geo, roofPoly, top + 0.12, roofCol, open);
       if (!lowDetail && !b._sec && SOFT_PARAPET_RE.test(type.id)) adobeCoping(geo, roofPoly, top + lip, lip, wallCol);
       else if (!lowDetail && !b._sec && type.id === TERRITORIAL) territorialCoping(geo, roofPoly, top + lip, lip, wallCol);
       else if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse && !type.cornice); // (type.cornice: a city row house's heavy cornice)
@@ -7108,11 +7118,11 @@
       if (r.features.includes('fascia') && !b._sec) band(geo, roofPoly, top - 0.75, top + lip + 0.06, 0.1, col(B.brand(b)));
       if (!b._sec && ['roof-tank', 'roof-terrace', 'rebar-stubs', 'shisa'].some((f) => r.features.includes(f))) peak = Math.max(peak, okinawaRoof(geo, b, r, roofPoly, top + 0.12, top + lip, wallCol));
       // (the membrane: not on a mud roof, an Okinawan concrete one or a terrace)
-      if (!SOFT_PARAPET_RE.test(type.id) && type.id !== TERRITORIAL && !['roof-tank', 'roof-terrace', 'rebar-stubs'].some((f) => r.features.includes(f))) membraneRoof(geo, b, r, roofPoly, top + 0.12, roofCol);
+      if (!SOFT_PARAPET_RE.test(type.id) && type.id !== TERRITORIAL && !['roof-tank', 'roof-terrace', 'rebar-stubs'].some((f) => r.features.includes(f))) membraneRoof(geo, b, r, roofPoly, top + 0.12, roofCol, open);
       // (a walk-in building's units from its services plan, over the room they serve: svcRoof; else the
       // feature's generic ones)
       const svcDone = !b._sec && !lowDetail && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace') && svcRoof(geo, b, r, roofPoly, top + 0.12);
-      if (!svcDone && r.features.includes('ac-units') && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace')) roofUnits(geo, b, r, roofPoly, top + 0.12);
+      if (!svcDone && r.features.includes('ac-units') && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace')) roofUnits(geo, b, r, roofPoly, top + 0.12, open);
       if (r.features.includes('water-tower') && !b._sec) peak = Math.max(peak, waterTower(geo, b, r, roofPoly, top + 0.12));
       if (r.features.includes('penthouse') && !b._sec) peak = Math.max(peak, penthouse(geo, b, r, roofPoly, top + 0.12, wallCol));
       if (r.features.includes('deco-crown') && !b._sec) peak = Math.max(peak, decoCrown(geo, b, roofPoly, top + lip, wallCol, trim));
@@ -7299,6 +7309,11 @@
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.fire3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
     }
+    // (a hospital's roofs over its doors and its signs, js/hospital-3d.js)
+    if (r.features.some((f) => /^(hospital-front|emergency-front)$/.test(f))) {
+      const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
+      if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.hospital3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
+    }
     let towerKeep = null; // (an entry tower's span along the front: the ground floor's glass gives way to it)
     if (!rules && !b._sec) {
       const fi = frontWallOf(fp, r.frontDir);
@@ -7330,7 +7345,7 @@
           if (!lowDetail && MIST_RE.test(r.biome || '') && len > 6) cityRec({ k: 'misting', x: mx + nx * (d - 0.12), y: my + ny * (d - 0.12), z: zc - 0.14, t: [tx, ty], n: [nx, ny], L: len - 0.6, wall: [mx + nx * 0.02, my + ny * 0.02], g: z0 });
           if (r.floors === 1 && fh >= 4) geo.box(mx + nx * 0.06, z0 + fh - 0.45, -(my + ny * 0.06), len / 2 - 0.4, 0.38, 0.06, ang, shadeRgb(trim, 0.92));
         }
-        const bays = r.shops && r.shops.length ? shopBays(r.shops, len, r.stair) : null;
+        const bays = r.shops && r.shops.length ? shopBays(rowOf(r), len, r.stair) : null;
         if (bays) {
           // the shops' fronts: pilasters between them, a painted name board over each (its lettering
           // a lighter band), and an awning in its colours over some
@@ -7362,6 +7377,7 @@
             (lettered ? foldGeo(geo, c[0], c[1]) : geo).box(c[0], zb, -c[1], hw * 0.55, Math.min(0.07, hb * 0.35), 0.06, ang, col(letterC));
             if (lettered) { const f = along(mid, 0.121); cityRec({ k: 'shopname', x: f[0], y: f[1], z: zb, t: [tx, ty], n: [nx, ny], w: hw * 2, h: hb * 2, letter: col(letterC), name: B.shopName(b, u.trade, u.k) }); }
             c = along(mid, 0.05);
+            if (r.spans) { for (const [p, q] of u.bays ? [] : [[u.g0, u.g1], [u.g2, u.g3]]) if (q - p > 0.7) { c = along((p + q) / 2, 0.05); geo.box(c[0], z0 + 0.25, -c[1], (q - p) / 2, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); } continue; } // (never across its doors)
             geo.box(c[0], z0 + 0.25, -c[1], hw, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); // the stall riser under the glass
             if (lettered && u.g1 - u.g0 > 0.5) { // its bulkhead panels under the glass: a raised moulding round each, a cap along the top
               const np = Math.max(1, Math.round((u.g1 - u.g0) / 0.9)), pw = (u.g1 - u.g0) / np, pk = shadeRgb(trim, 1.08), fg = geo; // (plain: the close level has nothing finer)
@@ -7494,7 +7510,7 @@
           const casinoName = type.id === 'lvs-downtown-casino' ? CASINO_FRONT_NAMES[Math.floor(B.rng(b.seed, 'marquee')() * CASINO_FRONT_NAMES.length)] : null;
           cityRec({ k: 'roofsign', x: sx, y: sy, z: zr + 1.9, w: sw2 * 2 - 0.9, t: [tx, ty], n: [nx, ny], name: casinoName || 'HOTEL', ink: col(B.brand(b)) });
         }
-        const gc = F('pump-canopy') ? gasCanopy(b, r, fp, type) : null;
+        const gc = F('pump-canopy') && !(r.lot && r.lot.fuel) ? gasCanopy(b, r, fp, type) : null;
         if (gc) {
           // out by the road: a flat roof on four posts over two pump islands (a town station's
           // beside the shop over its forecourt, one island if it is narrow: gasCanopy)
@@ -7861,10 +7877,18 @@
         // A row of shops along the front (Northeast Colonial's): between pilasters, each shop is glass from a
         // low stall riser to its name board, wall to wall, a glass door at one end, a transom of
         // small lights across the top. What is behind each one's glass is its own trade.
-        const shopRow = isFront && r.shops && r.shops.length ? shopBays(r.shops, len, r.stair) : null;
+        const shopRow = isFront && r.shops && r.shops.length ? shopBays(rowOf(r), len, r.stair) : null;
         if (shopRow) {
           const top = Math.min(fh - 0.6, 3.0), dh = Math.min(2.3, top - 0.05);
           for (const [k, u] of shopRow.entries()) {
+            if (r.spans) {
+              // (a gas station: a pair of glass doors, the store's glass either side of them; the garage's doors)
+              const g = !!u.bays, bw = r.lot.jp ? 3 : 3.3, paint = MB.fuelPlan.colors(b); useOver = g ? null : RU.shop(k, u.trade);
+              at(u.dc, part.base + (g ? 1.05 : dh / 2), u.dw, g ? 2.1 : dh, g ? col(paint.a) : col(0x26323e), g ? trim : shopDoorK, g, g ? 2.2 : 1.75); wins[wins.length - 1].unit = k;
+              for (const x of u.bays || []) at(x, part.base + (top - 0.05) / 2, bw, top - 0.05, col(0xe4e4de), col(paint.a), true, 2.8);
+              for (const [p, q] of g ? [] : [[u.g0, u.g1], [u.g2, u.g3]]) if (q - p > 0.7) at((p + q) / 2, part.base + (0.5 + top) / 2, q - p, top - 0.5, glass, null, false, undefined, [Math.max(1, Math.round((q - p) / 1.6)), 0, 0]);
+              continue;
+            }
             useOver = RU.shop(k, u.trade);
             at(u.dc, part.base + dh / 2, u.dw, dh, col(0x26323e), col(SHOP_DOOR_PAINT[(seed + k * 3) % SHOP_DOOR_PAINT.length]), false, 1.5);
             const gw = u.g1 - u.g0;
@@ -9968,7 +9992,7 @@
   // longest edge, each lap a pale welded bead), a patch or two of newer membrane, and the drains
   // (a sump round a domed cast strainer) at points clear of the parapet. Under everything else on
   // the roof; a few millimetres up, so the roof's own surface never shows through.
-  function membraneRoof(geo, b, r, poly, z, roofK) {
+  function membraneRoof(geo, b, r, poly, z, roofK, open = []) {
     if (lowDetail || poly.length < 3) return;
     const rng = B.rng(b.seed || b.id, 'membrane');
     let best = 0, tx = 1, ty = 0;
@@ -9984,7 +10008,7 @@
     }
     const at = (a, sv) => [c[0] + tx * a + nx * sv, c[1] + ty * a + ny * sv];
     const rectA = (u0, u1, v0, v1) => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
-    const lay = (q, zz, k) => { for (const sh of P.intersect([{ polygon: q, holes: [] }], [{ polygon: poly, holes: [] }])) if (sh.polygon.length >= 3) cap(geo, ccw(sh.polygon), zz, k); };
+    const lay = (q, zz, k) => { for (const sh of P.intersect([{ polygon: q, holes: [] }], [{ polygon: poly, holes: [] }]).flatMap((s) => (open.length ? P.diff([s], open.map((h) => ({ polygon: h, holes: [] }))) : [s]))) if (sh.polygon.length >= 3) cap(geo, ccw(sh.polygon), zz, k); };
     const seam = shadeRgb(roofK, 1.16), bead = shadeRgb(roofK, 0.8);
     const off = rng() * 3;
     for (let sv = s0 + off + 0.4; sv < s1 - 0.4; sv += 3) {
@@ -10002,7 +10026,7 @@
     const drains = [];
     for (let t = 0; t < 30 && drains.length < nd; t++) {
       const q = at(a0 + (a1 - a0) * (0.15 + rng() * 0.7), s0 + (s1 - s0) * (0.15 + rng() * 0.7));
-      if (!G.pointInPoly(poly, q[0], q[1]) || G.nearestOnPoly(ring, q[0], q[1]).d < 1.5) continue;
+      if (!G.pointInPoly(poly, q[0], q[1]) || G.nearestOnPoly(ring, q[0], q[1]).d < 1.5 || open.some((h) => G.pointInPoly(h, q[0], q[1]) || G.nearestOnPoly([...h, h[0]], q[0], q[1]).d < 0.6)) continue;
       if (drains.some((d) => Math.hypot(d[0] - q[0], d[1] - q[1]) < 6)) continue;
       drains.push(q);
     }
@@ -10015,7 +10039,7 @@
   }
   // Rooftop units on a flat roof (feature 'ac-units'): one to four packaged units squared to the
   // roof's longest edge, each on its curb, clear of the parapet, a penthouse or a water tower.
-  function roofUnits(geo, b, r, poly, z) {
+  function roofUnits(geo, b, r, poly, z, open = []) {
     const rng = B.rng(b.seed, 'rtu'), area = Math.abs(P.area(poly)), c0 = P.centroid(poly);
     let n = Math.max(1, Math.min(4, Math.round(area / 320)));
     const middle = r.features.includes('penthouse') || r.features.includes('water-tower');
@@ -10029,6 +10053,7 @@
       const x = bb[0] + rng() * (bb[2] - bb[0]), y = bb[1] + rng() * (bb[3] - bb[1]);
       if (!G.pointInPoly(poly, x, y) || G.nearestOnPoly(ring, x, y).d < 2.0) continue;
       if (middle && Math.hypot(x - c0[0], y - c0[1]) < 6) continue;
+      if (open.some((h) => G.pointInPoly(h, x, y) || G.nearestOnPoly([...h, h[0]], x, y).d < 3)) continue; // (room to walk round what the stairs come up in)
       if (units.some((u) => Math.hypot(u[0] - x, u[1] - y) < 2.8)) continue;
       units.push([x, y]);
     }
@@ -11380,7 +11405,7 @@
     const hw = Math.min(7, room / 2), hd = Math.max(3, (front - 1 - back) / 2), off = len / 2 + 0.8 + hw, out = (front - 1 + back) / 2;
     return { hw, hd, cx: mx + tx * sd * off + nx * out, cy: my + ty * sd * off + ny * out, islands: hw * 2 >= 11 ? 2 : 1, t: [tx, ty], n: [nx, ny] };
   }
-  V3.gasCanopy = (b) => { const r = b && b.resolved, fp = r && r.footprint; return fp && r.features.includes('pump-canopy') ? gasCanopy(b, r, fp, B.type(b.buildingType)) : null; };
+  V3.gasCanopy = (b) => { const r = b && b.resolved, fp = r && r.footprint; return fp && !(r.lot && r.lot.fuel) && r.features.includes('pump-canopy') ? gasCanopy(b, r, fp, B.type(b.buildingType)) : null; };
   function ridgeVent(geo, r, top, peak, roofK) {
     const [a, q] = r.ridge, L = Math.hypot(q[0] - a[0], q[1] - a[1]);
     if (L < 4) return;
@@ -13423,6 +13448,8 @@
         continue;
       }
       if (role < 1.45 || role > 2.45 || porch || covered(w)) continue;
+      // (a door out on to the roof of the part below, a hospital's stair houses: no flight down through the building)
+      if (b._sec && b._lift > 0 && (b._parts || []).some((p) => G.pointInPoly(p, w.x + w.nx * 0.4, w.y + w.ny * 0.4))) continue;
       const ang = Math.atan2(w.nx, w.ny), hw = w.w / 2 + 0.3, tread = 0.3;
       // the flight is sized to the ground where it ends, not just outside the door: on falling
       // ground that is lower, and sized from the door the last step would be knee-high
@@ -15508,6 +15535,7 @@
   // accessible stall or where trucks unload, the accessible stall's sign
   function padMark(geo, y, q, gz, line) {
     const at = (u, v, z = 0.086) => { const p = y.world(u, v); return w3(p[0], p[1], gz(p) + z); }, quad = (a, b, c, d, k, z) => geo.quad(at(a[0], a[1], z), at(b[0], b[1], z), at(c[0], c[1], z), at(d[0], d[1], z), k), blue = col(0x2f63b5);
+    if (q.t === 'zebra' && q.across) { for (let u = q.u0 + 0.3; u + 0.45 < q.u1; u += 0.95) quad([u, q.v0], [u + 0.45, q.v0], [u + 0.45, q.v1], [u, q.v1], line); return; }
     if (q.t === 'zebra') { for (let v = q.v0 + 0.3; v + 0.45 < q.v1; v += 0.95) quad([q.u0, v], [q.u1, v], [q.u1, v + 0.45], [q.u0, v + 0.45], line); return; }
     if (q.t === 'hatch') {
       const k = q.yellow ? col(0xd8b23a) : blue, W = q.u1 - q.u0, H = q.v1 - q.v0, step = q.yellow ? 1.5 : 0.9, w = 0.14, e = 0.1, cut = (c) => { const l = []; for (const [u, v] of [[c, 0], [0, c], [W, c - W], [c - H, H]]) if (u >= -1e-6 && u <= W + 1e-6 && v >= -1e-6 && v <= H + 1e-6 && !l.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1e-4)) l.push([u, v]); return l; };
@@ -15529,6 +15557,37 @@
   // the shop front, entries from the street, the drive-through lane with its curb, arrows, menu
   // board or canopy, a sign in the business's colour, light poles, and what stands about.
   function buildPads(Fu) {
+    // a gas station's forecourt (js/fuel-plan.js): concrete where cars stand to fill up, the canopy on its posts at the
+    // ends of the islands, a band of the company's color round it and lights under it (what stands on the islands: js/works-live.js)
+    const forecourt = (y, o) => {
+      const { canopy: c, colors, hang, walls } = y.fuel, islands = hang ? y.fuel.pumps.map((q) => (q.along ? [q.at[0] - 2.5, q.at[1] - 0.4, q.at[0] + 2.5, q.at[1] + 0.4] : [q.at[0] - 0.4, q.at[1] - 2.5, q.at[0] + 0.4, q.at[1] + 2.5])) : y.fuel.islands, wash = col(colors.wash), a = col(colors.a), b = col(colors.b), conc = col(0xb4b1a8), along = y.fuel.pumps[0].along;
+      const xs = islands.flatMap((r) => [r[0], r[2]]), vs = islands.flatMap((r) => [r[1], r[3]]), z = [Math.min(...xs) - (along ? 1.8 : 3), Math.min(...vs) - (along ? 3 : 1.8), Math.max(...xs) + (along ? 1.8 : 3), Math.max(...vs) + (along ? 3 : 1.8)];
+      o.sheet(z[0], z[2], Math.max(y.strip, z[1]), Math.min(y.wall.v - 2, z[3]), conc, 0.078);
+      // (the pumps' and islands' cores, inside the catalog's: what is seen of them from farther off)
+      const core = (u, v, zz, x, h, d, k) => { const p = y.world(u, v); o.solid.box(p[0], zz, -p[1], x, h, d, o.angV, k); };
+      // (a Japanese stand's walls: solid, two meters high, a cap and a band of the company's color)
+      for (const r of walls || []) { const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], hx = (r[2] - r[0]) / 2, hd = (r[3] - r[1]) / 2, p = y.world(...m), z0 = o.gz(p); const wb = (z, h, e, k) => o.solid.box(p[0], z, -p[1], hx + e, h, hd + e, o.angV, k); wb(z0 + 0.8, 1.2, 0, col(0xdedbd2)); wb(z0 + 2.03, 0.04, 0.03, col(0xb8b5ac)); wb(z0 + 1.6, 0.13, 0.012, a); }
+      if (!hang) for (const r of islands) { const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; core(m[0], m[1], o.gz(y.world(...m)) + 0.09, (r[2] - r[0]) / 2 - 0.06, 0.05, (r[3] - r[1]) / 2 - 0.06, conc); }
+      if (!hang) for (const q of y.fuel.pumps) core(q.at[0], q.at[1], o.gz(y.world(...q.at)) + 0.85, along ? 0.26 : 0.13, 0.62, along ? 0.13 : 0.26, a);
+      if (!c) return;
+      const m = y.world((c[0] + c[2]) / 2, (c[1] + c[3]) / 2), hu = (c[2] - c[0]) / 2, hv = (c[3] - c[1]) / 2, g = o.gz(m) + 0.05, zc = g + (y.fuel.high || 4.6), box = (u, v, zz, x, h, d, k, to = o.solid) => { const p = y.world(u, v); to.box(p[0], zz, -p[1], x, h, d, o.angV, k); }, mu = (c[0] + c[2]) / 2, mv = (c[1] + c[3]) / 2;
+      box(mu, mv, zc + 0.44, hu - 0.06, 0.4, hv - 0.06, wash); // its roof and soffit
+      for (const s of [-1, 1]) { box(mu, mv + s * hv, zc + 0.46, hu + 0.05, 0.46, 0.05, a); box(mu + s * hu, mv, zc + 0.46, 0.05, 0.46, hv + 0.05, a); box(mu, mv + s * (hv + 0.03), zc + 0.2, hu + 0.07, 0.07, 0.05, b); box(mu + s * (hu + 0.03), mv, zc + 0.2, 0.05, 0.07, hv + 0.07, b); }
+      const nu = Math.max(1, Math.round((hu * 2) / 4.4)), nv = Math.max(1, Math.round((hv * 2) / 4.4)); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) box(c[0] + ((i + 0.5) * hu * 2) / nu, c[1] + ((j + 0.5) * hv * 2) / nv, zc + 0.02, 0.3, 0.03, 0.3, [1, 1, 1], o.lamps);
+      for (const r of islands) {
+        const long = along ? [r[0], r[2]] : [r[1], r[3]], mid = along ? (r[1] + r[3]) / 2 : (r[0] + r[2]) / 2, at = y.fuel.pumps.map((q) => q.at).filter((q) => q[0] > r[0] && q[0] < r[2] && q[1] > r[1] && q[1] < r[3]).map((q) => q[along ? 0 : 1]).sort((p, q) => p - q);
+        const ps = hang ? [long[0] + 0.3, long[1] - 0.3] : long[1] - long[0] < 3 ? [long[0] - 0.35, long[1] + 0.35] : at.length < 2 ? [long[0] + 0.62, long[1] - 0.45] : at.slice(1).map((q, i) => (q + at[i]) / 2 + 0.55); if (at.length === 2) ps.splice(0, 1, long[0] + 0.62, long[1] - 0.45);
+        for (const q of ps) { const u = along ? q : mid, v = along ? mid : q; box(u, v, (g + zc) / 2 + 0.05, 0.15, (zc - g) / 2 + 0.05, 0.15, wash); box(u, v, g + 0.75, 0.17, 0.55, 0.17, a); }
+      }
+    };
+    // its price sign: two posts, the company's lit board on top, the prices under it (near the camera the catalog's)
+    const fuelSign = (y, sg, o) => {
+      const { colors } = y.fuel, a = col(colors.a), b = col(colors.b), wash = col(colors.wash), w = sg.w || 1.32, bd = sg.board || 2.9, top = o.g + sg.h, hb = sg.tall ? 0.95 : 0.5, box = (du, dv, z, x, h, d, k, to = o.solid) => { const q = y.world(sg.u + (sg.across ? du : 0), sg.v + (sg.across ? 0 : du)); to.box(q[0], z, -q[1], sg.across ? x : d, h, sg.across ? d : x, o.angV, k); void dv; };
+      if (sg.tall) for (const s of [-1, 1]) box(s * (w - 0.27), 0, (o.g + top - hb * 2) / 2, 0.11, (top - hb * 2 - o.g) / 2, 0.11, wash); else box(0, 0, o.g + 0.3, w + 0.04, 0.3, 0.3, col(0xa8a39a));
+      box(0, 0, top - hb, w, hb, 0.24, a); box(0, 0, top - hb * 0.9, w - 0.16, hb * 0.42, 0.26, [1, 1, 1], o.lamps); box(0, 0, top - hb * 1.62, w - 0.16, hb * 0.12, 0.26, b);
+      for (const [q, k] of [[0.55, a], [0, b], [-0.55, a]]) box(0, 0, top - hb * 0.9 + q * hb * 0.42, (0.3 + (0.55 - q) * 0.34) * w / 1.32, hb * 0.09, 0.275, k); // (its mark: three bars)
+      const zb = (sg.tall ? 3.1 : 0.55) + o.g + 0.12; box(0, 0, zb + bd / 2 - 0.05, w - 0.24, bd / 2 - 0.13, 0.1, [0.02, 0.02, 0.025]); // (the core of its price board)
+    };
     if (!Fu.pad) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();
     solid.inst = {}; // boxes as placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
@@ -15549,6 +15608,14 @@
         frameSheet(geo2 || pave, y.world, u0, u1, v0, v1, k, lift, b.resolved && b.resolved.shore ? 1 : 3); // (a shore's banks bend more than a street lot)
       };
       for (const r of y.paved) sheet(r.u0, r.u1, r.v0, r.v1, asphalt, 0.07);
+      // (a rest area's: whole outlines, level or on one slope, a side to them where the ground falls away; js/rest-plan.js)
+      for (const q of y.polys || []) {
+        const rings = [q.polygon, ...(q.holes || [])], V2 = (l) => l.map((p) => new THREE.Vector2(p[0], p[1])), all = rings.flat(), k = q.k === 'asphalt' ? asphalt : col(0xb3aea3), up = (p, z) => { const w = y.world(p[0], p[1]); return w3(w[0], w[1], y.height(p[0], p[1]) + z); };
+        for (const f of THREE.ShapeUtils.triangulateShape(V2(rings[0]), rings.slice(1).map(V2))) { const [a, c, d] = f.map((i) => all[i]), cw = (c[0] - a[0]) * (d[1] - a[1]) - (c[1] - a[1]) * (d[0] - a[0]) < 0; pave.tri(up(a, 0.03), up(cw ? d : c, 0.03), up(cw ? c : d, 0.03), k); }
+        for (const l of rings) l.forEach((p, i) => { const n = l[(i + 1) % l.length]; for (const [a, c] of [[p, n], [n, p]]) pave.quad(up(a, -0.5), up(c, -0.5), up(c, 0.03), up(a, 0.03), curbK); });
+      }
+      for (const l of y.lines || []) { const x = l.b[0] - l.a[0], z = l.b[1] - l.a[1], n = Math.hypot(x, z) || 1, q = [((-z / n) * l.w) / 2, ((x / n) * l.w) / 2], at = (p, s) => { const u = p[0] + q[0] * s, v = p[1] + q[1] * s, w = y.world(u, v); return w3(w[0], w[1], y.height(u, v) + 0.045); }; pave.quad(at(l.a, -1), at(l.b, -1), at(l.b, 1), at(l.a, 1), l.k === 'blue' ? col(0x2f63b5) : line); }
+      for (const [au, av, du, dv] of y.arrows || []) { const T = (f, s) => { const u = au + du * f - dv * s, v = av + dv * f + du * s, w = y.world(u, v); return w3(w[0], w[1], y.height(u, v) + 0.046); }; pave.tri(T(1.9, 0), T(0.5, 0.75), T(0.5, -0.75), line); pave.quad(T(0.5, -0.17), T(0.5, 0.17), T(-1.9, 0.17), T(-1.9, -0.17), line); }
       // entries: across the sidewalk at its height, then down into the lot
       for (const en of y.entries) {
         if (y.seg) gatewayIn(pave, y, en.u0, en.u1, y.strip, asphalt, asphalt);
@@ -15704,9 +15771,12 @@
           }
         }
       }
+      for (const f of y.fuels || []) forecourt(Object.assign({}, y, { fuel: f, strip: 0, wall: { v: 1e9 } }), { solid, lamps, sheet: () => {}, angV, gz });
+      if (y.fuel) forecourt(y, { solid, lamps, sheet, angV, gz });
       // the sign
       for (const sg of y.signs) {
         const p = y.world(sg.u, sg.v), g = gz(p), k = col(y.brand);
+        if (sg.t === 'fuel') { fuelSign(sg.colors ? Object.assign({}, y, { fuel: { colors: sg.colors } }) : y, sg, { solid, lamps, angV, g }); continue; }
         if (sg.t === 'googie' || sg.t === 'casino' || sg.t === 'heart') {
           gfold.anchor = [p[0], -p[1]];
           (sg.t === 'casino' ? casinoGeo : sg.t === 'heart' ? heartGeo : googieGeo)(lowDetail ? solid : gfold, y, sg, g);
@@ -15964,6 +16034,8 @@
   }
   const LAIDLONG = new Set(['boat', 'dumpster', 'box-truck', 'pickup', 'digger']); // (drawn down the lot's depth only: laid across it in a frame turned a quarter)
   function yardProp(geo, y, o, angV, gz, veh) {
+    // (one standing askew, in a slanted space: turn, its way round from the lot's own)
+    if (o.turn) { const c = Math.cos(o.turn), s = Math.sin(o.turn), world = (u, v) => y.world(o.u + (u - o.u) * c - (v - o.v) * s, o.v + (u - o.u) * s + (v - o.v) * c), a = world(0, 1), b0 = world(0, 0); return yardProp(geo, Object.assign({}, y, { world }), Object.assign({}, o, { turn: 0 }), Math.atan2(-(a[0] - b0[0]), -(a[1] - b0[1])), gz, veh); }
     if (y.plan && o.along === false && LAIDLONG.has(o.t)) {
       const f = o.face || 1, world = (u, v) => y.world(o.u + f * (v - o.v), o.v - f * (u - o.u)), a = world(0, 1), b0 = world(0, 0);
       return yardProp(geo, Object.assign({}, y, { world }), Object.assign({}, o, { along: true }), Math.atan2(-(a[0] - b0[0]), -(a[1] - b0[1])), gz, veh);

@@ -1,0 +1,74 @@
+{
+  "id": "drivers-games",
+  "label": "Game room",
+  "within": [
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "GAMES"
+  ],
+  "research": [
+    {
+      "fact": "Game rooms are among what drivers and families look for.",
+      "source": "https://www.natso.com/thoughtful-truck-stop-design-enhances-customer-satisfaction-and-boosts-loyalty/"
+    },
+    {
+      "fact": "What drivers in a hurry need should not be buried deep inside the store.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    }
+  ],
+  "size": {
+    "us": [
+      14,
+      50
+    ]
+  },
+  "areas": [
+    {
+      "type": "arcade cabinets",
+      "must": true
+    }
+  ],
+  "must": [
+    "arcade cabinet"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "vct"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "change machine": 0.7,
+    "potted plant": 0.3
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadquiet"
+}

@@ -291,7 +291,7 @@
     // books standing on z from x a to b, their backs at y (toward -y the spines); fewer and blockier far off
     const books = (name, a, b, y, z, room, rnd, dep = 0.15) => {
       let x = a, i = 0;
-      while (x < b - 0.02 && i < 40) { const w = hi ? 0.02 + rnd() * 0.026 : 0.09, h = Math.min(room, 0.17 + rnd() * 0.09), w1 = Math.min(w, b - x); T.box(`${name}.${i}`, 'gloss', x, x + w1 - 0.0008, y - dep * (0.8 + rnd() * 0.2), y, z, z + h, N(0.002, 0), K.lin(F.pick(BOOK, rnd))); x += w1; i++; }
+      while (x < b - 0.02 && i < 40) { const w = hi ? 0.02 + rnd() * 0.026 : 0.09, h = Math.min(room, 0.17 + rnd() * 0.09), w1 = Math.min(w, b - x); const yf = y - dep * (0.8 + rnd() * 0.2), r = rnd(), id = r < 0.7 && w1 > 0.012 ? F.prints.pick('all', r / 0.7) : -1; T.box(`${name}.${i}`, 'gloss', x, x + w1 - 0.0008, yf, y, z, z + h, N(0.002, 0), id < 0 ? K.lin(F.pick(BOOK, () => (r * 37) % 1)) : F.prints.color(id)); if (hi && id >= 0) F.prints.spine(m, `${name}.${i}`, id, x + 0.001, x + w1 - 0.0018, z + 0.001, z + h - 0.001, yf); x += w1; i++; }
       return x;
     };
     // a turned outline [[along, radius]...] eased into a curve (off close-ups, left as it is)

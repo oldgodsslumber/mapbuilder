@@ -38,7 +38,8 @@
   const dimOf = (s, k) => (typeof WK[s.kind][k] === 'function' ? WK[s.kind][k](s) : WK[s.kind][k]);
 
   // (triangle budgets: about a quarter over the most any roll draws)
-  const L0 = { mirror: 1200, shelf: 3600, hooks: 1600, board: 2100, pennants: 640, plates: 2800, calendar: 760, kamidana: 1600, ristra: 6400, skull: 800, snowshoes: 1200, surfboard: 1400, masks: 2400, uchiwa: 760, noren: 960, ac: 480 };
+  const clampT = (t) => Math.max(0, Math.min(1, t));
+  const L0 = { mirror: 1200, shelf: 3600, hooks: 2800, board: 2100, pennants: 640, plates: 2800, calendar: 760, kamidana: 1600, ristra: 6400, skull: 800, snowshoes: 1200, surfboard: 1400, masks: 7200, uchiwa: 760, noren: 960, ac: 480 };
   const L1 = { mirror: 180, shelf: 120, hooks: 200, board: 40, pennants: 40, plates: 40, calendar: 40, kamidana: 280, ristra: 60, skull: 120, snowshoes: 100, surfboard: 200, masks: 80, uchiwa: 80, noren: 120, ac: 40 };
 
   const ALL = Object.keys(WK);
@@ -204,7 +205,7 @@
         while (true) {
           const ty = pick(types, R);
           let it;
-          if (ty === 'books') { const n = 3 + Math.floor(R() * 6), bs = []; let w = 0; for (let i = 0; i < n; i++) { const bw = 0.022 + R() * 0.02, bh = Math.min(top - 0.01, 0.15 + R() * 0.09), bd = Math.min(D - 0.04, 0.13 + R() * 0.07); bs.push({ w: bw, h: bh, d: bd, k: lin(pick([0x8a2a22, 0x2a3a5a, 0x3a5a2a, 0xd8c8a0, 0x1e1e20, 0x6a4a2a, 0xb8823a], R)) }); w += bw; } it = { ty, w, books: bs }; }
+          if (ty === 'books') { const n = 3 + Math.floor(R() * 6), bs = []; let w = 0; for (let i = 0; i < n; i++) { const bw = 0.022 + R() * 0.02, bh = Math.min(top - 0.01, 0.15 + R() * 0.09), bd = Math.min(D - 0.04, 0.13 + R() * 0.07); const id = F.prints.pick('all', R()); bs.push({ w: bw, h: bh, d: bd, id, k: F.prints.color(id) }); w += bw; } it = { ty, w, books: bs }; }
           else if (ty === 'bottles') { const r = 0.03 + R() * 0.012; it = { ty, w: 2 * r, r, h: Math.min(top - 0.01, 0.22 + R() * 0.09), k: lin(pick([0x2a5a2a, 0x5a3a1a, 0xc8d8d0, 0x8a2a1a, 0x3a3a6a], R)) }; }
           else if (ty === 'jars') { const r = 0.04 + R() * 0.02; it = { ty, w: 2 * r, r, h: Math.min(top - 0.01, 0.1 + R() * 0.07), k: lin(pick([0xd8b870, 0xa84a2a, 0xe8e0c8, 0x6a8a3a], R)) }; }
           else if (ty === 'figures') { const r = 0.03 + R() * 0.02; it = { ty, w: 2 * r, r, h: Math.min(top - 0.01, 0.08 + R() * 0.07), sub: pick(['daruma', 'cat', 'trophy'], R) }; }
@@ -223,7 +224,7 @@
         }
         row.forEach((it, i) => {
           const cx = it.x + it.w / 2, nm = 'item.' + i;
-          if (it.ty === 'books') { let x = it.x; it.books.forEach((b, j) => { box(nm + '.' + j, 'paper', x, x + b.w, yc - b.d / 2, yc + b.d / 2, zT, zT + b.h, 0.002, b.k); x += b.w; }); }
+          if (it.ty === 'books') { let x = it.x; it.books.forEach((b, j) => { box(nm + '.' + j, 'paper', x, x + b.w, yc - b.d / 2, yc + b.d / 2, zT, zT + b.h, 0.002, b.k); if (hi) F.prints.spine(m, nm + '.' + j, b.id, x + 0.001, x + b.w - 0.001, zT + 0.001, zT + b.h - 0.001, yc - b.d / 2); x += b.w; }); }
           else if (it.ty === 'bottles') { const r = it.r, h = it.h; lathe(nm, 'glass', [cx, yc, zT], [0, 0, 1], [[0, r * 0.9], [0.004, r], [h * 0.62, r], [h * 0.74, r * 0.42], [h * 0.93, r * 0.32], [h - 0.012, r * 0.34]], 14, it.k); lathe(nm + '.cap', 'plastic', [cx, yc, zT + h - 0.014], [0, 0, 1], [[0, r * 0.38], [0.014, r * 0.38]], 10, kDark); }
           else if (it.ty === 'jars') { const r = it.r, h = it.h; lathe(nm, 'glass', [cx, yc, zT], [0, 0, 1], [[0, r * 0.9], [0.006, r], [h - 0.03, r], [h - 0.018, r * 0.86]], 16, it.k); lathe(nm + '.lid', 'aluminum', [cx, yc, zT + h - 0.022], [0, 0, 1], [[0, r * 0.9], [0.022, r * 0.9]], 16, lin(0xc8ccd0)); }
           else if (it.ty === 'figures') {
@@ -258,6 +259,7 @@
             reach = x + bw / 2;
             const k = lin(pick([0x2a3550, 0x5a3622, 0x6a6c70, 0x1e1e20, 0x8a3e26, 0x3a4a2a], R));
             const out = [[x - 0.06, top], [x + 0.06, top], [x + sw / 2, top - 0.06], [x + bw / 2, top - len], [x - bw / 2, top - len], [x - sw / 2, top - 0.06]];
+            if (hi) { F.garments.drape(m, 'hook.' + i + '.coat', [x, yb - 0.0235, top + 0.004], [0, -1, 0], len > 0.9 ? 'coat' : ['jacket', 'hoodie', 'slicker'][i % 3], k, { len, hw: bw / 2, t: ct, seed: i + 3 }); continue; }
             wslab('hook.' + i + '.coat', 'fabric', out, 0.024, 0.024 + ct, Math.min(0.02, ct * 0.35), k);
             if (hi) for (let j = 0; j < 3; j++) lathe('hook.' + i + '.coat.button.' + j, 'plastic', [x, yb - 0.024 - ct + 0.002, top - 0.16 - j * 0.14], [0, -1, 0], [[0, 0.009], [0.006, 0.009]], 8, kDark);
           } else {
@@ -313,13 +315,11 @@
           const a = x0 + gap / 2 + i * (lp + gap), k = lin(pick([0x1e3a8a, 0xb82a22, 0x2a6a3a, 0x5a1e6a, 0xe88a1e, 0x1e1e20, 0x8a1e2a], R)), zt = H, zb = H - hb, ztip = 0.012;
           wslab('pennant.' + i, 'felt', [[a, zb], [a + lp, ztip], [a, zt]], 0, tw, 0, k, { wall: true, sharp: true });
           box('sleeve.' + i, 'felt', a - 0.004, a + 0.018, yb - tw - 0.004, yb - 0.002, zb - 0.004, zt, 0, kWhite, sharp);
-          // lettering along the pennant's middle, smaller toward the tip
-          const nl = 3 + Math.floor(R() * 3);
-          for (let j = 0; j < nl; j++) {
-            const f = (j + 0.7) / (nl + 1.2), x = a + 0.03 + f * (lp - 0.08), zm = zt - hb / 2 + (ztip - (zt - hb / 2)) * ((x - a) / lp), hh = hb * 0.42 * (1 - (x - a) / lp), lw = Math.max(0.008, ((lp - 0.08) / (nl + 1)) * 0.6);
-            if (hh < 0.012) continue;
-            box('letter.' + i + '.' + j, 'felt', x, x + lw, yb - tw - 0.003, yb - tw + 0.001, zm - hh / 2, zm + hh / 2, 0, kWhite, sharp);
-          }
+          // (a star by the staff, chevrons away to the tip, a hem along both edges: a club's felt, no words)
+          const zm = zt - hb / 2, half = (x) => (hb / 2) * (1 - (x - a) / lp), mid = (x) => zm + (ztip - zm) * ((x - a) / lp), k2 = lin(pick([0xf2efe4, 0xe8c040, 0xf2efe4], R));
+          const flat = (pts, c) => m.as('letter.' + i, 'felt', () => { const y = yb - tw - 0.0013, n0 = [0, -1, 0], w = pts.map(([p, q]) => [p, y, q]); for (let j = 0; j < w.length; j++) { const p = w[j], q = w[(j + 1) % w.length], cr = (p[0] - c[0]) * (q[2] - c[1]) - (p[2] - c[1]) * (q[0] - c[0]); if (cr > 0) m.triUV([c[0], y, c[1]], p, q, n0, k2, n0, n0, n0, [0, 0], [0.1, 0], [0, 0.1]); else m.triUV([c[0], y, c[1]], q, p, n0, k2, n0, n0, n0, [0, 0], [0.1, 0], [0, 0.1]); } }, { solid: false, joint: true, sharp: true });
+          const sx0 = a + 0.03 + lp * 0.12, sr = half(sx0) * 0.62; flat(Array.from({ length: 10 }, (_, j) => { const t = Math.PI / 2 + (j * Math.PI) / 5, r = j % 2 ? sr * 0.42 : sr; return [sx0 + Math.cos(t) * r, mid(sx0) + Math.sin(t) * r]; }), [sx0, mid(sx0)]);
+          for (let j = 0; j < 3; j++) { const x = a + lp * (0.42 + j * 0.13), hh = half(x) * 0.62, w = lp * 0.045, d = hh * 0.5; for (const g of [-1, 1]) { const q = [[x + d, mid(x)], [x + d + w, mid(x)], [x + w, mid(x) + g * hh], [x, mid(x) + g * hh]]; flat(q, [x + d * 0.5 + w / 2, mid(x) + g * hh * 0.5]); } }
         }
         break;
       }
@@ -524,20 +524,24 @@
         const n = W > 0.75 ? 3 : 2, cw = W / n, mw = Math.min(0.26, cw * 0.84), mh = mw * 0.48, zm = H * 0.42, mt = 0.012;
         for (let i = 0; i < n; i++) {
           const cx = x0 + cw * (i + 0.5), hk = pick([0x6a2a8a, 0x2a8a3a, 0xd8a82a, 0xb82a5a, 0x1e1e20, 0x2a5ab8], R), k = lin(hk), kT = lin(pick([0xd8a82a, 0xe8e8e0, 0x6a2a8a], R));
-          const out = circ(0, 0, 1, N(18, 8)).map(([a, b]) => [cx + (a * mw) / 2, zm + (b * mh) / 2 + 0.02 * a * a]);
           if (!hi) { box('mask.' + i, 'gloss', cx - mw / 2, cx + mw / 2, yb - pt - mt, yb - pt, zm - mh / 2, H - 0.03, 0, k); continue; }
-          wslab('mask.' + i, 'gloss', out, pt, pt + mt, 0.004, k);
-          const kE = hk === 0x1e1e20 ? kT : kDark;
-          for (const sx of [-1, 1]) wslab('eye.' + i + '.' + (sx > 0 ? 1 : 0), 'gloss', circ(0, 0, 1, 10).map(([a, b]) => [cx + sx * mw * 0.2 + a * mw * 0.11, zm + 0.004 + b * mh * 0.16]), pt + mt - 0.002, pt + mt + 0.001, 0, kE);
-          loop('trim.' + i, 'brass', out, pt + mt - 0.002, 0.003, 0.003, kT, {}, { sides: 6 });
-          // the plumes: long leaves fanned from the mask's top edge
-          const np = 3 + Math.floor(R() * 3), base = [cx - mw * 0.25, zm + mh * 0.3], kp = lin(pick([0x6a2a8a, 0x2a8a3a, 0xd8a82a, 0xe8e8e0, 0xb82a5a], R));
+          // (a half mask pressed into a face's shape: domed, its brow swept up at the corners, arched over the nose; two
+          // colors, almond eyes ringed in braid, a jewel between them, feathers curling up from behind)
+          const hw = mw / 2, up2 = (a) => mh * (0.34 + 0.2 * a * a + 0.1 * Math.abs(Math.sin(a * 3.1))), lo = (a) => -mh * (0.5 * Math.pow(1 - Math.pow(Math.min(1, Math.abs(Math.abs(a) - 0.42) / 0.6), 2), 0.6) * (1 - Math.exp(-a * a * 60) * 0.62)) + mh * 0.12 * a * a, dm = Math.min(0.026, D - pt - 0.006);
+          const at = (a, b, lift) => { const z0 = lo(a), z1 = up2(a), t = clampT(b), n = Math.exp(-a * a * 45); return [cx + a * hw, yb - pt - 0.001 - (dm * Math.pow(Math.max(0, 1 - a * a * a * a) * Math.max(0, 1 - Math.pow(2 * t - 1, 4)), 0.5) * (0.62 + 0.38 * n)) - lift, zm + z0 + (z1 - z0) * b]; };
+          const two = R() < 0.6, k2 = two ? lin(pick([0xd8a82a, 0x6a2a8a, 0x2a8a3a, 0xf0ece0], R)) : k, name = 'mask.' + i;
+          F.skin(m, name, 'gloss', 24, 8, (a, b) => at(2 * a - 1, b, 0), (a) => (a < 0.5 ? k : k2), { as: { wall: true } });
+          const zAt = (a, z) => (z - zm - lo(a)) / (up2(a) - lo(a)), on = (x, z, l) => { const a = Math.max(-0.99, Math.min(0.99, (x - cx) / hw)); return at(a, zAt(a, z), l); };
+          for (const sx of [-1, 1]) { const ex = cx + sx * hw * 0.44, ez = zm + mh * 0.06, al = (t, f) => [ex + Math.cos(t) * hw * 0.24 * f, ez + (Math.sin(t) * mh * 0.13 + sx * Math.cos(t) * mh * 0.05) * f];
+            F.skin(m, 'eye.' + i + '.' + (sx > 0 ? 1 : 0), 'gloss', 3, 14, (r, t) => { const q = al(t * 2 * Math.PI, r); return on(q[0], q[1], 0.0012); }, kDark, { flip: false });
+            m.as(name, 'brass', () => K.sweepPath(m, Array.from({ length: 14 }, (_, q) => { const p = al((q / 14) * 2 * Math.PI, 1.04); return on(p[0], p[1], 0.001); }), K.circle(0.0024, 6), kT, [0, -1, 0], { closed: true }), { joint: true }); }
+          const rim = []; for (let q = 0; q <= 18; q++) rim.push(at(-0.985 + 1.97 * q / 18, 0.02, 0.001)); for (let q = 0; q <= 18; q++) rim.push(at(0.985 - 1.97 * q / 18, 0.98, 0.001));
+          m.as('trim.' + i, 'gloss', () => K.sweepPath(m, rim, K.circle(0.0036, 6), kT, [0, -1, 0], { closed: true, smooth: false, miter: true }), { joint: true });
+          const jw = on(cx, zm + mh * 0.24, 0); lathe('trim.' + i, 'gloss', [jw[0], jw[1] + 0.001, jw[2]], [0, -1, 0], [[0, 0.011], [0.004, 0.009], [0.006, 0.004]], 10, lin(pick([0xc82a4a, 0x2ab8a8, 0xf0f0f0], R)));
+          const np = 4 + Math.floor(R() * 3), kp = lin(pick([0x6a2a8a, 0x2a8a3a, 0xd8a82a, 0xe8e8e0, 0xb82a5a], R)), sd = R() < 0.5 ? -1 : 1, bx = cx + sd * hw * 0.35, bz = zm + mh * 0.3, tall = H - 0.03 - bz;
           for (let j = 0; j < np; j++) {
-            const a = Math.PI / 2 + 0.5 - (j / Math.max(1, np - 1)) * 1.0, len = Math.min(H - 0.03 - base[1], 0.12 + R() * 0.06) / Math.max(0.5, Math.sin(a)), hw = 0.018;
-            const c = Math.cos(a), sn = Math.sin(a), tip = [base[0] + c * len, base[1] + sn * len];
-            if (tip[0] < cx - cw / 2 + 0.02 || tip[0] > cx + cw / 2 - 0.02) continue;
-            const leaf = [[base[0], base[1]], [base[0] + c * len * 0.5 - sn * hw, base[1] + sn * len * 0.5 + c * hw], tip, [base[0] + c * len * 0.5 + sn * hw, base[1] + sn * len * 0.5 - c * hw]];
-            wslab('plume.' + i + '.' + j, 'felt', leaf, pt - 0.001 - j * 0.0006, pt + 0.004 + j * 0.0006, 0, kp);
+            const f = j / (np - 1), ln = tall * (0.96 - 0.3 * Math.abs(f - 0.4)), rm = Math.min(hw * 0.95, cw / 2 - 0.03), tx = Math.max(cx - rm, Math.min(cx + rm, bx + (f - 0.5) * hw * 1.7)), dx = tx - bx, y = yb - pt - 0.004 - (j % 3) * 0.0045;
+            m.as('plume.' + i, 'felt', () => K.sweepPath(m, [0, 0.16, 0.36, 0.56, 0.74, 0.88, 1].map((t) => [bx + dx * Math.pow(t, 1.5) + dx * 0.12 * Math.max(0, t - 0.8), y - 0.002 * t, bz + ln * Math.sin(t * Math.PI * 0.5)]), [[1, 0], [0.5, 0.0016], [0, 0.0026], [-0.5, 0.0016], [-1, 0], [0, -0.001]].map(([a, b]) => [a * 0.019, b]), kp.map((c) => Math.min(1, c * (0.75 + 0.45 * ((j * 7) % 3) / 2))), [1, 0, 0], { scale: [0.2, 0.62, 0.95, 1, 0.92, 0.62, 0.1] }), { joint: true });
           }
         }
         break;

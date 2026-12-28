@@ -6,6 +6,7 @@
 (function () {
   const MB = window.MB, C3 = (MB.campus3d = {}), PI = Math.PI;
   C3.draw = (K, b, low) => {
+    if (b.resolved.shore.rest) return; // (a rest area's: its pad and its pieces, js/rest-plan.js)
     const L = b.resolved.shore, { geo, w3, beam, prism, col, shade, ground } = K, world = MB.shorePlan.world(L), ang = Math.atan2(-L.u[1], L.u[0]), of = (k) => L.areas.filter((a) => a.kind === k), one = (k) => of(k)[0], Z0 = L.base, ZF = L.field;
     const W = (u, v, z) => { const p = world(u, v); return w3(p[0], p[1], z); }, P = (a) => { const p = world(a[0], a[1]); return [p[0], p[1], a[2]]; }, G = (u, v) => ground(...world(u, v));
     const box = (u0, v0, u1, v1, z0, z1, k) => { const p = world((u0 + u1) / 2, (v0 + v1) / 2); geo.box(p[0], (z0 + z1) / 2, -p[1], (u1 - u0) / 2, (z1 - z0) / 2, (v1 - v0) / 2, ang, k); }, bar = (a, c, t, k) => beam(geo, P(a), P(c), t, t, k), post = (u, v, z0, z1, r, k, n = 8) => { const p = world(u, v); prism(geo, p[0], p[1], z0, z1, r, r, n, k); };
@@ -57,7 +58,8 @@
       if (!low) { for (const d of [-4.2, 4.2]) seat(L.door[0] + d, fw.rect[3] - 0.75); const u0 = Math.min(fw.rect[2] - 6, L.door[0] + 14), v0 = fw.rect[1] + 0.35 + 1.2; for (let i = 0; i < 6; i++) { const u = u0 + i * 0.8; bar([u, v0 - 0.45, Z0 + 0.15], [u, v0 - 0.45, Z0 + 0.95], 0.05, steel); bar([u, v0 + 0.35, Z0 + 0.15], [u, v0 + 0.35, Z0 + 0.95], 0.05, steel); bar([u, v0 - 0.45, Z0 + 0.95], [u, v0 + 0.35, Z0 + 0.95], 0.05, steel); } bar([u0 - 0.2, v0 - 0.45, Z0 + 0.19], [u0 + 4.2, v0 - 0.45, Z0 + 0.19], 0.05, steel); bar([u0 - 0.2, v0 + 0.35, Z0 + 0.19], [u0 + 4.2, v0 + 0.35, Z0 + 0.19], 0.05, steel); }
     }
     // ---- the entrance: a flat roof out over the walk to the front door on two posts, its edge in the school's trim
-    if (fw && !L.station && !L.firehouse) { const [u, v] = L.door, y = v + 0.5, x = fw.rect[1] + 0.35, trim = col(b.resolved.trimColor || '#e9e5da'), z = Z0 + 3.02; box(u - 2.6, x, u + 2.6, y, z, z + 0.32, trim); box(u - 2.5, x + 0.1, u + 2.5, y, z - 0.04, z, shade(trim, 0.8)); box(u - 2.6, x - 0.02, u + 2.6, x, z + 0.1, z + 0.22, col(0x7a2430)); for (const s of [-2.3, 2.3]) box(u + s - 0.17, x + 0.12, u + s + 0.17, x + 0.46, Z0 - 0.1, z, trim); }
+    if (L.hospital) MB.hospital3d.grounds({ box, bar, post, quad, line, arc, prism, geo, world, col, shade, Z0 }, L, low);
+    if (fw && !L.station && !L.firehouse && !L.hospital) { const [u, v] = L.door, y = v + 0.5, x = fw.rect[1] + 0.35, trim = col(b.resolved.trimColor || '#e9e5da'), z = Z0 + 3.02; box(u - 2.6, x, u + 2.6, y, z, z + 0.32, trim); box(u - 2.5, x + 0.1, u + 2.5, y, z - 0.04, z, shade(trim, 0.8)); box(u - 2.6, x - 0.02, u + 2.6, x, z + 0.1, z + 0.22, col(0x7a2430)); for (const s of [-2.3, 2.3]) box(u + s - 0.17, x + 0.12, u + s + 0.17, x + 0.46, Z0 - 0.1, z, trim); }
     // ---- a police station's gate, run half open along its fence, the post an officer's card is held to; hedges under the
     // front windows, a bench each side of the doors
     if (L.station) {

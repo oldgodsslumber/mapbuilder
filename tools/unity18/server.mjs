@@ -14,7 +14,7 @@ import { Transform } from 'node:stream';
 import { write as portShaders } from './port-shaders.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const PROJECT = path.join(here, 'project'), WORK = path.join(here, 'work'), CONFIG = process.env.MB_UNITY18_CONFIG || path.join(here, 'unity18.local.json');
+const PROJECT = path.join(here, 'project'), CONFIG = process.env.MB_UNITY18_CONFIG || path.join(here, 'unity18.local.json'), WORK = path.join(path.dirname(CONFIG), 'work'); // (beside the settings: a test's own never touches a build going on)
 const MAX = 1.5e9, LIMIT = 45 * 60000; // bytes a pack may be; ms Unity may take
 export const VERSION = '2018.1.9f1'; // a bundle loads only in an app that runs on the same Unity
 
