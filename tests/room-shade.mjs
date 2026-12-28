@@ -33,5 +33,7 @@ function vmDefs() {
   }
   check(n > 50 && !off.length, 'every place lit as its definition says', `${n} places ${off.slice(0, 6).join(' ')}`);
 }
+// (a place only inside a bigger one, a truck stop's, never stands in for the town's own kind)
+{ const I2 = MB.interiors.VENUES, off = []; for (const t in I2) for (const v in I2[t]) { const r = I2[t][v].replaced, d = r && MB.venueDefs[r.slice(6)]; if (d && d.inner) off.push(r); } check(!off.length, "the town's restaurants its own, none a truck stop's", off.join(' ')); }
 console.log(bad ? `\n${bad} FAILED` : '\nALL PASSED');
 process.exit(bad ? 1 : 0);
