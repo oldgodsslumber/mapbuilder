@@ -71,6 +71,31 @@
     units[0].span[0] = 0; units[units.length - 1].span[1] = r2(len); return { shops: units.map((q) => q.s), spans: units.map((q) => q.span) };
   };
 
+  // A way in on foot (Japan's stations are open to the sidewalk): from the street to the store's walk, off the driveways,
+  // the pumps, whoever fills up there and the parking: the shortest, with few turns. Its legs, [u0, v0, u1, v1] each, no
+  // two over one another, the first from the street; null where there is none.
+  const FOOT = 1.5, routes = new WeakMap();
+  FP.wayIn = (L) => { if (!routes.has(L)) routes.set(L, route(L)); return routes.get(L); };
+  const route = (L) => {
+    const of = (k) => L.areas.filter((a) => a.kind === k).map((a) => a.rect), wk = of('front walk')[0], lot = of('forecourt')[0]; if (!wk || !lot) return null; const r = FOOT / 2, G = 0.25, strip = lot[1];
+    const no = [L.store, ...(L.garage ? [L.garage] : []), ...L.cuts.map((c) => [c.u0 - 0.3, 0, c.u1 + 0.3, strip]), ...L.spots, ...L.islands, ...L.stalls.flatMap((s) => [s.rect, ...(s.stripe ? [s.stripe] : [])]), ...of('dumpsters'), ...of('air and water'), ...of('price sign').map((q) => [q[0] - 0.8, 0, q[2] + 0.8, q[3] + 0.3])];
+    const nu = Math.floor((lot[2] - lot[0] - FOOT) / G) + 1, nv = Math.floor(wk[3] / G) + 1, U = (i) => lot[0] + r + i * G, V = (j) => j * G, shut = new Uint8Array(nu * nv);
+    for (const q of no) for (let j = Math.max(0, Math.ceil((q[1] - r + 0.02) / G)); j < nv && V(j) < q[3] + r - 0.02; j++) for (let i = Math.max(0, Math.ceil((q[0] - r + 0.02 - U(0)) / G)); i < nu && U(i) < q[2] + r - 0.02; i++) shut[j * nu + i] = 1;
+    // (dir 0 up from the street, 1 and 2 across; heaps of one cost each, in quarter meters: a turn is worth four)
+    const N = nu * nv, best = new Int32Array(N * 3).fill(1e9), from = new Int32Array(N * 3).fill(-1), heaps = [], push = (k, c, p) => { if (c < best[k]) { best[k] = c; from[k] = p; (heaps[c] = heaps[c] || []).push(k); } };
+    for (let i = 0; i < nu; i++) if (!shut[i]) push(i, 0, -1); let end = -1;
+    for (let c = 0; c < heaps.length && end < 0; c++) for (const k of heaps[c] || []) {
+      const d = Math.floor(k / N), n = k - d * N, i = n % nu, j = (n - i) / nu; if (best[k] !== c) continue; if (U(i) > wk[0] + 0.1 && U(i) < wk[2] - 0.1 && V(j) > wk[1] + 0.05 && (d || (U(i) >= wk[0] + r - 0.02 && U(i) <= wk[2] - r + 0.02))) { end = k; break; }
+      for (const e of [0, 1, 2]) { if ((d === 1 && e === 2) || (d === 2 && e === 1) || (e && V(j) < strip + r)) continue; const x = i + (e === 1 ? 1 : e === 2 ? -1 : 0), y = j + (e ? 0 : 1); if (x < 0 || x >= nu || y >= nv || shut[y * nu + x]) continue; push(e * N + y * nu + x, c + 1 + (e !== d ? 16 : 0), k); }
+    }
+    if (end < 0) return null; const pts = []; for (let k = end; k >= 0; k = from[k]) { const d = Math.floor(k / N), n = k - d * N; pts.unshift([U(n % nu), V(Math.floor(n / nu)), d]); }
+    const runs = []; for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i], w = runs[runs.length - 1]; if (w && w.d === q[2]) { w.b = q; } else runs.push({ d: q[2], a: p, b: q }); }
+    const legs = runs.map((w, i) => {
+      if (w.d) { const q = [Math.min(w.a[0], w.b[0]) - r, w.a[1] - r, Math.max(w.a[0], w.b[0]) + r, w.a[1] + r]; if (q[1] > wk[1] - 0.7 && i === runs.length - 1) { if (w.d === 1) q[2] = wk[0]; else q[0] = wk[2]; } return q; }
+      return [w.a[0] - r, i ? w.a[1] + r : 0, w.a[0] + r, i === runs.length - 1 ? wk[1] : w.b[1] - r];
+    }).filter((q) => q[2] - q[0] > 0.05 && q[3] - q[1] > 0.05).map((q) => q.map(r2));
+    return { legs, strip: r2(strip) };
+  };
   const CARS = ['#8d9399', '#2b2d30', '#f1f0ea', '#7a2a26', '#2f4566', '#b9b4a6', '#5a6a5a', '#c8c9cb'];
   FP.pad = (b, out) => {
     const L = lotOf(b), rng = MB.buildings.rng(b.seed | 0, 'fuelpad'), of = (k) => L.areas.filter((a) => a.kind === k).map((a) => a.rect), mid = (r) => [r2((r[0] + r[2]) / 2), r2((r[1] + r[3]) / 2)], any = (l) => l[Math.floor(rng() * l.length)];
@@ -80,6 +105,12 @@
     for (const s of L.spots) if (rng() < 0.32) { const along = s[3] - s[1] > s[2] - s[0]; prop('car', s, along, 4.6, 1.85, 1.5, any(CARS), { face: rng() < 0.5 ? 1 : -1 }); }
     // (the price sign: its board near the camera is the catalog's, FP.pieces)
     out.signs = of('price sign').map((r) => ({ t: 'fuel', u: mid(r)[0], v: mid(r)[1], ...(L.jp ? { h: L.tall ? 7.4 : 3.76, w: 0.74, board: 2.2 } : { h: L.tall ? 8.2 : 4.7 }), tall: !!L.tall, across: r[2] - r[0] > r[3] - r[1], panels: 1 }));
+    const way = L.jp ? null : FP.wayIn(L);
+    if (way) {
+      const box = (q) => ({ u0: q[0], u1: q[2], v0: q[1], v1: q[3] }), [a] = way.legs, on = (p, e) => way.legs.find((q) => p.u > q[0] - e && p.u < q[2] + e && p.v > q[1] - e && p.v < q[3] + e);
+      out.walks.push(box([a[0], 0, a[2], way.strip])); for (const q of [[a[0], way.strip, a[2], a[3]], ...way.legs.slice(1)]) out.marks.push(Object.assign({ t: 'zebra', ...(r2(q[3] - q[1]) === FOOT && r2(q[2] - q[0]) !== FOOT ? { across: 1 } : {}) }, box(q)));
+      out.trees = out.trees.filter((p) => !on(p, 1.6)); for (const p of out.lights) { const q = on(p, 0.5); if (q) p.u = r2(p.u < (q[0] + q[2]) / 2 ? q[0] - 0.7 : q[2] + 0.7); }
+    }
     // (light comes from the canopy: no pole under it or against it)
     const c = L.canopy; if (c) out.lights = out.lights.filter((p) => p.u < c[0] - 1 || p.u > c[2] + 1 || p.v < c[1] - 1 || p.v > c[3] + 1);
     out.lights = out.lights.filter((p) => !out.signs.some((s) => Math.hypot(s.u - p.u, s.v - p.v) < 2.4)); out.trees = out.trees.filter((p) => !c || p.u < c[0] - 3 || p.u > c[2] + 3 || p.v < c[1] - 3 || p.v > c[3] + 3);

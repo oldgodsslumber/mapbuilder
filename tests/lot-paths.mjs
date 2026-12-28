@@ -19,7 +19,10 @@ for (const biome of PACKS) {
     for (const b of D.list('buildings')) {
       if (!b.lotPlan || !b.resolved || !b.resolved.footprint) continue; const y = F.pad(b), ch = B.character(B.type(b.buildingType)); if (!y) continue; const bad = [], q = { id: b.id, type: b.buildingType, ch, plan: y.plan || '', stalls: y.stalls.length, bad, lane: !!y.lane }; out.push(q); if (ch === 'police' || ch === 'firehouse') continue;
       const ways = (y.walks || []).concat((y.marks || []).filter((m) => m.t === 'zebra')), first = (y.walks || []).find((m) => m.v0 < 0.1);
-      if (!first) bad.push('no path from the street'); else {
+      if (!first) bad.push('no path from the street'); else if ((b.resolved.lot || {}).fuel) { // (a gas station's goes round its pumps: every leg touches the one before)
+        const on = [first], near = (a, c) => a.u0 < c.u1 + 0.1 && a.u1 > c.u0 - 0.1 && a.v0 < c.v1 + 0.1 && a.v1 > c.v0 - 0.1; for (let i = 0; i < on.length; i++) for (const m of ways) if (!on.includes(m) && near(on[i], m)) on.push(m); if (!on.some((m) => near(m, y.walk))) bad.push('the path never gets to the front walk');
+        const L = b.resolved.lot, R = (q) => ({ u0: q[0], v0: q[1], u1: q[2], v1: q[3] }), what = { stall: y.stalls, 'car at a pump': L.spots.map(R), 'pump island': L.islands.map(R), driveway: y.entries.map((e) => ({ u0: e.u0, u1: e.u1, v0: 0, v1: 3 })), building: [R(L.building)], light: y.lights.map((l) => ({ u0: l.u - 0.2, u1: l.u + 0.2, v0: l.v - 0.2, v1: l.v + 0.2 })) }; for (const k in what) if (what[k].some((s) => on.some((m) => over(s, m)))) bad.push(`a ${k} on the path`);
+      } else {
         const line = ways.filter((m) => Math.abs(m.u0 - first.u0) < 0.05 && Math.abs(m.u1 - first.u1) < 0.05).sort((a, c) => a.v0 - c.v0); let v = 0; for (const m of line) if (m.v0 < v + 0.1) v = Math.max(v, m.v1);
         if (v < y.walk.v0 - 0.1) bad.push(`the path stops ${(y.walk.v0 - v).toFixed(1)} m short`); if (first.u1 < y.walk.u0 || first.u0 > y.walk.u1) bad.push('the path misses the front walk');
         const p = { u0: first.u0, u1: first.u1, v0: 0, v1: y.walk.v0 };

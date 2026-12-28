@@ -15532,6 +15532,7 @@
   // accessible stall or where trucks unload, the accessible stall's sign
   function padMark(geo, y, q, gz, line) {
     const at = (u, v, z = 0.086) => { const p = y.world(u, v); return w3(p[0], p[1], gz(p) + z); }, quad = (a, b, c, d, k, z) => geo.quad(at(a[0], a[1], z), at(b[0], b[1], z), at(c[0], c[1], z), at(d[0], d[1], z), k), blue = col(0x2f63b5);
+    if (q.t === 'zebra' && q.across) { for (let u = q.u0 + 0.3; u + 0.45 < q.u1; u += 0.95) quad([u, q.v0], [u + 0.45, q.v0], [u + 0.45, q.v1], [u, q.v1], line); return; }
     if (q.t === 'zebra') { for (let v = q.v0 + 0.3; v + 0.45 < q.v1; v += 0.95) quad([q.u0, v], [q.u1, v], [q.u1, v + 0.45], [q.u0, v + 0.45], line); return; }
     if (q.t === 'hatch') {
       const k = q.yellow ? col(0xd8b23a) : blue, W = q.u1 - q.u0, H = q.v1 - q.v0, step = q.yellow ? 1.5 : 0.9, w = 0.14, e = 0.1, cut = (c) => { const l = []; for (const [u, v] of [[c, 0], [0, c], [W, c - W], [c - H, H]]) if (u >= -1e-6 && u <= W + 1e-6 && v >= -1e-6 && v <= H + 1e-6 && !l.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1e-4)) l.push([u, v]); return l; };
