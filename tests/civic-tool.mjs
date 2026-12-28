@@ -7,7 +7,7 @@ await page.evaluate(() => { document.querySelectorAll('#modal-root .modal-back, 
 await wait(700); const before = await page.evaluate(() => ({ lots: MB.doc.list('lots').length, segs: MB.doc.list('roads.segments').length, all: JSON.stringify(MB.doc.list('lots')) }));
 check('a street with lots zoned along it', before.lots > 10 && before.segs === 3, { lots: before.lots, segs: before.segs });
 // ---- the menu
-await page.hover('.tool[data-tool=civic]'); await wait(150); const kinds = await page.$$eval('#civic-menu:not([hidden]) .civic-kind', (l) => l.map((e) => e.dataset.kind)); check('pointing at the button shows the buildings', ['police', 'fire', 'school', 'museum', 'hospital', 'town-hall', 'church'].every((k) => kinds.includes(k)) && kinds.length === 7, kinds);
+await page.hover('.tool[data-tool=civic]'); await wait(150); const kinds = await page.$$eval('#civic-menu:not([hidden]) .civic-kind', (l) => l.map((e) => e.dataset.kind)); check('pointing at the button shows the buildings', ['police', 'fire', 'school', 'museum', 'hospital', 'town-hall', 'church', 'navy-base'].every((k) => kinds.includes(k)) && kinds.length === 8, kinds);
 await page.hover('.civic-kind[data-kind=police]'); await wait(300); const sizes = await page.$$eval('.civic-size', (l) => l.map((e) => e.innerText.replace(/\n+/g, ' | '))); check('pointing at a building shows its lots', sizes.length === 5, sizes); await wait(300); await shot('civic-menu-police');
 const wide = await page.$$eval('.civic-size .lot', (l) => l.map((e) => e.offsetWidth)); check('drawn to one scale, the smallest first', wide.every((w, i) => !i || w > wide[i - 1]), wide);
 const loaded = await page.$$eval('.civic-size img', (l) => l.every((e) => e.naturalWidth > 0)); check('every lot has its picture', loaded);
