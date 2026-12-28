@@ -14,7 +14,7 @@ export const bays = (n, d = 9.8) => ({ w: 4.6 * n + 2.6, d, n, doors: Array.from
 export const pits = (n, d = 6.8) => ({ w: 3.9 * n + 2.8, d, n, doors: Array.from({ length: n }, (_, i) => 2.4 + 3.9 * (i + 0.5)) });
 // (Japan's, js/fuel-carve-jp.js: .., hanging pumps, car washes, spaces wanted)
 export const JAPAN = [
-  ['Tiny town stand, pumps hanging from the canopy', [[13.5, 16, 5.4, 4.2, 0, 1, 1, 1, 0, 0], [17, 19, 6.4, 5, 0, 2, 1, 1, 0, 1]]],
+  ['Tiny town stand, pumps hanging from the canopy', [[13.5, 16, 5.8, 4.5, 0, 1, 1, 1, 0, 0], [17, 19, 6.4, 5, 0, 2, 1, 1, 0, 1]]],
   ['Neighborhood stand', [[21, 23.5, 6, 6.8, 1, 2, 1, 0, 0, 2], [27, 26.5, 8, 7, 1, 2, 1, 0, 1, 2]]],
   ['Roadside, with pits and a car wash', [[31, 29, 9, 7.6, 2, 4, 1, 0, 1, 4]]],
   ['Large self-service', [[42, 34, 12.6, 8.4, 3, 6, 1, 0, 2, 6]]],

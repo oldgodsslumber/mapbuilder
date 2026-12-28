@@ -2397,7 +2397,7 @@
       }
     }
     r.spans = null;
-    if (r.lot && r.lot.fuel) { const row = MB.fuelPlan.row(b, r); r.trade = null; r.venue = 'place:gas-mart'; r.shops = row ? row.shops : null; r.spans = row ? row.spans : null; }
+    if (r.lot && r.lot.fuel) { const row = MB.fuelPlan.row(b, r); r.trade = null; r.venue = r.lot.jp ? 'place:jp-gas-room' : 'place:gas-mart'; r.shops = row ? row.shops : null; r.spans = row ? row.spans : null; }
     // New Orleans: a house up on brick piers (type.piers [min, max] metres, the floor's height, with
     // lattice between them), and shutters beside the windows (type.shutters 'louvered' | 'batten' |
     // 'mixed': batten on the ground floor, louvered above; type.shutterShare how often), coloured

@@ -148,10 +148,10 @@ export function build(R, all, id, n = 2, part = [0, 1]) {
   // (a works, js/works-plan.js: the sizes of its building, its big doors in the front wall)
   const works = recipe === 'works' && LOTS[id];
   if (works) {
-    const l = works.map((q) => q.slice(2)), mid = (a, b) => a.map((v, i) => (id === 'station-garage' && !i ? b[0] : +((v + b[i]) / 2).toFixed(2))); // (a station's garage is so many bays wide, never between)
+    const l = works.map((q) => q.slice(2)), mid = (a, b) => a.map((v, i) => (/^(station-garage|jp-gas-pit)$/.test(id) && !i ? b[0] : +((v + b[i]) / 2).toFixed(2))); // (a station's garage is so many bays wide, never between)
     for (const [i, [w, d]] of [l[0], mid(l[0], l[1]), l[1], mid(l[1], l[2]), l[2]].entries()) for (let s = 0; s < n; s++) {
       if (job++ % part[1] !== part[0]) continue;
-      const k = i * 7 + s, room = worksRoom(R, def, w, d, k); tryOne(`us ${w} x ${d} x ${room.H} m`, Object.assign({ region: 'us', look: 'colonial', seed: 311 + k * 97 }, room), room.door.x);
+      const k = i * 7 + s, room = worksRoom(R, def, w, d, k); const jp = R.regionsOf(def)[0] === 'jp'; tryOne(`${jp ? 'jp' : 'us'} ${w} x ${d} x ${room.H} m`, Object.assign({ region: jp ? 'jp' : 'us', look: jp ? 'jp-urban' : 'colonial', seed: 311 + k * 97 }, room), room.door.x);
     }
   }
   for (const region of R.regionsOf(def)) {
@@ -272,5 +272,5 @@ async function main(argv) {
   return cmd ? 1 : 0;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { process.exitCode = await main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
+  try { process.exitCode = await main(process.argv.slice(2)); } catch (e) { console.error(process.env.STACK ? e.stack : e.message); process.exitCode = 1; }
 }

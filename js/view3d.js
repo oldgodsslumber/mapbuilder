@@ -7874,9 +7874,9 @@
           for (const [k, u] of shopRow.entries()) {
             if (r.spans) {
               // (a gas station: a pair of glass doors, the store's glass either side of them; the garage's doors)
-              const g = !!u.bays, paint = MB.fuelPlan.colors(b); useOver = g ? null : RU.shop(k, u.trade);
+              const g = !!u.bays, bw = r.lot.jp ? 3 : 3.3, paint = MB.fuelPlan.colors(b); useOver = g ? null : RU.shop(k, u.trade);
               at(u.dc, part.base + (g ? 1.05 : dh / 2), u.dw, g ? 2.1 : dh, g ? col(paint.a) : col(0x26323e), g ? trim : shopDoorK, g, g ? 2.2 : 1.75); wins[wins.length - 1].unit = k;
-              for (const x of u.bays || []) at(x, part.base + (top - 0.05) / 2, 3.3, top - 0.05, col(0xe4e4de), col(paint.a), true, 2.8);
+              for (const x of u.bays || []) at(x, part.base + (top - 0.05) / 2, bw, top - 0.05, col(0xe4e4de), col(paint.a), true, 2.8);
               for (const [p, q] of g ? [] : [[u.g0, u.g1], [u.g2, u.g3]]) if (q - p > 0.7) at((p + q) / 2, part.base + (0.5 + top) / 2, q - p, top - 0.5, glass, null, false, undefined, [Math.max(1, Math.round((q - p) / 1.6)), 0, 0]);
               continue;
             }
@@ -15546,13 +15546,15 @@
     // a gas station's forecourt (js/fuel-plan.js): concrete where cars stand to fill up, the canopy on its posts at the
     // ends of the islands, a band of the company's color round it and lights under it (what stands on the islands: js/works-live.js)
     const forecourt = (y, o) => {
-      const { islands, canopy: c, colors } = y.fuel, wash = col(colors.wash), a = col(colors.a), b = col(colors.b), conc = col(0xb4b1a8), along = y.fuel.pumps[0].along;
+      const { canopy: c, colors, hang, walls } = y.fuel, islands = hang ? y.fuel.pumps.map((q) => (q.along ? [q.at[0] - 2.5, q.at[1] - 0.4, q.at[0] + 2.5, q.at[1] + 0.4] : [q.at[0] - 0.4, q.at[1] - 2.5, q.at[0] + 0.4, q.at[1] + 2.5])) : y.fuel.islands, wash = col(colors.wash), a = col(colors.a), b = col(colors.b), conc = col(0xb4b1a8), along = y.fuel.pumps[0].along;
       const xs = islands.flatMap((r) => [r[0], r[2]]), vs = islands.flatMap((r) => [r[1], r[3]]), z = [Math.min(...xs) - (along ? 1.8 : 3), Math.min(...vs) - (along ? 3 : 1.8), Math.max(...xs) + (along ? 1.8 : 3), Math.max(...vs) + (along ? 3 : 1.8)];
       o.sheet(z[0], z[2], Math.max(y.strip, z[1]), Math.min(y.wall.v - 2, z[3]), conc, 0.078);
       // (the pumps' and islands' cores, inside the catalog's: what is seen of them from farther off)
       const core = (u, v, zz, x, h, d, k) => { const p = y.world(u, v); o.solid.box(p[0], zz, -p[1], x, h, d, o.angV, k); };
-      for (const r of islands) { const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; core(m[0], m[1], o.gz(y.world(...m)) + 0.09, (r[2] - r[0]) / 2 - 0.06, 0.05, (r[3] - r[1]) / 2 - 0.06, conc); }
-      for (const q of y.fuel.pumps) core(q.at[0], q.at[1], o.gz(y.world(...q.at)) + 0.85, along ? 0.26 : 0.13, 0.62, along ? 0.13 : 0.26, a);
+      // (a Japanese stand's walls: solid, two meters high, a cap and a band of the company's color)
+      for (const r of walls || []) { const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], hx = (r[2] - r[0]) / 2, hd = (r[3] - r[1]) / 2, p = y.world(...m), z0 = o.gz(p); const wb = (z, h, e, k) => o.solid.box(p[0], z, -p[1], hx + e, h, hd + e, o.angV, k); wb(z0 + 0.8, 1.2, 0, col(0xdedbd2)); wb(z0 + 2.03, 0.04, 0.03, col(0xb8b5ac)); wb(z0 + 1.6, 0.13, 0.012, a); }
+      if (!hang) for (const r of islands) { const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; core(m[0], m[1], o.gz(y.world(...m)) + 0.09, (r[2] - r[0]) / 2 - 0.06, 0.05, (r[3] - r[1]) / 2 - 0.06, conc); }
+      if (!hang) for (const q of y.fuel.pumps) core(q.at[0], q.at[1], o.gz(y.world(...q.at)) + 0.85, along ? 0.26 : 0.13, 0.62, along ? 0.13 : 0.26, a);
       if (!c) return;
       const m = y.world((c[0] + c[2]) / 2, (c[1] + c[3]) / 2), hu = (c[2] - c[0]) / 2, hv = (c[3] - c[1]) / 2, g = o.gz(m) + 0.05, zc = g + 4.6, box = (u, v, zz, x, h, d, k, to = o.solid) => { const p = y.world(u, v); to.box(p[0], zz, -p[1], x, h, d, o.angV, k); }, mu = (c[0] + c[2]) / 2, mv = (c[1] + c[3]) / 2;
       box(mu, mv, zc + 0.44, hu - 0.06, 0.4, hv - 0.06, wash); // its roof and soffit
@@ -15560,17 +15562,17 @@
       const nu = Math.max(1, Math.round((hu * 2) / 4.4)), nv = Math.max(1, Math.round((hv * 2) / 4.4)); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) box(c[0] + ((i + 0.5) * hu * 2) / nu, c[1] + ((j + 0.5) * hv * 2) / nv, zc + 0.02, 0.3, 0.03, 0.3, [1, 1, 1], o.lamps);
       for (const r of islands) {
         const long = along ? [r[0], r[2]] : [r[1], r[3]], mid = along ? (r[1] + r[3]) / 2 : (r[0] + r[2]) / 2, at = y.fuel.pumps.map((q) => q.at).filter((q) => q[0] > r[0] && q[0] < r[2] && q[1] > r[1] && q[1] < r[3]).map((q) => q[along ? 0 : 1]).sort((p, q) => p - q);
-        const ps = at.length < 2 ? [long[0] + 0.62, long[1] - 0.45] : at.slice(1).map((q, i) => (q + at[i]) / 2 + 0.55); if (at.length === 2) ps.splice(0, 1, long[0] + 0.62, long[1] - 0.45);
+        const ps = hang ? [long[0] + 0.3, long[1] - 0.3] : long[1] - long[0] < 3 ? [long[0] - 0.35, long[1] + 0.35] : at.length < 2 ? [long[0] + 0.62, long[1] - 0.45] : at.slice(1).map((q, i) => (q + at[i]) / 2 + 0.55); if (at.length === 2) ps.splice(0, 1, long[0] + 0.62, long[1] - 0.45);
         for (const q of ps) { const u = along ? q : mid, v = along ? mid : q; box(u, v, (g + zc) / 2 + 0.05, 0.15, (zc - g) / 2 + 0.05, 0.15, wash); box(u, v, g + 0.75, 0.17, 0.55, 0.17, a); }
       }
     };
     // its price sign: two posts, the company's lit board on top, the prices under it (near the camera the catalog's)
     const fuelSign = (y, sg, o) => {
-      const { colors } = y.fuel, a = col(colors.a), b = col(colors.b), wash = col(colors.wash), w = 1.32, top = o.g + sg.h, hb = sg.tall ? 0.95 : 0.5, box = (du, dv, z, x, h, d, k, to = o.solid) => { const q = y.world(sg.u + (sg.across ? du : 0), sg.v + (sg.across ? 0 : du)); to.box(q[0], z, -q[1], sg.across ? x : d, h, sg.across ? d : x, o.angV, k); void dv; };
-      if (sg.tall) for (const s of [-1, 1]) box(s * 1.05, 0, (o.g + top - hb * 2) / 2, 0.11, (top - hb * 2 - o.g) / 2, 0.11, wash); else box(0, 0, o.g + 0.3, 1.36, 0.3, 0.3, col(0xa8a39a));
+      const { colors } = y.fuel, a = col(colors.a), b = col(colors.b), wash = col(colors.wash), w = sg.w || 1.32, bd = sg.board || 2.9, top = o.g + sg.h, hb = sg.tall ? 0.95 : 0.5, box = (du, dv, z, x, h, d, k, to = o.solid) => { const q = y.world(sg.u + (sg.across ? du : 0), sg.v + (sg.across ? 0 : du)); to.box(q[0], z, -q[1], sg.across ? x : d, h, sg.across ? d : x, o.angV, k); void dv; };
+      if (sg.tall) for (const s of [-1, 1]) box(s * (w - 0.27), 0, (o.g + top - hb * 2) / 2, 0.11, (top - hb * 2 - o.g) / 2, 0.11, wash); else box(0, 0, o.g + 0.3, w + 0.04, 0.3, 0.3, col(0xa8a39a));
       box(0, 0, top - hb, w, hb, 0.24, a); box(0, 0, top - hb * 0.9, w - 0.16, hb * 0.42, 0.26, [1, 1, 1], o.lamps); box(0, 0, top - hb * 1.62, w - 0.16, hb * 0.12, 0.26, b);
-      for (const [q, k] of [[0.55, a], [0, b], [-0.55, a]]) box(0, 0, top - hb * 0.9 + q * hb * 0.42, 0.3 + (0.55 - q) * 0.34, hb * 0.09, 0.275, k); // (its mark: three bars)
-      const zb = (sg.tall ? 3.1 : 0.55) + o.g + 0.12; box(0, 0, zb + 1.4, 1.08, 1.32, 0.1, [0.02, 0.02, 0.025]); // (the core of its price board)
+      for (const [q, k] of [[0.55, a], [0, b], [-0.55, a]]) box(0, 0, top - hb * 0.9 + q * hb * 0.42, (0.3 + (0.55 - q) * 0.34) * w / 1.32, hb * 0.09, 0.275, k); // (its mark: three bars)
+      const zb = (sg.tall ? 3.1 : 0.55) + o.g + 0.12; box(0, 0, zb + bd / 2 - 0.05, w - 0.24, bd / 2 - 0.13, 0.1, [0.02, 0.02, 0.025]); // (the core of its price board)
     };
     if (!Fu.pad) return;
     const pave = new Geo(), solid = new Geo(), lamps = new Geo(), carGlass = new Geo(), carPaint = new Geo(), carChrome = new Geo();

@@ -364,6 +364,7 @@
     "doughnut case": { label: "Doughnut case", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['doughnuts'] }, ['museum']) },
     "roller grill": { label: "Roller grill", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['roller'] }, ['museum']) },
     "warming case": { label: "Hot food case", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['warmer'] }, ['museum']) },
+    "drink machine": { label: "Drink machine", anchor: 'wall', clear: { front: 0.9 }, who: 'public', from: EVERYWHERE('vending', { kind: ['drinks', 'coffee'] }, ['office']) },
     "car supply shelves": { label: "Oil and car supplies", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['oil'] }, ['museum']) },
     "lottery stand": { label: "Lottery stand", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['lottery'] }, ['museum']) },
     "travel goods rack": { label: "Travel goods", anchor: 'middle', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['travel'] }, ['museum']) },
@@ -1096,6 +1097,8 @@
     'tool cabinet': ['toolchest', { kind: ['cabinet'] }], 'tool cart': ['toolchest', { kind: ['cart'] }], 'tool chest': ['toolchest', { kind: ['chest'] }],
     'eyewash': ['safetykit', { kind: ['eyewash'] }], 'flammables cabinet': ['safetykit', { kind: ['flammables'] }], 'gas bottles': ['safetykit', { kind: ['bottles'] }], 'pressure washer': ['safetykit', { kind: ['washer'] }], 'exhaust wall': ['safetykit', { kind: ['exhaust'] }], 'work staging': ['safetykit', { kind: ['staging'] }], 'test tank': ['safetykit', { kind: ['testtank'] }], 'gear cage': ['safetykit', { kind: ['cage'] }], 'job board': ['safetykit', { kind: ['jobs'] }],
   });
+  // (a Japanese gas stand's pit has the same machines: venues/jp-gas-pit.json)
+  for (const k of ['vehicle lift', 'workbench', 'car tire rack', 'air compressor', 'air reel', 'bench grinder', 'engine hoist', 'eyewash', 'fluid reels', 'oil drain', 'oil drums', 'shop sink', 'tire changer', 'tool board', 'tool cabinet', 'tool cart', 'tool chest', 'waste oil tank', 'wheel balancer', 'parts shelves', 'parts washer', 'job board', 'flammables cabinet', 'brake lathe', 'pressure washer', 'exhaust wall', 'engine stand', 'gas bottles', 'drill press'].filter((k) => R.OBJECTS[k].from.us)) R.OBJECTS[k].from.jp = R.OBJECTS[k].from.us;
   // (oil heating, sign shop, construction company, stone yard)
   {
     const w = ['works'], as = (family, fix, styles) => [family, fix, styles || w];
@@ -1147,7 +1150,7 @@
     'cheese counter', 'wine wall', 'wine racks', 'pantry', 'bread and meats', 'tasting bar', 'tasting tables', 'barber chairs', 'waiting chairs', 'shampoo', 'grooming shelf', 'shoe shine', 'yarn wall', 'yarn tables', 'fabric bolts', 'cutting counter', 'quilts on show', 'notions', 'fat quarters', 'knitting circle', 'sewing machines', 'tea counter', 'spice wall', 'bulk bins', 'aroma tables', 'teapots and cups', 'tea bar', 'tea tables', 'dried herbs',
     'bread counter', 'bread wall', 'cake display', 'morning table', 'bakery tables', 'coffee counter', 'hardware aisles', 'tool wall', 'nails and screws', 'paint desk', 'key cutting', 'pipes and wire', 'garden corner', 'housewares', 'stoves and grills',
     'pharmacy counter', 'medicine aisles', 'apothecary wall', 'soap and lotions', 'home care', 'bait tanks', 'rods and reels', 'lure wall', 'tackle aisles', 'fly bench', 'nets and traps', 'ice and drinks',
-    'snack aisles', 'cooler wall', 'coffee and fountain', 'hot food counter', 'eat-in seats', 'car supplies', "travelers' goods", 'store aisles', 'cold drinks', 'self checkout', 'beauty aisle', 'candy and snacks', 'seasonal aisle', 'photo counter',
+    'snack aisles', 'cooler wall', 'coffee and fountain', 'hot food counter', 'eat-in seats', 'car supplies', "travelers' goods", 'customer lounge', 'drink machines', 'tires for sale', 'store aisles', 'cold drinks', 'self checkout', 'beauty aisle', 'candy and snacks', 'seasonal aisle', 'photo counter',
     'nail studio', 'chair massage', 'foot massage', 'spa shop', 'popcorn counter', 'popcorn kitchen', 'flavor wall', 'popcorn tins', 'seasoning bar', 'yoga shop', 'tea corner', 'welcome desk', 'grand lobby', 'fireside lounge', 'trophy hall', 'gallery hall', 'locker lounge', 'locker bays', 'grooming counter', "half model gallery", "race desk", "results wall", "flag locker", "committee table", "launch desk", "launch waiting", "dock carts", "school check-in", "gear hall", "knot corner", "sail floor", "sail racks", "sail drop", "spars and rigging", "club clothing", 'golf club wall', 'golf bags', 'golf clothing', 'hats and shoes', 'balls and gloves', 'putting green', 'bag racks', 'bag drop', 'club cleaning', 'ballroom', 'function bar', 'foyer', 'deli counter', 'chips and pickles', 'fudge counter', 'fudge making', 'caramel corn', 'boxed candy', 'cubbies', 'dancewear', 'mat floor', 'heavy bags', 'weapons wall', 'gear shop', 'weights corner', 'sparring ring', 'reception',
     'tattoo stations', 'flash wall', 'body jewelry', 'washers', 'dryers', 'big washers', 'laundry tables', 'soap and change', 'drop-off counter', 'pet food aisles', 'fish tanks', 'small pets', 'birds', 'reptiles', 'leashes and collars', 'pet beds and toys', 'treat bar', 'adoption corner', 'grooming desk', 'bikes on show', "kids' bikes", 'electric bikes', 'service counter', 'helmets', 'bike parts', 'cycling clothes', 'bike rentals',
     "arcade cabinets", "pinball row", "big machines", "ball alleys", "table games", "tokens and prizes", "game aisles", "play tables", "miniatures", "battle tables", "trading cards", "dice and rulebooks", "games and role-playing", "game library", "model painting", "painting class", "wash-up", "drying racks", "art supplies", "student art", "aprons and coats", "pottery shelves", "painting tables", "paint wall", "ready shelves", "handprint corner", "clay wheels", "standing floor", "ticket desk", "merch table", "card counter", "sports cards", "monster cards", "sealed boxes", "graded cards", "bargain boxes", "card supplies", "memorabilia", "pack bar", "manicure tables", "pedicure chairs", "polish wall", "nail dryers", "nail art desk", "paint aisles", "brush bar", "paper and pads", "flat file corner", "canvas racks", "easels on show", "pens and pencils", "clay and carving", "young artists", "phones on show", "cases and chargers", "sign-up desks", "tablets and watches", "headphones and speakers", "home internet", "prepaid phones", "phone repair counter", "therapy gym", "treatment tables", "hand therapy", "hot and cold packs", "children's therapy", "braces and bands", "new comics", "back issue bins", "graphic novels", "manga", "rare comics", "statues and figures", "pull boxes", "kids' comics", "dollar boxes", "posters and prints", "comic shirts", "signing table", "therapists' desks"];
@@ -1433,9 +1436,9 @@
     // chain drugstores: a pharmacy with a convenience store in front of it
     // ---- gas stations (VENUE_ENGINE_PLAN.md, "Gas stations"; outside: js/fuel-carve.js) ---------------------
     // (Japan's sales room: somewhere to sit while the car is seen to, drinks out of machines, tires to order)
-    "customer lounge": { label: "Customer lounge", once: true, seats: true, short: { us: 2.2, jp: 1.8 }, share: 0.3, m2: { us: [5, 30], jp: [3.4, 28] }, at: 'front', who: 'public', needs: ["sofa", "low table"], may: ["screen", "potted plant"], layouts: ["sofas round a table", "a row by the window"] },
-    "drink machines": { label: "Drink machines", once: true, short: { us: 1.4, jp: 1.1 }, share: 0.08, m2: { us: [2, 8], jp: [1.3, 5] }, at: 'side', who: 'public', needs: ["coffee station"], may: [], layouts: ["along the wall"] },
-    "tires for sale": { label: "Tires for sale", once: true, short: { us: 1.6, jp: 1.3 }, share: 0.12, m2: { us: [3, 16], jp: [2.1, 11] }, at: 'any', who: 'public', needs: ["car tire rack"], may: [], layouts: ["racks on the wall", "racks by the window"] },
+    "customer lounge": { label: "Customer lounge", once: true, seats: true, short: { us: 2.2, jp: 1.8 }, share: 0.3, m2: { us: [5, 30], jp: [3.4, 48] }, at: 'front', who: 'public', needs: ["sofa", "low table"], may: ["screen", "potted plant"], layouts: ["groups", "along the wall", "corner"] },
+    "drink machines": { label: "Drink machines", once: true, short: { us: 1.4, jp: 1.1 }, share: 0.08, m2: { us: [2, 8], jp: [1.3, 5] }, at: 'side', who: 'public', needs: ["drink machine"], may: [], layouts: ["along the wall", "coffee first"] },
+    "tires for sale": { label: "Tires for sale", once: true, short: { us: 1.6, jp: 1.3 }, share: 0.12, m2: { us: [3, 16], jp: [2.1, 11] }, at: 'any', who: 'public', needs: ["car tire rack"], may: ["car supply shelves"], layouts: ["racks on the wall", "racks and supplies"] },
     "snack aisles": { label: "Snack aisles", short: { us: 2.4, jp: 2.0 }, share: 0.3, m2: { us: [5, 210], jp: [3.5, 60] }, at: 'any', who: 'public', needs: ["snack shelves"], may: ["end display", "chip rack"], layouts: ["aisles running back", "aisles across", "one low run"] },
     "cooler wall": { label: "Cooler doors", along: true, once: true, short: { us: 1.9, jp: 1.6 }, share: 0.09, m2: { us: [3.4, 36], jp: [2.4, 20] }, at: 'back', who: 'public', needs: ["cooler doors"], may: ["ice cream freezer"], layouts: ["doors across the back", "doors and a freezer"] },
     "walk-in cooler": { label: "Walk-in cooler", walled: true, once: true, next: ["cooler wall"], apart: ['restroom'], short: { us: 1.8, jp: 1.5 }, share: 0.08, m2: { us: [5, 34], jp: [3.5, 18] }, at: 'back', who: 'staff', needs: ["cooler racks"], may: ["drink cases"], layouts: ["racks behind the doors", "racks both sides"] },
@@ -2781,6 +2784,8 @@
       R.GASLOOKS = Object.keys(LOOK);
     }
     { const a = R.AREAS['service bays']; a.m2 = Object.assign({}, a.m2, { jp: [17, a.m2.jp[1]] }); a.run = { us: a.run, jp: 5.2 }; } // (one small car on a lift in a gas stand's pit)
+    // (a Japanese stand's pit: the bright ones of a garage's)
+    { const G = R.MOODSETS.garage, few = (r) => Object.fromEntries(['service', 'neighborhood', 'tireshop', 'motorworks'].map((k, i) => [k, Object.assign({}, G[r][k], { wall: [[0xf3f5f4, 0xe6ecee, 0xf1efe6], [0xf5f3ec, 0xe9eae4, 0xe4ebe6], [0xf2f2ee, 0xdfe6ea, 0xf4efe0], [0xeceeee, 0xf4f4f0, 0xe2e8ec]][i] })])); R.MOODSETS.gaspit = { us: few('us'), jp: few('jp') }; }
     // </gas moods>
     // <basement moods>
     // under the ground floor: painted block or old brick, a band of the building's own color round it; the looks of the
@@ -2871,8 +2876,10 @@
     if (chance && (chance >= 1 || !rnd || rnd() < chance)) {
       // (a shop: one, however large: a toilet for 500 shoppers, IBC 2902.1)
       const [, n, each] = R.calls(def) ? rs.rooms[0] : rs.rooms.reduce((v, q) => (people >= q[0] ? q : v));
+      // (restroom: { m2: [least, most] }: one every driver on the road uses, its own size)
+      const own = def.restroom && def.restroom.m2;
       if ((!R.calls(def) && people >= reg.hallFrom) || out.some((a) => (R.AREAS[a.type] || {}).rooms)) add('hall', 1, chance >= 1);
-      add('restroom', n, chance >= 1, { each: out.some((a) => (R.AREAS[a.type] || {}).wings) ? [each[0], Math.max(each[1], 8.5)] : each }); // (a theater's stand in a row with its backstage rooms, as wide as they are)
+      add('restroom', n, chance >= 1, { each: out.some((a) => (R.AREAS[a.type] || {}).wings) ? [each[0], Math.max(each[1], 8.5)] : own || each }); // (a theater's stand in a row with its backstage rooms, as wide as they are)
     }
     // (where it doesn't fit, the mop sink stands in the storeroom)
     // (none in a bank: its back rooms are the cash room and the vault, and cleaners bring their own)

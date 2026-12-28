@@ -2,7 +2,7 @@
   "id": "jp-gas-pit",
   "label": "Gas station pit",
   "replaces": "works",
-  "moods": "garage",
+  "moods": "gaspit",
   "restroom": false,
   "works": true,
   "brisk": true,
@@ -15,6 +15,10 @@
     {
       "fact": "Work on cars and washing them may go on at a gas stand, in rooms of their own beside the sales room.",
       "source": "https://www.fdma.go.jp/singi_kento/kento/items/post-42/houkokusyo/sankou1.pdf"
+    },
+    {
+      "fact": "A two-post bay is about 12 ft wide and 22 to 24 ft deep; parts washer, tire machine, balancer and benches go along the walls, never in the middle; tires on one side wall, parts on the other, the bench at the back.",
+      "source": "https://pitstop-pro.com/blogs/the-pitstop-journal/auto-shop-layout-bay-spacing-lift-placement-floor-plan-ideas"
     }
   ],
   "size": {
@@ -65,11 +69,13 @@
       "polished-concrete"
     ],
     "wood": [
-      "natural"
+      "natural",
+      "honey"
     ]
   },
   "extras": {
-    "tool cart": 0.7
+    "tool cart": 0.7,
+    "framed prints": 0.3
   },
   "where": {
     "colonial": 0,

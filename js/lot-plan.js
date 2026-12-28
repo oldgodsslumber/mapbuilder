@@ -87,7 +87,7 @@
     // ---- the stalls, about half of them taken; a shop's own trucks' floor hatched
     for (const s of L.stalls) {
       const r = s.rect, q = Object.assign(box(r), s.face[0] ? { across: true } : {}), c = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; out.stalls.push(q);
-      if (s.accessible) { q.accessible = true; out.marks.push(Object.assign({ t: 'hatch' }, box(s.stripe)), { t: 'access', u: c[0], v: c[1], face: s.face }); }
+      if (s.accessible) { q.accessible = true; if (s.stripe) out.marks.push(Object.assign({ t: 'hatch' }, box(s.stripe))); out.marks.push({ t: 'access', u: c[0], v: c[1], face: s.face }); }
       if (rng() < (s.accessible ? 0.2 : 0.5)) prop('car', c[0], c[1] + (s.face[0] ? 0 : (rng() - 0.5) * 0.3), !s.face[0], 4.6, 1.85, 1.5, CARS[Math.floor(rng() * CARS.length)], s.face[0] ? { face: -s.face[0] } : {});
     }
     for (const r of of('loading')) out.marks.push(Object.assign({ t: 'hatch', yellow: true }, box(r)));

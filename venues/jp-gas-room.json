@@ -2,7 +2,14 @@
   "id": "jp-gas-room",
   "label": "Gas station sales room",
   "replaces": "shop",
-  "restroom": true,
+  "moods": "gasstore",
+  "restroom": {
+    "m2": [
+      1.6,
+      4
+    ]
+  },
+  "brisk": true,
   "shop": true,
   "spares": true,
   "signs": [
@@ -22,8 +29,8 @@
   ],
   "size": {
     "jp": [
-      14,
-      130
+      20,
+      110
     ]
   },
   "areas": [
@@ -38,37 +45,38 @@
     {
       "type": "car supplies",
       "odds": 0.9,
-      "from": 20,
-      "sure": 34
+      "from": 26,
+      "sure": 33
     },
     {
       "type": "drink machines",
       "odds": 0.9,
-      "from": 24,
+      "from": 28,
       "sure": 36
     },
     {
       "type": "office",
       "odds": 0.8,
       "from": 30,
-      "sure": 46
+      "sure": 38
     },
     {
       "type": "tires for sale",
       "odds": 0.85,
-      "from": 34,
-      "sure": 56
+      "from": 32,
+      "sure": 46
     },
     {
       "type": "storage",
       "odds": 0.8,
-      "from": 44,
-      "sure": 66
+      "from": 42,
+      "sure": 58
     },
     {
       "type": "snack aisles",
       "odds": 0.7,
-      "from": 80
+      "from": 70,
+      "sure": 82
     }
   ],
   "style": {
@@ -104,5 +112,9 @@
     "okinawa": 7,
     "jp-snow": 7,
     "onsen": 4
-  }
+  },
+  "must": [
+    "register",
+    "sofa"
+  ]
 }
