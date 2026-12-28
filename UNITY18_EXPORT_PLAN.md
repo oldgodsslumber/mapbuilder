@@ -1,15 +1,15 @@
-# Export a section of the map to Virt-A-Mate (Unity asset bundle)
+# Unity 18 export: a section of the map as an asset bundle for Unity 2018.1
 
-Draw a box on the map, press Build, and the section is in VaM's asset list. Written 2026-12-27.
+Draw a box on the map, press Build, and the section is an asset bundle in the folder you chose. Written 2026-12-27.
 
 ## Built so far (2026-12-27)
 
-Phases 1 to 3. `js/unitypack.js` (packer), `js/vam-export.js` (panel, key 9), `tools/unity-vam/`
+Phases 1 to 3. `js/unitypack.js` (packer), `js/unity-export.js` (panel, key 9), `tools/unity18/`
 (Unity project, server part, `build.bat`), `IL.units` / `IL.far` / `IL.forExport` in
-`js/interiors-live.js`. Set VaM's folder in `tools/unity-vam/unity-vam.local.json`:
-`{ "vam": "C:/path/to/VaM" }`.
+`js/interiors-live.js`. Set the folder for finished bundles in `tools/unity18/unity18.local.json`:
+`{ "out": "C:/path/to/MapBuilder" }`.
 
-Checked in VaM's desktop mode: a zoned street of 8 buildings and 6 furnished rooms loads, at the right
+Checked in a Unity 2018.1 app on the desktop: a zoned street of 8 buildings and 6 furnished rooms loads, at the right
 scale beside a person, 12 MB, about 100 seconds to build. **Not checked: the headset, frame rate,
 collision in use, and a map with hills, water, vehicles or upstairs flats.**
 
@@ -19,7 +19,7 @@ Different from the plan below:
   unless asked for.
 - **Everything is merged by material** in 16 m blocks; repeated furniture isn't kept as shared meshes.
 - **The weight shown before packing is a guess** from the box's size; real numbers show after.
-- **The box is saved in the map's `meta.vam`**, left out until there is one, so no version step.
+- **The box is saved in the map's `meta.unity18`**, left out until there is one, so no version step.
 - **Walls** already have the editor's crisp close-up edges; the pattern sheet is split into one
   picture a pattern, because it is taller than Unity takes.
 - **The view beyond the box** (`s.beyond`, 300 m unless changed; layer `view`): the 3D view's far
@@ -28,26 +28,36 @@ Different from the plan below:
   sky's horizon color before it ends (`_Haze*` in `MBOpaque.shader`, measured from the marker), so no
   edge shows. 71 buildings round a Marblehead street: 230,000 triangles in 101 meshes.
 - **The sky** (`s.sky`: day, sunset, night or none; `V3.skyAt`, `MBSky.shader`): a ball kept round the
-  eye, in the bundle. It doesn't light the scene: VaM's lights do.
-- **What you see first**: VaM's camera opens looking back down z, so the marker's arrow is -z, and a new
+  eye, in the bundle. The baked light (below) is made from it.
+- **What you see first**: the camera is taken to open looking back down z, so the marker's arrow is -z, and a new
   box's marker goes in the road, looking along it to its buildings (`UP.lookout`).
 - **Next to the box** (70 m, `NEXT`) the view keeps the close trees (300,000 triangles of them at most,
   the nearest first), walls and painted windows; plain shapes only after that.
-- **The editor's own surfaces**: `tools/unity-vam/port-shaders.mjs` turns its shader code
+- **The editor's own surfaces**: `tools/unity18/port-shaders.mjs` turns its shader code
   (`js/view3d.js`) into Unity's for grass, asphalt, concrete, brick paving, painted surfaces, leaves and
   the rooms painted behind windows. It runs before every build, so they stay alike.
 - **Reflections** (`s.reflect`): a picture all round from the road and from inside the dozen nearest
-  rooms, made during the build. A shopfront's glass mirrors the street. They show in VaM; Unity's own
+  rooms, made during the build. A shopfront's glass mirrors the street. They show in the app; Unity's own
   batch-mode pictures leave them black. Unity now needs the graphics card (no `-nographics`).
-- **Not built:** the two real lights for *One building's rooms*, close-up detail on walls, baked
-  lighting, `check.bat`, and lessening the shadows' light leaks.
+- **Walls close up**: the editor's `buildingDetail` is ported too (`MBWall.shader`): brick and stone grain, wood
+  fibre, rubble drawn stone by stone, grime at the foot, streaked roofs. Each row of the pattern sheet is a
+  material, and a wall's corners carry the ground's height under them (`gnd`).
+- **Baked light** (`s.light`: `full` sun, sky and lamps; `soft` no sun, for people who place their own; `none`).
+  The scene shows with no lights in it at all; the app's own lights still add to it, and people are lit only by
+  those. Unity's lightmaps travel only in scene files, so this is our own (`BakeLight.cs`, `Bake.compute`): the
+  graphics card follows paths of light among all the shapes, four bounces, with every lamp of the rooms (the
+  same list the editor lights them by) and the street's once they are on. Broad flat parts get texels in one
+  picture (6 cm in rooms, 11 cm in the box, 0.4 to 1.5 m beyond), small ones their corners' light
+  (`MBLight.cginc`). The sun is kept apart from the rest, so a brick's relief still catches it.
+- It takes about 40 s on a free card. Busy or slow, it follows fewer paths and says so (`BUDGET`).
+- **Not built:** the two real lights for *One building's rooms*, `check.bat`, and lessening the real-time
+  shadows' light leaks.
 
 ## Decisions
 
-1. **The file is an `.assetbundle`, not a `.unitypackage`.** VaM's CustomUnityAsset atom loads only
-   `.assetbundle` and `.scene` files. A `.unitypackage` is for the Unity editor; it can be a later
+1. **The file is an `.assetbundle`, not a `.unitypackage`.** An app loads that while it runs. A `.unitypackage` is for the Unity editor; it can be a later
    extra.
-2. **It gets its own panel, "Export to VaM".** The Export window covers the map, and this job needs
+2. **It gets its own panel, "Unity 18 export".** The Export window covers the map, and this job needs
    the map in view to place the box. The Export window gets one short section with a button that
    closes it and opens the panel.
 3. **Unity does the last step, unattended.** Only Unity can write a bundle, so the browser makes a
@@ -59,22 +69,22 @@ Different from the plan below:
 
 | Question | Answer |
 |---|---|
-| Unity version VaM runs on | 2018.1.9 |
+| Unity version | 2018.1.9 |
 | Is that editor installed? | Yes, 2018.1.9f1, in `C:\Program Files\Unity` |
 | Does it build a bundle with no window open? | Yes: a test cube came out as a 27 KB `.assetbundle` |
-| What VaM looks for in the bundle | every `.prefab`, and every scene |
-| VaM's color space | Linear. A new Unity project is Gamma, so the build project must be set to Linear |
-| VaM's VR mode | single-pass stereo, forward rendering: our shader must support both |
-| Does VaM accept baked lightmaps? | Its loader reads them from `.scene` files only, not from prefabs |
-| Thumbnail | a `.jpg` with the bundle's name beside it, as VaM's own `car_sedan` has |
+| What is in the bundle | one `.prefab` |
+| Color space | Linear. A new Unity project is Gamma, so the build project must be set to Linear |
+| VR mode | single-pass stereo, forward rendering: our shader must support both |
+| Can Unity's baked lightmaps go along? | Only in `.scene` files, not in prefabs |
+| Thumbnail | a `.jpg` with the bundle's name beside it |
 
-Not checked: loading one of our bundles in VaM. That is phase 1's first job.
+Not checked: loading one of our bundles in an app. That is phase 1's first job.
 
 ## The panel
 
 - **Area**: drag a box on the 2D map; handles resize and turn it. Its size shows in metres.
 - **Stand here**: a marker with an arrow. It becomes the asset's zero point, where people stand. The
-  arrow is what you see when the scene opens: VaM's camera starts 1.5 m in front of the middle looking
+  arrow is what you see when the scene opens: the camera is taken to start 1.5 m in front of the middle looking
   back down z, so the arrow is the asset's -z. Default: in the road nearest the box's middle, looking
   along it to where more of the buildings are.
 - **Preset**:
@@ -85,7 +95,7 @@ Not checked: loading one of our bundles in VaM. That is phase 1's first job.
 - **Doors**: open or closed. **Collision**: on or off.
 - **Budget**: triangles, materials, texture memory, and a green, amber or red mark, updated as the
   box changes.
-- **Name**, then **Build for VaM**. Progress and errors show in the panel.
+- **Name**, then **Build asset**. Progress and errors show in the panel.
 
 The box and settings are saved with the map, so a section can be rebuilt after edits. This is a new
 stored field, so `js/doc.js` needs a version step.
@@ -99,7 +109,7 @@ stored field, so `js/doc.js` needs a version step.
 ## How it works
 
 ```
-panel -> js/unitypack.js -> data package -> serve.mjs -> Unity (hidden) -> Custom\Assets\MapBuilder\<name>.assetbundle
+panel -> js/unitypack.js -> data package -> serve.mjs -> Unity (hidden) -> <your folder>\<name>.assetbundle
 ```
 
 ### 1. `js/unitypack.js` (browser)
@@ -120,12 +130,12 @@ behavior is not changed.
 - **Format**: `pack.json` plus one `.bin`, and textures as PNG. Unity 2018.1 has no glTF importer, and
   a small format of our own is simpler than adding one.
 
-### 2. `tools/unity-vam/` (the Unity build project)
+### 2. `tools/unity18/` (the Unity build project)
 
-- One editor script, `BuildVam.cs`: reads the package, makes meshes, materials and colliders, saves
+- One editor script, `BuildSection.cs`: reads the package, makes meshes, materials and colliders, saves
   the prefab, builds the bundle. Reports each step and any error to a log the panel reads.
 - Project set to Linear color, Windows 64-bit, single-pass stereo.
-- Nearby meshes with the same material are merged into blocks, so VaM draws less and can still skip
+- Nearby meshes with the same material are merged into blocks, so the app draws less and can still skip
   what is out of view. Repeated furniture stays as shared meshes.
 - `Library/` and all output are gitignored.
 
@@ -136,13 +146,13 @@ progress, cancel. The server only serves files today, so this needs care:
 
 - it stays on 127.0.0.1 and accepts requests only from the app's own page;
 - the request carries a name and data, never a path or a command;
-- Unity's and VaM's folders come from a gitignored `unity-vam.local.json`;
-- names are reduced to safe characters, and a file is written only inside `Custom\Assets\MapBuilder`;
+- Unity's place and the folder for bundles come from a gitignored `unity18.local.json`;
+- names are reduced to safe characters, and a file is written only inside that folder;
 - one build at a time.
 
-A bundle is built elsewhere and moved in when finished. If VaM has the old one open, it is saved as
+A bundle is built elsewhere and moved in when finished. If another program has the old one open, it is saved as
 `<name>-2` and the panel says so. Without the local server, the panel offers the package as a .zip
-and `tools\unity-vam\build.bat` builds it.
+and `tools\unity18\build.bat` builds it.
 
 ## Making it look right
 
@@ -161,13 +171,12 @@ ignores vertex colors, and nearly everything here uses them.
 
 The Godot project already generates its shaders from `js/view3d.js`; the ports start from that work.
 
-**Lighting:** VaM's quality settings limit how many lights are drawn per pixel (2 in the one level
-listed in its settings file). A bundle with every lamp as a real light would be slow. First version: lamps glow,
-and the user lights the scene in VaM. An option adds at most two real lights to a *One room* export.
+**Lighting:** an app's quality settings limit how many lights are drawn per pixel (often 2). A bundle with every lamp as a real light would be slow. First version: lamps glow,
+and the user lights the scene in the app. An option adds at most two real lights to a *One room* export.
 
 ## Budget
 
-First guesses, to be corrected by measuring in VaM in phase 1:
+First guesses, to be corrected by measuring in phase 1:
 
 | | Green | Amber | Red |
 |---|---|---|---|
@@ -179,7 +188,7 @@ Red warns but doesn't block.
 
 ## Phases
 
-1. **Prove it in VaM.** A fixed box from a copy of a test map, packed and built by hand: one shop
+1. **Prove it in an app.** A fixed box from a copy of a test map, packed and built by hand: one shop
    front, its room, the street outside. Check scale, handedness, colors, VR in both eyes, shadows,
    collision and frame rate. *Stop and show the user.*
 2. **The packer**: any box, clipped ground, building cuts, all rooms, objects, trees.
@@ -195,9 +204,9 @@ Red warns but doesn't block.
 - `tests/unitypack-cuts.mjs`: walk rays through each exported doorway and shop window; none may hit
   leftover wall.
 - `tests/unity-server.mjs`: refuses other origins, bad names and a second build.
-- `tools/unity-vam/check.bat`: builds a small sample with Unity and reopens the bundle to count
+- `tools/unity18/check.bat`: builds a small sample with Unity and reopens the bundle to count
   meshes, materials and missing shaders. Separate from the suite, because it needs Unity.
-- VaM itself: screenshots through the VaMMCP plugin, in a new scene, never a saved one.
+- The app itself: screenshots in a new scene, never a saved one.
 
 ## Risks
 

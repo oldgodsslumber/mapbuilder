@@ -12,6 +12,10 @@ Shader "MapBuilder/Opaque" {
     _HazeColor ("Haze", Vector) = (0,0,0,1)
     _HazeFrom ("Haze from", Float) = 0
     _HazeTo ("Haze to (0: none)", Float) = 0
+    [NoScaleOffset] _LightTex ("Baked light", 2D) = "black" {}
+    [NoScaleOffset] _SunTex ("Baked sun", 2D) = "black" {}
+    _SunE ("The sun baked in (w: there is baked light)", Vector) = (0,0,0,0)
+    _SunAt ("To it", Vector) = (0,1,0,0)
     [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
   }
   SubShader {
@@ -19,11 +23,12 @@ Shader "MapBuilder/Opaque" {
     Cull [_Cull]
     CGPROGRAM
     #pragma surface surf Standard fullforwardshadows addshadow vertex:vert finalcolor:haze
-    #pragma target 3.0
+    #pragma target 4.0
     #pragma multi_compile __ MB_NORMAL
+    #include "MBLight.cginc"
     sampler2D _MainTex; sampler2D _BumpMap; half _Rough, _Metal, _Glow, _Sharp, _Bump; float4 _MainTex_TexelSize, _HazeColor; float _HazeFrom, _HazeTo;
-    struct Input { float2 uv_MainTex; float4 color : COLOR; float facing : VFACE; float2 mid; };
-    void vert (inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.mid = v.vertex.xz; }
+    struct Input { float2 uv_MainTex; float4 color : COLOR; float facing : VFACE; float2 mid; float4 lit; float3 on; float4 ot; };
+    void vert (inout appdata_full v, out Input o) { UNITY_INITIALIZE_OUTPUT(Input, o); o.mid = v.vertex.xz; o.lit = v.texcoord2; o.on = v.normal; o.ot = v.tangent; }
     void haze (Input IN, SurfaceOutputStandard o, inout fixed4 c) {
       float k = _HazeTo > 0 ? saturate((length(IN.mid) - _HazeFrom) / (_HazeTo - _HazeFrom)) : 0;
       k = 1 - (1 - k) * (1 - k * 0.5);
@@ -42,13 +47,19 @@ Shader "MapBuilder/Opaque" {
     void surf (Input IN, inout SurfaceOutputStandard o) {
       float2 dx = ddx(IN.uv_MainTex), dy = ddy(IN.uv_MainTex), uv = _Sharp > 0.5 ? sharp(IN.uv_MainTex) : IN.uv_MainTex;
       fixed3 c = tex2Dgrad(_MainTex, uv, dx, dy).rgb * IN.color.rgb * IN.color.rgb;
-      o.Albedo = c; o.Metallic = _Metal; o.Smoothness = 1 - _Rough; o.Emission = c * _Glow;
+      o.Albedo = c; o.Metallic = _Metal; o.Smoothness = 1 - _Rough; 
       #ifdef MB_NORMAL
       float3 n = UnpackNormal(tex2Dgrad(_BumpMap, uv, dx, dy));
       n = normalize(float3(n.xy * _Bump, n.z));
       #else
       float3 n = float3(0, 0, 1);
       #endif
+      float3 G = normalize(IN.on), N = G;
+      #ifdef MB_NORMAL
+      N = normalize(normalize(IN.ot.xyz) * n.x + cross(G, normalize(IN.ot.xyz)) * (IN.ot.w * n.y) + G * n.z);
+      #endif
+      float3 light = mbLight(IN.lit, N, G, _SunAt.xyz);
+      o.Emission = c * (_Glow + light * (1 - 0.7 * _Metal)); o.Occlusion = mbDark(light);
       o.Normal = IN.facing < 0 ? -n : n;
     }
     ENDCG

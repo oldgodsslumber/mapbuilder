@@ -1,4 +1,4 @@
-// "Export to VaM" (js/unitypack.js, js/vam-export.js; UNITY_VAM_EXPORT_PLAN.md): the cutting, the box's
+// "Unity 18 export" (js/unitypack.js, js/unity-export.js; UNITY18_EXPORT_PLAN.md): the cutting, the box's
 // edge, faces outward, whole buildings, holes where the rooms are, furniture detail, the panel.
 import { boot } from './harness.mjs';
 const t = await boot('unitypack');
@@ -18,29 +18,29 @@ check('colors carried along the cuts; a cut that misses changes nothing', c.colo
 
 // 2: a street
 await W(() => {
-  const w = MB.doc.newWorld('vam test'); w.meta.baseBiome = 'northeast-colonial'; MB.doc.load(w);
+  const w = MB.doc.newWorld('unity 18 test'); w.meta.baseBiome = 'northeast-colonial'; MB.doc.load(w);
   MB.doc.transact('map', () => MB.roads.addRoad({ kind: 'free', x: -45, y: 0 }, { kind: 'free', x: 45, y: 0 }, null, 'residential'));
   MB.doc.transact('zones', () => { for (const s of MB.doc.list('roads.segments')) MB.zones.setZone(s.id, 1, 'commercial', 'medium', { biome: 'northeast-colonial' }); });
   Object.assign(MB.view.cam, { x: 0, y: 0, zoom: 6 }); MB.view.request();
 });
-await W(() => { MB.tools.set('vam'); });
-await W(() => MB.vamExport.status());
+await W(() => { MB.tools.set('unity18'); });
+await W(() => MB.unityExport.status());
 // 3: the panel, by hand
 await drag(-14, -12, 14, 24);
-await page.waitForSelector('#vam-build', { timeout: 5000 }).catch(() => {});
-const p = await W(() => ({ s: MB.vamExport.get(), n: MB.unityPack.buildings(MB.vamExport.get()).length, undo: MB.doc.world.meta.vam != null, panel: !!document.getElementById('vam-build') }));
+await page.waitForSelector('#unity18-build', { timeout: 5000 }).catch(() => {});
+const p = await W(() => ({ s: MB.unityExport.get(), n: MB.unityPack.buildings(MB.unityExport.get()).length, undo: MB.doc.world.meta.unity18 != null, panel: !!document.getElementById('unity18-build') }));
 check('a box dragged on the map: its size, the marker in the road by its middle looking along it, the panel', Math.abs(p.s.area.w - 28) < 0.6 && Math.abs(p.s.area.d - 36) < 0.6 && Math.abs(p.s.stand.x) < 0.5 && Math.abs(p.s.stand.y) < 0.1 && p.s.stand.heading % 180 === 90 && p.panel && p.n > 0, p);
 await drag(p.s.stand.x, p.s.stand.y, 2, 5);
 await drag(14, -12, 18, -14);
-const q = await W(() => MB.vamExport.get());
+const q = await W(() => MB.unityExport.get());
 check('the marker moved, then a corner: the corner across stays', Math.abs(q.stand.x - 2) < 0.4 && Math.abs(q.stand.y - 5) < 0.4 && Math.abs(q.area.w - 32) < 0.8 && Math.abs(q.area.x - q.area.w / 2 + 14) < 0.5, q);
 await shot('unitypack-panel.png');
 await W(() => { MB.doc.undo(); });
-check('undo takes the last move back', Math.abs((await W(() => MB.vamExport.get().area.w)) - 28) < 0.6);
+check('undo takes the last move back', Math.abs((await W(() => MB.unityExport.get().area.w)) - 28) < 0.6);
 
 // 4: packed
 const r = await W(async () => {
-  const UP = MB.unityPack, base = Object.assign(MB.vamExport.get(), { area: { x: 0, y: 4, w: 24, d: 30, turn: 10 }, stand: { x: 3, y: 1, z: null, heading: 90 }, collision: true, beyond: 0, sky: 'none' }), out = {};
+  const UP = MB.unityPack, base = Object.assign(MB.unityExport.get(), { area: { x: 0, y: 4, w: 24, d: 30, turn: 10 }, stand: { x: 3, y: 1, z: null, heading: 90 }, collision: true, beyond: 0, sky: 'none' }), out = {};
   const read = async (p) => { const b = new Uint8Array(await p.bytes.arrayBuffer()), hl = new DataView(b.buffer).getUint32(4, true), j = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + hl))), at = 8 + hl, arr = (T, ref) => new T(b.buffer.slice(at + ref[0], at + ref[0] + ref[1])); return { b, j, arr, magic: String.fromCharCode(...b.subarray(0, 4)) }; };
   const p1 = await UP.pack(Object.assign({}, base, { preset: 'street' })), A = await read(p1);
   const p2 = await UP.pack(Object.assign({}, base, { preset: 'street' })), B = await read(p2);
@@ -91,7 +91,15 @@ const r = await W(async () => {
   const near = await UP.pack(Object.assign({}, base, { preset: 'rooms', detail: 'near' })), simple = await UP.pack(Object.assign({}, base, { preset: 'rooms', detail: 'simple' })), one = await UP.pack(Object.assign({}, base, { preset: 'room', detail: 'simple' }));
   MB.interiors.plan = rolled;
   out.planned = planned; out.near = near.stats; out.simple = simple.stats; out.one = one.stats; out.oneLayers = [...new Set(one.json.meshes.map((m) => m.layer))]; out.solids = near.json.solids.length;
-  const N = await read(near); out.nearLook = look(N); out.roomProbes = N.j.probes.filter((p) => p.room).length;
+  const N = await read(near); out.nearLook = look(N);
+  // the baked light: every lamp of the rooms, inside the box and over the floor; walls a row a material, with the ground under them
+  { const k = N.j.bake, F = N.arr(Float32Array, k.lamps), n = F.length / 14, lamps = Array.from({ length: n }, (_, i) => [...F.subarray(i * 14, i * 14 + 14)]), M = new Map(N.j.materials.map((m) => [m.id, m])), wall = N.j.meshes.filter((m) => M.get(m.mat).shader === 'wall');
+    const soft = (await UP.pack(Object.assign({}, base, { preset: 'street', light: 'soft' }))).json.bake, none = (await UP.pack(Object.assign({}, base, { preset: 'street', light: 'none' }))).json.bake, dark = await read(await UP.pack(Object.assign({}, base, { preset: 'street', sky: 'night' })));
+    const road = dark.arr(Float32Array, dark.j.bake.lamps);
+    out.bake = { mode: k.mode, n, rooms: near.stats.rooms, stats: near.stats.lamps, sun: Math.abs(Math.hypot(...k.sun) - 1) < 1e-6 && k.sun[1] > 0.3 && k.sunE > 0.5, finite: lamps.every((l) => l.every(Number.isFinite)), odd: lamps.filter((l) => { const [x, y] = map(l[0], l[2]); return l[13] !== 1 || l[1] < 0.2 || l[1] > 8 || !(l[6] > 0) || l[3] + l[4] + l[5] <= 0 || Math.abs(Math.hypot(l[8], l[9], l[10]) - 1) > 1e-4 || !L.some((b) => { const f = b.resolved.footprint, xs = f.map((p) => p[0]), ys = f.map((p) => p[1]); return x > Math.min(...xs) - 1 && x < Math.max(...xs) + 1 && y > Math.min(...ys) - 1 && y < Math.max(...ys) + 1; }); }).length,
+      soft: soft.mode === 'soft' && soft.sunE === 0, none, night: [dark.j.bake.sunE, dark.j.bake.skyK < 0.2, road.length / 14, Array.from(road).every((v, i) => i % 14 !== 13 || v === 0)],
+      walls: wall.length, wrong: wall.filter((m) => { const q = M.get(m.mat), g = m.gnd && N.arr(Float32Array, m.gnd); return !(q.row >= 0 && q.row < q.rows && q.wood.length === 3 && q.grain >= 0) || !g || g.length !== m.n || g.some((v) => !(Math.abs(v) < 3)); }).length, others: N.j.meshes.filter((m) => m.gnd && M.get(m.mat).shader !== 'wall').length }; }
+ out.roomProbes = N.j.probes.filter((p) => p.room).length;
   { const G = MB.interiors.SHELL_MATS.glass, pane = new Set(N.j.materials.filter((m) => m.pane).map((m) => m.id)); out.panes = { n: N.j.meshes.filter((m) => pane.has(m.mat)).length, odd: N.j.materials.filter((m) => m.pane && (m.shader !== 'glass' || m.map != null || Math.abs(m.opacity - G.opacity) > 0.05)).length, rooms: N.j.meshes.filter((m) => pane.has(m.mat)).every((m) => m.layer === 'room') }; }
   // through every room's front door, at chest height: no building wall left across it
   out.doors = 0; out.blocked = [];
@@ -115,6 +123,8 @@ check('painted windows and doors: a record each, its size and way out sound', r.
 check('mirrored: the street from outdoors, each room from inside; nothing when off', r.looks.probes === 1 && r.looks.outdoors && r.roomProbes === Math.min(12, r.near.rooms) && r.looks.dry === 0, { rooms: r.roomProbes, looks: r.looks });
 check('the street is mirrored from the road, and shopfronts\' glass mirrors it, not its room', r.looks.road < 0.1 && r.panes.n > 0 && !r.panes.odd && r.panes.rooms, { road: r.looks.road, panes: r.panes });
 check('packed twice, the same bytes', r.same);
+check('baked light: the rooms\' lamps where they hang, the sun by day, none in the soft one, the street\'s own at night', r.bake.mode === 'full' && r.bake.n >= r.bake.rooms && r.bake.n === r.bake.stats && r.bake.sun && r.bake.finite && !r.bake.odd && r.bake.soft && r.bake.none === null && r.bake.night[0] === 0 && r.bake.night[1] && r.bake.night[2] > 0 && r.bake.night[3], r.bake);
+check('walls keep the editor\'s close-up detail: their row of the sheet, the ground under their corners', r.bake.walls > 0 && !r.bake.wrong && !r.bake.others, { walls: r.bake.walls, wrong: r.bake.wrong });
 check('with rooms: furnished as they were saved, none laid out again', r.near.rooms > 0 && r.near.triangles > r.simple.triangles && r.simple.triangles > r.street.triangles && r.planned === 0 && r.solids === r.near.rooms, { near: r.near, simple: r.simple, planned: r.planned });
 check('the rooms\' faces turned right too', !r.nearLook.bad && r.nearLook.back < r.nearLook.faces * 0.01, r.nearLook);
 check('one building: its walls and rooms, no street', r.one.buildings === 1 && r.one.rooms > 0 && !r.oneLayers.includes('ground'), r.oneLayers);

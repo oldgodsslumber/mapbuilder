@@ -1,4 +1,4 @@
-// Made by tools/unity-vam/port-shaders.mjs from the editor's windowDetail (js/view3d.js): not to be edited.
+// Made by tools/unity18/port-shaders.mjs from the editor's windowDetail (js/view3d.js): not to be edited.
 // A rectangle an opening. uv: across and up from its middle (-0.5 to 0.5), its width and height; uv2: its
 // role, seed, use, panes across; uv3: panes down, transom; uv4: its frame's color; color: its own.
 Shader "MapBuilder/Window" {
@@ -8,6 +8,10 @@ Shader "MapBuilder/Window" {
     _HazeColor ("Haze", Vector) = (0,0,0,1)
     _HazeFrom ("Haze from", Float) = 0
     _HazeTo ("Haze to (0: none)", Float) = 0
+    [NoScaleOffset] _LightTex ("Baked light", 2D) = "black" {}
+    [NoScaleOffset] _SunTex ("Baked sun", 2D) = "black" {}
+    _SunE ("The sun baked in (w: there is baked light)", Vector) = (0,0,0,0)
+    _SunAt ("To it", Vector) = (0,1,0,0)
     uSun ("To the sun", Vector) = (0.4,0.8,0.45,0)
     uZenith ("Zenith", Vector) = (0.023,0.138,0.624,0)
     uHorizon ("Horizon", Vector) = (0.456,0.631,0.855,0)
@@ -55,6 +59,7 @@ float wh(float x) { return frac(sin(x * 91.345 + 3.17) * 47453.5453); }
       o.wuv = v.texcoord; o.wi = v.texcoord1; o.wp = v.texcoord2; o.wf = v.texcoord3;
       // (how it is looked at, along it, up it and out of it)
       float3 d = v.vertex.xyz - mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1)).xyz;
+      o.lit = float4(v.texcoord2.zw, v.texcoord3.w, 0); // (a pane's light: four corners', sun and all)
       o.look = float3(dot(d, v.tangent.xyz), d.y, dot(d, v.normal));
     }
     void haze (Input IN, SurfaceOutput o, inout fixed4 c) { mbHaze(IN.ed, c); }
@@ -1064,7 +1069,7 @@ float wh(float x) { return frac(sin(x * 91.345 + 3.17) * 47453.5453); }
     #else
       mbAlb *= vWi.x + vWuv.x + vWs.x + vWf.x + vWp.x + vWv.x; mbEmit = mbAlb * uSun.x;
     #endif
-      o.Albedo = max(mbAlb, 0); o.Emission = max(mbEmit, 0); o.Alpha = 1;
+      o.Albedo = max(mbAlb, 0); o.Emission = max(mbEmit, 0) + o.Albedo * IN.lit.rgb * _SunE.w; o.Alpha = 1;
     }
     ENDCG
   }

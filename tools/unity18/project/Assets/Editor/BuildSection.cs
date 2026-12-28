@@ -1,5 +1,5 @@
-// A Map Builder section pack (js/unitypack.js) made into an asset bundle for Virt-A-Mate.
-//   Unity.exe -batchmode -quit -projectPath <this project> -executeMethod BuildVam.Run
+// A Map Builder section pack (js/unitypack.js) made into an asset bundle for Unity 2018.1.
+//   Unity.exe -batchmode -quit -projectPath <this project> -executeMethod BuildSection.Run
 //     -mbPack <pack.mbup> -mbOut <folder> -mbName <name> [-mbProgress <file>]
 // (with its graphics on: what glass mirrors is drawn here, see Probes)
 // Writes <folder>/<name>.assetbundle and, when the pack has a picture, <name>.jpg.
@@ -12,21 +12,22 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-public static class BuildVam {
+public static class BuildSection {
   const string Gen = "Assets/Gen";
   // (the header, as JsonUtility reads it)
-  [Serializable] class Head { public int version; public string name; public bool collision; public MeshRec[] meshes; public MeshRec[] solids; public MatRec[] materials; public TexRec[] textures; public int[] thumb; public SkyRec sky, light; public HazeRec haze; public float[] frame; public float sea; public SurfRec surf; public WinRec[] windows; public ProbeRec[] probes; }
+  [Serializable] class Head { public int version; public string name; public bool collision; public MeshRec[] meshes; public MeshRec[] solids; public MatRec[] materials; public TexRec[] textures; public int[] thumb; public SkyRec sky, light; public HazeRec haze; public float[] frame; public float sea; public SurfRec surf; public WinRec[] windows; public ProbeRec[] probes; public BakeRec bake; }
+  [Serializable] class BakeRec { public string mode; public float[] sun, sunCol, zenith, horizon; public float sunE, skyK, night; public int[] lamps; }
   [Serializable] class SurfRec { public int asph = -1, conc = -1, grass = -1; }
   [Serializable] class WinRec { public string name, layer; public int n; public int[] data; }
   [Serializable] class ProbeRec { public float x, y, z, w, h, d; public bool room; }
   [Serializable] class SkyRec { public float[] zenith, horizon, sunCol, sun; public float night; }
   [Serializable] class HazeRec { public float from, to; public float[] color; }
-  [Serializable] class MeshRec { public string name, layer; public int mat, n, i; public int[] pos, nrm, col, uv, idx; }
-  [Serializable] class MatRec { public int id; public string shader; public int map = -1, normal = -1; public bool clampV; public float rough, metal, opacity, glow; public bool @double, sharp, pane; }
+  [Serializable] class MeshRec { public string name, layer; public int mat, n, i; public int[] pos, nrm, col, uv, gnd, idx; }
+  [Serializable] class MatRec { public int id; public string shader; public int map = -1, normal = -1; public bool clampV; public float rough, metal, opacity, glow, grain, rubble, crisp; public int row, rows; public float[] wood; public bool @double, sharp, pane; }
   [Serializable] class TexRec { public int id, w, h; public string kind; public bool clampV, cutout; public int[] png; }
 
   static string progress;
-  static void Say(string s) { Debug.Log("[mb] " + s); if (progress != null) File.AppendAllText(progress, s + "\n"); }
+  static void Say(string s) { Debug.Log("[mb] " + s + "  (" + DateTime.Now.ToString("HH:mm:ss") + ")"); if (progress != null) File.AppendAllText(progress, s + "\n"); }
   static string Arg(string name) { var a = Environment.GetCommandLineArgs(); int k = Array.IndexOf(a, name); return k >= 0 && k + 1 < a.Length ? a[k + 1] : null; }
 
   public static void Run() {
@@ -35,7 +36,7 @@ public static class BuildVam {
     catch (Exception e) { Say("ERROR " + e.Message.Replace('\n', ' ')); Debug.LogException(e); EditorApplication.Exit(1); }
   }
 
-  // what VaM runs with: linear color, single-pass stereo (its shaders' variants are only made for these)
+  // what the asset is made for: linear color, single-pass stereo (its shaders' variants are only made for these)
   static void Settings() {
     if (EditorSettings.serializationMode != SerializationMode.ForceBinary) EditorSettings.serializationMode = SerializationMode.ForceBinary;
     if (PlayerSettings.colorSpace != ColorSpace.Linear) PlayerSettings.colorSpace = ColorSpace.Linear;
@@ -71,8 +72,10 @@ public static class BuildVam {
       if (sh == null) throw new Exception("the shader " + sn + " is missing");
       var q = new Material(sh) { name = "m" + m.id, enableInstancing = false };
       if (m.map >= 0) q.SetTexture("_MainTex", tex[m.map]);
+      if (m.normal >= 0 && m.shader == "wall") q.SetTexture("_BumpMap", tex[m.normal]);
       if (m.normal >= 0 && m.shader == "opaque") { q.SetTexture("_BumpMap", tex[m.normal]); q.EnableKeyword("MB_NORMAL"); }
       if (m.shader == "opaque") { q.SetFloat("_Sharp", m.sharp ? 1 : 0); q.SetFloat("_Bump", m.clampV ? 0.4f : 1f); } // (the wall patterns' relief is drawn for the editor's softer light)
+      if (m.shader == "wall") { q.SetFloat("_Bump", 0.4f); q.SetFloat("_Sharp", m.crisp); q.SetFloat("uRow", m.row); q.SetFloat("uRows", m.rows); q.SetFloat("uGrain", m.grain); q.SetFloat("uRubble", m.rubble); q.SetVector("uWood", Vec(m.wood)); }
       if (q.HasProperty("_Rough")) { q.SetFloat("_Rough", m.rough); q.SetFloat("_Glow", m.glow); }
       Place(q, head);
       if (q.HasProperty("uAsph") && head.surf != null && head.surf.asph >= 0) { q.SetTexture("uAsph", tex[head.surf.asph]); q.SetTexture("uConc", tex[head.surf.conc]); q.SetTexture("uGrass", tex[head.surf.grass]); }
@@ -89,8 +92,10 @@ public static class BuildVam {
     AssetDatabase.CreateAsset(holder, Gen + "/meshes.asset");
     var layers = new Dictionary<string, Transform>();
     var recs = head.materials.ToDictionary(m => m.id);
+    var lit = new List<BakeLight.Item>(); var looks = new Dictionary<int, Color>();
     foreach (var r in head.meshes) {
       var m = Make(all, at, r, recs[r.mat].normal >= 0);
+      if (r.gnd != null && r.gnd.Length == 2) { var f = Floats(all, at, r.gnd); var g = new Vector2[r.n]; for (int k = 0; k < r.n; k++) g[k] = new Vector2(f[k], 0); m.uv2 = g; }
       if (Array.IndexOf(new[] { "ground", "paved", "yard", "surface" }, recs[r.mat].shader) >= 0) Along(m, head.frame);
       AssetDatabase.AddObjectToAsset(m, holder);
       if (!layers.ContainsKey(r.layer)) { var g = new GameObject(r.layer).transform; g.SetParent(root.transform, false); layers[r.layer] = g; }
@@ -100,6 +105,8 @@ public static class BuildVam {
       var mr = go.AddComponent<MeshRenderer>();
       mr.sharedMaterial = mats[r.mat];
       mr.shadowCastingMode = recs[r.mat].shader == "glass" || r.layer == "view" ? ShadowCastingMode.Off : recs[r.mat].@double ? ShadowCastingMode.TwoSided : ShadowCastingMode.On;
+      if (!looks.ContainsKey(r.mat)) looks[r.mat] = recs[r.mat].map < 0 ? Color.white : Mean(Bytes(all, at, head.textures.First(t => t.id == recs[r.mat].map).png), recs[r.mat].shader == "leaf" || recs[r.mat].shader == "cutout");
+      lit.Add(new BakeLight.Item { mesh = m, layer = r.layer, look = looks[r.mat], both = recs[r.mat].@double, along = Array.IndexOf(new[] { "ground", "paved", "yard", "surface" }, recs[r.mat].shader) >= 0, back = !recs[r.mat].@double || r.layer == "ground" || recs[r.mat].shader == "paved" || recs[r.mat].shader == "yard", glow = recs[r.mat].shader == "leaf" ? 0 : recs[r.mat].glow, leaf = recs[r.mat].shader == "leaf" || recs[r.mat].shader == "tree", glass = recs[r.mat].shader == "glass" });
       // (a room's furniture is bumped into by its plain solids below; leaves and water by nothing)
       if (head.collision && r.layer != "room" && r.layer != "plant" && r.layer != "water" && r.layer != "view") go.AddComponent<MeshCollider>().sharedMesh = m;
     }
@@ -112,6 +119,7 @@ public static class BuildVam {
       foreach (var r in head.windows) {
         var m = Windows(r, Floats(all, at, r.data));
         AssetDatabase.AddObjectToAsset(m, holder);
+        lit.Add(new BakeLight.Item { mesh = m, layer = r.layer, look = new Color(.4f, .4f, .4f, 1), windows = true });
         if (!layers.ContainsKey(r.layer)) { var g = new GameObject(r.layer).transform; g.SetParent(root.transform, false); layers[r.layer] = g; }
         var go = new GameObject(r.name);
         go.transform.SetParent(layers[r.layer], false);
@@ -128,8 +136,9 @@ public static class BuildVam {
       go.transform.SetParent(root.transform, false);
       go.AddComponent<MeshCollider>().sharedMesh = m;
     }
+    bool baked = head.bake != null && head.bake.sun != null && head.bake.sun.Length == 3 && Light(head.bake, all, at, lit);
     if (head.sky != null && head.sky.zenith != null && head.sky.zenith.Length == 3) Sky(head.sky, holder, root.transform);
-    if (head.probes != null && head.probes.Length > 0) Probes(head, root, new HashSet<Material>(recs.Values.Where(m => m.pane).Select(m => mats[m.id])));
+    if (head.probes != null && head.probes.Length > 0) Probes(head, root, baked, new HashSet<Material>(recs.Values.Where(m => m.pane).Select(m => mats[m.id])));
     PrefabUtility.CreatePrefab(Gen + "/" + name + ".prefab", root);
     UnityEngine.Object.DestroyImmediate(root);
     AssetDatabase.SaveAssets();
@@ -137,7 +146,7 @@ public static class BuildVam {
     Say("Writing the bundle");
     string tmp = Path.Combine(outDir, "_bundle");
     Directory.CreateDirectory(tmp);
-    string file = "mb_" + Guid.NewGuid().ToString("N").Substring(0, 12) + ".assetbundle"; // (VaM won't load two bundles of one inner name)
+    string file = "mb_" + Guid.NewGuid().ToString("N").Substring(0, 12) + ".assetbundle"; // (Unity won't load two bundles of one inner name)
     var man = BuildPipeline.BuildAssetBundles(tmp, new[] { new AssetBundleBuild { assetBundleName = file, assetNames = new[] { Gen + "/" + name + ".prefab" } } },
       BuildAssetBundleOptions.ForceRebuildAssetBundle | BuildAssetBundleOptions.StrictMode, BuildTarget.StandaloneWindows64);
     if (man == null) throw new Exception("Unity could not write the bundle (its log says why)");
@@ -147,6 +156,32 @@ public static class BuildVam {
     Directory.Delete(tmp, true);
     if (head.thumb != null && head.thumb.Length == 2) File.WriteAllBytes(Path.Combine(outDir, name + ".jpg"), Bytes(all, at, head.thumb));
     AssetDatabase.DeleteAsset(Gen);
+  }
+
+  // the baked light (BakeLight.cs), and every material told where it is
+  static bool Light(BakeRec b, byte[] all, int at, List<BakeLight.Item> lit) {
+    // the sky by its look, less blue than it is painted: what it throws on a white wall is nearer white
+    Func<float[], Color> soft = c => { float l = c[0] * 0.3f + c[1] * 0.6f + c[2] * 0.1f, k = 1.6f * b.skyK / Mathf.Max(0.08f, 1 - 0.5f * b.night); return new Color(Mathf.Lerp(l * 0.94f, c[0], 0.4f) * k, Mathf.Lerp(l, c[1], 0.4f) * k, Mathf.Lerp(l * 1.12f, c[2], 0.4f) * k, 1); };
+    Color hor = soft(b.horizon), zen = soft(b.zenith), least = new Color(0.02f, 0.025f, 0.04f, 0); // (the least there is outdoors at night)
+    var s = new BakeLight.Sun { at = new Vector3(b.sun[0], Mathf.Max(b.sun[1], 0.03f), b.sun[2]).normalized, sun = new Color(b.sunCol[0], b.sunCol[1], b.sunCol[2]) * (1.05f * b.sunE), zenith = zen + least, horizon = hor + least, floor = hor * 0.25f + least, inside = 0.1f, lamps = b.lamps != null && b.lamps.Length == 2 && b.lamps[1] > 0 ? Floats(all, at, b.lamps) : new float[0] };
+    var v = new BakeLight();
+    if (!v.Run(lit, s, "Assets/Editor/Bake.compute", Say)) return false;
+    AssetDatabase.CreateAsset(v.light, Gen + "/light.asset"); AssetDatabase.CreateAsset(v.sunlit, Gen + "/sunlit.asset");
+    foreach (var id in AssetDatabase.FindAssets("t:Material", new[] { Gen })) {
+      var q = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(id));
+      if (!q.HasProperty("_SunE")) continue;
+      q.SetTexture("_LightTex", v.light); q.SetTexture("_SunTex", v.sunlit); q.SetVector("_SunE", new Vector4(s.sun.r, s.sun.g, s.sun.b, 1)); q.SetVector("_SunAt", s.at);
+      EditorUtility.SetDirty(q);
+    }
+    return true;
+  }
+  // a picture's mean color (linear), and how much of it there is
+  static Color Mean(byte[] png, bool cut) {
+    var t = new Texture2D(2, 2); t.LoadImage(png);
+    var p = t.GetPixels32(); int step = Math.Max(1, p.Length / 20000), n = 0, on = 0; float r = 0, g = 0, b = 0;
+    for (int i = 0; i < p.Length; i += step) { n++; if (cut && p[i].a < 128) continue; on++; r += Mathf.Pow(p[i].r / 255f, 2.2f); g += Mathf.Pow(p[i].g / 255f, 2.2f); b += Mathf.Pow(p[i].b / 255f, 2.2f); }
+    UnityEngine.Object.DestroyImmediate(t);
+    return on == 0 ? Color.white : new Color(r / on, g / on, b / on, cut ? (float)on / n : 1);
   }
 
   // what the shaders from the editor need to know: where on the map this is, the haze, the sky's light
@@ -188,7 +223,7 @@ public static class BuildVam {
   }
   // What glass and polished floors mirror: a picture all round from the street and from inside each room,
   // blurred for duller things. Every mesh is told which is its own.
-  static void Probes(Head h, GameObject root, HashSet<Material> panes) {
+  static void Probes(Head h, GameObject root, bool baked, HashSet<Material> panes) {
     if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) { Say("No graphics: reflections left out"); return; }
     Say("Reflections: " + h.probes.Length);
     bool night = h.light != null && h.light.night > 0.5f;
@@ -201,6 +236,7 @@ public static class BuildVam {
     for (int k = 0; k < h.probes.Length; k++) {
       var p = h.probes[k]; int N = p.room ? 128 : 256;
       lamp.intensity = p.room ? 0.25f : night ? 0.05f : 1f; RenderSettings.ambientLight = p.room ? new Color(.5f, .48f, .45f) : night ? new Color(.03f, .03f, .05f) : new Color(.35f, .38f, .42f);
+      if (baked) { lamp.intensity = h.bake.mode == "soft" && !p.room && !night ? 0.8f : 0; RenderSettings.ambientLight = Color.black; } // (lit already)
       cam.transform.position = new Vector3(p.x, p.y, p.z);
       var cube = new Cubemap(N, TextureFormat.RGBA32, false);
       if (!cam.RenderToCubemap(cube)) throw new Exception("the reflections could not be drawn");

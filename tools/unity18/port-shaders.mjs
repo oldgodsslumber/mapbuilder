@@ -1,5 +1,5 @@
 // The editor's ground, paving, painted surfaces, trees and windows (js/view3d.js) as Unity shaders.
-//   node tools/unity-vam/port-shaders.mjs [folder]      (default: project/Assets/Shaders)
+//   node tools/unity18/port-shaders.mjs [folder]      (default: project/Assets/Shaders)
 // The editor's code is only put into Unity's language, not changed; the server runs this before each
 // build, so a section looks as the editor draws it now. What the shaders share: MBEdit.cginc.
 import fs from 'node:fs';
@@ -48,12 +48,16 @@ export function port(src) {
   const paved = (worn) => to(pc, NORMALS).replace(/\$\{worn \? '([^']*)' : '([^']*)'\}/g, (a, y, n) => (worn ? y : n)).replace(/\$\{worn \? '' : `([\s\S]*?)`\}/g, (a, n) => (worn ? '' : n)).replace(/\$\{worn \? `([\s\S]*?)` : ''\}/g, (a, y) => (worn ? y : ''));
   const SURF = '    float3 surfLook (sampler2D t, float2 uv) { float4 s = tex2D(t, uv); return float3(s.rg * 2 - 1, s.b * 2); }';
   const TEX = '    [NoScaleOffset] uAsph ("Asphalt", 2D) = "gray" {}\n    [NoScaleOffset] uConc ("Concrete", 2D) = "gray" {}\n    [NoScaleOffset] uGrass ("Grass", 2D) = "gray" {}\n    uSea ("Sea level", Float) = -100000\n';
-  const HEAD = (from) => `// Made by tools/unity-vam/port-shaders.mjs from the editor's ${from} (js/view3d.js): not to be edited.\n`;
+  const HEAD = (from) => `// Made by tools/unity18/port-shaders.mjs from the editor's ${from} (js/view3d.js): not to be edited.\n`;
   const FRAME = `    _Mid ("The asset's middle on the map", Vector) = (0,0,0,0)
     _Turn ("Its turn (cos, sin)", Vector) = (1,0,0,0)
     _HazeColor ("Haze", Vector) = (0,0,0,1)
     _HazeFrom ("Haze from", Float) = 0
     _HazeTo ("Haze to (0: none)", Float) = 0
+    [NoScaleOffset] _LightTex ("Baked light", 2D) = "black" {}
+    [NoScaleOffset] _SunTex ("Baked sun", 2D) = "black" {}
+    _SunE ("The sun baked in (w: there is baked light)", Vector) = (0,0,0,0)
+    _SunAt ("To it", Vector) = (0,1,0,0)
 `;
   const ground = (name, from, helpers, code, o = {}) => `${HEAD(from)}Shader "MapBuilder/${name}" {
   Properties {
@@ -79,6 +83,7 @@ ${real(hlsl(helpers))}
 ${real(hlsl(code), '      mbAlb *= IN.ed.x * mbCam.x; surfK = tex2D(uAsph, IN.ed.xz).r + tex2D(uConc, IN.ed.xz).r + tex2D(uGrass, IN.ed.xz).r;')}
       o.Albedo = max(mbAlb, 0); o.Metallic = 0; o.Smoothness = 0.08;
       o.Normal = mbTilt(IN, surfN, surfK, surfH);
+      o.Emission = o.Albedo * mbBaked(IN.lit, mbN, normalize(IN.en));
     }
     ENDCG
   }
@@ -110,7 +115,7 @@ ${hlsl(th)}
     void surf (Input IN, inout SurfaceOutput o) {
       vTW = IN.ed; mbCam = mbEye(); mbAlb = IN.color.rgb * IN.color.rgb;
 ${hlsl(clumps)}
-      o.Albedo = max(mbAlb, 0); o.Emission = o.Albedo * leafFill(normalize(IN.en).y); o.Alpha = 1;
+      o.Albedo = max(mbAlb, 0); o.Emission = o.Albedo * leafFill(normalize(IN.en).y, IN.lit); o.Alpha = 1;
     }
     ENDCG
   }
@@ -143,6 +148,7 @@ ${real(hlsl(wh))}
       o.wuv = v.texcoord; o.wi = v.texcoord1; o.wp = v.texcoord2; o.wf = v.texcoord3;
       // (how it is looked at, along it, up it and out of it)
       float3 d = v.vertex.xyz - mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1)).xyz;
+      o.lit = float4(v.texcoord2.zw, v.texcoord3.w, 0); // (a pane's light: four corners', sun and all)
       o.look = float3(dot(d, v.tangent.xyz), d.y, dot(d, v.normal));
     }
     void haze (Input IN, SurfaceOutput o, inout fixed4 c) { mbHaze(IN.ed, c); }
@@ -150,7 +156,81 @@ ${real(hlsl(wh))}
       mbCam = mbEye(); mbAlb = IN.color.rgb * IN.color.rgb; mbEmit = 0;
       vWuv = IN.wuv.xy; vWs = IN.wuv.zw; vWi = IN.wi.xyz; vWp = float3(IN.wi.w, IN.wp.xy); vWf = IN.wf.rgb; vWv = IN.look;
 ${real(hlsl(to(wc, '`);\n    };')), '      mbAlb *= vWi.x + vWuv.x + vWs.x + vWf.x + vWp.x + vWv.x; mbEmit = mbAlb * uSun.x;')}
-      o.Albedo = max(mbAlb, 0); o.Emission = max(mbEmit, 0); o.Alpha = 1;
+      o.Albedo = max(mbAlb, 0); o.Emission = max(mbEmit, 0) + o.Albedo * IN.lit.rgb * _SunE.w; o.Alpha = 1;
+    }
+    ENDCG
+  }
+  FallBack "Diffuse"
+}
+`;
+  // buildings' walls and roofs: a row of the pattern sheet to a material (js/unitypack.js), so what the editor
+  // looks up by row is the material's own; the ground under a wall comes with its corners
+  const bd = fn('buildingDetail'), num = (n) => { const m = src.match(new RegExp('\\b' + n + ' = ([^,;]+)')); if (!m) throw new Error('view3d.js has moved on: ' + n); return m[1]; };
+  const ROW_H = +num('ROW_H'), GUT = +num('GUT'), PITCH = ROW_H + GUT * 2;
+  if (![ROW_H, GUT].every(Number.isFinite) || !/ROW_H \+ GUT \* 2/.test(num('PITCH'))) throw new Error('view3d.js has moved on: the pattern sheet\'s rows');
+  const own = (t) => {
+    const swap = (from, to) => { const u = t.replace(from, to); if (u === t) throw new Error('view3d.js has moved on: buildingDetail, ' + from); t = u; };
+    swap(/uGrain\[.*\];/, 'uGrain;'); swap(/int rowWI = [^;]*;/, 'int rowWI = int(uRow);'); swap(/int rowI = [^;]*;/, 'int rowI = int(uRow);');
+    swap('uWood[rowWI]', 'uWood.xyz'); swap('uRubble[rowI]', 'uRubble'); swap(/uHasHeight > 0\.5/, 'vGnd > -90000.0'); swap(/vec2 huv = [^;]*;/, ''); swap(/float above = [^;]*;/, 'float above = vBW.y - vGnd;');
+    swap(/texture2D\(map, vMapUv\)/g, 'texture2D(_MainTex, vRowUv)'); swap(/#ifdef USE_MAP|#endif/g, ''); swap(/#else[\s\S]*?float grainK = 0\.5[^\n]*\n/, '\n');
+    return t.replace(/\$\{SHEET_H\}\.0/g, `(uRows * ${PITCH}.0)`).replace(/\$\{PITCH\}/g, PITCH).replace(/\$\{GUT\}/g, GUT).replace(/\$\{ROW_H\}/g, ROW_H);
+  };
+  const bh = cut(bd, 'float bhash(', "`).replace('#include <map_fragment>'", true), bc = own(cut(bd, '#include <map_fragment>\n', "`).replace('#include <normal_fragment_maps>'"));
+  files['MBWall.shader'] = `${HEAD('buildingDetail')}// (color: the wall's own; uv: across, and up its row; texcoord1.x: the ground's height there)
+Shader "MapBuilder/Wall" {
+  Properties {
+    _MainTex ("Pattern", 2D) = "white" {}
+    [Normal] _BumpMap ("Its relief", 2D) = "bump" {}
+    _Bump ("Relief", Float) = 0.4
+    _Rough ("Roughness", Range(0,1)) = 0.9
+    _Sharp ("How crisp close up", Float) = 0
+    uRow ("Its row", Float) = 0
+    uRows ("Of", Float) = 1
+    uGrain ("Grain", Float) = 0.5
+    uRubble ("Rubble", Float) = 0
+    uWood ("Wood", Vector) = (0,0,0,0)
+${TEX}${FRAME}    [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
+  }
+  SubShader {
+    Tags { "RenderType"="Opaque" "Queue"="Geometry" "DisableBatching"="True" }
+    Cull [_Cull]
+    CGPROGRAM
+    #pragma surface surf Standard fullforwardshadows addshadow vertex:vert finalcolor:haze exclude_path:deferred exclude_path:prepass nolightmap nodynlightmap nodirlightmap nofog nometa
+    #pragma target 4.0
+    #define MB_WALL
+    #include "MBEdit.cginc"
+    sampler2D _MainTex, _BumpMap, uAsph, uConc, uGrass; float4 _MainTex_TexelSize, uWood; float uSea, uRow, uRows, uGrain, uRubble, _Bump, _Rough, _Sharp;
+    static float3 surfN; static float surfK; static float surfH;
+${SURF}
+    static float3 vBW, vBN, vColor; static float2 vMapUv, vRowUv; static float vGnd;
+${real(hlsl(bh))}
+    void vert (inout appdata_full v, out Input o) {
+      mbVert(v, o); o.sp = v.texcoord.xy; o.gnd = v.texcoord1.x + _Mid.y;
+      o.et = mbDir(v.tangent.xyz); o.eb = mbDir(cross(v.normal, v.tangent.xyz) * v.tangent.w);
+    }
+    void haze (Input IN, SurfaceOutputStandard o, inout fixed4 c) { mbHaze(IN.ed, c); }
+    // (magnified, texels blend only across the last pixel at their edges: buildingDetail sharpUv)
+    float2 sharp (float2 uv) {
+      float2 t = uv * _MainTex_TexelSize.zw - 0.5, i = floor(t), f = t - i, w = clamp(fwidth(t), 1e-3, 1.0);
+      return (i + 0.5 + lerp(f, saturate((f - 0.5) / w + 0.5), _Sharp)) * _MainTex_TexelSize.xy;
+    }
+    void surf (Input IN, inout SurfaceOutputStandard o) {
+      vBW = IN.ed; vBN = IN.en; vGnd = IN.gnd; vRowUv = IN.sp; vMapUv = float2(IN.sp.x, (IN.sp.y + uRows - 1 - uRow) / uRows);
+      float2 dx = ddx(IN.sp), dy = ddy(IN.sp), uv = sharp(IN.sp);
+      mbCam = mbEye(); vColor = IN.color.rgb * IN.color.rgb; mbEmit = 0; surfN = float3(0, 0, 1); surfK = 0; surfH = 0;
+      mbAlb = tex2Dgrad(_MainTex, uv, dx, dy).rgb * vColor;
+${real(hlsl(bc), '      mbAlb *= vBW.x * mbCam.x * vGnd * vBN.x * vMapUv.y; surfK = tex2D(uAsph, vBW.xz).r + tex2D(uConc, vBW.xz).r;')}
+      // its pattern's relief, then the grain's: a height's slope and a tilt along the map's own ways, both as
+      // slopes along this corner's tangents
+      float3 n = UnpackNormal(tex2Dgrad(_BumpMap, uv, dx, dy)), N = normalize(IN.en), T = normalize(IN.et), B = normalize(IN.eb), a = ddx(IN.ed), b = ddy(IN.ed);
+      float2 A = float2(dot(a, T), dot(a, B)), C = float2(dot(b, T), dot(b, B)), H = float2(ddx(surfH), ddy(surfH));
+      float det = A.x * C.y - A.y * C.x;
+      float2 g = abs(det) > 1e-12 ? float2(H.x * C.y - H.y * A.y, H.y * A.x - H.x * C.x) / det : 0;
+      float3 w = float3(surfN.x, 0, surfN.y) * surfK;
+      float3 t = normalize(float3(n.xy * _Bump - clamp(g, -3, 3) + float2(dot(w, T), dot(w, B)), max(n.z, 0.05)));
+      o.Normal = IN.facing < 0 ? -t : t;
+      float3 light = mbBaked(IN.lit, normalize(T * t.x + B * t.y + N * t.z), N);
+      o.Albedo = max(mbAlb, 0); o.Metallic = 0; o.Smoothness = 1 - _Rough; o.Emission = o.Albedo * light; o.Occlusion = mbDark(light);
     }
     ENDCG
   }

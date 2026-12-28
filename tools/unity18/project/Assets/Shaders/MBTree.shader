@@ -1,4 +1,4 @@
-// Made by tools/unity-vam/port-shaders.mjs from the editor's treeShade (js/view3d.js): not to be edited.
+// Made by tools/unity18/port-shaders.mjs from the editor's treeShade (js/view3d.js): not to be edited.
 Shader "MapBuilder/Tree" {
   Properties {
     _Mid ("The asset's middle on the map", Vector) = (0,0,0,0)
@@ -6,6 +6,10 @@ Shader "MapBuilder/Tree" {
     _HazeColor ("Haze", Vector) = (0,0,0,1)
     _HazeFrom ("Haze from", Float) = 0
     _HazeTo ("Haze to (0: none)", Float) = 0
+    [NoScaleOffset] _LightTex ("Baked light", 2D) = "black" {}
+    [NoScaleOffset] _SunTex ("Baked sun", 2D) = "black" {}
+    _SunE ("The sun baked in (w: there is baked light)", Vector) = (0,0,0,0)
+    _SunAt ("To it", Vector) = (0,1,0,0)
     _Fill ("The sky's own light", Vector) = (0,0,0,1)
   }
   SubShader {
@@ -32,7 +36,7 @@ float thash(float3 p) { p = frac(p * 0.3183099 + 0.1); p *= 17.0; return frac(p.
           float clump = tnoise(vTW * 0.9) * 0.65 + tnoise(vTW * 2.3 + 7.0) * 0.35;
           mbAlb *= 1.0 + (clump - 0.5) * 0.5 * k;
         }
-      o.Albedo = max(mbAlb, 0); o.Emission = o.Albedo * leafFill(normalize(IN.en).y); o.Alpha = 1;
+      o.Albedo = max(mbAlb, 0); o.Emission = o.Albedo * leafFill(normalize(IN.en).y, IN.lit); o.Alpha = 1;
     }
     ENDCG
   }

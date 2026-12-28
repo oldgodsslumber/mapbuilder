@@ -1,19 +1,20 @@
-// "Export to VaM": a section of the map as an asset for Virt-A-Mate (UNITY_VAM_EXPORT_PLAN.md). A tool of
+// "Unity 18 export": a section of the map as an asset bundle for Unity 2018.1 (UNITY18_EXPORT_PLAN.md). A tool of
 // its own, so its panel stands beside the map: drag a box, put the marker where a person would stand,
-// press Build. js/unitypack.js packs the section; the local server (tools/unity-vam/server.mjs) has
-// Unity make the bundle and puts it in VaM's folder. Opened from a file or a web page there is no such
-// server: the pack is downloaded instead, for tools/unity-vam/build.bat.
+// press Build. js/unitypack.js packs the section; the local server (tools/unity18/server.mjs) has
+// Unity make the bundle and puts it in the folder set for them. Opened from a file or a web page there is no such
+// server: the pack is downloaded instead, for tools/unity18/build.bat.
 //
-// The box and choices are kept with the map (world.meta.vam: left out until there is one).
+// The box and choices are kept with the map (world.meta.unity18: left out until there is one).
 (function () {
   const MB = window.MB;
   const U = MB.util, D = MB.doc, V = MB.view, T = MB.tools, ui = MB.ui, UP = MB.unityPack, h = U.h;
-  const X = (MB.vamExport = {});
-  const DEFAULTS = { preset: 'rooms', detail: 'near', upstairs: false, trees: true, vehicles: true, furniture: true, people: false, doors: true, collision: true, reflect: true, beyond: 300, sky: 'day' };
+  const X = (MB.unityExport = {});
+  const DEFAULTS = { preset: 'rooms', detail: 'near', upstairs: false, trees: true, vehicles: true, furniture: true, people: false, doors: true, collision: true, reflect: true, beyond: 300, sky: 'day', light: 'full' };
   const r2 = U.r2, SMALL = 4, GRIP = 9;
   // what is saved, with the rest filled in; null: no box drawn yet
-  const get = (X.get = () => { const s = D.world && D.world.meta && D.world.meta.vam; return s && s.area && s.stand ? Object.assign({}, DEFAULTS, { name: D.world.meta.name || 'section' }, s) : null; });
-  const set = (X.set = (patch) => { D.update('meta', null, { vam: Object.assign({}, (D.world.meta || {}).vam, patch) }); refresh(); });
+  const kept = () => { const m = (D.world && D.world.meta) || {}; return m.unity18 || Object.values(m).find((v) => v && v.area && v.stand); }; // (a box from before it had this name)
+  const get = (X.get = () => { const s = kept(); return s && s.area && s.stand ? Object.assign({}, DEFAULTS, { name: D.world.meta.name || 'section' }, s) : null; });
+  const set = (X.set = (patch) => { D.update('meta', null, { unity18: Object.assign({}, kept(), patch) }); refresh(); });
   const refresh = () => { MB.bus.emit('tool'); V.request(); };
 
   // ---- how heavy it is ---------------------------------------------------------------------------
@@ -30,16 +31,16 @@
   const local = () => ['localhost', '127.0.0.1'].includes(location.hostname);
   async function ask() {
     if (!local()) server = false;
-    else try { const r = await fetch('vam/status', { cache: 'no-store' }); server = r.ok ? await r.json() : false; } catch (e) { server = false; }
+    else try { const r = await fetch('unity18/status', { cache: 'no-store' }); server = r.ok ? await r.json() : false; } catch (e) { server = false; }
     clearTimeout(poll);
     if (server && server.job && ['taking', 'building'].includes(server.job.state)) poll = setTimeout(ask, 1000);
-    if (T.current && T.current.id === 'vam') refresh();
+    if (T.current && T.current.id === 'unity18') refresh();
     return server;
   }
   X.status = ask;
 
   function thumb(s) {
-    // (the 2D map over the box: what the asset is a picture of, in VaM's list)
+    // (the 2D map over the box: the asset's picture in a list)
     const C = UP.corners(s.area).map((p) => V.w2s(p[0], p[1])), k = V.canvas.width / V.w, xs = C.map((p) => p[0] * k), ys = C.map((p) => p[1] * k);
     const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, d = Math.max(...ys) - y, side = Math.max(w, d), cv = document.createElement('canvas');
     cv.width = cv.height = 512;
@@ -62,19 +63,19 @@
         const a = h('a', { href: URL.createObjectURL(p.bytes), download: s.name + '.mbup' });
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-        message = 'Saved ' + s.name + '.mbup. Drop it on tools\\unity-vam\\build.bat to make the asset.';
+        message = 'Saved ' + s.name + '.mbup. Drop it on tools\\unity18\\build.bat to make the asset.';
       } else {
         mine.text = 'Handing it to Unity'; refresh();
-        const r = await fetch('vam/build?name=' + encodeURIComponent(s.name), { method: 'POST', headers: HEAD, body: p.bytes }), j = await r.json();
+        const r = await fetch('unity18/build?name=' + encodeURIComponent(s.name), { method: 'POST', headers: HEAD, body: p.bytes }), j = await r.json();
         if (!r.ok) throw new Error(j.error || 'the server refused it');
       }
       return p.stats;
     } catch (e) {
-      if (e.name !== 'AbortError') { console.warn('Export to VaM', e); message = 'Export failed: ' + (e.message || e); } else message = 'Stopped.';
+      if (e.name !== 'AbortError') { console.warn('Unity 18 export', e); message = 'Export failed: ' + (e.message || e); } else message = 'Stopped.';
       return null;
     } finally { working = null; await ask(); refresh(); }
   };
-  X.cancel = async () => { if (working) { working.stop = true; return; } try { await fetch('vam/cancel', { method: 'POST', headers: HEAD }); } catch (e) { /* gone */ } ask(); };
+  X.cancel = async () => { if (working) { working.stop = true; return; } try { await fetch('unity18/cancel', { method: 'POST', headers: HEAD }); } catch (e) { /* gone */ } ask(); };
   X.busy = () => !!working || !!(server && server.job && ['taking', 'building'].includes(server.job.state));
 
   // ---- on the map ----------------------------------------------------------------------------------
@@ -93,7 +94,7 @@
   const deg = (v) => ((Math.round(v) % 360) + 360) % 360;
 
   T.register({
-    id: 'vam', name: 'Export to VaM', short: 'VaM', key: '9', cursor: 'crosshair', group: 'present',
+    id: 'unity18', name: 'Unity 18 export', short: 'Unity 18', key: '9', cursor: 'crosshair', group: 'present',
     icon: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
     hint: 'Drag a box over the part to export · drag its corners, its round grip or the marker to adjust',
     act: null, live: null, // live: the settings while something is dragged
@@ -164,40 +165,41 @@
 
   // ---- the panel -------------------------------------------------------------------------------------
   function panel() {
-    const s = get(), out = [ui.title('Export to VaM')], busy = X.busy();
-    if (!s) return [...out, ui.note('Drag a box over the part of the map you want in Virt-A-Mate. Buildings the box touches come whole; the map beyond it goes on as a simple view.')];
-    const check = (label, k, tip) => h('label', { class: 'check', title: tip || null }, h('input', { type: 'checkbox', id: 'vam-' + k, checked: !!s[k], disabled: busy, onchange: (e) => set({ [k]: e.target.checked }) }), label);
+    const s = get(), out = [ui.title('Unity 18 export')], busy = X.busy();
+    if (!s) return [...out, ui.note('Drag a box over the part of the map you want as a Unity asset. Buildings the box touches come whole; the map beyond it goes on as a simple view.')];
+    const check = (label, k, tip) => h('label', { class: 'check', title: tip || null }, h('input', { type: 'checkbox', id: 'unity18-' + k, checked: !!s[k], disabled: busy, onchange: (e) => set({ [k]: e.target.checked }) }), label);
     const choose = (id, k, list) => h('select', { id, disabled: busy, onchange: (e) => set({ [k]: k === 'beyond' ? +e.target.value : e.target.value }) }, list.map(([v, l]) => h('option', { value: v, selected: String(s[k]) === String(v) }, l)));
     const list = UP.buildings(s), rooms = s.preset !== 'street', side = Math.max(s.area.w, s.area.d), st = last && last.key === keyOf(s) ? last.stats : null;
     out.push(
-      ui.field('Name', h('input', { type: 'text', id: 'vam-name', value: s.name, maxlength: 60, disabled: busy, onchange: (e) => set({ name: e.target.value.trim() || 'section' }) })),
-      ui.field('What', choose('vam-preset', 'preset', [['rooms', 'Street and rooms'], ['street', 'Street, outsides only'], ['room', 'One building\'s rooms']])),
+      ui.field('Name', h('input', { type: 'text', id: 'unity18-name', value: s.name, maxlength: 60, disabled: busy, onchange: (e) => set({ name: e.target.value.trim() || 'section' }) })),
+      ui.field('What', choose('unity18-preset', 'preset', [['rooms', 'Street and rooms'], ['street', 'Street, outsides only'], ['room', 'One building\'s rooms']])),
     );
-    if (rooms) out.push(ui.field('Furniture', choose('vam-detail', 'detail', [['near', 'Full near the marker'], ['simple', 'Simple everywhere'], ['full', 'Full everywhere']])));
-    out.push(ui.field('Beyond the box', choose('vam-beyond', 'beyond', [['0', 'Nothing'], ['150', '150 m of view'], ['300', '300 m of view'], ['600', '600 m of view']])));
-    out.push(ui.field('Sky', choose('vam-sky', 'sky', [['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night'], ['none', 'None (VaM\'s own)']])));
+    if (rooms) out.push(ui.field('Furniture', choose('unity18-detail', 'detail', [['near', 'Full near the marker'], ['simple', 'Simple everywhere'], ['full', 'Full everywhere']])));
+    out.push(ui.field('Beyond the box', choose('unity18-beyond', 'beyond', [['0', 'Nothing'], ['150', '150 m of view'], ['300', '300 m of view'], ['600', '600 m of view']])));
+    out.push(ui.field('Sky', choose('unity18-sky', 'sky', [['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night'], ['none', 'None']])));
+    out.push(ui.field('Baked light', choose('unity18-light', 'light', [['full', 'Sun, sky and lamps'], ['soft', 'Sky and lamps (add your own sun)'], ['none', 'None (light it yourself)']])));
     out.push(ui.readout('Box', `${U.fmtLen(s.area.w)} × ${U.fmtLen(s.area.d)}`), ui.readout('Buildings', String(list.length)));
     out.push(h('div', { class: 'checks wrap' },
       ...(s.preset !== 'room' ? [check('Trees and plants', 'trees'), check('Vehicles', 'vehicles'), check('Street furniture', 'furniture', 'Benches, lamps, fences, signs'), check('People', 'people')] : []),
-      ...(rooms ? [check('Apartments upstairs', 'upstairs', 'The flats over the shops, furnished: a lot more to draw'), check('Doors open', 'doors', 'Doors do not move in VaM: open or shut')] : []),
-      check('Reflections', 'reflect', 'Glass and polished floors mirror the street and the room they are in. Off: VaM\'s own'),
+      ...(rooms ? [check('Apartments upstairs', 'upstairs', 'The flats over the shops, furnished: a lot more to draw'), check('Doors open', 'doors', 'Doors do not move in the asset: open or shut')] : []),
+      check('Reflections', 'reflect', 'Glass and polished floors mirror the street and the room they are in. Off: the scene\'s own'),
       check('Collision', 'collision', 'Things can be bumped into and stood on')));
-    out.push(ui.note(s.preset === 'room' ? 'The building the marker stands in, or the nearest one. The marker is where a person stands; its arrow is what you see behind them when the scene opens.' : 'The marker is where a person stands, the asset\'s middle in VaM. Its arrow is the way you look when the scene opens.'));
+    out.push(ui.note(s.preset === 'room' ? 'The building the marker stands in, or the nearest one. The marker is where a person stands; its arrow is what you see behind them when the scene opens.' : 'The marker is where a person stands, the asset\'s middle. Its arrow is the way you look when the scene opens.'));
     // how heavy
     const marks = st ? [grade(st.triangles, LIMITS.triangles), grade(st.materials, LIMITS.materials)] : [grade(s.preset === 'room' ? 0 : side, LIMITS.side), rooms && s.detail === 'full' && list.length > 3 ? 2 : 0], g = Math.max(...marks);
-    out.push(h('div', { class: 'note' + (g ? ' warn' : ''), id: 'vam-weight' }, st ? `Last packed: ${st.triangles.toLocaleString()} triangles${st.viewTriangles ? ` (${st.viewTriangles.toLocaleString()} of them the view)` : ''}, ${st.materials} materials, ${st.textureMB} MB of pictures, ${st.rooms} rooms. That is ${WORD[g]} for VaM.` : g ? `This is likely to be ${WORD[g]} for VaM. A smaller box or simpler furniture helps.` : 'This looks light enough for VaM.'));
+    out.push(h('div', { class: 'note' + (g ? ' warn' : ''), id: 'unity18-weight' }, st ? `Last packed: ${st.triangles.toLocaleString()} triangles${st.viewTriangles ? ` (${st.viewTriangles.toLocaleString()} of them the view)` : ''}, ${st.materials} materials, ${st.textureMB} MB of pictures, ${st.rooms} rooms. That is ${WORD[g]} to draw.` : g ? `This is likely to be ${WORD[g]} to draw. A smaller box or simpler furniture helps.` : 'This looks light enough.'));
     // the build
     const job = server && server.job;
-    if (working) out.push(ui.note(working.text + '…'), ui.actions([h('button', { class: 'btn', id: 'vam-stop', onclick: X.cancel }, 'Stop')]));
-    else if (busy) out.push(ui.note(`Unity is building "${job.name}": ${job.lines[job.lines.length - 1] || ''} (${job.seconds} s)`), ui.actions([h('button', { class: 'btn', id: 'vam-stop', onclick: X.cancel }, 'Stop')]));
+    if (working) out.push(ui.note(working.text + '…'), ui.actions([h('button', { class: 'btn', id: 'unity18-stop', onclick: X.cancel }, 'Stop')]));
+    else if (busy) out.push(ui.note(`Unity is building "${job.name}": ${job.lines[job.lines.length - 1] || ''} (${job.seconds} s)`), ui.actions([h('button', { class: 'btn', id: 'unity18-stop', onclick: X.cancel }, 'Stop')]));
     else {
       const ready = server && server.ready;
-      out.push(ui.actions([h('button', { class: 'btn primary', id: 'vam-build', disabled: server === null, onclick: () => X.build(false) }, ready ? 'Build for VaM' : 'Download the pack'), ready ? h('button', { class: 'btn', id: 'vam-pack', title: 'Save the packed section as a file, for tools\\unity-vam\\build.bat', onclick: () => X.build(true) }, 'Save pack') : null]));
+      out.push(ui.actions([h('button', { class: 'btn primary', id: 'unity18-build', disabled: server === null, onclick: () => X.build(false) }, ready ? 'Build asset' : 'Download the pack'), ready ? h('button', { class: 'btn', id: 'unity18-pack', title: 'Save the packed section as a file, for tools\\unity18\\build.bat', onclick: () => X.build(true) }, 'Save pack') : null]));
       if (server === false) out.push(ui.note('Start the app with start.bat to have it built for you.'));
       else if (server && server.why) out.push(ui.note(server.why));
-      if (message) out.push(h('div', { class: 'note' + (/failed/.test(message) ? ' warn' : ''), id: 'vam-message' }, message));
-      if (job && job.state === 'done') out.push(h('div', { class: 'note', id: 'vam-done' }, `Built in ${job.seconds} s: ${job.file} (${Math.round(job.bytes / 1048576)} MB). In VaM: Add Atom, CustomUnityAsset, then pick the file and its prefab.`, job.note ? ' ' + job.note : ''));
-      if (job && job.state === 'failed') out.push(h('div', { class: 'note warn', id: 'vam-failed' }, 'Unity failed: ' + job.error));
+      if (message) out.push(h('div', { class: 'note' + (/failed/.test(message) ? ' warn' : ''), id: 'unity18-message' }, message));
+      if (job && job.state === 'done') out.push(h('div', { class: 'note', id: 'unity18-done' }, `Built in ${job.seconds} s: ${job.file} (${Math.round(job.bytes / 1048576)} MB). It holds one prefab, for apps on Unity 2018.1.`, job.note ? ' ' + job.note : ''));
+      if (job && job.state === 'failed') out.push(h('div', { class: 'note warn', id: 'unity18-failed' }, 'Unity failed: ' + job.error));
     }
     return out;
   }

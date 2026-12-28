@@ -12,8 +12,8 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 http
   .createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
-    // ("Export to VaM": tools/unity-vam/server.mjs)
-    if (url.pathname.startsWith('/vam/')) return void import('./tools/unity-vam/server.mjs').then((m) => m.handle(req, res, url, port)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
+    // ("Unity 18 export": tools/unity18/server.mjs)
+    if (url.pathname.startsWith('/unity18/')) return void import('./tools/unity18/server.mjs').then((m) => m.handle(req, res, url, port)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
     let rel = decodeURIComponent(url.pathname);
     if (rel.endsWith('/')) rel += 'index.html';
     const file = path.join(root, rel);

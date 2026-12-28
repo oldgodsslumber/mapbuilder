@@ -13626,6 +13626,7 @@
     return q && Object.assign(q, { near: packGeo(q.near), far: packGeo(q.far) });
   };
   V3.sheetSpec = { rows: SHEET_ROWS, pitch: PITCH, h: SHEET_H };
+  V3.sheetClose = { grain: SHEET_GRAIN, rubble: SHEET_RUBBLE, wood: SHEET_WOOD }; // (what buildingDetail knows of each row, for js/unitypack.js)
   V3.groundOf = groundNums;
   V3.shapeFor = (b) => { const c = bldKeep.get(b.id); return c && c.sig === bldSig(b) ? c : drawBld(b); };
   // a chunk's mesh from its buildings in order, numbered from 1 (the bid colour, as Geo.build)
@@ -22191,6 +22192,7 @@
     }
     return out;
   }
+  V3.lampSpots = lampSpots;
   function updateLampPools() {
     const span = U.clamp(cam.dist * 2.2, 300, 2400), S = 300 * Math.pow(2, Math.ceil(Math.log2(span / 300)));
     const fx = cam.px, fz = cam.pz;
