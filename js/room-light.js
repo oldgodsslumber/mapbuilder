@@ -120,6 +120,8 @@
       const o = (k * vy + j) * vx + i, s = sum[room[o]], m = s[1] ? s[0] / s[1] : 0, q2 = [0, 0, 0, 0]; let n = 0;
       for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = i + a, Y = j + b, Z = k + c; if (X < 0 || Y < 0 || Z < 0 || X >= vx || Y >= vy || Z >= vz) continue; const e = (Z * vy + Y) * vx + X; if (!good[e] || room[e] !== room[o]) continue; const w = good[o] ? 1 / (1 + 3 * (a * a + b * b + c * c)) : 1; for (let t = 0; t < 4; t++) q2[t] += w * val[e * 4 + t]; n += w; }
       if (!n) { for (let t = 0; t < 4; t++) q2[t] = val[o * 4 + t]; q2[3] = 0.15; n = 1; }
+      // (its color held back: a red floor warms a room, it does not dye it)
+      { const g = lum(q2); for (let t = 0; t < 3; t++) q2[t] = g + (q2[t] - g) * 0.55; }
       for (let t = 0; t < 3; t++) vol[o * 4 + t] = Math.max(0, Math.min(255, ((m > 1e-6 ? Math.max(0.12, q2[t] / n / m) * fill2[room[o]] : 1) / RL.MOST) * 255 + 0.5));
       vol[o * 4 + 3] = 255 * Math.max(0, Math.min(1, q2[3] / n)) + 0.5;
     }

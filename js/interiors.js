@@ -9187,6 +9187,19 @@
     const runs = q.pts.slice(1).map((B, i) => { const A = q.pts[i], len = Math.hypot(B[0] - A[0], B[1] - A[1]), quad = [A, B, foot(B), foot(A)], area = quad.reduce((s, p, j) => { const n = quad[(j + 1) % 4]; return s + p[0] * n[1] - n[0] * p[1]; }, 0) / 2, m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], ins = foot(m, 0.12); ins[k] = Math.max(0.05, Math.min((lie ? W : D) - 0.05, ins[k])); return { A, B, len, t: len ? [(B[0] - A[0]) / len, (B[1] - A[1]) / len] : [1, 0], quad, ccw: area > 0, deep: Math.abs(area), in: ins }; });
     return { wall: q.wall, a: q.pts[0][k], b: q.pts[q.pts.length - 1][k], runs, wins: q.wins || [] };
   });
+  // What a room's joinery is: a board of wood in a place that has some (a bar, a restaurant, a bookshop), a strip of dark
+  // rubber in a shop or a back room; the same color round its doors. Rolled once from the room's seed.
+  const WOODY = /^(bar|restaurant|izakaya|cafe|diner|bank|office|home|salon|hall)$/, WOODY2 = /book|antiqu|realt|estate|gallery|museum|club|music|record|tailor|jewel|wine|whisk|lounge|pub|tea|cigar|yarn|florist|toy|candy|bakery/;
+  I.joinery = (plan) => {
+    const r = plan.room || {}, h = hash(r.seed | 0, 9041), w = typeof plan.wall === 'number' ? plan.wall : typeof plan.wall === 'string' ? parseInt(plan.wall.slice(1), 16) : 0xe8e4da, l = (0.3 * (w >> 16) + 0.59 * ((w >> 8) & 255) + 0.11 * (w & 255)) / 255;
+    if (r.recipe === 'works' || r.recipe === 'bigbox' || !Number.isFinite(l)) return null;
+    const wood = WOODY.test(r.recipe || '') || WOODY2.test((r.venue || '') + ' ' + (r.place || ''));
+    const back = [0x3a3a3c, 0x4a4642, 0x5c5852][h % 3];
+    if (!wood) return { base: [0x2c2c2e, 0x4a4642, 0x6e6a64, 0x3a3430][h % 4], door: [0x4a4c50, 0x6a6c70, 0x3a3a3c, 0xd8d6d0][(h >> 4) % 4], high: 0.1, proud: 0.007, back };
+    // (pale paint on a dark wall and stained wood on a pale one, more often than not)
+    const c = l < 0.42 ? [0xe6e0d2, 0x2e1c12, 0xd8d0bc, 0x4a2e1c][h % 4] : [0x4a2e1c, 0x6e4a2c, 0xf0ece2, 0x33241a, 0x8a6440][h % 5];
+    return { base: c, door: c, high: 0.13, proud: 0.014, back };
+  };
   I.shell = (plan) => {
     const { W, D, H } = plan.room, WL = WALLS(W, D), bigBox = plan.room.recipe === 'bigbox';
     const parts = {};
@@ -9302,7 +9315,30 @@
     };
     // (where the areas end along a wall: x's, or y's for a wall running front to back)
     const areaEnds = (alongX, lo, hi) => (areas || []).flatMap((a) => (alongX ? [a.rect[0], a.rect[2]] : [a.rect[1], a.rect[3]])).filter((u) => u > lo + 0.001 && u < hi - 0.001);
+    // the strip along the foot of a wall face from A to B, o the way into the room; none where an area's finish has its
+    // own, or its wall is tiled or paneled in a material
+    const joined = I.joinery(plan), foot = (A, B, o, back) => {
+      if (!joined) return;
+      const l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l < 0.03) return;
+      const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, a = areas && areaAt(plan, mx + o[0] * 0.1, my + o[1] * 0.1), f = a && a.finish;
+      if (f && (f.trim || f.wallMat || (f.low && f.low.mat))) return;
+      const t = back ? 0.007 : joined.proud, h = back ? 0.1 : joined.high, key = 'paint:' + hex6(back ? joined.back : joined.base), p = (q) => [q[0] + o[0] * t, q[1] + o[1] * t];
+      let P = p(A), Q = p(B), A1 = A, B1 = B; if ((B[1] - A[1]) * o[0] - (B[0] - A[0]) * o[1] < 0) { [P, Q] = [Q, P]; [A1, B1] = [B, A]; }
+      quadV(parts, key, P[0], P[1], Q[0], Q[1], 0, h);
+      const v = (q, z) => [q[0], z, -q[1]], up = [0, 1, 0]; tri(parts, key, v(P, h), v(Q, h), v(B1, h), up, [0, 0], [l, 0], [l, t]); tri(parts, key, v(P, h), v(B1, h), v(A1, h), up, [0, 0], [l, t], [0, t]);
+      quadV(parts, key, A1[0], A1[1], P[0], P[1], 0, h); quadV(parts, key, Q[0], Q[1], B1[0], B1[1], 0, h);
+    };
+    // a door's casing on a wall face: two uprights and a head, 7 cm wide. at2(u): the face's point at u; o as foot's
+    const casing = (at2, u0, u1, lo2, hi2, top, o, back) => {
+      if (!joined || top + 0.07 > H - 0.02) return;
+      const m = at2((u0 + u1) / 2), a = areas && areaAt(plan, m[0] + o[0] * 0.15, m[1] + o[1] * 0.15); if (a && a.finish && a.finish.trim) return;
+      const d = back ? 0.012 : 0.02, key = 'paint:' + hex6(back ? joined.back : joined.door), A = at2(u0), B = at2(u1), phi = Math.atan2(B[1] - A[1], B[0] - A[0]);
+      const b = (p, q, z0, z1) => { if (q - p < 0.02) return; const c = at2((p + q) / 2); box(parts, key, [c[0] + (o[0] * d) / 2, (z0 + z1) / 2, -(c[1] + (o[1] * d) / 2)], [q - p, z1 - z0, d], phi); };
+      b(Math.max(lo2, u0 - 0.07), u0, 0, top + 0.07); b(u1, Math.min(hi2, u1 + 0.07), 0, top + 0.07); b(u0, u1, top, top + 0.07);
+    };
+    const INTO = { front: [0, 1], back: [0, -1], left: [1, 0], right: [-1, 0] };
     const paintV = (key, wall, A, B, za, zb) => {
+      if (za < 0.001 && zb > 0.3) foot(A, B, INTO[wall], key === 'backwall');
       if (areas) { const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, o = { front: [0, 0.1], back: [0, -0.1], left: [0.1, 0], right: [-0.1, 0] }[wall]; if (areaV(mx + o[0], my + o[1], A, B, za, zb)) return undefined; }
       if (key !== 'wall' || !acc || !acc.walls.includes(wall)) return quadV(parts, key, A[0], A[1], B[0], B[1], za, zb);
       const z1 = acc.z1 == null ? Infinity : acc.z1;
@@ -9320,6 +9356,7 @@
         if (z < H) paintV(key, wall, A, B, z, H);
       }
     }
+    for (const d of plan.doors) if (holes[d.wall] && d.wall !== 'front' && d.kind !== 'bay' && d.kind !== 'opening') casing((u) => at(d.wall, u), d.x - d.w / 2, d.x + d.w / 2, 0.02, WL[d.wall][2] - 0.02, 2.1, INTO[d.wall], d.kind === 'back' || (Df && d.wall === 'back'));
     for (const q of bows) q.runs.forEach((r, i) => {
       const own = areas && areaAt(plan, r.in[0], r.in[1]), fk = own ? areaFloor(own, plan.rooms[own.room]) : 'floor', level = (key, z, down) => { const p3 = r.quad.map(([x, y]) => [x, z, -y]), n = [0, down ? -1 : 1, 0], o = r.ccw !== !!down ? [0, 1, 2, 3] : [0, 3, 2, 1]; for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) tri(parts, key, p3[o[a]], p3[o[b]], p3[o[c]], n, r.quad[o[a]], r.quad[o[b]], r.quad[o[c]]); };
       if (r.deep > 0.004) { level(fk, 0.001, false); level('ceiling', H, true); } if (r.len < 0.02) return;
@@ -9496,7 +9533,8 @@
       // a face at the wall's side q (0: the low side, 1: the high), from u0 to u1, za to zb, facing out
       // (only the partition's face toward the front room is the front's paint)
       const K = (q) => ((wi === 0 || w.hall) && q === 0 ? 'wall' : 'backwall');
-      const face = (q, u0, u1, za, zb) => { const rev = alongX ? q === 1 : q === 0, k = K(q), A = P2(rev ? u1 : u0, q), B = P2(rev ? u0 : u1, q); if (areas) { const m = P2((u0 + u1) / 2, q), e = q ? 0.1 : -0.1; if (areaV(m[0] + (alongX ? 0 : e), m[1] + (alongX ? e : 0), A, B, za, zb)) return; } if (k === 'wall' && wi === 0 && alongX) paintV(k, 'back', A, B, za, zb); else seg(k, A, B, za, zb); };
+      const outOf = (q) => (alongX ? [0, q ? 1 : -1] : [q ? 1 : -1, 0]);
+      const face = (q, u0, u1, za, zb) => { if (za < 0.001 && zb > 0.3) foot(P2(u0, q), P2(u1, q), outOf(q), K(q) === 'backwall' && !w.hall); const rev = alongX ? q === 1 : q === 0, k = K(q), A = P2(rev ? u1 : u0, q), B = P2(rev ? u0 : u1, q); if (areas) { const m = P2((u0 + u1) / 2, q), e = q ? 0.1 : -0.1; if (areaV(m[0] + (alongX ? 0 : e), m[1] + (alongX ? e : 0), A, B, za, zb)) return; } if (k === 'wall' && wi === 0 && alongX) paintV(k, 'back', A, B, za, zb); else seg(k, A, B, za, zb); };
       // a face across the wall's thickness at u, facing +u (dir 1) or -u (dir -1)
       const end = (u, dir, za, zb) => { const f = alongX === dir > 0; seg('backwall', P2(u, f ? 0 : 1), P2(u, f ? 1 : 0), za, zb); };
       for (let i = 0; i < cuts.length - 1; i++) {
@@ -9506,6 +9544,7 @@
       }
       // (each gap's jambs, facing into it, and its soffit; a window's sill)
       for (const g of gaps) { const [a, b] = g, top = g.top || IN_TOP, sl = g.sill || 0; end(a, 1, sl, top); end(b, -1, sl, top); const A = P2(a, 0), B = P2(b, 1); quadH(parts, 'backwall', A[0], A[1], B[0], B[1], top, true); if (sl) quadH(parts, 'backwall', A[0], A[1], B[0], B[1], sl, false); }
+      for (const g of gaps) { const d = plan.doors.find((e) => e.wall === 'inner' && e.wi === wi && Math.abs(e.x - (g[0] + g[1]) / 2) < 0.02); if (g.sill || z0 > 0 || !d || d.leaf || d.fixed || d.kind === 'vault' || d.open === 'slide' || g[1] - g[0] > 3 || (d.leaves || 1) > 1) continue; for (const q of [0, 1]) casing((u) => P2(u, q), g[0], g[1], lo, hi, g.top || IN_TOP, outOf(q), K(q) === 'backwall' && !w.hall); }
       if (w.caps) { end(lo, -1, z0, Ht); end(hi, 1, z0, Ht); }
       if (z0 > 0) quadH(parts, 'backwall', w.x0, w.y0, w.x1, w.y1, z0, true);
       if (Ht < H) quadH(parts, 'backwall', w.x0, w.y0, w.x1, w.y1, Ht, false);
