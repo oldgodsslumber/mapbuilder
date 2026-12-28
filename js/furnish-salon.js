@@ -263,7 +263,7 @@
   };
   F.family({
     id: 'laundry', name: 'Laundry', kind: 'laundry',
-    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 2400, conveyor: 6000 + Math.round(s.w * 9000), drycleaner: 9000, cart: 8000, bulkhead: 2000 + Math.round(s.w * 600) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
+    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 2400, conveyor: 6000 + Math.round(s.w * 9000), drycleaner: 9000, cart: 8000, bulkhead: 5000 + Math.round(s.w * 3400) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
     slots: { kind: Object.keys(LK), coin: ['yes', 'no'], shelf: ['yes', 'no'] },
     dims: { w: (s) => LK[s.kind].w, d: (s) => LK[s.kind].d, h: (s) => (typeof LK[s.kind].h === 'function' ? LK[s.kind].h(s) : LK[s.kind].h) },
     rules(s) {
@@ -518,8 +518,8 @@
     const N = (a, b) => (hi ? a : b), { box, lathe } = T, R = F.rng(s.colors.seed | 0);
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const ph = [0.2, 0.25, 0.3][Math.floor(R() * 3)], tile = R() < 0.55, cw = D - 1.6, kS = lin(0xd0d4d6);
-    const kT = tile ? lin(pick([0x8a4a3a, 0x9aa0a6, 0xe8e4dc, 0x3a3c40], R)) : kS, cMat = s.colors.chase === 0xc8ccd0 ? 'stainless' : 'powder', kCh = lin(s.colors.chase);
-    box('plinth', tile ? 'china' : 'stainless', x0, x1, yf, yb, 0, ph, N(0.006, 0), kT);
+    const kT = tile ? lin(pick([0x8a4a3a, 0x9aa0a6, 0xe8e4dc, 0x3a3c40], R)) : kS, cMat = s.colors.chase === 0xc8ccd0 ? 'stainless' : 'gloss', kCh = lin(s.colors.chase);
+    box('plinth', tile ? 'walltile.square' : 'stainless', x0, x1, yf, yb, 0, ph, N(0.006, 0), kT);
     for (const [a, b, j] of [[yf - 0.004, yf, 0], [yb, yb + 0.004, 1]]) box('nosing.' + j, 'stainless', x0 + 0.004, x1 - 0.004, a, b, ph - 0.04, ph - 0.001, 0, kS, { as: { sharp: true } });
     box('chase', cMat, x0, x1, -cw / 2, cw / 2, ph, H - 0.02, N(0.006, 0), kCh);
     box('chase.cap', 'stainless', x0, x1, -cw / 2 - 0.012, cw / 2 + 0.012, H - 0.02, H, N(0.004, 0), kS);
@@ -536,6 +536,41 @@
       const ya = -cw / 2 + 0.04, yb2 = cw / 2 - 0.04, za = ph + 0.06, zb = H - 0.08, nm = 'panel.' + k++;
       box(nm, cMat, x0e, x1e, ya, yb2, za, zb, 0, kPn, sharp);
       if (hi) { let q = 0; for (const y of [ya + 0.03, yb2 - 0.03]) for (const z of [za + 0.03, zb - 0.03]) screw(nm + '.screw.' + q++, [dir < 0 ? x0e : x1e, y, z], [dir, 0, 0]); }
+    }
+    if (hi) {
+      // below them on both faces: the lower covers in their battens, the louvers that let the heat of
+      // the pipes out, a hot, a cold and a drain stub to each washer, the outlet it plugs into
+      const kD = lin(0x26282b), dk = kCh.map((v) => v * 0.62), kH = lin(0xb42a26), kB = lin(0x2a5a9a), kW = lin(0xf0f0ea), kC = lin(0xdfe3e5);
+      const zl = ph + 0.035, zu = H - 0.31, zm = (zl + zu) / 2;
+      for (const e of [-1, 1]) {
+        const y = (e * cw) / 2, on = (nm, mt, a, b, v0, v1, z0, z1, kk, r = 0) => box(nm, mt, a, b, Math.min(y + e * v0, y + e * v1), Math.max(y + e * v0, y + e * v1), z0, z1, r, kk, r ? undefined : sharp);
+        on('chase.rail', 'stainless', x0 + 0.004, x1 - 0.004, -0.002, 0.007, zu + 0.006, zu + 0.026, kS);
+        for (let i = 0; i < n; i++) {
+          const a = x0 + i * pw, b = a + pw, half = pw / 2;
+          if (i) on('chase.batten', 'stainless', a - 0.014, a + 0.014, -0.0035, 0.0088, zl, H - 0.022, kS);
+          on('chase.joint', 'iron', a + half - 0.004, a + half + 0.004, -0.004, 0.0022, zl, zu, dk);
+          for (const q of [0.25, 0.75]) {
+            const u = a + pw * q, hot = q < 0.5 ? -1 : 1; void hot;
+            [[-0.13, kH], [-0.05, kB]].forEach(([d, kk]) => { lathe('valve', 'chrome', [u + d, y - e * 0.002, zu - 0.09], [0, e, 0], [[0, 0.026], [0.006, 0.026], [0.009, 0.016], [0.02, 0.016]], 14, kC); lathe('valve.ring', 'gloss', [u + d, y + e * 0.017, zu - 0.09], [0, e, 0], [[0, 0.012], [0.006, 0.011]], 12, kk); });
+            lathe('drain', 'rubber', [u + 0.05, y - e * 0.002, zu - 0.1], [0, e, 0], [[0, 0.036], [0.008, 0.036], [0.012, 0.028], [0.022, 0.028]], 16, kD);
+            on('outlet', 'plastic', u + 0.115, u + 0.185, -0.002, 0.007, zu - 0.15, zu - 0.04, kW, 0.002);
+            for (const z of [zu - 0.128, zu - 0.083]) on('outlet.hole', 'plastic', u + 0.135, u + 0.165, 0.005, 0.0095, z, z + 0.022, kD);
+            for (let j = 0; j < 5; j++) on('louver', cMat, u - 0.16, u + 0.16, -0.002, 0.009, zl + 0.1 + j * 0.034, zl + 0.112 + j * 0.034, dk);
+            for (const [p, z] of [[u - 0.24, zl + 0.05], [u + 0.24, zl + 0.05]]) screw('chase.screw', [p, y - e * 0.0005, z], [0, e, 0]);
+          }
+        }
+      }
+      void zm;
+      // on each end: the shutoffs behind their little door, a hose bib with its coil
+      for (const e of [-1, 1]) {
+        const x = e < 0 ? x0 - 0.004 : x1 + 0.004, on = (nm, mt, a, b, v0, v1, z0, z1, kk, r = 0) => box(nm, mt, Math.min(x + e * v0, x + e * v1), Math.max(x + e * v0, x + e * v1), a, b, z0, z1, r, kk, r ? undefined : sharp);
+        const w = Math.min(0.17, cw / 2 - 0.09), z1 = H - 0.13;
+        for (const [a, b, z, t] of [[-w, w, z1 - 0.3, 0.012], [-w, w, z1 - 0.012, 0.012]]) on('hatch', 'stainless', a, b, -0.002, 0.006, z, z + t, kS);
+        for (const u of [-w, w - 0.012]) on('hatch', 'stainless', u, u + 0.012, -0.002, 0.006, z1 - 0.2881, z1 - 0.0119, kS);
+        lathe('hatch.lock', 'chrome', [x - e * 0.001, w - 0.05, z1 - 0.15], [e, 0, 0], [[0, 0.014], [0.01, 0.012]], 12, kC);
+        on('hatch.tag', 'gloss', -w + 0.03, 0.02, -0.002, 0.004, z1 - 0.12, z1 - 0.05, lin(0xe0b020)); on('hatch.tag', 'gloss', -w + 0.045, 0.005, 0.002, 0.0065, z1 - 0.095, z1 - 0.082, kD); on('hatch.tag', 'gloss', -w + 0.045, -0.02, 0.002, 0.0065, z1 - 0.074, z1 - 0.066, kD);
+        for (let j = 0; j < 7; j++) on('louver', cMat, -w, w, -0.002, 0.009, ph + 0.13 + j * 0.036, ph + 0.142 + j * 0.036, dk);
+      }
     }
     probes.push({ name: 'deck', x: 0, y: yf + 0.3, range: [0.2, 0.3] });
     return {

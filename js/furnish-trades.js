@@ -236,7 +236,7 @@
     const T = F.kitTools(m, hi), { box, lathe, rod } = T, kDark = T.kDark;
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const xb = x1 - CB.bay, Tw = 0.1, open = s.door === 'open', zi = H - Tw;
-    const steel = s.colors.panel === 0xc8ccd0, pMat = steel ? 'stainless' : 'powder', kP = lin(s.colors.panel), kS = lin(F.STEEL), kC = lin(F.CHROME), rr = N(0.008, 0);
+    const steel = s.colors.panel === 0xc8ccd0, pMat = steel ? 'stainless' : 'gloss', kP = lin(s.colors.panel), kS = lin(F.STEEL), kC = lin(F.CHROME), rr = N(0.008, 0);
     const dw = 0.86, xd0 = x0 + 0.28, xd1 = xd0 + dw, dh = 2.0;
     box('wall.back', pMat, x0, xb, yb - Tw, yb, 0, zi, rr, kP);
     box('wall.left', pMat, x0, x0 + Tw, yf + Tw, yb - Tw, 0, zi, rr, kP);
@@ -252,12 +252,15 @@
     const dpt = (u, v, z) => (open ? [hx - v, yf - u, z] : [hx + u, yf - v, z]);
     dbox('door', pMat, 0, dW, 0, t, 0.012, dh + 0.03, rr, kP);
     dbox('door.kick', 'stainless', 0.03, dW - 0.03, t, t + 0.004, 0.04, 0.34, 0, kS, SHARP);
-    dbox('door.handle', 'chrome', dW - 0.17, dW - 0.05, t, t + 0.03, 0.98, 1.12, N(0.004, 0), kC);
-    dbox('door.handle.lever', 'chrome', dW - 0.3, dW - 0.12, t + 0.03, t + 0.045, 1.02, 1.045, N(0.003, 0), kC);
-    for (const [z, j] of [[0.42, 0], [1.2, 1], [1.8, 2]]) {
-      dbox('door.hinge.' + j, 'chrome', 0.006, 0.2, t, t + 0.008, z - 0.04, z + 0.04, N(0.002, 0), kC);
-      if (hi) lathe('door.hinge.' + j + '.pin', 'chrome', dpt(0.006, t + 0.004, z - 0.05), [0, 0, 1], [[0, 0.013], [0.1, 0.013]], 12, kC);
-    }
+    for (const [z, j] of [[0.42, 0], [1.2, 1], [1.8, 2]]) dbox('door.hinge.' + j, 'chrome', 0.006, 0.12, t, t + 0.008, z - 0.05, z + 0.05, N(0.002, 0), kC);
+    // the door's hardware, the panels' joints and the plate along their feet
+    const seed = s.colors.seed | 0, zp = [0, 0.42, 0.9][seed % 3];
+    F.coldDoor(T, { put: (n, mt, u0, u1, v0, v1, z0, z1, r, k, o) => dbox(n, mt, u0, u1, v0, v1, z0, z1, r, k, o), at: dpt, out: open ? [-1, 0, 0] : [0, -1, 0], hi, a: 0, b: dW, v: t, vf: open ? t - 0.02 : 0, dh: dh + 0.03, k: kP, window: seed % 2 === 1, hinges: [0.42, 1.2, 1.8].map((z) => [z - 0.05, z + 0.05]), vh: t + 0.008, vk: t + 0.004, kick: 0.34, leaf: true });
+    const side = (x, e) => ({ put: (n, mt, u0, u1, v0, v1, z0, z1, r, k, o) => box(n, mt, Math.min(x + e * v0, x + e * v1), Math.max(x + e * v0, x + e * v1), u0, u1, z0, z1, r, k, o), at: (u, v, z) => [x + e * v, u, z], out: [e, 0, 0] });
+    const W2 = { hi, name: 'wall', H, k: kP, plate: zp };
+    F.coldwall(T, Object.assign(side(x0, -1), W2, { u0: yf, u1: yb, corners: [yf + 0.012] }));
+    F.coldwall(T, Object.assign(side(xb, 1), W2, { u0: yf, u1: yb, corners: [yf + 0.012] }));
+    F.coldwall(T, Object.assign({ put: (n, mt, u0, u1, v0, v1, z0, z1, r, k, o) => box(n, mt, u0, u1, yf - v1, yf - v0, z0, z1, r, k, o), at: (u, v, z) => [u, yf - v, z], out: [0, -1, 0] }, W2, { u0: x0, u1: xb, gaps: [[xd0 - 0.05, xd1 + 0.05]], clear: [[xd1 + 0.14, xd1 + 0.3]] }));
     // the strip curtain on its bar under the header, strips lapped front and back
     const ys = yf + Tw / 2, film = { as: { sharp: true, solid: false } }, kStrip = lin(0xc8dcd8);
     box('strip.bar', 'stainless', xd0, xd1, ys - 0.015, ys + 0.015, dh - 0.06, dh, N(0.003, 0), kS);

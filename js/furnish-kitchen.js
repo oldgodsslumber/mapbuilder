@@ -46,7 +46,7 @@
   F.family({
     id: 'kitchen', name: 'Kitchen kit', kind: 'equipment',
     budget: (s) => ({
-      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 6000, prepfridge: 9000, dishmachine: 5000, walkin: 3000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000, rackdolly: 9000 }[s.kind],
+      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 6000, prepfridge: 9000, dishmachine: 5000, walkin: 12000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000, rackdolly: 9000 }[s.kind],
       l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300, charbroiler: 800, pass: 600, dishtable: 900, overshelf: 900, rackdolly: 400 }[s.kind],
     }),
     slots: { kind: Object.keys(KK), splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'], base: ['stand', 'chef-base', 'floor'], side: ['soiled', 'clean'], flow: ['ltr', 'rtl'], shelves: ['single', 'double'] },
@@ -355,20 +355,48 @@
         const kP = lin(s.colors.panel), dw = 0.91, dh = 2.0, dx0 = x1 - dw - 0.3 < x0 + 0.3 ? -dw / 2 : x1 - dw - 0.3, dx1 = dx0 + dw;
         const np = Math.max(2, Math.round(W / 1.15)), pw = W / np;
         // the panels round the door: left of it, right of it, over it
-        box('panel.l', 'powder', x0, dx0 - 0.05, yf, yb, 0, H, N(0.004, 0), kP);
-        box('panel.r', 'powder', dx1 + 0.05, x1, yf, yb, 0, H, N(0.004, 0), kP);
-        box('panel.top', 'powder', dx0 - 0.05, dx1 + 0.05, yf, yb, dh + 0.06, H, N(0.004, 0), kP);
+        const sd = s.colors.seed | 0, zp = [0, 0.9, 0.42, 0.9][sd % 4], dm = (dx0 + dx1) / 2, wl = dx0 - 0.05 - x0, xm = x0 + wl / 2, kPl = lin(0xf2f2ec), kR = lin(0xb42a26);
+        box('panel.l', 'gloss', x0, dx0 - 0.05, yf, yb, 0, H, N(0.004, 0), kP);
+        box('panel.r', 'gloss', dx1 + 0.05, x1, yf, yb, 0, H, N(0.004, 0), kP);
+        box('panel.top', 'gloss', dx0 - 0.05, dx1 + 0.05, yf, yb, dh + 0.06, H, N(0.004, 0), kP);
         // the door frame (a heater strip), the door
         box('panel.frame', 'stainless', dx0 - 0.05, dx0, yf - 0.004, yb - 0.02, 0, dh + 0.06, N(0.003, 0), kS);
         box('panel.frame', 'stainless', dx1, dx1 + 0.05, yf - 0.004, yb - 0.02, 0, dh + 0.06, N(0.003, 0), kS);
         box('panel.frame', 'stainless', dx0 - 0.0499, dx1 + 0.0499, yf - 0.004, yb - 0.02, dh, dh + 0.06, N(0.003, 0), kS);
-        box('door', 'powder', dx0 - 0.002, dx1 + 0.002, yf - 0.03, yf + 0.02, 0.012, dh - 0.004, N(0.006, 0), kP);
-        box('door.kick', 'stainless', dx0 + 0.01, dx1 - 0.01, yf - 0.034, yf - 0.026, 0.02, 0.32, N(0.002, 0), kS);
-        for (const z of [0.3, 1.0, 1.7]) box('door.hinge', 'chrome', dx0 - 0.04, dx0 + 0.09, yf - 0.05, yf - 0.026, z, z + 0.14, N(0.006, 0), kS);
-        box('door.handle', 'chrome', dx1 - 0.2, dx1 - 0.03, yf - 0.07, yf - 0.03, 1.0, 1.1, N(0.008, 0), kS);
-        box('door.handle.lock', 'chrome', dx1 - 0.09, dx1 - 0.03, yf - 0.05, yf - 0.03, 0.92, 1.0, N(0.004, 0), kS);
-        // the seams of the panel joints (a hair proud)
-        if (hi) for (let i = 1; i < np; i++) { const x = x0 + i * pw; if (x > dx0 - 0.1 && x < dx1 + 0.1) continue; box('panel.seam', 'iron', x - 0.002, x + 0.002, yf - 0.0015, yf + 0.004, 0.005, H - 0.005, 0, kSd, SHARP); }
+        box('door', 'gloss', dx0 - 0.002, dx1 + 0.002, yf - 0.03, yf + 0.02, 0.012, dh - 0.004, N(0.006, 0), kP);
+        box('door.kick', sd % 3 ? 'treadplate' : 'stainless', dx0 + 0.01, dx1 - 0.01, yf - 0.034, yf - 0.026, 0.02, 0.32, N(0.002, 0), kS);
+        const HG = [0.3, 1.0, 1.7].map((z) => [z, z + 0.14]), put = (n, mt, u0, u1, v0, v1, z0, z1, r, k, o) => box(n, mt, u0, u1, yf - v1, yf - v0, z0, z1, r, k, o), at = (u, v, z) => [u, yf - v, z], out = [0, -1, 0];
+        for (const [z, zz] of HG) box('door.hinge', 'chrome', dx0 - 0.04, dx0 + 0.09, yf - 0.042, yf - 0.026, z, zz, N(0.004, 0), kS);
+        F.coldwall(T, { put, at, out, hi, u0: x0, u1: x1, H, k: kP, plate: zp, gaps: [[dx0 - 0.05, dx1 + 0.05]], clear: wl > 0.5 ? [[xm - 0.17, xm + 0.17]] : [], rail: zp > 0.5 && wl > 0.6 ? 1.0 : 0 });
+        F.coldDoor(T, { put, at, out, hi, a: dx0 - 0.002, b: dx1 + 0.002, v: 0.03, vf: 0.004, dh: dh - 0.003, k: kP, window: sd % 3 === 1, hinges: HG, vh: 0.042, vk: 0.034 });
+        if (hi) {
+          // what hangs by it: the keep-closed sign, the temperature log on its clipboard, the light
+          // switch with its pilot lamp and pipe, the dial thermometer
+          const fr = (z) => ({ o: [0, 0, z] }); void fr;
+          if (wl > 0.3) {
+            const w = Math.min(0.34, wl - 0.08), zs = 1.66;
+            put('sign', 'gloss', xm - w / 2, xm + w / 2, -0.002, 0.004, zs, zs + 0.24, 0, kPl, SHARP);
+            put('sign.band', 'gloss', xm - w / 2 + 0.008, xm + w / 2 - 0.008, 0.002, 0.0062, zs + 0.158, zs + 0.232, 0, sd % 2 ? kR : lin(0x2a5a94), SHARP);
+            F.words(m, 'sign.word', 'gloss', ['NOTICE', 'KEEP COLD', 'WALK IN'][sd % 3], xm, zs + 0.176, 0.038, yf - 0.0086, yf - 0.005, kPl, { wide: w - 0.05 });
+            F.words(m, 'sign.word', 'gloss', 'KEEP DOOR', xm, zs + 0.092, 0.038, yf - 0.0065, yf - 0.003, kDark, { wide: w - 0.04 });
+            F.words(m, 'sign.word', 'gloss', 'CLOSED', xm, zs + 0.028, 0.045, yf - 0.0065, yf - 0.003, sd % 2 ? kR : kDark, { wide: w - 0.04 });
+            const zc = 1.2;
+            put('log', 'plyedge', xm - 0.115, xm + 0.115, -0.001, 0.006, zc, zc + 0.33, 0.002, lin(0x9a6a3c));
+            put('log.sheet', 'paper', xm - 0.1, xm + 0.1, 0.004, 0.0085, zc + 0.012, zc + 0.29, 0, kPl, SHARP);
+            put('log.clip', 'chrome', xm - 0.05, xm + 0.05, 0.005, 0.02, zc + 0.275, zc + 0.315, 0.004, kS);
+            for (let i = 0; i < 7; i++) { const z = zc + 0.225 - i * 0.03; put('log.line', 'paper', xm - 0.085, xm - 0.025, 0.0065, 0.0105, z, z + 0.006, 0, kDark, SHARP); if (i < 4 + (sd % 3)) put('log.line', 'paper', xm + 0.0, xm + 0.03 + 0.008 * ((i * 5 + sd) % 5), 0.0065, 0.0105, z, z + 0.006, 0, lin(0x2a4a9a), SHARP); }
+          }
+          const xr = dx1 + 0.05 + Math.min(0.13, (x1 - dx1 - 0.05) / 2);
+          put('switch', 'galvanized', xr - 0.036, xr + 0.036, -0.002, 0.034, 1.16, 1.28, 0.004, kS);
+          put('switch.plate', 'stainless', xr - 0.042, xr + 0.042, 0.032, 0.037, 1.152, 1.288, 0.002, kS);
+          put('switch.lever', 'plastic', xr - 0.007, xr + 0.007, 0.035, 0.05, 1.185, 1.212, 0.002, kDark);
+          lathe('switch.lamp', 'plastic', [xr, yf - 0.036, 1.25], out, [[0, 0.013], [0.008, 0.012], [0.013, 0.006]], 12, kR);
+          T.rod('switch.pipe', 'galvanized', [xr, yf - 0.016, 1.279], [xr, yf - 0.016, H - 0.01], 0.011, kS, { n: 10 });
+          for (const z of [1.5, H - 0.16]) put('switch.strap', 'galvanized', xr - 0.024, xr + 0.024, -0.001, 0.0295, z, z + 0.018, 0.002, kS);
+          lathe('dial', 'chrome', [dm + 0.24, yf + 0.002, dh + 0.16], out, [[0, 0.052], [0.014, 0.052], [0.018, 0.045]], 24, kS);
+          lathe('dial.face', 'gloss', [dm + 0.24, yf - 0.0155, dh + 0.16], out, [[0, 0.042], [0.0045, 0.042]], 24, kPl);
+          put('dial.needle', 'gloss', dm + 0.237, dm + 0.243, 0.0185, 0.0235, dh + 0.15, dh + 0.193, 0, kR, SHARP);
+        }
         box('display', 'plastic', (dx0 + dx1) / 2 - 0.08, (dx0 + dx1) / 2 + 0.08, yf - 0.02, yf + 0.002, dh + 0.12, dh + 0.2, N(0.003, 0), kDark);
         if (hi) box('display.face', 'plastic', (dx0 + dx1) / 2 - 0.05, (dx0 + dx1) / 2 + 0.01, yf - 0.023, yf - 0.019, dh + 0.14, dh + 0.18, 0, lin(0xc83a2a), SHARP);
         probes.push({ name: 'height', size: 'h', value: H, range: [2.2, 2.4] });

@@ -305,4 +305,68 @@
     m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p of g.p) F.slab(m, fr, p.map(([a, b]) => [(u + a) * s, b * s]), d0, d1, 0, k, { nE: 1, nT: 1 }); u += g.w + gap; } }, { joint: true, sharp: true });
     return { h: s, w: W * s };
   };
+
+  // ---- a cold room's outside (walk-in coolers, freezers): the joints of its foam panels with their
+  // cam-lock plugs, tread plate or a cove along the foot, corner angles, a bumper rail. o.put(name,
+  // mat, u0, u1, v0, v1, z0, z1, r, k, o) draws a box on the wall: u along it, v out of it;
+  // o.at(u, v, z) a point on it, o.out its way out. gaps [[a, b]]: where doors are; clear [[a, b]]:
+  // where no joint may run (things hang there)
+  const lin = MB.meshkit.lin;
+  F.coldwall = (T, o) => {
+    const { put, at, out, u0, u1, H, k } = o, kS = lin(0xcfd3d5), dk = k.map((v) => v * 0.55), SE = { as: { sharp: true } }, nm = o.name || 'panel', zp = o.plate || 0;
+    const segs = []; let a = u0; for (const [p, q] of (o.gaps || []).slice().sort((x, y) => x[0] - y[0])) { if (p - a > 0.1) segs.push([a, p]); a = q; } if (u1 - a > 0.1) segs.push([a, u1]);
+    const off = (u) => (o.clear || []).some(([p, q]) => u > p - 0.02 && u < q + 0.02);
+    if (!o.hi) return;
+    for (const [p, q] of segs) {
+      const n = Math.max(1, Math.round((q - p) / 0.52));
+      for (let i = 1; i < n; i++) {
+        const u = p + ((q - p) * i) / n; if (off(u)) continue;
+        put(nm + '.seam', 'iron', u - 0.004, u + 0.004, -0.004, 0.0022, zp + 0.004, H - 0.006, 0, dk, SE);
+        for (const z of [0.42, 1.24, H - 0.3]) if (z > zp + 0.06) for (const e of [-0.06, 0.06]) T.lathe(nm + '.cam', 'plastic', at(u + e, -0.002, z), out, [[0, 0.014], [0.0045, 0.013], [0.006, 0.009]], 10, dk);
+      }
+      if (zp) {
+        const np = Math.max(1, Math.round((q - p) / 1.2)), w = (q - p - 0.022) / np; for (let i = 0; i < np; i++) put(nm + '.plate', 'treadplate', p + 0.011 + i * w + (i ? 0.0015 : 0), p + 0.011 + (i + 1) * w - (i < np - 1 ? 0.0015 : 0), -0.002, 0.0055, 0.004, zp, 0, kS, SE);
+        put(nm + '.trim', 'stainless', p + 0.011, q - 0.011, -0.002, 0.009, zp - 0.001, zp + 0.022, 0.002, kS);
+        const c = Math.max(2, Math.round((q - p) / 0.3)); for (let i = 0; i < c; i++) T.lathe(nm + '.rivet', 'chrome', at(p + 0.05 + ((q - p - 0.1) * i) / (c - 1), 0.005, zp - 0.03), out, [[0, 0.008], [0.004, 0.005]], 8, kS);
+      } else put(nm + '.cove', 'stainless', p + 0.011, q - 0.011, -0.002, 0.012, 0.002, 0.1, 0.004, kS);
+      if (o.rail && q - p > 0.35) {
+        put(nm + '.rail', 'rubber', p + 0.05, q - 0.05, 0.001, 0.02, o.rail, o.rail + 0.09, 0.008, lin(0x2a2c30));
+        for (const u of [p + 0.045, q - 0.075]) put(nm + '.rail.end', 'chrome', u, u + 0.03, 0.0002, 0.023, o.rail - 0.005, o.rail + 0.095, 0.004, kS);
+      }
+    }
+    for (const u of o.corners || []) put(nm + '.angle', 'stainless', Math.min(u, u + 0.04 * (u < (u0 + u1) / 2 ? 1 : -1)), Math.max(u, u + 0.04 * (u < (u0 + u1) / 2 ? 1 : -1)), -0.002, 0.0035, (zp || 0.1) + 0.024, H - 0.012, 0, kS, SE);
+  };
+  // its door: the leaf's face at v, from the hinge edge a to the latch edge b (either way round), the
+  // frame's face at vf. A gasket, a pressed field, a heated window, hinge barrels with screws, the
+  // long latch with its strike on the frame
+  F.coldDoor = (T, o) => {
+    const { put, at, out, a, b, v, k, hi } = o, vf = o.vf || 0, dh = o.dh, e = b > a ? 1 : -1, kS = lin(0xcfd3d5), kC = lin(0xdfe3e5), kB = lin(0x1c1e20), SE = { as: { sharp: true } }, zk = o.kick || 0.33, nm = o.name || 'door';
+    const P = (n, m, p, q, ...r) => put(n, m, Math.min(p, q), Math.max(p, q), ...r);
+    // the latch: a plate, its lever, the strike
+    if (!hi) { P(nm + '.handle', 'chrome', b - e * 0.3, b - e * 0.03, v - 0.001, v + 0.05, 1.0, 1.1, 0, kS); return; }
+    P(nm + '.handle', 'chrome', b - e * 0.15, b - e * 0.03, v - 0.001, v + 0.018, 0.96, 1.14, 0.008, kS);
+    T.lathe(nm + '.handle', 'chrome', at(b - e * 0.085, v + 0.016, 1.05), out, [[0, 0.03], [0.02, 0.028], [0.03, 0.02]], 16, kC);
+    T.rod(nm + '.handle', 'chrome', at(b - e * 0.07, v + 0.04, 1.05), at(b - e * 0.31, v + 0.052, 1.045), 0.0105, kC, { n: 10 });
+    T.rod(nm + '.handle.grip', 'rubber', at(b - e * 0.2, v + 0.0465, 1.0473), at(b - e * 0.315, v + 0.0522, 1.0448), 0.015, kB, { n: 10 });
+    T.lathe(nm + '.handle.lock', 'chrome', at(b - e * 0.085, v + 0.016, 0.985), out, [[0, 0.013], [0.006, 0.012]], 12, kC);
+    if (!o.leaf) P(nm + '.strike', 'chrome', b + e * 0.012, b + e * 0.045, vf - 0.001, v + 0.012, 1.0, 1.1, 0.004, kS);
+    // the gasket on the frame, round the leaf
+    if (!o.leaf) for (const u of [a, b]) { const s = u === a ? -e : e; P(nm + '.gasket', 'rubber', u + s * 0.0045, u + s * 0.0125, vf - 0.002, vf + 0.012, 0.014, dh, 0, kB, SE); }
+    if (!o.leaf) P(nm + '.gasket', 'rubber', a - e * 0.0125, b + e * 0.0125, vf - 0.0022, vf + 0.0117, dh - 0.001, dh + 0.008, 0, kB, SE);
+    // the pressed field
+    const p = a + e * 0.06, q = b - e * 0.06, z0 = zk + 0.05, z1 = dh - 0.07, dk = k.map((c) => c * 0.72), lo = v - 0.002, up = v + 0.0025;
+    for (const u of [p, q - e * 0.01]) for (const [y, z] of [[z0, 0.93], [1.17, z1]]) P(nm + '.field', 'gloss', u, u + e * 0.01, lo, up, y, z, 0, dk, SE);
+    for (const z of [z0, z1 - 0.01]) P(nm + '.field', 'gloss', p + e * 0.0101, q - e * 0.0101, lo, up, z, z + 0.01, 0, dk, SE);
+    if (o.window) {
+      const m = (a + b) / 2, w = 0.17, y0 = 1.3, y1 = 1.74;
+      for (const [r, s, t, u] of [[m - w, m + w, y0, y0 + 0.035], [m - w, m + w, y1 - 0.035, y1], [m - w, m - w + 0.035, y0 + 0.0349, y1 - 0.0349], [m + w - 0.035, m + w, y0 + 0.0349, y1 - 0.0349]]) put(nm + '.window', 'rubber', r, s, v - 0.002, v + 0.012, t, u, 0.003, kB);
+      put(nm + '.window.glass', 'glass', m - w + 0.03, m + w - 0.03, v - 0.005, v + 0.004, y0 + 0.03, y1 - 0.03, 0, lin(0x4a5a62), { as: { sharp: true, solid: false } });
+    } else for (const z of [1.38, 1.5]) P(nm + '.field', 'gloss', p + e * 0.05, q - e * 0.05, lo, up, z, z + 0.008, 0, dk, SE);
+    // the hinges' barrels and screws, over the straps o.hinges [[z0, z1]] whose face is at o.vh
+    for (const [y, z] of o.hinges || []) {
+      T.lathe(nm + '.hinge', 'chrome', at(a + e * (o.leaf ? 0.016 : -0.012), o.vh + 0.002, y - 0.008), [0, 0, 1], [[0, 0.006], [0.004, 0.012], [z - y + 0.012, 0.012], [z - y + 0.016, 0.006]], 12, kC);
+      for (const u of [0.032, 0.07]) for (const f of [0.25, 0.75]) T.lathe(nm + '.screw', 'chrome', at(a + e * u, o.vh - 0.001, y + (z - y) * f), out, [[0, 0.007], [0.0045, 0.005]], 8, kC);
+    }
+    for (const u of [a + e * 0.05, (a + b) / 2, b - e * 0.05]) for (const z of [0.05, zk - 0.03]) if (o.vk) T.lathe(nm + '.screw', 'chrome', at(u, o.vk - 0.001, z), out, [[0, 0.006], [0.004, 0.004]], 8, kC);
+  };
 })();

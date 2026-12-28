@@ -260,11 +260,11 @@
     header(x0 + 0.03, x1 - 0.03, yf, zd1, zf);
     box('grille', 'iron', x0 + 0.1, x1 - 0.1, yf - 0.004, yf, 0.025, kick - 0.025, N(0.001, 0), kDark, hi ? {} : sharp);
     // the box: its panels round the room, the fascia over the frame, the floor inside at the sill
-    box('box.side.0', 'powder', x0 - pt, x0, yf, yb, 0, H, N(0.006, 0), kP);
-    box('box.side.1', 'powder', x1, x1 + pt, yf, yb, 0, H, N(0.006, 0), kP);
-    box('box.back', 'powder', x0, x1, yb - pt, yb, 0, H, N(0.006, 0), kP);
-    box('box.top', 'powder', x0, x1, yf, yb - pt, H - pt, H, N(0.006, 0), kP);
-    box('box.fascia', 'powder', x0, x1, yf, yf + pt, zf, H - pt, N(0.004, 0), kP);
+    box('box.side.0', 'gloss', x0 - pt, x0, yf, yb, 0, H, N(0.006, 0), kP);
+    box('box.side.1', 'gloss', x1, x1 + pt, yf, yb, 0, H, N(0.006, 0), kP);
+    box('box.back', 'gloss', x0, x1, yb - pt, yb, 0, H, N(0.006, 0), kP);
+    box('box.top', 'gloss', x0, x1, yf, yb - pt, H - pt, H, N(0.006, 0), kP);
+    box('box.fascia', 'gloss', x0, x1, yf, yf + pt, zf, H - pt, N(0.004, 0), kP);
     const yb0 = yf + frameD, rackD = 0.9, yR = yb0 + 0.02 + rackD;
     box('box.floor', fMat, x0, x1, yb0, yb - pt, 0, kick, 0, kIn, sharp);
     // the doors, the racks behind them (a side panel at each mullion), stocked
@@ -297,20 +297,15 @@
     fb('clerk.frame.0', 'stainless', uc - hd - 0.05, uc - hd, 0, 0.004, 0, dh + 0.05, N(0.0015, 0), kS);
     fb('clerk.frame.1', 'stainless', uc + hd, uc + hd + 0.05, 0, 0.004, 0, dh + 0.05, N(0.0015, 0), kS);
     fb('clerk.frame.2', 'stainless', uc - hd, uc + hd, 0, 0.004, dh, dh + 0.05, N(0.0015, 0), kS);
-    fb('clerk', 'powder', uc - hd + 0.002, uc + hd - 0.002, 0, 0.045, 0.012, dh - 0.004, N(0.006, 0), kP);
+    fb('clerk', 'gloss', uc - hd + 0.002, uc + hd - 0.002, 0, 0.045, 0.012, dh - 0.004, N(0.006, 0), kP);
     fb('clerk.kick', 'stainless', uc - hd + 0.02, uc + hd - 0.02, 0.045, 0.051, 0.03, 0.33, N(0.002, 0), kS);
     for (const z of [0.3, 1.0, 1.7]) fb('clerk.hinge', 'chrome', uc - hd - 0.04, uc - hd + 0.09, 0.045, 0.07, z, z + 0.14, N(0.006, 0), kS);
-    fb('clerk.handle', 'chrome', uc + hd - 0.2, uc + hd - 0.03, 0.045, 0.085, 1.0, 1.1, N(0.008, 0), kS);
-    fb('clerk.handle.lock', 'chrome', uc + hd - 0.09, uc + hd - 0.03, 0.045, 0.065, 0.92, 1.0, N(0.004, 0), kS);
-    // the panels' seams, a hair proud (L0): down both sides and the back every 1.15 m, clear of the
-    // clerk door
-    if (hi) {
-      const seams = (a, b, put) => { const np = Math.max(2, Math.round((b - a) / 1.15)); for (let i = 1; i < np; i++) put(a + ((b - a) * i) / np); };
-      const kSeam = lin(0xb8bcc0), SE = { as: { sharp: true } };
-      seams(yf, yb, (y) => box('box.seam', 'iron', x0 - pt - 0.0015, x0 - pt + 0.004, y - 0.002, y + 0.002, 0.005, H - 0.005, 0, kSeam, SE));
-      seams(yf, yb, (y) => { if (!side || Math.abs(y - uc) > hd + 0.1) box('box.seam', 'iron', xs - 0.004, xs + 0.0015, y - 0.002, y + 0.002, 0.005, H - 0.005, 0, kSeam, SE); });
-      seams(x0 - pt, xs, (x) => { if (side || Math.abs(x - uc) > hd + 0.1) box('box.seam', 'iron', x - 0.002, x + 0.002, yb - 0.004, yb + 0.0015, 0.005, H - 0.005, 0, kSeam, SE); });
-    }
+    // the panels' joints, the plate along their feet, the clerk door's hardware
+    const seed = s.colors.seed | 0, zp = [0.9, 0, 0.42][seed % 3], OUT = [[1, 0, 0], [0, 1, 0], [-1, 0, 0]];
+    const wall = (j) => ({ put: (n2, mt, u0, u1, v0, v1, z0, z1, r, k, o) => (j === 1 ? box(n2, mt, u0, u1, yb + v0, yb + v1, z0, z1, r, k, o) : j === 0 ? box(n2, mt, xs + v0, xs + v1, u0, u1, z0, z1, r, k, o) : box(n2, mt, x0 - pt - v1, x0 - pt - v0, u0, u1, z0, z1, r, k, o)), at: (u, v, z) => (j === 1 ? [u, yb + v, z] : j === 0 ? [xs + v, u, z] : [x0 - pt - v, u, z]), out: OUT[j] });
+    const HG = [0.3, 1.0, 1.7].map((z) => [z, z + 0.14]), dg = [[uc - hd - 0.05, uc + hd + 0.05]];
+    for (const j of [0, 1, 2]) { const mine = j === (side ? 0 : 1), u0 = j === 1 ? x0 - pt : yf, u1 = j === 1 ? xs : yb; F.coldwall(T, Object.assign(wall(j), { hi, name: 'box', u0, u1, H, k: kP, plate: zp, gaps: mine ? dg : [], rail: seed % 2 && zp !== 0.42 ? 1.0 : 0, corners: j === 1 ? [] : [yf + 0.012] })); }
+    F.coldDoor(T, Object.assign(wall(side ? 0 : 1), { hi, name: 'clerk', a: uc - hd + 0.002, b: uc + hd - 0.002, v: 0.045, vf: 0.004, dh: dh - 0.003, k: kP, window: seed % 3 !== 1, hinges: HG, vh: 0.07, vk: 0.051 }));
     probes.push({ name: 'height', size: 'h', value: H, range: [2.5, 2.75] });
     return {
       shelves, probes, clearance: { front: 1.2, back: side ? 0 : 1.0, side: 0 },
