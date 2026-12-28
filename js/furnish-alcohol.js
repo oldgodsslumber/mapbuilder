@@ -39,7 +39,7 @@
   F.bottle = function (m, name, kind, c, R, ax = [0, 0, 1], scale = 1, lite = false) {
     const b = BOTTLE[kind], h = b.h * scale, Rr = b.R * scale, n = b.n;
     const at = (f) => K.add(c, K.scl(ax, f * h)), snap = (p) => p.map((v) => (Math.round(v * 1e4) + 0.3) / 1e4);
-    const prof = b.prof.map(([z, r]) => [z * h, r * Rr]);
+    const stands = ax[2] > 0.9, pts9 = b.prof.filter(([z], i) => !(stands && i === 1 && z < 0.03) && !(lite && (z === 0.76 || z === 0.74 || z === 0.7))), prof = pts9.map(([z, r]) => [z * h, r * Rr]); // (standing: its foot's bevel is not drawn; lying in a rack: its neck simply)
     if (kind === 'can') {
       m.as(name, 'aluminum', () => revolve(m, snap(c), ax, prof, n, lin(pick(CAN, R)), [true, true]), { joint: true });
       return { h, r: Rr };
@@ -47,19 +47,19 @@
     const kG = lin(pick(b.glass, R));
     const cut = (z0, z1, gap = 1e-6) => {
       // the profile between two heights (fractions of h), with the radius there
-      const rAt = (z) => { for (let i = 1; i < b.prof.length; i++) { const [za, ra] = b.prof[i - 1], [zb, rb] = b.prof[i]; if (z <= zb) return ra + ((rb - ra) * (z - za)) / Math.max(1e-6, zb - za); } return b.prof[b.prof.length - 1][1]; };
-      return [[z0 * h, rAt(z0) * Rr], ...b.prof.filter(([z]) => z > z0 + 1e-6 && z < z1 - gap).map(([z, r]) => [z * h, r * Rr]), [z1 * h, rAt(z1) * Rr]];
+      const rAt = (z) => { for (let i = 1; i < pts9.length; i++) { const [za, ra] = pts9[i - 1], [zb, rb] = pts9[i]; if (z <= zb) return ra + ((rb - ra) * (z - za)) / Math.max(1e-6, zb - za); } return pts9[pts9.length - 1][1]; };
+      return [[z0 * h, rAt(z0) * Rr], ...pts9.filter(([z]) => z > z0 + 1e-6 && z < z1 - gap).map(([z, r]) => [z * h, r * Rr]), [z1 * h, rAt(z1) * Rr]];
     };
     const lab = lite ? null : b.lab, top = b.cap === 'stopper' ? 0.86 : b.cap === 'foil' ? 0.82 : 0.9;
     // the glass, the label band (part of the outer skin), the glass above
     if (lab) {
-      m.as(name, 'glass', () => { revolve(m, snap(c), ax, cut(0, lab[0]), n, kG, [true, false]); revolve(m, snap(c), ax, cut(lab[1], top), n, kG, [false, true]); }, { joint: true, solid: false, sharp: true });
+      m.as(name, 'glass', () => { revolve(m, snap(c), ax, cut(0, lab[0]), n, kG, [ax[2] < 0.9, false]); revolve(m, snap(c), ax, cut(lab[1], top), n, kG, [false, true]); }, { joint: true, solid: false, sharp: true });
       m.as(name + '.label', 'paper', () => revolve(m, snap(c), ax, cut(lab[0], lab[1]).map(([z, r]) => [z, r + 0.0004]), n, lin(pick(LABEL, R)), [false, false]), { joint: true, solid: false });
     } else m.as(name, 'glass', () => revolve(m, snap(c), ax, cut(0, top), n, kG, [true, true]), { joint: true, solid: false, sharp: true });
     // the liquid to its fill line, inside the body (not in a lite bottle: one seen end on)
     if (!lite) {
     const fill = 0.25 + R() * 0.7 * (kind === 'wine' ? 0 : 1) + (kind === 'wine' ? 0.7 : 0), fz = Math.min(b.sh, b.sh * Math.min(1, fill));
-    m.as(name + '.liquid', 'gloss', () => revolve(m, snap(K.add(c, K.scl(ax, 0.001))), ax, cut(0, fz, 0.02).map(([z, r]) => [z, r * 0.86]), n, lin(pick(b.liquid, R)), [true, true]), { joint: true });
+    m.as(name + '.liquid', 'gloss', () => revolve(m, snap(K.add(c, K.scl(ax, 0.001))), ax, cut(0, fz, 0.02).map(([z, r]) => [z, r * 0.86]), Math.max(4, n - 2), lin(pick(b.liquid, R)), [ax[2] < 0.9, true]), { joint: true, solid: false });
     }
     // the cap
     const rn = prof[prof.length - 1][1];

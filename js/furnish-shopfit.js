@@ -240,27 +240,42 @@
   F.blooms = (m, hi, R, T) => {
     const { box, lathe } = T, un = K.unit, green = () => lin(pick([0x4a7a48, 0x5a8450, 0x3e6a44, 0x6a8a5a], R));
     const blade = (n, mat, o, dir, len, w, k, t = 0.004, at = 0.45) => { const v = un(dir), u = un(K.cross(Math.abs(v[2]) > 0.9 ? Y : Z, v)); m.as(n, mat, () => F.slab(m, { o, u, v, w: K.cross(u, v) }, [[-w * 0.16, 0], [w * 0.16, 0], [w / 2, len * at], [w * 0.1, len], [-w * 0.1, len], [-w / 2, len * at]], -t / 2, t / 2, 0, k, { nE: 1, nT: 1 }), { joint: true, sharp: true }); };
+    // a flower's body: rings round an axis, open below (its underside is in the leaves), its light running over it
+    const dome = (n, o, ax, prof, seg, k) => {
+      const u = un(K.cross(Math.abs(ax[2]) > 0.9 ? Y : Z, ax)), v = K.cross(ax, u), L = prof.length - 1, tilt = prof.map((_, j) => { const a = prof[Math.max(0, j - 1)], b = prof[Math.min(L, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (a[1] - b[1]) / l]; });
+      const ang = Array.from({ length: seg }, (_, i) => [Math.cos((2 * PI * i) / seg), Math.sin((2 * PI * i) / seg)]), pt = (j, i) => { const [c, s] = ang[i % seg]; return o.map((q, x) => q + ax[x] * prof[j][0] + (u[x] * c + v[x] * s) * prof[j][1]); }, nr = (j, i) => { const [c, s] = ang[i % seg], [a, b] = tilt[j]; return un([0, 1, 2].map((x) => (u[x] * c + v[x] * s) * a + ax[x] * b)); };
+      const tri = (A, B, C, a, b, c) => { let f = K.cross(K.sub(B, A), K.sub(C, A)); const l = Math.hypot(...f); if (l < 4e-8) return; f = f.map((q) => q / l); if (K.dot(f, a) + K.dot(f, b) + K.dot(f, c) < 0) f = f.map((q) => -q); const g = (q) => (K.dot(q, f) > 0.02 ? q : f); m.tri(A, B, C, f, k, g(a), g(b), g(c)); };
+      m.as(n, 'felt', () => { for (let j = 0; j < L; j++) for (let i = 0; i < seg; i++) { const A = pt(j, i), B = pt(j, i + 1), C = pt(j + 1, i + 1), D = pt(j + 1, i), a = nr(j, i), b = nr(j, i + 1), c = nr(j + 1, i + 1), d = nr(j + 1, i); tri(A, B, C, a, b, c); tri(A, C, D, a, c, d); } for (let i = 1; i + 1 < seg; i++) tri(pt(L, 0), pt(L, i), pt(L, i + 1), ax, ax, ax); }, { joint: true, solid: false, sharp: true });
+    };
+    // a leaf seen from both sides, flat
+    const leaf = (n, o, dir, len, w, k, at = 0.45) => { const v = un(dir), u = un(K.cross(Math.abs(v[2]) > 0.9 ? Y : Z, v)), f = K.cross(u, v), P = [[-w * 0.16, 0], [w * 0.16, 0], [w / 2, len * at], [0, len], [-w / 2, len * at]].map(([a, b], i) => o.map((q, x) => q + u[x] * a + v[x] * b - (i > 1 && i !== 3 ? f[x] * w * 0.12 : 0))); m.as(n, 'felt', () => { for (const [a, b, c] of [[0, 1, 2], [0, 2, 4], [4, 2, 3]]) { let g = un(K.cross(K.sub(P[b], P[a]), K.sub(P[c], P[a]))); if (g[2] < 0) g = g.map((q) => -q); m.tri(P[a], P[b], P[c], g, k); m.tri(P[a], P[b], P[c], g.map((q) => -q), k.map((q) => q * 0.8)); } }, { joint: true, solid: false, sharp: true }); };
     const head = (n, kind, p, ax, r, k) => {
-      const at = (s) => p.map((v, i) => v + ax[i] * s * r), q = (o, prof, seg, kk, mt = 'felt') => lathe(n, mt, at(o), ax, prof.map(([s, e]) => [s * r, e * r]), seg, kk), dk = k.map((v) => v * 0.62);
-      if (kind === 'rose') { q(-0.9, [[0, 0.35], [0.35, 0.86], [0.95, 1], [1.5, 0.74]], 8, k); q(0.59, [[0, 0.52], [0.3, 0.46]], 7, dk); }
-      else if (kind === 'tulip') q(-1, [[0, 0.3], [0.45, 0.78], [1.2, 0.8], [2, 0.42]], 7, k);
-      else if (kind === 'hydrangea') { q(-0.9, [[0, 0.5], [0.4, 0.95], [1, 1.02], [1.5, 0.78], [1.9, 0.3]], 9, k); }
-      else if (kind === 'spike') q(-1.5, [[0, 0.3], [0.2, 0.56], [0.9, 0.5], [0.91, 0.62], [1.6, 0.4], [1.61, 0.48], [2.5, 0.12]], 6, k);
+      const at = (s) => p.map((v, i) => v + ax[i] * s * r), q = (o, prof, seg, kk) => dome(n, at(o), ax, prof.map(([s, e]) => [s * r, e * r]), seg, kk), dk = k.map((v) => v * 0.62);
+      if (kind === 'rose') { q(-0.9, [[0.2, 0.62], [0.95, 1], [1.5, 0.74]], 7, k); q(0.59, [[0, 0.52], [0.3, 0.42]], 5, dk); }
+      else if (kind === 'tulip') q(-1, [[0.2, 0.55], [1, 0.84], [2, 0.42]], 7, k);
+      else if (kind === 'hydrangea') { q(-0.9, [[0.3, 0.85], [1, 1.02], [1.5, 0.78], [1.9, 0.3]], 8, k); }
+      else if (kind === 'spike') q(-1.5, [[0.2, 0.56], [0.9, 0.48], [0.93, 0.62], [1.6, 0.4], [1.63, 0.48], [2.5, 0.12]], 5, k);
       else { // (petals round a middle)
         const big = kind === 'sun', np = kind === 'lily' ? 6 : big ? 11 : 8, u = un(K.cross(Math.abs(ax[2]) > 0.9 ? Y : Z, ax)), v = K.cross(ax, u), pts = Array.from({ length: np * 2 }, (_, i) => { const t = (i * PI) / np, e = r * (i % 2 ? (kind === 'lily' ? 0.42 : 0.72) : 1.05); return [Math.cos(t) * e, Math.sin(t) * e]; });
         m.as(n, 'felt', () => { const c = at(0.55), b = at(kind === 'lily' ? -0.3 : 0.05), f = at(kind === 'lily' ? -0.75 : -0.3), P = pts.map(([a, e], i) => c.map((w, j) => w + u[j] * a + v[j] * e - (i % 2 ? 0 : ax[j] * r * 0.12))), nr = (A, B, C, s) => { const w = un(K.cross(K.sub(B, A), K.sub(C, A))); return K.dot(w, ax) * s < 0 ? w.map((z) => -z) : w; }; P.forEach((A, i) => { const B = P[(i + 1) % P.length]; m.tri(b, A, B, nr(b, A, B, 1), k); m.tri(f, A, B, nr(f, A, B, -1), dk); }); }, { joint: true, sharp: true });
-        q(kind === 'lily' ? -0.2 : 0.02, [[0, big ? 0.46 : 0.26], [big ? 0.62 : 0.5, big ? 0.4 : 0.2]], 8, lin(big ? 0x4a2e1a : 0xe8b030));
+        q(kind === 'lily' ? -0.2 : 0.02, [[0, big ? 0.46 : 0.26], [big ? 0.62 : 0.5, big ? 0.4 : 0.2]], 6, lin(big ? 0x4a2e1a : 0xe8b030));
       }
     };
     const KINDS = Object.keys(FLOWERS);
     const bunch = (n, x, y, z, r, h, o = {}) => {
       const kind = o.kind || pick(KINDS, R), pal = FLOWERS[kind], k = lin(o.k != null ? o.k : pick(pal, R)), gk = green(), mix = o.mix ? R() * 9 : 0;
       if (!hi) { box(n, 'felt', x - r * 0.71, x + r * 0.71, y - r * 0.711, y + r * 0.711, z, z + h * 0.985, 0, k, SJ); return; }
-      lathe(n, 'felt', [x, y, z], Z, [[0, r * 0.4], [h * 0.4, r * 0.86], [h * 0.62, r * 0.8], [h * 0.8, r * 0.4]], 9, gk);
-      const hr = Math.min(r * (kind === 'sun' ? 0.42 : kind === 'hydrangea' ? 0.46 : kind === 'spike' ? 0.3 : 0.34), h * 0.2), c = [x, y, z + h * 0.5], tall = kind === 'spike' ? 1.02 : kind === 'sun' || kind === 'daisy' || kind === 'lily' ? 0.75 : 1.03, a0 = R() * 6;
-      const rings = kind === 'hydrangea' || kind === 'sun' ? [[0, 1], [0.95, 6]] : [[0, 1], [0.62, 5], [1.18, 8]];
-      for (const [ph, c0] of rings) for (let i = 0; i < c0; i++) { const t = a0 + ph * 3 + (i * 2 * PI) / c0, s = Math.sin(ph), kk = o.mix && (i + Math.floor(mix)) % 3 === 0 ? lin(pick(FLOWERS[pick(KINDS, R)], R)) : k.map((v) => v * (0.88 + 0.18 * ((i * 7 + 3) % 5) / 4)); const ax = un([Math.cos(t) * s, Math.sin(t) * s, Math.cos(ph) + 0.35]), p = [c[0] + Math.cos(t) * s * (r - hr * 1.05), c[1] + Math.sin(t) * s * (r - hr * 1.05), c[2] + Math.cos(ph) * (h * 0.5 - hr * tall)]; head(n, kind, p, ax, hr, kk); }
-      for (let i = 0; i < 6; i++) { const t = a0 + 0.4 + i * 1.047, ch = Math.cos(t), sh = Math.sin(t); blade(n, 'felt', [x + ch * r * 0.35, y + sh * r * 0.35, z + h * 0.3], [ch, sh, 0.7], Math.min(r * 0.78, h * 0.5), r * 0.3, gk.map((v) => v * 1.15)); }
+// cut stems standing in a loose spread, the outer ones leaning out and lower, a flower on each, leaves between
+      const big = kind === 'hydrangea' || kind === 'sun', c0 = big ? 7 : kind === 'spike' ? 13 : 12, hr = Math.min(r * (kind === 'sun' ? 0.44 : kind === 'hydrangea' ? 0.47 : kind === 'spike' ? 0.22 : kind === 'tulip' ? 0.27 : 0.34), h * 0.2), tall = { spike: 1, tulip: 1, hydrangea: 1, rose: 0.9, sun: 0.66 }[kind] || 0.54,  a0 = R() * 6, dk = gk.map((v) => v * 0.62);
+      lathe(n, 'felt', [x, y, z], Z, [[0, r * 0.45], [h * 0.3, r * 0.66], [h * 0.52, r * 0.3]], 8, dk, { sit: true });
+      for (let i = 0; i < c0; i++) {
+        const t = a0 + i * 2.39996, q = Math.sqrt(i / (c0 - 0.6)), e = 0.5 + 0.5 * Math.sin(i * 5.3 + a0), C = Math.cos(t), S = Math.sin(t); if (o.wall && q > 0.72 && S > 0.6) continue; // (at the wall: never seen)
+        const kk = o.mix && (i + Math.floor(mix)) % 3 === 0 ? lin(pick(FLOWERS[pick(KINDS, R)], R)) : k.map((v) => Math.min(1, v * (0.84 + 0.26 * e))), ax = un([C * q * 0.75, S * q * 0.75, 1]), top = h * (1 - 0.34 * q * q - (i ? 0.1 * e : 0));
+        const p = [x + C * q * (r - hr * 1.08), y + S * q * (r - hr * 1.08), z + Math.max(h * 0.3, top - hr * tall)], f = [x + C * q * r * 0.3, y + S * q * r * 0.3, z + h * 0.02];
+        if (q > 0.3) m.as(n, 'felt', () => K.tube(m, f, p, 0.0035, 3, gk, 0.0028, [false, false]), { joint: true, solid: false, sharp: true });
+        head(n, kind, p, ax, hr, kk);
+        if (i) leaf(n, f.map((v, j) => v + (p[j] - v) * (0.42 + 0.2 * e)), un([Math.cos(t + 0.5) * 0.9, Math.sin(t + 0.5) * 0.9, 0.75]), Math.min(r * 0.5, h * 0.34), r * 0.24, gk.map((v) => v * (0.9 + 0.35 * e)));
+      }
     };
     const PLANTS = ['bush', 'blades', 'fern', 'trail', 'bloom', 'broad', 'succulent'];
     const plant = (n, x, y, z, r, h, o = {}) => {
