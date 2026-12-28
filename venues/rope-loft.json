@@ -33,7 +33,8 @@
   "style": {
     "light": "bright",
     "floor": [
-      "sealed-concrete"
+      "sealed-concrete",
+      "polished-concrete"
     ],
     "wood": [
       "honey",

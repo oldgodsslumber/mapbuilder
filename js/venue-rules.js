@@ -3564,7 +3564,7 @@
       M.navyshorefront = harbor('navyfront', {}); M.navyshorequiet = harbor('navyquiet', {}); M.navyshorework = harbor('navywork', {}); M.navyshorestore = harbor('navystore', {});
       M.navyshoregym = harbor('navywork', { floor: ['sheet-vinyl', 'polished-concrete'] });
       for (const id in LOOK) for (const rg of ['us', 'jp']) if (M.navyshoregym[rg]) M.navyshoregym[rg][id].fix['mirror wall'] = { look: ['sheet'] };
-      M.navyshoreshop = harbor('navystore', { floor: ['sealed-concrete'] });
+      M.navyshoreshop = harbor('navystore', { floor: ['sealed-concrete', 'polished-concrete'] });
     }
     // </harbor moods>
   // the moods a type of place rolls one of
