@@ -19,7 +19,7 @@
 
   // ---- the desk by the door --------------------------------------------------------------------------
   F.family({
-    id: 'reception', name: 'Reception desks', kind: 'counter', budget: { l0: 9000, l1: 700 },
+    id: 'reception', name: 'Reception desks', kind: 'counter', budget: { l0: 15000, l1: 700 },
     slots: { look: ['panelled', 'boards', 'reeded', 'slab'], finish: ['wood', 'painted'], top: ['wood', 'stone'], species: Object.keys(SPECIES) },
     dims: { length: () => [1.3, 2.8], depth: () => [0.7, 0.8], height: () => [1.04, 1.12] },
     rules(s) { const o = []; if (s.look === 'slab' && s.top !== undefined && s.top !== 'stone') o.push('the slab desk is stone'); if (s.look === 'reeded' && s.finish !== undefined && s.finish !== 'wood') o.push('reeds are wood'); return o; },
@@ -37,7 +37,7 @@
         box('end.back.' + i, em, p + 0.0006, p + t - 0.0006, yL - 0.001, y1, 0, zw + 0.012, hi ? 0.003 : 0, ke, slab ? {} : g(UP));
       }
       // the front between them, a dark kick under it
-      box('front', bm, a - 0.001, b + 0.001, yF + 0.012, yF + 0.032, 0.0865, H - lt + 0.001, 0, kB, g(AL));
+      box('front', bm, a - 0.001, b + 0.001, yF + 0.012, yF + 0.032, 0.0865, H - lt + 0.001, 0, hi && (s.look === 'boards' || slab) ? kB.map((v) => v * 0.5) : kB, g(AL));
       box('kick', 'plastic', a - 0.001, b + 0.001, yF + 0.05, yF + 0.065, 0, 0.0895, 0, kK, SH);
       const zA = 0.09, zB = H - lt - 0.002, n = Math.max(2, Math.round((b - a) / 0.55)), cw = (b - a) / n;
       if (s.look === 'panelled') {
@@ -45,21 +45,37 @@
         const st = 0.07, face = (nm, p, q, c, d, o) => box(nm, bm, p, q, yF, yF + 0.013, c, d, hi ? 0.003 : 0, kB, g(o));
         face('front.rail.b', a, b, zA, zA + 0.1, AL); face('front.rail.t', a, b, zB - 0.08, zB, AL);
         for (let i = 0; i <= n; i++) { const c = a + i * cw, p = Math.max(a, c - st / 2), q = Math.min(b, c + st / 2); face('front.stile.' + i, i ? p : a, i < n ? q : b, zA + 0.0995, zB - 0.0795, UP); }
-        for (let i = 0; i < n; i++) { const p = a + i * cw + st / 2 + (i ? 0 : 0) + 0.022, q = a + (i + 1) * cw - st / 2 - 0.022; if (hi) box('panel.' + i, bm, p, q, yF + 0.003, yF + 0.013, zA + 0.125, zB - 0.105, 0.004, kB, g(UP)); else if (!i) box('panel.' + i, bm, p, b - st / 2 - 0.022, yF + 0.008, yF + 0.013, zA + 0.125, zB - 0.105, 0, kB, g(UP)); }
+        for (let i = 0; i < n; i++) { const p = a + i * cw + st / 2 + (i ? 0 : 0) + 0.022, q = a + (i + 1) * cw - st / 2 - 0.022; if (hi) box('panel.' + i, bm, p, q, yF + 0.003, yF + 0.013, zA + 0.125, zB - 0.105, 0.004, kB, g(UP)); if (hi) { const u = zA + 0.1, v = zB - 0.08, p0 = p - 0.022, q0 = q + 0.022, kd = kB.map((z) => z * 0.84); for (const [c0, c1, d0, d1] of [[p0, q0, u, u + 0.011], [p0, q0, v - 0.011, v], [p0, p0 + 0.011, u + 0.0105, v - 0.0105], [q0 - 0.011, q0, u + 0.0105, v - 0.0105]]) box('panel.' + i, bm, c0, c1, yF - 0.0045, yF + 0.0125, d0, d1, 0.002, kd, g(d1 - d0 > c1 - c0 ? UP : AL)); } else if (!i) box('panel.' + i, bm, p, b - st / 2 - 0.022, yF + 0.008, yF + 0.013, zA + 0.125, zB - 0.105, 0, kB, g(UP)); }
       } else if (s.look === 'boards') {
-        const k = hi ? 7 : 1, h = (zB - zA) / k; for (let i = 0; i < k; i++) box('board.' + i, bm, a, b, yF, yF + 0.013, zA + i * h + (i ? 0.004 : 0), zA + (i + 1) * h, hi ? 0.003 : 0, kB, g(AL));
+        if (!hi) box('board.0', bm, a, b, yF, yF + 0.013, zA, zB, 0, kB, g(AL));
+        else { // (boards with a groove between them, posts over, nailed; a plinth, a molding under the ledge, a brass rail to rest a foot on)
+          const kp = kB.map((v) => Math.min(1, v * 1.12)), kd = kB.map((v) => v * 0.86), pz0 = zA + 0.1, pz1 = zB - 0.045, k = 6, h = (pz1 - pz0) / k, np = Math.max(1, Math.round((b - a) / 0.85)), pw2 = (b - a - 0.07) / np, br = lin(0xb8924a);
+          for (let i = 0; i < k; i++) box('board.' + i, bm, a + 0.003, b - 0.003, yF + 0.002, yF + 0.0168, pz0 + i * h + (i ? 0.003 : -0.004), pz0 + (i + 1) * h - (i < k - 1 ? 0.003 : -0.004), 0.004, i % 2 ? kB : kB.map((v) => v * 0.95), g(AL));
+          for (let i = 0; i <= np; i++) { const p = a + i * pw2; box('front.post.' + i, bm, p, p + 0.07, yF - 0.012, yF + 0.013, zA + 0.0995, zB - 0.0445, 0.004, kp, g(UP)); box('front.post.' + i, bm, p + 0.02, p + 0.05, yF - 0.0155, yF - 0.011, zA + 0.15, zB - 0.095, 0, kd, g(UP)); for (const z of [zA + 0.127, zB - 0.071]) T.lathe('front.nail', 'brass', [p + 0.035, yF - 0.0115, z], [0, -1, 0], [[0, 0.0085], [0.003, 0.0075], [0.005, 0.004]], 8, br); if (i < np) for (let j = 0; j < k; j++) for (const x of [p + 0.086, p + pw2 - 0.016]) T.lathe('front.nail', 'iron', [x, yF + 0.0025, pz0 + (j + 0.55) * h], [0, -1, 0], [[0, 0.0045], [0.005, 0.004]], 6, kK); }
+          box('front.plinth', bm, a, b, yF - 0.016, yF + 0.013, zA, zA + 0.1, 0.003, kp, g(AL)); m.as('front.plinth', bm, () => K.sweepPath(m, Array.from({ length: 11 }, (_, i) => [a + 0.0005 + ((b - a - 0.001) * i) / 10, yF - 0.011, zA + 0.1]), K.circle(0.008, 8), kd, [0, 0, 1]), { joint: true });
+          for (let q = 0; q < 3; q++) m.as('front.mold', bm, () => K.wood(m, [1, 0, 0], () => F.slab(m, { o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, [[yF + 0.013, zB - 0.045], [yF + 0.013, zB], [yF - 0.036, zB], [yF - 0.034, zB - 0.012], [yF - 0.02, zB - 0.022], [yF - 0.014, zB - 0.045]].reverse(), a + ((b - a) * q) / 3, a + ((b - a) * (q + 1)) / 3, 0, kp, { nE: 1, nT: 1 })), { joint: true, sharp: true });
+          for (let i = 0; i <= np; i++) { const x = Math.min(b - 0.035, a + 0.035 + i * pw2); T.lathe('front.rail', 'brass', [x, yF - 0.0155, 0.142], [0, -1, 0], [[0, 0.017], [0.004, 0.015], [0.006, 0.006], [0.012, 0.006]], 12, br); if (i < np) T.rod('front.rail', 'brass', [x - (i ? 0 : 0.03), y0 + 0.0135, 0.142], [Math.min(b - 0.004, x + pw2 + (i === np - 1 ? 0.03 : 0)), y0 + 0.0135, 0.142], 0.0095, br, { n: 10 }); }
+          // (its ends: a frame with boards in it)
+          for (const e of [-1, 1]) { const xo = e < 0 ? x0 : x1, xx = (d) => [Math.min(xo + e * d, xo - e * 0.0005), Math.max(xo + e * d, xo - e * 0.0005)], yb = y0 + 0.297, nm = 'end.' + (e < 0 ? 0 : 1); for (const [p, q, c, d] of [[yF + 0.003, yF + 0.053, 0.003, zB - 0.002], [yb - 0.05, yb, 0.003, zB - 0.002], [yF + 0.0525, yb - 0.0495, 0.003, 0.1], [yF + 0.0525, yb - 0.0495, zB - 0.075, zB - 0.002]]) box(nm, bm, ...xx(0.0075), p, q, c, d, 0.002, kp, g(d - c > 0.2 ? UP : FR)); for (let j = 1; j < 6; j++) { const z = 0.1 + ((zB - 0.175) * j) / 6; box(nm, bm, ...xx(0.0036), yF + 0.0525, yb - 0.0495, z - 0.004, z + 0.004, 0, kB.map((v) => v * 0.6), g(FR)); }
+            const n2 = 'end.back.' + (e < 0 ? 0 : 1); for (const [p, q, c, d] of [[y1 - 0.06, y1 - 0.003, 0.003, zw + 0.009], [yb + 0.0065, yb + 0.055, 0.003, zw + 0.009], [yb + 0.0545, y1 - 0.0595, 0.003, 0.1], [yb + 0.0545, y1 - 0.0595, zw - 0.06, zw + 0.009]]) box(n2, bm, ...xx(0.0065), p, q, c, d, 0.002, kp, g(d - c > 0.2 ? UP : FR)); }
+        }
       } else if (s.look === 'reeded') {
         const k = hi ? Math.round((b - a) / 0.045) : 1, w = (b - a) / k;
         if (!hi) box('reed.0', bm, a, b, yF, yF + 0.013, zA, zB, 0, kB, UP);
         else for (let i = 0; i < k; i++) { const c = a + (i + 0.5) * w, r = w / 2 - 0.0012; m.as('reed.' + i, bm, () => K.wood(m, [0, 0, 1], () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, [...Array.from({ length: 7 }, (_, j) => { const q = PI + (j / 6) * PI; return [c + r * Math.cos(q), yF + 0.013 + 0.013 * Math.sin(q)]; })], zA, zB, 0, kB, { nE: 1, nT: 1 })), { joint: true }); }
       } else {
         // (one plain sheet of wood set back between the stone ends, a brass line across it)
-        box('front.sheet', bm, a, b, yF + 0.002, yF + 0.013, zA, zB, 0, kB, UP);
+        if (!hi) box('front.sheet', bm, a, b, yF + 0.002, yF + 0.013, zA, zB, 0, kB, UP); else for (let i = 0, k = Math.round((b - a) / 0.075), w = (b - a) / k; i < k; i++) box('front.sheet', bm, a + i * w + 0.004, a + (i + 1) * w - 0.004, yF + 0.002, yF + 0.0165, zA, zB, 0.002, kB.map((v) => v * (0.94 + 0.04 * ((i * 5) % 4))), UP); // (slats, dark between them)
         box('front.line', 'brass', a, b, yF - 0.002, yF + 0.0025, 0.3, 0.312, 0, lin(0xb8924a), SH);
       }
       // the ledge the public leans on, the worktop behind it
       box('ledge', slab ? 'marble' : tm, slab ? x0 : x0 - 0.012, slab ? x1 : x1 + 0.012, y0, y0 + 0.31, H - (slab ? 0.05 : 0.036), H, hi ? 0.005 : 0, slab ? kS : kT, tm === 'marble' || slab ? {} : AL);
       box('worktop', s.species, a - 0.001, b + 0.001, yF + 0.031, y1 - 0.004, zw - 0.026, zw, hi ? 0.003 : 0, kW, AL);
+      if (hi) { // (pigeonholes under the ledge: papers, envelopes, a book of keys; a hole for the wires)
+        const Rh = F.rng((s.colors.seed | 0) + 5), nh = Math.max(3, Math.round((b - a) / 0.32)), hw = (b - a) / nh, ya = yF + 0.0315, yb = y0 + 0.285, zt = H - lt + 0.0005, zs = zw + (zt - zw) * 0.52, kh = kB.map((v) => v * 0.9); box('cubby', bm, a, b, ya, yb, zs, zs + 0.012, 0, kh, g(AL)); for (let i = 1; i < nh; i++) box('cubby', bm, a + i * hw - 0.006, a + i * hw + 0.006, ya, yb - 0.002, zw - 0.0005, zt, 0, kh, g(UP));
+        for (let i = 0; i < nh; i++) for (const z of [zw, zs + 0.012]) { const t = Rh(), p = a + i * hw + 0.02, w = hw - 0.04; if (t < 0.4) for (let j = 0, l = 2 + Math.floor(Rh() * 4); j < l; j++) box('papers', 'paper', p + 0.01 * Rh(), p + Math.min(w, 0.22) - 0.01 * Rh(), ya + 0.02, yb - 0.012 - 0.02 * Rh(), z - (j ? 0 : 0.0004) + j * 0.0055, z + j * 0.0055 + 0.0055, 0, lin([0xf4f0e4, 0xe8dcc0, 0xd4dce0, 0xe8d0c8][Math.floor(Rh() * 4)]), SH); else if (t < 0.8) { let x = p; while (x < p + w - 0.03) { const q = 0.014 + 0.02 * Rh(), hh = Math.min(0.105, zt - z - 0.02) * (0.8 + 0.2 * Rh()), kk = lin([0x7a2a2a, 0x2e4258, 0x3a5a44, 0xc8b890, 0x5a4a3a][Math.floor(Rh() * 5)]); box('papers', 'paper', x, x + q, ya + 0.03, yb - 0.014, z - 0.0004, z + hh, 0.002, kk, SH); box('papers', 'paper', x + 0.003, x + q - 0.003, yb - 0.0145, yb - 0.0105, z + hh * 0.55, z + hh * 0.8, 0, lin(0xf4f0e4), SH); x += q + 0.0025; if (Rh() < 0.12) break; } } }
+        T.lathe('grommet', 'plastic', [a + 0.18, y1 - 0.09, zw - 0.0005], [0, 0, 1], [[0, 0.034], [0.0045, 0.032]], 16, kK);
+      }
       // drawers under one end of it
       const pw = 0.4, pa = b - pw;
       box('drawer.case', bm, pa, b - 0.0005, yF + 0.09, y1 - 0.05, 0.06, zw - 0.0255, 0, kB, g(UP));
