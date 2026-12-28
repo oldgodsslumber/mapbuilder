@@ -330,18 +330,18 @@
       }
       case 'tub': {
         // tiled walls round the water, a wood rim, a step inside at the front
-        const wt = 0.12, wz = H - 0.04;
-        box('tub', tMat, x0, x1, yf, yf + wt, 0, H - 0.04, N(0.01, 0), kT);
-        box('tub.b', tMat, x0, x1, yb - wt, yb, 0, H - 0.04, N(0.01, 0), kT);
-        box('tub.l', tMat, x0, x0 + wt, yf + wt - 0.004, yb - wt + 0.004, 0, H - 0.041, N(0.01, 0), kT);
-        box('tub.r', tMat, x1 - wt, x1, yf + wt - 0.004, yb - wt + 0.004, 0, H - 0.041, N(0.01, 0), kT);
+        const tT = s.tile === 'stone' ? 'granite' : 'walltile.square', wt = 0.12, wz = H - 0.04;
+        box('tub', tT, x0, x1, yf, yf + wt, 0, H - 0.04, N(0.01, 0), kT);
+        box('tub.b', tT, x0, x1, yb - wt, yb, 0, H - 0.04, N(0.01, 0), kT);
+        box('tub.l', tT, x0, x0 + wt, yf + wt - 0.004, yb - wt + 0.004, 0, H - 0.041, N(0.01, 0), kT);
+        box('tub.r', tT, x1 - wt, x1, yf + wt - 0.004, yb - wt + 0.004, 0, H - 0.041, N(0.01, 0), kT);
         const kR = lin(0xe8cf9e);
         box('rim', 'hinoki', x0 - 0.01, x1 + 0.01, yf - 0.01, yf + wt + 0.01, H - 0.044, H, N(0.008, 0), kR);
         box('rim.b', 'hinoki', x0 - 0.01, x1 + 0.01, yb - wt - 0.01, yb + 0.01, H - 0.044, H, N(0.008, 0), kR);
         box('rim.l', 'hinoki', x0 - 0.01, x0 + wt + 0.01, yf + wt + 0.01, yb - wt - 0.01, H - 0.044, H - 0.001, N(0.008, 0), kR);
         box('rim.r', 'hinoki', x1 - wt - 0.01, x1 + 0.01, yf + wt + 0.01, yb - wt - 0.01, H - 0.044, H - 0.001, N(0.008, 0), kR);
-        box('tub.floor', tMat, x0 + wt - 0.004, x1 - wt + 0.004, yf + wt - 0.004, yb - wt + 0.004, 0, 0.03, N(0.004, 0), kT.map((v) => v * 0.9));
-        box('step', tMat, x0 + wt - 0.004, x1 - wt + 0.004, yf + wt - 0.004, yf + wt + 0.3, 0.026, 0.25, N(0.008, 0), kT.map((v) => v * 0.95));
+        box('tub.floor', tT, x0 + wt - 0.004, x1 - wt + 0.004, yf + wt - 0.004, yb - wt + 0.004, 0, 0.03, N(0.004, 0), kT.map((v) => v * 0.9));
+        box('step', tT, x0 + wt - 0.004, x1 - wt + 0.004, yf + wt - 0.004, yf + wt + 0.3, 0.026, 0.25, N(0.008, 0), kT.map((v) => v * 0.95));
         box('water', 'glass', x0 + wt - 0.002, x1 - wt + 0.002, yf + wt - 0.002, yb - wt + 0.002, 0.03, wz - 0.06, 0, lin(0x9ad0e0), pane);
         return { probes: [{ name: 'height', x: 0, y: yf + 0.05, range: AK.tub.h }], mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 } };
       }

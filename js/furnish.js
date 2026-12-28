@@ -91,6 +91,7 @@
     const m = new Mesh({ full: true, measure });
     const meta = def.build(spec, lod, m) || {};
     if (F.screens && !measure) F.screens.light(spec, m); // (a picture on every blank screen: js/furnish-pictures.js)
+    if (F.soften && !measure && !lod) F.soften(spec, m); // (cushions swell, cloth ripples: js/furnish-softgoods.js)
     meta.details = def.details ? def.details(spec).filter(Boolean) : [];
     // collision boxes: the piece's outline in bands split at meta.collideSplit (heights), so a
     // walker is stopped by what is there and not by the air over a seat

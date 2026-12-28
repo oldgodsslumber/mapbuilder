@@ -116,13 +116,15 @@
   function kitTools(m, hi) {
     const N = (a, b) => (hi ? a : b), box = F.boxer(m, hi), kDark = lin(0x1e1e20), kRub = lin(0x1a1a1a);
     // a body of revolution (prof [[s along ax, r]]) as part name
+    // (o.sit: it stands on something or is buried in it, its underside never seen: none drawn)
     // (at L1 one cylinder at its widest, square when small: the far view needs the outline only)
     const lathe = (name, mat, c, ax, prof, n, k, o = {}) => m.as(name, mat, () => {
       if (!hi) { const rm = Math.max(...prof.map((q) => q[1])); prof = [[prof[0][0], rm], [prof[prof.length - 1][0], rm]]; n = rm < 0.03 ? 4 : rm < 0.1 ? 6 : Math.min(n, 12); }
+      else if (o.sit) n = K.sidesFor(Math.max(...prof.map((q) => q[1])), n);
       // (the centre snapped just off the checker's 0.1 mm weld grid, so float noise round it never
       // splits one corner in two)
-      revolve(m, c.map((v) => (Math.round(v * 1e4) + 0.3) / 1e4), ax, prof, n, k, o.caps || [true, true]);
-    }, Object.assign({ joint: true }, o.as || {}));
+      revolve(m, c.map((v) => (Math.round(v * 1e4) + 0.3) / 1e4), ax, prof, n, k, o.caps || (hi && o.sit ? [false, 'fan'] : [true, true]));
+    }, Object.assign({ joint: true }, hi && o.sit ? { solid: false } : null, o.as || {}));
     // a round rod from a to b, cut in lengths so its sides don't become slivers
     const rod = (name, mat, a, b, r, k, o = {}) => {
       if (!hi && r < 0.02) { const e1 = unit(sub(b, a)), [e2, e3] = K.basis(e1); m.as(name, mat, () => rbox(m, scl(add(a, b), 0.5), e1, Math.hypot(...sub(b, a)) / 2, e2, r, e3, r, 0, k), Object.assign({ joint: true }, o.as || {})); return; }

@@ -160,16 +160,21 @@
       }
     }
     if (!full) return;
-    const cap = (s, r, dir) => {
+    const cap = (s, r, dir, fan) => {
       if (r < 1e-4) return;
       const o = add(c, ax, s), nn = ax.map((x) => x * dir);
+      if (fan && n <= 12 && full) { // (caps: 'fan', for goods by the dozen: from its first corner, two triangles fewer than round a middle)
+        const at = (i) => { const t = a0 + ((a1 - a0) * i) / n; return [ring(s, r, t), [Math.cos(t) * r, Math.sin(t) * r]]; }, [p0, u0] = at(0), kk = m.full ? k : shade(k, dir > 0 ? 1.05 : 0.85);
+        for (let i = 1; i + 1 < n; i++) { const [p1, u1] = at(i), [p2, u2] = at(i + 1); m.triUV(p0, p1, p2, nn, kk, null, null, null, u0, u1, u2); }
+        return;
+      }
       for (let i = 0; i < n; i++) {
         const t0 = a0 + ((a1 - a0) * i) / n, t1 = a0 + ((a1 - a0) * (i + 1)) / n;
         m.triUV(o, ring(s, r, t0), ring(s, r, t1), nn, m.full ? k : shade(k, dir > 0 ? 1.05 : 0.85), null, null, null, [0, 0], [Math.cos(t0) * r, Math.sin(t0) * r], [Math.cos(t1) * r, Math.sin(t1) * r]);
       }
     };
-    if (caps[0]) cap(prof[0][0], prof[0][1], -1);
-    if (caps[1]) cap(prof[prof.length - 1][0], prof[prof.length - 1][1], 1);
+    if (caps[0]) cap(prof[0][0], prof[0][1], -1, caps[0] === 'fan');
+    if (caps[1]) cap(prof[prof.length - 1][0], prof[prof.length - 1][1], 1, caps[1] === 'fan');
   }
   // a round tube from a to b, radius r (rb at b), n sides, capped
   function tube(m, a, b, r, n, k, rb = r, caps = [true, true]) {
@@ -193,6 +198,9 @@
   }
   // A smooth closed torus (furniture: a footrest ring, a table's edge band): radius R round c in the
   // plane square to nrm, tube radius th; nR segments round, nT round the tube.
+  // how many sides something round r needs: a small one looks as round with fewer (its shading is smooth; only its
+  // outline shows them, and at 20 mm across nobody counts). Never more than asked for
+  const sidesFor = (r, n) => Math.min(n, r < 0.006 ? 6 : r < 0.012 ? 7 : r < 0.02 ? 8 : r < 0.03 ? 10 : r < 0.045 ? 12 : r < 0.07 ? 16 : n);
   function torus(m, c, nrm, R, th, nR, nT, k) {
     const [u, v] = basis(unit(nrm)), N = unit(nrm);
     const P = (a, b) => {
@@ -311,5 +319,5 @@
     return { T, N, P, box, use(m) { m0 = m; return this; } };
   }
 
-  MB.meshkit = { Mesh, lin, shade, hash, add, sub, scl, cross, dot, unit, UP, wood, rbox, basis, revolve, tube, disc, ring, torus, prism, sweepPath, circle, rrect, arcPath, frame, boxUV };
+  MB.meshkit = { Mesh, lin, shade, hash, add, sub, scl, cross, dot, unit, UP, wood, rbox, basis, revolve, tube, disc, ring, torus, sidesFor, prism, sweepPath, circle, rrect, arcPath, frame, boxUV };
 })();

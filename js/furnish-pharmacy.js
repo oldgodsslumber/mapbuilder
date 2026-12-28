@@ -172,7 +172,7 @@
             while (x < b - 0.06) {
               const bw2 = 0.04 + R() * 0.035, bh2 = bh * (0.5 + R() * 0.45), q = R(), k = q < 0.55 ? amber[2 + Math.floor(R() * 2)] : q < 0.85 ? amber[Math.floor(R() * 2)] : amber[4 + Math.floor(R() * 2)];
               for (let c = 0, nn = 2 + Math.floor(R() * 4); c < nn && x + bw2 < b - 0.015; c++, g++) {
-                box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'plastic', x, x + bw2, ya + 0.03, yz - 0.02, z, z + bh2, N(0.004, 0), k);
+                box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'plastic', x, x + bw2, ya + 0.03, yz - 0.02, z, z + bh2, hi && bw2 > 0.055 ? 0.004 : 0, k, bw2 > 0.055 ? undefined : { as: SHARP.as, plain: true });
                 x += bw2 + 0.004;
               }
               x += 0.012;

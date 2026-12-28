@@ -122,9 +122,17 @@
     }
     if (s.kind === 'labcase' || s.kind === 'trophy') {
       const cups = s.kind === 'trophy', zb = cups ? 0.5 : 0.82, f = y0 + 0.02, a = x0 + 0.03, b = x1 - 0.03, zt = H - 0.07, k = cups ? dim(kw, 0.95) : kw; box('case', bm, x0 + 0.01, x1 - 0.01, f, y1, 0.09, zb, 0, k, wu); box('case.plinth', 'plastic', x0 + 0.02, x1 - 0.02, f + 0.02, y1, 0, 0.0905, 0, kD, SJ);
-      for (const x of [x0 + 0.01, x1 - 0.035]) box('case.side', bm, x, x + 0.025, f, y1, zb - 0.0005, zt + 0.0005, 0, k, wu); box('case.back', cups ? 'felt' : bm, x0 + 0.0345, x1 - 0.0345, y1 - 0.016, y1, zb - 0.0005, zt + 0.0005, 0, cups ? kA : dim(kw, 0.86), cups ? SJ : wu); box('case.crown', bm, x0, x1, y0, y1, zt, H, N(0.006, 0), dim(k, 1.04), wa); const nd = Math.max(2, Math.round(W / 0.5)), dw = (W - 0.06) / nd;
+      for (const x of [x0 + 0.01, x1 - 0.035]) box('case.side', bm, x, x + 0.025, f, y1, zb - 0.0005, zt + 0.0005, 0, k, wu); box('case.back', cups ? 'gloss' : bm, x0 + 0.0345, x1 - 0.0345, y1 - 0.016, y1, zb - 0.0005, zt + 0.0005, 0, cups ? kA : dim(kw, 0.86), cups ? SJ : wu); box('case.crown', bm, x0, x1, y0, y1, zt, H, N(0.006, 0), dim(k, 1.04), wa); const nd = Math.max(2, Math.round(W / 0.5)), dw = (W - 0.06) / nd;
       if (hi) for (let i = 0; i < nd; i++) { const u = a + i * dw; box('case.door', bm, u + 0.005, u + dw - 0.005, f - 0.014, f + 0.0005, 0.1, zb - 0.012, 0.003, dim(k, 1.05), Object.assign({}, wu, JR)); Q.ball('case.knob', 'chrome', i % 2 ? u + 0.035 : u + dw - 0.035, f - 0.022, zb - 0.1, 0.011, kS, 8); }
       const n = cups ? 3 : 4, st = (zt - zb) / n, cols = Math.max(2, Math.round((b - a) / (cups ? 0.29 : 0.17))), kSi = lin(0xc8ccd0), kG = lin(0xd0a040);
+      if (hi && cups) {
+        // (behind the cups: what they were won for in raised letters, the teams in their frames; the
+        // track the glass slides in, its lock)
+        const yk = y1 - 0.016, kP = lin(0xf4f0e4), WD = [['CHAMPIONS', 'STATE FINALS'], ['BASKETBALL', 'TRACK AND FIELD'], ['ACADEMICS', 'MARCHING BAND'], ['LEAGUE TITLES', 'SWIM TEAM']]; void Q;
+        for (let j = 0; j < n; j++) { const zz = zb + (j + 1) * st, t = WD[(j + seed) % 4][(seed >> 2) % 2], w = F.words(m, 'case.word', 'gloss', t, 0, zz - 0.095, 0.05, yk - 0.004, yk + 0.0005, lin(0xe8c860), { wide: W * 0.45 }).w; for (const g of [-1, 1]) box('case.word.rule', 'gloss', Math.min(g * (w / 2 + 0.04), g * (W / 2 - 0.08)), Math.max(g * (w / 2 + 0.04), g * (W / 2 - 0.08)), yk - 0.0025, yk + 0.0005, zz - 0.073, zz - 0.067, 0, lin(0xe8c860), SJ);
+          for (let i = 0; i < cols - 1; i += 2) { const x = a + 0.02 + ((b - a - 0.04) * (i + 1)) / cols, hw = 0.075, u = zz - 0.27; if (u < zz - st + 0.02) continue; box('photo.frame', 'plastic', x - hw - 0.012, x + hw + 0.012, yk - 0.008, yk + 0.0005, u, u + 0.13, 0, kD, SJ); box('photo', 'paper', x - hw, x + hw, yk - 0.0105, yk - 0.0075, u + 0.012, u + 0.118, 0, lin(0xb8c4cc), SJ); box('photo.floor', 'paper', x - hw + 0.001, x + hw - 0.001, yk - 0.013, yk - 0.01, u + 0.013, u + 0.04, 0, lin(0x8a7a60), SJ); for (let e = 0; e < 5; e++) { const px = x - hw + 0.018 + e * 0.0285, pz = u + 0.034 + 0.014 * (e % 2); box('photo.team', 'paper', px - 0.009, px + 0.009, yk - 0.0155, yk - 0.0125, pz, pz + 0.034, 0, [kA, kP][(i + j) % 2], SJ); box('photo.team', 'paper', px - 0.005, px + 0.005, yk - 0.0155, yk - 0.0125, pz + 0.036, pz + 0.048, 0, lin([0xc89a78, 0x7a5238, 0xe0b898][(e + j) % 3]), SJ); } } }
+        for (const z of [zb, zt - 0.012]) box('case.track', 'aluminum', x0 + 0.0355, x1 - 0.0355, f + 0.002, f + 0.03, z, z + 0.012, 0, kS, SJ);
+      }
       for (let j = 0; j < n; j++) {
         const z = zb + j * st; if (j) box('case.shelf', cups ? 'glass' : bm, x0 + 0.0345, x1 - 0.0345, f + 0.04, y1 - 0.0155, z - 0.014, z, 0, cups ? lin(0xcfe0dc) : k, cups ? SJ : wa);
         for (let i = 0; i < cols; i++) {
@@ -256,7 +264,7 @@
     }
     if (s.kind === 'curtain') {
       const zt = H - 0.03, zv = H - Math.min(0.55, H * 0.16), r = 0.075, n = Math.max(6, Math.round((W - 0.04) / 0.135)), w = (W - 0.04) / n, y = y1 - 0.12; box('track', 'powder', x0, x1, y1 - 0.2, y1 - 0.02, zt, H, 0, kD, SJ);
-      if (hi) for (let i = 0; i < n; i++) lathe('curtain', 'velvet', [x0 + 0.02 + (i + 0.5) * w, y + 0.018 * (i % 2 ? 1 : -1), 0], Z, [[0, r], [zv * 0.6, r * 0.96], [zt + 0.0005, r * 0.9]], 9, dim(kA, i % 2 ? 0.82 : 1)); else box('curtain', 'velvet', x0 + 0.02, x1 - 0.02, y - 0.08, y + 0.08, 0, zt + 0.0005, 0, kA, SJ);
+      void n; void w; void r; F.pleats(m, hi, 'curtain', 'velvet', x0 + 0.02, x1 - 0.02, y, 0, zt + 0.0005, kA, { fold: 0.2, amp: 0.07, t: 0.012, seed });
       // (a swagged valance over it, its fringe the school's other color)
       const q = Math.max(2, Math.round(W / 1.1)), v = W / q; for (let i = 0; i < q; i++) { const a = x0 + (i + 0.5) * v, pts = hi ? Array.from({ length: 7 }, (_, j) => [-v / 2 + (v * j) / 6, zv + 0.14 - 0.14 * Math.sin((j / 6) * PI)]) : [[-v / 2, zv + 0.1], [0, zv], [v / 2, zv + 0.1]]; Q.poly('valance', 'velvet', [a, y0 + 0.035, 0], X, Z, [...pts, [v / 2, H], [-v / 2, H]], 0.05, dim(kA, i % 2 ? 0.94 : 1.06)); if (hi) for (let j = 0; j < 6; j++) { const p = [pts[j][0] + (j ? 0 : 0.001), pts[j][1]], e = [pts[j + 1][0] - (j < 5 ? 0 : 0.001), pts[j + 1][1]]; Q.poly('valance.fringe', 'fabric', [a, y0 + 0.0065, 0], X, Z, [[p[0], p[1] + 0.012], [e[0], e[1] + 0.012], [e[0], e[1] + 0.07], [p[0], p[1] + 0.07]], 0.0125, kB); } } box('valance.top', 'powder', x0 + 0.01, x1 - 0.01, y0 + 0.0595, y1 - 0.0195, H - 0.02, H - 0.001, 0, kD, SJ);
       return wall(0.1);

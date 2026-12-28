@@ -34,7 +34,7 @@
   const sizeOf = (s) => (SG[s.kind] || {})[s.look] || Object.values(SG[s.kind] || SG.mic)[0];
   F.family({
     id: 'showgear', name: 'Karaoke and DJ gear', kind: 'stage',
-    budget: (s) => ({ l0: { machine: 7000, mic: 2200, deck: 2500, host: 7000, dj: 12000, speaker: 6000 }[s.kind], l1: { machine: 500, mic: 200, deck: 200, host: 600, dj: 1000, speaker: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { machine: 7000, mic: 2200, deck: 12000, host: 7000, dj: 12000, speaker: 6000 }[s.kind], l1: { machine: 500, mic: 200, deck: 200, host: 600, dj: 1000, speaker: 500 }[s.kind] }),
     slots: {
       kind: Object.keys(SG), look: LOOKS,
       finish: ['black', 'charcoal', 'white', 'wood'],
@@ -213,11 +213,25 @@
 
     if (s.kind === 'deck') {
       const mat = { wood: 'oak', carpet: 'fabric', black: 'powder' }[s.top], k = s.top === 'wood' ? kW : s.top === 'carpet' ? lin(s.colors.carpet) : lin(0x202024), lip = 0.03;
-      box('skirt', 'fabric', x0 + 0.02, x1 - 0.02, yf + 0.02, yb, 0, H - lip + 0.002, N(0.005, 0), kBlack);
+      if (!hi) box('skirt', 'fabric', x0 + 0.02, x1 - 0.02, yf + 0.02, yb, 0, H - lip + 0.002, 0, kBlack);
+      else {
+        // (cloth gathered round three sides; the deck's legs and frame behind it)
+        const zs = H - lip + 0.001, kS = lin(0x26262b), P = { fold: 0.1, amp: 0.009, t: 0.004, per: 5 }; F.pleats(m, hi, 'skirt', 'fabric', x0 + 0.03, x1 - 0.03, yf + 0.034, 0.004, zs, kS, { ...P, seed: 2 }); for (const [x, q] of [[x0 + 0.018, 0], [x1 - 0.018, 1]]) F.pleats(m, hi, 'skirt.side.' + q, 'fabric', yf + 0.05, yb - 0.01, 0, 0.004, H - lip + 0.001, kS, { ...P, turn: x, seed: q });
+        box('frame.f', 'aluminum', x0 + 0.035, x1 - 0.035, yf + 0.05, yf + 0.08, H - lip - 0.05, H - lip + 0.001, 0, kAl, sharp); box('frame.b', 'aluminum', x0 + 0.035, x1 - 0.035, yb - 0.04, yb - 0.01, H - lip - 0.05, H - lip + 0.001, 0, kAl, sharp); for (const [x, y, i] of corners(x0 + 0.07, x1 - 0.07, yf + 0.1, yb - 0.06)) lathe('leg.' + i, 'aluminum', [x, y, 0], [0, 0, 1], [[0, 0.026], [0.008, 0.026], [0.01, 0.019], [H - lip + 0.0005, 0.019]], 10, kAl);
+      }
       box('deck', mat, x0, x1, yf, yb, H - lip, H, N(0.008, 0), k);
       // (a metal nosing along the front; or a strip of light under the lip)
       if (s.look === 'edge') box('glow', 'lamp', x0 + 0.03, x1 - 0.03, yf + 0.008, yf + 0.0205, H - lip - 0.014, H - lip + 0.0005, 0, kG, sharp);
       else if (hi) box('nosing', 'aluminum', x0 + 0.004, x1 - 0.004, yf - 0.003, yf + 0.0305, H - 0.012, H + 0.0025, 0.0015, kAl);
+      if (hi) {
+        // the deck comes in panels: a metal edge round each, a lock where they meet, tape where the act stands
+        const nx = Math.max(1, Math.round((x1 - x0) / 1.22)), ny = Math.max(1, Math.round((yb - yf) / 1.22)), ya = yf + 0.034, yc = yb - 0.004, zt = H + 0.0022, J = { as: { sharp: true, joint: true } }, px = (x1 - x0 - 0.016) / nx, py = (yc - ya) / ny, e = (a, b, c, d) => box('deck.edge', 'aluminum', a, b, c, d, H - 0.004, zt, 0, kAl, J);
+        for (let j = 0; j <= ny; j++) { const y = ya + j * py; e(x0 + 0.008, x1 - 0.008, Math.max(ya, y - (j === ny ? 0.012 : 0.006)), Math.min(yc, y + (j ? 0.006 : 0.012))); } for (let i = 0; i <= nx; i++) for (let j = 0; j < ny; j++) { const x = x0 + 0.008 + i * px; e(Math.max(x0 + 0.008, x - (i === nx ? 0.012 : 0.006)), Math.min(x1 - 0.008, x + (i ? 0.006 : 0.012)), ya + j * py + (j ? 0.0062 : 0.0122), ya + (j + 1) * py - (j === ny - 1 ? 0.0122 : 0.0062)); }
+        for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (const u of [0.12, 0.88]) for (const v of [0.1, 0.9]) lathe('deck.lock', 'chrome', [x0 + 0.008 + (i + u) * px, ya + (j + v) * py, H - 0.003], [0, 0, 1], [[0, 0.016], [0.0052, 0.015]], 10, kSteel);
+        if (s.top === 'wood') for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) for (let q = 1; q < 7; q++) box('deck.gap', 'powder', x0 + 0.008 + i * px + 0.013, x0 + 0.008 + (i + 1) * px - 0.013, ya + (j + q / 7) * py - 0.0018, ya + (j + q / 7) * py + 0.0018, H - 0.004, H + 0.0004, 0, kW.map((v) => v * 0.42), J);
+        const kT = lin([0xf0d020, 0xf06aa0, 0x60d0e8][Math.round(W * 40) % 3]), tape = (cx, cy, r) => { const b = (u0, u1, v0, v1) => box('deck.tape', 'paper', cx + u0, cx + u1, cy + v0, cy + v1, H - 0.001, H + 0.0024, 0, kT, J); b(-r, r, -0.012, 0.012); b(-0.012, 0.012, 0.0122, r); b(-0.012, 0.012, -r, -0.0122); }; for (let i = 0; i < nx; i++) { const x = x0 + 0.008 + (i + 0.5) * px; tape(x, ya + py * 0.45, 0.09); }
+        for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (const g of [0.3, 0.7]) if (s.top !== 'wood') box('deck.strip', 'rubber', x0 + 0.008 + (i + 0.04) * px, x0 + 0.008 + (i + 0.96) * px, ya + (j + g) * py - 0.02, ya + (j + g) * py + 0.02, H - 0.004, H + 0.002, 0, lin(0x4a4c52), J);
+      }
       probes.push({ name: 'deck', x: 0, y: 0.05, range: [0.14, 0.33] });
       return meta({ surfaces: [{ rect: [x0 + 0.05, yf + 0.08, x1 - 0.05, yb - 0.03], z: H }], clearance: { front: 1.0, back: 0, side: 0 } });
     }

@@ -1957,6 +1957,36 @@ find what 200 miss.
 It ends with a table per family: specs built, triangles at L0 and L1 (smallest, median, largest), and
 the failures. Run it after every change to a family, and before every commit that touches one.
 
+### 9.1 Too plain, too simple
+
+`node tests/plain-check.mjs <family>[:kind]` draws a piece flat from the front, sides and top and measures
+what a player sees, which a triangle count does not tell. A new piece has to pass it; run it as soon as the
+piece has a shape, not at the end.
+
+| Mark | Fails when | The usual cure |
+|---|---|---|
+| blank | One surface has a bare square over 55 cm (wood and stone twice that; sides a little more) | Panels, seams, a kick plate, a label, something standing on it |
+| bare | Eight or more goods are blocks with nothing on their faces, over a tenth of what shows | A shared kit, or a label on each |
+| stiff | Over half of its cloth lies in big flat planes | `F.garments` (hang, folded), `F.pleats` for a curtain, a line in `PLUMP` or `HANG` (below) |
+| lines | Under 9 m of edges, seams and color changes per square meter | Doors, rails, trim, hardware |
+| boxy | Over 92% faces square-on, with under four small parts | Feet, handles, hinges, screws; round or slope something |
+
+Soft goods (js/furnish-softgoods.js): `F.build` ends by softening the near mesh of every family listed there.
+`PLUMP` swells cushions, mattresses and padded backs out from their seams; `HANG` ripples cloth that hangs.
+Build the piece as plain panels, then add a line to a table; do not model cushions by hand. A curtain is one call
+to `F.pleats`. Look at the picture after adding a line: patches laid on cloth can sink into it, which the checks miss.
+
+Any other draped cloth (a cape, a dust sheet, a flag) is `F.sheet`: one function gives the cloth's shape, the tool
+gives it thickness, folds that shade round and a lining.
+
+Masonry has its own materials: `stone`, `concrete`, `brick`, `gravel`, `soil`, and `blockwork` (a painted block wall,
+its joints in the picture). Never draw stone in `felt`: it was, and it read as gray cloth.
+
+Goods come from the shared kits, never redrawn flat: clothes `F.garments`, books and packs the prints,
+pictures, flowers `F.blooms`, plants the foliage kit, screens the screens. Pieces that were weak when the check
+was made are in `tests/plain-known.json` with their marks: they may stay but not get worse. `--rank` lists the
+weakest first. After improving one, `--write <family>` takes it off the list (`--write` alone renews it all); never use it to let a new piece in.
+
 ## 10. Review shots
 
 `node tests/furniture-sheet.mjs <family> [slot] [--from i --to j] [--style s] [--lod 1]` renders each option set on a plain floor, from the four
@@ -1992,6 +2022,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 - [ ] L0 and L1 both built by the one builder; budgets met
 - [ ] Metadata: footprint, height, anchors (seats, surfaces, shelves, rails), collision boxes, clearances
 - [ ] `node tests/furniture-check.mjs <family>` passes with no failures
+- [ ] `node tests/plain-check.mjs <family>` passes, and nothing new was added to `plain-known.json`
 - [ ] Review shots taken and looked at against section 8
 - [ ] Section 13 updated; tests/README.md updated if a test was added
 
