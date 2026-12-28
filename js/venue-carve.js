@@ -952,7 +952,7 @@
       if (A.long && Math.max(w, d) < (A.long[space.region] || 0)) return `${c.id}: ${Math.max(w, d).toFixed(2)} m long`;
       if (c.type === 'restroom' && Math.max(w, d) < reg.restroom.size[1]) return `${c.id}: ${Math.max(w, d).toFixed(2)} m long`;
       if (c.walled && c.type !== 'hall' && !A.wings && Math.max(w, d) / Math.min(w, d) > 3.6) return `${c.id}: a corridor, not a room`;
-      if (A.at === 'back' && !space.lone && !B.suites && !tiles.some((q) => typeOf(q).big) && c.rect[1] < Math.min(3, D * 0.3)) return `${c.id}: at the front`;
+      if (A.at === 'back' && !space.lone && !B.suites && !(c.type === 'restroom' && tiles.some((q) => q.type === 'barracks entry')) && !tiles.some((q) => typeOf(q).big) && c.rect[1] < Math.min(3, D * 0.3)) return `${c.id}: at the front`;
       if (A.at === 'front' && c.rect[1] > 0.01) return `${c.id}: not at the front`;
       if (A.private && c.rect[1] < 0.01) return `${c.id}: a private room on the street`;
       // (at the side: its back against a wall long enough to work along, or big enough to stand free)

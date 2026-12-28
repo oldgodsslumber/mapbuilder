@@ -155,7 +155,7 @@
     let p = z.face ? found.find((q) => q.s === z.face) : /^club-lobby$/.test(z.place) ? found.find((q) => q.out) || found[0] : found[0];
     if (!p) { const s = z.face || 's', e = edge(z.rect, s); p = { s, m: (e.a + e.b) / 2, w: 1.2, v: 0, none: true }; } else p = Object.assign({}, p);
     const e = edge(z.rect, p.s); if (z.at != null) p.m = e.a + (e.b - e.a) * z.at;
-    p.w = Math.min(p.w, 1.8, e.b - e.a - 1); p.m = Math.max(e.a + p.w / 2 + 0.5, Math.min(e.b - p.w / 2 - 0.5, p.m)); p.x = e.x ? p.m : e.c; p.y = e.x ? e.c : p.m; p.found = found; return p;
+    p.w = Math.min(z.doorway || p.w, 1.8, e.b - e.a - 1); /* (doorway: a room's own door as wide as it says, a bedroom's a single one) */ p.m = Math.max(e.a + p.w / 2 + 0.5, Math.min(e.b - p.w / 2 - 0.5, p.m)); p.x = e.x ? p.m : e.c; p.y = e.x ? e.c : p.m; p.found = found; return p;
   };
 
   // ---- its own meters -----------------------------------------------------------------------

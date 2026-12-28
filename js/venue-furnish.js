@@ -6008,7 +6008,8 @@
     return null;
   };
   // several kinds in turn round the walls, no two alike side by side
-  const walls4 = (S, area, seq, max) => { panelFirst(S); let n = 0; for (let i = 0, dry = 0; n < max && dry < seq.length; i++) { if (mounted(S, area, seq[i % seq.length])) { n++; dry = 0; } else dry++; } return n; };
+  const walls4 = (S, area, seq, max) => { panelFirst(S); if (inNavy(S)) { const one = [...new Set(seq.map((o) => NAVYWALL[o] || o))]; let n = 0; for (const o of one) if (n < max && !S.L.pieces.some((p) => p.role === o && p.area === area.id) && mounted(S, area, o)) n++; return n; } // (a base's: each once in a room)
+    let n = 0; for (let i = 0, dry = 0; n < max && dry < seq.length; i++) { if (mounted(S, area, seq[i % seq.length])) { n++; dry = 0; } else dry++; } return n; };
   // the thing a room is made round: out in the middle of it, or its back to a wall
   const star = (S, area, obj, ws, wall, o = {}) => {
     const made = {}, mk = (w) => (made[w] = made[w] || under1(S, another(S, obj, fixture(S, obj, null, w ? Object.assign({ w }, o.dims) : o.dims || null)))), mid = () => { for (const w of ws) for (const g of o.gaps || [1.2, 0.95, 0.75, 0.6]) { const p = midst(S, area, single(S, area, () => [mk(w), obj]), g); if (p) return p; } return null; }, back = () => { for (const f of [1.3, 1.0, 0.8, 0.6]) for (const w of ws) { const p = kits(S, area, obj, () => mk(w), [0], f); if (p) return p; } return null; };
@@ -7004,7 +7005,7 @@
       // (a school's: a clock in each room, pinboards where there is wall)
       if (atSchool(S)) { if (/^(shower room|gym floor|school stage|auditorium seating)$/.test(a.kind)) return; if (clocks++) return; const sp = L.roll('walldecor', st, { kind: ['clock'] }), f = L.fp(sp); for (const u of range(g.a + 0.5, g.b - 0.5, 0.3)) if (S.onWall(a, g, u, sp, { role: 'decor', z: Math.min(H - 0.12 - f.mx[2], 2.3 - f.mn[2]), off: 0, hung: true, free: true })) return true; clocks = 0; return; }
       // (a base's workrooms and stores: lamps in cages, a status board, knots, pennants)
-      if (navyWork) { const n = Math.max(1, Math.floor(g.len / 3.2)); for (let k = 0; k < n; k++) { const l = S.shuffle(/magazine/.test(a.kind) ? ['ship status board'] : ['ship status board', 'burgee display', 'knot board', 'carved crest']).filter((o) => !L.pieces.some((p) => p.role === o && p.area === a.id)); if (k || !l.some((o) => mounted(S, a, o, { walls: [g], clear: false }))) mounted(S, a, 'caged lamp', { walls: [g], clear: false }); } return true; }
+      if (navyWork) { const n = Math.max(1, Math.floor(g.len / 3.2)); for (let k = 0; k < n; k++) { const l = S.shuffle(/magazine/.test(a.kind) ? ['ship status board'] : ['ship status board', 'burgee display', 'knot board', 'carved crest']).filter((o) => !L.pieces.some((p) => p.role === o && p.area === a.id)); const c = g.len / n, part = Object.assign({}, g, { a: g.a + c * k, b: g.a + c * (k + 1), len: c }); if (k % 2 || !l.some((o) => mounted(S, a, o, { walls: [part], clear: false }))) mounted(S, a, 'caged lamp', { walls: [part], clear: false }); } return true; }
       if (R.clubby(S.def)) {
         if (/^(shower room|locker bays|bag racks|chair store|club cleaning|sail racks|spars and rigging|wet gear room|dock carts|gear hall)$/.test(a.kind)) return;
         const n = Math.max(1, Math.floor(g.len / 2.1)); let any = false;

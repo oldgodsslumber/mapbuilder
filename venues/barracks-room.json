@@ -21,7 +21,7 @@
   ],
   "size": {
     "us": [
-      20,
+      25,
       49
     ]
   },
@@ -73,7 +73,7 @@
     },
     {
       "type": "barracks entry",
-      "odds": 0.95
+      "must": true
     }
   ]
 }
