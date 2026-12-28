@@ -9291,7 +9291,7 @@
     else for (const f of minus([[0, 0, W, D]], holes0)) quadH(parts, 'floor', f[0], f[1], f[2], f[3], 0.001);
     const holes = { front: [], back: [], left: [], right: [] };
     for (const w of plan.windows || []) holes[w.wall].push({ a: w.a, b: w.b, z0: w.sill, z1: w.head });
-    for (const d of plan.doors) if (holes[d.wall]) holes[d.wall].push({ a: d.x - d.w / 2, b: d.x + d.w / 2, z0: 0, z1: d.wall === 'front' && plan.transom && d.kind !== 'bay' ? plan.transom.z1 : d.wall === 'front' ? d.top || 2.2 : 2.1 });
+    for (const d of plan.doors) if (holes[d.wall]) holes[d.wall].push({ a: d.x - d.w / 2, b: d.x + d.w / 2, z0: 0, z1: d.wall === 'front' && plan.transom && d.kind !== 'bay' ? plan.transom.z1 : d.wall === 'front' ? d.top || 2.2 : d.top || 2.1 });
     // (plan.bows: the floor run out past a wall's line to a bent wall of the building, js/inside.js N.bowOf)
     const bows = bowsOf(plan);
     for (const q of bows) holes[q.wall].push({ a: q.a, b: q.b, z0: 0, z1: H });

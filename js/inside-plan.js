@@ -54,17 +54,17 @@
     const meets = (a, b, by = 0.03) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > by && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > by, // (a framed print stands 28 mm off its wall: things are met by less than walls)
       openTo = (staff) => out.areas.filter((a) => { const A = R.AREAS[a.kind] || {}; return !A.walled && (staff || A.who !== 'staff') && a.kind !== 'entry' && !a.inset; }), made = [], gone = new Set();
     for (const t of q.thru) { // (staff: a room between two halls of the staff's own)
-      const open = openTo(t.staff);
+      const open = openTo(t.staff || t.to === 'outside'); // (a door of the building itself: into a staff room too, the engines' bays)
       let best = null;
       for (const w of t.at != null ? [t.w] : [2.4, 1.6, 1.1]) for (let x = t.at != null ? t.at : t.lo + w / 2 + 0.3; x <= (t.at != null ? t.at : t.hi - w / 2 - 0.3) + 1e-6; x += 0.2) {
         const clear = at(t, [x - w / 2 - 0.08, x + w / 2 + 0.08], 0, 1.1); if (!open.some((a) => a.rect[0] < clear[0] + 0.12 && a.rect[1] < clear[1] + 0.12 && a.rect[2] > clear[2] - 0.12 && a.rect[3] > clear[3] - 0.12) || out.walls.some((k) => meets([k.x0, k.y0, k.x1, k.y1], clear))) continue;
-        const hit = out.pieces.filter((p) => p.rect && p.role !== 'light' && !(p.z0 > 2.2) && !(p.z1 < 0.05) && meets(p.rect, clear, 0.004)), v = hit.reduce((n, p) => n + ((R.OBJECTS[p.role] || {}).main ? 12 : p.hung ? 0.03 : 1), 0) + Math.abs(x - (t.lo + t.hi) / 2) * 0.12 + (2.4 - w) * 3; if (!best || v < best.v) best = { v, x, w, hit };
+        const hit = out.pieces.filter((p) => p.rect && p.role !== 'light' && !(p.z0 > (t.top || 2.2)) && !(p.z1 < 0.05) && meets(p.rect, clear, 0.004)), v = hit.reduce((n, p) => n + ((R.OBJECTS[p.role] || {}).main ? 12 : p.hung ? 0.03 : 1), 0) + Math.abs(x - (t.lo + t.hi) / 2) * 0.12 + (2.4 - w) * 3; if (!best || v < best.v) best = { v, x, w, hit };
       }
       if (!best && t.at != null) (out.shut = out.shut || []).push(t.wall);
-      if (best) { made.push({ to: t.to, wall: t.wall, x: +best.x.toFixed(2), w: best.w }); for (const p of best.hit) gone.add(p.key); }
+      if (best) { made.push({ to: t.to, wall: t.wall, x: +best.x.toFixed(2), w: best.w, ...(t.top ? { top: Math.min(t.top, out.room.H - 0.1) } : {}) }); for (const p of best.hit) gone.add(p.key); }
     }
     if (!made.length) return { out, made };
-    const shut = out.shut, p = MB.interiors.withEdits(MB.roomFlat.plan(JSON.parse(MB.roomFlat.json(out))), [...gone].map((key) => ({ key, del: true }))); for (const m of made) p.doors.push({ wall: m.wall, x: m.x, w: m.w, leaves: 1, open: 'none', kind: 'opening', glass: false }); p.shut = shut; return { out: p, made };
+    const shut = out.shut, p = MB.interiors.withEdits(MB.roomFlat.plan(JSON.parse(MB.roomFlat.json(out))), [...gone].map((key) => ({ key, del: true }))); for (const m of made) if (m.top) p.doors = p.doors.filter((d) => d.kind !== 'back' || d.wall !== m.wall || Math.abs(d.x - m.x) > (d.w + m.w) / 2); /* (the room's own back door gives way to a bay's door in its place) */ for (const m of made) p.doors.push({ wall: m.wall, x: m.x, w: m.w, leaves: 1, open: 'none', kind: 'opening', glass: false, ...(m.top ? { top: m.top } : {}) }); /* (top: an engine's door, as high as it is outside) */ p.shut = shut; return { out: p, made };
   };
   // (furnished: its ways on cut, and the whole of it for the 3D view)
   // (laid out as if it had no windows: those no inside wall ends in and nothing tall stands before are there after all)
