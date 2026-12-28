@@ -24,7 +24,7 @@
   "moods": "club",
   "style": {
     "light": "dim",
-    "floor": ["polished-concrete", "sealed-concrete", "checker", "parquet", "vct", "terrazzo"],
+    "floor": ["polished-concrete", "sealed-concrete", "parquet", "vct", "terrazzo"],
     "wood": ["ebony", "espresso", "walnut", "cherry"]
   },
   "extras": { "disco ball": 0.6, "party lights": 0.5 },

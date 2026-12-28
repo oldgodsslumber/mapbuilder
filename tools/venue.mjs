@@ -139,6 +139,8 @@ export function build(R, all, id, n = 2, part = [0, 1]) {
     slow = Math.max(slow, Date.now() - t0); count++;
     if (p.room.venue !== key) { back.push(at); return; }
     for (const e of I.problems(p)) wrong.push(`${at}: ${e}`);
+    // (checkers only where the type lists them: vinyl tile is laid in one plain color)
+    for (const a of p.areas) { const m = (a.finish || {}).floorMat || ''; if (/^floor\.vct\.[012]$/.test(m) || (/^floor\.checker\./.test(m) && !((def.style || {}).floor || []).includes('checker'))) wrong.push(`${at}: a checkered floor (${m}) in the ${a.kind}`); }
     const v = p.services, sv = p.room.services;
     if (!def.inner && (!v || !v.panel)) wrong.push(`${at}: no electrical panel`);
     if (p.areas.some((a) => a.kind === 'kitchen') && !sv.hoods.length) wrong.push(`${at}: a kitchen with no hood`);

@@ -104,7 +104,6 @@
     "light": "bright",
     "floor": [
       "tile",
-      "checker",
       "vct",
       "terrazzo"
     ],

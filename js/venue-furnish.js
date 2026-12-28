@@ -6645,7 +6645,9 @@
     const { plan, mood, rnd, pick } = S, light = (S.def.style || {}).light || 'warm', hallWall = pick([0xd8d2c4, 0xc8c2b4, 0xe2ddd0]);
     // (a wood floor another stain than the bar's, never the reddest or the blackest: the bar stands out on it)
     const boards = pick((mood.stains || ['natural', 'honey', 'walnut', 'espresso']).filter((s) => s !== S.wood && F.STAIN[s] != null));
-    const floorOf = (pat) => { const L0 = lib(), only = (mood.mats || {})[pat], k = Object.keys(L0).filter((q) => q.startsWith('floor.' + pat + '.') && (!only || only.includes(+q.split('.')[2]))), m = pick(k); return { floorMat: m, floor: L0[m] && L0[m].tint ? (/wood|parquet/.test(pat) ? F.STAIN[boards] : pat === 'carpet' && mood.carpet ? S.carpet || (S.carpet = pick(mood.carpet)) : pick(pat !== 'carpet' && mood.tint ? mood.tint : [0x8a8680, 0x77736c, 0x9a958a])) : undefined }; };
+    // (vinyl tile in one plain color: its checkers, 0 to 2, are too loud for a whole room; 7 is a dark club's)
+    const PLAIN = { vct: [3, 4, 5, 6] };
+    const floorOf = (pat) => { const L0 = lib(), only = (mood.mats || PLAIN)[pat] || PLAIN[pat], k = Object.keys(L0).filter((q) => q.startsWith('floor.' + pat + '.') && (!only || only.includes(+q.split('.')[2]))), m = pick(k); return { floorMat: m, floor: L0[m] && L0[m].tint ? (/wood|parquet/.test(pat) ? F.STAIN[boards] : pat === 'carpet' && mood.carpet ? S.carpet || (S.carpet = pick(mood.carpet)) : pick(pat !== 'carpet' && mood.tint ? mood.tint : [0x8a8680, 0x77736c, 0x9a958a])) : undefined }; };
     const main = floorOf(S.floors[0]), second = floorOf(S.floors[1] || S.floors[0]), wall = S.wallColor = pick(S.fresh(mood.wall, 'wall')), low = rnd() < mood.low ? (mood.dado ? { color: pick(mood.dado), top: mood.panel } : { color: F.STAIN[S.wood === 'natural' || S.wood === 'hinoki' ? S.wood : pick([S.wood, 'espresso'])], top: 1.05 }) : null, other = pick(mood.wall.filter((c) => c !== wall)), gain = { dim: 0.85, warm: 1, bright: 1.2 }[light] || 1, dark = light === 'dim' && rnd() < 0.5;
     let roomN = 0; const roomFrom = Math.floor(rnd() * 5);
     for (const a of plan.areas) {
