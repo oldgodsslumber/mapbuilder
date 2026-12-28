@@ -1,0 +1,75 @@
+{
+  "id": "dive-locker",
+  "label": "Dive locker",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "DIVE LOCKER"
+  ],
+  "research": [
+    {
+      "fact": "A dive locker's own chamber trains divers and treats them.",
+      "source": "https://www.navsea.navy.mil/Media/News/Article/4298026/modern-hyperbaric-chamber-helps-train-protect-next-generation-of-divers/"
+    },
+    {
+      "fact": "One dive locker still has its old chamber, a big one with a name of its own.",
+      "source": "https://militaryspot.com/navy/spend-a-day-at-keyports-dive-locker/"
+    }
+  ],
+  "size": {
+    "us": [
+      66,
+      174
+    ]
+  },
+  "must": [
+    "recompression chamber",
+    "dive tank rack",
+    "dive suit rail"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wash-down sinks": 0.7,
+    "club locker bench": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshorestore",
+  "areas": [
+    {
+      "type": "dive locker floor",
+      "must": true
+    }
+  ]
+}

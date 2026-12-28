@@ -140,7 +140,8 @@
   },
   "within": [
     "service-plaza",
-    "truck-stop"
+    "truck-stop",
+    "civic-navy-base"
   ],
   "inner": true,
   "restroom": false

@@ -1,0 +1,75 @@
+{
+  "id": "wardroom",
+  "label": "Officers’ wardroom",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "WARDROOM"
+  ],
+  "research": [
+    {
+      "fact": "A wardroom is the officers' dining room and their lounge as well.",
+      "source": "https://en.wikipedia.org/wiki/Wardroom"
+    },
+    {
+      "fact": "A wardroom should be like a club in its behavior and its conversation.",
+      "source": "https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/w/wardroom-navpers-10002-a.html"
+    }
+  ],
+  "size": {
+    "us": [
+      59,
+      138
+    ]
+  },
+  "must": [
+    "station table",
+    "club sofa",
+    "trophy case"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "coffee and drinks counter": 0.6,
+    "ship model case": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyquiet",
+  "areas": [
+    {
+      "type": "wardroom floor",
+      "must": true
+    }
+  ]
+}

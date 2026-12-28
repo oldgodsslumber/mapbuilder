@@ -1,0 +1,75 @@
+{
+  "id": "weapons-magazine",
+  "label": "Weapons magazine",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "DANGER"
+  ],
+  "research": [
+    {
+      "fact": "Magazines are of a few standard kinds, many of them covered with earth.",
+      "source": "https://stg.wbdg.org/FFC/DOD/UFC/ufc_4_420_01_2025.pdf"
+    },
+    {
+      "fact": "The standard drawings for a magazine show one plain room behind heavy doors.",
+      "source": "https://www.wbdg.org/FFC/DOD/AEM/421-80-07_Rev1_Drawings.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      56,
+      174
+    ]
+  },
+  "must": [
+    "torpedo rack",
+    "weapons pallet",
+    "ammunition crates"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "yellow posts": 0.4,
+    "shell cart": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshorestore",
+  "areas": [
+    {
+      "type": "weapons magazine floor",
+      "must": true
+    }
+  ]
+}

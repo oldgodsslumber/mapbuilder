@@ -1,0 +1,75 @@
+{
+  "id": "boat-gear",
+  "label": "Boat gear",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BOAT GEAR"
+  ],
+  "research": [
+    {
+      "fact": "Lines and fenders are looked over before a boat goes out.",
+      "source": "https://wow.uscgaux.info/Uploads_wowII/054-23-01/OPFAC_Checklist.pdf"
+    },
+    {
+      "fact": "Everyone in a boat puts on a life jacket when told to.",
+      "source": "https://navyadvancement.tpub.com/14325/css/Boat-Terms-And-Nomenclature-185.htm"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      114
+    ]
+  },
+  "must": [
+    "buoys and fenders",
+    "rope drums",
+    "life jacket rack"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "sea bag shelves": 0.7,
+    "dock cart": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshorestore",
+  "areas": [
+    {
+      "type": "boat gear floor",
+      "must": true
+    }
+  ]
+}

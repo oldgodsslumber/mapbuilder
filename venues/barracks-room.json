@@ -1,0 +1,79 @@
+{
+  "id": "barracks-room",
+  "label": "Barracks room",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "ROOM"
+  ],
+  "research": [
+    {
+      "fact": "One standard for the size and the fittings of barracks rooms holds for every service.",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/ufc_4_721_01_2025.pdf"
+    },
+    {
+      "fact": "New rules for barracks ask for privacy, a bathroom shared by few, and kitchens and laundry close by.",
+      "source": "https://taskandpurpose.com/military-life/military-barracks-standards/"
+    }
+  ],
+  "size": {
+    "us": [
+      20,
+      49
+    ]
+  },
+  "must": [
+    "sailor's bed",
+    "study desk",
+    "duty lockers"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "library shelves": 0.6,
+    "recliner": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshorequiet",
+  "areas": [
+    {
+      "type": "barracks bedroom",
+      "must": true
+    },
+    {
+      "type": "barracks entry",
+      "odds": 0.95
+    }
+  ]
+}

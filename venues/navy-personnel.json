@@ -1,0 +1,74 @@
+{
+  "id": "navy-personnel",
+  "label": "Personnel office",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PERSONNEL"
+  ],
+  "research": [
+    {
+      "fact": "A base's ID card office issues and replaces the cards of sailors and their families.",
+      "source": "https://cnrma.cnic.navy.mil/Installations/SUBASE-New-London/About/ID-Card-Office/"
+    },
+    {
+      "fact": "ID cards are done by appointment, and for those who walk in when there is somebody free.",
+      "source": "https://home.army.mil/leavenworth/my-fort/all-services/id-cards-deers"
+    }
+  ],
+  "size": {
+    "us": [
+      53,
+      118
+    ]
+  },
+  "must": [
+    "ID photo station",
+    "detective's desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "case file shelves": 0.6,
+    "copier": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyquiet",
+  "areas": [
+    {
+      "type": "personnel desks",
+      "must": true
+    }
+  ]
+}

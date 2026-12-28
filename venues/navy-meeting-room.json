@@ -1,0 +1,73 @@
+{
+  "id": "navy-meeting-room",
+  "label": "Meeting room",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "MEETING ROOM"
+  ],
+  "research": [
+    {
+      "fact": "A command center for emergencies is planned round one operations room, with its support rooms by it.",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/ufc_4_141_04_2008_c1.pdf"
+    },
+    {
+      "fact": "Each day has a duty officer, a chaplain, an administrator and a security section on watch.",
+      "source": "https://cnreurafcent.cnic.navy.mil/Portals/78/NSA_Naples/Documents/NSA%20Naples%20Instructions/NAVSUPPACTNAPLESINST%201601_4J%20COMMAND%20WATCH%20ORGANIZATION%20AND%20STANDING%20ORDERS.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      48,
+      118
+    ]
+  },
+  "must": [
+    "station table"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "camera wall": 0.6,
+    "ship status board": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyquiet",
+  "areas": [
+    {
+      "type": "staff meeting table",
+      "must": true
+    }
+  ]
+}

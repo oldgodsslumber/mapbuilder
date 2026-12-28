@@ -1,0 +1,75 @@
+{
+  "id": "chiefs-mess",
+  "label": "Chiefs’ mess",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CHIEFS MESS"
+  ],
+  "research": [
+    {
+      "fact": "The chiefs' mess is kept for the chiefs; by tradition everyone else stays out unless asked in.",
+      "source": "https://www.wikipedia.org/wiki/Goat_locker"
+    },
+    {
+      "fact": "Chiefs did up an old place ashore with their own hands as a mess of their own.",
+      "source": "https://www.navy.mil/Press-Office/News-Stories/Article/2249239/back-to-basics-chiefs-mess-on-wny-opens/"
+    }
+  ],
+  "size": {
+    "us": [
+      48,
+      124
+    ]
+  },
+  "must": [
+    "mess table",
+    "coffee and drinks counter",
+    "trophy case"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "club sofa": 0.7,
+    "ship's bell stand": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshorequiet",
+  "areas": [
+    {
+      "type": "chiefs table",
+      "must": true
+    }
+  ]
+}
