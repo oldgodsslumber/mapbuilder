@@ -1,4 +1,4 @@
-// Made by tools/unity-vam/port-shaders.mjs from the editor's pavedDetail, worn (js/view3d.js): not to be edited.
+// Made by tools/unity18/port-shaders.mjs from the editor's pavedDetail, worn (js/view3d.js): not to be edited.
 Shader "MapBuilder/Yard" {
   Properties {
     [NoScaleOffset] uAsph ("Asphalt", 2D) = "gray" {}
@@ -10,6 +10,10 @@ Shader "MapBuilder/Yard" {
     _HazeColor ("Haze", Vector) = (0,0,0,1)
     _HazeFrom ("Haze from", Float) = 0
     _HazeTo ("Haze to (0: none)", Float) = 0
+    [NoScaleOffset] _LightTex ("Baked light", 2D) = "black" {}
+    [NoScaleOffset] _SunTex ("Baked sun", 2D) = "black" {}
+    _SunE ("The sun baked in (w: there is baked light)", Vector) = (0,0,0,0)
+    _SunAt ("To it", Vector) = (0,1,0,0)
     [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
   }
   SubShader {
@@ -99,6 +103,7 @@ float phash(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45
     #endif
       o.Albedo = max(mbAlb, 0); o.Metallic = 0; o.Smoothness = 0.08;
       o.Normal = mbTilt(IN, surfN, surfK, surfH);
+      o.Emission = o.Albedo * mbBaked(IN.lit, mbN, normalize(IN.en));
     }
     ENDCG
   }
