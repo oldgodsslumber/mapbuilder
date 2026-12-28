@@ -38,7 +38,7 @@
   const dimOf = (s, k) => (typeof WK[s.kind][k] === 'function' ? WK[s.kind][k](s) : WK[s.kind][k]);
 
   // (triangle budgets: about a quarter over the most any roll draws)
-  const L0 = { mirror: 1200, shelf: 3600, hooks: 1600, board: 2100, pennants: 640, plates: 2800, calendar: 760, kamidana: 1600, ristra: 6400, skull: 800, snowshoes: 1200, surfboard: 1400, masks: 2400, uchiwa: 760, noren: 960, ac: 480 };
+  const L0 = { mirror: 1200, shelf: 3600, hooks: 2800, board: 2100, pennants: 640, plates: 2800, calendar: 760, kamidana: 1600, ristra: 6400, skull: 800, snowshoes: 1200, surfboard: 1400, masks: 2400, uchiwa: 760, noren: 960, ac: 480 };
   const L1 = { mirror: 180, shelf: 120, hooks: 200, board: 40, pennants: 40, plates: 40, calendar: 40, kamidana: 280, ristra: 60, skull: 120, snowshoes: 100, surfboard: 200, masks: 80, uchiwa: 80, noren: 120, ac: 40 };
 
   const ALL = Object.keys(WK);
@@ -204,7 +204,7 @@
         while (true) {
           const ty = pick(types, R);
           let it;
-          if (ty === 'books') { const n = 3 + Math.floor(R() * 6), bs = []; let w = 0; for (let i = 0; i < n; i++) { const bw = 0.022 + R() * 0.02, bh = Math.min(top - 0.01, 0.15 + R() * 0.09), bd = Math.min(D - 0.04, 0.13 + R() * 0.07); bs.push({ w: bw, h: bh, d: bd, k: lin(pick([0x8a2a22, 0x2a3a5a, 0x3a5a2a, 0xd8c8a0, 0x1e1e20, 0x6a4a2a, 0xb8823a], R)) }); w += bw; } it = { ty, w, books: bs }; }
+          if (ty === 'books') { const n = 3 + Math.floor(R() * 6), bs = []; let w = 0; for (let i = 0; i < n; i++) { const bw = 0.022 + R() * 0.02, bh = Math.min(top - 0.01, 0.15 + R() * 0.09), bd = Math.min(D - 0.04, 0.13 + R() * 0.07); const id = F.prints.pick('all', R()); bs.push({ w: bw, h: bh, d: bd, id, k: F.prints.color(id) }); w += bw; } it = { ty, w, books: bs }; }
           else if (ty === 'bottles') { const r = 0.03 + R() * 0.012; it = { ty, w: 2 * r, r, h: Math.min(top - 0.01, 0.22 + R() * 0.09), k: lin(pick([0x2a5a2a, 0x5a3a1a, 0xc8d8d0, 0x8a2a1a, 0x3a3a6a], R)) }; }
           else if (ty === 'jars') { const r = 0.04 + R() * 0.02; it = { ty, w: 2 * r, r, h: Math.min(top - 0.01, 0.1 + R() * 0.07), k: lin(pick([0xd8b870, 0xa84a2a, 0xe8e0c8, 0x6a8a3a], R)) }; }
           else if (ty === 'figures') { const r = 0.03 + R() * 0.02; it = { ty, w: 2 * r, r, h: Math.min(top - 0.01, 0.08 + R() * 0.07), sub: pick(['daruma', 'cat', 'trophy'], R) }; }
@@ -223,7 +223,7 @@
         }
         row.forEach((it, i) => {
           const cx = it.x + it.w / 2, nm = 'item.' + i;
-          if (it.ty === 'books') { let x = it.x; it.books.forEach((b, j) => { box(nm + '.' + j, 'paper', x, x + b.w, yc - b.d / 2, yc + b.d / 2, zT, zT + b.h, 0.002, b.k); x += b.w; }); }
+          if (it.ty === 'books') { let x = it.x; it.books.forEach((b, j) => { box(nm + '.' + j, 'paper', x, x + b.w, yc - b.d / 2, yc + b.d / 2, zT, zT + b.h, 0.002, b.k); if (hi) F.prints.spine(m, nm + '.' + j, b.id, x + 0.001, x + b.w - 0.001, zT + 0.001, zT + b.h - 0.001, yc - b.d / 2); x += b.w; }); }
           else if (it.ty === 'bottles') { const r = it.r, h = it.h; lathe(nm, 'glass', [cx, yc, zT], [0, 0, 1], [[0, r * 0.9], [0.004, r], [h * 0.62, r], [h * 0.74, r * 0.42], [h * 0.93, r * 0.32], [h - 0.012, r * 0.34]], 14, it.k); lathe(nm + '.cap', 'plastic', [cx, yc, zT + h - 0.014], [0, 0, 1], [[0, r * 0.38], [0.014, r * 0.38]], 10, kDark); }
           else if (it.ty === 'jars') { const r = it.r, h = it.h; lathe(nm, 'glass', [cx, yc, zT], [0, 0, 1], [[0, r * 0.9], [0.006, r], [h - 0.03, r], [h - 0.018, r * 0.86]], 16, it.k); lathe(nm + '.lid', 'aluminum', [cx, yc, zT + h - 0.022], [0, 0, 1], [[0, r * 0.9], [0.022, r * 0.9]], 16, lin(0xc8ccd0)); }
           else if (it.ty === 'figures') {
@@ -258,6 +258,7 @@
             reach = x + bw / 2;
             const k = lin(pick([0x2a3550, 0x5a3622, 0x6a6c70, 0x1e1e20, 0x8a3e26, 0x3a4a2a], R));
             const out = [[x - 0.06, top], [x + 0.06, top], [x + sw / 2, top - 0.06], [x + bw / 2, top - len], [x - bw / 2, top - len], [x - sw / 2, top - 0.06]];
+            if (hi) { F.garments.drape(m, 'hook.' + i + '.coat', [x, yb - 0.0235, top + 0.004], [0, -1, 0], len > 0.9 ? 'coat' : ['jacket', 'hoodie', 'slicker'][i % 3], k, { len, hw: bw / 2, t: ct, seed: i + 3 }); continue; }
             wslab('hook.' + i + '.coat', 'fabric', out, 0.024, 0.024 + ct, Math.min(0.02, ct * 0.35), k);
             if (hi) for (let j = 0; j < 3; j++) lathe('hook.' + i + '.coat.button.' + j, 'plastic', [x, yb - 0.024 - ct + 0.002, top - 0.16 - j * 0.14], [0, -1, 0], [[0, 0.009], [0.006, 0.009]], 8, kDark);
           } else {

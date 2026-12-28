@@ -263,6 +263,7 @@
             if (dx) { const a = dx * r0, b = dx * r1; box('coat.' + j, 'fabric', Math.min(a, b), Math.max(a, b), -half, half, z0, z1, rr, k2); }
             else { const a = dy * r0, b = dy * r1; box('coat.' + j, 'fabric', -half, half, Math.min(a, b), Math.max(a, b), z0, z1, rr, k2); }
           };
+          if (hi) { F.garments.drape(m, 'coat.' + j, [dx * 0.045, dy * 0.045, zt], [dx, dy, 0], j ? 'jacket' : 'coat', k2, { len: 0.85, hw: 0.162, t: 0.105, seed: j + ci }); return; }
           rb(0.045, 0.155, 0.16, zt - 0.85, zt - 0.12, N(0.02, 0));
           rb(0.055, 0.145, 0.11, zt - 0.15, zt, N(0.02, 0));
         });

@@ -406,9 +406,9 @@
             x += 0.008;
           }
         } else if (goods === 'books') {
-          const w = 0.016 + R() * 0.03, h = Math.min(hMax, 0.17 + R() * 0.09), d = Math.min(dAv - 0.01, 0.15 + R() * 0.05), kb = lin(pick(SPINE, R)), xx = x;
+          const w = 0.016 + R() * 0.03, h = Math.min(hMax, 0.17 + R() * 0.09), d = Math.min(dAv - 0.01, 0.15 + R() * 0.05), id = F.prints.pick(o.pool || 'all', R()), pr = o.pool ? 1 : 0, kb = F.prints.color(id, pr), xx = x;
           if (x + w > gx1 - 0.006) break;
-          put(xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, kb, () => box(name, 'paper', xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, 0, kb, { as: { sharp: true } }));
+          put(xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, kb, () => { box(name, 'paper', xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, 0, kb, { as: { sharp: true } }); F.prints.spine(m, name, id, xx, xx + w, z, z + h, yAt(0.006), sg, pr); });
           x += w + 0.0015;
         } else if (goods === 'dairy') {
           // gable-top cartons (the first product) and yogurt cups (the second)
@@ -499,11 +499,12 @@
         let zz = z;
         const nStack = bread ? 1 : books ? 3 + Math.floor(R() * 5) : frozen ? 2 + Math.floor(R() * 4) : 1 + Math.floor(R() * 3);
         for (let q = 0; q < nStack; q++) {
-          const hh = books ? 0.016 + R() * 0.014 : bread ? 0.08 + R() * 0.04 : goods === 'packaged' ? 0.1 + R() * 0.08 : frozen ? 0.04 + R() * 0.03 : 0.05 + R() * 0.03, kb = books ? lin(pick(SPINE, R)) : k;
+          const hh = books ? 0.016 + R() * 0.014 : bread ? 0.08 + R() * 0.04 : goods === 'packaged' ? 0.1 + R() * 0.08 : frozen ? 0.04 + R() * 0.03 : 0.05 + R() * 0.03, id = books ? F.prints.pick('all', R()) : -1, kb = books ? F.prints.color(id) : k;
           if (zz + hh > z + hMax) break;
           // (stacked boxes a little smaller up the stack, so no two faces share a plane)
           const ins = q * 0.004, z0 = zz;
           run.put(bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, kb, () => (bread ? box(name, 'food', bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, hh * 0.45, kb) : box(name, books ? 'paper' : 'carton', bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0, z0 + hh, 0, kb, { as: { sharp: true } })));
+          if (books && hi) { F.prints.lying(m, name, id, bx0 + ins, bx0 + w - ins, z0, z0 + hh, by0 + ins); F.prints.flat(m, name, id, bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0 + hh); }
           zz += hh;
         }
       }
@@ -584,7 +585,8 @@
           const up = [0, Math.sin(a), Math.cos(a)], tk = [0, Math.cos(a), -Math.sin(a)], wm = 0.21;
           for (let x = x0 + 0.012; x + wm <= x1 - 0.01; x += wm + 0.01) {
             const base = [x + wm / 2, yb, zt(j)], c = add(add(base, scl(up, hm / 2)), scl(tk, th / 2));
-            m.as('goods.' + j, 'carton', () => rbox(m, c, [1, 0, 0], wm / 2, tk, th / 2, up, hm / 2, 0, lin(pick(PACK, R))), { joint: true, sharp: true });
+            const id = F.prints.pick('mag', R()); m.as('goods.' + j, 'carton', () => rbox(m, c, [1, 0, 0], wm / 2, tk, th / 2, up, hm / 2, 0, F.prints.color(id, 1)), { joint: true, sharp: true });
+            F.prints.face(m, 'goods.' + j, id, add(c, scl(tk, -th / 2)), [1, 0, 0], wm / 2, up, hm / 2, 1);
           }
         } else {
           const hMax = j === nt - 1 ? 0.3 : Math.max(0.08, rise + 0.08);
@@ -615,8 +617,8 @@
   // the konbini's magazine wall along the front glass (sloped tiers, magazines leaning back, comics on
   // the bottom tier), a manga rack (thick paperback volumes face-out on low sloped tiers, spine-out on
   // the top), a newspaper rack (wire or panel frame, pitched shelves of folded papers behind a lip), a
-  // checkout candy rack (wire trays) and a slim filler shelf for gaps under 0.6 m. No real titles or
-  // marks: covers are the carton material's wordless print. Front toward -y.
+  // checkout candy rack (wire trays) and a slim filler shelf for gaps under 0.6 m. Every title
+  // is made up (js/furnish-prints.js). Front toward -y.
   const RACK_FRAME = { white: 0xecece8, black: 0x2a2a2c };
   const COVER = [0xd8342c, 0x2a6ad0, 0xf0c020, 0x2a9a4a, 0xe87a20, 0x8a3ab0, 0xf4f0e8, 0x20a0c0, 0xc02060, 0x1e1e20, 0x7ac040, 0xf0a0b8];
   const NEWS = [0xeeebe2, 0xe6e2d6, 0xf2f0e8, 0xe8e0c8];
@@ -686,7 +688,7 @@
 
   function buildRack(s, lod, m) {
     const hi = lod === 0, box = boxer(m, hi), R = F.rng(((s.colors.stock || 1) ^ 0x5bd1e995) >>> 0);
-    const st = stocker(m, hi, box, { seed: s.colors.stock });
+    const st = stocker(m, hi, box, { seed: s.colors.stock, pool: s.kind === 'manga' ? 'manga' : null });
     const wood = s.frame === 'wood', rods = s.kind === 'impulse' || s.frame === 'wire';
     const fMat = wood ? 'oak' : s.frame === 'wire' ? 'chrome' : 'powder', kF = lin(s.colors.frame);
     const g = (dir) => (wood ? { grain: dir } : {});
@@ -751,12 +753,9 @@
             // (the back-bottom edge at the tread: the front-bottom edge th sin a over it)
             const bBack = [x + wm / 2, yBack - th * Math.cos(a) - hFit * Math.sin(a) + th * Math.cos(a), zt(j)];
             const c = add(add(bBack, scl(up, hFit / 2)), scl(tk, -th / 2));
-            m.as(nm, 'carton', () => {
-              rbox(m, c, [1, 0, 0], wm / 2, tk, th / 2, up, hFit / 2, 0, lin(pick(COVER, R)));
-              // (the masthead: a pale, dark or red band 1.6 mm proud of the cover, where a title goes)
-              const bh = comics ? 0.022 : 0.032, bc = add(add(c, scl(tk, -th / 2 - 0.0008)), scl(up, hFit / 2 - bh / 2 - 0.012));
-              rbox(m, bc, [1, 0, 0], wm / 2 - 0.01, tk, 0.0008, up, bh / 2, 0, lin(pick([0xf4f2ea, 0x1e1e20, 0xd02a2a, 0xf0d020], R)));
-            }, { joint: true, sharp: true });
+            const id = F.prints.pick(comics ? 'manga' : 'mag', R());
+            m.as(nm, 'carton', () => rbox(m, c, [1, 0, 0], wm / 2, tk, th / 2, up, hFit / 2, 0, F.prints.color(id, 1)), { joint: true, sharp: true });
+            F.prints.face(m, nm, id, add(c, scl(tk, -th / 2)), [1, 0, 0], wm / 2, up, hFit / 2, 1);
           }
         }
         B('back.' + i, fMat, A0, A1, D / 2 - bb, D / 2, zt(nt - 1) - t, H, 0.002, kF);

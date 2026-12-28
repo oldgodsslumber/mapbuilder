@@ -30,7 +30,7 @@
 
   F.family({
     id: 'fixture', name: 'Room fixtures', kind: 'fixture',
-    budget: (s) => ({ l0: { plant: 6000, brochure: 5000, garment: 9000, bins: 4000, ledge: 3000 }[s.kind], l1: { plant: 300, brochure: 300, garment: 500, bins: 200, ledge: 200 }[s.kind] }),
+    budget: (s) => ({ l0: { plant: 6000, brochure: 5000, garment: 12000, bins: 4000, ledge: 3000 }[s.kind], l1: { plant: 300, brochure: 300, garment: 500, bins: 200, ledge: 200 }[s.kind] }),
     slots: {
       kind: Object.keys(FK),
       form: ['tree', 'bush'],
@@ -135,7 +135,7 @@
         if (!hi) box('garment', 'fabric', x0 + 0.08, x1 - 0.08, -0.23, 0.23, gt - gl, gt, 0, lin(pick(BAG, R)), SHARP);
         else for (let i = 0; i < n; i++) {
           const x = x0 + 0.08 + pitch * (i + 0.5), bag = R() < 0.6, k = lin(bag ? pick(BAG, R) : pick(CLOTH, R));
-          box('garment.' + i, 'fabric', x - 0.02, x + 0.02, -0.23, 0.23, gt - gl, gt, 0.004, k);
+          F.garments.hang(m, 'garment.' + i, [x, 0, zr], [0, 1, 0], ['shirt', 'suit', 'dress', 'coat', 'trousers', 'blouse'][Math.floor(i * 0.37 + s.colors.seed) % 6], bag ? lin([0x2a2c34, 0x3a4a6a, 0xe8e4da, 0x6a2a34, 0x8a9aa8][i % 5]) : k, { rr, len: gl * (0.72 + 0.28 * ((i * 7) % 5) / 4), hw: 0.225, t: 0.024, seed: i, bag, near: i === 0 || i === n - 1 });
         }
         probes.push({ name: 'height', size: 'h', value: zr + rr, range: [FK.garment.h[0] - 0.03, FK.garment.h[1]] });
         meta = { mount: 'floor', clearance: { front: 0.6, back: 0.3, side: 0.1 } };

@@ -345,7 +345,28 @@
     return {
       uRLCount: { value: 0 }, uRLPos: { value: v4() }, uRLCol: { value: v4() }, uRLDir: { value: v4() }, uRLBox: { value: v4() },
       uRLRoom: { value: new THREE.Matrix4() }, uRLInv: { value: new THREE.Matrix4() }, uRLBounce: bounce, uRLWall: wall,
+      // (the light worked out for the room, js/room-light.js: F.setRoomShade; none till it is there)
+      uRSOn: { value: 0 }, uRSVol: { value: noShade(THREE).vol }, uRSFloor: { value: noShade(THREE).floor }, uRSSize: { value: new THREE.Vector3(1, 1, 1) },
     };
+  };
+  let none = null;
+  const noShade = (THREE) => {
+    if (none) return none;
+    const v = new THREE.Data3DTexture(new Uint8Array([85, 85, 85, 255]), 1, 1, 1), f = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
+    v.needsUpdate = f.needsUpdate = true;
+    return (none = { vol: v, floor: f });
+  };
+  // F.roomShade(THREE, got): MB.roomLight.solve's answer as textures; F.setRoomShade(THREE, tex | null, set): a room lit by
+  // it (set: that room's own, else the shared ones). The textures are the room's to dispose.
+  F.roomShade = (THREE, got) => {
+    const v = new THREE.Data3DTexture(got.vol, got.vx, got.vy, got.vz), f = new THREE.DataTexture(got.floor, got.fw, got.fh);
+    for (const t of [v, f]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true; }
+    return { vol: v, floor: f, size: [got.W, got.H, got.D], dispose() { v.dispose(); f.dispose(); } };
+  };
+  F.setRoomShade = (THREE, tex, set) => {
+    const U = roomLightUniforms(THREE, set), t = tex || noShade(THREE);
+    U.uRSVol.value = t.vol; U.uRSFloor.value = t.floor; U.uRSOn.value = tex ? 1 : 0;
+    if (tex) U.uRSSize.value.set(...tex.size);
   };
   const roomLightUniforms = (THREE, set) => (set ? set.lamps : F.roomLights || (F.roomLights = lampUniforms(THREE, F.roomBounce, F.roomWall)));
   // Several rooms standing at once, each lit by its own lamps (js/interiors-live.js): a room's set, its
@@ -386,6 +407,7 @@
   F.roomLightShader = (THREE, sh, o = {}) => {
     Object.assign(sh.uniforms, roomLightUniforms(THREE, o.set));
     sh.uniforms.uRLWallOn = { value: o.wall ? 1 : 0 };
+    sh.uniforms.uRSShell = { value: o.shell || o.wall ? 1 : 0 }; // (o.shell: the room's own floor, walls, ceiling: darker toward its corners)
     sh.vertexShader = 'varying vec3 vRLWorld;\n' + sh.vertexShader.replace('#include <project_vertex>', [
       '#include <project_vertex>',
       '{ vec4 rlw = vec4( transformed, 1.0 );',
@@ -403,6 +425,8 @@
       'uniform int uRLCount;',
       'uniform vec4 uRLPos[ RL_MAX ]; uniform vec4 uRLCol[ RL_MAX ]; uniform vec4 uRLDir[ RL_MAX ]; uniform vec4 uRLBox[ RL_MAX ];',
       'uniform mat4 uRLRoom; uniform mat4 uRLInv; uniform float uRLBounce; uniform float uRLWall; uniform float uRLWallOn;',
+      'uniform float uRSOn; uniform highp sampler3D uRSVol; uniform sampler2D uRSFloor; uniform vec3 uRSSize; uniform float uRSShell;',
+      'float rsOpen = 1.0;',
     ].join('\n') + '\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', [
       '#include <lights_fragment_begin>',
       '#if defined( RE_Direct )',
@@ -410,7 +434,25 @@
       '  vec3 rlp = ( uRLInv * vec4( vRLWorld, 1.0 ) ).xyz;',
       '  mat3 rlView = mat3( viewMatrix ) * mat3( uRLRoom );',
       '  vec3 rlNrm = normalize( transpose( rlView ) * geometryNormal );',
-      '  vec3 rlBounce = vec3( 0.0 );',
+      '  vec3 rlBounce = vec3( 0.0 ), rsTint = vec3( 1.0 );',
+      '  float rsLamp = 1.0;',
+      '  if ( uRSOn > 0.5 ) {',
+      '    vec3 rsAt = vec3( rlp.x, rlp.y, - rlp.z );',
+      '    vec4 rsv = texture( uRSVol, ( rsAt + vec3( rlNrm.x, rlNrm.y, - rlNrm.z ) * 0.14 ) / uRSSize );',
+      '    rsLamp = rsv.a; rsTint = rsv.rgb * 3.0;',
+      '    if ( rlNrm.y > 0.2 && rsAt.y < 0.03 && rsAt.y > -0.05 ) { vec2 rsf = texture2D( uRSFloor, rsAt.xz / uRSSize.xz ).rg; rsLamp = rsf.r; rsOpen = rsf.g; }',
+      '    else if ( uRSShell > 0.5 ) for ( int i = 0; i < RL_MAX; i ++ ) {',
+      '      if ( i >= uRLCount ) break;',
+      '      vec4 b = uRLBox[ i ];',
+      '      if ( rlp.x < b.x || rlp.x > b.z || rlp.z < b.y || rlp.z > b.w ) continue;',
+      // (a wall by the floor, the ceiling and the next wall; the ceiling by the walls. Its box is 8 cm wider than the room)
+      '      vec3 e = vec3( min( rlp.x - b.x, b.z - rlp.x ) - 0.08, min( rlp.y, uRSSize.y - rlp.y ), min( rlp.z - b.y, b.w - rlp.z ) - 0.08 );',
+      '      e = mix( exp( - max( e, 0.0 ) * 4.5 ), vec3( 0.0 ), step( 0.7, abs( rlNrm ) ) );',
+      '      rsOpen = ( 1.0 - 0.42 * e.x ) * ( 1.0 - 0.42 * e.y ) * ( 1.0 - 0.42 * e.z );',
+      '      break;',
+      '    }',
+      '    rsLamp *= 0.35 + 0.65 * rsOpen;',
+      '  }',
       '  IncidentLight rlLight;',
       '  rlLight.visible = true;',
       '  for ( int i = 0; i < RL_MAX; i ++ ) {',
@@ -433,15 +475,15 @@
       '      k *= mix( fract( a.w ), 1.0, smoothstep( c.w, mix( c.w, 1.0, floor( a.w ) * 0.01 ), cd ) );',
       '    }',
       '    if ( k <= 0.0 ) continue;',
-      '    rlLight.color = c.rgb * k;',
+      '    rlLight.color = c.rgb * k * rsLamp;',
       '    rlLight.direction = normalize( rlView * l );',
       '    RE_Direct( rlLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );',
       '  }',
       // (more on what faces down, the floor's bounce, than on the floor itself)
-      '  reflectedLight.indirectDiffuse += rlBounce * ( uRLBounce * ( 0.6 - 0.3 * rlNrm.y ) + uRLWallOn * uRLWall * clamp( 0.03 / max( dot( material.diffuseColor, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.003 ), 0.0, 1.0 ) * ( 1.0 - abs( rlNrm.y ) ) ) * BRDF_Lambert( material.diffuseColor );',
+      '  reflectedLight.indirectDiffuse += rlBounce * rsTint * ( uRLBounce * ( 0.6 - 0.3 * rlNrm.y ) + uRLWallOn * uRLWall * clamp( 0.03 / max( dot( material.diffuseColor, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.003 ), 0.0, 1.0 ) * ( 1.0 - abs( rlNrm.y ) ) ) * BRDF_Lambert( material.diffuseColor );',
       '}',
       '#endif',
-    ].join('\n'));
+    ].join('\n')).replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= rsOpen;');
   };
   // (set: a room's own copy of it, lit by that room's lamps)
   F.material = (THREE, id, renderer, set) => {
@@ -475,9 +517,28 @@
   // (the shader's additions; the text of these functions is three's key to a program: the same for all sets)
   const lit = (THREE, mat, f, set) => {
     if (f.lit) {
+      // (brightest where it faces you, a globe's edge dimmer: a bulb is round, not a white disc)
       // (the glow takes each part's own color: a dark screen stays dark, a pink tube glows pink)
-      mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif'); };
+      mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor.rgb;\n#endif\n  { float lf = clamp( dot( normalize( vNormal ), normalize( vViewPosition ) ), 0.0, 1.0 ); totalEmissiveRadiance *= 0.62 + 0.5 * lf * lf; }'); };
     } else mat.onBeforeCompile = (sh) => { envDiffuseShader(THREE, sh, set); F.roomLightShader(THREE, sh, { set }); };
+  };
+  // F.glows(THREE, lamps): the soft glow in the air round each bare or hanging lamp ({at, color, power, size?}: the room's
+  // frame), as one set of points facing you, hidden behind what stands before them
+  let glowMat = null;
+  F.glows = (THREE, lamps) => {
+    if (!lamps.length) return null;
+    if (!glowMat) glowMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uHigh: { value: 900 }, uGlow: { value: 0.2 } },
+      vertexShader: 'attribute vec4 lamp; varying vec3 vC; uniform float uHigh; void main() { vec4 p = modelViewMatrix * vec4( position, 1.0 ); float d = length( p.xyz ); p.xyz *= 1.0 - 0.16 / max( d, 0.4 ); gl_Position = projectionMatrix * p; gl_PointSize = min( 1024.0, uHigh * projectionMatrix[ 1 ][ 1 ] * lamp.a / max( - p.z, 0.05 ) ); vC = lamp.rgb * smoothstep( 0.35, 1.1, d ) * ( 1.0 - smoothstep( 18.0, 30.0, d ) ); }',
+      fragmentShader: 'varying vec3 vC; uniform float uGlow; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; if ( r > 1.0 ) discard; float g = ( 1.0 - r ) * ( 1.0 - r ); gl_FragColor = vec4( vC * ( g * 0.45 + g * g * g * 0.9 ) * uGlow, 1.0 );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    });
+    const g = new THREE.BufferGeometry(), c = new THREE.Color(), pos = [], col = [];
+    for (const l of lamps) { c.setHex(l.color != null ? l.color : 0xffe6c0).convertSRGBToLinear(); pos.push(...l.at); const k = Math.min(1.3, 0.55 + l.power * 0.08); col.push(c.r * k, c.g * k, c.b * k, l.size || 0.5); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('lamp', new THREE.Float32BufferAttribute(col, 4));
+    const m = new THREE.Points(g, glowMat), v = new THREE.Vector2();
+    m.name = 'glows'; m.renderOrder = 5; m.castShadow = m.receiveShadow = false;
+    m.onBeforeRender = (rn) => { rn.getDrawingBufferSize(v); glowMat.uniforms.uHigh.value = v.y; };
+    return m;
   };
   // A built spec's triangles grouped by material, as plain arrays (no three.js: the interiors' worker
   // makes these off the main thread): {pos, nrm, col, uv, groups: [[first, count, material]], meta,
@@ -504,8 +565,10 @@
   };
   // A built spec as a THREE.Mesh: one geometry, a group per material. built: F.build's result, or
   // F.grouped's (from the worker), when the caller has it already.
+  // F.shaded: F.grouped's with the piece's own corners darker (js/room-light.js), as a room shows it up close
+  F.shaded = (spec, lod = 0, built = null) => { const G = F.grouped(spec, lod, built); return lod === 0 && MB.roomLight ? MB.roomLight.shadePiece(G) : G; };
   F.three = (THREE, spec, lod = 0, renderer = null, built = null, set = null) => {
-    const G = built && built.groups ? built : F.grouped(spec, lod, built);
+    const G = built && built.groups ? built : F.shaded(spec, lod, built);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(G.pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(G.nrm, 3));

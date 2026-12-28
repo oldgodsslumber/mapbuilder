@@ -9708,7 +9708,7 @@
       // (a metal with nothing to reflect draws black: the door pulls, the vault's steel take the
       // furniture's reflected room, js/furnish.js F.envMap)
       if ((m.metal || 0) > 0.2) { sm.envMap = F.envMap(THREE, o.renderer); sm.envMapIntensity = 0.7; }
-      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall, set: o.set });
+      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall, shell: isWall || key === 'ceiling' || (paint && paint[1] === 'ceil'), set: o.set });
       return made(sm);
     };
     const meshes = (parts, parent) => {
@@ -9746,6 +9746,13 @@
     grp.userData.roomLights = I.roomLights(plan, sh.lights);
     grp.userData.roomLevel = I.roomLevel(plan);
     if (o.lights !== false) F.setRoomLights(THREE, grp.userData.roomLights, null, grp.userData.roomLevel);
+    // (the glow round those that hang where you see them: not the cans and panels in the ceiling)
+    if (F.glows && plan.room && !plan.up) {
+      const hung = plan.pieces.filter((p) => /pendant|chandelier|lamp|sconce|light/.test(p.family) && !p.flat), seen = grp.userData.roomLights.filter((l) => l.at[1] < plan.room.H - 0.3 && hung.some((p) => Math.hypot(p.x - l.at[0], -p.y - l.at[2]) < 0.45));
+      const gl = seen.length ? F.glows(THREE, seen) : null; if (gl) grp.add(gl);
+    }
+    // (and the light worked out for it, js/room-light.js: here for the same review sheets, in the game by the workers)
+    if (o.lights !== false && MB.roomLight) F.setRoomShade(THREE, F.roomShade(THREE, MB.roomLight.solve(Object.assign(MB.roomLight.ask(plan, grp.userData.roomLights), { shape: (s) => F.grouped(s, 1) }))));
     // (each spec built once, its copies sharing the geometry: a room's chairs are all one chair;
     // o.built: specs already built at this lod, by their JSON)
     // The back rooms' pieces each in their room's group (grp.userData.zones[i], i its index in

@@ -341,7 +341,7 @@
   const CLOTH = [0x2a3a5a, 0x3a3c40, 0x6a2a2a, 0x8a7a5a, 0xe8e2d4, 0x4a5a3a, 0x5a4a6a, 0xf2f0ea];
   F.family({
     id: 'pressing', name: 'Pressing room', kind: 'equipment',
-    budget: (s) => ({ l0: { press: 8000, spotter: 9000, form: 6000, bagger: 9000, orders: 3000 + Math.round(s.w * 3600), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { press: 8000, spotter: 9000, form: 6000, bagger: 9000, orders: 6000 + Math.round(s.w * 11000), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
     slots: { kind: Object.keys(PK), form: ['shirt', 'jacket', 'pants'] },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => (typeof PK[s.kind].h === 'function' ? PK[s.kind].h(s) : PK[s.kind].h) },
     rules(s) {
@@ -537,7 +537,7 @@
         for (let q = 0; q < n; q++) {
           if (R() < 0.12) continue; // (an order gone out)
           const x = a + 0.01 + pitch * (q + 0.5), bag = R() < 0.8, len = gl * (0.75 + 0.25 * R());
-          box('garment.' + j + '.' + k++, 'fabric', x - 0.018, x + 0.018, -0.22, 0.22, gt - len, gt, 0.004, lin(bag ? pick(BAG, R) : pick(CLOTH, R)));
+          const kg = lin(pick(CLOTH, R)); F.garments.hang(m, 'garment.' + j + '.' + k++, [x, 0, zr], [0, 1, 0], ['shirt', 'suit', 'shirt', 'dress', 'trousers', 'coat', 'blouse'][Math.floor(kg[0] * 97 + (q >> 1)) % 7], kg, { rr, len, hw: 0.22, t: 0.021, seed: q + i * 31, bag, near: q === 0 || q === n - 1 });
         }
       }
     });
@@ -624,7 +624,7 @@
     if (dressed) {
       const kG = lin(pick([0x2a2c30, 0x3a4a6a, 0xd8d4cc, 0x6a2a2a, 0x2a4a3a, 0xc8b89a], R));
       if (hi) rod('bar.hook', 'chrome', [0, yC, zbar + 0.011], [0, yC, zbar - 0.07], 0.004, kC, { n: N(6, 4) });
-      box('bar.garment', 'fabric', -0.23, 0.23, yC - 0.015, yC + 0.015, zg0, zbar - 0.068, N(0.006, 0), kG);
+      if (hi) F.garments.hang(m, 'bar.garment', [0, yC, zbar], [1, 0, 0], ['suit', 'shirt', 'dress', 'coat'][Math.floor(R() * 4)], kG, { rr: 0.011, len: zbar - zg0, hw: 0.23, t: 0.018 }); else box('bar.garment', 'fabric', -0.23, 0.23, yC - 0.015, yC + 0.015, zg0, zbar - 0.068, 0, kG);
     }
     const bi = cd - t - 0.0005, bx = cw - t - 0.0005;
     if (!hi) box('bag', 'glass', -bx, bx, yC - bi, yC + bi, zbag, zc0 + 0.03, 0, kFilm, film);

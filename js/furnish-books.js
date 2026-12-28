@@ -8,7 +8,8 @@
 // `booktable`: tables of books. Looks: apron, turned, trestle, tiered, cabinet, round, and kids (a low
 // round table with its stools).
 // The books: upright runs, a set in one binding now and then, one face out, some lying flat, a gap
-// with a book leaning in it; bright new jackets, faded used cloth, or picture books. No titles.
+// with a book leaning in it; bright new jackets, faded used cloth, or picture books. Most are one of
+// the bestsellers every shop has, cover and spine printed (js/furnish-prints.js).
 // Front toward -y, back at +y. Loads after js/furnish-equipment.js (F.kitTools).
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
@@ -33,7 +34,9 @@
   function books(m, hi, seed, bind) {
     const C = BIND[bind] || BIND.new, used = bind === 'used', kids = bind === 'kids';
     const rngOf = (name) => { let h = (seed | 0) ^ 0x51ed27; for (const ch of name) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return F.rng(h >>> 0); };
-    const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
+    const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], PR = F.prints, POOL = kids ? 'kids' : 'all', FRAC = used ? 0.4 : kids ? 0.96 : 0.92;
+    // (a book: one of the bestsellers, or a plain one, i -1; one roll either way)
+    const title = (R) => { const r = R(); if (r < FRAC) { const i = PR.pick(POOL, r / FRAC); return { i, c: PR.hex(i) }; } return { i: -1, c: C[Math.min(C.length - 1, Math.floor(((r - FRAC) / (1 - FRAC)) * C.length))] }; };
     const cube = (name, a0, a1, b0, b1, c0, c1, k) => m.as(name, 'paper', () => rbox(m, [(sn(a0) + sn(a1)) / 2, (sn(b0) + sn(b1)) / 2, (sn(c0) + sn(c1)) / 2], X, (sn(a1) - sn(a0)) / 2, Y, (sn(b1) - sn(b0)) / 2, Z, (sn(c1) - sn(c0)) / 2, 0, k), { joint: true, sharp: true });
     // a run along x from a to b on a shelf at z: its front at yF, its back at yB, facing sg (-1: -y)
     function row(name, a, b, yF, yB, z, hMax, sg) {
@@ -46,25 +49,25 @@
         const t = R(), left = b - x - 0.004;
         if (t < (used ? 0.03 : 0.13) && left > 0.17 && hMax > 0.21) {
           // (one face out: its jacket, a pale or dark block where the title goes)
-          const w = kids ? 0.17 + R() * 0.05 : 0.13 + R() * 0.03, h = Math.min(hMax - 0.01, 0.2 + R() * 0.03), c = pick(C, R), k = lin(c), k2 = lin(pick(FOIL, R)), x0 = x + 0.008, [y0, y1] = yr(0.012, 0.034), at = 0.3 + 0.3 * R();
+          const w = kids ? 0.145 + R() * 0.025 : 0.13 + R() * 0.03, h = Math.min(hMax - 0.01, 0.2 + R() * 0.03), bk = title(R), c = bk.c, k = lin(c), k2 = lin(pick(FOIL, R)), x0 = x + 0.008, [y0, y1] = yr(0.012, 0.034), at = 0.3 + 0.3 * R();
           if (w + 0.016 > left) break;
-          one(x0, x0 + w, 0.012, 0.034, z, z + h, c, () => { cube(name, x0, x0 + w, y0, y1, z, z + h, k); const [p, q] = yr(0.0105, 0.012); cube(name, x0 + 0.02, x0 + w - 0.02, p, q, z + h * at, z + h * (at + 0.22), k2); });
+          one(x0, x0 + w, 0.012, 0.034, z, z + h, c, () => { cube(name, x0, x0 + w, y0, y1, z, z + h, k); if (bk.i >= 0) { PR.front(m, name + '.print', bk.i, x0, x0 + w, z, z + h, sg < 0 ? y0 : y1, sg); return; } const [p, q] = yr(0.0105, 0.012); cube(name, x0 + 0.02, x0 + w - 0.02, p, q, z + h * at, z + h * (at + 0.22), k2); });
           x = x0 + w + 0.008;
         } else if (t < (used ? 0.2 : 0.18) && left > 0.2) {
           // (a few lying flat)
           const w = 0.15 + R() * 0.05, n = 2 + Math.floor(R() * (used ? 5 : 3)); let zz = z;
           if (w + 0.01 > left) break;
-          for (let i = 0; i < n; i++) { const th = 0.018 + R() * 0.02, o = (i % 2) * 0.006 + R() * 0.005, dd = 0.13 + R() * 0.03; if (zz + th > z + hMax - 0.01) break; solid(x + o, x + w - 0.012 + o, 0.012, 0.012 + Math.min(dd, room - 0.02), zz, zz + th, pick(C, R)); zz += th; }
+          for (let i = 0; i < n; i++) { const th = 0.018 + R() * 0.02, o = (i % 2) * 0.006 + R() * 0.005, dd = 0.13 + R() * 0.03; if (zz + th > z + hMax - 0.01) break; const bk = title(R), z0 = zz, xa = x + o, xb = x + w - 0.012 + o; solid(xa, xb, 0.012, 0.012 + Math.min(dd, room - 0.02), zz, zz + th, bk.c); if (bk.i >= 0) { const it = items[items.length - 1], d0 = it.draw; it.draw = () => { d0(); PR.lying(m, name + '.print', bk.i, xa, xb, z0, z0 + th, sg < 0 ? it.y[0] : it.y[1], sg); }; } zz += th; }
           x += w + 0.006;
         } else {
           // (a run upright; one in five a set in one binding)
-          const set = R() < 0.2 ? { c: pick(C, R), h: 0.18 + R() * 0.06, w: 0.02 + R() * 0.02 } : null, n = 4 + Math.floor(R() * 11);
+          const set = R() < (used ? 0.2 : 0.06) ? { c: pick(C, R), h: 0.18 + R() * 0.06, w: 0.02 + R() * 0.02 } : null, n = 4 + Math.floor(R() * 11);
           let last = 0;
           for (let i = 0; i < n; i++) {
-            const w = set ? set.w : (kids ? 0.008 : 0.014) + R() * (kids ? 0.014 : 0.032), h = Math.min(hMax - 0.008, set ? set.h : 0.165 + R() * 0.085), d = Math.min(room - 0.012, 0.13 + R() * 0.045), in0 = set ? 0.012 : 0.008 + R() * 0.014, c = set ? set.c : pick(C, R);
+            const w = set ? set.w : (kids ? 0.008 : 0.014) + R() * (kids ? 0.014 : 0.032), h = Math.min(hMax - 0.008, set ? set.h : 0.165 + R() * 0.085), d = Math.min(room - 0.012, 0.13 + R() * 0.045), in0 = set ? 0.012 : 0.008 + R() * 0.014, bk = set ? { i: -1, c: set.c } : title(R), c = bk.c;
             if (x + w > b - 0.004) { x = b; break; }
             const x0 = x, k = lin(c), y = yr(in0, in0 + d), foil = w > 0.018 && R() < 0.45 ? lin(pick(FOIL, R)) : null, at = 0.62 + R() * 0.15;
-            one(x0, x0 + w, in0, in0 + d, z, z + h, c, () => { cube(name, x0, x0 + w, y[0], y[1], z, z + h, k); if (foil) { const [p, q] = yr(in0 - 0.0012, in0); cube(name, x0 + 0.003, x0 + w - 0.003, p, q, z + h * at, z + h * (at + 0.12), foil); } });
+            one(x0, x0 + w, in0, in0 + d, z, z + h, c, () => { cube(name, x0, x0 + w, y[0], y[1], z, z + h, k); if (bk.i >= 0) PR.spine(m, name + '.print', bk.i, x0, x0 + w, z, z + h, sg < 0 ? y[0] : y[1], sg); else if (foil) { const [p, q] = yr(in0 - 0.0012, in0); cube(name, x0 + 0.003, x0 + w - 0.003, p, q, z + h * at, z + h * (at + 0.12), foil); } });
             x += w + 0.0012; last = h;
           }
           // (a gap, a book leaning back on the run)
@@ -86,21 +89,22 @@
     // a stack of one title lying on a top
     const kPg = lin(0xece4d0);
     function stack(name, cx, cy, z, n, R, o = {}) {
-      const bw = (kids ? 0.19 : 0.14) + 0.02 * R(), bd = 0.2 + 0.025 * R(), th = kids ? 0.014 : 0.022 + 0.01 * R(), c = o.c != null ? o.c : pick(C, R), k = lin(c), k2 = lin(pick(FOIL, R)), top = z + n * th;
+      const bw = (kids ? 0.19 : 0.14) + 0.02 * R(), bd = 0.2 + 0.025 * R(), th = kids ? 0.014 : 0.022 + 0.01 * R(), bk = o.i != null ? { i: o.i, c: PR.hex(o.i) } : o.c != null ? { i: -1, c: o.c } : title(R), c = bk.c, k = lin(c), k2 = lin(pick(FOIL, R)), top = z + n * th;
       if (!hi) { R(); cube(name, cx - bw / 2, cx + bw / 2, cy - bd / 2, cy + bd / 2, z, top, k); return top; }
       const J = F.rng((Math.round(R() * 1e6) + 7) >>> 0); // (its own jitter: both levels roll alike)
-      for (let i = 0; i < n; i++) { const o1 = (i % 2 ? 0.0065 : 0.0005) - J() * 0.006, o2 = (J() - 0.5) * 0.008; const a0 = cx - bw / 2 + o1, a1 = cx + bw / 2 + o1, b0 = cy - bd / 2 + o2, b1 = cy + bd / 2 + o2, c0 = z + i * th, c1 = c0 + th; const q = name + '.' + i; cube(q + '.lo', a0, a1, b0 + 0.004, b1, c0, c0 + 0.004, k); cube(q + '.pages', a0 + 0.004, a1 - 0.004, b0 + 0.004, b1 - 0.005, c0 + 0.004, c1 - 0.004, kPg); cube(q + '.hi', a0, a1, b0 + 0.004, b1, c1 - 0.004, c1, k); cube(q + '.spine', a0, a1, b0, b0 + 0.004, c0, c1, k); if (i === n - 1) cube(q + '.hi', cx - bw / 2 + 0.022 + o1, cx + bw / 2 - 0.022 + o1, cy + o2 - 0.01, cy + o2 + 0.05, top, top + 0.0012, k2); }
+      for (let i = 0; i < n; i++) { const o1 = (i % 2 ? 0.0065 : 0.0005) - J() * 0.006, o2 = (J() - 0.5) * 0.008; const a0 = cx - bw / 2 + o1, a1 = cx + bw / 2 + o1, b0 = cy - bd / 2 + o2, b1 = cy + bd / 2 + o2, c0 = z + i * th, c1 = c0 + th; const q = name + '.' + i; cube(q + '.lo', a0, a1, b0 + 0.004, b1, c0, c0 + 0.004, k); cube(q + '.pages', a0 + 0.004, a1 - 0.004, b0 + 0.004, b1 - 0.005, c0 + 0.004, c1 - 0.004, kPg); cube(q + '.hi', a0, a1, b0 + 0.004, b1, c1 - 0.004, c1, k); cube(q + '.spine', a0, a1, b0, b0 + 0.004, c0, c1, k); if (bk.i >= 0) PR.lying(m, q + '.spine', bk.i, a0, a1, c0, c1, b0); if (i === n - 1 && bk.i >= 0) PR.flat(m, q + '.hi', bk.i, a0, a1, b0, b1, c1); else if (i === n - 1) cube(q + '.hi', cx - bw / 2 + 0.022 + o1, cx + bw / 2 - 0.022 + o1, cy + o2 - 0.01, cy + o2 + 0.05, top, top + 0.0012, k2); }
       return top;
     }
     // one standing face out on a little easel, facing sg along y
     function easel(name, cx, cy, z, R, sg = -1) {
-      const w = kids ? 0.2 : 0.15, h = kids ? 0.21 : 0.22, a = 0.26, ca = Math.cos(a), sa = Math.sin(a), k = lin(pick(C, R)), k2 = lin(pick(FOIL, R)), up = [0, -sg * sa, ca], out = [0, sg * ca, sa], t = 0.012, z0 = z + (hi ? 0.012 : 0);
+      const w = 0.15, h = kids ? 0.21 : 0.22, a = 0.26, ca = Math.cos(a), sa = Math.sin(a), bk = title(R), k = lin(bk.c), k2 = lin(pick(FOIL, R)), up = [0, -sg * sa, ca], out = [0, sg * ca, sa], t = 0.012, z0 = z + (hi ? 0.012 : 0);
       const c = [cx, cy, z0 + (h / 2) * ca + t * sa / 2];
       if (hi) m.as(name + '.easel', 'powder', () => rbox(m, [cx, cy - sg * -0.01, z + 0.006], X, 0.055, Y, 0.05, Z, 0.006, 0, lin(0x26272a)), { joint: true, sharp: true });
       m.as(name, 'paper', () => { rbox(m, c, X, w / 2, up, h / 2, [0, -out[1], -out[2]], t / 2, 0, k); }, { joint: true, sharp: true });
-      if (hi) m.as(name, 'paper', () => { const f = [c[0] + up[0] * 0.03 + out[0] * (t / 2 + 0.0006), c[1] + up[1] * 0.03 + out[1] * (t / 2 + 0.0006), c[2] + up[2] * 0.03 + out[2] * (t / 2 + 0.0006)]; rbox(m, f, X, w / 2 - 0.02, up, 0.03, [0, -out[1], -out[2]], 0.0006, 0, k2); }, { joint: true, sharp: true });
+      if (hi && bk.i >= 0) PR.face(m, name, bk.i, [0, 1, 2].map((q) => c[q] + out[q] * (t / 2)), sg < 0 ? X : [-1, 0, 0], w / 2, up, h / 2);
+      else if (hi) m.as(name, 'paper', () => { const f = [c[0] + up[0] * 0.03 + out[0] * (t / 2 + 0.0006), c[1] + up[1] * 0.03 + out[1] * (t / 2 + 0.0006), c[2] + up[2] * 0.03 + out[2] * (t / 2 + 0.0006)]; rbox(m, f, X, w / 2 - 0.02, up, 0.03, [0, -out[1], -out[2]], 0.0006, 0, k2); }, { joint: true, sharp: true });
     }
-    return { row, stack, easel, cube, C };
+    return { row, stack, easel, cube, C, title, PR };
   }
   F.books = books;
 
@@ -178,10 +182,11 @@
         const a = bx(i) + 0.02, b = bx(i + 1) - 0.02, cols = Math.max(1, Math.floor((b - a) / 0.24)), cw = (b - a) / cols;
         for (let c = 0; c < cols; c++) {
           const R = F.rng(((s.colors.stock ?? s.colors.seed) ^ (i * 7919 + c * 131 + 23)) >>> 0), nm = 'goods.' + i + '.' + c, cx = a + cw * (c + 0.5);
-          if (!hi) { B.cube(nm, cx - 0.1, cx + 0.1, y0 + 0.04, y1 - 0.05, zf, zf + 0.22, lin(pick(B.C, R))); continue; }
+          if (!hi) { B.cube(nm, cx - 0.084, cx + 0.084, y0 + 0.04, y1 - 0.05, zf, zf + 0.22, lin(B.title(R).c)); continue; }
           for (let q = 0, y = y0 + 0.04; y < y1 - 0.09 && q < 14; q++, y += 0.024 + R() * 0.012) {
-            const an = 0.1 + R() * 0.08, h = 0.2 + R() * 0.05, w = 0.18 + R() * 0.03, up = [0, Math.sin(an), Math.cos(an)], bk = [0, Math.cos(an), -Math.sin(an)], ct = [cx + (R() - 0.5) * 0.012, y + (h / 2) * Math.sin(an) + 0.006, zf + (h / 2) * Math.cos(an) + 0.006 * Math.sin(an) + 0.0003];
-            m.as(nm, 'paper', () => { rbox(m, ct, [1, 0, 0], w / 2, bk, 0.005, up, h / 2, 0, lin(pick(B.C, R))); rbox(m, [ct[0], ct[1] - bk[1] * 0.0058 + up[1] * h * 0.26, ct[2] - bk[2] * 0.0058 + up[2] * h * 0.26], [1, 0, 0], w / 2 - 0.02, bk, 0.0008, up, 0.022, 0, lin(pick(FOIL, R))); }, { joint: true, sharp: true });
+            const an = 0.1 + R() * 0.08, h = 0.2 + R() * 0.05, w = 0.15 + R() * 0.02, bw = B.title(R), up = [0, Math.sin(an), Math.cos(an)], bk = [0, Math.cos(an), -Math.sin(an)], ct = [cx + (R() - 0.5) * 0.012, y + (h / 2) * Math.sin(an) + 0.006, zf + (h / 2) * Math.cos(an) + 0.006 * Math.sin(an) + 0.0003];
+            m.as(nm, 'paper', () => { rbox(m, ct, [1, 0, 0], w / 2, bk, 0.005, up, h / 2, 0, lin(bw.c)); if (bw.i < 0) rbox(m, [ct[0], ct[1] - bk[1] * 0.0058 + up[1] * h * 0.26, ct[2] - bk[2] * 0.0058 + up[2] * h * 0.26], [1, 0, 0], w / 2 - 0.02, bk, 0.0008, up, 0.022, 0, lin(pick(FOIL, R))); }, { joint: true, sharp: true });
+            if (bw.i >= 0) B.PR.face(m, nm, bw.i, [ct[0], ct[1] - bk[1] * 0.005, ct[2] - bk[2] * 0.005], [1, 0, 0], w / 2, up, h / 2);
           }
         }
       }
@@ -202,11 +207,12 @@
           if (hi) box('lip.' + i + '.' + j, a, b, yf, yf + 0.012, z - 0.03, z + 0.035, 0.003, ALONG);
           // (the riser behind it, that the books lean on)
           if (hi) box('riser.' + i + '.' + j, a, b, yb - 0.012, yb, z, Math.min(H - 0.01, z + rise - 0.018), 0, ALONG);
-          const R = F.rng(((s.colors.stock ?? s.colors.seed) ^ (i * 7919 + j * 131 + 17)) >>> 0), w = 0.2, cnt = Math.max(1, Math.floor((b - a - 0.02) / (w + 0.02))), gap = (b - a - cnt * w) / (cnt + 1), an = 0.14, h = Math.min(0.24, rise - 0.03 + 0.02);
-          if (!hi) { B.cube(nm, a + gap, b - gap, yb - 0.0125 - h * Math.sin(an) - 0.0118, yb - 0.0125, z, z + h * Math.cos(an) + 0.0018, lin(pick(B.C, R))); continue; }
+          const R = F.rng(((s.colors.stock ?? s.colors.seed) ^ (i * 7919 + j * 131 + 17)) >>> 0), w = 0.16, cnt = Math.max(1, Math.floor((b - a - 0.02) / (w + 0.02))), gap = (b - a - cnt * w) / (cnt + 1), an = 0.14, h = Math.min(0.24, rise - 0.03 + 0.02);
+          if (!hi) { B.cube(nm, a + gap, b - gap, yb - 0.0125 - h * Math.sin(an) - 0.0118, yb - 0.0125, z, z + h * Math.cos(an) + 0.0018, lin(B.title(R).c)); continue; }
           for (let q = 0; q < cnt; q++) {
-            const cx = a + gap + w / 2 + q * (w + gap), yB = yb - 0.0125, c = [cx, yB - 0.005 * Math.cos(an) - (h / 2) * Math.sin(an), z + (h / 2) * Math.cos(an) + 0.005 * Math.sin(an) + 0.0005], up = [0, Math.sin(an), Math.cos(an)], bk = [0, Math.cos(an), -Math.sin(an)], k = lin(pick(B.C, R)), k2 = lin(pick(B.C, R));
-            m.as(nm, 'paper', () => { rbox(m, c, [1, 0, 0], w / 2 - 0.004 * (q % 2), bk, 0.005, up, h / 2, 0, k); if (hi) rbox(m, [c[0], c[1] - bk[1] * 0.0058 + up[1] * 0.02, c[2] - bk[2] * 0.0058 + up[2] * 0.02], [1, 0, 0], w / 2 - 0.03, bk, 0.0008, up, 0.045, 0, k2); }, { joint: true, sharp: true });
+            const cx = a + gap + w / 2 + q * (w + gap), yB = yb - 0.0125, c = [cx, yB - 0.005 * Math.cos(an) - (h / 2) * Math.sin(an), z + (h / 2) * Math.cos(an) + 0.005 * Math.sin(an) + 0.0005], up = [0, Math.sin(an), Math.cos(an)], bk = [0, Math.cos(an), -Math.sin(an)], bw = B.title(R), k = lin(bw.c), k2 = lin(pick(B.C, R));
+            m.as(nm, 'paper', () => { rbox(m, c, [1, 0, 0], w / 2 - 0.004 * (q % 2), bk, 0.005, up, h / 2, 0, k); if (bw.i < 0) rbox(m, [c[0], c[1] - bk[1] * 0.0058 + up[1] * 0.02, c[2] - bk[2] * 0.0058 + up[2] * 0.02], [1, 0, 0], w / 2 - 0.03, bk, 0.0008, up, 0.045, 0, k2); }, { joint: true, sharp: true });
+            if (bw.i >= 0) B.PR.face(m, nm, bw.i, [c[0], c[1] - bk[1] * 0.005, c[2] - bk[2] * 0.005], [1, 0, 0], w / 2 - 0.004 * (q % 2), up, h / 2);
           }
         }
       }
@@ -292,7 +298,7 @@
       const nm = 'ledge.' + (sx > 0 ? 1 : 0) + '.' + j, hw = D / 2 - 0.05;
       B0(nm, mat, ...x(-0.004, 0.05), -hw, hw, z - 0.016, z, 0, kF, SHARP);
       B0(nm + '.lip', mat, ...x(0.05, 0.06), -hw, hw, z - 0.016, z + 0.025, 0, kF, SHARP);
-      for (const sy of [-1, 1]) { const cy = sy * hw * 0.5, w = Math.min(0.17, hw - 0.03); B.cube('goods.end.' + (sx > 0 ? 1 : 0) + '.' + j, ...x(0.012, 0.03), cy - w / 2, cy + w / 2, z, z + 0.225, lin(pick(B.C, R))); if (hi) B.cube('goods.end.' + (sx > 0 ? 1 : 0) + '.' + j, ...x(0.03, 0.0312), cy - w / 2 + 0.02, cy + w / 2 - 0.02, z + 0.1, z + 0.16, lin(pick(FOIL, R))); }
+      for (const sy of [-1, 1]) { const cy = sy * hw * 0.5, w = Math.min(0.15, hw - 0.03), bw = B.title(R); B.cube('goods.end.' + (sx > 0 ? 1 : 0) + '.' + j, ...x(0.012, 0.03), cy - w / 2, cy + w / 2, z, z + 0.225, lin(bw.c)); if (hi && bw.i >= 0) B.PR.face(m, 'goods.end.' + (sx > 0 ? 1 : 0) + '.' + j, bw.i, [e + sx * 0.03, cy, z + 0.1125], [0, sx, 0], w / 2, [0, 0, 1], 0.1125); else if (hi) B.cube('goods.end.' + (sx > 0 ? 1 : 0) + '.' + j, ...x(0.03, 0.0312), cy - w / 2 + 0.02, cy + w / 2 - 0.02, z + 0.1, z + 0.16, lin(pick(FOIL, R))); }
     }
     // a rolling ladder: a brass rail along the case, the ladder hooked on it, nearly upright
     if (s.ladder === 'ladder') {
