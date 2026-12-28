@@ -172,6 +172,7 @@
     if (!by.size) return;
     const names = [...new Set(m.parts)], at = (t, i) => { const o = t * 9 + i * 3; return [m.pos[o], -m.pos[o + 2], m.pos[o + 1]]; }, { sub, cross, dot, unit } = K;
     for (const [p, q] of by) {
+      if (/\.(glass|bar)$/.test(p) || names.includes(p.replace(/\.face$/, '') + '.bar')) continue; // (one with its own picture)
       if (!q.one || Math.max(...q.c) > 0.62 || q.c.reduce((a, b) => a + b) > 1.7 || names.some((o) => o !== p && o.startsWith(p + '.') && !/\.(band|foot|stem|post|case)$/.test(o))) continue;
       // (its faces by plane: the biggest, turned away from what holds it)
       const pl = []; for (const t of q.t) { const P = [at(t, 0), at(t, 1), at(t, 2)], x = cross(sub(P[1], P[0]), sub(P[2], P[0])), a = Math.hypot(...x) / 2; if (a < 1e-7) continue; const n = unit(x), d = dot(n, P[0]); let g = pl.find((e) => dot(e.n, n) > 0.999 && Math.abs(e.d - d) < 0.002); if (!g) pl.push((g = { n, d, a: 0, P: [] })); g.a += a; g.P.push(...P); }

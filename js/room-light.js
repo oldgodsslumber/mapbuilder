@@ -75,7 +75,7 @@
     for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) { // (evened out over its neighbors, those of the same room)
       const o = j * fw + i; let a = 0, b = 0, n = 0;
       for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const X = i + u, Y = j + v; if (X < 0 || Y < 0 || X >= fw || Y >= fh) continue; const k = Y * fw + X; if (own[k] !== own[o]) continue; const w = 1 / (1 + u * u + v * v); a += w * raw[k * 2]; b += w * raw[k * 2 + 1]; n += w; }
-      floor[o * 4] = 255 * (a / n) + 0.5; floor[o * 4 + 1] = 255 * (b / n) + 0.5; floor[o * 4 + 3] = 255;
+      floor[o * 4] = 255 * (0.12 + 0.88 * (a / n)) + 0.5; floor[o * 4 + 1] = 255 * (0.25 + 0.75 * (b / n)) + 0.5; floor[o * 4 + 3] = 255;
     }
 
     // ---- the light off the floor, the walls and the ceiling: their patches, what light each has and sends on ----
