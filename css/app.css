@@ -378,9 +378,9 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .walk-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
 
 /* the Civic button's menu: the buildings in a row, the lots of the one pointed at above them */
-#civic-menu { position: fixed; z-index: 30; background: rgba(29, 32, 36, 0.98); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 24px); box-sizing: border-box; }
-#civic-menu[hidden] { display: none; }
-#app.mapview #civic-menu { display: none; }
+#civic-menu, #roadside-menu { position: fixed; z-index: 30; background: rgba(29, 32, 36, 0.98); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 24px); box-sizing: border-box; }
+#civic-menu[hidden], #roadside-menu[hidden] { display: none; }
+#app.mapview #civic-menu, #app.mapview #roadside-menu { display: none; }
 .civic-sizes { display: flex; gap: 8px; align-items: flex-end; justify-content: center; margin-bottom: 10px; overflow-x: auto; }
 .civic-size { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; width: 172px; padding: 8px; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; text-align: left; }
 .civic-size:hover { background: var(--panel-2); border-color: var(--line); }

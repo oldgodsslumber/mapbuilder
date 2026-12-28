@@ -12,13 +12,15 @@
   const OUT = {
     parkway: { wallMaterial: 'fieldstone', wallColor: '#8f8674', trimColor: '#2f5a3c', roof: 'gable', roofMaterial: 'standing-seam-metal', roofColor: '#2f5a3c' },
     interstate: { wallMaterial: 'brick', wallColor: '#a4553f', trimColor: '#eceae2', roof: 'hip', roofMaterial: 'asphalt-shingle', roofColor: '#4a4e54' },
-    prairie: { wallMaterial: 'limestone', wallColor: '#cdbf9e', trimColor: '#6d5226', roof: 'hip', roofMaterial: 'standing-seam-metal', roofColor: '#8a6f3e' },
+    prairie: { wallMaterial: 'limestone', wallColor: '#cdbf9e', trimColor: '#7e3026', roof: 'hip', roofMaterial: 'standing-seam-metal', roofColor: '#8a3428' },
     mesa: { wallMaterial: 'stucco', wallColor: '#c98d63', trimColor: '#5d3a26', roof: 'parapet' },
     gasred: { wallMaterial: 'brick', wallColor: '#b9ab97', trimColor: '#c4281f', roof: 'parapet' }, gasblue: { wallMaterial: 'stucco', wallColor: '#e4e6e4', trimColor: '#1f4f9a', roof: 'parapet' },
     gasgreen: { wallMaterial: 'fieldstone', wallColor: '#a59a82', trimColor: '#1f7a48', roof: 'parapet' }, gasorange: { wallMaterial: 'fiber-cement', wallColor: '#d9cdb8', trimColor: '#26457a', roof: 'parapet' },
   };
   const BRIGHT = /^(road-lobby|road-vending|truck-store|truck-diner|truck-fast)$|^null$/, WET = /^(road-women|road-men|road-family|road-cleaning|road-stock|road-linen|drivers-shower|drivers-laundry)$/;
   RD.id = (kind, look, turned) => `d-rest-${kind}-${look}${turned ? '-t' : ''}`;
+  // the middles of its front doors, from its left end; kept: the building as it stands
+  RD.doors = (kind, turned) => C.PLANS[kind].out.filter((d) => d[2] === 's').map((d) => (turned ? C.RULES.KINDS[kind].house[0] - d[0] : d[0]));
   RD.make = (kind, look, turned) => {
     const K = C.RULES.KINDS[kind], P = C.PLANS[kind], [W, D] = K.house, X = -W / 2, Y = -D / 2, t = !!turned, box = (r) => (t ? [W - r[2], r[1], W - r[0], r[3]] : r), at = (r) => { const q = box(r); return [q[0] + X, q[1] + Y, q[2] + X, q[3] + Y].map(r2); }, face = (s) => (t ? { w: 'e', e: 'w' }[s] || s : s); let id = 0;
     const inside = [...P.halls.map(([name, r], i) => ({ id: 'h' + (i + 1), floor: 0, hall: true, name, rect: at(r), seed: i + 1 })),
@@ -38,11 +40,11 @@
     // (a truck plaza's bays, a building of their own beyond the parking: where the lot has them, js/rest-carve.js)
     if (K.shop) {
       const L = C.carve(kind, { seed: 1, side: t ? -1 : 1 }), s = [L.shop[0] - L.building[0], L.shop[1] - L.building[1], L.shop[2] - L.building[0], L.shop[3] - L.building[1]].map(r2), w = s[2] - s[0], r = [s[0] + X, s[1] + Y, s[2] + X, s[3] + Y].map(r2), bays = [];
-      for (let i = 0; i < K.shop; i++) bays.push(r2((w * (i + 0.5)) / K.shop)); const big = (x) => ({ id: 'o' + ++id, kind: 'door', door: 'engine', x, z: 2.15, w: 4, h: 4.3 });
+      for (let i = 0; i < K.shop; i++) bays.push(r2((w * (i + 0.5)) / K.shop)); const big = (x) => ({ id: 'o' + ++id, kind: 'door', door: 'truck-bay', x, z: 2.15, w: 4, h: 4.3 });
       sections.push({ id: 'shop', name: 'Truck service', on: '', footprint: rect(r), floors: 1, floorHeight: 5.6, ...q, roof: 'parapet', features: ['ac-units'], facadeRules: [{ side: 0, openings: bays.map(big) }, { side: 1, windows: false }, { side: 2, openings: bays.map(big) }, { side: 3, windows: false }] });
       inside.push({ id: 'z90', floor: 0, name: 'Truck service', place: 'truck-shop', rect: r, seed: 90, face: 's' });
     }
-    return { id: RD.id(kind, look, turned), name: K.name, buildingType: RD.TYPES[kind], frontSide: 0, wallMaterial: null, wallColor: null, roofColor: null, trimColor: null, windowStyle: 'picture', ...q, floors: 1, floorHeight: FH, parking: false, grounds: 'rest', rest: kind, insideStyle: look, features: D > 9 ? ['ac-units'] : [],
+    return { id: RD.id(kind, look, turned), name: K.name, buildingType: RD.TYPES[kind], frontSide: 0, wallMaterial: null, wallColor: null, roofColor: null, trimColor: null, windowStyle: 'picture', ...q, floors: 1, floorHeight: FH, parking: false, grounds: 'rest', rest: kind, ...(t ? { turned: true } : {}), insideStyle: look, features: D > 9 ? ['ac-units'] : [],
       footprint: rect([X, Y, X + W, Y + D].map(r2)), facadeRules: openings.map((o, side) => (o.length ? { side, openings: o.sort((a, b) => a.x - b.x) } : { side, windows: false })), sections, inside };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

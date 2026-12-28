@@ -2832,7 +2832,7 @@
       const LOOK = {
         parkway: { p: 'ranger', s: 'forest', u: 'olive', coin: 'white', wall: [0xf0ebda, 0xdfe3cf, 0xe8dfc8], own: 0x3f6650, cover: [0x2c4a38, 0x8a6a3a], tint: [0xd0ccba, 0xb8b4a0], carpet: [0x37503f, 0x6a644c], wood: ['honey', 'natural'] },
         interstate: { p: 'bluegold', s: 'navy', u: 'slate', coin: 'steel', wall: [0xeff1f1, 0xd2dbe4, 0xe2e0d8], own: 0x2f558c, cover: [0x1f3158, 0x5a6672], tint: [0xced2d4, 0xb0b6ba], carpet: [0x33415a, 0x5a6470], wood: ['natural', 'maple'] },
-        prairie: { p: 'steel', s: 'maple', u: 'granite', coin: 'retro', wall: [0xf4eddc, 0xeadcb8, 0xdfe0d4], own: 0xb07a2c, cover: [0x7a5a24, 0x4a5a5e], tint: [0xd6cdb8, 0xbeb49c], carpet: [0x6a5836, 0x55585a], wood: ['honey', 'maple'] },
+        prairie: { p: 'steel', s: 'maple', u: 'granite', coin: 'retro', wall: [0xf4eddc, 0xeadcb8, 0xdfe0d4], own: 0x8a3428, cover: [0x7a5a24, 0x6a2c22], tint: [0xd6cdb8, 0xbeb49c], carpet: [0x6a5836, 0x55585a], wood: ['honey', 'maple'] },
         mesa: { p: 'burgundy', s: 'scarlet', u: 'brick', coin: 'color', wall: [0xf3e8d8, 0xe8d0b8, 0xe4ddcc], own: 0xa2512f, cover: [0x7a3420, 0x3f6a68], tint: [0xd4c4b0, 0xbcaa94], carpet: [0x6a3c2a, 0x6a5c50], wood: ['walnut', 'honey'] },
         gasred: { p: 'burgundy', s: 'scarlet', u: 'granite', coin: 'color', wall: [0xf4f1ea, 0xeadfca, 0xe6e4de], own: 0xc42822, cover: [0xa8241c, 0x3a3c40], tint: [0xd6d0c4, 0xc8c2b6], carpet: [0x5a2a28, 0x4a4a4c], wood: ['maple', 'honey'] },
         gasblue: { p: 'bluegold', s: 'navy', u: 'slate', coin: 'steel', wall: [0xf0f3f5, 0xd6e0ea, 0xe8e6de], own: 0x1f4f99, cover: [0x1f4684, 0x5a6470], tint: [0xced2d6, 0xbcc2c8], carpet: [0x2c3f60, 0x5a6470], wood: ['whiteoak', 'maple'] },

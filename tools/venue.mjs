@@ -158,8 +158,8 @@ export function build(R, all, id, n = 2, part = [0, 1]) {
     const [lo, hi] = R.sizeOf(def, region);
     for (const [i, m2] of [lo * 1.02, lo * 1.4, (lo + hi) / 3, (lo + hi) / 1.7, hi * 0.98].entries()) for (let s = 0; s < n; s++) {
       if (works) break; // (its building's own sizes and doors, below)
-      const k = i * 7 + s, long = [0.72, 1.1, 1.5, 0.9][k % 4], D = +Math.min(most[1], Math.max(region === 'jp' ? 3.4 : 5.2, Math.sqrt(m2 * long))).toFixed(2), W = +Math.min(most[0], m2 / D).toFixed(2), H = (tall ? [6.4, 7.0, 7.6] : [3.0, 3.3, def.inner ? 3.6 : 4.2])[k % 3], dx = +(W * [0.3, 0.68, 0.5][k % 3]).toFixed(2), w = [0.95, 1.8][k % 2], at = `${region} ${W} x ${D} x ${H} m`;
-      if (W < 4 || W * D > hi + 1 || job++ % part[1] !== part[0]) continue;
+      const k = i * 7 + s, long = [0.72, 1.1, 1.5, 0.9][k % 4], small = def.inner && hi < 40, D = +Math.min(most[1], Math.max(small ? 2.2 : region === 'jp' ? 3.4 : 5.2, Math.sqrt(m2 * long))).toFixed(2), W = +Math.min(most[0], m2 / D).toFixed(2), H = (tall ? [6.4, 7.0, 7.6] : [3.0, 3.3, def.inner ? 3.6 : 4.2])[k % 3], dx = +(W * [0.3, 0.68, 0.5][k % 3]).toFixed(2), w = [0.95, 1.8][k % 2], at = `${region} ${W} x ${D} x ${H} m`;
+      if (W < (small ? 1.9 : 4) || W * D > hi + 1 || job++ % part[1] !== part[0]) continue;
       const wins = [[0.3, dx - w / 2 - 0.2], [dx + w / 2 + 0.2, W - 0.3]].filter(([a, b]) => b - a > 0.6).map(([a, b]) => ({ wall: 'front', a, b, sill: 0.6, head: 2.5 }));
       if (/^under/.test(def.moods || '')) wins.length = 0; // (a room under the ground floor has none)
       else if (k % 4 === 1 && !dark) wins.push({ wall: 'left', a: 1, b: Math.min(3, D - 1), sill: 0.9, head: 2.4 });
@@ -242,6 +242,7 @@ async function main(argv) {
     const N = Math.max(1, Math.min(6, os.cpus().length >> 1)), run = promisify(execFile);
     const got = await Promise.all(Array.from({ length: N }, (_, i) => run(process.execPath, [fileURLToPath(import.meta.url), 'test', id, '--n', String(+(flag('n') || 2)), '--part', `${i}/${N}`], { maxBuffer: 1 << 26 }).then((o) => JSON.parse(o.stdout))));
     const r = { wrong: got.flatMap((g) => g.wrong), back: got.flatMap((g) => g.back), count: got.reduce((s, g) => s + g.count, 0), slow: Math.max(...got.map((g) => g.slow)) }, had = tested();
+    if (!r.count) r.wrong.push('nothing was built: none of its sizes could be tried');
     if (r.back.length > r.count * 0.1) r.wrong.push(`${r.back.length} of ${r.count} could not be built`);
     console.log(`${r.count} built, the slowest ${(r.slow / 1000).toFixed(1)} s; ${r.back.length} became another kind${r.back.length ? ': ' + r.back.join(', ') : ''}`);
     if (r.wrong.length) { delete had[id]; console.log('FAIL\n  ' + r.wrong.slice(0, 20).join('\n  ')); } else { had[id] = stamp(R, all, id); console.log(`PASS  ${id}`); }

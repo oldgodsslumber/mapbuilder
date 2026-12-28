@@ -15556,7 +15556,7 @@
       if (!hang) for (const r of islands) { const m = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]; core(m[0], m[1], o.gz(y.world(...m)) + 0.09, (r[2] - r[0]) / 2 - 0.06, 0.05, (r[3] - r[1]) / 2 - 0.06, conc); }
       if (!hang) for (const q of y.fuel.pumps) core(q.at[0], q.at[1], o.gz(y.world(...q.at)) + 0.85, along ? 0.26 : 0.13, 0.62, along ? 0.13 : 0.26, a);
       if (!c) return;
-      const m = y.world((c[0] + c[2]) / 2, (c[1] + c[3]) / 2), hu = (c[2] - c[0]) / 2, hv = (c[3] - c[1]) / 2, g = o.gz(m) + 0.05, zc = g + 4.6, box = (u, v, zz, x, h, d, k, to = o.solid) => { const p = y.world(u, v); to.box(p[0], zz, -p[1], x, h, d, o.angV, k); }, mu = (c[0] + c[2]) / 2, mv = (c[1] + c[3]) / 2;
+      const m = y.world((c[0] + c[2]) / 2, (c[1] + c[3]) / 2), hu = (c[2] - c[0]) / 2, hv = (c[3] - c[1]) / 2, g = o.gz(m) + 0.05, zc = g + (y.fuel.high || 4.6), box = (u, v, zz, x, h, d, k, to = o.solid) => { const p = y.world(u, v); to.box(p[0], zz, -p[1], x, h, d, o.angV, k); }, mu = (c[0] + c[2]) / 2, mv = (c[1] + c[3]) / 2;
       box(mu, mv, zc + 0.44, hu - 0.06, 0.4, hv - 0.06, wash); // its roof and soffit
       for (const s of [-1, 1]) { box(mu, mv + s * hv, zc + 0.46, hu + 0.05, 0.46, 0.05, a); box(mu + s * hu, mv, zc + 0.46, 0.05, 0.46, hv + 0.05, a); box(mu, mv + s * (hv + 0.03), zc + 0.2, hu + 0.07, 0.07, 0.05, b); box(mu + s * (hu + 0.03), mv, zc + 0.2, 0.05, 0.07, hv + 0.07, b); }
       const nu = Math.max(1, Math.round((hu * 2) / 4.4)), nv = Math.max(1, Math.round((hv * 2) / 4.4)); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) box(c[0] + ((i + 0.5) * hu * 2) / nu, c[1] + ((j + 0.5) * hv * 2) / nv, zc + 0.02, 0.3, 0.03, 0.3, [1, 1, 1], o.lamps);
@@ -15594,6 +15594,14 @@
         frameSheet(geo2 || pave, y.world, u0, u1, v0, v1, k, lift, b.resolved && b.resolved.shore ? 1 : 3); // (a shore's banks bend more than a street lot)
       };
       for (const r of y.paved) sheet(r.u0, r.u1, r.v0, r.v1, asphalt, 0.07);
+      // (a rest area's: whole outlines, level or on one slope, a side to them where the ground falls away; js/rest-plan.js)
+      for (const q of y.polys || []) {
+        const rings = [q.polygon, ...(q.holes || [])], V2 = (l) => l.map((p) => new THREE.Vector2(p[0], p[1])), all = rings.flat(), k = q.k === 'asphalt' ? asphalt : col(0xb3aea3), up = (p, z) => { const w = y.world(p[0], p[1]); return w3(w[0], w[1], y.height(p[0], p[1]) + z); };
+        for (const f of THREE.ShapeUtils.triangulateShape(V2(rings[0]), rings.slice(1).map(V2))) { const [a, c, d] = f.map((i) => all[i]), cw = (c[0] - a[0]) * (d[1] - a[1]) - (c[1] - a[1]) * (d[0] - a[0]) < 0; pave.tri(up(a, 0.03), up(cw ? d : c, 0.03), up(cw ? c : d, 0.03), k); }
+        for (const l of rings) l.forEach((p, i) => { const n = l[(i + 1) % l.length]; for (const [a, c] of [[p, n], [n, p]]) pave.quad(up(a, -0.5), up(c, -0.5), up(c, 0.03), up(a, 0.03), curbK); });
+      }
+      for (const l of y.lines || []) { const x = l.b[0] - l.a[0], z = l.b[1] - l.a[1], n = Math.hypot(x, z) || 1, q = [((-z / n) * l.w) / 2, ((x / n) * l.w) / 2], at = (p, s) => { const u = p[0] + q[0] * s, v = p[1] + q[1] * s, w = y.world(u, v); return w3(w[0], w[1], y.height(u, v) + 0.045); }; pave.quad(at(l.a, -1), at(l.b, -1), at(l.b, 1), at(l.a, 1), l.k === 'blue' ? col(0x2f63b5) : line); }
+      for (const [au, av, du, dv] of y.arrows || []) { const T = (f, s) => { const u = au + du * f - dv * s, v = av + dv * f + du * s, w = y.world(u, v); return w3(w[0], w[1], y.height(u, v) + 0.046); }; pave.tri(T(1.9, 0), T(0.5, 0.75), T(0.5, -0.75), line); pave.quad(T(0.5, -0.17), T(0.5, 0.17), T(-1.9, 0.17), T(-1.9, -0.17), line); }
       // entries: across the sidewalk at its height, then down into the lot
       for (const en of y.entries) {
         if (y.seg) gatewayIn(pave, y, en.u0, en.u1, y.strip, asphalt, asphalt);
@@ -15749,11 +15757,12 @@
           }
         }
       }
+      for (const f of y.fuels || []) forecourt(Object.assign({}, y, { fuel: f, strip: 0, wall: { v: 1e9 } }), { solid, lamps, sheet: () => {}, angV, gz });
       if (y.fuel) forecourt(y, { solid, lamps, sheet, angV, gz });
       // the sign
       for (const sg of y.signs) {
         const p = y.world(sg.u, sg.v), g = gz(p), k = col(y.brand);
-        if (sg.t === 'fuel') { fuelSign(y, sg, { solid, lamps, angV, g }); continue; }
+        if (sg.t === 'fuel') { fuelSign(sg.colors ? Object.assign({}, y, { fuel: { colors: sg.colors } }) : y, sg, { solid, lamps, angV, g }); continue; }
         if (sg.t === 'googie' || sg.t === 'casino' || sg.t === 'heart') {
           gfold.anchor = [p[0], -p[1]];
           (sg.t === 'casino' ? casinoGeo : sg.t === 'heart' ? heartGeo : googieGeo)(lowDetail ? solid : gfold, y, sg, g);
@@ -16011,6 +16020,8 @@
   }
   const LAIDLONG = new Set(['boat', 'dumpster', 'box-truck', 'pickup', 'digger']); // (drawn down the lot's depth only: laid across it in a frame turned a quarter)
   function yardProp(geo, y, o, angV, gz, veh) {
+    // (one standing askew, in a slanted space: turn, its way round from the lot's own)
+    if (o.turn) { const c = Math.cos(o.turn), s = Math.sin(o.turn), world = (u, v) => y.world(o.u + (u - o.u) * c - (v - o.v) * s, o.v + (u - o.u) * s + (v - o.v) * c), a = world(0, 1), b0 = world(0, 0); return yardProp(geo, Object.assign({}, y, { world }), Object.assign({}, o, { turn: 0 }), Math.atan2(-(a[0] - b0[0]), -(a[1] - b0[1])), gz, veh); }
     if (y.plan && o.along === false && LAIDLONG.has(o.t)) {
       const f = o.face || 1, world = (u, v) => y.world(o.u + f * (v - o.v), o.v - f * (u - o.u)), a = world(0, 1), b0 = world(0, 0);
       return yardProp(geo, Object.assign({}, y, { world }), Object.assign({}, o, { along: true }), Math.atan2(-(a[0] - b0[0]), -(a[1] - b0[1])), gz, veh);

@@ -28,7 +28,7 @@
     'civic-police-station': [['bluegold', 'Navy and gold'], ['steel', 'Gray and silver'], ['ranger', 'Green and tan'], ['burgundy', 'Burgundy and brass']] };
   N.STYLES['civic-fire-station'] = N.STYLES['civic-police-station'];
   // (rest areas in a road department's colors, truck stops in a fuel company's: js/furnish-rest.js)
-  N.STYLES['rest-area'] = [['parkway', 'Stone and dark green'], ['interstate', 'Brick and road-sign blue'], ['prairie', 'Limestone and gold'], ['mesa', 'Adobe and turquoise']];
+  N.STYLES['rest-area'] = [['parkway', 'Stone and dark green'], ['interstate', 'Brick and road-sign blue'], ['prairie', 'Limestone and barn red'], ['mesa', 'Adobe and turquoise']];
   N.STYLES['truck-stop'] = N.STYLES['service-plaza'] = [['gasred', 'Red and yellow'], ['gasblue', 'Blue and red'], ['gasgreen', 'Green and gold'], ['gasorange', 'Orange and navy']];
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)

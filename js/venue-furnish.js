@@ -5756,7 +5756,7 @@
     const obj = (S.alias && S.alias[what]) || what;
     for (const w of o.ws || HANGS[obj]) for (const g of o.walls || longer(S, area)) {
       if (seen4(S, obj)) return null; const sp = another(S, obj, fixture(S, obj, null, { w })), W1 = S.wide(sp), h = S.L.fp(sp).mx[2], z = Math.max(0.45, Math.min(S.H - 0.25 - h, (o.eye || EYE[obj] || 1.6) - h / 2)); if (W1 > g.len - 0.2 || z + h > S.H - 0.1) continue;
-      const mid = (g.a + g.b) / 2; for (const u of range(g.a + W1 / 2 + 0.1, g.b - W1 / 2 - 0.1, 0.2).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))) { const r = S.rect(g, u - W1 / 2, u + W1 / 2, 0.01, 0.55); if (o.clear !== false && !S.clear(r, null, { in: area.rect })) continue; const p = S.onWall(area, g, u, sp, { role: obj, z, off: 0, hung: true, free: true, gap: 0.12 }); if (p) { p.wallAt = g; p.u = u; if (o.must) p.must = true; if (o.must || o.keep) { S.keep.push(r); S.aim('the ' + obj, ...S.at(g, u, 0.8), p, 0.4); } return p; } }
+      const mid = (g.a + g.b) / 2; for (const u of range(g.a + W1 / 2 + 0.1, g.b - W1 / 2 - 0.1, 0.2).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))) { const r = S.rect(g, u - W1 / 2, u + W1 / 2, 0.01, 0.55); if (o.clear !== false && !S.clear(r, null, { in: area.rect })) continue; const p = S.onWall(area, g, u, sp, { role: obj, z, off: 0, hung: true, free: true, gap: 0.12 }); if (p) { p.wallAt = g; p.u = u; if (o.must) p.must = true; if (o.must || o.keep) { S.keep.push(r); if (o.clear !== false) S.aim('the ' + obj, ...S.at(g, u, 0.8), p, 0.4); } return p; } }
     }
     return null;
   };
@@ -6126,7 +6126,9 @@
     });
     let ok = false; for (const t of [1, 0.8, 0.6, 0.45, 0.3]) if (!ok) ok = go(Math.max(2, Math.round(want * t)), Math.max(1, Math.round(ur * t)), Math.max(1, Math.round(wash * t)), t > 0.5 ? [1.1, 0.95] : [0.95, 0.8]); if (!ok) return false;
     // (what is left of the walls: more basins, dryers and bins)
-    if (m2 > 40) for (let i = 0; i < 2; i++) kits(S, area, 'hand dryer', of5(S, 'hand dryer'), [1.3, 0.95, 0.62], [0.6, 0.45]); if (m2 > 60) kits(S, area, 'basin counter', of5(S, 'basin counter'), [2.6, 1.8, 0.95], [0.85, 0.7]);
+    // (none of it across the way to the changing table)
+    const more = (...q) => S.attempt(() => { kits(S, area, ...q); return passable(S); });
+    if (m2 > 40) for (let i = 0; i < 2; i++) more('hand dryer', of5(S, 'hand dryer'), [1.3, 0.95, 0.62], [0.6, 0.45]); if (m2 > 60) for (const w of [2.6, 1.8, 0.95]) if (more('basin counter', of5(S, 'basin counter'), [w], [0.85, 0.7])) break;
     (S.bays = S.bays || {})[area.id] = [() => null, {}]; floorOf2(S, area, [upTo(3, backs(S, area, () => of5(S, 'basin counter')(1.75), 'basin counter'))]); return true;
   });
   const familyToilet = antiqueFloor((S, area, layout) => {
