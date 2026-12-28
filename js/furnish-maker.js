@@ -89,7 +89,7 @@
   });
 
   famOf('serverfix', 'Server room', L4, {
-    racks: kind([0.62, 3.2], [0.95, 1.05], [2.0, 2.1], 40000, 3400), battery: kind([0.6, 1.0], [0.76, 0.86], [1.6, 1.9], 5000, 500), cooler: kind([0.9, 1.5], [0.7, 0.8], [1.95, 2.05], 6000, 600), patch: kind([0.9, 2.0], [0.2, 0.26], [1.3, 1.5], 22000, 2200), tray: kind([1.4, 6.0], [0.3, 0.36], [0.3, 0.36], 12000, 1100),
+    racks: kind([0.62, 3.2], [0.95, 1.05], [2.0, 2.1], 40000, 3400), battery: kind([0.6, 1.0], [0.76, 0.86], [1.6, 1.9], 5000, 500), cooler: kind([0.9, 1.5], [0.7, 0.8], [1.95, 2.05], 6000, 600), patch: kind([0.9, 2.0], [0.2, 0.26], [1.3, 1.5], 22000, 2200), tray: kind([1.4, 6.0], [0.3, 0.36], [0.3, 0.36], 30000, 1100),
   }, {
     racks: ['cabinet', 'unit', 'light'], battery: ['case', 'face'], cooler: ['case', 'grille'], patch: ['board', 'panel', 'cable'], tray: ['tray', 'cable'],
   }, {
@@ -119,7 +119,14 @@
     // (its top against the ceiling: the hangers)
     tray(c) {
       const { x0, x1, y0, y1, W, H, C, B, hi, seed } = c; for (const y of [y0, y1 - 0.02]) B('tray', 'aluminum', x0, x1, y, y + 0.02, 0, 0.09, C.steel); const n = Math.max(2, Math.round(W / (hi ? 0.3 : 1.5))); for (let i = 0; i < n; i++) { const x = x0 + 0.06 + ((W - 0.12) * i) / (n - 1); B('tray', 'aluminum', x - 0.015, x + 0.015, y0 + 0.0196, y1 - 0.0196, 0.004, 0.02, C.steel); } const k = Math.max(2, Math.round(W / 1.8) + 1); for (let i = 0; i < k; i++) { const x = x0 + 0.1 + ((W - 0.2) * i) / (k - 1); for (const y of [y0 + 0.004, y1 - 0.016]) B('hanger', 'iron', x - 0.006, x + 0.006, y, y + 0.012, 0.0896, H, C.iron); }
-      const m = hi ? 9 : 2, sp = (y1 - y0 - 0.08) / m; for (let i = 0; i < m; i++) { const r = Math.min(0.017, sp / 2 - 0.001); c.Rd('cable', 'rubber', [x0, y0 + 0.04 + (i + 0.5) * sp, 0.0196 + r], [x1, y0 + 0.04 + (i + 0.5) * sp, 0.0196 + r], r, HUES[(i * 2 + seed) % 6], hi ? 7 : 4); } return done({ wall: true, mount: 'ceiling', clearance: { front: 0, back: 0, side: 0 } });
+      const m = hi ? 9 : 2, sp = (y1 - y0 - 0.08) / m; for (let i = 0; i < m; i++) { const r = Math.min(0.017, sp / 2 - 0.001); c.Rd('cable', 'rubber', [x0, y0 + 0.04 + (i + 0.5) * sp, 0.0196 + r], [x1, y0 + 0.04 + (i + 0.5) * sp, 0.0196 + r], r, HUES[(i * 2 + seed) % 6], hi ? 7 : 4); }
+      if (hi) {
+        // (slots down its sides, bolted splice plates, straps round the bundles with their tags, a
+        // spare coil, the clamps on its hangers)
+        const kx = lin(0x3a3e42), rc = Math.min(0.017, sp / 2 - 0.001), zc = 0.0196 + 2 * rc, ns = Math.round(W / 0.12); for (const [y, o] of [[y0, -1], [y1, 1]]) { const on = (nm, mt, a, b, d0, d1, z, zz, k9) => B(nm, mt, a, b, Math.min(y + o * d0, y + o * d1), Math.max(y + o * d0, y + o * d1), z, zz, k9); for (let i = 0; i < ns; i++) { const x = x0 + (W * (i + 0.5)) / ns; on('tray.slot', 'iron', x - 0.036, x + 0.036, -0.003, 0.0012 + 0.0008, 0.038, 0.05, kx); } for (let x = x0 + 0.75, i = 0; x < x1 - 0.2; x += 1.5, i++) { on('tray.splice', 'galvanized', x - 0.07, x + 0.07, -0.002, 0.0045, 0.012, 0.082, dim(C.steel, 1.08)); for (const u of [-0.05, -0.02, 0.02, 0.05]) for (const z of [0.026, 0.068]) c.Lt('tray.bolt', 'chrome', [x + u, y + o * 0.004, z], [0, o, 0], [[0, 0.0075], [0.005, 0.006]], C.steel, 6); } }
+        for (let x = x0 + 0.22, i = 0; x < x1 - 0.1; x += 0.42, i++) { const p = i % 3, u = y0 + 0.042 + p * 3 * sp, v = u + 3 * sp - 0.004; B('strap', 'plastic', x - 0.008, x + 0.008, u, v, zc - 0.002, zc + 0.003, kx); if (i % 2 === 0) { B('tag', 'plastic', x + 0.0075, x + 0.055, (u + v) / 2 - 0.012, (u + v) / 2 + 0.012, zc - 0.0045, zc + 0.0008, lin([0xf0d040, 0xf0f0ea, 0xe07a3a][i % 3])); } }
+        for (let i = 0; i < k; i++) { const x = x0 + 0.1 + ((W - 0.2) * i) / (k - 1); for (const [y, o] of [[y0 + 0.01, -1], [y1 - 0.01, 1]]) { c.Lt('hanger.nut', 'chrome', [x, y, 0.0865], Z, [[0, 0.013], [0.013, 0.013]], C.steel, 6); B('hanger.plate', 'galvanized', x - 0.03, x + 0.03, y - 0.01 + (o > 0 ? 0 : 0.0), y + 0.01, H - 0.012, H - 0.004, C.steel); } }
+      } return done({ wall: true, mount: 'ceiling', clearance: { front: 0, back: 0, side: 0 } });
     },
   });
   void Y; void PI;
