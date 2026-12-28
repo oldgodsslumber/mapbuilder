@@ -7460,7 +7460,7 @@
     };
     const zOf = (spec) => { const f = L.fp(spec), h = f.mx[2] - f.mn[2]; return spec.braille === 'strip' ? 1.2 : 1.5 - h / 2; };
     for (const d of plan.doors) {
-      if (d.wall !== 'inner' || d.fixed) continue;
+      if (d.wall !== 'inner' || d.fixed || d.look === 'bookcase') continue; // (a secret door has no sign)
       const w = plan.walls[d.wi];
       if (!w || w.x1 - w.x0 < w.y1 - w.y0) continue;
       const behind = plan.rooms[roomAt(d.x, w.y1 + 0.05)] || {};
@@ -9228,6 +9228,33 @@
       face(R(0, 1, 0), P3(-hx, hy, hz), P3(hx, hy, hz), P3(hx, hy, -hz), P3(-hx, hy, -hz), s[0], s[2]);
       face(R(0, -1, 0), P3(-hx, -hy, -hz), P3(hx, -hy, -hz), P3(hx, -hy, hz), P3(-hx, -hy, hz), s[0], s[2]);
     };
+    // a secret door: a bookcase hung on its leaf (hinged at x 0, reaching s * w), its books on the side
+    // f of it (z), a lever on the back. The case is short of the free jamb so that its corner clears it
+    // as it swings away.
+    const secretCase = (lp, s, w, f) => {
+      const B = (key, x0, x1, y0, y1, z0, z1) => box(lp, key, [(s * (x0 + x1)) / 2, (y0 + y1) / 2, (f * (z0 + z1)) / 2], [x1 - x0, y1 - y0, z1 - z0]);
+      const x0 = 0.01, x1 = w - 0.035, zb = 0.02, zf = 0.23, t = 0.025, n = 6, top = 2.06;
+      B('door', 0, w - 0.01, 0.005, 2.08, -zb, zb);
+      B('bookwood', x0, x0 + t, 0.01, top, zb, zf); B('bookwood', x1 - t, x1, 0.01, top, zb, zf);
+      B('bookwood', x0 + t, x1 - t, 0.01, 0.1, zb, zf - 0.015); B('bookwood', x0 + t, x1 - t, top - 0.07, top, zb, zf);
+      const step = (top - 0.17) / n, KEYS = ['bookred', 'bookgreen', 'bookblue', 'booktan', 'bookdark'];
+      for (let r = 0; r < n; r++) {
+        const y = 0.1 + r * step;
+        if (r) B('bookwood', x0 + t, x1 - t, y - 0.02, y, zb, zf - 0.005);
+        // (the books: widths and heights by their place, a gap at a row's end, one pulled forward: the latch)
+        let x = x0 + t + 0.004;
+        for (let k = 0; ; k++) {
+          const h = (r * 37 + k * 23 + ((k * k * 7) % 31)) % 17, bw = 0.024 + (h % 6) * 0.005, bh = (step - 0.03) * (0.72 + ((h * 5) % 9) * 0.03);
+          if (x + bw > x1 - t - 0.004 - (r % 3 === 1 ? 0.1 : 0)) break;
+          const latch = r === 3 && k === 5;
+          B(latch ? 'bookred' : KEYS[(h + r + (k >> 2)) % 5], x, x + bw - 0.002, y, y + bh, zb, zf - 0.035 - (h % 3) * 0.008 + (latch ? 0.05 : 0));
+          x += bw;
+        }
+      }
+      // (inside, a plain door's lever)
+      const xl = s * (w - 0.09);
+      box(lp, 'pull', [xl, 1.0, -f * 0.026], [0.065, 0.065, 0.012]); box(lp, 'pull', [xl, 1.0, -f * 0.044], [0.022, 0.022, 0.026]); box(lp, 'pull', [xl - s * 0.055, 1.0, -f * 0.064], [0.13, 0.022, 0.016]);
+    };
     const at = (wall, u) => { const [p, d] = WL[wall]; return [p[0] + d[0] * u, p[1] + d[1] * u]; };
     const phiOf = (wall) => Math.atan2(WL[wall][1][1], WL[wall][1][0]);
     // a bar in a wall's plane from u0 to u1, z0 to z1, t thick through the wall
@@ -9439,13 +9466,14 @@
         // swinging to the side d.swing
         const w = plan.walls[d.wi], lp = {}, yc = (w.y0 + w.y1) / 2, s = d.hinge === 'end' ? -1 : 1;
         // (d.lite: a window in it, a singing room's)
-        if (d.lite && d.w > 0.6) {
+        if (d.look === 'bookcase') secretCase(lp, s, d.w, (sideways(plan, d) ? -1 : 1) * (d.swing || 1));
+        else if (d.lite && d.w > 0.6) {
           const m = (s * d.w) / 2, gw = d.w - 0.44, x0 = m - gw / 2, x1 = m + gw / 2, sw = (d.w - 0.02 - gw) / 2;
           box(lp, 'door', [m, 0.525, 0], [d.w - 0.02, 1.05, 0.04]); box(lp, 'door', [m, 1.965, 0], [d.w - 0.02, 0.23, 0.04]);
           for (const e of [-1, 1]) box(lp, 'door', [m + e * (gw / 2 + sw / 2), 1.45, 0], [sw, 0.8, 0.04]);
           quadV(lp, 'glass', x0, 0, x1, 0, 1.05, 1.85);
         } else box(lp, 'door', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
-        hardware(lp, s * (d.w - 0.09), -s, false);
+        if (d.look !== 'bookcase') hardware(lp, s * (d.w - 0.09), -s, false);
         // (in a wall running front to back the leaf lies along y: turned a quarter, so it opens the other way round)
         if (sideways(plan, d)) rec.leaves.push({ kind: 'swing', sign: -s * (d.swing || 1), rot0: Math.PI / 2, at: [(w.x0 + w.x1) / 2, 0, -(s > 0 ? a : b)], lw: d.w, parts: lp });
         else rec.leaves.push({ kind: 'swing', sign: s * (d.swing || 1), rot0: 0, at: [s > 0 ? a : b, 0, -yc], lw: d.w, parts: lp });
@@ -9645,7 +9673,9 @@
   // the shell's materials (three's terms: colour, roughness, metalness; glass see-through; dark
   // unlit; panel glowing; double: drawn from both sides)
   // (a works' front door and its big ones; apart from the rest, which every saved room was made with)
-  const WORKS_MATS = { leaf: { color: 0x7a7e84, rough: 0.6 }, rollup: { color: 0xb4b8bc, rough: 0.5, metal: 0.15 } };
+  const WORKS_MATS = { leaf: { color: 0x7a7e84, rough: 0.6 }, rollup: { color: 0xb4b8bc, rough: 0.5, metal: 0.15 },
+    // (a secret door's bookcase)
+    bookwood: { color: 0x4a2e1e, rough: 0.55 }, bookred: { color: 0x7a2a26, rough: 0.7 }, bookgreen: { color: 0x2f4d3a, rough: 0.7 }, bookblue: { color: 0x2b3f5e, rough: 0.7 }, booktan: { color: 0xa88a5c, rough: 0.7 }, bookdark: { color: 0x33272b, rough: 0.7 } };
   I.SHELL_MATS = {
     wall: { rough: 0.85, double: true }, ceiling: { color: 0xf2f0ea, rough: 0.9, double: true }, floor: { color: 0xd8d4cc, rough: 0.8 },
     glass: { color: 0xbcd4e0, opacity: 0.22, rough: 0.04, metal: 0.1, double: true }, frame: { color: 0x2c2e30, rough: 0.35, metal: 0.7 },

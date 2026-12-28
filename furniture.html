@@ -426,6 +426,15 @@ if (q.get('room')) {
         const back = v === 'walkin' ? 3.0 : 2.4;
         camera.position.set(d.x - (v === 'walkin' ? 0.8 : 0.3), 1.6, -(d.at[1] - back)); camera.lookAt(d.x + (v === 'walkin' ? 0 : 0.3), v === 'walkin' ? 1.2 : 1.4, -d.at[1]);
       }
+      // (door:<look>:<t>:<away>: that door t open, from its public side)
+      if (v.startsWith('door:')) {
+        const [, lk, t, away] = v.split(':'), rec = (room.userData.doors || []).find((r) => r.door.look === lk);
+        if (!rec) { g2.fillStyle = '#333'; g2.fillRect(col * cell, row * cell, cell, cell); return; }
+        const d = rec.door, w = plan.walls[d.wi], side = w.x1 - w.x0 < w.y1 - w.y0, k = -(d.swing || 1), m = +(away || 2.2);
+        MB.interiors.setDoor(rec, +t); room.updateMatrixWorld(true);
+        const c = side ? [(w.x0 + w.x1) / 2, d.x] : [d.x, (w.y0 + w.y1) / 2], e = side ? [c[0] + k * m, c[1] + 0.35] : [c[0] + 0.35, c[1] + k * m];
+        camera.position.set(e[0], 1.6, -e[1]); camera.lookAt(c[0], 1.1, -c[1]);
+      }
       if (v === 'close') {
         // (the counter or the bar, from the open floor nearest a point before it: never from inside a piece)
         const c = plan.pieces.find((p) => p.role === 'counter') || plan.pieces.find((p) => p.role === 'bar') || plan.pieces[0], gr = MB.interiors.grid(plan);

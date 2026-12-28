@@ -59,7 +59,7 @@
     const plan = Object.assign({}, plan0, { room, doors: plan0.doors.map((d) => Object.assign({}, d)), areas: plan0.areas.map((a) => Object.assign({}, a)), targets: [], pieces: null, staff: [], mouths: [], walls: plan0.walls.slice(), rooms: plan0.rooms.slice() });
     vaultWall(plan, room.H);
     // (a door to a room for singing has a window in it)
-    for (const d of plan.doors) if (d.kind === 'suite' || (d.into && R.AREAS[String(d.into).replace(/ \d+$/, '')] || {}).door) d.lite = true;
+    for (const d of plan.doors) if (String(d.into).startsWith('secret back room')) d.look = 'bookcase'; else if (d.kind === 'suite' || (d.into && R.AREAS[String(d.into).replace(/ \d+$/, '')] || {}).door) d.lite = true;
     plan.doors[0].kind = 'front'; plan.doors[0].glass = true; plan.doors[0].top = plan.doors[0].top || 2.2;
     room.doors = [plan.doors[0]]; room.windows = plan.windows;
     const L = I.Layout(room), S = { L, plan, def, opt, region, reg, rnd, H: room.H, W: room.W, D: room.D, keep: (plan0.keep || []).map((r) => r.slice()), ways: plan0.ways || [], sets: {}, food: !!(def.serves || def.line), hold: (plan0.areas || []).filter((a) => a.on) };
@@ -2385,7 +2385,7 @@
     return Object.assign({}, q, { look: [S.wallLook, 'plank'].find((k) => may(obj).includes(k)) });
   };
   // one of the place's own: obj's model (key: another of them), over: what this one differs in, dims its size
-  const fixture = (S, obj, over, dims, key = '') => { const M = (S.house = S.house || {}), k = obj + '|' + key; M[k] = M[k] || inHouse(S, oneLook(S, obj, S.make(obj, null, null, null, key))); return stocked(S.size(Object.assign({}, M[k], over), dims || {}), nth(S)); };
+  const fixture = (S, obj, over, dims, key = '') => { const M = (S.house = S.house || {}), k = obj + '|' + key; M[k] = M[k] || inHouse(S, oneLook(S, obj, S.make(obj, null, null, null, key))); if (CAST[obj]) return S.size(castAs(S, obj, Object.assign({}, M[k], over)), dims || {}); return stocked(S.size(Object.assign({}, M[k], over), dims || {}), nth(S)); };
   const tallH = (S) => (S.tallH = S.tallH || Math.min(S.H - 0.45, 1.95 + 0.1 * Math.floor(S.rnd() * 4)));
   // a run along a wall in bays of one width, each made by mk(w): lo to hi wide
   const bays = (mk, lo, hi) => (i, room) => { if (room < lo + 0.07) return null; const n = Math.max(1, Math.min(Math.floor(room / (lo + 0.07)), Math.ceil(room / hi))); return mk(Math.min(hi, room / n - 0.06), i); };
@@ -2737,7 +2737,7 @@
   });
   // its windows, dressed for the street
   const sellWindow = (S) => {
-    S.windowed = true; if (sells(S) === 'barber' || STUDIO.has(sells(S)) || (SOLD[sells(S)] && !SOLD[sells(S)].show)) return; if (SOLD[sells(S)]) { const d = S.plan.doors[0]; S.keep.push([d.x - d.w / 2 - 0.1, 0, d.x + d.w / 2 + 0.1, 2.2]); } // (nothing right inside the door)
+    S.windowed = true; if (NOVEL.has(sells(S))) { const d = S.plan.doors[0]; S.keep.push([d.x - d.w / 2 - 0.1, 0, d.x + d.w / 2 + 0.1, S.D > 9 ? 3 : 2.2]); } if (sells(S) === 'barber' || STUDIO.has(sells(S)) || (SOLD[sells(S)] && !SOLD[sells(S)].show)) return; if (SOLD[sells(S)]) { const d = S.plan.doors[0]; S.keep.push([d.x - d.w / 2 - 0.1, 0, d.x + d.w / 2 + 0.1, 2.2]); } // (nothing right inside the door)
     const kind = sells(S), little = S.W * S.D < 34, show = { gifts: () => deal(S, 'window', [giftTable(S, null, 1.1), spinner(S), stepped(S), giftTable(S, null, 0.95)])(), art: () => deal(S, 'window', [easelOf(S), sized(S, plinth(S)), easelOf(S), sized(S, plinth(S))])(), clothes: () => ((S.figures = (S.figures || 0) + 1) % 4 ? figure(S)() : stand2(S)()), boats: () => deal(S, 'window', [() => [relic(S), 'nautical piece'], anchor(S), () => [antique(S, 'trunk'), 'antique case piece'], () => [relic(S), 'nautical piece']])() }[kind] || (() => deal(S, 'window', SOLD[kind].show(S))()), gap = { art: 0.45, clothes: 0.2, gifts: 0.3, boats: 0.3 }[kind] || SOLD[kind].gap;
     for (const w of S.plan.windows.filter((q) => q.wall === 'front')) {
       const a = S.plan.areas.filter((q) => !q.inset && !q.room && q.kind !== 'checkout' && q.rect[1] < 0.05 && Math.min(q.rect[2], w.b) - Math.max(q.rect[0], w.a) > 0.9).sort((p, q) => Math.min(q.rect[2], w.b) - Math.max(q.rect[0], w.a) - Math.min(p.rect[2], w.b) + Math.max(p.rect[0], w.a))[0]; if (!a) continue;
@@ -2757,6 +2757,7 @@
     if (kind === 'art') for (const a of S.plan.areas.filter((q) => q.kind === 'hall')) hangArt(S, a, S.walls(a).filter((g) => g.len > 1), { small: true });
     const gaps = kind === 'art' ? [1.7, 1.35] : [0.95, 0.85];
     for (const gap of gaps) for (const a of open) { if (a.room && kind !== 'art') continue; if (a.kind === 'checkout') { if ((kind === 'gifts' || (SOLD[kind] && kind !== 'jewels' && kind !== 'barber' && kind !== 'ink' && kind !== 'coin' && !STUDIO.has(kind) && !NOVEL.has(kind) && (S.spins = S.spins != null ? S.spins : S.rnd() < 0.5))) && gap < 0.9) spread(S, a, single(S, a, spinner(S)), gap, { loose: true, max: 1 }); continue; } if (SOLD[kind] && /^children/.test(a.kind)) continue; const own = (S.sets2 || {})[a.id] || ({ gifts: () => giftSets(S, a), art: () => artFloor(S, a), clothes: () => floorOf2(S, a, [single(S, a, rackOf(S)), single(S, a, figure(S))]), boats: () => floorOf2(S, a, [twin(S, a, 'gear shelves', GOODS.boats, 0.9, 1.35)]) }[kind] || (() => floorOf2(S, a, SOLD[kind].own(S, a))))(); for (const s of own) spread(S, a, s, gap, { loose: true, max: a.room ? 1 : s.max || 12 }); }
+    if (NOVEL.has(kind)) for (const gap of [1.15, 1.0]) for (const a of S.shuffle(open)) if (!a.room && a.kind !== 'checkout') for (const s of novelFill(S, a)) spread(S, a, s, gap, { loose: true, max: 1 });
     if (X.rug) for (const a of S.shuffle(open.filter((q) => q.kind !== 'checkout')).slice(0, 2)) { if (S.rnd() >= X.rug) continue; const b = within(a, 0.1); let on = false; for (const [w, d] of [[2.2, 1.5], [1.7, 1.1]]) for (const y of range(b[1] + d / 2, b[3] - d / 2, 0.3)) for (const x of range(b[0] + w / 2, b[2] - w / 2, 0.3)) if (!on) { const q = [x - w / 2 - 0.05, y - d / 2 - 0.05, x + w / 2 + 0.05, y + d / 2 + 0.05]; if (!S.clear(q) || S.L.pieces.some((p) => p.flat && over(p.rect, q, 0.2)) || (['cheese', 'barber', 'yarn', 'tea'].includes(kind) && over(q, [S.plan.doors[0].x - 1, 0, S.plan.doors[0].x + 1, 1.35]))) continue; on = !!S.put(a, S.make('rug', a, { kind: [w > 2 ? 'large' : 'medium'] }, { w, d }), x, y, 0, 0.002, { role: 'rug', sure: true }); } }
     if (X.screen && S.rnd() < X.screen) for (const a of open) if (oneGame.screen(S, a)) break;
     // (a print or two where a wall is left)
@@ -4616,6 +4617,11 @@
     for (const bw of [Math.min(o.wide, w - 0.12)]) if (bw > 0.92 && S.H > 2.2) for (let u0 = -w / 2 + 0.06, i = 0; i < Math.max(1, Math.floor((w - 0.1) / (bw + 0.1))); i++) { const k = Math.max(1, Math.floor((w - 0.1) / (bw + 0.1))); void u0; on(back, null, { w: bw, h: Math.min(o.high, S.H - 0.6) }, ((i + 0.5) / k - 0.5) * w, 1); }
     for (let i = 0; i < n; i++) if (on(figure1, who(), { h: i % 2 ? lo + 0.02 : hi, d: o.d }, ((i + 0.5) / n - 0.5) * w * (n > 1 ? 0.94 : 1), -1)) up++; return up > 0;
   };
+  // figures no two alike in a shop: each the next of its list, by how many stand there already
+  const CAST = { 'costume mannequin': ['pirate', 'witch', 'queen', 'vampire', 'jester', 'cowboy', 'wizard', 'viking'].map((role) => ({ role })), 'mascot suit stand': [0, 1, 2, 3].map((seed) => ({ seed })), 'surplus mannequin': [0, 4, 8].map((seed) => ({ seed })) };
+  const castAs = (S, obj, spec) => { const D = (S.cast = S.cast || {}), l = (D[obj] = D[obj] || S.shuffle(CAST[obj])), o = l[S.L.pieces.filter((p) => p.role === obj).length % l.length]; return Object.assign({}, spec, o.role ? { role: o.role } : { colors: Object.assign({}, spec.colors, { seed: o.seed, stock: o.seed }) }); };
+  // what stands on floor nothing has taken: an island of shelves, a table, a spinner
+  const novelFill = (S, area) => { const isle = (obj, d) => backs(S, area, () => fixture(S, obj, null, { w: 1.3, d }), obj), one = (o, dims) => oneOf(S, area, o, dims || {}); return S.shuffle({ surplus: () => [isle('camo shelves', 0.42), one('surplus bin', { w: 1.5 }), one('surplus coat rack', { w: 1.4 }), one('footlocker stack')], magic: () => [isle('trick pegboard', 0.35), isle('trick shelves', 0.37), one('magic set table', { w: 1.35 }), one('trick spinner'), one('prop table')], costume: () => [isle('bagged costume wall', 0.35), one('costume shop rack', { w: 1.4 }), one('jewelry and glove stand'), one('costume mannequin')], joke: () => [isle('gag pegboard', 0.35), isle('gag shelves', 0.37), one('novelty bin table', { w: 1.3 }), one('gag spinner')] }[sells(S)]()); };
   // what is up at the ceiling or on the walls of such a shop
   const novelRest = (S) => {
     const X = S.def.extras || {}, open = S.plan.areas.filter((a) => !a.inset && !a.room && a.kind !== 'hall'), up = (obj, dims, step, most, turn) => { let n = 0; for (const a of S.shuffle(open)) { const [x0, y0, x1, y1] = a.rect, nx = Math.max(1, Math.round((x1 - x0) / step)), ny = Math.max(1, Math.round((y1 - y0) / step)); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (const [e, f] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) if (n < most) { const sp = fixture(S, obj, null, dims), t = turn != null ? turn : x1 - x0 > y1 - y0 ? 0 : PI / 2, p = S0.hang(S, a, sp, x0 + ((x1 - x0) * (i + 0.5)) / nx + e, y0 + ((y1 - y0) * (j + 0.5)) / ny + f, t, obj); if (p) { n++; break; } } } return n; }, odds = (o) => X[o] && (X[o] === 1 || S.rnd() < X[o]), m2 = S.W * S.D;
@@ -6398,7 +6404,7 @@
     // the doors' signs, on their latch side
     const jp = S.region === 'jp';
     for (const d of plan.doors) {
-      if (d.wall !== 'inner' || d.fixed || !['restroom', 'office', 'staff', 'kitchen', 'utility'].includes(d.kind)) continue;
+      if (d.wall !== 'inner' || d.fixed || d.look === 'bookcase' || !['restroom', 'office', 'staff', 'kitchen', 'utility'].includes(d.kind)) continue;
       const from = plan.areas.find((a) => a.id === d.from); if (!from || /^meeting room/.test(d.into || '')) continue;
       const w = plan.walls[d.wi], ax = w.x1 - w.x0 >= w.y1 - w.y0, sp = L.roll('sign', jp ? 'jp' : 'us', Object.assign({ mount: ['flat'] }, d.kind === 'restroom' ? { kind: ['restroom'], pict: [jp ? 'pair' : 'allgender'] } : d.kind === 'office' ? { kind: ['office'] } : { kind: ['staff'] }, jp ? { braille: ['none'] } : {})), f = L.fp(sp);
       for (const s of d.hinge === 'end' ? [-1, 1] : [1, -1]) { const u = d.x + s * (d.w / 2 + 0.38), g = S.walls(from).find((q) => q.ax === ax && Math.abs(q.base - (ax ? d.at[1] : d.at[0])) < 0.1 && u - 0.15 > q.a && u + 0.15 < q.b); if (g && S.onWall(from, g, u, sp, { role: 'door sign', z: 1.5 - (f.mn[2] + f.mx[2]) / 2, off: 0, hung: true, free: true })) break; }
