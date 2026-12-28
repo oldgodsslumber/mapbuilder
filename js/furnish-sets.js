@@ -203,7 +203,7 @@
             const cx = x0 + 0.08 + ((W - 0.16) * (i + 0.5)) / n, id = r + '.' + i, kL = lin(pick([0x8a4a22, 0x6a3a1e, 0xa86a32, 0x3a2418], R));
             if (hi) box('arm.' + id, 'oak', cx - 0.03, cx + 0.03, yf + 0.1, yb - 0.096, z - 0.05, z, N(0.006, 0), kW);
             const kB = lin(pick([0x8a1e1e, 0x1e3a6a, 0xd8a83a], R)), nm = 'saddle.' + id, y0 = yf + 0.1, y1 = yb - 0.13;
-            if (!hi) { box(nm, 'leather', cx - 0.235, cx + 0.235, y0, yb - 0.098, z - 0.2, z + 0.16, 0, kL); continue; }
+            if (!hi) { box(nm, 'leather', cx - 0.235, cx + 0.235, y0, yb - 0.098, z - 0.2, z + 0.195, 0, kL); continue; }
             // (a stock saddle over a folded blanket: the blanket and the skirts bent down both sides of the arm, the seat
             // dipping between the swell with its horn and the cantle, a fender and a stirrup hung each side)
             const arch = (a) => z - 0.002 - 0.2 * Math.pow(Math.abs(a), 2.1), pad = (n2, mat, k, ya, yz, hw, lift, th, nu, wave) => F.skin(m, n2, mat, nu, 28, (u, v) => { const t = v * 2, up = t < 1, a = up ? -1 + 2 * t : 3 - 2 * t, e = Math.min(1, u * nu, (1 - u) * nu) * Math.min(1, (1 - Math.abs(a)) * 14 + 0.35), q = Math.max(0, Math.min(1, (u - 1 / nu) / (1 - 2 / nu))); return [cx + a * hw, ya + (yz - ya) * q + (wave || 0) * a * a * (0.5 - q) * 2, arch(a * hw / 0.24) + lift + (up ? th * (0.5 + 0.5 * e) : th * (0.5 - 0.5 * e))]; }, k, { wrap: true, as: { solid: false } });
