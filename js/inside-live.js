@@ -86,7 +86,10 @@
       for (const g of got) { g.plan = MB.roomFlat.flat(g.plan); zones.push(g); }
     });
     // dug: the ground taken out for the basement, its rooms' rects and those of the stairs down to it, joined
-    const dug = low ? N.joined([...list.filter((z) => z.floor < 0 && !z.shaft), ...real.filter((z) => z.shaft && z.floor < 0)].map((z) => z.rect)) : null;
+    // (what is buried beside the building apart from what is under it: a hall that runs on into a tunnel is cut at the wall)
+    const holes = low ? [...list.filter((z) => z.floor < 0 && !z.shaft), ...real.filter((z) => z.shaft && z.floor < 0)].map((z) => z.rect) : [], apart = (d.sections || []).filter((s) => s.buried).map((s) => N.around(s.footprint));
+    const part = (r, b) => [Math.max(r[0], b[0]), Math.max(r[1], b[1]), Math.min(r[2], b[2]), Math.min(r[3], b[3])], some = (r) => r[2] - r[0] > 0.1 && r[3] - r[1] > 0.1;
+    const dug = low ? (apart.length ? [...N.joined(holes.filter((r) => !apart.some((b) => some(part(r, b))))), ...N.joined(apart.flatMap((b) => N.joined(holes.map((r) => part(r, b)).filter(some))))].slice(0, 8) : N.joined(holes)) : null;
     return { format: FORMAT, fp: d.footprint, fh, style, zones, ...(dug ? { dug } : {}) };
   }
 
@@ -144,7 +147,7 @@
     const rec = wins.length ? read(e.ref) : null; if (!rec) return { rooms: [], wait: true };
     const X = fit(d.footprint, b.resolved.footprint), z0 = Math.min(...wins.filter((w) => w.h >= 1.9).map((w) => w.z - w.h / 2)); if (!X || !Number.isFinite(z0)) { places.set(b.resolved, { ref: e.ref, wins, of: null }); return null; }
     const TURN = { s: [[1, 0], [0, 1]], n: [[-1, 0], [0, -1]], e: [[0, 1], [-1, 0]], w: [[0, -1], [1, 0]] };
-    const of = { ref: e.ref, made: e.ref + '@' + z0.toFixed(2), cv: e.cv, X, z0, fh: rec.fh, style: rec.style, dug: rec.dug || null, rooms: rec.zones.map((g) => ({ unit: 'in:' + g.id, g, fh: rec.fh, tall: Math.max(1, g.tall || 1), floor: g.floor, name: g.name, frame: { o: X.to(...g.o), u: X.dir(...TURN[g.s][0]), n: X.dir(...TURN[g.s][1]), z: z0 + g.floor * rec.fh } })) };
+    const of = { ref: e.ref, made: e.ref + '@' + z0.toFixed(2), cv: e.cv, X, z0, fh: rec.fh, style: rec.style, dug: rec.dug || null, beside: (d.sections || []).filter((s) => s.buried).map((s) => s.footprint), rooms: rec.zones.map((g) => ({ unit: 'in:' + g.id, g, fh: rec.fh, tall: Math.max(1, g.tall || 1), floor: g.floor, name: g.name, frame: { o: X.to(...g.o), u: X.dir(...TURN[g.s][0]), n: X.dir(...TURN[g.s][1]), z: z0 + g.floor * rec.fh } })) };
     places.set(b.resolved, { ref: e.ref, wins, of }); return of;
   };
   // (whether it has one, nothing read for it)
@@ -169,7 +172,8 @@
     // (down in the basement, and at the head of its stairs: the ground out from round it, and whatever of the building is there)
     if (o.dug && (r.floor < 0 || plan.pieces.some((p) => p.role === 'stairs' && p.spec.span !== 'bottom'))) {
       const t = o.X.dir(1, 0), box = (r9, z0, z1) => { const c = o.X.to((r9[0] + r9[2]) / 2, (r9[1] + r9[3]) / 2); return { cx: c[0], cy: c[1], ux: t[0], uy: t[1], hu: (r9[2] - r9[0]) / 2, hd: (r9[3] - r9[1]) / 2, z0, z1 }; };
-      at.pits = o.dug.map((q) => box(q, o.z0 - o.fh - 1, o.z0 + 0.2)); if (r.floor < 0) for (const q of o.dug) at.cuts.push(box(q, o.z0 - o.fh - 1, o.z0 - 0.03));
+      // (over what is buried beside the building the ground stays, its lawn seen from up here: it lies above their ceilings)
+      at.pits = o.dug.map((q) => box(q, o.z0 - o.fh - 1, o.z0 + (o.beside.some((p) => N.inPolys([p], (q[0] + q[2]) / 2, (q[1] + q[3]) / 2)) ? -0.35 : 0.2))); if (r.floor < 0) for (const q of o.dug) at.cuts.push(box(q, o.z0 - o.fh - 1, o.z0 - 0.03));
     }
     const bows = plan.bows || []; if (r.tall > 1) at.fh = o.fh * r.tall;
     for (const w of wins) {

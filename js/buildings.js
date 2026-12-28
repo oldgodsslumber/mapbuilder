@@ -1302,7 +1302,7 @@
     const sb = ov && ov.setback != null ? ov.setback : design.setback != null ? design.setback : null;
     const dv = sb != null ? le.v0 + sb - v0 : (le.v0 + le.v1) / 2 - (v0 + v1) / 2;
     // (a school with its grounds stands where the lot holds the most of them: js/campus-plan.js)
-    const spot = !pin && sb == null && MB.campusPlan && MB.campusPlan.KINDS.includes(design.grounds) && !((ov && ov.rotation) || 0) ? MB.campusPlan.spot(lot, f, rot, MB.campusPlan.doorOf(rot, fs, B.sideRule(design, fs)), (design.sections || []).map((s) => (s.footprint || []).map((p) => [p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs])), design.grounds) : null;
+    const spot = !pin && sb == null && MB.campusPlan && MB.campusPlan.KINDS.includes(design.grounds) && !((ov && ov.rotation) || 0) ? MB.campusPlan.spot(lot, f, rot, MB.campusPlan.doorOf(rot, fs, B.sideRule(design, fs)), (design.sections || []).filter((s) => !s.buried).map((s) => (s.footprint || []).map((p) => [p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs])), design.grounds) : null;
     const tx = pin ? pin.x : spot ? spot[0] : f.a[0] + f.u[0] * du + f.v[0] * dv, ty = pin ? pin.y : spot ? spot[1] : f.a[1] + f.u[1] * du + f.v[1] * dv;
     const polygon = P.round(rot.map((p) => [p[0] + tx, p[1] + ty]));
     // A frame along the design's own front side, so the ridge follows the building, not the lot.
@@ -2574,6 +2574,7 @@
       // the design's other sections, moved with the main outline and written out the same way
       const secs = [];
       for (const sc of design.sections || []) {
+        if (sc.buried) continue; // (rooms under the ground, nothing over it: js/inside-live.js)
         if (!sc.footprint || sc.footprint.length < 3 || !fp.xf) continue;
         let poly = P.round(sc.footprint.map(fp.xf));
         if (P.area(poly) < 0) continue;
@@ -3413,7 +3414,7 @@
     if (head) {
       // (how far the furthest-out section stands in front of the lot's front edge)
       let vf = v0;
-      for (const sc of design.sections || []) for (const p of sc.footprint || []) vf = Math.min(vf, p[0] * inw[0] + p[1] * inw[1]);
+      for (const sc of design.sections || []) if (!sc.buried) for (const p of sc.footprint || []) vf = Math.min(vf, p[0] * inw[0] + p[1] * inw[1]);
       const out = Math.max(0, v0 - vf - front) + 0.3;
       x = head.x - fx * (hd + out);
       y = head.y - fy * (hd + out);
