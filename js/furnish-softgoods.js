@@ -15,7 +15,7 @@
     homesofa: { a: 1, not: /^(skirt|throw|pillow)/, skip: (s, part, n) => s.kind === 'futon' && part === 'back' && n[2] < 0 }, homechair: { a: 1, not: /^(skirt|throw|pillow)/ }, lounge: { a: 1 }, booth: { a: 0.6, up: 0 }, banquette: { a: 0.6, up: 0 },
     gamefix: { a: 1, only: /^couch/ }, crewfix: { a: 0.42, only: /^(chair|recliner|seat|back|arm|cushion)/ }, clubfix: { a: 0.6, only: /^bench|^pad/ }, coffeetable: { a: 0.7 }, barberchair: { a: 0.7 }, shampoobowl: { a: 0.7 }, examtable: { a: 0.45, top: false },
     spafix: { a: 0.6 }, gymfix: { a: 0.5, only: /^(seat|back|pad)/ }, bed: { a: 0.7, not: /^pillow/ }, homebed: { a: 0.7, not: /^(mattress|pillow|sham|cushion)/ }, kidbed: { a: 0.6 }, oldward: { a: 0.6, only: /mattress|pillow|bed|blanket/ }, firefix: { a: 0.6, only: /mattress|cot|seat|cushion/ },
-    bedgoods: { a: 0.6 }, shoeshine: { a: 0.6 }, policefix: { a: 0.5, only: /seat|back|pad/ }, surplusfix: { a: 0.7, only: /^(pack|bed)/ }, homedesk: { a: 0.6 },
+    bedgoods: { a: 0.6 }, boxfix: { a: 0.6, only: /^set\.sofa/ }, shoeshine: { a: 0.6 }, policefix: { a: 0.5, only: /seat|back|pad/ }, surplusfix: { a: 0.7, only: /^(pack|bed)/ }, homedesk: { a: 0.6 },
   };
   // (up: how much a seat's top swells, where its height is set to the millimeter)
   // hang: how far the hem swings, in meters. by: each part on its own (two towels), else all of it as one
