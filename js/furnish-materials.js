@@ -256,6 +256,25 @@
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
     finish: { rough: 0.15, env: 0.6, normal: 0 } });
 
+  // what masonry is made of, tinted by the piece: a split stone's face (mottled, chipped, specks in it), poured
+  // concrete (clouds, pinholes), fired brick (sandy, burnt specks), loose pebbles, and soil or sand
+  const grit = (id, o) => def(id, { group: 'stone', size: o.size,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const n = P.noise(x, y, o.dots, o.dots); P.set(x, y, clamp(0.8 + (P.fbm(x, y, o.cloud, o.cloud, 4) - 0.5) * o.mottle + 0.1 * (n < o.pale) - o.deep * smooth(1 - o.dark, 1.06 - o.dark * 0.5, n) + (P.noise(x, y, 128, 128) - 0.5) * 0.08, 0.2, 1)); } },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const n = P.noise(x, y, o.dots, o.dots); P.set(x, y, clamp(0.55 + (P.fbm(x, y, o.lump, o.lump, 4) - 0.5) * o.rough + - 0.16 * smooth(1 - o.dark, 1, n))); } },
+    finish: { rough: 0.94, metal: 0, env: 0.06, normal: o.normal } });
+  grit('stone', { size: 0.5, dots: 80, cloud: 5, mottle: 0.5, dark: 0.16, deep: 0.16, pale: 0.12, lump: 9, rough: 1.1, normal: 0.9 });
+  grit('concrete', { size: 1, dots: 90, cloud: 3, mottle: 0.24, dark: 0.1, deep: 0.14, pale: 0.03, lump: 24, rough: 0.25, normal: 0.45 });
+  grit('brick', { size: 0.3, dots: 64, cloud: 8, mottle: 0.34, dark: 0.18, deep: 0.2, pale: 0.08, lump: 28, rough: 0.6, normal: 0.6 });
+  grit('soil', { size: 0.3, dots: 72, cloud: 9, mottle: 0.4, dark: 0.22, deep: 0.2, pale: 0.12, lump: 30, rough: 1, normal: 0.9 });
+  const pebble = (P, fn) => { const q = 15, c = P.px / q, at = (i, j) => { const v = Math.sin((((i % q) + q) % q) * 127.1 + (((j % q) + q) % q) * 311.7) * 43758.5453, f = v - Math.floor(v), g = (f * 57.3) % 1; return [(i + 0.05 + 0.9 * f) * c, (j + 0.05 + 0.9 * g) * c, (f * 91.7) % 1]; }; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const i = Math.floor(x / c), j = Math.floor(y / c); let a = 1e9, b = 1e9, k = 0; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const [px, py, s] = at(i + u, j + v), d = Math.hypot(px - x, py - y); if (d < a) { b = a; a = d; k = s; } else if (d < b) b = d; } P.set(x, y, fn(Math.min(1, (b - a) / (c * 0.55)), k)); } };
+  def('gravel', { group: 'stone', size: 0.6, paint(P) { pebble(P, (e, k) => 0.34 + 0.28 * smooth(0, 0.45, e) + 0.36 * k); }, relief(P) { pebble(P, (e) => 0.15 + 0.7 * Math.sqrt(e)); }, finish: { rough: 0.9, metal: 0, env: 0.08, normal: 1 } });
+  // a painted block wall: 400 x 200 mm blocks, half over, the joints raked, a thick coat of paint over it all
+  const course = (P, x, y) => { const cw = P.px / 2, ch = P.px / 4, j = Math.floor(y / ch), sx = x + (j % 2 ? cw / 2 : 0), fx = sx % cw, fy = y % ch; return Math.min(fx, cw - fx, fy, ch - fy); };
+  def('blockwork', { group: 'stone', size: 0.8,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const d = course(P, x, y); P.set(x, y, (d < 3 ? 0.62 : d < 5 ? 0.76 : 0.86) + (P.fbm(x, y, 5, 5, 3) - 0.5) * 0.06); } },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.2 + 0.5 * smooth(1, 6, course(P, x, y)) + (P.fbm(x, y, 48, 48, 2) - 0.5) * 0.2); },
+    finish: { rough: 0.5, metal: 0, env: 0.2, normal: 0.7 } });
+
   // vitreous china: a glaze with a soft sheen and the faintest ripple in it, no craze
   def('china', { group: 'stone', size: 0.4,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.93 + (P.fbm(x, y, 3, 3, 2) - 0.5) * 0.02); },

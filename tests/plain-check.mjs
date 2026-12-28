@@ -32,7 +32,10 @@ const want = args.filter((a, i) => !a.startsWith('--') && !['--rolls', '--shard'
 
 // surfaces with a pattern of their own are less blank than paint: by how much a bare stretch of one counts
 const CLEAR = new Set(['glass', 'voile']);
-const own = (id) => { const g = (LIB[id] || {}).group; return /^(floor|walltile|print)\./.test(id) || ['mirror', 'screen', 'lamp', 'bulb', 'pegboard', 'slatwall', 'perforated', 'rattan', 'treadplate', 'food'].includes(id) ? 0 : g === 'wood' || ['marble', 'terrazzo', 'granite', 'cork', 'tatami', 'cloth.camo', 'cloth.plaid', 'cloth.stripe', 'cloth.floral'].includes(id) ? 0.5 : /^cloth|fabric|leather|velvet|felt|carton/.test(id) ? 0.7 : 1; };
+const own = (id) => { const g = (LIB[id] || {}).group; return /^(floor|walltile|print)\./.test(id) || ['blockwork', 'gravel', 'mirror', 'screen', 'lamp', 'bulb', 'pegboard', 'slatwall', 'perforated', 'rattan', 'treadplate', 'food'].includes(id) ? 0 : g === 'wood' || ['marble', 'terrazzo', 'granite', 'stone', 'brick', 'soil', 'cork', 'tatami', 'cloth.camo', 'cloth.plaid', 'cloth.stripe', 'cloth.floral'].includes(id) ? 0.5 : /^cloth|fabric|leather|velvet|felt|carton|concrete/.test(id) ? 0.7 : 1; };
+
+// (meters of joint in a square meter of the ones laid in courses)
+const COURSES = { blockwork: 7.5, 'walltile.square': 20, 'walltile.subway': 20, 'walltile.large': 5 };
 
 const SOFT = /^cloth\.|^(fabric|leather|velvet|felt)$/;
 function shapes(m) { // (which triangles hang together: one good, one handle, one board)
@@ -51,7 +54,7 @@ function shapes(m) { // (which triangles hang together: one good, one handle, on
   // soft things: the triangles that lie in one plane of their shape with others, and how big that plane is
   const PL = new Map(), key = new Array(m.count), stiff = new Uint8Array(m.count);
   for (let t = 0; t < m.count; t++) {
-    if (!SOFT.test(m.mats[t])) continue; const o = t * 9, p = m.pos, a = [p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]], b = [p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]], n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n); if (l < 1e-9 || n[1] > 0.9 * l) continue; // (cloth laid flat on something may be flat)
+    if (!SOFT.test(m.mats[t])) continue; const o = t * 9, p = m.pos, N = m.nrm; if ([3, 6].some((v) => N[o] * N[o + v] + N[o + 1] * N[o + v + 1] + N[o + 2] * N[o + v + 2] < 0.985)) { stiff[t] = 1; continue; } const a = [p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]], b = [p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]], n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n); if (l < 1e-9 || n[1] > 0.9 * l) continue; // (cloth laid flat on something may be flat; one shaded round, a pleat's side, does not look it)
     const q = n.map((v) => v / l), k = (key[t] = of[t] + ':' + q.map((v) => Math.round(v * 40)).join() + ':' + Math.round((q[0] * p[o] + q[1] * p[o + 1] + q[2] * p[o + 2]) * 400)); PL.set(k, (PL.get(k) || 0) + l / 2);
   }
   for (let t = 0; t < m.count; t++) if (key[t]) stiff[t] = PL.get(key[t]) > 0.012 ? 2 : 1;
@@ -91,7 +94,7 @@ function view(m, of, L, stiff, R, U, D, box, out, weight = 1) {
       const [n2, k2] = nt(u), dz = Math.abs(Z[i] - Z[j]), turn = n[0] * n2[0] + n[1] * n2[1] + n[2] * n2[2], dc = Math.abs(k[0] - k2[0]) + Math.abs(k[1] - k2[1]) + Math.abs(k[2] - k2[2]);
       if (dc > 0.09 || turn < 0.9 || dz > px * 2 + 0.003 || m.mats[t] !== m.mats[u]) { hit = 1; edge[i] = edge[j] = 1; if (dz < 0.009) { s.marks++; if (of[u] !== of[t]) L[of[u]].marks++; } }
     }
-    marks += hit;
+    marks += hit || (COURSES[m.mats[t]] || 0) * px;
   }
   // the widest blank square, by how plain its surface is
   const Q = new Uint16Array(W * H); let blank = 0, where = '';
