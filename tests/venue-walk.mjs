@@ -32,7 +32,10 @@ const made = await W(async () => {
     let xw = null;
     for (let u = 2.8; u < W / 2 - 1 && xw == null; u += 0.1) { const x = +(right ? W - u - T : u).toFixed(2); if (['front', 'back'].every((s) => MB.venueRules.wallOk(p.windows, p.doors, s, x, x + T)) && Math.abs(x - f.x) > f.w / 2 + 0.6) xw = x; }
     if (xw == null) continue;
-    const yw = +(D / 2).toFixed(2), M = right ? [0, 0, xw, D] : [xw + T, 0, W, D], sx = right ? [xw + T, W] : [0, xw];
+    // (the wall between them near the middle, clear of a side window too)
+    let yw = null; for (let k = 0; k < 24 && yw == null; k++) { const y = +(D / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.15).toFixed(2); if (y > 3 && y < D - 3 && MB.venueRules.wallOk(p.windows, p.doors, right ? 'right' : 'left', y, y + T)) yw = y; }
+    if (yw == null) continue;
+    const M = right ? [0, 0, xw, D] : [xw + T, 0, W, D], sx = right ? [xw + T, W] : [0, xw];
     p.rooms = [{ id: 'front', kind: 'front', rect: M }, { id: 'near', kind: 'stock', rect: [sx[0], 0, sx[1], yw] }, { id: 'far', kind: 'office', rect: [sx[0], yw + T, sx[1], D] }];
     p.walls = [{ x0: xw, y0: 0, x1: xw + T, y1: D }, { x0: sx[0], y0: yw, x1: sx[1], y1: yw + T }];
     p.doors = [f, { wall: 'inner', wi: 1, kind: 'office', x: +((sx[0] + sx[1]) / 2).toFixed(2), w: 0.9, swing: 1 }, { wall: 'inner', wi: 0, kind: 'staff', x: +(yw - 1.4).toFixed(2), w: 0.9, swing: right ? 1 : -1 }];
@@ -81,7 +84,7 @@ const fwd = async (ms) => { await page.keyboard.down('w'); await sleep(ms); awai
 await walk();
 await go(made.door);
 await until((id) => { const c = MB.interiorsLive.current(); return c && c.id === id && c.pieces <= 4; }, made.id);
-await go(made.up); await sleep(900);
+await go(made.up); await until((id) => { const r = MB.interiorsLive.rooms().find((q) => q.id === id); return r && r.lod === 0; }, made.id); await sleep(900);
 check('standing in its front room', inRoom(await where(), 0) && (await W(() => MB.interiorsLive.plan().areas.length)) === 4, await where());
 let z = await seen();
 check('both side rooms stand behind their shut doors', z['zone:1'] && z['zone:2'], z);

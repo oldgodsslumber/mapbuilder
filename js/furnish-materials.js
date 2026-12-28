@@ -399,6 +399,7 @@
   // the two maps' pixels (RGBA bytes, px square): pure, so a worker can make them (js/furnish-worker.js)
   FM.pixels = function (id) {
     const M = FM.lib[id], px = M.px;
+    if (M.draw) { const n = M.npx || 4, normal = new Uint8ClampedArray(n * n * 4); for (let i = 0; i < n * n; i++) normal.set([128, 128, 255, 255], i * 4); return { px, npx: n, color: new Uint8ClampedArray(M.draw()), normal }; } // (a printed sheet: drawn whole, flat)
     const seed = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
     const bytes = (P, srgb) => {
       const d = new Uint8ClampedArray(px * px * 4);
@@ -428,7 +429,7 @@
     cv.getContext('2d').putImageData(new ImageData(d, px, px), 0, 0);
     return cv;
   };
-  FM.prime = (id, pix) => { if (!cache.has(id)) cache.set(id, { color: toCanvas(pix.px, pix.color), normal: toCanvas(pix.px, pix.normal) }); };
+  FM.prime = (id, pix) => { if (!cache.has(id)) cache.set(id, { color: toCanvas(pix.px, pix.color), normal: toCanvas(pix.npx || pix.px, pix.normal) }); };
   FM.has = (id) => cache.has(id);
   FM.canvases = function (id) {
     if (cache.has(id)) return cache.get(id);

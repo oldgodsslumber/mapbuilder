@@ -137,6 +137,11 @@
     const rad = (a) => add(u.map((x) => x * Math.cos(a)), v.map((x) => x * Math.sin(a)));
     let rm = 0;
     for (const p of prof) rm = Math.max(rm, p[1]);
+    // (the lean of each length's face, and at each step between two the light runs across if they turn less than 50
+    // degrees: the longer length has the say, so a small bevel rounds an edge and a wall stays straight)
+    const lean = [], at = [[], []];
+    for (let j = 0; j + 1 < prof.length; j++) { const ds = prof[j + 1][0] - prof[j][0], dr = prof[j + 1][1] - prof[j][1], l = Math.hypot(ds, dr); lean.push(l < 1e-9 ? null : [ds / l, -dr / l, l]); }
+    for (let j = 0; j < lean.length; j++) for (const e of [0, 1]) { const a = lean[j], b = lean[e ? j + 1 : j - 1]; if (!a || !b || a[0] < -1e-9 || b[0] < -1e-9 || a[0] * b[0] + a[1] * b[1] < 0.642) continue; const x = a[0] * a[2] + b[0] * b[2], y = a[1] * a[2] + b[1] * b[2], q = Math.hypot(x, y); if (q > 1e-9) at[e][j] = [x / q, y / q]; }
     let sAcc = 0;
     for (let j = 0; j + 1 < prof.length; j++) {
       const [sa, ra] = prof[j], [sb, rb] = prof[j + 1];
@@ -146,11 +151,12 @@
       const sl = (ra - rb) / Math.max(1e-5, Math.hypot(sb - sa, ra - rb));
       for (let i = 0; i < n; i++) {
         const t0 = a0 + ((a1 - a0) * i) / n, t1 = a0 + ((a1 - a0) * (i + 1)) / n;
-        const n0 = unit(add(rad(t0), ax.map((x) => x * sl))), n1 = unit(add(rad(t1), ax.map((x) => x * sl))), nm = unit(add(n0, n1));
+        const n0 = unit(add(rad(t0), ax.map((x) => x * sl))), n1 = unit(add(rad(t1), ax.map((x) => x * sl))), nm = unit(add(n0, n1)), nv = (e, t, d) => (at[e][j] ? add(rad(t).map((x) => x * at[e][j][0]), ax.map((x) => x * at[e][j][1])) : d);
+        const na = nv(0, t0, n0), nb = nv(0, t1, n1), nc = nv(1, t1, n1), nd = nv(1, t0, n0);
         const A = ring(sa, ra, t0), B = ring(sa, ra, t1), C = ring(sb, rb, t1), D = ring(sb, rb, t0);
         const UA = [t0 * rm, s0], UB = [t1 * rm, s0], UC = [t1 * rm, s0 + seg], UD = [t0 * rm, s0 + seg];
-        m.triUV(A, B, C, nm, k, n0, n1, n1, UA, UB, UC);
-        m.triUV(A, C, D, nm, k, n0, n1, n0, UA, UC, UD);
+        m.triUV(A, B, C, nm, k, na, nb, nc, UA, UB, UC);
+        m.triUV(A, C, D, nm, k, na, nc, nd, UA, UC, UD);
       }
     }
     if (!full) return;
@@ -263,9 +269,9 @@
         const [nA, nB, nC, nD] = smooth ? [rn(i, q0), rn(i, q1), rn(i1, q1), rn(i1, q0)] : [fn, fn, fn, fn];
         const ua = [along, ac], ub = [along, ac + per[j]], uc = [along + seg, ac + per[j]], ud = [along + seg, ac];
         // face out the way the profile's corners point (the profile is counter-clockwise)
-        const out = unit(add(add(nA, nB), add(nC, nD)));
-        m.triUV(A, B, C, dot(fn, out) >= 0 ? fn : scl(fn, -1), k, nA, nB, nC, ua, ub, uc);
-        m.triUV(A, C, D, dot(fn, out) >= 0 ? fn : scl(fn, -1), k, nA, nC, nD, ua, uc, ud);
+        const out = unit(add(add(nA, nB), add(nC, nD))), fo = dot(fn, out) >= 0 ? fn : scl(fn, -1), f2 = cross(sub(C, A), sub(D, A)), l2 = Math.hypot(...f2) * (dot(f2, out) >= 0 ? 1 : -1), g = (n, f = fo) => (dot(n, f) > 0.02 ? n : f), fd = smooth && Math.abs(l2) > 1e-12 ? scl(f2, 1 / l2) : fo; // (a corner inside a tight bend would light from behind: it takes its face's own)
+        m.triUV(A, B, C, fo, k, g(nA), g(nB), g(nC), ua, ub, uc);
+        m.triUV(A, C, D, smooth ? fd : fo, k, g(nA, fd), g(nC, fd), g(nD, fd), ua, uc, ud);
         ac += per[j];
       }
       along += seg;

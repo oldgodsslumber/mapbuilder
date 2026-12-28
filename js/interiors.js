@@ -9187,6 +9187,19 @@
     const runs = q.pts.slice(1).map((B, i) => { const A = q.pts[i], len = Math.hypot(B[0] - A[0], B[1] - A[1]), quad = [A, B, foot(B), foot(A)], area = quad.reduce((s, p, j) => { const n = quad[(j + 1) % 4]; return s + p[0] * n[1] - n[0] * p[1]; }, 0) / 2, m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], ins = foot(m, 0.12); ins[k] = Math.max(0.05, Math.min((lie ? W : D) - 0.05, ins[k])); return { A, B, len, t: len ? [(B[0] - A[0]) / len, (B[1] - A[1]) / len] : [1, 0], quad, ccw: area > 0, deep: Math.abs(area), in: ins }; });
     return { wall: q.wall, a: q.pts[0][k], b: q.pts[q.pts.length - 1][k], runs, wins: q.wins || [] };
   });
+  // What a room's joinery is: a board of wood in a place that has some (a bar, a restaurant, a bookshop), a strip of dark
+  // rubber in a shop or a back room; the same color round its doors. Rolled once from the room's seed.
+  const WOODY = /^(bar|restaurant|izakaya|cafe|diner|bank|office|home|salon|hall)$/, WOODY2 = /book|antiqu|realt|estate|gallery|museum|club|music|record|tailor|jewel|wine|whisk|lounge|pub|tea|cigar|yarn|florist|toy|candy|bakery/;
+  I.joinery = (plan) => {
+    const r = plan.room || {}, h = hash(r.seed | 0, 9041), w = typeof plan.wall === 'number' ? plan.wall : typeof plan.wall === 'string' ? parseInt(plan.wall.slice(1), 16) : 0xe8e4da, l = (0.3 * (w >> 16) + 0.59 * ((w >> 8) & 255) + 0.11 * (w & 255)) / 255;
+    if (r.recipe === 'works' || r.recipe === 'bigbox' || !Number.isFinite(l)) return null;
+    const wood = WOODY.test(r.recipe || '') || WOODY2.test((r.venue || '') + ' ' + (r.place || ''));
+    const back = [0x3a3a3c, 0x4a4642, 0x5c5852][h % 3];
+    if (!wood) return { base: [0x2c2c2e, 0x4a4642, 0x6e6a64, 0x3a3430][h % 4], door: [0x4a4c50, 0x6a6c70, 0x3a3a3c, 0xd8d6d0][(h >> 4) % 4], high: 0.1, proud: 0.007, back };
+    // (pale paint on a dark wall and stained wood on a pale one, more often than not)
+    const c = l < 0.42 ? [0xe6e0d2, 0x2e1c12, 0xd8d0bc, 0x4a2e1c][h % 4] : [0x4a2e1c, 0x6e4a2c, 0xf0ece2, 0x33241a, 0x8a6440][h % 5];
+    return { base: c, door: c, high: 0.13, proud: 0.014, back };
+  };
   I.shell = (plan) => {
     const { W, D, H } = plan.room, WL = WALLS(W, D), bigBox = plan.room.recipe === 'bigbox';
     const parts = {};
@@ -9329,7 +9342,30 @@
     };
     // (where the areas end along a wall: x's, or y's for a wall running front to back)
     const areaEnds = (alongX, lo, hi) => (areas || []).flatMap((a) => (alongX ? [a.rect[0], a.rect[2]] : [a.rect[1], a.rect[3]])).filter((u) => u > lo + 0.001 && u < hi - 0.001);
+    // the strip along the foot of a wall face from A to B, o the way into the room; none where an area's finish has its
+    // own, or its wall is tiled or paneled in a material
+    const joined = I.joinery(plan), foot = (A, B, o, back) => {
+      if (!joined) return;
+      const l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l < 0.03) return;
+      const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, a = areas && areaAt(plan, mx + o[0] * 0.1, my + o[1] * 0.1), f = a && a.finish;
+      if (f && (f.trim || f.wallMat || (f.low && f.low.mat))) return;
+      const t = back ? 0.007 : joined.proud, h = back ? 0.1 : joined.high, key = 'paint:' + hex6(back ? joined.back : joined.base), p = (q) => [q[0] + o[0] * t, q[1] + o[1] * t];
+      let P = p(A), Q = p(B), A1 = A, B1 = B; if ((B[1] - A[1]) * o[0] - (B[0] - A[0]) * o[1] < 0) { [P, Q] = [Q, P]; [A1, B1] = [B, A]; }
+      quadV(parts, key, P[0], P[1], Q[0], Q[1], 0, h);
+      const v = (q, z) => [q[0], z, -q[1]], up = [0, 1, 0]; tri(parts, key, v(P, h), v(Q, h), v(B1, h), up, [0, 0], [l, 0], [l, t]); tri(parts, key, v(P, h), v(B1, h), v(A1, h), up, [0, 0], [l, t], [0, t]);
+      quadV(parts, key, A1[0], A1[1], P[0], P[1], 0, h); quadV(parts, key, Q[0], Q[1], B1[0], B1[1], 0, h);
+    };
+    // a door's casing on a wall face: two uprights and a head, 7 cm wide. at2(u): the face's point at u; o as foot's
+    const casing = (at2, u0, u1, lo2, hi2, top, o, back) => {
+      if (!joined || top + 0.07 > H - 0.02) return;
+      const m = at2((u0 + u1) / 2), a = areas && areaAt(plan, m[0] + o[0] * 0.15, m[1] + o[1] * 0.15); if (a && a.finish && a.finish.trim) return;
+      const d = back ? 0.012 : 0.02, key = 'paint:' + hex6(back ? joined.back : joined.door), A = at2(u0), B = at2(u1), phi = Math.atan2(B[1] - A[1], B[0] - A[0]);
+      const b = (p, q, z0, z1) => { if (q - p < 0.02) return; const c = at2((p + q) / 2); box(parts, key, [c[0] + (o[0] * d) / 2, (z0 + z1) / 2, -(c[1] + (o[1] * d) / 2)], [q - p, z1 - z0, d], phi); };
+      b(Math.max(lo2, u0 - 0.07), u0, 0, top + 0.07); b(u1, Math.min(hi2, u1 + 0.07), 0, top + 0.07); b(u0, u1, top, top + 0.07);
+    };
+    const INTO = { front: [0, 1], back: [0, -1], left: [1, 0], right: [-1, 0] };
     const paintV = (key, wall, A, B, za, zb) => {
+      if (za < 0.001 && zb > 0.3) foot(A, B, INTO[wall], key === 'backwall');
       if (areas) { const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, o = { front: [0, 0.1], back: [0, -0.1], left: [0.1, 0], right: [-0.1, 0] }[wall]; if (areaV(mx + o[0], my + o[1], A, B, za, zb)) return undefined; }
       if (key !== 'wall' || !acc || !acc.walls.includes(wall)) return quadV(parts, key, A[0], A[1], B[0], B[1], za, zb);
       const z1 = acc.z1 == null ? Infinity : acc.z1;
@@ -9347,6 +9383,7 @@
         if (z < H) paintV(key, wall, A, B, z, H);
       }
     }
+    for (const d of plan.doors) if (holes[d.wall] && d.wall !== 'front' && d.kind !== 'bay' && d.kind !== 'opening') casing((u) => at(d.wall, u), d.x - d.w / 2, d.x + d.w / 2, 0.02, WL[d.wall][2] - 0.02, 2.1, INTO[d.wall], d.kind === 'back' || (Df && d.wall === 'back'));
     for (const q of bows) q.runs.forEach((r, i) => {
       const own = areas && areaAt(plan, r.in[0], r.in[1]), fk = own ? areaFloor(own, plan.rooms[own.room]) : 'floor', level = (key, z, down) => { const p3 = r.quad.map(([x, y]) => [x, z, -y]), n = [0, down ? -1 : 1, 0], o = r.ccw !== !!down ? [0, 1, 2, 3] : [0, 3, 2, 1]; for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) tri(parts, key, p3[o[a]], p3[o[b]], p3[o[c]], n, r.quad[o[a]], r.quad[o[b]], r.quad[o[c]]); };
       if (r.deep > 0.004) { level(fk, 0.001, false); level('ceiling', H, true); } if (r.len < 0.02) return;
@@ -9524,7 +9561,8 @@
       // a face at the wall's side q (0: the low side, 1: the high), from u0 to u1, za to zb, facing out
       // (only the partition's face toward the front room is the front's paint)
       const K = (q) => ((wi === 0 || w.hall) && q === 0 ? 'wall' : 'backwall');
-      const face = (q, u0, u1, za, zb) => { const rev = alongX ? q === 1 : q === 0, k = K(q), A = P2(rev ? u1 : u0, q), B = P2(rev ? u0 : u1, q); if (areas) { const m = P2((u0 + u1) / 2, q), e = q ? 0.1 : -0.1; if (areaV(m[0] + (alongX ? 0 : e), m[1] + (alongX ? e : 0), A, B, za, zb)) return; } if (k === 'wall' && wi === 0 && alongX) paintV(k, 'back', A, B, za, zb); else seg(k, A, B, za, zb); };
+      const outOf = (q) => (alongX ? [0, q ? 1 : -1] : [q ? 1 : -1, 0]);
+      const face = (q, u0, u1, za, zb) => { if (za < 0.001 && zb > 0.3) foot(P2(u0, q), P2(u1, q), outOf(q), K(q) === 'backwall' && !w.hall); const rev = alongX ? q === 1 : q === 0, k = K(q), A = P2(rev ? u1 : u0, q), B = P2(rev ? u0 : u1, q); if (areas) { const m = P2((u0 + u1) / 2, q), e = q ? 0.1 : -0.1; if (areaV(m[0] + (alongX ? 0 : e), m[1] + (alongX ? e : 0), A, B, za, zb)) return; } if (k === 'wall' && wi === 0 && alongX) paintV(k, 'back', A, B, za, zb); else seg(k, A, B, za, zb); };
       // a face across the wall's thickness at u, facing +u (dir 1) or -u (dir -1)
       const end = (u, dir, za, zb) => { const f = alongX === dir > 0; seg('backwall', P2(u, f ? 0 : 1), P2(u, f ? 1 : 0), za, zb); };
       for (let i = 0; i < cuts.length - 1; i++) {
@@ -9534,6 +9572,7 @@
       }
       // (each gap's jambs, facing into it, and its soffit; a window's sill)
       for (const g of gaps) { const [a, b] = g, top = g.top || IN_TOP, sl = g.sill || 0; end(a, 1, sl, top); end(b, -1, sl, top); const A = P2(a, 0), B = P2(b, 1); quadH(parts, 'backwall', A[0], A[1], B[0], B[1], top, true); if (sl) quadH(parts, 'backwall', A[0], A[1], B[0], B[1], sl, false); }
+      for (const g of gaps) { const d = plan.doors.find((e) => e.wall === 'inner' && e.wi === wi && Math.abs(e.x - (g[0] + g[1]) / 2) < 0.02); if (g.sill || z0 > 0 || !d || d.leaf || d.fixed || d.kind === 'vault' || d.open === 'slide' || g[1] - g[0] > 3 || (d.leaves || 1) > 1) continue; for (const q of [0, 1]) casing((u) => P2(u, q), g[0], g[1], lo, hi, g.top || IN_TOP, outOf(q), K(q) === 'backwall' && !w.hall); }
       if (w.caps) { end(lo, -1, z0, Ht); end(hi, 1, z0, Ht); }
       if (z0 > 0) quadH(parts, 'backwall', w.x0, w.y0, w.x1, w.y1, z0, true);
       if (Ht < H) quadH(parts, 'backwall', w.x0, w.y0, w.x1, w.y1, Ht, false);
@@ -9611,12 +9650,12 @@
   // drawn toward, whatever the look's lamps: a konbini's cool fluorescent white)
   I.LIGHT_LEVELS = {
     bar: { gain: 0.8, bounce: 0.04, wall: 3.5, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.1, spill: 1, up: 1 },
-    konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { gain: 1.1, bounce: 0.12, wall: 0.4, spill: 0.7, up: 0.7 },
-    bank: { gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
+    konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { even: 0.4, lift: 1, gain: 1.1, bounce: 0.13, wall: 0.4, spill: 0.7, up: 0.7, tint: [0xfff4e4, 0.4] },
+    bank: { even: 0.62, gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
     cleaners: { gain: 1.15, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f6fa, 0.4] },
     izakaya: { gain: 0.95, bounce: 0.1, wall: 1.2, spill: 0.6, up: 0.5, tint: [0xffe2b8, 0.3] },
     // (a restaurant warm and even, its kind's dim taking a steakhouse and a bistro down)
-    restaurant: { gain: 1.0, bounce: 0.12, wall: 0.6, spill: 0.75, up: 0.6, tint: [0xfff0d8, 0.15] },
+    restaurant: { even: 0.65, lift: 1, gain: 1.0, bounce: 0.13, wall: 0.6, spill: 0.75, up: 0.6, tint: [0xfff4e4, 0.42] },
     // (the stair and the floors over a shop: warm white lamps, pale walls, js/upstairs.js)
     // (a drawn building's halls: dark paneling still reads, js/inside-live.js)
     restroom: { gain: 1.8, bounce: 0.3, wall: 0.5, spill: 1, up: 1, tint: [0xfff8ee, 0.5] }, // (a room of its own: few lamps, close walls)
@@ -9645,11 +9684,29 @@
     const ch = (v, k) => (v >> k) & 255, m = (k) => Math.round(ch(c, k) + (ch(t[0], k) - ch(c, k)) * t[1]);
     return (m(16) << 16) | (m(8) << 8) | m(0);
   };
+  // (a place with no light of its own above: as its definition says it is lit (venues/*.json, style.light), else a shop's
+  // plain bright. Its lamps drawn toward white, the way an eye takes a room it stands in: a warm lamp's own color laid on
+  // every wall is orange)
+  const MOODS = { bright: { even: 0.62, gain: 1.2, bounce: 0.17, wall: 0.1, spill: 1, up: 1, tint: [0xfffaf3, 0.7] }, warm: { even: 0.5, gain: 1.15, bounce: 0.15, wall: 0.1, spill: 1, up: 1, tint: [0xfff6ea, 0.65] }, dim: { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1, tint: [0xfff4e4, 0.25] } };
+  const moodOf = (room) => { const d = room.place && MB.venueDefs && MB.venueDefs[room.place], l = d && d.style && d.style.light; return MOODS[l] ? l : room.recipe === 'gaming' ? 'dim' : /^(home|hall)$/.test(room.recipe) ? 'warm' : 'bright'; };
+  // (even: about as much light on every square meter whatever lamps were rolled, thirty track lights or six cans, the way
+  // an eye settles to a room: each room's lamps up or down toward it, not all the way; what cans leave dark, the ceiling
+  // and the walls, more off the floor. A lamp's light: its power by the share of the ball it shines into)
+  const flux = (l) => l.power * (l.dir ? ((1 - Math.cos(l.angle)) / 2) * 0.8 + (l.spill || 0) * 0.5 : 0.75);
+  const lightOn = (lamps, rect) => lamps.reduce((s, l) => s + flux(l), 0) / Math.max(1, (rect[2] - rect[0]) * (rect[3] - rect[1]));
+  const evened = (lamps, rms, to, lift) => { const k = rms.map((r, z) => { const e = lightOn(lamps.filter((l) => l.zone === z), r.rect); return e > 0 ? Math.max(lift ? 1 : 0.5, Math.min(lift ? 2.8 : 1.5, Math.pow(to / e, 0.55))) : 1; }); return lamps.map((l) => (k[l.zone] ? Object.assign(l, { power: l.power * k[l.zone] }) : l)); };
+  // (lift: a place meant to be dim, only ever up: a steakhouse of a few cans was black)
+  // (the level as its lamps, I.roomLights', leave it)
+  I.roomLevelOf = (plan, lamps) => {
+    const L = I.roomLevel(plan); if (!L.even || !lamps || !lamps.length) return L;
+    const rms = plan.rooms && plan.rooms.length ? plan.rooms : [{ rect: [0, 0, plan.room.W, plan.room.D] }], big = rms.reduce((b, r, i) => ((r.rect[2] - r.rect[0]) * (r.rect[3] - r.rect[1]) > (rms[b].rect[2] - rms[b].rect[0]) * (rms[b].rect[3] - rms[b].rect[1]) ? i : b), 0), e = lightOn(lamps.filter((l) => l.zone === big), rms[big].rect);
+    return e > 0 ? Object.assign({}, L, { bounce: L.bounce * Math.max(L.lift ? 1 : 0.8, Math.min(L.lift ? 4 : 2.4, Math.pow(L.even / e, 0.5))) }) : L;
+  };
   I.roomLevel = (plan) => {
-    const L = I.LIGHT_LEVELS[plan.room.light] || I.LIGHT_LEVELS[plan.room.place] || I.LIGHT_LEVELS[plan.room.recipe] || { gain: 1, bounce: 0.09, wall: 0.03, spill: 1, up: 1 };
+    const L = I.LIGHT_LEVELS[plan.room.light] || I.LIGHT_LEVELS[plan.room.place] || (/^(restaurant|cafe)$/.test(plan.room.recipe) && moodOf(plan.room) === 'bright' && plan.room.place ? MOODS.bright : null) || I.LIGHT_LEVELS[plan.room.recipe] || MOODS[moodOf(plan.room)];
     // (a dive darker still, a cocktail lounge darker again: the kind's dim, I.VENUES)
     const v = I.venue(plan.room);
-    return v && v.dim ? Object.assign({}, L, { gain: L.gain * v.dim }) : L;
+    return v && v.dim ? Object.assign({}, L, { gain: L.gain * v.dim }, L.even ? { even: L.even * v.dim } : null) : L;
   };
   I.roomLights = (plan, shellLights) => {
     const lv = I.roomLevel(plan);
@@ -9670,10 +9727,11 @@
     const own = I.planLights(plan, { cap: (F.ROOM_LIGHTS || 64) - panels.length - wells.length }).concat(wells);
     // (a bare lamp in a trade that keeps its ceiling dark: a wide cone down, the rest spilled up)
     const bare = lv.up < 1 ? { dir: [0, -1, 0], angle: 1.9, pen: 0.4, spill: lv.up } : null;
-    return own.concat(panels).slice(0, F.ROOM_LIGHTS || 64).map((l) => (bare && !l.spot ? Object.assign({}, l, { spot: bare, upOnly: 1 }) : l)).map((l) => ({
+    const list = own.concat(panels).slice(0, F.ROOM_LIGHTS || 64).map((l) => (bare && !l.spot ? Object.assign({}, l, { spot: bare, upOnly: 1 }) : l)).map((l) => ({
       at: l.at, color: tinted(l.color != null ? l.color : l.warm ? 0xffe6c0 : 0xfffaf0, lv.tint), power: (l.power != null ? l.power : 5) * lv.gain, range: l.range || 6,
       dir: l.spot ? l.spot.dir : null, angle: l.spot ? l.spot.angle : 0, pen: l.spot ? l.spot.pen : 0.45, spill: l.spot ? (l.upOnly ? l.spot.spill : (l.spot.spill || 0) * lv.spill) : 0, box: l.own || box(l.zone || 0), zone: l.zone || 0,
     }));
+    return lv.even ? evened(list, rms, lv.even, lv.lift) : list;
   };
   // the shell's materials (three's terms: colour, roughness, metalness; glass see-through; dark
   // unlit; panel glowing; double: drawn from both sides)
@@ -9743,7 +9801,9 @@
       // (a metal with nothing to reflect draws black: the door pulls, the vault's steel take the
       // furniture's reflected room, js/furnish.js F.envMap)
       if ((m.metal || 0) > 0.2) { sm.envMap = F.envMap(THREE, o.renderer); sm.envMapIntensity = 0.7; }
-      sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: isWall, set: o.set });
+      // (paint's stipple and scuffs on what is painted: js/furnish.js F.wearShader)
+      const worn = key === 'tile' ? { smudge: 0.2, scuff: 0.1 } : isWall || /^cellar/.test(key) ? { paint: 1, scuff: 0.3, smudge: 0.12 } : key === 'ceiling' || (paint && paint[1] === 'ceil') ? { paint: 1 } : {};
+      sm.onBeforeCompile = (s2) => { F.roomLightShader(THREE, s2, { wall: isWall, shell: isWall || key === 'ceiling' || (paint && paint[1] === 'ceil'), set: o.set }); F.wearShader(THREE, s2, worn); };
       return made(sm);
     };
     const meshes = (parts, parent) => {
@@ -9779,8 +9839,15 @@
     // shared, so loaded here for a room shown where it is built, at the world's origin: the review
     // sheet; the game loads them itself once the room stands in the city, js/interiors-live.js)
     grp.userData.roomLights = I.roomLights(plan, sh.lights);
-    grp.userData.roomLevel = I.roomLevel(plan);
+    grp.userData.roomLevel = I.roomLevelOf(plan, grp.userData.roomLights);
     if (o.lights !== false) F.setRoomLights(THREE, grp.userData.roomLights, null, grp.userData.roomLevel);
+    // (the glow round those that hang where you see them: not the cans and panels in the ceiling)
+    if (F.glows && plan.room && !plan.up) {
+      const hung = plan.pieces.filter((p) => /pendant|chandelier|lamp|sconce|light/.test(p.family) && !p.flat), seen = grp.userData.roomLights.filter((l) => l.at[1] < plan.room.H - 0.3 && hung.some((p) => Math.hypot(p.x - l.at[0], -p.y - l.at[2]) < 0.45));
+      const gl = seen.length ? F.glows(THREE, seen) : null; if (gl) grp.add(gl);
+    }
+    // (and the light worked out for it, js/room-light.js: here for the same review sheets, in the game by the workers)
+    if (o.lights !== false && MB.roomLight) F.setRoomShade(THREE, F.roomShade(THREE, MB.roomLight.solve(Object.assign(MB.roomLight.ask(plan, grp.userData.roomLights), { shape: (s) => F.grouped(s, 1) }))));
     // (each spec built once, its copies sharing the geometry: a room's chairs are all one chair;
     // o.built: specs already built at this lod, by their JSON)
     // The back rooms' pieces each in their room's group (grp.userData.zones[i], i its index in

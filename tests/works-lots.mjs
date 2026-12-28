@@ -7,7 +7,9 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 for (const f of ['venue-rules', 'works-rules', 'works-carve']) await import(pathToFileURL(path.join(ROOT, 'js', f + '.js')).href);
 const { venueRules: R, worksRules: Q, worksCarve: L } = globalThis.MB, N = +process.argv[3] || 12; let bad = 0;
 for (const id of Object.keys(LOTS)) {
-  if (process.argv[2] && process.argv[2] !== id) continue; const def = typeOf(R, id), wrong = Q.check(def); if (wrong.length) { bad++; console.log('FAIL', id, wrong.join('; ')); }
+  if (process.argv[2] && process.argv[2] !== id) continue; const def = typeOf(R, id);
+  if (/^(station-garage|jp-gas-pit)$/.test(id)) continue; // (a gas station's garage: on the station's own lot, tests/fuel-plans.mjs)
+  const wrong = Q.check(def); if (wrong.length) { bad++; console.log('FAIL', id, wrong.join('; ')); }
   for (const s of LOTS[id]) {
     const near = []; let none = 0, alike = 0, slow = 0; const why = {};
     for (let k = 0; k < N; k++) {

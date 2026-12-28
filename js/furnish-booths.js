@@ -18,7 +18,7 @@
 
   F.family({
     id: 'booth', name: 'Seated booths', kind: 'booth',
-    budget: (s) => ({ l0: 5000 * benches(s), l1: 500 * benches(s) }),
+    budget: (s) => ({ l0: 5700 * benches(s), l1: 500 * benches(s) }),
     slots: {
       layout: ['single', 'double', 'corner', 'u'],
       back: ['plain', 'channel', 'button', 'slat', 'high'],
@@ -227,7 +227,7 @@
       const n = Math.max(3, Math.round((W - 2 * et) / 0.22)), sp = (W - 2 * et) / n, rr = Math.min(sp * 0.55, 0.1);
       if (hi) for (let k = 0; k < n; k++) {
         const cx = x0 + et + (k + 0.5) * sp;
-        lathe('cap.plant.' + k, 'fabric', [cx, 0, Hb + tH - 0.01], Z, [[0, rr * 0.5], [rr * 0.4, rr * 0.95], [rr * 0.9, rr], [rr * 1.4, rr * 0.8], [rr * 1.75, rr * 0.35]], 10, lin(s.colors.leaf));
+        m.as('cap.plant.' + k, 'felt', () => F.leafmass(m, { c: [cx, 0, Hb + tH - 0.01 + rr * 0.875], r: [rr, rr, rr * 0.875], k: lin(s.colors.leaf), size: 0.045, n: 110, seed: k * 7 + 1 }), { solid: false, joint: true, sharp: true });
       }
       else box('cap.plant', 'fabric', x0 + et + sp / 2 - rr, x1 - et - sp / 2 + rr, -rr, rr, Hb + tH - 0.01, Hb + tH - 0.01 + rr * 1.75, 0, lin(s.colors.leaf), sharp);
     }
