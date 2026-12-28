@@ -353,19 +353,26 @@
   };
   F.family({
     id: 'curio', name: 'Curios', kind: 'decor',
-    budget: (s) => ({ l0: 9000, l1: 700 }),
+    budget: (s) => (s.kind === 'armor' ? { l0: 26000, l1: 2600 } : s.kind === 'figurehead' || s.kind === 'carousel' ? { l0: 12000, l1: 1200 } : { l0: 9000, l1: 700 }),
     slots: { kind: Object.keys(QK) },
     dims: { w: (s) => QK[s.kind].w, d: (s) => QK[s.kind].d, h: (s) => QK[s.kind].h },
     rules: () => [],
     styles: { antiques: { kind: Object.keys(QK) }, nautical: { kind: ['anchor', 'ship', 'figurehead'] } },
     palette(s, r) { return { paint: pick([0x8a2e24, 0x2a4a8a, 0xe0d8c0, 0x3a6a4a, 0xc8a040], r), wood: F.STAIN[pick(['walnut', 'honey', 'espresso'], r)], seed: Math.floor(r() * 1e9) }; },
-    details(s) { return { anchor: ['block', 'shank', 'arm', 'stock'], ship: ['pedestal', 'hull', 'mast', 'sail'], figurehead: ['bracket', 'body', 'head'], armor: ['base', 'leg', 'body', 'helm', 'arm'], carousel: ['base', 'pole', 'horse', 'leg', 'head'] }[s.kind]; },
+    details(s) { return { anchor: ['block', 'shank', 'arm', 'stock'], ship: ['pedestal', 'hull', 'mast', 'sail'], figurehead: ['bracket', 'carving'], armor: ['base', 'suit'], carousel: ['base', 'pole', 'carving'] }[s.kind]; },
     build: (s, lod, m) => buildCurio(s, lod, m),
   });
 
   function buildCurio(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), { box, lathe, rod } = T, kDark = T.kDark;
+    const PI = Math.PI;
+    // carved and beaten shapes: rings [z, x, y, half width, half depth, swell(angle)] into one skin; a tapered limb
+    // along a path; a turned piece; a hoop round an oval
+    const HT = F.homeTools(m, hi), stack = (nm, mat, rows, k, n, lo) => { const R = (!hi && lo ? lo.map((i) => rows[i]) : rows).map(([z, x, y, a, b, f]) => Array.from({ length: n }, (_, i) => { const t = (i / n) * 2 * PI, g = f(t); return [x + a * g * Math.cos(t), y + b * g * Math.sin(t), z]; })); HT.loft(nm, mat, R, k); };
+    const wave = (nm, mat, p, r, sc, k, prof) => { const c = (q, i) => q[Math.max(0, Math.min(q.length - 1, i))], P = [], S = [], ns = hi ? 4 : 1; for (let i = 0; i + 1 < p.length; i++) for (let j = 0; j < ns; j++) { const t = j / ns, h = (a, b, e, d) => b + 0.5 * t * (e - a + t * (2 * a - 5 * b + 4 * e - d + t * (3 * (b - e) + d - a))); P.push([0, 1, 2].map((v) => h(c(p, i - 1)[v], c(p, i)[v], c(p, i + 1)[v], c(p, i + 2)[v]))); S.push(sc[i] + (sc[i + 1] - sc[i]) * t); } P.push(p.at(-1)); S.push(sc.at(-1)); m.as(nm, mat, () => K.sweepPath(m, P, prof || K.circle(r, hi ? 12 : 4), k, [1, 0, 0.001], { scale: S, smooth: !prof }), { joint: true }); };
+    const turn = (nm, mat, at, ax, prof, n, k) => m.as(nm, mat, () => K.revolve(m, at, ax, prof, n, k), { joint: true });
+    const ring = (nm, mat, [x, y, z], a, b, r, k) => m.as(nm, mat, () => K.sweepPath(m, Array.from({ length: 32 }, (_, i) => [x + a * Math.cos((i / 32) * 2 * PI), y + b * Math.sin((i / 32) * 2 * PI), z]), K.circle(r, 7), k, [0, 0, 1], { closed: true }), { joint: true });
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kW = lin(s.colors.wood), kP = lin(s.colors.paint), kI = lin(0x2e2a26), kSt = lin(0xb8bcc0), kB = lin(0xc9a14a);
     let mount = 'floor', wall = false;
@@ -412,56 +419,87 @@
         break;
       }
       case 'figurehead': {
-        // a ship's figurehead off its wall bracket: the carved torso leaning out, the head, painted
+        // a ship's figurehead off its wall bracket: she leans out over the water, her gown blown back in flutes to
+        // the scroll under her, hair streaming behind, one hand at her breast
         mount = 'wall'; wall = true;
-        // (the torso a carved side profile across its width; the head turned on its flat shoulder)
         box('bracket', 'oak', -0.12, 0.12, yb - 0.06, yb, 0, H * 0.45, N(0.008, 0), kW, { as: { wall: true } });
-        const hw = Math.min(W / 2 - 0.06, 0.13), yw = yb - 0.06, zt = H * 0.72, yh = yb - 0.29;
-        T.prism('body', 'walnut', [[yw, 0.02], [yw, H * 0.5], [yb - 0.2, zt], [yb - 0.38, zt], [yb - 0.32, H * 0.4]], -hw, hw, 0.03, kP, { axis: 'x' });
-        const kS = lin(0xd8b890), zn = zt + 0.06, hh = H - zn;
-        lathe('head.neck', 'walnut', [0, yh, zt - 0.004], [0, 0, 1], [[0, 0.04], [0.064, 0.035]], N(16, 6), kS);
-        lathe('head', 'walnut', [0, yh, zn], [0, 0, 1], [[0, 0.04], [hh * 0.2, 0.075], [hh * 0.55, 0.085], [hh * 0.85, 0.06], [hh, 0.015]], N(20, 8), kS);
+        const q = Math.min(1, (W - 0.06) / 0.38, (D - 0.02) / 0.42), kS = lin(0xd8b890), kG = lin(0xc8a040), kH = lin(pick([0x5a3418, 0xb8863a, 0x2a1c14], F.rng((s.colors.seed | 0) + 5))), Y = (d) => yb - d * q, hy = 0.29;
+        // (rings up the body: height, how far out, half width, half depth, how deep the flutes)
+        const body = [[0.004, 0.085, 0.03, 0.03, 0], [0.03, 0.1, 0.062, 0.058, 0.02], [0.12, 0.125, 0.088, 0.078, 0.06], [0.24, 0.155, 0.112, 0.092, 0.075], [0.35, 0.185, 0.125, 0.1, 0.06], [0.43, 0.205, 0.112, 0.092, 0.035], [0.495, 0.225, 0.086, 0.074, 0.01], [0.56, 0.25, 0.1, 0.088, 0], [0.62, 0.268, 0.122, 0.108, 0], [0.665, 0.272, 0.136, 0.1, 0], [0.705, 0.268, 0.15, 0.076, 0], [0.735, 0.266, 0.118, 0.06, 0], [0.757, 0.27, 0.058, 0.047, 0], [0.8, 0.278, 0.041, 0.04, 0]];
+        stack('carving', 'gloss', body.map(([z, o, a, b, f]) => [z * H, 0, Y(o), a * q, b * q, (t) => 1 + f * Math.cos(t * 11)]), (i) => (i >= N(9, 6) ? kS : kP), N(44, 10), N(0, [0, 3, 6, 8, 10, 11, 13]));
+        // (her head: chin, cheeks and brow, the nose a ridge down the front)
+        const h0 = 0.785 * H, hh = H * 0.985 - h0, face = (z) => (t) => { const a = Math.atan2(Math.sin(t + PI / 2), Math.cos(t + PI / 2)); return 1 + (z > 0.3 && z < 0.62 ? 0.17 * (1 - Math.abs(z - 0.4) * 2.6) : 0) * Math.exp(-a * a * 38) - (z > 0.5 && z < 0.62 ? 0.07 * Math.exp(-Math.pow(Math.abs(a) - 0.42, 2) * 40) : 0) + (z > 0.18 && z < 0.27 ? 0.06 * Math.exp(-a * a * 16) : 0); };
+        stack('carving', 'gloss', [[0, 0.26, 0.022, 0.03], [0.08, 0.3, 0.04, 0.05], [0.17, 0.3, 0.052, 0.062], [0.24, 0.296, 0.06, 0.068], [0.31, 0.29, 0.065, 0.073], [0.4, 0.286, 0.07, 0.078], [0.5, 0.284, 0.072, 0.08], [0.58, 0.284, 0.073, 0.08], [0.7, 0.28, 0.072, 0.08], [0.85, 0.275, 0.055, 0.064], [0.96, 0.272, 0.025, 0.03]].map(([z, o, a, b]) => [h0 + z * hh, 0, Y(o), a * q, b * q, face(z)]), kS, N(40, 8), N(0, [0, 2, 5, 8, 10]));
+        // (hair over the crown and round the back of her head, a gilt band across it, locks blown back)
+        stack('carving', 'gloss', [[0.1, 0.225, 0.05, 0.04], [0.3, 0.235, 0.075, 0.062], [0.52, 0.246, 0.086, 0.073], [0.68, 0.262, 0.088, 0.086], [0.8, 0.27, 0.08, 0.086], [0.92, 0.27, 0.058, 0.062], [1.05, 0.268, 0.02, 0.022]].map(([z, o, a, b], j) => [h0 + z * hh, 0, Y(o), a * q, b * q, (t) => 1 + 0.028 * Math.cos(t * 13 + j)]), kH, N(40, 8), N(0, [0, 2, 4, 6]));
+        if (hi) {
+          stack('carving', 'brass', [[0.7, 0.263, 0.0905, 0.0885], [0.715, 0.264, 0.093, 0.091], [0.75, 0.267, 0.0905, 0.0915], [0.765, 0.267, 0.088, 0.0895]].map(([z, o, a, b]) => [h0 + z * hh, 0, Y(o), a * q, b * q, () => 1]), kG, 40);
+          for (const sg of [-1, 1]) {
+            for (const [v, a] of [[0, 0.05], [1, 0.022]]) wave('carving', 'gloss', [[sg * a * q, Y(0.21), h0 + (0.42 + v * 0.2) * hh], [sg * (a + 0.022) * q, Y(0.165), h0 + 0.12 * hh], [sg * (a + 0.012) * q, Y(0.14), h0 - 0.16 * hh], [sg * (a + 0.036) * q, Y(0.105), h0 - 0.44 * hh], [sg * (a + 0.026) * q, Y(0.075), h0 - 0.68 * hh]], 0.027 * q, [0.7, 1.1, 1, 0.8, 0.2], kH);
+            for (const e of [0.5]) turn('carving', 'gloss', [sg * 0.0275 * q, Y(0.351), h0 + (e + 0.045) * hh], [sg * 0.3, -1, 0], [[-0.004, 0.0085], [0.002, 0.0075], [0.0045, 0.003]], 10, lin(0x2a3a4a));
+          }
+          turn('carving', 'gloss', [0, Y(0.3585), h0 + 0.275 * hh], [0, -1, 0], [[-0.012, 0.0125], [0, 0.0105], [0.004, 0.004]], 12, lin(0xa8483a));
+          // (gilt at her waist and neckline, a locket)
+          ring('carving', 'brass', [0, Y(0.225), 0.495 * H], 0.0865 * q, 0.0745 * q, 0.0085, kG); ring('carving', 'brass', [0, Y(0.2705), 0.6655 * H], 0.1355 * q, 0.1 * q, 0.007, kG);
+          turn('carving', 'brass', [0, Y(0.3405), 0.71 * H], [0, -1, 0.35], [[-0.008, 0.016], [0.004, 0.015], [0.009, 0.006]], 14, kG);
+        }
+        // (arms: the right bent to her breast, the left swept back along her hip)
+        for (const [i, l] of [[0, [[-0.128, 0.262, 0.702], [-0.158, 0.262, 0.63], [-0.145, 0.292, 0.562], [-0.088, 0.338, 0.578], [-0.03, 0.367, 0.622]]], [1, [[0.128, 0.262, 0.702], [0.162, 0.238, 0.62], [0.166, 0.195, 0.53], [0.15, 0.16, 0.43], [0.128, 0.14, 0.36]]]]) wave('carving', 'gloss', l.map(([x, o, z]) => [x * q, Y(o), z * H]), 0.032 * q, [1.05, 1, 0.8, 0.78, 0.5], kS);
+        // (the scroll she stands on)
+        for (const sg of [-1, 1]) turn('carving', 'gloss', [0, Y(0.115), H * 0.052], [sg, 0, 0], [[0, 0.05], [0.082 * q, 0.05], [0.09 * q, 0.042], [0.0905 * q, 0.024], [0.1 * q, 0.02], [0.104 * q, 0.008]], N(22, 7), kG);
+        void hy;
         break;
       }
       case 'armor': {
-        // a suit of armor on its wooden stand: legs, the breastplate, arms down its sides, the helm
-        const zb = 0.08, zk = 0.85, zw = 1.0, zs = H - 0.32;
+        // a suit of armor on its wooden stand, both gauntlets on the pommel of a sword: plate over plate at the feet,
+        // knees, hips, shoulders and elbows, a ridged breastplate, a pointed visor, a plume
+        const zb = 0.08, u = (H - 0.12 - zb) / 1.7, z = (v) => zb + v * u, w = Math.min(1, (W - 0.06) / 0.58), kD = lin(0x5e666d), kR = lin(s.colors.paint), MT = 'gloss', kSt = lin(0x868e95), X = [1, 0, 0];
         box('base', 'oak', x0 + 0.03, x1 - 0.03, yf, yb, 0, zb, N(0.008, 0), kW);
+        const plate = (nm, l, k = kSt, n = 26) => stack('suit', MT, l.map(([v, x, y, a, b, f]) => [z(v), x, y, a, b, f || (() => 1)]), k, N(n, 7), N(0, l.length > 5 ? [0, Math.floor(l.length / 2), l.length - 1] : [0, l.length - 1])), keel = (g) => (t) => { const a = Math.atan2(Math.sin(t + PI / 2), Math.cos(t + PI / 2)); return 1 + g * Math.exp(-a * a * 14); };
         for (const sg of [-1, 1]) {
-          const x = sg * 0.1, nm = 'leg.' + (sg > 0 ? 1 : 0);
-          box(nm + '.foot', 'chrome', x - 0.05, x + 0.05, -0.13, 0.06, zb, zb + 0.07, N(0.01, 0), kSt);
-          lathe(nm, 'chrome', [x, 0, zb + 0.07], [0, 0, 1], [[0, 0.045], [zk - zb - 0.07, 0.06], [zw - zb - 0.07, 0.075]], N(20, 6), kSt);
+          const x = sg * 0.105 * w;
+          // (the foot's lames, narrowing to a point; the greave; the knee; the thigh)
+          plate('suit', [[-0.0005 / u, x, -0.045, 0.046, 0.115], [0.025, x, -0.045, 0.049, 0.118], [0.05, x, -0.03, 0.045, 0.098], [0.078, x, 0.0, 0.043, 0.06], [0.1, x, 0.012, 0.044, 0.047]].map((r) => [...r, (t) => 1 - 0.14 * Math.pow(Math.abs(Math.cos(t)), 6) * (Math.sin(t) < 0 ? 1 : 0)]));
+          if (hi) for (let j = 0; j < 3; j++) wave('suit', MT, [[-1, 0], [-0.55, 1], [0.55, 1], [1, 0]].map(([a, b]) => [x + a * (0.047 - j * 0.004), -0.105 + j * 0.032, z(0.012 + b * (0.032 + j * 0.014))]), 0.0045, [1, 1, 1, 1], kD);
+          plate('suit', [[0.085, x, 0.012, 0.049, 0.05], [0.12, x, 0.014, 0.043, 0.045], [0.24, x, 0.018, 0.055, 0.06], [0.33, x, 0.014, 0.057, 0.062], [0.42, x, 0.006, 0.05, 0.052], [0.5, x, 0.002, 0.056, 0.058], [0.6, x, 0.004, 0.068, 0.072], [0.74, x, 0.006, 0.08, 0.086], [0.82, x, 0.006, 0.078, 0.086]].map((r) => [...r, keel(0.06)]));
+          plate('suit', [[0.395, x, -0.004, 0.05, 0.052], [0.415, x, -0.006, 0.06, 0.068], [0.452, x, -0.008, 0.064, 0.08], [0.49, x, -0.006, 0.062, 0.07], [0.512, x, -0.002, 0.054, 0.056]].map((r) => [...r, keel(0.1)]), kSt);
+          if (hi) { turn('suit', MT, [x + sg * 0.058, 0.012, z(0.452)], [sg, 0, 0], [[0, 0.043], [0.007, 0.04], [0.013, 0.012]], 16, kD); for (const v of [0.13, 0.36]) ring('suit', 'leather', [x, 0.014, z(v)], v > 0.2 ? 0.0565 : 0.0445, v > 0.2 ? 0.061 : 0.047, 0.005, lin(0x4a2e1c)); }
+          // (tassets: the two plates over the thighs)
+          plate('suit', [[0.7, x + sg * 0.012, -0.022, 0.068, 0.088], [0.712, x + sg * 0.012, -0.022, 0.078, 0.098], [0.78, x + sg * 0.004, -0.014, 0.084, 0.1], [0.87, x - sg * 0.012, -0.004, 0.08, 0.1]].map((r) => [...r, keel(0.08)]), kD);
         }
-        lathe('body', 'chrome', [0, 0, zw], [0, 0, 1], [[0, 0.16], [0.12, 0.14], [(zs - zw) * 0.55, 0.19], [(zs - zw) * 0.85, 0.2], [zs - zw, 0.09]], N(28, 8), kSt);
-        // (the body's radius at the shoulders: the pauldrons sit just off it)
-        const zp = zw + (zs - zw) * 0.85 - 0.05, pc = 0.262; // (at the body's widest, 0.2, at both levels)
+        // (hips in three hoops, the waist, the chest with its ridge, the collar)
+        plate('suit', [[0.79, 0, 0, 0.186 * w, 0.126], [0.798, 0, 0, 0.194 * w, 0.134], [0.838, 0, 0, 0.183 * w, 0.124], [0.84, 0, 0, 0.19 * w, 0.13], [0.882, 0, 0, 0.176 * w, 0.118], [0.884, 0, 0, 0.183 * w, 0.124], [0.93, 0, 0, 0.158 * w, 0.106]], kSt, 36);
+        plate('suit', [[0.915, 0, 0, 0.152 * w, 0.1], [0.94, 0, 0, 0.142 * w, 0.096], [1.0, 0, -0.004, 0.158 * w, 0.112], [1.08, 0, -0.008, 0.182 * w, 0.132], [1.16, 0, -0.008, 0.196 * w, 0.138], [1.24, 0, -0.004, 0.2 * w, 0.126], [1.3, 0, 0.004, 0.186 * w, 0.102], [1.352, 0, 0.008, 0.12 * w, 0.082]].map((r) => [...r, keel(0.09)]), kSt, 44);
+        plate('suit', [[1.318, 0, 0.006, 0.112 * w, 0.082], [1.34, 0, 0.006, 0.098, 0.082], [1.375, 0, 0.006, 0.076, 0.076], [1.43, 0, 0.004, 0.071, 0.076]], kD);
+        if (hi) { ring('suit', 'leather', [0, 0, z(0.936)], 0.1435 * w, 0.0975, 0.011, lin(0x4a2e1c)); box('suit', 'brass', -0.02, 0.02, -0.116, -0.1, z(0.936) - 0.018, z(0.936) + 0.018, 0.003, kB); }
         for (const sg of [-1, 1]) {
-          const nm = 'arm.' + (sg > 0 ? 1 : 0);
-          lathe(nm + '.pauldron', 'chrome', [sg * pc, 0, zp], [0, 0, 1], [[0, 0.07], [0.06, 0.08], [0.1, 0.03]], N(20, 8), kSt);
-          rod(nm, 'chrome', [sg * pc, 0, zp + 0.01], [sg * 0.25, -0.03, zw + 0.05], 0.045, kSt, { n: N(20, 6) });
+          const sx = sg * 0.208 * w, el = [sg * 0.258 * w, -0.045, z(0.985)], hand = [sg * 0.022, -0.182, z(0.905) + (sg > 0 ? 0.035 : 0)], mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+          wave('suit', MT, [[sx, 0, z(1.25)], [sg * 0.236 * w, -0.006, z(1.13)], el], 0.047, [1, 0.98, 0.84], kSt);
+          wave('suit', MT, [el, mix(el, hand, 0.3), mix(el, hand, 0.82)], 0.043, [0.9, 1.05, 0.76], kSt);
+          turn('suit', MT, [el[0] + sg * 0.0, el[1] + 0.052, el[2] - 0.014], [sg * 0.25, -1, 0.25], [[0, 0.014], [0.012, 0.038], [0.04, 0.055], [0.066, 0.053], [0.08, 0.046]], N(20, 7), kD);
+          // (the shoulder: a cap over three lames)
+          turn('suit', MT, [sx - sg * 0.012, 0, z(1.35)], [sg * 0.42, 0, -1], [[0, 0.018], [0.012, 0.05], [0.04, 0.08], [0.075, 0.093], [0.077, 0.087], [0.108, 0.092], [0.11, 0.084], [0.14, 0.084], [0.146, 0.056]].filter((_, j) => hi || j % 2 === 0), N(26, 8), kSt);
+          if (hi) turn('suit', 'brass', [sx + sg * 0.026, -0.082, z(1.265)], [sg * 0.35, -1, 0.1], [[-0.01, 0.01], [0.006, 0.0095], [0.01, 0.004]], 10, kB);
+          // (the gauntlet: its flared cuff, the fist round the grip)
+          const c = mix(el, hand, 0.66), d = K.unit(K.sub(hand, el)); turn('suit', MT, c, d, [[-0.022, 0.05], [-0.018, 0.053], [0.045, 0.038], [0.06, 0.034]], N(20, 7), kD);
+          wave('suit', MT, [mix(el, hand, 0.8), [hand[0] + sg * 0.018, hand[1] + 0.006, hand[2] + 0.002], [hand[0] - sg * 0.022, hand[1] - 0.022, hand[2] - 0.012]], 0.036, [0.85, 1.08, 0.62], kSt);
+          if (hi) for (let j = 0; j < 4; j++) wave('suit', MT, [[hand[0] + sg * 0.028, hand[1] - 0.012, hand[2] + 0.018 - j * 0.0145], [hand[0] + sg * 0.004, hand[1] - 0.039, hand[2] + 0.014 - j * 0.0145], [hand[0] - sg * 0.026, hand[1] - 0.03, hand[2] + 0.01 - j * 0.0145]], 0.0085, [1, 1.05, 0.8], kD);
         }
-        lathe('helm', 'chrome', [0, 0, zs], [0, 0, 1], [[0, 0.07], [0.04, 0.11], [0.2, 0.12], [0.3, 0.06], [0.32, 0.015]], N(24, 8), kSt);
-        if (hi) box('helm.visor', 'powder', -0.06, 0.06, -0.125, -0.115, zs + 0.15, zs + 0.17, 0, kDark, SHARP);
+        // (the sword, point down on the stand)
+        const ys = -0.2, zg = z(0.83); wave('suit', 'gloss', [[0, ys, zb - 0.002], [0, ys, zb + 0.07], [0, ys, zg]], 1, [0.3, 0.86, 1], lin(0xc8ccd0), [[-0.024, 0], [0, -0.0045], [0.024, 0], [0, 0.0045]]);
+        wave('suit', 'brass', [[-0.105, ys, zg + 0.012], [-0.05, ys, zg], [0, ys, zg - 0.002], [0.05, ys, zg], [0.105, ys, zg + 0.012]], 0.011, [1.25, 0.8, 1, 0.8, 1.25], kB); rod('suit', 'leather', [0, ys, zg], [0, ys, z(0.965)], 0.0135, lin(0x3a1e16), { n: N(12, 5) }); turn('suit', 'brass', [0, ys, z(0.96)], [0, 0, 1], [[0, 0.012], [0.008, 0.024], [0.024, 0.027], [0.04, 0.022], [0.048, 0.008]], N(18, 6), kB);
+        // (the helm: skull and comb, the visor to a point, slits, the plume)
+        plate('suit', [[1.4, 0, 0.004, 0.078, 0.086], [1.42, 0, 0.002, 0.09, 0.1], [1.47, 0, 0.0, 0.094, 0.108], [1.55, 0, 0.004, 0.101, 0.118], [1.62, 0, 0.008, 0.098, 0.116], [1.68, 0, 0.012, 0.074, 0.092], [1.715, 0, 0.014, 0.038, 0.052], [1.728, 0, 0.014, 0.012, 0.02]], kSt, 36);
+        const beak = (g) => (t) => { const a = Math.atan2(Math.sin(t + PI / 2), Math.cos(t + PI / 2)); return 1 + g * Math.exp(-a * a * 5); };
+        plate('suit', [[1.435, 0, -0.006, 0.09, 0.1, beak(0.08)], [1.47, 0, -0.006, 0.1, 0.108, beak(0.3)], [1.51, 0, -0.004, 0.106, 0.114, beak(0.42)], [1.55, 0, -0.002, 0.108, 0.116, beak(0.2)], [1.575, 0, 0, 0.108, 0.119, beak(0.06)], [1.605, 0, 0, 0.1, 0.112]], kD, 44);
+        if (hi) { for (const sg of [-1, 1]) { wave('suit', 'powder', [[sg * 0.014, -0.135, z(1.56)], [sg * 0.045, -0.118, z(1.562)], [sg * 0.077, -0.0885, z(1.563)]], 0.0062, [1, 1, 0.8], kDark); turn('suit', 'brass', [sg * 0.103, 0.012, z(1.56)], X.map((v) => v * sg), [[0, 0.02], [0.009, 0.018], [0.014, 0.007]], 14, kB); for (let j = 0; j < 4; j++) turn('suit', 'powder', [sg * (0.034 + (j % 2) * 0.018), -0.137 + (j % 2) * 0.024, z(1.478 + (j >> 1) * 0.024)], [sg * 0.75, -0.7, 0], [[-0.014, 0.0052], [0.0015, 0.0052]], 8, kDark); } }
+        wave('suit', MT, [[0, -0.092, z(1.64)], [0, -0.05, z(1.712)], [0, 0.014, z(1.742)], [0, 0.076, z(1.71)], [0, 0.118, z(1.62)]], 1, [0.6, 1, 1.1, 1, 0.6], kD, [[-0.0065, -0.02], [0.0065, -0.02], [0.003, 0.02], [-0.003, 0.02]]);
+        for (let j = 0; j < N(5, 1); j++) { const a = (j - N(2, 0)) * 0.018; wave('suit', 'fabric', [[a * 0.3, 0.03, z(1.71)], [a, 0.075, H - 0.045 - Math.abs(a) * 0.8], [a * 1.6, 0.13, H - 0.045 - Math.abs(a)], [a * 2.1, 0.175, z(1.68) - Math.abs(a)], [a * 1.9, 0.192, z(1.57) + j * 0.006]], N(0.0185, 0.02), [0.7, 0.95, 1.1, 1, 0.5], kR); }
         break;
       }
       case 'carousel': {
-        // a carousel horse on its brass pole: a round base, the pole through the saddle to a crown,
-        // the body, neck and head, the legs at the gallop, painted with a gilt saddle
-        const zb = 0.06, zh = H * 0.5, bl = W - 0.3;
-        lathe('base', 'walnut', [0, 0, 0], [0, 0, 1], [[0, Math.min(0.3, D / 2 + 0.1)], [zb, Math.min(0.3, D / 2 + 0.1) - 0.02]], N(20, 8), kW);
-        // (the pole in two lengths, under and over the horse's barrel)
-        rod('pole', 'brass', [0, 0, zb], [0, 0, zh - 0.13], 0.022, kB, { n: N(16, 6) });
-        rod('pole.top', 'brass', [0, 0, zh + 0.15], [0, 0, H - 0.05], 0.022, kB, { n: N(16, 6) });
-        lathe('pole.cap', 'brass', [0, 0, H - 0.05], [0, 0, 1], [[0, 0.04], [0.05, 0.01]], N(16, 6), kB);
-        lathe('horse', 'walnut', [-bl / 2, 0, zh], [1, 0, 0], [[0, 0.1], [0.1, 0.14], [bl - 0.1, 0.14], [bl, 0.09]], N(24, 8), kP);
-        box('horse.saddle', 'leather', -0.12, 0.12, -0.145, 0.145, zh + 0.132, zh + 0.158, N(0.008, 0), lin(pick([0x8a2a22, 0x2a3a6a, 0x2a4a2a], F.rng(s.colors.seed | 0))));
-        const nb = [bl / 2 - 0.18, 0, zh + N(0.142, 0.146)], ax = [0.45, 0, 0.89], ne = [nb[0] + 0.22 * ax[0], 0, nb[2] + 0.22 * ax[2]];
-        lathe('head.neck', 'walnut', nb, ax, [[0, 0.045], [0.11, 0.062], [0.22, 0.05]], N(16, 6), kP);
-        box('head', 'walnut', ne[0] - 0.05, ne[0] + 0.08, -0.045, 0.045, ne[2], ne[2] + 0.1, N(0.015, 0), kP);
-        box('head.muzzle', 'walnut', ne[0] + 0.065, ne[0] + 0.2, -0.035, 0.035, ne[2] - 0.04, ne[2] + 0.05, N(0.015, 0), kP);
-        if (hi) for (const sg of [-1, 1]) box('head.ear.' + (sg > 0 ? 1 : 0), 'walnut', ne[0] - 0.04, ne[0] - 0.01, sg * 0.04 - 0.012, sg * 0.04 + 0.012, ne[2] + 0.098, ne[2] + 0.14, 0.004, kP);
-        lathe('horse.tail', 'walnut', [-bl / 2, 0, zh + 0.03], [-0.6, 0, -0.8], [[0, 0.02], [0.15, 0.024], [0.3, 0.012]], N(12, 6), lin(0xe8dcc0));
-        for (const [i, x, dx] of [[0, -bl / 2 + 0.1, -0.12], [1, -bl / 2 + 0.2, 0.05], [2, bl / 2 - 0.2, 0.14], [3, bl / 2 - 0.1, 0.2]]) rod('leg.' + i, 'walnut', [x, i % 2 ? 0.05 : -0.05, zh - N(0.135, 0.128)], [x + dx, i % 2 ? 0.05 : -0.05, zh - 0.42 + (i > 1 ? 0.14 : 0)], 0.025, kP, { n: N(12, 4) });
+        // a carousel horse on its brass pole: the same carving a curio shop shows off (js/furnish-curios.js)
+        F.carvedHorse({ m, hi, T, W, D, H, coat: s.colors.paint, mane: pick([0xe8dcc0, 0xc8a45a, 0x3a2a20], F.rng((s.colors.seed | 0) + 3)), trim: pick([0x8a2a22, 0x2a3a6a, 0x2a4a2a, 0x6a2a5a], F.rng(s.colors.seed | 0)), wood: s.colors.wood });
         break;
       }
     }

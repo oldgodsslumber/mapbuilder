@@ -217,5 +217,18 @@
   // a rack's stock, run by run: n garments in a row as runs of one cut and color, sizes together
   const run = (line, n, R, o = {}) => { const S = LINES[line] || LINES.casual, out = [], of = S.of.filter((c) => (!o.drop || CUTS[c].L <= o.drop) && (!o.not || !o.not.includes(c))), list = of.length ? of : ['tee']; let last = null; while (out.length < n) { let cut = F.pick(list, R); if (cut === last) cut = F.pick(list, R); last = cut; const k = lin(CUTS[cut].denim ? F.pick(JEANS, R) : F.pick(S.k, R)), k2 = lin(F.pick([0xf0ece2, 0x2a2c34, 0xc8503a, 0xd8a83a, 0x3a5a7a], R)), pr = cut === 'tee' && R() < 0.6 ? 1 + Math.floor(R() * 6) : 0, q = 3 + Math.floor(R() * 4); for (let i = 0; i < q && out.length < n; i++) out.push({ cut, k, k2, print: pr, tag: R() < 0.4, seed: Math.floor(R() * 1e6) }); } return out; };
 
-  F.garments = { hang, drape, folded, run, CUTS, LINES };
+  // sheet(): a dust sheet over whatever stands under it. top(x, y) is the height of what is hidden; the cloth lies on it
+  // softly, breaks over its edge and hangs to the floor in folds that deepen on the way down. Reaches 0.03 past its box.
+  function sheet(m, hi, name, { x0, x1, y0, y1, top, k, seed = 0, soft = 0.07, round = 0.32 }) {
+    const n = hi ? 104 : 20, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, a = (x1 - x0) / 2 - 0.035, b = (y1 - y0) / 2 - 0.035, r = Math.min(a, b) * round, per = 2 * (2 * (a - r) + 2 * (b - r)) + 2 * PI * r;
+    const smoothTop = (x, y) => { let s = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) s += top(clamp(x + i * soft * 0.6, x0, x1), clamp(y + j * soft * 0.6, y0, y1)) * (3 - Math.abs(i)) * (3 - Math.abs(j)); return s / 81; };
+    // (points evenly round a rounded box, each with its way out)
+    const P = Array.from({ length: n }, (_, i) => { let d = ((i + 0.5) / n) * per; const q = [[a, -(b - r), 0, 1, 2 * (b - r)], [a - r, b, -1, 0, 2 * (a - r)], [-a, b - r, 0, -1, 2 * (b - r)], [-(a - r), -b, 1, 0, 2 * (a - r)]]; for (let e = 0; e < 4; e++) { const [px, py, ux, uy, l] = q[e], ox = uy, oy = -ux; if (d <= l) return [px + ux * d, py + uy * d, ox, oy, i]; d -= l; const c = (PI / 2) * r; if (d <= c) { const t = d / r + (e * PI) / 2, sx = [1, -1, -1, 1][e], sy = [1, 1, -1, -1][e]; return [sx * (a - r) + r * Math.cos(t), sy * (b - r) + r * Math.sin(t), Math.cos(t), Math.sin(t), i]; } d -= c; } return [a, -(b - r), 1, 0, i]; });
+    const fold = (i) => { const t = (i / n) * per; return Math.sin(t * 19 + seed + Math.sin(t * 5) * 1.6) * 0.62 + Math.sin(t * 31 + seed * 2.3 + Math.sin(t * 7 + 1)) * 0.38; }, rings = [];
+    for (const v of hi ? [0, 0.12, 0.3, 0.5, 0.7, 0.86] : [0, 0.86]) rings.push(P.map(([x, y, ox, oy, i]) => { const h = smoothTop(cx + x, cy + y) - 0.03, dn = 1 - v, o = 0.034 * dn + (hi ? 0.025 * fold(i) * Math.pow(dn, 0.7) : 0.018 * dn); return [cx + x + ox * o, cy + y + oy * o, h * v]; }));
+    for (const t of hi ? [0.985, 0.95, 0.88, 0.78, 0.66, 0.54, 0.42, 0.3, 0.18, 0.07] : [0.95, 0.75, 0.58, 0.42, 0.28, 0.12]) rings.push(P.map(([x, y]) => { const u = cx + x * t, w = cy + y * t; return [u, w, smoothTop(u, w) - (t > 0.98 ? 0.012 : 0)]; }));
+    F.homeTools(m, hi).loft(name, 'cloth.jersey', rings, k, { as: { solid: false } });
+  }
+
+  F.garments = { sheet, hang, drape, folded, run, CUTS, LINES };
 })();
