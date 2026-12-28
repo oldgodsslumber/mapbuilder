@@ -1479,7 +1479,7 @@
     const c = pcache.get(b.id);
     if (c && c.version === base && c.resolved === b.resolved) return c.value;
     const value = held(b, 'pad', () => {
-      const out = b.resolved && b.resolved.shore ? (b.resolved.shore.campus ? MB.campusPlan : MB.shorePlan).pad(b) : b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
+      const out = b.resolved && b.resolved.shore ? (b.resolved.shore.rest ? MB.restPlan : b.resolved.shore.campus ? MB.campusPlan : MB.shorePlan).pad(b, frontage) : b.resolved && b.resolved.lot ? MB.lotPlan.pad(b, frontage) : pad(b); // (a lot laid out as areas: js/lot-plan.js)
       if (out) shadeRows(b, out);
       if (out) routedSigns(b, out);
       return out;
@@ -2060,12 +2060,16 @@
     const box = (u0, u1, v0, v1) => [y.world(u0, v0), y.world(u1, v0), y.world(u1, v1), y.world(u0, v1)];
     const out = [];
     for (const r of y.paved) out.push({ kind: 'lot', polygon: box(r.u0, r.u1, r.v0, r.v1) });
+    for (const q of y.polys || []) out.push({ kind: q.k === 'asphalt' ? 'lot' : 'walk', polygon: q.polygon.map((p) => y.world(...p)), holes: (q.holes || []).map((h) => h.map((p) => y.world(...p))) });
     for (const en of y.entries) out.push({ kind: 'lot', polygon: box(en.u0, en.u1, -y.apron, (en.v1 || y.strip) + 0.1) });
     out.push({ kind: 'walk', polygon: box(y.walk.u0, y.walk.u1, y.walk.v0, y.walk.v1) });
     for (const w of y.walks || []) out.push({ kind: 'walk', polygon: box(w.u0, w.u1, w.v0, w.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
     for (const s of y.islands || []) out.push({ kind: 'field', color: '#7f9a5c', polygon: box(s.u0, s.u1, s.v0, s.v1) });
-    if (y.plan === 'campus') out.push(...MB.campusPlan.games(b));
+    if (y.plan === 'campus' && !y.rest) out.push(...MB.campusPlan.games(b));
+    // (a rest area's: the sides of its spaces, its canopies)
+    for (const l of y.lines || []) { const x = l.b[0] - l.a[0], z = l.b[1] - l.a[1], n = Math.hypot(x, z) || 1, w = Math.max(0.16, l.w) / 2, q = [(-z / n) * w, (x / n) * w]; out.push({ kind: 'field', color: l.k === 'blue' ? '#4a78c4' : '#d9d9d2', polygon: [[l.a[0] + q[0], l.a[1] + q[1]], [l.b[0] + q[0], l.b[1] + q[1]], [l.b[0] - q[0], l.b[1] - q[1]], [l.a[0] - q[0], l.a[1] - q[1]]].map((p) => y.world(...p)) }); }
+    for (const f of y.fuels || []) out.push({ kind: 'prop', color: f.colors.wash, polygon: box(f.canopy[0], f.canopy[2], f.canopy[1], f.canopy[3]) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u - y.lane.w / 2, y.lane.u + y.lane.w / 2, y.lane.v0, y.lane.v1) });
     for (const o of y.props) {
       const hu = (o.along ? o.w : o.len) / 2, hv = (o.along ? o.len : o.w) / 2;
@@ -2088,8 +2092,9 @@
           ctx.beginPath();
           V.tracePoly(ctx, sh.polygon);
           ctx.closePath();
+          for (const h of sh.holes || []) { V.tracePoly(ctx, h); ctx.closePath(); }
           ctx.fillStyle = sh.kind === 'prop' || sh.kind === 'field' ? sh.color : sh.kind === 'pier' ? '#8a6d4b' : sh.kind === 'trailer' ? '#d9d9d4' : sh.kind === 'stall' ? '#6c6f75' : sh.kind === 'walk' ? '#b3b0a8' : sh.kind === 'lot' ? '#63666c' : '#5c5f64';
-          ctx.fill();
+          ctx.fill('evenodd');
           if (sh.kind === 'trailer' || sh.kind === 'stall' || sh.kind === 'prop' || sh.kind === 'pier') {
             ctx.strokeStyle = sh.kind === 'stall' ? '#d9d9d2' : '#3a3936';
             ctx.lineWidth = 0.8 / z;

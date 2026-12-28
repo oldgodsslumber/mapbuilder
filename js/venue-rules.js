@@ -353,6 +353,21 @@
     "bait tank": { label: "Bait tank", anchor: 'wall', clear: { front: 0.9 }, who: 'both', main: true, from: EVERYWHERE('baittank', null, ['tackle', 'rustic']) },
     // chain drugstores
     "store shelves": { label: "Store shelves", anchor: 'middle', clear: { front: 1.1, back: 1.1 }, who: 'public', main: true, from: EVERYWHERE('shopwall', { look: ['steel', 'canopy', 'lightbox', 'woodcap'], goods: ['grocery', 'snacks', 'household', 'beauty', 'candies'] }, ['chain']) },
+    // (gas stations: js/furnish-gas.js)
+    "snack shelves": { label: "Snack shelves", anchor: 'middle', clear: { front: 1, back: 1 }, who: 'public', main: true, from: EVERYWHERE('shopwall', { look: ['steel', 'canopy', 'lightbox', 'woodcap'], goods: ['snacks', 'candies', 'grocery', 'household'] }, ['chain']) },
+    "cooler racks": { label: "Cooler racks", anchor: 'wall', clear: { front: 1 }, who: 'staff', from: EVERYWHERE('gasfix', { kind: ['coolrack'] }, ['museum']) },
+    "drink cases": { label: "Stacked drink cases", anchor: 'wall', clear: { front: 1 }, who: 'staff', from: EVERYWHERE('gasfix', { kind: ['cases'] }, ['museum']) },
+    "beer cases": { label: "Stacked beer", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['beer'] }, ['museum']) },
+    "coffee station": { label: "Coffee station", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['coffee'] }, ['museum']) },
+    "fountain machine": { label: "Fountain drink machine", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['fountain'] }, ['museum']) },
+    "slush machine": { label: "Slush machine", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['slush'] }, ['museum']) },
+    "doughnut case": { label: "Doughnut case", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['doughnuts'] }, ['museum']) },
+    "roller grill": { label: "Roller grill", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['roller'] }, ['museum']) },
+    "warming case": { label: "Hot food case", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['warmer'] }, ['museum']) },
+    "drink machine": { label: "Drink machine", anchor: 'wall', clear: { front: 0.9 }, who: 'public', from: EVERYWHERE('vending', { kind: ['drinks', 'coffee'] }, ['office']) },
+    "car supply shelves": { label: "Oil and car supplies", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['oil'] }, ['museum']) },
+    "lottery stand": { label: "Lottery stand", anchor: 'wall', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['lottery'] }, ['museum']) },
+    "travel goods rack": { label: "Travel goods", anchor: 'middle', clear: { front: 1 }, who: 'public', from: EVERYWHERE('gasfix', { kind: ['travel'] }, ['museum']) },
     "cooler doors": { label: "Cooler doors", anchor: 'wall', clear: { front: 1.1 }, who: 'public', from: EVERYWHERE('cooler', { kind: ['reach-in'], goods: ['drinks', 'cans', 'dairy'], header: ['lit'] }, ['liquor', 'konbini', 'grocery']) },
     "ice cream freezer": { label: "Ice cream freezer", anchor: 'wall', clear: { front: 0.9 }, who: 'public', from: EVERYWHERE('cooler', { kind: ['chest'], goods: ['frozen'] }, ['konbini', 'grocery']) },
     "candy rack": { label: "Candy rack", anchor: 'middle', clear: { front: 0.9 }, who: 'public', main: true, from: EVERYWHERE('shopwall', { look: ['steel', 'canopy', 'lightbox', 'woodcap'], goods: ['candies', 'snacks'] }, ['chain']) },
@@ -1046,6 +1061,22 @@
     "crew bunk": { label: "Bunk", anchor: "wall", clear: { front: 0.5 }, who: "staff", main: true, one: true, from: EVERYWHERE('crewfix', { kind: ['bunk'] }, ['museum']) },
     "bunk lamp": { label: "Bedside table and lamp", anchor: "wall", clear: { front: 0.35 }, who: "staff", main: true, one: true, from: EVERYWHERE('crewfix', { kind: ['night'] }, ['museum']) },
     // </fire objects>
+    // <rest objects>
+    // rest areas and truck stops (js/furnish-rest.js)
+    "road map": { label: "Road map", anchor: "wall", clear: { front: 0.9 }, who: "public", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['roadmap'] }, ['museum']) },
+    "weather screen": { label: "Weather and road conditions", anchor: "wall", clear: { front: 0.8 }, who: "public", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['weather'] }, ['museum']) },
+    "visitor desk": { label: "Visitor desk", anchor: "middle", clear: { front: 1.0 }, who: "public", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['desk'] }, ['museum']) },
+    "toilet stalls": { label: "Toilet stalls", anchor: "wall", clear: { front: 0.95 }, who: "public", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['stalls'] }, ['museum']) },
+    "urinals": { label: "Urinals", anchor: "wall", clear: { front: 0.8 }, who: "public", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['urinals'] }, ['museum']) },
+    "basin counter": { label: "Washbasins and mirror", anchor: "wall", clear: { front: 0.8 }, who: "public", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['basins'] }, ['museum']) },
+    "hand dryer": { label: "Hand dryer and bin", anchor: "wall", clear: { front: 0.6 }, who: "public", main: false, one: true, from: EVERYWHERE('restfix', { kind: ['dryer'] }, ['museum']) },
+    "changing table": { label: "Baby changing table", anchor: "wall", clear: { front: 0.6 }, who: "public", main: false, one: true, from: EVERYWHERE('restfix', { kind: ['changer'] }, ['museum']) },
+    "shower sign-in": { label: "Shower sign-in", anchor: "wall", clear: { front: 0.7 }, who: "public", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['signin'] }, ['museum']) },
+    "trucker goods shelves": { label: "Truckers' goods", anchor: "wall", clear: { front: 0.9 }, who: "public", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['gear'] }, ['museum']) },
+    "truck tires": { label: "Truck tires", anchor: "wall", clear: { front: 0.9 }, who: "staff", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['bigtires'] }, ['museum']) },
+    "service pit": { label: "Service pit", anchor: "middle", clear: { front: 0 }, who: "staff", main: true, one: true, from: EVERYWHERE('restfix', { kind: ['pit'] }, ['museum']) },
+    "litter bins": { label: "Litter bins", anchor: "wall", clear: { front: 0.5 }, who: "public", main: false, one: true, from: EVERYWHERE('restyard', { kind: ['bins'] }, ['museum']) },
+    // </rest objects>
     // <basement objects>
     // under the ground floor: what runs a building, what is put away there, and a police station's firing range
     "big boiler": { label: "Big boiler", anchor: "middle", clear: { front: 0.9 }, who: "staff", main: true, one: true, from: EVERYWHERE('plantfix', { kind: ['boiler'] }, ['museum']) },
@@ -1266,6 +1297,8 @@
     'tool cabinet': ['toolchest', { kind: ['cabinet'] }], 'tool cart': ['toolchest', { kind: ['cart'] }], 'tool chest': ['toolchest', { kind: ['chest'] }],
     'eyewash': ['safetykit', { kind: ['eyewash'] }], 'flammables cabinet': ['safetykit', { kind: ['flammables'] }], 'gas bottles': ['safetykit', { kind: ['bottles'] }], 'pressure washer': ['safetykit', { kind: ['washer'] }], 'exhaust wall': ['safetykit', { kind: ['exhaust'] }], 'work staging': ['safetykit', { kind: ['staging'] }], 'test tank': ['safetykit', { kind: ['testtank'] }], 'gear cage': ['safetykit', { kind: ['cage'] }], 'job board': ['safetykit', { kind: ['jobs'] }],
   });
+  // (a Japanese gas stand's pit has the same machines: venues/jp-gas-pit.json)
+  for (const k of ['vehicle lift', 'workbench', 'car tire rack', 'air compressor', 'air reel', 'bench grinder', 'engine hoist', 'eyewash', 'fluid reels', 'oil drain', 'oil drums', 'shop sink', 'tire changer', 'tool board', 'tool cabinet', 'tool cart', 'tool chest', 'waste oil tank', 'wheel balancer', 'parts shelves', 'parts washer', 'job board', 'flammables cabinet', 'brake lathe', 'pressure washer', 'exhaust wall', 'engine stand', 'gas bottles', 'drill press'].filter((k) => R.OBJECTS[k].from.us)) R.OBJECTS[k].from.jp = R.OBJECTS[k].from.us;
   // (oil heating, sign shop, construction company, stone yard)
   {
     const w = ['works'], as = (family, fix, styles) => [family, fix, styles || w];
@@ -1317,7 +1350,7 @@
     'cheese counter', 'wine wall', 'wine racks', 'pantry', 'bread and meats', 'tasting bar', 'tasting tables', 'barber chairs', 'waiting chairs', 'shampoo', 'grooming shelf', 'shoe shine', 'yarn wall', 'yarn tables', 'fabric bolts', 'cutting counter', 'quilts on show', 'notions', 'fat quarters', 'knitting circle', 'sewing machines', 'tea counter', 'spice wall', 'bulk bins', 'aroma tables', 'teapots and cups', 'tea bar', 'tea tables', 'dried herbs',
     'bread counter', 'bread wall', 'cake display', 'morning table', 'bakery tables', 'coffee counter', 'hardware aisles', 'tool wall', 'nails and screws', 'paint desk', 'key cutting', 'pipes and wire', 'garden corner', 'housewares', 'stoves and grills',
     'pharmacy counter', 'medicine aisles', 'apothecary wall', 'soap and lotions', 'home care', 'bait tanks', 'rods and reels', 'lure wall', 'tackle aisles', 'fly bench', 'nets and traps', 'ice and drinks',
-    'store aisles', 'cold drinks', 'self checkout', 'beauty aisle', 'candy and snacks', 'seasonal aisle', 'photo counter',
+    'vending hall', 'travel lobby', 'maps and weather', 'visitor hall', "truckers' goods", "drivers' seats", 'snack aisles', 'cooler wall', 'coffee and fountain', 'hot food counter', 'eat-in seats', 'car supplies', "travelers' goods", 'customer lounge', 'drink machines', 'tires for sale', 'store aisles', 'cold drinks', 'self checkout', 'beauty aisle', 'candy and snacks', 'seasonal aisle', 'photo counter',
     'nail studio', 'chair massage', 'foot massage', 'spa shop', 'popcorn counter', 'popcorn kitchen', 'flavor wall', 'popcorn tins', 'seasoning bar', 'yoga shop', 'tea corner', 'welcome desk', 'grand lobby', 'fireside lounge', 'trophy hall', 'gallery hall', 'locker lounge', 'locker bays', 'grooming counter', "half model gallery", "race desk", "results wall", "flag locker", "committee table", "launch desk", "launch waiting", "dock carts", "school check-in", "gear hall", "knot corner", "sail floor", "sail racks", "sail drop", "spars and rigging", "club clothing", 'golf club wall', 'golf bags', 'golf clothing', 'hats and shoes', 'balls and gloves', 'putting green', 'bag racks', 'bag drop', 'club cleaning', 'ballroom', 'function bar', 'foyer', 'deli counter', 'chips and pickles', 'fudge counter', 'fudge making', 'caramel corn', 'boxed candy', 'cubbies', 'dancewear', 'mat floor', 'heavy bags', 'weapons wall', 'gear shop', 'weights corner', 'sparring ring', 'reception',
     'tattoo stations', 'flash wall', 'body jewelry', 'washers', 'dryers', 'big washers', 'laundry tables', 'soap and change', 'drop-off counter', 'pet food aisles', 'fish tanks', 'small pets', 'birds', 'reptiles', 'leashes and collars', 'pet beds and toys', 'treat bar', 'adoption corner', 'grooming desk', 'bikes on show', "kids' bikes", 'electric bikes', 'service counter', 'helmets', 'bike parts', 'cycling clothes', 'bike rentals',
     "arcade cabinets", "pinball row", "big machines", "ball alleys", "table games", "tokens and prizes", "game aisles", "play tables", "miniatures", "battle tables", "trading cards", "dice and rulebooks", "games and role-playing", "game library", "model painting", "painting class", "wash-up", "drying racks", "art supplies", "student art", "aprons and coats", "pottery shelves", "painting tables", "paint wall", "ready shelves", "handprint corner", "clay wheels", "standing floor", "ticket desk", "merch table", "card counter", "sports cards", "monster cards", "sealed boxes", "graded cards", "bargain boxes", "card supplies", "memorabilia", "pack bar", "manicure tables", "pedicure chairs", "polish wall", "nail dryers", "nail art desk", "paint aisles", "brush bar", "paper and pads", "flat file corner", "canvas racks", "easels on show", "pens and pencils", "clay and carving", "young artists", "phones on show", "cases and chargers", "sign-up desks", "tablets and watches", "headphones and speakers", "home internet", "prepaid phones", "phone repair counter", "therapy gym", "treatment tables", "hand therapy", "hot and cold packs", "children's therapy", "braces and bands", "new comics", "back issue bins", "graphic novels", "manga", "rare comics", "statues and figures", "pull boxes", "kids' comics", "dollar boxes", "posters and prints", "comic shirts", "signing table", "therapists' desks"];
@@ -1601,6 +1634,20 @@
     "home care": { label: "Home care", short: { us: 1.9, jp: 1.6 }, share: 0.08, m2: { us: [4, 22], jp: [2.8, 13.2] }, at: 'side', who: 'public', needs: ["care aids"], may: ["remedy shelves"], layouts: ["on the wall", "round a chair"] },
     "consultation room": { label: "Consultation room", walled: true, door: 'office', next: ["pharmacy counter", "waiting chairs", "medicine aisles", "hall", "soap and lotions", "store aisles", "beauty aisle"], short: { us: 2.1, jp: 1.8 }, share: 0.06, m2: { us: [5.5, 13], jp: [3.8, 7.8] }, at: 'any', who: 'public', needs: ["consulting table", "client chair"], may: ["framed prints"], layouts: ["table in the middle", "table to the wall"] },
     // chain drugstores: a pharmacy with a convenience store in front of it
+    // ---- gas stations (VENUE_ENGINE_PLAN.md, "Gas stations"; outside: js/fuel-carve.js) ---------------------
+    // (Japan's sales room: somewhere to sit while the car is seen to, drinks out of machines, tires to order)
+    "customer lounge": { label: "Customer lounge", once: true, seats: true, short: { us: 2.2, jp: 1.8 }, share: 0.3, m2: { us: [5, 30], jp: [3.4, 48] }, at: 'front', who: 'public', needs: ["sofa", "low table"], may: ["screen", "potted plant"], layouts: ["groups", "along the wall", "corner"] },
+    "drink machines": { label: "Drink machines", once: true, short: { us: 1.4, jp: 1.1 }, share: 0.08, m2: { us: [2, 8], jp: [1.3, 5] }, at: 'side', who: 'public', needs: ["drink machine"], may: [], layouts: ["along the wall", "coffee first"] },
+    "tires for sale": { label: "Tires for sale", once: true, short: { us: 1.6, jp: 1.3 }, share: 0.12, m2: { us: [3, 16], jp: [2.1, 11] }, at: 'any', who: 'public', needs: ["car tire rack"], may: ["car supply shelves"], layouts: ["racks on the wall", "racks and supplies"] },
+    "snack aisles": { label: "Snack aisles", short: { us: 2.4, jp: 2.0 }, share: 0.3, m2: { us: [5, 210], jp: [3.5, 60] }, at: 'any', who: 'public', needs: ["snack shelves"], may: ["end display", "chip rack"], layouts: ["aisles running back", "aisles across", "one low run"] },
+    "cooler wall": { label: "Cooler doors", along: true, once: true, short: { us: 1.9, jp: 1.6 }, share: 0.09, m2: { us: [3.4, 36], jp: [2.4, 20] }, at: 'back', who: 'public', needs: ["cooler doors"], may: ["ice cream freezer"], layouts: ["doors across the back", "doors and a freezer"] },
+    "walk-in cooler": { label: "Walk-in cooler", walled: true, once: true, next: ["cooler wall"], apart: ['restroom'], short: { us: 1.8, jp: 1.5 }, share: 0.08, m2: { us: [5, 34], jp: [3.5, 18] }, at: 'back', who: 'staff', needs: ["cooler racks"], may: ["drink cases"], layouts: ["racks behind the doors", "racks both sides"] },
+    "beer cave": { label: "Beer cave", walled: true, once: true, opening: { us: 1.1, jp: 1.0 }, next: ["cooler wall", "snack aisles", "coffee and fountain"], apart: ['restroom'], short: { us: 2.2, jp: 1.9 }, share: 0.06, m2: { us: [7, 22], jp: [5, 13] }, at: 'any', who: 'public', needs: ["beer cases"], may: ["cooler racks"], layouts: ["cases round the walls", "a stack in the middle"] },
+    "coffee and fountain": { label: "Coffee and fountain drinks", once: true, short: { us: 1.7, jp: 1.5 }, share: 0.09, m2: { us: [3, 34], jp: [2.1, 18] }, at: 'side', who: 'public', needs: ["coffee station"], may: ["roller grill", "fountain machine", "slush machine", "doughnut case"], layouts: ["along the wall", "round a corner", "wall and an island"] },
+    "hot food counter": { label: "Hot food counter", backed: true, once: true, short: { us: 3.0, jp: 2.6 }, share: 0.1, m2: { us: [11, 44], jp: [7.7, 26] }, at: 'any', who: 'public', needs: ["warming case", "sandwich station", "register"], may: ["checkout counter", "menu board", "hand sink"], layouts: ["along the wall", "round a corner"] },
+    "eat-in seats": { label: "Seats to eat at", once: true, seats: true, short: { us: 2.2, jp: 1.9 }, share: 0.07, m2: { us: [7, 40], jp: [4.9, 24] }, at: 'front', who: 'public', needs: ["table", "chair"], may: ["window ledge", "bar stool"], layouts: ["tables by the window", "a ledge along the glass"] },
+    "car supplies": { label: "Oil and car supplies", once: true, short: { us: 1.5, jp: 1.3 }, share: 0.04, m2: { us: [2.2, 14], jp: [1.6, 8] }, at: 'any', who: 'public', needs: ["car supply shelves"], may: [], layouts: ["shelves on the wall", "one short run"] },
+    "travelers' goods": { label: "Travelers' goods", once: true, short: { us: 2.2, jp: 1.9 }, share: 0.08, m2: { us: [8, 34], jp: [5.6, 20] }, at: 'any', who: 'public', needs: ["travel goods rack"], may: ["spinner rack"], layouts: ["racks in the middle", "racks on the wall"] },
     "store aisles": { label: "Food and household", short: { us: 3.0, jp: 2.6 }, share: 0.32, m2: { us: [16, 190], jp: [11, 90] }, at: 'any', who: 'public', needs: ["store shelves"], may: ["end display"], layouts: ["aisles running back", "aisles across"] },
     // (glass doors down a wall, cold air behind them)
     "cold drinks": { label: "Cold drinks", along: true, short: { us: 1.9, jp: 1.6 }, share: 0.08, m2: { us: [6, 34], jp: [4.2, 20] }, at: 'side', who: 'public', needs: ["cooler doors"], may: ["ice cream freezer"], layouts: ["doors down the wall", "doors and a freezer"] },
@@ -1969,6 +2016,26 @@
     "crew gym": {"label": "Fitness room", "short": {"us": 4.0, "jp": 3.4}, "share": 0.8, "m2": {"us": [24, 170], "jp": [16.8, 102.0]}, "at": "any", "who": "staff", "needs": ["treadmill", "dumbbell rack", "weight bench"], "may": ["kettlebells", "heavy bag", "mirror wall", "towel stand", "crew notices"], "layouts": ["machines in a row", "machines by the wall"], "first": true, "once": true},
     "crew lockers": {"label": "Crew lockers", "short": {"us": 2.8, "jp": 2.4}, "share": 0.8, "m2": {"us": [12, 110], "jp": [8.4, 66.0]}, "at": "any", "who": "staff", "needs": ["duty lockers"], "may": ["club locker bench", "towel stand", "crew notices"], "layouts": ["lockers on the walls", "lockers in rows"], "first": true, "once": true},
     "crew hall": {"label": "Hall", "short": {"us": 1.8, "jp": 1.5}, "share": 0.2, "m2": {"us": [6, 260], "jp": [4.2, 156.0]}, "at": "any", "who": "public", "needs": ["crew notices"], "may": ["wall of honor", "fire badge", "alarm board", "station seats", "drinking fountains", "potted plant"], "layouts": ["maps", "badges", "benches"], "first": false, "once": false},
+    // <rest areas>
+    // rest areas and truck stops: each a room, or a part of the lobby
+    "women's toilets": { label: "Women's toilets", short: { us: 2.9, jp: 2.5 }, share: 0.8, m2: { us: [16, 130], jp: [11.2, 78.0] }, at: "any", who: "public", needs: ["toilet stalls", "basin counter", "changing table"], may: ["hand dryer", "litter bins"], layouts: ["stalls on both sides", "stalls on one side"], first: true, once: true },
+    "men's toilets": { label: "Men's toilets", short: { us: 2.9, jp: 2.5 }, share: 0.8, m2: { us: [16, 130], jp: [11.2, 78.0] }, at: "any", who: "public", needs: ["toilet stalls", "urinals", "basin counter", "changing table"], may: ["hand dryer", "litter bins"], layouts: ["stalls on both sides", "stalls on one side"], first: true, once: true },
+    "family toilet": { label: "Family restroom", short: { us: 2, jp: 1.7 }, share: 0.8, m2: { us: [6.4, 28], jp: [4.5, 16.8] }, at: "any", who: "public", needs: ["toilet", "basin counter", "changing table"], may: ["hand dryer"], layouts: ["toilet at the back", "toilet at the side"], first: true, once: true },
+    "vending hall": { label: "Vending machines", short: { us: 1.9, jp: 1.6 }, share: 0.8, m2: { us: [11, 85], jp: [7.7, 51.0] }, at: "side", who: "public", needs: ["snack machine", "drink machine"], may: ["change machine", "litter bins", "station seats"], layouts: ["machines on the long wall", "machines round the corner"], first: false, once: true },
+    "travel lobby": { label: "Travel lobby", short: { us: 3.4, jp: 2.9 }, share: 0.8, m2: { us: [30, 170], jp: [21.0, 102.0] }, at: "front", who: "public", needs: ["road map"], may: ["station seats", "brochure stand", "potted plant", "litter bins", "drinking fountains"], layouts: ["map facing the door", "map at the side"], first: true, once: true },
+    "maps and weather": { label: "Maps and weather", short: { us: 2.8, jp: 2.4 }, share: 0.8, m2: { us: [20, 90], jp: [14.0, 54.0] }, at: "side", who: "public", needs: ["weather screen", "road map"], may: ["station seats", "brochure stand", "potted plant"], layouts: ["screen first", "map first"], first: false, once: true },
+    "visitor hall": { label: "Visitor hall", short: { us: 4.2, jp: 3.6 }, share: 0.8, m2: { us: [40, 170], jp: [28.0, 102.0] }, at: "any", who: "public", needs: ["visitor desk", "brochure stand"], may: ["road map", "weather screen", "station seats", "potted plant"], layouts: ["desk facing the door", "desk at the side"], first: false, once: true },
+    "cleaning room": { label: "Cleaning room", short: { us: 1.7, jp: 1.5 }, share: 0.8, m2: { us: [5.5, 55], jp: [3.8, 33.0] }, at: "any", who: "staff", needs: ["mop sink", "storage rack"], may: ["water tanks", "building pumps", "switch cabinets"], layouts: ["sink by the door", "sink at the back"], first: true, once: true },
+    "goods stock": { label: "Stockroom", short: { us: 2.2, jp: 1.9 }, share: 0.8, m2: { us: [9, 65], jp: [6.3, 39.0] }, at: "any", who: "staff", needs: ["storage rack"], may: [], layouts: ["racks on the walls", "racks in rows"], first: true, once: true },
+    "towel store": { label: "Towels and linen", short: { us: 2.2, jp: 1.9 }, share: 0.8, m2: { us: [11, 52], jp: [7.7, 31.2] }, at: "any", who: "staff", needs: ["linen shelves"], may: ["towel warmer", "crew laundry"], layouts: ["shelves on the walls", "shelves in rows"], first: true, once: true },
+    "travel office": { label: "Office", short: { us: 2.4, jp: 2.1 }, share: 0.8, m2: { us: [11, 52], jp: [7.7, 31.2] }, at: "any", who: "staff", needs: ["detective's desk"], may: ["case file shelves", "crew notices", "potted plant"], layouts: ["desk facing the door", "desk at the side"], first: true, once: true },
+    "drivers' seats": { label: "Drivers' lounge", short: { us: 3.6, jp: 3.1 }, share: 0.8, m2: { us: [22, 76], jp: [15.4, 45.6] }, at: "any", who: "public", needs: ["crew TV", "recliner"], may: ["drink machine", "snack machine", "crew notices", "potted plant", "station seats"], layouts: ["one row", "two rows"], first: true, once: true },
+    "private shower": { label: "Shower room", short: { us: 1.9, jp: 1.6 }, share: 0.8, m2: { us: [5.4, 15], jp: [3.8, 9.0] }, at: "any", who: "public", needs: ["shower stall", "toilet", "washbasin"], may: ["towel stand", "robe hooks", "club locker bench"], layouts: ["shower at the back", "shower at the side"], first: true, once: true },
+    "drivers' laundry": { label: "Laundry", short: { us: 2.3, jp: 2.0 }, share: 0.8, m2: { us: [8, 44], jp: [5.6, 26.4] }, at: "any", who: "public", needs: ["washer", "dryer"], may: ["laundry table", "laundry cart", "station seats", "change machine"], layouts: ["machines on one wall", "machines on two walls"], first: true, once: true },
+    "truck bays": { label: "Truck bays", short: { us: 7, jp: 6.0 }, share: 0.8, m2: { us: [100, 320], jp: [70.0, 192.0] }, at: "any", who: "staff", needs: ["service pit", "truck tires", "tool chest", "air compressor"], may: ["workbench", "tool cart", "oil drums", "fluid reels", "waste oil tank", "job board"], layouts: ["benches at the back", "benches at the side"], first: true, open: true, once: true },
+    "truckers' goods": { label: "Truckers' goods", short: { us: 2.2, jp: 1.9 }, share: 0.8, m2: { us: [10, 60], jp: [7.0, 36.0] }, at: "any", who: "public", needs: ["trucker goods shelves"], may: ["end display", "spinner rack"], layouts: ["on the walls", "an aisle"], first: false, once: true },
+    "rest hall": { label: "Hall", short: { us: 1.4, jp: 1.2 }, share: 0.8, m2: { us: [3, 300], jp: [2.1, 180.0] }, at: "any", who: "public", needs: ["crew notices"], may: ["drinking fountains", "road map", "station seats", "potted plant", "shower sign-in"], layouts: ["notices", "fountains", "benches"], first: false, once: false },
+    // </rest areas>
     // </fire areas>
     // <basement areas>
     // rooms under the ground floor (js/venue-furnish.js BASEMENTS)
@@ -3081,6 +3148,49 @@
       R.MOODSETS.policegym = police(() => ({ floor: ['sheet-vinyl', 'polished-concrete'], lights: 2.1 }));
     }
     // </police moods>
+    // <gas moods>
+    // a gas station's store: the company's colors all through, the same as its pumps, canopy and price sign (js/furnish-gas.js LOOKS)
+    {
+      const OWN = ["cooler racks", "drink cases", "beer cases", "coffee station", "fountain machine", "slush machine", "doughnut case", "roller grill", "warming case", "car supply shelves", "lottery stand", "travel goods rack"];
+      const LOOK = {
+        gasred: { shelf: 'steel', wall: [0xf4f1ea, 0xeadfca, 0xe6e4de], paint: [0xc42822, 0xf0ece4], cover: [0xa8241c, 0x3a3c40], tint: [0xd6d0c4, 0xc8c2b6], wood: ['maple', 'honey'] },
+        gasblue: { shelf: 'lightbox', wall: [0xf0f3f5, 0xd6e0ea, 0xe8e6de], paint: [0x1f4f99, 0xe8ecf3], cover: [0x1f4684, 0x5a6470], tint: [0xced2d6, 0xbcc2c8], wood: ['whiteoak', 'maple'] },
+        gasgreen: { shelf: 'canopy', wall: [0xf2f1e6, 0xdce6d2, 0xeae2c8], paint: [0x1f7a47, 0xeef0e6], cover: [0x1f6a40, 0x6a6a50], tint: [0xd2d0c0, 0xc0c4b2], wood: ['maple', 'natural'] },
+        gasorange: { shelf: 'woodcap', wall: [0xf5efe4, 0xf0dcc0, 0xdfe2e6], paint: [0xd87021, 0x26457a], cover: [0x26457a, 0xc0641e], tint: [0xd4ccc0, 0xc4bcb0], wood: ['honey', 'natural'] },
+      };
+      R.MOODSETS.gasstore = BOTH(Object.fromEntries(Object.entries(LOOK).map(([id, q]) => [id, SHOP({ finish: 'painted', metal: 'chrome', lights: 1.9, paint: q.paint, wall: q.wall, cover: q.cover, tint: q.tint, wood: q.wood, floor: ['vct', 'tile', 'polished-concrete'], mats: { tile: [0, 1], vct: [3] }, fixture: { kinds: ['troffer'], finish: ['white'], temp: ['neutral', 'cool'] }, decor: ['cafe', ['clock', 'frame']],
+        objects: Object.assign(CHAINED(['modern'], ['lobby']), { 'snack shelves': ['chain'], 'chair': ['diner', 'cafe'], 'table': ['diner', 'cafe'] }), fix: Object.assign(FIT('painted', 'plain', { 'snack shelves': { look: [q.shelf] }, 'store shelves': { look: [q.shelf] }, 'end display': { look: [q.shelf] } }), ALIKE(OWN, [id])) })])));
+      R.GASLOOKS = Object.keys(LOOK);
+    }
+    { const a = R.AREAS['service bays']; a.m2 = Object.assign({}, a.m2, { jp: [17, a.m2.jp[1]] }); a.run = { us: a.run, jp: 5.2 }; } // (one small car on a lift in a gas stand's pit)
+    // (a Japanese stand's pit: the bright ones of a garage's)
+    { const G = R.MOODSETS.garage, few = (r) => Object.fromEntries(['service', 'neighborhood', 'tireshop', 'motorworks'].map((k, i) => [k, Object.assign({}, G[r][k], { wall: [[0xf3f5f4, 0xe6ecee, 0xf1efe6], [0xf5f3ec, 0xe9eae4, 0xe4ebe6], [0xf2f2ee, 0xdfe6ea, 0xf4efe0], [0xeceeee, 0xf4f4f0, 0xe2e8ec]][i], lights: 1.9, fixture: { kinds: ['troffer'], finish: ['white'], temp: ['neutral', 'cool'] } })])); R.MOODSETS.gaspit = { us: few('us'), jp: few('jp') }; }
+    // </gas moods>
+    // <rest moods>
+    // rest areas and truck stops: the department's or the company's colors all through (js/furnish-rest.js looks)
+    {
+      const OWN = ["road map", "weather screen", "visitor desk", "toilet stalls", "urinals", "basin counter", "hand dryer", "changing table", "shower sign-in", "trucker goods shelves", "truck tires", "service pit", "litter bins"], CREW = ["station seats", "crew TV", "recliner", "crew laundry", "crew notices", "detective's desk", "case file shelves"], PLANT = ["water tanks", "building pumps", "switch cabinets"], SCHOOL = ["drinking fountains"];
+      const up = (c) => [16, 8, 0].reduce((a, k) => a | (Math.round(255 * (1.055 * Math.pow(((c >> k) & 255) / 255, 1 / 2.4) - 0.055)) << k), 0);
+      // p: the crew's things, s: the fountains, u: the plant's; own: the band round its walls
+      const LOOK = {
+        parkway: { p: 'ranger', s: 'forest', u: 'olive', coin: 'white', wall: [0xf0ebda, 0xdfe3cf, 0xe8dfc8], own: 0x3f6650, cover: [0x2c4a38, 0x8a6a3a], tint: [0xd0ccba, 0xb8b4a0], carpet: [0x37503f, 0x6a644c], wood: ['honey', 'natural'] },
+        interstate: { p: 'bluegold', s: 'navy', u: 'slate', coin: 'steel', wall: [0xeff1f1, 0xd2dbe4, 0xe2e0d8], own: 0x2f558c, cover: [0x1f3158, 0x5a6672], tint: [0xced2d4, 0xb0b6ba], carpet: [0x33415a, 0x5a6470], wood: ['natural', 'maple'] },
+        prairie: { p: 'steel', s: 'maple', u: 'granite', coin: 'retro', wall: [0xf4eddc, 0xeadcb8, 0xdfe0d4], own: 0x8a3428, cover: [0x7a5a24, 0x6a2c22], tint: [0xd6cdb8, 0xbeb49c], carpet: [0x6a5836, 0x55585a], wood: ['honey', 'maple'] },
+        mesa: { p: 'burgundy', s: 'scarlet', u: 'brick', coin: 'color', wall: [0xf3e8d8, 0xe8d0b8, 0xe4ddcc], own: 0xa2512f, cover: [0x7a3420, 0x3f6a68], tint: [0xd4c4b0, 0xbcaa94], carpet: [0x6a3c2a, 0x6a5c50], wood: ['walnut', 'honey'] },
+        gasred: { p: 'burgundy', s: 'scarlet', u: 'granite', coin: 'color', wall: [0xf4f1ea, 0xeadfca, 0xe6e4de], own: 0xc42822, cover: [0xa8241c, 0x3a3c40], tint: [0xd6d0c4, 0xc8c2b6], carpet: [0x5a2a28, 0x4a4a4c], wood: ['maple', 'honey'] },
+        gasblue: { p: 'bluegold', s: 'navy', u: 'slate', coin: 'steel', wall: [0xf0f3f5, 0xd6e0ea, 0xe8e6de], own: 0x1f4f99, cover: [0x1f4684, 0x5a6470], tint: [0xced2d6, 0xbcc2c8], carpet: [0x2c3f60, 0x5a6470], wood: ['whiteoak', 'maple'] },
+        gasgreen: { p: 'ranger', s: 'forest', u: 'olive', coin: 'white', wall: [0xf2f1e6, 0xdce6d2, 0xeae2c8], own: 0x1f7a47, cover: [0x1f6a40, 0x6a6a50], tint: [0xd2d0c0, 0xc0c4b2], carpet: [0x2f4a38, 0x5e5c48], wood: ['maple', 'natural'] },
+        gasorange: { p: 'steel', s: 'navy', u: 'brick', coin: 'retro', wall: [0xf5efe4, 0xf0dcc0, 0xdfe2e6], own: 0xd87021, cover: [0x26457a, 0xc0641e], tint: [0xd4ccc0, 0xc4bcb0], carpet: [0x33405a, 0x6a5040], wood: ['honey', 'natural'] },
+      };
+      const road = (f) => BOTH(Object.fromEntries(Object.entries(LOOK).map(([id, q]) => [id, SHOP(Object.assign({ finish: 'painted', metal: 'chrome', paint: [0xf0eee6], wall: q.wall.map(up), cover: q.cover, carpet: q.carpet, tint: q.tint, wood: q.wood, lights: 1.9, floor: ['vct', 'tile'], mats: { tile: [0, 1], vct: [3] }, fixture: { kinds: ['troffer'], finish: ['white'] }, decor: ['cafe', ['clock', 'frame']],
+        objects: { 'sofa': ['lobby'], 'chair': ['cafe', 'diner'], 'table': ['cafe', 'diner'] }, fix: Object.assign(ALIKE(OWN, [id]), ALIKE(CREW, [q.p]), ALIKE(PLANT, [q.u]), ALIKE(SCHOOL, [q.s]), COINS(q.coin)) }, typeof f === 'function' ? f(q) : f))])));
+      R.MOODSETS.roadfront = road((q) => ({ floor: ['terrazzo', 'tile', 'vct'], wall: [...q.wall.slice(0, 2), q.own].map(up) }));
+      R.MOODSETS.roadquiet = road({ floor: ['carpet-tile', 'carpet', 'vct'], lights: 1.7 });
+      R.MOODSETS.roadwet = road((q) => ({ under: 'block', lid: 0xe6e4dc, band: up(q.own), floor: ['tile', 'sealed-concrete'], lights: 2, decor: ['cafe', ['clock']] }));
+      R.MOODSETS.roadback = road((q) => ({ under: 'block', lid: 0xd8d6ce, band: up(q.own), floor: ['sealed-concrete', 'polished-concrete'], lights: 1.9, decor: ['cafe', ['clock']] }));
+      R.RESTLOOKS = Object.keys(LOOK).slice(0, 4);
+    }
+    // </rest moods>
     // <basement moods>
     // under the ground floor: painted block or old brick, a band of the building's own color round it; the looks of the
     // station's or the museum's own things kept (js/furnish-basement.js LOOKS)
@@ -3132,7 +3242,7 @@
   R.HALLROOMS = 5;
   // (people come and go there: nobody is seated to be served. A shop, or an office)
   // (rooms of a country club: seats here and there to wait in, not a count to fill)
-  R.gathers = (def) => !!(def && ['clublobby', 'clublockers', 'ballroom', 'bagroom', 'yachtlobby', 'yachtwork'].includes(def.moods) || /^(school|museum|police|under)/.test(def.moods || ''));
+  R.gathers = (def) => !!(def && ['clublobby', 'clublockers', 'ballroom', 'bagroom', 'yachtlobby', 'yachtwork'].includes(def.moods) || /^(school|museum|police|under|road)/.test(def.moods || ''));
   // (a club's golf shop or store too: pictures of its own on the walls)
   R.clubby = (def) => R.gathers(def) || !!(def && ['golfshop', 'yachtshop'].includes(def.moods));
   R.calls = (def) => !!(def && (def.shop || def.office || def.works));
@@ -3165,12 +3275,15 @@
     for (let i = out.length - 1; i >= 0; i--) { const A = R.AREAS[out[i].type]; if (A && A.only && !A.only.includes(region)) out.splice(i, 1); else if (A && A.rooms) { const s = Object.values(A.rooms[region]), mid = s.reduce((v, q) => v + ((q[0] + q[1]) / 2) * q[2], 0); out[i].n = Math.max(2, Math.round((m2 * A.share) / mid)); } }
     const seats = out.some((a) => (R.AREAS[a.type] || {}).seats), add = (type, n = 1, must = true, more = {}) => out.push(Object.assign({ type, n, must, auto: true }, more));
     add('entry');
-    const people = R.people(m2, region, def), rs = reg.restroom, chance = def.restroom ? 1 : R.calls(def) && rs.shop ? rs.shop.reduce((v, [from, o]) => (m2 >= from ? o : v), 0) : rs.needed === 'seating' ? (seats ? 1 : 0) : (rs.odds || []).reduce((v, [from, o]) => (m2 >= from ? o : v), 0);
+    const people = R.people(m2, region, def), rs = reg.restroom, chance = def.restroom === false ? 0 : def.restroom ? 1 : R.calls(def) && rs.shop ? rs.shop.reduce((v, [from, o]) => (m2 >= from ? o : v), 0) : rs.needed === 'seating' ? (seats ? 1 : 0) : (rs.odds || []).reduce((v, [from, o]) => (m2 >= from ? o : v), 0);
+    // (restroom: false: the place next door in the same building has it)
     if (chance && (chance >= 1 || !rnd || rnd() < chance)) {
       // (a shop: one, however large: a toilet for 500 shoppers, IBC 2902.1)
       const [, n, each] = R.calls(def) ? rs.rooms[0] : rs.rooms.reduce((v, q) => (people >= q[0] ? q : v));
+      // (restroom: { m2: [least, most] }: one every driver on the road uses, its own size)
+      const own = def.restroom && def.restroom.m2;
       if ((!R.calls(def) && people >= reg.hallFrom) || out.some((a) => (R.AREAS[a.type] || {}).rooms)) add('hall', 1, chance >= 1);
-      add('restroom', n, chance >= 1, { each: out.some((a) => (R.AREAS[a.type] || {}).wings) ? [each[0], Math.max(each[1], 8.5)] : each }); // (a theater's stand in a row with its backstage rooms, as wide as they are)
+      add('restroom', n, chance >= 1, { each: out.some((a) => (R.AREAS[a.type] || {}).wings) ? [each[0], Math.max(each[1], 8.5)] : own || each }); // (a theater's stand in a row with its backstage rooms, as wide as they are)
     }
     // (where it doesn't fit, the mop sink stands in the storeroom)
     // (none in a bank: its back rooms are the cash room and the vault, and cleaners bring their own)

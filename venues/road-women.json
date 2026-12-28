@@ -1,0 +1,82 @@
+{
+  "id": "road-women",
+  "label": "Women's restroom",
+  "within": [
+    "rest-area",
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "WOMEN"
+  ],
+  "research": [
+    {
+      "fact": "Fixtures for men are divided equally among toilets, urinals and washbasins; women have 1 to 1.5 times the men's toilets and urinals together.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    },
+    {
+      "fact": "Every restroom has a baby changing station.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    },
+    {
+      "fact": "A women's room as large as the men's or larger, or there is a line at its door.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    }
+  ],
+  "size": {
+    "us": [
+      20,
+      88
+    ]
+  },
+  "areas": [
+    {
+      "type": "women's toilets",
+      "must": true
+    }
+  ],
+  "must": [
+    "toilet stalls",
+    "basin counter",
+    "changing table"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "hand dryer": 0.8,
+    "litter bins": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadwet"
+}

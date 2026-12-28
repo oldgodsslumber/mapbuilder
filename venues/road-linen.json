@@ -1,0 +1,74 @@
+{
+  "id": "road-linen",
+  "label": "Towels and linen",
+  "within": [
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LINEN"
+  ],
+  "research": [
+    {
+      "fact": "A new travel stop opens with seven showers and laundry facilities.",
+      "source": "https://www.loves.com/news/2026/april/loves-opens-new-travel-stop-in-alabama"
+    },
+    {
+      "fact": "Showers and a laundry are what professional drivers look for.",
+      "source": "https://www.natso.com/thoughtful-truck-stop-design-enhances-customer-satisfaction-and-boosts-loyalty/"
+    }
+  ],
+  "size": {
+    "us": [
+      14,
+      48
+    ]
+  },
+  "areas": [
+    {
+      "type": "towel store",
+      "must": true
+    }
+  ],
+  "must": [
+    "linen shelves"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "towel stand": 0.4,
+    "hand sink": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadback"
+}

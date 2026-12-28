@@ -528,6 +528,10 @@
     T({ id: 'civic-town-hall', name: 'Town hall', fills: F('civic/medium:2,civic/high:3'), floors: [2, 3], floorHeight: 4.2, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 36, maxDepth: 28, roofTypes: ['hip', 'mansard', 'gable'], windowStyles: ['arched', 'double-hung-6over6', 'double-hung-2over2'], yardTrees: [1, 3] }),
     T({ id: 'civic-church', name: 'Church', fills: F('civic/low:2'), floors: [1, 2], floorHeight: 6, setbacks: { front: 8, side: 5, rear: 6 }, maxWidth: 20, maxDepth: 34, roofTypes: ['gable'], windowStyles: ['arched'], yardTrees: [1, 3] }),
     T({ id: 'civic-fire-station', name: 'Fire station', fills: F('civic/low:2,civic/medium:2,civic/high:2'), floors: [1, 2], floorHeight: 4.5, roofPitch: 0.6, setbacks: { front: 12, side: 4, rear: 5 }, maxWidth: 26, maxDepth: 22, roofTypes: ['flat', 'hip', 'gable'] }),
+    // (rest areas, service plazas and truck stops: placed whole with the Roadside button, never rolled by zoning)
+    T({ id: 'rest-area', name: 'Rest area', fills: [], floors: [1, 1], floorHeight: 3.8, roofPitch: 0.5, setbacks: { front: 5, side: 5, rear: 5 }, maxWidth: 40, maxDepth: 20, roofTypes: ['gable', 'hip'], windowStyles: ['picture'] }),
+    T({ id: 'service-plaza', name: 'Service plaza', fills: [], floors: [1, 1], floorHeight: 4.8, setbacks: { front: 5, side: 5, rear: 5 }, maxWidth: 46, maxDepth: 26, roofTypes: ['flat'], windowStyles: ['picture'] }),
+    T({ id: 'truck-stop', name: 'Truck stop', fills: [], floors: [1, 1], floorHeight: 4.5, setbacks: { front: 5, side: 5, rear: 5 }, maxWidth: 70, maxDepth: 40, roofTypes: ['flat'], windowStyles: ['picture'] }),
     // a police station and a hospital stand on a parking lot of their own (furniture.js F.pad): cruisers
     // in a police station's stalls, ambulances by a hospital's door. A hospital is too big for a
     // civic lot; it comes as a design (civic-designs.js) to put on a lot drawn for it.

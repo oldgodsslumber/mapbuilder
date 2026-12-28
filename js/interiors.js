@@ -8844,10 +8844,10 @@
   const placeRoom = (room, r, id) => {
     const V = MB.venueFurnish, def = (MB.venueDefs || {})[id], region = r.region === 'jp' ? 'jp' : 'us', d0 = r.doors[0];
     if (!V || !def) return null;
-    const out = V.build(def, { W: r.W, D: r.D, region, door: { x: d0.x, w: d0.w }, windows: r.windows, backAt: r.backAt != null ? r.backAt : null, ...(r.bays ? { bays: r.bays } : {}) }, { seed: (r.seed | 0) + 1, look: I.lookOfRoom(r), H: r.H, near: room.near || [] });
+    const out = V.build(def, { W: r.W, D: r.D, region, door: { x: d0.x, w: d0.w }, windows: r.windows, backAt: r.backAt != null ? r.backAt : null, ...(r.bays ? { bays: r.bays } : {}) }, { seed: (r.seed | 0) + 1, look: I.lookOfRoom(r), H: r.H, near: room.near || [], ...(room.mood ? { mood: room.mood } : {}) });
     if (!out || out.wrong.length) return null;
     const L = out.L, q = out.room;
-    for (const k of ['backAt', 'freestanding', 'slab', 'frame', 'leaf', 'bays', 'edits', 'services']) if (r[k] != null) q[k] = r[k];
+    for (const k of ['backAt', 'freestanding', 'slab', 'frame', 'leaf', 'bays', 'edits', 'mood', 'services']) if (r[k] != null) q[k] = r[k];
     Object.assign(q, { venue: r.venue, ...(r.recipe === 'bar' ? { barStyle: r.venue } : {}), seed: r.seed | 0, food: out.areas.some((a) => a.kind === 'kitchen') });
     Object.assign(out.doors[0], { leaves: d0.leaves, open: d0.open, glass: d0.glass, top: d0.top });
     for (const d of out.doors) if (d.kind === 'bay') d.look = ((r.bays || []).find((b) => Math.abs(b.x - d.x) < 0.05) || {}).look || 'rollup';
@@ -9954,6 +9954,7 @@
     const r = b && b.resolved;
     if (!r || !r.shops || r.shops.length < 2 || !wins || !wins.length) return [];
     const fd = r.frontDir || [0, -1], zLow = Math.min(...wins.map((w) => w.z - w.h / 2)), t = [-fd[1], fd[0]];
+    if (r.spans && wins.some((w) => w.unit != null)) return wins.filter((w) => w.unit != null).sort((p, q) => p.unit - q.unit); // (named by js/view3d.js, in order)
     const all = wins.filter((w) => w.h >= 2 && w.z - w.h / 2 < zLow + 0.3 && w.nx * fd[0] + w.ny * fd[1] > 0.9 && (w.role === 1.75 || !w.solid)), own = all.filter((w) => w.role === 1.5);
     return (own.length >= r.shops.length ? own : all).sort( // (the row's own doors, not a big store's beside them nor its panes)
       (p, q) => p.x * t[0] + p.y * t[1] - (q.x * t[0] + q.y * t[1]));
@@ -9961,7 +9962,8 @@
   I.fromBuilding = (b, wins, fh, unit) => {
     const E = 0.15, r = b.resolved, fp = r && r.footprint;
     if (!fp || fp.length < 3) return null;
-    const wdef = r.lot && r.lot.works ? (MB.venueDefs || {})[r.lot.works] : null; // (a works on its lot, js/works-plan.js)
+    const tagged = r.spans && unit != null ? I.shopDoors(b, wins)[unit | 0] : null, own1 = tagged ? r.shops[tagged.unit] : null; // (a gas station's store or its garage)
+    const wdef = r.lot && r.lot.works ? (MB.venueDefs || {})[r.lot.works] : own1 && own1.recipe === 'works' ? (MB.venueDefs || {})[own1.venue.slice(6)] : null; // (a works on its lot, js/works-plan.js)
     const use = wdef ? 51 : wins.map((w) => Math.floor(w.use || 0)).find((k) => I.RECIPE_BY_USE[k]);
     if (!use) return null;
     // the front door: the lowest glazed opening at least 2 m tall facing the way the front does
@@ -10001,10 +10003,11 @@
     // wide between them; its own trade's glass says what it is)
     let shop = null, useU = use;
     if (sd.length) {
-      const n2 = r.shops.length, spans = r.stair ? MB.buildings.shopSpans(r, a1 - a0) : null, uw = (a1 - a0) / n2, k = spans ? Math.max(0, spans.findIndex(([p, q]) => dAt - a0 >= p && dAt - a0 <= q)) : Math.max(0, Math.min(n2 - 1, Math.floor((dAt - a0) / uw)));
+      const n2 = r.shops.length, spans = r.stair || r.spans ? MB.buildings.shopSpans(r, a1 - a0) : null, uw = (a1 - a0) / n2, k = spans ? Math.max(0, spans.findIndex(([p, q]) => dAt - a0 >= p && dAt - a0 <= q)) : Math.max(0, Math.min(n2 - 1, Math.floor((dAt - a0) / uw)));
       shop = Object.assign({ k }, r.shops[k]);
       x0 = a0 + k * uw + (k > 0 ? 0.17 + E : E); x1 = a0 + (k + 1) * uw - (k < n2 - 1 ? 0.17 + E : E);
-      if (spans) { x0 = a0 + spans[k][0] + (!k ? E : k === r.stair.k ? 0.08 : 0.17 + E); x1 = a0 + spans[k][1] - (k === n2 - 1 ? E : k === r.stair.k - 1 ? 0.08 : 0.17 + E); }
+      if (r.spans) { x0 = a0 + spans[k][0] + E; x1 = a0 + spans[k][1] - E; }
+      else if (spans) { x0 = a0 + spans[k][0] + (!k ? E : k === r.stair.k ? 0.08 : 0.17 + E); x1 = a0 + spans[k][1] - (k === n2 - 1 ? E : k === r.stair.k - 1 ? 0.08 : 0.17 + E); }
       // (its room number by its shop's trade, as the 2D roll has it: B.roomUser's shop)
       const B2 = MB.buildings, ty = B2 && B2.type ? B2.type(b.buildingType) || {} : {};
       const ru = B2 && B2.roomUser ? B2.roomUser(b, r, ty, fh || 3.6, b.seed | 0) : null, own = ru && shop.trade ? Math.floor(ru.shop(k, shop.trade)) : 0;
@@ -10029,7 +10032,7 @@
     // B.rollInterior), else by its room number)
     // (a row's unit rolls its own, by its shop's trade and kind: the building's one roll is no unit's)
     const roll = !shop && b.interior && b.interior.recipe && b.interior.recipe !== 'home' ? b.interior : null; // (a home's old roll: houses are not walk-in)
-    const recipe = roll ? roll.recipe : K.recipeOf(useU, shop ? shop.trade : r.trade, MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '', !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)));
+    const recipe = roll ? roll.recipe : own1 ? own1.recipe : K.recipeOf(useU, shop ? shop.trade : r.trade, MB.buildings && MB.buildings.character ? MB.buildings.character(MB.buildings.type(b.buildingType) || {}) : '', !!(MB.yard && MB.yard.isHome && MB.yard.isHome(b)));
     if (!recipe) return null;
     if (W < (recipe === 'izakaya' ? 2.6 : pub ? 3.6 : 4) || D < (pub ? 3.6 : 4)) return null;
     // (a row of shops with no back wall for each shop's own door: none, as js/buildings.js rolls it)
@@ -10106,7 +10109,7 @@
       freestanding: whole && I.freestanding(b), ...(slabOf(b, venue) ? { slab: true } : {}), ...(backAt != null ? { backAt } : {}), ...(eds.length ? { edits: eds } : {}),
       door: { x: +dx.toFixed(3), w: +door.w.toFixed(3), leaves: door.w >= 1.5 ? 2 : 1, open: fr.open, top: Math.min(2.2, door.h) }, windows: out.windows,
       transom: door.h > 2.35 ? { z0: 2.25, z1: +Math.min(H - 0.05, door.h).toFixed(3) } : null,
-      ...(bays.length ? { bays } : {}), ...(recipe === 'works' && Array.isArray(door.k) ? { leaf: door.k.map((v) => +(+v).toFixed(4)) } : {}),
+      ...(r.lot && r.lot.fuel && recipe === 'shop' ? { mood: r.lot.look } : {}), ...(bays.length ? { bays } : {}), ...(recipe === 'works' && Array.isArray(door.k) ? { leaf: door.k.map((v) => +(+v).toFixed(4)) } : {}),
       // (the storefront's frames in the facade's own door frame color, linear rgb: inside = outside)
       ...(Array.isArray(door.frame) ? { frame: door.frame.map((v) => +(+v).toFixed(4)) } : {}) };
     // (its services as the outside draws them, K.servicesOf: the plan's points carried into this frame)

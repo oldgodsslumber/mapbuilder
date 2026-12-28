@@ -1,0 +1,136 @@
+{
+  "id": "truck-fast",
+  "label": "Travel center fast food",
+  "replaces": "restaurant/fastfood",
+  "signs": [
+    "BURGERS",
+    "DRIVE-IN",
+    "CHICKEN"
+  ],
+  "research": [
+    {
+      "fact": "A travel center has a quick-service counter next to its store.",
+      "source": "https://www.natso.com/key-architecture-and-design-considerations-for-a-travel-center-new-build/"
+    },
+    {
+      "fact": "A new travel stop opens with a restaurant under the same roof.",
+      "source": "https://www.loves.com/news/2026/april/loves-opens-new-travel-stop-in-alabama"
+    }
+  ],
+  "size": {
+    "us": [
+      90,
+      330
+    ]
+  },
+  "areas": [
+    {
+      "type": "order counter",
+      "must": true
+    },
+    {
+      "type": "dining",
+      "must": true,
+      "repeat": {
+        "from": 230,
+        "max": 2
+      }
+    },
+    {
+      "type": "booths",
+      "odds": 0.85,
+      "from": 70
+    },
+    {
+      "type": "tray return",
+      "odds": 1,
+      "from": 60
+    },
+    {
+      "type": "drink station",
+      "only": "us",
+      "odds": 1
+    },
+    {
+      "type": "window counter",
+      "odds": 0.5
+    },
+    {
+      "type": "kitchen",
+      "must": true,
+      "share": 0.3
+    },
+    {
+      "type": "storage",
+      "must": true,
+      "share": 0.08,
+      "off": "kitchen"
+    },
+    {
+      "type": "office",
+      "odds": 0.6,
+      "from": 150
+    }
+  ],
+  "must": [
+    "order counter",
+    "menu board",
+    "table",
+    "cook line"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "quarry",
+      "tile",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "maple",
+      "natural",
+      "whiteoak"
+    ]
+  },
+  "extras": {
+    "screen": 0.35,
+    "booth": 0.5
+  },
+  "line": [
+    "griddle",
+    "fryer",
+    "fryer",
+    "cook line",
+    "convection oven"
+  ],
+  "moods": "fast",
+  "behind": [
+    "worktable",
+    "soft serve",
+    "worktable"
+  ],
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "within": [
+    "truck-stop"
+  ],
+  "inner": true,
+  "restroom": false
+}

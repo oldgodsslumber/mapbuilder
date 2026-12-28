@@ -1,0 +1,78 @@
+{
+  "id": "road-family",
+  "label": "Family restroom",
+  "within": [
+    "rest-area",
+    "service-plaza",
+    "truck-stop"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "FAMILY"
+  ],
+  "research": [
+    {
+      "fact": "A family restroom is one lockable room with a baby changing station.",
+      "source": "https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-a11y.pdf"
+    },
+    {
+      "fact": "Clean restrooms are what families look for first.",
+      "source": "https://www.natso.com/thoughtful-truck-stop-design-enhances-customer-satisfaction-and-boosts-loyalty/"
+    }
+  ],
+  "size": {
+    "us": [
+      9,
+      18.5
+    ]
+  },
+  "areas": [
+    {
+      "type": "family toilet",
+      "must": true
+    }
+  ],
+  "must": [
+    "toilet",
+    "basin counter",
+    "changing table"
+  ],
+  "restroom": false,
+  "style": {
+    "light": "bright",
+    "floor": [
+      "tile",
+      "sealed-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey",
+      "maple"
+    ]
+  },
+  "extras": {
+    "hand dryer": 0.7,
+    "robe hooks": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "roadwet"
+}

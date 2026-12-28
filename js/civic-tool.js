@@ -1,4 +1,5 @@
-/* The toolbar's Civic button: a police station, a school, a museum and the rest, each on a lot of its own.
+/* The toolbar's Civic button: a police station, a school, a museum and the rest, each on a lot of its own; and its
+ * Roadside button (js/roadside-lots.js): rest areas and truck stops, the ramps to and from the highway with them.
  *
  * Pointing at the button (or pressing it) opens a menu of the buildings; pointing at a building shows the lots it comes
  * with, drawn to one scale, and what each has room for (js/civic-lots.js). Picking a lot arms the tool: the lot follows
@@ -8,17 +9,22 @@
  *   civicTool.spot(x, y, w, d)   { polygon, front, seg, ok, why }: where a w by d lot goes for a pointer at (x, y)
  */
 (function () {
-  const MB = window.MB, D = MB.doc, T = MB.tools, V = MB.view, R = MB.roads, Z = MB.zones, B = MB.buildings, G = MB.geom, U = MB.util, h = U.h, C = MB.civicLots, LOTS = 'lots';
-  const M = (MB.civicTool = {}), REACH = 60, STEP = 2;
+  const MB = window.MB;
+  // One button of the kind. X: { api: its name in MB, id, name, short, key, icon, tip, hint, lots: what it offers, as js/civic-lots.js,
+  // choice(k): what follows for the lot after this one (its look), where(k, hit): null or why it cannot stand on that road,
+  // reach, only(k): roads it stands by, also(k, at): what else goes down with it or { why }, build(k, s, lot, at) }
+  const make = (X) => {
+  const D = MB.doc, T = MB.tools, V = MB.view, R = MB.roads, Z = MB.zones, B = MB.buildings, G = MB.geom, U = MB.util, h = U.h, C = X.lots, LOTS = 'lots';
+  const M = (MB[X.api] = {}), REACH = X.reach || 60, OPT = X.id, TURN = X.id + 'Turn', STEP = 2;
 
   // ---- the choice -------------------------------------------------------------------------------
   const packHere = () => B.biomeAt(V.cam.x, V.cam.y);
-  const fits = (k) => { const t = B.type(k.type); return !!t && t.id === k.type && k.sizes.some((s) => !C.designOf(k, s) || D.get('designs', C.designOf(k, s))); };
+  const fits = (k) => { if (X.own) return true; const t = B.type(k.type); return !!t && t.id === k.type && k.sizes.some((s) => !C.designOf(k, s) || D.get('designs', C.designOf(k, s))); };
   // the buildings for where the map is looked at, those this map has
   M.kinds = () => { const p = packHere(), seen = new Set(); return C.LIST.filter((k) => (!k.when || k.when.test(p)) && (!k.not || !k.not.test(p)) && fits(k) && !seen.has(k.id) && seen.add(k.id)); };
   const sizesOf = (k) => k.sizes.filter((s) => !C.designOf(k, s) || D.get('designs', C.designOf(k, s)));
   const chosen = () => {
-    const [id, dim] = String(T.opts.civic || '').split('/'), k = M.kinds().find((q) => q.id === id); if (!k) return null;
+    const [id, dim] = String(T.opts[OPT] || '').split('/'), k = M.kinds().find((q) => q.id === id); if (!k) return null;
     const s = sizesOf(k).find((q) => q.w + 'x' + q.d === dim); return s ? { k, s } : null;
   };
 
@@ -50,8 +56,8 @@
     }
     return null;
   };
-  M.spot = function (x, y, w, d) {
-    const hit = R.hitSegment(x, y, REACH, true);
+  M.spot = function (x, y, w, d, k = null) {
+    const hit = R.hitSegment(x, y, REACH, true, k && X.not ? X.not(k) : undefined);
     let f, fx, fy, seg = null, tries = [[0, 0]];
     if (hit) {
       // square to the street where the pointer is, on the pointer's side
@@ -60,11 +66,14 @@
       f = [-nx, -ny]; fx = n.x + nx * half; fy = n.y + ny * half; seg = hit.seg.id;
       tries = []; for (const push of [0, 1, 2, 3, 5, 7, 10]) for (let s = 0; s <= w * 0.75; s += STEP) for (const e of s ? [1, -1] : [1]) tries.push([s * e, push]);
       tries.sort((p, q) => Math.abs(p[0]) + p[1] * 4 - Math.abs(q[0]) - q[1] * 4);
-    } else { const a = ((T.opts.civicTurn || 0) * Math.PI) / 180; f = [Math.sin(a), -Math.cos(a)]; fx = x + (f[0] * d) / 2; fy = y + (f[1] * d) / 2; }
+    } else { const a = ((T.opts[TURN] || 0) * Math.PI) / 180; f = [Math.sin(a), -Math.cos(a)]; fx = x + (f[0] * d) / 2; fy = y + (f[1] * d) / 2; }
     const obs = obstacles(x, y, Math.hypot(w, d) + w), at = (t) => [fx - f[1] * t[0] - f[0] * t[1], fy + f[0] * t[0] - f[1] * t[1]];
-    const why = hits(obs, ...at([0, 0]), f, w, d), clear = why ? tries.find((t) => !hits(obs, ...at(t), f, w, d)) : [0, 0], [cx, cy] = at(clear || [0, 0]);
-    const pt = (u, v) => [U.r2(cx - f[1] * u - f[0] * v), U.r2(cy + f[0] * u - f[1] * v)], polygon = [pt(-w / 2, 0), pt(w / 2, 0), pt(w / 2, d), pt(-w / 2, d)];
-    return { polygon, front: [polygon[0], polygon[1]], seg, ok: !!clear, why: clear ? '' : why[3] };
+    const why = hits(obs, ...at([0, 0]), f, w, d), place = (t) => { const [cx, cy] = at(t), pt = (u, v) => [U.r2(cx - f[1] * u - f[0] * v), U.r2(cy + f[0] * u - f[1] * v)], polygon = [pt(-w / 2, 0), pt(w / 2, 0), pt(w / 2, d), pt(-w / 2, d)]; return { polygon, front: [polygon[0], polygon[1]], seg }; };
+    // (what goes down with it has to have room as well: the nearest few places are tried)
+    let first = '', left = 14; if (!why || tries.length > 1) for (const t of why ? tries : [[0, 0], ...(k && X.also ? tries.slice(1) : [])]) {
+      if (hits(obs, ...at(t), f, w, d)) continue; const p = place(t), more = k && X.also ? X.also(k, p, hit, obstacles) : {}; if (!more.why) return Object.assign(p, more, { ok: true, why: '' }); first = first || more.why; if (!--left) break;
+    }
+    return Object.assign(place([0, 0]), { ok: false, why: first || (why ? 'It would cover ' + why[3] : '') });
   };
 
   // ---- the menu ---------------------------------------------------------------------------------
@@ -97,11 +106,11 @@
   const show = (id) => { clearTimeout(swapping); if (shown === id) return; shown = id; fill(); };
   M.open = function (pin) {
     cancel(); if (!D.world || !btn) return; if (pin) pinned = true;
-    if (!menu) { menu = h('div', { id: 'civic-menu', hidden: true, onpointerenter: cancel, onpointerleave: leave }); document.getElementById('app').append(menu); }
+    if (!menu) { menu = h('div', { id: X.id + '-menu', class: 'civic-menu', hidden: true, onpointerenter: cancel, onpointerleave: leave }); document.getElementById('app').append(menu); }
     if (!menu.hidden) return;
-    const now = T.current && T.current.id === 'civic' && chosen(); shown = now ? now.k.id : null; menu.hidden = false; fill();
+    const now = T.current && T.current.id === X.id && chosen(); shown = now ? now.k.id : null; menu.hidden = false; fill();
   };
-  M.pick = function (k, s) { T.opts.civic = `${k.id}/${s.w}x${s.d}`; T.saveOpts(); M.close(); if (T.current && T.current.id === 'civic') { memo = null; V.request(); } else T.set('civic'); };
+  M.pick = function (k, s) { T.opts[OPT] = `${k.id}/${s.w}x${s.d}`; T.saveOpts(); M.close(); if (T.current && T.current.id === X.id) { memo = null; V.request(); } else T.set(X.id); };
   window.addEventListener('pointerdown', (e) => { if (menu && !menu.hidden && !menu.contains(e.target) && !(btn && btn.contains(e.target))) M.close(); }, true);
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu && !menu.hidden) { M.close(); e.stopPropagation(); } }, true);
   window.addEventListener('resize', () => { if (menu && !menu.hidden) place(); });
@@ -109,12 +118,12 @@
   // ---- the tool ---------------------------------------------------------------------------------
   let memo = null; const pics = new Map();
   D.on('change', () => { memo = null; });
-  const spotAt = (c, x, y) => { const key = [x, y, c.s.w, c.s.d, T.opts.civicTurn || 0].join(); if (!memo || memo.key !== key) memo = { key, at: M.spot(x, y, c.s.w, c.s.d) }; return memo.at; };
+  const spotAt = (c, x, y) => { const key = [x, y, c.k.id, c.s.w, c.s.d, T.opts[TURN] || 0].join(); if (!memo || memo.key !== key) memo = { key, at: M.spot(x, y, c.s.w, c.s.d, c.k) }; return memo.at; };
   const picture = (src) => { let im = pics.get(src); if (!im) { im = new Image(); im.onload = () => V.request(); im.src = src; pics.set(src, im); } return im.complete && im.naturalWidth ? im : null; };
   T.register({
-    id: 'civic', name: 'Civic building', short: 'Civic', key: 'r', cursor: 'crosshair', group: 'build',
-    icon: '<path d="M3 21h18M5 21V12h14v9M8.500 12c0-4 1.500-5.500 3.500-5.500s3.500 1.500 3.500 5.500M12 6.500V2.500h3.500M8.500 15v3M12 15v3M15.500 15v3"/>',
-    get hint() { return chosen() ? 'Click beside a street: the lot lines up with it and zoned lots give way · R turns it where there is no street' : 'Pick a building and a lot size from the Civic button'; },
+    id: X.id, name: X.name, short: X.short, key: X.key, cursor: 'crosshair', group: 'build',
+    icon: X.icon,
+    get hint() { return chosen() ? X.hint(chosen().k) : `Pick a building and a lot size from the ${X.short} button`; },
     cur: null,
     onButton(el) { btn = el; el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') M.open(); }); el.addEventListener('pointerleave', leave); },
     press() { if (menu && !menu.hidden && pinned) M.close(); else M.open(true); },
@@ -122,14 +131,14 @@
     onDown(ev) {
       const c = chosen(); if (!c) return M.open(true);
       if (!V.editable('buildings') || !V.editable('lots')) return MB.ui.toast('The Buildings or Lots layer is hidden or locked.');
-      const at = spotAt(c, ev.x, ev.y); if (!at.ok) return MB.ui.toast(`No room for this lot here: it would cover ${at.why}. Try a smaller lot or another spot.`);
+      const at = spotAt(c, ev.x, ev.y); if (!at.ok) return MB.ui.toast(X.also ? at.why + '.' : `No room for this lot here: ${at.why[0].toLowerCase() + at.why.slice(1)}. Try a smaller lot or another spot.`);
       const lot = { id: D.uid('lot', LOTS), polygon: at.polygon, front: at.front, frontageSegment: at.seg, zone: null };
-      D.transact('Place ' + c.k.name.toLowerCase(), () => { D.add(LOTS, lot); B.create(lot, c.k.type, true, C.designOf(c.k, c.s)); });
+      D.transact('Place ' + c.k.name.toLowerCase(), () => { D.add(LOTS, lot); if (X.build) X.build(c.k, c.s, lot, at); else B.create(lot, c.k.type, true, C.designOf(c.k, c.s)); });
       this.cur = null; // (the next lot shows when the pointer moves on)
       const b = B.onLot(lot.id); if (b) MB.sel.only(MB.sel.key(B.BUILD, b.id));
     },
     onKey(e) {
-      if (e.key === 'r' || e.key === 'R') { T.opts.civicTurn = ((T.opts.civicTurn || 0) + (e.shiftKey ? -15 : 15) + 360) % 360; T.saveOpts(); return true; }
+      if (e.key === 'r' || e.key === 'R') { T.opts[TURN] = ((T.opts[TURN] || 0) + (e.shiftKey ? -15 : 15) + 360) % 360; T.saveOpts(); return true; }
     },
     deactivate() { this.cur = null; M.close(); },
     subbar() {
@@ -146,8 +155,16 @@
         ctx.save(); ctx.globalAlpha *= at.ok ? 0.8 : 0.35; const w = im.naturalWidth, d = im.naturalHeight;
         ctx.transform((q[2][0] - q[3][0]) / w, (q[2][1] - q[3][1]) / w, (q[0][0] - q[3][0]) / d, (q[0][1] - q[3][1]) / d, q[3][0], q[3][1]); ctx.drawImage(im, 0, 0); ctx.restore();
       }
+      for (const l of at.lines || []) T.strokePoly(ctx, l, V.COLORS.accent, 0, 2, false);
       T.strokePoly(ctx, at.polygon, at.ok ? '#fff' : V.COLORS.danger, 0, -1.2, true); if (at.ok) T.strokePoly(ctx, at.front, V.COLORS.accent, 0, 1.5, false);
-      const m = [(q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2]; V.label(ctx, at.ok ? `${c.k.name} · ${C.feet(c.s)}` : `Would cover ${at.why}`, m[0], m[1] - 14, at.ok ? '#fff' : V.COLORS.danger);
+      const m = [(q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2]; V.label(ctx, at.ok ? `${c.k.name} · ${C.feet(c.s)}` : at.why, m[0], m[1] - 14, at.ok ? '#fff' : V.COLORS.danger);
     },
   });
+  return M;
+  };
+  make({
+    api: 'civicTool', id: 'civic', name: 'Civic building', short: 'Civic', key: 'r', lots: MB.civicLots, hint: () => 'Click beside a street: the lot lines up with it and zoned lots give way · R turns it where there is no street',
+    icon: '<path d="M3 21h18M5 21V12h14v9M8.500 12c0-4 1.500-5.500 3.500-5.500s3.500 1.500 3.500 5.500M12 6.500V2.500h3.500M8.500 15v3M12 15v3M15.500 15v3"/>',
+  });
+  if (MB.roadsideLots) make(MB.roadsideLots.TOOL);
 })();

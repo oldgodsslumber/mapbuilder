@@ -128,7 +128,7 @@ window.MB = window.MB || {};
     return B.shopName(b, r.trade || TRADE_OF[ch], null, own || (r.trade || placed ? null : BY_CHAR[ch] ? BY_CHAR[ch].split('|') : null));
   };
   // [board, letters]
-  FR.colors = (b) => { const r = b.resolved, ch = B.character(B.type(b.buildingType) || {}); return BRANDED.includes(ch) ? [B.brand(b), '#f6f4ee'] : B.tradeSign(b, r.trade || TRADE_OF[ch] || 'general', null); };
+  FR.colors = (b) => { const r = b.resolved; if (r.shore && r.shore.rest) { const q = MB.restPlan.colors(r.shore); return [q.a, q.ink]; } const ch = B.character(B.type(b.buildingType) || {}); return BRANDED.includes(ch) ? [B.brand(b), '#f6f4ee'] : B.tradeSign(b, r.trade || TRADE_OF[ch] || 'general', null); };
   // a line's width at letters 1 m high (js/close-props.js paintText)
   FR.textWidth = (s) => [...s].reduce((w, c) => w + (" I1'.".includes(c) ? 0.5 : 0.82), 0) - 0.22;
   // types drawn with a sign of their own design (only the near level draws it)
