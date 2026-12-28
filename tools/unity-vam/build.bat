@@ -13,8 +13,9 @@ if not exist "%UNITY%" (
   exit /b 1
 )
 set "OUT=%~dp1."
+where node >nul 2>nul && node "%~dp0port-shaders.mjs"
 echo Building "%~n1" ...
-"%UNITY%" -batchmode -nographics -quit -projectPath "%~dp0project" -executeMethod BuildVam.Run -logFile "%TEMP%\mb-unity.log" -mbPack "%~f1" -mbOut "%OUT%" -mbName "%~n1"
+"%UNITY%" -batchmode -quit -projectPath "%~dp0project" -executeMethod BuildVam.Run -logFile "%TEMP%\mb-unity.log" -mbPack "%~f1" -mbOut "%OUT%" -mbName "%~n1"
 if errorlevel 1 (
   echo It failed. Unity's log: %TEMP%\mb-unity.log
   exit /b 1

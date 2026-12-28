@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
+import { write as portShaders } from './port-shaders.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.join(here, 'project'), WORK = path.join(here, 'work'), CONFIG = process.env.MB_VAM_CONFIG || path.join(here, 'unity-vam.local.json');
@@ -55,7 +56,7 @@ function deliver(j, vam) {
 function run(j, cfg) {
   const out = path.join(j.dir, 'out'), prog = path.join(j.dir, 'progress.txt'), log = path.join(WORK, 'unity.log');
   fs.mkdirSync(out, { recursive: true });
-  const p = (j.proc = spawn(cfg.unity, [...cfg.args, '-batchmode', '-nographics', '-quit', '-projectPath', PROJECT, '-executeMethod', 'BuildVam.Run', '-logFile', log, '-mbPack', path.join(j.dir, 'pack.mbup'), '-mbOut', out, '-mbName', j.name, '-mbProgress', prog], { stdio: 'ignore', windowsHide: true }));
+  const p = (j.proc = spawn(cfg.unity, [...cfg.args, '-batchmode', '-quit', '-projectPath', PROJECT, '-executeMethod', 'BuildVam.Run', '-logFile', log, '-mbPack', path.join(j.dir, 'pack.mbup'), '-mbOut', out, '-mbName', j.name, '-mbProgress', prog], { stdio: 'ignore', windowsHide: true }));
   const tick = setInterval(() => { j.lines = readLines(prog); }, 500), late = setTimeout(() => stop(j, 'Unity took too long.'), LIMIT);
   let over = false;
   const end = (err) => {
@@ -108,6 +109,8 @@ export async function handle(req, res, url, port) {
     const count = new Transform({ transform(c, e, cb) { n += c.length; cb(n > MAX ? new Error('The section is too big.') : null, c); } });
     await pipeline(req, count, fs.createWriteStream(path.join(j.dir, 'pack.mbup')));
     if (j.stopped) { j.state = 'stopped'; j.end = Date.now(); return say(200, { job: view(j) }); }
+    // (the editor's surfaces as it draws them now; should its code have moved on, those of last time)
+    try { portShaders(); } catch (e) { console.warn('Export to VaM: the shaders are last time\'s: ' + e.message); }
     j.state = 'building'; j.lines = ['Starting Unity'];
     run(j, cfg);
     return say(200, { job: view(j) });

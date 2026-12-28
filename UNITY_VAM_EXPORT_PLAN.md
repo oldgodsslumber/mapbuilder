@@ -29,8 +29,18 @@ Different from the plan below:
   edge shows. 71 buildings round a Marblehead street: 230,000 triangles in 101 meshes.
 - **The sky** (`s.sky`: day, sunset, night or none; `V3.skyAt`, `MBSky.shader`): a ball kept round the
   eye, in the bundle. It doesn't light the scene: VaM's lights do.
-- **Not built:** the two real lights for *One building's rooms*, the material picture for road and
-  grass, `check.bat`, and lessening the shadows' light leaks.
+- **What you see first**: VaM's camera opens looking back down z, so the marker's arrow is -z, and a new
+  box's marker goes in the road, looking along it to its buildings (`UP.lookout`).
+- **Next to the box** (70 m, `NEXT`) the view keeps the close trees (300,000 triangles of them at most,
+  the nearest first), walls and painted windows; plain shapes only after that.
+- **The editor's own surfaces**: `tools/unity-vam/port-shaders.mjs` turns its shader code
+  (`js/view3d.js`) into Unity's for grass, asphalt, concrete, brick paving, painted surfaces, leaves and
+  the rooms painted behind windows. It runs before every build, so they stay alike.
+- **Reflections** (`s.reflect`): a picture all round from the road and from inside the dozen nearest
+  rooms, made during the build. A shopfront's glass mirrors the street. They show in VaM; Unity's own
+  batch-mode pictures leave them black. Unity now needs the graphics card (no `-nographics`).
+- **Not built:** the two real lights for *One building's rooms*, close-up detail on walls, baked
+  lighting, `check.bat`, and lessening the shadows' light leaks.
 
 ## Decisions
 
@@ -63,8 +73,10 @@ Not checked: loading one of our bundles in VaM. That is phase 1's first job.
 ## The panel
 
 - **Area**: drag a box on the 2D map; handles resize and turn it. Its size shows in metres.
-- **Stand here**: a marker with an arrow. It becomes the asset's zero point and forward direction, so
-  the scene opens with people standing there. Default: the box's middle, on the ground.
+- **Stand here**: a marker with an arrow. It becomes the asset's zero point, where people stand. The
+  arrow is what you see when the scene opens: VaM's camera starts 1.5 m in front of the middle looking
+  back down z, so the arrow is the asset's -z. Default: in the road nearest the box's middle, looking
+  along it to where more of the buildings are.
 - **Preset**:
   - *Street*: outsides only.
   - *Street + rooms* (default): furnished rooms in the box too.
