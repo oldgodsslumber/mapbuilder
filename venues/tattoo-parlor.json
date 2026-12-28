@@ -106,7 +106,6 @@
   "style": {
     "light": "bright",
     "floor": [
-      "checker",
       "hex",
       "sealed-concrete",
       "vct"

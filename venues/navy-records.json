@@ -1,0 +1,74 @@
+{
+  "id": "navy-records",
+  "label": "Copies and records",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RECORDS"
+  ],
+  "research": [
+    {
+      "fact": "Each day has a duty officer, a chaplain, an administrator and a security section on watch.",
+      "source": "https://cnreurafcent.cnic.navy.mil/Portals/78/NSA_Naples/Documents/NSA%20Naples%20Instructions/NAVSUPPACTNAPLESINST%201601_4J%20COMMAND%20WATCH%20ORGANIZATION%20AND%20STANDING%20ORDERS.pdf"
+    },
+    {
+      "fact": "Every key on a base is signed for, and the registers are kept for years.",
+      "source": "https://cnrse.cnic.navy.mil/Installations/NCBC-Gulfport/Operations-and-Management/Force-Protection/Key-and-Lock-Program"
+    }
+  ],
+  "size": {
+    "us": [
+      27,
+      88
+    ]
+  },
+  "must": [
+    "case file shelves",
+    "detective's desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "copier": 0.6,
+    "ship status board": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navywork",
+  "areas": [
+    {
+      "type": "navy record shelves",
+      "must": true
+    }
+  ]
+}

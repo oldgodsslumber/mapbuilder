@@ -10,7 +10,7 @@
   const MB = (g.MB = g.MB || {}), C = (MB.civicLots = {});
   const JP = /^(tky|oki|rj)-/, OLD = /^(coastal-new-england|northeast-colonial)$/;
   const s = (name, w, d, gets, more) => Object.assign({ name, w, d, gets: gets || {} }, more);
-  const P = 'civic-police-station', F = 'civic-fire-station', H = 'civic-hospital';
+  const P = 'civic-police-station', F = 'civic-fire-station', H = 'civic-hospital', NB = 'civic-navy-base';
   const small = { design: 'd-police-small' }, fsmall = { design: 'd-fire-small' }, hsmall = { design: 'd-hospital-small' };
   const fire = {
     id: 'fire', name: 'Fire station', type: F, design: 'd-fire-station', icon: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.500-6.500C10 9 10.500 10 11 11c1-2 1.500-5 1-8z"/>',
@@ -19,6 +19,11 @@
   const hospital = {
     id: 'hospital', name: 'Hospital', type: H, design: 'd-hospital', icon: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
     sizes: [s('Small', 50, 50, { stalls: 16 }, hsmall), s('Small, more parking', 60, 60, { stalls: 39 }, hsmall), s('Large, tight lot', 94, 62, { stalls: 44, bay: 1, garden: 1 }), s('Large', 104, 78, { stalls: 44, bay: 1, heli: 1, garden: 1 }), s('Large, more parking', 114, 88, { stalls: 67, bay: 1, heli: 1, garden: 1 })],
+  };
+  // (the back of the lot goes at the edge of the water: js/navy-carve.js)
+  const navy = {
+    id: 'navy-base', name: 'Navy base', type: NB, design: 'd-navy-base', icon: '<circle cx="12" cy="4.500" r="2"/><path d="M12 6.500V21M8 10h8M4 14c0 4 4 7 8 7s8-3 8-7M4 14l-1.500 2.500M4 14l2.500 1.500M20 14l1.500 2.500M20 14l-2.500 1.500"/>',
+    sizes: [s('Harbor base', 170, 130, { stalls: 58, court: 1, base: 1 }), s('Harbor base, wide lot', 190, 145, { stalls: 58, court: 1, base: 1 })],
   };
   const HALL = '<path d="M4 21V11h16v10zM9 11V6h6v5M12 6V2.500M12 21v-5M8 15v2M16 15v2"/>', SCHOOL = '<path d="M2 9l10-5 10 5-10 5zM6 11.500V17c3 2.500 9 2.500 12 0v-5.500M22 9v6"/>';
   C.LIST = [
@@ -37,6 +42,7 @@
       sizes: [s('No parking', 60, 50, {}), s('With parking', 80, 70, { stalls: 28 }), s('More parking', 90, 80, { stalls: 64 })],
     },
     Object.assign({}, hospital, { not: JP }),
+    Object.assign({}, navy, { not: JP }),
     { id: 'town-hall', name: 'Town hall', when: OLD, type: 'landmark', design: 'd-nec-town-hall', pic: 'town-hall-old', icon: HALL, sizes: [s('Tight lot', 34, 38, {}), s('With a lawn', 46, 46, {}), s('On a green', 60, 60, {})] },
     { id: 'town-hall', name: 'Town hall', not: JP, type: 'civic-town-hall', icon: HALL, sizes: [s('Small', 34, 36, {}), s('Medium', 46, 46, {}), s('With a lawn', 60, 60, {})] },
     { id: 'church', name: 'Church', when: OLD, type: 'civic-church', design: 'd-nec-meeting-house', pic: 'church-old', icon: '<path d="M12 2v5M10 4h4M8 21V11l4-4 4 4v10M8 14H4v7h16v-7h-4M12 21v-4"/>', sizes: [s('Tight lot', 24, 38, {}), s('With a lawn', 36, 48, {}), s('On a green', 50, 60, {})] },
@@ -51,6 +57,7 @@
     { id: 'shrine', name: 'Shrine', when: JP, type: 'jp-shrine-small', icon: '<path d="M2 5c6 1.500 14 1.500 20 0M4 10h16M7 6v15M17 6v15"/>', sizes: [s('Small', 20, 30, {}), s('In its grove', 30, 44, {})] },
     Object.assign({}, fire, { when: JP }),
     Object.assign({}, hospital, { when: JP }),
+    Object.assign({}, navy, { when: JP }),
   ];
   // the buildings for a place in regional pack `pack`: one of each id, its own before the plain one
   C.forPack = function (pack) {
@@ -74,6 +81,7 @@
     if (q.garden) out.push('Garden');
     if (q.field) out.push('Playing field and stands');
     if (q.court) out.push('Basketball court');
+    if (q.base) out.push('Put its back edge on the water: it gets a quay, a pier and a dock');
     return out;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

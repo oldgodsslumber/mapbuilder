@@ -104,7 +104,7 @@
     terrazzo: { size: 1.2, tiles: 1, cell: grid(1), g: 3, b: 0.5, ways: [[0xddd8cc, null, 0xb8923a], [0xb8b6b2, null, 0xb8923a], [0xd8c8b0, null, 0x9a9a9a]], finish: { rough: 0.15, env: 0.55, normal: 0.2 } },
     'wood-strip': { size: 1.2, tiles: 12, cell: planks(12, 3), g: 1.2, b: 1.5, tint: true, finish: { rough: 0.42, env: 0.3, normal: 0.45 } },
     parquet: { size: 1.2, tiles: 4, cell: basket(4, 4), g: 1, b: 1, tint: true, finish: { rough: 0.4, env: 0.3, normal: 0.45 } },
-    vct: { size: 1.2, tiles: 4, cell: grid(4), g: 1, b: 0.6, ways: [[0x1e1e20, 0xeeeae0, 0x6a6a66], [0xa82a28, 0xeeeae0, 0x6a6a66], [0x2f5a3a, 0xe8dcc0, 0x6a6a66], [0xd8d2c4, null, 0x8a8680]], finish: { rough: 0.32, env: 0.3, normal: 0.25 } },
+    vct: { size: 1.2, tiles: 4, cell: grid(4), g: 1, b: 0.6, ways: [[0x1e1e20, 0xeeeae0, 0x6a6a66], [0xa82a28, 0xeeeae0, 0x6a6a66], [0x2f5a3a, 0xe8dcc0, 0x6a6a66], [0xd8d2c4, null, 0x8a8680], [0xc6c8c6, null, 0x8c8e8c], [0xbcb19c, null, 0x857c6c], [0xacb8ab, null, 0x7c877c], [0x36363b, null, 0x26262a]], finish: { rough: 0.32, env: 0.3, normal: 0.25 } },
     'sheet-vinyl': { size: 1.0, px: 512, tiles: 1, tint: true, finish: { rough: 0.38, env: 0.25, normal: 0.15 } },
     carpet: { size: 0.5, px: 512, tiles: 1, tint: true, finish: { rough: 1, env: 0, normal: 0.9 } },
     'carpet-tile': { size: 1.0, px: 1024, tiles: 2, cell: grid(2), g: 0.8, b: 0.3, tint: true, finish: { rough: 1, env: 0, normal: 0.9 } },

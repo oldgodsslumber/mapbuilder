@@ -1,0 +1,76 @@
+{
+  "id": "base-clinic",
+  "label": "Clinic",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CLINIC"
+  ],
+  "research": [
+    {
+      "fact": "A base's clinic gives everyday care and dental care.",
+      "source": "https://sandiego.tricare.mil/tabid/20988/Default.aspx"
+    },
+    {
+      "fact": "Sailors can walk in to talk to a counselor.",
+      "source": "https://oakharbor.tricare.mil/Health-Services/Mental-Behavioral-Health-SARP/Mental-Health"
+    }
+  ],
+  "size": {
+    "us": [
+      46,
+      86
+    ]
+  },
+  "must": [
+    "stretcher",
+    "vitals monitor",
+    "ward supply rack",
+    "hand sink"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wheelchairs": 0.5,
+    "crash cart": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshorework",
+  "areas": [
+    {
+      "type": "triage stalls",
+      "must": true
+    }
+  ]
+}

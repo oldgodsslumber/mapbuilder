@@ -14,9 +14,11 @@
   // (the whole layout, for the 3D view: js/inside-3d.js)
   // (glass in its door, but for the rooms nobody should see into)
   const PRIVATE = /^(restroom|utility|hall|locker bays|shower room|locker lounge|massage room|facial room|sauna|spa changing room|storage|women’s toilets|men’s toilets|family toilet|cleaning room|goods stock|towel store|private shower|truck bays)$/;
+  // (and a steel door on what a base keeps locked; sea green on the old battery's)
+  const STEEL = /^(armory issue|brig floor|intelligence desks|base security desks|radio benches|command floor|backup power floor|pump floor|emergency store floor|secure file rows|base stores floor|tunnel landing|weapons magazine floor|gate guard floor|dive locker floor|galley floor)$/, OLD = /^(old (bunk|galley|wash|shell|powder|engine|plotting|exchange) floor|old guard post|(battery officer|gun battery) floor)$/;
   const whole = (out) => {
     const kinds = out.areas.filter((a) => !a.inset && a.kind !== 'entry').map((a) => a.kind), quiet = kinds.some((k) => /^(locker bays|massage room|facial room|sauna)$/.test(k)) || kinds.every((k) => PRIVATE.test(k));
-    Object.assign(out.doors[0], { leaves: out.doors[0].w >= 1.5 ? 2 : 1, open: 'swing', glass: !quiet, top: 2.2 }); if (quiet) out.room.leaf = [0.17, 0.078, 0.036]; if (kinds.every((k) => /^(restroom|utility|hall)$/.test(k))) { out.room.light = 'restroom'; out.pieces = out.pieces.filter((p) => p.role !== 'exit sign'); } out.transom = out.transom || null; out.accent = null; out.scheme = null; MB.interiors.pieceKeys(out.pieces); try { return MB.roomFlat.json(out); } catch (e) { return null; }
+    Object.assign(out.doors[0], { leaves: out.doors[0].w >= 1.5 ? 2 : 1, open: 'swing', glass: !quiet, top: 2.2 }); if (quiet) out.room.leaf = [0.17, 0.078, 0.036]; const old = kinds.some((k) => OLD.test(k)); if (old || kinds.some((k) => STEEL.test(k))) { out.doors[0].glass = false; out.room.leaf = old ? [0.09, 0.15, 0.12] : [0.24, 0.27, 0.3]; } if (kinds.every((k) => /^(restroom|utility|hall)$/.test(k))) { out.room.light = 'restroom'; out.pieces = out.pieces.filter((p) => p.role !== 'exit sign'); } out.transom = out.transom || null; out.accent = null; out.scheme = null; MB.interiors.pieceKeys(out.pieces); try { return MB.roomFlat.json(out); } catch (e) { return null; }
   };
   // the type whose areas these are most like: its furniture and finish
   const like = (types) => Object.values(defs()).filter((d) => !d.works && (d.size || {}).us).map((d) => { const s = new Set([...d.areas.map((a) => a.type), 'restroom', 'utility', 'hall']); return { d, v: types.filter((t) => s.has(t)).length * 10 - d.areas.length * 0.1 - d.areas.filter((a) => a.must && !types.includes(a.type)).length * 2 - (/night|club|karaoke|music|arcade/.test(d.id) ? 6 : 0) }; }) // (a night out only where its own areas are painted)
@@ -50,8 +52,9 @@
   const through = (out, q) => {
     const { W, D } = out.room, side = (t) => t.wall === 'left' || t.wall === 'right', at = (t, x, a, b) => { const lim = side(t) ? W : D, v = t.wall === 'back' || t.wall === 'right' ? [lim - b, lim - a] : [a, b]; return side(t) ? [v[0], x[0], v[1], x[1]] : [x[0], v[0], x[1], v[1]]; };
     const meets = (a, b, by = 0.03) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > by && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > by, // (a framed print stands 28 mm off its wall: things are met by less than walls)
-      open = out.areas.filter((a) => { const A = R.AREAS[a.kind] || {}; return !A.walled && A.who !== 'staff' && a.kind !== 'entry' && !a.inset; }), made = [], gone = new Set();
-    for (const t of q.thru) {
+      openTo = (staff) => out.areas.filter((a) => { const A = R.AREAS[a.kind] || {}; return !A.walled && (staff || A.who !== 'staff') && a.kind !== 'entry' && !a.inset; }), made = [], gone = new Set();
+    for (const t of q.thru) { // (staff: a room between two halls of the staff's own)
+      const open = openTo(t.staff);
       let best = null;
       for (const w of t.at != null ? [t.w] : [2.4, 1.6, 1.1]) for (let x = t.at != null ? t.at : t.lo + w / 2 + 0.3; x <= (t.at != null ? t.at : t.hi - w / 2 - 0.3) + 1e-6; x += 0.2) {
         const clear = at(t, [x - w / 2 - 0.08, x + w / 2 + 0.08], 0, 1.1); if (!open.some((a) => a.rect[0] < clear[0] + 0.12 && a.rect[1] < clear[1] + 0.12 && a.rect[2] > clear[2] - 0.12 && a.rect[3] > clear[3] - 0.12) || out.walls.some((k) => meets([k.x0, k.y0, k.x1, k.y1], clear))) continue;

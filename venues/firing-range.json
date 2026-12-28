@@ -2,7 +2,8 @@
   "id": "firing-range",
   "label": "Firing range",
   "within": [
-    "civic-police-station"
+    "civic-police-station",
+    "civic-navy-base"
   ],
   "inner": true,
   "replaces": "shop",

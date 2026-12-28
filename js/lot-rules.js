@@ -139,6 +139,21 @@
     SPOT: [2.5, 5], ISLAND: 0.9, HANG: 0.8, PITCH: 5.9, LANE: 1.1, PASS: 2.7, TURN: 3.9, CLEAR: 3.2, APRON: 4.8, JOIN: 5.5, CANOPY: 1.1,
     CUT: [4.2, 9], STALL: { w: 2.5, d: 5 }, WASH: [4.2, 7.6], VAC: [2.2, 0.9], OIL: [1.3, 0.8], AIR: [0.8, 0.6], VENT: [1.2, 0.4], VEND: [1.1, 0.8], VEND2: [2.2, 0.8], TANKS: [2, 4.4], SIGN: [1.5, 0.6], CAR: 0.95,
   };
+  // ---- a Navy harbor base's grounds (js/navy-carve.js), in meters from its lot's front corner --------------
+  Q.NAVYBASE = {
+    WIDE: 170, OVER: 2.4, HQ: [65, 78], WALK: 3, LEVEL: 13, GATE: [78, 92], // (how high it stands over the sea; the headquarters' near corner; the walk along its front; the drive levels off by here; the way in, two lanes in and one out)
+    ROAD: [6, 36, 164, 42], DOWN: [[57, 62.5], [107.5, 113]], // (the base road, clear of the fence; the two roads to the water)
+    PARKING: [{ at: [8, 13.5, 60, 32], way: [31, 37], accessible: 2 }, { at: [110, 13.5, 152, 32], way: [128, 134], accessible: 2 }],
+    AREAS: [
+      { kind: 'gate canopy', at: [76, 19, 94, 27] }, { kind: 'road barriers', at: [78, 30, 92, 32.5] }, { kind: 'search bay', at: [63, 13.5, 75, 27] }, { kind: 'parade ground', at: [66, 46, 104, 71] },
+      { kind: 'obstacle course', at: [10, 69, 54, 80] }, { kind: 'basketball court', at: [117, 74, 143, 82.6] }, { kind: 'picnic', at: [145, 73, 157, 83] },
+      { kind: 'trailer park', at: [10, 84, 36, 92] }, { kind: 'bunker hill', at: [7, 95, 52, 109] }, { kind: 'side walk', at: [94, 6, 96.2, 36] },
+    ],
+    WALKS: [[83.8, 71, 86.2, 75], [30.8, 42, 33.2, 50], [139, 42, 141.4, 46], [96.2, 9.5, 101, 11.7], [54, 56, 57, 58.4], [113, 58, 117, 60.4], [54, 73, 57, 75.4], [113, 77, 117, 79.4]],
+    QUAY: { from: 109.5, road: 109.5, least: 121, near: 14 }, // (concrete from here to its wall; how far past the lot the water may begin)
+    PIER: { at: 85, w: 20, l: 88, deep: 3 }, BOOM: 100, DOCK: { at: [128, 146], w: 3.4, gang: 9, l: 34, fingers: [13, 22, 31], f: 1.8 },
+    LIFT: { at: [150, 158.4], w: 2.2, l: 16, gantry: 7, deep: 5 }, FUEL: { at: [115, 126], d: 7 }, TOWER: 3.6, FENCE: { in: 0.8, out: 3.2 },
+  };
   // what each kind of place on the water has out there: must, or odds
   Q.WATERSIDE = {
     yachtclub: { pier: 1, ramp: 1, yard: 1, hoist: 1, racks: 1, mast: 1, hut: 1, terrace: 1, stalls: [8, 24] },

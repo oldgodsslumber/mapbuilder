@@ -1,0 +1,129 @@
+// The light on a section, worked out by following paths of light (BakeLight.cs hands it the shapes, the lamps
+// and the spots to light). A spot gets the sky and the lamps, straight and off everything else; how much of
+// the sun it sees is kept apart, so the shaders can still shade a brick's relief by it.
+#pragma kernel Trace
+#pragma exclude_renderers gles gles3 glcore vulkan metal
+
+struct Node { float3 lo; int at; float3 hi; int n; };       // n 0: its two children are at, at + 1; else n triangles from at
+struct Tri { float4 a, e1, e2; };                           // a corner (w: color and solidity, a byte each), two sides (w: glow; 1: it has a back)
+struct Spot { float4 p, n; };                               // p.w 1: a leaf, lit from both sides
+struct Lamp { float4 p, c, d, k; };                         // place, reach; color, cone's cosine; way, soft edge; spill, shadow's gap
+
+StructuredBuffer<Node> Nodes; StructuredBuffer<Tri> Tris; StructuredBuffer<Spot> Spots; StructuredBuffer<Lamp> Lamps;
+RWStructuredBuffer<float4> Out; RWStructuredBuffer<float> Shut_; // (Shut_: how many ways out end at the back of something: a spot inside or under it)
+int From, Count, S0, SN, NLamps, Bounces;
+float4 SunE, SunAt, Zenith, Horizon, Floor;
+
+uint Hash (uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
+static uint Rs;
+float Rnd () { Rs = Rs * 747796405u + 2891336453u; uint w = ((Rs >> ((Rs >> 28) + 4)) ^ Rs) * 277803737u; w = (w >> 22) ^ w; return (w >> 8) * (1.0 / 16777216.0); }
+
+// (what a ray meets first; solid enough: a leaf's picture lets some by)
+bool Meet (float3 o, float3 d, float far, bool any, out float t, out int id) {
+  float3 inv = 1 / (abs(d) < 1e-9 ? (d < 0 ? -1e-9 : 1e-9) : d);
+  int stack[48]; int sp = 0, at = 0;
+  t = far; id = -1;
+  [loop] for (int guard = 0; guard < 4096; guard++) {
+    Node q = Nodes[at];
+    if (q.n > 0) {
+      [loop] for (int i = q.at; i < q.at + q.n; i++) {
+        Tri T = Tris[i];
+        float3 h = cross(d, T.e2.xyz); float det = dot(T.e1.xyz, h);
+        if (abs(det) < 1e-12) continue;
+        float3 s = o - T.a.xyz; float u = dot(s, h) / det;
+        if (u < 0 || u > 1) continue;
+        float3 g = cross(s, T.e1.xyz); float v = dot(d, g) / det;
+        if (v < 0 || u + v > 1) continue;
+        float r = dot(T.e2.xyz, g) / det;
+        if (r <= 1e-5 || r >= t) continue;
+        uint solid = asuint(T.a.w) >> 24;
+        if (solid < 255 && Rnd() * 255 > solid) continue;
+        t = r; id = i;
+        if (any) return true;
+      }
+    } else {
+      Node A = Nodes[q.at], B = Nodes[q.at + 1];
+      float3 a0 = (A.lo - o) * inv, a1 = (A.hi - o) * inv, b0 = (B.lo - o) * inv, b1 = (B.hi - o) * inv;
+      float3 an = min(a0, a1), ax = max(a0, a1), bn = min(b0, b1), bx = max(b0, b1);
+      float ta = max(max(an.x, an.y), max(an.z, 0)), tA = min(min(ax.x, ax.y), min(ax.z, t)), tb = max(max(bn.x, bn.y), max(bn.z, 0)), tB = min(min(bx.x, bx.y), min(bx.z, t));
+      bool ha = ta <= tA, hb = tb <= tB;
+      if (ha && hb) { bool first = ta <= tb; if (sp < 48) stack[sp++] = first ? q.at + 1 : q.at; at = first ? q.at : q.at + 1; continue; }
+      if (ha) { at = q.at; continue; }
+      if (hb) { at = q.at + 1; continue; }
+    }
+    if (sp == 0) break;
+    at = stack[--sp];
+  }
+  return id >= 0;
+}
+bool Shut (float3 o, float3 d, float far) { float t; int id; return Meet(o, d, far, true, t, id); }
+
+float3 Around (float3 n, float2 x) {
+  float r = sqrt(x.x), a = 6.2831853 * x.y; float3 s = abs(n.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0), u = normalize(cross(s, n)), v = cross(n, u);
+  return normalize(u * (r * cos(a)) + v * (r * sin(a)) + n * sqrt(max(0, 1 - x.x)));
+}
+float3 Sky (float3 d) {
+  if (d.y < 0) return Floor.rgb;
+  return lerp(Horizon.rgb, Zenith.rgb, pow(d.y, 0.45));
+}
+// one of the lamps, picked by what it would give, for all of them
+float3 FromLamps (float3 p, float3 n) {
+  float sum = 0, best = 0; float3 give = 0, way = 0; float far = 0;
+  [loop] for (int i = 0; i < NLamps; i++) {
+    Lamp L = Lamps[i];
+    float3 v = L.p.xyz - p; float d2 = dot(v, v);
+    if (d2 >= L.p.w * L.p.w) continue;
+    float d = sqrt(d2); v /= max(d, 1e-4);
+    float c = dot(n, v);
+    if (c <= 0) continue;
+    // (the editor's own fall-off and cones: js/furnish.js roomLightShader)
+    float x = d2 / (L.p.w * L.p.w), f = saturate(1 - x * x), k = f * f / max(d2, 0.09) * c;
+    if (L.c.w > -1.5) k *= lerp(L.k.x, 1, smoothstep(L.c.w, lerp(L.c.w, 1, L.d.w), dot(-v, L.d.xyz)));
+    float3 e = L.c.rgb * k; float w = dot(e, float3(0.3, 0.6, 0.1));
+    if (w <= 1e-6) continue;
+    sum += w;
+    if (Rnd() * sum <= w) { best = w; give = e; way = v; far = d - L.k.y; }
+  }
+  if (best <= 0) return 0;
+  if (far > 0.01) { float3 u = Around(way, float2(Rnd() * 0.0004, Rnd())); if (Shut(p, u, far)) return 0; }
+  return give * (sum / best);
+}
+float3 ToSun () { return Around(SunAt.xyz, float2(Rnd() * 0.0003, Rnd())); }
+
+[numthreads(64, 1, 1)]
+void Trace (uint3 tid : SV_DispatchThreadID) {
+  if ((int)tid.x >= Count) return;
+  uint me = From + tid.x;
+  Spot q = Spots[me];
+  uint h = Hash(asuint(q.p.x) ^ Hash(asuint(q.p.y) ^ Hash(asuint(q.p.z))));
+  float2 turn = float2((h & 0xffff) / 65536.0, (h >> 16) / 65536.0);
+  float4 all = 0; float in_ = 0;
+  [loop] for (int s = S0; s < S0 + SN; s++) {
+    Rs = Hash(h + (uint)s * 7919u);
+    bool leaf = q.p.w > 0.5;
+    float3 n = leaf && (s & 1) ? -q.n.xyz : q.n.xyz, p = q.p.xyz + n * (leaf ? 0.02 : 0.006), e = FromLamps(p, n), keep = 1;
+    if (SunE.w > 0) {
+      float3 u = ToSun();
+      if (leaf) { if (!Shut(p + u * 0.05, u, 2000)) all.w += 0.35 + 0.4 * abs(dot(u, n)); }
+      else if (dot(u, n) > 0 && !Shut(p, u, 2000)) all.w += 1;
+    }
+    float3 d = Around(n, frac(turn + (s + 1) * float2(0.7548776662, 0.5698402910)));
+    [loop] for (int b = 0; b < Bounces; b++) {
+      float t; int id;
+      if (!Meet(p, d, 3000, false, t, id)) { e += keep * Sky(d); break; }
+      Tri T = Tris[id];
+      uint c = asuint(T.a.w); float3 alb = float3(c & 255, (c >> 8) & 255, (c >> 16) & 255) / 255; alb *= alb;
+      float3 m = normalize(cross(T.e1.xyz, T.e2.xyz)); if (dot(m, d) > 0) { m = -m; if (b == 0 && T.e2.w > 0.5) in_ += 1; }
+      e += keep * alb * min(T.e1.w, 1.5);
+      keep *= min(alb, 0.85);
+      p += d * t + m * 0.004;
+      float3 g = FromLamps(p, m);
+      if (SunE.w > 0) { float3 u = ToSun(); float k = dot(u, m); if (k > 0 && !Shut(p, u, 2000)) g += SunE.rgb * k; }
+      e += keep * min(g, 4);
+      if (b == Bounces - 1) { e += keep * Floor.a * float3(1, 0.97, 0.92); break; }
+      d = Around(m, float2(Rnd(), Rnd()));
+    }
+    all.rgb += min(e, 8);
+  }
+  Out[me] += all; Shut_[me] += in_;
+}

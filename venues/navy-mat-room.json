@@ -1,0 +1,78 @@
+{
+  "id": "navy-mat-room",
+  "label": "Mat room",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "MAT ROOM"
+  ],
+  "research": [
+    {
+      "fact": "From the desk the staff should see the free weights, the way to the lockers and the climbing wall.",
+      "source": "https://stg.wbdg.org/FFC/DOD/UFC/ufc_4_740_02_fitness_center_tables.docx"
+    },
+    {
+      "fact": "A climbing wall may be added to a base's fitness center.",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_4_740_02_2006.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      104,
+      240
+    ]
+  },
+  "must": [
+    "training mat",
+    "heavy bag"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sheet-vinyl",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "kick shields": 0.6,
+    "speed bag": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshoregym",
+  "areas": [
+    {
+      "type": "mat floor",
+      "must": true
+    },
+    {
+      "type": "heavy bags",
+      "must": true
+    }
+  ]
+}

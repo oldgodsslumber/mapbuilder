@@ -87,8 +87,7 @@
     "floor": [
       "quarry",
       "tile",
-      "vct",
-      "checker"
+      "vct"
     ],
     "wood": [
       "honey",

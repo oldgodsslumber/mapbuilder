@@ -23,7 +23,7 @@
   "moods": "karaoke",
   "style": {
     "light": "dim",
-    "floor": ["carpet-loud", "carpet", "vct", "sealed-concrete", "marble", "checker"],
+    "floor": ["carpet-loud", "carpet", "vct", "sealed-concrete", "marble"],
     "wood": ["walnut", "espresso", "ebony", "maple", "honey", "whiteoak"]
   },
   "extras": { "party lights": 0.6, "screen": 0.6 },

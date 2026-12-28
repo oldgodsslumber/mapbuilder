@@ -63,10 +63,11 @@
   }
   const partsOf = (d) => (d ? [d, ...(d.sections || [])] : []);
   const onFloor = (d, p, f) => f >= levelOf(d, p) && f < levelOf(d, p) + floorsOf(p);
-  const partsAt = (d, f) => partsOf(d).filter((p) => onFloor(d, p, f));
+  // (buried: a part with rooms under the ground beside the building, a bunker or a tunnel, and nothing over it)
+  const partsAt = (d, f) => partsOf(d).filter((p) => !p.buried && onFloor(d, p, f));
   // the highest floor anything reaches
   // the parts that are rooms inside: not a porch or a mast, nor a gable or dormer too low to stand up in
-  const roomy = (d, p) => !p.structure && fhOf(d, p) >= 2.4, topRoom = (d) => Math.max(0, ...partsOf(d).filter((p) => roomy(d, p)).map((p) => levelOf(d, p) + floorsOf(p) - 1));
+  const roomy = (d, p) => !p.structure && fhOf(d, p) >= 2.4, topRoom = (d) => Math.max(0, ...partsOf(d).filter((p) => roomy(d, p) && !p.buried).map((p) => levelOf(d, p) + floorsOf(p) - 1));
   const topFloor = (d) => Math.max(0, ...partsOf(d).map((p) => levelOf(d, p) + floorsOf(p) - 1));
   function floorRange(d, p) {
     const a = levelOf(d, p) + 1, b = a + floorsOf(p) - 1;
@@ -165,8 +166,8 @@
     pick(d);
   }
   // the design's floor f, for the Inside view (js/designer-inside.js): its outlines, and its doors and windows
-  // (the basement, -1: under the whole of the ground floor, no doors or windows of its own)
-  const outlines = (d, f) => partsAt(d, Math.max(0, f)).filter((p) => p.footprint.length >= 3 && roomy(d, p)).map(outlinePts);
+  // (the basement, -1: under the whole of the ground floor and whatever is buried beside it, no doors or windows of its own)
+  const outlines = (d, f) => (f < 0 ? [...partsAt(d, 0), ...partsOf(d).filter((p) => p.buried)] : partsAt(d, f)).filter((p) => p.footprint.length >= 3 && roomy(d, p)).map(outlinePts);
   const ways = (d, f) => (f < 0 ? Object.assign([], { above: () => null }) : waysAt(d, f));
   const waysAt = (d, f) => Object.assign(partsAt(d, f).filter((p) => roomy(d, p)).flatMap((p) => p.footprint.flatMap((_, i) => {
     const fh = fhOf(d, p), z0 = (f - levelOf(d, p)) * fh;

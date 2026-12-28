@@ -1,0 +1,80 @@
+{
+  "id": "navy-mess",
+  "label": "Mess hall",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "MESS HALL"
+  ],
+  "research": [
+    {
+      "fact": "A dining hall should work well and be pleasant, so that sailors come and keep coming.",
+      "source": "https://stg.wbdg.org/FFC/DOD/UFC/ufc_4_722_01_2023.pdf"
+    },
+    {
+      "fact": "A mess once had a table for each small group; on a ship the crew still eat in a room of their own.",
+      "source": "https://wp.nyu.edu/byodintrepid/?p=183"
+    }
+  ],
+  "size": {
+    "us": [
+      190,
+      345
+    ]
+  },
+  "must": [
+    "swing-seat table",
+    "hot food counter",
+    "salad island",
+    "cashier stand"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "cafeteria booth": 0.6,
+    "window counter": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshorefront",
+  "areas": [
+    {
+      "type": "mess tables",
+      "must": true
+    },
+    {
+      "type": "mess line",
+      "must": true
+    }
+  ]
+}

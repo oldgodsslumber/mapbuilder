@@ -2,7 +2,8 @@
   "id": "cold-case-store",
   "label": "Old case storage",
   "within": [
-    "civic-police-station"
+    "civic-police-station",
+    "civic-navy-base"
   ],
   "inner": true,
   "replaces": "shop",

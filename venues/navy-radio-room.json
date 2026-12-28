@@ -1,0 +1,75 @@
+{
+  "id": "navy-radio-room",
+  "label": "Radio room",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RADIO"
+  ],
+  "research": [
+    {
+      "fact": "Radar, radio, cameras and the day's schedule of ships are put together to watch over a harbor.",
+      "source": "https://www.marinelink.com/news/jhoc-eyes-wide322659"
+    },
+    {
+      "fact": "Rooms for command and communications are kept apart and laid out for quiet and security.",
+      "source": "https://www.wbdg.org/FFC/DOD/UFC/ufc_4_141_03_2024.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      29,
+      70
+    ]
+  },
+  "must": [
+    "radio bench",
+    "radio racks",
+    "dial-lock files"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "radar cabinets": 0.6,
+    "ship status board": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navydim",
+  "areas": [
+    {
+      "type": "radio benches",
+      "must": true
+    }
+  ]
+}

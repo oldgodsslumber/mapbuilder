@@ -79,7 +79,7 @@
     for (const b of by('bar')) for (const k of by('back bar')) if (k.group === b.group && (k.spec.species !== b.spec.species || (k.spec.finish === 'wood' && k.spec.colors.wood !== b.spec.colors.wood))) bad('match', 'a back bar of another wood than its bar');
     for (const c of by('cook line')) if (!by('hood').some((h) => h.zone === c.zone && c.x > h.rect[0] - 0.05 && c.x < h.rect[2] + 0.05 && c.y > h.rect[1] - 0.05 && c.y < h.rect[3] + 0.05)) bad('hood', 'a range with no hood');
     // no floor wasted: 3.4 m a side takes a table and its stools with room round them
-    const e = K.bare(plan); if (e.size > (def.serves ? R.BARE_SERVED : /^school/.test(def.moods || '') ? R.BARE_CLASS : /^museum/.test(def.moods || '') ? R.BARE_MUSEUM : /^(police|hosp)/.test(def.moods || '') ? R.BARE_POLICE : /^under/.test(def.moods || '') ? R.BARE_UNDER : R.BARE)) bad('bare', `${round(e.size)} m of bare floor at ${e.at}`);
+    const e = K.bare(plan); if (e.size > (def.serves ? R.BARE_SERVED : /^school/.test(def.moods || '') ? R.BARE_CLASS : /^museum/.test(def.moods || '') ? R.BARE_MUSEUM : /^(police|hosp|navy)/.test(def.moods || '') ? R.BARE_POLICE : /^under/.test(def.moods || '') ? R.BARE_UNDER : R.BARE)) bad('bare', `${round(e.size)} m of bare floor at ${e.at}`);
     // a buffet with food enough for the size of it
     if (by('steam table').length) { const run = by('steam table').reduce((n, p) => n + Math.max(p.rect[2] - p.rect[0], p.rect[3] - p.rect[1]) * (plan.areas.some((a) => a.kind === 'buffet line' && a.layout === 'along the wall') ? 1 : 2), 0), want = R.foodRun(plan); if (run < want * 0.95) bad('food', `${round(run)} m of buffet to serve from, ${round(want)} m wanted`); }
     // enough for its size

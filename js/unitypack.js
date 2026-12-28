@@ -1,6 +1,6 @@
-// A section of the map packed for Unity (UNITY_VAM_EXPORT_PLAN.md): what stands inside a box, as the
+// A section of the map packed for Unity (UNITY18_EXPORT_PLAN.md): what stands inside a box, as the
 // editor's own 3D view draws it, with the rooms furnished as they were saved (js/room-bake.js).
-// tools/unity-vam turns the pack into an asset bundle for Virt-A-Mate.
+// tools/unity18 turns the pack into an asset bundle for Unity 2018.1.
 //
 // Everything is made triangles in the section's own frame and merged by material, a block of BLOCK
 // metres at a time, so an engine draws few meshes and can still skip those out of sight.
@@ -13,7 +13,7 @@
 // is [byte offset into the numbers, bytes].
 //   {version, name, meshes: [{name, layer, mat, cell, n (corners), i (indexes), pos f32x3, nrm i8x4,
 //    col u8x4 (the square root of the linear color), uv f32x2, idx u32}], solids: [{name, n, i, pos, idx}],
-//    materials: [{id, shader 'opaque'|'cutout'|'glass'|'leaf'|one of LOOKS, map, normal, clampV, rough, metal, opacity, glow,
+//    materials: [{id, shader 'opaque'|'cutout'|'glass'|'leaf'|'wall'|one of LOOKS, map, normal, clampV, rough, metal, opacity, glow,
 //    double, sharp (its texels' edges kept crisp close up)}], textures: [{id, kind 'color'|'normal', clampV, cutout, png}], thumb, stats,
 //    sky (V3.skyAt, its sun in Unity's axes; null: none), haze {from, to (m from the marker), color},
 //    frame [x, height, -y of the marker, cos, sin of its heading], light {sun (three's space), zenith,
@@ -22,8 +22,13 @@
 //    color x3, own color x3}], probes [{x, y, z, w, h, d, room}] (where what glass and polish mirror is seen from)}
 //
 // The ground, paving, painted surfaces, simple trees and painted windows keep the editor's own shaders
-// (tools/unity-vam/port-shaders.mjs): 'surface' has its pattern's own metres in uv and its number in col's
-// 4th byte (255 for everything else).
+// (tools/unity18/port-shaders.mjs): 'surface' has its pattern's own metres in uv and its number in col's
+// 4th byte (255 for everything else). 'wall' is a building's pattern sheet, a row of it to a material (row, rows,
+// grain, rubble, wood: V3.sheetClose); its meshes have gnd, the ground's height under each corner (f32).
+//
+// bake {mode 'full' (sun, sky, lamps) | 'soft' (no sun), sun (Unity's axes), sunE, skyK, lamps: f32 x LAMP each: x y z, r g b
+// (strength), range, the cone's cosine (-2: all round), its way x y z, soft edge, spill, 1 a room's | 0 the street's}, or null: the
+// light Unity works out and keeps in the asset (tools/unity18/project/Assets/Editor/BakeLight.cs).
 //
 // Beyond the box (s.beyond metres of it) the map goes on as a view, layer 'view': the 3D view's own far
 // shapes, nothing to bump into, fading into the sky's horizon so there is no edge to see.
@@ -33,7 +38,7 @@
   const UP = (MB.unityPack = {});
   const BLOCK = (UP.BLOCK = 16), VERSION = (UP.VERSION = 1);
   const K = 12; // a corner while it is being cut: x y z (three's space), nx ny nz, u v, r g b, a pattern's number (or nothing)
-  const WIN = 19, LOOKS = ['ground', 'paved', 'yard', 'surface', 'tree'];
+  const WIN = 19, LAMP = 14, LOOKS = ['ground', 'paved', 'yard', 'surface', 'tree'];
 
   // ---- cutting triangles -------------------------------------------------------------------------
   // a plane is [a, b, c, d]: inside where a x + b y + c z <= d
@@ -369,6 +374,7 @@
   // 'street' | 'rooms' | 'room', trees, vehicles, furniture, people, doors (open), collision,
   // upstairs (the flats over the shops too), detail 'near' | 'full' | 'simple' (UP.full), beyond (metres
   // of plain view round the box, 0: none), sky 'day' | 'sunset' | 'night' | 'none'}
+  // light 'full' | 'soft' | 'none' (what is baked: see bake above)
   // o: {log(text), stopped() -> true to give up}
   // -> {bytes: Blob, stats}
   UP.pack = async function (s, o = {}) {
@@ -383,7 +389,7 @@
     stop();
     const list = UP.buildings(s);
     if (one && !list.length) throw new Error('There is no building in the box');
-    // (VaM opens a scene looking back down z, at a person who stands in the middle facing it: so the
+    // (a scene opens looking back down z, at a person who stands in the middle facing it: so the
     // arrow, what is seen first, is -z)
     const st = Object.assign({}, s.stand, { heading: ((s.stand.heading || 0) + 180) % 360 }), mats = Mats();
     for (const k of LOOKS) if (sc.mats[k]) mats.looks.set(sc.mats[k], k);
@@ -404,7 +410,7 @@
       const b = list.find((q) => inPoly(footOf(q), st.x, st.y));
       if (b && rooms.some((r) => r[0] === b)) { const w = V3.buildingWins(b.id).filter((q) => q.h >= 1.9); if (w.length) st.z = Math.min(...w.map((q) => q.z - q.h / 2)); }
     }
-    const S = Store(st), probes = [], roomBox = new THREE.Box3(), mid = new THREE.Vector3(), big = new THREE.Vector3(), pt3 = [0, 0, 0];
+    const S = Store(st), lamps = [], lit = s.light === 'full' || s.light === 'soft', probes = [], roomBox = new THREE.Box3(), mid = new THREE.Vector3(), big = new THREE.Vector3(), pt3 = [0, 0, 0];
     for (const [i, [b, unit]] of rooms.entries()) {
       stop();
       log(`Room ${i + 1} of ${rooms.length}`);
@@ -416,6 +422,11 @@
       pits.push(...r.pits);
       r.grp.traverse((m) => { if (m.isMesh && m.visible) addMesh(THREE, S, mats, m, 'room'); });
       if (s.collision && r.tris.length) solids.push(r.tris);
+      if (lit) for (const l of r.grp.userData.roomLights || []) {
+        const p = mid.set(...l.at).applyMatrix4(r.grp.matrixWorld), d = big.set(...(l.dir || [0, -1, 0])).transformDirection(r.grp.matrixWorld), c = new THREE.Color().setHex(l.color != null ? l.color : 0xffe6c0);
+        S.point(p.x, -p.z, p.y, pt3, 0);
+        lamps.push(...pt3, c.r * l.power, c.g * l.power, c.b * l.power, l.range || 6, l.dir ? Math.cos(l.angle || 0.8) : -2, ...S.turn([d.x, d.y, d.z]), l.pen != null ? l.pen : 0.45, Math.min(0.99, l.spill || 0), 1);
+      }
       if (s.reflect !== false) {
         roomBox.setFromObject(r.grp).getCenter(mid); roomBox.getSize(big);
         S.point(mid.x, -mid.z, roomBox.min.y, pt3, 0);
@@ -427,14 +438,14 @@
     }
 
     // the buildings: their walls with the rooms cut out, their windows and doors
-    const sheet = V3.buildingWall(), rowsN = V3.sheetRows.length, crisp = sheetSharp(sheet), wallMat = new Map();
+    const sheet = V3.buildingWall(), rowsN = V3.sheetRows.length, crisp = sheetSharp(sheet), close = V3.sheetClose, wallMat = new Map();
     // (the walls' pattern sheet, js/view3d.js SHEET_ROWS, is taller than Unity takes: each of its rows a
     // picture of its own, made as it is first used)
     const wall = (v) => {
       const row = Math.max(0, Math.min(rowsN - 1, Math.floor((1 - v) * rowsN)));
       if (!wallMat.has(row)) {
         const cut = (tex) => { const I = tex.image, h0 = Math.round(I.height / rowsN), cv = document.createElement('canvas'); cv.width = I.width; cv.height = h0; cv.getContext('2d').drawImage(I, 0, row * h0, I.width, h0, 0, 0, I.width, h0); return cv; };
-        wallMat.set(row, { row, mat: mats.add({ map: mats.image(cut(sheet.map), 'color', { clampV: true }), normal: mats.image(cut(sheet.normalMap), 'normal', { clampV: true }), rough: 0.9, double: true, clampV: true, sharp: crisp[row] > 0.5 }) });
+        wallMat.set(row, { row, mat: mats.add({ shader: 'wall', row, rows: rowsN, crisp: crisp[row], grain: close.grain[row], rubble: close.rubble[row], wood: close.wood[row], map: mats.image(cut(sheet.map), 'color', { clampV: true }), normal: mats.image(cut(sheet.normalMap), 'normal', { clampV: true }), rough: 0.9, double: true, clampV: true, sharp: crisp[row] > 0.5 }) });
       }
       return wallMat.get(row);
     };
@@ -640,19 +651,44 @@
       probes.push({ x: pt3[0], y: pt3[1], z: pt3[2], w: 4000, h: 2000, d: 4000, room: false }, ...own.slice(0, 12));
     }
 
+    // the light: the sun as strong as the 3D view has it at that hour, the street's lamps once they are on
+    let bake = null;
+    if (lit) {
+      const L = V3.skyAt(s.sky in HOURS ? HOURS[s.sky] : HOURS.day), up = L.sun[1], ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+      const h = Math.max(0, Math.min(1, (up + 0.02) / 0.62)), on = ease(0.2, 0.02, up);
+      if (on > 0) for (const p of V3.lampSpots(st.x - R1, -st.y - R1, st.x + R1, -st.y + R1)) {
+        if (Math.hypot(p.x - st.x, -p.z - st.y) > R1) continue;
+        // (its light on the ground right under it, times its height squared: updateLampPools)
+        const e = on * 2.2 * p.e * Math.sqrt(8.6 / p.H) * p.H * p.H;
+        S.point(p.x, -p.z, p.g + p.H - 0.15, pt3, 0);
+        lamps.push(...pt3, e * p.k[0], e * p.k[1], e * p.k[2], p.H * 3.2, Math.cos(1.25), 0, -1, 0, 0.7, 0.03, 0);
+      }
+      bake = { mode: s.light, sun: S.turn(L.sun), sunE: s.light === 'full' ? h * (2 - h) * ease(-0.015, 0.06, up) : 0, skyK: up >= 0 ? 0.55 + 0.45 * ease(0, 0.6, up) : 0.08 + 0.47 * ease(-0.2, 0, up), sunCol: L.sunCol, zenith: L.zenith, horizon: L.horizon, night: L.night };
+    }
+
     log('Putting it together');
     await pause();
     const bufs = [];
     let bytes = 0;
     const put = (a) => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), pad = (4 - (b.length % 4)) % 4, at = bytes; bufs.push(b); if (pad) bufs.push(new Uint8Array(pad)); bytes += b.length + pad; return [at, b.length]; };
     const meshes = [];
+    // (the ground under a wall's corners, for the grime at its foot; asked once a spot)
+    const gndAt = new Map(), under = (w) => {
+      const c = Math.cos((st.heading * Math.PI) / 180), q = Math.sin((st.heading * Math.PI) / 180), out = new Float32Array(w.n);
+      for (let i = 0; i < w.n; i++) {
+        const X = w.pos[i * 3], Z = w.pos[i * 3 + 2], x = st.x + X * c + Z * q, y = st.y - X * q + Z * c, k = Math.round(x * 4) + ',' + Math.round(y * 4);
+        if (!gndAt.has(k)) gndAt.set(k, ground(x, y) - st.z);
+        out[i] = gndAt.get(k);
+      }
+      return out;
+    };
     let nTri = 0, nCorner = 0, nView = 0;
     for (const key of [...S.bags.keys()].sort()) {
       const B = S.bags.get(key), w = weld(B, mats.list[B.mat].double && (B.layer === 'building' || B.layer === 'object' || B.layer === 'view'));
       S.bags.delete(key);
       if (!w.i) continue;
       nTri += w.i / 3; nCorner += w.n; if (B.layer === 'view') nView += w.i / 3;
-      meshes.push({ name: B.layer + ' ' + B.mat + ' ' + B.cell, layer: B.layer, mat: B.mat, cell: B.cell, n: w.n, i: w.i, pos: put(w.pos), nrm: put(w.nrm), col: put(w.col), uv: mats.list[B.mat].map != null || mats.list[B.mat].shader === 'surface' ? put(w.uv) : null, idx: put(w.idx) });
+      meshes.push({ name: B.layer + ' ' + B.mat + ' ' + B.cell, layer: B.layer, mat: B.mat, cell: B.cell, n: w.n, i: w.i, pos: put(w.pos), nrm: put(w.nrm), col: put(w.col), uv: mats.list[B.mat].map != null || mats.list[B.mat].shader === 'surface' ? put(w.uv) : null, gnd: mats.list[B.mat].shader === 'wall' ? put(under(w)) : null, idx: put(w.idx) });
     }
     const windows = [...S.windows.keys()].sort().map((k) => { const w = S.windows.get(k); nTri += (w.d.length / WIN) * 2; if (w.layer === 'view') nView += (w.d.length / WIN) * 2; return { name: w.layer + ' windows ' + w.cell, layer: w.layer, cell: w.cell, n: w.d.length / WIN, data: put(new Float32Array(w.d)) }; });
     if (!meshes.length) throw new Error('There is nothing in the box to export');
@@ -661,7 +697,7 @@
       for (let i = 0; i < a.length; i += 3) { S.point(a[i], a[i + 1], a[i + 2], f, i); idx[i / 3] = i / 3 + [0, 1, -1][(i / 3) % 3]; }
       return { name: 'room solid ' + k, n: idx.length, i: idx.length, pos: put(f), idx: put(idx) };
     });
-    const used = new Set(meshes.map((m) => m.mat)), materials = mats.list.filter((m) => used.has(m.id)), surf = materials.some((m) => LOOKS.includes(m.shader) && m.shader !== 'tree') ? Object.fromEntries(Object.entries(V3.surfTextures()).map(([k, t]) => [k, mats.image(t.image, 'data', { flip: true })])) : null, texUsed = new Set([...materials.flatMap((m) => [m.map, m.normal]), ...Object.values(surf || {})].filter((t) => t != null)), textures = [];
+    const used = new Set(meshes.map((m) => m.mat)), materials = mats.list.filter((m) => used.has(m.id)), surf = materials.some((m) => m.shader === 'wall' || (LOOKS.includes(m.shader) && m.shader !== 'tree')) ? Object.fromEntries(Object.entries(V3.surfTextures()).map(([k, t]) => [k, mats.image(t.image, 'data', { flip: true })])) : null, texUsed = new Set([...materials.flatMap((m) => [m.map, m.normal]), ...Object.values(surf || {})].filter((t) => t != null)), textures = [];
     let texBytes = 0;
     for (const t of mats.textures) {
       if (!texUsed.has(t.id)) continue;
@@ -670,11 +706,12 @@
       texBytes += t.canvas.width * t.canvas.height * 1.33; // (DXT5 with its smaller copies: a byte a pixel and a third)
       await pause();
     }
+    if (bake) { bake.lamps = put(new Float32Array(lamps)); stats.lamps = lamps.length / LAMP; }
     const thumb = o.thumb ? put(new Uint8Array(await o.thumb.arrayBuffer())) : null;
     Object.assign(stats, { triangles: nTri, viewTriangles: nView, corners: nCorner, meshes: meshes.length, materials: materials.length, textures: textures.length, textureMB: +(texBytes / 1048576).toFixed(1) });
     const json = { version: VERSION, name: s.name, collision: !!s.collision, stand: st, meshes, solids: solidsOut, materials, textures, thumb, stats,
       sky: sky && { zenith: sky.zenith, horizon: sky.horizon, sunCol: sky.sunCol, sun: S.turn(sky.sun), night: sky.night },
-      frame: [st.x, st.z, -st.y, Math.cos(((st.heading || 0) * Math.PI) / 180), Math.sin(((st.heading || 0) * Math.PI) / 180)], light: V3.skyAt(s.sky in HOURS ? HOURS[s.sky] : HOURS.day), sea: MB.terrain.exists() ? MB.terrain.seaLevel() : -1e5, surf, windows, probes,
+      frame: [st.x, st.z, -st.y, Math.cos(((st.heading || 0) * Math.PI) / 180), Math.sin(((st.heading || 0) * Math.PI) / 180)], light: V3.skyAt(s.sky in HOURS ? HOURS[s.sky] : HOURS.day), sea: MB.terrain.exists() ? MB.terrain.seaLevel() : -1e5, surf, windows, probes, bake,
       haze: sky && beyond ? { from: reach + beyond * 0.12, to: R1 * 0.97, color: sky.horizon } : null };
     let head = new TextEncoder().encode(JSON.stringify(json));
     const pad = (4 - (head.length % 4)) % 4;

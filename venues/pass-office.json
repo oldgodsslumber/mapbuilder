@@ -1,0 +1,75 @@
+{
+  "id": "pass-office",
+  "label": "Pass office",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PASS OFFICE"
+  ],
+  "research": [
+    {
+      "fact": "A pass office is sized by the visitors of its busiest hour.",
+      "source": "https://ufgscriteria.tpub.com/4_022_01/4_022_010068.htm"
+    },
+    {
+      "fact": "The guards' break room is out of sight of where visitors wait.",
+      "source": "https://ufgscriteria.tpub.com/4_022_01/4_022_010069.htm"
+    }
+  ],
+  "size": {
+    "us": [
+      46,
+      124
+    ]
+  },
+  "must": [
+    "bag scanner",
+    "metal detector",
+    "visitor desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "snack machine": 0.5,
+    "station seats": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshorefront",
+  "areas": [
+    {
+      "type": "pass office floor",
+      "must": true
+    }
+  ]
+}

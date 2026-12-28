@@ -1,0 +1,11 @@
+project/Library/
+project/Temp/
+project/Logs/
+project/obj/
+project/Packages/
+project/Assets/Gen/
+project/Assets/Gen.meta
+project/*.csproj
+project/*.sln
+work/
+unity18.local.json

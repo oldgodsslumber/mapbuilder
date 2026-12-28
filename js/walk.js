@@ -128,12 +128,12 @@
   W.be = (p) => { if (W.state === 'off' || !p) return false; setPerson(p); mesh.visible = isWalking(); if (isWalking()) mesh.castShadow = true; return true; };
   W.look = (yaw, pitch) => { view.yaw = yaw; if (pitch != null) view.pitch = pitch; view.lookedAt = performance.now() + 1e9; };
   // stand somewhere else at once (tests and the console; not while riding)
-  W.goTo = (x, y, heading, z) => { // (z: which floor of a building)
+  W.goTo = (x, y, heading, z, hover) => { // (z: which floor of a building; hover: at that height, its floor there yet or not)
     if (!isWalking() || (MB.ride && MB.ride.riding())) return false;
     me.x = x; me.y = y; me.vx = me.vy = me.vz = 0;
     if (heading != null) me.heading = heading;
     buildIndex(x, y);
-    me.z = z != null ? groundAt(x, y, z + 0.3, 0.5) : groundAt(x, y, Math.max(me.z, host.meshGroundAt(x, y)) + 1, 2);
+    me.z = hover ? z : z != null ? groundAt(x, y, z + 0.3, 0.5) : groundAt(x, y, Math.max(me.z, host.meshGroundAt(x, y)) + 1, 2);
     return true;
   };
 
@@ -258,6 +258,7 @@
     if (W.state !== 'off') W.stop();
   });
   function waterAt(x, y) {
+    if (pits.length && me.z < host.meshGroundAt(x, y) - 1.5 && inPit(x, y)) return -Infinity; // (a basement by the sea is dry, its floor under the water's level)
     let lv = Tn.exists() ? Tn.seaLevel() : -Infinity;
     for (const w of waterList || []) if (x >= w.box[0] && x <= w.box[2] && y >= w.box[1] && y <= w.box[3] && P.inShape(w.shape, x, y)) lv = Math.max(lv, w.level);
     return lv;

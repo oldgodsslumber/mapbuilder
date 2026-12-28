@@ -114,7 +114,7 @@
   "style": {
     "light": "bright",
     "floor": [
-      "vct",
+      "sheet-vinyl",
       "wood-strip",
       "sealed-concrete"
     ],

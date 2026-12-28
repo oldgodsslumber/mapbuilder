@@ -3,7 +3,8 @@
   "label": "Server room",
   "within": [
     "civic-school",
-    "civic-hospital"
+    "civic-hospital",
+    "civic-navy-base"
   ],
   "inner": true,
   "replaces": "shop",

@@ -1,0 +1,74 @@
+{
+  "id": "navy-senior-office",
+  "label": "Senior office",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "OFFICE"
+  ],
+  "research": [
+    {
+      "fact": "At a change of command ashore the ceremony is fitted to the building.",
+      "source": "https://history.navy.mil/browse-by-topic/heritage/customs-and-traditions0/change-of-command.html"
+    },
+    {
+      "fact": "Each day has a duty officer, a chaplain, an administrator and a security section on watch.",
+      "source": "https://cnreurafcent.cnic.navy.mil/Portals/78/NSA_Naples/Documents/NSA%20Naples%20Instructions/NAVSUPPACTNAPLESINST%201601_4J%20COMMAND%20WATCH%20ORGANIZATION%20AND%20STANDING%20ORDERS.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      41,
+      94
+    ]
+  },
+  "must": [
+    "chief's desk",
+    "client chair"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "club sofa": 0.6,
+    "library shelves": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyquiet",
+  "areas": [
+    {
+      "type": "senior office",
+      "must": true
+    }
+  ]
+}

@@ -9669,7 +9669,7 @@
   // box with a band of leaves from afar; the close level plants it (close-props.js winbox).
   const WINBOX_RE = /^(bos-brick|coastal-new-england)/, WINBOX_PAINT = [0x2a3a2c, 0x1e2022, 0xe8e4da, 0x6a3a2a, 0x3a4a5a];
   function windowBoxes(geo, b, r, fp, wins, from, z0, fh) {
-    if (!WINBOX_RE.test(r.biome || '') || !(r.floors >= 2) || /^(police|school|hospital|firehouse|museum)$/.test(MB.buildings.character(MB.buildings.type(b.buildingType)))) return; // (a town's own buildings have none)
+    if (!WINBOX_RE.test(r.biome || '') || !(r.floors >= 2) || /^(police|school|hospital|firehouse|museum|navybase)$/.test(MB.buildings.character(MB.buildings.type(b.buildingType)))) return; // (a town's own buildings have none)
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
     const F = wallFrame(null, fp, fi), paint = col(WINBOX_PAINT[(b.seed >>> 0) % WINBOX_PAINT.length]), leaf = col(0x3d6a35);
@@ -13626,6 +13626,7 @@
     return q && Object.assign(q, { near: packGeo(q.near), far: packGeo(q.far) });
   };
   V3.sheetSpec = { rows: SHEET_ROWS, pitch: PITCH, h: SHEET_H };
+  V3.sheetClose = { grain: SHEET_GRAIN, rubble: SHEET_RUBBLE, wood: SHEET_WOOD }; // (what buildingDetail knows of each row, for js/unitypack.js)
   V3.groundOf = groundNums;
   V3.shapeFor = (b) => { const c = bldKeep.get(b.id); return c && c.sig === bldSig(b) ? c : drawBld(b); };
   // a chunk's mesh from its buildings in order, numbered from 1 (the bid colour, as Geo.build)
@@ -20069,7 +20070,9 @@
   const WATER_FS = `uniform vec3 uSun, uSunCol, uZenith, uHorizon; uniform float uTime, uLight, uLevel, uHasHeight;
     uniform sampler2D uHeight; uniform vec4 uExt; varying vec3 vW;
     #include <fog_pars_fragment>
+    ${PIT_DECL}
     void main() {
+      if (pitHere(vW)) discard; // (a basement by the sea is dry)
       vec2 p = vW.xz;
       vec3 toEye = cameraPosition - vW;
       float dist = length(toEye);
@@ -22123,7 +22126,7 @@
       m = new THREE.ShaderMaterial({
         uniforms: {
           uSun: U3.uSun, uSunCol: U3.uSunCol, uZenith: U3.uZenith, uHorizon: U3.uHorizon, uTime: U3.uTime, uLight: U3.uLight,
-          uHeight: U3.uHeight, uHasHeight: U3.uHasHeight, uExt: U3.uExt, uLevel: { value: level },
+          uHeight: U3.uHeight, uHasHeight: U3.uHasHeight, uExt: U3.uExt, uLevel: { value: level }, uPit: U3.uPit, uPitN: U3.uPitN,
           fogColor: { value: new THREE.Color() }, fogNear: { value: 1 }, fogFar: { value: 2 }, fogDensity: { value: 0 },
         },
         vertexShader: WATER_VS, fragmentShader: WATER_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
@@ -22191,6 +22194,7 @@
     }
     return out;
   }
+  V3.lampSpots = lampSpots;
   function updateLampPools() {
     const span = U.clamp(cam.dist * 2.2, 300, 2400), S = 300 * Math.pow(2, Math.ceil(Math.log2(span / 300)));
     const fx = cam.px, fz = cam.pz;

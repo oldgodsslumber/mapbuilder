@@ -1,0 +1,75 @@
+{
+  "id": "navy-chapel",
+  "label": "Chapel",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CHAPEL"
+  ],
+  "research": [
+    {
+      "fact": "Each day has a duty officer, a chaplain, an administrator and a security section on watch.",
+      "source": "https://cnreurafcent.cnic.navy.mil/Portals/78/NSA_Naples/Documents/NSA%20Naples%20Instructions/NAVSUPPACTNAPLESINST%201601_4J%20COMMAND%20WATCH%20ORGANIZATION%20AND%20STANDING%20ORDERS.pdf"
+    },
+    {
+      "fact": "The ship's bell once marked the passing of each four-hour watch.",
+      "source": "https://www.wikipedia.org/wiki/Naval_tradition"
+    }
+  ],
+  "size": {
+    "us": [
+      48,
+      108
+    ]
+  },
+  "must": [
+    "chapel altar",
+    "chapel pew",
+    "colored glass window"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "potted plant": 0.7,
+    "station seats": 0.3
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyquiet",
+  "areas": [
+    {
+      "type": "chapel pews",
+      "must": true
+    }
+  ]
+}
