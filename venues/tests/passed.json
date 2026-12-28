@@ -165,7 +165,7 @@
  "sports-store": "8ced17abb6ab",
  "winter-sports": "f11deb411f98",
  "gas-mart": "3c1831f92864",
- "station-garage": "d7ff2c28d2f7",
+ "station-garage": "ea9f23d5fd83",
  "jp-gas-pit": "275f74e8b9ad",
  "jp-gas-room": "402fd2bca351",
  "drivers-shower": "293806833005",
@@ -247,5 +247,6 @@
  "birth-room": "a5efffccff6c",
  "buffet": "b75d80711b96",
  "security-post": "b994d468cc77",
- "cleaning-closet": "092e207a882e"
+ "cleaning-closet": "092e207a882e",
+ "linen-closet": "35bc88b114d4"
 }
