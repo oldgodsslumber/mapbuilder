@@ -137,6 +137,16 @@
     }
     return out.sort((p, q) => p.s - q.s);
   }
+  // the floor of a drawn building's room at (x, y), about level with z, that is still being built or not yet stood on;
+  // null: none such
+  IL.floorDue = (x, y, z) => {
+    if (!LL) return null;
+    for (const b of new Set([...standing.values()].filter((q) => isLaid(q)).map((q) => q.b))) {
+      const o = LL.of(b); if (!o) continue;
+      for (const r of o.rooms) if (Math.abs(z - r.frame.z) < 0.6 && !(cur && cur.solid && cur.solid.has(keyOf(b.id, r.unit))) && LL.far(r, x, y, null, true) < 0.05) return r.frame.z;
+    }
+    return null;
+  };
   // is (x, y) in a standing room
   const inRoom = (room, x, y) => {
     const z = MB.walk.where().z - room.at.frame.z;
@@ -649,6 +659,7 @@
     room.tris = null;
     const all = mates(room), lists = all.map((q) => q.tris || (q.tris = trisOf(q)));
     room.mates = all.map((q) => q.key).join();
+    room.solid = new Set(all.map((q) => q.key)); // (whose floors are stood on: IL.floorDue)
     let out = lists[0];
     if (lists.length > 1) { out = new Float32Array(lists.reduce((n, l) => n + l.length, 0)); let o = 0; for (const l of lists) { out.set(l, o); o += l.length; } }
     MB.walk.setRoom(out, all.flatMap((q) => q.at.carves || [q.at.carve]), all.flatMap((q) => q.at.pits || []));

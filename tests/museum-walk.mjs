@@ -40,5 +40,9 @@ const way = (name, from, to) => W(([name, from, to]) => {
 await leg('in at the front door', [X(29, 1), X(29, 4.6)], 0, 'atrium'); await leg('under the whale to the hall behind', [...((await way('Atrium', X(29, 4.6), [hallDoor[0], hallDoor[1] - 0.8])) || []), [hallDoor[0], hallDoor[1] + 1.2]], 0, 'hall');
 await leg('into the whaling show', [...((await way('Long hall', [hallDoor[0], hallDoor[1] + 1.2], [whale[0], whale[1] - 0.8])) || []), [whale[0], whale[1] + 1.2]], 0, 'whaling'); await leg('to the stairs', [...((await way('Long hall', [whale[0], whale[1] - 0.8], X(18.2, 28.9))) || []), ...((await way('West hall', X(18.2, 27.2), X(18.2, 18.1))) || [])], 0, 'stairs');
 await leg('up the stairs', [X(18.2, 17.47), X(15.95, 17.47), X(15.8, 18.1), X(11.4, 18.1), X(11.4, 16.8), X(15.8, 16.8), X(15.95, 17.47), X(18.2, 17.47)], R.fh, 'upstairs');
+{ // (a room upstairs not built yet holds you up all the same: js/interiors-live.js floorDue)
+  const due = await W(() => { const b = MB.doc.get('buildings', window.SC), o = MB.insideLive.of(b), up = new Set(MB.interiorsLive.rooms().map((r) => r.unit)), got = []; for (const r of o.rooms) { const m = MB.interiors.toMap(r.frame, r.g.W / 2, r.g.D / 2, 0), f = MB.interiorsLive.floorDue(m[0], m[1], r.frame.z); got.push([r.name, up.has(r.unit), f == null ? null : +(f - r.frame.z).toFixed(2)]); } return got; });
+  check('a room not built yet holds you up', due.some((q) => !q[1]) && due.every((q) => q[1] || q[2] === 0) && due.some((q) => q[1] && q[2] == null), due.filter((q) => !q[1] && q[2] !== 0));
+}
 await leg('into the jazz show', [[jazz[0], jazz[1] + 1], [jazz[0], jazz[1] - 1.2]], R.fh, 'jazz'); await leg('into the painter’s show', [[jazz[0], jazz[1] + 1], X(18.2, 29.7), [crowe[0], X(0, 29.7)[1]], [crowe[0], crowe[1] + 1.2]], R.fh, 'painter');
 await t.done();
