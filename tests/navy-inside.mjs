@@ -1,7 +1,7 @@
 // The Navy base's headquarters from the inside (js/civic-designs.js): every room of it worked out and with nothing across
 // a way through; on foot in at the front doors, up through its floors to the harbor control tower and out on the roof; and
 // down to the basement, through the tunnel to the old harbor battery and its gun room. SHOTS=1: pictures too, ROOMS=1: of
-// every room. PART=up|down: half of the walk.
+// every room. PART=up|down: half of the walk, doors: only the doorways upstairs.
 import { boot } from './harness.mjs';
 const PART = process.env.PART || '', t = await boot('navy-inside' + PART + (process.env.TAG || '')), { page, open, shot, check } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
@@ -42,16 +42,21 @@ const doorOf = (name, floor) => W(([name, floor]) => { const o = MB.insideLive.o
 // (stairs: in at the foot of them, up one side, back down the other)
 const S = (x, y, land) => { const IN = X(x + 1.4, y - 1), T = [[x + 1.4, y + 0.7], [x + 2.05, y + 0.85], [x + 2.05, y + 5.2], [x + 0.75, y + 5.2], [x + 0.75, y + 0.85], [x + 1.4, y + 0.7]].map((p) => X(...p)); return { IN, up: [...T, IN], down: [T[0], ...T.slice(1, 5).reverse(), T[5], IN] }; }, S1 = S(0.2, 12), S2 = S(36.8, 11.8);
 const past = ([x, y], by) => [x, y + by], hallTo = async (f, a, b) => (await way('Main hall', f, a, b)) || [];
-if (PART !== 'down') {
+if (PART !== 'down' && PART !== 'doors') {
   await leg('in at the front doors', [X(20, 1), X(20, 1.8)], 0, 'quarterdeck', X(20, 7)); const q = (await doorOf('Quarterdeck', 0)).sort((a, b) => b[1] - a[1])[0];
   await leg('over the quarterdeck to the hall', [...((await way('Quarterdeck', 0, X(20, 1.8), past(q, -0.8))) || []), past(q, 1.2)], 0, 'hall', X(38, 8.9)); await leg('along to the stairs', [...(await hallTo(0, past(q, 1.2), X(38.2, 9.5))), S2.IN], 0);
   await leg('up to the second floor', S2.up, FH); const c = (await doorOf('Command room', 1))[0]; await leg('into the command room', [...(await hallTo(1, X(38.2, 9.5), past(c, -0.9))), past(c, 1)], FH, 'command', X(20, 17)); await leg('and back to the stairs', [past(c, -0.9), ...(await hallTo(1, past(c, -0.9), X(38.2, 9.5))), S2.IN], FH);
   await leg('up to the third floor', S2.up, 2 * FH); await leg('up to the foot of the tower', S2.up, 3 * FH); const o = X(33.2, 8.3); await leg('out on the roof', [...((await way('Roof landing', 3, S2.IN, past(o, 0.9))) || []), past(o, -1.4)], 3 * FH + 0.12, 'roof', X(6, 2)); await leg('and in again', [past(o, 1), ...((await way('Roof landing', 3, past(o, 0.9), S2.IN)) || [])], 3 * FH);
   await leg('up to harbor control', S2.up, 4 * FH); const h = (await doorOf('Harbor control', 4))[0]; await leg('in at its door', [[h[0] + 0.9, h[1]], [h[0] - 0.8, h[1]]], 4 * FH, 'control', X(31, 17)); await leg('and down again', [[h[0] + 0.9, h[1]], S2.IN, ...S2.down], 3 * FH);
 }
-if (PART !== 'up') { await leg('along the ground floor to the other stairs', [...(await hallTo(0, X(24, 8.9), X(1.6, 9.5))), S1.IN], 0); await leg('down to the basement', S1.down, -FH); const d = await doorOf('Tunnel door', -1), a = d.sort((p, q) => p[1] - q[1])[0], b = d[d.length - 1]; check('the tunnel door room has a way in and a way on', d.length === 2, d);
+if (PART !== 'up' && PART !== 'doors') { await leg('along the ground floor to the other stairs', [...(await hallTo(0, X(24, 8.9), X(1.6, 9.5))), S1.IN], 0); await leg('down to the basement', S1.down, -FH); const d = await doorOf('Tunnel door', -1), a = d.sort((p, q) => p[1] - q[1])[0], b = d[d.length - 1]; check('the tunnel door room has a way in and a way on', d.length === 2, d);
   await leg('along to the tunnel door', [...(await hallTo(-1, X(1.6, 9.5), past(a, -0.9))), past(a, 0.9)], -FH, 'tunneldoor', X(28.5, 17)); await leg('through it to the tunnel', [...((await way('Tunnel door', -1, past(a, 0.9), past(b, -0.9))) || []), past(b, 1.2)], -FH, 'tunnel', X(28.4, 24)); await leg('down the tunnel', [X(28.4, 22), X(27.4, 24.5), X(10, 24.5), X(-11, 24.5)], -FH, 'battery', X(-47, 24.5));
   const g = (await doorOf('Gun battery', -1))[0]; await leg('past the old rooms into the gun battery', [...((await way('Battery tunnel', -1, X(-14.5, 24.5), [g[0] + 0.9, g[1]])) || []), [g[0] - 0.9, g[1]]], -FH, 'guns', X(-58, 24.5));
+}
+if (PART !== 'down') { // standing still in each doorway between two rooms upstairs: its floor holds you (held at its height until the rooms are built)
+  const sills = await W(() => { const o = MB.insideLive.of(MB.doc.get('buildings', window.SC)), rooms = o.rooms.filter((r) => r.floor > 0).map((r) => { const p = MB.roomFlat.unflat(r.g.plan), { W, D } = r.g; return { r, doors: p.doors.map((d) => ({ front: [d.x, 0], back: [d.x, D], left: [0, d.x], right: [W, d.x] }[d.wall])).filter(Boolean).map((q) => MB.interiors.toMap(r.frame, q[0], q[1], 0)) }; }), got = []; for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) if (rooms[i].r.floor === rooms[j].r.floor) for (const a of rooms[i].doors) for (const b of rooms[j].doors) if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5) got.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, rooms[i].r.frame.z, rooms[i].r.name + ' / ' + rooms[j].r.name + ' ' + rooms[i].r.floor]); return got; }), fell = [], again = [];
+  for (const q of sills) { const [dz, k] = await W(async ([x, y, z]) => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let dz = 0, k = 0; for (; k < 4; k++) { for (let i = 0; i < 30 * (k + 1); i++) { MB.walk.goTo(x, y, 0, z, true); await wait(50); } MB.walk.goTo(x, y, 0, z); await wait(700); dz = +(MB.walk.where().z - z).toFixed(2); if (Math.abs(dz) <= 0.15) break; } return [dz, k]; }, q); if (k) again.push([q[3], k]); if (Math.abs(dz) > 0.15) fell.push([q[3], dz]); }
+  console.log('doorways upstairs', sills.length, 'held only on a later try', JSON.stringify(again)); check('the doorways between the rooms upstairs hold you', sills.length > 20 && !fell.length, { sills: sills.length, fell });
 }
 // (held at the height of its floor until that is there: a floor is only built once someone is near it)
 const stand = (unit) => W(async (unit) => {
