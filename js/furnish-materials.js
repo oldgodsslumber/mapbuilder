@@ -87,15 +87,15 @@
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 2, 256) - 0.5) * 0.12); },
     finish: { rough: 0.32, metal: 1, env: 1.0, normal: 0.3 } });
   def('powder', { group: 'metal', size: 0.2,
-    // powder coat: a fine orange peel
-    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8 + (P.fbm(x, y, 19, 19, 2) - 0.5) * 0.05); },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.fbm(x, y, 16, 16, 3)); },
-    finish: { rough: 0.5, metal: 0.15, env: 0.45, normal: 0.25 } });
+    // powder coat: a fine orange peel, 3 mm across and almost flat: it shows only as a waver in the shine
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8 + (P.fbm(x, y, 64, 64, 2) - 0.5) * 0.03); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 64, 64)); },
+    finish: { rough: 0.5, metal: 0.15, env: 0.45, normal: 0.016 } });
   def('iron', { group: 'metal', size: 0.4,
-    // black iron: mill scale mottling, a little rough
-    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.78 + (P.fbm(x, y, 5, 5, 4) - 0.5) * 0.25); },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.fbm(x, y, 10, 10, 4)); },
-    finish: { rough: 0.55, metal: 0.7, env: 0.5, normal: 0.35 } });
+    // black iron: mill scale, faintly mottled, its grain 4 mm and shallow
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.78 + (P.fbm(x, y, 11, 11, 4) - 0.5) * 0.13); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 100, 100)); },
+    finish: { rough: 0.55, metal: 0.7, env: 0.5, normal: 0.016 } });
   def('brass', { group: 'metal', size: 0.3,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.84 + (P.fbm(x, y, 3, 3, 3) - 0.5) * 0.1); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 64, 64) - 0.5) * 0.04); },
