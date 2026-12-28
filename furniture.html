@@ -290,10 +290,10 @@ if (q.get('room')) {
     scene.add(room);
     // (areas with ceilings of their own: from overhead, the same room without them)
     const lidded = views.includes('overhead') && (plan.areas || []).some((a) => a.finish && a.finish.ceiling != null), open = lidded ? buildRoom(Object.assign({}, plan, { areas: plan.areas.map((a) => Object.assign({}, a, { finish: Object.assign({}, a.finish, { ceiling: undefined }) })) })) : null;
-    if (open) { open.visible = false; open.getObjectByName('ceiling').visible = false; scene.add(open); }
+    if (open) { open.visible = false; const oc = open.getObjectByName('ceiling'); if (oc) oc.visible = false; scene.add(open); }
     const ceil = room.getObjectByName('ceiling');
     views.forEach((v, col) => {
-      ceil.visible = v !== 'overhead' && v !== 'backplan';
+      if (ceil) ceil.visible = v !== 'overhead' && v !== 'backplan';
       if (open) { open.visible = v === 'overhead'; room.visible = v !== 'overhead'; }
       // (the back zone straight down, filling the frame; the back hall from its doorway toward the exit)
       if (v === 'backplan') {

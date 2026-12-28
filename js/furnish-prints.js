@@ -283,4 +283,26 @@
     // a front on any face: its middle o, along it u (left to right) and v (up)
     face: (m, name, i, o, u, hw, v, hh, press = 0) => lay(m, name, press, i, 0, off(o, K.cross(u, v)), u, hw, v, hh),
   };
+// ---- block letters -------------------------------------------------------------------------------------------------
+  // Raised capitals for signs: F.words(m, name, mat, text, x, z, h, y0, y1, k, { wide, back }) sets text about x with its
+  // feet at z, h tall (less when it would pass `wide`), y0..y1 deep, read from -y (back: from +y). Returns the box it took.
+  // A letter is a few convex pieces that touch and never cross, in a box 1 high; F.letter gives one's pieces and width.
+  const LW = 0.62, LT = 0.17, LC = 0.09, GLYPH = {};
+  {
+    const st = (x, a, b, lo, hi, out) => { const p = x + LT, L = out < 0; return [[x + (lo && L ? LC : 0), a], [p - (lo && !L ? LC : 0), a], ...(lo && !L ? [[p, a + LC]] : []), ...(hi && !L ? [[p, b - LC]] : []), [p - (hi && !L ? LC : 0), b], [x + (hi && L ? LC : 0), b], ...(hi && L ? [[x, b - LC]] : []), ...(lo && L ? [[x, a + LC]] : [])]; };
+    const l = (a, b, lo, hi) => st(0, a, b, lo, hi, -1), r = (a, b, lo, hi, w = LW) => st(w - LT, a, b, lo, hi, 1), bar = (z, a = LT, b = LW - LT) => [[a, z], [b, z], [b, z + LT], [a, z + LT]], q = (...p) => p, T1 = 1 - LT, M = 0.415, d = LT * 1.12;
+    const set = (ch, w, ...p) => { GLYPH[ch] = { w, p }; };
+    set('A', LW, l(0, 1, 0, 1), r(0, 1, 0, 1), bar(T1), bar(0.34)); set('B', LW, l(0, 1), bar(0), bar(M), bar(T1), r(0, 0.5, 1, 1), r(0.5, 1, 1, 1)); set('C', LW, l(0, 1, 1, 1), bar(0), bar(T1), r(0, 0.32, 1, 0), r(0.68, 1, 0, 1)); set('D', LW, l(0, 1), bar(0), bar(T1), r(0, 1, 1, 1));
+    set('E', 0.56, l(0, 1), bar(0, LT, 0.56), bar(M, LT, 0.5), bar(T1, LT, 0.56)); set('F', 0.55, l(0, 1), bar(M, LT, 0.48), bar(T1, LT, 0.55)); set('G', LW, l(0, 1, 1, 1), bar(0), bar(T1), r(0, 0.5, 1, 0), r(0.72, 1, 0, 1), bar(0.33, 0.32)); set('H', LW, l(0, 1), r(0, 1), bar(M)); set('I', LT, l(0, 1)); set('J', 0.58, l(0, 0.32, 1, 0), bar(0, LT, 0.58 - LT), r(0, 1, 1, 0, 0.58));
+    set('K', 0.64, l(0, 1), q([LT, 0.4], [LT + 0.04, 0.38], [0.64, 1], [0.64 - d, 1], [LT, 0.6]), q([0.64 - d, 0], [0.64, 0], [0.375, 0.605], [0.27, 0.46])); set('L', 0.54, l(0, 1), bar(0, LT, 0.54)); set('M', 0.8, l(0, 1), r(0, 1, 0, 0, 0.8), q([0.4, 0.26], [0.4, 0.54], [LT, 1], [LT, 0.72]), q([0.4, 0.26], [0.8 - LT, 0.72], [0.8 - LT, 1], [0.4, 0.54])); set('N', 0.66, l(0, 1), r(0, 1, 0, 0, 0.66), q([0.66 - LT, 0], [0.66 - LT, 0.32], [LT, 1], [LT, 0.68]));
+    set('O', LW, l(0, 1, 1, 1), bar(0), bar(T1), r(0, 1, 1, 1)); set('P', LW, l(0, 1), bar(T1), bar(0.36), r(0.36, 1, 1, 1)); set('Q', LW, l(0, 1, 1, 1), bar(0), bar(T1), r(0, 1, 1, 1), q([0.42, -0.12], [0.6, -0.12], [0.5, 0], [0.34, 0])); set('R', LW, l(0, 1), bar(T1), bar(0.36), r(0.36, 1, 1, 1), q([LW - d, 0], [LW, 0], [0.42, 0.36], [0.23, 0.36])); set('S', LW, l(0.415, 1, 1, 1), l(0, 0.3, 1, 0), bar(0), bar(M), bar(T1), r(0, 0.585, 1, 1), r(0.7, 1, 0, 1));
+    set('T', 0.6, bar(T1, 0, 0.6), q([0.3 - LT / 2, 0], [0.3 + LT / 2, 0], [0.3 + LT / 2, T1], [0.3 - LT / 2, T1])); set('U', LW, l(0, 1, 1, 0), bar(0), r(0, 1, 1, 0)); set('V', 0.68, q([0.25, 0], [0.34, 0], [0.34, 0.25], [d, 1], [0, 1]), q([0.34, 0], [0.43, 0], [0.68, 1], [0.68 - d, 1], [0.34, 0.25])); set('W', 0.96, q([0.17, 0], [0.33, 0], [0.25, 0.3], [d * 0.9, 1], [0, 1]), q([0.33, 0], [0.48, 0.5], [0.48, 0.78], [0.41, 0.78], [0.25, 0.3]), q([0.63, 0], [0.71, 0.3], [0.55, 0.78], [0.48, 0.78], [0.48, 0.5]), q([0.63, 0], [0.79, 0], [0.96, 1], [0.96 - d * 0.9, 1], [0.71, 0.3]));
+    set('X', 0.66, q([0, 0], [d, 0], [0.33, 0.32], [0.33, 0.68], [0.24, 0.5]), q([0.66 - d, 0], [0.66, 0], [0.42, 0.5], [0.33, 0.68], [0.33, 0.32]), q([0.24, 0.5], [0.33, 0.68], [d, 1], [0, 1]), q([0.42, 0.5], [0.66, 1], [0.66 - d, 1], [0.33, 0.68])); set('Y', 0.66, q([0.33 - LT / 2, 0], [0.33 + LT / 2, 0], [0.33 + LT / 2, 0.42], [0.33 - LT / 2, 0.42]), q([0.33 - LT / 2, 0.42], [0.33, 0.42], [0.33, 0.62], [d, 1], [0, 1]), q([0.33, 0.42], [0.33 + LT / 2, 0.42], [0.66, 1], [0.66 - d, 1], [0.33, 0.62])); set('Z', 0.58, bar(0, 0, 0.58), bar(T1, 0, 0.58), q([0, LT], [0.22, LT], [0.58, T1], [0.36, T1])); set('&', LT, q([0, 0.4], [LT, 0.4], [LT, 0.57], [0, 0.57]));
+  }
+  F.letter = (ch) => GLYPH[ch] || null;
+  F.words = (m, name, mat, text, x, z, h, y0, y1, k, o = {}) => {
+    const T = [...text].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), sg = o.back ? -1 : 1, fr = { o: [x, 0, z], u: [sg, 0, 0], v: [0, 0, 1], w: [0, -sg, 0] }, d0 = o.back ? y0 : -y1, d1 = o.back ? y1 : -y0;
+    m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p of g.p) F.slab(m, fr, p.map(([a, b]) => [(u + a) * s, b * s]), d0, d1, 0, k, { nE: 1, nT: 1 }); u += g.w + gap; } }, { joint: true, sharp: true });
+    return { h: s, w: W * s };
+  };
 })();
