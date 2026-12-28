@@ -2128,7 +2128,7 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
 | Batch | Families | File |
 |---|---|---|
 | 1 Bath (built) | `hometub` (alcove, glass, claw, stall, walkin), `homewc`, `homesink`, `bathgoods` (27 kinds) | js/furnish-homebath.js |
-| 2 Bedroom (built) | `homebed` (10 kinds, 5 beddings), `kidbed` (bunk, loft, toddler, crib) | js/furnish-homebeds.js |
+| 2 Bedroom (built) | `homebed` (11 kinds, a water bed among them; 5 beddings), `kidbed` (bunk, loft, toddler, crib) | js/furnish-homebeds.js |
 | | `nightstand` (7 kinds), `homedresser` (10), `homewardrobe` (6), `bedgoods` (18), `homerug` (7, for any room) | js/furnish-homebedroom.js |
 | 3 Living room (built) | `homesofa` (10 kinds, 7 covers), `homechair` (10) | js/furnish-homesofas.js |
 | | `coffeetable` (12), `sidetable` (11) | js/furnish-hometables.js |
