@@ -441,7 +441,7 @@
   const LOADS = { pallet: ['empty', 'part', 'full'], cage: ['empty', 'part', 'full'] };
   F.family({
     id: 'stock', name: 'Stock and handling', kind: 'storage',
-    budget: (s) => ({ l0: { cartons: 3000, pallet: 9000, crates: 12000, totes: 6000, cage: 22000, handtruck: 4000, bin: 3000, bucket: 3000 }[s.kind], l1: { cartons: 300, pallet: 500, crates: 300, totes: 300, cage: 900, handtruck: 400, bin: 300, bucket: 300 }[s.kind] }),
+    budget: (s) => ({ l0: { cartons: 3600, pallet: 9000, crates: 12000, totes: 6000, cage: 22000, handtruck: 4000, bin: 3000, bucket: 3000 }[s.kind], l1: { cartons: 300, pallet: 500, crates: 300, totes: 300, cage: 900, handtruck: 400, bin: 300, bucket: 300 }[s.kind] }),
     slots: { kind: Object.keys(SK), load: ['full', 'part', 'empty'] },
     dims: { w: (s) => SK[s.kind].w, d: (s) => SK[s.kind].d, h: (s) => SK[s.kind].h },
     rules(s) { return s.load !== undefined && s.kind !== undefined && !(LOADS[s.kind] || ['full']).includes(s.load) ? ['only pallets and cages are loaded or empty (full as a placeholder)'] : []; },

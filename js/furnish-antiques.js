@@ -422,7 +422,7 @@
         // a ship's figurehead off its wall bracket: she leans out over the water, her gown blown back in flutes to
         // the scroll under her, hair streaming behind, one hand at her breast
         mount = 'wall'; wall = true;
-        box('bracket', 'oak', -0.12, 0.12, yb - 0.06, yb, 0, H * 0.45, N(0.008, 0), kW, { as: { wall: true } });
+        box('bracket', 'oak', -0.12, 0.12, yb - 0.056, yb, 0, H * 0.45, N(0.008, 0), kW, { as: { wall: true } });
         const q = Math.min(1, (W - 0.06) / 0.38, (D - 0.02) / 0.42), kS = lin(0xd8b890), kG = lin(0xc8a040), kH = lin(pick([0x5a3418, 0xb8863a, 0x2a1c14], F.rng((s.colors.seed | 0) + 5))), Y = (d) => yb - d * q, hy = 0.29;
         // (rings up the body: height, how far out, half width, half depth, how deep the flutes)
         const body = [[0.004, 0.085, 0.03, 0.03, 0], [0.03, 0.1, 0.062, 0.058, 0.02], [0.12, 0.125, 0.088, 0.078, 0.06], [0.24, 0.155, 0.112, 0.092, 0.075], [0.35, 0.185, 0.125, 0.1, 0.06], [0.43, 0.205, 0.112, 0.092, 0.035], [0.495, 0.225, 0.086, 0.074, 0.01], [0.56, 0.25, 0.1, 0.088, 0], [0.62, 0.268, 0.122, 0.108, 0], [0.665, 0.272, 0.136, 0.1, 0], [0.705, 0.268, 0.15, 0.076, 0], [0.735, 0.266, 0.118, 0.06, 0], [0.757, 0.27, 0.058, 0.047, 0], [0.8, 0.278, 0.041, 0.04, 0]];

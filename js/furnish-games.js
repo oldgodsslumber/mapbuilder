@@ -315,7 +315,7 @@
   };
   F.family({
     id: 'pachinko', name: 'Pachinko', kind: 'game',
-    budget: (s) => ({ l0: { island: 3000 + Math.round(s.w * 3500), machine: 4000, endcap: 1600, ballbox: 2400, chair: 2400, prize: 9000 }[s.kind], l1: { island: 300 + Math.round(s.w * 120), machine: 300, endcap: 200, ballbox: 200, chair: 300, prize: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { island: 3000 + Math.round(s.w * 3500), machine: 4000, endcap: 1600, ballbox: 2400, chair: 2400, prize: 9000 }[s.kind], l1: { island: 312 + Math.round(s.w * 120), machine: 300, endcap: 200, ballbox: 200, chair: 300, prize: 400 }[s.kind] }),
     slots: { kind: Object.keys(PK) },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => PK[s.kind].h },
     rules: () => [],
