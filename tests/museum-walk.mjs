@@ -45,4 +45,10 @@ await leg('up the stairs', [X(18.2, 17.47), X(15.95, 17.47), X(15.8, 18.1), X(11
   check('a room not built yet holds you up', due.some((q) => !q[1]) && due.every((q) => q[1] || q[2] === 0) && due.some((q) => q[1] && q[2] == null), due.filter((q) => !q[1] && q[2] !== 0));
 }
 await leg('into the jazz show', [[jazz[0], jazz[1] + 1], [jazz[0], jazz[1] - 1.2]], R.fh, 'jazz'); await leg('into the painter’s show', [[jazz[0], jazz[1] + 1], X(18.2, 29.7), [crowe[0], X(0, 29.7)[1]], [crowe[0], crowe[1] + 1.2]], R.fh, 'painter');
+{ // standing still in each doorway between two rooms upstairs: its sill holds you (the rooms' own floors stop at their walls)
+  const up = R.rooms.filter((q) => q.floor === 1), sills = [], fell = [];
+  for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) for (const d of up[i].doors) for (const e of up[j].doors) if (Math.hypot(d[0] - e[0], d[1] - e[1]) < 0.5) sills.push([(d[0] + e[0]) / 2, (d[1] + e[1]) / 2, up[i].name + ' / ' + up[j].name]);
+  for (const q of sills) { const z = await W(async ([x, y, fh]) => { const o = MB.insideLive.of(MB.doc.get('buildings', window.SC)), a = o.X.to(x, y); MB.walk.goTo(a[0], a[1], 0, o.z0 + fh); await new Promise((r) => setTimeout(r, 900)); return +(MB.walk.where().z - o.z0).toFixed(2); }, [q[0], q[1], R.fh]); if (Math.abs(z - R.fh) > 0.15) fell.push([q[2], z]); }
+  check('the doorways between the rooms upstairs hold you', sills.length > 5 && !fell.length, { sills: sills.length, fell });
+}
 await t.done();

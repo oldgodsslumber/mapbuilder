@@ -137,13 +137,21 @@
     }
     return out.sort((p, q) => p.s - q.s);
   }
-  // the floor of a drawn building's room at (x, y), about level with z, that is still being built or not yet stood on;
-  // null: none such
+  // the floor of a drawn building's room at (x, y), about level with z, that is still being built or not yet stood on,
+  // or the sill of a doorway: the rooms' floors stop at their walls, and someone slow between two of them fell through
+  // to the floor below. null: none such (a little below the floor still counts: a slow machine's first step down)
   IL.floorDue = (x, y, z) => {
     if (!LL) return null;
     for (const b of new Set([...standing.values()].filter((q) => isLaid(q)).map((q) => q.b))) {
       const o = LL.of(b); if (!o) continue;
-      for (const r of o.rooms) if (Math.abs(z - r.frame.z) < 0.6 && !(cur && cur.solid && cur.solid.has(keyOf(b.id, r.unit))) && LL.far(r, x, y, null, true) < 0.05) return r.frame.z;
+      let by = 0, sill = null;
+      for (const r of o.rooms) {
+        if (z - r.frame.z > 0.6 || r.frame.z - z > 0.9) continue;
+        const d = LL.far(r, x, y, null, true); if (d > 0.3) continue;
+        if (d < 0.05 && !(cur && cur.solid && cur.solid.has(keyOf(b.id, r.unit)))) return r.frame.z;
+        if (d > 0) { by++; sill = sill == null ? r.frame.z : Math.max(sill, r.frame.z); } else by = -9; // (in a room whose floor is stood on: that floor alone decides, the stairs' opening included)
+      }
+      if (by > 1) return sill;
     }
     return null;
   };
@@ -318,7 +326,8 @@
   // pieces are built here, a frame's share at a time, and the maps painted as they are used.
   // (a worker a catalog version: a room baked by an older one is built by that one's files, js/catalogs.js)
   const workers = new Map();
-  // (several of them, sharing one list of jobs: the room nearest you is always served first)
+  // (several of them, sharing one list of jobs: the room nearest you is always served first; a room's light after the
+  // pieces of the next few: a room missing shows more than its light coming on a moment late)
   const HANDS = Math.max(1, Math.min(4, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >> 1));
   const rank = (key) => { const i = order.indexOf(key); return i < 0 ? 999 : i; };
   const startWorker = (C) => {
@@ -329,7 +338,7 @@
       for (const h of hands) {
         if (h.job) continue;
         let best = null, br = Infinity;
-        for (const j of jobs.values()) if (!j.taken) { const r = Math.min(...[...j.rooms].map(rank)); if (r < br) { br = r; best = j; } }
+        for (const j of jobs.values()) if (!j.taken) { const r = Math.min(...[...j.rooms].map(rank)) + (j.msg.light ? 4 : 0); if (r < br) { br = r; best = j; } }
         if (!best) return;
         best.taken = true; h.job = best;
         h.worker.postMessage(best.msg);

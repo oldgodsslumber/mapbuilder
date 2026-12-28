@@ -272,7 +272,7 @@
   // dropped you through to the floor below)
   function groundAt(x, y, z, step) {
     const g = groundNow(x, y, z, step), IL = MB.interiorsLive;
-    if (extra && z - g > 0.6 && IL && IL.floorDue) { const f = IL.floorDue(x, y, z); if (f != null) return Math.max(g, f); }
+    if (z - g > 0.6 && IL && IL.floorDue) { const f = IL.floorDue(x, y, z); if (f != null) return Math.max(g, f); }
     return g;
   }
   function groundNow(x, y, z, step) {
