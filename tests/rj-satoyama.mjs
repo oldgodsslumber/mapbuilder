@@ -217,6 +217,14 @@ const gas = await W(() => {
     });
     b = D.list('buildings').find((x) => x.buildingType === 'jp-town-gas');
   }
+  // (a station laid out on its lot, js/fuel-plan.js: the canopy where its plan has it)
+  const L = b && b.resolved && b.resolved.lot;
+  if (L && L.fuel) {
+    const lot = D.get('lots', b.lot), f = B.frontFrame(lot), c = L.canopy, w = L.building, rect = c && [[c[0], c[1]], [c[2], c[1]], [c[2], c[3]], [c[0], c[3]]].map((p) => f.world(...p)), y = MB.furniture.yard(b);
+    if (!c) return { made, canopy: false, plan: L.layout };
+    const near = (p) => G.pointInPoly(lot.polygon, ...p) || G.nearestOnPoly([...lot.polygon, lot.polygon[0]], ...p).d < 0.25;
+    return { made, canopy: true, planned: true, islands: L.pumps.length, inLot: rect.every(near), clearShop: c[0] >= w[2] - 0.05 || c[2] <= w[0] + 0.05 || c[1] >= w[3] - 0.05 || c[3] <= w[1] + 0.05, inside: ((y && y.signs) || []).filter((o) => G.pointInPoly(rect, ...y.world(o.u, o.v))).map((o) => o.t), c, w };
+  }
   const C = b && MB.view3d.gasCanopy(b);
   if (!C) return { made, canopy: false, w: b && D.get('lots', b.lot).polygon };
   const lot = D.get('lots', b.lot), P = (u, v) => [C.cx + C.t[0] * u + C.n[0] * v, C.cy + C.t[1] * u + C.n[1] * v];
