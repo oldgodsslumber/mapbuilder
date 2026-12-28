@@ -33,7 +33,7 @@
 
   F.family({
     id: 'restroom', name: 'Restroom fixtures', kind: 'fixture',
-    budget: (s) => ({ l0: { toilet: 9000, urinal: 5000, lavatory: 9000, mirror: 600, dispensers: 3000, grabbars: 2400, stall: 3000, changer: 1200, mopsink: 3000 }[s.kind], l1: { toilet: 600, urinal: 400, lavatory: 700, mirror: 100, dispensers: 300, grabbars: 300, stall: 300, changer: 120, mopsink: 300 }[s.kind] }),
+    budget: (s) => ({ l0: { toilet: 9000, urinal: 5000, lavatory: 9000, mirror: 600, dispensers: 3000, grabbars: 2400, stall: 9000, changer: 1200, mopsink: 3000 }[s.kind], l1: { toilet: 600, urinal: 400, lavatory: 700, mirror: 100, dispensers: 300, grabbars: 300, stall: 300, changer: 120, mopsink: 300 }[s.kind] }),
     slots: {
       kind: Object.keys(RR),
       finish: ['white', 'almond'],
@@ -280,18 +280,38 @@
         // back wall (on brackets), the door between the pilasters, closed, its headrail above
         const kP = lin(s.colors.panel), pt = 0.025, pw = 0.1, z0 = 0.3, zt = H;
         for (const [x, q] of [[x0, 0], [x1 - pt, 1]]) {
-          box('pilaster.' + q, 'powder', x, x + pt, yf, yf + pw, 0.1, zt, N(0.004, 0), kP);
+          box('pilaster.' + q, 'gloss', x, x + pt, yf, yf + pw, 0.1, zt, N(0.004, 0), kP);
           box('pilaster.' + q + '.shoe', mM, x - 0.006, x + pt + 0.006, yf - 0.006, yf + pw + 0.006, 0, 0.1, N(0.003, 0), kM);
-          box('panel.' + q, 'powder', x, x + pt, yf + pw + 0.004, yb - 0.02, z0, zt - 0.05, N(0.004, 0), kP);
+          box('panel.' + q, 'gloss', x, x + pt, yf + pw + 0.004, yb - 0.02, z0, zt - 0.05, N(0.004, 0), kP);
           box('panel.' + q + '.bracket', mM, q ? x - 0.03 : x + pt, q ? x : x + pt + 0.03, yb - 0.02, yb, z0 + 0.4, z0 + 0.45, 0, kM, { as: { wall: true, sharp: true } });
           box('panel.' + q + '.bracket.top', mM, q ? x - 0.03 : x + pt, q ? x : x + pt + 0.03, yb - 0.02, yb, zt - 0.3, zt - 0.25, 0, kM, { as: { wall: true, sharp: true } });
           box('panel.' + q + '.clip', mM, x - 0.003, x + pt + 0.003, yf + pw - 0.003, yf + pw + 0.03, z0 + 0.3, z0 + 0.36, 0, kM, SHARP);
         }
         const dx0 = x0 + pt + 0.008, dx1 = x1 - pt - 0.008;
-        box('door', 'powder', dx0, dx1, yf + 0.03, yf + 0.03 + pt, z0, zt - 0.05, N(0.004, 0), kP);
+        box('door', 'gloss', dx0, dx1, yf + 0.03, yf + 0.03 + pt, z0, zt - 0.05, N(0.004, 0), kP);
         for (const z of [z0 + 0.2, zt - 0.3]) box('door.hinge', mM, dx0 - 0.0085, dx0 + 0.05, yf + 0.025, yf + 0.06, z, z + 0.12, 0, kM, SHARP);
         box('door.latch', mM, dx1 - 0.07, dx1 - 0.01, yf + 0.015, yf + 0.03, z0 + 0.72, z0 + 0.82, 0.002, kM);
         box('door.hook', mM, dx1 - 0.2, dx1 - 0.18, yf + 0.0555, yf + 0.08, zt - 0.4, zt - 0.36, 0.002, kM);
+        if (hi) {
+          // the boards bound in metal, pressed fields in them; bolts, a pull, the lock's red or green, a bin on one side
+          const kE = lin(0xb8bcc0), kF = kP.map((v) => v * 0.8), y0 = yf + pw + 0.004, y1 = yb - 0.02, zb = zt - 0.05, J = { as: { sharp: true, joint: true } };
+          for (const [x, q] of [[x0, 0], [x1 - pt, 1]]) {
+            const e = (a, b, c, d, u = 0.0025) => box('panel.' + q + '.edge', 'aluminum', x - u, x + pt + u, a, b, c, d, 0, kE, J), ym = (y0 + y1) / 2, zm = (z0 + zb) / 2;
+            e(y0 + 0.0004, y1 - 0.0004, z0 + 0.0004, z0 + 0.016); e(y0 + 0.0004, y1 - 0.0004, zb - 0.016, zb - 0.0004); e(y0 + 0.0004, y0 + 0.014, z0 + 0.0156, zb - 0.0156);
+            for (const [a, b] of [[y0 + 0.09, ym - 0.035], [ym + 0.035, y1 - 0.09]]) for (const [c, d] of [[z0 + 0.09, zm - 0.035], [zm + 0.035, zb - 0.09]]) box('panel.' + q + '.field', 'gloss', x - 0.0042, x + pt + 0.0042, a, b, c, d, 0, kF, J);
+            for (const z of [z0 + 0.425, zt - 0.275]) lathe('panel.' + q + '.bolt', mM, [q ? x - 0.016 : x + pt + 0.016, yb - 0.0196, z], [0, -1, 0], [[0, 0.008], [0.004, 0.007], [0.0055, 0.003]], 8, kM);
+            for (const z of [0.03, 0.07]) lathe('pilaster.' + q + '.screw', mM, [x + pt / 2, yf - 0.0056, z], [0, -1, 0], [[0, 0.005], [0.0032, 0.0035]], 7, kM);
+          }
+          const yd = yf + 0.03, dz = zt - 0.05, de = (a, b, c, d) => box('door.edge', 'aluminum', a, b, yd - 0.0025, yd + pt + 0.0025, c, d, 0, kE, J), fd = (c, d, k = kF, mt = 'gloss', n = 'door.field') => box(n, mt, dx0 + 0.075, dx1 - 0.075, yd - 0.0042, yd + pt + 0.0042, c, d, 0, k, J);
+          de(dx0 + 0.0004, dx0 + 0.013, z0 + 0.0004, dz - 0.0004); de(dx1 - 0.013, dx1 - 0.0004, z0 + 0.0004, dz - 0.0004); de(dx0 + 0.0126, dx1 - 0.0126, z0 + 0.0004, z0 + 0.013); de(dx0 + 0.0126, dx1 - 0.0126, dz - 0.013, dz - 0.0004);
+          fd(z0 + 0.03, z0 + 0.25, kM, mM, 'door.kick'); fd(z0 + 0.32, z0 + 0.66); fd(z0 + 0.88, dz - 0.085);
+          for (const z of [z0 + 0.2, zt - 0.3]) { rod('door.hinge', mM, [dx0 - 0.001, yf + 0.023, z - 0.004], [dx0 - 0.001, yf + 0.023, z + 0.124], 0.0065, kM, { n: 10 }); for (const v of [0.03, 0.09]) lathe('door.hinge.screw', mM, [dx0 + 0.032, yf + 0.0254, z + v], [0, -1, 0], [[0, 0.0055], [0.0034, 0.004]], 8, kM); }
+          const xl = dx1 - 0.04, zl = z0 + 0.77; lathe('door.tell', 'gloss', [xl, yf + 0.0154, zl + 0.016], [0, -1, 0], [[0, 0.015], [0.0034, 0.014]], 14, lin(0x2f8a4a)); lathe('door.knob', mM, [xl, yd + pt - 0.0004, zl], [0, 1, 0], [[0, 0.028], [0.005, 0.026], [0.007, 0.01], [0.022, 0.012], [0.026, 0.009]], 14, kM);
+          rod('door.pull', mM, [xl - 0.07, yd - 0.03, zl - 0.08], [xl - 0.07, yd - 0.03, zl + 0.08], 0.0065, kM, { n: 9 }); for (const g of [-1, 1]) rod('door.pull', mM, [xl - 0.07, yd + 0.001, zl + g * 0.07], [xl - 0.07, yd - 0.03, zl + g * 0.07], 0.0055, kM, { n: 8 });
+          rod('door.hook', mM, [dx1 - 0.19, yf + 0.078, zt - 0.375], [dx1 - 0.19, yf + 0.115, zt - 0.35], 0.0055, kM, { n: 8 }); lathe('door.hook.tip', 'rubber', [dx1 - 0.19, yf + 0.113, zt - 0.352], [0, 0.83, 0.56], [[0, 0.008], [0.008, 0.009], [0.013, 0.005]], 9, lin(0x2a2a2c));
+          box('bin', mM, x0 + pt - 0.001, x0 + pt + 0.1, yb - 0.98, yb - 0.74, 0.46, 0.72, 0.006, kM); box('bin.lid', mM, x0 + pt - 0.0005, x0 + pt + 0.106, yb - 0.985, yb - 0.735, 0.706, 0.73, 0.005, kM.map((v) => v * 0.9)); box('bin.plate', 'plastic', x0 + pt + 0.0985, x0 + pt + 0.103, yb - 0.91, yb - 0.81, 0.56, 0.62, 0, kWhite, SHARP);
+          for (const x of [x0 + 0.004, x1 - 0.004]) { const g = x < 0 ? 1 : -1; box('rail.cap', 'plastic', x - 0.003, x + 0.003, yf + pw / 2 - 0.019, yf + pw / 2 + 0.019, zt + 0.001, zt + 0.039, 0.0, lin(0x3a3c40), SHARP); void g; }
+        }
         rod('rail', 'aluminum', [x0 + 0.004, yf + pw / 2, zt + 0.02], [x1 - 0.004, yf + pw / 2, zt + 0.02], 0.02, lin(0xc8ccd0), { n: N(4, 4) });
         probes.push({ name: 'top', size: 'h', value: H, range: [1.75, 1.85] });
         meta = { wall: true, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };

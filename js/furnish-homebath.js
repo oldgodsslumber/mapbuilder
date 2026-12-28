@@ -40,7 +40,7 @@
   const CURTAINED = ['alcove', 'claw'], TILED = ['alcove', 'glass', 'stall', 'walkin'];
   F.family({
     id: 'hometub', name: 'Home tub and shower', kind: 'fixture',
-    budget: (s) => ({ l0: s.kind === 'alcove' || s.kind === 'claw' ? 12000 : 7000, l1: s.kind === 'alcove' || s.kind === 'claw' ? 900 : 700 }),
+    budget: (s) => ({ l0: s.kind === 'alcove' || s.kind === 'claw' ? 13500 : 12000, l1: s.kind === 'alcove' || s.kind === 'claw' ? 900 : 760 }),
     slots: {
       kind: Object.keys(TUB), side: ['right', 'left'], china: Object.keys(CHINA), metal: Object.keys(METAL),
       tile: Object.keys(TILE), curtain: ['plain', 'stripe', 'check', 'hem', 'liner'], drawn: ['open', 'half', 'closed'],
@@ -109,6 +109,14 @@
     const surround = (z0, z1, ends, k = kT) => {
       box('surround', tM, x0, x1, yb - PT, yb, z0, z1, N(0.002, 0), k, WALL);
       for (const e of ends) box('surround.' + (e > 0 ? 1 : 0), tM, e > 0 ? x1 - PT : x0, e > 0 ? x1 : x0 + PT, yf, yb - PT, z0, z1, N(0.002, 0), k);
+      if (!hi) return;
+      // (a metal edge where the wall stops; a molded wall has its squares pressed into it)
+      for (const e of ends) { const f = e * (W / 2 - PT); box('surround.trim', mM, Math.min(f - e * 0.003, f + e * 0.002), Math.max(f - e * 0.003, f + e * 0.002), yf + 0.003, yf + 0.014, z0 + 0.003, z1 - 0.003, 0, kM, SHARP); }
+      if (s.tile !== 'panel') return;
+      const kL = k.map((v) => v * 0.86), J = { as: { sharp: true, joint: true } }, nz = Math.round((z1 - z0) / 0.3), dz = (z1 - z0) / nz, g = 0.0035;
+      const grid = (nm, a, b, put) => { const nu = Math.max(2, Math.round((b - a) / 0.3)); for (let i = 1; i < nz; i++) put(nm, a, b, z0 + i * dz - g, z0 + i * dz + g); for (let i = 0; i < nz; i++) for (let j = 1; j < nu; j++) { const u = a + ((b - a) * j) / nu; put(nm, u - g, u + g, z0 + i * dz + (i ? g : 0.002), z0 + (i + 1) * dz - (i < nz - 1 ? g : 0.003)); } };
+      grid('surround.line', x0 + PT + 0.001, x1 - PT - 0.001, (n, a, b, c, d) => box(n, tM, a, b, yb - PT - 0.0032, yb - PT + 0.001, c, d, 0, kL, J));
+      for (const e of ends) { const f = e * (W / 2 - PT); grid('surround.line', yf + 0.018, yb - PT - 0.0036, (n, a, b, c, d) => box(n, tM, Math.min(f - e * 0.0032, f + e * 0.001), Math.max(f - e * 0.0032, f + e * 0.001), a, b, c, d, 0, kL, J)); }
     };
 
     if (s.kind === 'alcove' || s.kind === 'glass') {
@@ -119,15 +127,25 @@
       loft('tub', 'china', rings, kC, { crease: [1], lo: [0, 3, 6, 8, 11, 12] });
       const xd = sd * (W / 2 - 0.3), fy = (yf + yb) / 2;
       lathe('tub.drain', mM, [xd, fy, 0.094], [0, 0, 1], [[0, 0.03], [0.004, 0.028]], N(16, 6), kM);
+      if (hi) {
+        // (a panel pressed in the apron; the overflow plate and the stopper)
+        const kA = kC.map((v) => v * 0.95); box('tub.apron', 'china', x0 + 0.1, x1 - 0.1, yf + 0.0008, yf + 0.02, 0.1, 0.36, 0.005, kC); box('tub.apron.in', 'china', x0 + 0.135, x1 - 0.135, yf - 0.003, yf + 0.01, 0.135, 0.325, 0.003, kA);
+        lathe('tub.overflow', mM, [sd * (W / 2 - 0.09), fy, 0.35], [-sd, 0, 0], [[0, 0.036], [0.014, 0.035], [0.018, 0.028]], 18, kM); rod('tub.overflow', mM, [sd * (W / 2 - 0.107), fy, 0.35], [sd * (W / 2 - 0.125), fy, 0.368], 0.005, kM, { n: 8 }); lathe('tub.drain.plug', mM, [xd, fy, 0.0976], [0, 0, 1], [[0, 0.02], [0.006, 0.021], [0.009, 0.012]], 14, kM);
+      }
       surround(zr - 0.001, H, [-1, 1]);
       const xw = sd * (W / 2 - PT);
       fittings(xw, fy, zr + 0.13, zr + 0.42, H - 0.13, false);
-      if (hi) { box('ledge', 'china', -sd * (W / 2 - PT) - (sd > 0 ? 0 : 0.12), -sd * (W / 2 - PT) + (sd > 0 ? 0.12 : 0), yb - PT - 0.1, yb - PT, 1.12, 1.135, 0.004, kC); }
+      if (hi) { box('ledge', 'china', -sd * (W / 2 - PT) - (sd > 0 ? 0 : 0.12), -sd * (W / 2 - PT) + (sd > 0 ? 0.12 : 0), yb - PT - 0.1, yb - PT, 1.12, 1.135, 0.004, kC); [[0.035, 0xf0f0ec, 0.17, 0.024], [0.087, 0x6a8290, 0.2, 0.023]].forEach(([d, c, h, q], i) => lathe('ledge.bottle.' + i, 'plastic', [-sd * (W / 2 - PT - d), yb - PT - 0.045, 1.1346], [0, 0, 1], [[0, q], [h * 0.72, q + 0.001], [h * 0.8, 0.012], [h, 0.012]], 14, lin(c))); }
       if (s.kind === 'glass') {
         // a hinged pane at the fittings' end, on the rim
         const pw = Math.min(0.85, W * 0.55), a0 = sd > 0 ? xw - pw : xw, a1 = sd > 0 ? xw : xw + pw, yg = yf + 0.035;
         pane('screen', a0 + (sd > 0 ? 0 : 0.004), a1 - (sd > 0 ? 0.004 : 0), yg - 0.004, yg + 0.004, zr + 0.001, H - 0.153);
         box('screen.rail', mM, sd > 0 ? xw - 0.02 : xw, sd > 0 ? xw : xw + 0.02, yg - 0.012, yg + 0.012, zr, H - 0.15, N(0.003, 0), kM);
+        if (hi) {
+          // (its two hinges, the seal along the foot, a towel bar through the glass)
+          const u = (d) => xw - sd * d, bx = (n, mt, p, q, a, b, c, d, r, k) => box(n, mt, Math.min(u(p), u(q)), Math.max(u(p), u(q)), a, b, c, d, r, k); for (const z of [zr + 0.16, H - 0.4]) { bx('screen.hinge', mM, 0.012, 0.075, yg - 0.016, yg + 0.016, z, z + 0.08, 0.003, kM); for (const v of [0.02, 0.06]) lathe('screen.screw', mM, [u(0.055), yg - 0.0156, z + v], [0, -1, 0], [[0, 0.007], [0.0034, 0.005]], 10, kM); }
+          bx('screen.seal', 'plastic', 0.022, pw - 0.006, yg - 0.0072, yg + 0.0072, zr - 0.0005, zr + 0.014, 0, lin(0xd8dcdc)); bx('screen.edge', mM, pw - 0.011, pw - 0.001, yg - 0.0075, yg + 0.0075, zr + 0.016, H - 0.154, 0.001, kM); const b0 = 0.2, b1 = pw - 0.12, zq = 1.25; rod('screen.bar', mM, [u(b0 - 0.03), yg - 0.032, zq], [u(b1 + 0.03), yg - 0.032, zq], 0.008, kM, { n: 10 }); for (const b of [b0, b1]) { rod('screen.bar', mM, [u(b), yg - 0.032, zq], [u(b), yg + 0.012, zq], 0.007, kM, { n: 8 }); lathe('screen.knob', mM, [u(b), yg + 0.0036, zq], [0, 1, 0], [[0, 0.016], [0.014, 0.015], [0.018, 0.009]], 14, kM); }
+        }
       } else {
         const yr = yf + 0.15, zq = H - 0.1, e0 = x0 + PT, e1 = x1 - PT;
         rod('rod', mM, [e0 + N(0.003, 0), yr, zq], [e1 - N(0.003, 0), yr, zq], 0.0125, kM, { n: N(12, 4) });
@@ -202,6 +220,13 @@
       pane('door', da, db, yF - 0.003, yF + 0.003, zc + 0.016, z1 - 0.02);
       const hx = sd > 0 ? db - 0.07 : da + 0.07;
       rod('door.handle', mM, [hx, yF - 0.03, 0.95], [hx, yF - 0.03, 1.2], 0.007, kM, { n: N(8, 4) });
+      if (hi) {
+        // (hinges, a sweep along the door's foot, two shelves in the corner with what stands on them)
+        const hg = sd > 0 ? da : db, g = sd > 0 ? 1 : -1; for (const z of [zc + 0.18, 1, z1 - 0.26]) { box('door.hinge', mM, Math.min(hg, hg + g * 0.045), Math.max(hg, hg + g * 0.045), yF - 0.011, yF + 0.011, z, z + 0.06, 0.002, kM); lathe('door.screw', mM, [hg + g * 0.028, yF - 0.0106, z + 0.03], [0, -1, 0], [[0, 0.007], [0.0034, 0.005]], 10, kM); }
+        box('door.sweep', 'rubber', da + 0.003, db - 0.003, yF - 0.0062, yF + 0.0062, zc + 0.0168, zc + 0.032, 0, lin(0x9aa0a2), SHARP);
+        const xc = sd * (W / 2 - PT), yc = yb - PT; const nq = Math.round((H - zc + 0.001) / 0.3), dq = (H - zc + 0.001) / nq; for (const z of [2.5, 3.5].map((v) => zc + dq * v)) { m.as('caddy', mM, () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, sd > 0 ? [[xc + 0.001, yc + 0.001], [xc - 0.2, yc + 0.001], [xc - 0.17, yc - 0.06], [xc - 0.06, yc - 0.17], [xc + 0.001, yc - 0.2]] : [[xc - 0.001, yc + 0.001], [xc - 0.001, yc - 0.2], [xc + 0.06, yc - 0.17], [xc + 0.17, yc - 0.06], [xc + 0.2, yc + 0.001]], z, z + 0.008, 0, kM), { sharp: true }); [[0.045, 0.045, 0xf0f0ec, 0.17], [0.115, 0.04, 0x6a8290, 0.2], [0.045, 0.115, 0xc89a5a, 0.13]].slice(z > 1 ? 0 : 1).forEach(([p, q, c, h], i) => lathe('caddy.bottle', 'plastic', [xc - sd * p, yc - q, z + 0.0076], [0, 0, 1], [[0, 0.024], [h * 0.74, 0.025], [h * 0.82, 0.011], [h, 0.011]], 12, lin(c))); }
+        for (let i = 0; i < 6; i++) { const a = i * 1.047; lathe('pan.hole', 'rubber', [Math.cos(a) * 0.026, Math.sin(a) * 0.026, 0.0312], [0, 0, 1], [[0, 0.007], [0.0032, 0.0068]], 7, lin(0x303234)); }
+      }
       for (const z of [0.97, 1.18]) rod('door.handle.post.' + (z > 1 ? 1 : 0), mM, [hx, yF - 0.03, z], [hx, yF - 0.002, z], 0.006, kM, { n: N(8, 4) });
     } else {
       // one fixed pane from the fittings' wall, the way in past its end; a shelf on the wall behind
@@ -209,6 +234,13 @@
       pane('screen', a0, a1, yg - 0.005, yg + 0.005, zc + 0.001, z1);
       box('screen.rail', mM, a0, a1, yg - 0.009, yg + 0.009, zc - 0.001, zc + 0.016, N(0.002, 0), kM);
       rod('screen.stay', mM, [sd > 0 ? a0 + 0.03 : a1 - 0.03, yg, z1 - 0.02], [sd > 0 ? a0 + 0.03 : a1 - 0.03, yb - PT, z1 - 0.02], 0.008, kM, { n: N(8, 4) });
+      if (hi) {
+        // (clamps on the pane, the stay's ends, slots in the drain; a hand shower on its bar, its hose hanging)
+        const u = (d) => xw - sd * d, lp = sd > 0 ? a0 + 0.03 : a1 - 0.03; for (const z of [0.4, z1 - 0.32]) { box('screen.clamp', mM, Math.min(u(-0.001), u(0.05)), Math.max(u(-0.001), u(0.05)), yg - 0.016, yg + 0.016, z, z + 0.05, 0.003, kM); lathe('screen.screw', mM, [u(0.028), yg - 0.0156, z + 0.025], [0, -1, 0], [[0, 0.008], [0.0036, 0.006]], 10, kM); }
+        lathe('screen.stay.end', mM, [lp, yb - PT + 0.003, z1 - 0.02], [0, -1, 0], [[0, 0.024], [0.008, 0.022], [0.011, 0.012]], 14, kM); box('screen.stay.end', mM, lp - 0.014, lp + 0.014, yg - 0.013, yg + 0.02, z1 - 0.036, z1 - 0.004, 0.003, kM); for (let i = 0; i < 9; i++) box('pan.slot', 'rubber', -0.27 + i * 0.062, -0.27 + i * 0.062 + 0.044, yb - 0.174, yb - 0.166, 0.031, 0.0358, 0, lin(0x2a2c2e), SHARP);
+        const yh = 0.05 + Math.min(0.2, D * 0.2); rod('hand.bar', mM, [u(0.045), yh, 1.0], [u(0.045), yh, 1.66], 0.009, kM, { n: 10 }); for (const z of [1.04, 1.62]) rod('hand.bar', mM, [u(0), yh, z], [u(0.045), yh, z], 0.01, kM, { n: 8 }); rod('hand', mM, [u(0.05), yh, 1.4], [u(0.13), yh, 1.52], 0.011, kM, { n: 10 }); lathe('hand', mM, [u(0.125), yh, 1.53], [-sd * 0.7, 0, -0.71], [[0, 0.02], [0.012, 0.046], [0.02, 0.046]], 20, kM);
+        m.as('hand.hose', mM, () => K.sweepPath(m, [[u(0.055), yh, 1.4], [u(0.07), yh - 0.02, 1.1], [u(0.06), yh - 0.05, 0.78], [u(0.045), yh - 0.08, 0.7], [u(0.025), yh - 0.11, 0.8], [u(-0.001), yh - 0.12, 0.88]], K.circle(0.006, 7), kM, [0, 1, 0]), { joint: true }); lathe('hand.elbow', mM, [u(0), yh - 0.12, 0.88], [-sd, 0, 0], [[0, 0.022], [0.007, 0.02], [0.01, 0.01]], 14, kM);
+      }
       const sx = -sd * W * 0.12;
       box('shelf', 'marble', sx - 0.2, sx + 0.2, yb - PT - 0.1, yb - PT, 1.1, 1.12, N(0.003, 0), lin(0xf0eee8));
       if (hi) [[-0.13, 0xf0f0ec, 0.17], [-0.05, 0x6a8290, 0.2], [0.05, 0xc89a5a, 0.14]].forEach(([dx, c, h], i) => { lathe('shelf.bottle.' + i, 'plastic', [sx + dx, yb - PT - 0.05, 1.12], [0, 0, 1], [[0, 0.026], [h * 0.75, 0.027], [h * 0.82, 0.012], [h, 0.012]], 14, lin(c)); });
