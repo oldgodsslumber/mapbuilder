@@ -178,6 +178,12 @@
     };
     const normalOf = (A, B) => { const v = unit(sub(B, A)); return [0, -v[2], v[1]]; };
 
+    // painted on a turned body: r(z) its radius at a height, c its axis. dab: a filled shape (out(t): [across, up] round
+    // its middle), stroke: a line of a brush, w its width along t. Both lie a hair off the surface and follow it.
+    const painter = (c, r, sg = -1) => { const at = (x, z, l) => { const q = r(z) + l, u = Math.max(-0.96 * q, Math.min(0.96 * q, x)); return [c[0] + u, c[1] + sg * Math.sqrt(q * q - u * u), z]; }, nr = (p) => unit([p[0] - c[0], p[1] - c[1], 0]), tri = (a, b, d, k) => { const f = unit(K.cross(sub(b, a), sub(d, a))), n = nr(a), q = f[0] * n[0] + f[1] * n[1] < 0; if (q) m.tri(a, d, b, f.map((v) => -v), k, n, nr(d), nr(b)); else m.tri(a, b, d, f, k, n, nr(b), nr(d)); }, AS = { solid: false, joint: true };
+      return { dab: (nm, mat, cx, cz, out, lift, k, n = 20) => m.as(nm, mat, () => { const R0 = Array.from({ length: n }, (_, i) => out((i / n) * 2 * Math.PI)), ring = (f) => R0.map(([a, b]) => at(cx + a * f, cz + b * f, lift)), o = at(cx, cz, lift), nr0 = Math.max(1, Math.ceil(Math.max(...R0.map(([a]) => Math.abs(a))) / (0.13 * r(cz)))); let A = ring(1 / nr0); for (let i = 0; i < n; i++) tri(o, A[i], A[(i + 1) % n], k); for (let e = 2; e <= nr0; e++) { const B = ring(e / nr0); for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(A[i], B[i], B[j], k); tri(A[i], B[j], A[j], k); } A = B; } }, AS),
+        stroke: (nm, mat, pts, w, lift, k, n = 8) => m.as(nm, mat, () => { const f = (t) => { const q = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(q)), e = q - i, g = (j) => pts[Math.max(0, Math.min(pts.length - 1, j))], h = (a) => { const [p0, p1, p2, p3] = [g(i - 1)[a], g(i)[a], g(i + 1)[a], g(i + 2)[a]]; return p1 + 0.5 * e * (p2 - p0 + e * (2 * p0 - 5 * p1 + 4 * p2 - p3 + e * (3 * (p1 - p2) + p3 - p0))); }; return [h(0), h(1)]; }; let P0, P1; for (let i = 0; i <= n; i++) { const t = i / n, a = f(Math.max(0, t - 0.02)), b = f(Math.min(1, t + 0.02)), o = f(t), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ww = w(t) / 2, nx = -(b[1] - a[1]) / l * ww, nz = (b[0] - a[0]) / l * ww, Q0 = at(o[0] + nx, o[1] + nz, lift), Q1 = at(o[0] - nx, o[1] - nz, lift); if (P0) { tri(P0, P1, Q1, k); tri(P0, Q1, Q0, k); } P0 = Q0; P1 = Q1; } }, AS) }; };
+    const eased = (l, n = 4) => (hi ? F.homeTools(m, hi).ease(l, n) : l), radius = (l) => (z) => { for (let i = 1; i < l.length; i++) if (z <= l[i][0]) { const f = (z - l[i - 1][0]) / (l[i][0] - l[i - 1][0]); return l[i - 1][1] + f * (l[i][1] - l[i - 1][1]); } return l[l.length - 1][1]; };
     switch (s.kind) {
       // ================================================================ standing
       case 'umbrella': {
@@ -281,10 +287,16 @@
         } else {
           // a square can with a domed top and a swing flap in its face
           const k = lin(s.colors.can), kT = k.map((v) => Math.min(1, v * 1.25));
-          box('body', 'plastic', x0 + 0.005, x1 - 0.005, yf + 0.005, yb - 0.005, 0, H - 0.16, N(0.02, 0), k);
-          box('top', 'plastic', x0, x1, yf, yb, H - 0.17, H, N(0.04, 0), kT);
-          box('flap', 'plastic', -W * 0.32, W * 0.32, yf - 0.008, yf + 0.004, H - 0.13, H - 0.05, N(0.006, 0), k);
-          if (hi) rod('flap.pivot', 'chrome', [-W * 0.32 - 0.01, yf - 0.002, H - 0.05], [W * 0.32 + 0.01, yf - 0.002, H - 0.05], 0.005, kC, { n: 8 });
+          if (!hi) { box('body', 'plastic', x0 + 0.005, x1 - 0.005, yf + 0.005, yb - 0.005, 0, H - 0.16, 0, k); box('top', 'plastic', x0, x1, yf, yb, H - 0.17, H, 0, kT); }
+          else {
+            // (a molded can, wider at the top, ribbed low down; the edge of its bag; a domed lid with a swing flap in its face)
+            const hw = W / 2, hd = D / 2, zb = H - 0.17, g = (t) => 0.86 + 0.13 * t, row = (t, f = 0) => [zb * t, hw * g(t) - f, hd * g(t) - f];
+            F.tub(m, 'body', 'plastic', 0, 0, [[0, 0, 0], [0, hw * 0.83, hd * 0.83], row(0.02), row(0.12), row(0.125, 0.004), row(0.15, 0.004), row(0.155), row(0.85), row(0.855, -0.002), row(0.97, -0.002), [zb, hw - 0.012, hd - 0.012], [zb + 0.02, 0, 0]], 32, k, { e: 6 });
+            F.tub(m, 'bag', 'gloss', 0, 0, [[zb - 0.022, hw * 0.975, hd * 0.975], [zb - 0.018, hw - 0.003, hd - 0.003], [zb - 0.004, hw - 0.001, hd - 0.001], [zb + 0.004, hw * 0.96, hd * 0.96]], 32, lin(0x24262a), { e: 6, as: { solid: false } });
+            F.tub(m, 'top', 'plastic', 0, 0, [[zb + 0.002, 0, 0], [zb + 0.002, hw - 0.004, hd - 0.004], [zb + 0.008, hw, hd], [zb + 0.03, hw, hd], [H - 0.045, hw * 0.96, hd * 0.95], [H - 0.022, hw * 0.88, hd * 0.86], [H - 0.008, hw * 0.7, hd * 0.68], [H, hw * 0.4, hd * 0.4], [H, 0, 0]], 32, kT, { e: 6 });
+          }
+          box('flap', 'plastic', -W * 0.32, W * 0.32, yf - 0.006, yf + 0.014, H - 0.125, H - 0.05, N(0.006, 0), k);
+          if (hi) { rod('flap.pivot', 'chrome', [-W * 0.32 - 0.01, yf + 0.004, H - 0.05], [W * 0.32 + 0.01, yf + 0.004, H - 0.05], 0.005, kC, { n: 8 }); box('flap.push', 'plastic', -0.05, 0.05, yf - 0.0085, yf - 0.004, H - 0.085, H - 0.07, 0.001, kT); }
         }
         meta = { mount: 'floor', clearance: { front: 0.4, back: 0, side: 0 } };
         break;
@@ -358,14 +370,13 @@
               plate('chalk.' + j + '.' + i, 'paper', xc - ww / 2, xc + ww / 2, A, B, 0.003, lin(pick([0xf2f0ea, 0xf2b8c8, 0xf2e08a, 0xa8d0f0], R)), o * (t / 2 + 0.0035), sa, L - sa - 0.014, SHARP);
             }
           } else {
-            // a black stepped triangle with a yellow mark in it: the caution sign's pictogram
-            const sa = 0.24 * L, sb = 0.72 * L, n = 10, Wt = W * 0.8;
-            for (let i = 0; i < n; i++) {
-              const a = sa + ((sb - sa) * i) / n, b = sa + ((sb - sa) * (i + 1)) / n, hw = Math.max(0.008, (Wt / 2) * (1 - (i + 0.5) / n));
-              plate('mark.' + j, 'plastic', -hw, hw, A, B, 0.003, kBlack, o * (t / 2 + 0.001), a, L - b, SHARP);
-            }
-            plate('mark.' + j + '.bar', 'plastic', -0.011, 0.011, A, B, 0.003, kB, o * (t / 2 + 0.0035), sa + 0.2 * (sb - sa), L - (sa + 0.6 * (sb - sa)), SHARP);
-            plate('mark.' + j + '.dot', 'plastic', -0.011, 0.011, A, B, 0.003, kB, o * (t / 2 + 0.0035), sa + 0.06 * (sb - sa), L - (sa + 0.14 * (sb - sa)), SHARP);
+            // the caution sign's pictogram, on both sides: a black triangle with a mark in it, a figure slipping under it
+            const e = scl(sub(B, A), 1 / L), n0 = o * nrm[1] < 0 === A[1] < 0 ? scl(nrm, o) : scl(nrm, o), PT = (x, a, l) => add(add(A, scl(e, a)), add(scl(n0, t / 2 + l), [x, 0, 0])), poly = (nm, pts, l, k) => m.as(nm, 'plastic', () => { const Q = pts.map(([x, a]) => PT(x, a, l)); for (let q = 1; q + 1 < Q.length; q++) { const f = K.cross(sub(Q[q], Q[0]), sub(Q[q + 1], Q[0])), g = f[0] * n0[0] + f[1] * n0[1] + f[2] * n0[2] > 0; m.tri(Q[0], g ? Q[q] : Q[q + 1], g ? Q[q + 1] : Q[q], n0, k); } }, { solid: false, joint: true, sharp: true });
+            const circ = (n) => Array.from({ length: n }, (_, q) => [Math.cos((q / n) * 2 * Math.PI), Math.sin((q / n) * 2 * Math.PI)]);
+            const c = 0.6 * L, w = W * 0.36, T3 = (f) => [[-w * f, c - 0.36 * w * 1.73 * f], [w * f, c - 0.36 * w * 1.73 * f], [0, c + 0.64 * w * 1.73 * f]]; poly('mark.' + j, T3(1), 0.0008, kBlack); poly('mark.' + j + '.field', T3(0.76), 0.0014, kB);
+            const b = 0.075 * w; poly('mark.' + j + '.bar', [[-b * 0.7, c - 0.02 * w], [b * 0.7, c - 0.02 * w], [b * 1.3, c + 0.56 * w], [-b * 1.3, c + 0.56 * w]], 0.002, kBlack); poly('mark.' + j + '.dot', circ(10).map(([a, q]) => [a * b * 1.3, c - 0.2 * w + q * b * 1.3]), 0.002, kBlack);
+            // (the figure: head, back, arms, legs)
+            const f0 = 0.2 * L, g = W * 0.3, limb = (l, h) => l.slice(1).forEach((q, i) => { const p = l[i], d = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (-(q[1] - p[1]) / d) * h, na = ((q[0] - p[0]) / d) * h; poly('mark.' + j + '.man', [[p[0] * g + nx * g, f0 + (p[1] + na) * g], [p[0] * g - nx * g, f0 + (p[1] - na) * g], [q[0] * g - nx * g, f0 + (q[1] - na) * g], [q[0] * g + nx * g, f0 + (q[1] + na) * g]], 0.0008 + i * 0.0003, kBlack); }); poly('mark.' + j + '.head', circ(12).map(([a, q]) => [(-0.52 + a * 0.13) * g, f0 + (0.5 + q * 0.13) * g]), 0.0008, kBlack); limb([[-0.42, 0.34], [-0.02, 0.0]], 0.1); limb([[-0.05, 0.02], [0.34, 0.16], [0.68, 0.42]], 0.062); limb([[-0.04, 0.0], [0.3, -0.16], [0.7, -0.1]], 0.062); limb([[-0.36, 0.3], [-0.12, 0.5], [0.12, 0.42]], 0.045); limb([[-0.38, 0.28], [-0.62, 0.06], [-0.78, -0.16]], 0.045); poly('mark.' + j + '.floor', [[-0.95 * g, f0 - 0.3 * g], [0.95 * g, f0 - 0.3 * g], [0.95 * g, f0 - 0.25 * g], [-0.95 * g, f0 - 0.25 * g]], 0.0008, kBlack);
           }
         });
         meta = { mount: 'floor', clearance: { front: 0.3, back: 0.3, side: 0 } };
@@ -776,45 +787,46 @@
         break;
       }
       case 'luckycat': {
-        // a beckoning cat: body, head, ears, one paw raised (side), a gold coin held, a red collar
-        // with a bell, eyes and nose
-        const u = H, sx = s.side === 'right' ? 1 : -1, kK = lin(pick([0xf4f2ec, 0xf4f2ec, 0xd8b050, 0x2a2a2a, 0xe8a8b8], R)), kCol = lin(0xc83a32);
-        lathe('body', 'china', [0, 0, 0], Z, [[0, 0.33 * u], [0.06 * u, 0.36 * u], [0.25 * u, 0.33 * u], [0.42 * u, 0.24 * u], [0.48 * u, 0.17 * u]], N(20, 6), kK);
-        const Rh = 0.24 * u, zc = 0.44 * u + Rh;
-        if (!hi) lathe('head', 'china', [0, 0, zc - Rh], Z, [[0, Rh], [H - zc + Rh, Rh]], 12, kK);
+        // a beckoning cat: its round body and big head, one paw up (side), the other on a gold coin, a red collar with
+        // a bell, ears pink inside, its face and patches brushed on
+        const u = H, sx = s.side === 'right' ? 1 : -1, hk = pick([0xf4f2ec, 0xf4f2ec, 0xf4f2ec, 0xd8b050, 0x2a2a2a, 0xe8a8b8], R), kK = lin(hk), kCol = lin(0xc8281e), dark = hk === 0x2a2a2a, kInk = dark ? kGold : lin(0x1a1412), kP = lin(0xf09aa8);
+        const bp = eased([[0, 0.29 * u], [0.02 * u, 0.33 * u], [0.09 * u, 0.36 * u], [0.22 * u, 0.335 * u], [0.36 * u, 0.26 * u], [0.45 * u, 0.2 * u], [0.49 * u, 0.17 * u]], 3); lathe('body', 'gloss', [0, 0, 0], Z, bp, N(28, 6), kK);
+        const Rh = 0.24 * u, zc = 0.45 * u + Rh * 0.88;
+        if (!hi) lathe('head', 'gloss', [0, 0, 0.445 * u], Z, [[0, Rh], [H - 0.445 * u, Rh]], 12, kK);
         else {
-          ball('head', 'china', [0, 0, zc], Rh, kK, { n: 20 });
-          for (const ex of [-1, 1]) lathe('ear.' + (ex > 0 ? 1 : 0), 'china', [ex * 0.15 * u, -0.02 * u, zc + 0.15 * u], [ex * 0.35, 0, 1], [[0, 0.07 * u], [(u - zc - 0.15 * u) / 0.94, 0.012 * u]], 10, kK);
-          rod('paw', 'china', [sx * 0.2 * u, -0.12 * u, 0.4 * u], [sx * 0.3 * u, -0.12 * u, 0.72 * u], 0.055 * u, kK, { n: 10 });
-          ball('paw.tip', 'china', [sx * 0.3 * u, -0.12 * u, 0.74 * u], 0.07 * u, kK, { n: 10, np: 4 });
-          box('koban', 'brass', -sx * 0.02 * u - 0.08 * u, -sx * 0.02 * u + 0.08 * u, -0.35 * u, -0.3 * u, 0.1 * u, 0.3 * u, Math.min(0.004, 0.02 * u), kGold);
-          lathe('collar', 'fabric', [0, 0, 0.42 * u], Z, [[0, 0.235 * u], [0.035 * u, 0.215 * u]], 20, kCol);
-        }
-        if (hi) {
-          ball('collar.bell', 'brass', [0, -0.235 * u, 0.42 * u], 0.035 * u, kGold, { n: 10, np: 4 });
-          for (const ex of [-1, 1]) ball('eye.' + (ex > 0 ? 1 : 0), 'china', [ex * 0.09 * u, -Math.sqrt(Rh * Rh - 0.0081 * u * u - 0.0016 * u * u) + 0.01 * u, zc + 0.04 * u], 0.028 * u, kBlack, { n: 8, np: 4 });
-          ball('eye.nose', 'china', [0, -Rh + 0.008 * u, zc - 0.03 * u], 0.022 * u, lin(0xe8889a), { n: 8, np: 4 });
+          // (the head a little wider than high: a turned shape, so its face can be painted on)
+          const hp = Array.from({ length: 13 }, (_, i) => { const t = 0.12 + (i / 12) * (Math.PI - 0.24); return [zc - Math.cos(t) * Rh * 0.88, Math.pow(Math.sin(t), 0.88) * Rh * 1.1]; }), z0 = hp[0][0]; lathe('head', 'gloss', [0, 0, z0], Z, hp.map(([z, r]) => [z - z0, r]), 28, kK);
+          const A = painter([0, 0, 0], radius(hp)), B = painter([0, 0, 0], radius(bp)), L = 0.001;
+          for (const ex of [-1, 1]) { const q = ex > 0 ? 1 : 0, ax = unit([ex * 0.42, 0, 1]), b = [ex * 0.135 * u, 0.0, zc + 0.115 * u], h = (u - b[2] - 0.004) / ax[2]; lathe('ear.' + q, 'gloss', b, ax, eased([[0, 0.085 * u], [h * 0.45, 0.056 * u], [h * 0.85, 0.02 * u], [h, 0.007 * u]], 2), 14, kK); lathe('ear.in.' + q, 'gloss', add(b, [ex * 0.012 * u, -0.026 * u, 0.012 * u]), ax, eased([[0, 0.066 * u], [h * 0.45, 0.041 * u], [h * 0.8, 0.012 * u]], 2), 12, kP);
+            A.stroke('eye.' + q, 'gloss', [[ex * 0.05 * u, zc + 0.015 * u], [ex * 0.075 * u, zc + 0.05 * u], [ex * 0.115 * u, zc + 0.052 * u], [ex * 0.145 * u, zc + 0.02 * u]], (t) => 0.021 * u * Math.sin(Math.PI * (0.15 + 0.7 * t)), L, kInk, 9);
+            for (let e = 0; e < 3; e++) A.stroke('head.whisker.' + q + e, 'gloss', [[ex * 0.12 * u, zc - (0.02 + e * 0.028) * u], [ex * 0.21 * u, zc - (0.008 + e * 0.036) * u]], (t) => 0.008 * u * (1.15 - t * 0.5), L * 1.4, kInk, 4);
+            if (q) A.stroke('head.mouth', 'gloss', [[-0.058, 0.066], [-0.04, 0.084], [-0.012, 0.082], [0, 0.062], [0.012, 0.082], [0.04, 0.084], [0.058, 0.066]].map(([a, b]) => [a * u, zc - b * u]), () => 0.011 * u, L * 1.9, kInk, 14); A.dab('head.cheek.' + q, 'gloss', ex * 0.14 * u, zc - 0.045 * u, (t) => [Math.cos(t) * 0.026 * u, Math.sin(t) * 0.018 * u], L * 0.5, kP, 12); }
+          A.dab('head.nose', 'gloss', 0, zc - 0.045 * u, (t) => [Math.cos(t) * 0.022 * u, Math.sin(t) * 0.014 * u + (Math.sin(t) < 0 ? 0 : 0)], L * 1.6, lin(0xe05a6a), 10); if (hk === 0xf4f2ec) { const a = R() < 0.5 ? 1 : -1; A.dab('head.patch', 'gloss', a * 0.13 * u, zc + 0.12 * u, (t) => [Math.cos(t) * 0.07 * u, Math.sin(t) * 0.042 * u], L * 0.6, lin(0xe08a2a), 16); B.dab('body.patch', 'gloss', -a * 0.2 * u, 0.2 * u, (t) => [Math.cos(t) * 0.07 * u, Math.sin(t) * 0.085 * u], L * 0.6, lin(0x2a2422), 16); }
+          // (the raised arm: thick at the shoulder, bent at the wrist, the pads of its paw forward)
+          m.as('paw', 'gloss', () => K.sweepPath(m, [[sx * 0.215 * u, -0.06 * u, 0.345 * u], [sx * 0.265 * u, -0.1 * u, 0.42 * u], [sx * 0.31 * u, -0.13 * u, 0.55 * u], [sx * 0.315 * u, -0.145 * u, 0.67 * u], [sx * 0.312 * u, -0.155 * u, 0.74 * u], [sx * 0.31 * u, -0.168 * u, 0.785 * u], [sx * 0.309 * u, -0.178 * u, 0.808 * u], [sx * 0.309 * u, -0.182 * u, 0.814 * u]], K.circle(0.056 * u, 14), kK, [0, 1, 0], { scale: [1.2, 1.12, 0.95, 0.95, 1.12, 0.98, 0.6, 0.2] }), { joint: true });
+          m.as('paw.low', 'gloss', () => K.sweepPath(m, [[-sx * 0.222 * u, -0.1 * u, 0.36 * u], [-sx * 0.24 * u, -0.2 * u, 0.3 * u], [-sx * 0.17 * u, -0.325 * u, 0.255 * u], [-sx * 0.11 * u, -0.36 * u, 0.25 * u], [-sx * 0.085 * u, -0.372 * u, 0.25 * u], [-sx * 0.078 * u, -0.375 * u, 0.25 * u]], K.circle(0.055 * u, 12), kK, [0, 0, 1], { scale: [0.9, 1.1, 1, 1, 0.65, 0.2] }), { joint: true });
+          for (const ex of [-1, 1]) m.as('foot.' + (ex > 0 ? 1 : 0), 'gloss', () => K.sweepPath(m, [[ex * 0.17 * u, -0.258 * u, 0.054 * u], [ex * 0.17 * u, -0.32 * u, 0.055 * u], [ex * 0.168 * u, -0.37 * u, 0.053 * u], [ex * 0.167 * u, -0.383 * u, 0.053 * u]], K.circle(0.052 * u, 12), kK, [1, 0, 0], { scale: [1, 1, 0.7, 0.25] }), { joint: true });
+          // (the coin: a long gold oval, its rim proud, marks on it)
+          const cx = -sx * 0.02 * u, co = (f, y0, y1, k) => m.as('koban', 'gloss', () => K.sweepPath(m, [[cx, y0, 0.16 * u], [cx, y1, 0.165 * u]], Array.from({ length: 22 }, (_, i) => { const t = (i / 22) * 2 * Math.PI; return [Math.cos(t) * 0.075 * u * f, Math.sin(t) * 0.125 * u * f]; }), k, [1, 0, 0]), { joint: true, sharp: true }); co(1, -0.33 * u, -0.372 * u, kGold); co(0.82, -0.36 * u, -0.377 * u, lin(0xa87a28)); for (const e of [-0.05, 0, 0.05]) box('koban.mark', 'gloss', cx - 0.034 * u, cx + 0.034 * u, -0.386 * u, -0.366 * u, (0.157 + e) * u, (0.171 + e) * u, 0, kGold, SHARP);
+          m.as('collar', 'fabric', () => K.torus(m, [0, 0, 0.462 * u], Z, 0.198 * u, 0.02 * u, 28, 8, kCol), { joint: true }); ball('collar.bell', 'brass', [0, -0.225 * u, 0.44 * u], 0.036 * u, kGold, { n: 14, np: 7 });
         }
         break;
       }
       case 'daruma': {
-        // an egg of red with a white face, one eye filled in, gold whiskers and brows
-        const Rr = W / 2, kR = lin(pick([0xc8281e, 0xc8281e, 0xd8b050, 0xf2f0ea, 0x2a2a2a], R));
-        const ts = [0, 0.1, 0.3, 0.5, 0.7, 0.85, 0.95, 1], rs = [0.72, 0.88, 1, 0.97, 0.85, 0.65, 0.42, 0.15];
-        lathe('body', 'gloss', [0, 0, 0], Z, ts.map((t, i) => [t * H, rs[i] * Rr]), N(24, 8), kR);
+        // an egg of red paper-mache with a pale face, one eye filled in, brows and whiskers brushed on, gold on its belly
+        const Rr = W / 2, hk = pick([0xc8281e, 0xc8281e, 0xc8281e, 0xd8b050, 0xf2f0ea, 0x2a2a2a], R), kR = lin(hk);
+        const ts = [0, 0.03, 0.1, 0.3, 0.5, 0.7, 0.85, 0.95, 1], rs = [0.62, 0.76, 0.88, 1, 0.97, 0.85, 0.63, 0.38, 0.1], prof = eased(ts.map((t, q) => [t * H, rs[q] * Rr]), 3);
+        lathe('body', 'gloss', [0, 0, 0], Z, prof, N(32, 8), kR);
         if (hi) {
-          // the face: a cap of a sphere just outside the body at its height
-          const zf = 0.55 * H, Rs = 0.95 * Rr + 0.002, th = Math.min(32 * D2R, Math.acos(1 - Math.min(0.015, 0.25 * Rs) / Rs)), prof = [];
-          for (let i = 0; i <= 5; i++) { const a = th * (1 - i / 5) + 0.1 * (i / 5); prof.push([Rs * Math.cos(a) - Rs * Math.cos(th), Rs * Math.sin(a)]); }
-          lathe('face', 'gloss', [0, -Rs * Math.cos(th), zf], [0, -1, 0], prof, 20, kWhite);
-          const re = 0.22 * Rs * Math.sin(th);
-          for (const ex of [-1, 1]) {
-            const p = [ex * 0.32 * Rs * Math.sin(th), -Rs - 0.0005, zf + 0.15 * Rs * Math.sin(th)];
-            lathe('eye.' + (ex > 0 ? 1 : 0), 'gloss', add(p, [0, 0.004, 0]), [0, -1, 0], [[0, Math.min(re, 0.03)], [0.0045, Math.min(re, 0.03) * 0.85]], 12, ex > 0 ? kBlack : kWhite.map((v) => v * 0.95));
-          }
-          box('face.brow', 'gloss', -0.45 * Rs * Math.sin(th), 0.45 * Rs * Math.sin(th), -Rs - 0.003, -Rs + 0.006, zf + 0.5 * Rs * Math.sin(th), zf + 0.5 * Rs * Math.sin(th) + Math.max(0.004, 0.06 * Rr), 0.0015, kBlack);
-          box('face.beard', 'gloss', -0.4 * Rs * Math.sin(th), 0.4 * Rs * Math.sin(th), -Rs - 0.002, -Rs + 0.008, zf - 0.55 * Rs * Math.sin(th), zf - 0.55 * Rs * Math.sin(th) + Math.max(0.004, 0.08 * Rr), 0.0015, kBlack);
-          band('body.trim', 'gloss', [0, 0, 0], Z, [[0.1 * H, 0.88 * Rr + 0.0012], [0.15 * H, (0.88 + 0.12 * 0.25) * Rr + 0.0012]], 24, kGold);
+          const A = painter([0, 0, 0], radius(prof)), g = Rr, zf = 0.6 * H, L = 0.00095, kF = lin(hk === 0xf2f0ea ? 0xf0c8a8 : 0xf4ead8), kInk = lin(0x14110f), kLine = hk === 0x2a2a2a || hk === 0xc8281e ? kGold : lin(0x8a5a1a);
+          A.dab('face', 'gloss', 0, zf, (t) => { const c = Math.cos(t), v = Math.sin(t); return [c * 0.6 * g * (1 - 0.1 * v), v * 0.42 * g - (v > 0 ? 0.09 * g * Math.exp(-c * c * 14) : 0)]; }, L, kF, 32);
+          for (const ex of [-1, 1]) { const q = ex > 0 ? 1 : 0; A.dab('eye.' + q, 'gloss', ex * 0.24 * g, zf + 0.08 * g, (t) => [Math.cos(t) * 0.155 * g, Math.sin(t) * 0.155 * g], L * 2, kWhite, 18); if (ex > 0) A.dab('eye.pupil', 'gloss', ex * 0.235 * g, zf + 0.08 * g, (t) => [Math.cos(t) * 0.1 * g, Math.sin(t) * 0.1 * g], L * 3, kInk, 16);
+            A.stroke('eye.ring.' + q, 'gloss', Array.from({ length: 9 }, (_, e) => [ex * 0.24 * g + Math.cos(0.4 + e * 0.7) * 0.158 * g, zf + 0.08 * g + Math.sin(0.4 + e * 0.7) * 0.158 * g]), () => 0.022 * g, L * 3, kInk, 18);
+            A.stroke('face.brow.' + q, 'gloss', [[ex * 0.08 * g, zf + 0.2 * g], [ex * 0.2 * g, zf + 0.33 * g], [ex * 0.38 * g, zf + 0.34 * g], [ex * 0.5 * g, zf + 0.2 * g]], (t) => 0.1 * g * Math.sin(Math.PI * (0.12 + t * 0.8)), L * 2.6, kInk, 10);
+            for (const [e, a, b, d] of [[0, 0.3, 0.44, 0.0], [1, 0.27, 0.44, -0.1], [2, 0.22, 0.38, -0.2]]) A.stroke('face.beard.' + q + e, 'gloss', [[ex * a * g * 0.6, zf - 0.13 * g + d * 0.4 * g], [ex * (a + 0.06) * g, zf - 0.1 * g + d * 0.7 * g], [ex * (b + 0.06) * g, zf - 0.02 * g + d * 1.2 * g]], (t) => 0.05 * g * (1.05 - t), L * (2 + e * 0.7), kInk, 7);
+            for (const [e, r1] of [[0, 0.2], [1, 0.13], [2, 0.065]]) A.stroke('body.scroll.' + q + e, 'gloss', Array.from({ length: 7 }, (_, y) => [ex * (0.62 - Math.cos(y * 0.6) * r1) * g, 0.24 * H + Math.sin(y * 0.6) * r1 * g * 1.2]), (t) => 0.034 * g * (0.6 + Math.sin(Math.PI * t) * 0.6), L * 1.4, kLine, 10); }
+          A.dab('face.nose', 'gloss', 0, zf - 0.04 * g, (t) => [Math.cos(t) * 0.07 * g, Math.sin(t) * 0.05 * g], L * 2, lin(0xe0a890), 12); A.stroke('face.mouth', 'gloss', [[-0.13 * g, zf - 0.19 * g], [0, zf - 0.23 * g], [0.13 * g, zf - 0.19 * g]], (t) => 0.045 * g * Math.sin(Math.PI * (0.1 + 0.8 * t)), L * 2, lin(0xa82a20), 8);
+          A.dab('body.seal', 'gloss', 0, 0.2 * H, (t) => [Math.cos(t) * 0.17 * g, Math.sin(t) * 0.17 * g], L * 1.4, kLine, 18); for (const [a, b, d] of [[[-0.09, 0.05], [0.09, 0.05], 0.03], [[-0.07, -0.02], [0.07, -0.02], 0.028], [[0, 0.11], [0, -0.1], 0.03], [[-0.1, -0.09], [0.1, -0.09], 0.03]]) A.stroke('body.seal', 'gloss', [[a[0] * g, 0.2 * H + a[1] * g], [b[0] * g, 0.2 * H + b[1] * g]], () => d * g, L * 2.4, hk === 0xd8b050 ? lin(0x8a1a14) : kR, 2);
         }
         break;
       }

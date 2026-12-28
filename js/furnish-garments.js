@@ -22,6 +22,23 @@
   cloth('cloth.flannel', 0.11, {}, (u, v, P, x, y) => (0.1 + 0.85 * chk(u) * chk(v)) * (0.94 + 0.1 * P.noise(x, y, 60, 60)), (u, v, P, x, y) => 0.5 + (P.noise(x, y, 6, 7) - 0.5) * 0.4);
   cloth('cloth.shell', 0.2, { rough: 0.42, env: 0.4, normal: 0.5 }, (u, v, P, x, y) => 0.92 + (P.noise(x, y, 12, 12) - 0.5) * 0.08, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 7, 13) - 0.5) * 0.3);
 
+  // skin(): a smooth surface from a formula, P(u, v) for u and v from 0 to 1, colored k(u, v) cell by cell; its
+  // faces look along dP/du x dP/dv (flip: the other way). A closed one shuts on itself; an open one lies on something.
+  F.skin = (m, name, mat, nu, nv, P, k, o = {}) => m.as(name, mat, () => {
+    const g = o.flip ? -1 : 1, e = 1e-3, f = typeof k === 'function' ? k : () => k, w = o.uv || 1, cl = (t) => clamp(t, 0, 1), cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], sb = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], un = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l * g, a[1] / l * g, a[2] / l * g]; };
+    const cx3 = (d) => d[0] * d[0] + d[1] * d[1] + d[2] * d[2], nr = (u, v) => { for (const s of [0, 0.004, 0.02]) { const a = clamp(u, s, 1 - s), b = clamp(v, s, 1 - s), c = cr(sb(P(cl(a + e), b), P(cl(a - e), b)), sb(P(a, cl(b + e)), P(a, cl(b - e)))); if (Math.hypot(...c) > 1e-13) return un(c); } return [0, 0, 1]; };
+    const V = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = i / nu, v = j / nv; V.push([P(u, o.wrap && j === nv ? 0 : v), nr(u, v), [u * w, v * w]]); }
+    const T = (a, b, c, q) => { const n = cr(sb(b[0], a[0]), sb(c[0], a[0])); const ar = Math.hypot(...n), q0 = sb(b[0], a[0]), q1 = sb(c[0], b[0]), q2 = sb(a[0], c[0]), e2 = Math.max(cx3(q0), cx3(q1), cx3(q2)); if (ar < 2.4e-8 || e2 / ar > 180) return; const l = Math.hypot(...n), fn = [n[0] / l, n[1] / l, n[2] / l], w = (p) => (p[0] * fn[0] + p[1] * fn[1] + p[2] * fn[2] > 0.08 ? p : fn); m.triUV(a[0], b[0], c[0], fn, q, w(a[1]), w(b[1]), w(c[1]), a[2], b[2], c[2]); };
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = V[i * (nv + 1) + j], b = V[(i + 1) * (nv + 1) + j], c = V[(i + 1) * (nv + 1) + j + 1], d = V[i * (nv + 1) + j + 1], q = f((i + 0.5) / nu, (j + 0.5) / nv); if (o.flip) { T(a, c, b, q); T(a, d, c, q); } else { T(a, b, c, q); T(a, c, d, q); } }
+  }, Object.assign({ joint: true }, o.wrap ? {} : { solid: false }, o.as || {}));
+
+  // tub(): a molded thing standing up: outlines [z, half width, half depth] from the bottom up, squared off by e
+  // (2 round, 5 a soft box), about (x, y); a first or last outline of 0 shuts the end.
+  F.tub = (m, name, mat, x, y, rows, n, k, o = {}) => {
+    const e = o.e || 5, sq = (a) => { const c = Math.cos(a), q = Math.sin(a), r = 1 / Math.pow(Math.pow(Math.abs(c), e) + Math.pow(Math.abs(q), e), 1 / e); return [c * r, q * r]; }, L = rows.length - 1;
+    F.skin(m, name, mat, L, n, (u, v) => { const t = Math.min(L - 1e-9, u * L), i = Math.floor(t), f = t - i, A = rows[i], B = rows[i + 1], [a, b] = sq((v + 0.5 / n) * 2 * PI); return [x + (A[3] || 0) + ((B[3] || 0) - (A[3] || 0)) * f + a * (A[1] + (B[1] - A[1]) * f), y + (A[4] || 0) + ((B[4] || 0) - (A[4] || 0)) * f + b * (A[2] + (B[2] - A[2]) * f), A[0] + (B[0] - A[0]) * f]; }, k, Object.assign({ wrap: true, flip: true }, o));
+  };
+
   // cut: length, half width at the hem, sleeve (s short, l long, n none), thickness, folds, neck, and its extras
   const CUTS = {
     tee: { L: 0.7, hem: 0.18, sl: 's', t: 0.013, f: 0.7, neck: 'crew' },
@@ -225,7 +242,7 @@
     // (points evenly round a rounded box, each with its way out)
     const P = Array.from({ length: n }, (_, i) => { let d = ((i + 0.5) / n) * per; const q = [[a, -(b - r), 0, 1, 2 * (b - r)], [a - r, b, -1, 0, 2 * (a - r)], [-a, b - r, 0, -1, 2 * (b - r)], [-(a - r), -b, 1, 0, 2 * (a - r)]]; for (let e = 0; e < 4; e++) { const [px, py, ux, uy, l] = q[e], ox = uy, oy = -ux; if (d <= l) return [px + ux * d, py + uy * d, ox, oy, i]; d -= l; const c = (PI / 2) * r; if (d <= c) { const t = d / r + (e * PI) / 2, sx = [1, -1, -1, 1][e], sy = [1, 1, -1, -1][e]; return [sx * (a - r) + r * Math.cos(t), sy * (b - r) + r * Math.sin(t), Math.cos(t), Math.sin(t), i]; } d -= c; } return [a, -(b - r), 1, 0, i]; });
     const fold = (i) => { const t = (i / n) * per; return Math.sin(t * 19 + seed + Math.sin(t * 5) * 1.6) * 0.62 + Math.sin(t * 31 + seed * 2.3 + Math.sin(t * 7 + 1)) * 0.38; }, rings = [];
-    for (const v of hi ? [0, 0.12, 0.3, 0.5, 0.7, 0.86] : [0, 0.86]) rings.push(P.map(([x, y, ox, oy, i]) => { const h = smoothTop(cx + x, cy + y) - 0.03, dn = 1 - v, o = 0.034 * dn + (hi ? 0.025 * fold(i) * Math.pow(dn, 0.7) : 0.018 * dn); return [cx + x + ox * o, cy + y + oy * o, h * v]; }));
+    for (const v of hi ? [0, 0.12, 0.3, 0.5, 0.7, 0.86] : [0, 0.86]) rings.push(P.map(([x, y, ox, oy, i]) => { const h = smoothTop(cx + x, cy + y) - 0.03, dn = 1 - v, o = 0.034 * dn + (hi ? 0.025 * fold(i) * Math.pow(dn, 0.7) : 0.006 * dn); return [cx + x + ox * o, cy + y + oy * o, h * v]; }));
     for (const t of hi ? [0.985, 0.95, 0.88, 0.78, 0.66, 0.54, 0.42, 0.3, 0.18, 0.07] : [0.95, 0.75, 0.58, 0.42, 0.28, 0.12]) rings.push(P.map(([x, y]) => { const u = cx + x * t, w = cy + y * t; return [u, w, smoothTop(u, w) - (t > 0.98 ? 0.012 : 0)]; }));
     F.homeTools(m, hi).loft(name, 'cloth.jersey', rings, k, { as: { solid: false } });
   }

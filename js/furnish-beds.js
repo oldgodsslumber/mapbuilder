@@ -22,7 +22,7 @@
 
   F.family({
     id: 'bed', name: 'Beds and mattresses', kind: 'bed',
-    budget: (s) => ({ l0: { mattress: 4000, bed: 5000 }[s.kind], l1: { mattress: 400, bed: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { mattress: 4000, bed: 7400 }[s.kind], l1: { mattress: 400, bed: 500 }[s.kind] }),
     slots: {
       kind: Object.keys(BK),
       size: Object.keys(SIZE),
@@ -59,7 +59,10 @@
       const n = mw < 1.2 ? 1 : 2, pw = Math.min(0.66, (mw - 0.12) / n - 0.04);
       for (let i = 0; i < n; i++) {
         const cx = (i - (n - 1) / 2) * (pw + 0.04);
-        box('pillow.' + i, 'fabric', cx - pw / 2, cx + pw / 2, yHead - 0.46, yHead - 0.06, z, z + 0.12, N(0.05, 0), kWhite);
+        if (!hi) { box('pillow.' + i, 'fabric', cx - pw / 2, cx + pw / 2, yHead - 0.46, yHead - 0.06, z, z + 0.12, 0, kWhite); continue; }
+        // (a pillow: fat in the middle, thin at its seam, the corners drawn out, a dent where a head was)
+        const sq = (a) => { const c = Math.cos(a), q = Math.sin(a), r = 1 / Math.pow(Math.pow(Math.abs(c), 5) + Math.pow(Math.abs(q), 5), 0.2); return [c * r, q * r]; };
+        F.skin(m, 'pillow.' + i, 'fabric', 14, 28, (u, v) => { const [a, b] = sq(v * 2 * Math.PI), t = u < 0.5 ? u * 2 : 2 - u * 2, r = Math.sin(t * Math.PI / 2), h = Math.pow(Math.max(0, 1 - Math.pow(r, 3.2)), 0.55), x = a * r, y = b * r, dent = u > 0.5 ? 0.02 * Math.exp(-(x * x * 5 + (y + 0.1) * (y + 0.1) * 6)) - 0.004 * Math.sin(x * 9 + i * 2) * Math.sin(y * 7) * h : 0; return [cx + (x * pw) / 2, yHead - 0.26 + y * 0.2, u < 0.5 ? z + 0.035 * (1 - h) : z + 0.035 + 0.085 * h - dent]; }, kWhite, { wrap: true, flip: true });
       }
     };
     if (s.kind === 'mattress') {
@@ -97,13 +100,30 @@
       box('frame.foot', 'oak', x0 + 0.032, x1 - 0.032, yf + 0.002, yf + 0.03, 0.09, zR - 0.015, N(0.005, 0), lin(s.colors.wood));
       for (const [x, y, j] of [[x0 + 0.035, yf + 0.035, 0], [x1 - 0.035, yf + 0.035, 1]]) box('frame.leg.' + j, 'oak', x - 0.027, x + 0.027, y - 0.027, y + 0.027, 0, 0.085, N(0.004, 0), lin(s.colors.wood));
       box('mattress', 'fabric', mx0, mx1, my0, my1, zR - 0.08, H, N(0.03, 0), kTick);
-      // (the duvet: a slab over the top from the foot to short of the pillows, its sides hanging)
-      const kD = lin(s.colors.duvet), yT = my1 - 0.55;
-      box('duvet', 'fabric', mx0 - 0.02, mx1 + 0.02, my0 - 0.02, yT, H, H + 0.05, N(0.025, 0), kD);
-      box('duvet.side.l', 'fabric', mx0 - 0.03, mx0 - 0.005, my0 - 0.02, yT, zR + 0.02, H + 0.04, N(0.01, 0), kD);
-      box('duvet.side.r', 'fabric', mx1 + 0.005, mx1 + 0.03, my0 - 0.02, yT, zR + 0.02, H + 0.04, N(0.01, 0), kD);
-      box('duvet.foot', 'fabric', mx0 - 0.03, mx1 + 0.03, my0 - 0.03, my0 - 0.005, zR + 0.02, H + 0.04, N(0.01, 0), kD);
-      box('duvet.fold', 'fabric', mx0 - 0.02, mx1 + 0.02, yT - 0.2, yT, H + 0.05, H + 0.08, N(0.02, 0), kWhite);
+      // (the duvet: one soft cover over the top, puffed between its folds, its sides and foot hanging in loose waves,
+      // turned back short of the pillows to show its lining)
+      const kD = lin(s.colors.duvet), yT = my1 - 0.55, zLow = zR + 0.02, ww = mx1 - mx0, dl = yT - my0, sd = (s.w * 977 + s.d * 1381) % 7;
+      if (!hi) {
+        box('duvet', 'fabric', mx0 - 0.02, mx1 + 0.02, my0 - 0.02, yT, H, H + 0.05, 0, kD);
+        box('duvet.side.l', 'fabric', mx0 - 0.03, mx0 - 0.005, my0 - 0.02, yT, zLow, H + 0.04, 0, kD); box('duvet.side.r', 'fabric', mx1 + 0.005, mx1 + 0.03, my0 - 0.02, yT, zLow, H + 0.04, 0, kD);
+        box('duvet.foot', 'fabric', mx0 - 0.03, mx1 + 0.03, my0 - 0.03, my0 - 0.005, zLow, H + 0.04, 0, kD); box('duvet.fold', 'fabric', mx0 - 0.02, mx1 + 0.02, yT - 0.2, yT, H + 0.05, H + 0.08, 0, kWhite);
+      } else {
+        // how far past the mattress's edge a point of the cover lies, along the cloth, bent over the edge into the hang
+        const hang = H + 0.01 - zLow, bend = 0.05, over = (e) => { if (e <= 0) return [0, 0]; const q = bend * Math.PI / 2; if (e < q) { const a = e / bend; return [bend * Math.sin(a), bend * (1 - Math.cos(a))]; } return [bend, bend + (e - q)]; };
+        const P = (u, v) => {
+          const xs = -(ww / 2 - 0.02) - hang + u * (ww - 0.04 + 2 * hang), ys = my0 + 0.02 - hang + v * (yT - 0.05 - my0 - 0.02 + hang), ex = Math.abs(xs) - (ww / 2 - 0.02), ey = my0 + 0.02 - ys, sx = Math.sign(xs), [ox, dx] = over(ex), [oy, dy] = over(ey);
+          const e = Math.min(1, Math.max(ex, ey, 0) / hang), top = Math.max(0, 1 - Math.max(ex, ey, -0.09) / -0.09 > 0 ? 0 : 1), puff = 0.018 * Math.sin(xs * 5.1 + sd) * Math.sin(ys * 4.3 + sd * 2) + 0.012 * Math.sin(xs * 11 + ys * 3 + sd) * Math.sin(ys * 9.7 - xs * 2);
+          const wv = 0.011 * e * (Math.sin((ex > ey ? ys : xs) * 19 + sd * 3) + 0.6 * Math.sin((ex > ey ? ys : xs) * 33 + sd)), cx = (mx0 + mx1) / 2, both = ex > 0 && ey > 0, down = both ? Math.min(hang, Math.hypot(dx, dy)) : Math.max(dx, dy);
+          const pull = both ? 0.75 : 1, ed2 = Math.max(0, Math.min(1, -Math.max(ex, ey) / 0.12));
+          return [cx + sx * Math.min(Math.abs(xs), ww / 2 - 0.02) + sx * (ox * pull + (ex > 0 ? Math.max(0, wv) : 0)), Math.max(ys, my0 + 0.02) - (oy * pull + (ey > 0 ? Math.max(0, wv) : 0)), Math.max(zLow, H + 0.038 + puff * ed2 - down)];
+        };
+        box('duvet', 'fabric', mx0 + 0.12, mx1 - 0.12, my0 + 0.12, yT - 0.12, H - 0.004, H + 0.014, 0, kD);
+        F.skin(m, 'duvet', 'fabric', 44, 40, P, kD, { uv: 3 });
+        // (the fold back: a soft roll across, its lining over the top)
+        const fz = (x) => H + 0.058 + 0.006 * Math.sin(x * 7 + sd), oval = K.circle(1, 14).map(([a, b]) => [a * 0.105, b * 0.026]), nx = 14, half = ww / 2 + 0.012;
+        m.as('duvet', 'fabric', () => K.sweepPath(m, Array.from({ length: nx + 1 }, (_, q) => { const x = -half + (2 * half * q) / nx; return [(mx0 + mx1) / 2 + x, yT - 0.1 + 0.008 * Math.sin(x * 5 + sd), fz(x)]; }), oval, kWhite, [0, 1, 0], { scale: (q, n) => (q === 0 || q === n - 1 ? 0.82 : 1) }), { joint: true });
+        for (const sx of [-1, 1]) m.as('duvet', 'fabric', () => K.sweepPath(m, [[sx * (ww / 2 - 0.02), yT - 0.1, H + 0.055], [sx * (ww / 2 + 0.012), yT - 0.1, H + 0.04], [sx * (ww / 2 + 0.024), yT - 0.1, H - 0.02], [sx * (ww / 2 + 0.026), yT - 0.1, zLow + 0.02]], oval.map(([a, b]) => [a, b * 0.45]), kWhite, [0, 1, 0]), { joint: true });
+      }
       pillows(H, my1);
     }
     probes.push({ name: 'height', size: 'h', value: H, range: BK[s.kind].h });

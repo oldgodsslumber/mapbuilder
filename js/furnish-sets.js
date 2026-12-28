@@ -143,7 +143,7 @@
   const GK = { ski: { w: [1.2, 2.4], d: [0.3, 0.4], h: [1.8, 2.0] }, surf: { w: [1.0, 1.6], d: [0.6, 0.7], h: [1.6, 1.9] }, saddle: { w: [1.0, 1.8], d: [0.7, 0.8], h: [1.2, 1.4] }, dive: { w: [1.0, 1.8], d: [0.35, 0.45], h: [0.9, 1.1] } };
   F.family({
     id: 'gearrack', name: 'Gear racks', kind: 'storage',
-    budget: (s) => ({ l0: { ski: 9000, surf: 6000, saddle: 9000, dive: 6000 }[s.kind], l1: { ski: 500, surf: 400, saddle: 500, dive: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { ski: 9000, surf: 6000, saddle: 22000, dive: 6000 }[s.kind], l1: { ski: 500, surf: 400, saddle: 500, dive: 400 }[s.kind] }),
     slots: { kind: Object.keys(GK) },
     dims: { w: (s) => GK[s.kind].w, d: (s) => GK[s.kind].d, h: (s) => GK[s.kind].h },
     rules: () => [],
@@ -201,9 +201,22 @@
         rows.forEach((z, r) => {
           for (let i = 0; i < n; i++) {
             const cx = x0 + 0.08 + ((W - 0.16) * (i + 0.5)) / n, id = r + '.' + i, kL = lin(pick([0x8a4a22, 0x6a3a1e, 0xa86a32, 0x3a2418], R));
-            box('arm.' + id, 'oak', cx - 0.03, cx + 0.03, yf + 0.1, yb - 0.096, z - 0.05, z, N(0.006, 0), kW);
-            box('saddle.' + id + '.blanket', 'fabric', cx - 0.25, cx + 0.25, yf + 0.12, yb - 0.14, z - 0.004, z + 0.012, N(0.004, 0), lin(pick([0x8a1e1e, 0x1e3a6a, 0xd8a83a], R)));
-            m.as('saddle.' + id, 'leather', () => K.sweepPath(m, Array.from({ length: N(9, 3) }, (_, q) => { const t = q / (N(9, 3) - 1); return [cx, yf + 0.16 + (D - 0.36) * t, z + 0.1 + 0.07 * Math.cos(t * Math.PI * 2) * 0.5 + (t < 0.15 ? 0.06 : 0)]; }), hi ? K.circle(1, 10).map(([a, b]) => [a * 0.06, b * 0.2]).map(([a, b]) => [b, a]) : [[-0.2, -0.06], [0.2, -0.06], [0.2, 0.06], [-0.2, 0.06]], kL, [1, 0, 0], { smooth: hi }), { joint: true });
+            if (hi) box('arm.' + id, 'oak', cx - 0.03, cx + 0.03, yf + 0.1, yb - 0.096, z - 0.05, z, N(0.006, 0), kW);
+            const kB = lin(pick([0x8a1e1e, 0x1e3a6a, 0xd8a83a], R)), nm = 'saddle.' + id, y0 = yf + 0.1, y1 = yb - 0.13;
+            if (!hi) { box(nm, 'leather', cx - 0.235, cx + 0.235, y0, yb - 0.098, z - 0.2, z + 0.16, 0, kL); continue; }
+            // (a stock saddle over a folded blanket: the blanket and the skirts bent down both sides of the arm, the seat
+            // dipping between the swell with its horn and the cantle, a fender and a stirrup hung each side)
+            const arch = (a) => z - 0.002 - 0.2 * Math.pow(Math.abs(a), 2.1), pad = (n2, mat, k, ya, yz, hw, lift, th, nu, wave) => F.skin(m, n2, mat, nu, 28, (u, v) => { const t = v * 2, up = t < 1, a = up ? -1 + 2 * t : 3 - 2 * t, e = Math.min(1, u * nu, (1 - u) * nu) * Math.min(1, (1 - Math.abs(a)) * 14 + 0.35), q = Math.max(0, Math.min(1, (u - 1 / nu) / (1 - 2 / nu))); return [cx + a * hw, ya + (yz - ya) * q + (wave || 0) * a * a * (0.5 - q) * 2, arch(a * hw / 0.24) + lift + (up ? th * (0.5 + 0.5 * e) : th * (0.5 - 0.5 * e))]; }, k, { wrap: true, as: { solid: false } });
+            pad(nm, 'fabric', (u) => { const b = Math.floor(u * 12); return b === 1 || b === 10 ? lin(0xece4d0) : b === 3 || b === 8 ? lin(0x2a2622) : kB; }, y0, y1, 0.235, 0, 0.012, 12);
+            pad(nm, 'leather', kL, y0 + 0.04, y1 - 0.02, 0.2, 0.013, 0.012, 8, 0.035);
+            const ya = y0 + 0.07, yl = y1 - 0.05 - ya, gs = (t, c, w) => Math.exp(-((t - c) / w) * ((t - c) / w)), top = (t) => 0.05 + 0.085 * gs(t, 0.1, 0.11) + 0.1 * gs(t, 0.93, 0.13), hw = (t) => 0.085 + 0.06 * Math.min(1, Math.max(0, t - 0.15) / 0.5) - 0.035 * gs(t, 0.32, 0.12);
+            F.skin(m, nm, 'leather', 18, 20, (u, v) => { const t = Math.max(0, Math.min(1, (u - 1 / 18) / (16 / 18))), e = Math.min(1, u * 18, (1 - u) * 18), a = v * 2 * Math.PI, x = Math.cos(a), q = Math.sin(a), w = hw(t) * (0.86 + 0.14 * e), b = arch(x * w / 0.24) + 0.018; return [cx + x * w, ya + yl * t + (t > 0.8 ? 0.03 * (t - 0.8) * 5 * (1 - x * x) : 0), b + (q > 0 ? (0.004 + (top(t) - 0.004) * e) * Math.pow(q, 0.55) : 0)]; }, (u) => (u > 0.3 && u < 0.8 ? kL.map((c) => c * 0.72) : kL), { wrap: true, flip: true, as: { solid: false } });
+            lathe(nm, 'leather', [cx, ya + yl * 0.1, z + 0.13], K.unit([0, -0.2, 1]), [[0, 0.024], [0.03, 0.016], [0.06, 0.0135], [0.064, 0.028], [0.07, 0.031], [0.077, 0.028], [0.079, 0.012]], 16, kL);
+            for (const sx of [-1, 1]) {
+              const ys = ya + yl * 0.42, f = [[0.13, 0.0, 0.6], [0.19, 0.0, 1], [0.225, -0.012, 1.25], [0.243, -0.016, 1.1], [0.247, -0.016, 0.5]], zt = (x) => arch(x / 0.24) + 0.032;
+              m.as(nm, 'leather', () => K.sweepPath(m, f.map(([x]) => [cx + sx * x, ys, zt(x)]), K.circle(1, 8).map(([a, b]) => [a * 0.045, b * 0.004]), kL.map((c) => c * 0.85), [0, 1, 0], { scale: f.map((q) => q[2]) }), { joint: true });
+              const xs = cx + sx * 0.247, zs = zt(0.247) + 0.004; m.as(nm, 'oak', () => K.sweepPath(m, [[-0.012, 0], [-0.045, -0.035], [-0.055, -0.085], [-0.045, -0.1], [0.045, -0.1], [0.055, -0.085], [0.045, -0.035], [0.012, 0]].map(([a, b]) => [xs, ys + a, zs + b]), K.circle(1, 8).map(([a, b]) => [a * 0.016, b * 0.0055]), lin(0xa8763e), [1, 0, 0], { closed: true }), { joint: true });
+            }
           }
         });
         break;

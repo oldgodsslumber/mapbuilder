@@ -269,9 +269,9 @@
         const [nA, nB, nC, nD] = smooth ? [rn(i, q0), rn(i, q1), rn(i1, q1), rn(i1, q0)] : [fn, fn, fn, fn];
         const ua = [along, ac], ub = [along, ac + per[j]], uc = [along + seg, ac + per[j]], ud = [along + seg, ac];
         // face out the way the profile's corners point (the profile is counter-clockwise)
-        const out = unit(add(add(nA, nB), add(nC, nD)));
-        m.triUV(A, B, C, dot(fn, out) >= 0 ? fn : scl(fn, -1), k, nA, nB, nC, ua, ub, uc);
-        m.triUV(A, C, D, dot(fn, out) >= 0 ? fn : scl(fn, -1), k, nA, nC, nD, ua, uc, ud);
+        const out = unit(add(add(nA, nB), add(nC, nD))), fo = dot(fn, out) >= 0 ? fn : scl(fn, -1), f2 = cross(sub(C, A), sub(D, A)), l2 = Math.hypot(...f2) * (dot(f2, out) >= 0 ? 1 : -1), g = (n, f = fo) => (dot(n, f) > 0.02 ? n : f), fd = smooth && Math.abs(l2) > 1e-12 ? scl(f2, 1 / l2) : fo; // (a corner inside a tight bend would light from behind: it takes its face's own)
+        m.triUV(A, B, C, fo, k, g(nA), g(nB), g(nC), ua, ub, uc);
+        m.triUV(A, C, D, smooth ? fd : fo, k, g(nA, fd), g(nC, fd), g(nD, fd), ua, uc, ud);
         ac += per[j];
       }
       along += seg;
