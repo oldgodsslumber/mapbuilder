@@ -79,7 +79,7 @@
   const EMB = {
     ice(c, n, f, cx, cz, r, P) { for (const s of [-1, 1]) { P([[s * 0.7, -0.8], [s * 0.82, -0.76], [s * -0.42, 0.86], [s * -0.54, 0.8]], WHT, 1 + (s > 0)); P([[s * 0.62, -0.84], [s * 0.84, -0.72], [s * 1.0, -0.72], [s * 1.0, -0.86]].reverse(), WHT, 1 + (s > 0)); } P(c.disc(0, -0.62, 0.3, 0.14, 16), INK, 3); },
     snow(c, n, f, cx, cz, r, P) { P([[-0.95, -0.7], [0.45, -0.7], [-0.2, 0.7]], 0x5a7a98); P([[-0.1, -0.7], [0.98, -0.7], [0.5, 0.3]], 0x7a9ab8, 2); P([[-0.42, 0.22], [0.02, 0.22], [-0.2, 0.7]], WHT, 3); P([[0.32, -0.03], [0.68, -0.03], [0.5, 0.3]], WHT, 3); P(c.disc(0.62, 0.68, 0.18, 0.18, 14), GOLD); },
-    field(c, n, f, cx, cz, r, P) { P(c.disc(0, 0.02, 0.86, 0.86, 24), WHT); for (const s of [-1, 1]) for (let j = -2; j <= 2; j++) { const x = s * (0.3 + 0.05 * j * j), z = 0.02 + j * 0.24; P([[x - 0.12, z - 0.05], [x + 0.12, z - 0.05], [x + 0.12, z + 0.02], [x - 0.12, z + 0.02]], 0xb82a2e, 2); } },
+    field(c, n, f, cx, cz, r, P) { P(c.disc(0, 0.02, 0.86, 0.86, 24), WHT); const at = (s, t, q) => [s * (1.12 - q * Math.cos(t)), 0.02 + q * Math.sin(t)]; for (const s of [-1, 1]) { for (let j = -3; j < 3; j++) { const t = j * 0.27, e = t + 0.27; P([at(s, t, 0.74), at(s, e, 0.74), at(s, e, 0.775), at(s, t, 0.775)], 0xb82a2e, 2); } for (let j = -2; j <= 2; j++) { const t = j * 0.3; P([at(s, t - 0.04, 0.66), at(s, t + 0.04, 0.66), at(s, t + 0.04, 0.855), at(s, t - 0.04, 0.855)], 0xb82a2e, 3); } } },
   };
   const emblem = (c, n, f, cx, cz, r, what, l0 = 0, back = false) => EMB[what](c, n, f, cx, cz, r, (p, k, l = 1) => c.flat(n, 'paper', f, p.map(([a, b]) => [cx + a * r, cz + b * r]), lin(k), l0 + l, back));
   // ---- the fixtures ---------------------------------------------------------------------------------------------------------------
@@ -169,5 +169,5 @@
     batbarrel(c) { const { H, hi } = c, hb = 0.42, r = tub(c, hb, c.C.a, c.C.white), n = hi ? 12 : 4; around(n, r * 0.62, (i, x, y) => batOf(c, 'tall', x, y, hb + 0.002, (H - hb - 0.002) * (i ? 0.86 + 0.03 * mod(i * 3, 4) : 1), i + c.seed)); return c.free(0.8); },
     sockspin(c) { return tiers(c, [SOCK, SOCK, POMPOM], { e: 0.16, q: 4 }); },
   }, { way: ['full', 'feature'] });
-  F.sportKit = { LOOKS, INK, WHT, GOLD, TEAM, BRIGHT, COATK, SPT, team, at, digits, sneaker, skate, skiboot, SHOEBOX, stick, ski, board, batOf, rodOf, pole, OVAL, icehelm, snowhelm, bathelm, gridiron, goaliemask, PADS, mitt, BALL, ballT, racket, jersey, coat, emblem, CUP, plate, done };
+  F.sportKit = { LOOKS, INK, WHT, GOLD, TEAM, BRIGHT, COATK, SPT, team, at, digits, sneaker, skate, skiboot, SHOEBOX, stick, ski, board, batOf, rodOf, pole, OVAL, icehelm, snowhelm, bathelm, gridiron, goaliemask, PADS, mitt, BALL, ballT, racket, jersey, coat, emblem, CUP, plate, done, GOGG, POMPOM, MITT, CAN, BASES };
 })();

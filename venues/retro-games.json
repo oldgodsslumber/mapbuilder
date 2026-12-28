@@ -150,6 +150,8 @@
     ]
   },
   "extras": {
+    "game shelf end": 1,
+    "game end board": 1,
     "neon game sign": 0.8,
     "game poster": 0.8
   },
