@@ -1967,14 +1967,19 @@ piece has a shape, not at the end.
 |---|---|---|
 | blank | One surface has a bare square over 55 cm (wood and stone twice that; sides a little more) | Panels, seams, a kick plate, a label, something standing on it |
 | bare | Eight or more goods are blocks with nothing on their faces, over a tenth of what shows | A shared kit, or a label on each |
-| stiff | Over half of its cloth lies in big flat planes | `F.garments` (hang, folded), a drape, a cushion with a crown |
+| stiff | Over half of its cloth lies in big flat planes | `F.garments` (hang, folded), `F.pleats` for a curtain, a line in `PLUMP` or `HANG` (below) |
 | lines | Under 9 m of edges, seams and color changes per square meter | Doors, rails, trim, hardware |
 | boxy | Over 92% faces square-on, with under four small parts | Feet, handles, hinges, screws; round or slope something |
+
+Soft goods (js/furnish-softgoods.js): `F.build` ends by softening the near mesh of every family listed there.
+`PLUMP` swells cushions, mattresses and padded backs out from their seams; `HANG` ripples cloth that hangs.
+Build the piece as plain panels, then add a line to a table; do not model cushions by hand. A curtain is one call
+to `F.pleats`. Look at the picture after adding a line: patches laid on cloth can sink into it, which the checks miss.
 
 Goods come from the shared kits, never redrawn flat: clothes `F.garments`, books and packs the prints,
 pictures, flowers `F.blooms`, plants the foliage kit, screens the screens. Pieces that were weak when the check
 was made are in `tests/plain-known.json` with their marks: they may stay but not get worse. `--rank` lists the
-weakest first. After improving one, `--write <family>` takes it off the list; never use it to let a new piece in.
+weakest first. After improving one, `--write <family>` takes it off the list (`--write` alone renews it all); never use it to let a new piece in.
 
 ## 10. Review shots
 

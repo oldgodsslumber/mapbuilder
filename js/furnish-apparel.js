@@ -268,7 +268,7 @@
         box('wall.right', 'plyedge', x1 - t, x1, yf, yb - t + 0.001, 0, H, N(0.004, 0), kP);
         rod('rod', mM, [x0 + t - 0.001, yf + 0.04, zrod], [x1 - t + 0.001, yf + 0.04, zrod], 0.012, kM, { n: N(8, 4) });
         const cw = (W - 2 * t) * 0.45;
-        box('curtain', 'velvet', x0 + t + 0.002, x0 + t + cw, yf + 0.015, yf + 0.065, 0.02, zrod - 0.012 + 0.003, N(0.01, 0), lin(s.colors.curtain));
+        F.pleats(m, hi, 'curtain', 'velvet', x0 + t + 0.002, x0 + t + cw, yf + 0.04, 0.02, zrod - 0.009, lin(s.colors.curtain), { fold: 0.1, amp: 0.03, t: 0.007, gather: true, seed: s.seed || 0 });
         box('bench', 'oak', x0 + t + 0.02, x1 - t - 0.02, yb - t - 0.36, yb - t + 0.001, 0.42, 0.46, N(0.004, 0), kW);
         for (const [x, i] of [[x0 + t + 0.06, 0], [x1 - t - 0.06, 1]]) box('bench.leg.' + i, 'oak', x - 0.02, x + 0.02, yb - t - 0.34, yb - t - 0.3, 0, 0.421, N(0.003, 0), kW);
         box('hook', 'brass', -0.015, 0.015, yb - t - 0.06, yb - t + 0.001, 1.62, 1.66, N(0.004, 0), lin(0xc9a14a));

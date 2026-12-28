@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), APP = path.resolve(here, '..');
@@ -26,6 +27,7 @@ const F = ctx.MB.furnish, LIB = ctx.MB.furnishMaterials.lib;
 
 const args = process.argv.slice(2), flag = (n) => args.includes(n), val = (n) => (flag(n) ? args[args.indexOf(n) + 1] : null);
 const ROLLS = +val('--rolls') || 3, shard = (val('--shard') || '0/1').split('/').map(Number);
+if (!(shard[0] >= 0 && shard[0] < shard[1])) { console.log('FAIL --shard counts from 0: 0/4, 1/4, 2/4, 3/4'); process.exit(1); }
 const want = args.filter((a, i) => !a.startsWith('--') && !['--rolls', '--shard'].includes(args[i - 1]));
 
 // surfaces with a pattern of their own are less blank than paint: by how much a bare stretch of one counts
@@ -132,7 +134,16 @@ const SAY = {
   same: (r) => `(advice) ${r.goods} goods, ${Math.round(r.same * 100)}% cut from one shape`,
 };
 
+// the whole list renewed: measured in six parts side by side, then written once
+async function renew() {
+  const N = 6, got = {}, parts = await Promise.all(Array.from({ length: N }, (_, k) => new Promise((ok, no) => execFile(process.execPath, [fileURLToPath(import.meta.url), '--json', '--rolls', String(ROLLS), '--shard', `${k}/${N}`], { maxBuffer: 1 << 28 }, (e, s) => (e ? no(e) : ok(s))))));
+  for (const l of parts.join('\n').split('\n')) if (l.startsWith('{')) { const o = JSON.parse(l); if (o.sum) got[o.id] = o.sum; }
+  save(got); console.log('wrote', Object.keys(got).length);
+}
+const save = (known) => fs.writeFileSync(path.join(here, 'plain-known.json'), '{\n' + Object.keys(known).sort().map((k) => ` ${JSON.stringify(k)}: ${known[k]}`).join(',\n') + '\n}\n');
+
 function main() {
+  if (flag('--write') && !want.length) return renew();
   const KNOWN = path.join(here, 'plain-known.json'), known = fs.existsSync(KNOWN) ? JSON.parse(fs.readFileSync(KNOWN, 'utf8')) : {};
   const out = []; let bad = 0, n = 0;
   F.list.forEach((id, q) => {
@@ -151,7 +162,7 @@ function main() {
   });
   if (flag('--json')) return;
   if (flag('--rank')) for (const o of out.filter((o) => o.sum).sort((a, b) => b.sum - a.sum)) console.log(String(o.sum).padEnd(5), o.name.padEnd(28), Object.entries(o.w).map(([k, v]) => k + ' ' + v).join('  '));
-  if (flag('--write')) { if (!want.length && shard[1] === 1) for (const k of Object.keys(known)) delete known[k]; for (const o of out) if (o.sum) known[o.name] = o.sum; else delete known[o.name]; fs.writeFileSync(KNOWN, '{\n' + Object.keys(known).sort().map((k) => ` ${JSON.stringify(k)}: ${known[k]}`).join(',\n') + '\n}\n'); console.log('wrote', Object.keys(known).length); return; }
+  if (flag('--write')) { for (const o of out) if (o.sum) known[o.name] = o.sum; else delete known[o.name]; save(known); console.log('wrote', Object.keys(known).length); return; }
   console.log(`${n} kinds of piece, ${out.filter((o) => o.sum).length} below the mark, ${Object.keys(known).length} known`);
   console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); if (bad && !flag('--rank')) process.exit(1);
 }

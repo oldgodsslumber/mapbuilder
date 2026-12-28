@@ -22,7 +22,7 @@
 
   F.family({
     id: 'bed', name: 'Beds and mattresses', kind: 'bed',
-    budget: (s) => ({ l0: { mattress: 4000, bed: 7400 }[s.kind], l1: { mattress: 400, bed: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { mattress: 5800, bed: 8400 }[s.kind], l1: { mattress: 400, bed: 500 }[s.kind] }),
     slots: {
       kind: Object.keys(BK),
       size: Object.keys(SIZE),

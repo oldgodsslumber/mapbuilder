@@ -53,7 +53,7 @@
       return { mount: 'ceiling', wall: true, probes: [], clearance: { front: 0, back: 0, side: 0 }, surfaces: [] };
     },
     drape(c) {
-      const { x0, x1, W, H, B, C, hi } = c, n = hi ? Math.max(6, Math.round(W / 0.13)) : Math.max(2, Math.round(W / 0.55)), w = W / n; B('rail', 'powder', x0, x1, -0.014, 0.014, H - 0.03, H, C.iron); for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, y = s * 0.018; B('drape', 'fabric', x0 + i * w - (i ? 0.002 : 0), x0 + (i + 1) * w + (i < n - 1 ? 0.002 : 0), y - 0.04 + 0.0, y + 0.04, 0.012 * (i % 2 ? 0 : 1), H - 0.0295, dim(BLACK, i % 2 ? 1 : 1.5), 0.016); } return done({ wall: true, clearance: { front: 0, back: 0, side: 0 } });
+      const { x0, x1, W, H, B, C, hi } = c, n = hi ? Math.max(6, Math.round(W / 0.13)) : Math.max(2, Math.round(W / 0.55)), w = W / n; B('rail', 'powder', x0, x1, -0.014, 0.014, H - 0.03, H, C.iron); void n; void w; F.pleats(c.m, hi, 'drape', 'fabric', x0, x1, 0, 0, H - 0.0295, dim(BLACK, 1.5), { fold: 0.2, amp: 0.053, t: 0.01, seed: c.seed }); return done({ wall: true, clearance: { front: 0, back: 0, side: 0 } });
     },
     // (the stage is before it; whoever runs the show sits at the back)
     control(c) {
