@@ -28,6 +28,7 @@
   // can, spray}; the product's two kinds alternate on a shelf (p.f decides which this facing is)
   const PAPER = [0xf4f4f0, 0xeef2f6, 0xf6eef0], PAPERBAND = [0x2a6ad0, 0x40a0d0, 0xd04a7a, 0x3a9a5a, 0xe0c030];
   const JUG = [0xe87a20, 0x2a6ad0, 0x3a9a4a, 0x7a3ab0, 0xf0c020, 0x20a0c0];
+  const PRINTED = ['cereal', 'pasta', 'baking', 'pet', 'cleaning', 'toys', 'electronics']; // (aisles whose boxes have a printed front)
   const GROCERY = {
     // (cereal: tall slim boxes faced forward, a bowl-colored band low on the front)
     cereal: (p, R, hM, dA) => ({ w: 0.19 + p.f * 0.06, h: Math.min(hM, 0.27 + p.h * 0.06), d: 0.07, deep: dA - 0.01, bandAt: 0.12, bandH: 0.3 }),
@@ -200,9 +201,11 @@
       const liquor = o.liquor;
       // one or two products on a level, repeated in facings
       const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
+      // (what is printed on each: a package front or a bag front of the shared sheet, js/furnish-screens.js)
+      const FS = F.screens; for (const p of prods) { const q = Math.floor(p.f * 7919 + p.w * 48611), L = FS.AISLE[goods] || FS.AISLE.packaged; p.i = goods === 'snacks' ? q % 32 : L[q % L.length] + 16 * ((q >> 4) % 4); }
       let x = gx0 + 0.006, i = 0;
       while (i < 400) {
-        const p = prods[i % 2 && R() < 0.6 ? 1 : 0], k = lin(p.c);
+        const p = prods[i % 2 && R() < 0.6 ? 1 : 0], k = lin(goods === 'packaged' || goods === 'sundries' ? FS.packHex(p.i) : goods === 'snacks' ? FS.packHex(p.i % 32, 1) : PRINTED.includes(goods) || goods === 'canned' ? FS.packHex(p.i) : p.c);
         i++;
         if (goods === 'packaged' || (goods === 'sundries' && i % 3)) {
           const w = goods === 'sundries' ? p.w * 0.7 : p.w, h = Math.min(hMax, goods === 'sundries' ? 0.08 + p.h * 0.1 : 0.12 + p.h * 0.18), d = Math.min(dAv - 0.008, goods === 'sundries' ? 0.06 + p.f * 0.06 : dAv - 0.008);
@@ -212,7 +215,7 @@
           const kl = lin(pick(LABEL, R)), xl = x;
           put(x, x + w, ...ys(0.004, 0.004 + d), z, z + h, k, () => {
             box(name, 'carton', xl, xl + w, ...ys(0.004, 0.004 + d), z, z + h, 0, k, { as: { sharp: true } });
-            if (w > 0.04 && h > 0.06) box(name, 'carton', xl + 0.006, xl + w - 0.006, ...ys(0.0028, 0.004), z + h * 0.4, z + h * 0.62, 0, kl, { as: { sharp: true } });
+            if (w > 0.03 && h > 0.05) FS.put(m, name, 'pack', p.i, xl + 0.0005, xl + w - 0.0005, z + 0.0005, z + h - 0.0005, yAt(0.004), sg, { fit: true }); void kl;
           });
           // (a second, deeper row behind a small sundry, so the shelf reads full)
           if (goods === 'sundries' && dAv - d > 0.08) { const xx = x; put(xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, k, () => box(name, 'carton', xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, 0, k, { as: { sharp: true } })); }
@@ -267,7 +270,8 @@
             } else if (it.can) {
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
               // (the label is most of a can: the whole can its color, matte, its rims beveled in)
-              m.as(name, 'paper', () => revolve(m, c, [0, 0, 1], [[0, r * 0.94], [0.008, r], [it.h - 0.008, r], [it.h, r * 0.94]], 8, k), { joint: true });
+              m.as(name, 'paper', () => revolve(m, c, [0, 0, 1], [[0, r * 0.94], [0.008, r], [it.h - 0.008, r], [it.h, r * 0.94]], 12, k), { joint: true });
+              FS.wrap(m, name, 'pack', p.i, c, r, z + 0.009, z + it.h - 0.009, [0, sg], (2 * Math.PI) / 3, 4);
             } else if (it.spray) {
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
               m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [0.008, r], [it.h * 0.7, r], [it.h * 0.78, r * 0.45], [it.h - 0.05, r * 0.4]], 8, k), { joint: true });
@@ -276,7 +280,9 @@
               const rr = it.r ? Math.min(it.r, it.h * 0.15, it.w * 0.15, it.d * 0.15) : 0;
               box(name, it.mat || 'carton', xx, xx + it.w, ya, yb, z, z + it.h, rr, k, rr ? undefined : S);
               // (the printed band across the front, 1.2 mm proud; a second, darker band on the tall ones)
-              if (it.w > 0.05) box(name, 'carton', xx + 0.008, xx + it.w - 0.008, ...ys(0.0028, 0.004), z + it.h * (it.bandAt || 0.45), z + it.h * (it.bandAt || 0.45) + Math.min(0.1, it.h * (it.bandH || 0.22)), 0, kl, S);
+              const pic = PRINTED.includes(goods) && it.w > 0.05 && it.h > 0.08, pi = p.i;
+              if (pic) FS.put(m, name, 'pack', pi, xx + 0.0005, xx + it.w - 0.0005, z + 0.0005, z + it.h - 0.0005, yAt(0.004), sg, { fit: true, lift: 0.0009 + rr * 0.05 });
+              else if (it.w > 0.05) box(name, 'carton', xx + 0.008, xx + it.w - 0.008, ...ys(0.0028, 0.004), z + it.h * (it.bandAt || 0.45), z + it.h * (it.bandAt || 0.45) + Math.min(0.1, it.h * (it.bandH || 0.22)), 0, kl, S);
               // (the rows behind: one block)
               if (it.deep && it.deep > it.d + 0.02) box(name, it.mat || 'carton', xx + 0.002, xx + it.w - 0.002, ...ys(0.006 + it.d, Math.min(dAv - 0.004, it.deep)), z, z + it.h * 0.98, 0, k, S);
             }
@@ -300,6 +306,7 @@
                 const [za, ya] = lv[q], [zb, yb] = lv[q + 1], zc = z + h / 2;
                 m.quad([xe, cy - ya, zc + za], [xe, cy - yb, zc + zb], [xe, cy + yb, zc + zb], [xe, cy + ya, zc + za], [nx, 0, 0], k);
               }
+              if (!j) FS.lay(m, name, 'bag', p.i % 32, [xx + w / 2, cy, z + h / 2], sg < 0 ? [1, 0, 0] : [-1, 0, 0], w / 2, [0, 0, 1], h / 2 - sh, { nx: 8, lift: 0.0022, bend: (_, v) => tt + (d / 2 - tt) * Math.pow(Math.max(0, Math.sin((Math.PI * (v + 1)) / 2)), 0.35) });
             }, { joint: true }));
           }
           x += w + 0.006;

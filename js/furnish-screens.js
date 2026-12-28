@@ -1,570 +1,203 @@
-// Screens for the furniture catalog (INTERIORS_GUIDE.md section 6, family `screen`): flat panels from
-// 32 to 100 inches (16:9) by mount, and a ceiling projector with its roll-down screen. Replaces
-// walldecor's single `tv` in the recipes.
-//   mount: wall (a low-profile bracket), tilt (a wall bracket, the set tipped 5-8 degrees down),
-//   ceiling (a drop pole from a ceiling plate), corner (a swivel arm, the set turned 45 degrees to
-//   face out of a corner), row (one rail carrying 2-4 sets side by side, over a back bar), videowall
-//   (2x2 or 1x3 thin-bezel panels on rails), projector (a ceiling projector on a pole), rolldown
-//   (a wall-mounted roll-down screen, pulled down, showing the picture).
-//   content: what the screen shows, a picture of a few lit flat blocks on the glass (no words, no
-//   logos, no brands; figures are seven-segment blocks): sports, menu, rates, queue, karaoke, news.
-// Wall pieces have their back on the plane y = (their depth)/2, the wall, front toward -y, z = 0 at
-// their lowest point (the set's bottom edge). Ceiling pieces (ceiling, projector) have their top on the
-// plane z = h, the ceiling, z = 0 at their lowest point. Both set meta.wall (the mounting part is
-// marked `wall`) and meta.mount, as js/furnish-decor.js does. Loads after js/furnish-equipment.js.
+// What screens show and what is printed on panels and packages: two sheets, each one picture shared by every place.
+// `print.screens` (lit): games, television and desk pictures, slot reels, tall posters, cabinet signs, pin boards.
+// `print.panels` (not lit): cabinet side art, framed pictures, fronts of packaged goods.
+// Shapes and colors only: nothing here is written, nothing here is a real title or brand.
+// F.screens.lay(m, name, group, i, o, u, hw, v, hh) lays one on any face; put() on an upright one; on() on a slab.
+// Loads after js/furnish-prints.js, before any family that uses it.
 (function () {
-  const G = typeof window !== 'undefined' ? window : globalThis;
-  const MB = G.MB;
-  const F = MB.furnish, K = MB.meshkit;
-  const { lin, add, sub, scl } = K;
-  const pick = F.pick;
-  const WALL = F.WALL;
-
-  // ---- sizes: a 16:9 set by its diagonal in inches (55: 1.22 x 0.69 m with its bezel)
-  const IN = 0.0254, KW = 16 / Math.hypot(16, 9), KH = 9 / Math.hypot(16, 9);
-  const setW = (inch) => inch * IN * KW + 0.004;
-  const setH = (inch) => inch * IN * KH + 0.006;
-  const setD = (inch) => Math.min(0.06, Math.max(0.038, 0.03 + 0.0003 * inch));
-  const MOUNTS = ['wall', 'tilt', 'ceiling', 'corner', 'row', 'videowall', 'projector', 'rolldown'];
-  const SIZE = { wall: [32, 100], tilt: [40, 85], ceiling: [40, 75], corner: [32, 65], row: [43, 65], videowall: [46, 55], projector: [80, 120], rolldown: [80, 120] };
-  const ROWSIZE = { two: [43, 65], three: [43, 60], four: [43, 55] };
-  const TILT = { wall: [0, 0], tilt: [5, 8], ceiling: [3, 8], corner: [0, 6], row: [3, 6], videowall: [0, 0], projector: [0, 0], rolldown: [0, 0] };
-  const SETS = { row: ['two', 'three', 'four'], videowall: ['grid', 'strip'] };
-  const COUNT = { one: 1, two: 2, three: 3, four: 4 };
-  const CEIL = ['ceiling', 'projector'];
-
-  // ---- a frame: o, then u across the screen, v up it, w out of its face (toward the viewer). phi
-  // turns the set about z (0: facing -y), theta tips its top toward the viewer (the face looks down)
-  function frameOf(o, phi, theta) {
-    const c = Math.cos(phi), s = Math.sin(phi), ct = Math.cos(theta), st = Math.sin(theta);
-    const u = [c, s, 0], wr = [s, -c, 0];
-    return { o, u, v: [wr[0] * st, wr[1] * st, ct], w: [wr[0] * ct, wr[1] * ct, -st] };
-  }
-  const at = (fr, u, v, w) => add(add(add(fr.o, fr.u, u), fr.v, v), fr.w, w);
-  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-
-  // ---- the picture: blocks [u0, u1, v0, v1] on a screen sw x sh (u from -sw/2, v from 0 at its
-  // bottom), each on a layer L (1 is on the glass, higher ones lie over lower ones; blocks of one
-  // layer never overlap). k is a color, or g = [v0, v1, low color, high color] a gradient up the block.
-  const SEG = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
-  // a figure as seven segments that only touch (it reads as a number without being lettering)
-  function digit(it, d, u0, v0, h, k, L) {
-    const wd = h * 0.56, t = Math.max(0.0036, h * 0.17);
-    const S = {
-      a: [u0 + t, u0 + wd - t, v0 + h - t, v0 + h], b: [u0 + wd - t, u0 + wd, v0 + h / 2, v0 + h], c: [u0 + wd - t, u0 + wd, v0, v0 + h / 2],
-      d: [u0 + t, u0 + wd - t, v0, v0 + t], e: [u0, u0 + t, v0, v0 + h / 2], f: [u0, u0 + t, v0 + h / 2, v0 + h], g: [u0 + t, u0 + wd - t, v0 + h / 2 - t / 2, v0 + h / 2 + t / 2],
-    };
-    for (const c of SEG[d]) it.push({ r: S[c], k, L });
-    return wd;
-  }
-  // a string of figures ('4.25', '12 07') from u0; returns where it ends
-  function figures(it, str, u0, v0, h, k, L) {
-    h = Math.max(0.022, h);
-    let u = u0;
-    for (const ch of str) {
-      if (ch === '.') { const t = Math.max(0.0036, h * 0.17); if (it) it.push({ r: [u, u + t, v0, v0 + t], k, L }); u += t + h * 0.14; }
-      else if (ch === ' ') u += h * 0.35;
-      else u += digit(it || [], +ch, u, v0, h, k, L) + h * 0.18;
-    }
-    return u - h * 0.18;
-  }
-  const figW = (str, h) => figures(null, str, 0, 0, h, 0, 1);
-  const num = (R, n) => Array.from({ length: n }, () => Math.floor(R() * 10)).join('');
-
-  const PICS = {
-    sports(sw, sh, R, acc) {
-      // a pitch seen from the stands: mown stripes, white lines, players, the crowd, a score bar
-      const it = [], x0 = -sw / 2, fT = 0.78 * sh, t = Math.max(0.0036, sh * 0.007), P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
-      const nb = 8;
-      for (let i = 1; i < nb; i += 2) P(x0 + (i * sw) / nb, x0 + ((i + 1) * sw) / nb, 0, fT, 0x3f8a40, 1);
-      P(x0, sw / 2, fT, sh, 0x2a2430, 1);
-      // the boards round the pitch, then faces in the crowd, one per cell
-      P(x0, sw / 2, fT, fT + Math.max(0.006, sh * 0.03), acc, 2);
-      const cc = 18, cr = 3, cwid = sw / cc, ch = (sh - fT - sh * 0.04) / cr;
-      for (let i = 0; i < cc; i++) for (let j = 0; j < cr; j++) {
-        if (R() < 0.35) continue;
-        const u = x0 + i * cwid + R() * cwid * 0.5, v = fT + sh * 0.035 + j * ch + R() * ch * 0.3;
-        // (none under the score bar)
-        if (u < x0 + sw * 0.45 && v + ch * 0.5 > sh * 0.87) continue;
-        P(u, u + Math.max(0.0036, cwid * 0.35), v, v + Math.max(0.0036, ch * 0.5), pick([0xd8b090, 0x8a5a3a, 0xe8e0d0, 0xc83a32, 0x3a5aa8, 0xe8c040], R), 2);
-      }
-      // touchlines, halfway line, the two boxes, the spot
-      const b0 = sh * 0.06, b1 = fT - sh * 0.06, pu = sw * 0.15, p0 = b0 + (b1 - b0) * 0.25, p1 = b0 + (b1 - b0) * 0.75;
-      P(x0, sw / 2, b0, b0 + t, 0xe8f0e8, 2);
-      P(x0, sw / 2, b1 - t, b1, 0xe8f0e8, 2);
-      P(-t / 2, t / 2, b0 + t, b1 - t, 0xe8f0e8, 2);
-      for (const sg of [-1, 1]) {
-        const lx = sg * (sw / 2 - pu);
-        P(lx - t / 2, lx + t / 2, p0, p1, 0xe8f0e8, 2);
-        const a = sg < 0 ? x0 : lx + t / 2, b = sg < 0 ? lx - t / 2 : sw / 2;
-        P(a, b, p0, p0 + t, 0xe8f0e8, 2);
-        P(a, b, p1 - t, p1, 0xe8f0e8, 2);
-      }
-      // players (one per cell of a grid, two kits) and the ball
-      const gx = 7, gy = 3, pw2 = Math.max(0.0036, sh * 0.014), ph2 = Math.max(0.006, sh * 0.04);
-      for (let i = 0; i < gx; i++) for (let j = 0; j < gy; j++) {
-        if (R() < 0.45) continue;
-        const u = x0 + ((i + 0.25 + R() * 0.5) * sw) / gx, v = b0 + t * 2 + ((j + 0.2 + R() * 0.3) * (b1 - b0 - 4 * t)) / gy;
-        P(u, u + pw2, v, v + ph2, (i + j) % 2 ? 0xd83a30 : 0x2a5ad0, 3);
-      }
-      const bu = sw * (R() - 0.5) * 0.4;
-      P(bu, bu + pw2, b0 + (b1 - b0) * 0.45, b0 + (b1 - b0) * 0.45 + pw2, 0xffffff, 3);
-      // the score bar, top left: two kit chips, the score, the clock
-      const sv0 = sh * 0.885, sv1 = sh * 0.955, sb0 = x0 + sw * 0.03, hh = (sv1 - sv0) * 0.62, vv = sv0 + (sv1 - sv0) * 0.19;
-      let u = sb0 + (sv1 - sv0) * 0.25;
-      const chip = (k) => { P(u, u + hh * 0.5, vv, vv + hh, k, 4); u += hh * 0.5 + hh * 0.3; };
-      chip(0xd83a30);
-      u = figures(it, String(Math.floor(R() * 4)), u, vv, hh, 0xf4f4f0, 4) + hh * 0.5;
-      u = figures(it, String(Math.floor(R() * 4)), u, vv, hh, 0xf4f4f0, 4) + hh * 0.3;
-      chip(0x2a5ad0);
-      u = figures(it, String(10 + Math.floor(R() * 80)), u + hh * 0.2, vv, hh, 0xe8c040, 4) + (sv1 - sv0) * 0.25;
-      P(sb0, u, sv0, sv1, 0x101418, 3);
-      return { base: 0x2c6e30, items: it };
-    },
-    menu(sw, sh, R, acc) {
-      // a digital menu board: a colored header, three columns, each a photo over rows and prices
-      const it = [], x0 = -sw / 2, P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
-      P(x0, sw / 2, sh * 0.86, sh, acc, 1);
-      P(x0 + sw * 0.04, x0 + sw * 0.3, sh * 0.9, sh * 0.955, 0xf8f4ea, 2);
-      P(x0 + sw * 0.33, x0 + sw * 0.42, sh * 0.9, sh * 0.955, 0xf8d040, 2);
-      const cw = sw / 3;
-      for (let c = 0; c < 3; c++) {
-        const cu0 = x0 + c * cw, a = cu0 + cw * 0.05, b = cu0 + cw * 0.95, pv0 = sh * 0.47, pv1 = sh * 0.82;
-        P(a, b, pv0, pv1, pick([0xe8c890, 0x8a2a1e, 0x2a4a6a, 0xd8a050, 0x3a6a3a], R), 1);
-        // the food in the photo: a burger, a cup or a carton of fries, in stacked blocks
-        const mx = (a + b) / 2, fw = (b - a) * 0.5, fb = pv0 + (pv1 - pv0) * 0.12, fh = (pv1 - pv0) * 0.72;
-        const kind = (c + Math.floor(R() * 3)) % 3;
-        if (kind === 0) {
-          const L5 = [[0.18, 0xd89a48, 0.92], [0.12, 0x5a2a14, 1], [0.06, 0xf0c030, 1.04], [0.08, 0x4a9a3a, 0.98], [0.3, 0xe0a050, 0.94]];
-          let v = fb;
-          for (const [f, k, s] of L5) { P(mx - (fw * s) / 2, mx + (fw * s) / 2, v, v + fh * f, k, 2); v += fh * f; }
-        } else if (kind === 1) {
-          P(mx - fw * 0.28, mx + fw * 0.28, fb, fb + fh * 0.72, pick([0xe83a30, 0xf4f0e8, 0x3a8ad8], R), 2);
-          P(mx - fw * 0.32, mx + fw * 0.32, fb + fh * 0.72, fb + fh * 0.8, 0xf4f4f0, 2);
-          P(mx + fw * 0.02, mx + fw * 0.02 + Math.max(0.0036, fw * 0.05), fb + fh * 0.8, fb + fh, 0xf4f4f0, 2);
-        } else {
-          P(mx - fw * 0.32, mx + fw * 0.32, fb, fb + fh * 0.55, 0xd02a22, 2);
-          const n = 6, sw2 = (fw * 0.6) / n;
-          for (let i = 0; i < n; i++) P(mx - fw * 0.3 + i * sw2, mx - fw * 0.3 + i * sw2 + Math.max(0.0036, sw2 * 0.6), fb + fh * 0.55, fb + fh * (0.75 + 0.2 * R()), 0xf0c848, 2);
-        }
-        // the rows: a dish (a strip) and its price (figures)
-        const rh = sh * 0.085, lh = Math.max(0.0036, sh * 0.032);
-        for (let r = 0; r < 4; r++) {
-          const v = sh * 0.37 - r * rh;
-          const price = 1 + Math.floor(R() * 12) + '.' + pick(['49', '99', '29', '79'], R), ph = Math.max(0.022, sh * 0.036), pw = figW(price, ph);
-          const len = Math.min(cw * (0.35 + R() * 0.25), b - a - pw - cw * 0.08);
-          P(a, a + len, v, v + lh, 0xece6da, 1);
-          figures(it, price, b - pw, v - (ph - lh) / 2, ph, 0xf8d040, 1);
-        }
-      }
-      return { base: 0x141518, items: it };
-    },
-    rates(sw, sh, R) {
-      // a bank's rate board: a header with the time, column heads, rows of a label and two rates
-      const it = [], x0 = -sw / 2, P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
-      P(x0, sw / 2, sh * 0.84, sh, 0x1d5c9e, 1);
-      P(x0 + sw * 0.04, x0 + sw * 0.34, sh * 0.895, sh * 0.945, 0xf4f6f8, 2);
-      const th = Math.max(0.022, sh * 0.075), tm = String(10 + Math.floor(R() * 7)) + ' ' + pick(['00', '15', '30', '45'], R);
-      figures(it, tm, sw / 2 - sw * 0.04 - figW(tm, th), sh * 0.92 - th / 2, th, 0xf4f6f8, 2);
-      const hv = sh * 0.755, hh = Math.max(0.0036, sh * 0.026);
-      P(x0 + sw * 0.04, x0 + sw * 0.2, hv, hv + hh, 0x8ab4e0, 1);
-      P(x0 + sw * 0.52, x0 + sw * 0.64, hv, hv + hh, 0x8ab4e0, 1);
-      P(x0 + sw * 0.76, x0 + sw * 0.88, hv, hv + hh, 0x8ab4e0, 1);
-      const n = 5, rh = (sh * 0.68) / n;
-      for (let r = 0; r < n; r++) {
-        const v0 = sh * 0.72 - (r + 1) * rh, vm = v0 + rh / 2;
-        if (r % 2 === 0) P(x0, sw / 2, v0 + rh * 0.08, v0 + rh * 0.92, 0x16375f, 1);
-        const lh = Math.max(0.0036, rh * 0.22);
-        P(x0 + sw * 0.04, x0 + sw * (0.18 + R() * 0.14), vm - lh / 2, vm + lh / 2, 0xeef2f6, 2);
-        const fh = Math.max(0.022, rh * 0.46);
-        figures(it, Math.floor(R() * 7) + '.' + num(R, 2), x0 + sw * 0.52, vm - fh / 2, fh, 0x6ee08a, 2);
-        figures(it, Math.floor(R() * 7) + '.' + num(R, 2), x0 + sw * 0.76, vm - fh / 2, fh, 0xf0b030, 2);
-      }
-      return { base: 0x0b2240, items: it };
-    },
-    demo(sw, sh, R) {
-      // a store's demo loop: a bright landscape (a sky, a sun, ridges stepping down to a lake)
-      const it = [], x0 = -sw / 2, P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
-      const sky = [0x3a8ad8, 0xf09048, 0x5aa8e8, 0x2a5aa8][Math.floor(R() * 4)];
-      P(x0, sw / 2, sh * 0.45, sh, sky, 1);
-      const su = x0 + sw * (0.15 + R() * 0.6), sr = sh * 0.08;
-      P(su - sr, su + sr, sh * 0.72, sh * 0.72 + 2 * sr, 0xfff2c8, 2);
-      const RIDGE = [0x2a6a5a, 0x3a8a4a, 0x1e4a3a];
-      for (let k = 0; k < 3; k++) {
-        const n = 6 + k * 2, top = sh * (0.62 - k * 0.07);
-        for (let i = 0; i < n; i++) { const a = x0 + (sw * i) / n, h = top * (0.75 + 0.25 * R()); P(a, a + sw / n + 0.001, sh * 0.25, h, RIDGE[k], 2 + k); }
-      }
-      P(x0, sw / 2, 0, sh * 0.25, 0x2a7ab0, 5);
-      return { base: 0x0c1216, items: it };
-    },
-    queue(sw, sh, R, acc) {
-      // a queue display: the number now served, big in a colored panel; the next ones by counter
-      const it = [], x0 = -sw / 2, P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
-      const pa = x0 + sw * 0.03, pb = x0 + sw * 0.48;
-      P(pa, pb, sh * 0.08, sh * 0.92, acc, 1);
-      P(pa + sw * 0.05, pb - sw * 0.05, sh * 0.78, sh * 0.84, 0xf8f8f4, 2);
-      const bh = sh * 0.38, big = num(R, 3), bw = figW(big, bh);
-      figures(it, big, (pa + pb) / 2 - bw / 2, sh * 0.24, bh, 0xffffff, 2);
-      const n = 4, rh = (sh * 0.84) / n;
-      for (let r = 0; r < n; r++) {
-        const v0 = sh * 0.92 - (r + 1) * rh, vm = v0 + rh / 2, fh = Math.max(0.022, rh * 0.46);
-        if (r % 2 === 0) P(x0 + sw * 0.5, sw / 2 - sw * 0.02, v0 + rh * 0.06, v0 + rh * 0.94, 0x1a2830, 1);
-        figures(it, num(R, 3), x0 + sw * 0.54, vm - fh / 2, fh, 0xf4f4f0, 2);
-        P(x0 + sw * 0.75, x0 + sw * 0.81, vm - Math.max(0.0036, fh * 0.12), vm + Math.max(0.0036, fh * 0.12), 0x8a9aa8, 2);
-        figures(it, String(1 + Math.floor(R() * 9)), x0 + sw * 0.86, vm - fh / 2, fh, 0xf0b030, 2);
-      }
-      return { base: 0x0c1216, items: it };
-    },
-    karaoke(sw, sh, R) {
-      // a karaoke video: a sunset sky with hills and a sun, two lines of lyrics under it, the sung
-      // part of the first line wiped in color
-      const it = [], x0 = -sw / 2, P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
-      const sv = sh * 0.32;
-      it.push({ r: [x0, sw / 2, sv, sh], g: [sv, sh, pick([0xd8507a, 0xe07a3a, 0x3a8ab8], R), pick([0x1a1050, 0x241040, 0x0a2050], R)], L: 1 });
-      let u = x0;
-      while (u < sw / 2 - 1e-6) { const w = Math.min(sw / 2 - u, sw * (0.08 + R() * 0.12)); P(u, u + w, sv, sv + sh * (0.06 + R() * 0.16), 0x120a24, 2); u += w; }
-      // the sun: a disc of horizontal slices
-      const cu = sw * (R() - 0.5) * 0.5, cv = sh * 0.68, rr = sh * 0.09, ns = 6;
-      for (let i = 0; i < ns; i++) { const v0 = cv - rr + (2 * rr * i) / ns, vm = v0 + rr / ns, hw = Math.sqrt(Math.max(0, rr * rr - (vm - cv) ** 2)); P(cu - hw, cu + hw, v0, v0 + (2 * rr) / ns, 0xf8d070, 2); }
-      // the lyrics: words as blocks, the first line wiped up to the singer
-      const wh = Math.max(0.0036, sh * 0.05), wipe = x0 + sw * (0.25 + R() * 0.4);
-      for (const [v, ua, last] of [[sh * 0.17, x0 + sw * 0.08, sw / 2 - sw * 0.1], [sh * 0.07, x0 + sw * 0.18, sw / 2 - sw * 0.06]]) {
-        let w0 = ua;
-        while (w0 < last) {
-          const w = Math.min(last - w0, sw * (0.04 + R() * 0.08));
-          if (v > sh * 0.1 && w0 < wipe && w0 + w > wipe) { P(w0, wipe, v, v + wh, 0x38d8ff, 2); P(wipe, w0 + w, v, v + wh, 0xf4f4f4, 2); }
-          else P(w0, w0 + w, v, v + wh, v > sh * 0.1 && w0 + w <= wipe ? 0x38d8ff : 0xf4f4f4, 2);
-          w0 += w + sw * 0.022;
-        }
-      }
-      // the count-in dots over the first line
-      for (let i = 0; i < 4; i++) { const a = x0 + sw * 0.08 + i * sh * 0.035; P(a, a + Math.max(0.0036, sh * 0.018), sh * 0.25, sh * 0.25 + Math.max(0.0036, sh * 0.018), 0xf0b030, 2); }
-      return { base: 0x0a0618, items: it };
-    },
-    news(sw, sh, R) {
-      // a news channel: a city shot under a lower-third band, a clock box, a ticker, a live tag
-      const it = [], x0 = -sw / 2, P = (a, b, c, d, k, L) => it.push({ r: [a, b, c, d], k, L });
-      const gv = sh * 0.3, hv = sh * 0.4;
-      it.push({ r: [x0, sw / 2, hv, sh], g: [hv, sh, 0xc8dcec, 0x5a8ac8], L: 1 });
-      P(x0, sw / 2, gv, hv, 0x4a4c52, 1);
-      let u = x0 + sw * 0.03;
-      const bl = [];
-      while (u < sw / 2 - sw * 0.05) { const w = Math.min(sw / 2 - sw * 0.03 - u, sw * (0.06 + R() * 0.08)); bl.push([u, u + w, hv - sh * 0.03 + sh * (0.12 + R() * 0.32)]); u += w; }
-      for (const [a, b, top] of bl) {
-        P(a, b, hv - sh * 0.03, top, pick([0x6a7484, 0x8a8e98, 0x4a5262, 0xa8a49a], R), 2);
-        // windows on some of them
-        if (R() < 0.6 && b - a > sh * 0.06) for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) {
-          const wa = a + (b - a) * (0.2 + i * 0.4), wv = top - sh * (0.05 + j * 0.07);
-          if (wv < hv) continue;
-          P(wa, wa + Math.max(0.0036, (b - a) * 0.2), wv, wv + Math.max(0.0036, sh * 0.03), 0xf0e0a0, 3);
-        }
-      }
-      // the lower third, its clock box, the ticker, the live tag and the corner bug
-      P(x0 + sw * 0.04, sw / 2 - sw * 0.2, sh * 0.15, sh * 0.25, 0xb8202a, 1);
-      P(x0 + sw * 0.07, sw / 2 - sw * 0.3, sh * 0.18, sh * 0.22, 0xf8f8f8, 2);
-      P(sw / 2 - sw * 0.19, sw / 2 - sw * 0.04, sh * 0.15, sh * 0.25, 0xf4f4f4, 1);
-      const ch = Math.max(0.022, sh * 0.06), ct = String(1 + Math.floor(R() * 12)) + ' ' + pick(['05', '20', '35', '50'], R);
-      figures(it, ct, sw / 2 - sw * 0.115 - figW(ct, ch) / 2, sh * 0.2 - ch / 2, ch, 0x1a1a22, 2);
-      P(x0, sw / 2, sh * 0.02, sh * 0.1, 0x1c1c26, 1);
-      let tu = x0 + sw * 0.02;
-      while (tu < sw / 2 - sw * 0.06) { const w = Math.min(sw / 2 - sw * 0.02 - tu, sw * (0.06 + R() * 0.12)); P(tu, tu + w, sh * 0.045, sh * 0.075, 0xe8e8ec, 2); tu += w + sw * 0.03; }
-      P(x0 + sw * 0.04, x0 + sw * 0.1, sh * 0.88, sh * 0.93, 0xd82a2a, 2);
-      P(sw / 2 - sw * 0.08, sw / 2 - sw * 0.04, sh * 0.87, sh * 0.94, 0xf4f4f4, 2);
-      return { base: 0x0e1a30, items: it };
-    },
+  const G = typeof window !== 'undefined' ? window : globalThis, MB = G.MB, F = MB.furnish, K = MB.meshkit, FM = MB.furnishMaterials;
+  const PX = 2048, P2 = Math.PI * 2, PI = Math.PI;
+  // (group: [sheet, how many, how many a row, first row's y, cell w, cell h])
+  const GR = {
+    game: ['screens', 16, 8, 0, 256, 192], tv: ['screens', 16, 8, 384, 256, 144], reel: ['screens', 16, 16, 672, 128, 224], sign: ['screens', 16, 8, 896, 256, 80],
+    pin: ['screens', 10, 10, 1056, 204, 204], tall: ['screens', 10, 10, 1260, 204, 340], app: ['screens', 16, 8, 1600, 256, 192],
+    side: ['panels', 10, 10, 0, 204, 408], art: ['panels', 24, 8, 408, 256, 204], pack: ['panels', 64, 16, 1020, 128, 176], bag: ['panels', 32, 16, 1724, 128, 162],
   };
+  const rng = (s) => { let a = (s * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
-  F.family({
-    id: 'screen', name: 'Screens', kind: 'screen',
-    budget: (s) => {
-      const n = s.mount === 'row' ? COUNT[s.sets] : s.mount === 'videowall' ? (s.sets === 'grid' ? 4 : 3) : 1;
-      if (s.mount === 'projector') return { l0: 3000, l1: 400 };
-      return { l0: 1800 + 3600 * n, l1: 300 + 240 * n };
-    },
-    slots: {
-      mount: MOUNTS,
-      // how many sets: one, or a back-bar row of two to four, or a video wall's 2x2 grid or 1x3 strip
-      sets: ['one', 'two', 'three', 'four', 'grid', 'strip'],
-      content: Object.keys(PICS),
-    },
-    dims: {
-      // the diagonal in inches (a row: each set; a video wall: each panel; projector and roll-down:
-      // the picture)
-      size: (s) => (s.mount === 'row' ? ROWSIZE[s.sets] || ROWSIZE.two : SIZE[s.mount] || SIZE.wall),
-      // degrees the set's top leans out from the wall (its face looks down)
-      tilt: (s) => TILT[s.mount] || [0, 0],
-      // the pole, ceiling plate to the tilt head (ceiling: long enough to clear the set's top half)
-      drop: (s) => (s.mount === 'ceiling' ? [Math.ceil((setH(s.size || 75) / 2 + 0.12) * 1000) / 1000, 1.2] : s.mount === 'projector' ? [0.15, 0.6] : [0, 0]),
-    },
-    rules(s) {
-      const out = [];
-      if (s.mount !== undefined && s.sets !== undefined) {
-        const want = SETS[s.mount] || ['one'];
-        if (!want.includes(s.sets)) out.push(`a ${s.mount} mount takes ${want.join(' or ')}`);
-      }
-      return out;
-    },
-    bad: [{ mount: 'row', sets: 'one' }, { mount: 'wall', sets: 'grid' }, { mount: 'videowall', sets: 'two' }],
-    styles: {
-      sportsbar: { mount: ['tilt', 'ceiling', 'corner', 'row', 'videowall', 'wall', 'projector', 'rolldown'], content: ['sports', 'news'] },
-      pub: { mount: ['tilt', 'wall', 'corner', 'row'], content: ['sports', 'news'], size: [40, 75] },
-      diner: { mount: ['wall', 'tilt', 'corner', 'ceiling'], content: ['sports', 'news'], size: [32, 65] },
-      fastfood: { mount: ['row', 'wall', 'videowall'], content: ['menu'], size: [43, 65] },
-      cafe: { mount: ['row', 'wall'], content: ['menu'], size: [43, 55] },
-      bank: { mount: ['wall', 'tilt', 'videowall', 'row'], content: ['rates', 'queue', 'news'], size: [32, 65] },
-      // (an electronics store's TV wall, BIGBOX_PLAN.md: every set playing the demo loop)
-      store: { mount: ['wall'], content: ['demo'], size: [43, 85] },
-      laundromat: { mount: ['wall', 'tilt', 'ceiling', 'corner'], content: ['news', 'sports'], size: [32, 55] },
-      snackbar: { mount: ['corner', 'wall', 'tilt'], content: ['karaoke'], size: [32, 55] },
-      konbini: { mount: ['ceiling', 'wall'], content: ['menu', 'news'], size: [32, 50] },
-    },
-    palette(s, r) {
-      return {
-        body: pick([0x141416, 0x141416, 0x1c1c20, 0x26262a], r),
-        metal: pick([0x1e1e22, 0x1e1e22, 0x2a2a2e, 0xc8ccd0], r),
-        accent: pick([0xc8302a, 0xe07a1e, 0x2a8a4a, 0x2a5ab8, 0x8a2a8a], r),
-        housing: pick([0xf0f0ec, 0xe8e8e4, 0x1e1e20], r),
-        seed: Math.floor(r() * 1e9),
-      };
-    },
-    details(s) {
-      const tv = ['set', 'screen', 'pic'];
-      switch (s.mount) {
-        case 'wall': return ['plate', 'strap', ...tv];
-        case 'tilt': return ['plate', 'arm', 'strap', ...tv];
-        case 'ceiling': return ['canopy', 'pole', 'head', 'adapter', ...tv];
-        case 'corner': return ['plate', 'arm', 'knuckle', 'adapter', ...tv];
-        case 'row': return ['rail', 'arm', 'strap', ...tv];
-        case 'videowall': return ['rail', ...tv];
-        case 'projector': return ['canopy', 'pole', 'cradle', 'body', 'lens', 'vent'];
-        default: return ['case', 'cap', 'cloth', 'border', 'image', 'pic', 'bar', 'pull'];
-      }
-    },
-    build: (s, lod, m) => buildScreen(s, lod, m),
-  });
-
-  function buildScreen(s, lod, m) {
-    const hi = lod === 0, N = (a, b) => (hi ? a : b);
-    const T = F.kitTools(m, hi), R = F.rng(s.colors.seed | 0);
-    const { box, lathe, rod } = T;
-    const kBody = lin(s.colors.body), kM = lin(s.colors.metal), kDark = lin(0x1e1e20), kAl = lin(0xc4c8cc);
-    const sharp = { as: { sharp: true } };
-    const th = (s.tilt * Math.PI) / 180;
-
-    // a sharp box in a frame, [u0, u1, v0, v1, w0, w1], cut in a grid so no face is a sliver; k a
-    // color or a function of the local point (a gradient)
-    function qbox(name, mat, fr, b, k, as) {
-      m.as(name, mat, () => {
-        // (L1: no thinner than 1 cm, grown back into what it lies on, so it needs no grid)
-        if (!hi && b[5] - b[4] < 0.01) b = [b[0], b[1], b[2], b[3], b[5] - 0.01, b[5]];
-        const L = [b[1] - b[0], b[3] - b[2], b[5] - b[4]], mn = Math.min(...L);
-        const n = L.map((l) => Math.max(1, Math.ceil(l / ((hi ? 80 : 150) * mn))));
-        const ax = [fr.u, fr.v, fr.w], col = typeof k === 'function' ? k : () => k;
-        const cd = (a, i) => (i === n[a] ? b[2 * a + 1] : b[2 * a] + (L[a] * i) / n[a]);
-        for (let a = 0; a < 3; a++) for (const sd of [0, 1]) {
-          const p = (a + 1) % 3, q = (a + 2) % 3, nrm = scl(ax[a], sd ? 1 : -1);
-          const pt = (i, j) => { const l = [0, 0, 0]; l[a] = b[2 * a + sd]; l[p] = cd(p, i); l[q] = cd(q, j); return l; };
-          for (let i = 0; i < n[p]; i++) for (let j = 0; j < n[q]; j++) {
-            // (every corner snapped just off the checker's 0.1 mm weld grid, so float noise never
-            // splits one corner in two)
-            const A = pt(i, j), B = pt(i + 1, j), C = pt(i + 1, j + 1), D = pt(i, j + 1), Wd = (l) => at(fr, l[0], l[1], l[2]).map((x) => (Math.round(x * 1e4) + 0.3) / 1e4);
-            m.tri(Wd(A), Wd(B), Wd(C), nrm, col(A), undefined, undefined, undefined, col(B), col(C));
-            m.tri(Wd(A), Wd(C), Wd(D), nrm, col(A), undefined, undefined, undefined, col(C), col(D));
-          }
-        }
-      }, Object.assign({ joint: true, sharp: true }, as || {}));
-    }
-    // a rounded slab in a frame: the rectangle [u0, u1] x [v0, v1], from w0 to w1
-    const oslab = (name, mat, fr, b, r, k, as) => m.as(name, mat, () => {
-      const out = [[b[0], b[2]], [b[1], b[2]], [b[1], b[3]], [b[0], b[3]]];
-      F.slab(m, fr, F.densify(out, hi ? 0.25 : Math.min(2.4, 150 * (b[5] - b[4]))), b[4], b[5], hi ? r : 0, k, { nE: hi ? 2 : 1, nT: 1 });
-    }, Object.assign({ joint: true }, as || {}));
-    // the 8 corners of a frame box, for working out where a set reaches
-    const corners = (fr, b) => [0, 1].flatMap((i) => [2, 3].flatMap((j) => [4, 5].map((k) => at(fr, b[i], b[j], b[k]))));
-
-    // the picture's blocks laid on a screen whose face is at w = sf: du, dv move the picture into the
-    // frame, clip is the screen's rectangle there; one part per layer
-    function lay(name, fr, pic, du, dv, clip, sf) {
-      if (!hi) return;
-      const rs = [];
-      for (const it of pic.items) {
-        // (each block drawn a hair inside its outline, more on each layer up, and inside the glass's
-        // edge: blocks that meet never share an edge, and no two sides lie in one plane)
-        const L = it.L, e = 0.00012 + 0.0006 * (L - 1), cl = 0.0006;
-        const a = Math.max(it.r[0] + du, clip[0] + cl) + e, b = Math.min(it.r[1] + du, clip[1] - cl) - e, c = Math.max(it.r[2] + dv, clip[2] + cl) + e, d = Math.min(it.r[3] + dv, clip[3] - cl) - e;
-        if (b - a < 0.0035 || d - c < 0.0035) continue;
-        rs.push({ r: [a, b, c, d], L, it });
-      }
-      // (a side of one layer's block that happens to fall within half a millimeter of the same side
-      // of another layer's block, where they overlap, is moved in 0.8 mm)
-      for (let i = 0; i < rs.length; i++) for (let j = 0; j < i; j++) {
-        const A = rs[i].r, B = rs[j].r;
-        if (rs[i].L === rs[j].L) continue;
-        for (let s2 = 0; s2 < 4; s2++) {
-          const o = s2 < 2 ? [2, 3] : [0, 1];
-          if (A[o[1]] < B[o[0]] || B[o[1]] < A[o[0]] || Math.abs(A[s2] - B[s2]) >= 0.0005) continue;
-          A[s2] += s2 % 2 ? -0.0008 : 0.0008;
-        }
-      }
-      for (const { r: [a, b, c, d], L, it } of rs) {
-        if (b - a < 0.0035 || d - c < 0.0035) continue;
-        const k = it.g ? ((g0, g1, lo, hi2) => (p) => mix(lo, hi2, Math.min(1, Math.max(0, (p[1] - dv - g0) / (g1 - g0)))))(it.g[0], it.g[1], lin(it.g[2]), lin(it.g[3])) : lin(it.k);
-        qbox(name + '.' + L, 'screen', fr, [a, b, c, d, sf - 0.001 - 0.0006 * (L - 1), sf + 0.0024 + 0.0006 * (L - 1)], k);
-      }
-    }
-    // one set in frame fr (o: the middle of its bottom edge at its back; w toward the viewer): the
-    // back housing, the panel with its bezel, the glass, the picture, a lamp under the glass
-    function tvSet(sfx, fr, W, H, Dp, o = {}) {
-      const bs = o.bezel || 0.009, bb = o.bezel || 0.014, dh = Dp * (o.flat ? 0.5 : 0.55);
-      const hu = o.flat ? 0.42 : 0.36, hv = o.flat ? 0.1 : 0.16;
-      oslab('set' + sfx + '.back', 'plastic', fr, [-W * hu, W * hu, H * hv, H * (1 - hv), 0, dh], 0.008, kBody);
-      oslab('set' + sfx, 'plastic', fr, [-W / 2, W / 2, 0, H, dh, Dp], o.flat ? 0.003 : 0.004, kBody);
-      const sc = [-W / 2 + bs, W / 2 - bs, bb, H - bs];
-      qbox('screen' + sfx, 'screen', fr, [...sc, Dp - 0.003, Dp + 0.001], lin(o.pic.base));
-      if (!o.wall) lay('pic' + sfx, fr, o.pic, 0, bb, sc, Dp + 0.001);
-      if (hi && !o.flat) qbox('set' + sfx + '.lamp', 'screen', fr, [-0.006, 0.006, 0.0045, 0.0085, Dp - 0.002, Dp + 0.0015], lin(0x3a4450));
-      return sc;
-    }
-    const picFor = (sw, sh) => PICS[s.content](sw, sh, R, s.colors.accent);
-    const probe = (sw, sh) => ({ name: 'diagonal (in)', size: 'size', value: Math.hypot(sw, sh) / IN, range: [30, 200] });
-    const done = (o) => Object.assign({ wall: true, mount: 'wall', clearance: { front: 0, back: 0, side: 0 } }, o);
-
-    const size = s.size, W = setW(size), H = setH(size), Dp = setD(size), vc = H / 2;
-    const sw = W - 0.018, sh = H - 0.023;
-    switch (s.mount) {
-      case 'wall': {
-        // a low-profile bracket: a plate on the wall, two straps on the set's back, the set 3 cm off
-        const g = 0.03, yb = (g + Dp) / 2, fr = frameOf([0, yb - g, 0], 0, 0);
-        tvSet('', fr, W, H, Dp, { pic: picFor(sw, sh) });
-        const sx = Math.min(0.3, 0.3 * W), sl = Math.min(0.2, 0.3 * H);
-        box('plate', 'powder', -sx - 0.04, sx + 0.04, yb - 0.008, yb, vc - Math.min(0.12, 0.2 * H), vc + Math.min(0.12, 0.2 * H), N(0.003, 0), kM, WALL);
-        for (const [x, i] of [[-sx, 0], [sx, 1]]) box('strap.' + i, 'powder', x - 0.02, x + 0.02, yb - g, yb - 0.008, vc - sl, vc + sl, N(0.003, 0), kM);
-        return done({ probes: [probe(sw, sh)], screen: { w: sw, h: sh, bottom: 0.014 } });
-      }
-      case 'tilt': case 'row': {
-        // a tilting bracket: straps on the set's back, arms back to a wall plate (tilt) or to one
-        // rail on the wall carrying every set (row)
-        const row = s.mount === 'row', n = row ? COUNT[s.sets] : 1, gap = 0.06, rd = row ? 0.025 : 0.008;
-        const g0 = rd + 0.04, Dt = g0 + H * Math.sin(th) + Dp * Math.cos(th), yb = Dt / 2;
-        const oz = Dp * Math.sin(th), sx = Math.min(0.3, 0.3 * W), sl = Math.min(0.2, 0.3 * H);
-        const zr = oz + vc * Math.cos(th);
-        const arms = [];
-        for (let i = 0; i < n; i++) {
-          const cx = (i - (n - 1) / 2) * (W + gap), sfx = row ? '.' + i : '', fr = frameOf([cx, yb - g0, oz], 0, th);
-          tvSet(sfx, fr, W, H, Dp, { pic: picFor(sw, sh) });
-          for (const [x, j] of [[-sx, 0], [sx, 1]]) {
-            oslab('strap' + sfx + '.' + j, 'powder', fr, [x - 0.02, x + 0.02, vc - sl, vc + sl, -0.012, 0], 0.003, kM);
-            // the arms: level, from the plate or rail to the strap's back (two each on a plate, one on a rail)
-            for (const z of row ? [zr] : [zr - sl + 0.04, zr + sl - 0.04]) {
-              const v = (z - oz - 0.012 * Math.sin(th)) / Math.cos(th), Pb = at(fr, x, v, -0.012);
-              rod('arm' + sfx + '.' + j + '.' + (z > zr ? 1 : 0), 'powder', [cx + x, yb - rd + 0.004, z], [cx + x, Pb[1] - 0.004, z], 0.009, kM, { n: N(10, 6) });
-              arms.push(z);
-            }
-          }
-        }
-        if (row) {
-          // (the rail runs 5 cm past the outermost arms, hidden behind the end sets)
-          const Lr = (n - 1) * (W + gap) + 2 * sx + 0.1;
-          box('rail', 'powder', -Lr / 2, Lr / 2, yb - rd, yb, zr - 0.04, zr + 0.04, N(0.004, 0), kM, WALL);
-        } else {
-          const z0 = Math.min(...arms) - 0.035, z1 = Math.max(...arms) + 0.035;
-          box('plate', 'powder', -sx - 0.04, sx + 0.04, yb - rd, yb, z0, z1, N(0.003, 0), kM, WALL);
-        }
-        return done({ probes: [probe(sw, sh)], screen: { w: sw, h: sh, n, bottom: oz }, sets: n });
-      }
-      case 'ceiling': {
-        // a drop pole: the ceiling plate, the pole, a tilt head, an adapter plate on the set's back
-        const fr0 = frameOf([0, 0, 0], 0, th);
-        const Kz = vc * Math.cos(th) + (0.06 + Dp) * Math.sin(th), Kp = [0, 0.04, Kz];
-        const fr = Object.assign({}, fr0, { o: add(add(Kp, fr0.w, 0.06), fr0.v, -vc) });
-        tvSet('', fr, W, H, Dp, { pic: picFor(sw, sh) });
-        const aw = Math.min(0.2, 0.3 * W);
-        oslab('adapter', 'powder', fr, [-aw, aw, vc - 0.12, vc + 0.12, -0.03, 0], 0.004, kM);
-        lathe('head', 'powder', [-0.07, Kp[1], Kz], [1, 0, 0], [[0, 0.035], [0.14, 0.035]], N(16, 8), kM);
-        const top = Kz + 0.035 + s.drop + 0.012;
-        rod('pole', 'powder', [0, Kp[1], Kz + 0.02], [0, Kp[1], top - 0.009], 0.025, kM, { n: N(14, 8) });
-        lathe('canopy', 'powder', [0, Kp[1], top - 0.012], [0, 0, 1], [[0, 0.08], [0.012, 0.08]], N(20, 8), kM, { as: { wall: true } });
-        return done({ mount: 'ceiling', probes: [probe(sw, sh), { name: 'pole', size: 'drop', value: s.drop, range: [0.3, 1.2] }], screen: { w: sw, h: sh, bottom: 0 }, hang: top });
-      }
-      case 'corner': {
-        // a swivel arm: a plate on the wall, two links with an elbow, an adapter on the set's back;
-        // the set turned to face out of a corner on its +x side (its face toward -x, -y)
-        const ph = -Math.PI / 4, f0 = frameOf([0, 0, 0], ph, th), base = scl(f0.v, -vc);
-        const pts = corners(Object.assign({}, f0, { o: base }), [-W / 2, W / 2, 0, H, -0.03, Dp]);
-        const maxY = Math.max(...pts.map((p) => p[1])), minY = Math.min(...pts.map((p) => p[1])), minZ = Math.min(...pts.map((p) => p[2]));
-        const Dt = 0.05 + maxY - minY, yb = Dt / 2, P = [0, yb - 0.05 - maxY, -minZ];
-        const fr = Object.assign({}, f0, { o: add(P, base) });
-        tvSet('', fr, W, H, Dp, { pic: picFor(sw, sh) });
-        oslab('adapter', 'powder', fr, [-0.15, 0.15, vc - 0.12, vc + 0.12, -0.03, 0], 0.004, kM);
-        const Q = at(fr, 0, vc, -0.03), Qz = Q[2], A = [0, yb - 0.006, Qz], E = [(A[0] + Q[0]) / 2 + 0.12, (A[1] + Q[1]) / 2, Qz];
-        box('plate', 'powder', -0.08, 0.08, yb - 0.01, yb, Qz - 0.15, Qz + 0.15, N(0.003, 0), kM, WALL);
-        // (each link starts 12 mm from a knuckle's pin, inside it, and the knuckle on the plate sits
-        // 4 mm into it)
-        const K1 = [A[0], yb - 0.01 - 0.022, Qz], Q2 = at(fr, 0, vc, -0.024);
-        const toward = (p, q, d) => add(p, K.unit(sub(q, p)), d);
-        rod('arm.0', 'powder', toward(K1, E, 0.012), toward(E, K1, 0.012), 0.018, kM, { n: N(12, 6) });
-        rod('arm.1', 'powder', toward(E, Q2, 0.012), Q2, 0.018, kM, { n: N(12, 6) });
-        lathe('knuckle.0', 'powder', [E[0], E[1], Qz - 0.032], [0, 0, 1], [[0, 0.028], [0.064, 0.028]], N(14, 8), kM);
-        lathe('knuckle.1', 'powder', [K1[0], K1[1], Qz - 0.032], [0, 0, 1], [[0, 0.026], [0.064, 0.026]], N(14, 8), kM);
-        return done({ probes: [probe(sw, sh)], screen: { w: sw, h: sh, bottom: P[2] - vc * Math.cos(th), facing: 45 } });
-      }
-      case 'videowall': {
-        // thin-bezel panels, 2x2 or 1x3, on rails across the wall; the picture runs across them all
-        const cols = s.sets === 'grid' ? 2 : 3, rows = s.sets === 'grid' ? 2 : 1, gap = 0.001;
-        const Wp = size * IN * KW + 0.004, Hp = size * IN * KH + 0.004, Dw = 0.055, g = 0.03, yb = (g + Dw) / 2;
-        const Wt = cols * Wp + (cols - 1) * gap, Ht = rows * Hp + (rows - 1) * gap, pic = picFor(Wt, Ht);
-        for (let r = 0; r < rows; r++) {
-          const z0 = r * (Hp + gap);
-          box('rail.' + r, 'aluminum', -Wt / 2 + 0.1, Wt / 2 - 0.1, yb - g, yb, z0 + Hp / 2 - 0.04, z0 + Hp / 2 + 0.04, N(0.004, 0), kAl, WALL);
-          for (let c = 0; c < cols; c++) {
-            const cx = -Wt / 2 + Wp / 2 + c * (Wp + gap), fr = frameOf([cx, yb - g, z0], 0, 0), sfx = '.' + (r * cols + c);
-            const sc = tvSet(sfx, fr, Wp, Hp, Dw, { pic, flat: true, bezel: 0.002, wall: true });
-            lay('pic' + sfx, fr, pic, -cx, -z0, sc, Dw + 0.001);
-          }
-        }
-        return done({ probes: [probe(Wt, Ht)], screen: { w: Wt, h: Ht, bottom: 0.002, panels: cols * rows } });
-      }
-      case 'projector': {
-        // a ceiling projector: the canopy, the pole, a cradle (a cross and hub) on the body's top, the
-        // lens barrel off-center at the front, vent slots, a lamp on top
-        const bw = 0.42, bd = 0.33, bh = 0.13, kP = lin(s.colors.housing);
-        box('body', 'plastic', -bw / 2, bw / 2, -bd / 2, bd / 2, 0, bh, N(0.02, 0), kP);
-        box('cradle.x', 'powder', -0.15, 0.15, -0.02, 0.02, bh - 0.001, bh + 0.01, N(0.003, 0), kM);
-        box('cradle.y', 'powder', -0.02, 0.02, -0.12, 0.12, bh + 0.001, bh + 0.012, N(0.003, 0), kM);
-        lathe('cradle.hub', 'powder', [0, 0, bh + 0.01], [0, 0, 1], [[0, 0.045], [0.035, 0.035]], N(16, 8), kM);
-        const top = bh + 0.045 + s.drop + 0.012;
-        rod('pole', 'powder', [0, 0, bh + 0.04], [0, 0, top - 0.009], 0.02, kM, { n: N(12, 6) });
-        lathe('canopy', 'powder', [0, 0, top - 0.012], [0, 0, 1], [[0, 0.07], [0.012, 0.07]], N(20, 8), kM, { as: { wall: true } });
-        const lx = 0.09, lz = bh / 2;
-        lathe('lens', 'plastic', [lx, -bd / 2 + 0.01, lz], [0, -1, 0], [[0, 0.048], [0.035, 0.048], [0.042, 0.042]], N(20, 8), kDark);
-        if (hi) {
-          lathe('lens.glass', 'glass', [lx, -bd / 2 - 0.031, lz], [0, -1, 0], [[0, 0.034], [0.004, 0.032]], 16, lin(0x2a3a4a));
-          for (let i = 0; i < 5; i++) box('vent.' + i, 'plastic', -bw / 2 + 0.04, -bw / 2 + 0.2, -bd / 2 - 0.003, -bd / 2 + 0.004, 0.03 + i * 0.016, 0.038 + i * 0.016, 0, kDark, sharp);
-          box('body.lamp', 'screen', -0.12, -0.1, -bd / 2 + 0.04, -bd / 2 + 0.06, bh - 0.003, bh + 0.002, 0, lin(0x30c060), sharp);
-        } else box('vent', 'plastic', -bw / 2 + 0.04, -bw / 2 + 0.2, -bd / 2 - 0.003, -bd / 2 + 0.004, 0.03, 0.102, 0, kDark, sharp);
-        return done({ mount: 'ceiling', probes: [{ name: 'pole', size: 'drop', value: s.drop, range: [0.15, 0.6] }], hang: top, throws: size });
-      }
-      default: {
-        // a roll-down screen, pulled down: the case on the wall with its end caps, the cloth with its
-        // black borders round the picture, the weighted bar and its pull
-        const iw = size * IN * KW, ih = size * IN * KH, fw = iw + 0.1, cw = fw + 0.1, yb = 0.045, yc = yb - 0.05;
-        const zb = 0.045, c0 = zb + 0.012, i0 = c0 + 0.03, i1 = i0 + ih, c1 = i1 + 0.22, top = c1 - 0.01 + 0.09;
-        const fr = frameOf([0, yc, 0], 0, 0);
-        box('case', 'aluminum', -cw / 2, cw / 2, yb - 0.09, yb, top - 0.09, top, N(0.02, 0), kAl, WALL);
-        for (const [x0, x1, i] of [[-cw / 2 - 0.012, -cw / 2 + 0.004, 0], [cw / 2 - 0.004, cw / 2 + 0.012, 1]]) box('cap.' + i, 'plastic', x0, x1, yb - 0.088, yb, top - 0.088, top - 0.002, N(0.004, 0), kDark, WALL);
-        qbox('cloth', 'fabric', fr, [-fw / 2, fw / 2, c0, c1, -0.002, 0.002], lin(0xf2f2ee), { sharp: true });
-        const pic = PICS[s.content](iw, ih, R, s.colors.accent);
-        qbox('image', 'screen', fr, [-iw / 2, iw / 2, i0, i1, -0.001, 0.004], lin(pic.base));
-        if (hi) {
-          // (the borders stop 1 mm in from the cloth's edges and just under the case)
-          const bt = c1 - 0.011, bo = fw / 2 - 0.001;
-          for (const [a, b, c, d, i] of [[-bo, -iw / 2, c0 + 0.001, bt, 0], [iw / 2, bo, c0 + 0.001, bt, 1], [-iw / 2, iw / 2, i1, bt, 2], [-iw / 2, iw / 2, c0 + 0.001, i0, 3]]) qbox('border.' + i, 'fabric', fr, [a, b, c, d, 0.001, 0.004], kDark);
-        } else qbox('border', 'fabric', fr, [-iw / 2, iw / 2, i1, c1 - 0.011, 0.001, 0.004], kDark);
-        lay('pic', fr, pic, 0, i0, [-iw / 2, iw / 2, i0, i1], 0.004);
-        box('bar', 'aluminum', -fw / 2 - 0.01, fw / 2 + 0.01, yc - 0.012, yc + 0.012, zb, zb + 0.025, N(0.008, 0), kAl);
-        box('pull', 'fabric', -0.015, 0.015, yc - 0.002, yc + 0.002, 0, zb + 0.005, 0, kDark, sharp);
-        return done({ probes: [probe(iw, ih)], screen: { w: iw, h: ih, bottom: i0 } });
-      }
+  // ---- the pictures ----------------------------------------------------------------------------------------------
+  function draw(c, kind, i, W, H) {
+    const R = rng(i + 1 + kind.length * 97 + kind.charCodeAt(0) * 7), r = (a, b) => a + (b - a) * R(), pk = (l) => l[Math.floor(R() * l.length)];
+    const box = (x, y, w, h, k) => { c.fillStyle = k; c.fillRect(x, y, w, h); }, dot = (x, y, q, k) => { c.fillStyle = k; c.beginPath(); c.arc(x, y, q, 0, P2); c.fill(); };
+    const poly = (l, k) => { c.fillStyle = k; c.beginPath(); l.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); }, line = (l, k, w) => { c.strokeStyle = k; c.lineWidth = w; c.lineJoin = c.lineCap = 'round'; c.beginPath(); l.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+    const grad = (l, x0 = 0, y0 = 0, x1 = 0, y1 = H) => { const g = c.createLinearGradient(x0, y0, x1, y1); l.forEach((k, j) => g.addColorStop(j / (l.length - 1), k)); return g; }, halo = (x, y, q, k0, k1) => { const g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, k0); g.addColorStop(1, k1); return g; };
+    const star = (x, y, q, k, n = 5, d = 0.45, t = -PI / 2) => poly(Array.from({ length: n * 2 }, (_, j) => { const a = t + (j * PI) / n, e = j % 2 ? q * d : q; return [x + Math.cos(a) * e, y + Math.sin(a) * e]; }), k), sky = (n, k = '#ffffff') => { for (let j = 0; j < n; j++) box(r(0, W), r(0, H), 1.6, 1.6, k); };
+    const oval = (x, y, a, b, k, t = 0) => { c.fillStyle = k; c.beginPath(); c.ellipse(x, y, a, b, t, 0, P2); c.fill(); }, rr = (x, y, w, h, q, k) => { c.fillStyle = k; c.beginPath(); c.moveTo(x + q, y); c.arcTo(x + w, y, x + w, y + h, q); c.arcTo(x + w, y + h, x, y + h, q); c.arcTo(x, y + h, x, y, q); c.arcTo(x, y, x + w, y, q); c.fill(); };
+    const ship = (x, y, s, k, t = 0) => { c.save(); c.translate(x, y); c.rotate(t); poly([[0, -s], [s * 0.35, s * 0.1], [s * 0.95, s * 0.6], [s * 0.3, s * 0.5], [0, s * 0.8], [-s * 0.3, s * 0.5], [-s * 0.95, s * 0.6], [-s * 0.35, s * 0.1]], k); poly([[0, -s * 0.5], [s * 0.14, s * 0.1], [-s * 0.14, s * 0.1]], '#ffffff'); c.restore(); };
+    const boom = (x, y, s) => { star(x, y, s, '#ff7a1a', 9, 0.6); star(x, y, s * 0.7, '#ffd23a', 9, 0.6, 0); dot(x, y, s * 0.28, '#ffffff'); };
+    const figure = (x, y, s, k, sg, kick) => { c.save(); c.translate(x, y); c.scale(sg * s, s); const l = (p, w) => line(p, k, w); l([[0, -46], [2, -22]], 15); dot(1, -61, 8, k); l([[0, -44], [14, -36], [27, -44]], 7); l([[0, -44], [-10, -32], [4, -28]], 7); if (kick) { l([[2, -22], [20, -26], [40, -34]], 8); l([[2, -22], [-4, -10], [-8, 0]], 8); } else { l([[2, -22], [14, -12], [12, 0]], 8); l([[2, -22], [-10, -12], [-16, 0]], 8); } box(-6, -27, 15, 4, '#ffffff'); c.restore(); };
+    const fruit = (x, y, s, q) => { const t = q % 8; if (t === 0) { line([[x - s * 0.3, y + s * 0.2], [x, y - s * 0.6], [x + s * 0.35, y + s * 0.3]], '#2f8a3a', s * 0.09); dot(x - s * 0.32, y + s * 0.34, s * 0.29, '#d81e2c'); dot(x + s * 0.34, y + s * 0.42, s * 0.29, '#d81e2c'); dot(x - s * 0.4, y + s * 0.26, s * 0.07, '#ffffff'); }
+      else if (t === 1) { oval(x, y, s * 0.62, s * 0.42, '#ffd21e', -0.4); oval(x - s * 0.12, y - s * 0.12, s * 0.2, s * 0.1, '#fff6b0', -0.4); } else if (t === 2) { poly([[x - s * 0.5, y + s * 0.35], [x - s * 0.3, y + s * 0.1], [x - s * 0.26, y - s * 0.3], [x, y - s * 0.6], [x + s * 0.26, y - s * 0.3], [x + s * 0.3, y + s * 0.1], [x + s * 0.5, y + s * 0.35]], '#f2b01e'); dot(x, y + s * 0.44, s * 0.13, '#8a4a10'); line([[x - s * 0.5, y + s * 0.35], [x + s * 0.5, y + s * 0.35]], '#c8841a', s * 0.1); }
+      else if (t === 3) { line([[x - s * 0.36, y - s * 0.42], [x + s * 0.36, y - s * 0.42], [x - s * 0.08, y + s * 0.52]], '#7a0a14', s * 0.36); line([[x - s * 0.36, y - s * 0.42], [x + s * 0.36, y - s * 0.42], [x - s * 0.08, y + s * 0.52]], '#ff2a3c', s * 0.24); } else if (t === 4) { poly([[x, y - s * 0.55], [x + s * 0.55, y - s * 0.1], [x, y + s * 0.6], [x - s * 0.55, y - s * 0.1]], '#2ab8f0'); poly([[x, y - s * 0.55], [x + s * 0.2, y - s * 0.1], [x, y + s * 0.6], [x - s * 0.2, y - s * 0.1]], '#b8f0ff'); }
+      else if (t === 5) { for (const [a, b] of [[-0.3, -0.2], [0, -0.2], [0.3, -0.2], [-0.15, 0.08], [0.15, 0.08], [0, 0.36]]) dot(x + a * s, y + b * s, s * 0.2, '#7a2ab8'); line([[x, y - s * 0.3], [x, y - s * 0.6]], '#2f8a3a', s * 0.1); } else if (t === 6) star(x, y, s * 0.62, '#ffc81e'); else { c.fillStyle = '#e83a3a'; c.beginPath(); c.arc(x, y - s * 0.2, s * 0.62, 0, PI); c.fill(); c.strokeStyle = '#3aa84a'; c.lineWidth = s * 0.14; c.beginPath(); c.arc(x, y - s * 0.2, s * 0.62, 0, PI); c.stroke(); for (const a of [-0.3, 0, 0.3]) oval(x + a * s, y + s * 0.02, s * 0.04, s * 0.08, '#2a1010'); } };
+    const DG = ['1110111', '0010010', '1011101', '1011011', '0111010', '1101011', '1101111', '1010010', '1111111', '1111011'], num = (x, y, h, k, n) => { const w = h * 0.55, t = h * 0.15; [...String(n)].forEach((d, j) => { const s = DG[+d], u = x + j * h * 0.78; c.fillStyle = k; [[0, 0, w, t], [0, 0, t, h / 2], [w - t, 0, t, h / 2], [0, h / 2 - t / 2, w, t], [0, h / 2, t, h / 2], [w - t, h / 2, t, h / 2], [0, h - t, w, t]].forEach((q, e) => { if (s[e] === '1') c.fillRect(u + q[0], y + q[1], q[2], q[3]); }); }); };
+    const hill = (y, a, k, f = 1) => { const p = r(0, 6), l = [[0, H]]; for (let x = 0; x <= W; x += W / 24) l.push([x, y + Math.sin(x * 0.016 * f + p) * a + Math.sin(x * 0.043 * f + p * 2) * a * 0.45]); l.push([W, H]); poly(l, k); }, tree = (x, y, s, k) => { for (let j = 0; j < 3; j++) poly([[x, y - s * (1.0 - j * 0.24)], [x + s * (0.2 + j * 0.08), y - s * (0.56 - j * 0.24)], [x - s * (0.2 + j * 0.08), y - s * (0.56 - j * 0.24)]], k); box(x - s * 0.04, y - s * 0.09, s * 0.08, s * 0.1, '#5a3a22'); };
+    const T = i % 16;
+    if (kind === 'game') {
+      box(0, 0, W, H, '#05060c');
+      if (T === 0) { const g = 16; c.strokeStyle = '#2a4ad8'; c.lineWidth = 3; for (let y = 1; y < 11; y++) for (let x = 0; x < 8; x++) { const q = R() < 0.42; for (const u of [x, 15 - x]) if (q && (x + y) % 2) { c.beginPath(); c.moveTo(u * g + 3, y * g + 8); c.lineTo(u * g + 13, y * g + 8); if (y % 3) c.lineTo(u * g + 13, y * g + 20); c.stroke(); } else box(u * g + 6, y * g + 7, 3, 3, '#ffd8a0'); } c.strokeRect(3, 14, W - 6, H - 22); rr(119, 126, 24, 15, 4, '#5af07a'); rr(125, 129, 11, 8, 2, '#0a2a14'); poly([[143, 126], [156, 133.5], [143, 141]], '#d8dce4'); for (const x of [122, 130, 138]) dot(x, 142, 3, '#8a94a2'); for (const [x, y, k] of [[80, 60, '#ff4a6a'], [176, 76, '#ffb02a'], [150, 40, '#ff9ae0']]) { for (const a of [-1, 1]) for (const e of [-5, 0, 5]) line([[x, y + e], [x + a * 13, y + e * 1.7]], k, 2); oval(x, y, 7, 9, k); line([[x, y - 8], [x, y + 8]], '#05060c', 1.5); } num(8, 2, 9, '#ffffff', 48210); }
+      else if (T === 1) { sky(70); for (let y = 0; y < 4; y++) for (let x = 0; x < 9; x++) { if (R() < 0.12) continue; const u = 28 + x * 24, v = 26 + y * 19, k = ['#ff4a5a', '#ffb02a', '#5af07a', '#5ab4ff'][y]; box(u - 7, v - 4, 14, 8, k); box(u - 9, v + 1, 4, 7, k); box(u + 5, v + 1, 4, 7, k); box(u - 4, v - 2, 3, 3, '#05060c'); box(u + 2, v - 2, 3, 3, '#05060c'); } ship(120, 168, 13, '#6af0ff'); for (const [x, y] of [[120, 140], [120, 118], [64, 122]]) box(x - 1.5, y, 3, 10, '#ffffff'); boom(196, 118, 14); num(8, 5, 11, '#5af07a', 12950); }
+      else if (T === 2 || T === 11) { const night = T === 11; box(0, 0, W, 92, night ? grad(['#160a3a', '#7a2a8a', '#ff7a5a'], 0, 0, 0, 92) : grad(['#2a8ae8', '#bfe8ff'], 0, 0, 0, 92)); if (night) { dot(150, 74, 28, '#ffd24a'); for (let j = 0; j < 20; j++) box(j * 14, 92 - r(14, 50), 12, 60, '#1a0f34'); } else { hill(76, 14, '#4a7ab0'); hill(88, 7, '#2f8a4a', 2); } box(0, 92, W, 100, night ? '#2a1a4a' : '#3aa04a'); for (let j = 0; j < 9; j++) if (j % 2) box(0, 92 + j * j * 1.24, W, (2 * j + 1) * 1.24, night ? '#34205c' : '#49b45a'); poly([[122, 92], [136, 92], [244, 192], [10, 192]], '#4a4c54'); poly([[122, 92], [124, 92], [28, 192], [4, 192]], '#e83a3a'); poly([[134, 92], [136, 92], [252, 192], [228, 192]], '#e83a3a'); for (const [y, h, w] of [[100, 5, 1.5], [114, 10, 3], [136, 18, 5]]) box(128 - w / 2, y, w, h, '#ffffff'); rr(98, 150, 62, 26, 8, '#e02a2a'); rr(108, 138, 42, 18, 7, '#e02a2a'); rr(112, 141, 34, 11, 4, '#203048'); box(94, 166, 14, 16, '#101014'); box(150, 166, 14, 16, '#101014'); box(102, 160, 9, 5, '#ffe07a'); box(147, 160, 9, 5, '#ffe07a'); rr(150, 112, 24, 12, 4, '#ffd21e'); rr(88, 106, 17, 9, 3, '#3a8ae8'); num(8, 6, 13, '#ffffff', 214); num(196, 6, 13, '#ffd21e', 38); }
+      else if (T === 3) { box(0, 0, W, H, grad(['#6ab8ff', '#c8ecff'])); for (const [x, y] of [[40, 34], [150, 24], [216, 50]]) { oval(x, y, 20, 8, '#fff'); oval(x + 7, y - 6, 11, 9, '#fff'); } hill(140, 16, '#8ad87a'); for (let x = 0; x < 16; x++) if (x !== 9 && x !== 10) { box(x * 16, 160, 16, 32, '#b8683a'); box(x * 16, 160, 16, 6, '#4ac04a'); box(x * 16 + 2, 170, 12, 2, '#8a4a28'); } for (const [x, y, n] of [[3, 112, 3], [9, 92, 4]]) for (let j = 0; j < n; j++) { rr((x + j) * 16 + 1, y, 14, 14, 2, j === 1 ? '#ffc82a' : '#c86a3a'); } for (let j = 0; j < 4; j++) { oval(150 + j * 16, 78, 4, 6, '#ffd83a'); } oval(74, 148, 10, 11, '#8a4ae0'); oval(78, 149, 5, 7, '#f0e0ff'); dot(76, 134, 8, '#8a4ae0'); poly([[69, 130], [66, 119], [74, 127]], '#8a4ae0'); poly([[78, 127], [84, 118], [84, 131]], '#8a4ae0'); dot(79, 133, 2.2, '#fff'); line([[65, 150], [55, 142], [56, 134]], '#8a4ae0', 4); box(68, 156, 5, 4, '#4a1a8a'); box(76, 156, 5, 4, '#4a1a8a'); oval(196, 153, 10, 8, '#7a3a9a'); dot(192, 150, 2.5, '#fff'); dot(200, 150, 2.5, '#fff'); num(8, 6, 11, '#ffffff', 7300); }
+      else if (T === 4 || T === 12) { box(0, 0, W, H, T === 4 ? grad(['#3a1a5a', '#e0603a', '#ffc86a']) : grad(['#0a2a3a', '#1a7a7a', '#a0e0b0'])); if (T === 4) { dot(128, 90, 34, '#ffe8a0'); poly([[0, 130], [60, 70], [110, 130]], '#5a2a4a'); poly([[150, 130], [206, 60], [256, 130]], '#4a2242'); } else for (let j = 0; j < 7; j++) { box(j * 40 + 6, 40, 14, 110, '#123a40'); box(j * 40, 36, 26, 8, '#1a5055'); } box(0, 144, W, 48, T === 4 ? '#6a3a2a' : '#3a5a4a'); for (let j = 0; j < 6; j++) line([[128, 144], [j * 52 - 4, 192]], 'rgba(0,0,0,0.25)', 2); figure(92, 172, 1.45, T === 4 ? '#e8e4da' : '#e8543a', 1, true); figure(178, 172, 1.45, T === 4 ? '#2a3a9a' : '#f0c83a', -1, false); star(146, 118, 17, '#fff6b0', 8, 0.5); for (const [x, w, g] of [[14, 70, 0], [146, 96, 1]]) { box(12 + g * 134, 10, 98, 12, '#ffffff'); box(14 + g * 134, 12, 94, 8, '#8a1a1a'); box(x + (g ? 2 : 0), 12, w * 0.95, 8, '#ffe02a'); } num(119, 9, 14, '#ffffff', 47); }
+      else if (T === 5) { for (let y = 0; y < 6; y++) for (let x = 0; x < 12; x++) if (R() > 0.16 || y < 2) { const k = ['#ff4a5a', '#ff9a2a', '#ffe03a', '#4ae06a', '#3ab0ff', '#b06aff'][y]; box(9 + x * 20, 24 + y * 12, 18, 10, k); box(9 + x * 20, 24 + y * 12, 18, 2.5, 'rgba(255,255,255,0.55)'); } rr(96, 172, 50, 9, 4, '#d8e0ea'); dot(134, 132, 5, '#ffffff'); line([[134, 132], [166, 100]], 'rgba(255,255,255,0.25)', 3); box(0, 0, 5, H, '#7a8a9a'); box(W - 5, 0, 5, H, '#7a8a9a'); num(10, 5, 12, '#ffffff', 3480); }
+      else if (T === 6) { box(0, 0, W, H, grad(['#1a1040', '#401a5a'])); box(78, 6, 100, 180, '#06060e'); const KS = ['#ff4a5a', '#ff9a2a', '#ffe03a', '#4ae06a', '#3ad0ff', '#6a7aff', '#d06aff'], q = (x, y, k) => { box(78 + x * 10, 6 + y * 10, 9.4, 9.4, k); box(78 + x * 10, 6 + y * 10, 9.4, 2, 'rgba(255,255,255,0.5)'); }; for (let y = 11; y < 18; y++) for (let x = 0; x < 10; x++) if (R() > 0.18 + (18 - y) * 0.05) q(x, y, pk(KS)); for (const [x, y] of [[4, 4], [5, 4], [6, 4], [5, 5]]) q(x, y, KS[6]); box(194, 24, 46, 46, '#06060e'); for (const [x, y] of [[0, 0], [0, 1], [1, 1], [2, 1]]) box(202 + x * 10, 38 + y * 10, 9, 9, KS[1]); num(12, 24, 13, '#ffffff', 412); num(12, 58, 13, '#ffe03a', 9); }
+      else if (T === 7) { box(0, 0, W, H, grad(['#1a3a8a', '#6ab0e8', '#e8d8b0'])); hill(150, 16, '#7a5a9a'); hill(170, 10, '#4a3a6a', 2); const plane = (x, y, s, k, g) => { c.save(); c.translate(x, y); c.scale(g * s, s); poly([[-24, -3], [14, -5], [26, 0], [14, 5], [-24, 4]], k); poly([[-4, 0], [-14, 15], [-4, 15], [8, 0]], k); poly([[-24, -3], [-30, -14], [-22, -14], [-14, -3]], k); oval(7, -4, 6, 3, '#d0f0ff'); c.restore(); }; plane(62, 104, 1.2, '#e8e8e8', 1); plane(190, 56, 0.9, '#c83a3a', -1); plane(214, 118, 0.8, '#c83a3a', -1); for (const x of [104, 122, 140]) oval(x, 106, 7, 2.6, '#fff2a0'); boom(166, 92, 17); num(8, 6, 11, '#ffffff', 61400); }
+      else if (T === 8) { box(0, 0, W, 22, '#2a8a3a'); box(0, 22, W, 62, '#1a4a9a'); box(0, 84, W, 16, '#8a5ac0'); box(0, 100, W, 72, '#24262c'); box(0, 172, W, 20, '#8a5ac0'); for (let j = 0; j < 5; j++) box(12 + j * 52, 4, 26, 18, '#1a4a9a'); for (const [y, k, w] of [[26, '#a0683a', 58], [46, '#3aa05a', 26], [64, '#a0683a', 44]]) for (let x = r(-20, 20); x < W; x += w + r(22, 46)) rr(x, y, w, 14, 6, k); for (const [y, k] of [[104, '#ffd21e'], [121, '#e84a4a'], [138, '#4ac0e8'], [154, '#e8e8e8']]) for (let x = r(0, 40); x < W; x += r(58, 90)) { rr(x, y, 26, 12, 4, k); box(x + 7, y + 2, 8, 8, '#14161c'); } oval(128, 92, 8, 6, '#5af03a'); dot(124, 88, 2.4, '#fff'); dot(132, 88, 2.4, '#fff'); }
+      else if (T === 9) { box(0, 0, W, H, grad(['#ff9ad0', '#a06aff'])); box(62, 0, 132, H, 'rgba(20,10,60,0.75)'); const KS = ['#ff4a6a', '#ffd23a', '#4ae08a', '#4ab0ff', '#c87aff']; for (let y = 0; y < 6; y++) for (let x = 0; x < 8 - (y % 2); x++) if (y < 4 || R() < 0.4) { const u = 70 + (y % 2) * 8 + x * 16.4, v = 12 + y * 14.4; dot(u, v, 7.7, pk(KS)); dot(u - 2.4, v - 2.8, 2, 'rgba(255,255,255,0.85)'); } dot(128, 170, 9, KS[1]); line([[128, 158], [156, 116]], '#ffffff', 2.5); oval(98, 176, 12, 10, '#5ad05a'); dot(94, 171, 3, '#fff'); dot(103, 171, 3, '#fff'); }
+      else if (T === 10) { box(0, 0, W, H, grad(['#c88a4a', '#f0c88a'])); for (let j = 0; j < 4; j++) { box(j * 66 + 4, 40, 58, 120, ['#8a5a34', '#a06a3e'][j % 2]); box(j * 66 + 18, 60, 30, 34, '#2a1a10'); box(j * 66 + 20, 112, 26, 48, '#4a2e1a'); } box(0, 160, W, 32, '#d8a868'); for (const [x, y] of [[98, 78], [232, 78], [40, 136]]) { dot(x, y - 11, 6, '#1a1410'); box(x - 8, y - 5, 16, 20, '#7a1a1a'); box(x - 11, y - 17, 22, 3.5, '#1a1410'); } c.strokeStyle = '#ff2a2a'; c.lineWidth = 3; c.beginPath(); c.arc(98, 74, 17, 0, P2); c.stroke(); line([[98, 50], [98, 98]], '#ff2a2a', 2); line([[74, 74], [122, 74]], '#ff2a2a', 2); for (let j = 0; j < 6; j++) box(10 + j * 11, 172, 7, 14, j < 4 ? '#ffd23a' : '#8a6a3a'); num(196, 172, 14, '#ffffff', 850); }
+      else if (T === 13) { box(0, 0, W, H, '#16321e'); for (let y = 0; y < 12; y++) for (let x = 0; x < 16; x++) { const e = x === 0 || y === 0 || x === 15 || y === 11 || (x === 9 && y !== 6 && y !== 5); box(x * 16, y * 16, 15.4, 15.4, e ? pk(['#6a6e7a', '#5c606c']) : pk(['#3a3226', '#40372a', '#443a2c'])); } dot(70, 100, 7, '#ffcf9a'); box(62, 104, 16, 16, '#3a8a4a'); line([[82, 108], [98, 100]], '#e0e8f0', 4); for (const [x, y] of [[190, 60], [206, 130], [120, 50]]) { oval(x, y, 9, 8, '#c83a5a'); dot(x - 3, y - 2, 2, '#fff'); dot(x + 3, y - 2, 2, '#fff'); } rr(172, 92, 18, 13, 2, '#c8842a'); box(172, 97, 18, 2, '#5a3210'); for (let j = 0; j < 5; j++) { dot(12 + j * 13, 9, 3.4, j < 4 ? '#ff3a4a' : '#5a1a22'); dot(16 + j * 13, 9, 3.4, j < 4 ? '#ff3a4a' : '#5a1a22'); } }
+      else if (T === 14) { box(0, 0, W, H, grad(['#0a0a2a', '#3a0a5a', '#0a2a5a'])); for (let j = 0; j < 9; j++) { c.globalAlpha = 0.35; dot(r(0, W), r(0, H), r(10, 40), pk(['#ff3a9a', '#3ad0ff', '#ffe03a'])); } c.globalAlpha = 1; const KS = ['#ff4aa0', '#4ad8ff', '#ffe04a', '#6aff8a']; for (let l = 0; l < 4; l++) { const x = 70 + l * 38; box(x - 16, 0, 32, H, 'rgba(0,0,0,0.38)'); const ar = (y, k) => { c.save(); c.translate(x, y); c.rotate([PI / 2, PI, 0, -PI / 2][l]); poly([[0, -12], [12, 1], [5, 1], [5, 12], [-5, 12], [-5, 1], [-12, 1]], k); c.restore(); }; ar(20, 'rgba(255,255,255,0.55)'); for (let j = 0; j < 3; j++) ar(56 + j * 48 + ((l * 29) % 40), KS[l]); } num(204, 8, 15, '#ffffff', 98); }
+      else { box(0, 0, W, H, grad(['#2a6a3a', '#4a9a4a'])); poly([[70, 40], [186, 40], [236, 180], [20, 180]], '#2a7ac0'); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(70, 40); c.lineTo(186, 40); c.lineTo(236, 180); c.lineTo(20, 180); c.closePath(); c.moveTo(56, 76); c.lineTo(200, 76); c.moveTo(35, 138); c.lineTo(220, 138); c.moveTo(128, 76); c.lineTo(128, 138); c.stroke(); box(42, 92, 172, 12, 'rgba(255,255,255,0.5)'); figure(112, 66, 0.5, '#ffffff', 1, false); figure(150, 172, 0.95, '#ffd83a', -1, false); dot(146, 88, 4.5, '#e8ff4a'); num(10, 8, 14, '#ffffff', 30); num(224, 8, 14, '#ffffff', 15); }
+      c.fillStyle = 'rgba(0,0,0,0.13)'; for (let y = 0; y < H; y += 3) c.fillRect(0, y, W, 1);
+    } else if (kind === 'tv') {
+      if (T === 0) { box(0, 0, W, H, grad(['#1a3a7a', '#3a7ac8'])); for (let j = 0; j < 5; j++) box(j * 56, 0, 26, H, 'rgba(255,255,255,0.06)'); oval(206, 46, 34, 26, '#c8e0f4'); hill(64, 6, 'rgba(0,0,0,0)'); rr(60, 58, 74, 76, 22, '#22304a'); poly([[88, 60], [106, 60], [97, 96]], '#fff'); box(94, 66, 6, 28, '#c8302a'); oval(97, 40, 17, 21, '#d8a078'); c.fillStyle = '#3a2418'; c.beginPath(); c.ellipse(97, 31, 19, 15, 0, PI, 0); c.fill(); box(0, 112, W, 20, '#c82a2a'); box(8, 117, 110, 4, '#fff'); box(8, 124, 74, 3, 'rgba(255,255,255,0.7)'); }
+      else if (T === 1) { box(0, 0, W, H, grad(['#3a9a3a', '#2a8030'])); for (let j = 0; j < 8; j += 2) box(j * 32, 0, 32, H, 'rgba(255,255,255,0.07)'); c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2; c.strokeRect(14, 14, W - 28, H - 28); c.beginPath(); c.moveTo(128, 14); c.lineTo(128, 130); c.moveTo(152, 72); c.arc(128, 72, 24, 0, P2); c.stroke(); c.strokeRect(14, 44, 34, 56); c.strokeRect(208, 44, 34, 56); for (let j = 0; j < 14; j++) { const x = r(28, 228), y = r(24, 120); oval(x + 3, y + 6, 6, 2, 'rgba(0,0,0,0.25)'); box(x - 2, y - 5, 5, 9, j % 2 ? '#e83a3a' : '#f4f4f4'); dot(x + 0.5, y - 7, 2.2, '#7a4a2a'); } dot(140, 64, 2.6, '#fff'); box(8, 6, 58, 12, '#14203a'); num(14, 8, 8, '#fff', 2); num(52, 8, 8, '#fff', 1); }
+      else if (T === 2) { box(0, 0, W, H, grad(['#ff9a5a', '#ffd8a0', '#8ac8d8'])); dot(180, 62, 15, '#fff4d0'); hill(70, 12, '#7a6a9a'); hill(88, 9, '#4a5a7a'); box(0, 100, W, 44, grad(['#e8a878', '#3a6a8a'], 0, 100, 0, H)); for (let j = 0; j < 14; j++) box(r(140, 210), 102 + j * 3, r(6, 26), 1.2, 'rgba(255,244,210,0.7)'); tree(30, 116, 56, '#1a2a3a'); tree(56, 122, 40, '#1a2a3a'); tree(238, 118, 48, '#1a2a3a'); }
+      else if (T === 3) { box(0, 0, W, H, '#c8a884'); box(0, 0, W, 64, '#e8e0d0'); for (let j = 0; j < 9; j++) box(j * 30, 0, 1, 64, '#cfc4b0'); box(0, 96, W, 48, '#7a4a2a'); oval(134, 104, 62, 16, '#2a2c30'); oval(134, 101, 54, 12, '#4a3020'); for (let j = 0; j < 22; j++) dot(r(92, 176), r(94, 108), r(3, 6), pk(['#e8543a', '#f0c83a', '#4aa04a', '#f4e4c0'])); box(194, 96, 58, 8, '#1a1a1c'); rr(16, 40, 24, 50, 6, '#3a8a5a'); rr(48, 54, 18, 36, 6, '#c83a2a'); c.globalAlpha = 0.35; for (let j = 0; j < 4; j++) oval(110 + j * 18, 62 - j * 6, 10, 18, '#fff'); c.globalAlpha = 1; }
+      else if (T === 4) { box(0, 0, W, H, grad(['#7ad0ff', '#d0f4ff'])); hill(100, 10, '#6ad05a'); oval(96, 84, 26, 32, '#ff9a3a'); dot(88, 72, 8, '#fff'); dot(106, 72, 8, '#fff'); dot(90, 73, 3.4, '#1a1a1a'); dot(104, 73, 3.4, '#1a1a1a'); c.strokeStyle = '#5a2a10'; c.lineWidth = 3; c.beginPath(); c.arc(97, 86, 10, 0.2, PI - 0.2); c.stroke(); rr(156, 66, 46, 54, 14, '#5a7aff'); dot(170, 86, 7, '#fff'); dot(188, 86, 7, '#fff'); dot(171, 87, 3, '#1a1a1a'); dot(187, 87, 3, '#1a1a1a'); line([[179, 66], [179, 48]], '#5a7aff', 4); dot(179, 45, 6, '#ffe03a'); dot(230, 24, 13, '#ffe03a'); }
+      else if (T === 5) { box(0, 0, W, H, '#3a7ab8'); poly([[60, 14], [150, 8], [214, 30], [236, 70], [196, 122], [140, 130], [96, 116], [66, 92], [48, 50]], '#6ab05a'); for (const [x, y, q, k] of [[110, 50, 26, '#ffe03a'], [118, 54, 16, '#ff8a2a'], [180, 84, 24, '#4ae08a']]) { c.globalAlpha = 0.6; oval(x, y, q, q * 0.7, k); } c.globalAlpha = 1; line([[60, 100], [104, 76], [150, 82], [226, 44]], '#e83a3a', 3); dot(170, 40, 9, '#ffe03a'); oval(90, 92, 12, 6, '#fff'); for (let j = 0; j < 5; j++) { rr(8 + j * 26, 120, 22, 18, 3, 'rgba(10,30,70,0.8)'); dot(19 + j * 26, 129, 5, j % 2 ? '#ffe03a' : '#d0d8e0'); } }
+      else if (T === 6) { box(0, 0, W, H, grad(['#0a5a9a', '#022a5a'])); for (let j = 0; j < 5; j++) poly([[40 + j * 40, 0], [52 + j * 40, 0], [90 + j * 36, H], [50 + j * 36, H]], 'rgba(255,255,255,0.05)'); for (let j = 0; j < 9; j++) { const x = r(20, 230), y = r(16, 104), s = r(6, 13), k = pk(['#ff9a2a', '#ffe03a', '#4ae0e0', '#ff5a8a']); oval(x, y, s, s * 0.55, k); poly([[x - s * 0.8, y], [x - s * 1.5, y - s * 0.5], [x - s * 1.5, y + s * 0.5]], k); dot(x + s * 0.5, y - 1, 1.4, '#101010'); } for (let j = 0; j < 12; j++) line([[j * 23, H], [j * 23 + r(-8, 8), H - r(16, 34)], [j * 23 + r(-10, 10), H - r(34, 50)]], pk(['#e8543a', '#3aa06a', '#c85ac8']), 5); }
+      else if (T === 7) { box(0, 0, W, H, '#0a0a0e'); box(0, 18, W, 108, grad(['#1a2a44', '#c8743a'], 0, 18, 0, 126)); dot(74, 92, 18, '#ffd89a'); box(0, 100, W, 26, '#1a1410'); figure(166, 122, 1.15, '#14100e', -1, false); poly([[206, 100], [214, 52], [222, 100]], '#1a1410'); box(196, 58, 36, 3, '#1a1410'); }
+      else if (T === 8) { box(0, 0, W, H, grad(['#2a1a5a', '#e84a8a'])); for (let j = 0; j < 6; j++) poly([[128, -20], [j * 52 - 20, H], [j * 52 + 8, H]], 'rgba(255,255,255,0.09)'); for (const [x, k] of [[70, '#1a1030'], [128, '#241440'], [188, '#1a1030']]) figure(x, 122, 1.0, k, x > 128 ? -1 : 1, x === 70); for (let j = 0; j < 18; j++) oval(j * 15, 142, 9, r(8, 16), '#0c0818'); }
+      else if (T === 9) { box(0, 0, W, H, '#e8c890'); box(0, 90, W, 54, '#b87840'); c.strokeStyle = '#ffffff'; c.lineWidth = 2; for (let j = 0; j < 5; j++) figure(40 + j * 44, 116 + (j % 2) * 12, 0.7, j % 2 ? '#e8e4da' : '#c83a2a', j < 3 ? 1 : -1, j === 2); c.strokeStyle = '#e85a1a'; c.lineWidth = 4; c.beginPath(); c.ellipse(212, 40, 15, 5, 0, 0, P2); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(196, 10, 34, 24); dot(176, 30, 7, '#e8742a'); }
+      else if (T === 10) { box(0, 0, W, H, grad(['#bfe8ff', '#ffffff'], 0, 0, 0, 70)); poly([[0, 100], [70, 20], [120, 74], [168, 10], [256, 100]], '#8aa0b8'); poly([[70, 20], [88, 40], [72, 44], [54, 38]], '#fff'); poly([[168, 10], [192, 36], [170, 42], [148, 34]], '#fff'); hill(96, 5, '#e8f0f8'); line([[60, 144], [110, 118], [96, 104], [140, 96]], '#c0d0e0', 4); figure(128, 130, 0.7, '#e83a3a', 1, false); }
+      else if (T === 11) { box(0, 0, W, H, '#f0ece2'); box(20, 34, 216, 76, '#d8543a'); rr(46, 20, 70, 86, 6, '#fff'); oval(81, 60, 24, 24, '#ffd23a'); oval(81, 60, 14, 14, '#e8543a'); rr(140, 44, 74, 18, 9, '#2a2a30'); rr(140, 72, 50, 14, 7, '#fff'); star(222, 28, 20, '#ffe03a', 12, 0.75); }
+      else if (T === 12) { box(0, 0, W, H, grad(['#0a0a20', '#2a2a5a'])); sky(50); dot(70, 60, 30, '#e8a05a'); oval(70, 60, 50, 9, '#f0d0a0', -0.3); oval(70, 57, 30, 7, '#c8783a', -0.3); ship(180, 86, 20, '#c8d0e0', 0.9); oval(150, 104, 14, 5, '#5ad0ff', -0.6); }
+      else if (T === 13) { box(0, 0, W, H, '#5aa04a'); box(0, 0, W, 40, '#9ad0f0'); for (let j = 0; j < 11; j++) { tree(j * 26, 46, 30, '#2a6a3a'); } poly([[40, 144], [90, 44], [130, 44], [170, 144]], '#8ac86a'); dot(110, 62, 3, '#fff'); line([[122, 60], [122, 40]], '#fff', 1.6); poly([[122, 40], [134, 44], [122, 48]], '#e83a3a'); figure(82, 136, 0.9, '#2a3a6a', 1, false); }
+      else if (T === 14) { box(0, 0, W, H, grad(['#f4b0c0', '#fbe0d0'])); for (let j = 0; j < 3; j++) { oval(60 + j * 66, 66, 22, 26, ['#d8a078', '#8a5a3a', '#f0c8a0'][j]); c.fillStyle = ['#3a2418', '#14100e', '#c88a3a'][j]; c.beginPath(); c.ellipse(60 + j * 66, 54, 25, 20, 0, PI, 0); c.fill(); rr(34 + j * 66, 92, 52, 60, 18, ['#4a8ac8', '#e8b03a', '#5aa06a'][j]); dot(52 + j * 66, 66, 2.4, '#1a1a1a'); dot(68 + j * 66, 66, 2.4, '#1a1a1a'); c.strokeStyle = '#a03a3a'; c.lineWidth = 2; c.beginPath(); c.arc(60 + j * 66, 72, 8, 0.2, PI - 0.2); c.stroke(); } }
+      else { box(0, 0, W, H, '#1a1c20'); box(0, 40, W, 60, '#4a4c54'); for (let j = 0; j < 8; j++) box(j * 36, 68, 20, 3, '#fff'); for (const [x, y, k] of [[40, 52, '#e83a3a'], [110, 78, '#3a7ae8'], [170, 50, '#ffd23a'], [214, 80, '#f0f0f0']]) { rr(x, y - 8, 42, 14, 5, k); box(x + 13, y - 5, 13, 8, '#101014'); box(x - 3, y - 9, 5, 16, k); } for (let j = 0; j < 60; j++) dot(r(0, W), r(4, 34), 3, pk(['#e8543a', '#f0c83a', '#5a8ae8', '#e8e8e8', '#8a5a3a'])); box(0, 104, W, 40, '#3a8a3a'); }
+    } else if (kind === 'reel') {
+      const A = [['#5a0a1a', '#ff3a4a'], ['#0a2a6a', '#3ab0ff'], ['#4a0a5a', '#ff6aff'], ['#0a4a2a', '#4aff9a'], ['#5a2a00', '#ffb02a'], ['#06303a', '#3affe8'], ['#1a1a4a', '#8a8aff'], ['#5a1a00', '#ff7a3a']][T % 8]; box(0, 0, W, H, grad([A[0], '#050508', A[0]])); for (let j = 0; j < 16; j++) { c.save(); c.translate(64, 40); c.rotate((j * PI) / 8); poly([[0, 0], [70, -7], [70, 7]], 'rgba(255,255,255,0.07)'); c.restore(); } c.save(); c.shadowColor = A[1]; c.shadowBlur = 14; [() => star(64, 38, 27, '#ffd23a'), () => fruit(64, 38, 34, 4), () => { oval(64, 40, 25, 22, '#c8842a'); for (const x of [46, 64, 82]) poly([[x - 9, 30], [x, 8], [x + 9, 30]], '#ffd23a'); box(42, 30, 44, 12, '#ffd23a'); }, () => fruit(64, 38, 34, 0), () => { dot(64, 38, 25, '#ff8a1a'); star(64, 38, 32, '#ffe04a', 12, 0.7); dot(64, 38, 14, '#ff5a1a'); }, () => { oval(64, 40, 28, 14, '#3ad0c0'); poly([[38, 40], [20, 26], [20, 54]], '#3ad0c0'); dot(82, 36, 4, '#fff'); }, () => fruit(64, 38, 34, 3), () => fruit(64, 40, 34, 2)][T % 8](); c.restore();
+      if (T < 8) { rr(6, 76, 116, 96, 6, A[1]); for (let x = 0; x < 3; x++) { box(10 + x * 37, 80, 34, 88, grad(['#8a8a8a', '#ffffff', '#ffffff', '#8a8a8a'], 0, 80, 0, 168)); for (let y = 0; y < 3; y++) fruit(27 + x * 37, 95 + y * 29, 15, x * 3 + y * 5 + i * 2 + (y === 1 ? -x * 3 : 0)); } line([[6, 124], [122, 124]], '#ff2a2a', 2); } else { for (let x = 0; x < 5; x++) for (let y = 0; y < 4; y++) { rr(6 + x * 23.4, 74 + y * 25, 22, 23.6, 3, y === 2 ? 'rgba(255,240,140,0.95)' : 'rgba(255,255,255,0.88)'); fruit(17 + x * 23.4, 86 + y * 25, 9.4, Math.floor(R() * 8)); } }
+      rr(6, 182, 116, 34, 5, '#101018'); num(12, 188, 13, '#ffd23a', 100 + i * 37); num(74, 188, 13, '#4aff8a', 20 + i * 3); for (let j = 0; j < 6; j++) rr(11 + j * 18.4, 206, 14, 7, 2, ['#ff4a4a', '#ffd23a', '#4ad0ff'][j % 3]);
+    } else if (kind === 'sign') {
+      const S = [['#12061f', '#ff3a8a', '#ffd23a'], ['#001a3a', '#3ad0ff', '#ffffff'], ['#3a0a0a', '#ff7a1a', '#ffe04a'], ['#0a2a14', '#5aff8a', '#ffffff'], ['#2a1a00', '#ffc02a', '#ff5a2a'], ['#1a0a3a', '#a06aff', '#4affe0'], ['#f4f0e0', '#e83a3a', '#1a3a8a'], ['#ffd23a', '#e8302a', '#1a1a1a']][T % 8]; box(0, 0, W, H, halo(W / 2, H / 2, W * 0.6, S[1], S[0]));
+      if (T === 0) { for (let j = 0; j < 11; j++) box(0, 44 + j * j * 0.4, W, 1.2, S[1]); dot(128, 42, 30, S[2]); for (let j = 0; j < 5; j++) box(90, 44 + j * 6, 80, 2.2, S[0]); poly([[0, 80], [40, 34], [74, 80]], '#1a0a2a'); poly([[190, 80], [222, 40], [256, 80]], '#1a0a2a'); } else if (T === 1) { sky(30); for (const [x, s, t] of [[60, 20, 1.1], [128, 30, 0], [196, 20, -1.1]]) ship(x, 42, s, S[2], t); } else if (T === 2) { for (let j = 0; j < 9; j++) { const x = 14 + j * 29; poly([[x - 16, 80], [x - 6, 42], [x - 2, 54], [x + 4, 14 + (j % 3) * 9], [x + 9, 50], [x + 14, 40], [x + 18, 80]], j % 2 ? S[2] : S[1]); } } else if (T === 3) { for (let j = 0; j < 7; j++) { box(16 + j * 34, 24, 26, 26, j % 2 ? S[1] : S[2]); box(22 + j * 34, 32, 5, 6, S[0]); box(32 + j * 34, 32, 5, 6, S[0]); box(16 + j * 34, 50, 6, 9, j % 2 ? S[1] : S[2]); box(36 + j * 34, 50, 6, 9, j % 2 ? S[1] : S[2]); } }
+      else if (T === 4) { poly([[150, 2], [96, 46], [124, 46], [104, 78], [168, 32], [136, 32]], S[2]); for (const x of [30, 62, 194, 226]) star(x, 40, 13, S[1]); } else if (T === 5) { for (let j = 0; j < 5; j++) { c.strokeStyle = j % 2 ? S[1] : S[2]; c.lineWidth = 4; c.strokeRect(20 + j * 14, 6 + j * 6, 216 - j * 28, 68 - j * 12); } } else if (T === 6) { for (let j = 0; j < 16; j++) for (let y = 0; y < 2; y++) if ((j + y) % 2) box(j * 16, y * 10, 16, 10, '#1a1a1a'); rr(80, 34, 96, 26, 10, S[1]); rr(98, 24, 58, 20, 9, S[1]); dot(100, 62, 11, '#1a1a1a'); dot(156, 62, 11, '#1a1a1a'); } else if (T === 7) { star(128, 40, 46, S[1], 14, 0.72); dot(128, 40, 20, S[2]); dot(128, 40, 11, '#fff'); for (const x of [36, 220]) star(x, 40, 22, S[1], 5); }
+      else if (T === 8) { figure(92, 76, 1.0, '#fff', 1, true); figure(170, 76, 1.0, '#14061f', -1, false); star(134, 34, 16, S[2], 8); } else if (T === 9) { for (let j = 0; j < 8; j++) fruit(20 + j * 31, 40, 17, j); } else if (T === 10) { for (let j = 0; j < 14; j++) { const a = 14 + 26 * Math.abs(Math.sin(j * 1.3)); box(12 + j * 17, 66 - a, 11, a, j % 2 ? S[2] : S[1]); } line([[0, 70], [256, 70]], '#fff', 2); } else if (T === 11) { for (let j = 0; j < 9; j++) dot(16 + j * 28, 40 + Math.sin(j * 1.2) * 14, 14, ['#ff4a6a', '#ffd23a', '#4ab0ff', '#5aff8a'][j % 4]); } else if (T === 12) { oval(128, 40, 58, 26, '#fff'); dot(128, 40, 19, S[1]); dot(128, 40, 9, '#101010'); for (const a of [-1, 1]) poly([[128 + a * 66, 24], [128 + a * 118, 40], [128 + a * 66, 56]], S[2]); } else if (T === 13) { hill(46, 10, 'rgba(0,0,0,0.4)'); for (const x of [40, 86, 170, 214]) tree(x, 74, 46, S[2]); dot(128, 34, 18, '#fff'); } else if (T === 14) { for (let j = 0; j < 4; j++) { c.save(); c.translate(52 + j * 52, 40); c.rotate((j * PI) / 2); poly([[0, -26], [24, 2], [10, 2], [10, 24], [-10, 24], [-10, 2], [-24, 2]], j % 2 ? '#e8302a' : '#1a1a1a'); c.restore(); } } else { for (let j = 0; j < 12; j++) { c.save(); c.translate(128, 40); c.rotate((j * PI) / 6); poly([[0, 0], [150, -14], [150, 14]], j % 2 ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.25)'); c.restore(); } fruit(128, 40, 36, 3); fruit(60, 40, 24, 6); fruit(196, 40, 24, 6); }
+      c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 3; c.strokeRect(3, 3, W - 6, H - 6);
+    } else if (kind === 'pin') {
+      const A = [['#0a2a6a', '#3ad0ff'], ['#5a0a3a', '#ff6ab0'], ['#0a4a3a', '#5affb0'], ['#5a3000', '#ffc04a'], ['#2a0a5a', '#b07aff'], ['#5a0a0a', '#ff6a4a'], ['#06364a', '#6affff'], ['#3a4a0a', '#d8ff5a'], ['#4a064a', '#ff8aff'], ['#101a4a', '#8ab0ff']][i], m = W / 2; box(0, 0, W, H, A[0]); dot(m, m, 100, halo(m, m, 100, A[1], A[0])); for (let j = 0; j < 18; j++) { c.save(); c.translate(m, m); c.rotate((j * P2) / 18); poly([[30, -3], [98, -11], [98, 11], [30, 3]], j % 2 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.16)'); c.restore(); } c.strokeStyle = '#e8e8f0'; c.lineWidth = 3; c.beginPath(); c.arc(m, m, 97, 0, P2); c.stroke(); c.beginPath(); c.arc(m, m, 91, PI * 0.8, PI * 1.75); c.stroke();
+      // (pins in rows, the middle picture, the cups under it)
+      for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) { const u = 18 + x * 14 + (y % 2) * 7, v = 20 + y * 13.4, d = Math.hypot(u - m, v - m); if (d > 88 || (Math.abs(u - m) < 42 && v > 58 && v < 128) || R() < 0.22) continue; dot(u, v, 1.8, '#ffe8a0'); } rr(m - 40, 62, 80, 60, 8, '#ffd23a'); rr(m - 36, 66, 72, 52, 5, '#0a0a14'); if (i % 3 === 0) for (let x = 0; x < 3; x++) { rr(m - 33 + x * 23, 74, 20, 34, 3, '#fff'); fruit(m - 23 + x * 23, 91, 11, i + (x === 1 ? 2 : 0) + 2); } else if (i % 3 === 1) { hill(110, 4, 'rgba(0,0,0,0)'); box(m - 36, 66, 72, 52, grad(['#ff8ac0', '#ffe0a0'], 0, 66, 0, 118)); oval(m, 98, 15, 18, '#ffd8b8'); c.fillStyle = A[0]; c.beginPath(); c.ellipse(m, 91, 19, 17, 0, PI, 0); c.fill(); oval(m - 6, 99, 2.4, 4, '#1a1a3a'); oval(m + 6, 99, 2.4, 4, '#1a1a3a'); } else { box(m - 36, 66, 72, 52, grad(['#1a4ac0', '#6ae0ff'], 0, 66, 0, 118)); oval(m, 94, 20, 11, '#ff8a2a'); poly([[m - 17, 94], [m - 31, 84], [m - 31, 104]], '#ff8a2a'); dot(m + 11, 91, 3, '#fff'); } for (const [x, y] of [[m, 142], [m - 34, 136], [m + 34, 136], [m, 164]]) { poly([[x - 10, y], [x + 10, y], [x + 6, y + 11], [x - 6, y + 11]], '#e83a3a'); box(x - 10, y - 2, 20, 3, '#ffe04a'); } dot(m, 30, 9, '#ffd23a'); star(m, 30, 7, '#fff'); rr(m - 14, 182, 28, 7, 3, '#101010');
+    } else if (kind === 'tall') {
+      const A = [['#ff5aa0', '#ffd0e8'], ['#3aa0ff', '#e0f4ff'], ['#ffb02a', '#fff0c0'], ['#8a4aff', '#ffc0ff'], ['#2ac08a', '#e0ffe8'], ['#e83a3a', '#ffe0a0'], ['#1a1a3a', '#6a6aff'], ['#ff7a4a', '#ffe8d0'], ['#0a4a6a', '#6affe8'], ['#c83ac8', '#ffe0ff']][i]; box(0, 0, W, H, grad([A[0], A[1], A[0]])); for (let j = 0; j < 24; j++) { c.globalAlpha = 0.4; const q = r(4, 16), x = r(0, W), y = r(0, H); if (j % 3) dot(x, y, q, '#fff'); else star(x, y, q, '#fff'); } c.globalAlpha = 1;
+      if (i % 2 === 0) { for (const [x, y, s, h, k] of [[72, 214, 1, '#3a2418', '#ffffff'], [138, 226, 0.94, '#c8743a', A[0]]]) { rr(x - 38 * s, y + 24, 76 * s, 120, 24, k); line([[x + (x < 100 ? -30 : 30), y + 50], [x + (x < 100 ? -46 : 46), y - 4]], '#ffd8b8', 13); oval(x, y - 14, 33 * s, 38 * s, '#ffd8b8'); c.fillStyle = h; c.beginPath(); c.ellipse(x, y - 26, 38 * s, 34 * s, 0, PI, 0); c.fill(); box(x - 38 * s, y - 28, 10, 50, h); box(x + 28 * s, y - 28, 10, 50, h); oval(x - 13, y - 10, 5, 8, '#2a1a2a'); oval(x + 13, y - 10, 5, 8, '#2a1a2a'); dot(x - 11, y - 13, 2, '#fff'); dot(x + 15, y - 13, 2, '#fff'); oval(x - 21, y + 3, 6, 3.4, '#ff9ab0'); oval(x + 21, y + 3, 6, 3.4, '#ff9ab0'); c.strokeStyle = '#c83a5a'; c.lineWidth = 2.6; c.beginPath(); c.arc(x, y + 5, 7, 0.1, PI - 0.1); c.stroke(); } star(100, 70, 44, '#ffffff', 5); star(100, 70, 32, A[0], 5); } else { for (let j = 0; j < 5; j++) figure(100 + Math.sin(j * 2.1) * 46, 118 + j * 48, 1.05, j % 2 ? '#ffffff' : '#14101e', j % 2 ? 1 : -1, j % 3 === 0); dot(102, 60, 34, '#ffffff'); star(102, 60, 26, A[0], 8, 0.55); }
+      for (let j = 0; j < 9; j++) star(12 + j * 23, 14, 8, '#ffe04a'); for (let j = 0; j < 9; j++) star(12 + j * 23, H - 12, 8, '#ffe04a');
+    } else if (kind === 'app') {
+      const bar = (k) => box(0, 0, W, 14, k), grid = (x, y, w, h, nx, ny, k) => { c.strokeStyle = k; c.lineWidth = 1; for (let j = 0; j <= nx; j++) { c.beginPath(); c.moveTo(x + (w * j) / nx, y); c.lineTo(x + (w * j) / nx, y + h); c.stroke(); } for (let j = 0; j <= ny; j++) { c.beginPath(); c.moveTo(x, y + (h * j) / ny); c.lineTo(x + w, y + (h * j) / ny); c.stroke(); } }, rows = (x, y, w, n, d, k) => { for (let j = 0; j < n; j++) box(x, y + j * d, w * r(0.45, 1), 3, k); };
+      if (T === 0) { box(0, 0, W, H, '#f4f5f7'); bar('#2a5ab8'); for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) { rr(6 + x * 27, 20 + y * 33, 25, 30, 3, pk(['#f0a83a', '#4aa8d8', '#e8685a', '#6ab87a', '#c8cdd4'])); box(10 + x * 27, 42 + y * 33, 16, 3, '#fff'); } box(172, 18, 80, 134, '#fff'); rows(178, 26, 46, 9, 12, '#9aa4b0'); rows(232, 26, 14, 9, 12, '#3a4450'); rr(172, 158, 80, 28, 4, '#3aa85a'); }
+      else if (T === 1) { box(0, 0, W, H, '#fff'); bar('#1f7a4a'); box(0, 14, W, 10, '#e8ece8'); for (let y = 0; y < 14; y++) for (let x = 0; x < 7; x++) { if (y % 5 === 0) box(20 + x * 34, 26 + y * 12, 34, 12, '#d8ecdf'); if (R() < 0.75) box(24 + x * 34, 30 + y * 12, r(10, 26), 3, '#6a7480'); } grid(20, 26, 238, 168, 7, 14, '#d0d6da'); }
+      else if (T === 2) { box(0, 0, W, H, grad(['#2a6ab0', '#7ac0e0', '#e8d0b0'])); hill(140, 20, '#2a4a6a'); hill(160, 12, '#1a3044'); for (let j = 0; j < 7; j++) rr(8, 8 + j * 24, 15, 15, 4, pk(['#ffd23a', '#e8543a', '#5ad08a', '#fff'])); rr(70, 178, 118, 12, 6, 'rgba(255,255,255,0.5)'); for (let j = 0; j < 8; j++) rr(76 + j * 14, 179.5, 9, 9, 2.5, pk(['#ffd23a', '#e8543a', '#5ad08a', '#4a8ae8'])); }
+      else if (T === 3) { box(0, 0, W, H, '#1c1f26'); box(0, 0, 44, H, '#262a33'); rows(6, 12, 32, 13, 13, '#6a7280'); for (let j = 0; j < 17; j++) { let x = 54 + pk([0, 8, 16]); for (let q = 0; q < 4; q++) { const w = r(10, 38); if (x + w > 250) break; box(x, 10 + j * 10.6, w, 4, pk(['#7ac0ff', '#f0a868', '#8ae08a', '#d8dce4', '#c88af0'])); x += w + 5; } } }
+      else if (T === 4) { box(0, 0, W, H, '#0a0c0c'); for (let j = 0; j < 4; j++) { const x = (j % 2) * 128 + 2, y = (j >> 1) * 96 + 2; box(x, y, 124, 92, grad(['#4a524e', '#8a948c'], 0, y, 0, y + 92)); poly([[x, y + 92], [x + 40, y + 36], [x + 90, y + 36], [x + 124, y + 92]], '#a8b0a8'); box(x + 6 + j * 14, y + 26, 20, 34, '#3a403c'); if (j !== 2) { box(x + 60 + j * 5, y + 44, 8, 22, '#1a1e1c'); dot(x + 64 + j * 5, y + 40, 4, '#1a1e1c'); } dot(x + 116, y + 8, 3, '#ff3a3a'); } }
+      else if (T === 5) { box(0, 0, W, H, '#04080a'); [['#3aff6a', 0], ['#ffe03a', 1], ['#3ad0ff', 2]].forEach(([k, j]) => { const y = 34 + j * 54, l = []; for (let x = 0; x <= 190; x += 3) { const p = (x % 47) / 47; l.push([x, y - (j === 0 ? (p > 0.4 && p < 0.46 ? 22 : p >= 0.46 && p < 0.52 ? -8 : p > 0.7 && p < 0.84 ? 5 : 0) : j === 1 ? Math.abs(Math.sin(p * PI)) * 15 : Math.sin(x * 0.07) * 11)]); } line(l, k, 2); num(204, y - 17, 25, k, [72, 98, 16][j]); }); }
+      else if (T === 6) { box(0, 0, W, H, '#eef1f5'); bar('#3a4a6a'); rr(8, 22, 70, 74, 4, '#fff'); oval(43, 50, 15, 18, '#c89070'); rr(20, 70, 46, 26, 9, '#4a7ab8'); rows(88, 28, 150, 6, 11, '#8a94a2'); rr(8, 104, 238, 80, 4, '#fff'); rows(16, 112, 210, 6, 12, '#b4bcc6'); rr(188, 26, 56, 14, 4, '#3aa85a'); }
+      else if (T === 7) { box(0, 0, W, H, '#fff'); bar('#c8483a'); for (let y = 0; y < 5; y++) for (let x = 0; x < 7; x++) if (R() < 0.6) rr(8 + x * 35, 32 + y * 32, 31, r(8, 22), 3, pk(['#8ac0f0', '#f0c060', '#f09a8a', '#9ad8a0', '#c8a8e8'])); grid(6, 22, 245, 162, 7, 5, '#d8dce2'); }
+      else if (T === 8) { box(0, 0, W, H, '#101820'); for (let y = 0; y < 8; y++) { box(6, 8 + y * 23, 244, 20, y % 2 ? '#182430' : '#1e2c3a'); num(12, 13 + y * 23, 11, '#ffc83a', 7 + y * 3); rows(52, 16 + y * 23, 90, 1, 1, '#e8ecf0'); num(172, 13 + y * 23, 11, '#e8ecf0', 1015 + y * 47); dot(236, 18 + y * 23, 5, y === 3 ? '#ff4a3a' : '#4ae07a'); } }
+      else if (T === 9) { box(0, 0, W, H, '#f8f4ec'); bar('#4a3a2a'); for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) { const u = 8 + x * 61, v = 22 + y * 56; rr(u, v, 57, 51, 5, '#fff'); oval(u + 28, v + 21, 20, 14, '#e8e4dc'); oval(u + 28, v + 20, 15, 10, pk(['#c8743a', '#e8b03a', '#8ab04a', '#c83a2a', '#6a3a1a'])); for (let q = 0; q < 4; q++) dot(u + 28 + r(-9, 9), v + 20 + r(-5, 5), 2, pk(['#fff', '#4a8a3a', '#ffd23a'])); box(u + 9, v + 40, 24, 3.4, '#5a4a3a'); box(u + 39, v + 40, 11, 3.4, '#c8483a'); } }
+      else if (T === 10) { box(0, 0, W, H, '#05070d'); c.strokeStyle = '#1a4a7a'; for (let q = 24; q < 96; q += 22) { c.lineWidth = 1; c.beginPath(); c.arc(96, 96, q, 0, P2); c.stroke(); } c.save(); c.translate(96, 96); c.rotate(-0.9); poly([[0, 0], [90, -16], [90, 6]], 'rgba(58,255,122,0.35)'); c.restore(); for (let j = 0; j < 8; j++) dot(96 + r(-66, 66), 96 + r(-66, 66), 3, '#3aff7a'); rows(196, 20, 52, 13, 13, '#3ad0ff'); }
+      else if (T === 11) { box(0, 0, W, H, '#dfe8dc'); for (let j = 0; j < 9; j++) line([[r(-10, 60), r(0, H)], [r(90, 160), r(0, H)], [r(190, 266), r(0, H)]], '#fff', r(3, 9)); poly([[0, 140], [90, 124], [150, 192], [0, 192]], '#9acbe8'); rr(150, 20, 60, 44, 4, '#b4d8a0'); line([[40, 160], [80, 96], [136, 88], [190, 40]], '#3a78e8', 6); dot(190, 40, 9, '#e83a3a'); dot(190, 40, 3.6, '#fff'); }
+      else if (T === 12) { box(0, 0, W, H, '#fff'); bar('#22242a'); for (let j = 0; j < 8; j++) { const h = r(16, 80); box(16 + j * 20, 110 - h, 14, h, pk(['#4a8ae8', '#f0a83a', '#5ac08a'])); } line([[12, 110], [180, 110]], '#8a94a2', 1.5); c.lineWidth = 15; for (const [a, b, k] of [[0, 2.4, '#4a8ae8'], [2.4, 4.2, '#f0a83a'], [4.2, P2, '#e8685a']]) { c.strokeStyle = k; c.beginPath(); c.arc(216, 66, 22, a, b); c.stroke(); } rows(16, 128, 220, 5, 12, '#b0b8c2'); }
+      else if (T === 13) { box(0, 0, W, H, '#16161c'); box(34, 14, 200, 128, grad(['#e8a060', '#5a3a6a', '#1a2a4a'])); hill(110, 9, 'rgba(0,0,0,0)'); box(34, 112, 200, 30, '#2a1a2a'); figure(120, 136, 0.9, '#0c0a10', 1, false); for (let j = 0; j < 9; j++) rr(8, 12 + j * 19, 14, 14, 3, '#3a3c48'); for (let y = 0; y < 3; y++) { let x = 6; while (x < 240) { const w = r(18, 60); rr(x, 150 + y * 13, w, 10, 2, ['#4a8ae8', '#5ac08a', '#e8a03a'][y]); x += w + 3; } } box(118, 146, 2, 44, '#ff4a4a'); }
+      else if (T === 14) { box(0, 0, W, H, '#0a2a4a'); num(20, 34, 66, '#ffffff', 1); num(66, 34, 66, '#ffffff', 42); for (let j = 0; j < 5; j++) rr(16 + j * 46, 132, 40, 44, 5, j === 2 ? '#ffb02a' : '#1a4a7a'); }
+      else { box(0, 0, W, H, '#f2ede2'); bar('#7a3a5a'); for (let y = 0; y < 2; y++) for (let x = 0; x < 3; x++) { const u = 8 + x * 82, v = 22 + y * 84; box(u, v, 76, 56, grad([pk(['#9ad0f0', '#f0c8a0', '#c8e0b0']), '#fff'], 0, v, 0, v + 56)); poly([[u + 16, v + 30], [u + 38, v + 12], [u + 60, v + 30]], '#a04a3a'); box(u + 20, v + 30, 36, 26, pk(['#e8dcc0', '#d8b090', '#b0c0c8'])); box(u + 34, v + 40, 9, 16, '#5a3a2a'); box(u, v + 62, 46, 4, '#4a4a4a'); box(u, v + 70, 28, 4, '#a04a3a'); } }
+    } else if (kind === 'side') {
+      const A = [['#14122a', '#ff3a7a', '#ffd23a', '#3ad0ff'], ['#e8302a', '#ffd23a', '#ffffff', '#14122a'], ['#0a3a6a', '#3ad0ff', '#ffffff', '#ff8a2a'], ['#ffb81e', '#e8302a', '#1a1a1a', '#ffffff'], ['#1a1a1e', '#5aff8a', '#ffffff', '#2a8a5a'], ['#4a1a7a', '#ff7ae0', '#ffe04a', '#8a4aff'], ['#f0ece0', '#1a5ab0', '#e8302a', '#ffb81e'], ['#0c2a1e', '#ffc83a', '#ff5a2a', '#3aa06a'], ['#2a0a0a', '#ff6a1a', '#ffd84a', '#c81a1a'], ['#0a1a3a', '#8ab8ff', '#ffffff', '#ff4a6a']][i]; box(0, 0, W, H, A[0]);
+      if (i === 0) { dot(110, 130, 74, A[1]); for (let j = 0; j < 8; j++) box(30, 132 + j * 10, 170, 3 + j * 0.6, A[0]); for (let j = 0; j < 12; j++) line([[102, 240], [j * 40 - 120, 408]], A[3], 2); for (let j = 0; j < 7; j++) line([[0, 240 + j * j * 3.6], [W, 240 + j * j * 3.6]], A[3], 2); star(40, 40, 16, A[2]); star(160, 26, 9, A[2]); } else if (i === 1) { for (const [d, k, w] of [[0, A[1], 34], [40, A[2], 14], [62, A[3], 14]]) line([[-30, 330 + d], [90, 210 + d], [240, 150 + d]], k, w); star(120, 96, 62, A[1], 5); star(120, 96, 40, A[0], 5); } else if (i === 2) { sky(50); ship(104, 150, 74, A[2], 0.5); ship(52, 296, 32, A[3], 0.5); ship(160, 320, 26, A[3], 0.5); dot(170, 50, 28, A[1]); for (const [x, y] of [[62, 232], [40, 262]]) line([[x, y], [x - 16, y + 26]], A[3], 7); } else if (i === 3) { for (let y = 0; y < 12; y++) for (let x = 0; x < 6; x++) if ((x + y) % 2) box(x * 34, y * 34, 34, 34, 'rgba(0,0,0,0.1)'); rr(20, 180, 160, 50, 18, A[1]); rr(52, 148, 98, 48, 20, A[1]); rr(62, 158, 78, 28, 9, A[3]); dot(56, 232, 25, A[2]); dot(146, 232, 25, A[2]); dot(56, 232, 11, A[3]); dot(146, 232, 11, A[3]); for (let j = 0; j < 4; j++) line([[0, 290 + j * 22], [204 - j * 34, 290 + j * 22]], A[1], 9); } else if (i === 4) { const g = 17; for (const [y, s] of ['0000110000', '0111111110', '0100110010', '0111111110', '0011001100', '1111111111', '1011111101', '0011001100'].entries()) for (let x = 0; x < 10; x++) if (s[x] === '1') box(17 + x * g, 110 + y * g, g - 1, g - 1, A[1]); for (let j = 0; j < 14; j++) box(r(0, 190), r(270, 400), 10, 10, A[3]); for (let j = 0; j < 8; j++) box(r(0, 190), r(4, 90), 7, 7, A[2]); }
+      else if (i === 5) { poly([[126, 20], [36, 210], [94, 210], [62, 390], [176, 160], [112, 160], [160, 20]], A[2]); poly([[118, 34], [54, 198], [106, 198], [84, 330], [156, 172], [98, 172], [146, 34]], A[1]); } else if (i === 6) { figure(110, 290, 3.3, A[1], 1, true); star(150, 90, 42, A[2], 9); box(0, 320, W, 14, A[2]); box(0, 342, W, 14, A[3]); box(0, 364, W, 14, A[1]); } else if (i === 7) { for (let j = 0; j < 5; j++) { c.strokeStyle = [A[1], A[2], A[3]][j % 3]; c.lineWidth = 13; c.beginPath(); c.arc(0, 408, 90 + j * 46, -PI / 2, 0); c.stroke(); } dot(132, 92, 34, A[1]); } else if (i === 8) { for (let j = 0; j < 9; j++) { const x = 8 + j * 24, h = 130 + 150 * Math.abs(Math.sin(j * 1.7)); poly([[x - 26, 408], [x - 12, 408 - h * 0.6], [x - 4, 408 - h * 0.5], [x + 4, 408 - h], [x + 12, 408 - h * 0.55], [x + 28, 408]], [A[1], A[2], A[3]][j % 3]); } oval(102, 110, 44, 50, A[2]); oval(86, 108, 10, 14, A[0]); oval(120, 108, 10, 14, A[0]); poly([[98, 132], [106, 132], [102, 122]], A[0]); for (let j = 0; j < 4; j++) box(80 + j * 12, 146, 8, 12, A[0]); } else { for (let j = 0; j < 7; j++) line([[-20, 60 + j * 52], [70, 90 + j * 48], [130, 40 + j * 54], [230, 80 + j * 50]], [A[1], A[3], A[2]][j % 3], 11); }
+    } else if (kind === 'art') {
+      const Q = i % 24, pap = pk(['#f4efe2', '#efe6d4', '#f7f4ec']), PAL = pk([['#d9622b', '#22343c', '#e8b23a', '#7a9a8a'], ['#2a4a6a', '#c8a45a', '#8a3a2a', '#d8d0b8'], ['#5a7a5a', '#c87a5a', '#e8c87a', '#3a3a4a'], ['#b8485a', '#f0b86a', '#4a6a8a', '#2a2a34'], ['#1f5673', '#f2a541', '#d1495b', '#a7c4bc']]); box(0, 0, W, H, pap);
+      if (Q < 6) { const S = [['#f0b27a', '#f8e0b8', '#6a90a8'], ['#7ab0d0', '#e8f0e8', '#4a7a8a'], ['#c87a8a', '#f4d0b0', '#5a5a8a'], ['#a8c0c8', '#f0e8d8', '#6a8a8a'], ['#34486a', '#b88a8a', '#24344a'], ['#e8c070', '#f8ecd0', '#8aa070']][Q]; box(0, 0, W, H, grad([S[0], S[1]], 0, 0, 0, 120)); dot(r(50, 200), r(40, 80), 13, 'rgba(255,246,220,0.9)'); for (let j = 0; j < 9; j++) { c.globalAlpha = 0.28; oval(r(0, W), r(14, 74), r(24, 56), r(4, 10), '#fff'); } c.globalAlpha = 1; hill(104, 15, S[2]); if (Q % 2) { box(0, 126, W, 80, grad([S[1], S[2]], 0, 126, 0, H)); for (let j = 0; j < 26; j++) { c.globalAlpha = 0.4; box(r(0, W), r(132, H), r(10, 50), 1.6, '#fff'); } c.globalAlpha = 1; const x = r(70, 180); poly([[x - 24, 146], [x + 26, 146], [x + 16, 158], [x - 16, 158]], '#5a3222'); poly([[x, 92], [x, 142], [x + 28, 142]], '#f8f4e8'); poly([[x - 3, 98], [x - 3, 142], [x - 22, 142]], '#e8d8c0'); } else { hill(134, 11, PAL[3]); hill(158, 9, '#5a7a4a', 2); poly([[120, 204], [152, 204], [140, 158], [134, 158]], '#d8c49a'); for (let j = 0; j < 6; j++) tree(r(10, 100) + (j > 2 ? 140 : 0), r(160, 186), r(34, 62), pk(['#3a5a3a', '#4a6a3a', '#2f4a34'])); poly([[186, 146], [204, 130], [222, 146]], '#8a3a2a'); box(190, 146, 28, 20, '#f0e8d8'); } }
+      else if (Q < 11) { for (let j = 0; j < 6 + (Q % 3) * 2; j++) { const k = PAL[j % 4]; if (Q === 6) oval(r(20, 236), r(20, 184), r(18, 54), r(18, 54), k); else if (Q === 7) box(r(0, 200), r(0, 160), r(24, 90), r(20, 70), k); else if (Q === 8) { c.strokeStyle = k; c.lineWidth = r(4, 18); c.beginPath(); c.arc(r(40, 216), r(40, 164), r(20, 70), r(0, 6), r(2, 9)); c.stroke(); } else if (Q === 9) poly([[r(0, W), r(0, H)], [r(0, W), r(0, H)], [r(0, W), r(0, H)]], k); else line([[r(0, W), 0], [r(0, W), r(60, 140)], [r(0, W), H]], k, r(3, 14)); } }
+      else if (Q < 15) { const x = 128; for (const [u, v, s] of [[0, 0, 1], [-46, 16, 0.75], [44, 22, 0.7]]) { line([[x, 196], [x + u * 0.6, 130], [x + u, 70 + v]], '#4a6a3a', 3); for (let j = 0; j < 4; j++) { const t = 0.3 + j * 0.16, px = x + u * t, py = 196 - (126 - v) * t; oval(px + (j % 2 ? 11 : -11), py, 13, 4.4, '#6a8a4a', j % 2 ? -0.6 : 0.6); } if (Q % 2) { for (let j = 0; j < 9; j++) { const a = (j * P2) / 9; oval(x + u + Math.cos(a) * 15 * s, 64 + v + Math.sin(a) * 15 * s, 11 * s, 5.4 * s, PAL[0], a); } dot(x + u, 64 + v, 8 * s, PAL[2]); } else for (let j = 0; j < 7; j++) dot(x + u + r(-13, 13), 62 + v + r(-13, 13), 8 * s, pk([PAL[0], PAL[2]])); } }
+      else if (Q < 18) { box(0, 0, W, H, grad([PAL[3], PAL[1]])); const x = 128, sk = ['#d8a078', '#8a5a3a', '#f0c8a0'][Q % 3]; oval(x, 190, 74, 60, PAL[0]); box(x - 14, 116, 28, 34, sk); oval(x, 88, 33, 42, sk); c.fillStyle = ['#2a1a12', '#14100e', '#a05a2a'][Q % 3]; c.beginPath(); c.ellipse(x, 72, 39, 36, 0, PI, 0); c.fill(); box(x - 39, 70, 12, 44, c.fillStyle); box(x + 27, 70, 12, 44, c.fillStyle); oval(x - 12, 88, 4.4, 2.6, '#1a1a1a'); oval(x + 12, 88, 4.4, 2.6, '#1a1a1a'); line([[x, 90], [x - 4, 104], [x + 2, 106]], 'rgba(0,0,0,0.3)', 2); line([[x - 8, 116], [x + 8, 116]], '#a04038', 3); }
+      else if (Q < 21) { box(0, 0, W, 136, grad([PAL[1], PAL[3]])); box(0, 136, W, 68, '#9a6a44'); box(0, 134, W, 4, '#7a4e30'); poly([[84, 60], [104, 60], [100, 78], [116, 108], [112, 148], [76, 148], [72, 108], [88, 78]], PAL[0]); for (const [x, y, k] of [[146, 146, '#d8542a'], [170, 150, '#e8b03a'], [158, 134, '#a83a2a'], [196, 152, '#7a9a4a']]) { dot(x, y, 14, k); dot(x - 4, y - 5, 4, 'rgba(255,255,255,0.4)'); } }
+      else { const n = Q === 21 ? 5 : Q === 22 ? 8 : 4; for (let y = 0; y < n; y++) for (let x = 0; x < n + 1; x++) { const u = 16 + (x * 224) / (n + 1), v = 14 + (y * 176) / n, a = 224 / (n + 1) - 5, b = 176 / n - 5; if (Q === 23) { box(u, v, a, b, PAL[(x + y) % 4]); dot(u + a / 2, v + b / 2, Math.min(a, b) * 0.34, pap); } else box(u, v, a, b * (Q === 22 ? r(0.3, 1) : 1), PAL[Math.floor(R() * 4)]); } }
+      c.globalAlpha = 0.06; for (let j = 0; j < 260; j++) box(r(0, W), r(0, H), r(3, 14), 1, j % 2 ? '#000' : '#fff'); c.globalAlpha = 1;
+    } else {
+      // a package's front: its field, a band, a burst, what is in it, lines where its words would be
+      const bag = kind === 'bag', KS = [['#d8302a', '#ffd23a', '#fff'], ['#1a5ab0', '#fff', '#ffb81e'], ['#2a8a4a', '#fff4c0', '#e8302a'], ['#ffb81e', '#c8302a', '#fff'], ['#f4f0e4', '#c84a2a', '#3a5a3a'], ['#6a3a9a', '#ffd8f0', '#ffd23a'], ['#e8743a', '#fff', '#5a2a10'], ['#12a0a0', '#fff', '#ff7a4a'], ['#22242a', '#e8c35a', '#fff'], ['#f4a8b8', '#fff', '#c83a5a'], ['#ffffff', '#2a7ac8', '#e8302a'], ['#8ac04a', '#fff', '#2a5a2a']], turn = Math.floor(i / 12), k = KS[(i * 5 + turn * 7 + (bag ? 3 : 0)) % 12], m = W / 2, f = (i + turn) % 4; box(0, 0, W, H, bag ? grad([k[0], k[0]]) : k[0]);
+      if (f === 0) { c.fillStyle = k[1]; c.beginPath(); c.ellipse(m, H * 0.02, W * 0.75, H * 0.4, 0, 0, PI); c.fill(); } else if (f === 1) { box(0, H * 0.13, W, H * 0.24, k[1]); box(0, H * 0.38, W, 3, k[2]); } else if (f === 2) { poly([[0, H * 0.1], [W, 0], [W, H * 0.32], [0, H * 0.42]], k[1]); } else { oval(m, H * 0.25, W * 0.42, H * 0.14, k[1]); }
+      const ink = k[1] === '#fff' || k[1] === '#ffffff' || k[1] === '#ffd23a' || k[1][1] === 'f' ? k[0] : '#ffffff', w0 = r(0.45, 0.68) * W; c.save(); c.translate(m, H * 0.24); if (f === 2) c.rotate(-0.09); // (its name: a run of bold blocks, not letters)
+      for (let j = 0, x = -w0 / 2; x < w0 / 2 - 4; j++) { const w = r(8, 17); rr(x, -9 + (j % 3 === 1 ? 3 : 0), Math.min(w, w0 / 2 - x), j % 3 === 1 ? 14 : 18, 4, ink === '#ffffff' && k[0] === '#ffffff' ? k[2] : ink); x += w + 2.5; } c.restore();
+      const y = H * 0.63, food = bag ? [4, 1, 6, 3, 4, 10, 2, 4][i % 8] : i % 16; // (what it holds: bowl, crackers, fruit, cookies in a ring, crisps, cup, cookies, fish, suds, cat, pasta, leaf, robot, blocks, headphones, bulb) oval(m, y + 5, 47, 40, k[0] === '#ffffff' || k[0] === '#f4f0e4' ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.2)');
+      if (food === 0) { c.fillStyle = '#fff'; c.beginPath(); c.arc(m, y, 40, 0, PI); c.fill(); oval(m, y, 40, 11, '#e8e0cc'); for (let j = 0; j < 20; j++) { c.strokeStyle = pk(['#e8a83a', '#d8842a', '#c8642a']); c.lineWidth = 4; c.beginPath(); c.arc(m + r(-30, 30), y + r(-7, 5), 4.4, 0, P2); c.stroke(); } } else if (food === 1) for (let j = 0; j < 7; j++) { c.save(); c.translate(m + r(-28, 28), y + r(-22, 26)); c.rotate(r(-1, 1)); rr(-13, -13, 26, 26, 4, '#e8b05a'); for (const [a, b] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) dot(a, b, 1.6, '#a8702a'); c.restore(); } else if (food === 2) for (let j = 0; j < 3; j++) { const x = m - 26 + j * 26, v = y + (j % 2) * 13; dot(x, v, 19, ['#d8302a', '#e8a02a', '#8ab83a'][j]); dot(x - 6, v - 6, 5, 'rgba(255,255,255,0.5)'); line([[x, v - 18], [x + 4, v - 27]], '#5a3a1a', 3); } else if (food === 3) { for (let j = 0; j < 12; j++) { c.save(); c.translate(m, y + 6); c.rotate((j * P2) / 12); poly([[0, 0], [38, -8], [44, 0], [38, 8]], j % 2 ? '#f0d08a' : '#d8a84a'); c.restore(); } dot(m, y + 6, 11, '#fff'); } else if (food === 4) for (let j = 0; j < 8; j++) { const x = m + r(-32, 32), v = y + r(-22, 28); oval(x, v, 18, 12, '#f4c040', r(-1, 1)); oval(x - 2, v - 2, 11, 6, '#fbe090', 0.4); } else if (food === 5) { rr(m - 26, y - 22, 46, 48, 8, '#fff'); c.strokeStyle = '#fff'; c.lineWidth = 7; c.beginPath(); c.arc(m + 24, y + 2, 13, -1.4, 1.4); c.stroke(); oval(m - 3, y - 19, 20, 6, '#6a3a1a'); for (const x of [-14, 0, 12]) line([[m + x, y - 30], [m + x + 5, y - 38], [m + x, y - 46]], '#fff', 3); } else if (food === 6) for (let j = 0; j < 9; j++) { const a = j * 2.4, q = 7 + j * 3.6; dot(m + Math.cos(a) * q, y + 4 + Math.sin(a) * q * 0.8, 10, '#8a5228'); for (let e = 0; e < 3; e++) dot(m + Math.cos(a) * q + r(-6, 6), y + 4 + Math.sin(a) * q * 0.8 + r(-6, 6), 1.8, '#3a1e0e'); } else if (food === 7) { oval(m - 4, y + 4, 38, 18, '#7ab0d0'); poly([[m + 28, y + 4], [m + 50, y - 14], [m + 50, y + 22]], '#7ab0d0'); dot(m - 26, y, 4, '#fff'); dot(m - 27, y, 2, '#101010'); } else if (food === 8) { for (const [x, v, q] of [[-18, -12, 16], [16, -4, 20], [-8, 20, 15], [26, 26, 10]]) { c.strokeStyle = '#fff'; c.lineWidth = 3; dot(m + x, y + v, q, 'rgba(140,210,255,0.65)'); c.beginPath(); c.arc(m + x, y + v, q, 0, P2); c.stroke(); dot(m + x - q * 0.35, y + v - q * 0.35, q * 0.24, '#fff'); } } else if (food === 9) { oval(m, y + 4, 31, 28, '#f0d8b0'); poly([[m - 28, y - 10], [m - 26, y - 38], [m - 8, y - 20]], '#f0d8b0'); poly([[m + 28, y - 10], [m + 26, y - 38], [m + 8, y - 20]], '#f0d8b0'); dot(m - 11, y, 4.4, '#1a1a1a'); dot(m + 11, y, 4.4, '#1a1a1a'); poly([[m - 4, y + 9], [m + 4, y + 9], [m, y + 14]], '#c86a6a'); } else if (food === 10) { for (let j = 0; j < 9; j++) line([[m - 32 + j * 8, y + 32], [m - 8 + j * 2, y], [m - 26 + j * 6.4, y - 32]], '#f0d08a', 4); rr(m - 13, y - 5, 27, 10, 3, '#c8302a'); }
+      else if (food === 12) { rr(m - 22, y - 30, 44, 30, 6, '#d8dee6'); dot(m - 9, y - 16, 6, '#2ab8f0'); dot(m + 9, y - 16, 6, '#2ab8f0'); line([[m, y - 30], [m, y - 40]], '#d8dee6', 3); dot(m, y - 42, 4, '#ff4a3a'); rr(m - 17, y + 3, 34, 28, 5, '#e8b03a'); for (const a of [-1, 1]) { line([[m + a * 20, y + 8], [m + a * 32, y + 20]], '#d8dee6', 6); rr(m + a * 9 - 5, y + 31, 10, 11, 2, '#8a94a2'); } } else if (food === 13) { for (const [x, v, q, e] of [[-34, 10, 28, '#e83a3a'], [-4, 10, 28, '#ffd23a'], [-20, -20, 28, '#3a8ae8'], [14, -12, 22, '#4ac06a']]) { rr(m + x, y + v, q, q, 4, e); dot(m + x + q / 2, y + v + q / 2, q * 0.22, 'rgba(255,255,255,0.6)'); } dot(m + 36, y + 28, 10, '#ff8ac0'); }
+      else if (food === 14) { c.strokeStyle = '#1a1c22'; c.lineWidth = 8; c.beginPath(); c.arc(m, y + 4, 29, PI, 0); c.stroke(); for (const a of [-1, 1]) { rr(m + a * 29 - 9, y, 18, 32, 7, '#1a1c22'); rr(m + a * 24 - 4, y + 4, 8, 24, 4, '#6a7280'); } } else if (food === 15) { dot(m, y - 6, 25, '#fff2b0'); dot(m, y - 6, 16, '#ffd84a'); poly([[m - 13, y + 14], [m + 13, y + 14], [m + 9, y + 25], [m - 9, y + 25]], '#fff2b0'); for (let j = 0; j < 3; j++) rr(m - 10, y + 25 + j * 5, 20, 4, 2, '#9aa4b0'); }
+      else { poly([[m, y - 34], [m + 30, y + 12], [m, y + 36], [m - 30, y + 12]], '#5a9a3a'); line([[m, y - 28], [m, y + 36]], '#dff0c0', 3); for (const a of [-1, 1]) for (let j = 0; j < 3; j++) line([[m, y + 16 - j * 14], [m + a * 15, y + 6 - j * 14]], '#dff0c0', 2); }
+      if (i % 3 === 0) { star(W - 21, H * 0.42, 17, k[2], 12, 0.78); dot(W - 21, H * 0.42, 6, k[0]); } box(8, H - 13, W * 0.4, 3, 'rgba(255,255,255,0.8)'); box(8, H - 8, W * 0.26, 2, 'rgba(255,255,255,0.6)'); box(W - 26, H - 14, 18, 9, 'rgba(255,255,255,0.85)');
+      if (bag) { const g = c.createLinearGradient(0, 0, W, 0); [[0, 0.32], [0.16, 0], [0.8, 0], [1, 0.35]].forEach(([a, b]) => g.addColorStop(a, `rgba(0,0,0,${b})`)); c.fillStyle = g; c.fillRect(0, 0, W, H); for (const y of [0, H - 7]) for (let x = 0; x < W; x += 4) box(x, y, 2, 7, 'rgba(255,255,255,0.3)'); c.globalAlpha = 0.22; poly([[24, 0], [44, 0], [34, H], [20, H]], '#fff'); c.globalAlpha = 1; }
     }
   }
+  // (the color of a package's field, for the box behind it: as in the drawing)
+  const FIELD = [0xd8302a, 0x1a5ab0, 0x2a8a4a, 0xffb81e, 0xf4f0e4, 0x6a3a9a, 0xe8743a, 0x12a0a0, 0x22242a, 0xf4a8b8, 0xffffff, 0x8ac04a], packHex = (i, bag) => FIELD[(i * 5 + Math.floor(i / 12) * 7 + (bag ? 3 : 0)) % 12];
+  const paint = (sheet) => () => {
+    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PX, PX) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PX, height: PX }) : null;
+    if (!cv) return new Uint8ClampedArray(PX * PX * 4).fill(sheet === 'screens' ? 60 : 200);
+    const c = cv.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#808080'; c.fillRect(0, 0, PX, PX);
+    for (const [g, [s, n, cols, y0, w, h]] of Object.entries(GR)) if (s === sheet) for (let i = 0; i < n; i++) { c.save(); c.beginPath(); c.rect((i % cols) * w, y0 + Math.floor(i / cols) * h, w, h); c.clip(); c.translate((i % cols) * w, y0 + Math.floor(i / cols) * h); draw(c, g, i, w, h); c.restore(); }
+    return c.getImageData(0, 0, PX, PX).data;
+  };
+  const flat = { paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8); }, relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); } };
+  FM.lib['print.screens'] = { id: 'print.screens', group: 'glass', tint: true, size: 1, px: PX, npx: 4, draw: paint('screens'), finish: { rough: 0.16, metal: 0, env: 0.35, normal: 0, lit: 0.6 }, ...flat };
+  FM.lib['print.panels'] = { id: 'print.panels', group: 'paper', tint: true, size: 1, px: PX, npx: 4, draw: paint('panels'), finish: { rough: 0.4, metal: 0, env: 0.25, normal: 0 }, ...flat };
+
+  // ---- laying them ----------------------------------------------------------------------------------------------
+  const LIFT = 0.0009, X = [1, 0, 0], Z = [0, 0, 1], WHITE = [1, 1, 1];
+  const uv = (g, i) => { const [s, n, cols, y0, w, h] = GR[g]; i = ((i % n) + n) % n; return ['print.' + s, ((i % cols) * w + 1.5) / PX, (y0 + Math.floor(i / cols) * h + 1.5) / PX, (w - 3) / PX, (h - 3) / PX]; };
+  // picture i of a group on a face: its middle o, half sizes along u (left to right as seen) and v (up); fit: keep its
+  // shape and cut what does not fit; k: a tint
+  function lay(m, name, g, i, o, u, hw, v, hh, { fit = false, k = WHITE, lift = LIFT, nx = 1, bend = null } = {}) {
+    let [mat, x, y, w, h] = uv(g, i); const n = K.cross(u, v); if (fit) { const [, , , , cw, ch] = GR[g], a = hw / hh, b = cw / ch; if (a > b) { const q = h * (b / a); y += (h - q) / 2; h = q; } else { const q = w * (a / b); x += (w - q) / 2; w = q; } }
+    const P = (a, b) => [0, 1, 2].map((q) => o[q] + u[q] * hw * a + v[q] * hh * b + n[q] * (lift + (bend ? bend(a, b) : 0))), U = (a, b) => [x + ((a + 1) / 2) * w, 1 - (y + ((1 - b) / 2) * h)];
+    m.as(name, mat, () => { for (let j = 0; j < nx; j++) { const b0 = -1 + (2 * j) / nx, b1 = -1 + (2 * (j + 1)) / nx, A = P(-1, b0), B = P(1, b0), C = P(1, b1), D = P(-1, b1), f = nx > 1 ? K.unit(K.cross(K.sub(B, A), K.sub(D, A))) : n; m.triUV(A, B, C, f, k, null, null, null, U(-1, b0), U(1, b0), U(1, b1)); m.triUV(A, C, D, f, k, null, null, null, U(-1, b0), U(1, b1), U(-1, b1)); } }, { solid: false, joint: true, sharp: true });
+  }
+  // ---- every blank screen gets something on it ---------------------------------------------------------------------
+  // What a family's screens show: a group and the pictures that suit it. A screen here is a part named so, of the
+  // screen material and one dark color, big enough to read; one that draws its own picture is left alone.
+  const SHOW = [
+    [/^arcade$/, 'game', (s) => (s.kind === 'driving' ? [2, 11] : s.kind === 'rhythm' ? [14] : s.kind === 'purikura' ? [9] : [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 15])],
+    [/^(walldecor|golffix)$/, 'tv', () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]], [/^(fitbike)$/, 'tv', () => [2, 10, 13]],
+    [/^(pharmacy|rxcounter)$/, 'app', () => [6, 6, 1, 7]], [/^(station|equipment)$/, 'app', () => [0]], [/^(bank|tellerline)$/, 'app', () => [6, 1, 12]], [/^(kiosk|cashpoint|vending)$/, 'app', () => [14]],
+    [/^photodesk$/, 'app', () => [15, 13]], [/^dispatchdesk$/, 'app', () => [11, 4]], [/^schoolfix$/, 'app', () => [1, 3, 12]], [/^homeoffice$/, 'app', () => [2, 3, 1, 12, 13]], [/^(showgear|bandstage)$/, 'app', () => [13]], [/./, 'app', () => [1, 2, 3, 6, 7, 12]],
+  ];
+  const hash = (t) => { let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  function light(s, m) {
+    if (s.family === 'casino' || s.family === 'pachinko') return; // (they lay their own)
+    const by = new Map(), n0 = m.count;
+    for (let t = 0; t < n0; t++) { const p = m.parts[t]; if (m.mats[t] !== 'screen' || !/(^|\.|_)(screen|monitor|tablet)(\.|$)/.test(p)) continue; let q = by.get(p); if (!q) by.set(p, (q = { t: [], c: [m.col[t * 9], m.col[t * 9 + 1], m.col[t * 9 + 2]], one: true })); q.t.push(t); for (let a = 0; a < 9; a++) if (Math.abs(m.col[t * 9 + a] - q.c[a % 3]) > 0.004) q.one = false; }
+    if (!by.size) return;
+    const names = [...new Set(m.parts)], at = (t, i) => { const o = t * 9 + i * 3; return [m.pos[o], -m.pos[o + 2], m.pos[o + 1]]; }, { sub, cross, dot, unit } = K;
+    for (const [p, q] of by) {
+      if (!q.one || Math.max(...q.c) > 0.62 || q.c.reduce((a, b) => a + b) > 1.7 || names.some((o) => o !== p && o.startsWith(p + '.') && !/\.(band|foot|stem|post|case)$/.test(o))) continue;
+      // (its faces by plane: the biggest, turned away from what holds it)
+      const pl = []; for (const t of q.t) { const P = [at(t, 0), at(t, 1), at(t, 2)], x = cross(sub(P[1], P[0]), sub(P[2], P[0])), a = Math.hypot(...x) / 2; if (a < 1e-7) continue; const n = unit(x), d = dot(n, P[0]); let g = pl.find((e) => dot(e.n, n) > 0.999 && Math.abs(e.d - d) < 0.002); if (!g) pl.push((g = { n, d, a: 0, P: [] })); g.a += a; g.P.push(...P); }
+      const top = Math.max(...pl.map((g) => g.a)); if (top < 0.012) continue;
+      const root = p.replace(/\.?(screen|face).*$/, ''), c = [0, 0, 0]; let k = 0; for (let t = 0; t < n0; t++) if (m.parts[t] !== p && (root ? m.parts[t].startsWith(root) : true)) { const v = at(t, 0); for (let a = 0; a < 3; a++) c[a] += v[a]; k++; }
+      const g = pl.filter((e) => e.a > top * 0.8).map((e) => [k && root ? e.d - dot(e.n, c.map((v) => v / k)) + e.n[2] * 0.001 : -e.n[1] + e.n[2] * 0.5, e]).sort((a, b) => b[0] - a[0])[0][1];
+      const up = Math.abs(g.n[2]) > 0.95 ? [0, 1, 0] : [0, 0, 1], v = unit(sub(up, g.n.map((e) => e * dot(up, g.n)))), u = cross(v, g.n), U = g.P.map((e) => dot(e, u)), V = g.P.map((e) => dot(e, v)), u0 = Math.min(...U), u1 = Math.max(...U), v0 = Math.min(...V), v1 = Math.max(...V), w = u1 - u0, h = v1 - v0;
+      if (w / h > 3.2 || h / w > 2.4 || g.a < w * h * 0.9) continue;
+      const [, G2, of] = SHOW.find((e) => e[0].test(s.family)), L = of(s), i = L[((((s.colors && s.colors.seed) | 0) >>> 0) + ((s.seed | 0) >>> 0) + hash(p)) % L.length], o = [0, 1, 2].map((a) => u[a] * (u0 + u1) / 2 + v[a] * (v0 + v1) / 2 + g.n[a] * g.d), e = Math.min(0.006, w * 0.02);
+      const info = m.partInfo && m.partInfo[p]; lay(m, p, G2, i, o, u, w / 2 - e, v, h / 2 - e, { fit: true }); if (info) m.partInfo[p] = info;
+    }
+  }
+  // a label round the front of a can or a jar: its axis up from c, radius r, the middle turned toward dir, span wide
+  function wrap(m, name, g, i, c, r, z0, z1, dir, span = 2.6, nx = 6) {
+    const [mat, x, y, w, h] = uv(g, i), a0 = Math.atan2(dir[1], dir[0]) - span / 2, q = Math.min(1, ((r * span) / (z1 - z0)) / (w / h)), x0 = x + (w * (1 - q)) / 2;
+    m.as(name, mat, () => { for (let j = 0; j < nx; j++) { const e = [j / nx, (j + 1) / nx], P = e.map((t) => { const a = a0 + span * t; return [Math.cos(a), Math.sin(a)]; }), V = (k, z) => [c[0] + P[k][0] * (r + 0.0008), c[1] + P[k][1] * (r + 0.0008), z], n = P.map(([a, b]) => [a, b, 0]), nm = K.unit(K.add(n[0], n[1])), U = (k, v) => [x0 + w * q * e[k], 1 - (y + (1 - v) * h)]; m.triUV(V(0, z0), V(1, z0), V(1, z1), nm, WHITE, n[0], n[1], n[1], U(0, 0), U(1, 0), U(1, 1)); m.triUV(V(0, z0), V(1, z1), V(0, z1), nm, WHITE, n[0], n[1], n[0], U(0, 0), U(1, 1), U(0, 1)); } }, { solid: false, joint: true, sharp: true });
+  }
+  F.screens = {
+    wrap,
+    // (the pictures of the packages that belong on an aisle)
+    AISLE: { cereal: [0, 3], pasta: [10], baking: [1, 6, 3, 11], pet: [9, 7], cleaning: [8], toys: [12, 13], electronics: [14, 15], canned: [2, 7, 0, 11], sundries: [8, 11, 5], packaged: [0, 1, 3, 4, 5, 6, 7, 10, 11] },
+    GROUPS: GR, light, lay, packHex, count: (g) => GR[g][1],
+    // on an upright face at y looking along y (sg -1: toward -y): x from a to b, z from c to d
+    put: (m, name, g, i, a, b, c, d, y, sg = -1, o = {}) => lay(m, name, g, i, [(a + b) / 2, y, (c + d) / 2], sg < 0 ? X : [-1, 0, 0], Math.abs(b - a) / 2, Z, (d - c) / 2, o),
+    // on an upright face at x looking along x: y from a to b, z from c to d
+    side: (m, name, g, i, a, b, c, d, x, sg = 1, o = {}) => lay(m, name, g, i, [x, (a + b) / 2, (c + d) / 2], [0, sg, 0], Math.abs(b - a) / 2, Z, (d - c) / 2, o),
+    // on a leaning face from A (its foot's middle) up to B, x from a to b
+    on: (m, name, g, i, a, b, A, B, o = {}) => { const d = K.sub(B, A), l = Math.hypot(...d); lay(m, name, g, i, [(a + b) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2], X, Math.abs(b - a) / 2, d.map((q) => q / l), l / 2, o); },
+  };
 })();

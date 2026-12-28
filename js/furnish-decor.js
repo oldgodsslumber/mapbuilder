@@ -316,15 +316,8 @@
         box('frame.l', 'oak', x0, x0 + t, yb - D, yb, t, H - t, 0, kF, { as: { wall: true, sharp: true } });
         box('frame.r', 'oak', x1 - t, x1, yb - D, yb, t, H - t, 0, kF, { as: { wall: true, sharp: true } });
         box('print', 'paper', x0 + t, x1 - t, yb - 0.012, yb, t, H - t, 0, lin(pick([0xf0ece0, 0xe8e0d0, 0x2a3a4a, 0xd8c8a8], R)), { as: { wall: true, sharp: true } });
-        if (hi) {
-          // blocks of color in a grid of cells, some left empty
-          const nx = 2 + Math.floor(R() * 2), nz = 2, iw = (W - 2 * t - 0.06) / nx, ih = (H - 2 * t - 0.06) / nz;
-          for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-            if (R() < 0.35) continue;
-            const a = x0 + t + 0.03 + i * iw + 0.01, z0 = t + 0.03 + j * ih + 0.01;
-            box('print.block.' + i + '.' + j, 'paper', a, a + iw - 0.02, yb - 0.016, yb - 0.012, z0, z0 + ih - 0.02, 0, lin(pick([0xc83a32, 0x2f5fa8, 0xe3a91c, 0x3a8a4a, 0x1e1e20, 0xe8742a], R)), sharp);
-          }
-        }
+        // (a picture in its mat, or to the frame's edge)
+        const mg = R() < 0.6 ? Math.min(W, H) * 0.1 : 0.004; F.screens.put(m, 'print', 'art', Math.floor(R() * 24), x0 + t + mg, x1 - t - mg, t + mg, H - t - mg, yb - 0.012, -1, { fit: true });
       }
     }
     return Object.assign({ wall: true, mount: 'wall', probes: [{ name: 'height', size: 'h', value: H, range: WK[s.kind].h }], clearance: { front: 0, back: 0, side: 0 } }, meta);

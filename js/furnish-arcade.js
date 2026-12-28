@@ -27,7 +27,7 @@
   const GLOW = [0xff4a6a, 0x4ad8ff, 0xffd84a, 0x7aff5a, 0xd86aff, 0xff9a3a];
   F.family({
     id: 'arcade', name: 'Arcade machines', kind: 'arcade',
-    budget: (s) => ({ l0: { upright: 4000, candy: 3000, driving: 5000, crane: 6000, pinball: 4000, purikura: 3000, pusher: 6000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { upright: 4600, candy: 3000, driving: 5000, crane: 6000, pinball: 4000, purikura: 3000, pusher: 9000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
     // look: a jukebox's whole design (late: every piece placed before it was added rolls as it did)
     slots: { kind: Object.keys(AK), players: ['one', 'two'], look: ['plain', 'bubbler', 'console', 'cd'] },
     late: ['look'],
@@ -206,6 +206,10 @@
       const sz = 0.3;
       for (const [x, j] of [[-0.19, 0], [0.19, 1]]) { lathe('speaker.' + j, 'chrome', [x, yF + 0.004, sz], [0, -1, 0], [[0, 0.15], [0.014, 0.15], [0.02, 0.138]], N(32, 10), kSteel); lathe('speaker.' + j + '.cloth', 'fabric', [x, yF - 0.014, sz], [0, -1, 0], [[0, 0.134], [0.006, 0.12], [0.012, 0.05]], N(28, 8), lin(0x1e1e22)); }
     }
+    // the art down a cabinet's side: the panel's outline, printed
+    const FS = F.screens, sideArt = (m, pts, x, sg, i) => { const [, , cols, , w, h] = FS.GROUPS.side, ys = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), a = Math.min(...ys), b = Math.max(...ys), z1 = Math.max(...zs), q = Math.min(1, ((b - a) / z1) / (w / h)), v0 = 1; void v0;
+      const U = ([y, z]) => { const f = sg > 0 ? (y - a) / (b - a) : (b - y) / (b - a); return [((i % cols) + 0.5 + (f - 0.5) * q * 0.98) * w / 2048, 1 - (h * (1 - (z / z1) * 0.98 - 0.01)) / 2048]; }, X = x + sg * 0.0009, P = (p) => [X, p[0], p[1]], n = [sg, 0, 0];
+      m.as(sg < 0 ? 'side.0' : 'side.1', 'print.panels', () => { const c = pts.length === 6 ? [pts[0], pts[1], pts[2], pts[3], pts[4], pts[5]] : pts; for (let j = 1; j + 1 < c.length; j++) { const A = c[0], B = c[j], C = c[j + 1], t = sg > 0 ? [A, B, C] : [A, C, B]; m.triUV(P(t[0]), P(t[1]), P(t[2]), n, [1, 1, 1], null, null, null, U(t[0]), U(t[1]), U(t[2])); } }, { solid: false, joint: true, sharp: true }); };
     switch (s.kind) {
       case 'upright': {
         // shaped side panels in the art color, a black body behind, the recess between them
@@ -226,6 +230,9 @@
         tslab('bezel', 'plastic', ix0, ix1, A, B, 0.02, kBlack);
         tslab('screen', 'screen', ix0 + 0.06, ix1 - 0.06, add(add(A, scl(n, 0.011)), scl(unit(sub(B, A)), 0.05)), add(add(B, scl(n, 0.011)), scl(unit(sub(B, A)), -0.05)), 0.004, kScreen, { sharp: true });
         box('marquee', 'screen', ix0, ix1, yf + 0.1, yf + 0.47, H - 0.33, H - 0.04, N(0.004, 0), kG);
+        // (its art: the sign, both sides, stripes on the front; a T-molding down each edge)
+        const gi = Math.floor(R() * 16), sa = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9][Math.floor(R() * 10)]; FS.put(m, 'marquee', 'sign', gi, ix0 + 0.008, ix1 - 0.008, H - 0.322, H - 0.048, yf + 0.1, -1, { fit: true }); sideArt(m, side, x0, -1, sa); sideArt(m, side, x1, 1, sa);
+        if (hi) for (const [q, x] of [[0, x0 + t / 2], [1, x1 - t / 2]]) m.as('side.trim.' + q, 'rubber', () => K.sweepPath(m, [[x, yf + 0.0605, 0.004], [x, yf - 0.0005, zp], [x, yf - 0.0005, 1.02], [x, yf + 0.0995, H - 0.004]], [[-t / 2 - 0.0005, -0.004], [t / 2 + 0.0005, -0.004], [t / 2 + 0.0005, 0.004], [-t / 2 - 0.0005, 0.004]], kBlack, [1, 0, 0], { smooth: false }), { joint: true });
         box('marquee.top', 'plastic', ix0, ix1, yf + 0.1, yb - 0.01, H - 0.045, H - 0.004, N(0.004, 0), kBlack);
         break;
       }
@@ -249,7 +256,8 @@
         box('platform', 'stainless', x0, x1, yf, yC + 0.015, 0, 0.04, N(0.006, 0), lin(0x3a3c40));
         prismX('body', 'plastic', [[yC, 0], [yb, 0], [yb, H], [yC + 0.15, H], [yC, H - 0.15]], x0, x1, 0.02, kA);
         tslab('screen', 'screen', x0 + 0.1, x1 - 0.1, [0, yC - 0.003, 0.95], [0, yC - 0.003, H - 0.35], 0.006, kScreen, { sharp: true });
-        box('marquee', 'screen', x0 + 0.06, x1 - 0.06, yC - 0.012, yC + 0.004, H - 0.3, H - 0.17, N(0.004, 0), kG);
+        box('marquee', 'screen', x0 + 0.06, x1 - 0.06, yC - 0.012, yC + 0.004, H - 0.32, H - 0.16, N(0.004, 0), kG); FS.put(m, 'marquee', 'sign', 6, x0 + 0.066, x1 - 0.066, H - 0.314, H - 0.166, yC - 0.012, -1, { fit: true });
+        sideArt(m, [[yC, 0], [yb, 0], [yb, H], [yC + 0.15, H], [yC, H - 0.15]], x0, -1, 3); sideArt(m, [[yC, 0], [yb, 0], [yb, H], [yC + 0.15, H], [yC, H - 0.15]], x1, 1, 3);
         box('dash', 'plastic', -0.3, 0.3, yC - 0.28, yC + 0.012, 0.72, 0.88, N(0.02, 0), kBlack);
         box('dash.post', 'plastic', -0.12, 0.12, yC - 0.2, yC + 0.012, 0.04, 0.73, N(0.006, 0), kBlack);
         // the wheel, tilted toward the driver, on its column
@@ -375,7 +383,8 @@
         box('header', 'screen', x0 - 0.02, x1 - sw + 0.02, yf, yb, H - 0.204, H, N(0.012, 0), kG);
         box('curtain', 'fabric', x0 + 0.12, x1 - sw - 0.12, yf + 0.028, yf + 0.044, 0.5, H - 0.204, 0, kA, sharp);
         if (hi) for (let i = 1; i < 6; i++) { const x = x0 + 0.12 + ((W - sw - 0.24) * i) / 6; box('curtain.fold.' + i, 'fabric', x - 0.012, x + 0.012, yf + 0.022, yf + 0.03, 0.51, H - 0.21, 0, kA.map((v) => v * 0.8), sharp); }
-        box('art.l', 'screen', x0 - 0.006, x0 + 0.002, yf + 0.2, yb - 0.2, 0.3, H - 0.3, 0, kG2, sharp);
+        const pi = Math.floor(R() * 5) * 2; box('art.l', 'screen', x0 - 0.006, x0 + 0.002, yf + 0.2, yb - 0.2, 0.3, H - 0.3, 0, kG2, sharp); { const mid = (yf + yb) / 2; FS.side(m, 'art.l', 'tall', pi, mid, yb - 0.2, 0.3, H - 0.3, x0 - 0.006, -1); FS.side(m, 'art.l', 'tall', pi + 2, yf + 0.2, mid, 0.3, H - 0.3, x0 - 0.006, -1); }
+        FS.put(m, 'header', 'sign', 9, x0 + 0.02, x1 - sw - 0.02, H - 0.19, H - 0.014, yf, -1, { fit: true });
         box('station', 'plastic', x1 - sw, x1, yf + 0.3, yb - 0.3, 0, 1.6, N(0.01, 0), kA);
         tslab('station.screen', 'screen', x1 - sw + 0.04, x1 - 0.04, [0, yf + 0.29, 1.05], [0, yf + 0.299, 1.45], 0.006, kScreen, { sharp: true });
         break;
@@ -387,7 +396,10 @@
         box('body', 'plastic', x0, x1, yf + 0.1, yb, 0, zb, N(0.012, 0), kA);
         box('body.field', 'plastic', x0 + 0.02, x1 - 0.02, yf + 0.3, yb - 0.02, zb - 0.004, zg, N(0.01, 0), kDark);
         tslab('glass', 'glass', x0 + 0.03, x1 - 0.03, [0, yf + 0.11, zb - 0.002], [0, yf + 0.31, zg - 0.01], 0.008, kGlass, { solid: false });
-        box('canopy', 'screen', x0, x1, yf + 0.2, yb, zg - 0.005, H - 0.28, N(0.02, 0), kG);
+        box('canopy', 'screen', x0, x1, yf + 0.2, yb, zg - 0.005, H - 0.28, N(0.02, 0), kG); for (let i = 0; i < ns; i++) FS.put(m, 'canopy', 'sign', [9, 15, 4][(i + Math.floor(R() * 3)) % 3], x0 + 0.02 + ((W - 0.04) * i) / ns, x0 + 0.02 + ((W - 0.04) * (i + 1)) / ns, zg + 0.02, H - 0.3, yf + 0.2, -1, { fit: true });
+        for (let i = 0; i < ns; i++) FS.put(m, 'body', 'side', [7, 1, 5, 9][i % 4], x0 + 0.03 + ((W - 0.06) * i) / ns, x0 + 0.03 + ((W - 0.06) * (i + 1)) / ns - 0.02, 0.1, zb - 0.2, yf + 0.1, -1, { fit: true });
+        // (the medals in drifts on the field, two shelves of them, prizes standing at the back)
+        if (hi) { const kM = lin(0xd8a838); m.as('medal', 'brass', () => { const L = Math.floor(W * 90); for (let i = 0; i < L; i++) { const u = x0 + 0.06 + R() * (W - 0.12), a = R(), y = yf + 0.17 + a * 0.11, z = zb + 0.002 + (i % 3) * 0.003; K.revolve(m, [u, y, z - 0.002], [(R() - 0.5) * 0.3, (R() - 0.5) * 0.3, 1], [[0, 0.013], [0.003, 0.013]], 7, kM); } }, { solid: false, joint: true }); }
         lathe('dome', 'glass', [0, (yf + 0.2 + yb) / 2, H - 0.285], [0, 0, 1], [[0, Math.min(0.32, W / 4)], [0.08, Math.min(0.3, W / 4 - 0.02)], [0.2, Math.min(0.2, W / 6)], [0.285, 0.02]], N(24, 8), kG2);
         for (let i = 0; i < ns; i++) {
           const cx = x0 + (W * (i + 0.5)) / ns;
@@ -461,7 +473,7 @@
           box('speaker.' + j, 'plastic', a, b, yC + 0.02, yb, 0, H - 0.1, N(0.012, 0), kA);
           if (hi) lathe('speaker.' + j + '.cone', 'rubber', [(a + b) / 2, yC + 0.02, 0.9], [0, -1, 0], [[0, 0.13], [0.012, 0.12], [0.02, 0.04]], 16, kBlack);
         }
-        box('marquee', 'screen', x0 + 0.34, x1 - 0.34, yC + 0.02, yb - 0.02, H - 0.304, H, N(0.012, 0), kG);
+        box('marquee', 'screen', x0 + 0.34, x1 - 0.34, yC + 0.02, yb - 0.02, H - 0.304, H, N(0.012, 0), kG); FS.put(m, 'marquee', 'sign', [14, 10, 11][Math.floor(R() * 3)], x0 + 0.36, x1 - 0.36, H - 0.285, H - 0.02, yC + 0.02, -1, { fit: true }); { const pi = Math.floor(R() * 5) * 2 + 1; for (const [a, b] of [[x0, x0 + 0.34], [x1 - 0.34, x1]]) FS.put(m, a < 0 ? 'speaker.0' : 'speaker.1', 'tall', pi, a + 0.03, b - 0.03, 1.1, H - 0.14, yC + 0.02, -1, { fit: true }); }
         break;
       }
     }

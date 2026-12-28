@@ -476,7 +476,14 @@
         const h = 0.2 + R2() * 0.2, n = Math.max(1, Math.floor((zTop - z) / h + 1e-6)), hh = (zTop - z) / n;
         for (let q = 0; q < n; q++) {
           const ins = (q % 2) * 0.004 + 0.003, z0 = z + q * hh;
-          run.put(cx0, cx1, cy0, cy1, z0, z0 + hh, k, () => box(name, mat, cx0 + ins, cx1 - ins, cy0 + ins, cy1 - ins, z0, z0 + hh, 0.004, k));
+          run.put(cx0, cx1, cy0, cy1, z0, z0 + hh, k, () => {
+            box(name, mat, cx0 + ins, cx1 - ins, cy0 + ins, cy1 - ins, z0, z0 + hh, 0.004, k);
+            // (a carton's tape along its seam and over its edges, a label, the marks printed on its face)
+            if (name !== 'case') return; const xm = (cx0 + cx1) / 2, w = cx1 - cx0, S = { as: { sharp: true } }, kT = lin(0xd8bc8a).map((v, e) => Math.min(1, (v + k[e]) * 0.62)), kI = k.map((v) => v * 0.45), y = cy0 + ins;
+            if (q === n - 1) box(name, 'gloss', xm - 0.026, xm + 0.026, y - 0.0007, cy1 - ins + 0.0007, z0 + hh - 0.05, z0 + hh + 0.0007, 0, kT, S); else box(name, 'gloss', xm - 0.026, xm + 0.026, y - 0.0007, y + 0.004, z0 + hh - 0.055, z0 + hh - 0.004, 0, kT, S);
+            box(name, 'gloss', xm - 0.026, xm + 0.026, y - 0.0007, y + 0.004, z0 + 0.004, z0 + 0.05, 0, kT, S);
+            const lw = Math.min(0.11, w * 0.3), side = (q + i) % 2 ? 1 : -1, lx = xm + side * w * 0.27; if (hh > 0.12) { box(name, 'paper', lx - lw / 2, lx + lw / 2, y - 0.0008, y + 0.004, z0 + hh * 0.4, z0 + hh * 0.4 + lw * 0.7, 0, lin(0xf4f2ea), S); for (const [e, f] of [[0.12, 0.34], [0.44, 0.52], [0.6, 0.66]]) box(name, 'paper', lx - lw * 0.42, lx + lw * (e < 0.2 ? 0.1 : 0.4), y - 0.0013, y + 0.002, z0 + hh * 0.4 + lw * 0.7 * e, z0 + hh * 0.4 + lw * 0.7 * f, 0, lin(0x2a2a2c), S); for (const e of [-0.025, 0.025]) { const ax = xm - side * w * 0.3 + e; box(name, mat, ax - 0.005, ax + 0.005, y - 0.0007, y + 0.003, z0 + hh * 0.3, z0 + hh * 0.3 + 0.05, 0, kI, S); m.as(name, mat, () => m.tri([ax - 0.015, y - 0.0008, z0 + hh * 0.3 + 0.049], [ax + 0.015, y - 0.0008, z0 + hh * 0.3 + 0.049], [ax, y - 0.0008, z0 + hh * 0.3 + 0.068], [0, -1, 0], kI), { solid: false, joint: true, sharp: true }); } }
+          });
         }
         run.close();
       }

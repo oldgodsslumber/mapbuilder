@@ -348,14 +348,13 @@
         box('counter', 'plastic', x0, x1, yf + 0.04, yb, 0, zc, N(0.008, 0), kB.map((v) => v * 0.7));
         box('counter.shelf', 'stainless', x0, x1, yf, yf + 0.055, zc - 0.05, zc, N(0.006, 0), lin(0xc8ccd0));
         box('band', 'plastic', x0, x1, fr, yb, zc - 0.004, H - 0.12, N(0.008, 0), kB);
-        box('band.top', 'screen', x0, x1, fr - 0.03, yb, H - 0.124, H, N(0.01, 0), kG2);
+        box('band.top', 'screen', x0, x1, fr - 0.03, yb, H - 0.124, H, N(0.01, 0), kG2); const g0 = (s.colors.seed | 0) >>> 0; for (let i = 0, q = Math.max(1, Math.round(W / 0.6)); i < q; i++) F.screens.put(m, 'band.top', 'sign', [9, 11, 9, 5][(i + g0) % 4], x0 + 0.015 + ((W - 0.03) * i) / q, x0 + 0.015 + ((W - 0.03) * (i + 1)) / q, H - 0.112, H - 0.012, fr - 0.03, -1, { fit: true });
         for (let i = 0; i < n; i++) {
           const a = x0 + i * mw + 0.01, b = a + mw - 0.02, cx = (a + b) / 2, id = 'machine.' + i;
           box(id, 'plastic', a, b, fr - 0.06, fr + 0.004, zc + 0.02, zm1, N(0.008, 0), lin(0xe8e6e0));
           const gz = zc + 0.46, gr = Math.min(0.22, (b - a) / 2 - 0.04);
-          lathe(id + '.field', 'screen', [cx, fr - 0.06, gz], [0, -1, 0], [[0, gr + 0.02], [0.004, gr + 0.02]], N(28, 8), kG);
+          lathe(id + '.field', 'screen', [cx, fr - 0.06, gz], [0, -1, 0], [[0, gr + 0.02], [0.004, gr + 0.02]], N(28, 8), kG); { const gi = g0 % 10 + (i % 3 === 2 ? 3 : 0), q = gr + 0.024; F.screens.put(m, id + '.field', 'pin', gi, cx - q, cx + q, gz - q, gz + q, fr - 0.0632, -1, {}); F.screens.put(m, id, 'sign', [9, 4, 7, 5][gi % 4], a + 0.03, b - 0.03, gz + q + 0.006, zm1 - 0.02, fr - 0.06, -1, { fit: true }); }
           lathe(id + '.glass', 'glass', [cx, fr - 0.064, gz], [0, -1, 0], [[0, gr + 0.025], [0.012, gr], [0.02, gr * 0.85]], N(28, 8), kGlass, { as: { solid: false } });
-          if (hi) box(id + '.lcd', 'screen', cx - 0.08, cx + 0.08, fr - 0.066, fr - 0.062, gz - 0.06, gz + 0.06, 0, kScreen, sharp);
           // the trays: upper and lower, and the firing handle at the lower right
           box(id + '.tray', 'plastic', a + 0.02, b - 0.02, fr - 0.16, fr - 0.055, zc + 0.17, zc + 0.23, N(0.012, 0), lin(0xc8ccd0));
           if (hi) {
@@ -447,11 +446,12 @@
     const kF = lin(s.colors.felt), kG = lin(s.colors.glow), kG2 = lin(s.colors.glow2), kW = lin(s.colors.wood), kRail = lin(0x2a1a14);
     const probes = [{ name: 'height', size: 'h', value: H, range: CK[s.kind].h }];
     // one slot cabinet from a to b on the base (top at zb): body, screens, button deck, a candle
+    const g0 = (s.colors.seed | 0) >>> 0, game = (a) => (g0 + Math.round((a - x0) * 7.3)) % 16, art = (a, b, zb) => F.screens.put(m, 'base', 'side', (g0 >> 3) % 10, a + 0.02, b - 0.02, 0.07, zb - 0.03, yf + 0.12, -1, { fit: true }); // (its game, the panel under it)
     const slot = (id, a, b, zb, topZ, glowK) => {
       if (s.cabinet === 'curve') return curve(id, a, b, zb, topZ, glowK);
       const cx = (a + b) / 2;
       box(id, 'plastic', a, b, yf + 0.18, yb, zb - 0.004, topZ, N(0.01, 0), kDark);
-      tslab(id + '.screen', 'screen', a + 0.06, b - 0.06, [0, yf + 0.178, zb + 0.32], [0, yf + 0.178, topZ - 0.1], 0.006, kScreen, { sharp: true });
+      tslab(id + '.screen', 'screen', a + 0.06, b - 0.06, [0, yf + 0.178, zb + 0.32], [0, yf + 0.178, topZ - 0.1], 0.006, kScreen, { sharp: true }); F.screens.put(m, id + '.screen', 'reel', game(a), a + 0.066, b - 0.066, zb + 0.326, topZ - 0.106, yf + 0.172, -1, { fit: true }); art(a, b, zb);
       box(id + '.deck', 'plastic', a + 0.02, b - 0.02, yf + 0.02, yf + 0.19, zb + 0.12, zb + 0.22, N(0.01, 0), glowK.map((v) => v * 0.5));
       if (hi) for (let i = 0; i < 4; i++) lathe(id + '.button.' + i, 'plastic', [a + 0.12 + i * ((b - a - 0.24) / 3), yf + 0.08, zb + 0.218], [0, 0, 1], [[0, 0.016], [0.008, 0.016], [0.012, 0.012]], 10, i % 2 ? kG : kG2);
       if (hi) box(id + '.band', 'screen', a + 0.02, b - 0.02, yf + 0.168, yf + 0.18, topZ - 0.08, topZ - 0.02, 0, glowK, sharp);
@@ -469,8 +469,9 @@
       if (hi) for (let i = 0; i < 4; i++) lathe(id + '.deck.button.' + i, 'plastic', [a + 0.1 + i * ((b - a - 0.2) / 3), yf + 0.08, zd - 0.002], [0, 0, 1], [[0, 0.016], [0.008, 0.016], [0.012, 0.012]], 10, i % 2 ? kG : kG2);
       m.as(id, 'plastic', () => K.sweepPath(m, path, [[-hw, 0], [hw, 0], [hw, dep], [-hw, dep]], kDark, [1, 0, 0], { smooth: false }), { joint: true });
       m.as(id + '.screen', 'screen', () => K.sweepPath(m, arc.slice(1, -1), [[-hw + 0.02, -0.005], [hw - 0.02, -0.005], [hw - 0.02, 0.002], [-hw + 0.02, 0.002]], kScreen, [1, 0, 0], { smooth: false }), { joint: true, sharp: true });
+      { const hh = arc[n - 1][2] - zm - 0.004; F.screens.lay(m, id + '.screen', 'reel', game(a), [cx, ysm - 0.005, zm], [1, 0, 0], hw - 0.026, [0, 0, 1], hh, { fit: true, nx: N(14, 4), lift: 0.0016, bend: (_, q) => Rr - Math.sqrt(Rr * Rr - q * q * hh * hh) }); art(a, b, zb); }
       box(id + '.back', 'plastic', a + 0.02, b - 0.02, ysm + dep - 0.015, yb, zd - 0.004, zB + 0.07, N(0.01, 0), kDark);
-      box(id + '.light', 'screen', a + 0.01, b - 0.01, ys - 0.004, yb, zB + 0.066, topZ, N(0.008, 0), glowK);
+      box(id + '.light', 'screen', a + 0.01, b - 0.01, ys - 0.004, yb, zB + 0.066, topZ, N(0.008, 0), glowK); if (topZ - zB - 0.066 > 0.04) F.screens.put(m, id + '.light', 'sign', [9, 15, 4, 7][game(a) % 4], a + 0.02, b - 0.02, zB + 0.072, topZ - 0.006, ys - 0.004, -1, { fit: true });
       return cx;
     }
     switch (s.kind) {
@@ -489,7 +490,7 @@
         box('base', 'plastic', x0, x1, yf + 0.12, yb, 0, zb, N(0.01, 0), kW);
         for (let i = 0; i < n; i++) slot('cabinet.' + i, x0 + i * sw + 0.005, x0 + (i + 1) * sw - 0.005, zb, topZ, i % 2 ? kG : kG2);
         for (const [x, j] of [[x0 + 0.05, 0], [x1 - 0.05, 1]]) box('sign.post.' + j, 'chrome', x - 0.03, x + 0.03, yb - 0.1, yb - 0.04, topZ - 0.004, H - 0.2, N(0.006, 0), kSteel);
-        box('sign', 'screen', x0, x1, yb - 0.14, yb, H - 0.204, H, N(0.012, 0), kG2);
+        box('sign', 'screen', x0, x1, yb - 0.14, yb, H - 0.204, H, N(0.012, 0), kG2); for (let i = 0; i < n; i++) F.screens.put(m, 'sign.face', 'sign', [15, 4, 9, 7][(i + g0) % 4], x0 + 0.02 + ((W - 0.04) * i) / n, x0 + 0.02 + ((W - 0.04) * (i + 1)) / n, H - 0.19, H - 0.014, yb - 0.14, -1, { fit: true });
         return { probes, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
       }
       case 'blackjack': case 'roulette': {
