@@ -1,0 +1,74 @@
+{
+  "id": "boat-paint-shop",
+  "label": "Paint and fiberglass",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PAINT"
+  ],
+  "research": [
+    {
+      "fact": "A small craft shop has maintenance bays, racks for stores and a cage for gear.",
+      "source": "https://projects.constructconnect.com/details/6352040"
+    },
+    {
+      "fact": "Small boats are lifted in slings, looked over and mended ashore.",
+      "source": "https://www.navsea.navy.mil/Portals/103/Documents/SERMC/Capabilities%20Manual%2022APR2022.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      32,
+      94
+    ]
+  },
+  "must": [
+    "cloth rack",
+    "resin bench",
+    "mixing bench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "flammables cabinet": 0.8,
+    "paint shelves": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshoreshop",
+  "areas": [
+    {
+      "type": "paint and fiberglass floor",
+      "must": true
+    }
+  ]
+}

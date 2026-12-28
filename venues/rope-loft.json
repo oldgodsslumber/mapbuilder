@@ -1,0 +1,74 @@
+{
+  "id": "rope-loft",
+  "label": "Rope and rigging",
+  "within": [
+    "civic-navy-base"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RIGGING"
+  ],
+  "research": [
+    {
+      "fact": "Knots and splices are still taught as a part of seamanship.",
+      "source": "https://www.usni.org/magazines/naval-history/2021/april/art-marlinespike-seamanship"
+    },
+    {
+      "fact": "Rope is stowed dry, off the floor, where air can get round it.",
+      "source": "https://ibiblio.org/hyperwar/USN/ref/Seamanship/Seamanship-5.html"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      104
+    ]
+  },
+  "must": [
+    "rope drums",
+    "rigging bench",
+    "rope spools"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "sail table": 0.7,
+    "knot board": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "navyshoreshop",
+  "areas": [
+    {
+      "type": "rope loft floor",
+      "must": true
+    }
+  ]
+}

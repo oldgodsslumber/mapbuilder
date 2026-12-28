@@ -9685,6 +9685,11 @@
   for (const k of ["navy-generator", "navy-pumps", "base-stores", "tunnel-landing", "emergency-stores"]) I.LIGHT_LEVELS[k] = { gain: 1.0, bounce: 0.14, wall: 0.12, spill: 1, up: 0.8, tint: [0xfff8ea, 0.9] };
   for (const k of ["bunker-guard-post", "plotting-room", "phone-exchange", "battery-officer", "shell-store", "old-generator", "bunker-bunks", "bunker-galley", "bunker-washroom", "powder-store", "gun-battery", "tunnel-hall"]) I.LIGHT_LEVELS[k] = { gain: 0.62, bounce: 0.14, wall: 0.12, spill: 1, up: 0.7, tint: [0xfff0d8, 0.85] };
   // </navy light>
+  // <harbor light>
+  for (const k of ["barracks-lobby", "study-hall", "barracks-laundry", "barracks-supplies", "navy-galley", "navy-gym", "navy-mat-room", "base-clinic-desk", "base-clinic", "base-dentist", "boat-bays", "dive-locker", "boat-ready-room", "boat-gear", "engine-shop", "machine-shop", "boat-paint-shop", "rope-loft", "navy-lockers", "navy-showers", "navy-break", "pass-office", "gate-guard-room"]) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xfbfcfc, 0.9] };
+  for (const k of ["navy-kitchen", "barracks-lounge", "barracks-games", "barracks-room", "chiefs-mess", "navy-counselor", "navy-mess"]) I.LIGHT_LEVELS[k] = { gain: 1.05, bounce: 0.14, wall: 0.2, spill: 1, up: 1, tint: [0xfff4e4, 0.7] };
+  for (const k of ["weapons-magazine", "bunk-bay", "bikes-and-boards"]) I.LIGHT_LEVELS[k] = { gain: 0.95, bounce: 0.14, wall: 0.12, spill: 1, up: 0.9, tint: [0xfaf8f0, 0.9] };
+  // </harbor light>
   I.LIGHT_LEVELS['reading-room'] = { gain: 0.8, bounce: 0.12, wall: 0.1, spill: 1, up: 0.8, tint: [0xf4f8fc, 0.8] };
   I.LIGHT_LEVELS['dispatch-center'] = { gain: 0.95, bounce: 0.14, wall: 0.1, spill: 1, up: 1, tint: [0xf4f8fc, 0.8] };
   const tinted = (c, t) => {

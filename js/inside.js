@@ -5,7 +5,8 @@
 //       { id, type, rect }, in the same meters; without them the builder divides the floor itself, from seed.
 //       only: the kinds of area it keeps to, of all its type can have; sure: those it has whatever its odds.
 //       bow: the sides ('s' ..) where the building's own wall bends away from rect: its floor runs out to that wall.
-//       tall: the floors it is high (a gym, an auditorium: 2), nothing over it.
+//       tall: the floors it is high (a gym, an auditorium: 2), nothing over it. dock: its big doors, on the wall
+//       across from its way in, kept clear.
 //       edits: single pieces changed by hand, { key, x, y, a, z?, spec? } where a piece of its layout stands now,
 //       { key, del: true } one taken out, { key: 'add#n', add: true, spec, ... } one brought in: in the design's
 //       meters, a counterclockwise. laid: the layout those keys are of (N.hash of what the builder was asked).
@@ -207,6 +208,8 @@
     if (p.out || z.through) { const on = p.found.filter((k) => k.hall && k.run && (p.out || k.s !== p.s)).map((k) => { const flat = k.s === 's' || k.s === 'n', l = k.run.map((m) => (flat ? f.to(m, p.y) : f.to(p.x, m))).map(([u, v]) => (/front|back/.test(WALL[p.s][k.s]) ? u : v)); return { to: k.to, wall: WALL[p.s][k.s], lo: r2(Math.min(...l)), hi: r2(Math.max(...l)), ...(z.through ? { staff: true } : {}) }; }); if (on.length) q.thru = on; }
     // (a door of the building on one of its side walls: there, and as wide)
     for (const s of SIDES) for (const o of ways) { const wall = WALL[p.s][s]; if (o.kind !== 'door' || !/left|right/.test(wall) || onSide(z.rect, s, o) == null) continue; const v = r2(f.to(o.x, o.y)[1]); if (v - o.w / 2 > 0.1 && v + o.w / 2 < D - 0.1) q.thru = [...(q.thru || []), { to: 'outside', wall, lo: v, hi: v, at: v, w: r2(o.w) }]; }
+    // (dock: a big bay, the building's roll-up doors across from its own way in: kept clear)
+    if (z.dock) for (const s of SIDES) for (const o of ways) if (o.kind === 'door' && o.w > 2.4 && WALL[p.s][s] === 'back' && onSide(z.rect, s, o) != null) { const u = r2(f.to(o.x, o.y)[0]); q.thru = [...(q.thru || []), { to: 'outside', wall: 'back', lo: u, hi: u, at: u, w: r2(Math.min(o.w, 2 * Math.min(u, W - u) - 0.2)) }]; }
     if (z.areas) { const snap = (v, lim) => (v < 0.2 ? 0 : v > lim - 0.2 ? lim : r2(v)); q.areas = z.areas.map((a) => { const b = f.toBox(a.rect); return { id: a.id, type: a.type, rect: [snap(b[0], W), snap(b[1], D), snap(b[2], W), snap(b[3], D)] }; }); }
     if (bows.length) q.bows = bows; Object.assign(q, more); if (z.tall > 1 && q.H) q.H = r2(z.tall * (q.H + 0.3) - 0.3);
     return { q, entry: p, frame: f };
