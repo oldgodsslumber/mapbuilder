@@ -1,0 +1,75 @@
+{
+  "id": "reading-room",
+  "label": "Reading room",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "READING ROOM"
+  ],
+  "research": [
+    {
+      "fact": "In a small hospital imaging takes about 7,600 square feet.",
+      "source": "https://journals.sagepub.com/doi/full/10.1177/19375867231188148"
+    },
+    {
+      "fact": "A scanner has a control room, with a window that gives a full view of the patient.",
+      "source": "https://www.fgiguidelines.org/wp-content/uploads/2015/08/2001guidelines.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      46,
+      86
+    ]
+  },
+  "must": [
+    "reading desk",
+    "film viewer"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "copier": 0.5,
+    "case file shelves": 0.6,
+    "potted plant": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hospdim",
+  "areas": [
+    {
+      "type": "reading room",
+      "must": true
+    }
+  ]
+}

@@ -5,7 +5,8 @@
     "civic-police-station",
     "civic-fire-station",
     "civic-museum",
-    "civic-school"
+    "civic-school",
+    "civic-hospital"
   ],
   "inner": true,
   "replaces": "shop",

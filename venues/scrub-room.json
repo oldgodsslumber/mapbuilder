@@ -1,0 +1,75 @@
+{
+  "id": "scrub-room",
+  "label": "Scrub room",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SCRUB"
+  ],
+  "research": [
+    {
+      "fact": "An operating room has at least 400 square feet clear, none of its sides under 20 feet.",
+      "source": "http://fgicodes.org/wp-content/uploads/2022/03/2010_FGI_Guidelines.pdf"
+    },
+    {
+      "fact": "Two scrub positions are near the entrance to each operating room; one pair may serve two rooms.",
+      "source": "https://www.fgiguidelines.org/wp-content/uploads/2015/08/2001guidelines.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      18,
+      32
+    ]
+  },
+  "must": [
+    "scrub sinks",
+    "instrument shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sheet-vinyl",
+      "tile"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "linen cart": 0.5,
+    "ward supply rack": 0.6,
+    "patient board": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hospwet",
+  "areas": [
+    {
+      "type": "scrub room",
+      "must": true
+    }
+  ]
+}

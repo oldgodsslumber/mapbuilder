@@ -1,0 +1,75 @@
+{
+  "id": "main-stores",
+  "label": "Hospital main stores",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "STORES"
+  ],
+  "research": [
+    {
+      "fact": "Clean linen has a store of its own; clean and soiled carts are parked apart, out of the way.",
+      "source": "https://www.fgiguidelines.org/wp-content/uploads/2015/08/2001guidelines.pdf"
+    },
+    {
+      "fact": "A hospital of 25 beds has 62,500 to 130,000 square feet, its stores and plant among them.",
+      "source": "https://healthcaredesignmagazine.com/trends/research-theory/8-considerations-benchmarking/"
+    }
+  ],
+  "size": {
+    "us": [
+      80,
+      147
+    ]
+  },
+  "must": [
+    "pallet rack",
+    "ward supply rack"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "stored boxes": 0.7,
+    "linen cart": 0.6,
+    "meal cart": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underhosp",
+  "areas": [
+    {
+      "type": "main stores floor",
+      "must": true
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 124;
+  const VERSION = 125;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -284,6 +284,19 @@
         const b = w.buildings || [], used = (Array.isArray(b) ? b : Object.values(b)).some((q) => q && q.designId === old.id), xs = (old.footprint || []).map((p) => p[0]), same = !old.inside && old.name === m.name && old.floors === 1 && (old.footprint || []).length === 4 && Math.max(...xs) - Math.min(...xs) === 24 && (old.sections || []).length === 1 && old.wallMaterial === 'brick';
         if (same && !used) { w.designs.splice(k, 1, m); return; }
         if (old.name === m.name) old.name = 'Fire station (large, no rooms)';
+      }
+      w.designs.push(m);
+    },
+    // 124 -> 125: the large hospital has rooms: a design of its own in place of the empty one, as the fire station's was
+    124(w) {
+      const m = MB.defaults.civicDesigns && MB.defaults.civicDesigns().find((x) => x.id === 'd-hospital');
+      w.designs = w.designs || [];
+      if (!m || w.designs.some((x) => x.id === m.id)) return;
+      const k = w.designs.findIndex((x) => x.id === 'd-hospital-large'), old = w.designs[k];
+      if (old) {
+        const b = w.buildings || [], used = (Array.isArray(b) ? b : Object.values(b)).some((q) => q && q.designId === old.id), xs = (old.footprint || []).map((p) => p[0]), same = !old.inside && old.name === m.name && old.floors === 3 && (old.footprint || []).length === 4 && Math.max(...xs) - Math.min(...xs) === 64 && (old.sections || []).length === 2 && old.wallMaterial === 'concrete';
+        if (same && !used) { w.designs.splice(k, 1, m); return; }
+        if (old.name === m.name) old.name = 'Hospital (large, no rooms)';
       }
       w.designs.push(m);
     },

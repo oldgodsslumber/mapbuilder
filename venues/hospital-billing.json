@@ -1,0 +1,75 @@
+{
+  "id": "hospital-billing",
+  "label": "Hospital billing",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BILLING"
+  ],
+  "research": [
+    {
+      "fact": "A small hospital has 62,500 to 130,000 square feet for 25 beds, much of it for the public and for stores.",
+      "source": "https://healthcaredesignmagazine.com/trends/research-theory/8-considerations-benchmarking/"
+    },
+    {
+      "fact": "The public part has a desk for reception and information, places to wait and public toilets.",
+      "source": "https://www.fgiguidelines.org/wp-content/uploads/2015/08/2001guidelines.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      22,
+      40
+    ]
+  },
+  "must": [
+    "detective's desk",
+    "patient board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "copier": 0.7,
+    "case file shelves": 0.6,
+    "potted plant": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hospquiet",
+  "areas": [
+    {
+      "type": "billing desks",
+      "must": true
+    }
+  ]
+}

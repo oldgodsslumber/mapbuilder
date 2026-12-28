@@ -46,6 +46,10 @@
     // (a fire station's: js/fire-carve.js)
     'apron': { label: 'Engine apron', who: 'staff', must: 'straight from the engines’ doors to the street, nothing parked on it' },
     'training yard': { label: 'Training yard', who: 'staff', must: 'behind the engine bays, fenced, its gate to the cars’ aisle' },
+    // (a hospital's: js/hospital-carve.js)
+    'ambulance bay': { label: 'Ambulance bay', who: 'staff', must: 'under a roof at the emergency ward’s own door, off a road straight to the street' },
+    'helipad': { label: 'Helipad', who: 'staff', must: 'clear all round, its walk to the emergency ward' },
+    'garden': { label: 'Garden', who: 'public' },
     'sign': { label: 'Sign by the street' }, 'flagpole': { label: 'Flagpole', must: 'in sight of the front door' },
     // (where the lot runs into the water: js/shore-carve.js)
     'porch': { label: 'Porch and deck', who: 'public', must: 'on posts down to the ground, however far that is' },
@@ -106,6 +110,12 @@
   Q.STATION = {
     FRONT: [19.2, 21, 24, 16, 13, 9, 6], LAWN: 3.6, PATH: 2.6, STOOP: 2.9, // (from the front of the lot to the station, the best first; the lawn before it; the walk to the door)
     VISIT: 5, GATE: 1.2, BACK: 2.5, NEAR: 9, // (visitors' cars each side of that walk; the gate back from the front; the walk behind; cruisers nosed to the building)
+  };
+  // ---- a hospital's grounds (js/hospital-carve.js) ---------------------------------------------------------
+  Q.HOSPITAL = {
+    FRONT: [31, 33, 30, 28, 22, 20, 18, 16.5, 15, 13, 12], STOOP: 4.4, DROP: 6.6, IN: 6.4, PATH: 2.4, ISLAND: 1.4, // (from the front of the lot to the hospital; the walk along it; the lane at the doors; the way in from the street; the walk across to the doors; the bed between the lane and the cars)
+    BAY: [8.6, 7.4, 1.6], ROAD: [6.6, 6, 5], SHELTER: [4.6, 14.2], BACK: 2.4, // (from the wing to the road by it, an ambulance's length first; how wide that is; the ambulances' roof, from the front of the wing; the walk behind)
+    ACCESSIBLE: 3, STAFF: 24, HELI: [15, 13.5], GARDEN: [16, 13, 10, 7, 5], // (stalls each side of the doors for whoever needs one; staff cars; how wide the helipad is, and the garden)
   };
   // ---- a fire station's grounds (js/fire-carve.js) -------------------------------------------------------
   Q.FIREHOUSE = {

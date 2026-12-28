@@ -1,0 +1,19 @@
+// A hospital's grounds (js/hospital-carve.js) on lots of every size and shape, its emergency wing on either side: all of it
+// on the lot, nothing on top of anything else, the ambulances' road and the helipad clear, every car able to back out.
+import fs from 'node:fs'; import vm from 'node:vm';
+const w = { MB: {} }; w.window = w; for (const f of ['lot-rules', 'hospital-carve']) vm.runInNewContext(fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), w); const C = w.MB.hospitalCarve;
+let bad = 0; const check = (n, ok, x) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : '  -> ' + JSON.stringify(x))); };
+const inP = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; }, over = (a, b, e = 0.05) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
+const tally = { all: 0, bay: 0, heli: 0, garden: 0, none: 0 }, wrong = [];
+for (const wide of [80, 88, 92, 100, 108, 116, 130]) for (const deep of [50, 60, 68, 78, 88, 110]) for (const skew of [0, 5]) for (const side of [1, -1]) {
+  const fr = (r) => (side > 0 ? r : [72 - r[2], r[1], 72 - r[0], r[3]]), lot = [[0, 0], [wide, 0], [wide - skew, deep], [skew, deep]], M = fr([0, 0, 54, 30]), bay = fr([54, 0, 72, 30]), o = { lot, building: [M, bay], main: M, bay, door: [side > 0 ? 26 : 46, -0.5], street: [[[-60, -6], [wide + 60, -6]]], half: 5 }, at = C.spot(o); tally.all++;
+  if (!at) { tally.none++; continue; } const mv = (r) => [r[0] + at[0], r[1] + at[1], r[2] + at[0], r[3] + at[1]], g = C.carve({ ...o, building: o.building.map(mv), main: mv(M), bay: mv(bay), door: [o.door[0] + at[0], o.door[1] + at[1]] }), say = (why, x) => wrong.push([[wide, deep, skew, side], why, x]);
+  const of = (k) => g.areas.filter((a) => a.kind === k); for (const [k, n] of [['bay', 'ambulance bay'], ['heli', 'helipad'], ['garden', 'garden']]) if (of(n).length) tally[k]++;
+  for (const a of g.areas) if (!/driveway|path|flagpole|sign|bus loop|crosswalk/.test(a.kind) || (a.kind === 'bus loop' && !g.problems.length)) for (const [i, j] of [[0, 1], [2, 1], [2, 3], [0, 3]]) if (!inP(lot, a.rect[i] + (i ? -0.02 : 0.02), a.rect[j] + (j > 1 ? -0.02 : 0.02))) say('off the lot', a);
+  for (const a of g.areas) if (a.kind !== 'building') for (const b of of('building')) if (over(a.rect, b.rect)) say('on the building', a);
+  for (const k of ['driveway', 'aisle', 'bus loop', 'helipad', 'ambulance bay']) for (const a of of(k)) for (const b of g.areas) if (/lawn|front walk|flagpole|sign|parking|dumpsters|helipad|garden|side walk/.test(b.kind) && a !== b && over(a.rect, b.rect)) say('a ' + b.kind + ' on the ' + k, [a, b]);
+  g.stalls.forEach((s, i) => { g.stalls.slice(i + 1).forEach((q) => { if (over(s.rect, q.rect)) say('two stalls in one', [s, q]); if (s.stripe && over(s.stripe, q.rect)) say('a stall on the striped floor', [s, q]); }); for (const k of ['side walk', 'dumpsters', 'path', 'lawn']) for (const a of of(k)) if (over(s.rect, a.rect)) say('a stall on the ' + k, [s, a]); const v = s.face[1] > 0 ? s.rect[1] - 3 : s.rect[3] + 3, u = (s.rect[0] + s.rect[2]) / 2; if (!of('aisle').concat(of('bus loop')).some((a) => u > a.rect[0] && u < a.rect[2] && v > a.rect[1] && v < a.rect[3])) say('no aisle to back into', s); });
+  if (wide >= 108 && deep >= 88 && !skew && (g.problems.length || !of('helipad').length || g.stalls.length < 40)) say('room for it all, but', [g.problems, g.stalls.length]);
+}
+console.log(JSON.stringify(tally)); check('the grounds are sound on every lot', !wrong.length, [wrong.length, ...wrong.slice(0, 6)]); check('most lots get the ambulances’ bay', tally.bay > tally.all * 0.6, tally);
+console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);

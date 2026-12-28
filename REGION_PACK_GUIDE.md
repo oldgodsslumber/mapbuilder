@@ -519,8 +519,8 @@ shots and catches every gap:
   shots.
 - Pitfalls:
   - Farms need a lone street long enough for the farm depth (FARM_DEPTH 180).
-  - One test per port at a time (`MB_TEST_PORT`, default 8443); never run a test next to the suite on
-    the same port.
+  - Every test takes a free port of its own (tests/lib-port.mjs), so suites in
+    several worktrees can run at once.
   - Run the full suite from a snapshot so the working tree stays free:
     `git archive HEAD | tar -x -C ../mb-snap` (overwrite it; never delete it, its node_modules is a
     junction), then `cd ../mb-snap && node tests/run.mjs`. Commit nothing to main while it runs;

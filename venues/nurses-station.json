@@ -1,0 +1,76 @@
+{
+  "id": "nurses-station",
+  "label": "Nurses’ station",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "NURSES"
+  ],
+  "research": [
+    {
+      "fact": "A room for one patient has 120 square feet clear round its bed, and its own bathroom.",
+      "source": "https://datadrivenaec.com/insights/fgi-patient-room-requirements"
+    },
+    {
+      "fact": "Halls where beds are moved are 8 feet wide.",
+      "source": "http://fgicodes.org/wp-content/uploads/2022/03/2010_FGI_Guidelines.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      35,
+      66
+    ]
+  },
+  "must": [
+    "nurses' desk",
+    "patient board",
+    "medicine cabinet"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sheet-vinyl",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "crash cart": 0.7,
+    "corner nurses' desk": 0.6,
+    "round nurses' desk": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hospwork",
+  "areas": [
+    {
+      "type": "nurses' station",
+      "must": true
+    }
+  ]
+}

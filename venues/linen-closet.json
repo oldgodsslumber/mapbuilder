@@ -1,0 +1,73 @@
+{
+  "id": "linen-closet",
+  "label": "Linen closet",
+  "within": [
+    "civic-hospital"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "LINENS"
+  ],
+  "research": [
+    {
+      "fact": "Clean linen has a store of its own; clean and soiled carts are parked apart, out of the way.",
+      "source": "https://www.fgiguidelines.org/wp-content/uploads/2015/08/2001guidelines.pdf"
+    },
+    {
+      "fact": "A hospital of 25 beds has 62,500 to 130,000 square feet, its stores and plant among them.",
+      "source": "https://healthcaredesignmagazine.com/trends/research-theory/8-considerations-benchmarking/"
+    }
+  ],
+  "size": {
+    "us": [
+      7,
+      10
+    ]
+  },
+  "must": [
+    "linen cart"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sheet-vinyl",
+      "vct"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "duty gear shelves": 0.6,
+    "hospital directions": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hospwork",
+  "areas": [
+    {
+      "type": "linen shelves room",
+      "must": true
+    }
+  ]
+}

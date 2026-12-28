@@ -6,7 +6,7 @@ const t = await boot('fire-walk' + (process.env.TAG || '')), { page, open, shot,
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 {
   const old = { id: 'd-fire-large', name: 'Fire station (large)', buildingType: 'civic-fire-station', footprint: [[-17, -10], [7, -10], [7, 10], [-17, 10]], floors: 1, floorHeight: 5.6, roof: 'parapet', wallMaterial: 'brick', sections: [{ id: 'ds-fire-quarters' }] };
-  const got = await W((old) => { const run = (f) => { const w = MB.doc.newWorld('old'); w.version = 123; w.designs = [JSON.parse(JSON.stringify(old))]; f(w); return MB.doc.migrate(w).designs.map((d) => [d.id, d.name]); }; return { as: run(() => 0), mine: run((w) => { w.designs[0].floors = 2; }), used: run((w) => { w.buildings = [{ id: 'b1', designId: 'd-fire-large', footprint: [[0, 0], [1, 0], [1, 1]] }]; }) }; }, old);
+  const got = await W((old) => { const run = (f) => { const w = MB.doc.newWorld('old'); w.version = 123; w.designs = [JSON.parse(JSON.stringify(old))]; f(w); return MB.doc.migrate(w).designs.filter((d) => /^d-fire/.test(d.id)).map((d) => [d.id, d.name]); }; return { as: run(() => 0), mine: run((w) => { w.designs[0].floors = 2; }), used: run((w) => { w.buildings = [{ id: 'b1', designId: 'd-fire-large', footprint: [[0, 0], [1, 0], [1, 1]] }]; }) }; }, old);
   check('an older map gets the new fire station in place of the empty one', JSON.stringify(got.as) === JSON.stringify([['d-fire-station', 'Fire station (large)']]), got); check('but one changed by hand, or standing on the map, stays beside it', got.mine.length === 2 && got.used.length === 2, got);
 }
 const r = await W(() => {

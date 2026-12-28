@@ -5364,8 +5364,9 @@
     }
     return top;
   }
-  function cap(geo, poly, z, k) {
-    const tris = THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(p[0], p[1])), []);
+  // (holes: outlines cut out of it, where stairs come up through a roof)
+  function cap(geo, poly, z, k, holes) {
+    const V2 = (l) => l.map((p) => new THREE.Vector2(p[0], p[1])), tris = THREE.ShapeUtils.triangulateShape(V2(poly), holes && holes.length ? holes.map(V2) : []); if (holes && holes.length) poly = poly.concat(...holes);
     for (const t of tris) geo.tri(w3(poly[t[0]][0], poly[t[0]][1], z), w3(poly[t[1]][0], poly[t[1]][1], z), w3(poly[t[2]][0], poly[t[2]][1], z), k);
   }
   // Walls from z0 up to z1. With `siding` ({row, base, floors, fh}) each storey above `base` is its
@@ -7102,7 +7103,10 @@
     if (peak === false) {
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
-      cap(geo, roofPoly, top + 0.12, roofCol);
+      // (what stands on this roof: where a stairwell comes up inside it, the roof is open under it)
+      const upon = b._sec ? [] : (r.sections || []).filter((s) => !s.structure && s.z > 0 && Math.abs(s.z - r.floors * fh) < 0.1 && s.footprint.length >= 3 && s.footprint.every((q) => G.pointInPoly(roofPoly, q[0], q[1]))), dz = upon.length && b.designId ? D.get('designs', b.designId) : null;
+      const open = dz && (dz.inside || []).some((q) => q.shaft && q.to >= r.floors) ? upon.map((s) => s.footprint) : [];
+      cap(geo, roofPoly, top + 0.12, roofCol, open);
       if (!lowDetail && !b._sec && SOFT_PARAPET_RE.test(type.id)) adobeCoping(geo, roofPoly, top + lip, lip, wallCol);
       else if (!lowDetail && !b._sec && type.id === TERRITORIAL) territorialCoping(geo, roofPoly, top + lip, lip, wallCol);
       else if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse && !type.cornice); // (type.cornice: a city row house's heavy cornice)
@@ -7114,11 +7118,11 @@
       if (r.features.includes('fascia') && !b._sec) band(geo, roofPoly, top - 0.75, top + lip + 0.06, 0.1, col(B.brand(b)));
       if (!b._sec && ['roof-tank', 'roof-terrace', 'rebar-stubs', 'shisa'].some((f) => r.features.includes(f))) peak = Math.max(peak, okinawaRoof(geo, b, r, roofPoly, top + 0.12, top + lip, wallCol));
       // (the membrane: not on a mud roof, an Okinawan concrete one or a terrace)
-      if (!SOFT_PARAPET_RE.test(type.id) && type.id !== TERRITORIAL && !['roof-tank', 'roof-terrace', 'rebar-stubs'].some((f) => r.features.includes(f))) membraneRoof(geo, b, r, roofPoly, top + 0.12, roofCol);
+      if (!SOFT_PARAPET_RE.test(type.id) && type.id !== TERRITORIAL && !['roof-tank', 'roof-terrace', 'rebar-stubs'].some((f) => r.features.includes(f))) membraneRoof(geo, b, r, roofPoly, top + 0.12, roofCol, open);
       // (a walk-in building's units from its services plan, over the room they serve: svcRoof; else the
       // feature's generic ones)
       const svcDone = !b._sec && !lowDetail && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace') && svcRoof(geo, b, r, roofPoly, top + 0.12);
-      if (!svcDone && r.features.includes('ac-units') && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace')) roofUnits(geo, b, r, roofPoly, top + 0.12);
+      if (!svcDone && r.features.includes('ac-units') && !r.features.includes('roof-tank') && !r.features.includes('roof-terrace')) roofUnits(geo, b, r, roofPoly, top + 0.12, open);
       if (r.features.includes('water-tower') && !b._sec) peak = Math.max(peak, waterTower(geo, b, r, roofPoly, top + 0.12));
       if (r.features.includes('penthouse') && !b._sec) peak = Math.max(peak, penthouse(geo, b, r, roofPoly, top + 0.12, wallCol));
       if (r.features.includes('deco-crown') && !b._sec) peak = Math.max(peak, decoCrown(geo, b, roofPoly, top + lip, wallCol, trim));
@@ -7304,6 +7308,11 @@
     if (r.features.some((f) => /^(fire-front|engine-front|hose-tower)$/.test(f))) {
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.fire3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
+    }
+    // (a hospital's roofs over its doors and its signs, js/hospital-3d.js)
+    if (r.features.some((f) => /^(hospital-front|emergency-front)$/.test(f))) {
+      const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
+      if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.hospital3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
     }
     let towerKeep = null; // (an entry tower's span along the front: the ground floor's glass gives way to it)
     if (!rules && !b._sec) {
@@ -9983,7 +9992,7 @@
   // longest edge, each lap a pale welded bead), a patch or two of newer membrane, and the drains
   // (a sump round a domed cast strainer) at points clear of the parapet. Under everything else on
   // the roof; a few millimetres up, so the roof's own surface never shows through.
-  function membraneRoof(geo, b, r, poly, z, roofK) {
+  function membraneRoof(geo, b, r, poly, z, roofK, open = []) {
     if (lowDetail || poly.length < 3) return;
     const rng = B.rng(b.seed || b.id, 'membrane');
     let best = 0, tx = 1, ty = 0;
@@ -9999,7 +10008,7 @@
     }
     const at = (a, sv) => [c[0] + tx * a + nx * sv, c[1] + ty * a + ny * sv];
     const rectA = (u0, u1, v0, v1) => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
-    const lay = (q, zz, k) => { for (const sh of P.intersect([{ polygon: q, holes: [] }], [{ polygon: poly, holes: [] }])) if (sh.polygon.length >= 3) cap(geo, ccw(sh.polygon), zz, k); };
+    const lay = (q, zz, k) => { for (const sh of P.intersect([{ polygon: q, holes: [] }], [{ polygon: poly, holes: [] }]).flatMap((s) => (open.length ? P.diff([s], open.map((h) => ({ polygon: h, holes: [] }))) : [s]))) if (sh.polygon.length >= 3) cap(geo, ccw(sh.polygon), zz, k); };
     const seam = shadeRgb(roofK, 1.16), bead = shadeRgb(roofK, 0.8);
     const off = rng() * 3;
     for (let sv = s0 + off + 0.4; sv < s1 - 0.4; sv += 3) {
@@ -10017,7 +10026,7 @@
     const drains = [];
     for (let t = 0; t < 30 && drains.length < nd; t++) {
       const q = at(a0 + (a1 - a0) * (0.15 + rng() * 0.7), s0 + (s1 - s0) * (0.15 + rng() * 0.7));
-      if (!G.pointInPoly(poly, q[0], q[1]) || G.nearestOnPoly(ring, q[0], q[1]).d < 1.5) continue;
+      if (!G.pointInPoly(poly, q[0], q[1]) || G.nearestOnPoly(ring, q[0], q[1]).d < 1.5 || open.some((h) => G.pointInPoly(h, q[0], q[1]) || G.nearestOnPoly([...h, h[0]], q[0], q[1]).d < 0.6)) continue;
       if (drains.some((d) => Math.hypot(d[0] - q[0], d[1] - q[1]) < 6)) continue;
       drains.push(q);
     }
@@ -10030,7 +10039,7 @@
   }
   // Rooftop units on a flat roof (feature 'ac-units'): one to four packaged units squared to the
   // roof's longest edge, each on its curb, clear of the parapet, a penthouse or a water tower.
-  function roofUnits(geo, b, r, poly, z) {
+  function roofUnits(geo, b, r, poly, z, open = []) {
     const rng = B.rng(b.seed, 'rtu'), area = Math.abs(P.area(poly)), c0 = P.centroid(poly);
     let n = Math.max(1, Math.min(4, Math.round(area / 320)));
     const middle = r.features.includes('penthouse') || r.features.includes('water-tower');
@@ -10044,6 +10053,7 @@
       const x = bb[0] + rng() * (bb[2] - bb[0]), y = bb[1] + rng() * (bb[3] - bb[1]);
       if (!G.pointInPoly(poly, x, y) || G.nearestOnPoly(ring, x, y).d < 2.0) continue;
       if (middle && Math.hypot(x - c0[0], y - c0[1]) < 6) continue;
+      if (open.some((h) => G.pointInPoly(h, x, y) || G.nearestOnPoly([...h, h[0]], x, y).d < 3)) continue; // (room to walk round what the stairs come up in)
       if (units.some((u) => Math.hypot(u[0] - x, u[1] - y) < 2.8)) continue;
       units.push([x, y]);
     }
