@@ -60,7 +60,7 @@
         const clear = at(t, [x - w / 2 - 0.08, x + w / 2 + 0.08], 0, 1.1); if (!open.some((a) => a.rect[0] < clear[0] + 0.12 && a.rect[1] < clear[1] + 0.12 && a.rect[2] > clear[2] - 0.12 && a.rect[3] > clear[3] - 0.12) || out.walls.some((k) => meets([k.x0, k.y0, k.x1, k.y1], clear))) continue;
         const hit = out.pieces.filter((p) => p.rect && p.role !== 'light' && !(p.z0 > (t.top || 2.2)) && !(p.z1 < 0.05) && meets(p.rect, clear, 0.004)), v = hit.reduce((n, p) => n + ((R.OBJECTS[p.role] || {}).main ? 12 : p.hung ? 0.03 : 1), 0) + Math.abs(x - (t.lo + t.hi) / 2) * 0.12 + (2.4 - w) * 3; if (!best || v < best.v) best = { v, x, w, hit };
       }
-      if (!best && t.at != null) (out.shut = out.shut || []).push(t.wall);
+      if (!best && t.to === 'outside') (out.shut = out.shut || []).push(t.wall);
       if (best) { made.push({ to: t.to, wall: t.wall, x: +best.x.toFixed(2), w: best.w, ...(t.top ? { top: Math.min(t.top, out.room.H - 0.1) } : {}) }); for (const p of best.hit) gone.add(p.key); }
     }
     if (!made.length) return { out, made };

@@ -19,6 +19,9 @@ const r = await W(() => {
   return { corners, bad };
 });
 check('the cross has four mitered corners, the tee two, the fork three, the bend none', r.corners[0] === 4 && r.corners[200] === 2 && r.corners[400] >= 1 && !r.corners[600], r.corners); check('each is one line shared by both, on the curbs and the backs', !r.bad.length, r.bad.slice(0, 5));
+// nothing that stands at a corner, and no drain, out in another street's roadway
+const out = await W(() => { const D = MB.doc, R = MB.roads, G = MB.geom, F = MB.furniture, bad = []; let n = 0; const look = (o, seg, x, y) => { n++; for (const q of D.list(R.SEGS)) if (q.id !== seg && G.nearestOnPoly(R.geo(q).poly, x, y).d < R.dims(q).roadway / 2) bad.push([o.k, +x.toFixed(1), +y.toFixed(1)]); }; for (const o of F.cornerProps().all) look(o, null, o.x, o.y); for (const s of D.list(R.SEGS)) for (const o of F.roadFixturesOn(s)) if (o.k === 'drain') look(o, s.id, o.x, o.y); return { n, bad }; });
+check('no sign and no drain stands in a roadway that is not its own', out.n > 20 && !out.bad.length, out);
 await W(() => MB.view3d.setMode('full')); for (let i = 0; i < 160; i++) { await sleep(250); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
 const h = await W(() => MB.view3d.roadCheck()); check('built edit by edit as from scratch', h.kept === h.fresh, h.kept === h.fresh);
 if (process.env.SHOTS) for (const [n, a] of Object.entries({ cross: [0, 0, 26, 0, -70], tee: [200, 0, 26, 0, -70], fork: [402, 0, 34, 0, -70], low: [-7, 6, 11, 40, -25] })) { await W((a) => MB.view3d.lookAt(...a), a); await sleep(2500); await shot('walk-corners-' + n + '.png'); }

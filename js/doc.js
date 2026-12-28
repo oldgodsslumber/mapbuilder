@@ -310,12 +310,11 @@
       const e = legacyLibrary().buildingTypes.find((x) => x.id === 'civic-navy-base');
       if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
     },
-    // 126 -> 127: the small fire station has rooms (it was furnished as a warehouse): the design as it came gets them, and
-    // with it the stations standing from it; one changed by hand stays as it is
+    // 126 -> 127: the small fire station, police station and hospital have rooms (they were furnished as a warehouse and as
+    // offices): each design as it came gets them, and with it the ones standing from it; one changed by hand stays as it is
     126(w) {
-      const m = MB.defaults.civicDesigns && MB.defaults.civicDesigns().find((x) => x.id === 'd-fire-small'), d = (w.designs || []).find((x) => x.id === 'd-fire-small');
-      const shape = (q) => JSON.stringify([q.footprint, q.floors, q.floorHeight, q.sections, q.facadeRules], (k, v) => (k === 'id' ? undefined : v));
-      if (m && d && !(d.inside || []).length && shape(d) === shape(m)) { d.inside = m.inside; d.insideStyle = m.insideStyle; }
+      const now = MB.defaults.civicDesigns ? MB.defaults.civicDesigns() : [], shape = (q) => JSON.stringify([q.footprint, q.floors, q.floorHeight, q.sections, q.facadeRules], (k, v) => (k === 'id' ? undefined : v));
+      for (const id of ['d-fire-small', 'd-police-small', 'd-hospital-small']) { const m = now.find((x) => x.id === id), d = (w.designs || []).find((x) => x.id === id); if (m && d && !(d.inside || []).length && shape(d) === shape(m)) { d.inside = m.inside; d.insideStyle = m.insideStyle; } }
     },
     // 122 -> 123: the large police station has rooms: a design of its own. The empty one it replaces goes, unless a
     // building stands made from it or it was changed. The museum and the high school get their basements, if they are still as they came
