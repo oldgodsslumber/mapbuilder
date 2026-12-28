@@ -1,0 +1,200 @@
+{
+  "id": "sports-store",
+  "label": "Sporting goods store",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "spares": true,
+  "signs": [
+    "SPORTING GOODS",
+    "SPORTS",
+    "TEAM SPORTS",
+    "SPORTS CENTER",
+    "ALL SPORTS"
+  ],
+  "research": [
+    {
+      "fact": "Independent shops carry most team sports and also restring rackets and mend gloves.",
+      "source": "https://www.thumbtack.com/wa/arlington/custom-embroidery/sporting-goods-store"
+    },
+    {
+      "fact": "Numbering jerseys for local schools and leagues is a steady part of the trade.",
+      "source": "https://www.zenbusiness.com/start-a-business/retail/sporting-goods-store/"
+    },
+    {
+      "fact": "Stores in hockey country offer racket stringing, skate sharpening and glove repair together.",
+      "source": "https://www.sourceforsports.ca/pages/college-source-for-sports-brantford"
+    }
+  ],
+  "moods": "sports",
+  "size": {
+    "us": [
+      65,
+      340
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "sports shoes",
+      "must": true
+    },
+    {
+      "type": "sports clothing",
+      "must": true
+    },
+    {
+      "type": "ball games",
+      "must": true
+    },
+    {
+      "type": "sports window display",
+      "odds": 0.95,
+      "from": 65,
+      "sure": 90
+    },
+    {
+      "type": "baseball and softball",
+      "odds": 0.8,
+      "from": 85,
+      "sure": 170
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 85,
+      "sure": 130
+    },
+    {
+      "type": "ski wall",
+      "odds": 0.35,
+      "from": 110
+    },
+    {
+      "type": "hockey sticks",
+      "odds": 0.35,
+      "from": 105
+    },
+    {
+      "type": "racket sports",
+      "odds": 0.55,
+      "from": 90,
+      "sure": 200
+    },
+    {
+      "type": "football and lacrosse",
+      "odds": 0.55,
+      "from": 95,
+      "sure": 200
+    },
+    {
+      "type": "soccer and basketball",
+      "odds": 0.6,
+      "from": 95,
+      "sure": 190
+    },
+    {
+      "type": "fitness gear",
+      "odds": 0.5,
+      "from": 120,
+      "sure": 210
+    },
+    {
+      "type": "fitting rooms",
+      "odds": 0.6,
+      "from": 105,
+      "sure": 190
+    },
+    {
+      "type": "team orders",
+      "odds": 0.45,
+      "from": 115,
+      "sure": 240
+    },
+    {
+      "type": "team jerseys",
+      "odds": 0.4,
+      "from": 120
+    },
+    {
+      "type": "golf section",
+      "odds": 0.35,
+      "from": 115,
+      "sure": 300
+    },
+    {
+      "type": "swimming and beach",
+      "odds": 0.35,
+      "from": 95,
+      "sure": 260
+    },
+    {
+      "type": "fishing section",
+      "odds": 0.3,
+      "from": 95
+    },
+    {
+      "type": "camping gear",
+      "odds": 0.35,
+      "from": 120
+    },
+    {
+      "type": "trophies and engraving",
+      "odds": 0.4,
+      "from": 95,
+      "sure": 280
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 190
+    }
+  ],
+  "must": [
+    "sports shoe wall",
+    "ball cage",
+    "sports clothes rack",
+    "register"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "carpet-tile",
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "natural",
+      "honey"
+    ]
+  },
+  "extras": {
+    "sports shelf end": 1,
+    "sports end board": 1,
+    "hanging pennants": 0.8,
+    "framed prints": 0.3
+  },
+  "where": {
+    "colonial": 6,
+    "nautical": 5,
+    "urban": 7,
+    "vintage": 7,
+    "suburban": 10,
+    "farm": 6,
+    "gulf": 7,
+    "lodge": 5,
+    "southwest": 6,
+    "vegas": 3,
+    "socal": 7,
+    "tropical": 4,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

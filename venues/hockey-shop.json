@@ -1,0 +1,159 @@
+{
+  "id": "hockey-shop",
+  "label": "Hockey shop",
+  "replaces": "shop",
+  "shop": true,
+  "brisk": true,
+  "spares": true,
+  "signs": [
+    "HOCKEY",
+    "HOCKEY & SKATE",
+    "SKATES",
+    "PRO SHOP",
+    "ICE & INLINE"
+  ],
+  "research": [
+    {
+      "fact": "A Canadian chain store has a wall-to-wall run of skates, places to be fitted for skates, pads and goalie gear, and a pro shop with several sharpening machines.",
+      "source": "https://retail-insider.com/retail-insider/2023/08/pro-hockey-life-unveils-game-changing-store-prototype-in-hamilton-with-plans-for-future-locations-interview-photos/"
+    },
+    {
+      "fact": "Single-trade hockey stores in the US run from 4,000 to 14,000 sq ft.",
+      "source": "https://oculusinc.com/our-work/total-hockey/"
+    },
+    {
+      "fact": "Rink shops fit skates and sharpen them while you wait.",
+      "source": "https://www.panthersiceden.com/pro-shop"
+    }
+  ],
+  "moods": "hockey",
+  "size": {
+    "us": [
+      55,
+      300
+    ]
+  },
+  "areas": [
+    {
+      "type": "checkout",
+      "must": true
+    },
+    {
+      "type": "hockey sticks",
+      "must": true
+    },
+    {
+      "type": "skate wall",
+      "must": true
+    },
+    {
+      "type": "skate sharpening",
+      "must": true
+    },
+    {
+      "type": "hockey pads",
+      "must": true
+    },
+    {
+      "type": "hockey window display",
+      "odds": 0.95,
+      "from": 55,
+      "sure": 80
+    },
+    {
+      "type": "storage",
+      "odds": 0.75,
+      "from": 75,
+      "sure": 120
+    },
+    {
+      "type": "hockey helmets",
+      "odds": 0.75,
+      "from": 75,
+      "sure": 140
+    },
+    {
+      "type": "team jerseys",
+      "odds": 0.75,
+      "from": 85,
+      "sure": 150
+    },
+    {
+      "type": "tape and laces",
+      "odds": 0.7,
+      "from": 66,
+      "sure": 140
+    },
+    {
+      "type": "goalie corner",
+      "odds": 0.7,
+      "from": 95,
+      "sure": 170
+    },
+    {
+      "type": "team orders",
+      "odds": 0.5,
+      "from": 115,
+      "sure": 200
+    },
+    {
+      "type": "shooting lane",
+      "odds": 0.45,
+      "from": 150
+    },
+    {
+      "type": "fitting rooms",
+      "odds": 0.4,
+      "from": 130,
+      "sure": 230
+    },
+    {
+      "type": "office",
+      "odds": 0.35,
+      "from": 170
+    }
+  ],
+  "must": [
+    "stick rack wall",
+    "skate shelves",
+    "skate sharpener",
+    "register"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "vct",
+      "polished-concrete"
+    ],
+    "wood": [
+      "natural",
+      "espresso"
+    ]
+  },
+  "extras": {
+    "sports shelf end": 1,
+    "sports end board": 1,
+    "hanging hockey sticks": 0.6,
+    "hanging pennants": 0.7
+  },
+  "where": {
+    "colonial": 7,
+    "nautical": 5,
+    "urban": 7,
+    "vintage": 4,
+    "suburban": 9,
+    "farm": 4,
+    "gulf": 1,
+    "lodge": 10,
+    "southwest": 2,
+    "vegas": 1.5,
+    "socal": 2,
+    "tropical": 0.5,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  }
+}

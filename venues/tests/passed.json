@@ -154,7 +154,15 @@
  "wash-down": "1231f0b8e293",
  "bunk-room": "81e67f1fe99b",
  "black-box-theater": "53c6cd064b0c",
- "comic-shop": "172a626c6560",
+ "comic-shop": "435187c2107c",
  "phone-store": "c434d18f2d2a",
- "physical-therapy": "6ca7b4e78f62"
+ "physical-therapy": "6ca7b4e78f62",
+ "magic-shop": "6a0be1de60cd",
+ "joke-shop": "101106a020d3",
+ "army-surplus": "50eb421fb6ee",
+ "costume-shop": "d096f5152a00",
+ "hockey-shop": "dfa00f5a96de",
+ "retro-games": "f3eae7e1c38e",
+ "sports-store": "18f5dfd225e1",
+ "winter-sports": "2081f7fc48cf"
 }
