@@ -333,6 +333,17 @@
   // a word fitted into the box a..b, e..f of a face at y (l marks already lie on it); far away, a bar
   F.sayIn = (c, name, y, a, b, e, f, text, k, l = 0) => { const h = Math.min(f - e, (b - a) / F.wordsWide(text, 1)), v = y - 0.0012 * l; if (c.hi) F.words(c.m, name, 'gloss', text, (a + b) / 2, (e + f - h) / 2, h, v - 0.0042, v + 0.0004, k); else c.mark(name, y, [[a, b, e, f]], k, l + 1); };
 
+  // words printed flat on a face fr { o, u, v, w } (o the middle of the word's foot, or with o.mid its middle), d out of it:
+  // one-sided, a sixth of the triangles of cut-out letters. For print on things there are many of
+  F.flatWords = (m, name, mat, text, fr, h, k, o = {}) => {
+    const T = [...text].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), d = o.d === undefined ? 0.0014 : o.d, dz = o.mid ? -0.5 : 0;
+    const P = ([a, b]) => fr.o.map((q, i) => q + fr.u[i] * a * s + fr.v[i] * (b + dz) * s + fr.w[i] * d);
+    m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p0 of g.p) {
+      const ar = p0.reduce((a, [x, y], i) => { const [e, f] = p0[(i + 1) % p0.length]; return a + x * f - e * y; }, 0), p = (ar < 0 ? p0.slice().reverse() : p0).map(([a, b]) => P([a + u, b]));
+      for (let i = 1; i + 1 < p.length; i += 2) if (i + 2 < p.length) m.quad(p[0], p[i], p[i + 1], p[i + 2], fr.w, k); else m.tri(p[0], p[i], p[i + 1], fr.w, k); } u += g.w + gap; } }, { solid: false, joint: true, sharp: true });
+    return { h: s, w: W * s };
+  };
+
   // the same letters laid on any face fr { o, u, v, w } (o the middle of the word's foot), or bent round a middle: arc { r }
   // (o the middle of the circle, v pointing from the word to it, the word's foot r away)
   F.wordsOn = (m, name, mat, text, fr, h, d0, d1, k, o = {}) => {

@@ -46,7 +46,7 @@
   F.family({
     id: 'kitchen', name: 'Kitchen kit', kind: 'equipment',
     budget: (s) => ({
-      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 12000, prepfridge: 9000, dishmachine: 7000, walkin: 12000, icemaker: 6000, mixer: 11000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 4500, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000, rackdolly: 9000 }[s.kind],
+      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 12000, prepfridge: 9000, dishmachine: 7000, walkin: 12000, icemaker: 6000, mixer: 11000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 4500, charbroiler: 9000, pass: 4000, dishtable: 9000, overshelf: 8000, rackdolly: 9000 }[s.kind],
       l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300, charbroiler: 800, pass: 600, dishtable: 900, overshelf: 900, rackdolly: 400 }[s.kind],
     }),
     slots: { kind: Object.keys(KK), splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'], base: ['stand', 'chef-base', 'floor'], side: ['soiled', 'clean'], flow: ['ltr', 'rtl'], shelves: ['single', 'double'] },
@@ -192,7 +192,27 @@
           for (const sx of [-1, 1]) knob('faucet.' + i + '.handle.' + (sx > 0 ? 1 : 0), x + sx * 0.07, yb - 0.02, rim + 0.15, kS, 0.02);
         }
         legs(legPts(x0 + 0.06, x1 - 0.06, yf + 0.06, yb - 0.08), rim - 0.04 + 0.004);
-        probes.push({ name: 'rim', x: x0 + db / 2, y: 0, range: [0.88, 0.92] });
+        { // what stands on the drainboards: dirty pans and the soap at the wash end, a pot and bowls drying upside down at the other
+          const la = x0 + 0.03, lb = x0 + db, ra = x1 - db, rb = x1 - 0.03, kP = lin(0x9ea2a6), kDk = lin(0x4a4c50), lw = lb - la, yo = (yf + yb) / 2 - 0.02, rp = Math.min(0.15, lw * 0.3), sh = H - 0.022 - rim;
+          const pot = (name, x, y, r, h, mat, k) => lathe(name, mat, [x, y, rim], [0, 0, 1], [[0, r + 0.006], [0.006, r + 0.006], [0.007, r], [h - 0.012, r * 0.985], [h, r * 0.93]], N(20, 8), k);
+          pot('ware.pot', ra + (rb - ra) * 0.4, yo + 0.12, rp, Math.min(0.19, sh), 'stainless', kP);
+          lathe('ware.bowl', 'stainless', [ra + (rb - ra) * 0.62, yo - 0.16, rim], [0, 0, 1], [[0, rp * 0.92], [0.05, rp * 0.78], [0.085, rp * 0.45], [0.09, rp * 0.3]], N(18, 8), kP);
+          for (let q = 0; q < 3; q++) if (hi || !q) box('ware.tray.' + q, 'aluminum', la + 0.02 + q * 0.004, lb - 0.02 - q * 0.003, yo - 0.02 + q * 0.003, yo + 0.19 - q * 0.002, rim + q * 0.0165, rim + (hi ? q * 0.0165 + 0.016 : 0.049), N(0.004, 0), q % 2 ? kDk : kP);
+          if (hi) {
+            const zc = rim + 0.0494, kSp = lin(0xe8c840), xs = la + lw * 0.3, ys2 = yf + 0.12;
+            lathe('ware.pan', 'iron', [la + lw * 0.5, yo + 0.085, zc], [0, 0, 1], [[0, 0.075], [0.03, 0.098], [0.0302, 0.09], [0.006, 0.07]], 18, kDk); rod('ware.pan.handle', 'iron', [la + lw * 0.5, yo - 0.005, zc + 0.022], [la + lw * 0.56, yo - 0.15, zc + 0.034], 0.007, kDk, { n: 6 });
+            box('ware.sponge', 'plastic', xs - 0.05, xs + 0.05, ys2 - 0.032, ys2 + 0.032, rim, rim + 0.024, 0.004, kSp); box('ware.sponge', 'fabric', xs - 0.05, xs + 0.05, ys2 - 0.032, ys2 + 0.032, rim + 0.0236, rim + 0.032, 0, lin(0x3a7a4a), SHARP);
+            if (lw > 0.27) { const bx = lb - 0.07, by = yf + 0.12, hb = Math.min(0.17, sh); lathe('ware.soap', 'plastic', [bx, by, rim], [0, 0, 1], [[0, 0.03], [0.006, 0.034], [hb * 0.66, 0.034], [hb * 0.8, 0.014], [hb * 0.82, 0.017], [hb, 0.015]], 12, lin(0x3a8ac0)); F.wrapLabel(m, 'ware.soap.label', 'paper', [bx, by], 0.0354, rim + hb * 0.14, rim + hb * 0.56, -1.1, 1.1, lin(0xf4f2ea), 5); F.wrapLabel(m, 'ware.soap.label', 'paper', [bx, by], 0.0366, rim + hb * 0.3, rim + hb * 0.44, -0.8, 0.8, lin(0xc83a2a), 4); }
+            // the drainboards' grooves, suds on the wash water, the drains, a sign over each bowl
+            const DEC = { solid: false, sharp: true, joint: true }, flat = (name, mat, pts, k) => m.as(name, mat, () => { for (let i = 1; i + 1 < pts.length; i++) m.tri(pts[0], pts[i], pts[i + 1], [0, 0, 1], k); }, DEC), kG = kS.map((v) => v * 0.45);
+            for (const [a, b] of [[la + 0.03, lb - 0.02], [ra + 0.02, rb - 0.03]]) for (let q = 0; q < 6; q++) { const y = yf + 0.05 + q * ((D - 0.14) / 5); flat('drainboard.groove', 'stainless', [[a, y, rim + 0.001], [b, y, rim + 0.001], [b, y + 0.005, rim + 0.001], [a, y + 0.005, rim + 0.001]], kG); }
+            const a0 = x0 + db, zw = rim - 0.14; for (let q = 0; q < 9; q++) { const r = 0.035 + ((q * 7) % 5) * 0.009, x = a0 + 0.06 + ((q * 0.37) % 1) * (bw - 0.12), y = bd0 + 0.06 + ((q * 0.61) % 1) * (bd1 - bd0 - 0.12); lathe('bowl.0.suds', 'plastic', [x, y, zw - 0.002], [0, 0, 1], [[0, r], [0.012, r * 0.8], [0.02, r * 0.35]], 9, lin(0xf2f6f8), { as: { solid: false, joint: true } }); }
+            box('bowl.2.water', 'gloss', a0 + 2 * bw + 0.0085, x1 - db - 0.0085, bd0 + 0.0085, bd1 - 0.0085, bz + 0.004, rim - 0.17, 0, lin(0x86a4b4), SHARP);
+            lathe('bowl.1.drain', 'chrome', [a0 + bw * 1.5, (bd0 + bd1) / 2, bz + 0.0036], [0, 0, 1], [[0, 0.045], [0.004, 0.042], [0.0042, 0.03], [0.001, 0.028]], 14, kS);
+            ['WASH', 'RINSE', 'SANITIZE'].forEach((t, i) => { const x = a0 + bw * (i + 0.5), w = Math.min(0.2, bw - 0.21), y = yb - 0.02, e = rim + 0.075, f = Math.min(H - 0.03, e + 0.075), fr9 = { o: [x, y - 0.0044, (e + f) / 2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }; if (w < 0.07) return; box('splash.sign', 'plastic', x - w / 2, x + w / 2, y - 0.0044, y + 0.0006, e, f, 0, lin([0xc0322a, 0x1f5fa8, 0x2a7a4a][i]), SHARP); F.flatWords(m, 'splash.sign.text', 'gloss', t, fr9, 0.04, lin(0xf6f4ec), { mid: 1, wide: w * 0.84 }); });
+          }
+        }
+        probes.push({ name: 'rim', x: x0 + db / 2, y: yf + 0.03, range: [0.88, 0.92] });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.1 } };
         break;
       }
@@ -297,7 +317,30 @@
         const np = Math.max(4, Math.floor((W - 0.06) / 0.17)), pw = (W - 0.06) / np;
         for (let i = 0; i < np; i++) {
           const a = x0 + 0.03 + i * pw;
-          if (hi) box('pan.' + i, 'food', a + 0.004, a + pw - 0.004, ry0 + 0.03, yb - 0.06, H - 0.07, H - 0.06 + 0.004, 0, lin(pick(FOOD, R)), SHARP);
+          if (hi && s.lid !== 'open') box('pan.' + i, 'food', a + 0.004, a + pw - 0.004, ry0 + 0.03, yb - 0.06, H - 0.07, H - 0.06 + 0.004, 0, lin(pick(FOOD, R)), SHARP);
+        }
+        if (hi && s.lid === 'open') {
+          // two rows of steel pans, each heaped with its own thing: diced, sliced in rounds, or shredded
+          const DEC = { solid: false, sharp: true, joint: true }, zt = H - 0.06, UP = [0, 0, 1], kR = kS.map((v) => v * 1.05), kGap = lin(0x3a3d40), g0 = ry0 + 0.028, g1 = yb - 0.062, pd = (g1 - g0) / 2, q4 = (name, mat, a, b, c, d, z, k) => m.as(name, mat, () => m.quad([a, c, z], [b, c, z], [b, d, z], [a, d, z], UP, k), DEC);
+          const FILL = [[0xc83a2a, 1], [0x6aa03a, 2], [0xe8c84a, 2], [0xf0e6d0, 0], [0x3f7a30, 1], [0xd8906a, 0], [0x8a4a6a, 2], [0x2a2620, 1], [0xe07a2a, 2], [0xf4f0e4, 2], [0xa8c060, 1], [0xb85a44, 0]], f0 = Math.floor(R() * 12);
+          for (let i = 0; i < np; i++) for (let j = 0; j < 2; j++) {
+            const nm = 'pan.' + i, a = x0 + 0.03 + i * pw + 0.004, b = a + pw - 0.008, c = g0 + j * pd + 0.003, d = c + pd - 0.006, [hex, cut] = FILL[(f0 + i * 5 + j * 7) % 12], k = lin(hex), t = 0.009, ia = a + t, ib = b - t, ic = c + t, id = d - t, sh = (f) => k.map((v) => Math.min(1, v * f));
+            q4(nm + '.gap', 'iron', ia, ib, ic, id, zt + 0.0012, kGap); for (const [p, q, e, f] of [[a, b, c, ic], [a, b, id, d], [a, ia, ic, id], [ib, b, ic, id]]) q4(nm + '.lip', 'stainless', p, q, e, f, zt + 0.0024, kR);
+            // (the heap: a low sheet of bumps, higher in its middle)
+            const n = 4, w = (ib - ia - 0.004) / n, l = (id - ic - 0.004) / n, h = Array.from({ length: (n + 1) ** 2 }, (_, e) => { const u = e % (n + 1), v = Math.floor(e / (n + 1)), edge = !u || !v || u === n || v === n; return zt + (edge ? 0.0016 : 0.007 + R() * 0.008); }), P = (u, v) => [ia + 0.002 + u * w, ic + 0.002 + v * l, h[v * (n + 1) + u]];
+            m.as(nm, 'food', () => { for (let u = 0; u < n; u++) for (let v = 0; v < n; v++) m.quad(P(u, v), P(u + 1, v), P(u + 1, v + 1), P(u, v + 1), UP, sh(0.72 + R() * 0.45)); }, DEC);
+            for (let q = 0; q < (cut === 0 ? 0 : 5); q++) { const x = ia + 0.022 + R() * (ib - ia - 0.044), y = ic + 0.022 + R() * (id - ic - 0.044), gu = (x - ia - 0.002) / w, gv = (y - ic - 0.002) / l, u0 = Math.min(n - 1, Math.floor(gu)), v0 = Math.min(n - 1, Math.floor(gv)), fu = gu - u0, fv = gv - v0, hh = (e, f) => P(u0 + e, v0 + f)[2], z = (hh(0, 0) * (1 - fu) + hh(1, 0) * fu) * (1 - fv) + (hh(0, 1) * (1 - fu) + hh(1, 1) * fu) * fv + 0.0019 + q * 0.0004, an = R() * 3, kq = sh(0.8 + R() * 0.5);
+              if (cut === 1) { const r = 0.017, C = Array.from({ length: 8 }, (_, e) => [x + r * Math.cos(an + (e * Math.PI) / 4), y + r * Math.sin(an + (e * Math.PI) / 4), z + 0.003 * Math.cos((e * Math.PI) / 4)]); m.as(nm, 'food', () => { m.quad(C[0], C[1], C[2], C[3], UP, kq); m.quad(C[0], C[3], C[4], C[7], UP, kq); m.quad(C[4], C[5], C[6], C[7], UP, kq); }, DEC); }
+              else { const u = [Math.cos(an) * 0.02, Math.sin(an) * 0.02], v = [-Math.sin(an) * 0.0032, Math.cos(an) * 0.0032]; m.as(nm, 'food', () => m.quad([x - u[0] - v[0], y - u[1] - v[1], z], [x + u[0] - v[0], y + u[1] - v[1], z + 0.006], [x + u[0] + v[0], y + u[1] + v[1], z + 0.006], [x - u[0] + v[0], y - u[1] + v[1], z], UP, kq), DEC); } }
+          }
+        }
+        if (hi) { // on the board: a sandwich half made, the knife, squeeze bottles; a thermometer and a day label on the doors
+          const z = zb + 0.013, ym = (yf + 0.02 + ry0) / 2, sg = R() < 0.5 ? -1 : 1, xs = sg * W * 0.16, kB = lin(0xd8a860), kC = lin(0xf0dcae), hb = Math.min(0.17, H - 0.07 - z);
+          for (const e of [-1, 1]) { const x = xs + e * 0.075, y = ym - 0.02; box('order.bread', 'food', x - 0.058, x + 0.058, y - 0.055, y + 0.055, z, z + 0.014, 0.004, kB); m.as('order.bread.crumb', 'food', () => m.quad([x - 0.049, y - 0.046, z + 0.0152], [x + 0.049, y - 0.046, z + 0.0152], [x + 0.049, y + 0.046, z + 0.0152], [x - 0.049, y + 0.046, z + 0.0152], [0, 0, 1], kC), { solid: false, sharp: true, joint: true }); }
+          { const x = xs + 0.075, y = ym - 0.02; lathe('order.lettuce', 'food', [x, y, z + 0.0136], [0, 0, 1], [[0, 0.045], [0.004, 0.056], [0.009, 0.03]], 9, lin(0x6aa840)); for (const [dx, dy] of [[-0.02, -0.014], [0.021, 0.016]]) lathe('order.tomato', 'food', [x + dx, y + dy, z + 0.0206], [0, 0, 1], [[0, 0.02], [0.0055, 0.02]], 10, lin(0xc83a2a)); }
+          { const x = xs - (sg > 0 ? 0.31 : -0.25), y = ym - 0.03; box('knife', 'chrome', x - 0.09, x + 0.05, y, y + 0.03, z, z + 0.0034, 0, kS, SHARP); box('knife.handle', 'plastic', x + 0.048, x + 0.15, y + 0.004, y + 0.026, z, z + 0.018, 0.004, lin(0x2c2e32)); }
+          [0xc83a2a, 0xe8b830, 0xf0ead8].forEach((c, q) => lathe('bottle.' + q, 'plastic', [sg * (W / 2 - 0.09 - q * 0.075), ry0 - 0.05, z], [0, 0, 1], [[0, 0.026], [0.004, 0.029], [hb * 0.7, 0.029], [hb * 0.76, 0.024], [hb * 0.78, 0.012], [hb, 0.004]], 12, lin(c)));
+          { const a = x0 + dw * 0.5, y = yf + 0.005, e = zb - 0.28, mk = (p, q, u, v, k, l = 1) => m.as('door.label', 'paper', () => { const g = y - 0.0014 * l; m.quad([p, g, u], [q, g, u], [q, g, v], [p, g, v], [0, -1, 0], k); }, { solid: false, sharp: true, joint: true }), day = Math.floor(R() * 5); mk(a - 0.06, a + 0.06, e, e + 0.08, lin(0xf2f0e6)); mk(a - 0.06, a + 0.06, e + 0.05, e + 0.08, lin([0x2a5ab0, 0xc0322a, 0x2a7a4a, 0xc87a1a, 0x5a3a8a][day]), 2); F.flatWords(m, 'door.label.text', 'paper', ['MON', 'TUE', 'WED', 'THU', 'FRI'][day], { o: [a, y - 0.0028, e + 0.065], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, 0.02, lin(0xf6f4ec), { mid: 1 }); for (const [q, w9] of [[0.036, 0.09], [0.024, 0.075], [0.012, 0.05]]) mk(a - 0.05, a - 0.05 + w9, e + q - 0.0018, e + q + 0.0018, lin(0x5a5e66), 2); }
         }
         if (s.lid === 'open') {
           // the lid swung up and back against its stop
@@ -810,6 +853,20 @@
         const X = (u) => sg * (u - W / 2);
         const bu = (name, mat, u0, u1, y0, y1, z0, z1, r, k, o) => box(name, mat, Math.min(X(u0), X(u1)), Math.max(X(u0), X(u1)), y0, y1, z0, z1, r, k, o);
         const zt = 0.86, t = 0.04, ys = yb - 0.02, zsp = soiled ? zt + 0.2 : H;
+        // a dish rack w x w at x, y (its near left corner) on z: slots through its sides, cups or plates in it
+        const RK9 = [0x4a6a94, 0x7a828a, 0x8a4a3a, 0x4a7a5a], kR9 = lin(RK9[Math.floor(R() * 4)]), kW9 = lin(0xece9e0), kG9 = lin(0xd4e2e4), DEC = { solid: false, sharp: true, joint: true };
+        const drack = (name, x, y, z, what, w = 0.48) => {
+          T.openBox(name, 'plastic', x, x + w, y, y + w, z, z + 0.1, kR9, { t: 0.006, floorT: 0.008 });
+          const xm = x + w / 2, ym = y + w / 2, pt = 0.11;
+          if (hi) { const kS9 = kR9.map((v) => v * 0.28); m.as(name + '.slot', 'plastic', () => { for (let i = 0; i < 6; i++) for (const [e, f] of [[0.018, 0.042], [0.054, 0.078]]) { const a = 0.03 + (i * (w - 0.05)) / 6, b = a + 0.05, g = 0.0014; m.quad([x + a, y - g, z + e], [x + b, y - g, z + e], [x + b, y - g, z + f], [x + a, y - g, z + f], [0, -1, 0], kS9); for (const s9 of [-1, 1]) { const q = s9 < 0 ? x - g : x + w + g, p = s9 < 0 ? [b, a] : [a, b]; m.quad([q, y + p[0], z + e], [q, y + p[1], z + e], [q, y + p[1], z + f], [q, y + p[0], z + f], [s9, 0, 0], kS9); } } }, DEC); }
+          if (!what) return;
+          if (!hi) { box(name + '.ware', 'china', x + 0.012, x + w - 0.012, y + 0.012, y + w - 0.012, z + 0.0085, z + 0.118, 0, what === 'cups' ? kG9 : kW9); return; }
+          if (what === 'cups') { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) lathe(name + '.cup', 'glass', [xm + (i - 1.5) * pt, ym + (j - 1.5) * pt, z + 0.0078], [0, 0, 1], [[0, 0.036], [0.1, 0.029], [0.11, 0.026]], 8, kG9, { as: { solid: false } }); }
+          else for (let i = 0; i < 2; i++) for (let j = 0; j < 7; j++) lathe(name + '.plate', 'china', [xm + (i - 0.5) * 0.23, y + 0.05 + j * 0.06, z + 0.0078 + 0.0605], [0, 1, 0], [[0, 0.036], [0.01, 0.062]], 12, kW9, { as: { solid: false } });
+        };
+        // a stack of clean plates, each edge a line
+        const stack = (name, x, y, z, r, n) => { if (!hi) { lathe(name, 'china', [x, y, z], [0, 0, 1], [[0, r * 0.66], [n * 0.011, r]], 8, kW9); return; } const p = [[0, r * 0.62]]; for (let i = 0; i < n; i++) p.push([i * 0.011 + 0.008, r], [i * 0.011 + 0.011, r * 0.95]); lathe(name, 'china', [x, y, z], [0, 0, 1], p, 14, kW9); };
+        const xl = (u, w) => Math.min(X(u), X(u + w)); // (a thing w wide, from u on: its left edge)
         // the top (round the sink on a soiled table), the raised rim on the front and the outer end,
         // the splash with its top fold
         const ua = W - 0.7, ub = W - 0.2, by0 = yf + 0.1, by1 = ys - 0.08;
@@ -855,12 +912,27 @@
           bu('rack.shelf', 'stainless', ru0, ru1, yb - rd, yb, zr - 0.03, zr, N(0.004, 0), kS);
           bu('rack.shelf.lip', 'stainless', ru0, ru1, yb - rd, yb - rd + 0.02, zr, zr + 0.03, N(0.003, 0), kS);
           for (const [u, j] of [[ru0 + 0.05, 0], [ru1 - 0.05, 1]]) rod('rack.post.' + j, 'stainless', [X(u), ys - 0.04, zt], [X(u), ys - 0.04, zr - 0.03], 0.016, kS, { n: N(10, 5) });
-          const kRk = lin(0x5a6068);
           for (let i = 0; i < nr; i++) {
             const u0 = ru0 + 0.01 + i * 0.52, ux = Math.min(X(u0), X(u0 + 0.5));
-            T.openBox('rack.' + i, 'plastic', ux, ux + 0.5, yb - rd + 0.02 + 0.005, yb - 0.005, zr, zr + 0.1, kRk, { t: 0.006 });
-            if (R() < 0.5) T.openBox('rack.' + i + '.ext', 'plastic', ux + 0.004, ux + 0.496, yb - rd + 0.029, yb - 0.009, zr + 0.1, zr + 0.16, kRk, { t: 0.006 });
+            drack('rack.' + i, ux + 0.01, yb - 0.49, zr, R() < 0.6 ? 'cups' : '');
           }
+          // what came back from the room: a bus tub of cups and plates on the outer end, a scraped stack by
+          // it, a gray bin for the silver; spare racks under
+          const kT9 = lin(0x4a4e54), tw = 0.52, tx = xl(0.06, tw), ty = yf + 0.08;
+          T.openBox('tub', 'plastic', tx, tx + tw, ty, ty + 0.38, zt, zt + 0.15, kT9, { t: 0.006, floorT: 0.008 });
+          if (hi) {
+            for (const [dx, dy, r, n] of [[0.12, 0.12, 0.085, 7], [0.14, 0.28, 0.07, 5]]) stack('tub.plates', tx + dx, ty + dy, zt + 0.0078, r, n);
+            for (const [dx, dy, tl] of [[0.28, 0.09, 0], [0.29, 0.2, 0], [0.28, 0.31, 0], [0.38, 0.13, 0], [0.4, 0.26, 0]]) lathe('tub.cup', 'china', [tx + dx, ty + dy, zt + 0.0078], [0, 0, 1], [[0, 0.028], [0.09, 0.038], [0.0902, 0.033], [0.05, 0.03]], 10, lin(dy > 0.25 ? 0x8a4a3a : 0xe8e4d8));
+            for (const [a, b] of [[0.03, 0.07], [0.3, 0.09]]) rod('tub.spoon', 'chrome', [tx + 0.44, ty + a, zt + 0.0118], [tx + tw - 0.0098, ty + b, zt + 0.146], 0.004, kS, { n: 5 });
+          }
+          if (ua > 0.06 + tw + 0.24) stack('scraped', X(0.06 + tw + 0.13), yf + 0.22, zt, 0.1, 8);
+        } else {
+          // out of the machine: a rack of clean cups at its end, stacks of plates cooling along the back
+          const w9 = 0.48; if (W >= 0.6) drack('rack.out', xl(W - w9 - 0.02, w9), ys - w9 - 0.05, zt, 'cups');
+          for (let u = W - w9 - 0.16, i = 0; u > 0.16 && i < 4; u -= 0.27, i++) { stack('plates.' + i, X(u), ys - 0.16, zt, 0.12, [11, 7, 9, 5][i]); if (i % 2 === 0) stack('plates.f' + i, X(u), yf + 0.17, zt, 0.08, [8, 6][i >> 1]); }
+        }
+        { // (spare racks on the undershelf, one on another)
+          const n = Math.max(1, Math.floor((W - 0.3) / 0.62)); for (let i = 0; i < n; i++) { const xc = (i - (n - 1) / 2) * 0.62 + (nl > 2 && n % 2 ? 0.27 : 0), k9 = 1 + Math.floor(R() * 3); for (let q = 0; q < k9; q++) drack('spare.' + i + '.' + q, xc - 0.24, (yf + ys) / 2 - 0.24, 0.26 + q * 0.1005, ''); }
         }
         return { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, machine: { end: sg > 0 ? '+x' : '-x', x: sg * W / 2, z: zt }, probes };
       }

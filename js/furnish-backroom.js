@@ -70,7 +70,7 @@
     if (top) m.as(name + '.tape', 'gloss', () => { const v = z1 + 0.0014; m.quad([xm - tw, y0, v], [xm + tw, y0, v], [xm + tw, y1, v], [xm - tw, y1, v], [0, 0, 1], kT); }, DEC); fr(name + '.tape', 'gloss', xm - tw, xm + tw, z1 - Math.min(0.055, h * 0.24), z1 - 0.0008, kT); fr(name + '.tape', 'gloss', xm - tw, xm + tw, z0 + 0.001, z0 + Math.min(0.045, h * 0.2), kT);
     const lw = Math.min(0.115, w * 0.32), lx = xm + sd * (w / 2 - lw / 2 - 0.022), lz = z0 + h * 0.36, lh = lw * 0.66; fr(name + '.label', 'paper', lx - lw / 2, lx + lw / 2, lz, lz + lh, lin(0xf4f2ea));
     for (const [e, f, g] of [[0.68, 0.84, 0.86], [0.5, 0.57, 0.6], [0.38, 0.45, 0.72]]) fr(name + '.print', 'paper', lx - lw * 0.42, lx - lw * 0.42 + lw * 0.84 * g, lz + lh * e, lz + lh * f, lin(0x3a3d44), 2); for (let i = 0; i < 6; i++) { const a = lx - lw * 0.4 + i * lw * 0.135; fr(name + '.print', 'paper', a, a + Math.max(0.0032, lw * (i % 3 ? 0.04 : 0.075)), lz + lh * 0.1, lz + lh * 0.3, lin(0x24262a), 2); }
-    const ax = xm - sd * w * 0.25, mw = w * 0.4 - 0.02; if (q % 3 === 1) F.words(m, name + '.words', 'paper', MARKS[(q * 5 + 3) % MARKS.length], ax, z0 + h * 0.68, Math.min(0.045, h * 0.17), y - 0.0028, y + 0.0006, kI, { wide: mw, mid: 1 });
+    const ax = xm - sd * w * 0.25, mw = w * 0.31 - 0.01; if (q % 3 === 1) F.flatWords(m, name + '.words', 'paper', MARKS[(q * 5 + 3) % MARKS.length], { o: [ax, y, z0 + h * 0.68], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, Math.min(0.045, h * 0.17), kI, { wide: mw, mid: 1 });
     for (const e of [-0.026, 0.026]) { const c = ax + e, b = z0 + h * 0.22, t = Math.min(0.05, h * 0.2); fr(name + '.arrow', 'paper', c - 0.0045, c + 0.0045, b, b + t, kI); m.as(name + '.arrow', 'paper', () => { const v = y - 0.0014, a = b + t - 0.0004; m.tri([c - 0.013, v, a], [c + 0.013, v, a], [c, v, a + Math.min(0.02, h * 0.08)], [0, -1, 0], kI); }, DEC); }
   }
 
@@ -95,15 +95,41 @@
       x += w + 0.008 + R() * 0.02;
     }
   }
+  // a flat of 24 cans (up close): the kraft tray, the cans standing in it as one scalloped block, a band
+  // of print round each, and their lids on the top one
+  function canflat(m, box, name, x0, x1, y0, y1, z0, z1, k, kT, top) {
+    const DEC = { solid: false, sharp: true, joint: true }, t = 0.036, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2, nx = 6, ny = Math.max(2, Math.round((y1 - y0) / 0.067)), e = 0.004, a0 = x0 + e, a1 = x1 - e, b0 = y0 + e, b1 = y1 - e, kA = lin(0xb4b8bc), kD = lin(0x6c7076), lum = k[0] + k[1] + k[2], kB = lum > 0.75 ? lin(0x24406a) : lin(0xf2efe6);
+    // the block's outline: each can a bay of three faces, walked round the four sides
+    const L = [], bay = (n, P) => { for (let i = 0; i < n; i++) for (const [f, dp] of [[0, 0.011], [0.27, 0.0014], [0.73, 0.0014]]) L.push(P((i + f) / n, dp)); };
+    bay(nx, (f, d) => [a0 + (a1 - a0) * f, b0 + d]); bay(ny, (f, d) => [a1 - d, b0 + (b1 - b0) * f]); bay(nx, (f, d) => [a1 - (a1 - a0) * f, b1 - d]); bay(ny, (f, d) => [a0 + d, b1 - (b1 - b0) * f]);
+    // (the corners: the two sides' first points meet in one)
+    const N = L.length, zb = z0 + t - 0.004, zt = z1 - 0.001, wall = (za, zc, o, kk, ends) => { for (let i = 0; i < (ends ? N : 3 * nx); i++) { const p = L[i], q = L[(i + 1) % N], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy), n = [dy / l, -dx / l, 0], g = (v, z) => [v[0] + n[0] * o, v[1] + n[1] * o, z]; m.quad(g(p, za), g(q, za), g(q, zc), g(p, zc), n, kk); } };
+    box(name, 'paper', x0, x1, y0, y1, z0, z0 + t, 0, kT, SHARP);
+    m.as(name, 'plastic', () => { wall(zb, zt, 0, k, true); for (let i = 0; i < N; i++) { const p = L[i], q = L[(i + 1) % N]; m.tri([xm, ym, zt], [...p, zt], [...q, zt], [0, 0, 1], kD); m.tri([xm, ym, zb], [...q, zb], [...p, zb], [0, 0, -1], kD); } }, { sharp: true });
+    const h = zt - zb; m.as(name + '.print', 'plastic', () => { wall(zb + h * 0.42, zb + h * 0.7, 0.0008, kB, false); wall(zt - 0.007, zt - 0.0004, 0.0008, kA, false); }, DEC);
+    if (top) m.as(name + '.lid', 'plastic', () => { const px = (a1 - a0) / nx, py = (b1 - b0) / ny, r = Math.min(px, py) * 0.46; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const c = Array.from({ length: 8 }, (_, q) => [a0 + px * (i + 0.5) + r * Math.cos(((q + 0.5) * Math.PI) / 4), b0 + py * (j + 0.5) + r * Math.sin(((q + 0.5) * Math.PI) / 4), zt + 0.0008]); m.quad(c[0], c[1], c[2], c[3], [0, 0, 1], kA); m.quad(c[0], c[3], c[4], c[7], [0, 0, 1], kA); m.quad(c[4], c[5], c[6], c[7], [0, 0, 1], kA); } }, DEC);
+  }
   // sacks lying flat: soft pillows of flour, rice or sugar, stacked
-  function sacks(run, box, x0, x1, y0, y1, z, hMax) {
+  const SACK = [['FLOUR', 0x2a5ab0], ['RICE', 0xb02a2a], ['SUGAR', 0x2a7a8a], ['SALT', 0x2a4a7a], ['OATS', 0x8a5a2a], ['BEANS', 0x3a7a3a]];
+  function sacks(run, box, x0, x1, y0, y1, z, hMax, m) {
     const R = run.R, w = 0.5 + R() * 0.15, d = Math.min(y1 - y0 - 0.01, 0.34 + R() * 0.08), th = 0.1 + R() * 0.04;
     const k = lin(pick([0xece6d8, 0xd8c8a8, 0xe8e0c8, 0xc8b088], R));
+    const [say, c9] = SACK[Math.round(w * 991 + d * 577) % SACK.length], kP = lin(c9), DEC = { solid: false, sharp: true, joint: true };
     for (let x = x0 + 0.01; x + w <= x1 - 0.005; x += w + 0.02) {
       const n = Math.max(1, Math.min(4, Math.floor(hMax / th))), stack = 1 + Math.floor(R() * n), yb = (y0 + y1) / 2 - d / 2, xx = x;
       for (let q = 0; q < stack; q++) {
         const z0 = z + q * th, ins = q * 0.006;
-        run.put(xx, xx + w, yb, yb + d, z0, z0 + th, k, () => box(run.name, 'fabric', xx + ins, xx + w - ins, yb + ins, yb + d - ins, z0, z0 + th, th * 0.4, k));
+        run.put(xx, xx + w, yb, yb + d, z0, z0 + th, k, () => {
+          const r = th * 0.3, a = xx + ins, b = xx + w - ins, f = yb + ins, g = yb + d - ins, xm = (a + b) / 2, zt = z0 + th;
+          box(run.name, 'fabric', a, b, f, g, z0, zt, r, k); if (!m) return;
+          // (what is in it on its front edge; on the top one its big print, a panel between two stripes)
+          F.flatWords(m, run.name + '.print', 'fabric', say, { o: [xm, f, z0 + th / 2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, th * 0.3, kP, { mid: 1 });
+          const Q = (p, q, e, h, z9, kk) => m.as(run.name + '.print', 'fabric', () => m.quad([p, e, z9], [q, e, z9], [q, h, z9], [p, h, z9], [0, 0, 1], kk), DEC);
+          for (const s of [-1, 1]) { const u = xm + s * (w * 0.33); m.as(run.name + '.print', 'fabric', () => m.quad([u - 0.012, f - 0.0014, z0 + r + 0.001], [u + 0.012, f - 0.0014, z0 + r + 0.001], [u + 0.012, f - 0.0014, zt - r - 0.001], [u - 0.012, f - 0.0014, zt - r - 0.001], [0, -1, 0], kP), DEC); }
+          if (q < stack - 1) return;
+          const e0 = f + r + 0.004, e1 = g - r - 0.004, D9 = e1 - e0; Q(xm - w * 0.27, xm + w * 0.27, e0 + D9 * 0.3, e0 + D9 * 0.72, zt + 0.0012, kP); Q(xm - w * 0.27, xm + w * 0.27, e0 + D9 * 0.8, e0 + D9 * 0.86, zt + 0.0012, kP);
+          F.flatWords(m, run.name + '.print', 'fabric', say, { o: [xm, e0 + D9 * 0.51, zt + 0.0012], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, D9 * 0.28, lin(0xf4f0e4), { mid: 1, wide: w * 0.48 }); F.flatWords(m, run.name + '.print', 'fabric', '25 KG', { o: [xm, e0 + D9 * 0.14, zt], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, D9 * 0.13, kP, { mid: 1 });
+        });
       }
     }
   }
@@ -121,7 +147,7 @@
   }
   // back stock of drinks: cans come in shrink-wrapped flats (a kraft tray, the printed wrap over the
   // cans), stacked two or three; bottles stand in an open tray, one tray high
-  function flats(run, box, lathe, x0, x1, y0, y1, z, hMax, bottles) {
+  function flats(run, box, lathe, x0, x1, y0, y1, z, hMax, bottles, m) {
     const R = run.R, w = bottles ? 0.3 : 0.4, d = Math.min(y1 - y0 - 0.01, bottles ? 0.23 : 0.27), hc = bottles ? Math.min(hMax, 0.22 + R() * 0.06) : 0.125, tray = 0.04;
     if (hMax < hc) return;
     const cs = [0, 1].map(() => pick(PRINT.concat([0xd8dadc, 0xe8c83a]), R));
@@ -132,6 +158,7 @@
       for (let q = 0; q < stack; q++) {
         const z0 = z + q * hc, ins = q * 0.003;
         run.put(xx, xx + w, yb, yb + d, z0, z0 + hc, k, () => {
+          if (m && !bottles) return canflat(m, box, run.name, xx + ins, xx + w - ins, yb + ins, yb + d - ins, z0, z0 + hc, k, kT, q === stack - 1);
           box(run.name, 'paper', xx + ins, xx + w - ins, yb + ins, yb + d - ins, z0, z0 + tray, 0, kT, SHARP);
           if (!bottles) { box(run.name, 'foil', xx + ins + 0.002, xx + w - ins - 0.002, yb + ins + 0.002, yb + d - ins - 0.002, z0 + tray, z0 + hc, 0.008, k); return; }
           const nx = Math.max(1, Math.floor((w - 0.01) / 0.07)), ny = Math.max(1, Math.floor((d - 0.01) / 0.07)), px = (w - 0.01) / nx, py = (d - 0.01) / ny;
@@ -228,8 +255,8 @@
     const { run: mk, box, lathe, hi, T } = o;
     if (goods === 'none' || hMax < 0.1) return;
     const run = mk(name); run.name = name;
-    if (goods === 'cans' || goods === 'bottles') flats(run, box, lathe, x0, x1, y0, y1, z, hMax, goods === 'bottles');
-    else if (goods === 'sacks') sacks(run, box, x0, x1, y0, y1, z, hMax);
+    if (goods === 'cans' || goods === 'bottles') flats(run, box, lathe, x0, x1, y0, y1, z, hMax, goods === 'bottles', o.m);
+    else if (goods === 'sacks') sacks(run, box, x0, x1, y0, y1, z, hMax, o.m);
     else if (goods === 'crates') crates(run, T, hi, x0, x1, y0, y1, z, hMax);
     else if (goods === 'produce') produce(run, T, hi, x0, x1, y0, y1, z, hMax);
     else if (goods === 'dishes') dishes(run, T, hi, x0, x1, y0, y1, z, hMax);
