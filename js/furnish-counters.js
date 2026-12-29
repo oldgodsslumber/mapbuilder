@@ -17,7 +17,7 @@
   F.family({
     id: 'counter', name: 'Counters', kind: 'counter',
     // per meter of run: 3,000 triangles at L0, 300 at L1 (FURNITURE_GUIDE.md 5: 6,000 / 600 per 2 m)
-    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round((s.front === 'case' && s.goods === 'pastry' ? 17000 : 3000) * run + 1500), l1: Math.round(300 * run + 150) }; },
+    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round((s.front !== 'case' ? 3000 : s.goods === 'pastry' ? 17000 : s.goods === 'boxed' ? (s.food === 'candy' ? 8000 : 4500) : 3000) * run + 1500), l1: Math.round(300 * run + 150) }; },
     bad: [{ front: 'fluted', body: 'stainless' }, { front: 'panelled', body: 'laminate' }, { top: 'butcher-block', body: 'stainless' }, { back: 'fridge', length: 1.2 }, { rightEnd: 'hatch', shape: 'L', length: 1.2 }],
     late: ['goods'],
     slots: {
@@ -100,6 +100,9 @@
     },
     build: (s, lod, m) => buildCounter(s, lod, m),
   });
+
+  // a snack stand's boxed candy: its two words, the box, its panel, the lettering
+  const CANDY = [['CHOCO', 'DOTS', 0x7a3420, 0xf2c84a, 0x4a1c10], ['SOUR', 'STIX', 0x3c9a4a, 0xf4f0d8, 0x1e6a34], ['BERRY', 'BITES', 0xb82a50, 0xfbe4ea, 0x9a1c40], ['MINT', 'DROPS', 0x2a7a8a, 0xeaf6f2, 0x1c5a68], ['TAFFY', 'TWISTS', 0xe88a2a, 0xfdf2d6, 0xa8481a], ['FIZZ', 'BUTTONS', 0x5a3c9a, 0xf0e24a, 0x46288a], ['NUT', 'CLUSTERS', 0xd8b050, 0x5a2c1a, 0xf8e8b8], ['CHERRY', 'CHEWS', 0xc8281e, 0xfdf6ea, 0xb01e18], ['JELLY', 'STARS', 0x2a5ab8, 0xf8d838, 0x1e3e8a]];
 
   function buildCounter(s, lod, m) {
     const hi = lod === 0;
@@ -206,7 +209,7 @@
           const sh0 = (caseLow + under) / 2 + 0.024, lv = [[caseLow + 0.012, Math.min(0.11, sh0 - 0.03 - caseLow - 0.012)], [sh0, Math.min(0.1, under - 0.03 - sh0)]];
           const v0 = gB + glassT + 0.03, v1 = rB - 0.03, pastry = s.goods === 'pastry';
           const PAL = pastry ? [0xc88a48, 0xd9a35c, 0xb8743a, 0xe6c088, 0x8a5430, 0xf0d8a8] : [0xc83c32, 0x3c6cb4, 0xe8c048, 0x4c9a5a, 0xf2f0ea, 0x8a4c9a, 0xe07a30];
-          let n = 0; const trayR = F.rng((s.colors.kick | 0) + Math.round(len * 1000) + (o.pre ? 77 : 0)), tray0 = Math.floor(trayR() * 9);
+          let n = 0; const trayR = F.rng((s.colors.kick | 0) + (s.colors.lam | 0) * 7 + (s.colors.topLam | 0) * 13 + (s.colors.wood | 0) * 3 + Math.round(len * 1000) + (o.pre ? 77 : 0)), tray0 = Math.floor(trayR() * 9);
           for (let i = 0; i < bays; i++) {
             const ga0 = Math.max(cA0, a0 + i * bw) + 0.03, ga1 = Math.min(cA1, a0 + (i + 1) * bw) - 0.03;
             if (ga1 - ga0 < 0.12) continue;
@@ -222,13 +225,30 @@
                   F.pastryTray(m, o.pre + 'case.goods', { o: P(0, 0, 0), u: fr.u, v: fr.v, w: fr.w }, ta0, ta1, v0, v1, z + 0.006, i * 2 + q + li * 4 + tray0, trayR, { top: hMax, food: s.food });
                 }
               } else {
-                // boxes stood in a row at the glass, a second row behind
+                // boxes stood in a row at the glass, a second row behind, each with its printed face
+                const out = scl(fr.v, -1), rt = MB.meshkit.cross(fr.w, out), sg = rt[0] * fr.u[0] + rt[1] * fr.u[1] + rt[2] * fr.u[2] < 0 ? -1 : 1;
+                const face = (nm, a, b, v, c, d, off, k) => m.as(o.pre + nm, 'paper', () => { const q = [P(sg > 0 ? a : b, v - off, c), P(sg > 0 ? b : a, v - off, c), P(sg > 0 ? b : a, v - off, d), P(sg > 0 ? a : b, v - off, d)]; m.quad(q[0], q[1], q[2], q[3], out, k); }, { solid: false, sharp: true, joint: true });
+                if (s.food === 'candy') {
+                  // theatre candy: three boxes of a kind side by side, rows of the same behind them
+                  const bw2 = 0.074, st = bw2 + 0.007, nb = Math.floor((ga1 - ga0 + 0.007) / st), x00 = ga0 + (ga1 - ga0 - nb * st + 0.007) / 2, bh = Math.min(0.135, (li ? under - sh0 : sh0 - 0.03 - caseLow) - 0.035);
+                  for (let q = 0; q < nb; q++) {
+                    const [w1, w2, c1, c2, ci] = CANDY[(tray0 + li * 3 + Math.floor((i * nb + q) / 3)) % CANDY.length], a = x00 + q * st, b = a + bw2, zt = z + bh;
+                    for (let e = 0; e < 3; e++) { const bv = v0 + e * 0.08; if (bv + 0.024 < v1) cub(o.pre + 'case.goods.' + n++, 'carton', a, b, bv, bv + 0.024, z, zt, 0, lin(c1), { as: { sharp: true } }); }
+                    face('case.goods.panel', a + 0.004, b - 0.004, v0, z + bh * 0.42, z + bh * 0.82, 0.0008, lin(c2));
+                    face('case.goods.foot', a, b, v0, z + bh * 0.1, z + bh * 0.16, 0.0008, lin(c2));
+                    [w1, w2].forEach((w, j) => w && F.flatWords(m, o.pre + 'case.goods.words', 'paper', w, { o: P((a + b) / 2, v0 - 0.0008, z + bh * (w2 ? 0.72 - j * 0.19 : 0.62)), u: rt, v: fr.w, w: out }, bh * 0.15, lin(ci), { mid: 1, wide: bw2 - 0.014, d: 0.0008 }));
+                    // (what is in it, spilled across the foot of the box)
+                    for (let e = 0; e < 3; e++) { const xc = a + bw2 * (0.24 + 0.26 * e), h = 0.007, zc = z + bh * (0.29 + 0.03 * (e % 2)); face('case.goods.sweet', xc - h, xc + h, v0, zc - h, zc + h, 0.0008, lin([c2, ci, 0xf6f0e0][(e + q) % 3])); }
+                  }
+                  return;
+                }
                 for (const [bv0, bv1] of [[v0, v0 + 0.09], [v0 + 0.14, Math.min(v1, v0 + 0.24)]]) {
                   let a = ga0, q = i * 3 + li;
                   while (true) {
                     const w = 0.06 + 0.025 * (q % 3), h = Math.min(hMax - 0.005, 0.05 + 0.02 * ((q * 5) % 4));
                     if (a + w > ga1) break;
-                    cub(o.pre + 'case.goods.' + n++, 'carton', a, a + w, bv0, bv1, z, z + h, 0.002, lin(PAL[q % PAL.length]));
+                    cub(o.pre + 'case.goods.' + n++, 'carton', a, a + w, bv0, bv1, z, z + h, 0, lin(PAL[q % PAL.length]), { as: { sharp: true } });
+                    if (bv0 === v0) { face('case.goods.label', a + 0.006, a + w - 0.006, bv0, z + h * 0.45, z + h * 0.86, 0.0008, lin(q % 2 ? 0xf6f2e6 : 0x2c3038)); face('case.goods.stripe', a, a + w, bv0, z + h * 0.16, z + h * 0.28, 0.0008, lin(PAL[(q + 3) % PAL.length])); face('case.goods.print', a + 0.012, a + w - 0.018, bv0, z + h * 0.6, z + h * 0.7, 0.0014, lin(q % 2 ? 0x3a3f4a : 0xf0e6c8)); }
                     a += w + 0.012; q++;
                   }
                 }
