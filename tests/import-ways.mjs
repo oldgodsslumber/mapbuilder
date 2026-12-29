@@ -1,0 +1,32 @@
+// Importing a real place: its two buttons, streets only and streets + terrain. The second makes the land big enough and lays the
+// hills down in the same go; the first leaves the ground flat, and the map's own panel adds the hills later. The network is
+// stood in for: tiles of plain land with a hill in the heights. SHOTS=1 keeps pictures.
+import { boot, OUT } from './harness.mjs'; import path from 'node:path';
+const t = await boot('import-ways'), { page, open, check } = t, W = (f, a) => page.evaluate(f, a), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready);
+const shot = (n) => (process.env.SHOTS ? page.screenshot({ path: path.join(OUT, n + '.png') }) : null);
+await W(() => {
+  const real = window.fetch, png = (rgb) => new Promise((r) => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = rgb; x.fillRect(0, 0, 256, 256); c.toBlob((b) => r(new Response(b)), 'image/png'); });
+  MB.store.cacheGet = async () => null; MB.store.cacheSet = async () => {}; window.demFails = false;
+  window.fetch = (u, o) => { const s = String(u && u.url ? u.url : u);
+    if (/tile\.openstreetmap/.test(s)) return png('rgb(242,239,233)');
+    if (/elevation-tiles/.test(s)) { if (window.demFails) return Promise.reject(new Error('offline')); const [z, x, y] = s.match(/(\d+)\/(\d+)\/(\d+)\.png/).slice(1).map(Number); return png(`rgb(128,${20 + ((x + y) % 2) * 60},0)`); }
+    if (/overpass/.test(s)) return Promise.resolve(new Response('{"elements":[]}')); if (/nominatim/.test(s)) return Promise.resolve(new Response('[]')); return real(u, o); };
+  window.told = []; const say = MB.ui.toast; MB.ui.toast = (m, k) => { told.push(String(m)); return say(m, k); };
+});
+const start = () => W(() => { document.querySelectorAll('#modal-root > *').forEach((e) => e.remove()); MB.doc.load(MB.doc.newWorld('import')); told.length = 0; localStorage.setItem('mb.picker', JSON.stringify({ lon: -71.117, lat: 42.422, z: 13 })); MB.tools.set('reference'); MB.ref.openPicker(); });
+const state = () => W(() => { const c = MB.doc.list('referenceCards')[0], e = MB.terrain.extent(), P = c && MB.ref.corners(c); return { n: MB.doc.list('referenceCards').length, hills: !!(c && c.elevation), size: Math.round(e[2] - e[0]), under: !!P && P.every((p) => p[0] >= e[0] && p[0] <= e[2] && p[1] >= e[1] && p[1] <= e[3]), at: c && [c.x, c.y], tool: MB.tools.current.id, told: told.slice(), land: MB.terrain.exists(), edges: P && P.map((p) => MB.view.w2s(...p)).every((q) => q[0] > 0 && q[1] > 0 && q[0] < MB.view.w && q[1] < MB.view.h) }; });
+const draw = async () => { await W(() => [...document.querySelectorAll('.picker button')].find((b) => /rectangle/.test(b.textContent)).click()); const r = await page.$eval('.picker-map', (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height]; }); await page.mouse.move(r[0] + r[2] * 0.35, r[1] + r[3] * 0.1); await page.mouse.down(); await page.mouse.move(r[0] + r[2] * 0.65, r[1] + r[3] * 0.9, { steps: 5 }); await page.mouse.up(); await wait(100); };
+const done = async () => { for (let i = 0; i < 120; i++) { await wait(250); if (await W(() => { const c = MB.doc.list('referenceCards')[0]; return c && !MB.terrain.hillsBusy(c.id) && MB.ref.res.get(c.id) && MB.ref.res.get(c.id).rasterState !== 'loading'; })) return; } };
+await start(); await wait(200); const ways = () => page.$$eval('.picker .way', (l) => l.map((e) => { const r = e.getBoundingClientRect(), m = document.querySelector('.modal').getBoundingClientRect(); return { name: e.querySelector('b').textContent, off: e.disabled, seen: r.top > 0 && r.bottom <= Math.min(innerHeight, m.bottom) && document.elementFromPoint(r.left + 20, r.bottom - 6).closest('.way') === e }; }));
+const w0 = await ways(); check('two ways in, both in sight', w0.map((w) => w.name).join() === 'Streets only,Streets + terrain' && w0.every((w) => w.seen), w0); check('neither to press before an area is drawn', w0.every((w) => w.off));
+await draw(); check('both once it is', (await ways()).every((w) => !w.off)); await shot('import-ways');
+await page.click('.picker .way[data-way=terrain]'); await done(); await wait(300); let s = await state();
+check('streets + terrain lays the hills at once', s.n === 1 && s.hills, s); check('the land has grown under all of it', s.under && s.size > 2048, s.size); check('the map in the middle, all in view', s.at.join() === '0,0' && s.edges && s.tool === 'reference', s.at); check('and says so', s.told.some((m) => /^Hills added, up to \d+ m high/.test(m)), s.told); await shot('import-terrain');
+const rise = await W(() => { const c = MB.doc.list('referenceCards')[0]; let lo = 1e9, hi = -1e9; for (let i = -9; i < 10; i++) for (let j = -9; j < 10; j++) { const z = MB.terrain.heightAt((i * c.wMeters) / 21, (j * c.hMeters) / 21); lo = Math.min(lo, z); hi = Math.max(hi, z); } return hi - lo; }); check('the ground really rises', rise > 30, rise);
+await start(); await wait(200); await draw(); await page.click('.picker .way[data-way=streets]'); await done(); await wait(300); s = await state(); check('streets only leaves the ground alone', s.n === 1 && !s.hills && !s.told.length, s);
+const adv = await W(() => { const d = document.querySelector('#hill-settings'); return { shut: !!d && !d.open, inside: ['stamp-scale', 'stamp-depth', 'stamp-below', 'stamp-level', 'stamp-outside'].every((i) => d.querySelector('#' + i)) }; }); check('the settings are put away under Advanced', adv.shut && adv.inside, adv);
+await W(() => { window.demFails = true; }); await page.click('#stamp-elevation'); await wait(200); await done(); await wait(200); s = await state(); check('hills that do not arrive are owned up to, the map kept', s.n === 1 && !s.hills && s.told.some((m) => /did not arrive/.test(m)), s.told);
+await W(() => { window.demFails = false; }); await page.click('#stamp-elevation'); await wait(200); await done(); await wait(300); s = await state(); check('Add the hills does it afterwards', s.hills && s.under, s); check('and offers to lay them again', /again/.test(await page.$eval('#stamp-elevation b', (e) => e.textContent))); await shot('import-panel');
+await W(() => { while (MB.doc.canUndo ? MB.doc.canUndo() && MB.doc.list('referenceCards').length : MB.doc.list('referenceCards').length) MB.doc.undo(); }); s = await state(); check('Undo takes it all back', s.n === 0 && s.size === 2048, s);
+await t.done();

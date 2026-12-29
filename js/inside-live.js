@@ -28,7 +28,7 @@
     while (jobs.length) {
       let w = pool.find((q) => !q.on);
       if (!w && pool.length < 3) {
-        w = { on: null, w: new Worker('js/furnish-worker.js?v=539') }; const me = w, end = (p) => { const j = me.on; me.on = null; if (j) j.ok(p); pump(); };
+        w = { on: null, w: new Worker('js/furnish-worker.js?v=540') }; const me = w, end = (p) => { const j = me.on; me.on = null; if (j) j.ok(p); pump(); };
         w.w.onmessage = (e) => end(e.data.plan || { fail: e.data.error || 'nothing came back' });
         w.w.onerror = () => { const j = me.on; me.on = null; me.w.terminate(); if (pool.includes(me)) pool.splice(pool.indexOf(me), 1); if (j && !j.again) { j.again = true; jobs.unshift(j); } else if (j) j.ok({ fail: 'the worker stopped', dead: true }); pump(); };
         pool.push(w);
@@ -69,7 +69,7 @@
         plan.cuts = N.holes(z, real).map(box); plan.ceilCuts = shafts.filter((q) => (N.SHAFTS[q.shaft].open || q.shaft === 'stairwell') && q.to > k && Math.min(q.rect[2], z.rect[2]) > Math.max(q.rect[0], z.rect[0]) && Math.min(q.rect[3], z.rect[3]) > Math.max(q.rect[1], z.rect[1])).map((q) => box(q.rect));
         // (the building's own doors on a hall: hung here, a hall's plan has only ways through)
         // (and on a place's side walls, where its floor let one be cut: js/inside-plan.js through)
-        for (const o of Q[k]) if (o.kind === 'door') { const [x, y] = a.frame.to(o.x, o.y), out = 0.8, W = g.W, Dp = g.D, wall = Math.abs(o.n[1]) > 0.7 ? (o.n[1] < 0 ? 'front' : 'back') : o.n[0] < 0 ? 'left' : 'right', dist = { front: Math.abs(y), back: Math.abs(y - Dp), left: Math.abs(x), right: Math.abs(x - W) }[wall], on = plan.doors.find((q) => q.wall === wall && Math.abs(q.x - (wall === 'front' || wall === 'back' ? x : y)) < q.w / 2); if (dist < out && on && (z.hall || (on.kind === 'opening' && /left|right/.test(wall)))) g.leaves.push({ x: r3(x), y: r3(y), t: wall === 'front' || wall === 'back' ? [1, 0] : [0, 1], n: { front: [0, 1], back: [0, -1], left: [1, 0], right: [-1, 0] }[wall], w: r3(o.w), out: true, ...(o.steel ? { steel: true } : {}) }); }
+        for (const o of Q[k]) if (o.kind === 'door') { const [x, y] = a.frame.to(o.x, o.y), e = a.frame.to(o.x + o.n[0], o.y + o.n[1]), nx = e[0] - x, ny = e[1] - y, out = 0.8, W = g.W, Dp = g.D, wall = Math.abs(ny) > 0.7 ? (ny < 0 ? 'front' : 'back') : nx < 0 ? 'left' : 'right', /* (its way out as the room is turned) */ dist = { front: Math.abs(y), back: Math.abs(y - Dp), left: Math.abs(x), right: Math.abs(x - W) }[wall], on = plan.doors.find((q) => q.wall === wall && Math.abs(q.x - (wall === 'front' || wall === 'back' ? x : y)) < q.w / 2); if (dist < out && on && (z.hall || (on.kind === 'opening' && (on.top || /left|right/.test(wall))))) g.leaves.push({ x: r3(x), y: r3(y), t: wall === 'front' || wall === 'back' ? [1, 0] : [0, 1], n: { front: [0, 1], back: [0, -1], left: [1, 0], right: [-1, 0] }[wall], w: r3(on.top ? Math.min(o.w, on.w) : o.w), out: true, ...(o.steel ? { steel: true } : {}), ...(on.top ? { roll: on.top, color: o.color } : {}) }); }
         got.push(g);
       }
       // the stairs and elevators of this floor, each a piece of the place it stands in, or lets out into
@@ -191,7 +191,7 @@
       const wall = nv < -0.9 ? 'front' : nv > 0.9 ? 'back' : nu < -0.9 ? 'left' : nu > 0.9 ? 'right' : null; if (!wall) continue; const flat = wall === 'front' || wall === 'back', m = flat ? u : v, off = { front: -v, back: v - Dp, left: -u, right: u - W }[wall]; if (off < -0.1 || off > 0.75 || m < 0 || m > (flat ? W : Dp)) continue;
       const door = plan.doors.find((q) => q.wall === wall && Math.abs(q.x - m) < q.w / 2 + 0.1), win = (plan.windows || []).some((q) => q.wall === wall && m > q.a - 0.05 && m < q.b + 0.05), tall = w.z - w.h / 2 < fr.z + 0.3 && w.h > 1.7 && !(win && !door); if (tall ? !door : !win) continue;
       const cut = { cx: w.x, cy: w.y, ux: -w.ny, uy: w.nx, hu: w.w / 2, hd: 0.45, z0: w.z - w.h / 2, z1: w.z + w.h / 2 }; at.wins.push(w); if (!tall) at.panes.push({ style: styleAt(w), wall, m, hw: w.w / 2, z0: w.z - w.h / 2 - fr.z, z1: w.z + w.h / 2 - fr.z }); const mine = tall && wall === 'back' ? [door.x - m, Math.min(w.w, door.w) / 2] : [0, w.w / 2], cx = w.x + (flat ? mine[0] * fr.u[0] : 0), cy = w.y + (flat ? mine[0] * fr.u[1] : 0); // (a back door is the room's own, maybe narrower: the wall cut only as wide)
-      if (tall && wall === 'back') Object.assign(cut, { cx, cy, hu: mine[1] + 0.02, z0: fr.z - 0.05, z1: fr.z + 2.14 });
+      if (tall && wall === 'back') Object.assign(cut, { cx, cy, hu: mine[1] + 0.02, z0: fr.z - 0.05, z1: fr.z + (door.top || 2.1) + 0.04 });
       if (tall) at.cuts.unshift(cut); else at.cuts.push(cut);
       if (tall) { at.outs.push(wall + door.x); at.exits.push([cx + w.nx * 0.3, cy + w.ny * 0.3]); if (wall === 'back') { door.out = true; plan.room.backAt = door.x; } at.carves.push({ cx: cx - w.nx * 0.05, cy: cy - w.ny * 0.05, ux: -w.ny, uy: w.nx, hu: mine[1] - 0.03, hd: 0.6, z0: fr.z - 0.6, z1: fr.z + Math.min(2.2, w.h) }); if (wall === 'front') at.frontY = r3(v); if (wall === 'back') at.backY = r3(v); }
     }
@@ -215,7 +215,7 @@
     const own = ((plan.areas || [])[0] || {}).finish, wood = mat('trim', own && own.trim && own.trim.base != null ? own.trim.base : TRIM[at.style] || 0xe8e4da), box = (to, m, x0, x1, y0, y1, z0, z1) => { const q = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0), z1 - z0, Math.abs(y1 - y0)), m); q.position.set((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2); q.userData.interior = true; q.receiveShadow = true; to.add(q); return q; };
     for (const d of plan.doors) {
       if (!['front', 'back', 'left', 'right'].includes(d.wall) || (d.wall === 'back' && d.kind !== 'opening' && !d.out)) continue;
-      const out = at.outs.includes(d.wall + d.x), g = out ? E + 0.06 : T + 0.005, a = d.x - d.w / 2, b = d.x + d.w / 2, top = d.wall === 'front' ? d.top || 2.2 : 2.1, flat = d.wall === 'front' || d.wall === 'back', far = { front: [-g, 0.005], back: [Dp - 0.005, Dp + g], left: [-g, 0.005], right: [W - 0.005, W + g] }[d.wall];
+      const out = at.outs.includes(d.wall + d.x), g = out ? E + 0.06 : T + 0.005, a = d.x - d.w / 2, b = d.x + d.w / 2, top = d.wall === 'front' ? d.top || 2.2 : d.top || 2.1, flat = d.wall === 'front' || d.wall === 'back', far = { front: [-g, 0.005], back: [Dp - 0.005, Dp + g], left: [-g, 0.005], right: [W - 0.005, W + g] }[d.wall];
       const put = (m, p, q, z0, z1) => (flat ? box(grp, m, p, q, far[0], far[1], z0, z1) : box(grp, m, far[0], far[1], p, q, z0, z1)); put(wood, a - 0.02, b + 0.02, -0.06, 0.004); put(wood, a - 0.02, a + 0.012, 0, top); put(wood, b - 0.012, b + 0.02, 0, top); put(wood, a - 0.02, b + 0.02, top - 0.012, top + 0.12);
       at.stepTops.push(flat ? [a, far[0], b, far[1], 0] : [far[0], a, far[1], b, 0]);
     }
@@ -225,6 +225,12 @@
     if (white || (at.panes.length && mat('bars', new THREE.Color(at.glazing[1] || '#f2efe6').getHex()))) for (const w of at.panes) { const flat = w.wall === 'front' || w.wall === 'back', m = white || mats.bars, [c0, c1] = { front: [-0.27, -0.06], back: [Dp + 0.06, Dp + 0.27], left: [-0.27, -0.06], right: [W + 0.06, W + 0.27] }[w.wall], a = w.m - w.hw, b = w.m + w.hw, put = (p, q, z0, z1) => (flat ? box(grp, m, p, q, c0, c1, z0, z1) : box(grp, m, c0, c1, p, q, z0, z1)); put(a - 0.05, a + 0.035, w.z0, w.z1); put(b - 0.035, b + 0.05, w.z0, w.z1); put(a + 0.035, b - 0.035, w.z1 - 0.035, w.z1 + 0.03); put(a + 0.035, b - 0.035, w.z0 - 0.02, w.z0 + 0.04); }
     if (bars) for (const w of at.panes) { if (w.style && !/^double-hung/.test(w.style)) continue; const flat = w.wall === 'front' || w.wall === 'back', c = { front: -0.1, back: Dp + 0.1, left: -0.1, right: W + 0.1 }[w.wall], put = (p, q, z0, z1, t) => (flat ? box(grp, white, p, q, c - t, c + t, z0, z1) : box(grp, white, c - t, c + t, p, q, z0, z1)), [nx, ny] = bars, a = w.m - w.hw, b = w.m + w.hw, mid = (w.z0 + w.z1) / 2; put(a, b, mid - 0.022, mid + 0.022, 0.02); for (let i = 1; i < nx; i++) { const x = a + ((b - a) * i) / nx; put(x - 0.011, x + 0.011, w.z0, w.z1, 0.012); } for (const [z0, z1] of [[w.z0, mid], [mid, w.z1]]) for (let j = 1; j < ny; j++) { const z = z0 + ((z1 - z0) * j) / ny; put(a, b, z - 0.011, z + 0.011, 0.012); } }
     return at.leaves.map((l) => {
+      // (an engine's door or a bay's: one sectional panel in the depth of the wall, rolled up overhead)
+      if (l.roll) {
+        const p = new THREE.Group(), ang = Math.atan2(l.t[1], l.t[0]), k = new THREE.Color(l.color || '#9aa0a6'), m = mat('roll', k.getHex()), dark = mat('roll-line', k.clone().multiplyScalar(0.72).getHex()), n = Math.round(l.roll / 0.55), h = l.roll / n, e = l.w / 2 + 0.05;
+        p.position.set(l.x - l.n[0] * 0.14, l.roll, -(l.y - l.n[1] * 0.14)); p.rotation.y = ang; for (let i = 0; i < n; i++) { box(p, m, -e, e, -0.022, 0.022, -(i + 1) * h + 0.012, -i * h); box(p, dark, -e, e, -0.016, 0.016, -(i + 1) * h, -(i + 1) * h + 0.012); }
+        grp.add(p); return { at: MB.interiors.toMap(at.frame, l.x, l.y, 1), t: 0, open: false, roll: true, reach: l.w / 2 + 1.8, leaves: [{ p }], line: [l.x - l.t[0] * l.w / 2, l.y - l.t[1] * l.w / 2, l.x + l.t[0] * l.w / 2, l.y + l.t[1] * l.w / 2] };
+      }
       const two = l.w >= 1.4, lw = l.w / (two ? 2 : 1), steel = l.out && l.steel ? mat('leaf-out', 0x848c8a, { emissive: 0x848c8a, emissiveIntensity: 0.14 }) : mat('leaf', l.out ? 0x3c3a36 : 0x6f7a78), glass = mat('glass', 0xcfe0dc, { transparent: true, opacity: 0.35, roughness: 0.1 }), bar = mat('bar', 0xb8bcc0, { metalness: 0.7, roughness: 0.35 });
       const leaves = (two ? [-1, 1] : [-1]).map((s) => {
         const p = new THREE.Group(); p.position.set(l.x + (l.t[0] * s * l.w) / 2, 0, -(l.y + (l.t[1] * s * l.w) / 2)); const ang = Math.atan2(l.t[1] * -s, l.t[0] * -s); p.rotation.y = ang; const e = lw - 0.012, g0 = l.out ? 0.12 : e - 0.29, g1 = l.out ? e - 0.12 : e - 0.17, z0 = l.out ? 0.35 : 1.0, z1 = l.out ? 1.95 : 1.75;
@@ -237,7 +243,7 @@
   };
   // the doors hung here swung as someone comes up to them; true when one opened or shut to the walker
   L.swing = (room, me, dt) => {
-    let changed = false; for (const d of room.hung || []) { const near = !d.locked && Math.hypot(d.at[0] - me.x, d.at[1] - me.y) < 1.7 && Math.abs(me.z - room.at.frame.z) < 1.5, t = Math.max(0, Math.min(1, d.t + (near ? 1 : -1) * dt * 1.6)); if (t !== d.t) { d.t = t; const e = t * t * (3 - 2 * t); for (const l of d.leaves) l.p.rotation.y = l.ang + l.sign * e * (Math.PI / 2); } if (t > 0.5 !== d.open) { d.open = t > 0.5; changed = true; } } return changed;
+    let changed = false; for (const d of room.hung || []) { const near = !d.locked && Math.hypot(d.at[0] - me.x, d.at[1] - me.y) < (d.reach || 1.7) && Math.abs(me.z - room.at.frame.z) < 1.5, t = Math.max(0, Math.min(1, d.t + (near ? 1 : -1) * dt * 1.6)); if (t !== d.t) { d.t = t; const e = t * t * (3 - 2 * t); if (d.roll) d.leaves[0].p.scale.y = 1 - 0.95 * e; else for (const l of d.leaves) l.p.rotation.y = l.ang + l.sign * e * (Math.PI / 2); } if (t > 0.5 !== d.open) { d.open = t > 0.5; changed = true; } } return changed;
   };
   // (the shut ones, as the walker bumps into them: room frame, 9 numbers a triangle)
   L.shut = (room) => (room.hung || []).filter((d) => !d.open).flatMap(({ line: [a, b, c, e] }) => [a, b, 0, c, e, 0, c, e, 2.1, a, b, 0, c, e, 2.1, a, b, 2.1]);

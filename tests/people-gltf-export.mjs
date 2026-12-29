@@ -7,7 +7,7 @@ const { page, open, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
 await open();
 await W(() => { MB.doc.load(MB.doc.newWorld('glb test')); });
-await page.click('#person-builder-btn'); await new Promise((r) => setTimeout(r, 600));
+await page.click('#design-btn'); await page.click('#person-builder-btn'); await new Promise((r) => setTimeout(r, 600));
 await W(() => [...document.querySelectorAll('.vd-card')].find((b) => b.textContent.startsWith('Woman')).click());
 await new Promise((r) => setTimeout(r, 1000));
 check('clips', await W(() => MB.personDesigns.loadClips()));

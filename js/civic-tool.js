@@ -1,9 +1,9 @@
 /* The toolbar's Civic button: a police station, a school, a museum and the rest, each on a lot of its own; and its
  * Roadside button (js/roadside-lots.js): rest areas and truck stops, the ramps to and from the highway with them.
  *
- * Pointing at the button (or pressing it) opens a menu of the buildings; pointing at a building shows the lots it comes
- * with, drawn to one scale, and what each has room for (js/civic-lots.js). Picking a lot arms the tool: the lot follows
- * the pointer with its front edge along the nearest street, slid clear of cross streets, rails and what stands on a lot
+ * A click on the button opens a menu of the buildings, and another closes it; a click on a building shows the lots it comes
+ * with (nothing opens or changes by pointing), drawn to one scale, and what each has room for (js/civic-lots.js). Picking a lot
+ * arms the tool: the lot follows the pointer with its front edge along the nearest street, slid clear of cross streets, rails and what stands on a lot
  * by hand. Lots zoned along the street give way to it. Away from any street, R turns it.
  *
  *   civicTool.spot(x, y, w, d)   { polygon, front, seg, ok, why }: where a w by d lot goes for a pointer at (x, y)
@@ -78,14 +78,8 @@
 
   // ---- the menu ---------------------------------------------------------------------------------
   const svg = (inner, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-  let btn = null, menu = null, shown = null, pinned = false, closing = 0, swapping = 0;
-  const cancel = () => { clearTimeout(closing); closing = 0; };
-  M.close = () => { cancel(); clearTimeout(swapping); pinned = false; if (menu) menu.hidden = true; };
-  const leave = () => { cancel(); if (!pinned) closing = setTimeout(M.close, 350); };
-  function place() {
-    const r = btn.getBoundingClientRect(), w = menu.offsetWidth; menu.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px';
-    menu.style.left = Math.round(U.clamp(r.left + r.width / 2 - w / 2, 12, Math.max(12, window.innerWidth - w - 12))) + 'px';
-  }
+  let menu = null, shown = null;
+  M.close = () => { if (menu) menu.close(); };
   function sizeCards(k) {
     // one scale for all of a building's lots, so the bigger lot looks bigger
     const all = sizesOf(k), px = Math.min(154 / Math.max(...all.map((s) => s.w)), 150 / Math.max(...all.map((s) => s.d))), now = chosen();
@@ -95,25 +89,15 @@
   }
   function fill() {
     const kinds = M.kinds(), k = kinds.find((q) => q.id === shown);
-    menu.replaceChildren(
-      ...(k ? [h('div', { class: 'civic-sizes' }, sizeCards(k))] : [h('div', { class: 'civic-tip' }, 'Point at a building to see its lot sizes')]),
-      h('div', { class: 'civic-kinds' }, kinds.map((q) => h('button', { class: 'civic-kind' + (q.id === shown ? ' on' : ''), dataset: { kind: q.id }, html: svg(q.icon, 24) + `<span>${q.name}</span>`, onclick: () => show(q.id), onpointerenter: (e) => {
-        // (the way up to the lots crosses the next building's button: it must be pointed at for a moment)
-        clearTimeout(swapping); if (e.pointerType !== 'touch' && q.id !== shown) swapping = setTimeout(() => show(q.id), shown ? 130 : 0);
-      }, onpointerleave: () => clearTimeout(swapping) }))));
-    place();
+    return [
+      k ? h('div', { class: 'civic-sizes' }, sizeCards(k)) : h('div', { class: 'civic-tip' }, 'Click a building to see its lot sizes'),
+      h('div', { class: 'civic-kinds' }, kinds.map((q) => h('button', { class: 'civic-kind' + (q.id === shown ? ' on' : ''), dataset: { kind: q.id }, html: svg(q.icon, 24) + `<span>${q.name}</span>`, onclick: () => show(q.id) }))),
+    ];
   }
-  const show = (id) => { clearTimeout(swapping); if (shown === id) return; shown = id; fill(); };
-  M.open = function (pin) {
-    cancel(); if (!D.world || !btn) return; if (pin) pinned = true;
-    if (!menu) { menu = h('div', { id: X.id + '-menu', class: 'civic-menu', hidden: true, onpointerenter: cancel, onpointerleave: leave }); document.getElementById('app').append(menu); }
-    if (!menu.hidden) return;
-    const now = T.current && T.current.id === X.id && chosen(); shown = now ? now.k.id : null; menu.hidden = false; fill();
-  };
+  const show = (id) => { if (shown === id) return; shown = id; menu.refill(); };
+  M.open = function () { const now = T.current && T.current.id === X.id && chosen(); shown = now ? now.k.id : null; menu.open(); };
+  menu = MB.pickMenu(X.id + '-menu', fill);
   M.pick = function (k, s) { T.opts[OPT] = `${k.id}/${s.w}x${s.d}`; T.saveOpts(); M.close(); if (T.current && T.current.id === X.id) { memo = null; V.request(); } else T.set(X.id); };
-  window.addEventListener('pointerdown', (e) => { if (menu && !menu.hidden && !menu.contains(e.target) && !(btn && btn.contains(e.target))) M.close(); }, true);
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu && !menu.hidden) { M.close(); e.stopPropagation(); } }, true);
-  window.addEventListener('resize', () => { if (menu && !menu.hidden) place(); });
 
   // ---- the tool ---------------------------------------------------------------------------------
   let memo = null; const pics = new Map();
@@ -125,11 +109,10 @@
     icon: X.icon,
     get hint() { return chosen() ? X.hint(chosen().k) : `Pick a building and a lot size from the ${X.short} button`; },
     cur: null,
-    onButton(el) { btn = el; el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') M.open(); }); el.addEventListener('pointerleave', leave); },
-    press() { if (menu && !menu.hidden && pinned) M.close(); else M.open(true); },
+    menu: { isOpen: () => menu.isOpen(), close: () => M.close(), open: () => M.open() },
     onMove(ev) { this.cur = [ev.x, ev.y]; },
     onDown(ev) {
-      const c = chosen(); if (!c) return M.open(true);
+      const c = chosen(); if (!c) return M.open();
       if (!V.editable('buildings') || !V.editable('lots')) return MB.ui.toast('The Buildings or Lots layer is hidden or locked.');
       const at = spotAt(c, ev.x, ev.y); if (!at.ok) return MB.ui.toast(X.also ? at.why + '.' : `No room for this lot here: ${at.why[0].toLowerCase() + at.why.slice(1)}. Try a smaller lot or another spot.`);
       const lot = { id: D.uid('lot', LOTS), polygon: at.polygon, front: at.front, frontageSegment: at.seg, zone: null };
@@ -142,7 +125,7 @@
     },
     deactivate() { this.cur = null; M.close(); },
     subbar() {
-      const ui = MB.ui, c = chosen(), out = [ui.group(ui.chip(c ? c.k.name + ' ▴' : 'Choose a building ▴', false, 'Choose the building', () => M.open(true)))];
+      const ui = MB.ui, c = chosen(), out = [ui.group(ui.chip(c ? c.k.name + ' ▴' : 'Choose a building ▴', false, 'Choose the building', () => (menu.isOpen() ? M.close() : M.open()), 'menu-chip'))];
       if (c) out.push(ui.group(...sizesOf(c.k).map((s) => ui.chip(`${s.name} · ${C.feet(s)}`, s === c.s, C.words(s).join(' · '), () => M.pick(c.k, s)))));
       return out;
     },

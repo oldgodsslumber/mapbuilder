@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 127;
+  const VERSION = 128;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -314,6 +314,12 @@
       if (!lib || !Array.isArray(lib.buildingTypes)) return;
       const e = legacyLibrary().buildingTypes.find((x) => x.id === 'civic-navy-base');
       if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+    },
+    // 127 -> 128: the small fire station, police station and hospital have rooms (they were furnished as a warehouse and as
+    // offices): each design as it came gets them, and with it the ones standing from it; one changed by hand stays as it is
+    127(w) {
+      const now = MB.defaults.civicDesigns ? MB.defaults.civicDesigns() : [], shape = (q) => JSON.stringify([q.footprint, q.floors, q.floorHeight, q.sections, q.facadeRules], (k, v) => (k === 'id' ? undefined : v));
+      for (const id of ['d-fire-small', 'd-police-small', 'd-hospital-small']) { const m = now.find((x) => x.id === id), d = (w.designs || []).find((x) => x.id === id); if (m && d && !(d.inside || []).length && shape(d) === shape(m)) { d.inside = m.inside; d.insideStyle = m.insideStyle; } }
     },
     // 122 -> 123: the large police station has rooms: a design of its own. The empty one it replaces goes, unless a
     // building stands made from it or it was changed. The museum and the high school get their basements, if they are still as they came

@@ -22,9 +22,9 @@
     { id: 'wrought-iron', group: 'Fences', name: 'Wrought iron', kind: 'bars', height: 1.4, width: 0.06, post: 2.4, color: '#1d1f22', map: '#2a2c30' },
     // an aluminium fence on a house front (Japan): flat slats close together between a broad flat
     // top rail and a bottom rail, square posts, silver; waist high, no points
-    { id: 'aluminium-fence', group: 'Fences', name: 'Aluminium fence (Japan)', kind: 'alu', height: 1.15, width: 0.05, post: 2, color: '#b9bdc0', map: '#a9adb0' },
+    { id: 'aluminium-fence', group: 'Fences', name: 'Aluminum fence (Japan)', kind: 'alu', height: 1.15, width: 0.05, post: 2, color: '#b9bdc0', map: '#a9adb0' },
     // the same in dark bronze
-    { id: 'aluminium-fence-bronze', group: 'Fences', name: 'Aluminium fence, bronze (Japan)', kind: 'alu', height: 1.15, width: 0.05, post: 2, color: '#5b5048', map: '#5b5048' },
+    { id: 'aluminium-fence-bronze', group: 'Fences', name: 'Aluminum fence, bronze (Japan)', kind: 'alu', height: 1.15, width: 0.05, post: 2, color: '#5b5048', map: '#5b5048' },
     // a split-bamboo garden fence (Japan, kenninji-gaki): a close wall of upright bamboo strips held
     // by three horizontal battens, on dark posts
     { id: 'bamboo-fence', group: 'Fences', name: 'Bamboo fence (Japan)', kind: 'bamboo', height: 1.8, width: 0.08, post: 1.8, color: '#bba560', map: '#a8955a' },
@@ -35,7 +35,7 @@
     // wall round the block (parks.js cemetery layout; view3d draws the tablets on its inner face)
     { id: 'oven-wall', group: 'Walls', name: 'Wall vaults (cemetery ovens)', kind: 'wall', height: 3.0, width: 2.6, color: '#e2ddd2', map: '#cfc9bb', cap: '#b9b2a4' },
     // a floodwall (New Orleans): a concrete I-wall on a levee or standing alone, a thick cap
-    { id: 'floodwall', group: 'Walls', name: 'Floodwall (concrete)', kind: 'wall', height: 2.6, width: 0.45, color: '#b7b3aa', map: '#9b978e', cap: '#a19d94' },
+    { id: 'floodwall', group: 'Walls', shelf: 'Barriers', name: 'Floodwall (concrete)', kind: 'wall', height: 2.6, width: 0.45, color: '#b7b3aa', map: '#9b978e', cap: '#a19d94' },
     // Tokyo's front-garden wall: grey concrete block, chest high, a cap course
     { id: 'block-wall-low', group: 'Walls', name: 'Low block wall (Japan)', kind: 'wall', height: 1.2, width: 0.15, color: '#b9b8b2', map: '#b9b8b2', cap: '#9a9993' },
     // a temple's wall (Japan, tsuiji-bei): white plaster over a stone footing, chest-and-head high,
@@ -212,7 +212,7 @@
       const all = (label, patch) => D.transact(label, () => objs.forEach((f) => D.update(FENCES, f.id, patch)));
       return [
         ui.title(objs.length === 1 ? Fe.type(objs[0]).name : objs.length + ' fences and hedges'),
-        ui.field('Design', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...Fe.TYPES.map((t) => [t.id, t.group + ' · ' + t.name])], (v) => v && all('Change design', { style: v, height: null }))),
+        ui.field('Design', ui.select(one, [...(one ? [] : [['', 'Mixed']]), ...Fe.designOptions(one)], (v) => v && all('Change design', { style: v, height: null }))),
         ui.field('Height (m)', ui.num(Fe.height(objs[0]), { min: 0.3, max: 4, step: 0.1 }, (v) => v && all('Change height', { height: U.clamp(Math.round(v * 10) / 10, 0.3, 4) }))),
         ui.readout('Length', U.fmtLen(objs.reduce((a, f) => a + G.polyLen(f.points), 0))),
         ui.actions([ui.deleteBtn()]),
@@ -296,9 +296,6 @@
       }
       this.lastEdge = s.kind === 'edge' ? s : null;
     },
-    subbar() {
-      const ui = MB.ui, groups = [...new Set(Fe.TYPES.map((t) => t.group))];
-      return groups.map((g) => ui.group(Fe.TYPES.filter((t) => t.group === g).map((t) => ui.optChip([ui.swatch(t.map), t.name], 'fenceStyle', t.id, t.group + ' · ' + t.name + ' · ' + t.height + ' m high'))));
-    },
+    // (its button's menu and its bar: js/fence-menu.js)
   }));
 })();

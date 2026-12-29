@@ -299,7 +299,7 @@
           row('Regional pack', ui.select(p.biome || '', [['', 'Whatever regional pack is under the road'], ...ui.packOptions(D.list(pathOf('biomes')))], (v) => set({ biome: v || null }))),
           row('Zone use', ui.select(p.use, Z.pickUses(p.use), (v) => set({ use: v }))),
           row('Density', ui.select(p.density, Z.DENSITIES.map((d) => [d, d[0].toUpperCase() + d.slice(1)]), (v) => set({ density: v })))),
-        h('div', { class: 'note' }, 'Turn on Auto-zone in the Road tool and pick a preset: each road you draw zones both sides and fills with buildings in one step.'),
+        h('div', { class: 'note' }, 'Take up Roads, turn on Fill with buildings and pick a preset: each road you draw zones both sides and fills with buildings in one step.'),
       ];
     },
   };

@@ -846,7 +846,7 @@
         T.saveOpts();
       })));
       const seed = ui.num(o.genSeed, { min: 0, max: 999999, step: 1 }, (v) => v != null && setOpt('genSeed', Math.round(v)));
-      const placeSel = ui.select(place, [['whole', 'Whole map (replaces everything)'], ['around', stamped ? 'Around my stamped cards' : 'Around stamped cards (none yet)'], ['area', 'In an area I draw']], (v) => {
+      const placeSel = ui.select(place, [['whole', 'Whole map (replaces everything)'], ['around', stamped ? 'Around my imported hills' : 'Around imported hills (none yet)'], ['area', 'In an area I draw']], (v) => {
         LG.drawing = null;
         setOpt('genPlace', v);
       });
@@ -855,7 +855,7 @@
           ? [ui.note('Click the corners of the area on the map. Click the first corner again, double-click or press Enter to finish. Esc cancels.')]
           : [ui.note(LG.area ? 'The new land fades in toward the edge of the area.' : 'No area yet.'), ui.actions([h('button', { class: 'btn', onclick: () => { LG.drawing = { pts: [], hover: null }; genTool.cursorHint(); MB.bus.emit('sel'); } }, LG.area ? 'Redraw the area' : 'Draw the area')])]
         : [];
-      const placeNote = place === 'whole' ? (stamped ? 'Whole map replaces stamped ground as well. Pick "Around my stamped cards" to keep it.' : 'Replaces all the ground on the map.') : place === 'around' ? (stamped ? 'Stamped ground stays as it is; the new land blends into the edges of the cards. Ground you sculpted outside the cards is replaced.' : 'Stamp a card first, or the whole map is used.') : '';
+      const placeNote = place === 'whole' ? (stamped ? 'Whole map replaces imported hills as well. Pick "Around my imported hills" to keep it.' : 'Replaces all the ground on the map.') : place === 'around' ? (stamped ? 'Imported hills stay as they are; the new land blends into their edges. Ground you sculpted outside the cards is replaced.' : 'Stamp a card first, or the whole map is used.') : '';
       const size = Tn.exists() ? Math.round(ext[2] - ext[0]) : 2048;
       const sizes = [...new Set([...Tn.SIZES, size])].sort((a, b) => a - b);
       const scaleNow = o.genScale || LG.autoScale();
@@ -872,23 +872,23 @@
         ui.title('Generate land'),
         presets,
         cv,
-        ui.note(`Preview of the whole terrain, ${U.fmtLen(size)} across. ${stamped ? 'White outlines are stamped cards; greyed ground stays as it is.' : ''}`),
+        ui.note(`Preview of the whole terrain, ${U.fmtLen(size)} across. ${stamped ? 'White outlines are imported hills; greyed ground stays as it is.' : ''}`),
         ui.field('Seed', h('span', { style: { display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'flex-end' } }, seed,
           h('button', { class: 'btn', title: 'Try another seed', onclick: () => setOpt('genSeed', Math.floor(Math.random() * 999999)) }, '🎲'))),
         ui.field('Where', placeSel),
         placeNote ? ui.note(placeNote) : null,
-        place === 'around' && stamped ? h('label', { class: 'check', title: 'Near the cards the new land carries on their coastline and hills; further out the preset takes over' }, h('input', { type: 'checkbox', checked: o.genFollow !== false, onchange: (e) => setOpt('genFollow', e.target.checked) }), 'Carry on the cards\' coastline and hills') : null,
+        place === 'around' && stamped ? h('label', { class: 'check', title: 'Near the imported hills the new land carries on their coastline and hills; further out the preset takes over' }, h('input', { type: 'checkbox', checked: o.genFollow !== false, onchange: (e) => setOpt('genFollow', e.target.checked) }), 'Carry on the cards\' coastline and hills') : null,
         ...areaRow,
         slider('Hilliness', 'genHills', 0, 1, 0.05, (v) => Math.round(v * 100) + '%', 'How bumpy the land is'),
         slider('Highest point', 'genPeak', 5, 400, 5, (v) => v + ' m', 'The top of the highest hill, in real metres (before the height scale)'),
         pre.sea || o.genWater > 0 ? slider('Water', 'genWater', 0, 0.85, 0.05, (v) => Math.round(v * 100) + '%', 'How much of the area is sea') : null,
         pre.sea ? slider('Coast raggedness', 'genRagged', 0, 1, 0.05, (v) => Math.round(v * 100) + '%', 'Smooth beaches to rocky, broken coast') : null,
-        ui.field(pre.sea ? 'Sea to the' : 'Runs toward the', ui.select(o.genSide, [['auto', stamped ? `Auto (${LG.side()}, from the cards)` : 'Auto (east)'], ...SIDES.map((s) => [s[0], s[1]])], (v) => setOpt('genSide', v))),
+        ui.field(pre.sea ? 'Sea to the' : 'Runs toward the', ui.select(o.genSide, [['auto', stamped ? `Auto (${LG.side()}, from the imported hills)` : 'Auto (east)'], ...SIDES.map((s) => [s[0], s[1]])], (v) => setOpt('genSide', v))),
         slider('Rivers', 'genRivers', 0, 5, 1, (v) => String(v)),
         slider('Lakes', 'genLakes', 0, 8, 1, (v) => String(v)),
         o.genRivers > 0 ? slider('River width', 'genRiverWidth', 4, 60, 1, (v) => v + ' m') : null,
         slider('Weathering', 'genWeather', 0, 1, 0.05, (v) => Math.round(v * 100) + '%', 'Wears steep slopes down, as rain and frost would'),
-        ui.field('Height scale', ui.num(scaleNow, { min: 0.05, max: 5, step: 0.05, title: 'Heights are multiplied by this so a compressed map does not get cliffs. Starts at the scale your stamped cards use.' }, (v) => setOpt('genScale', v || null))),
+        ui.field('Height scale', ui.num(scaleNow, { min: 0.05, max: 5, step: 0.05, title: 'Heights are multiplied by this so a compressed map does not get cliffs. Starts at the scale your imported hills use.' }, (v) => setOpt('genScale', v || null))),
         ui.field('Terrain covers', ui.select(String(size), sizes.map((s) => [String(s), `${U.fmtLen(s)} × ${U.fmtLen(s)}`]), (v) => { Tn.resize(+v); schedulePreview(); })),
         ui.actions([gen]),
         ui.note('Rivers and lakes come out as ordinary water you can select, reshape or delete. Generate again with another seed to replace the land; Undo takes back a whole run.'),

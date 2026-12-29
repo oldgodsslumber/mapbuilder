@@ -297,6 +297,59 @@
       inside,
     });
   };
+  // The small station's one floor: two engines, the crew's gear behind them, and the crew's side with its kitchen, lockers and
+  // two bunk rooms. Laid out to the doors and windows it always had, so the ones already standing get their rooms too. The
+  // building is as high as its engine doors: the rooms beside the bays have a ceiling at an ordinary height (tall under 1).
+  const smallFireRooms = () => {
+    const at = (r) => [r[0] - 11, r[1] - 8, r[2] - 11, r[3] - 8].map((v) => +v.toFixed(2)), LOW = 0.711;
+    const Z = (zid, name, place, rect, more = {}) => ({ id: zid, floor: 0, name, place, rect: at(rect), seed: +zid.slice(1), tall: LOW, ...more }), hall = (zid, name, rect) => ({ id: zid, floor: 0, hall: true, name, rect: at(rect), seed: +zid.slice(1), tall: LOW });
+    return [
+      hall('h1', 'Main hall', [12.2, 6, 22, 7.5]), hall('h2', 'Rear hall', [12.2, 7.5, 13.6, 16]), hall('h3', 'Bunk hall', [5.5, 10.4, 12.2, 12]), hall('h4', 'Back hall', [3.7, 10.4, 5.5, 16]),
+      Z('z1', 'Engine bays', 'engine-bays', [0, 0, 12.2, 10.4], { face: 'e', tall: 1.2 }), Z('z2', 'Gear room', 'turnout-room', [0, 10.4, 3.7, 16], { face: 's' }),
+      Z('z3', 'Lobby', 'fire-lobby', [12.2, 0, 17.7, 6], { face: 's', at: 0.62 }), Z('z4', 'Watch office', 'watch-office', [17.7, 0, 22, 4.2], { face: 'w' }),
+      Z('z5', 'Restroom', null, [17.7, 4.2, 22, 6], { own: true, face: 'n', areas: [{ id: 'a1', type: 'restroom', rect: at([17.7, 4.2, 22, 6]) }] }),
+      Z('z6', 'Kitchen', 'fire-kitchen', [13.6, 7.5, 22, 12.7], { face: 's' }), Z('z7', 'Lockers', 'crew-lockers', [13.6, 12.7, 22, 16], { face: 'w' }),
+      Z('z8', 'Bunk room 1', 'bunk-room', [5.5, 12, 8.9, 16], { face: 's' }), Z('z9', 'Bunk room 2', 'bunk-room', [8.9, 12, 12.2, 16], { face: 's' }),
+    ];
+  };
+  // The small police station and the small hospital: rooms laid out inside the shape, doors and windows they always had, every
+  // wall between two windows, so the ones already standing get them too.
+  const smallRooms = (X, Y) => {
+    const at = (r) => [r[0] - X, r[1] - Y, r[2] - X, r[3] - Y].map((v) => +v.toFixed(2));
+    const Z = (zid, floor, name, place, rect, more = {}) => ({ id: zid, floor, name, place, rect: at(rect), seed: +zid.slice(1), ...more, ...(more.areas ? { areas: more.areas.map(([type, r], i) => ({ id: 'a' + (i + 1), type, rect: at(r) })) } : {}) });
+    return { Z, hall: (zid, floor, name, rect) => ({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), rest: (zid, floor, name, rect, face) => Z(zid, floor, name, null, rect, { own: true, face, areas: [['restroom', rect]] }), shaft: (zid, kind, name, rect, face) => ({ id: zid, floor: 0, to: 1, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) }) };
+  };
+  // (a town's few officers on one floor: the bay the cruisers drive into beside booking and the cells)
+  const smallPoliceRooms = () => {
+    const { Z, hall, rest } = smallRooms(12, 7);
+    return [
+      hall('h1', 0, 'Main hall', [0, 4.9, 24, 6.5]), hall('h2', 0, 'Rear hall', [3.4, 6.5, 4.8, 14]),
+      Z('z1', 0, 'Dispatch', 'dispatch-center', [0, 0, 4.9, 4.9], { face: 'n', areas: [['dispatch floor', [0, 0, 4.9, 4.9]]] }), Z('z2', 0, 'Chief’s office', 'chiefs-office', [4.9, 0, 8.5, 4.9], { face: 'n', areas: [["chief's office", [4.9, 0, 8.5, 4.9]]] }),
+      Z('z3', 0, 'Lobby', 'police-lobby', [8.5, 0, 16.2, 4.9], { face: 's', at: 0.45 }), Z('z4', 0, 'Patrol room', 'patrol-room', [16.2, 0, 21.4, 4.9], { face: 'n', areas: [['report writing', [16.2, 0, 21.4, 4.9]]] }), rest('z5', 0, 'Restroom', [21.4, 0, 24, 4.9], 'n'),
+      Z('z6', 0, 'Armory and gear', 'armory', [0, 6.5, 3.4, 14], { face: 'e', at: 0.8, areas: [['gun room', [0, 9.6, 3.4, 14]], ['gear store', [0, 6.5, 3.4, 9.6]]] }),
+      Z('z8', 0, 'Evidence', 'evidence-room', [4.8, 6.5, 8, 10.6], { face: 'w', areas: [['evidence store', [4.8, 6.5, 8, 10.6]]] }), Z('z9', 0, 'Interview room', 'interview-room', [4.8, 10.6, 8, 14], { face: 'w', areas: [['interview room', [4.8, 10.6, 8, 14]]] }),
+      Z('z10', 0, 'Booking and cells', 'custody', [8, 6.5, 16.4, 14], { face: 's', at: 0.72, areas: [['holding cells', [8, 6.5, 11.4, 14]], ['booking', [11.4, 6.5, 16.4, 14]]] }),
+      Z('z11', 0, 'Vehicle bay', 'sally-port', [16.4, 6.5, 24, 14], { face: 's', at: 0.2 }),
+    ];
+  };
+  // (two floors along one hall: emergency at its end door, the rooms for the patients, births and surgery upstairs)
+  const smallHospitalRooms = () => {
+    const { Z, hall, rest, shaft } = smallRooms(22, 10), bed = (n, a, b, right) => Z('z' + (30 + n), 1, 'Room 20' + n, 'patient-room', [a, 0, b, 7.4], { face: 'n', at: right ? 0.18 : 0.82, areas: [['patient bed', [a, 0, b, 5.1]], ['patient entry', right ? [a, 5.1, b - 2.4, 7.4] : [a + 2.4, 5.1, b, 7.4]], ['restroom', right ? [b - 2.4, 5.1, b, 7.4] : [a, 5.1, a + 2.4, 7.4]]] });
+    return [
+      hall('h1', 0, 'Main hall', [6.3, 7.4, 44, 10]), hall('h2', 0, 'Back hall', [16.85, 10, 19.2, 20]), hall('h3', 0, 'Stair landing', [41.1, 10, 44, 10.7]),
+      Z('z1', 0, 'Pharmacy', 'hospital-pharmacy', [0, 0, 6.3, 10], { face: 'e', at: 0.87 }), Z('z2', 0, 'Check-in', 'hospital-check-in', [6.3, 0, 12.6, 7.4], { face: 'n' }), Z('z3', 0, 'Blood draw', 'blood-draw', [12.6, 0, 15.7, 7.4], { face: 'n', areas: [['blood draw chairs', [12.6, 0, 15.7, 7.4]]] }),
+      Z('z4', 0, 'Main lobby', 'hospital-lobby', [15.7, 0, 28.3, 7.4], { face: 's', at: 0.62 }), Z('z5', 0, 'Triage', 'triage', [28.3, 0, 34.6, 7.4], { face: 'n' }), Z('z6', 0, 'Emergency waiting', 'emergency-waiting', [34.6, 0, 44, 7.4], { face: 'n' }),
+      Z('z7', 0, 'Cafeteria', 'hospital-cafeteria', [0, 10, 11.1, 20], { face: 's', at: 0.78, areas: [['cafeteria tables', [0, 10, 11.1, 15.6]], ['cafeteria servery', [0, 15.6, 11.1, 20]]] }), rest('z8', 0, 'Restroom', [13.97, 12.25, 16.85, 16], 'e'), Z('z9', 0, 'Supplies', 'supply-room', [11.1, 16, 16.85, 20], { face: 'e' }),
+      Z('z10', 0, 'X-ray', 'x-ray-room', [19.2, 10, 25, 20], { face: 's' }), Z('z11', 0, 'Emergency ward', 'emergency-ward', [25, 10, 41.1, 20], { face: 's' }), Z('z12', 0, 'Emergency supplies', 'supply-room', [41.1, 16.6, 44, 20], { face: 'w' }),
+      hall('h11', 1, 'Upstairs hall', [9.45, 7.4, 44, 10]), hall('h12', 1, 'Upstairs back hall', [16.85, 10, 19.2, 16]), hall('h13', 1, 'Stair landing', [41.1, 10, 44, 10.7]),
+      Z('z21', 1, 'Physical therapy', 'hospital-therapy', [0, 0, 9.45, 10], { face: 'e', at: 0.87 }), bed(1, 9.45, 15.7), bed(2, 15.7, 22, true), bed(3, 22, 28.3), bed(4, 28.3, 34.6, true),
+      Z('z22', 1, 'Family lounge', 'hospital-waiting', [34.6, 0, 40.8, 7.4], { face: 'n' }), Z('z23', 1, 'On-call room', 'on-call-room', [40.8, 0, 44, 7.4], { face: 'n' }),
+      Z('z24', 1, 'Pre-op and recovery', 'recovery-ward', [0, 10, 11.1, 20], { face: 's', at: 0.92 }), rest('z25', 1, 'Restroom', [13.97, 12.25, 16.85, 16], 'e'), Z('z26', 1, 'Linens and supplies', 'supply-room', [11.1, 16, 19.2, 20], { face: 's', at: 0.85 }),
+      Z('z27', 1, 'Nurses’ station', 'nurses-station', [19.2, 10, 25, 20], { face: 's' }), Z('z29', 1, 'Operating room', 'operating-room', [25, 10, 32, 20], { face: 's' }), Z('z40', 1, 'Scrub', 'scrub-room', [32, 10, 34.9, 20], { face: 's' }),
+      Z('z41', 1, 'Birth room', 'birth-room', [34.9, 10, 41.1, 20], { face: 's', at: 0.7, areas: [['birthing room', [34.9, 12.3, 41.1, 20]], ['patient entry', [37.3, 10, 41.1, 12.3]], ['restroom', [34.9, 10, 37.3, 12.3]]] }), Z('z42', 1, 'Baby supplies', 'linen-closet', [41.1, 16.6, 44, 20], { face: 'w' }),
+      shaft('s1', 'stairwell', 'Stairs', [11.12, 10, 13.92, 15.8], 's'), shaft('s2', 'lift', 'Elevator', [13.97, 10, 16.82, 12.1], 's'), shaft('s3', 'stairwell', 'Stairs', [41.15, 10.75, 43.95, 16.55], 's'),
+    ];
+  };
   // <hospital>
   // A small general hospital: three floors and a basement, two elevators in the middle, two halls the length of it with the
   // rooms outside them and the stores between; emergency in a wing of its own at one end. The hospital that stood here
@@ -488,6 +541,7 @@
           { side: 1, openings: [win(2.6, 2.3, 1.2, 1.4), door('metal', 5.6, 1.0, 2.2), door('rollup', 10, 3.6, 3.4)] },
           { side: 2, door: 0.25, doorType: 'metal' },
         ],
+        insideStyle: 'bluegold', inside: smallPoliceRooms(),
       }),
       policeStation(),
       townHall('small'), townHall('medium'), townHall('large'),
@@ -500,6 +554,7 @@
           { side: 0, openings: [door('engine', 4, 3.8, 4.2), door('engine', 9, 3.8, 4.2), win(13.2, 2.1, 1.4, 1.6), door('glass', 15.6, 1.0, 2.3), win(18.6, 2.1, 1.4, 1.6)] },
           { side: 2, door: 0.8, doorType: 'metal' },
         ],
+        insideStyle: 'burgundy', inside: smallFireRooms(),
       }),
       fireStation(),
       Object.assign({}, base, {
@@ -512,6 +567,7 @@
           { side: 1, openings: [win(3, 2.2, 3, 1.4), door('double-glass', 9, 1.9, 2.3), win(15, 2.2, 3, 1.4), win(3, 6.4, 3, 1.4), win(9, 6.4, 3, 1.4), win(15, 6.4, 3, 1.4)] },
           { side: 2, openings: [win(6, 2.2, 6, 1.4), win(16, 2.2, 6, 1.4), door('double-metal', 26, 1.8, 2.2), win(36, 2.2, 6, 1.4), win(6, 6.4, 6, 1.4), win(16, 6.4, 6, 1.4), win(28, 6.4, 6, 1.4), win(38, 6.4, 6, 1.4)] },
         ],
+        insideStyle: 'lagoon', inside: smallHospitalRooms(),
       }),
       hospital(),
       yachtClub(),
