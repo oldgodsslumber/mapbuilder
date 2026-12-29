@@ -156,7 +156,14 @@
         // the undershelf on the legs, 0.25 up
         box('shelf', 'stainless', x0 + ins - 0.019, x1 - ins + 0.019, yf + ins + 0.001, yb - ins + 0.019, 0.24, 0.26, N(0.003, 0), kSd);
         // a cutting board on the top, sometimes
-        if (hi && R() < 0.6) box('top.board', 'plastic', x0 + 0.1, x0 + 0.1 + Math.min(0.6, W - 0.2), yf + 0.1, yf + 0.5, zt, zt + 0.015, 0.003, kWhite);
+        const cut = R() < 0.6; if (!hi && cut) box('top.board', 'food', x0 + 0.17, x0 + 0.33, yf + 0.2, yf + 0.38, zt, zt + 0.07, 0, lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]), SHARP);
+        if (hi && cut) box('top.board', 'plastic', x0 + 0.1, x0 + 0.1 + Math.min(0.6, W - 0.2), yf + 0.1, yf + 0.5, zt, zt + 0.015, 0.003, kWhite), hi && ((bx) => { // (what is being cut, the knife beside it, the board's juice groove)
+          const y = yf + 0.3, z = zt + 0.0146, dk = (n, mt, a, b, c, d, e, k, r = 0) => box(n, mt, a, b, c, d, z, z + e, r, k, r ? undefined : SHARP); F.rim((a, b, c, d) => box('board.groove', 'plastic', a, b, c, d, z, z + 0.0032, 0, lin(0xc4c2b8), SHARP), x0 + 0.118, bx - 0.018, yf + 0.118, yf + 0.482, 0.007);
+          const kV = lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]); for (let i = 0; i < 7; i++) lathe('board.food', 'food', [x0 + 0.19 + i * 0.021, y + 0.06 + (i % 2) * 0.004, z + 0.026], [1, 0.12, 0], [[0, 0.024], [0.0045, 0.0262], [0.009, 0.024]], 14, kV); lathe('board.food', 'food', [x0 + 0.2, y - 0.07, z], [0, 0, 1], [[0, 0.012], [0.012, 0.03], [0.034, 0.033], [0.054, 0.02], [0.058, 0.005]], 16, kV);
+          const kx = Math.min(bx - 0.1, x0 + 0.44); box('board.knife', 'stainless', kx - 0.022, kx + 0.022, y - 0.1, y + 0.1, z + 0.0011, z + 0.0046, 0, kS, SHARP); box('board.knife.grip', 'plastic', kx - 0.013, kx + 0.013, y - 0.175, y - 0.098, z + 0.0014, z + 0.019, 0.006, kDark);
+        })(x0 + 0.1 + Math.min(0.6, W - 0.2));
+        // (the undershelf: pans, tubs and bowls)
+        if (hi && W >= 0.75) buildLine(s, lod, m, { T, R, legs, legPts, kS, kSd, kDark, kWhite, N, hi, stock: ['under', x0 + ins + 0.03, x1 - ins - 0.03, yf + ins + 0.05, yb - ins - 0.03, 0.26, 0.34] });
         probes.push({ name: 'top height', x: x1 - 0.05, y: 0, range: [0.86, 0.91] });
         break;
       }
@@ -202,6 +209,12 @@
         box('towels', 'stainless', -0.14, 0.14, yb - 0.1, yb, tz, tz + 0.37, N(0.01, 0), kS, WALL);
         if (hi) box('towels.slot', 'plastic', -0.1, 0.1, yb - 0.103, yb - 0.09, tz + 0.015, tz + 0.035, 0, kDark, SHARP);
         box('soap', 'plastic', x1 + 0.04, x1 + 0.16, yb - 0.1, yb, rim + 0.3, rim + 0.5, N(0.012, 0), kWhite, WALL);
+        if (hi) { // (the next towel hanging, the window and key of its case; the soap's window and push bar; the sign everyone has to read)
+          for (const [q, z] of [[0, 0], [1, 0.035]]) box('towels.sheet', 'paper', -0.088 + q * 0.004, 0.088 - q * 0.004, yb - 0.1068 + q * 0.0032, yb - 0.1012 + q * 0.0032, tz - 0.06 + z, tz + 0.026, 0, lin(q ? 0xd8c8a4 : 0xe6d8b6), { as: { sharp: true, joint: true } });
+          box('towels.window', 'plastic', 0.03, 0.09, yb - 0.1028, yb - 0.0995, tz + 0.1, tz + 0.26, 0, lin(0x3a4048), SHARP); box('towels.roll', 'paper', 0.034, 0.086, yb - 0.1052, yb - 0.1022, tz + 0.104, tz + 0.19, 0, lin(0xe6d8b6), SHARP); lathe('towels.key', 'chrome', [0, yb - 0.0995, tz + 0.325], [0, -1, 0], [[0, 0.009], [0.004, 0.009], [0.0055, 0.006]], 12, kS);
+          const sx = x1 + 0.1, sz = rim + 0.3, ys = yb - 0.1; box('soap.bar', 'plastic', sx - 0.046, sx + 0.046, ys - 0.016, ys + 0.004, sz + 0.012, sz + 0.055, 0.005, lin(0x5a6068)); box('soap.window', 'gloss', sx - 0.011, sx + 0.011, ys - 0.0028, ys + 0.0006, sz + 0.08, sz + 0.165, 0, lin(0xe89ab0), SHARP); lathe('soap.spout', 'plastic', [sx, ys + 0.02, sz + 0.002], [0, 0, -1], [[0, 0.011], [0.014, 0.008]], 10, kDark);
+          const a = -0.128, b = -0.03, ye = yb - 0.1, zc = tz + 0.14; box('sign', 'gloss', a, b, ye - 0.0028, ye + 0.0006, zc, zc + 0.15, 0, kWhite, SHARP); box('sign.head', 'gloss', a + 0.003, b - 0.003, ye - 0.0056, ye - 0.0022, zc + 0.098, zc + 0.147, 0, lin(0x1f5fa8), SHARP); F.words(m, 'sign.text', 'gloss', 'WASH', (a + b) / 2, zc + 0.1225, 0.026, ye - 0.0086, ye - 0.0052, kWhite, { wide: 0.08, mid: 1 }); F.words(m, 'sign.text', 'gloss', 'HANDS', (a + b) / 2, zc + 0.074, 0.024, ye - 0.0058, ye - 0.0024, lin(0x1f5fa8), { wide: 0.08, mid: 1 }); for (let q = 0; q < 4; q++) box('sign.line', 'gloss', a + 0.01, b - 0.01 - (q % 2) * 0.02, ye - 0.0058, ye - 0.0024, zc + 0.012 + q * 0.012, zc + 0.0153 + q * 0.012, 0, lin(0x6a7078), SHARP);
+        }
         probes.push({ name: 'rim', size: 'h', value: H, range: [0.84, 0.88] });
         meta = { wall: true, mount: 'wall', clearance: { front: 0.6, back: 0, side: 0 } };
         break;
@@ -454,6 +467,10 @@
         T.barPull('bin.door.handle', [x0 + 0.12, yf - 0.03, zh - 0.1], [x1 - 0.12, yf - 0.03, zh - 0.1], [0, 0.032, 0], 0.011, 0.008, kS);
         box('head', 'stainless', x0, x1, yf + 0.01, yb, zh, H, N(0.006, 0), kS);
         box('head.grille', 'plastic', x0 + 0.03, x1 - 0.03, yf, yf + 0.01, zh + 0.05, H - 0.05, N(0.003, 0), lin(0x5a5e62));
+        if (hi) { // (its name, a lamp, the scoop in its holder on the side, the lower panel's seam and screws)
+          box('bin.plate', 'gloss', -0.09, 0.09, yf + 0.0168, yf + 0.0206, zh - 0.475, zh - 0.425, 0, lin(0x1f5fa8), SHARP); F.words(m, 'bin.text', 'gloss', ['GLACIER', 'COLD SNAP', 'ICECAP'][Math.round(H * 100) % 3], 0, zh - 0.45, 0.026, yf + 0.0138, yf + 0.0172, kWhite, { wide: 0.15, mid: 1 }); F.rim((a, b, c, d) => box('bin.seam', 'stainless', a, b, yf + 0.0168, yf + 0.0206, c, d, 0, kSd, SHARP), x0 + 0.03, x1 - 0.03, zl + 0.04, zh - 0.51, 0.006);
+          for (const [i, k] of [[0, 0x5ae07a], [1, 0xe8a03a]]) box('head.lamp', 'lamp', x1 - 0.06 - i * 0.022, x1 - 0.048 - i * 0.022, yf + 0.0068, yf + 0.0106, zh + 0.022, zh + 0.034, 0, lin(k), SHARP);
+        }
         if (hi) for (let z = zh + 0.08; z < H - 0.08; z += 0.035) box('head.grille.slot', 'plastic', x0 + 0.06, x1 - 0.06, yf - 0.003, yf, z, z + 0.015, 0, kDark, SHARP);
         return { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, probes };
       }
@@ -659,6 +676,7 @@
       if (ar < 0) pts.reverse();
       T.prism(name, 'stainless', pts, x - 0.004, x + 0.004, 0, kS, { axis: 'x', as: o });
     };
+    if (c.stock) return stockShelf(...c.stock); // (just a shelf's stock, for a table's undershelf)
     switch (s.kind) {
       case 'charbroiler': {
         // the base (an open stand, a refrigerated chef base, or the floor model's cabinet), then the
@@ -765,6 +783,7 @@
         if (hi) for (let i = 0; i < nt; i++) {
           const x = cx0 + 0.08 + ((cx1 - cx0 - 0.24) * (i + R() * 0.4)) / nt;
           box('rail.ticket.' + i, 'paper', x, x + 0.075, ry - 0.0035 - (i % 2) * 0.0008, ry - 0.0025 - (i % 2) * 0.0008, zh - 0.11 - R() * 0.04, zh + 0.03 - (i % 2) * 0.003, 0, lin(0xf4f0e4), tk);
+          { const y = ry - 0.0035 - (i % 2) * 0.0008, z = zh - 0.012, ln = (a, b, e, f, k) => box('rail.print', 'paper', x + a, x + b, y - 0.0026, y + 0.0004, e, f, 0, lin(k), tk); F.words(m, 'rail.print', 'paper', String(11 + ((i * 17 + Math.round(W * 100)) % 80)), x + 0.0375, z - 0.008, 0.016, y - 0.0026, y + 0.0004, lin(0x2a2c30), { mid: 1 }); for (let q = 0; q < 5; q++) ln(0.007, 0.065 - ((q * 3 + i) % 4) * 0.009, z - 0.0295 - q * 0.0125, z - 0.0265 - q * 0.0125, q === 2 && i % 2 ? 0xb83028 : 0x6a6e78); }
         }
         // plates up under the lamp, sometimes
         if (hi) for (const px of [-W / 4, W / 4]) {

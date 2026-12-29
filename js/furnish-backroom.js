@@ -55,8 +55,27 @@
     }
   }
 
+  // a carton (up close): each face with a narrow border, so the room's corner shade stays at its edges
+  // instead of running over the whole side; taped over its top, a label and print on its front. No two
+  // alike: q picks the words and which side they stand
+  const MARKS = ['FRAGILE', 'THIS WAY UP', 'KEEP DRY', 'LOT 214', 'CUPS', 'NAPKINS', '24 COUNT', 'HEAVY'];
+  function carton(m, name, mat, x0, x1, y0, y1, z0, z1, k, q, top = true) {
+    const A = [[x0, x1], [y0, y1], [z0, z1]].map(([a, b]) => { const e = Math.min(0.035, (b - a) * 0.2); return [a, a + e, b - e, b]; });
+    m.as(name, mat, () => { for (let ax = 0; ax < 3; ax++) for (const g of [0, 1]) { const u = (ax + 1) % 3, v = (ax + 2) % 3, n = [0, 0, 0], P = (i, j) => { const p = [0, 0, 0]; p[ax] = A[ax][g * 3]; p[u] = A[u][i]; p[v] = A[v][j]; return p; }; n[ax] = g ? 1 : -1; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const c = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; if (!g) c.reverse(); m.quad(c[0], c[1], c[2], c[3], n, k); } } }, { sharp: true });
+    const w = x1 - x0, h = z1 - z0, xm = (x0 + x1) / 2, sd = q % 2 ? 1 : -1, kT = lin(0xd8bc8a).map((v, e) => Math.min(1, (v + k[e]) * 0.62)), lum = k[0] + k[1] + k[2], kI = lum > 0.5 ? k.map((v) => v * 0.3) : k.map((v) => Math.min(1, v + 0.55));
+    // (tape, label and print: flat decals a hair off the card, two triangles each)
+    const DEC = { solid: false, sharp: true, joint: true };
+    if (h < 0.1 || w < 0.16) return;
+    const tw = Math.min(0.026, w * 0.09), y = y0, fr = (nm, mt, a, b, e, f, kk, l = 1) => m.as(nm, mt, () => { const v = y - 0.0014 * l; m.quad([a, v, e], [b, v, e], [b, v, f], [a, v, f], [0, -1, 0], kk); }, DEC);
+    if (top) m.as(name + '.tape', 'gloss', () => { const v = z1 + 0.0014; m.quad([xm - tw, y0, v], [xm + tw, y0, v], [xm + tw, y1, v], [xm - tw, y1, v], [0, 0, 1], kT); }, DEC); fr(name + '.tape', 'gloss', xm - tw, xm + tw, z1 - Math.min(0.055, h * 0.24), z1 - 0.0008, kT); fr(name + '.tape', 'gloss', xm - tw, xm + tw, z0 + 0.001, z0 + Math.min(0.045, h * 0.2), kT);
+    const lw = Math.min(0.115, w * 0.32), lx = xm + sd * (w / 2 - lw / 2 - 0.022), lz = z0 + h * 0.36, lh = lw * 0.66; fr(name + '.label', 'paper', lx - lw / 2, lx + lw / 2, lz, lz + lh, lin(0xf4f2ea));
+    for (const [e, f, g] of [[0.68, 0.84, 0.86], [0.5, 0.57, 0.6], [0.38, 0.45, 0.72]]) fr(name + '.print', 'paper', lx - lw * 0.42, lx - lw * 0.42 + lw * 0.84 * g, lz + lh * e, lz + lh * f, lin(0x3a3d44), 2); for (let i = 0; i < 6; i++) { const a = lx - lw * 0.4 + i * lw * 0.135; fr(name + '.print', 'paper', a, a + Math.max(0.0032, lw * (i % 3 ? 0.04 : 0.075)), lz + lh * 0.1, lz + lh * 0.3, lin(0x24262a), 2); }
+    const ax = xm - sd * w * 0.25, mw = w * 0.4 - 0.02; if (q % 3 === 1) F.words(m, name + '.words', 'paper', MARKS[(q * 5 + 3) % MARKS.length], ax, z0 + h * 0.68, Math.min(0.045, h * 0.17), y - 0.0028, y + 0.0006, kI, { wide: mw, mid: 1 });
+    for (const e of [-0.026, 0.026]) { const c = ax + e, b = z0 + h * 0.22, t = Math.min(0.05, h * 0.2); fr(name + '.arrow', 'paper', c - 0.0045, c + 0.0045, b, b + t, kI); m.as(name + '.arrow', 'paper', () => { const v = y - 0.0014, a = b + t - 0.0004; m.tri([c - 0.013, v, a], [c + 0.013, v, a], [c, v, a + Math.min(0.02, h * 0.08)], [0, -1, 0], kI); }, DEC); }
+  }
+
   // cases on a level: columns of cases across x, stacked to the height there is, a few gaps
-  function cases(run, box, x0, x1, y0, y1, z, hMax, kinds) {
+  function cases(run, box, x0, x1, y0, y1, z, hMax, kinds, m) {
     const R = run.R, dAv = y1 - y0;
     let x = x0 + 0.005;
     for (let c = 0; c < 40; c++) {
@@ -70,7 +89,7 @@
       for (let q = 0; q < stack; q++) {
         if (zz + h > z + hMax + 1e-6) break;
         const ins = q * 0.004, xx = x, z0 = zz;
-        run.put(xx, xx + w, yb, yb + d, z0, z0 + h, k, () => box(run.name, mat, xx + ins, xx + w - ins, yb + ins, yb + d - ins, z0, z0 + h, 0, k, SHARP));
+        run.put(xx, xx + w, yb, yb + d, z0, z0 + h, k, () => (m ? carton(m, run.name, mat, xx + ins, xx + w - ins, yb + ins, yb + d - ins, z0, z0 + h, k, Math.round(w * 977) + c * 3 + q * 5, zz + 2 * h > z + hMax || q === stack - 1) : box(run.name, mat, xx + ins, xx + w - ins, yb + ins, yb + d - ins, z0, z0 + h, 0, k, SHARP)));
         zz += h;
       }
       x += w + 0.008 + R() * 0.02;
@@ -214,7 +233,7 @@
     else if (goods === 'crates') crates(run, T, hi, x0, x1, y0, y1, z, hMax);
     else if (goods === 'produce') produce(run, T, hi, x0, x1, y0, y1, z, hMax);
     else if (goods === 'dishes') dishes(run, T, hi, x0, x1, y0, y1, z, hMax);
-    else cases(run, box, x0, x1, y0, y1, z, hMax, o.kinds);
+    else cases(run, box, x0, x1, y0, y1, z, hMax, o.kinds, o.m);
     run.close(goods === 'crates' || goods === 'dishes' ? 'plastic' : goods === 'sacks' ? 'fabric' : goods === 'cans' ? 'foil' : 'paper');
   }
 
@@ -265,7 +284,7 @@
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kF = lin(s.colors.frame), fMat = s.finish === 'chrome' ? 'chrome' : 'powder', { kRub } = T, kSteel = lin(F.CHROME);
     const R = F.rng((s.colors.stock | 0) + 7);
-    const o = { run: runner(m, hi, box, s.colors.stock), box, lathe, hi, T, kinds: R() < 0.5 ? KRAFT : KRAFT.concat(PRINT) };
+    const o = { m, run: runner(m, hi, box, s.colors.stock), box, lathe, hi, T, kinds: R() < 0.5 ? KRAFT : KRAFT.concat(PRINT) };
     const goodsAt = (j, top) => {
       // (a pantry rack: sacks low, then produce, cans and cases, a level each)
       if (s.goods === 'pantry') return top ? 'boxes' : ['sacks', 'produce', 'cans', 'boxes'][j % 4];
