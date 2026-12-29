@@ -241,7 +241,7 @@ function facing(T) {
   T.forEach((t, i) => {
     const k = K3[i], r = find(k[0]);
     let e = C.get(r);
-    if (!e) C.set(r, (e = { part: t.part, V: 0, o: t.P[0], E: new Map() }));
+    if (!e) C.set(r, (e = { part: t.part, mat: t.mat, V: 0, o: t.P[0], E: new Map() }));
     const [a, b, d] = t.P.map((p) => p.map((x, j) => x - e.o[j]));
     e.V += (a[0] * (b[1] * d[2] - b[2] * d[1]) - a[1] * (b[0] * d[2] - b[2] * d[0]) + a[2] * (b[0] * d[1] - b[1] * d[0])) / 6;
     for (let j = 0; j < 3; j++) { const p = k[j], q = k[(j + 1) % 3], h = p < q ? p + '_' + q : q + '_' + p; let g = e.E.get(h); if (!g) e.E.set(h, (g = { s: 0, f: [] })); g.s += p < q ? 1 : -1; g.f.push(t.fn); }
@@ -251,7 +251,7 @@ function facing(T) {
     const G = [...e.E.values()];
     if (e.V < -1e-6 && G.every((g) => g.f.length % 2 === 0)) inOut.push(e.part);
     const bad = G.filter((g) => g.f.length === 2 && g.s !== 0 && dot(g.f[0], g.f[1]) < 0.5).length;
-    if (bad >= 12 && bad >= G.length * 0.04) mixed.push(e.part);
+    if (bad >= 12 && bad >= G.length * (/cloth|fabric|felt|leather|vinyl/.test(e.mat) ? 0.15 : 0.04)) mixed.push(e.part);
   }
   return { inOut, mixed };
 }
