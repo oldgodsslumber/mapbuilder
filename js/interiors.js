@@ -3980,6 +3980,39 @@
     out.fill = { floor: FLOOR[vid], decor: DECOR[vid] };
     out.floor = L.roll('floor', 'restaurant', V.floorFix || null);
     out.wall = V.walls[Math.floor(R() * V.walls.length)];
+    // the tables laid: a dinner place at every seat of a dressed-up dining room, or, where people eat all
+    // day, plates of food at some of the tables. Rolled on their own, so nothing else in the room moves
+    const laid = ['steakhouse', 'bistro', 'italian'].includes(vid), eats = !jp && ['family', 'seafood', 'platelunch', 'buffet'].includes(vid);
+    if (laid || eats) {
+      const xr = F.rng(((room.seed | 0) + 137) >>> 0), n0 = L.n; L.n += 7000;
+      const set = laid ? [L.roll('dressing', 'cover', { kind: ['cover'] })] : [0, 1, 2].map(() => L.roll('dressing', 'dinerplate', { kind: ['setting'] }));
+      for (const t of L.pieces.filter((p) => (p.role === 'table' || p.role === 'booth table') && p.group && !p.on)) {
+        if (eats && xr() > 0.5) continue;
+        const f = L.fp(t.spec), C = Math.cos(t.a), S = Math.sin(t.a), tc = [(t.rect[0] + t.rect[2]) / 2, (t.rect[1] + t.rect[3]) / 2], half = [(f.mx[0] - f.mn[0]) / 2, (f.mx[1] - f.mn[1]) / 2], round = t.spec.shape === 'round', top = topOf(t); let moved = false;
+        const own = (x, y) => [x * C + y * S, -x * S + y * C], lay = (lx, ly, ex, ey) => { // (at (lx, ly) on the table, the guest toward (ex, ey), both in the table's own directions)
+          const x = tc[0] + lx * C - ly * S, y = tc[1] + lx * S + ly * C, dx = ex * C - ey * S, dy = ex * S + ey * C, sp = set[Math.floor(xr() * set.length)], g = L.fp(sp), h = [(g.mx[0] - g.mn[0]) / 2, (g.mx[1] - g.mn[1]) / 2], w = Math.abs(dy) * h[0] + Math.abs(dx) * h[1], d = Math.abs(dx) * h[0] + Math.abs(dy) * h[1], r = [x - w, y - d, x + w, y + d];
+          const hit = L.pieces.filter((q) => q.on === t && pieceRects(q).some((e) => rectHit(e, r, 0.004))), c = hit[0];
+          // (a small table with one guest at it: its caddy pushed over to the far side)
+          if (hit.length === 1 && eats && c.role === 'caddy' && !moved) {
+            const b = (Math.abs(dx) * (c.rect[2] - c.rect[0]) + Math.abs(dy) * (c.rect[3] - c.rect[1])) / 2, e = lx * ex + ly * ey - h[1] - b - 0.015, go = [tc[0] + dx * e - (c.rect[0] + c.rect[2]) / 2, tc[1] + dy * e - (c.rect[1] + c.rect[3]) / 2];
+            if (e - b < -(Math.abs(ex) * half[0] + Math.abs(ey) * half[1]) + 0.04) return;
+            moved = true; const n = L.put(c.spec, c.x + go[0], c.y + go[1], c.a, c.z, { role: c.role, on: t, group: c.group }); L.pieces.pop(); L.pieces[L.pieces.indexOf(c)] = n;
+          } else if (hit.length) return;
+          putAt(sp, x, y, Math.atan2(dx, -dy), top, { role: laid ? 'place setting' : 'plate', on: t, group: t.group });
+        };
+        const dep = Math.max(...set.map((q) => L.fp(q).mx[1] - L.fp(q).mn[1])), wid = Math.max(...set.map((q) => L.fp(q).mx[0] - L.fp(q).mn[0]));
+        for (const c of L.pieces.filter((p) => ['chair', 'stool', 'booth', 'banquette'].includes(p.role) && p.group === t.group)) {
+          if (eats && xr() > 0.8) continue; const one = c.role === 'chair' || c.role === 'stool';
+          const [lx, ly] = own((c.rect[0] + c.rect[2]) / 2 - tc[0], (c.rect[1] + c.rect[3]) / 2 - tc[1]);
+          if (round) { const l = Math.hypot(lx, ly) || 1, r = Math.min(half[0] - 0.05, Math.sqrt(Math.max(0, half[0] ** 2 - (wid / 2) ** 2)) - 0.008) - dep / 2; lay((lx / l) * r, (ly / l) * r, lx / l, ly / l); continue; }
+          // (the table's side the seat is at; a long seat's places side by side along it)
+          const ax = Math.abs(lx) / half[0] > Math.abs(ly) / half[1] ? 0 : 1, sg = Math.sign(ax ? ly : lx), o = half[1 - ax], n = one ? 1 : Math.max(1, Math.floor((2 * o) / Math.max(0.55, wid + 0.08))), e = half[ax] - dep / 2 - 0.02, lim = Math.max(0, o - wid / 2 - 0.02);
+          if (e < dep / 2 - 0.02) continue;
+          for (let i = 0; i < n; i++) { const q = Math.max(-lim, Math.min(lim, one ? (ax ? lx : ly) : -o + ((i + 0.5) * 2 * o) / n)); if (ax) lay(q, sg * e, 0, sg); else lay(sg * e, q, sg, 0); }
+        }
+      }
+      L.n = n0;
+    }
     return out;
   };
 
@@ -9171,7 +9204,7 @@
       for (const l of fl) {
         const q = toRoom(l.p, p.x, p.y, p.a), c = rgb(l.color);
         const o = { at: [q[0], p.z + l.p[2], -q[1]], warm: c[2] < 0.85 * c[0], color: l.color, power: l.power, range: l.range, zone: p.zone || 0 };
-        if (l.spot) { const d = l.spot.dir, ca = Math.cos(p.a), sa = Math.sin(p.a); o.spot = { dir: [ca * d[0] - sa * d[1], d[2], -(sa * d[0] + ca * d[1])], angle: l.spot.angle, pen: 0.15 }; }
+        if (l.spot) { const d = l.spot.dir, ca = Math.cos(p.a), sa = Math.sin(p.a); o.spot = { dir: [ca * d[0] - sa * d[1], d[2], -(sa * d[0] + ca * d[1])], angle: l.spot.angle, pen: l.spot.pen || 0.15 }; if (l.spot.spill) o.spot.spill = l.spot.spill; }
         else if (DOWN_KINDS[p.spec.kind]) o.spot = { dir: [0, -1, 0], angle: DOWN_KINDS[p.spec.kind][0], spill: DOWN_KINDS[p.spec.kind][1], pen: 0.5 };
         else if (DOWN_FORMS[p.spec.kind] && DOWN_FORMS[p.spec.kind].test(p.spec.form)) o.spot = { dir: [0, -1, 0], angle: 0.55, spill: 0.08, pen: 0.3 };
         raw.push(o);
@@ -9843,7 +9876,9 @@
         sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: false, set: o.set });
         return made(sm);
       }
-      const col = own ? (own.rgb ? new THREE.Color().setRGB(...own.rgb) : new THREE.Color(own.color)) : paint ? new THREE.Color(paint[2]) : key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : key === 'accent' ? new THREE.Color(plan.accent ? plan.accent.color : plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
+      // (a deep paint turned twice came out black, a hole for a wall: the darker it is, the nearer to its color as named)
+      const deep = (c) => { const a = new THREE.Color(c), l = 0.3 * a.r + 0.59 * a.g + 0.11 * a.b, t = Math.max(0, Math.min(1, (0.2 - l) / 0.14)); return a.clone().convertSRGBToLinear().lerp(a, t * t * (3 - 2 * t)); };
+      const col = own ? (own.rgb ? new THREE.Color().setRGB(...own.rgb) : new THREE.Color(own.color)) : paint ? new THREE.Color(paint[2]) : key === 'wall' ? deep(plan.wall) : key === 'accent' ? deep(plan.accent ? plan.accent.color : plan.wall) : new THREE.Color(m.color);
       const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
       // (lit by the room's lamps in the shader, as the pieces are: js/furnish.js F.roomLightShader)
       const isWall = (own && own.wall) || (paint && paint[1] === 'paint') || key === 'wall' || key === 'backwall' || key === 'tile' || key === 'accent';

@@ -59,6 +59,7 @@
     cakestand: { w: [0.25, 0.35], d: [0.25, 0.35], h: [0.25, 0.4] },
     tablet: { w: [0.18, 0.26], d: [0.11, 0.14], h: [0.17, 0.23] },
     setting: { w: [0.42, 0.46], d: [0.28, 0.31], h: [0.092, 0.1] },
+    cover: { w: [0.4, 0.44], d: [0.24, 0.26], h: [0.165, 0.185] },
     togo: { w: [0.58, 0.66], d: [0.33, 0.36], h: [0.27, 0.31] },
   };
   const rMax = (it) => Math.max(...it.prof.map((q) => q[1]), ...it.cap[0].map((q) => q[1]));
@@ -72,7 +73,7 @@
 
   F.family({
     id: 'dressing', name: 'Table dressing', kind: 'dressing',
-    budget: (s) => ({ l0: ({ caddy: 4800, napkin: 900, menu: 700, call: 500, tissue: 500, jug: 2600, chopsticks: 1600, roll: 1400, susan: 900, number: 600, cakestand: 4000, tablet: 1200, setting: 2600, togo: 2600 })[s.kind], l1: ({ caddy: 1200, napkin: 200, menu: 160, call: 120, tissue: 120, jug: 640, chopsticks: 400, roll: 340, susan: 220, number: 140, cakestand: 700, tablet: 160, setting: 160, togo: 220 })[s.kind] }),
+    budget: (s) => ({ l0: ({ caddy: 4800, napkin: 900, menu: 700, call: 500, tissue: 500, jug: 2600, chopsticks: 1600, roll: 1400, susan: 900, number: 600, cakestand: 4000, tablet: 1200, setting: 2600, togo: 2600, cover: 1500 })[s.kind], l1: ({ caddy: 1200, napkin: 200, menu: 160, call: 120, tissue: 120, jug: 640, chopsticks: 400, roll: 340, susan: 220, number: 140, cakestand: 700, tablet: 160, setting: 160, togo: 220, cover: 90 })[s.kind] }),
     slots: {
       kind: Object.keys(KD),
       set: Object.keys(SET),
@@ -109,6 +110,7 @@
       bakery: { kind: ['cakestand'], stand: ['dome'] },
       ordering: { kind: ['tablet'] },
       togo: { kind: ['togo'], set: ['us'] },
+      cover: { kind: ['cover'] },
       dinerplate: { kind: ['setting'] },
     },
     palette(s, r) { return { accent: pick([0xc02a22, 0x2f5fa8, 0x2a2c30, 0xe8c020, 0x3a8a4a, 0xf0eee8], r), seed: Math.floor(r() * 1e9) }; },
@@ -124,6 +126,7 @@
         case 'roll': return ['base', 'post', 'roll', 'rod'];
         case 'susan': return ['base', 'top'];
         case 'tablet': return ['foot', 'neck', 'tablet', 'tablet.screen', 'dish'];
+        case 'cover': return ['plate', 'napkin', 'glass', 'cutlery'];
         case 'togo': return ['bag'];
         case 'setting': return ['mat', 'plate', 'mug'];
         case 'cakestand': return s.stand === 'dome' ? ['plate', 'cake', 'dome', 'knob'] : ['foot', 'rod', 'plate', 'cake', 'finial'];
@@ -156,7 +159,7 @@
       return top + cp[cp.length - 1][0];
     }
     let top = H;
-    if (!hi && !['caddy', 'jug', 'susan', 'roll', 'cakestand', 'tablet', 'setting', 'togo'].includes(s.kind)) {
+    if (!hi && !['caddy', 'jug', 'susan', 'roll', 'cakestand', 'tablet', 'setting', 'togo', 'cover'].includes(s.kind)) {
       // (L1 of a small piece: one block in its outline)
       const ex = s.kind === 'tissue' ? 0.045 : s.kind === 'chopsticks' ? 0.05 : 0;
       const W = s.w, D = s.kind === 'call' || s.kind === 'number' ? s.w : s.d;
@@ -294,6 +297,21 @@
         lathe('top', 'glass', [0, 0, H - 0.012], [0, 0, 1], [[0, r], [0.012, r]], N(48, 12), kGlass);
         probes.push({ name: 'height', size: 'h', value: H, range: KD.susan.h });
         break;
+      }
+      case 'cover': {
+        // a place laid and waiting: a plate with the folded napkin on it, forks at its left, the knife and spoon at its right,
+        // a wine glass over the knife
+        const W = s.w, D = s.d, r = 0.108, py = -D / 2 + r + 0.004, Z = [0, 0, 1], kP = lin(0xf6f4ee), q = Math.floor(R() * 3), kN = lin(pick([0xf4f0e6, 0x7a1e24, 0x24406a, 0x2f5a44, 0x3a3c40], R)), gx = W / 2 - 0.045, gy = D / 2 - 0.045;
+        lathe('plate', 'china', [0, py, 0], Z, hi ? [[0, r * 0.58], [0.003, r * 0.66], [0.018, r], [0.02, r * 0.985], [0.0105, r * 0.68], [0.0105, 0.004]] : [[0, r * 0.7], [0.019, r]], N(24, 8), kP);
+        if (!hi) { box('glass', 'glass', gx - 0.03, gx + 0.03, gy - 0.03, gy + 0.03, 0, H, 0, kGlass, { as: { sharp: true, solid: false } }); for (const g of [-1, 1]) box('cutlery', 'chrome', g * (r + 0.034) - 0.02, g * (r + 0.034) + 0.02, py - 0.085, py + 0.05, 0, 0.0036, 0, kSteel, sharp); top = H; return { probes, top, mount: 'surface' }; }
+        if (q === 0) T.prism('napkin', 'fabric', [[py - 0.05, 0.0103], [py + 0.05, 0.0103], [py + 0.004, 0.09], [py - 0.004, 0.09]], -0.055, 0.055, 0, kN, { axis: 'x' });
+        else if (q === 1) { box('napkin', 'fabric', -0.034, 0.034, py - 0.066, py + 0.066, 0.0103, 0.0185, 0.002, kN); box('napkin', 'fabric', -0.028, 0.034, py - 0.066, py + 0.03, 0.018, 0.0245, 0.002, kN); }
+        else { lathe('napkin', 'fabric', [0, py - 0.075, 0.0282], [0, 1, 0], [[0, 0.013], [0.004, 0.018], [0.07, 0.0165], [0.075, 0.0155], [0.08, 0.0165], [0.146, 0.018], [0.15, 0.013]], 12, kN); lathe('napkin.ring', 'chrome', [0, py - 0.011, 0.0282], [0, 1, 0], [[0, 0.018], [0.002, 0.02], [0.02, 0.02], [0.022, 0.018]], 14, lin(0xd8b46a)); }
+        const cut = (x, w9, l, head) => { const y0 = py - 0.085; box('cutlery', 'chrome', x - w9 / 2, x + w9 / 2, y0, y0 + l * 0.62, 0, 0.0034, 0, kSteel, sharp); box('cutlery', 'chrome', x - head / 2, x + head / 2, y0 + l * 0.62 - 0.0004, y0 + l, 0, 0.0036, 0, kSteel, sharp); };
+        cut(-r - 0.02, 0.0055, 0.17, 0.018); cut(-r - 0.046, 0.0055, 0.15, 0.016); cut(r + 0.018, 0.0075, 0.135, 0.013); cut(r + 0.042, 0.0055, 0.12, 0.02);
+        lathe('glass', 'glass', [gx, gy, 0], Z, [[0, 0.031], [0.003, 0.03], [0.005, 0.005], [H * 0.42, 0.0045], [H * 0.47, 0.018], [H * 0.6, 0.034], [H * 0.72, 0.036], [H, 0.029]], 14, kGlass, { as: { solid: false, sharp: true } });
+        top = H; probes.push({ name: 'height', size: 'h', value: H, range: KD.cover.h });
+        return { probes, top, mount: 'surface' };
       }
       case 'togo': {
         // orders packed and waiting: paper bags folded shut, a receipt on each; at a pizzeria a stack of boxes and a bag;

@@ -229,7 +229,8 @@
         if (hi) ring('trim', fMat, [0, 0, 0.006], r - 0.008, 0.006, kF, 24);
         else lathe('trim', fMat, [0, 0, 0], [0, 0, 1], [[0, r - 0.002], [0.012, r - 0.002]], 8, kF);
         lathe('lens', 'lamp', [0, 0, 0.006], [0, 0, 1], [[0, r - 0.022], [0.0065, r - 0.022]], N(20, 8), kG);
-        L([0, 0, -0.2], 2.6, 6, DOWN(0.7));
+        // (a wide flood fading all the way to its edge: a tight one drew hard arcs halfway down the walls, tied to no lamp)
+        L([0, 0, -0.2], 2.6, 6, Object.assign(DOWN(1.2), { pen: 1, spill: 0.03 }));
         break;
       }
       case 'batten': {

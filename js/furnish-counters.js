@@ -17,7 +17,7 @@
   F.family({
     id: 'counter', name: 'Counters', kind: 'counter',
     // per meter of run: 3,000 triangles at L0, 300 at L1 (FURNITURE_GUIDE.md 5: 6,000 / 600 per 2 m)
-    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round(3000 * run + 1500), l1: Math.round(300 * run + 150) }; },
+    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round((s.front === 'case' && s.goods === 'pastry' ? 17000 : 3000) * run + 1500), l1: Math.round(300 * run + 150) }; },
     bad: [{ front: 'fluted', body: 'stainless' }, { front: 'panelled', body: 'laminate' }, { top: 'butcher-block', body: 'stainless' }, { back: 'fridge', length: 1.2 }, { rightEnd: 'hatch', shape: 'L', length: 1.2 }],
     late: ['goods'],
     slots: {
@@ -206,7 +206,7 @@
           const sh0 = (caseLow + under) / 2 + 0.024, lv = [[caseLow + 0.012, Math.min(0.11, sh0 - 0.03 - caseLow - 0.012)], [sh0, Math.min(0.1, under - 0.03 - sh0)]];
           const v0 = gB + glassT + 0.03, v1 = rB - 0.03, pastry = s.goods === 'pastry';
           const PAL = pastry ? [0xc88a48, 0xd9a35c, 0xb8743a, 0xe6c088, 0x8a5430, 0xf0d8a8] : [0xc83c32, 0x3c6cb4, 0xe8c048, 0x4c9a5a, 0xf2f0ea, 0x8a4c9a, 0xe07a30];
-          let n = 0;
+          let n = 0; const trayR = F.rng((s.colors.kick | 0) + Math.round(len * 1000) + (o.pre ? 77 : 0)), tray0 = Math.floor(trayR() * 9);
           for (let i = 0; i < bays; i++) {
             const ga0 = Math.max(cA0, a0 + i * bw) + 0.03, ga1 = Math.min(cA1, a0 + (i + 1) * bw) - 0.03;
             if (ga1 - ga0 < 0.12) continue;
@@ -214,17 +214,12 @@
               if (hMax < 0.04) return;
               if (!hi) { cub(o.pre + 'case.goods.' + n++, pastry ? 'food' : 'carton', ga0, ga1, v0, v1, z, z + hMax * 0.6, 0, lin(PAL[(i + li) % PAL.length])); return; }
               if (pastry) {
-                // trays (half a metre or so each, side by side), two or three rows of pastries on each
-                const k = lin(PAL[(i * 2 + li) % PAL.length]), rows = v1 - v0 > 0.4 ? 3 : 2, pv = (v1 - v0) / rows, ph = Math.min(hMax - 0.01, 0.035 + 0.012 * ((i + li) % 3));
-                const nt = Math.max(1, Math.ceil((ga1 - ga0) / 0.5)), tw = (ga1 - ga0 - 0.01 * (nt - 1)) / nt;
+                // trays side by side, one kind of pastry on each, the kinds going round
+                const nt = Math.max(1, Math.round((ga1 - ga0) / 0.34)), tw = (ga1 - ga0 - 0.01 * (nt - 1)) / nt;
                 for (let q = 0; q < nt; q++) {
                   const ta0 = ga0 + q * (tw + 0.01), ta1 = ta0 + tw;
                   cub(o.pre + 'case.goods.tray.' + n++, 'stainless', ta0, ta1, v0, v1, z, z + 0.006, 0, kSteel);
-                  const cols = Math.max(1, Math.floor(tw / 0.11)), pa = tw / cols;
-                  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-                    const ca = ta0 + (c + 0.5) * pa, cv = v0 + (r + 0.5) * pv, hw = Math.min(pa, pv) * 0.38;
-                    cub(o.pre + 'case.goods.' + n++, 'food', ca - hw, ca + hw, cv - hw, cv + hw, z + 0.006, z + 0.006 + ph, Math.min(hw, ph) * 0.45, k);
-                  }
+                  F.pastryTray(m, o.pre + 'case.goods', { o: P(0, 0, 0), u: fr.u, v: fr.v, w: fr.w }, ta0, ta1, v0, v1, z + 0.006, i * 2 + q + li * 4 + tray0, trayR, { top: hMax });
                 }
               } else {
                 // boxes stood in a row at the glass, a second row behind
