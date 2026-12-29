@@ -173,7 +173,7 @@ Stages 1 to 5 already give a place worth walking. The new games can then go to t
 ## Questions
 
 1. **How much of the tower can you walk?** Recommended: one full guest floor and the royal suite floor, the rest lit windows. Every floor would be about 300 rooms.
-2. **Should elevators start working for this?** The suite is a 14-floor climb otherwise. Recommended: yes, as its own small job, since the hospital and the Navy headquarters gain too.
+2. **Should elevators start working for this?** The suite is a 14-floor climb otherwise. Recommended: yes, as its own small job, since the hospital, school, museum, town hall and police station gain too.
 3. **How dark is the joke in The Last Drop?** Recommended: a clean guillotine and ribbons, no blood.
 4. **Do the four themes suit your next casinos?** Recommended: royal, classic, deco and desert now. If you already have other themes in mind, swap them in before stage 3.
 5. **Las Vegas only?** Recommended: listed there, and found by search for any region.
