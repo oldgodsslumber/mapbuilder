@@ -458,3 +458,30 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .drop-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
 .drop-list[hidden] { display: none; }
 .drop-list .btn { text-align: left; }
+/* the Region button's menu (js/region-menu.js) */
+#region-menu { width: min(1060px, calc(100vw - 24px)); padding: 14px 16px; max-height: var(--room); overflow-y: auto; }
+.region-what { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+.region-top { display: flex; gap: 8px; align-items: center; }
+.region-top input { margin-left: auto; width: 240px; }
+.region-areas { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--line); margin-top: 8px; }
+.region-area { padding: 6px 0 7px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.region-area:hover { color: var(--text); }
+.region-area.on { color: var(--accent); border-color: var(--accent); }
+.region-line { font-size: 13px; margin: 9px 0 6px; }
+.region-cards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-height: 262px; overflow-y: auto; }
+.region-card { padding: 5px; display: flex; flex-direction: column; gap: 5px; align-items: center; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--text); font: inherit; font-size: 12px; line-height: 1.25; cursor: pointer; }
+.region-card b { font-weight: 500; }
+.region-card:hover { background: var(--panel-2); border-color: var(--line); }
+.region-card.on { border-color: var(--accent); background: rgba(76, 194, 255, 0.1); }
+.region-pic { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; background: #39424c; }
+.region-about { display: grid; grid-template-columns: 350px 1fr; gap: 18px; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 12px; }
+.region-big { width: 350px; height: 218px; object-fit: cover; border-radius: 9px; background: #39424c; }
+.region-about h3 { margin: 0 0 5px; font-size: 17px; }
+.region-about p { margin: 0; line-height: 1.5; font-size: 13.5px; }
+.region-about .way svg { width: 34px; height: 34px; }
+.region-warn { margin-top: 9px; }
+.region-chip { width: 34px; height: 21px; object-fit: cover; border-radius: 4px; margin-right: 8px; vertical-align: middle; }
+.region-steps { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; justify-content: center; font-size: 12.5px; padding-bottom: 4px; }
+.region-step { display: inline-flex; align-items: center; gap: 7px; }
+.region-step i { width: 20px; height: 20px; line-height: 20px; border-radius: 50%; background: var(--accent); color: #10161a; text-align: center; font-style: normal; font-weight: 700; font-size: 12px; }
+@media (max-width: 900px) { .region-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } .region-about { grid-template-columns: 1fr; } .region-big { display: none; } }

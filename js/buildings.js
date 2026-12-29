@@ -3608,8 +3608,7 @@
 
   MB.areas.define({
     id: 'biomes', name: 'Regional packs', order: 15, path: 'biomeRegions', field: 'biome', idPrefix: 'b', optKey: 'biome', alpha: 0.2, fieldLabel: 'Regional pack',
-    // one region of packs at a time in the brush's bar, chosen from a menu (areas.js groupPick)
-    groupPick: true, groupLabel: 'Region',
+    chips: () => MB.regionMenu.chips(), // (chosen from a menu of pictures: js/region-menu.js)
     kinds: () => MB.defaults.packGroups(D.list(BIOMES)).flatMap((g) => g.packs.map(({ biome: b }) => ({ id: b.id, name: b.name, color: b.color, edge: b.color, group: g.label }))),
     make: (biome) => ({ biome }),
     tool: {
@@ -3618,9 +3617,9 @@
       inspector() {
         const ui = MB.ui;
         return [
-          ui.title('Regional packs'),
-          ui.field('Everywhere else', ui.select(D.world.meta.baseBiome, ui.packOptions(D.list(BIOMES)), (v) => D.transact('Change base regional pack', () => D.update('meta', null, { baseBiome: v })))),
-          ui.note('Every point belongs to exactly one regional pack: a painted region, or the base pack where nothing is painted. Buildings and trees take their look from it unless a zone or the building itself overrides it.'),
+          ui.title('Region'),
+          ui.field('Whole map', ui.select(D.world.meta.baseBiome, ui.packOptions(D.list(BIOMES)), (v) => D.transact('Change base regional pack', () => D.update('meta', null, { baseBiome: v })))),
+          ui.note('The whole map has this look, except where you paint another. Buildings and trees follow it unless a zone or the building itself has its own.'),
           // a base pack from a country that drives on the left (Japan), on a map still keeping right:
           // offer the switch (the map's own setting, so it is offered, never made)
           B.leftHandPack(B.biome(D.world.meta.baseBiome)) && MB.roads.driveSide() !== 'left'

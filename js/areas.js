@@ -227,30 +227,12 @@
         const kindChip = (k) => ui.chip([ui.swatch(k.color), k.name], curKind().id === k.id && !T.opts[ok + 'Erase'], (k.group ? k.group + ' · ' : '') + k.name, () => ((T.opts[ok + 'Kind'] = k.id), (T.opts[ok + 'Erase'] = false), T.saveOpts()));
         const kindChips = () => {
           const kinds = def.kinds(), groups = [...new Set(kinds.map((k) => k.group || ''))];
-          // a long grouped list (def.groupPick: the regional packs) shows one group at a time, the
-          // group of the kind in hand; choosing another group from the menu takes up its first kind
-          if (def.groupPick && groups.length > 1) {
-            const open = curKind().group || '';
-            const pick = (g) => {
-              const first = kinds.find((k) => (k.group || '') === g);
-              if (first) T.opts[ok + 'Kind'] = first.id;
-              T.opts[ok + 'Erase'] = false;
-              T.saveOpts();
-            };
-            // ("Country · Area" groups: the country first, then its areas)
-            const landOf = (g) => (g.includes(' · ') ? g.split(' · ')[0] : ''), lands = [...new Set(groups.map(landOf))], land = landOf(open), here = groups.filter((g) => landOf(g) === land);
-            const areaOf = (g) => (g.slice(land ? land.length + 3 : 0)) || 'Other';
-            return [
-              lands.length > 1 ? ui.group(lands.map((l) => ui.chip(l || 'Your own', l === land, l ? 'Areas in ' + l : 'Packs of your own', () => l !== land && pick(groups.find((g) => landOf(g) === l))))) : null,
-              ui.group(ui.select(open, here.map((g) => [g, areaOf(g)]), pick, { title: def.groupLabel || 'Group', class: 'group-pick' }), kinds.filter((k) => (k.group || '') === open).map(kindChip)),
-            ];
-          }
           // kinds that name a group get a block of chips each, so a long list wraps tidily
           return groups.map((g) => ui.group(kinds.filter((k) => (k.group || '') === g).map(kindChip)));
         };
         return [
-          ...kindChips(),
-          ui.group(ui.optChip('Brush', ok + 'Mode', 'brush', 'Paint with a round brush'), ui.optChip('Polygon', ok + 'Mode', 'polygon', 'Click out a polygon'), ui.chip('Erase', T.opts[ok + 'Erase'], 'Erase instead of paint (or hold Shift)', () => ((T.opts[ok + 'Erase'] = !T.opts[ok + 'Erase']), T.saveOpts()))),
+          ...(def.chips ? def.chips() : kindChips()),
+          ui.group(ui.optChip('Brush', ok + 'Mode', 'brush', 'Paint with a round brush'), ui.optChip('Outline', ok + 'Mode', 'polygon', 'Click out a polygon'), ui.chip('Erase', T.opts[ok + 'Erase'], 'Erase instead of paint (or hold Shift)', () => ((T.opts[ok + 'Erase'] = !T.opts[ok + 'Erase']), T.saveOpts()))),
           T.opts[ok + 'Mode'] === 'brush' ? ui.optSlider('Size', 'brushRadius', def.tool.brushMin || 2, 200, 1, (v) => v * 2 + ' m') : null,
           ...(def.tool.subbarExtra ? def.tool.subbarExtra() : []),
         ];
