@@ -923,6 +923,8 @@
       band: BAND,
     };
   };
+  // the model a tree becomes up close, its size and its materials (tests/tree-check.mjs)
+  C.treeItem = (rec) => { const it = treeItem(rec); return it && { ...it, parts: partsOf(it.id).map((p) => ({ geo: p.geo, kind: kindOf(p), mat: p.mat, material: material(p, kindOf(p)) })) }; };
   C.cookbookModel = (id) => partsOf(id).map((p) => ({ geo: p.geo, tex: p.tex || null, ntex: p.ntex || null, kind: kindOf(p), mat: p.mat || null }));
   C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass && !cellsPending && !!cellsAt && cellsSettled);
   if (MB.view3d && MB.view3d.frameHooks) MB.view3d.frameHooks.push(tick);
