@@ -710,7 +710,7 @@
   tool.subbar = function () {
     const ui = MB.ui;
     const out = base.subbar.call(this);
-    out.push(ui.group(ui.optChip('Trace building', 'buildMode', 'trace', 'Draw a building\'s outline by hand over a real map, or copy a real building\'s outline')));
+    out[1].append(ui.optChip('Trace a real one', 'buildMode', 'trace', 'Draw a building\'s outline by hand over a real map, or copy a real building\'s outline'));
     if (tracing()) {
       const states = cards().map((c) => realOf(c.id).state);
       const label = !T.opts.traceReal ? 'Real outlines' : states.includes('loading') ? 'Real outlines · loading…' : states.includes('error') ? 'Real outlines · retry' : 'Real outlines';

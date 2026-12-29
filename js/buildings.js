@@ -3434,10 +3434,15 @@
     icon: '<path d="M4 21V9l8-6 8 6v12zM9 21v-6h6v6M9 11h1M14 11h1"/>',
     get hint() {
       if (T.opts.buildMode === 'lot') return 'Click the corners of a lot · click the first corner, double-click or press Enter to close · ' + (T.opts.lotWithBuilding !== false ? 'the chosen building goes on it (Build on lot)' : 'the lot stays empty (Build on lot is off)');
-      return curDesign() ? 'Click an empty lot or a building to give it this design · click open ground, or beside a building on its lot, to put it there on a lot of its own' : 'Click a lot to put the chosen building type on it';
+      return curDesign() ? 'Click an empty lot or a building to give it this design · click open ground, or beside a building on its lot, to put it there on a lot of its own' : 'Click a lot to put the building on it · or click beside a street: it brings a lot of its own';
     },
     pts: [], cur: null, hover: null,
     lotAt: (ev) => MB.kinds.byPath[LOTS].pick(ev),
+    spotFor(x, y) {
+      const id = curType().id, key = [x, y, id].join();
+      if (!this.spot || this.spot.key !== key) this.spot = { key, at: MB.civicTool.spot(x, y, ...MB.stills.lotFor(id, B.biomeAt(x, y))) };
+      return this.spot.at;
+    },
     onMove(ev) {
       this.cur = [ev.x, ev.y];
       this.hover = T.opts.buildMode === 'place' ? this.lotAt(ev) : null;
@@ -3508,7 +3513,17 @@
         if (b) MB.sel.only(MB.sel.key(BUILD, b.id));
         return;
       }
-      if (!lot) return MB.ui.toast('Click a lot. To build on open ground, switch to Draw lot.');
+      if (!lot) {
+        // on open ground a building brings the lot its kind is made for, square to the street and clear of what is there
+        const at = this.spotFor(ev.x, ev.y);
+        if (!at.ok) return MB.ui.toast('No room for this building here: ' + at.why[0].toLowerCase() + at.why.slice(1) + '.');
+        lot = { id: D.uid('lot', LOTS), polygon: at.polygon, front: at.front, frontageSegment: at.seg, zone: null };
+        D.transact('Place building', () => { D.add(LOTS, lot); B.create(lot, curType().id, true, null); });
+        this.cur = null;
+        const b = B.onLot(lot.id);
+        if (b) MB.sel.only(MB.sel.key(BUILD, b.id));
+        return;
+      }
       this.place(lot);
     },
     onDbl() {
@@ -3537,33 +3552,18 @@
     },
     deactivate() {
       this.pts = [];
-      this.hover = null;
+      this.hover = this.spot = null;
+      MB.buildMenu.close();
     },
     subbar() {
-      const ui = MB.ui;
-      // Draw lot first (lots come before buildings), with its own "Build on lot" switch; then
-      // Place on a lot beside the building list it uses.
+      const ui = MB.ui, d = curDesign(), item = d ? { design: d.id } : { type: curType().id };
       const buildOn = T.opts.lotWithBuilding !== false;
       return [
+        ui.group(ui.chip(MB.buildMenu.name(item) + ' ▴', true, 'Choose another building', () => MB.buildMenu.open())),
         ui.group(
-          ui.optChip('Draw lot', 'buildMode', 'lot', 'Draw a lot polygon by hand'),
-          // its tick shows whether it is on; it only lights up with Draw lot, the mode it belongs to
-          ui.chip((buildOn ? '✓ ' : '') + 'Build on lot', buildOn && T.opts.buildMode === 'lot', buildOn ? 'On: a lot you draw gets the chosen building straight away. Turn off to block out empty lots.' : 'Off: lots you draw stay empty. Turn on to put the chosen building on each new lot.', () => {
-            T.opts.lotWithBuilding = !buildOn;
-            T.opts.buildMode = 'lot';
-            T.saveOpts();
-          })),
-        ui.group(
-          ui.optChip('Place on a lot', 'buildMode', 'place', 'Click an existing lot to put the chosen building on it'),
-          ui.select(curDesign() ? 'design:' + curDesign().id : B.type(T.opts.buildType).id, [...D.list(TYPES).map((t) => [t.id, t.name]), ...D.list(DESIGNS).map((d) => ['design:' + d.id, '★ ' + d.name])], (v) => {
-            if (v.startsWith('design:')) T.opts.buildDesign = v.slice(7);
-            else {
-              T.opts.buildDesign = null;
-              T.opts.buildType = v;
-            }
-            T.saveOpts();
-          }),
-          ui.chip('Designer…', false, 'Design your own building: outline, floors, roof and facades', () => MB.designer.open(T.opts.buildDesign))),
+          ui.optChip('Click to place', 'buildMode', 'place', 'Click a lot, or open ground: the building brings a lot of its own'),
+          ui.optChip('Draw the lot', 'buildMode', 'lot', 'Draw the lot yourself, corner by corner')),
+        T.opts.buildMode === 'lot' ? ui.group(ui.check('Put the building on it', buildOn, (v) => { T.opts.lotWithBuilding = v; T.saveOpts(); })) : null,
       ];
     },
     draw(ctx) {
@@ -3578,6 +3578,14 @@
           if (lot !== this.hover) T.strokePoly(ctx, lot.polygon, 'rgba(255,255,255,0.5)', 0, 1.5, true);
           T.strokePoly(ctx, fp.polygon, '#fff', 0, 2, true);
         }
+      }
+      if (T.opts.buildMode === 'place' && !curDesign() && this.cur && V.mouse.inside && !this.hover) {
+        // the lot it would bring, its front bright
+        const at = this.spotFor(...this.cur), q = at.polygon.map((p) => V.w2s(p[0], p[1]));
+        T.strokePoly(ctx, at.polygon, at.ok ? '#fff' : V.COLORS.danger, 0, 1.5, true);
+        if (at.ok) T.strokePoly(ctx, at.front, V.COLORS.accent, 0, 3, false);
+        V.screenSpace(ctx);
+        V.label(ctx, at.ok ? MB.buildMenu.name({ type: curType().id }) : at.why, (q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2 - 14, at.ok ? '#fff' : V.COLORS.danger);
       }
       const pts = this.cur && V.mouse.inside && this.pts.length ? [...this.pts, this.cur] : this.pts;
       if (!pts.length) return;
@@ -3644,7 +3652,7 @@
     return [
       ...baseSubbar.call(this),
       ui.group(
-        ui.chip('Auto-zone', T.opts.autoZone, 'Zone both sides of each new road and fill the lots with buildings', () => ((T.opts.autoZone = !T.opts.autoZone), T.saveOpts())),
+        ui.chip([ui.glyph('<path d="M3 20V9l5-4 5 4v11M13 20V12l4-3 4 3v8M2 20h20"/>'), 'Fill with buildings'], T.opts.autoZone, 'Auto-zone: zone both sides of each new road and fill the lots with buildings', () => ((T.opts.autoZone = !T.opts.autoZone), T.saveOpts())),
         T.opts.autoZone && p ? ui.select(p.id, ui.groupByPack(presets, (x) => x.biome).map((g) => ({ group: g.label, options: g.items.map((x) => [x.id, x.name]) })), (v) => ((T.opts.autoZonePreset = v), T.saveOpts())) : null),
     ];
   };

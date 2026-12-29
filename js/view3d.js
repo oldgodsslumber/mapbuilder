@@ -19686,6 +19686,13 @@
       cm.lookAt(mid[0], mid[1], mid[2]);
       rn.render(sc, cm);
     })();
+    // one picture at w by h, drawn now whether or not the view is on the page
+    view.still = (w, hh, k = 1) => {
+      rn.setPixelRatio(1); rn.setSize(w, hh, false); cm.aspect = w / hh; cm.updateProjectionMatrix();
+      const d = view.radius * o.dist * k, mid = view.mid, yaw = view.yaw, pitch = view.pitch;
+      cm.position.set(mid[0] + Math.sin(yaw) * Math.cos(pitch) * d, mid[1] + Math.sin(pitch) * d, mid[2] + Math.cos(yaw) * Math.cos(pitch) * d); cm.lookAt(mid[0], mid[1], mid[2]);
+      rn.render(sc, cm); return rn.domElement.toDataURL('image/webp', 0.82);
+    };
     const kill = () => {
       view.dead = true;
       rn.dispose();
@@ -19714,6 +19721,7 @@
     let mark = null;
     const api = {
       info, canvas: rn.domElement,
+      still: (w, hh) => { view.pitch = 0.2; return view.still(w, hh, 0.7); }, // (from lower down: the front shows)
       // mark({a: [x, y], b: [x, y], z0, z1}) in map metres, or null to clear
       mark(m) {
         if (mark) {

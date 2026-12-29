@@ -6,16 +6,16 @@
 (function () {
   const MB = window.MB, U = MB.util, h = U.h;
   MB.pickMenu = function (id, fill) {
-    let btn = null, menu = null; const M = {};
+    let btn = null, menu = null, find = null; const M = {};
     const place = () => {
       const r = btn.getBoundingClientRect(), w = menu.offsetWidth; menu.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px';
       menu.style.left = Math.round(U.clamp(r.left + r.width / 2 - w / 2, 12, Math.max(12, window.innerWidth - w - 12))) + 'px';
     };
-    M.button = (el) => { btn = el; };
+    M.button = (el) => { if (typeof el === 'function') find = el; else btn = el; }; // (or a function finding it, when it comes and goes)
     M.isOpen = () => !!menu && !menu.hidden;
     M.refill = () => { if (M.isOpen()) { menu.replaceChildren(...fill().filter(Boolean)); place(); } };
     M.open = () => {
-      if (!MB.doc.world || !btn) return;
+      if (find) btn = find(); if (!MB.doc.world || !btn) return;
       if (!menu) { menu = h('div', { id, class: 'pick-menu', hidden: true }); document.getElementById('app').append(menu); }
       menu.hidden = false; btn.classList.add('open'); M.refill();
     };

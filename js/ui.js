@@ -73,7 +73,8 @@
     UI.chip('15°', T.opts.snapAngle, 'Snap new segments to 15° angles', () => ((T.opts.snapAngle = !T.opts.snapAngle), T.saveOpts())),
     UI.chip('Grid', T.opts.snapGrid, 'Snap free points to the grid', () => ((T.opts.snapGrid = !T.opts.snapGrid), T.saveOpts())),
   ];
-  UI.modeChips = () => UI.group(UI.optChip('Straight', 'roadMode', 'straight', 'Straight (1)'), UI.optChip('Curve', 'roadMode', 'curve', 'Curved: start, direction, end (2)'));
+  UI.glyph = (inner) => h('i', { class: 'glyph', html: svg(inner, 15) });
+  UI.modeChips = () => UI.group(UI.optChip([UI.glyph('<path d="M4 20L20 4"/>'), 'Straight'], 'roadMode', 'straight', 'Straight (1)'), UI.optChip([UI.glyph('<path d="M4 20C4 10 10 4 20 4"/>'), 'Curve'], 'roadMode', 'curve', 'Curved: start, direction, end (2)'));
   // A range slider bound to a tool option, with a live value label.
   UI.optSlider = function (label, key, min, max, step, fmt) {
     const out = h('span', { class: 'dim' }, fmt(T.opts[key]));
@@ -411,7 +412,7 @@
       if (t.tab) {
         const tab = TABS[t.tab];
         const keys = t.tools.map((id) => T.byId[id].key.toUpperCase()).join(', ');
-        $('toolbar').append(h('button', { class: 'tool tab', dataset: { tab: t.tab }, title: `${tab.tip} (${keys})`, html: svg(T.byId[tab.icon] ? T.byId[tab.icon].icon : T.byId[t.tools[0]].icon, 22) + `<span>${tab.name}</span><i class="tab-mark"></i>`, onclick: () => T.set(t.tools.includes(lastInTab[t.tab]) ? lastInTab[t.tab] : t.tools[0]) }));
+        $('toolbar').append(h('button', { class: 'tool tab', dataset: { tab: t.tab }, title: `${tab.tip} (${keys})`, html: svg(T.byId[tab.icon] ? T.byId[tab.icon].icon : T.byId[t.tools[0]].icon, 22) + `<span>${tab.name}</span><i class="tab-mark"></i>`, onclick: () => { const id = t.tools.includes(lastInTab[t.tab]) ? lastInTab[t.tab] : t.tools[0], again = !!T.current && T.current.id === id; T.set(id); if (T.byId[id].onTab) T.byId[id].onTab(again); } }));
       } else $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${toolLabel(t)}</span>`, onclick: () => (t.press ? t.press() : T.set(t.id)) }));
       if (!t.tab && t.onButton) t.onButton($('toolbar').lastElementChild);
     }
