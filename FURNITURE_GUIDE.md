@@ -1873,6 +1873,28 @@ numbers, never words.
 **Budgets (L0 / L1):** tables 26,000 to 34,000 / 420 to 620; slot 5,600 / 90 (a slot is about 3,500 / 76 as built);
 bank and island by width; seats 7,000 / 150.
 
+### 6.42 Palace set (js/furnish-royal.js)
+
+Family `royalfix`, the French eighteenth century: white and gilt frames, fluted legs, crests of shell and scroll. Slots:
+`kind`, `tone` (white, blue, crimson, green: its cloth and painted panels; also the four styles) and `art`, which only
+`panel` shows. A room gives every piece one tone. No words. `F.ROYAL` lists the kinds, tones and arts. It is built with the
+casino set's own kit (`F.CASINO.kit`) and loads after it.
+
+- **Seats:** `chair` (an oval back), `armchair`, `bench`, `sofa`, `throne`.
+- **Tables:** `console` (at a wall), `center` (round, an urn of flowers on it), `side`, `desk`.
+- **Standing:** `clock`, `urn` (on a plinth), `column`, `screen` (four leaves).
+- **Walls:** `panel` (base, low panel, rail, tall panels, cornice) and `pilaster` stand on the floor against the wall, `h`
+  the room's own height; panels set side by side at one height and depth run on as one. `art`: `plain`, `silk`, `medal`, `trophy`; keep
+  one along a wall. `mirror` and `sconce` hang (z = 0 is their lowest point).
+- **Ceilings:** `ceilpanel` (a painted sky, seen from below) and `chandelier`: six candles under 1.05 m wide, sixteen under
+  1.75, thirty-two over that. Its height follows its width. Chandeliers and sconces light their room (`royalfix` is in
+  js/interiors.js's `LAMPS`), one lamp to each piece.
+- **Bedroom and food:** `bed` (four posts, curtains), `cakes` (a glass counter, served from behind), `champagne` (a
+  tower of glasses), `buffet` (an island, food on both sides).
+
+**Budgets (L0 / L1):** seats 8,000 to 16,000 / 220 to 320; tables 7,000 to 22,000 / 220 to 420; a panel by width, about 5,600
+/ 180 per meter-wide piece and far less as built; chandelier 13,000, 28,000 or 52,000 / 560, 1,300 or 2,000; food by width.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -1920,6 +1942,7 @@ spec.
 | Pressing | finishing form 0.56–0.7 × 0.6–0.75 × shirt 1.72–1.9 / jacket 1.78–1.95 / pants 1.5–1.68, cabinet 0.78; bagger 0.9–1.3 × 0.6–0.8 × 2.05–2.2 |
 | Laundry | dry-cleaning machine 1.6–2.2 × 1.2–1.6 × 1.9–2.2; cart 0.6–0.95 × 0.45–0.65 × 0.85–1.0 (with rack 1.6–1.85); bulkhead 1.4–7.2 × 2.2–2.5 × 1.4–1.65, plinth 0.2–0.3, chase 0.6–0.9 |
 | Casino (w × d × h) | blackjack 1.9–2.1 × 1.15–1.25 × 0.78–0.80; baccarat 2.7–3.1 × 1.35–1.5; roulette 2.6–2.9 × 1.3–1.45; craps 3.3–3.7 × 1.45–1.6 × 0.94–1.0; poker 2.4–2.6 × 1.15–1.25 × 0.76–0.78; big wheel 1.7–1.9 × 2.3–2.5 high; slot 0.62–0.66 × 0.74–0.80 × 1.82–1.92; ring 2.7–3.2 across; cage window 1.2 wide, counter 1.06 |
+| Palace (w × d × h) | chair 0.50–0.54 × 0.54–0.58 × 0.98–1.04, seat 0.47; sofa 1.5–2.1 × 0.74–0.82, seat 0.45; throne seat 0.52; console 0.86–0.92 high; center table top 0.77; clock 2.15–2.4; mirror 1.0–1.5 × 2.0–3.0; panel 0.6–4.8 wide, 2.6–5.4 high; chandelier 0.7–2.7 wide; bed 1.9–2.1 × 2.2–2.35 × 2.5–2.8; buffet 2.4–3.8 × 1.2–1.35 |
 | 2×2 lay-in diffuser, return grille | 0.59–0.61 square (return up to 1.22 long) |
 | Sprinkler head below the ceiling (pendent) | 0.05–0.08 |
 | Sprinkler spacing (light / ordinary hazard) | 4.6 max (app 4.2) / 4.6 at 12 m² (app 3.4) |
@@ -2085,6 +2108,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
 | 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
 | 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
+| 32 | Palace set | Done: section 6.42, 23 kinds, 4 tones; pass at 600 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)

@@ -1,6 +1,6 @@
 # Louis': plan for a French 18th-century casino
 
-Status: stages 1 and 2 are built (2026-12-29): the outside, and every room with its walls, doors, floors and lamps but nothing in it yet. Branch `casino-louis`. In the app it is the landmark `d-lv-louis-casino`.
+Status: stages 1 to 4 are built (2026-12-29): the outside, every room with its walls, doors, floors and lamps but nothing in it yet, and the casino and palace furniture that will go in. Branch `casino-louis`. In the app it is the landmark `d-lv-louis-casino`.
 
 ## The idea
 
@@ -25,6 +25,7 @@ A pale stone palace, 92 x 56 m, two tall floors (5.5 m each), with a hotel tower
 - **Tower:** 80 x 18 m (19 windows of 4.2 m a side, one to a room), 14 floors, the same stone, its own mansard. It stands over the back of the casino floor.
 - **Grounds** (`louis-carve.js`, on the hospital's pattern): gilded gates, a loop to the front doors round a fountain, clipped hedges in patterns, statues, lamp posts, two rows of parking at one side, dock and staff parking behind. Lot about 130 x 125 m; a smaller garden when the lot is tighter.
 - **No vehicles.** The loop, dock and stalls stay empty until the vehicle pack.
+- **At night** (built in stage 4): both gold signs glow, so do the lanterns, and light pools under them. The islands in the parking carry taller lamps with two arms, and one lamp hangs over the dock.
 
 ### As built, for the stages inside
 
@@ -147,7 +148,7 @@ The table games on today's maps have printed words on the felt and stay exactly 
 | Cage front, chip bank, count table, drop-box cart, note counter | |
 | Players' desk, change kiosk, rope and posts | |
 
-**New: `royalfix`** (js/furnish-royal.js), the palace pieces, each in four looks (white and gold, blue, crimson, green)
+**New: `royalfix`** (js/furnish-royal.js), the palace pieces, each in four looks (white and gold, blue, crimson, green). Built in stage 4; FURNITURE_GUIDE.md 6.42 describes it.
 
 | Piece | Notes |
 |---|---|
@@ -192,7 +193,7 @@ Each stage ends with pictures for you and a commit on this branch. No full suite
 | 1 | Outside: palace, tower, gardens, fountain | placed on flat, sloped and tight lots; four views |
 | 2 (built) | Empty rooms: walls, doors, stairs, roof doors | a walk test reaches every room; staff never need a public room; no wall ends on a window |
 | 3 (built) | Games set, four themes | furniture check and plainness check; review sheet |
-| 4 | Palace set | same |
+| 4 (built) | Palace set; the lights outside at night | same |
 | 5 | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |
 | 6 | Café, banquet hall, theater, kitchens | walk test, no empty floor |
 | 7 | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |

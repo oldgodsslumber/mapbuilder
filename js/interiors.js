@@ -9123,7 +9123,7 @@
   // shader's lamps take up to 64: I.roomLights).
   // (the fixtures that throw their light down: a shaded pendant, a panel or a strip on the ceiling)
   const DOWN_FORMS = { pendant: /^(dome|cone|bell|tin|drum|rattan)$/ }, DOWN_KINDS = { troffer: [1.4, 0.02], batten: [1.35, 0.12], linear: [1.3, 0.12], fan: [1.2, 0.1] };
-  const LAMPS = new Set(['light', 'partylight', 'litfloor', 'ceilinglamp', 'floorlamp', 'tablelamp', 'walllamp']);
+  const LAMPS = new Set(['light', 'partylight', 'litfloor', 'ceilinglamp', 'floorlamp', 'tablelamp', 'walllamp', 'royalfix']);
   I.planLights = (plan, opt = {}) => {
     const raw = [];
     const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];

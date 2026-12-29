@@ -6858,6 +6858,8 @@
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
   const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern', 'komainu', 'tetrapods', 'porch', 'signal-mast']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
+  // (a face that glows after dusk, its own color by day: a letter of a sign, a side of a lantern's glass)
+  const litFace = (wins) => (x, y, z, w, h, n, k) => wins.push({ x, y, z, w, h, nx: n[0], ny: n[1], k: col(k), frame: col(k), fg: 0, solid: true, role: 3 });
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -6891,7 +6893,7 @@
     }
     // (a waterfront lot's drive, pier, ramp, racks and mast: js/shore-3d.js)
     if (r.shore && r.shore.palace && !b._sec) LP.dirty = true; // (its lanterns' light)
-    if (r.shore && !b._sec) (r.shore.campus ? MB.campus3d : MB.shore3d).draw({ geo, w3, beam, prism, col, shade: shadeRgb, ground: meshGroundAt, mast: (q, z, h) => mastGeo(geo, q, z, h) }, b, lowDetail);
+    if (r.shore && !b._sec) (r.shore.campus ? MB.campus3d : MB.shore3d).draw({ geo, w3, beam, prism, col, shade: shadeRgb, ground: meshGroundAt, mast: (q, z, h) => mastGeo(geo, q, z, h), lit: litFace(wins) }, b, lowDetail);
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
     if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout' || TOKYO_STRUCT.has(r.structure)) {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
@@ -7324,7 +7326,7 @@
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; peak = Math.max(peak || 0, MB.townhall3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, peak: peak || top, trim, wall: wallCol, roof: roofCol, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f))); }
     }
     // (Louis' columns, its slate and its name, js/louis-3d.js)
-    if (r.features.some((f) => /^louis-(palace|tower)$/.test(f))) peak = Math.max(peak || 0, MB.louis3d.draw({ geo, w3, col, shade: shadeRgb, slate: (pts, k) => slopeFace(geo, pts, k, rowV('slate')) }, { poly: fp, dir: r.frontDir, z0, top, trim, wall: wallCol, roof: roofCol, low: lowDetail, rules: rules || r.facades }, (f) => r.features.includes(f)));
+    if (r.features.some((f) => /^louis-(palace|tower)$/.test(f))) peak = Math.max(peak || 0, MB.louis3d.draw({ geo, w3, col, shade: shadeRgb, slate: (pts, k) => slopeFace(geo, pts, k, rowV('slate')), lit: litFace(wins) }, { poly: fp, dir: r.frontDir, z0, top, trim, wall: wallCol, roof: roofCol, low: lowDetail, rules: rules || r.facades }, (f) => r.features.includes(f)));
     // (a fire station's sign, its engines' doors and its tower, js/fire-3d.js)
     if (r.features.some((f) => /^(fire-front|engine-front|hose-tower)$/.test(f))) {
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
@@ -22221,10 +22223,10 @@
         out.push({ x, z: -y, g: meshGroundAt(p.x, p.y), H, k, e });
       }
     }
-    // (the lanterns of a palace's court and its drive)
+    // (the lanterns of a palace's court, its drive and its parking, the lamp over its dock)
     for (const b of D.list('buildings')) {
       const sh = b.resolved && b.resolved.shore; if (!sh || !sh.palace) continue; const wo = MB.shorePlan.world(sh);
-      for (const a of sh.areas) if (a.kind === 'lamp') { const p = wo((a.rect[0] + a.rect[2]) / 2, (a.rect[1] + a.rect[3]) / 2); if (p[0] > x0 - 40 && p[0] < x1 + 40 && -p[1] > z0 - 40 && -p[1] < z1 + 40) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: 4.6, k: [1, 0.8, 0.52], e: 0.9 }); }
+      for (const [u, v, H, e] of MB.louis3d.lamps(sh)) { const p = wo(u, v); if (p[0] > x0 - 40 && p[0] < x1 + 40 && -p[1] > z0 - 40 && -p[1] < z1 + 40) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k: [1, 0.8, 0.52], e }); }
     }
     return out;
   }

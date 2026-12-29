@@ -118,6 +118,7 @@
     const e = inset(out, -0.004), len = []; let l = 0; out.forEach((p, i) => { const q = out[(i + 1) % out.length]; len.push(l); l += Math.hypot(q[0] - p[0], q[1] - p[1]); }); const at = (d) => { let i = len.length - 1; while (len[i] > d) i--; const p = out[i], q = out[(i + 1) % out.length], w = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, f = (d - len[i]) / w; return [[p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f], [(q[1] - p[1]) / w, -(q[0] - p[0]) / w]]; };
     const zm = (z0 + z1) / 2, trims = { royal: [z0 + 0.008, z1 - 0.012], classic: [z0 + 0.009], deco: [z0 + 0.008, zm - 0.012, zm + 0.012], desert: [z0 + 0.01] }[t]; for (const z of trims) c.along('apron.trim', tm, e, z, 0.007, 0.007, g, { n: 6, open });
     const n = Math.round(l / (t === 'royal' ? 0.24 : t === 'classic' ? 0.075 : t === 'deco' ? 0.4 : 0.2)); for (let i = 0; i < n; i++) { const [p, v] = at((i + 0.5) * l / n), q = [p[0] + v[0] * 0.002, p[1] + v[1] * 0.002]; if (t === 'royal') { const u = [-v[1], v[0], 0]; gem(c, 'apron.rose', [q[0] - v[0] * 0.004, q[1] - v[1] * 0.004, zm], u, v, 0.028, 0.02, 0.013, g); for (const e9 of [-1, 1]) gem(c, 'apron.rose', [q[0] - v[0] * 0.004 + u[0] * e9 * 0.052, q[1] - v[1] * 0.004 + u[1] * e9 * 0.052, zm], u, v, 0.014, 0.008, 0.01, g); } else if (t === 'deco') { c.Q.poly('apron.fin', tm, [q[0], q[1], zm], [-v[1], v[0], 0], Z, [[-0.006, -0.035], [0.006, -0.035], [0.006, 0.035], [-0.006, 0.035]], 0.014, g); } else c.Lt('apron.stud', tm, [q[0] - v[0] * 0.004, q[1] - v[1] * 0.004, zm + (t === 'classic' ? 0.02 : 0)], [v[0], v[1], 0], t === 'classic' ? [[0, 0.0068], [0.0075, 0.0045]] : [[0, 0.013], [0.007, 0.012], [0.012, 0.006]], g, t === 'classic' ? 5 : 8); }
+    if (xd === undefined) return;
     // (the box the notes go into, its lock, its handle)
     B('dropbox', 'powder', xd - 0.085, xd + 0.085, yd - 0.24, yd - 0.03, z0 - 0.2, z0 + 0.012, C.dark, 0.006); B('dropbox.plate', tm, xd - 0.05, xd + 0.05, yd - 0.0305, yd - 0.024, z0 - 0.13, z0 - 0.05, g); c.Rd('dropbox.handle', 'chrome', [xd - 0.04, yd - 0.01, z0 - 0.165], [xd + 0.04, yd - 0.01, z0 - 0.165], 0.006, C.steel, 6); for (const s of [-1, 1]) c.Rd('dropbox.handle', 'chrome', [xd + s * 0.036, yd - 0.031, z0 - 0.165], [xd + s * 0.036, yd - 0.01, z0 - 0.165], 0.005, C.steel, 6);
   };
@@ -419,11 +420,12 @@
   // where the players of a table sit: [x, y, facing] from its middle; the dealer stands at +y
   const seats = (s) => {
     const W = s.w, D = s.d, out = 0.24, at = (x, y, u, v) => [+(x + u * out).toFixed(3), +(y + v * out).toFixed(3), +Math.atan2(-v, -u).toFixed(4)];
-    if (s.kind === 'blackjack') return Array.from({ length: 6 }, (_, i) => { const a = PI + 0.36 + (i / 5) * (PI - 0.72), n = K.unit([Math.cos(a) / (W / 2), Math.sin(a) / D, 0]); return at((W / 2) * Math.cos(a), D / 2 + D * Math.sin(a), n[0], n[1]); });
+    if (s.kind === 'blackjack') return Array.from({ length: 6 }, (_, i) => { const a = PI + 0.42 + (i / 5) * (PI - 0.84), n = K.unit([Math.cos(a) / (W / 2), Math.sin(a) / D, 0]); return at((W / 2) * Math.cos(a), D / 2 + D * Math.sin(a), n[0], n[1]); });
     if (s.kind === 'roulette') return Array.from({ length: 5 }, (_, i) => (i < 4 ? at(-W / 2 + 0.75 + i * ((W - 1.1) / 3), -D / 2, 0, -1) : at(W / 2, -0.1, 1, 0)));
     const n = { baccarat: 7, poker: 9 }[s.kind]; if (!n) return []; const o = oblong(W / 2, D / 2, s.kind === 'poker' ? D / 2 - 0.002 : D * 0.46, 12), L = []; let l = 0; o.forEach((p, i) => { const q = o[(i + 1) % o.length]; L.push(l); l += Math.hypot(q[0] - p[0], q[1] - p[1]); }); const gap = s.kind === 'poker' ? 1 : 2.4; // (from beside the dealer round to the other side)
     const pt = (d) => { d = mod(d, l); let i = L.length - 1; while (L[i] > d) i--; const p = o[i], q = o[(i + 1) % o.length], w = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, e = (d - L[i]) / w; return [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e, (q[1] - p[1]) / w, -(q[0] - p[0]) / w]; }; let d0 = 0, best = 9; for (let i = 0; i < 400; i++) { const p = pt((i / 400) * l), e = Math.hypot(p[0], p[1] - D / 2); if (e < best) { best = e; d0 = (i / 400) * l; } }
     return Array.from({ length: n }, (_, i) => { const p = pt(d0 + ((i + gap) / (n - 1 + 2 * gap)) * l); return at(...p); });
   };
-  F.CASINO = { THEMES: NAMES, KIT, seats };
+  // (kit: what js/furnish-royal.js builds the palace's own furniture from)
+  F.CASINO = { THEMES: NAMES, KIT, seats, kit: { kitOf, SHAPE, gem, inset, oblong, round, stand, apron, panels, caseOf } };
 })();

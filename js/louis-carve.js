@@ -33,7 +33,7 @@
       const at = (a, v0, b, v1) => (s > 0 ? [d + a, v0, d + b, v1] : [d - b, v0, d - a, v1]);
       add('side walk', at(cw, c0 - K.WALK, side, w0)); add('side walk', at(p0, c0 - K.WALK, cw, c0)); if (e != null) add('path', at(p0, e, p1, c0 - K.WALK));
       for (const u of [half + 0.45, p1 + 0.45]) add('gate pier', at(u - 0.4, gv - 0.4, u + 0.4, gv + 0.4), { inner: u < p0 });
-      for (const u of [porch - 0.8]) for (const v of [w0 + 0.9, mv0 - 1.2]) add('orange tub', at(u - 0.55, v - 0.55, u + 0.55, v + 0.55));
+      for (const u of [porch - 0.8]) for (const v of [w0 + K.WALK + 0.75, mv0 - 0.9]) add('orange tub', at(u - 0.55, v - 0.55, u + 0.55, v + 0.55));
       // (a lamp, a statue, a lamp and so on up the drive, and beside the court)
       const n = Math.floor((c0 - K.WALK - gv - 3) / 4.6); for (let i = 0; i < n; i++) { const v = gv + 2.6 + (i + 0.5) * ((c0 - K.WALK - gv - 3) / n), st = i % 2 === 1, m = st ? 0.75 : 0.3; add(st ? 'statue' : 'lamp', at(p1 + 1.1 - m, v - m, p1 + 1.1 + m, v + m), { face: [s > 0 ? -1 : 1, 0] }); }
       const w = side + 1.1, vm = (c0 + w0) / 2; if (deep > 10) { for (const v of [c0 + 1, w0 - 1.6]) add('lamp', at(w - 0.3, v - 0.3, w + 0.3, v + 0.3), { face: [s > 0 ? -1 : 1, 0] }); add('statue', at(w - 0.75, vm - 0.75, w + 0.75, vm + 0.75), { face: [s > 0 ? -1 : 1, 0] }); }
