@@ -325,6 +325,16 @@
     return { h: s, w: W * s };
   };
 
+  // the same letters laid on any face fr { o, u, v, w } (o the middle of the word's foot), or bent round a middle: arc { r }
+  // (o the middle of the circle, v pointing from the word to it, the word's foot r away)
+  F.wordsOn = (m, name, mat, text, fr, h, d0, d1, k, o = {}) => {
+    const T = [...text].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), mix = (a, b, p, q) => a.map((v, i) => v * p + b[i] * q);
+    m.as(name, mat, () => { let u = -W / 2; for (const g of T) {
+      let f = fr, off = u; if (o.arc) { const t = ((u + g.w / 2) * s) / (o.arc.r - h / 2), S = Math.sin(t), C = Math.cos(t); f = { u: mix(fr.u, fr.v, C, S), v: mix(fr.u, fr.v, -S, C), w: fr.w }; f.o = fr.o.map((q, i) => q - f.v[i] * o.arc.r); off = -g.w / 2; }
+      for (const p of g.p) F.slab(m, f, p.map(([a, b]) => [(off + a) * s, b * s]), d0, d1, 0, k, { nE: 1, nT: 1 }); u += g.w + gap; } }, { joint: true, sharp: true });
+    return { h: s, w: W * s };
+  };
+
   // ---- a cold room's outside (walk-in coolers, freezers): the joints of its foam panels with their
   // cam-lock plugs, tread plate or a cove along the foot, corner angles, a bumper rail. o.put(name,
   // mat, u0, u1, v0, v1, z0, z1, r, k, o) draws a box on the wall: u along it, v out of it;

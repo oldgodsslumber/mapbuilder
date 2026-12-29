@@ -439,7 +439,7 @@
   };
   F.family({
     id: 'casino', name: 'Casino', kind: 'game',
-    budget: (s) => ({ l0: { slot: 3000, bank: 1500 + Math.round(s.w * 4000), blackjack: 6000, roulette: 7000, craps: 5000 }[s.kind], l1: { slot: 260, bank: 200 + Math.round(s.w * 260), blackjack: 500, roulette: 500, craps: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { slot: 3000, bank: 1500 + Math.round(s.w * 4000), blackjack: 16000, roulette: 22000, craps: 20000 }[s.kind], l1: { slot: 260, bank: 200 + Math.round(s.w * 260), blackjack: 700, roulette: 700, craps: 700 }[s.kind] }),
     slots: { kind: Object.keys(CK), cabinet: ['classic', 'curve'] },
     dims: { w: (s) => CK[s.kind].w, d: (s) => CK[s.kind].d, h: (s) => CK[s.kind].h },
     rules: (s) => (s.cabinet === 'curve' && s.kind !== undefined && !['slot', 'bank'].includes(s.kind) ? ['a curved screen is on a slot cabinet'] : []),
@@ -449,9 +449,9 @@
       return ({
         slot: ['base', 'cabinet', 'cabinet.screen', 'cabinet.deck', s.cabinet !== 'curve' && 'topper'],
         bank: ['base', 'cabinet.0', 'cabinet.0.screen', 'cabinet.0.deck', 'sign'],
-        blackjack: ['pedestal', 'top', 'felt', 'rail', 'tray', 'chips'],
-        roulette: ['pedestal', 'top', 'felt', 'rail', 'wheel', 'wheel.cone'],
-        craps: ['base', 'bed', 'wall', 'rail'],
+        blackjack: ['pedestal', 'top', 'felt', 'rail', 'tray', 'chips', 'spot', 'words', 'card', 'shoe'],
+        roulette: ['pedestal', 'top', 'felt', 'rail', 'wheel', 'wheel.cone', 'wheel.pocket', 'cell', 'number', 'line', 'chips'],
+        craps: ['base', 'bed', 'wall', 'rail', 'line', 'words', 'dice', 'chips'],
       })[s.kind];
     },
     build: (s, lod, m) => buildCasino(s, lod, m),
@@ -463,6 +463,17 @@
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kF = lin(s.colors.felt), kG = lin(s.colors.glow), kG2 = lin(s.colors.glow2), kW = lin(s.colors.wood), kRail = lin(0x2a1a14);
     const probes = [{ name: 'height', size: 'h', value: H, range: CK[s.kind].h }];
+    // what lies on the felt of a gaming table: printed lines and words, chips, cards
+    const CC = [0xd82a2a, 0x2a8a3a, 0x1a1a1a, 0x3a5ad8, 0x8a3ab0], kInk = lin(0xf2e6b8), kPaper = lin(0xf6f4ee), kRed = lin(0xc01c22), flat = (x, y, z, a = 0) => ({ o: [x, y, z], u: [Math.cos(a), Math.sin(a), 0], v: [-Math.sin(a), Math.cos(a), 0], w: [0, 0, 1] });
+    const chipStack = (name, x, y, z, n, k) => { const h = 0.0036; for (let q = 0; q < 2; q++) { const n0 = q ? Math.ceil(n / 2) : 0, n1 = q ? n : Math.ceil(n / 2); if (n1 > n0) lathe(name, 'plastic', [x + (q ? 0.002 : 0), y, z + n0 * h - (q ? 0.0002 : 0.001)], [0, 0, 1], [[0, 0.0195], [(n1 - n0) * h, 0.0195]], 12, lin(k)); } lathe(name + '.face', 'plastic', [x + (n > 1 ? 0.002 : 0), y, z + n * h - 0.0032], [0, 0, 1], [[0, 0.012], [0.0044, 0.012]], 10, kPaper); };
+    const card = (name, x, y, z, a, id, lift = 0) => { const c = Math.cos(a), n = Math.sin(a), red = id % 2 === 0, k = red ? kRed : lin(0x16161a); F.motif(m, name, 'paper', flat(x, y, z, a), [[[[-0.032, -0.044], [0.032, -0.044], [0.032, 0.044], [-0.032, 0.044]], 0]], 1, kPaper, kPaper, -0.002 + lift, 0.0018 + lift);
+      const pip = id % 4 === 0 ? [[[[0, -1], [0.7, 0], [0, 1], [-0.7, 0]], 0]] : id % 4 === 1 ? [[[[-0.8, -0.35], [0.8, -0.35], [0, 1]], 0], [[[-0.25, -1], [0.25, -1], [0.1, -0.35], [-0.1, -0.35]], 0]] : id % 4 === 2 ? 0 : [[[[-0.85, -0.3], [-0.1, -0.3], [-0.1, 0.3], [-0.85, 0.3]], 0], [[[0.1, -0.3], [0.85, -0.3], [0.85, 0.3], [0.1, 0.3]], 0], [[[-0.1, -1], [0.1, -1], [0.1, 0.9], [-0.1, 0.9]], 0], [[[-0.4, 0.3], [-0.1, 0.3], [-0.1, 0.9], [-0.4, 0.9]], 0], [[[0.1, 0.3], [0.4, 0.3], [0.4, 0.9], [0.1, 0.9]], 0]];
+      F.motif(m, name + '.pip', 'paper', flat(x + 0.004 * n, y - 0.004 * c, z, a), pip, 0.015, k, k, -0.001 + lift, 0.003 + lift); F.wordsOn(m, name + '.rank', 'paper', 'AK7Q9J58'[id % 8], flat(x - 0.021 * c - 0.022 * n, y - 0.021 * n + 0.022 * c, z, a), 0.018, -0.001 + lift, 0.003 + lift, k); };
+    // an oblong of the layout: four printed lines, and its word
+    const lay = (name, a, b, y0, y1, z, text, h, o = {}) => { F.rim((p, q, r, t) => box('line', 'paper', p, q, r, t, z - 0.002, z + 0.0016, 0, kInk, sharp), a, b, y0, y1, 0.006); if (text) { const hh = Math.min(h, (y1 - y0) * 0.6), hw = F.wordsWide(text, 1), H1 = Math.min(hh, (b - a - 0.04) / hw); F.wordsOn(m, name, 'paper', text, flat((a + b) / 2, (y0 + y1) / 2 - H1 / 2, z), H1, -0.002, 0.0018, o.k || kInk); } };
+    // raised panels on a wooden box's four sides
+    const panels = (name, a, b, y0, y1, z0, z1, n, k) => { const put = (yy, sg) => { for (let i = 0; i < n; i++) { const p = a + ((b - a) * i) / n + 0.04, q = a + ((b - a) * (i + 1)) / n - 0.04; F.rim((u, v, r, t) => box(name + '.trim', 'oak', u, v, sg < 0 ? yy - 0.012 : yy - 0.002, sg < 0 ? yy + 0.002 : yy + 0.012, r, t, 0, k, sharp), p, q, z0 + 0.04, z1 - 0.04, 0.022); } }; put(y0, -1); put(y1, 1);
+      for (const [xx, sg] of [[a, -1], [b, 1]]) F.rim((u, v, r, t) => box(name + '.trim', 'oak', sg < 0 ? xx - 0.012 : xx - 0.002, sg < 0 ? xx + 0.002 : xx + 0.012, u, v, r, t, 0, k, sharp), y0 + 0.04, y1 - 0.04, z0 + 0.04, z1 - 0.04, 0.022); };
     // one slot cabinet from a to b on the base (top at zb): body, screens, button deck, a candle
     const g0 = (s.colors.seed | 0) >>> 0, game = (a) => (g0 + Math.round((a - x0) * 7.3)) % 16, art = (a, b, zb) => F.screens.put(m, 'base', 'side', (g0 >> 3) % 10, a + 0.02, b - 0.02, 0.07, zb - 0.03, yf + 0.12, -1, { fit: true }); // (its game, the panel under it)
     const slot = (id, a, b, zb, topZ, glowK) => {
@@ -531,23 +542,74 @@
         const rail = bj ? out.filter((p) => p[1] < yb - 0.001).map((p) => inset(p, 0.035)) : [[x0 + 0.035, yb - 0.035], [x0 + 0.035, yf + 0.035], [x1 - 0.035, yf + 0.035], [x1 - 0.035, yb - 0.035]];
         if (bj) rail.sort((p, q) => p[0] - q[0]);
         m.as('rail', 'leather', () => K.sweepPath(m, hi ? densPath(rail.map(([x, y]) => [x, y, zt + 0.02]), false) : rail.map(([x, y]) => [x, y, zt + 0.02]), hi ? K.circle(0.035, 10).map(([a, b]) => [a, b * 0.6]) : [[-0.035, -0.021], [0.035, -0.021], [0.035, 0.021], [-0.035, 0.021]], kRail, [0, 0, 1], { miter: !hi }), { joint: true });
-        box('pedestal', 'oak', -0.3, 0.3, yb - D * 0.6, yb - 0.15, 0, zt - t + 0.004, N(0.012, 0), kW.map((v) => v * 0.7));
+        const kP = kW.map((v) => v * 0.7), kP2 = kW.map((v) => v * 0.85), zf = zt + 0.004;
+        if (bj) {
+          const a = yb - D * 0.6, b = yb - 0.15;
+          box('pedestal', 'oak', -0.3, 0.3, a, b, 0.076, zt - t + 0.004, N(0.008, 0), kP);
+          box('pedestal.foot', 'oak', -0.34, 0.34, a - 0.04, b + 0.04, 0, 0.09, N(0.014, 0), kP2);
+          if (hi) { F.rim((p, q, u, v) => box('pedestal.cap', 'oak', p, q, u, v, zt - t - 0.045, zt - t + 0.003, 0, kP2, sharp), -0.33, 0.33, a - 0.03, b + 0.03, 0.033); panels('pedestal', -0.3, 0.3, a, b, 0.08, zt - t - 0.04, 1, kP2); }
+        } else {
+          // two turned drums joined by a stretcher, an apron under the top
+          box('apron', 'oak', x0 + 0.12, x1 - 0.12, yf + 0.12, yb - 0.12, zt - t - 0.09, zt - t + 0.004, N(0.008, 0), kP2);
+          for (const [x, j] of [[x0 + 0.55, 0], [x1 - 0.55, 1]]) lathe('pedestal.' + j, 'oak', [x, 0, 0], [0, 0, 1], hi ? [[0, 0.27], [0.05, 0.27], [0.07, 0.24], [0.11, 0.22], [0.14, 0.15], [0.3, 0.13], [0.44, 0.16], [0.54, 0.2], [0.58, 0.24], [zt - t - 0.086, 0.24]] : [[0, 0.27], [0.12, 0.2], [zt - t - 0.086, 0.2]], N(28, 8), kP);
+          box('pedestal.bar', 'oak', x0 + N(0.68, 0.804), x1 - N(0.68, 0.804), -0.05, 0.05, 0.16, 0.26, N(0.01, 0), kP);
+        }
         if (bj) {
           box('tray', 'plastic', -0.3, 0.3, yb - 0.17, yb - 0.04, zt - 0.003, zt + 0.03, N(0.006, 0), kDark);
-          if (hi) { const CC = [0xd82a2a, 0x2a8a3a, 0x1a1a1a, 0x3a5ad8, 0xf0eee8]; for (let i = 0; i < 10; i++) { const cx = -0.27 + i * 0.06, n = 3 + Math.floor(R() * 8); lathe('chips.' + i, 'plastic', [cx, yb - 0.105, zt + 0.029], [0, 0, 1], [[0, 0.019], [n * 0.0034, 0.019]], 10, lin(CC[i % 5])); } }
+          if (hi) {
+            // the bank's chips lie on edge in rows, white ones among them
+            for (let i = 0; i < 11; i++) { const cx = -0.255 + i * 0.051, L = 0.05 + R() * 0.055, k = lin(CC[Math.floor(i / 2.2) % 5]); lathe('chips.row', 'plastic', [cx, yb - 0.156, zt + 0.04], [0, 1, 0], [[0, 0.0195], [L * 0.6, 0.0195]], 12, k); lathe('chips.white', 'plastic', [cx, yb - 0.157 + L * 0.6, zt + 0.04], [0, 1, 0], [[0, 0.0201], [0.006, 0.0201]], 12, kPaper); lathe('chips.row', 'plastic', [cx, yb - 0.152 + L * 0.6, zt + 0.04], [0, 1, 0], [[0, 0.0195], [L * 0.4, 0.0195]], 12, k); }
+            // the layout: the house's rule bent round the dealer, a betting ring at every seat, cards out
+            const rr = Math.min(W / 2, D), o0 = flat(0, yb, zf), ring = (p, r) => lathe('spot', 'paper', [p[0], p[1], zf - 0.002], [0, 0, 1], [[0, r - 0.007], [0, r], [0.0036, r], [0.0036, r - 0.007], [0, r - 0.007]], 28, kInk, { caps: [false, false] });
+            F.wordsOn(m, 'words', 'paper', 'BLACKJACK PAYS 3 TO 2', o0, 0.058, -0.002, 0.0018, kInk, { arc: { r: rr * 0.555 } });
+            F.wordsOn(m, 'words', 'paper', g0 % 2 ? 'DEALER STANDS ON ALL 17S' : 'INSURANCE PAYS 2 TO 1', o0, 0.034, -0.002, 0.0018, kInk, { arc: { r: rr * 0.455 } });
+            for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4, at = (r) => [r * Math.sin(a), yb - r * Math.cos(a)], p = at(rr * 0.8); ring(p, 0.055);
+              if (R() < 0.6) { chipStack('chips.' + i, p[0], p[1], zf, 2 + Math.floor(R() * 7), CC[Math.floor(R() * 5)]); const q = at(rr * 0.665), id = Math.floor(R() * 8), c = Math.cos(a), n = Math.sin(a); card('card.' + i, q[0] - 0.013 * c, q[1] - 0.013 * n, zf, a, id); card('card.' + i + '.b', q[0] + 0.016 * c + 0.012 * n, q[1] + 0.016 * n - 0.012 * c, zf, a, id + 3, 0.0034); } }
+            card('card.deal', -0.04, yb - 0.27, zf, 0, g0 % 8); F.motif(m, 'card.down', 'paper', flat(0.04, yb - 0.27, zf), [[[[-0.032, -0.044], [0.032, -0.044], [0.032, 0.044], [-0.032, 0.044]], 0], [[[-0.024, -0.036], [0.024, -0.036], [0.024, 0.036], [-0.024, 0.036]], 1]], 1, kPaper, kRed, -0.002, 0.0018);
+            // the shoe the cards come from, the rack the used ones go in
+            m.as('shoe', 'plastic', () => F.slab(m, { o: [0.45, yb - 0.1, zf], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, [[-0.13, -0.002], [0.08, -0.002], [0.08, 0.1], [0.02, 0.1], [-0.13, 0.03]], -0.05, 0.05, 0.004, kDark), { joint: true });
+            F.motif(m, 'shoe.card', 'paper', flat(0.45, yb - 0.25, zf, 0), [[[[-0.032, -0.044], [0.032, -0.044], [0.032, 0.024], [-0.032, 0.024]], 0]], 1, kPaper, kPaper, -0.002, 0.0018);
+            box('discard', 'plastic', -0.5, -0.4, yb - 0.17, yb - 0.05, zf - 0.002, zf + 0.012, 0.003, kRed); box('discard.cards', 'paper', -0.482, -0.418, yb - 0.155, yb - 0.067, zf + 0.011, zf + 0.034, 0, kPaper, sharp); box('discard.back', 'plastic', -0.5, -0.4, yb - 0.062, yb - 0.05, zf + 0.008, zf + 0.07, 0.003, kRed);
+          } else box('shoe', 'plastic', 0.4, 0.5, yb - 0.08, yb - 0.02, zt - 0.002, zf + 0.098, 0, kDark);
         } else {
           // the wheel at the +x end: a bowl, its rotor and the turret
           const wx = x1 - 0.45, wr = 0.38;
           lathe('wheel', 'oak', [wx, 0, zt - 0.003], [0, 0, 1], [[0, wr], [0.12, wr], [0.13, wr - 0.04], [0.05, wr - 0.1]], N(32, 10), kW.map((v) => v * 0.6));
-          lathe('wheel.cone', 'chrome', [wx, 0, zt + 0.044], [0, 0, 1], [[0, wr - 0.11], [0.02, 0.1], [0.12, 0.02]], N(24, 8), lin(0xc8a24a));
+          lathe('wheel.cone', hi ? 'oak' : 'chrome', [wx, 0, zt + 0.044], [0, 0, 1], [[0, hi ? 0.2 : wr - 0.11], [0.03, 0.17], [0.05, 0.06], [0.12, 0.02]], N(28, 8), hi ? kW : lin(0xc8a24a));
+          if (hi) {
+            const kB = lin(0xc8a24a), n = 38, ps = (r, a) => [wx + r * Math.cos(a), r * Math.sin(a)], w = (Math.PI * 2) / n;
+            for (let i = 0; i < n; i++) { const a = i * w, k = i % 19 === 0 ? lin(0x1c8a3c) : i % 2 ? kRed : kBlack; F.motif(m, 'wheel.pocket', 'plastic', flat(0, 0, zt + 0.047), [[[ps(0.19, a), ps(0.272, a), ps(0.272, a + w), ps(0.19, a + w)], 0]], 1, k, k, -0.001, 0.004); }
+            for (let i = 0; i < n; i++) { const a = i * w; F.motif(m, 'wheel.fret', 'brass', flat(wx, 0, zt + 0.047, a), [[[[0.196, -0.0018], [0.268, -0.0018], [0.268, 0.0018], [0.196, 0.0018]], 0]], 1, kB, kB, 0, 0.011); }
+            for (let i = 0; i < 8; i++) { const a = (i + 0.5) * Math.PI / 4, c = Math.cos(a), q = Math.sin(a); rod('wheel.stop', 'brass', [wx + 0.302 * c, 0.302 * q, zt + 0.077], [wx + 0.322 * c, 0.322 * q, zt + 0.103], 0.006, kB, { n: 6 }); }
+            { const a = (0.5 + (g0 % n)) * w; lathe('wheel.ball', 'gloss', [wx + 0.235 * Math.cos(a), 0.235 * Math.sin(a), zt + 0.05], [0, 0, 1], ballProf(0.0085), 10, kPaper); }
+            // the layout: noughts at the wheel, twelve rows of three, the columns, the dozens, the even bets
+            const X1 = wx - wr - 0.07, X0 = x0 + 0.13, cw = (X1 - X0) / 14, Y = yf + 0.13, h1 = Math.min(0.12, (D - 0.52) / 6), yG = Y + h1 * 2, RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36], g = 0.0075;
+            const cell = (a, b, c, d, k, t, h) => { box('cell', 'felt', a + g, b - g, c + g, d - g, zf - 0.002, zf + 0.0016, 0, k, sharp); if (t) { const H1 = Math.min(h, (b - a - 0.035) / F.wordsWide(t, 1)); F.wordsOn(m, 'number', 'paper', t, flat((a + b) / 2, (c + d) / 2 - H1 / 2, zf), H1, 0, 0.0036, kPaper); } };
+            const kGr = lin(0x1c8a3c), XN = X1 - cw, XE = X0 + cw;
+            cell(XN, X1, yG, yG + h1 * 1.5, kGr, '0', 0.06); cell(XN, X1, yG + h1 * 1.5, yG + h1 * 3, kGr, '00', 0.06);
+            for (let c = 0; c < 12; c++) for (let r = 0; r < 3; r++) { const v = c * 3 + r + 1, b = XN - c * cw; cell(b - cw, b, yG + r * h1, yG + (r + 1) * h1, RED.includes(v) ? kRed : kBlack, String(v), 0.055); }
+            const kD = kF.map((v) => v * 0.6), six = (XN - XE) / 6;
+            for (let r = 0; r < 3; r++) cell(X0, XE, yG + r * h1, yG + (r + 1) * h1, kD, '2 TO 1', 0.05);
+            for (let i = 0; i < 3; i++) cell(XN - (i + 1) * six * 2, XN - i * six * 2, Y + h1, yG, kD, ['1ST 12', '2ND 12', '3RD 12'][i], 0.05);
+            for (let i = 0; i < 6; i++) cell(XN - (i + 1) * six, XN - i * six, Y, Y + h1, i === 2 ? kRed : i === 3 ? kBlack : kD, ['LOW', 'EVEN', 'RED', 'BLACK', 'ODD', 'HIGH'][i], 0.045);
+            // (the printed lines in the gaps between them)
+            const ln = (a, b, c, d) => box('line', 'paper', a, b, c, d, zf - 0.002, zf + 0.0018, 0, kInk, sharp), q = 0.0025;
+            for (const y of [Y, Y + h1, yG, yG + h1 * 3]) ln(y < yG - 0.001 ? XE : X0, y < yG - 0.001 ? XN : X1, y - q, y + q);
+            ln(X0 - q, X0 + q, yG + q, yG + h1 * 3 - q); ln(X1 - q, X1 + q, yG + q, yG + h1 * 3 - q); ln(XE - q, XE + q, Y + q, Y + h1 - q); ln(XN - q, XN + q, Y + q, Y + h1 - q);
+            // chips out on the numbers, and the bank's stacks by the wheel at the dealer's side
+            const used = {}; for (let i = 0; i < 9; i++) { const c = Math.floor(R() * 12), r = Math.floor(R() * 3), u = c + '.' + r; if (used[u]) continue; used[u] = 1; chipStack('chips.' + i, XN - (c + 0.8) * cw, yG + (r + 0.78) * h1, zf + 0.0036, 1 + Math.floor(R() * 5), CC[Math.floor(R() * 5)]); }
+            const yS = yG + h1 * 3 + 0.05; for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) if (yS + j * 0.045 < yb - 0.1) chipStack('chips.bank', X1 - 0.05 - i * 0.046, yS + j * 0.045, zf, 8 + Math.floor(R() * 12), CC[Math.floor(i / 2) % 5]);
+          }
           if (hi) for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; rod('wheel.turret.' + i, 'chrome', [wx, 0, zt + 0.16], [wx + Math.cos(a) * 0.08, Math.sin(a) * 0.08, zt + 0.15], 0.006, lin(0xc8a24a), { n: 6 }); }
         }
         return { probes: [{ name: 'height', x: 0, y: bj ? yb - 0.3 : 0, range: CK[s.kind].h }], surfaces: [], mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0 } };
       }
       default: {
         // craps: a tub on a base: walls, the felt bed sunk inside, the padded rail on top
-        const zb = 0.72, wt = 0.12;
-        box('base', 'oak', x0 + 0.15, x1 - 0.15, yf + 0.15, yb - 0.15, 0, zb - 0.1, N(0.012, 0), kW.map((v) => v * 0.7));
+        const zb = 0.72, wt = 0.12, kP2 = kW.map((v) => v * 0.85);
+        box('base', 'oak', x0 + 0.15, x1 - 0.15, yf + 0.15, yb - 0.15, 0.076, zb - 0.1, N(0.012, 0), kW.map((v) => v * 0.7));
+        box('base.foot', 'oak', x0 + 0.11, x1 - 0.11, yf + 0.11, yb - 0.11, 0, 0.09, N(0.014, 0), kP2);
+        if (hi) panels('base', x0 + 0.15, x1 - 0.15, yf + 0.15, yb - 0.15, 0.08, zb - 0.1, 4, kP2);
         box('bed', 'felt', x0 + wt - 0.004, x1 - wt + 0.004, yf + wt - 0.004, yb - wt + 0.004, zb - 0.104, zb, 0, kF, sharp);
         box('wall.0', 'oak', x0, x1, yf, yf + wt, zb - 0.104, H - 0.04, N(0.01, 0), kW);
         box('wall.1', 'oak', x0, x1, yb - wt, yb, zb - 0.104, H - 0.04, N(0.01, 0), kW);
@@ -555,7 +617,27 @@
         box('wall.3', 'oak', x1 - wt, x1, yf + wt - 0.004, yb - wt + 0.004, zb - 0.104, H - 0.041, N(0.01, 0), kW);
         const rp = [[x0 + wt / 2, yf + wt / 2], [x1 - wt / 2, yf + wt / 2], [x1 - wt / 2, yb - wt / 2], [x0 + wt / 2, yb - wt / 2]];
         m.as('rail', 'leather', () => K.sweepPath(m, hi ? densPath(rp.map(([x, y]) => [x, y, H - 0.02]), true) : rp.map(([x, y]) => [x, y, H - 0.02]), hi ? K.circle(0.055, 10).map(([a, b]) => [a * 0.45, b]) : [[-0.025, -0.055], [0.025, -0.055], [0.025, 0.055], [-0.025, 0.055]], kRail, [0, 0, 1], { closed: true, miter: true, smooth: false }), { joint: true });
-        if (hi) for (const [x, j] of [[x0 + 0.5, 0], [x1 - 0.5, 1]]) box('bed.mark.' + j, 'paper', x - 0.25, x + 0.25, -0.3, 0.3, zb - 0.002, zb + 0.002, 0, lin(0xf0eee8), sharp);
+        if (hi) {
+          // the ribbed rubber round the inside the dice bounce off
+          const kL = kF.map((v) => v * 0.55), xa = x0 + wt, xb = x1 - wt, ya = yf + wt, yc = yb - wt, z1 = H - 0.05, L = 0.012;
+          box('wall.pad', 'rubber', xa - 0.002, xb + 0.002, ya - 0.002, ya + L, zb - 0.002, z1, 0, kL, sharp); box('wall.pad', 'rubber', xa - 0.002, xb + 0.002, yc - L, yc + 0.002, zb - 0.002, z1, 0, kL, sharp);
+          box('wall.pad', 'rubber', xa - 0.002, xa + L, ya + L, yc - L, zb - 0.002, z1, 0, kL, sharp); box('wall.pad', 'rubber', xb - L, xb + 0.002, ya + L, yc - L, zb - 0.002, z1, 0, kL, sharp);
+          const nx = Math.round((xb - xa) / 0.05), ny = Math.round((yc - ya) / 0.05), kL2 = kL.map((v) => v * 1.5);
+          for (let i = 1; i < nx; i++) { const x = xa + ((xb - xa) * i) / nx; box('wall.rib', 'rubber', x - 0.008, x + 0.008, ya + L - 0.002, ya + L + 0.007, zb + 0.012, z1 - 0.008, 0, kL2, sharp); box('wall.rib', 'rubber', x - 0.008, x + 0.008, yc - L - 0.007, yc - L + 0.002, zb + 0.012, z1 - 0.008, 0, kL2, sharp); }
+          for (let i = 1; i < ny; i++) { const y = ya + ((yc - ya) * i) / ny; box('wall.rib', 'rubber', xa + L - 0.002, xa + L + 0.007, y - 0.008, y + 0.008, zb + 0.012, z1 - 0.008, 0, kL2, sharp); box('wall.rib', 'rubber', xb - L - 0.007, xb - L + 0.002, y - 0.008, y + 0.008, zb + 0.012, z1 - 0.008, 0, kL2, sharp); }
+          // the layout, the same at both ends, the long shots in the middle
+          const mw = 0.27, X = xb - 0.07, Yb = ya + 0.07, Yt = yc - 0.07, hh = Yt - Yb, y1 = Yb + hh * 0.17, y2 = Yb + hh * 0.42, y3 = Yb + hh * 0.7, g = 0.006;
+          for (const sg of [-1, 1]) {
+            const a = sg < 0 ? -X : mw + 0.03, b = sg < 0 ? -mw - 0.03 : X;
+            lay('words', a, b, Yb, y1 - g, zb, 'PASS LINE', 0.09); lay('words', a, b, y1, y2 - g, zb, 'FIELD 2 3 4 9 10 11 12', 0.075, { k: kInk }); lay('words', a, b, y2, y3 - g, zb, 'COME', 0.13, { k: lin(0xe8a03a) });
+            for (let i = 0; i < 6; i++) lay('words', a + ((b - a) * i) / 6 + (i ? g / 2 : 0), a + ((b - a) * (i + 1)) / 6 - (i < 5 ? g / 2 : 0), y3, Yt, zb, ['4', '5', 'SIX', '8', 'NINE', '10'][i], 0.1);
+          }
+          ['CRAPS', 'YO 11', 'HARD 8', 'HARD 6', 'ANY 7'].forEach((t, i) => lay('words', -mw, mw, Yb + (hh * i) / 5 + (i ? g : 0), Yb + (hh * (i + 1)) / 5, zb, t, 0.075, { k: i === 4 ? lin(0xe8a03a) : kInk }));
+          // two red dice, the puck, chips on the line
+          const kDi = lin(0xc8141c), dx = (g0 % 2 ? 1 : -1) * (mw + 0.3), dy = y2 + 0.05; for (const [x, y, v] of [[dx, dy, [[0, 0]]], [dx + 0.07, dy + 0.035, [[-0.005, -0.005], [0.005, 0.005]]]]) { box('dice', 'gloss', x - 0.0095, x + 0.0095, y - 0.0095, y + 0.0095, zb - 0.0005, zb + 0.0185, 0.002, kDi); for (const [p, q] of v) lathe('dice.pip', 'gloss', [x + p, y + q, zb + 0.0165], [0, 0, 1], [[0, 0.0022], [0.0036, 0.0022]], 6, kPaper); }
+          lathe('puck', 'plastic', [X - (X - mw) * 0.42, Yt - 0.045, zb], [0, 0, 1], [[-0.001, 0.034], [0.012, 0.034]], 20, kPaper); F.wordsOn(m, 'puck.word', 'plastic', 'ON', flat(X - (X - mw) * 0.42, Yt - 0.056, zb + 0.012), 0.022, -0.002, 0.0018, kDark);
+          for (let i = 0; i < 12; i++) { const sg = i % 2 ? 1 : -1, u = 0.06 + 0.075 * i + R() * 0.05; chipStack('chips.' + i, sg * (mw + 0.03 + u * ((X - mw) / 1.05)), i % 3 === 2 ? y1 + 0.03 : Yb + 0.03, zb + 0.0016, 1 + Math.floor(R() * 8), CC[Math.floor(R() * 5)]); }
+        }
         return { probes, surfaces: [], mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0.6 } };
       }
     }

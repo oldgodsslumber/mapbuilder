@@ -418,13 +418,13 @@
   const AK = { wash: { w: [1.6, 3.2], d: [0.45, 0.55], h: [1.7, 1.9] }, tub: { w: [1.8, 3.2], d: [1.5, 2.4], h: [0.5, 0.6] }, stool: { w: [0.6, 0.7], d: [0.3, 0.35], h: [0.22, 0.26] } };
   F.family({
     id: 'bath', name: 'Bathhouse', kind: 'fixture',
-    budget: (s) => ({ l0: { wash: 3000 + Math.round(s.w * 2500), tub: 3000, stool: 1600 }[s.kind], l1: { wash: 400, tub: 300, stool: 200 }[s.kind] }),
+    budget: (s) => ({ l0: { wash: 5000 + Math.round(s.w * 6500), tub: 3000, stool: 3000 }[s.kind], l1: { wash: 400, tub: 300, stool: 200 }[s.kind] }),
     slots: { kind: Object.keys(AK), tile: ['white', 'blue', 'stone'] },
     dims: { w: (s) => AK[s.kind].w, d: (s) => AK[s.kind].d, h: (s) => AK[s.kind].h },
     rules: () => [],
     styles: { sento: { kind: ['wash', 'tub', 'stool'], tile: ['white', 'blue', 'stone'] } },
     palette(s, r) { return { tile: { white: 0xf0f0ec, blue: 0x8ab0d0, stone: 0x8a8478 }[s.tile], seed: Math.floor(r() * 1e9) }; },
-    details: (s) => ({ wash: ['counter', 'wall', 'mirror', 'faucet', 'shower'], tub: ['tub', 'rim', 'water', 'step'], stool: ['stool', 'bucket'] })[s.kind],
+    details: (s) => ({ wash: ['counter', 'wall', 'mirror', 'faucet', 'shower', 'shelf', 'bottle', 'basin'], tub: ['tub', 'rim', 'water', 'step'], stool: ['stool', 'bucket'] })[s.kind],
     build: (s, lod, m) => buildBath(s, lod, m),
   });
 
@@ -438,16 +438,34 @@
       case 'wash': {
         // a low tiled counter along a tiled wall, at each place a mirror, two taps and a shower
         const cz = 0.3, n = Math.max(2, Math.floor(W / 0.8)), pw = W / n;
-        box('wall', tMat, x0, x1, yb - 0.1, yb, 0, H, N(0.008, 0), kT, { as: { wall: true } });
-        box('counter', tMat, x0, x1, yf, yb - 0.096, 0, cz, N(0.01, 0), kT.map((v) => v * 0.92));
+        const tW = s.tile === 'stone' ? 'granite' : 'walltile.square', kC = kT.map((v) => v * 0.6), yw = yb - 0.1;
+        box('wall', tW, x0, x1, yw, yb, 0, H - 0.04, N(0.004, 0), kT, { as: { wall: true } });
+        box('wall.cap', tMat, x0, x1, yw - 0.012, yb, H - 0.042, H, N(0.006, 0), kC);
+        box('counter', tW, x0, x1, yf + 0.012, yw + 0.004, 0, cz - 0.03, N(0.004, 0), kT);
+        box('counter.top', tMat, x0, x1, yf, yw + 0.004, cz - 0.032, cz, N(0.01, 0), kC);
+        if (hi) box('wall.band', tMat, x0, x1, yw - 0.006, yw + 0.002, 1.45, 1.52, 0.002, kC);
         for (let i = 0; i < n; i++) {
           const cx = x0 + pw * (i + 0.5);
           box('mirror.' + i, 'mirror', cx - 0.2, cx + 0.2, yb - 0.106, yb - 0.098, 0.75, 1.3, 0, lin(0xe8eef0), sharp);
-          for (const [dx, q] of [[-0.1, 0], [0.1, 1]]) rod('faucet.' + i + '.' + q, 'chrome', [dx + cx, yb - 0.098, cz + 0.2], [dx + cx, yb - 0.17, cz + 0.18], 0.012, kSteel, { n: N(8, 4) });
-          rod('shower.' + i, 'chrome', [cx + 0.25, yb - 0.098, 0.9], [cx + 0.25, yb - 0.098, 1.5], 0.012, kSteel, { n: N(8, 4) });
-          if (hi) lathe('shower.' + i + '.head', 'chrome', [cx + 0.25, yb - 0.11, 1.5], [0, -1, -0.4], [[0, 0.03], [0.05, 0.04], [0.06, 0.03]], 10, kSteel);
+          if (hi) {
+            F.rim((a, b, c, d) => box('mirror.frame', 'stainless', a, b, yw - 0.013, yw + 0.002, c, d, 0, kSteel, sharp), cx - 0.212, cx + 0.212, 0.738, 1.312, 0.018);
+            // the ledge under the mirror with its pump bottles
+            box('shelf', tMat, cx - 0.24, cx + 0.2, yw - 0.1, yw + 0.002, 0.66, 0.69, 0.006, kC);
+            const kB = [0xe89a3a, 0x3a8a6a, 0xf0eee8, 0xc85a7a, 0x3a6ab0], i0 = (s.colors.seed | 0) >>> 0;
+            for (let j = 0; j < 3; j++) { const bx = cx - 0.18 + j * 0.085, k = lin(kB[(j + i0) % 5]); lathe('bottle', 'plastic', [bx, yw - 0.055, 0.689], [0, 0, 1], [[0, 0.03], [0.004, 0.032], [0.11, 0.032], [0.13, 0.014], [0.142, 0.014]], 14, k); box('bottle.label', 'paper', bx - 0.018, bx + 0.018, yw - 0.0885, yw - 0.08, 0.715, 0.775, 0, lin(0xfaf8f0), sharp); lathe('bottle.pump', 'plastic', [bx, yw - 0.055, 0.83], [0, 0, 1], [[0, 0.012], [0.016, 0.012], [0.017, 0.005], [0.036, 0.005]], 8, lin(0xf4f4f2)); box('bottle.spout', 'plastic', bx - 0.008, bx + 0.008, yw - 0.092, yw - 0.045, 0.864, 0.876, 0.003, lin(0xf4f4f2)); }
+            // the mixer: a bar with a knob at each end, the spout over the basin
+            rod('faucet.bar', 'chrome', [cx - 0.12, yw - 0.05, cz + 0.2], [cx + 0.12, yw - 0.05, cz + 0.2], 0.02, kSteel, { n: 12 });
+            for (const d of [-0.07, 0.07]) rod('faucet.pipe', 'chrome', [cx + d, yw + 0.002, cz + 0.2], [cx + d, yw - 0.045, cz + 0.2], 0.013, kSteel, { n: 10 });
+            for (const [d, k] of [[-1, 0xc83a3a], [1, 0x3a6ac8]]) { lathe('faucet.knob', 'chrome', [cx + d * 0.118, yw - 0.05, cz + 0.2], [d, 0, 0], [[0, 0.024], [0.004, 0.027], [0.03, 0.027], [0.034, 0.022]], 12, kSteel); lathe('faucet.dot', 'plastic', [cx + d * 0.15, yw - 0.05, cz + 0.2], [d, 0, 0], [[0, 0.012], [0.005, 0.012]], 10, lin(k)); }
+            // the basin and the stool's little towel wait on the counter
+            const kY = lin([0xf0c83a, 0xe8cf9e, 0x8ac0d8][i0 % 3]); lathe('basin.' + i, 'plastic', [cx - 0.02, (yf + yw) / 2 - 0.03, cz - 0.001], [0, 0, 1], [[0, 0.085], [0.075, 0.115], [0.08, 0.121], [0.085, 0.118], [0.082, 0.109], [0.012, 0.08]], 24, kY);
+          }
+          for (const [dx, q] of hi ? [[0, 0]] : [[-0.1, 0], [0.1, 1]]) rod('faucet.' + i + '.' + q, 'chrome', [dx + cx, yb - (hi ? 0.15 : 0.098), cz + (hi ? 0.19 : 0.2)], [dx + cx, yb - (hi ? 0.24 : 0.17), cz + (hi ? 0.16 : 0.18)], 0.012, kSteel, { n: N(8, 4) });
+          if (hi) { for (const z of [0.93, 1.4]) rod('shower.hold', 'chrome', [cx + 0.25, yw + 0.002, z], [cx + 0.25, yw - 0.03, z], 0.0125, kSteel, { n: 8 }); const P = [[0.1, -0.05, cz + 0.22], [0.14, -0.075, cz + 0.13], [0.24, -0.08, cz + 0.16], [0.3, -0.075, 0.7], [0.29, -0.065, 1.1], [0.262, -0.055, 1.4], [0.252, -0.05, 1.46]]; for (let j = 1; j < P.length; j++) rod('shower.hose', 'chrome', [cx + P[j - 1][0], yw + P[j - 1][1], P[j - 1][2]], [cx + P[j][0], yw + P[j][1], P[j][2]], 0.007, kSteel, { n: 8 }); }
+          rod('shower.' + i, 'chrome', [cx + 0.25, yb - (hi ? 0.128 : 0.098), 0.9], [cx + 0.25, yb - (hi ? 0.128 : 0.098), 1.5], 0.012, kSteel, { n: N(8, 4) });
+          if (hi) lathe('shower.' + i + '.head', 'chrome', [cx + 0.25, yb - 0.13, 1.485], [0, -1, -0.6], [[0, 0.016], [0.05, 0.018], [0.07, 0.042], [0.085, 0.044], [0.09, 0.036]], 16, kSteel);
         }
-        return { probes, surfaces: [{ rect: [x0 + 0.05, yf + 0.05, x1 - 0.05, yb - 0.25], z: cz }], mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
+        return { probes, surfaces: Array.from({ length: n - 1 }, (_, i) => ({ rect: [x0 + pw * (i + 0.5) + 0.13, yf + 0.05, x0 + pw * (i + 1.5) - 0.17, yb - 0.25], z: cz })), mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
       }
       case 'tub': {
         // tiled walls round the water, a wood rim, a step inside at the front
@@ -469,11 +487,16 @@
       default: {
         // a low wash stool and its bucket beside it
         const kP = lin(0xe8dcc8);
-        box('stool', 'plastic', x0, x0 + 0.32, yf, yb, H - 0.04, H, N(0.01, 0), kP);
+        if (hi) { // (a seat with the slot it is carried by, a rail between its legs)
+          box('stool', 'plastic', x0, x0 + 0.32, yf, -0.018, H - 0.04, H, 0.01, kP); box('stool', 'plastic', x0, x0 + 0.32, 0.018, yb, H - 0.04, H, 0.01, kP);
+          for (const [a, b] of [[x0, x0 + 0.1], [x0 + 0.22, x0 + 0.32]]) box('stool', 'plastic', a, b, -0.03, 0.03, H - 0.039, H - 0.001, 0, kP, sharp);
+          box('stool.rail', 'plastic', x0 + 0.05, x0 + 0.27, -0.016, 0.016, H * 0.42, H * 0.42 + 0.04, 0.006, kP);
+        } else box('stool', 'plastic', x0, x0 + 0.32, yf, yb, H - 0.04, H, 0, kP);
         for (const [a, b, j] of [[x0 + 0.02, x0 + 0.06, 0], [x0 + 0.26, x0 + 0.3, 1]]) box('stool.leg.' + j, 'plastic', a, b, yf + 0.03, yb - 0.03, 0, H - 0.036, N(0.006, 0), kP);
-        lathe('bucket', 'hinoki', [x1 - 0.14, 0, 0], [0, 0, 1], [[0, 0.1], [0.15, 0.12], [0.16, 0.118]], N(24, 6), lin(0xe8cf9e));
+        lathe('bucket', 'hinoki', [x1 - 0.14, 0, 0], [0, 0, 1], hi ? [[0, 0.1], [0.15, 0.12], [0.16, 0.12], [0.16, 0.107], [0.025, 0.09]] : [[0, 0.1], [0.15, 0.12], [0.16, 0.118]], N(24, 6), lin(0xe8cf9e));
+        if (hi) { const n = 12, kS = lin(0xb89a62); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), X = x1 - 0.14; rod('bucket.stave', 'hinoki', [X + 0.1032 * c, 0.1032 * q, 0.05], [X + 0.1145 * c, 0.1145 * q, 0.134], 0.0022, kS, { n: 4 }); } }
         if (hi) for (const [z, j] of [[0.03, 0], [0.12, 1]]) lathe('bucket.hoop.' + j, 'brass', [x1 - 0.14, 0, z], [0, 0, 1], [[0, 0.1 + z * 0.133 - 0.002], [0, 0.1 + z * 0.133 + 0.004], [0.015, 0.1 + (z + 0.015) * 0.133 + 0.004], [0.015, 0.1 + (z + 0.015) * 0.133 - 0.002], [0, 0.1 + z * 0.133 - 0.002]], 24, lin(0xb08a3a), { caps: [false, false] });
-        return { probes: [{ name: 'seat', x: x0 + 0.16, y: 0, range: AK.stool.h }], seats: [{ p: [x0 + 0.16, 0, H], facing: [0, 1], h: H }], mount: 'floor', clearance: { front: 0.3, back: 0, side: 0 } };
+        return { probes: [{ name: 'seat', x: x0 + 0.16, y: 0.06, range: AK.stool.h }], seats: [{ p: [x0 + 0.16, 0.06, H], facing: [0, 1], h: H }], mount: 'floor', clearance: { front: 0.3, back: 0, side: 0 } };
       }
     }
   }
