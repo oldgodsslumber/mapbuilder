@@ -56,6 +56,12 @@
   // room's own floors, treads and ladder rungs
   let extra = null, carves = [], pits = [];
   W.setRoom = (tris, cv, pt) => { extra = tris && tris.length ? indexOf(tris) : null; carves = cv || []; pits = pt || []; };
+  // an elevator's car (js/elevators.js): its own triangles, there whatever room comes and goes round it, and the floor of each,
+  // which holds you while the rooms of the floor it came to are still being built: { cx, cy, ux, uy, hu, hd, z }
+  let car = null, decks = [];
+  W.setCar = (tris, floors) => { car = tris ? indexOf(tris) : null; decks = floors || []; };
+  W.lift = (dz) => { me.z += dz; };
+  const deckAt = (x, y, z) => { for (const c of decks) { const dx = x - c.cx, dy = y - c.cy; if (Math.abs(z - c.z) < 1.6 && Math.abs(dx * c.ux + dy * c.uy) < c.hu && Math.abs(-dx * c.uy + dy * c.ux) < c.hd) return c.z; } return null; };
   const inPit = (x, y) => {
     for (const c of pits) {
       const dx = x - c.cx, dy = y - c.cy;
@@ -63,7 +69,7 @@
     }
     return false;
   };
-  const idxs = () => (extra ? (index ? [index, extra] : [extra]) : index ? [index] : []);
+  const idxs = () => (car ? [index, extra, car].filter(Boolean) : extra ? (index ? [index, extra] : [extra]) : index ? [index] : []);
   const inCarve = (x, y, h) => {
     for (const c of carves) {
       if (h < c.z0 || h > c.z1) continue;
@@ -272,6 +278,7 @@
   // (stepping off into a room of a drawn building that is not built yet: its floor holds you already, or a busy machine
   // dropped you through to the floor below)
   function groundAt(x, y, z, step) {
+    if (decks.length) { const f = deckAt(x, y, z); if (f != null) return f; }
     const g = groundNow(x, y, z, step), IL = MB.interiorsLive;
     if (z - g > 0.6 && IL && IL.floorDue) { const f = IL.floorDue(x, y, z); if (f != null) return Math.max(g, f); }
     return g;
@@ -486,7 +493,7 @@
   const pushScratch = [];
   function pushOut(x, y, r, hs) {
     let hit = false;
-    if (!index && !extra) return [x, y, false];
+    if (!index && !extra && !car) return [x, y, false];
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
       for (const ix of idxs()) {
@@ -811,6 +818,7 @@
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
+    if (MB.elevators && MB.elevators.key(k)) return; // (in an elevator, its panel up)
     // the first Esc frees the mouse (the browser does that); only a later one stops
     if (k === 'escape') { if (!locked && performance.now() - unlockedAt > 400) W.stop(); return; }
     // (the interior designer, js/interiors-live.js: G starts and stops it in a room; its keys first)
@@ -852,6 +860,7 @@
   }, true);
   document.addEventListener('pointerup', (e) => { if (e.button === 2) strafe = false; }, true);
   W.wheel = function (e) {
+    if (MB.elevators && MB.elevators.wheel(e.deltaY)) return;
     if (set.view === 'first') {
       if (e.deltaY > 0) { set.view = 'third'; set.arm = 2; }
     } else {
