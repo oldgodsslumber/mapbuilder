@@ -68,7 +68,7 @@ body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, "Seg
 .group { display: flex; gap: 4px; align-items: center; }
 .tool { width: 66px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--muted); cursor: pointer; font: inherit; font-size: 11.5px; }
 .tool:hover { color: var(--text); background: var(--panel-2); }
-.tool.on { color: var(--accent); border-color: var(--accent); background: rgba(76, 194, 255, 0.1); }
+.tool.on, .tool.open { color: var(--accent); border-color: var(--accent); background: rgba(76, 194, 255, 0.1); }
 .chip { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 6px 11px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
 .chip:hover { border-color: #4a515b; }
 .chip.on { border-color: var(--accent); color: var(--accent); background: rgba(76, 194, 255, 0.1); }
@@ -377,7 +377,7 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .walk-lock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 10px; background: rgba(29, 32, 36, 0.8); color: #fff; font-size: 14px; }
 .walk-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
 
-/* the Civic button's menu: the buildings in a row, the lots of the one pointed at above them */
+/* the Civic button's menu: the buildings in a row, the lots of the one clicked above them */
 #civic-menu, #roadside-menu { position: fixed; z-index: 30; background: rgba(29, 32, 36, 0.98); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 24px); box-sizing: border-box; }
 #civic-menu[hidden], #roadside-menu[hidden] { display: none; }
 #app.mapview #civic-menu, #app.mapview #roadside-menu { display: none; }

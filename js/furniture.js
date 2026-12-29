@@ -2358,7 +2358,12 @@
       const at = (s, side, off) => { const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side; return { x: p.x + nx * off, y: p.y + ny * off, nx, ny, tx: p.tx, ty: p.ty }; };
       for (const side of [1, -1]) for (const [s0, dir] of [[t0, 1], [t1, -1]]) {
         let s = s0;
-        while (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3) && Math.abs(s - s0) < 12) s += dir * 0.8;
+        // (first past where the street beside it at a sharp fork still covers its kerb)
+        const beside = R.segsAt(dir > 0 ? seg.from : seg.to).filter((o) => o.id !== seg.id), covered = (v) => { const q = at(v, side, kerb + 0.3); return beside.some((o) => G.nearestOnPoly(R.geo(o).poly, q.x, q.y).d < R.dims(o).roadway / 2 + 0.2); };
+        while (covered(s) && s > t0 - 1 && s < t1 + 1) s += dir * 0.8;
+        if (s < t0 - 0.01 || s > t1 + 0.01) continue;
+        const s1 = s;
+        while (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3) && Math.abs(s - s1) < 12) s += dir * 0.8;
         if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3)) continue;
         out.push(Object.assign({ k: 'drain', s, side }, at(s, side, kerb - 0.32)));
       }
@@ -2635,14 +2640,16 @@
       const trim = V.roadTrim(seg, a.end ? seg.to : seg.from, g.len);
       const cuts = F.cutsOn(seg.id), poles = F.polesOn(seg), trees = MB.treegen && MB.treegen.forSeg ? MB.treegen.forSeg(seg) : [];
       const onGround = MB.levels && MB.levels.groundTest(seg);
-      for (let j = 0; j <= 7; j += 0.5) {
-        const dist = trim + back + j;
+      for (let j = 0, on = 0; j <= 7; j += 0.5) {
+        const dist = trim + back + on + j;
         if (dist > g.len / 2 - 1) return null;
         const st = a.end ? g.len - dist : dist, p = G.polyAt(g.poly, g.cum, st);
         const dir = a.end ? [-p.tx, -p.ty] : [p.tx, p.ty]; // along the arm, away from the node
         const v = away ? dir : [-dir[0], -dir[1]], right = [v[1], -v[0]];
         const off = d.roadway / 2 + (d.verge > 0 ? Math.min(0.7, d.verge * 0.5) : 0.5);
         const x = p.x + right[0] * off, y = p.y + right[1] * off;
+        // (at a sharp fork, on out along the arm to where the street beside it has drawn clear)
+        if (arms.some((b) => b.seg.id !== seg.id && G.nearestOnPoly(R.geo(b.seg).poly, x, y).d < R.dims(b.seg).roadway / 2 + 0.2)) { on += 0.5; j -= 0.5; continue; }
         const sideOf = right[0] * -p.ty + right[1] * p.tx > 0 ? 1 : -1; // (the zone side it is on)
         if (cuts.some((c) => c.side === sideOf && Math.abs(c.s - st) < 2.4 + r)) continue;
         if (onGround && !onGround(st)) continue;

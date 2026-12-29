@@ -158,8 +158,8 @@
   // further than either is wide, so every painted line is cut where it runs onto the other
   // street. The street that carries straight on through the junction keeps its centre line and
   // lane lines across the mouth of a side street; a side street's own lines all stop at its edge.
-  const junctions = new Map(), trims = new Map();
-  const forget = () => { junctions.clear(); trims.clear(); tapers.clear(); };
+  const junctions = new Map(), trims = new Map(), corners = new Map();
+  const forget = () => { junctions.clear(); trims.clear(); corners.clear(); tapers.clear(); };
   const THROUGH = -0.77; // arms within about 40 degrees of straight on can be one street
 
   // The arms of a junction: [{seg, end (0 = its from end, 1 = its to end), dir, half, partner}].
@@ -224,6 +224,49 @@
     trims.set(key, trim);
     return trim;
   };
+
+  // Where the sidewalks of two streets meet round the corner between them: each stops on one line from the corner of
+  // their curbs to the corner of their backs, as two boards are mitered, whatever each is paved with. end 0 = from, 1 = to;
+  // side 1 = left of the segment, -1 = right. {curb: [x, y], back: [x, y], s: how far from that end the paving is whole};
+  // null: no such corner (a joint of two, a street carrying straight on, a street without sidewalks beside this one).
+  R.walkMiter = function (seg, end, side) {
+    const nodeId = end ? seg.to : seg.from;
+    if (R.segsAt(nodeId).length < 3 || R.mergeNode(nodeId)) return null;
+    let list = corners.get(nodeId);
+    if (!list) corners.set(nodeId, (list = cornersOf(nodeId)));
+    const out = (end ? -side : side) > 0 ? 'a' : 'b', c = list.find((q) => q[out].seg === seg && q[out].end === end);
+    return c ? { curb: c.curb, back: c.back, s: Math.max(...c[out === 'a' ? 'sa' : 'sb']) } : null;
+  };
+  function cornersOf(nodeId) {
+    const arms = R.junction(nodeId).slice().sort((p, q) => Math.atan2(p.dir[1], p.dir[0]) - Math.atan2(q.dir[1], q.dir[0])), out = [];
+    // on an arm s metres out from the node: a point `off` metres left of it as you look out along it, and that way
+    const at = (m, s, off) => {
+      const g = R.geo(m.seg), p = G.polyAt(g.poly, g.cum, m.end ? g.len - s : s), k = m.end ? -1 : 1, x = p.tx * k, y = p.ty * k, over = Math.min(0, s);
+      return [p.x + x * over - y * off, p.y + y * over + x * off, x, y];
+    };
+    for (let i = 0; i < arms.length; i++) {
+      const a = arms[i], b = arms[(i + 1) % arms.length], da = R.dims(a.seg), db = R.dims(b.seg);
+      if (a === b || a.seg === b.seg || !(da.sidewalk > 0) || !(db.sidewalk > 0)) continue;
+      const turn = a.dir[0] * b.dir[1] - a.dir[1] * b.dir[0];
+      if (turn < 0.05) continue; // (straight on, or the outside of a bend: filled round by view3d)
+      // a's left edge and b's right edge at ea and eb from their middles: the two stations where they cross
+      const cross = (ea, eb) => {
+        let s = 0, t = 0;
+        for (let n = 0; n < 12; n++) {
+          const p = at(a, s, ea), q = at(b, t, -eb), dx = q[0] - p[0], dy = q[1] - p[1];
+          if (n && Math.hypot(dx, dy) < 0.01) return { s, t, p: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] };
+          const det = p[2] * q[3] - p[3] * q[2]; if (Math.abs(det) < 0.03) return null;
+          s += (dx * q[3] - dy * q[2]) / det; t += (dx * p[3] - dy * p[2]) / det;
+          if (!(Math.abs(s) < 80 && Math.abs(t) < 80)) return null;
+        }
+        return null;
+      };
+      const k = cross(da.roadway / 2, db.roadway / 2), o = cross(da.total / 2, db.total / 2);
+      if (!k || !o || Math.min(k.s, k.t, o.s, o.t) < -0.5 || Math.max(k.s, o.s) > R.geo(a.seg).len * 0.45 || Math.max(k.t, o.t) > R.geo(b.seg).len * 0.45) continue;
+      out.push({ a, b, curb: k.p, back: o.p, sa: [k.s, o.s], sb: [k.t, o.t] });
+    }
+    return out;
+  }
 
   // ---- highway ramps --------------------------------------------------------------------------
   // A ramp that ends on a divided road does not run to its centre line. Its last stretch eases

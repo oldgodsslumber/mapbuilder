@@ -1928,6 +1928,18 @@
     }
     return out;
   }
+  // The frames a sidewalk on side sgn runs on: at a street corner it stops on the line it shares with the sidewalk round
+  // the corner (roads.js R.walkMiter), so the two never lie over each other
+  function miterEnds(fr, seg, sgn, d) {
+    let out = fr; const len = fr[fr.length - 1].s;
+    for (const end of [0, 1]) {
+      const m = R.walkMiter && R.walkMiter(seg, end, sgn); if (!m) continue;
+      const s = Math.max(0, m.s), wide = d.total / 2 - d.roadway / 2, vx = (m.back[0] - m.curb[0]) / wide, vy = (m.back[1] - m.curb[1]) / wide;
+      const f = Object.assign(mix(fr[0], fr[0], 0), frameAt(fr, end ? len - s : s), { x: m.curb[0] - (vx * d.roadway) / 2, y: m.curb[1] - (vy * d.roadway) / 2, nx: vx * sgn, ny: vy * sgn, s: end ? len - s : s });
+      out = end ? [...out.filter((q) => q.s < f.s - 0.05), f] : [f, ...out.filter((q) => q.s > f.s + 0.05)];
+    }
+    return out;
+  }
   // A ribbon sloping across from offset o0 at z0 to o1 at z1 above the profile (a curb cut's ramp)
   function slope(geo, fr, o0, z0, o1, z1, k, keep) {
     for (let i = 0; i < fr.length - 1; i++) {
@@ -2141,7 +2153,7 @@
           // the gutter up to the walk, across the verge where there is one, else across the walk's
           // front; the walk itself carries on level across the drive, as it does on a real street
           const spans = taperWalk ? [] : mouthsOf(seg).filter((m) => m.side === sgn).map((m) => [Math.max(0, m.s0 - CUT_FLARE), Math.min(len, m.s1 + CUT_FLARE)]);
-          const fr2 = spans.length ? splitAt(fine, spans.flat()) : fine;
+          const mine = taperWalk ? fine : miterEnds(fine, seg, sgn, d), fr2 = spans.length ? splitAt(mine, spans.flat()) : mine;
           const inMouth = (a, b) => { const m = (a.s + b.s) / 2; return spans.some(([s0, s1]) => m > s0 && m < s1); };
           const nm = spans.length ? (a, b) => cl(a, b) && !inMouth(a, b) : cl, mo = (a, b) => cl(a, b) && inMouth(a, b);
           const zone = d.verge > 0 ? d.verge : Math.min(0.75, d.sidewalk * 0.4), lowZ = 0.065;
