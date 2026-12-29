@@ -18,14 +18,14 @@
   const SK = { jazz: { w: [3.6, 4.4], d: [2.0, 2.6], h: [0.3, 0.45] }, minyo: { w: [2.6, 3.4], d: [1.6, 2.0], h: [0.2, 0.35] } };
   F.family({
     id: 'stage', name: 'Bandstand', kind: 'stage',
-    budget: (s) => ({ l0: { jazz: 34000, minyo: 8000 }[s.kind], l1: { jazz: 1500, minyo: 600 }[s.kind] }),
+    budget: (s) => ({ l0: { jazz: 34000, minyo: 22000 }[s.kind], l1: { jazz: 1500, minyo: 1100 }[s.kind] }),
     slots: { kind: Object.keys(SK), deck: ['wood', 'carpet'] },
     dims: { w: (s) => SK[s.kind].w, d: (s) => SK[s.kind].d, h: (s) => SK[s.kind].h },
     rules: (s) => (s.kind === 'minyo' && s.deck === 'carpet' ? ['a min\'yo stage is wood'] : []),
     styles: { neworleans: { kind: ['jazz'], deck: ['wood', 'carpet'] }, okinawa: { kind: ['minyo'], deck: ['wood'] } },
     palette(s, r) { return { wood: F.STAIN[pick(['walnut', 'espresso', 'honey', 'natural'], r)], carpet: pick([0x6a1e2a, 0x1e2a4a, 0x2a2a2c], r), seed: Math.floor(r() * 1e9) }; },
     details(s) {
-      return s.kind === 'jazz' ? ['deck', 'skirt', 'piano', 'piano.keys', 'drum', 'drum.cymbal', 'bass', 'mic'] : ['deck', 'skirt', 'sanshin', 'sanshin.stand', 'taiko', 'cushion', 'mic'];
+      return s.kind === 'jazz' ? ['deck', 'skirt', 'piano', 'piano.keys', 'drum', 'drum.cymbal', 'bass', 'mic'] : ['deck', 'skirt', 'sanshin', 'sanshin.stand', 'taiko', 'cushion', 'screen', 'mic'];
     },
     build: (s, lod, m) => buildStage(s, lod, m),
   });
@@ -41,7 +41,7 @@
     box('deck', s.deck === 'carpet' ? 'fabric' : 'oak', x0 - 0.01, x1 + 0.01, yf - 0.01, yb, H - 0.034, H, N(0.008, 0), kDeck);
     // a mic stand: a tripod foot (a disc), the pole, the boom and the mic
     const mic = (id, x, y, hgt) => {
-      lathe(id, 'iron', [x, y, H - 0.002], [0, 0, 1], [[0, 0.13], [0.012, 0.13], [0.02, 0.02]], N(16, 6), kDark);
+      lathe(id, 'iron', [x, y, H - (hi ? -0.0022 : 0.001)], [0, 0, 1], [[0, 0.13], [0.012, 0.13], [0.02, 0.02]], N(16, 6), kDark);
       rod(id + '.pole', 'chrome', [x, y, H + 0.015], [x, y, H + hgt], 0.01, kSteel, { n: N(8, 4) });
       rod(id + '.boom', 'chrome', [x, y, H + hgt - 0.01], [x, y - 0.18, H + hgt + 0.06], 0.007, kSteel, { n: 6 }); { lathe(id + '.head', 'iron', [x, y - 0.17, H + hgt + 0.055], [0, -1, 0.35], [[0, 0.014], [0.05, 0.02], [0.08, 0.024], [0.1, 0.012]], 10, kDark); }
     };
@@ -102,19 +102,43 @@
       // min'yo: floor cushions in a row, a sanshin on a stand by each, a shime-daiko on its frame,
       // a low mic at the front
       const Wr = W - 0.55, n = Math.max(2, Math.min(4, Math.floor(Wr / 0.8))), kC = lin(pick([0x6a2a3a, 0x2a3a5a, 0x8a6a3a], F.rng((s.colors.seed | 0) + 1)));
-      for (let i = 0; i < n; i++) {
-        const cx = x0 + (Wr * (i + 0.5)) / n, cy = 0.1;
-        box('cushion.' + i, 'fabric', cx - 0.28, cx + 0.28, cy - 0.3, cy + 0.3, H - 0.004, H + 0.07, N(0.03, 0), kC);
-        // the sanshin: a small round body on its long neck, leaning back on a stand
-        const sx = cx + 0.36, sy = cy + 0.15, kS = lin(0x1a1a1c);
-        lathe('sanshin.stand.' + i, 'oak', [sx, sy + 0.05, H - 0.002], [0, 0, 1], [[0, 0.09], [0.012, 0.09], [0.02, 0.03]], N(12, 6), kDark);
-        const ax = unit([0, 0.25, 1]), base = [sx, sy, H + 0.02];
-        lathe('sanshin.' + i, 'gloss', base, ax, [[0, 0.03], [0.02, 0.09], [0.1, 0.1], [0.16, 0.08], [0.18, 0.03]], N(12, 6), kS);
-        rod('sanshin.' + i + '.neck', 'gloss', add(base, scl(ax, 0.17)), add(base, scl(ax, 0.78)), 0.014, kS, { n: N(6, 4) });
+      const J = { as: { sharp: true, joint: true } }, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], rnd = F.rng((s.colors.seed | 0) + 5), slab = (nm, mt, fr, pts, a, b, k) => m.as(nm, mt, () => F.slab(m, fr, pts, a, b, 0, k, { nE: 1, nT: 1 }), { joint: true, sharp: true }), ring = (r, q, x = 0, y = 0) => Array.from({ length: q }, (_, i) => { const t = ((i + 0.5) * 2 * Math.PI) / q; return [x + r * Math.cos(t), y + r * Math.sin(t)]; });
+      if (hi) { // (red and white cloth round the foot, floorboards with a light edge)
+        const strip = (L, put) => { const q = Math.round(L / 0.16), w = L / q; for (let i = 0; i < q; i++) put(i * w, (i + 1) * w, lin(i % 2 ? 0xf2ece0 : 0xb0201e)); };
+        strip(W - 0.012, (a, b, k) => box('skirt', 'fabric', x0 + 0.006 + a, x0 + 0.006 + b, yf - 0.0036, yf + 0.004, 0.004, H - 0.0344, 0, k, J)); for (const g of [-1, 1]) strip(D - 0.02, (a, b, k) => box('skirt', 'fabric', Math.min(g * (W / 2 - 0.004), g * (W / 2 + 0.0036)), Math.max(g * (W / 2 - 0.004), g * (W / 2 + 0.0036)), yf + 0.01 + a, yf + 0.01 + b, 0.004, H - 0.0344, 0, k, J));
+        for (const [a, b, c, d] of [[x0 - 0.0135, x1 + 0.0135, yf - 0.0135, yf + 0.03], [x0 - 0.0135, x0 + 0.02, yf + 0.0295, yb - 0.003], [x1 - 0.02, x1 + 0.0135, yf + 0.0295, yb - 0.003]]) box('deck.nosing', 'oak', a, b, c, d, H - 0.028, H + 0.0035, 0, lin(0xc89a5a), { as: J.as, grain: b - a > d - c ? X : Y });
+        const q = Math.round((D - 0.03) / 0.13), w = (D - 0.032) / q; for (let i = 0; i < q; i++) { const y = yf + 0.031 + i * w, c = x0 + W * (0.25 + 0.5 * rnd()); for (const [a, b] of [[x0 + 0.021, c - 0.0015], [c + 0.0015, x1 - 0.021]]) { const g = 0.86 + 0.26 * rnd(); box('deck', 'oak', a, b, y + 0.0015, y + w - 0.0015, H - 0.002, H + 0.0028, 0, kDeck.map((v) => v * g), { grain: X, as: J.as }); } }
       }
-      const tx = x1 - 0.3, ty = yb - 0.25;
-      for (const [dx, dy, j] of [[-0.18, -0.18, 0], [0.18, -0.18, 1], [0.18, 0.18, 2], [-0.18, 0.18, 3]]) rod('taiko.leg.' + j, 'oak', [tx + dx * 0.8, ty + dy * 0.8, H - 0.002], [tx + dx * 0.6, ty + dy * 0.6, H + 0.535], 0.015, kW, { n: N(6, 4) });
-      lathe('taiko', 'oak', [tx, ty, H + 0.52], [0, 0, 1], [[0, 0.2], [0.02, 0.2], [0.04, 0.18], [0.14, 0.18], [0.16, 0.2], [0.18, 0.2]], N(20, 8), lin(0x8a2a1e));
+      const f0 = H + (hi ? 0.0024 : -0.0004), kR = lin(0xb0201e), kI = lin(0x1e3a6a), kCr = lin(0xf2ece0);
+      // a folding screen across the back: six gold leaves in dark frames, waves along the foot, a red sun, hibiscus
+      { const q = 6, L = W - 0.3, w = L / q, dy = 0.075, h = 1.15, len = Math.hypot(w, dy) - 0.012, kGo = lin(0xc79a3c);
+        for (let i = 0; i < q; i++) { const up = i % 2 ? -1 : 1, u = unit([w, up * dy, 0]), fr = { o: [-L / 2 + i * w + u[0] * 0.006, yb - (up > 0 ? 0.105 : 0.03) + u[1] * 0.006, f0], u, v: Z, w: [u[1], -u[0], 0] }, sq = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]];
+          slab('screen', 'gloss', fr, sq(0, len, 0, h), -0.008, 0.008, kDark); for (const [c, d] of [[0.05, h / 2], [h / 2, h - 0.022]]) slab('screen.leaf', 'paper', fr, sq(0.022, len - 0.022, c, d), 0.0066, 0.0112, kGo.map((v) => v * (i % 2 ? 0.9 : 1)));
+          if (!hi) continue; const a = 0.022, W2 = len - 0.044;
+          for (const [z, k, r, d] of [[0.3, lin(0x7ab0c8), 3, 0.0142], [0.2, kI, 4, 0.0172], [0.11, kCr, 3, 0.0202]]) { const hw = W2 / r; for (let e = 0; e < r; e++) { const xm = a + (e + 0.5) * hw; slab('screen.wave', 'paper', fr, [[xm - hw / 2, 0.05], [xm + hw / 2, 0.05], [xm + hw / 2, z - 0.03], [xm + hw * 0.36, z + 0.012], [xm + hw * 0.14, z + 0.034], [xm - hw * 0.14, z + 0.034], [xm - hw * 0.36, z + 0.012], [xm - hw / 2, z - 0.03]], d - 0.0034, d, k); } }
+          if (i === 3) slab('screen.sun', 'paper', fr, ring(W2 * 0.36, 22, len / 2, h * 0.7), 0.0108, 0.0142, kR); else for (const [x, z, e] of [[0.34, 0.8, 0.075], [0.68, 0.6, 0.055], [0.5, 0.42, 0.04]].slice(0, 2 + (i % 2))) F.motif(m, 'screen.flower', 'paper', Object.assign({}, fr, { o: add(add(fr.o, scl(u, a + W2 * (i % 2 ? 1 - x : x))), [0, 0, h * z]) }), 2, e * 1.25, i % 3 ? kR : kCr, i % 3 ? lin(0xf0c040) : kR, 0.0108, 0.0142); } }
+      for (let i = 0; i < n; i++) {
+        const cx = x0 + (Wr * (i + 0.5)) / n, cy = 0.05;
+        box('cushion.' + i, 'fabric', cx - 0.28, cx + 0.28, cy - 0.3, cy + 0.3, f0 - 0.0004, H + 0.07, N(0.03, 0), kC);
+        if (hi) { const q = 'cushion.' + i; for (const [a, b] of [[-0.05, 0.05]]) for (const [u, v] of [[0.7071, 0.7071], [-0.7071, 0.7071]]) slab(q, 'fabric', { o: [cx, cy, H + 0.0696], u: [u, v, 0], v: [-v, u, 0], w: Z }, [[a, -0.004], [b, -0.004], [b, 0.004], [a, 0.004]], -0.001, 0.003, kCr); for (const e of [-1, 1]) for (const g of [-1, 1]) for (let t = 0; t < 3; t++) rod(q, 'fabric', [cx + e * 0.262, cy + g * 0.282, H + 0.036], [cx + e * (0.3 + 0.012 * t), cy + g * (0.334 - 0.012 * t), H + 0.012], 0.004, kCr, { n: 5 });
+          box(q, 'fabric', cx - 0.2, cx + 0.2, cy + 0.2, cy + 0.206, H + 0.069, H + 0.0725, 0, kCr, J); box(q, 'fabric', cx - 0.2, cx + 0.2, cy - 0.206, cy - 0.2, H + 0.069, H + 0.0725, 0, kCr, J); }
+        // the sanshin: snakeskin over a small rounded box, a long black neck, three strings to three pegs; it leans back on its stand
+        const sx = cx + 0.4, sy = cy + 0.14, kS = lin(0x1a1a1c), nm = 'sanshin.' + i, ax = unit([0, 0.25, 1]), fw = unit([0, -1, 0.25]), base = [sx, sy, f0 + 0.0275], at = (u, v, d) => add(add(base, [u, 0, 0]), add(scl(ax, v), scl(fw, d))), fr = { o: base, u: X, v: ax, w: fw };
+        box('sanshin.stand.' + i, 'oak', sx - 0.085, sx + 0.085, sy - 0.07, sy + 0.17, f0 - 0.0004, f0 + 0.02, N(0.004, 0), kDark); for (const e of [-1, 1]) rod('sanshin.stand.' + i, 'oak', [sx + e * 0.05, sy + 0.14, f0 + 0.01], [sx + e * 0.03, sy + 0.14, f0 + 0.42], 0.009, kDark, { n: N(8, 4) }); rod('sanshin.stand.' + i, 'oak', [sx - 0.045, sy + 0.14, f0 + 0.42], [sx + 0.045, sy + 0.14, f0 + 0.42], 0.009, kDark, { n: N(8, 4) });
+        const O = [[-0.06, 0], [0.06, 0], [0.09, 0.035], [0.09, 0.145], [0.06, 0.18], [-0.06, 0.18], [-0.09, 0.145], [-0.09, 0.035]], sk = lin(0xd8c088);
+        slab(nm, 'gloss', fr, O, -0.036, 0.036, kR); slab(nm + '.neck', 'gloss', fr, [[-0.013, 0.17], [0.013, 0.17], [0.011, 0.68], [-0.011, 0.68]], -0.004, 0.022, kS); slab(nm + '.neck', 'gloss', { o: at(0, 0.67, 0.009), u: X, v: unit(add(ax, scl(fw, -0.45))), w: unit(add(fw, scl(ax, 0.45))) }, [[-0.011, 0], [0.011, 0], [0.02, 0.12], [-0.02, 0.12]], -0.011, 0.011, kS);
+        if (hi) {
+          slab(nm, 'leather', fr, O.map(([a, b]) => [a * 0.95, 0.09 + (b - 0.09) * 0.95]), 0.0352, 0.039, sk);
+          for (let r = 0; r < 5; r++) for (let q = 0; q < (r % 2 ? 3 : 4); q++) { const u = (q - (r % 2 ? 1 : 1.5)) * 0.038, v = 0.032 + r * 0.029; slab(nm, 'leather', fr, [[u - 0.014, v], [u, v - 0.011], [u + 0.014, v], [u, v + 0.011]], 0.0386, 0.042, lin(r % 2 ? 0x5a4424 : 0x3a2c1a)); }
+          for (const e of [-1, 0, 1]) { rod(nm + '.string', 'plastic', at(e * 0.007, 0.012, 0.047), at(e * 0.006, 0.665, 0.0265), 0.0016, kCr, { n: 4 }); const p = [[-1, 0.7], [1, 0.73], [-1, 0.76]][e + 1], o = at(0, p[1], 0.009 - (p[1] - 0.67) * 0.45); rod(nm + '.peg', 'gloss', add(o, [p[0] * 0.01, 0, 0]), add(o, [p[0] * 0.065, 0, 0]), 0.0055, kS, { n: 7 }); }
+          box('sanshin.stand.' + i, 'fabric', sx - 0.05, sx + 0.05, sy + 0.1296, sy + 0.1345, f0 + 0.405, f0 + 0.435, 0, kR, J);
+        }
+      }
+      // the drum on its frame: red shell, two hoops, white skins, the cords between them, its sticks on top
+      const tx = x1 - 0.3, ty = yb - 0.4, zd = H + 0.52;
+      for (const [dx, dy, j] of [[-0.18, -0.18, 0], [0.18, -0.18, 1], [0.18, 0.18, 2], [-0.18, 0.18, 3]]) rod('taiko.leg.' + j, 'oak', [tx + dx * 0.8, ty + dy * 0.8, f0 + 0.0012], [tx + dx * 0.6, ty + dy * 0.6, zd + 0.015], 0.015, kW, { n: N(8, 4) });
+      lathe('taiko', 'gloss', [tx, ty, zd], Z, [[0, 0.2], [0.02, 0.2], [0.04, 0.17], [0.14, 0.17], [0.16, 0.2], [0.18, 0.2]], N(28, 8), lin(0x8a2a1e));
+      if (hi) { lathe('taiko', 'leather', [tx, ty, zd + 0.1796], Z, [[0, 0.196], [0.0036, 0.194]], 28, lin(0xeee4cc)); lathe('taiko', 'leather', [tx, ty, zd + 0.1828], Z, [[0, 0.06], [0.0034, 0.058]], 18, lin(0x2a2420)); for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12, b = a + (i % 2 ? 1 : -1) * 0.13; rod('taiko.cord', 'fabric', [tx + Math.cos(a) * 0.198, ty + Math.sin(a) * 0.198, zd + 0.016], [tx + Math.cos(b) * 0.198, ty + Math.sin(b) * 0.198, zd + 0.164], 0.0045, lin(0xe0902a), { n: 5 }); } for (const [e, t] of [[-0.05, 0.3], [0.06, -0.2]]) rod('taiko.stick', 'maple', [tx + e - t * 0.15, ty - 0.15, zd + 0.193], [tx + e + t * 0.15, ty + 0.15, zd + 0.193], 0.0085, lin(0xe0c08a), { n: 8 }); }
       mic('mic.0', 0, yf + 0.3, 0.9);
     }
     return { probes, surfaces: [{ rect: [x0 + 0.2, yf + 0.03, x1 - 0.2, yf + 0.14], z: H }], mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 } };

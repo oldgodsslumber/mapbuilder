@@ -56,7 +56,7 @@
     const stowed = (n, x0, x1, y0, y1, z, top) => {
       if (!hi) return; const q = Math.max(1, Math.floor((x1 - x0) / 0.36)), w = (x1 - x0) / q;
       for (let i = 0; i < q; i++) { const s = (i * 7 + c.seed) % 5; if (s === 4 && q > 1) continue; let a = z - 0.0004; for (let j = 0; j < (s % 2 ? 2 : 1); j++) { const h = 0.15 + 0.03 * ((s + j * 2) % 3), e = 0.012 + 0.012 * ((s + j) % 3), kk = lin([0xb98f5c, 0xc79c66, 0xa98050][(i + j) % 3]), xa = x0 + i * w + e, xb = x0 + (i + 1) * w - e, ya = y0 + e, ye = y1 - e, xm = (xa + xb) / 2; if (a + h > top) break;
-        B(n, 'carton', xa, xb, ya, ye, a, a + h, kk); const kt = dim(kk, 1.25); B(n + '.tape', 'gloss', xm - 0.022, xm + 0.022, ya - 0.003, ye + 0.003, a + h - 0.0005, a + h + 0.003, kt); for (const y of [ya - 0.003, ye - 0.0005]) B(n + '.tape', 'gloss', xm - 0.022, xm + 0.022, y, y + 0.0035, a + h - 0.05, a + h - 0.0002, kt);
+        B(n, 'paper', xa, xb, ya, ye, a, a + h, kk); const kt = dim(kk, 1.25); B(n + '.tape', 'gloss', xm - 0.022, xm + 0.022, ya - 0.003, ye + 0.003, a + h - 0.0005, a + h + 0.003, kt); for (const y of [ya - 0.003, ye - 0.0005]) B(n + '.tape', 'gloss', xm - 0.022, xm + 0.022, y, y + 0.0035, a + h - 0.05, a + h - 0.0002, kt);
         for (const g of [-1, 1]) { const y = g < 0 ? ya : ye; c.mark(n + '.tag', y, [[xa + 0.03, xa + 0.11, a + 0.035, a + 0.085]], C.white, 1, g > 0); c.mark(n + '.tag', y, [[xa + 0.04, xa + 0.1, a + 0.055, a + 0.065]], C.ink, 2, g > 0); }
         a += h + 0.0028; } }
     };
