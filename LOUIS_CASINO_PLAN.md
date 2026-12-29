@@ -25,7 +25,7 @@ A pale stone palace, 92 x 56 m, two tall floors (5.5 m each), with a hotel tower
 - **Tower:** 80 x 18 m (19 windows of 4.2 m a side, one to a room), 14 floors, the same stone, its own mansard. It stands over the back of the casino floor.
 - **Grounds** (`louis-carve.js`, on the hospital's pattern): gilded gates, a loop to the front doors round a fountain, clipped hedges in patterns, statues, lamp posts, two rows of parking at one side, dock and staff parking behind. Lot about 130 x 125 m; a smaller garden when the lot is tighter.
 - **No vehicles.** The loop, dock and stalls stay empty until the vehicle pack.
-- **At night** (built in stage 4): both gold signs glow, so do the lanterns, and light pools under them. The islands in the parking carry taller lamps with two arms, and one lamp hangs over the dock.
+- **At night** (built in stage 4): both gold signs glow, so do the lanterns, and light pools under them. The islands in the parking carry taller lamps with two arms, and one lamp hangs over the dock. The staff yard has plain poles. Lights in the ground wash the front of the palace (`L3.washes`): they are painted into the ground-lamp picture, so they add no live lights.
 
 ### As built, for the stages inside
 

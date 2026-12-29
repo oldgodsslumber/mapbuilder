@@ -22227,6 +22227,7 @@
     for (const b of D.list('buildings')) {
       const sh = b.resolved && b.resolved.shore; if (!sh || !sh.palace) continue; const wo = MB.shorePlan.world(sh);
       for (const [u, v, H, e] of MB.louis3d.lamps(sh)) { const p = wo(u, v); if (p[0] > x0 - 40 && p[0] < x1 + 40 && -p[1] > z0 - 40 && -p[1] < z1 + 40) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k: [1, 0.8, 0.52], e }); }
+      for (const [u, v, H, e, wash] of MB.louis3d.washes(sh)) { const p = wo(u, v); if (p[0] > x0 - 5 && p[0] < x1 + 5 && -p[1] > z0 - 5 && -p[1] < z1 + 5) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k: [1, 0.72, 0.4], e, wash }); }
     }
     return out;
   }
@@ -22246,7 +22247,7 @@
     for (const L of lampSpots(x0, z0, x0 + S, z0 + S)) {
       // irradiance under a lamp at height H, r away: E0 (H^2 / (r^2 + H^2))^1.5; a low lamp a smaller,
       // brighter pool than a tall one
-      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = H * 2.2, top = L.g + H;
+      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = L.wash || H * 2.2, top = L.g + H; // (wash: a light set in the ground at a wall's foot, this wide: it shows on the wall, up to H)
       const i0 = Math.max(0, Math.floor((L.x - R - x0) / px)), i1 = Math.min(N - 1, Math.ceil((L.x + R - x0) / px));
       const j0 = Math.max(0, Math.floor((L.z - R - z0) / px)), j1 = Math.min(N - 1, Math.ceil((L.z + R - z0) / px));
       for (let j = j0; j <= j1; j++) {
@@ -22254,7 +22255,7 @@
         for (let i = i0; i <= i1; i++) {
           const dx = x0 + (i + 0.5) * px - L.x, r2 = dx * dx + dz * dz;
           if (r2 > R * R) continue;
-          const q = H2 / (r2 + H2), f = E0 * q * q * q * (1 - r2 / (R * R)), o = (j * N + i) * 4; // (a little tighter than a bare bulb's fall-off: the head's reflector throws it down)
+          const q = H2 / (r2 + H2), f = L.wash ? L.e * (1 - r2 / (R * R)) : E0 * q * q * q * (1 - r2 / (R * R)), o = (j * N + i) * 4; // (a little tighter than a bare bulb's fall-off: the head's reflector throws it down)
           data[o] += f * L.k[0];
           data[o + 1] += f * L.k[1];
           data[o + 2] += f * L.k[2];

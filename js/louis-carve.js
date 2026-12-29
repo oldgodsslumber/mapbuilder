@@ -63,6 +63,8 @@
         add('side walk', [mu0, mv1 + 0.3, dock - 2.7, mv1 + 0.3 + 1.6]); add('side walk', [dock + 2.7, mv1 + 0.3, w1 + K.WALK, mv1 + 0.3 + 1.6]);
         const bins = [l + 0.3, end + (staff ? 0 : -Q.BINS.d), l + 0.3 + Q.BINS.w, end + (staff ? Q.BINS.d : 0)]; add('dumpsters', bins, { face: staff ? [0, -1] : [1, 0] });
         if (staff) { const from = bins[2] + 1, n = Math.min(K.STAFF, Math.floor((S.end - 0.4 - from) / A.w)); for (let i = 0; i < n; i++) stalls.push({ rect: [from + i * A.w, end, from + (i + 1) * A.w, end + A.d], face: [0, 1], staff: true }); if (n) add('parking', [from, end, from + n * A.w, end + A.d]); }
+        // (a lamp on a pole every five places or so, at the head of the stalls, or along the edge of a yard without any)
+        { const from = staff ? bins[2] + 1 : l + 2, to = S.end - 1.2, k = Math.max(2, Math.round((to - from) / (5 * A.w))), last = staff ? from + Math.min(K.STAFF, Math.floor((S.end - 0.4 - from) / A.w)) * A.w : from; for (let i = 0; i < k; i++) { let u = from + ((i + 0.5) * (to - from)) / k; if (staff) u = from + Math.round((u - from) / A.w) * A.w; const v = u < last + 0.1 && staff ? end + A.d + 0.16 : end + 0.16; add('yard lamp', [u - 0.13, v - 0.13, u + 0.13, v + 0.13], { face: [0, -1] }); } }
       }
     }
     // ---- the garden: a bed each side of the drive and one each side of the court, of clipped hedges in a pattern

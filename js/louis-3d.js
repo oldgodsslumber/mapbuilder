@@ -130,7 +130,10 @@
 
   // (where a palace's lamps stand, for the light they throw on the ground: its garden's, its parking's, the one over its dock:
   // [across, back, the head's height, how strong])
-  L3.lamps = (L) => L.areas.flatMap((a) => { const u = (a.rect[0] + a.rect[2]) / 2, v = (a.rect[1] + a.rect[3]) / 2; return a.kind === 'lamp' ? [[u, v, 4.6, 0.9]] : a.kind === 'planter' ? [[u, v, 6.4, 1.25]] : a.kind === 'loading' ? [[u, a.rect[1] + 0.9, 4.2, 0.9]] : []; });
+  L3.lamps = (L) => L.areas.flatMap((a) => { const u = (a.rect[0] + a.rect[2]) / 2, v = (a.rect[1] + a.rect[3]) / 2; return a.kind === 'lamp' ? [[u, v, 4.6, 0.9]] : a.kind === 'planter' ? [[u, v, 6.4, 1.25]] : a.kind === 'yard lamp' ? [[u + (a.face ? a.face[0] : 0) * 4, v + (a.face ? a.face[1] : -1) * 4, 6.4, 1.3]] : a.kind === 'loading' ? [[u, a.rect[1] + 0.9, 4.2, 0.9]] : []; });
+  // (the warm lights set in the ground along its front, two to a bay and one at each column, shining up the stone:
+  // [across, back, how high they reach, how strong, how wide a pool])
+  L3.washes = (L) => { const fw = L.areas.find((a) => a.kind === 'front walk'), all = L.areas.filter((a) => a.kind === 'building').map((a) => a.rect); if (!fw || !all.length) return []; const u0 = Math.min(...all.map((r) => r[0])), u1 = Math.max(...all.map((r) => r[2])), d = (fw.rect[0] + fw.rect[2]) / 2, mid = fw.rect[3], back = mid + P.OUT, half = (P.MID[1] - P.MID[0]) / 2, out = []; const n = Math.round((u1 - u0) / 3.2); for (let i = 0; i < n; i++) { const u = u0 + ((i + 0.5) * (u1 - u0)) / n, m = Math.abs(u - d) < half; out.push([u, (m ? mid : back) - 0.1, 11.5, m ? 0.66 : 0.52, 2.3]); } return out; };
   L3.grounds = (T, L, low) => {
     const { box, post, prism, geo, world, col, shade, Z0, G, W } = T, of = (k) => L.areas.filter((a) => a.kind === k), rng = MB.buildings.rng(T.seed | 0, 'louis garden'), pick = {}; for (const k in L3.LOOKS) pick[k] = Math.floor(rng() * 4);
     const pale = col(0xefe8d8), stone = col(0xd8cfbb), marble = col(0xf1ede4), gold = col(GOLD), iron = col(0x26312c), water = col(0x4f8f9f), spray = col(0xffffff), green = col(0x3f6135), glow = col(0xfbeec6), gravel = col(0xd9c9a6), mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
@@ -182,6 +185,8 @@
       arm.forEach(([x, y]) => { const zz = z + 2.86 + (k === 2 && !y ? 0.35 : 0); if (k === 2 && !y) post(u, v, z + 2.8, zz, 0.03, iron, 6); head(u + x, v + y, zz, k); });
     };
     for (const a of of('lamp')) { const [u, v] = mid(a.rect); lantern(u, v, G(u, v), pick.lamp); }
+    // (the staff's yard: a plain pole, one arm out over the drive)
+    for (const a of of('yard lamp')) { const [u, v] = mid(a.rect), z = Z0, [fx, fy] = a.face || [0, -1]; turned(u, v, [[0.13, z - 0.3], [0.13, z + 0.5], [0.075, z + 0.56], [0.055, z + 5.75], [0.02, z + 5.85]], iron, low ? 5 : 9); limb([u, v, z + 5.6], [u + fx * 1.9, v + fy * 1.9, z + 5.6], 0.05, iron); if (!low) limb([u, v, z + 4.7], [u + fx * 1.1, v + fy * 1.1, z + 5.58], 0.03, iron); head(u + fx * 1.9, v + fy * 1.9, z + 5.61, 0); }
     // ---- a clipped evergreen, h high
     const topiary = (u, v, z, h, kind, k = green) => { if (kind === 0) { post(u, v, z - 0.1, z + 0.2, 0.05, col(0x6b4c36), 6); turned(u, v, [[0.02, z + 0.12], [h * 0.3, z + 0.18], [h * 0.31, z + 0.3], [h * 0.16, z + h * 0.62], [0.02, z + h]], k); } else if (kind === 1) { post(u, v, z - 0.1, z + h * 0.55, 0.05, col(0x6b4c36), 6); ball(u, v, z + h * 0.7, h * 0.3, k, 12); } else if (kind === 2) { post(u, v, z - 0.1, z + h * 0.95, 0.05, col(0x6b4c36), 6); for (const [y, r] of [[0.2, 0.24], [0.56, 0.18], [0.86, 0.13]]) ball(u, v, z + h * y, h * r, k, 12); } else { post(u, v, z - 0.1, z + h * 0.9, h * 0.07, shade(k, 0.75), 8); const n = low ? 10 : 30; for (let i = 0; i < n; i++) { const t = i / n, a = t * 4 * 2 * PI, r = h * 0.2 * (1 - t * 0.85); ball(u + Math.cos(a) * r, v + Math.sin(a) * r, z + 0.15 + t * h * 0.9, h * 0.11 * (1 - t * 0.6), k, 6, 4); } } };
     // ---- the garden's beds: pale gravel, a low clipped hedge round it and a pattern of them inside, flowers between
