@@ -252,6 +252,7 @@
     // ground, roads, rail, water and far trees are drawn whole (always loaded).
     const sc = await opts.scene();
     const matName = new Map(Object.entries(sc.mats).map(([k, m]) => [m, k]));
+    for (const m of (sc.mats.surface && sc.mats.surface.families) || []) matName.set(m, 'surface'); // (compiled in families: js/view3d.js)
     const meshes = [];
     const skip = opts.skip || new Set(EP.SKIP);
     const I4 = new THREE.Matrix4();

@@ -392,7 +392,7 @@
     // (a scene opens looking back down z, at a person who stands in the middle facing it: so the
     // arrow, what is seen first, is -z)
     const st = Object.assign({}, s.stand, { heading: ((s.stand.heading || 0) + 180) % 360 }), mats = Mats();
-    for (const k of LOOKS) if (sc.mats[k]) mats.looks.set(sc.mats[k], k);
+    for (const k of LOOKS) if (sc.mats[k]) for (const m of sc.mats[k].families || [sc.mats[k]]) mats.looks.set(m, k);
     if (sc.groups.flat) mats.looks.set(sc.groups.flat.material, 'ground');
     const solid = mats.add({ rough: 0.8 }), glass = mats.add({ rough: 0.05 });
     const solids = [], stats = { buildings: list.length, rooms: 0, roomKinds: {}, plants: 0 };

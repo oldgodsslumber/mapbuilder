@@ -1898,6 +1898,7 @@
   // one shop.
   const TRADE_WORDS = {
     antique: ['ANTIQUES', 'CURIOS', 'ANTIQUES & ART'], boutique: ['BOUTIQUE', 'CLOTHING', 'STYLE'], marine: ['MARINE SUPPLY', 'MARINE'], realtor: ['REALTY', 'REAL ESTATE'],
+    'farm-orchard': ['APPLES & CIDER', 'ORCHARD', 'PICK YOUR OWN'], 'farm-pumpkins': ['PUMPKINS', 'FARM STAND', 'PUMPKIN PATCH'], 'farm-berries': ['BERRIES', 'FARM STAND', 'PICK YOUR OWN'], 'farm-nursery': ['NURSERY', 'PLANTS', 'GARDEN CENTER'], 'farm-ranch': ['RANCH', 'BEEF & EGGS'], 'farm-duderanch': ['RANCH', 'TRAIL RIDES'], 'farm-paddy': ['FARM STAND'],
     bank: ['SAVINGS BANK', 'TRUST CO'], gifts: ['GIFTS', 'GIFT SHOP'], gallery: ['GALLERY', 'FINE ART'], outfitter: ['OUTFITTERS'], chandlery: ['CHANDLERY'],
     books: ['BOOKS', 'BOOKSHOP', 'USED BOOKS'], general: ['GENERAL STORE', 'DRY GOODS', 'HARDWARE'], icecream: ['ICE CREAM', 'CREAMERY'], seafood: ['SEAFOOD', 'FISH MARKET'],
     lobster: ['LOBSTERS', 'LOBSTER POUND'], bait: ['BAIT & TACKLE'], wharf: ['WHARF'], inn: ['INN'], salon: ['HAIR SALON', 'BARBER', 'HAIR & BEAUTY'], pizza: ['PIZZA', 'PIZZERIA'],
@@ -1939,6 +1940,7 @@
     return name;
   };
   B.tradeSign = (b, trade, k) => {
+    if (/^farm-/.test(trade || '')) { const L = [['#2f5a3a', '#f2e8d0', '#2f5a3a'], ['#f2e8d0', '#7a2a22', '#7a2a22'], ['#7a2a22', '#f2efe6', '#7a2a22'], ['#5a3a26', '#f0c860', '#5a3a26']]; return L[Math.floor(B.rng(b.seed | 0, 'sign')() * L.length)]; }
     const gas = MB.fuelPlan && MB.fuelPlan.colors(b); if (gas) return [gas.a, gas.ink, gas.a]; // (a gas station's units: the company's own)
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
     return l[Math.floor(B.rng(b.seed | 0, k ? 'sign' + k : 'sign')() * l.length)];

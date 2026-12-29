@@ -6876,9 +6876,15 @@
     const groundSec = b._sec && !(b._lift > 0) && b._zG != null;
     const zG = groundSec ? b._zG : zBase != null ? zBase : padOf(b), lift = groundSec ? b._found : !b._sec ? foundLift(type, r) : 0;
     const fp = ccw(r.footprint), z0 = zG + lift, fh = r.floorHeight || type.floorHeight || 3.2, winStart = wins.length, geoStart = geo.pos.length;
+    if (b._sec && r.id === 'silo' && MB.barn3d) {
+      const own = D.get('buildings', b.id), whole = own && own.resolved, near = whole && ((whole.sections || []).find((q) => q.id === 'barn') || whole).footprint;
+      MB.barn3d.silo({ geo, col, shade: shadeRgb, cyl, lathe, beam }, { poly: fp, z0, h: r.height || fh, wall: col(r.wallColor), roof: col(r.roofColor), low: lowDetail, seed: b.seed | 0, barn: near });
+      return;
+    }
+    const barn = MB.barn3d ? MB.barn3d.of(b, r, type) : null; // (its doors, loft and vents: js/barn-3d.js)
     if (!b._sec) signDrawn = false;
     const rules = r.facades && r.facades.length === fp.length && fp === r.footprint ? r.facades : null; // a designed building: one rule per side
-    const wallCol = col(r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
+    const wallCol = col(barn ? barn.wall : r.wallColor), roofCol = col(r.roofColor), trim = col(r.trimColor);
     const wc = wallClass(r.wallMaterial), fk = facadeKind(r, type, fp, fh), storefront = !!(type.setbacks && type.setbacks.front === 0);
     // a designed building's other sections: each is built like a building of its own, at its own height
     // (every roof face of the building, its sections' too, in one list: a downspout from the main
@@ -7443,12 +7449,12 @@
             }
           }
         }
-        const signs = !F('blade-sign') || len < 4 || shedOn(b, r) ? [] : bays ? bays.filter((u) => u.s.sign).map((u) => ({ trade: u.trade, k: u.k, o: (u.left ? u.x0 + 0.3 : u.x1 - 0.3) - len / 2, sg: 1 })) : [{ trade: r.trade || 'bank', k: 0, o: Math.max(0, len / 2 - 0.95), sg: (b.seed | 0) % 2 ? 1 : -1 }];
+        const signs = !F('blade-sign') || len < 4 || shedOn(b, r) ? [] : bays ? bays.filter((u) => u.s.sign).map((u) => ({ trade: u.trade, k: u.k, o: (u.left ? u.x0 + 0.3 : u.x1 - 0.3) - len / 2, sg: 1 })) : [{ trade: r.trade || (B.FARMS.includes(B.character(type)) ? 'farm-' + B.character(type) : 'bank'), k: 0, o: Math.max(0, len / 2 - 0.95), sg: (b.seed | 0) % 2 ? 1 : -1 }];
         for (const sgn of signs) {
           // a painted board hanging from an iron bracket over the walk, in its trade's colours
           // (a Northeast Colonial shop, each of a row of shops, or a bank)
           const [boardC, letterC] = B.tradeSign(b, sgn.trade, sgn.k);
-          const sg = sgn.sg, o = sgn.o, za = z0 + Math.min(fh, 4.2) + 0.72;
+          const sg = sgn.sg, o = sgn.o, za = z0 + (B.FARMS.includes(B.character(type)) ? Math.min(fh - 0.3, 3.5) : Math.min(fh, 4.2) + 0.72); // (a farm stand has one floor: under its eave)
           const at = (out) => [mx + tx * sg * o + nx * out, my + ty * sg * o + ny * out];
           const iron = col(0x1c1d1f), ph = 0.33, pw = 0.42, zc = za - 0.09 - ph;
           // (near the camera the close level draws the whole sign: js/close-props.js 'blade')
@@ -7815,6 +7821,7 @@
     const castFront = !rules && !!type.castIron, castK = castFront ? col(B.pick(B.rng(b.seed, 'cast-iron'), [{ v: 0xe6dfcc, w: 3 }, { v: 0xd2cdc2, w: 2 }, { v: 0xd8cab0, w: 2 }, { v: 0x4e5a4c, w: 1 }, { v: 0x3a3c40, w: 1 }])) : null;
     const panesFor = (sp, style) => (sp === WINDOWS.storefront ? (transom ? [0, 0, 1] : null) : PANES[style] || null);
     const specAll = spec; // (a podium has its own windows: part.style)
+    let barnDoor = null; // (a barn by the road: which wall its everyday door is in, and how far along)
     for (const part of body) {
       const spec = part.style ? WINDOWS[part.style] || specAll : specAll, wstyle = part.style || r.windowStyle;
       const poly = part.poly, lower = part === body[0];
@@ -7839,6 +7846,10 @@
           const k = own ? col(hex(own)) : dt.color ? col(hex(dt.color)) : doorK;
           at(d, z, w, h, glassy ? col(0x26323e) : k, glassy ? (own ? k : trim) : dt.car ? shadeRgb(k, 0.8) : null, !glassy, dt.role);
         };
+        if (barn && barn.sec && lower) {
+          for (const o of MB.barn3d.windows(barn, r, poly, i)) at(o.d, part.base + o.z, o.w, o.h, glass, null, false, undefined, [2, 2, 0]);
+          continue;
+        }
         if (rule && rule.openings) {
           // this side's doors and windows were placed by hand
           const og = rule.windowStyle === 'curtain-wall' ? col(0x5d7f95) : col(0x26323e);
@@ -7916,6 +7927,7 @@
           }
           useOver = null;
         }
+        if (barn && hasDoor) barnDoor = [i, doorD];
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
         if (isFront && towerKeep) keepOut.push(towerKeep);
@@ -8198,6 +8210,20 @@
           }
         }
       }
+    }
+    if (barn) {
+      const B3 = MB.barn3d, [di, dd] = barnDoor || [-1, null];
+      for (const D3 of barnDoor ? B3.doors(barn, r, fp, di, dd) : []) {
+        // (its big doors take the place of the door and windows behind them; the everyday door is cut in one leaf)
+        const p = fp[di], q = fp[(di + 1) % fp.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / L, ty = (q[1] - p[1]) / L; let one = null;
+        for (let k = wins.length - 1; k >= winStart; k--) {
+          const w = wins[k], u = (w.x - p[0]) * tx + (w.y - p[1]) * ty;
+          if (w.nx * ty - w.ny * tx < 0.99 || Math.abs((w.x - p[0]) * ty - (w.y - p[1]) * tx) > 0.6 || Math.abs(u - D3.d) > D3.w / 2 + w.w / 2 + 0.15 || w.z - w.h / 2 > z0 + D3.h + 0.35) continue;
+          if (Math.abs(u - dd) < 0.1 && w.z - w.h / 2 < z0 + 0.3) one = w; else wins.splice(k, 1);
+        }
+        if (one) Object.assign(one, { w: 1.0, h: 2.1, z: z0 + 1.07, k: shadeRgb(wallCol, 0.8) });
+      }
+      B3.draw({ geo, col, shade: shadeRgb, beam, cyl, lathe, w3 }, { look: barn, r, poly: fp, z0, zG, top, peak, ridge: r.ridge, low: lowDetail, trim, wall: wallCol, roof: roofCol, doorI: di, doorD: dd, fd: r.frontDir, parts: b._sec ? b._parts : null, ground: meshGroundAt });
     }
     if (r.sections && !b._sec) hideCovered(wins, winStart, [{ poly: fp, z0, top, r }, ...r.sections.filter((s) => !s.detached && !s.structure).map((s) => ({ poly: ccw(s.footprint), z0: z0 + s.z, top: z0 + s.z + s.height, r: s }))]);
     const yd = !rules && !b._sec && MB.furniture && MB.furniture.yard ? MB.furniture.yard(b) : null;
@@ -14695,7 +14721,7 @@
       },
     };
   }
-  farmSheets.out = null;
+  farmSheets.out = farmSheets.up = null; // (while the yards are built; up: what stands in the fields, corn and bales)
   let yardFold = null; // (while the yards are built: the geometry a paddy's rows fold away from near the camera in)
   function buildYards(Fu) {
     if (!Fu.yard) return;
@@ -14707,7 +14733,7 @@
     yfold.anc = [];
     yfold.inst = {};
     yardFold = yfold;
-    const farm = (farmSheets.out = { pos: [], col: [], sp: [] });
+    const farm = (farmSheets.out = { pos: [], col: [], sp: [] }), stand = (farmSheets.up = { pos: [], col: [], sp: [] });
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt0 = col(0x5a5957), track0 = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
     const gravel = col(0x8e8676), rut = col(0x6f675a); // a boatyard's ground: crushed stone, rutted where the trailers run
@@ -14823,14 +14849,14 @@
       }
     }
     yardLod = null;
-    if (farm.pos.length) {
+    for (const [part, flat] of [[farm, true], [stand, false]]) {
+      if (!part.pos.length) continue;
       const g = new THREE.BufferGeometry();
-      for (const [n, a] of [['position', farm.pos], ['color', farm.col], ['sp', farm.sp]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
+      for (const [n, a] of [['position', part.pos], ['color', part.col], ['sp', part.sp]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
       g.computeVertexNormals(); g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, mats.surface);
-      Object.assign(mesh.userData, { kind: 'paving', flat: true }); groups.furniture.add(mesh);
+      for (const [q, mat] of surfaceParts(g)) { const mesh = new THREE.Mesh(q, mat); Object.assign(mesh.userData, flat ? { kind: 'paving', flat } : { kind: 'paving' }); groups.furniture.add(mesh); }
     }
-    farmSheets.out = null;
+    farmSheets.out = farmSheets.up = null;
     yardFold = null;
     lodMeshes(lod, mats.flat, groups.furniture, 'paving');
     for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false], [yfold, mats.plant, false]]) {
@@ -16534,9 +16560,27 @@
       return;
     }
     if (o.t === 'cornrow') {
-      // a row of corn, head high: green stalks, the tassels gold along the top
-      geo.box(c[0], g + o.h * 0.45, -c[1], hx, o.h * 0.45, hz, angV, k);
-      geo.box(c[0], g + o.h * 0.95, -c[1], hx * 0.6, o.h * 0.05, hz, angV, col(0xb8a24a));
+      // a row of corn or cane, head high: a dark thicket of stalks, its leaves on two leaning sheets either side
+      // (surfaceDetail's 'corn' cuts them out); close-props.js stands stalks along it near the camera
+      const w = o.along ? o.w : o.len, L = o.along ? o.len : o.w, at = (across, along) => (o.along ? y.world(o.u + across, o.v + along) : y.world(o.u + along, o.v + across));
+      const fs = farmSheets.up;
+      if (!fs) { geo.box(c[0], g + o.h * 0.45, -c[1], hx, o.h * 0.45, hz, angV, k); geo.box(c[0], g + o.h * 0.95, -c[1], hx * 0.6, o.h * 0.05, hz, angV, col(0xb8a24a)); return; }
+      // (the thicket folds away inside the close radius, where leaves standing across the row fill it instead)
+      const cg = yardFold && !lowDetail ? yardFold : geo, cn = cg === geo ? 1 : Math.max(1, Math.round(L / 4)), cl = (L - 0.4) / cn;
+      for (let q = 0; q < cn; q++) { const p = at(0, -L / 2 + 0.2 + cl * (q + 0.5)), gq = cn > 1 ? (o.z != null ? o.z : gz(p)) : g; if (cg !== geo) cg.anchor = [p[0], -p[1]]; cg.box(p[0], gq + o.h * 0.35, -p[1], o.along ? w * 0.42 : cl / 2, o.h * 0.35, o.along ? cl / 2 : w * 0.42, angV, shadeRgb(k, lowDetail ? 0.8 : 0.5)); }
+      if (cg !== geo) cg.anchor = null;
+      const code = MB.surfaces.PATS.indexOf('corn') + 1, n = Math.max(1, Math.round(L / 12)), zs = Array.from({ length: n + 1 }, (_, q) => (o.z != null ? o.z : gz(at(0, -L / 2 + (L * q) / n)))), off = ((o.u * 7.3 + o.v * 3.1) % 50 + 50) % 50;
+      // (a sheet across each end, so a row seen end on is leaves too)
+      for (const e of [-1, 1]) { const al = e * (L / 2 - 0.06), z = e < 0 ? zs[0] : zs[n], A = at(-w * 0.75, al), Bq = at(w * 0.75, al), H = o.h * 1.05, V = [[A, z, 0, 0], [Bq, z, w * 1.5, 0], [Bq, z + H, w * 1.5, 1], [A, z + H, 0, 1]]; for (const i of [0, 1, 2, 0, 2, 3]) { const [p, zz, u, up] = V[i]; fs.pos.push(p[0], zz, -p[1]); fs.col.push(k[0], k[1], k[2]); fs.sp.push(u + off + e, up, code); } }
+      if (!lowDetail) for (let q = 0, m = Math.floor(L / 0.8); q < m; q++) { // (one stalk's leaves across the row, turned a little each time)
+        const al = -L / 2 + 0.8 * (q + 0.5), t = ((q * 0.618) % 1 - 0.5) * 0.7, e = w * 0.8, A = at(-e, al - t), Bq = at(e, al + t), i0 = Math.min(n - 1, Math.floor(((al + L / 2) / L) * n)), z = Math.min(zs[i0], zs[i0 + 1]), H = o.h * (0.96 + ((q * 0.37) % 1) * 0.14), V = [[A, z, 0, 0], [Bq, z, e * 2, 0], [Bq, z + H, e * 2, 1], [A, z + H, 0, 1]];
+        for (const i of [0, 1, 2, 0, 2, 3]) { const [p, zz, u, up] = V[i]; fs.pos.push(p[0], zz, -p[1]); fs.col.push(k[0] * 0.8, k[1] * 0.8, k[2] * 0.8); fs.sp.push(u + off + q * 1.37, up, code); }
+      }
+      for (const sd of [-1, 1]) for (let q = 0; q < n; q++) {
+        const a0 = -L / 2 + (L * q) / n, a1 = -L / 2 + (L * (q + 1)) / n, P0 = at(sd * w * 0.34, a0), P1 = at(sd * w * 0.34, a1), T0 = at(sd * w * 0.62, a0), T1 = at(sd * w * 0.62, a1), H = o.h * 1.08;
+        const V = [[P0, zs[q], a0, 0], [P1, zs[q + 1], a1, 0], [T1, zs[q + 1] + H, a1, 1], [T0, zs[q] + H, a0, 1]];
+        for (const e of [0, 1, 2, 0, 2, 3]) { const [p, z, al, up] = V[e]; fs.pos.push(p[0], z, -p[1]); fs.col.push(k[0], k[1], k[2]); fs.sp.push(al + L / 2 + off + sd * 0.17, up, code); }
+      }
       return;
     }
     if (o.t === 'bin') {
@@ -16655,10 +16699,22 @@
       return;
     }
     if (o.t === 'bale') {
-      // a round bale on its side: two crossed boxes make the round of it, the face darker
-      const r = o.h / 2, hl = o.len / 2; // (o.along: the bale's axis down the lot's depth)
-      geo.box(c[0], g + r, -c[1], o.along ? r : hl, r * 0.7, o.along ? hl : r, angV, k);
-      geo.box(c[0], g + r, -c[1], o.along ? r * 0.7 : hl, r, o.along ? hl : r * 0.7, angV, shadeRgb(k, 0.93));
+      // a round bale on its side: a drum of rolled hay, its coil showing at the ends (one wrapped in white plastic is
+      // smooth); (o.along: the bale's axis down the lot's depth)
+      const r = o.h / 2, hl = o.len / 2, fs = farmSheets.up, wrap = Math.min(k[0], k[1], k[2]) > 0.6, n = lowDetail ? 10 : 20, P1 = y.world(o.u + (o.along ? 0 : 1), o.v + (o.along ? 1 : 0)), ax = [P1[0] - c[0], P1[1] - c[1]], cr = [-ax[1], ax[0]], cz = g + r * 0.95;
+      const P = (t, a, rr) => [c[0] + ax[0] * t + cr[0] * Math.cos(a) * rr, cz + Math.sin(a) * rr, -(c[1] + ax[1] * t + cr[1] * Math.cos(a) * rr)];
+      if (!fs || wrap) {
+        for (let q = 0; q < n; q++) { const a = (q / n) * 2 * Math.PI, b2 = ((q + 1) / n) * 2 * Math.PI, m = [c[0], cz, -c[1]]; geo.outQuad(P(-hl, a, r), P(hl, a, r), P(hl, b2, r), P(-hl, b2, r), k, m); for (const s of [-1, 1]) geo.outTri(P(s * hl, a, r), P(s * hl, b2, r), P(s * hl, 0, 0), shadeRgb(k, 0.92), m); }
+        return;
+      }
+      geo.box(c[0], cz, -c[1], o.along ? r * 0.68 : hl * 0.97, r * 0.68, o.along ? hl * 0.97 : r * 0.68, angV, shadeRgb(k, 0.7)); // (what casts its shadow)
+      const straw = MB.surfaces.PATS.indexOf('straw') + 1, coil = MB.surfaces.PATS.indexOf('coil') + 1, kk = shadeRgb(k, 0.72), off = (o.u * 3.7 + o.v) % 40;
+      const put = (p, u, v, code) => { fs.pos.push(p[0], p[1], p[2]); fs.col.push(kk[0], kk[1], kk[2]); fs.sp.push(u, v, code); };
+      for (let q = 0; q < n; q++) {
+        const a = (q / n) * 2 * Math.PI, b2 = ((q + 1) / n) * 2 * Math.PI, V = [[P(-hl, a, r), -hl, a * r], [P(hl, a, r), hl, a * r], [P(hl, b2, r), hl, b2 * r], [P(-hl, b2, r), -hl, b2 * r]];
+        for (const e of [0, 2, 1, 0, 3, 2]) put(V[e][0], V[e][1] + off, V[e][2] + off, straw);
+        for (const s of [-1, 1]) for (const [p, u, v] of s > 0 ? [[P(hl, a, r), Math.cos(a) * r, Math.sin(a) * r], [P(hl, 0, 0), 0, 0], [P(hl, b2, r), Math.cos(b2) * r, Math.sin(b2) * r]] : [[P(-hl, a, r), Math.cos(a) * r, Math.sin(a) * r], [P(-hl, b2, r), Math.cos(b2) * r, Math.sin(b2) * r], [P(-hl, 0, 0), 0, 0]]) put(p, u, v, coil);
+      }
       return;
     }
     if (o.t === 'wagon') {
@@ -18526,7 +18582,7 @@
       g.setAttribute('sp', new THREE.Float32BufferAttribute(sp, 3));
       g.computeVertexNormals();
       g.computeBoundingSphere();
-      for (const mesh of tileMeshes(g, mats.surface, { flat: true, kind: 'surface' })) groups.furniture.add(mesh);
+      for (const [q, mat] of surfaceParts(g)) for (const mesh of tileMeshes(q, mat, { flat: true, kind: 'surface' })) groups.furniture.add(mesh);
     }
     if (paint.count) for (const mesh of tileMeshes(paint.build(), mats.surfaceLine, { flat: true, kind: 'surface' })) groups.furniture.add(mesh);
     for (const im of placedMeshes(solid.inst, mats.flat)) {
@@ -22095,7 +22151,33 @@
   }
   // Painted surfaces: the pattern of each kind (boards, joints, stones, grit) drawn in the shader
   // from metres along and across the surface. vSP = (along, across, pattern number).
-  function surfaceDetail(mat) {
+  // The painted grounds' shader draws 35 kinds; compiled whole it held the first 3D view up some 24 seconds. So it is
+  // compiled a family of kinds at a time (the others' branches turned off), 2 seconds or less each and only when a map
+  // has one: mats.surface (paving) and its .families, each a list of pattern codes (MB.surfaces.PATS, counted from 1).
+  const SURF_FAMILIES = [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12, 14], [13, 15, 16, 17, 18, 19, 20], [21, 22, 23, 24, 25], [26, 27, 28, 29, 30, 31, 32, 33], [34, 35]];
+  function surfaceOnly(glsl, codes) {
+    const lo = { 10: 0, 12: 25 }, has = (a, b) => codes.some((c) => c > a && c <= b); // (the chain of kinds is 10 deep, the fields' in it 12)
+    return glsl.split('\n').map((l) => {
+      const m = /^( {10}| {12})(\} else )?(?:if \(pat (<|>) (\d+)\.5\) |)\{ \/\//.exec(l);
+      if (!m || (!m[2] && !m[3])) return l;
+      const d = m[1].length, k = +m[4], on = m[3] === '<' ? has(lo[d], k) : m[3] ? (d === 10 ? has(k, 99) : has(k, k + 1)) : d === 10 ? has(24, 25) : has(32, 33);
+      if (m[3] === '<') lo[d] = k;
+      return on ? l : l.replace(/^( *(?:\} else )?).*?\{ \/\//, '$1if (false) { //');
+    }).join('\n');
+  }
+  // a painted ground's shape cut into its families: [[geometry, material]]
+  function surfaceParts(g) {
+    const sp = g.getAttribute('sp').array, by = new Map();
+    for (let t = 0; t < sp.length; t += 9) { const c = Math.floor(sp[t + 2] + 0.02), f = Math.max(0, SURF_FAMILIES.findIndex((l) => l.includes(c))); let l = by.get(f); if (!l) by.set(f, (l = [])); l.push(t); }
+    if (by.size === 1) return [[g, mats.surface.families[[...by.keys()][0]]]];
+    return [...by].sort((a, b) => a[0] - b[0]).map(([f, list]) => {
+      const q = new THREE.BufferGeometry();
+      for (const [n, a] of Object.entries(g.attributes)) { const dst = new Float32Array(list.length * 9); list.forEach((t, i) => dst.set(a.array.subarray(t, t + 9), i * 9)); q.setAttribute(n, new THREE.BufferAttribute(dst, 3)); }
+      q.computeBoundingSphere(); return [q, mats.surface.families[f]];
+    });
+  }
+  function surfaceDetail(mat, codes) {
+    mat.customProgramCacheKey = () => 'surface:' + codes.join(); // (one hook for every family: their programs kept apart)
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSea = U3.uSea;
       surfUniforms(sh);
@@ -22411,6 +22493,24 @@
               c = mix(c, vec3(0.11, 0.15, 0.04) * (0.6 + 0.8 * grit), max(crown, smoothstep(0.0, 0.8, edge)) * smoothstep(0.25, 0.6, sno(q * 1.9) + crown * 0.25) * 0.9);
               c = mix(c, vec3(0.3, 0.34, 0.37), pud * 0.75);
               surfH = (crown * 0.03 - rut * 0.05 + st.z * st.x * 0.01) * mid * (1.0 - pud);
+            } else if (pat > 34.5) { // the end of a round bale: hay rolled up from the middle
+              float rr = length(q), coil = fract(rr * 9.0 + sno(q * 7.0) * 0.35 + sno(q * 2.0) * 0.3), fib = sno(q * vec2(31.0, 47.0));
+              c *= 1.35 * (0.62 + 0.42 * smoothstep(0.0, 0.35, coil) - 0.2 * smoothstep(0.8, 1.0, coil)) * (0.75 + 0.5 * mix(0.5, fib, fine)); surfH = coil * 0.02 * mid;
+            } else if (pat > 33.5) { // corn or cane standing in its row: stalks, long bent leaves, tassels; q.y runs 0 at the foot to 1 at the top
+              float cell = q.x / 0.24, near1 = clamp(1.6 - px / 0.05, 0.0, 1.0), got = 0.0, up = q.y; vec3 k = c;
+              for (int n = -2; n <= 2; n++) {
+                float id = floor(cell) + float(n), r1 = sh1(vec2(id, 5.0)), r2 = sh1(vec2(id, 11.0)), x = q.x - (id + 0.5 + (r1 - 0.5) * 0.5) * 0.24, tall = 0.84 + r2 * 0.16;
+                if (abs(x + (r2 - 0.5) * 0.08 * up) < 0.014 && up < tall) { got = 1.0; k = c * (0.55 + 0.5 * up); }
+                for (int m = 0; m < 5; m++) {
+                  float fm = float(m), h0 = 0.12 + fm * 0.155 + r1 * 0.09, sd1 = (sh1(vec2(id * 3.0 + fm, 2.0)) < 0.5 ? -1.0 : 1.0), t = x * sd1 / (0.3 + 0.14 * sh1(vec2(id, fm))), mid2 = h0 + t * 0.2 - t * t * 0.24;
+                  if (t > 0.0 && t < 1.0 && abs(up - mid2) < 0.021 * (1.0 - t * t) + 0.004) { got = 1.0; k = c * (0.62 + 0.55 * h0 + 0.35 * sh1(vec2(id + fm, 9.0))) * (1.0 + 0.35 * (1.0 - smoothstep(0.0, 0.006, abs(up - mid2)))); if (up < 0.22) k = mix(k, vec3(0.3, 0.24, 0.1), 0.6); }
+                }
+                float tz = up - tall + 0.1; if (tz > 0.0 && tz < 0.13 && abs(abs(x) - tz * (0.25 + 0.35 * fract(r1 * 7.37))) < 0.008) { got = 1.0; k = vec3(0.5, 0.38, 0.14) * (0.8 + 0.4 * r1); }
+              }
+              c *= 1.25; float hazy = sno(vec2(q.x * 7.0, up * 6.0)) * 0.6 + sno(vec2(q.x * 19.0, up * 13.0)) * 0.4;
+              vec3 farK = mix(c * (0.55 + 0.75 * up) * (0.75 + 0.5 * hazy), vec3(0.42, 0.33, 0.13), smoothstep(0.86, 0.96, up + (hazy - 0.5) * 0.14) * 0.8);
+              if (near1 > 0.5 ? got < 0.5 : up > 0.9 + (hazy - 0.5) * 0.24) discard;
+              c = mix(farK, k, near1);
             } else { // painted farmland: parcels of plowed earth, young green rows, ripe grain and hay, a grass strip between
               vec2 P0 = srot(q, 0.21) / vec2(64.0, 92.0); P0.x += floor(P0.y) * 0.37;
               vec2 id = floor(P0), f2 = (fract(P0) - 0.5) * vec2(64.0, 92.0);
@@ -22454,6 +22554,7 @@
           }
           diffuseColor.rgb = c;
         }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF_NORMAL_LOOSE);
+      sh.fragmentShader = surfaceOnly(sh.fragmentShader, codes);
     };
   }
 
@@ -22953,8 +23054,9 @@
       pavedDetail(mats.paved);
       mats.yard = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       pavedDetail(mats.yard, true);
-      mats.surface = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-      surfaceDetail(mats.surface);
+      const families = SURF_FAMILIES.map((codes) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); surfaceDetail(m, codes); return m; });
+      mats.surface = families[0];
+      mats.surface.families = families;
       mats.surfaceLine = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
       mats.pit = new THREE.MeshLambertMaterial({ color: 0x5a4532, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.8, 1.8) });
@@ -22963,7 +23065,7 @@
       windowDetail(mats.window);
       mats.tree = new THREE.MeshLambertMaterial({ vertexColors: true });
       treeShade(mats.tree);
-      for (const m of [mats.ground, mats.flat, mats.paved, mats.yard, mats.surface, mats.building, mats.tree]) lampPools(m);
+      for (const m of [mats.ground, mats.flat, mats.paved, mats.yard, ...mats.surface.families, mats.building, mats.tree]) lampPools(m);
       mats.mask = new THREE.ShaderMaterial({
         vertexShader: 'attribute vec3 bid; varying vec3 v; void main(){ v = bid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'varying vec3 v; void main(){ gl_FragColor = vec4(v, 1.0); }',

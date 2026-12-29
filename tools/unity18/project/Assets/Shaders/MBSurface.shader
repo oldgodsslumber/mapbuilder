@@ -378,6 +378,24 @@ float sh1(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.3
               c = lerp(c, float3(0.11, 0.15, 0.04) * (0.6 + 0.8 * grit), max(crown, smoothstep(0.0, 0.8, edge)) * smoothstep(0.25, 0.6, sno(q * 1.9) + crown * 0.25) * 0.9);
               c = lerp(c, float3(0.3, 0.34, 0.37), pud * 0.75);
               surfH = (crown * 0.03 - rut * 0.05 + st.z * st.x * 0.01) * mid * (1.0 - pud);
+            } else if (pat > 34.5) {
+              float rr = length(q), coil = frac(rr * 9.0 + sno(q * 7.0) * 0.35 + sno(q * 2.0) * 0.3), fib = sno(q * float2(31.0, 47.0));
+              c *= 1.35 * (0.62 + 0.42 * smoothstep(0.0, 0.35, coil) - 0.2 * smoothstep(0.8, 1.0, coil)) * (0.75 + 0.5 * lerp(0.5, fib, fine)); surfH = coil * 0.02 * mid;
+            } else if (pat > 33.5) {
+              float cell = q.x / 0.24, near1 = clamp(1.6 - px / 0.05, 0.0, 1.0), got = 0.0, up = q.y; float3 k = c;
+              for (int n = -2; n <= 2; n++) {
+                float id = floor(cell) + float(n), r1 = sh1(float2(id, 5.0)), r2 = sh1(float2(id, 11.0)), x = q.x - (id + 0.5 + (r1 - 0.5) * 0.5) * 0.24, tall = 0.84 + r2 * 0.16;
+                if (abs(x + (r2 - 0.5) * 0.08 * up) < 0.014 && up < tall) { got = 1.0; k = c * (0.55 + 0.5 * up); }
+                for (int m = 0; m < 5; m++) {
+                  float fm = float(m), h0 = 0.12 + fm * 0.155 + r1 * 0.09, sd1 = (sh1(float2(id * 3.0 + fm, 2.0)) < 0.5 ? -1.0 : 1.0), t = x * sd1 / (0.3 + 0.14 * sh1(float2(id, fm))), mid2 = h0 + t * 0.2 - t * t * 0.24;
+                  if (t > 0.0 && t < 1.0 && abs(up - mid2) < 0.021 * (1.0 - t * t) + 0.004) { got = 1.0; k = c * (0.62 + 0.55 * h0 + 0.35 * sh1(float2(id + fm, 9.0))) * (1.0 + 0.35 * (1.0 - smoothstep(0.0, 0.006, abs(up - mid2)))); if (up < 0.22) k = lerp(k, float3(0.3, 0.24, 0.1), 0.6); }
+                }
+                float tz = up - tall + 0.1; if (tz > 0.0 && tz < 0.13 && abs(abs(x) - tz * (0.25 + 0.35 * frac(r1 * 7.37))) < 0.008) { got = 1.0; k = float3(0.5, 0.38, 0.14) * (0.8 + 0.4 * r1); }
+              }
+              c *= 1.25; float hazy = sno(float2(q.x * 7.0, up * 6.0)) * 0.6 + sno(float2(q.x * 19.0, up * 13.0)) * 0.4;
+              float3 farK = lerp(c * (0.55 + 0.75 * up) * (0.75 + 0.5 * hazy), float3(0.42, 0.33, 0.13), smoothstep(0.86, 0.96, up + (hazy - 0.5) * 0.14) * 0.8);
+              if (near1 > 0.5 ? got < 0.5 : up > 0.9 + (hazy - 0.5) * 0.24) discard;
+              c = lerp(farK, k, near1);
             } else {
               float2 P0 = srot(q, 0.21) / float2(64.0, 92.0); P0.x += floor(P0.y) * 0.37;
               float2 id = floor(P0), f2 = (frac(P0) - 0.5) * float2(64.0, 92.0);
