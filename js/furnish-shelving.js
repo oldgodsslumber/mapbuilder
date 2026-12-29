@@ -502,6 +502,8 @@
         m.tri(A, D, Ra, [-1, 0, 0], k);
         m.tri(B, C, Rb, [1, 0, 0], k);
       }
+    // (the packages that belong in a freezer: fruit, chips, fish, pasta, greens)
+    const FROZEN = [2, 4, 7, 10, 11, 18, 20, 23, 26, 27, 34, 36, 39, 42, 43, 50, 55, 59];
     function flat(name, gx0, gx1, gy0, gy1, z, hMax, goods) {
       const run = runOf(name), R = run.R;
       const bread = goods === 'bread';
@@ -509,7 +511,7 @@
       const cols = Math.max(1, Math.floor((gx1 - gx0 - 0.03) / (w + 0.02))), rows = Math.max(1, Math.floor((gy1 - gy0 - 0.03) / (d + 0.02)));
       const sx = (gx1 - gx0 - cols * w) / (cols + 1), sy = (gy1 - gy0 - rows * d) / (rows + 1);
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
-        const bx0 = gx0 + sx + c * (w + sx), by0 = gy0 + sy + r * (d + sy), k0 = pick(books ? SPINE : bread ? CRUST : PACK, R), pk = goods === 'packaged' ? F.screens.AISLE.packaged[(PACK.indexOf(k0) + c * 3 + r) % F.screens.AISLE.packaged.length] + 16 * ((c + r * 2) % 4) : -1, k = lin(pk >= 0 ? F.screens.packHex(pk) : k0);
+        const bx0 = gx0 + sx + c * (w + sx), by0 = gy0 + sy + r * (d + sy), k0 = pick(books ? SPINE : bread ? CRUST : PACK, R), pk = goods === 'packaged' ? F.screens.AISLE.packaged[(PACK.indexOf(k0) + c * 3 + r) % F.screens.AISLE.packaged.length] + 16 * ((c + r * 2) % 4) : frozen ? FROZEN[(PACK.indexOf(k0) + c * 7 + r * 3) % FROZEN.length] : -1, k = lin(pk >= 0 ? F.screens.packHex(pk) : k0);
         let zz = z;
         const nStack = bread ? 1 : books ? 3 + Math.floor(R() * 5) : frozen ? 2 + Math.floor(R() * 4) : 1 + Math.floor(R() * 3);
         for (let q = 0; q < nStack; q++) {
@@ -523,6 +525,7 @@
             })() : bread ? box(name, 'food', bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, hh * 0.45, kb) : box(name, books ? 'paper' : 'carton', bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0, z0 + hh, 0, kb, { as: { sharp: true } })));
           if (books && hi) { F.prints.lying(m, name, id, bx0 + ins, bx0 + w - ins, z0, z0 + hh, by0 + ins); F.prints.flat(m, name, id, bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0 + hh); }
           if (hi && pk >= 0) F.screens.put(m, name, 'pack', pk, bx0 + ins + 0.0005, bx0 + w - ins - 0.0005, z0 + 0.0005, z0 + hh - 0.0005, by0 + ins, -1, { fit: true });
+          if (hi && frozen && (q === nStack - 1 || zz + hh > z + hMax - 0.03)) F.screens.lay(m, name, 'pack', pk, [bx0 + w / 2, by0 + d / 2, z0 + hh], [1, 0, 0], w / 2 - ins - 0.0005, [0, 1, 0], d / 2 - ins - 0.0005, { fit: true });
           if (hi && goods === 'gifts') { // (a ribbon round it both ways, a bow on the one on top)
             const kr = lin([0xf4f0e8, 0xc83a44, 0xe0b040, 0x2e4a3a, 0x6a3a7a][(c * 2 + r + q) % 5]), a = bx0 + ins, b = bx0 + w - ins, e = by0 + ins, f = by0 + d - ins, xm = a + (b - a) * 0.36, ym = (e + f) / 2, rb = (p, q2, r2, s2, z1) => box(name, 'gloss', p, q2, r2, s2, z0 + 0.0004, z1, 0, kr, { as: { sharp: true } }); rb(xm - 0.009, xm + 0.009, e - 0.0021, f + 0.0021, z0 + hh + 0.0024); rb(a - 0.0021, b + 0.0021, ym - 0.009, ym + 0.009, z0 + hh + 0.0019);
             if (q === nStack - 1 || zz + hh * 1.6 > z + hMax) for (const g of [-1, 1]) m.as(name, 'gloss', () => K.torus(m, [xm + g * 0.019, ym, z0 + hh + 0.0065], K.unit([0.1 * g, 0.5, 1]), 0.0145, 0.0052, 12, 5, kr), { joint: true }); }
@@ -885,10 +888,11 @@
     else if (s.kind === 'news') news();
     else if (s.kind === 'impulse') trays();
     else filler();
-    // a header sign over the back (wordless: a colored panel with a pale band where the words go)
+    // a header sign over the back (a colored panel, a pale band, what the rack holds)
     if (s.header === 'sign') {
       B('header', 'gloss', x0, x1, D / 2 - 0.016, D / 2, H, H + 0.16, 0.003, lin(s.colors.header));
       if (hi) B('header.band', 'paper', x0 + 0.06, x1 - 0.06, D / 2 - 0.02, D / 2 - 0.016, H + 0.05, H + 0.11, 0, lin(0xf4f2ea), { as: { sharp: true } });
+      if (hi) F.words(m, 'header.words', 'gloss', { papers: 'NEWSPAPERS', magazines: 'MAGAZINES', comics: 'COMICS', candy: 'CANDY', sundries: 'ESSENTIALS' }[s.goods] || 'SPECIALS', 0, H + 0.062, 0.036, D / 2 - 0.0225, D / 2 - 0.0185, lin(0x24282c), { wide: (x1 - x0) - 0.16 });
     }
     probes.push({ name: 'bay width', size: 'bayW', value: bw, range: { magazine: [0.6, 1.2], manga: [0.6, 1.0], news: [0.35, 0.6], impulse: [0.45, 0.65], filler: [0.25, 0.6] }[s.kind] });
     return { shelves, probes, clearance: { front: 0.9, back: 0, side: 0 } };

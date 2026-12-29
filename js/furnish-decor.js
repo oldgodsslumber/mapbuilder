@@ -610,6 +610,11 @@
         for (let i = 0; i <= ribs; i++) { const t = i / ribs, rr = r * (0.48 + 0.52 * Math.sin(t * Math.PI)) * (hi && i % 2 && i < ribs ? 0.985 : 1); prof.push([Lh * t, rr]); }
         prof[0][1] = r * 0.45; prof[ribs][1] = r * 0.45;
         lathe('lantern', 'paper', [0, 0, 0.03], [0, 0, 1], prof, N(20, 8), kP);
+        if (hi) { // (two brushed characters down its front, the same behind: great, mountain, river)
+          const CH = { great: [[-0.95, 0.35, 0.95, 0.35], [0, 0.95, -0.05, 0.3], [-0.05, 0.3, -0.85, -0.9], [0.02, 0.32, 0.9, -0.9]], mountain: [[0, 0.95, 0, -0.75], [-0.8, 0.25, -0.8, -0.75], [0.8, 0.25, 0.8, -0.75], [-0.88, -0.75, 0.88, -0.75]], river: [[-0.7, 0.85, -0.9, -0.9], [0, 0.7, 0, -0.6], [0.78, 0.9, 0.78, -0.95]] };
+          const kI = lin((s.colors.paper != null ? s.colors.paper : paper) === 0xd82a22 ? 0xfaf4e4 : 0x1c1a1a), rAt = (z) => { const f = Math.min(ribs, Math.max(0, (z / Lh) * ribs)), a = Math.floor(f), b = Math.min(ribs, a + 1); return prof[a][1] + (prof[b][1] - prof[a][1]) * (f - a); }, e = Lh * 0.15;
+          pick([['great', 'river'], ['mountain', 'river'], ['great', 'mountain']], R).forEach((c, j) => { for (const back of [0, Math.PI]) for (const [xa, za, xb, zb] of CH[c]) { const l = Math.hypot(xb - xa, zb - za), nx = (-(zb - za) / l) * 0.13, nz = ((xb - xa) / l) * 0.13; F.sheet(m, hi, 'lantern.ink', 'paper', (u, v) => { const w = 1 - 2 * v, x = (xa + (xb - xa) * u + nx * w) * e * 1.15, z = Lh * (j ? 0.32 : 0.68) + (za + (zb - za) * u + nz * w) * e, rr = rAt(z) + 0.003, an = -Math.PI / 2 + back + x / r; return [rr * Math.cos(an), rr * Math.sin(an), z + 0.03]; }, kI, { nu: 6, nv: 1, t: 0.0038 }); } });
+        }
         lathe('cap.1', 'gloss', [0, 0, 0.03 + Lh], [0, 0, 1], [[0, r * 0.45], [0.025, r * 0.45], [0.035, r * 0.2]], N(16, 8), kDark);
         rod('cord', 'rubber', [0, 0, 0.03 + Lh + 0.03], [0, 0, H - 0.025], 0.004, kDark, { n: N(6, 4) });
         break;

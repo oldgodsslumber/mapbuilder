@@ -210,6 +210,11 @@
           box('arm.' + i, 'oak', cx - 0.02, cx + 0.02, -0.03, 0.03, H - 0.25, H - 0.08 + 0.004, N(0.004, 0), kW);
           // the board: a long rounded plate standing on its rail on the feet's level
           m.as('board.' + i, 'gloss', () => F.slab(m, { o: [cx + 0.045, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, hi ? F.densify(K.rrect(Math.min(0.27, D / 2 - 0.02), len / 2 - 0.02, 0.2, 4).map(([u, v]) => [u, v + len / 2]), 0.25) : [[-D / 2 + 0.03, 0.034], [D / 2 - 0.03, 0.034], [D / 2 - 0.03, len], [-D / 2 + 0.03, len]], -0.03, 0.03, hi ? 0.012 : 0, k, { nE: hi ? 2 : 1, nT: 1 }), { joint: true });
+          if (hi) { // (a stringer down both faces, a band across, a fin at the tail)
+            const bx = cx + 0.045, k2 = lin([0xf4f2ea, 0x1e2a3a, 0xf0c83a][(i + s.colors.seed) % 3]), hw = Math.min(0.27, D / 2 - 0.02), dk = (a, b, p, q, t, kk) => box('board.' + i, 'gloss', bx - 0.03 - t, bx + 0.03 + t, a, b, p, q, 0, kk, { as: { sharp: true, joint: true } });
+            dk(-0.007, 0.007, 0.26, len - 0.1, 0.0016, k2); if ((i + s.colors.seed) % 2) { dk(-hw + 0.014, hw - 0.014, len * 0.62, len * 0.67, 0.0024, k2); dk(-hw + 0.014, hw - 0.014, len * 0.69, len * 0.705, 0.0024, k2); } else for (const e of [-1, 1]) dk(Math.min(e * hw * 0.55, e * hw * 0.8), Math.max(e * hw * 0.55, e * hw * 0.8), 0.24, len - 0.24, 0.0024, k2);
+            m.as('board.' + i + '.fin', 'plastic', () => F.slab(m, { o: [bx - 0.029, 0, 0.1], u: [-1, 0, 0], v: [0, 0, 1], w: [0, 1, 0] }, [[0, 0.02], [0.05, -0.02], [0.058, 0], [0.034, 0.08], [0, 0.13]], -0.004, 0.004, 0, lin(0x2a2c30), { nE: 1, nT: 1 }), { joint: true, sharp: true });
+          }
           if (i === n - 1) continue;
         }
         break;
