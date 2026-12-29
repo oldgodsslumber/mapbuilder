@@ -64,6 +64,7 @@
     room.doors = [plan.doors[0]]; room.windows = plan.windows;
     const L = I.Layout(room), S = { L, plan, def, opt, region, reg, rnd, H: room.H, W: room.W, D: room.D, keep: (plan0.keep || []).map((r) => r.slice()), ways: plan0.ways || [], sets: {}, food: !!(def.serves || def.line), hold: (plan0.areas || []).filter((a) => a.on) };
     plan.pieces = L.pieces;
+    L.sells = (def.id || '') + ' ' + (def.label || ''); // (what its menu boards say: F.menuFor)
     Object.defineProperty(plan, 'L', { value: L }); // (js/interiors.js puts the services in with it; not saved)
     for (const d of plan.doors) { d.at = I.doorMid(plan, d); if (d.kind === 'bay') d.top = d.h || 3.6; }
     const pick = (l) => l[Math.floor(rnd() * l.length)];

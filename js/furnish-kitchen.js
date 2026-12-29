@@ -185,7 +185,7 @@
   // the guest's side. i which tray in the case: the kinds go round so that no two beside each other match
   const TRAY = ['cookie', 'croissant', 'donut', 'cookie', 'tart', 'eclair', 'cookie', 'roll', 'muffin'], CRUST = [0xc9823a, 0xd6954a, 0xb8722e], ICES = [0x4a2618, 0xf2a6ba, 0xf8f0e2, 0xe8b45a];
   F.pastryTray = (m, name, fr, a0, a1, b0, b1, z, i, R, o = {}) => {
-    let kind = TRAY[((i % TRAY.length) + TRAY.length) % TRAY.length]; if (o.top && o.top < 0.06 && kind === 'muffin') kind = 'cookie'; if (o.top && o.top < 0.045 && kind !== 'eclair' && kind !== 'tart') kind = 'cookie';
+    const T9 = o.food === 'donuts' ? ['donut', 'donut', 'cookie', 'donut', 'donut', 'roll', 'donut', 'muffin', 'donut'] : TRAY; let kind = T9[((i % 9) + 9) % 9]; if (o.top && o.top < 0.06 && kind === 'muffin') kind = 'cookie'; if (o.top && o.top < 0.045 && kind !== 'eclair' && kind !== 'tart') kind = 'cookie';
     const at = (a, b, h) => fr.o.map((v, q) => v + fr.u[q] * a + fr.v[q] * b + fr.w[q] * h), flavor = (i * 5 + Math.floor(R() * 2)) % COOKIES.length, tone = Math.floor(R() * 12), bk = b0 + 0.028, w = a1 - a0, d = b1 - bk;
     m.as(name + '.sheet', 'paper', () => m.quad(at(a0 + 0.008, bk - 0.004, z + 0.0009), at(a1 - 0.008, bk - 0.004, z + 0.0009), at(a1 - 0.008, b1 - 0.005, z + 0.0009), at(a0 + 0.008, b1 - 0.005, z + 0.0009), fr.w, lin([0xf2e8d2, 0xe0c8a0, 0xf6f4ee][tone % 3])), { solid: false, sharp: true, joint: true });
     const [pa, pb] = PASTRY[kind], na = Math.max(1, Math.floor((w - 0.012) / pa)), nb = Math.max(1, Math.floor((d - (kind === 'cookie' ? 0.03 : 0.006)) / pb)), k = lin(CRUST[tone % 3]), ki = lin(ICES[tone % 4]), sa = (w - 0.012) / na, sb = kind === 'cookie' ? Math.min(0.066, (d - 0.03) / nb) : (d - 0.006) / nb, gone = Math.floor(R() * na);
@@ -755,21 +755,26 @@
           box('runner', 'aluminum', x1 - u - 0.015, x1 - u, yf + u, yb - u, zb + u, H - u, 0, kA, SHARP);
           return { mount: 'floor', clearance: { front: 0.7, back: 0, side: 0 }, probes };
         }
-        const FOODS = [[0xe8d8b0, 'ball'], [0xc88a4a, 'roll'], [0xd8a060, 'donut']];
+        // (what the bakers wheel out: a kind or two of bread on most of its pans, or donuts, s.food)
+        const FOODS = s.food === 'donuts' ? ['donut', 'donut'] : s.food === 'bread' ? F.pick([['loaf', 'roll'], ['baguette', 'croissant'], ['loaf', 'baguette'], ['roll', 'croissant']], R) : F.pick([['dough', 'roll'], ['dough', 'loaf'], ['donut', 'roll'], ['dough', 'croissant']], R), full = s.food ? 0.95 : 0.75, fr = { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] };
+        const GLAZE = [0xf2dcb4, 0x4a2618, 0xf2a6ba, 0xf8f0e2];
+        const onPan = (nm, f, pa, pb, ya, y1, z) => {
+          const j = 0.9 + R() * 0.2, k = (hex, q = 1) => lin(hex).map((v) => Math.min(1, v * q * j)), grid = (nx, ny, fn) => { const sx = (pb - pa - 0.03) / nx, sy = (y1 - ya - 0.03) / ny; for (let i = 0; i < nx; i++) for (let q = 0; q < ny; q++) fn(pa + 0.015 + sx * (i + 0.5), ya + 0.015 + sy * (q + 0.5), sx, sy); };
+          if (f === 'loaf') grid(3, 2, (x, y, sx, sy) => { const l = sy * 0.42, r = Math.min(0.056, sx * 0.44); F.log(m, nm, 'food', fr, [-1, -0.86, -0.3, 0.3, 0.86, 1].map((t) => [x, y + t * l, z + r * 0.6]), [r * 0.55, r * 0.92, r, r, r * 0.92, r * 0.55], [k(0xa8642c), k(0xbf7c38), k(0xcc8c46), k(0xcc8c46), k(0xbf7c38), k(0xa8642c)], 8, { flat: 0.7, lie: 1 }); m.as(nm, 'food', () => { for (const t of [-0.5, 0, 0.5]) m.quad([x - r * 0.5, y + t * l - 0.008, z + r * 1.26], [x + r * 0.5, y + t * l + 0.006, z + r * 1.26], [x + r * 0.5, y + t * l + 0.017, z + r * 1.26], [x - r * 0.5, y + t * l + 0.003, z + r * 1.26], [0, 0, 1], k(0xecd0a0)); }, { solid: false, sharp: true, joint: true }); });
+          else if (f === 'baguette') grid(5, 1, (x, y, sx, sy) => { const l = sy * 0.47, r = Math.min(0.034, sx * 0.4); F.log(m, nm, 'food', fr, [-1, -0.9, 0, 0.9, 1].map((t) => [x, y + t * l, z + r * 0.7]), [r * 0.4, r * 0.85, r, r * 0.85, r * 0.4], [k(0xa05c26), k(0xc48038), k(0xd09448), k(0xc48038), k(0xa05c26)], 8, { flat: 0.8, lie: 1 }); m.as(nm, 'food', () => { for (let t = -2; t <= 2; t++) m.quad([x - r * 0.45, y + t * l * 0.34 - 0.02, z + r * 1.465], [x - r * 0.15, y + t * l * 0.34 - 0.024, z + r * 1.465], [x + r * 0.45, y + t * l * 0.34 + 0.02, z + r * 1.465], [x + r * 0.15, y + t * l * 0.34 + 0.024, z + r * 1.465], [0, 0, 1], k(0xf0d8a8)); }, { solid: false, sharp: true, joint: true }); });
+          else if (f === 'croissant') grid(3, 5, (x, y) => F.pastry(m, nm, 'croissant', fr, [x, y - 0.006, z], R, { k: lin(0xc9823a) }));
+          else if (f === 'donut') { const ki = lin(F.pick(GLAZE, R)); grid(4, 6, (x, y, sx, sy) => { const r = Math.min(sx, sy) * 0.43; F.heap(m, nm, 'food', fr, [x, y, z], [[r * 0.9, 0, k(0xb0702f)], [r, r * 0.3, k(0xd6964a)], [r * 0.62, r * 0.66, ki], [r * 0.26, r * 0.42, k(0x8a5424)]], R, { n: 9, wob: 0.02, dip: 0.3 }); }); }
+          else { const raw = f === 'dough', c0 = raw ? 0xe4d2a8 : 0xa8642c, c1 = raw ? 0xeedfba : 0xc8863e, c2 = raw ? 0xf4e8c8 : 0xd89c54; grid(4, 5, (x, y, sx, sy) => { const r = Math.min(sx, sy) * 0.42; F.heap(m, nm, 'food', fr, [x, y, z], [[r * 0.88, 0, k(c0)], [r, r * 0.28, k(c1)], [r * 0.72, r * 0.68, k(c2)], [r * 0.3, r * 0.86, k(c2)]], R, { n: 9, wob: 0.04 }); }); }
+        };
         let id = 0, fed = 0;
         for (let zr = zb + u + 0.06; zr + 0.06 < H - u; zr += 0.076) {
           for (const [a, b] of [[x0 + u, x0 + u + 0.015], [x1 - u - 0.015, x1 - u]]) box('runner.' + id, 'aluminum', a, b, yf + 0.004, yb - 0.004, zr, zr + 0.012, 0, kA, SHARP);
-          if (R() < 0.55) {
+          if (R() < full) {
             const z = zr + 0.012, pa = x0 + u + 0.002, pb = x1 - u - 0.002, ya = yf + u + 0.005, ybb = yb - u - 0.005;
             T.openBox('pan.' + id, 'aluminum', pa, pb, ya, ybb, z, z + 0.025, kA, { t: 0.0035, floorT: 0.0035, over: true });
-            if (R() < 0.45 && fed < 4 && z + 0.07 < H - u) {
+            if (R() < (s.food ? 0.95 : 0.6) && fed < 10 && id % 2 === (s.colors.seed & 1) && z + 0.07 < H - u) {
               fed++;
-              const [hex, f] = pick(FOODS, R), nx = 4, ny = 6, sx = (pb - pa - 0.04) / nx, sy = (ybb - ya - 0.04) / ny, zf = z + 0.0035;
-              for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-                const fx = pa + 0.02 + sx * (i + 0.5), fy = ya + 0.02 + sy * (j + 0.5), rr = Math.min(sx, sy) * 0.38;
-                if (f === 'donut') m.as('pan.' + id + '.food', 'food', () => K.torus(m, [fx, fy, zf + rr * 0.32], [0, 0, 1], rr * 0.66, rr * 0.32, 12, 8, lin(hex)), { joint: true });
-                else lathe('pan.' + id + '.food', 'food', [fx, fy, zf], [0, 0, 1], f === 'ball' ? [[0, rr * 0.85], [rr * 0.35, rr], [rr * 0.75, rr * 0.6], [rr * 0.85, 0.004]] : [[0, rr * 0.9], [rr * 0.4, rr], [rr * 0.9, rr * 0.55], [rr * 1.0, 0.004]], 8, lin(hex));
-              }
+              onPan('pan.' + id + '.food', FOODS[fed % 2], pa, pb, ya, ybb, z + 0.0034);
             }
           }
           id++;

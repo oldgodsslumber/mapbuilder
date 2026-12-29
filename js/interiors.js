@@ -53,6 +53,9 @@
       const st = Object.assign({}, typeof style === 'string' ? def.styles[style] || {} : style || {}, fix || {});
       const s = F.roll(fid, hash(room.seed, ++L.n), st);
       if (typeof style === 'string') s.style = style;
+      // (a menu board says what this place sells)
+      if (fid === 'walldecor' && s.kind === 'menuboard') s.menu = F.menuFor(L.sells || ((I.venueId(room.recipe, room.venue) || room.venue || '') + ' ' + room.recipe), isJP(room));
+      if (fid === 'counter' && s.goods === 'pastry' && /donuts/.test(F.menuFor(L.sells || room.venue || ''))) s.food = 'donuts';
       // (the room's own palette, L.paint: one wood, stone and metal for every fixture in it, whatever
       // each family would roll alone: INTERIORS_GUIDE.md 1.7h)
       // (a black or lacquered piece keeps its own: the room's wood is for its wood)
@@ -1449,7 +1452,7 @@
       let [b0, b1] = run.behind;
       const fromLo = side || kitchenAt === 'right';
       for (const [k, role, max] of BEHIND) for (let i = 0; i < max; i++) {
-        const spec = k === 'panrack' ? L.roll('kitchen', 'bakery', { kind: ['panrack'] }) : k === 'shelf' ? L.roll('shelving', null, { kind: ['wall'], frame: ['wood'], back: ['solid'], goods: ['bread'], strip: ['none'], topper: ['none'] }, { bays: Math.min(2, Math.floor((b1 - b0 - 0.05) / 0.95)) + 0.5, height: Math.min(2.0, H - 0.4), depth: 0.4 }) : eq(k);
+        const spec = k === 'panrack' ? Object.assign(L.roll('kitchen', 'bakery', { kind: ['panrack'] }), { food: V.behind === 'donuts' ? 'donuts' : 'bread' }) : k === 'shelf' ? L.roll('shelving', null, { kind: ['wall'], frame: ['wood'], back: ['solid'], goods: ['bread'], strip: ['none'], topper: ['none'] }, { bays: Math.min(2, Math.floor((b1 - b0 - 0.05) / 0.95)) + 0.5, height: Math.min(2.0, H - 0.4), depth: 0.4 }) : eq(k);
         const f = L.fp(spec), w = f.mx[0] - f.mn[0];
         if (b1 - b0 < w + 0.02) break;
         const u = fromLo ? b0 + w / 2 : b1 - w / 2;
@@ -9927,7 +9930,7 @@
     if (o.lights !== false) F.setRoomLights(THREE, grp.userData.roomLights, null, grp.userData.roomLevel);
     // (the glow round those that hang where you see them: not the cans and panels in the ceiling)
     if (F.glows && plan.room && !plan.up) {
-      const hung = plan.pieces.filter((p) => /pendant|chandelier|lamp|sconce|light/.test(p.family) && !p.flat), seen = grp.userData.roomLights.filter((l) => l.at[1] < plan.room.H - 0.3 && hung.some((p) => Math.hypot(p.x - l.at[0], -p.y - l.at[2]) < 0.45));
+      const hung = plan.pieces.filter((p) => /pendant|chandelier|lamp|sconce|light/.test(p.family) && !p.flat && !/^(troffer|batten|linear|downlight|track)$/.test(p.spec.kind)), seen = grp.userData.roomLights.filter((l) => l.at[1] < plan.room.H - 0.3 && hung.some((p) => Math.hypot(p.x - l.at[0], -p.y - l.at[2]) < 0.45));
       const gl = seen.length ? F.glows(THREE, seen) : null; if (gl) grp.add(gl);
     }
     // (and the light worked out for it, js/room-light.js: here for the same review sheets, in the game by the workers)

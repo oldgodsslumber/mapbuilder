@@ -340,7 +340,9 @@
     const P = ([a, b]) => fr.o.map((q, i) => q + fr.u[i] * a * s + fr.v[i] * (b + dz) * s + fr.w[i] * d);
     m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p0 of g.p) {
       const ar = p0.reduce((a, [x, y], i) => { const [e, f] = p0[(i + 1) % p0.length]; return a + x * f - e * y; }, 0), p = (ar < 0 ? p0.slice().reverse() : p0).map(([a, b]) => P([a + u, b]));
-      for (let i = 1; i + 1 < p.length; i += 2) if (i + 2 < p.length) m.quad(p[0], p[i], p[i + 1], p[i + 2], fr.w, k); else m.tri(p[0], p[i], p[i + 1], fr.w, k); } u += g.w + gap; } }, { solid: false, joint: true, sharp: true });
+      // (a corner lying on the line of its neighbors makes no triangle)
+      const X = MB.meshkit, say = (a, b, c) => { const ar = Math.hypot(...X.cross(X.sub(b, a), X.sub(c, a))), l = Math.max(...[X.sub(b, a), X.sub(c, b), X.sub(a, c)].map((v) => Math.hypot(...v))); if (ar > l * l * 0.008 && ar > 3e-8) m.tri(a, b, c, fr.w, k); };
+      for (let i = 1; i + 1 < p.length; i++) say(p[0], p[i], p[i + 1]); } u += g.w + gap; } }, { solid: false, joint: true, sharp: true });
     return { h: s, w: W * s };
   };
 

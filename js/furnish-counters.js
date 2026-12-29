@@ -219,7 +219,7 @@
                 for (let q = 0; q < nt; q++) {
                   const ta0 = ga0 + q * (tw + 0.01), ta1 = ta0 + tw;
                   cub(o.pre + 'case.goods.tray.' + n++, 'stainless', ta0, ta1, v0, v1, z, z + 0.006, 0, kSteel);
-                  F.pastryTray(m, o.pre + 'case.goods', { o: P(0, 0, 0), u: fr.u, v: fr.v, w: fr.w }, ta0, ta1, v0, v1, z + 0.006, i * 2 + q + li * 4 + tray0, trayR, { top: hMax });
+                  F.pastryTray(m, o.pre + 'case.goods', { o: P(0, 0, 0), u: fr.u, v: fr.v, w: fr.w }, ta0, ta1, v0, v1, z + 0.006, i * 2 + q + li * 4 + tray0, trayR, { top: hMax, food: s.food });
                 }
               } else {
                 // boxes stood in a row at the glass, a second row behind

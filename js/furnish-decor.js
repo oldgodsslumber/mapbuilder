@@ -33,6 +33,45 @@
     bottle: [{ p: [[-0.26, -0.9], [0.26, -0.9], [0.26, 0.1], [0.1, 0.42], [0.1, 0.9], [-0.1, 0.9], [-0.1, 0.42], [-0.26, 0.1]], closed: true }, { p: [[-0.26, -0.15], [0.26, -0.15]] }, { p: [[-0.26, -0.6], [0.26, -0.6]] }],
   };
 
+  // what a menu board says, by what the place sells (spec.menu, set by js/interiors.js L.roll; with ':y' its prices in
+  // yen): [header, lowest price, step, dishes]. A board with no menu named is any lunch place's
+  const MENUS = {
+    any: ['MENU', 6, 1, 'SOUP,SALAD,WINGS,FRIES,BURGER,NOODLES,FISH,RICE,PIE,TACOS,CURRY,PICKLES,STEAK,BEANS,CORN'],
+    bakery: ['FRESH BAKED', 2.5, 0.75, 'SOURDOUGH,BAGUETTE,RYE LOAF,CROISSANT,SCONE,CINNAMON ROLL,MUFFIN,COOKIE,BROWNIE,FRUIT TART,COFFEE,TEA,CAKE SLICE,BAGEL,PRETZEL'],
+    donuts: ['DONUTS', 1.25, 0.5, 'GLAZED,CHOCOLATE,JELLY,BOSTON CREAM,OLD FASHIONED,MAPLE BAR,CRULLER,SPRINKLES,TWIST,FRITTER,COFFEE,ICED COFFEE,HOT COCOA,BAGEL,MILK'],
+    coffee: ['COFFEE', 3, 0.5, 'DRIP COFFEE,ESPRESSO,AMERICANO,CAPPUCCINO,LATTE,MOCHA,CORTADO,COLD BREW,ICED LATTE,CHAI,HOT COCOA,TEA,MUFFIN,BAGEL,COOKIE'],
+    kissaten: ['COFFEE', 4, 1, 'HOUSE BLEND,SIPHON,ICED COFFEE,CAFE AU LAIT,MELON SODA,THICK TOAST,EGG SANDWICH,PUDDING,CHEESECAKE,NAPOLITAN,CURRY RICE,PARFAIT,MILK TEA,COCOA'],
+    tea: ['TEA', 4, 1, 'EARL GREY,DARJEELING,GREEN TEA,JASMINE,MINT,CHAMOMILE,OOLONG,SCONES,JAM AND CREAM,SANDWICHES,LEMON CAKE,SHORTBREAD,TARTLETS,MACARONS'],
+    icecream: ['ICE CREAM', 3, 0.5, 'VANILLA,CHOCOLATE,STRAWBERRY,MINT CHIP,COOKIE DOUGH,PISTACHIO,LEMON ICE,BUTTER PECAN,COFFEE,SUNDAE,MILKSHAKE,FLOAT,WAFFLE CONE,BANANA SPLIT'],
+    diner: ['MENU', 5, 1, 'TWO EGGS,PANCAKES,WAFFLE,HASH AND EGGS,OMELET,BACON,TOAST,BURGER,PATTY MELT,CLUB,TUNA MELT,FRIES,CHILI,MEATLOAF,PIE,MILKSHAKE,COFFEE'],
+    pizza: ['PIZZA', 4, 1.5, 'CHEESE,PEPPERONI,SAUSAGE,MUSHROOM,VEGGIE,WHITE PIE,MEATBALL,HAWAIIAN,MARGHERITA,CALZONE,GARLIC KNOTS,WINGS,SALAD,CANNOLI,SODA'],
+    italian: ['TODAY', 14, 2, 'LASAGNA,SPAGHETTI,CARBONARA,GNOCCHI,RAVIOLI,LINGUINE,RISOTTO,CAPRESE,MINESTRONE,PICCATA,PARMIGIANA,TIRAMISU,CANNOLI,GELATO'],
+    steak: ['TONIGHT', 16, 4, 'RIBEYE,SIRLOIN,FILET,NEW YORK STRIP,PRIME RIB,PORK CHOP,LAMB CHOPS,SALMON,WEDGE SALAD,ONION SOUP,BAKED POTATO,CREAMED SPINACH,CHEESECAKE'],
+    seafood: ['TODAYS CATCH', 9, 2, 'CHOWDER,OYSTERS,STEAMERS,FRIED CLAMS,LOBSTER ROLL,FISH AND CHIPS,SCALLOPS,HADDOCK,SHRIMP,CRAB CAKE,MUSSELS,SWORDFISH,CORN,SLAW'],
+    mexican: ['MENU', 3, 1, 'CARNE ASADA,AL PASTOR,CARNITAS,POLLO,PESCADO,BURRITO,QUESADILLA,TORTA,TOSTADA,NACHOS,GUACAMOLE,ELOTE,CHURROS,HORCHATA,JAMAICA'],
+    bistro: ['TODAY', 11, 2, 'ONION SOUP,STEAK FRITES,MUSSELS,ROAST CHICKEN,DUCK,QUICHE,NICOISE,CROQUE,PATE,CHEESE BOARD,CREME BRULEE,TART,HOUSE RED,HOUSE WHITE'],
+    bbq: ['BY THE POUND', 9, 2, 'BRISKET,RIBS,PULLED PORK,SAUSAGE,TURKEY,BURNT ENDS,HALF CHICKEN,MAC AND CHEESE,BEANS,SLAW,CORNBREAD,POTATO SALAD,PICKLES,COBBLER'],
+    plate: ['PLATE LUNCH', 9, 1, 'KALUA PORK,LOCO MOCO,TERI CHICKEN,TERI BEEF,KATSU,MOCHIKO,SHORT RIBS,GARLIC SHRIMP,POKE BOWL,SPAM MUSUBI,MAC SALAD,TWO SCOOP RICE,SAIMIN'],
+    chinese: ['MENU', 7, 1, 'LO MEIN,FRIED RICE,DUMPLINGS,EGG ROLL,WONTON SOUP,SESAME CHICKEN,BEEF BROCCOLI,KUNG PAO,MOO SHU,CHOW FUN,SPARE RIBS,MAPO TOFU,HOT SOUR SOUP'],
+    burger: ['MENU', 2.5, 0.75, 'HAMBURGER,CHEESEBURGER,DOUBLE,BACON BURGER,FISH SANDWICH,CHICKEN,NUGGETS,FRIES,ONION RINGS,SHAKE,SODA,APPLE PIE,KIDS MEAL,SALAD'],
+    deli: ['SANDWICHES', 7, 1, 'PASTRAMI,CORNED BEEF,TURKEY,ROAST BEEF,ITALIAN,HAM AND SWISS,TUNA,EGG SALAD,REUBEN,BLT,MEATBALL,SOUP,POTATO SALAD,PICKLE,CHIPS'],
+    pub: ['PUB FARE', 7, 1.5, 'WINGS,BURGER,FISH AND CHIPS,NACHOS,CHILI,PRETZEL,SLIDERS,ONION RINGS,FRIES,REUBEN,POT PIE,CAESAR,MOZZ STICKS,PICKLE CHIPS'],
+    taps: ['ON TAP', 6, 0.5, 'LAGER,PILSNER,PALE ALE,IPA,HAZY IPA,AMBER,RED ALE,BROWN ALE,STOUT,PORTER,WHEAT,SAISON,SOUR,CIDER,KOLSCH'],
+    drinks: ['COCKTAILS', 11, 1, 'OLD FASHIONED,MANHATTAN,NEGRONI,MARTINI,DAIQUIRI,MARGARITA,SIDECAR,SAZERAC,SPRITZ,MULE,GIMLET,HIGHBALL,WHISKEY SOUR,HOUSE RED'],
+    fudge: ['FUDGE', 4, 0.5, 'CHOCOLATE,MAPLE WALNUT,PEANUT BUTTER,VANILLA,ROCKY ROAD,MINT,SEA SALT,PENUCHE,COOKIES CREAM,RASPBERRY,HALF POUND,SAMPLER'],
+    shokudo: ['TEISHOKU', 7, 1, 'GINGER PORK,GRILLED FISH,KARAAGE,TONKATSU,CURRY RICE,KATSUDON,OYAKODON,OMURICE,CROQUETTE,TOFU,MISO SOUP,NATTO,UDON,BEER'],
+    sushi: ['TODAY', 2, 1, 'TUNA,FATTY TUNA,SALMON,YELLOWTAIL,SQUID,SHRIMP,EEL,EGG,ROE,SCALLOP,OCTOPUS,MACKEREL,CUCUMBER ROLL,MISO SOUP,SAKE'],
+    soba: ['SOBA AND UDON', 4, 1, 'KAKE,KITSUNE,TANUKI,TEMPURA,TSUKIMI,CURRY,ZARU,NIKU,WAKAME,KAKIAGE,INARI,ONIGIRI,LARGE SIZE,EGG'],
+    ramen: ['RAMEN', 7, 1, 'SHOYU,SHIO,MISO,TONKOTSU,TSUKEMEN,CHASHU,SPICY MISO,GYOZA,FRIED RICE,SOFT EGG,EXTRA NOODLE,NORI,BEER,RICE'],
+    gyudon: ['BEEF BOWLS', 4, 1, 'REGULAR,LARGE,EXTRA LARGE,CHEESE,KIMCHI,GREEN ONION,CURRY,PORK BOWL,MISO SOUP,RAW EGG,SALAD,PICKLES,BREAKFAST SET'],
+    yakiniku: ['GRILL', 6, 2, 'KALBI,HARAMI,TONGUE,LOIN,TRIPE,LIVER,PORK BELLY,CHICKEN,SAUSAGE,KIMCHI,BIBIMBAP,COLD NOODLES,NAMUL,BEER'],
+    izakaya: ['TONIGHT', 3, 1, 'YAKITORI,EDAMAME,KARAAGE,SASHIMI,GYOZA,TAMAGOYAKI,COLD TOFU,OKONOMIYAKI,GRILLED SQUID,POTATO SALAD,OCHAZUKE,DRAFT BEER,SAKE,HIGHBALL'],
+  };
+  const menuOf = (id) => { const [k, y] = String(id || 'any').split(':'), [head, lo, step, list] = MENUS[k] || MENUS.any; return { head, lo, step: y ? Math.max(1, Math.round(step)) : step, yen: !!y, list: list.split(',') }; };
+  // the menu a place of this name hangs up (its trade and kind, or a venue's own id)
+  const SELLS = [[/fudge|candy/, 'fudge'], [/cafeteria|galley|mess|navy|school/, 'any'], [/tea.?shop/, 'tea'], [/gyudon/, 'gyudon'], [/ice.?cream/, 'icecream'], [/locker|(sports|ship|bike|gear).*(store|shop)/, 'any'], [/donut/, 'donuts'], [/baker|patisser/, 'bakery'], [/kissaten/, 'kissaten'], [/gelato|creamery/, 'icecream'], [/tea.?room|teahouse/, 'tea'], [/pizz/, 'pizza'], [/italian|trattor/, 'italian'], [/steak|chop/, 'steak'], [/kaiten|sushi/, 'sushi'], [/seafood|oyster|clam|lobster/, 'seafood'], [/mexican|taq|taco|cantina/, 'mexican'], [/bistro|french|brasserie/, 'bistro'], [/bbq|barbec|smoke/, 'bbq'], [/plate.?lunch/, 'plate'], [/takeout|chinese/, 'chinese'], [/fast.?food|burger/, 'burger'], [/deli|sandwich/, 'deli'], [/yakiniku/, 'yakiniku'], [/ramen/, 'ramen'], [/soba|udon/, 'soba'], [/shokudo/, 'shokudo'], [/izakaya|tachinomi/, 'izakaya'], [/taproom|beer.?hall|brew/, 'taps'], [/cocktail|lounge|club|snack|karaoke/, 'drinks'], [/coffee|espresso|cafe/, 'coffee'], [/diner|family|buffet/, 'diner'], [/\bbar\b|pub|dive|tavern|sports/, 'pub']];
+  F.menuFor = (name, jp) => { const q = SELLS.find(([re]) => re.test(String(name).toLowerCase())); return (q ? q[1] : 'any') + (jp ? ':y' : ''); };
+
   // ---- walldecor ---------------------------------------------------------------------------------
   const WK = {
     tv: { w: [0.8, 1.4], d: [0.15, 0.45], h: [0.47, 0.82] },
@@ -149,14 +188,14 @@
         box('frame.r', 'oak', x1 - t, x1, yb - D, yb, t, H - t, 0, kFrame, { as: { wall: true, sharp: true } });
         const kInk = b === 'chalk' ? lin(0xe8e8e0) : b === 'lit' ? lin(0x2a2a2a) : lin(0xf0eee8), fy = yb - 0.018;
         if (!hi) box('header', 'plastic', x0 + t + 0.05, x1 - t - 0.05, fy - 0.004, fy, H - t - 0.11, H - t - 0.04, 0, b === 'chalk' ? lin(0xe8b84a) : kInk, sharp);
-        else { F.words(m, 'header', 'gloss', 'MENU', 0, H - t - 0.115, 0.075, fy - 0.004, fy + 0.0004, b === 'chalk' ? lin(0xe8b84a) : kInk); const hw = F.wordsWide('MENU', 0.075) / 2 + 0.06; for (const e of [-1, 1]) box('header', 'plastic', e < 0 ? x0 + t + 0.05 : hw, e < 0 ? -hw : x1 - t - 0.05, fy - 0.004, fy, H - t - 0.084, H - t - 0.076, 0, b === 'chalk' ? lin(0xe8b84a) : kInk, sharp); }
-        const DISH = ['SOUP', 'SALAD', 'WINGS', 'FRIES', 'BURGER', 'NOODLES', 'FISH', 'RICE', 'PIE', 'TACOS', 'CURRY', 'PICKLES', 'STEAK', 'BEANS', 'CORN'], d0 = (s.colors.seed | 0) >>> 0;
-        const cols = W > 1.5 ? 3 : 2, cw = (W - 2 * t - 0.06) / cols, pt9 = b === 'lit' ? 0.07 : 0.11, hl = b === 'lit' ? 0.032 : 0.044, rows = Math.max(3, Math.floor((H - 2 * t - 0.2) / pt9));
+        else { F.flatWords(m, 'header.words', 'gloss', menuOf(s.menu).head, { o: [0, fy, H - t - 0.0775], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, 0.075, b === 'chalk' ? lin(0xe8b84a) : kInk, { mid: 1, wide: W - 2 * t - 0.1 }); const hw = F.wordsWide(menuOf(s.menu).head, 0.075) / 2 + 0.06; for (const e of [-1, 1]) if (hw < x1 - t - 0.09) box('header', 'plastic', e < 0 ? x0 + t + 0.05 : hw, e < 0 ? -hw : x1 - t - 0.05, fy - 0.004, fy, H - t - 0.084, H - t - 0.076, 0, b === 'chalk' ? lin(0xe8b84a) : kInk, sharp); }
+        const MN = menuOf(s.menu), DISH = MN.list, ND = DISH.length, price = (q) => { const v = MN.lo + ((q * 7) % 5) * MN.step; return MN.yen ? String(v * 100 + 80 * (q % 2)) : MN.step % 1 ? v.toFixed(2) : String(v); }, d0 = (s.colors.seed | 0) >>> 0;
+        const cols = W > 1.5 ? 3 : 2, cw = (W - 2 * t - 0.06) / cols, pt9 = b === 'lit' ? 0.07 : 0.11, hl = b === 'lit' ? 0.032 : 0.044, rows = Math.max(3, Math.min(b === 'lit' ? 99 : Math.ceil(ND / cols), Math.floor((H - 2 * t - 0.2) / pt9)));
         for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
-          const a = x0 + t + 0.03 + c * cw + 0.02, z = H - t - 0.17 - r * pt9, len = Math.min(cw * (0.45 + R() * 0.3), cw - 0.14);
+          const a = x0 + t + 0.03 + c * cw + 0.02, z = H - t - 0.182 - r * pt9, len = Math.min(cw * (0.45 + R() * 0.3), cw - 0.14);
           if (z < t + 0.04) continue;
           if (b === 'lit' && r % 3 === 0) { if (hi) { const kp = pick([0xc87a3a, 0xe8c070, 0x8a3a1a, 0x6a8a3a], R); if (z - 0.14 < t + 0.04) continue; box('line.pic.' + c + '.' + r, 'paper', a, a + 0.115, fy - 0.004, fy, z - 0.15, z - 0.035, 0, lin(kp), sharp); F.screens.put(m, 'line.pic.' + c + '.' + r + '.show', 'art', 18 + ((d0 + c + Math.floor(r / 3)) % 3), a + 0.0005, a + 0.1145, z - 0.1495, z - 0.0355, fy - 0.004, -1, { fit: true }); continue; } box('line.pic.' + c + '.' + r, 'paper', a, a + 0.1, fy - 0.004, fy, z - 0.05, z + 0.02, 0, lin(pick([0xc87a3a, 0xe8c070, 0x8a3a1a, 0x6a8a3a], R)), sharp); continue; }
-          if (hi) { const q = d0 + c * 5 + r * 2, tx = DISH[q % 15], in9 = b === 'lit' ? 0.135 : 0, wd = Math.min(cw - 0.16 - in9, F.wordsWide(tx, hl)); F.words(m, 'line.' + c + '.' + r, 'gloss', tx, a + in9 + wd / 2, z - 0.006, hl, fy - 0.004, fy + 0.0004, kInk, { wide: wd }); F.words(m, 'line.price.' + c + '.' + r, 'gloss', String(4 + ((q * 11) % 15)), a + cw - 0.075, z - 0.006, hl, fy - 0.004, fy + 0.0004, kInk); continue; }
+          if (hi) { const q = c * rows + r; if (q >= ND) continue; const tx = DISH[(q + (d0 % ND)) % ND], in9 = b === 'lit' ? 0.135 : 0, pw = price((q + (d0 % ND)) % ND), lw = F.wordsWide(pw, hl), e9 = a + cw - 0.065, wd = Math.min(e9 - lw - 0.03 - a - in9, F.wordsWide(tx, hl)), say = (nm, t, x, w) => F.flatWords(m, nm, 'gloss', t, { o: [x, fy, z - 0.006 + hl / 2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, hl, kInk, { mid: 1, wide: w }); say('line.' + c + '.' + r, tx, a + in9 + wd / 2, wd); say('line.price.' + c + '.' + r, pw, e9 - lw / 2, 99); continue; }
           box('line.' + c + '.' + r, 'plastic', a, a + len, fy - 0.004, fy, z, z + 0.018, 0, kInk, sharp);
           box('line.price.' + c + '.' + r, 'plastic', a + cw - 0.1, a + cw - 0.05, fy - 0.004, fy, z, z + 0.018, 0, kInk, sharp);
         }
