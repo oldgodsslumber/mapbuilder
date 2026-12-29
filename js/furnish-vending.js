@@ -13,7 +13,7 @@
   const F = MB.furnish, K = MB.meshkit;
   const { lin } = K;
   const pick = F.pick;
-  const BRAND = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x2a2c30, 0xe8742a, 0x6ab0d8, 0xb83a6a];
+  const BRAND = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x44484f, 0xe8742a, 0x6ab0d8, 0xb83a6a];
   const DRINK = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x2a2c30, 0xe8742a, 0x8a5ad8, 0x6ab0d8, 0xb83a6a];
   const SNACK = [0xe8c030, 0xc83a32, 0x2a5ab0, 0x3a8a4a, 0xe8742a, 0x8a4a2a, 0xf0eee8, 0x6a2a8a];
   const BANK = [0x1e3a6a, 0x2a6a4a, 0xb82a26, 0x3a3a3c, 0x0a5a8a, 0x8a1a3a];
@@ -32,7 +32,7 @@
   };
   F.family({
     id: 'vending', name: 'Vending machines', kind: 'vending',
-    budget: (s) => ({ l0: ({ drinks: 14000, snacks: 16000, coffee: 6000, capsule: 14000, ice: 9000, ticket: 9000, change: 2500, detergent: 5000, cigarette: 7000 })[s.kind] + (s.bin === 'yes' ? 1200 : 0), l1: 400 + (s.kind === 'capsule' ? 300 : 0) + (s.bin === 'yes' ? 100 : 0) }),
+    budget: (s) => ({ l0: ({ drinks: 14000, snacks: 16000, coffee: 6000, capsule: 14000, ice: 9000, ticket: 9800, change: 2500, detergent: 5700, cigarette: 7000 })[s.kind] + (s.bin === 'yes' ? 1200 : 0), l1: 400 + (s.kind === 'capsule' ? 300 : 0) + (s.bin === 'yes' ? 100 : 0) }),
     slots: {
       kind: Object.keys(VK),
       lit: ['yes', 'no'],
@@ -240,7 +240,7 @@
         for (const g of [-1, 1]) for (const [u, z, e] of [[0.34, 0.09, 0.05], [0.41, 0.16, 0.036]]) box('body.sign.cube', 'gloss', g * W * u - e / 2, g * W * u + e / 2, fr - 0.014, fr - 0.0096, zd1 + z - e / 2, zd1 + z + e / 2, 0, lin(0x7ac0e8), sharp);
         const nb = 3, bw = (wb - wa - 0.02) / nb, bh = (ze - za) * 0.27; for (let j = 0; j < 3; j++) for (let i = 0; i < nb; i++) { const a = wa + 0.012 + i * bw, z = za + 0.008 + j * (bh + 0.006), kb = lin([0xa8d4ee, 0xc4e2f2, 0x94c6e6][(i + j) % 3]); box('drop.bag', 'plastic', a, a + bw - 0.006, fw - 0.0042, fw + 0.0004, z, z + bh, 0, kb, sharp); F.words(m, 'drop.bag.text', 'gloss', 'ICE', a + bw / 2 - 0.003, z + bh * 0.36, Math.min(0.05, bh * 0.4), fw - 0.0084, fw - 0.0038, kI, { wide: bw * 0.6 }); }
         F.rim((u, v, e, f) => box('drop.rim', 'chrome', u, v, fw - 0.008, fw + 0.0052, e, f, 0, kSteel, sharp), wa - 0.022, wb + 0.022, za - 0.022, ze + 0.022, 0.0216); for (const z of [zd0 + 0.1, zd1 - 0.2]) box('drop.hinge', 'chrome', xa - 0.012, xa + 0.02, fr - 0.046, fr - 0.0396, z, z + 0.09, 0, kSteel, sharp);
-        F.words(m, 'drop.text', 'gloss', 'BAG OF ICE', 0.06, zd0 + 0.34, 0.06, fr - 0.0442, fr - 0.0396, lin(0xf4f8fa), { wide: W * 0.5 });
+        F.words(m, 'drop.text', 'gloss', 'BAG OF ICE', 0.06, zd0 + 0.34, 0.06, fr - 0.0442, fr - 0.0396, kPale[0] + kPale[1] + kPale[2] > 1.2 ? kI : lin(0xf4f8fa), { wide: W * 0.5 });
       }
       if (hi) rod('drop.handle', 'chrome', [xb - 0.06, fr - 0.06, zd0 + 0.5], [xb - 0.06, fr - 0.06, zd0 + 0.9], 0.012, kSteel, { n: 8 });
       if (hi) for (const z of [zd0 + 0.52, zd0 + 0.88]) box('drop.handle.post', 'chrome', xb - 0.07, xb - 0.05, fr - 0.06, fr - 0.04, z - 0.01, z + 0.01, 0.002, kSteel);
@@ -254,6 +254,11 @@
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const a = xa + c * bw + 0.004, b = xa + (c + 1) * bw - 0.004, zz0 = z0 + r * bh + 0.004, zz1 = z0 + (r + 1) * bh - 0.004;
         if (hi || (r === 0 && c === 0)) box('button.' + r + '.' + c, litMat, a, b, fr - 0.016, fr - 0.01, zz0, zz1, hi ? 0.002 : 0, lin(pick([0xfff4e0, 0xf0e0c0, 0xe8f0f8, 0xf8d8c8], R)), sharp);
+        if (hi) { // (what it buys: the best rows a bowl and its price, the rest a name on a colored band; one or two sold out)
+          const y = fr - 0.0157, q = r * cols + c, mk = (p, u, e, f, k, l = 1) => box('button.mark', 'gloss', p, u, y - 0.0024 * l, y - 0.0024 * (l - 1) + 0.0006, e, f, 0, k, sharp), w = b - a, h = zz1 - zz0, kI = lin(0x3a3230), kF = lin([0xb8542a, 0xe0b04a, 0x8a4a2a, 0xd8d0a8, 0xc83a2a, 0x6a8a3a][(q * 5) % 6]);
+          if (r > rows - 3) { const cx = a + w * 0.32, cz = (zz0 + zz1) / 2, r9 = Math.min(w * 0.24, h * 0.34); lathe('button.bowl', 'gloss', [cx, y + 0.0004, cz], [0, -1, 0], [[0, r9], [0.0032, r9 * 0.97]], 12, lin([0x2a4a7a, 0xa8302a, 0x2a2c30][(q * 7) % 3])); lathe('button.food', 'gloss', [cx, y - 0.0024, cz], [0, -1, 0], [[0, r9 * 0.78], [0.0032, r9 * 0.74]], 12, kF); F.words(m, 'button.price', 'gloss', String(380 + ((q * 7) % 12) * 50), a + w * 0.77, zz0 + h * 0.18, h * 0.24, y - 0.003, y + 0.0004, lin(0xb02a20), { wide: w * 0.36 }); mk(a + w * 0.62, b - 0.006, zz1 - h * 0.34, zz1 - h * 0.26, kI); mk(a + w * 0.62, b - w * 0.2, zz1 - h * 0.5, zz1 - h * 0.42, kI); }
+          else { mk(a + 0.004, a + 0.013, zz0 + 0.005, zz1 - 0.005, kF); mk(a + 0.02, b - 0.008 - ((q * 5) % 3) * w * 0.1, zz1 - h * 0.42, zz1 - h * 0.28, kI); mk(b - w * 0.42, b - 0.008, zz0 + h * 0.2, zz0 + h * 0.34, lin(0xb02a20)); if (q % 11 === 4) mk(a + 0.016, b - 0.004, (zz0 + zz1) / 2 - 0.008, (zz0 + zz1) / 2 + 0.008, lin(0xd8241a), 2); }
+        }
       }
       if (!hi) box('button', litMat, xa, xb, fr - 0.016, fr - 0.01, z0 + bh, z1, 0, lin(0xf0e8d8), sharp);
       box('screen', 'screen', xa, xa + 0.2, fr - 0.02, fr - 0.006, z0 - 0.14, z0 - 0.04, 0.003, lin(0x2a4a6a));
@@ -272,6 +277,14 @@
       box('pay.coin', 'iron', -0.004, 0.004, fr - 0.016, fr - 0.012, H - 0.56, H - 0.52, 0, kDark, sharp);
       if (s.pay === 'card') box('pay.card', 'plastic', -0.05, 0.05, fr - 0.02, fr - 0.012, H - 0.7, H - 0.62, 0.004, lin(0x3a3c40));
       cup(0, 0.36, 'cup');
+      if (hi) { // (CHANGE across the top, the notes it takes, a lit bezel round the slot, its lock)
+        const y = fr - 0.012, kA = lin([0xc83a2a, 0x1f5fa8, 0x2a7a4a][Math.abs(s.colors.seed | 0) % 3]), P = (n, mt, a, b, l, e, f, k) => box(n, mt, a, b, y - 0.003 * l, y - 0.003 * (l - 1) + 0.0006, e, f, 0, k, sharp), w = W / 2 - 0.05;
+        P('face', 'gloss', -w, w, 1, H - 0.205, H - 0.105, kA); F.words(m, 'face.text', 'gloss', 'CHANGE', 0, H - 0.155, 0.062, y - 0.0064, y - 0.0026, kWhite, { wide: 2 * w - 0.04, mid: 1 });
+        F.rim((a, b, e, f) => box('slot.rim', 'lamp', a, b, y - 0.0065, y + 0.0006, e, f, 0, lin(0x5ae07a), sharp), -0.072, 0.072, H - 0.462, H - 0.388, 0.0095); P('face', 'gloss', -w, w, 1, 0.52, 0.605, kA.map((v) => v * 0.85));
+        [1, 5, 10, 20].forEach((v, i) => { const x = (i - 1.5) * (w / 2.05), q = w / 4.7; P('note', 'paper', x - q, x + q, 2, 0.538, 0.588, lin(0xa8c89a)); F.words(m, 'note.text', 'paper', String(v), x, 0.563, 0.03, y - 0.0092, y - 0.0054, lin(0x24502e), { wide: q * 1.3, mid: 1 }); });
+        lathe('lock', 'chrome', [w - 0.03, y, H - 0.54], [0, -1, 0], [[0, 0.013], [0.008, 0.013], [0.011, 0.01]], 14, kSteel); for (const [i, k] of [[0, 0x5ae07a], [1, 0xe04a3a]]) box('lamp', 'lamp', -w + 0.012 + i * 0.026, -w + 0.026 + i * 0.026, y - 0.003, y + 0.0006, H - 0.267, H - 0.253, 0, lin(k), sharp);
+        F.words(m, 'cup.text', 'gloss', 'COINS', 0, 0.445, 0.03, fr - 0.0036, fr + 0.0006, kB[0] + kB[1] + kB[2] > 1.2 ? lin(0x24262a) : kWhite, { mid: 1 });
+      }
     } else {
       // detergent: a small window of boxes, a button a product, the drop
       const xa = x0 + 0.04, xb = x1 - 0.04, z0 = H - 0.5, z1 = H - 0.1;
@@ -282,6 +295,14 @@
       for (let i = 0; i < n; i++) {
         box('window.box.' + i, 'carton', xa + i * cw + 0.01, xa + (i + 1) * cw - 0.01, fr + 0.02, fr + 0.06, z0, z0 + 0.2, 0, lin(pick(SNACK, R)), sharp);
         box('button.' + i, 'plastic', xa + i * cw + 0.02, xa + (i + 1) * cw - 0.02, fr - 0.016, fr, z0 - 0.09, z0 - 0.05, 0.003, lin(0xe8e4dc));
+      }
+      if (hi) { // (a pale back and a second shelf in the window, names on the boxes, a price on each button, SOAP over it and suds on the front)
+        const SN = ['SUDS', 'BRITE', 'SOFT', 'FRESH'], Q = Math.abs(s.colors.seed | 0), zs = z0 + 0.225; box('window.back', 'plastic', xa, xb, fr + 0.093, fr + 0.1005, z0, z1, 0, kWhite, sharp); box('window.shelf', 'plastic', xa + 0.0012, xb - 0.0012, fr + 0.012, fr + 0.0935, zs - 0.012, zs, 0, lin(0xc8ccd0), sharp);
+        for (let i = 0; i < n; i++) { const a = xa + i * cw + 0.01, b = a + cw - 0.02, y = fr + 0.0202, x = (a + b) / 2, t = SN[(i + Q) % 4]; lathe('window.badge', 'gloss', [x, y, z0 + 0.125], [0, -1, 0], [[0, (b - a) * 0.42], [0.003, (b - a) * 0.41]], 16, lin(0xfaf6e8)); F.words(m, 'window.text', 'gloss', t, x, z0 + 0.125, 0.03, y - 0.0062, y - 0.0026, lin(0xb02a30), { wide: (b - a) * 0.72, mid: 1 }); box('window.band', 'gloss', a + 0.0005, b - 0.0005, y - 0.003, y + 0.0006, z0 + 0.025, z0 + 0.05, 0, lin(0xf0cc3a), sharp);
+          lathe('window.jug', 'plastic', [x, fr + 0.05, zs - 0.0005], [0, 0, 1], [[0, 0.03], [0.004, 0.034], [0.075, 0.034], [0.1, 0.014], [0.11, 0.014]], 14, lin([0x2f7fc8, 0xe8742a, 0x8a5ab8, 0x3aa86a][(i + (Q >> 2)) % 4])); lathe('window.jug.cap', 'plastic', [x, fr + 0.05, zs + 0.109], [0, 0, 1], [[0, 0.017], [0.022, 0.016]], 12, kWhite); box('window.jug.label', 'paper', x - 0.02, x + 0.02, fr + 0.0142, fr + 0.03, zs + 0.02, zs + 0.06, 0, kWhite, sharp);
+          F.words(m, 'button.text', 'gloss', String(i + 1), x, z0 - 0.07, 0.022, fr - 0.0192, fr - 0.0156, lin(0x24262a), { mid: 1 }); }
+        const kT = kB[0] + kB[1] + kB[2] > 1.2 ? lin(0x1f4a8a) : kWhite; F.words(m, 'body.text', 'gloss', 'SOAP', 0, H - 0.06, 0.05, fr - 0.0036, fr + 0.0006, kT, { mid: 1 });
+        const pa = xa, pb = xb - 0.17, za = pl + 0.45, ze = z0 - 0.13; box('front', 'gloss', pa, pb, fr - 0.003, fr + 0.0006, za, ze, 0, lin(0x2f7fc8), sharp); F.words(m, 'front.text', 'gloss', 'WASH DAY', (pa + pb) / 2, ze - 0.05, 0.05, fr - 0.0066, fr - 0.0026, kWhite, { wide: pb - pa - 0.04, mid: 1 }); [[0.2, 0.2, 0.034], [0.5, 0.3, 0.046], [0.78, 0.18, 0.03], [0.32, 0.5, 0.02], [0.72, 0.52, 0.024]].forEach(([u, v, q], i) => { const x = pa + (pb - pa) * u, z = za + (ze - 0.09 - za) * v, r9 = Math.min(q, (ze - 0.09 - za) * v - 0.002); if (r9 < 0.008) return; lathe('front.suds', 'gloss', [x, fr - 0.0026, z], [0, -1, 0], [[0, r9], [0.0034, r9 * 0.98]], 16, lin([0xe8f4fc, 0xc4e2f6][i % 2])); lathe('front.shine', 'gloss', [x - r9 * 0.3, fr - 0.0056, z + r9 * 0.3], [0, -1, 0], [[0, r9 * 0.24], [0.003, r9 * 0.23]], 8, lin(0xffffff)); });
       }
       pay(xb - 0.07, z0 - 0.12);
       drop(xa, xb - 0.16, pl + 0.15, pl + 0.42);

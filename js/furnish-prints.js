@@ -326,6 +326,10 @@
     return { h: s, w: W * s };
   };
 
+  // a label wrapped on a standing cylinder (its middle c [x, y], radius r), turned t0..t1 from its front (-y), and words round it (z: their middle)
+  F.wrapLabel = (m, name, mat, c, r, z0, z1, t0, t1, k, n = 8) => m.as(name, mat, () => { const P = (t, z) => [c[0] + r * Math.sin(t), c[1] - r * Math.cos(t), z]; for (let i = 0; i < n; i++) { const a = t0 + ((t1 - t0) * i) / n, b = t0 + ((t1 - t0) * (i + 1)) / n, t = (a + b) / 2; m.quad(P(a, z0), P(b, z0), P(b, z1), P(a, z1), [Math.sin(t), -Math.cos(t), 0], k); } }, { solid: false, sharp: true, joint: true });
+  F.wrapWords = (m, name, mat, text, c, r, z, h, k, o = {}) => { const W1 = F.wordsWide(text, 1), s = Math.min(h, (o.wide || 99) / W1); [...text].forEach((ch, i) => { if (ch === ' ') return; const t = (o.turn || 0) + ((F.wordsWide(text.slice(0, i + 1), 1) - F.wordsWide(ch, 1) / 2 - W1 / 2) * s) / r, S = Math.sin(t), C = Math.cos(t); F.wordsOn(m, name, mat, ch, { o: [c[0] + r * S, c[1] - r * C, z - s / 2], u: [C, S, 0], v: [0, 0, 1], w: [S, -C, 0] }, s, -0.0035, 0.0012, k); }); };
+
   // a word fitted into the box a..b, e..f of a face at y (l marks already lie on it); far away, a bar
   F.sayIn = (c, name, y, a, b, e, f, text, k, l = 0) => { const h = Math.min(f - e, (b - a) / F.wordsWide(text, 1)), v = y - 0.0012 * l; if (c.hi) F.words(c.m, name, 'gloss', text, (a + b) / 2, (e + f - h) / 2, h, v - 0.0042, v + 0.0004, k); else c.mark(name, y, [[a, b, e, f]], k, l + 1); };
 
