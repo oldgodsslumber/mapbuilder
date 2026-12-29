@@ -228,7 +228,7 @@
   F.screens = {
     wrap, DRINKS,
     // (the pictures of the packages that belong on an aisle)
-    AISLE: { cereal: [0, 3], pasta: [10], baking: [1, 6, 3, 11], pet: [9, 7], cleaning: [8], toys: [12, 13], electronics: [14, 15], canned: [2, 7, 0, 11], sundries: [8, 11, 5], packaged: [0, 1, 3, 4, 5, 6, 7, 10, 11] },
+    AISLE: { cereal: [0, 3], pasta: [10], baking: [1, 6, 3, 11], pet: [9, 7], cleaning: [8], toys: [12, 13], electronics: [14, 15], canned: [2, 7, 0, 11], sundries: [8, 11], packaged: [0, 1, 3, 4, 5, 6, 7, 10, 11] },
     GROUPS: GR, light, lay, packHex, count: (g) => GR[g][1],
     // on an upright face at y looking along y (sg -1: toward -y): x from a to b, z from c to d
     put: (m, name, g, i, a, b, c, d, y, sg = -1, o = {}) => lay(m, name, g, i, [(a + b) / 2, y, (c + d) / 2], sg < 0 ? X : [-1, 0, 0], Math.abs(b - a) / 2, Z, (d - c) / 2, o),
