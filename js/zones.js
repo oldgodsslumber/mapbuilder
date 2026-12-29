@@ -127,6 +127,7 @@
     }
     const spec = Z.spec(use, density, (extra && extra.biome) || Z.biomeOf(keeper, segId));
     const patch = Object.assign({ use, density, depth: spec.depth, single: single || undefined }, extra || {}, fracs(lo, hi));
+    if (!keeper || keeper.use !== use || keeper.density !== density || (extra && 'biome' in extra && (extra.biome || null) !== (keeper.biome || null))) patch.deal = Z.DEAL;
     if (keeper && keeper.ownDepth && !(extra && 'depth' in extra)) delete patch.depth;
     if (keeper) {
       D.update(ZONES, keeper.id, patch);
@@ -158,6 +159,7 @@
   Z.retype = function (zone, patch) {
     const use = patch.use || zone.use, density = patch.density || zone.density;
     const p = Object.assign({}, patch, { use, density });
+    if (use !== zone.use || density !== zone.density || ('biome' in patch && (patch.biome || null) !== (zone.biome || null))) p.deal = Z.DEAL;
     if (!zone.ownDepth || ('ownDepth' in patch && !patch.ownDepth)) p.depth = Z.spec(use, density, 'biome' in patch ? patch.biome || Z.biomeOf(null, zone.segment) : Z.biomeOf(zone)).depth;
     D.update(ZONES, zone.id, p);
   };
@@ -352,8 +354,26 @@
     const bid = Z.biomeOf(zone);
     if (!bid) return 0;
     let share = 0;
+    if (zone.deal) return Z.bigDeal(zone, bid).share;
     for (const t of D.list('styleLibrary.buildingTypes')) if (t.bigLot && (t.fills || []).some((f) => f.biome === bid && f.use === zone.use && f.density === zone.density)) share = Math.max(share, t.bigLotShare != null ? t.bigLotShare : 0.3);
     return share;
+  };
+  // A zone painted or rezoned since zone.deal 2: its double lots are as many as the types made for one weigh among
+  // the zone's types (never over 0.3; their own bigLotShare where they give one), and lone: only one type is made for
+  // one, so no two of them stand side by side. (A zone without it keeps the lots it was laid out with: its roll hardly
+  // changed from one lot to the next, so its double lots came by the block.)
+  Z.DEAL = 2;
+  Z.bigDeal = function (zone, bid) {
+    let big = 0, all = 0, n = 0, given = null;
+    for (const t of D.list('styleLibrary.buildingTypes')) for (const f of t.fills || []) {
+      if (f.biome !== bid || f.use !== zone.use || f.density !== zone.density) continue;
+      const w = f.w == null ? 1 : f.w;
+      all += w;
+      if (!t.bigLot) continue;
+      big += w; n++;
+      if (t.bigLotShare != null) given = Math.max(given || 0, t.bigLotShare);
+    }
+    return { share: !n ? 0 : given != null ? given : Math.min(0.3, big / all), lone: n === 1 };
   };
   Z.STRIP_DEPTH = 50; // a small strip's (or walk-up's) lot: the building behind a few rows of parking
   Z.centers = function (zone) {
@@ -513,8 +533,11 @@
       };
       if (len > 0) fill(0, run.length - 1);
     }
+    // (each lot's own roll; the lone type's: none where one of the two lots before it could be one)
+    const dealt = zone.deal && pairs, lone = dealt && Z.bigDeal(zone, Z.biomeOf(zone)).lone, wins = (i) => MB.buildings.rng(zone.id + '|big|' + i, 'big')() < pairs;
+    const isBig = (i) => (dealt ? wins(i) && !(lone && (wins(i - 1) || wins(i - 2))) : (MB.buildings.hash(zone.id + '|big|' + i) >>> 0) / 4294967296 < pairs);
     for (let k = 0; k < pieces.length && !(farmland && MB.buildings) && !centers; k++) {
-      const q = pieces[k], big = pairs && k + 1 < pieces.length && (MB.buildings.hash(zone.id + '|big|' + q.i) >>> 0) / 4294967296 < pairs;
+      const q = pieces[k], big = pairs && k + 1 < pieces.length && isBig(q.i);
       spans.push({ i: q.i, s0: q.s0, s1: big ? pieces[k + 1].s1 : q.s1, big });
       if (big) k++;
     }
