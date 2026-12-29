@@ -9,7 +9,7 @@ await W(() => { MB.doc.load(MB.doc.newWorld('mh test')); });
 await sleep(300);
 check('kit 3 loaded, two frames', await W(() => MB.personDesigns.ready() && MB.personKit.version === 3 && MB.personDesigns.FRAMES().length === 2));
 
-await page.click('#person-builder-btn');
+await page.click('#design-btn'); await page.click('#person-builder-btn');
 await sleep(600);
 await W(() => [...document.querySelectorAll('.vd-card')].find((b) => b.textContent.startsWith('Man')).click());
 await sleep(2500);

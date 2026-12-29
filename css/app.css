@@ -378,9 +378,10 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .walk-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
 
 /* the Civic button's menu: the buildings in a row, the lots of the one clicked above them */
-#civic-menu, #roadside-menu, .pick-menu { position: fixed; z-index: 30; background: rgba(29, 32, 36, 0.98); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 24px); box-sizing: border-box; }
-#civic-menu[hidden], #roadside-menu[hidden], .pick-menu[hidden] { display: none; }
-#app.mapview #civic-menu, #app.mapview #roadside-menu, #app.mapview .pick-menu { display: none; }
+
+.pick-menu { position: fixed; z-index: 30; background: rgba(29, 32, 36, 0.98); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 24px); box-sizing: border-box; }
+.pick-menu[hidden] { display: none; }
+#app.mapview .pick-menu { display: none; }
 .civic-sizes { display: flex; gap: 8px; align-items: flex-end; justify-content: center; margin-bottom: 10px; overflow-x: auto; }
 .civic-size { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; width: 172px; padding: 8px; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; text-align: left; }
 .civic-size:hover { background: var(--panel-2); border-color: var(--line); }
@@ -395,7 +396,7 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .civic-kind.on { color: var(--accent); border-color: var(--accent); background: rgba(76, 194, 255, 0.1); }
 .civic-tip { color: var(--muted); font-size: 12px; text-align: center; margin-bottom: 8px; }
 /* picking by picture (js/pick-menu.js, js/fence-menu.js) */
-.pick-styles { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 700px; max-height: calc(100vh - 330px); overflow-y: auto; margin: 0 auto 8px; }
+.pick-styles { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 700px; max-height: calc(var(--room) - 170px); overflow-y: auto; margin: 0 auto 8px; }
 .pick-style { width: 110px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; line-height: 1.2; text-align: center; }
 .pick-style b { font-weight: 500; }
 .pick-style svg, .pick-kind svg { display: block; border-radius: 5px; }
@@ -423,7 +424,7 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .build-top { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .build-top .grow { flex: 1 1 auto; min-width: 120px; }
 .build-top select { max-width: 260px; }
-.build-list { height: min(396px, calc(100vh - 330px)); overflow-y: auto; margin-bottom: 8px; }
+.build-list { height: min(396px, calc(var(--room) - 150px)); overflow-y: auto; margin-bottom: 8px; }
 .build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 6px; }
 .build-card { padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; line-height: 1.2; text-align: center; }
 .build-card b { font-weight: 500; }
@@ -434,7 +435,7 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .still.none { opacity: 0.35; }
 /* the Road button's menu (js/road-menu.js) */
 #road-menu { width: min(1000px, calc(100vw - 24px)); }
-.road-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-height: calc(100vh - 470px); min-height: 136px; overflow-y: auto; margin-bottom: 8px; }
+.road-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-height: calc(var(--room) - 190px); min-height: 120px; overflow-y: auto; margin-bottom: 8px; }
 .road-card { width: 160px; }
 .road-card svg, .road-opt svg, .road-now svg, .road-pic svg { display: block; border-radius: 5px; }
 .road-sides { display: flex; gap: 14px; justify-content: center; border-top: 1px solid var(--line); padding-top: 8px; font-size: 12px; overflow-x: auto; }
@@ -447,3 +448,10 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .road-now { margin: 2px 0 10px; }
 .road-now svg { width: 100%; height: auto; }
 .road-pic, .glyph { display: inline-flex; align-items: center; margin-right: 6px; vertical-align: middle; }
+/* fewer, bigger buttons in the bar */
+#toolbar .tool { width: 74px; height: 58px; font-size: 12px; }
+/* a button in the top bar with a list under it */
+.drop { position: relative; }
+.drop-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+.drop-list[hidden] { display: none; }
+.drop-list .btn { text-align: left; }

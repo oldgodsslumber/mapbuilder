@@ -72,7 +72,7 @@
   // the last used first, the rest as they are listed
   const ordered = (g) => { const all = stylesOf(g), r = recent().filter((t) => all.includes(t)); return [...r, ...all.filter((t) => !r.includes(t))]; };
   const menu = MB.pickMenu('fence-menu', () => {
-    const armed = T.current && T.current.id === 'fence', jp = JP.test(packHere());
+    const armed = (T.opts.fenceRecent || []).length > 0, jp = JP.test(packHere());
     const styles = shown ? ordered(shown) : [], hidden = shown ? Fe.TYPES.filter((t) => shelf(t) === shown).length - styles.length : 0;
     return [
       shown ? h('div', { class: 'pick-styles' }, styles.map((t) => h('button', { class: 'pick-style' + (armed && now() === t ? ' on' : ''), dataset: { style: t.id }, title: `${t.name} · ${t.height} m high`, onclick: () => Fe.pick(t.id) },
@@ -89,11 +89,11 @@
     if (!T.current || T.current.id !== 'fence') T.set('fence');
   };
   const tool = T.byId.fence;
-  tool.onButton = (el) => menu.button(el);
-  tool.press = () => (menu.isOpen() ? menu.close() : Fe.openMenu());
+  tool.menu = { isOpen: menu.isOpen, close: menu.close, open: () => Fe.openMenu() };
+  const off = tool.deactivate; tool.deactivate = function () { menu.close(); return off && off.apply(this, arguments); };
   tool.subbar = () => {
     const ui = MB.ui, t = now(), others = recent().filter((q) => q !== t).slice(0, 4);
-    return [ui.group(ui.chip([ui.swatch(t.map), Fe.label(t) + ' ▴'], true, 'Choose another style', () => Fe.openMenu())),
+    return [ui.group(ui.chip([ui.swatch(t.map), Fe.label(t) + ' ▴'], true, 'Choose another style', () => (menu.isOpen() ? menu.close() : Fe.openMenu()), 'menu-chip')),
       ...(others.length ? [ui.group(...others.map((q) => ui.chip([ui.swatch(q.map), Fe.label(q)], false, 'Used lately: ' + q.name, () => Fe.pick(q.id))))] : [])];
   };
   // a fence's Design list: the region's styles by kind, the rest after them

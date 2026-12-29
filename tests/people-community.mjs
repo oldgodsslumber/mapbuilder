@@ -6,7 +6,7 @@ const { page, check } = t, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   await t.open();
   await page.evaluate(() => MB.doc.load(MB.doc.newWorld('Community clothes test')));
-  await page.click('#person-builder-btn'); await wait(500);
+  await page.click('#design-btn'); await page.click('#person-builder-btn'); await wait(500);
   await page.evaluate(() => [...document.querySelectorAll('.vd-card')].find((b) => b.textContent.startsWith('Man')).click());
   await wait(1400);
   const ids = await page.evaluate(() => MB.personDesigns.makeHumanCatalog().map((a) => a.id));

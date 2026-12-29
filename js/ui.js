@@ -235,6 +235,15 @@
 
   // ---- top bar -----------------------------------------------------------------------------
 
+  // the designers share one button, so the bar fits
+  function topbarParts() {
+    const parts = UI.topbarExtras.map((fn) => fn()), own = parts.filter((e) => /^(designer|vehicle-designer|person-builder)-btn$/.test(e.id)); if (own.length < 2) return parts;
+    const list = h('div', { class: 'drop-list', hidden: true }, own), btn = h('button', { class: 'btn', id: 'design-btn', title: 'Design your own buildings, vehicles and people', onclick: () => (list.hidden = !list.hidden) }, 'Design ▾'), drop = h('div', { class: 'drop' }, btn, list);
+    list.addEventListener('click', () => (list.hidden = true));
+    window.addEventListener('pointerdown', (e) => { if (!drop.contains(e.target)) list.hidden = true; }, true);
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) { list.hidden = true; e.stopPropagation(); } }, true);
+    parts.splice(parts.indexOf(own[0]), 0, drop); return parts.filter((e) => !own.includes(e));
+  }
   function buildTopbar() {
     const name = h('input', {
       id: 'map-name', type: 'text', spellcheck: false, title: 'Map name',
@@ -252,7 +261,7 @@
       h('button', { class: 'btn icon', id: 'undo-btn', html: icon('undo', 18), title: 'Undo (Ctrl+Z)', onclick: () => D.undo() }),
       h('button', { class: 'btn icon', id: 'redo-btn', html: icon('redo', 18), title: 'Redo (Ctrl+Shift+Z)', onclick: () => D.redo() }),
       h('span', { class: 'sep' }),
-      ...UI.topbarExtras.map((fn) => fn()),
+      ...topbarParts(),
       h('span', { class: 'grow' }),
       h('button', { id: 'save-status', class: 'status-pill', onclick: () => (S.state.status === 'needs-permission' || S.state.status === 'legacy') && UI.save() }),
       h('button', { class: 'btn icon', title: 'Keyboard shortcuts', onclick: UI.help }, '?')
@@ -369,17 +378,19 @@
   // gathers related tools behind one button: pressing it picks the tool last used in it, and
   // its tools show as a strip of smaller buttons just above the bar.
   const TABS = {
-    road: { name: 'Road', tools: ['road', 'marking', 'footpath'], icon: 'road', tip: 'Roads, markings and lanes, footpaths' },
-    train: { name: 'Train', tools: ['rail', 'station'], icon: 'rail', tip: 'Rail and stations' },
-    landscape: { name: 'Landscape', tools: ['greenery', 'trees', 'surface', 'golf'], icon: 'greenery', tip: 'Greenery, trees, surfaces and golf courses' },
+    land: { name: 'Land', tools: ['reference', 'terrain', 'water', 'generate'], icon: 'terrain', tip: 'Import a real place, shape the ground, water, generated land' },
+    road: { name: 'Roads', tools: ['road', 'marking', 'footpath', 'rail', 'station'], icon: 'road', tip: 'Roads, markings, footpaths, rail and stations' },
+    buildings: { name: 'Buildings', tools: ['building', 'civic', 'roadside'], icon: 'building', tip: 'Homes, shops, offices, civic buildings, rest areas' },
+    outdoors: { name: 'Outdoors', tools: ['fence', 'greenery', 'trees', 'surface', 'golf', 'sports'], icon: 'greenery', tip: 'Fences and hedges, plants, trees, ground surfaces, golf, sports and play' },
+    objects: { name: 'Objects', tools: ['objects', 'poi'], icon: 'objects', tip: 'Vehicles, people, imported models, points of interest' },
+    capture: { name: 'Capture', tools: ['snapshot', 'unity18'], icon: 'snapshot', tip: 'Snapshots and the Unity 18 export' },
   };
   const BAR = [
-    ['land', ['reference', 'terrain', 'water', 'generate']],
-    ['streets', ['tab:road', 'tab:train']],
-    ['lots', ['zone', 'building', 'civic', 'roadside', 'fence']],
-    ['detail', ['tab:landscape', 'biome', 'sports', 'objects', 'poi']],
+    ['land', ['tab:land']],
+    ['streets', ['tab:road', 'zone', 'tab:buildings']],
+    ['detail', ['tab:outdoors', 'tab:objects', 'biome']],
     ['edit', ['select', 'bulldoze', 'measure']],
-    ['present', ['snapshot', 'unity18']],
+    ['present', ['tab:capture']],
   ];
   UI.TABS = TABS;
   UI.tabOf = (toolId) => Object.keys(TABS).find((k) => TABS[k].tools.includes(toolId)) || null;
@@ -404,6 +415,13 @@
     return out;
   };
   const toolLabel = (t) => t.short || t.name.split(' ')[0];
+  // A press on a tool's button takes it up; one with a menu of its own (tool.menu, js/pick-menu.js) shows it as well, and
+  // pressed again puts it away. The key takes the tool up without the menu.
+  function press(id) {
+    const t = T.byId[id], again = !!T.current && T.current.id === id;
+    if (!again) T.set(id);
+    if (t.menu) { if (again && t.menu.isOpen()) t.menu.close(); else t.menu.open(); }
+  }
   function buildToolbar() {
     let lastGroup = null;
     for (const [sec, t] of UI.barOrder()) {
@@ -412,9 +430,8 @@
       if (t.tab) {
         const tab = TABS[t.tab];
         const keys = t.tools.map((id) => T.byId[id].key.toUpperCase()).join(', ');
-        $('toolbar').append(h('button', { class: 'tool tab', dataset: { tab: t.tab }, title: `${tab.tip} (${keys})`, html: svg(T.byId[tab.icon] ? T.byId[tab.icon].icon : T.byId[t.tools[0]].icon, 22) + `<span>${tab.name}</span><i class="tab-mark"></i>`, onclick: () => { const id = t.tools.includes(lastInTab[t.tab]) ? lastInTab[t.tab] : t.tools[0], again = !!T.current && T.current.id === id; T.set(id); if (T.byId[id].onTab) T.byId[id].onTab(again); } }));
-      } else $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${toolLabel(t)}</span>`, onclick: () => (t.press ? t.press() : T.set(t.id)) }));
-      if (!t.tab && t.onButton) t.onButton($('toolbar').lastElementChild);
+        $('toolbar').append(h('button', { class: 'tool tab', dataset: { tab: t.tab }, title: `${tab.tip} (${keys})`, html: svg(T.byId[tab.icon] ? T.byId[tab.icon].icon : T.byId[t.tools[0]].icon, 22) + `<span>${tab.name}</span><i class="tab-mark"></i>`, onclick: () => press(t.tools.includes(lastInTab[t.tab]) ? lastInTab[t.tab] : t.tools[0]) }));
+      } else $('toolbar').append(h('button', { class: 'tool', dataset: { tool: t.id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 22) + `<span>${toolLabel(t)}</span>`, onclick: () => press(t.id) }));
     }
   }
 
@@ -431,7 +448,7 @@
       }
       strip.replaceChildren(h('span', { class: 'tabstrip-name' }, TABS[tab].name), ...TABS[tab].tools.filter((id) => T.byId[id]).map((id) => {
         const t = T.byId[id];
-        return h('button', { class: 'subtool' + (id === cur.id ? ' on' : ''), dataset: { tool: id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 18) + `<span>${toolLabel(t)}</span>`, onclick: () => T.set(id) });
+        return h('button', { class: 'subtool' + (id === cur.id ? ' on' : ''), dataset: { tool: id }, title: `${t.name} (${t.key.toUpperCase()})`, html: svg(t.icon, 18) + `<span>${toolLabel(t)}</span>`, onclick: () => press(id) });
       }));
     } else strip.replaceChildren();
     strip.hidden = !tab;

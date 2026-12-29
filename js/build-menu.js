@@ -73,7 +73,7 @@
   const menu = MB.pickMenu('build-menu', () => {
     redraw(); const own = packHere();
     row = h('div', { class: 'civic-kinds' }, KINDS.map((k) => h('button', { class: 'civic-kind', dataset: { kind: k.id }, html: svg(k.icon) + `<span>${k.name}</span>`, onclick: () => {
-      if (k.id === 'civic' && MB.civicTool) { menu.close(); return MB.civicTool.open(); }
+      if (k.id === 'civic' && MB.civicTool) { T.set('civic'); return MB.civicTool.open(); }
       kind = k.id; words = search.value = ''; redraw(); mark(); } })));
     mark();
     return [h('div', { class: 'build-top' }, h('label', { class: 'dim' }, 'Region'), MB.ui.select(here(), MB.ui.packOptions(packs(), (b) => b.name + (b.id === own ? ' (this map)' : '')), (v) => { region = v === own ? null : v; menu.refill(); }, { id: 'build-region' }), search,
@@ -89,5 +89,5 @@
     if (!T.current || T.current.id !== 'building') T.set('building'); V.request();
   };
   M.close = menu.close;
-  const tool = T.byId.building; tool.onButton = (el) => menu.button(el); tool.press = () => (menu.isOpen() ? menu.close() : M.open());
+  T.byId.building.menu = { isOpen: menu.isOpen, close: menu.close, open: () => M.open() };
 })();

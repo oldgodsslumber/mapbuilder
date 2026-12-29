@@ -81,8 +81,6 @@
   R.menu = menu;
   const tool = T.byId.road, off = tool.deactivate;
   tool.deactivate = function () { menu.close(); return off && off.apply(this, arguments); };
-  // (the button in the bar holds the road tools together: a press takes the tool up and shows the menu over it)
-  tool.onTab = (again) => (again ? menu.toggle() : menu.open());
-  tool.typeChip = () => MB.ui.group(MB.ui.chip([h('i', { class: 'road-pic', html: R.picture(cur(), now(), { w: 60, h: 34 }) }), short(cur().name) + ' ▴'], true, 'Choose the road, its sidewalks, parking and trees', () => menu.toggle()));
-  menu.button(() => document.getElementById('subbar'));
+  tool.menu = menu;
+  tool.typeChip = () => MB.ui.group(MB.ui.chip([h('i', { class: 'road-pic', html: R.picture(cur(), now(), { w: 60, h: 34 }) }), short(cur().name) + ' ▴'], true, 'Choose the road, its sidewalks, parking and trees', () => menu.toggle(), 'menu-chip'));
 })();

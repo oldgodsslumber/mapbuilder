@@ -3559,7 +3559,7 @@
       const ui = MB.ui, d = curDesign(), item = d ? { design: d.id } : { type: curType().id };
       const buildOn = T.opts.lotWithBuilding !== false;
       return [
-        ui.group(ui.chip(MB.buildMenu.name(item) + ' ▴', true, 'Choose another building', () => MB.buildMenu.open())),
+        ui.group(ui.chip(MB.buildMenu.name(item) + ' ▴', true, 'Choose another building', () => (MB.buildMenu.menu.isOpen() ? MB.buildMenu.close() : MB.buildMenu.open()), 'menu-chip')),
         ui.group(
           ui.optChip('Click to place', 'buildMode', 'place', 'Click a lot, or open ground: the building brings a lot of its own'),
           ui.optChip('Draw the lot', 'buildMode', 'lot', 'Draw the lot yourself, corner by corner')),

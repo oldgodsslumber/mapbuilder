@@ -78,12 +78,8 @@
 
   // ---- the menu ---------------------------------------------------------------------------------
   const svg = (inner, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-  let btn = null, menu = null, shown = null;
-  M.close = () => { if (menu) menu.hidden = true; if (btn) btn.classList.remove('open'); };
-  function place() {
-    const r = btn.getBoundingClientRect(), w = menu.offsetWidth; menu.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px';
-    menu.style.left = Math.round(U.clamp(r.left + r.width / 2 - w / 2, 12, Math.max(12, window.innerWidth - w - 12))) + 'px';
-  }
+  let menu = null, shown = null;
+  M.close = () => { if (menu) menu.close(); };
   function sizeCards(k) {
     // one scale for all of a building's lots, so the bigger lot looks bigger
     const all = sizesOf(k), px = Math.min(154 / Math.max(...all.map((s) => s.w)), 150 / Math.max(...all.map((s) => s.d))), now = chosen();
@@ -93,22 +89,15 @@
   }
   function fill() {
     const kinds = M.kinds(), k = kinds.find((q) => q.id === shown);
-    menu.replaceChildren(
-      ...(k ? [h('div', { class: 'civic-sizes' }, sizeCards(k))] : [h('div', { class: 'civic-tip' }, 'Click a building to see its lot sizes')]),
-      h('div', { class: 'civic-kinds' }, kinds.map((q) => h('button', { class: 'civic-kind' + (q.id === shown ? ' on' : ''), dataset: { kind: q.id }, html: svg(q.icon, 24) + `<span>${q.name}</span>`, onclick: () => show(q.id) }))));
-    place();
+    return [
+      k ? h('div', { class: 'civic-sizes' }, sizeCards(k)) : h('div', { class: 'civic-tip' }, 'Click a building to see its lot sizes'),
+      h('div', { class: 'civic-kinds' }, kinds.map((q) => h('button', { class: 'civic-kind' + (q.id === shown ? ' on' : ''), dataset: { kind: q.id }, html: svg(q.icon, 24) + `<span>${q.name}</span>`, onclick: () => show(q.id) }))),
+    ];
   }
-  const show = (id) => { if (shown === id) return; shown = id; fill(); };
-  M.open = function () {
-    if (!D.world || !btn) return;
-    if (!menu) { menu = h('div', { id: X.id + '-menu', class: 'civic-menu', hidden: true }); document.getElementById('app').append(menu); }
-    if (!menu.hidden) return;
-    const now = T.current && T.current.id === X.id && chosen(); shown = now ? now.k.id : null; menu.hidden = false; btn.classList.add('open'); fill();
-  };
+  const show = (id) => { if (shown === id) return; shown = id; menu.refill(); };
+  M.open = function () { const now = T.current && T.current.id === X.id && chosen(); shown = now ? now.k.id : null; menu.open(); };
+  menu = MB.pickMenu(X.id + '-menu', fill);
   M.pick = function (k, s) { T.opts[OPT] = `${k.id}/${s.w}x${s.d}`; T.saveOpts(); M.close(); if (T.current && T.current.id === X.id) { memo = null; V.request(); } else T.set(X.id); };
-  window.addEventListener('pointerdown', (e) => { if (menu && !menu.hidden && !menu.contains(e.target) && !(btn && btn.contains(e.target))) M.close(); }, true);
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu && !menu.hidden) { M.close(); e.stopPropagation(); } }, true);
-  window.addEventListener('resize', () => { if (menu && !menu.hidden) place(); });
 
   // ---- the tool ---------------------------------------------------------------------------------
   let memo = null; const pics = new Map();
@@ -120,8 +109,7 @@
     icon: X.icon,
     get hint() { return chosen() ? X.hint(chosen().k) : `Pick a building and a lot size from the ${X.short} button`; },
     cur: null,
-    onButton(el) { btn = el; },
-    press() { if (menu && !menu.hidden) M.close(); else M.open(); },
+    menu: { isOpen: () => menu.isOpen(), close: () => M.close(), open: () => M.open() },
     onMove(ev) { this.cur = [ev.x, ev.y]; },
     onDown(ev) {
       const c = chosen(); if (!c) return M.open();
@@ -137,7 +125,7 @@
     },
     deactivate() { this.cur = null; M.close(); },
     subbar() {
-      const ui = MB.ui, c = chosen(), out = [ui.group(ui.chip(c ? c.k.name + ' ▴' : 'Choose a building ▴', false, 'Choose the building', () => M.open()))];
+      const ui = MB.ui, c = chosen(), out = [ui.group(ui.chip(c ? c.k.name + ' ▴' : 'Choose a building ▴', false, 'Choose the building', () => (menu.isOpen() ? M.close() : M.open()), 'menu-chip'))];
       if (c) out.push(ui.group(...sizesOf(c.k).map((s) => ui.chip(`${s.name} · ${C.feet(s)}`, s === c.s, C.words(s).join(' · '), () => M.pick(c.k, s)))));
       return out;
     },
