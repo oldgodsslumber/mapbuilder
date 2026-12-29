@@ -1,0 +1,73 @@
+{
+  "id": "town-break-room",
+  "label": "Break room",
+  "within": [
+    "civic-town-hall"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "STAFF"
+  ],
+  "research": [
+    {
+      "fact": "A new town hall is planned round a council chamber with public seating, the departments' offices and their shared rooms.",
+      "source": "https://tillsonburg.ca/media/ewfmt41y/tillsonburg-space-needs-study-final-report-may-2-2016-revised-may-10-2016.pdf"
+    },
+    {
+      "fact": "The clerk's area sits next to the front counter and the vault, with a printer and copier and a place for people doing research.",
+      "source": "https://westfordvt.us/wp-content/uploads/2023/12/Program-of-Space-Requirements.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      18,
+      90
+    ]
+  },
+  "must": [
+    "kitchenette"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "town seal": 0.4,
+    "station seats": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "townwork",
+  "areas": [
+    {
+      "type": "town break room",
+      "must": true
+    }
+  ]
+}

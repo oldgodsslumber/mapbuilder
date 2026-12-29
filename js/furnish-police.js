@@ -22,6 +22,7 @@
   // the badge: a shield, a star on it; its middle at cx, cz, e high
   const shield = (c, n, y, cx, cz, e, k, k2, o = 1) => {
     if (c.seed >= 1000 && c.seed < 2000 && F.navyKit) { c.flat(n, 'paper', y, c.disc(cx, cz, e * 0.5), k2, o); c.flat(n, 'paper', y, c.disc(cx, cz, e * 0.45), k, o + 1); return F.navyKit.anchor(c, n, y, cx, cz, e * 0.8, k2, o + 2); } // (in a Navy building, js/venue-furnish.js another: its anchor)
+    if (c.seed >= 2000 && c.seed < 3000 && F.townSeal) return F.townSeal(c, n, y, cx, cz, e * 0.48, o); // (in a town hall: the town's seal)
     const S = [[-0.3, 0.42], [0, 0.5], [0.3, 0.42], [0.4, 0.2], [0.36, -0.12], [0.22, -0.34], [0, -0.5], [-0.22, -0.34], [-0.36, -0.12], [-0.4, 0.2]], f = (l, s, kk, q) => c.flat(n, 'paper', y, l.map(([u, v]) => [cx + u * e * s, cz + v * e * s]), kk, q);
     f(S, 1, k2, o); f(S, 0.9, k, o + 1); f(Array.from({ length: 10 }, (_, i) => { const t = PI / 2 + (i * PI) / 5, r = i % 2 ? 0.1 : 0.25; return [Math.cos(t) * r, 0.02 + Math.sin(t) * r]; }), 1, k2, o + 2);
     if (c.hi) { f(c.disc(0, 0.02, 0.07).map((p) => p), 1, k, o + 3); }

@@ -1020,6 +1020,28 @@
     "bay lane": { label: "Bay lane", anchor: "middle", clear: { front: 0 }, who: "staff", main: true, one: true, from: EVERYWHERE('cellfix', { kind: ['lane'] }, ['museum']) },
     "prisoners' phone": { label: "Prisoners' phone", anchor: "wall", clear: { front: 0.6 }, who: "staff", from: EVERYWHERE('cellfix', { kind: ['phone'] }, ['museum']) },
     // </police objects>
+    // <town objects>
+    // a town hall: where the public comes to the counter, where the council sits, and what is kept under it (js/furnish-townhall.js)
+    "information desk": { label: "Information desk", anchor: "middle", clear: { front: 1.2 }, who: "both", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["info"] }, ['museum']) },
+    "town directory": { label: "Town directory", anchor: "wall", clear: { front: 0.6 }, who: "public", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["directory"] }, ['museum']) },
+    "town seal": { label: "Town seal", anchor: "wall", clear: { front: 0.2 }, who: "public", from: EVERYWHERE('townfix', { kind: ["seal"] }, ['museum']) },
+    "founders' portraits": { label: "Founders' portraits", anchor: "wall", clear: { front: 0.6 }, who: "public", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["founders"] }, ['museum']) },
+    "clerk's counter": { label: "Clerk's counter", anchor: "middle", clear: { front: 1.2 }, who: "both", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["clerk"] }, ['museum']) },
+    "tax counter": { label: "Tax counter", anchor: "middle", clear: { front: 1.2 }, who: "both", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["tax"] }, ['museum']) },
+    "permit counter": { label: "Permit counter", anchor: "middle", clear: { front: 1.2 }, who: "both", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["permit"] }, ['museum']) },
+    "forms desk": { label: "Forms desk", anchor: "wall", clear: { front: 0.8 }, who: "public", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["forms"] }, ['museum']) },
+    "council bench": { label: "Council bench", anchor: "middle", clear: { front: 1.4 }, who: "both", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["dais"] }, ['museum']) },
+    "public bench": { label: "Public bench", anchor: "middle", clear: { front: 0.5 }, who: "public", from: EVERYWHERE('townfix', { kind: ["pew"] }, ['museum']) },
+    "zoning map": { label: "Zoning map", anchor: "wall", clear: { front: 0.7 }, who: "public", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["zonemap"] }, ['museum']) },
+    "town model": { label: "Town model", anchor: "middle", clear: { front: 0.9 }, who: "public", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["townmodel"] }, ['museum']) },
+    "deed books": { label: "Deed books", anchor: "wall", clear: { front: 0.85 }, who: "both", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["deeds"] }, ['museum']) },
+    "voting booths": { label: "Voting booths", anchor: "wall", clear: { front: 0.8 }, who: "public", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["booth"] }, ['museum']) },
+    "ballot machine": { label: "Ballot machine", anchor: "middle", clear: { front: 0.8 }, who: "public", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["ballot"] }, ['museum']) },
+    "shelter supplies": { label: "Shelter supplies", anchor: "wall", clear: { front: 0.75 }, who: "staff", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["drums"] }, ['museum']) },
+    "shelter bunks": { label: "Shelter bunks", anchor: "wall", clear: { front: 0.75 }, who: "staff", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["sbunk"] }, ['museum']) },
+    "siren desk": { label: "Siren desk", anchor: "wall", clear: { front: 0.85 }, who: "staff", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["siren"] }, ['museum']) },
+    "holiday shelves": { label: "Holiday shelves", anchor: "wall", clear: { front: 0.8 }, who: "staff", main: true, one: true, from: EVERYWHERE('townfix', { kind: ["holiday"] }, ['museum']) },
+    // </town objects>
     // <fire objects>
     // a fire station: the engine bays and what hangs in them, the crew's gear, and where they eat and sleep
     "engine lane": { label: "Engine bay lane", anchor: "middle", clear: { front: 0 }, who: "staff", main: true, one: true, from: EVERYWHERE('firefix', { kind: ['lane'] }, ['museum']) },
@@ -2157,6 +2179,26 @@
     "duty locker bays": {"label": "Lockers", "short": {"us": 3.0, "jp": 2.6}, "share": 0.6, "m2": {"us": [16, 140], "jp": [11.2, 84.0]}, "at": "any", "who": "public", "needs": ["duty lockers"], "may": ["club locker bench", "towel stand"], "layouts": ["lockers in rows", "lockers on the walls"], "first": true, "once": true},
     "station hall": {"label": "Hall", "short": {"us": 1.8, "jp": 1.5}, "share": 0.2, "m2": {"us": [6, 260], "jp": [4.2, 156.0]}, "at": "any", "who": "staff", "needs": ["wanted board"], "may": ["wall of honor", "beat map", "station badge", "holding bench", "drinking fountains"], "layouts": ["boards and maps", "boards and benches", "boards and badges"]},
     // </police areas>
+    // <town areas>
+    // a town hall: js/venue-furnish.js TOWN
+    "town lobby": {"label": "Lobby", "short": {"us": 3.4, "jp": 2.9}, "share": 0.8, "m2": {"us": [24, 190], "jp": [16.8, 114.0]}, "at": "front", "who": "public", "needs": ["information desk", "public bench", "town directory"], "may": ["town seal", "founders' portraits", "station flags", "town model", "forms desk", "potted plant"], "layouts": ["desk facing the door", "desk at the side"], "first": true, "once": true},
+    "clerk's office floor": {"label": "Town clerk", "short": {"us": 3.4, "jp": 2.9}, "share": 0.8, "m2": {"us": [20, 120], "jp": [14.0, 72.0]}, "at": "any", "who": "public", "needs": ["clerk's counter", "detective's desk", "case file shelves"], "may": ["forms desk", "deed books", "ballot machine", "public bench", "copier", "town seal", "zoning map", "potted plant"], "layouts": ["desk facing the door", "desk at the side"], "first": true, "once": true},
+    "tax office floor": {"label": "Tax collector", "short": {"us": 3.4, "jp": 2.9}, "share": 0.8, "m2": {"us": [20, 120], "jp": [14.0, 72.0]}, "at": "any", "who": "public", "needs": ["tax counter", "detective's desk", "case file shelves"], "may": ["forms desk", "deed books", "ballot machine", "public bench", "copier", "town seal", "zoning map", "potted plant"], "layouts": ["desk facing the door", "desk at the side"], "first": true, "once": true},
+    "permit office floor": {"label": "Permits and planning", "short": {"us": 3.6, "jp": 3.1}, "share": 0.8, "m2": {"us": [24, 130], "jp": [16.8, 78.0]}, "at": "any", "who": "public", "needs": ["permit counter", "zoning map", "chart drawers"], "may": ["detective's desk", "town model", "forms desk", "case file shelves", "copier", "potted plant"], "layouts": ["desk facing the door", "desk at the side"], "first": true, "once": true},
+    "council floor": {"label": "Council chamber", "short": {"us": 6.2, "jp": 5.3}, "share": 0.8, "m2": {"us": [48, 260], "jp": [33.6, 156.0]}, "at": "any", "who": "public", "needs": ["council bench", "public bench", "briefing podium"], "may": ["town seal", "station flags", "founders' portraits", "camera wall", "zoning map", "potted plant"], "layouts": ["rows facing the council", "rows with an aisle"], "first": true, "once": true},
+    "hearing seats": {"label": "Hearing room", "short": {"us": 4.2, "jp": 3.6}, "share": 0.8, "m2": {"us": [24, 150], "jp": [16.8, 90.0]}, "at": "any", "who": "public", "needs": ["briefing chair", "briefing podium"], "may": ["town seal", "station flags", "zoning map", "camera wall", "founders' portraits", "potted plant"], "layouts": ["rows facing the podium", "rows with an aisle"], "first": true, "once": true},
+    "deed vault": {"label": "Records", "short": {"us": 3.0, "jp": 2.6}, "share": 0.8, "m2": {"us": [16, 150], "jp": [11.2, 90.0]}, "at": "any", "who": "public", "needs": ["deed books", "case file shelves"], "may": ["detective's desk", "chart drawers", "copier", "old safe", "zoning map"], "layouts": ["shelves in rows", "shelves on the walls"], "first": true, "once": true},
+    "mayor's front office": {"label": "Mayor's front office", "short": {"us": 2.8, "jp": 2.4}, "share": 0.8, "m2": {"us": [14, 70], "jp": [9.8, 42.0]}, "at": "front", "who": "staff", "needs": ["detective's desk", "station seats"], "may": ["founders' portraits", "town seal", "case file shelves", "copier", "potted plant"], "layouts": ["desk facing the door", "desk at the side"], "first": true, "once": true},
+    "town desks": {"label": "Offices", "short": {"us": 3.4, "jp": 2.9}, "share": 0.8, "m2": {"us": [20, 190], "jp": [14.0, 114.0]}, "at": "any", "who": "staff", "needs": ["detective's desk", "zoning map"], "may": ["case file shelves", "chart drawers", "copier", "potted plant", "founders' portraits"], "layouts": ["desks in pairs", "desks in rows"], "first": true, "once": true},
+    "town meeting table": {"label": "Meeting room", "short": {"us": 3.4, "jp": 2.9}, "share": 0.8, "m2": {"us": [16, 90], "jp": [11.2, 54.0]}, "at": "any", "who": "staff", "needs": ["station table"], "may": ["camera wall", "zoning map", "station flags", "founders' portraits", "potted plant"], "layouts": ["table in the middle", "table by the screen"], "first": true, "once": true},
+    "town break room": {"label": "Break room", "short": {"us": 3.0, "jp": 2.6}, "share": 0.8, "m2": {"us": [14, 110], "jp": [9.8, 66.0]}, "at": "any", "who": "staff", "needs": ["kitchenette"], "may": ["potted plant", "town seal", "station seats"], "layouts": ["corner", "one wall"], "first": true, "once": true},
+    "town history": {"label": "Historical society", "short": {"us": 3.8, "jp": 3.3}, "share": 0.8, "m2": {"us": [24, 170], "jp": [16.8, 102.0]}, "at": "any", "who": "public", "needs": ["founders' portraits", "exhibit case"], "may": ["tall exhibit case", "exhibit pedestal", "deed books", "town model", "old trunks", "public bench", "zoning map", "potted plant"], "layouts": ["cases in the middle", "cases by the walls"], "first": true, "once": true},
+    "shelter floor": {"label": "Fallout shelter", "short": {"us": 4.0, "jp": 3.4}, "share": 0.8, "m2": {"us": [24, 170], "jp": [16.8, 102.0]}, "at": "any", "who": "staff", "needs": ["shelter supplies", "shelter bunks", "siren desk"], "may": ["overhead pipes", "stored boxes", "stacked chairs"], "layouts": ["bunks in rows", "bunks on the walls"], "first": true, "once": true},
+    "voting store": {"label": "Voting booths", "short": {"us": 3.0, "jp": 2.6}, "share": 0.8, "m2": {"us": [14, 110], "jp": [9.8, 66.0]}, "at": "any", "who": "staff", "needs": ["voting booths", "ballot machine"], "may": ["stacked chairs", "stored boxes", "evidence shelves", "steel cage"], "layouts": ["booths in rows", "booths on the walls"], "first": true, "once": true},
+    "holiday store": {"label": "Holiday decorations", "short": {"us": 2.8, "jp": 2.4}, "share": 0.8, "m2": {"us": [12, 110], "jp": [8.4, 66.0]}, "at": "any", "who": "staff", "needs": ["holiday shelves"], "may": ["stored boxes", "old sign", "sheeted furniture", "stacked chairs"], "layouts": ["shelves in rows", "shelves on the walls"], "first": true, "once": true},
+    "mayor's office": {"label": "Mayor's office", "short": {"us": 3.4, "jp": 2.9}, "share": 0.5, "m2": {"us": [14, 60], "jp": [9.8, 36]}, "at": "any", "who": "staff", "needs": ["chief's desk", "client chair"], "may": ["library shelves", "station flags", "town seal", "founders' portraits", "potted plant"], "layouts": ["desk facing the door", "desk on the wall"], "walled": true, "door": "office", "once": true, "next": ["mayor's front office", "hall"]},
+    "town hallway": {"label": "Hall", "short": {"us": 1.8, "jp": 1.5}, "share": 0.2, "m2": {"us": [6, 300], "jp": [4.2, 180]}, "at": "any", "who": "public", "needs": [], "may": ["founders' portraits", "town directory", "zoning map", "town seal", "public bench", "drinking fountains", "potted plant"], "layouts": ["portraits and benches", "maps and portraits", "benches and boards"]},
+    // </town areas>
     // <fire areas>
     "engine bays": {"label": "Engine bays", "short": {"us": 5.4, "jp": 4.6}, "share": 0.9, "m2": {"us": [110, 430], "jp": [77.0, 258.0]}, "at": "any", "who": "staff", "needs": ["engine lane", "exhaust hose", "hose and cord reels"], "may": ["tool board", "ladders on hooks", "hose rack", "air packs", "washdown hose", "yellow posts", "fire badge"], "layouts": ["a lane to each door", "lanes and a work wall"], "first": true, "once": true, "open": true},
     "turnout racks room": {"label": "Gear room", "short": {"us": 2.8, "jp": 2.4}, "share": 0.8, "m2": {"us": [14, 110], "jp": [9.8, 66.0]}, "at": "any", "who": "staff", "needs": ["turnout racks"], "may": ["club locker bench", "crew notices", "gear dryer"], "layouts": ["racks on the walls", "racks in rows"], "first": true, "once": true},
@@ -3557,6 +3599,21 @@
       M.underbunker = navy('underold', (id) => ({ under: id === 'burgundy' ? 'brick' : 'block', floor: ['sealed-concrete', 'polished-concrete'], lights: 1.3 }));
     }
     // </navy moods>
+    // <town moods>
+    // a town hall's rooms: a station's four looks, the town's own things in each (js/furnish-townhall.js), what a museum
+    // or a basement has in the look nearest to it
+    {
+      const NEW = ["information desk", "town directory", "town seal", "founders' portraits", "clerk's counter", "tax counter", "permit counter", "forms desk", "council bench", "public bench", "zoning map", "town model", "deed books", "voting booths", "ballot machine", "shelter supplies", "shelter bunks", "siren desk", "holiday shelves"], M = R.MOODSETS, LOOK = { bluegold: ['slate', 'fleetblue'], steel: ['granite', 'hazegray'], ranger: ['olive', 'teakwatch'], burgundy: ['brick', 'signalred'] };
+      const town = (from, f) => BOTH(Object.fromEntries(Object.entries(LOOK).map(([id, [m, a]]) => { const q = Object.assign({}, M[from].us[id]), low = M.underworks.us[id].fix; delete q.low; return [id, SHOP(Object.assign(q, { fix: Object.assign({}, M.museumwork.us[m].fix, low, q.fix, ALIKE(NEW, [id]), ALIKE(['chart drawers'], [a])) }, f(q)))]; })));
+      M.townfront = town('policefront', () => ({}));
+      M.townchamber = town('policequiet', () => ({ floor: ['carpet', 'wood-strip'], lights: 2.0 }));
+      M.townquiet = town('policequiet', () => ({}));
+      M.townwork = town('policework', () => ({ floor: ['vct', 'carpet-tile'] }));
+      M.townstore = town('policestore', () => ({}));
+      M.undertown = town('underworks', () => ({}));
+      M.undertownold = town('underold', () => ({}));
+    }
+    // </town moods>
     // <harbor moods>
     // the base's other buildings: the headquarters' looks, their own things in the look nearest to each
     {
@@ -3602,7 +3659,7 @@
   R.HALLROOMS = 5;
   // (people come and go there: nobody is seated to be served. A shop, or an office)
   // (rooms of a country club: seats here and there to wait in, not a count to fill)
-  R.gathers = (def) => !!(def && ['clublobby', 'clublockers', 'ballroom', 'bagroom', 'yachtlobby', 'yachtwork'].includes(def.moods) || /^(school|museum|police|under|road|hosp|navy)/.test(def.moods || ''));
+  R.gathers = (def) => !!(def && ['clublobby', 'clublockers', 'ballroom', 'bagroom', 'yachtlobby', 'yachtwork'].includes(def.moods) || /^(school|museum|police|under|road|hosp|navy|town)/.test(def.moods || ''));
   // (a club's golf shop or store too: pictures of its own on the walls)
   R.clubby = (def) => R.gathers(def) || !!(def && ['golfshop', 'yachtshop'].includes(def.moods));
   R.calls = (def) => !!(def && (def.shop || def.office || def.works));

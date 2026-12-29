@@ -303,6 +303,8 @@
     set('&', LT, q([0, 0.4], [LT, 0.4], [LT, 0.57], [0, 0.57]));
   }
   F.letter = (ch) => GLYPH[ch] || null;
+  // how wide such a word comes out, h high
+  F.wordsWide = (text, h, gap = 0.13) => [...text].reduce((a, c) => a + (GLYPH[c] || { w: 0.34 }).w + gap, -gap) * h;
   F.words = (m, name, mat, text, x, z, h, y0, y1, k, o = {}) => {
     const T = [...text].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), sg = o.back ? -1 : 1, fr = { o: [x, 0, z], u: [sg, 0, 0], v: [0, 0, 1], w: [0, -sg, 0] }, d0 = o.back ? y0 : -y1, d1 = o.back ? y1 : -y0;
     m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p of g.p) F.slab(m, fr, p.map(([a, b]) => [(u + a) * s, b * s]), d0, d1, 0, k, { nE: 1, nT: 1 }); u += g.w + gap; } }, { joint: true, sharp: true });
