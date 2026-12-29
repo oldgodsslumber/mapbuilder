@@ -179,7 +179,7 @@
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const steel = s.colors.box !== 0x1e1e20, bMat = steel ? 'stainless' : 'powder', kBx = lin(s.colors.box), kS = lin(F.STEEL), kC = lin(F.CHROME);
     const zt = 0.91, zf = 0.06, nd = W < 1.25 ? 1 : W < 1.6 ? 2 : 3;
-    const fx = nd === 3 ? [x0 + 0.06, 0, x1 - 0.06] : [x0 + 0.06, x1 - 0.06];
+    const COL = [0x2a2a2c, 0xc83a2a, 0x2a5aa8, 0xe8b81a, 0x6a4a32, 0x2a8a4a, 0xe8e4da];    const fx = nd === 3 ? [x0 + 0.06, 0, x1 - 0.06] : [x0 + 0.06, x1 - 0.06];
     let fi = 0;
     for (const x of fx) for (const y of [yf + 0.08, yb - 0.06]) foot('foot.' + fi++, x, y, zf, 0.022, 'stainless', kS);
     box('cabinet', bMat, x0, x1, yf + 0.02, yb, zf, zt - 0.03, N(0.008, 0), kBx);
@@ -195,6 +195,13 @@
       if (hi) barPull('door.' + i + '.pull', [px, yf - 0.03, dz1 - 0.08], [px, yf - 0.03, dz1 - 0.34], [0, 0.032, 0], 0.009, 0.006, kC);
       else box('door.' + i + '.pull', 'chrome', px - 0.01, px + 0.01, yf - 0.04, yf, dz1 - 0.35, dz1 - 0.07, 0, kC, SHARP);
       const hx = left ? xa : xb;
+      if (hi) { // (the door's folded rim, a name plate, how cold it is)
+        const e = 0.03, kR = kBx.map((v) => v * (steel ? 0.82 : 1.7)), xm = (xa + xb) / 2, fr = (a, b, z0, z1) => box('door.' + i + '.rim', bMat, a, b, yf - 0.0034, yf + 0.0004, z0, z1, 0, kR, SHARP);
+        fr(xa + 0.012, xa + e, dz0 + 0.012, dz1 - 0.012); fr(xb - e, xb - 0.012, dz0 + 0.012, dz1 - 0.012); fr(xa + e, xb - e, dz0 + 0.012, dz0 + e); fr(xa + e, xb - e, dz1 - e, dz1 - 0.012);
+        const pw = Math.min(0.15, dw / 2 - 0.09), zp = (dz0 + dz1) / 2 + 0.06, t = ['LAGER', 'ALE', 'STOUT', 'CIDER', 'PILSNER'][((s.colors.seed | 0) + i * 2) % 5];
+        box('door.' + i + '.plate', 'gloss', xm - pw, xm + pw, yf - 0.0045, yf + 0.0004, zp - 0.06, zp + 0.06, 0, lin(COL[((s.colors.seed | 0) + i) % 3]), SHARP); F.words(m, 'door.' + i + '.text', 'gloss', t, xm, zp - 0.024, 0.048, yf - 0.0086, yf - 0.0041, lin(0xf4efe0), { wide: pw * 1.7 });
+        if (!i) { box('gauge', 'plastic', xm - 0.045, xm + 0.045, yf - 0.0045, yf + 0.0004, dz1 - 0.09, dz1 - 0.045, 0, T.kDark, SHARP); F.words(m, 'gauge.text', 'gloss', '36', xm, dz1 - 0.08, 0.025, yf - 0.0086, yf - 0.0041, lin(0x6ae0f0), {}); }
+      }
       if (hi) for (const [z, j] of [[dz1 - 0.08, 0], [dz0 + 0.08, 1]]) box('door.' + i + '.hinge.' + j, 'chrome', hx - 0.009, hx + 0.009, yf - 0.008, yf + 0.004, z - 0.03, z + 0.03, 0.002, kC);
     }
     // the T tower on its flange, the faucets on the bar's front with their tap handles
@@ -202,7 +209,6 @@
     lathe('tower.base', 'chrome', [0, ty, zt], [0, 0, 1], [[0, 0.06], [0.012, 0.05], [0.02, 0.04]], N(24, 8), kC);
     lathe('tower', 'chrome', [0, ty, zt + 0.01], [0, 0, 1], [[0, 0.032], [zT - zt - 0.025, 0.032]], N(20, 8), kC);
     lathe('tower.bar', 'chrome', [-bl / 2, ty, zT], [1, 0, 0], [[0, 0.02], [0.012, 0.033], [0.02, 0.035], [bl - 0.02, 0.035], [bl - 0.012, 0.033], [bl, 0.02]], N(20, 8), kC);
-    const COL = [0x2a2a2c, 0xc83a2a, 0x2a5aa8, 0xe8b81a, 0x6a4a32, 0x2a8a4a, 0xe8e4da];
     for (let i = 0; i < nf; i++) {
       const x = -bl / 2 + 0.07 + i * sp, yF = ty - 0.09, hl = H - zT - 0.055, kHi = i === 0 ? kH : lin(pick(COL, R));
       if (!hi) continue;
@@ -210,7 +216,7 @@
       lathe('faucet.' + i, 'chrome', [x, yF, zT - 0.065], [0, 0, 1], [[0, 0.008], [0.02, 0.011], [0.035, 0.016], [0.075, 0.016], [0.09, 0.011]], 14, kC);
       rod('faucet.' + i + '.lever', 'chrome', [x, yF, zT + 0.02], [x, yF, zT + 0.062], 0.006, kC, { n: 8 });
       lathe('faucet.' + i + '.handle', 'plastic', [x, yF, zT + 0.055], [0, 0, 1], [[0, 0.011], [0.02, 0.016], [hl - 0.012, 0.018], [hl, 0.012]], 12, kHi);
-    }
+      box('faucet.' + i + '.badge', 'paper', x - 0.009, x + 0.009, yF - 0.0195, yF - 0.0145, zT + 0.055 + hl * 0.4, zT + 0.055 + hl * 0.7, 0, lin(i % 2 ? 0xf0d890 : 0xf4efe0), SHARP);    }
     if (!hi) {
       const xa = -bl / 2 + 0.07 - 0.018, xb = -bl / 2 + 0.07 + (nf - 1) * sp + 0.018;
       box('faucet', 'chrome', xa, xb, ty - 0.108, ty - 0.03, zT - 0.065, zT + 0.05, 0, kC, SHARP);
