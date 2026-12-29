@@ -64,7 +64,7 @@
   };
   // triangles at most (L0, L1), set from the checker's largest with room to spare
   const BUDGET = {
-    espresso: [6000, 1200], grinder: [3000, 500], 'slice-warmer': [7000, 900], 'deck-oven': [5000, 900], slicer: [5000, 900],
+    espresso: [6000, 1200], grinder: [4500, 500], 'slice-warmer': [7000, 900], 'deck-oven': [5000, 900], slicer: [6500, 900],
     griddle: [9000, 600], fryer: [9000, 800], trompo: [3500, 600], 'soft-serve': [7000, 800], 'shaved-ice': [5000, 900],
     popcorn: [16000, 600], smoker: [6000, 1200], register: [2000, 400], 'hot-snack': [16000, 900], oden: [12000, 600],
     'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [16000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [7000, 900], drophood: [3000, 500],
@@ -270,7 +270,11 @@
         lathe('hopper', 'glass', [0, yc, H - 0.16], [0, 0, 1], [[0, 0.04], [0.03, 0.05], [0.13, rh]], N(20, 8), kGlass, { as: { solid: false, sharp: true } });
         lathe('lid', 'plastic', [0, yc, H - 0.03], [0, 0, 1], [[0, rh + 0.004], [0.018, rh + 0.004], [0.022, rh * 0.6], [0.03, 0.015]], N(20, 8), kDark);
         if (hi) {
-          lathe('beans', 'food', [0, yc, H - 0.159], [0, 0, 1], [[0, 0.036], [0.03, 0.046], [0.08, rh * 0.8]], 12, food(0x3a2216));
+          { const lz = H - 0.159; lathe('beans', 'food', [0, yc, lz], [0, 0, 1], [[0, 0.036], [0.03, 0.046], [0.1, rh * 0.84], [0.11, rh * 0.6], [0.118, rh * 0.2]], 16, food(0x3a2216)); lathe('hopper.collar', 'chrome', [0, yc, lz - 0.0005], [0, 0, 1], [[0, 0.056], [0.012, 0.056], [0.014, 0.05]], 20, kSteel);
+          // (the face plate with its dose keys and count, vents down the back, the tray and its grounds, a badge)
+          const yb0 = yf + 0.11, put = (n, mt, a, b, c, d, y, t, k) => box(n, mt, a, b, y - t, y + 0.0005, c, d, 0, k, { as: { sharp: true } }), zh = H - 0.2; put('face', 'gloss', -W / 2 + 0.024, W / 2 - 0.024, zh - 0.026, zh + 0.026, yH, 0.003, kDark); put('face.count', 'lamp', -0.052, -0.014, zh - 0.01, zh + 0.012, yH - 0.0025, 0.0032, lin(0xff8a4a)); for (const g of [0, 1]) lathe('face.key', 'chrome', [0.012 + g * 0.032, yH - 0.0025, zh], [0, -1, 0], [[0, 0.0105], [0.004, 0.01], [0.006, 0.006]], 12, kSteel);
+          for (let i = 0; i < 5; i++) box('vent', 'plastic', x0 + 0.045, x1 - 0.045, yb - 0.0105, yb - 0.0065, 0.1 + i * 0.016, 0.107 + i * 0.016, 0, kDark, { as: { sharp: true } });
+          box('tray', 'stainless', x0 + 0.02, x1 - 0.02, yf + 0.014, yb0 - 0.006, 0.0395, 0.046, 0.002, kSteel); lathe('grounds', 'food', [0.012, yf + 0.06, 0.0455], [0, 0, 1], [[0, 0.022], [0.004, 0.013], [0.007, 0.003]], 10, food(0x4a2c1a)); put('badge', 'chrome', -0.024, 0.024, H - 0.3, H - 0.286, yb0, 0.003, kSteel); }
           for (const x of [-0.03, 0.03]) rod('fork.' + (x > 0 ? 1 : 0), 'stainless', [x, yf + 0.114, 0.16], [x, yH + 0.01, 0.16], 0.005, kSteel, { n: 8 });
           knob('dial', x1 - 0.012, (yf + 0.11 + yb) / 2, Math.max(0.1, H - 0.35), kDark, 0.022, [1, 0, 0]);
         }
@@ -311,7 +315,13 @@
         const rB = Math.min(0.15, (H - 0.126) / 2), zc = H - 0.016 - rB, bx = x0 + 0.17;
         for (const [x, y, i] of corners(x0 + 0.05, x1 - 0.05, yf + 0.09, yb - 0.05)) foot('foot.' + i, x, y, 0.016, 0.02);
         box('base', 'aluminum', x0, x1, yf + 0.04, yb, 0.015, 0.1, 0.02, kAl);
-        box('housing', 'aluminum', x0 + 0.01, bx - 0.01, -0.09, 0.09, 0.1, zc + 0.06, 0.02, kAl);
+        if (!hi) box('housing', 'aluminum', x0 + 0.01, bx - 0.01, -0.09, 0.09, 0.1, zc + 0.06, 0, kAl);
+        else { // (the motor: a round-shouldered case with fins, its switch and lamp; the blade's cover plate, a sharpener on top)
+          const r = 0.09, zt = zc + 0.06 - r, P = [[-r, 0.0995 - zt], [r, 0.0995 - zt], ...Array.from({ length: 11 }, (_, i) => [Math.cos((i / 10) * Math.PI) * r, Math.sin((i / 10) * Math.PI) * r])]; m.as('housing', 'aluminum', () => F.slab(m, { o: [0, 0, zt], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, P, x0 + 0.01, bx - 0.01, 0.012, kAl, { nE: 3, nT: 1 }), { joint: true });
+          for (let i = 0; i < 6; i++) box('housing.fin', 'aluminum', x0 + 0.0045, x0 + 0.0115, -0.06, 0.06, 0.135 + i * 0.016, 0.142 + i * 0.016, 0, kAl.map((v) => v * 0.6), { as: { sharp: true } });
+          const xs = (x0 + bx) / 2; box('switch', 'plastic', xs - 0.03, xs + 0.03, yf + 0.0345, yf + 0.0415, 0.04, 0.076, 0.002, kDark); for (const [g, c] of [[-1, 0x3a9a4a], [1, 0xc8281e]]) lathe('switch', 'gloss', [xs + g * 0.013, yf + 0.0355, 0.058], [0, -1, 0], [[0, 0.0095], [0.004, 0.009], [0.006, 0.005]], 12, lin(c));
+          box('sharpener', 'aluminum', bx - 0.02, bx + 0.022, -0.028, 0.028, zc + rB - 0.012, zc + rB + 0.0155, 0.005, kAl); for (let i = 0; i < 8; i++) { const a = -Math.PI * 0.95 + i * 0.27; box('gauge.mark', 'gloss', x0 + 0.08 + Math.cos(a) * 0.041 - 0.0015, x0 + 0.08 + Math.cos(a) * 0.041 + 0.0015, yf + 0.0365, yf + 0.0405, 0.06 + Math.sin(-a) * 0.034 - 0.0015, 0.06 + Math.sin(-a) * 0.034 + 0.0015, 0, kDark, { as: { sharp: true } }); }
+        }
         lathe('blade.hub', 'aluminum', [bx - 0.012, 0, zc], [1, 0, 0], [[0, 0.05], [0.012, 0.05]], N(16, 8), kAl);
         lathe('blade', 'stainless', [bx, 0, zc], [1, 0, 0], [[0, rB], [0.004, rB]], N(32, 12), kSteel);
         lathe('blade.knob', 'aluminum', [bx + 0.004, 0, zc], [1, 0, 0], [[0, 0.045], [0.015, 0.04], [0.03, 0.02]], N(16, 8), kAl);
