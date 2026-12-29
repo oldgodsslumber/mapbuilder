@@ -136,7 +136,7 @@
   // (its thickness), o.gather (pinched at the top), o.k2 (the hem's color, o.hem high), o.even (every pleat alike, its front crest a quarter from its end), o.turn (run along y at x = turn, x0..x1 being its y)
   F.pleats = (m, hi, name, mat, x0, x1, y, z0, z1, k, o = {}) => m.as(name, mat, () => {
     const amp = o.amp || 0.026, t = (o.t || 0.006) / 2, W = x1 - x0;
-    if (!hi) { K.rbox(m, [(x0 + x1) / 2, y, (z0 + z1) / 2], [1, 0, 0], W / 2, [0, 1, 0], amp + t, [0, 0, 1], (z1 - z0) / 2, 0, k); return; }
+    if (!hi) { K.rbox(m, [(x0 + x1) / 2, y, (z0 + z1) / 2], [1, 0, 0], W / 2, [0, 1, 0], Math.max(amp + t, W / 390), [0, 0, 1], (z1 - z0) / 2, 0, k); return; }
     const folds = Math.max(2, Math.round(W / (o.fold || 0.13))), per = o.per || 6, n = folds * per, zs = [0, ...(o.hem ? [o.hem / (z1 - z0)] : []), 0.35, 0.72, 1], f = (o.seed || 0) * 1.7 + x0 * 3;
     const turn = o.turn, spin = (v) => (turn === undefined ? v : [-v[1], v[0], v[2]]), off = (u, v) => { const a = u * folds * Math.PI * 2, pin = o.gather ? 1 - 0.45 * v * v : 1; return o.even ? amp * Math.sin(a) : Math.max(-amp, Math.min(amp, amp * pin * (0.8 * Math.sin(a) + 0.13 * Math.sin(a * 2 + f + v) + 0.12 * (1 - v) * Math.sin(u * folds * 2.3 + f)))); };
     const P = (i, j, s) => { const u = i / n, e = 1e-3, d = ((off(Math.min(1, u + e), zs[j]) - off(Math.max(0, u - e), zs[j])) / (2 * e * W)), nn = unit([-d, 1, 0]), q = i === 0 || i === n ? [0, 1, 0] : nn; const at = spin([x0 + u * W + (i === 0 || i === n ? 0 : q[0] * t * s), y + off(u, zs[j]) + q[1] * t * s, z0 + (z1 - z0) * zs[j]]); if (turn !== undefined) at[0] += turn; return { p: at, n: spin([nn[0] * s, nn[1] * s, 0]), uv: [u * W * 1.5, (z1 - z0) * zs[j]] }; };
