@@ -405,7 +405,7 @@
   };
   F.family({
     id: 'laundry', name: 'Laundry', kind: 'laundry',
-    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 14000, conveyor: 6000 + Math.round(s.w * 9000), drycleaner: 9000, cart: 8000, bulkhead: 5000 + Math.round(s.w * 3400) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
+    budget: (s) => ({ l0: { front: 7500, top: 5000, dryer: 7500, stack: 14000, folding: 14000, conveyor: 6000 + Math.round(s.w * 9000), drycleaner: 9000, cart: 13000, bulkhead: 5000 + Math.round(s.w * 3400) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
     slots: { kind: Object.keys(LK), coin: ['yes', 'no'], shelf: ['yes', 'no'] },
     dims: { w: (s) => LK[s.kind].w, d: (s) => LK[s.kind].d, h: (s) => (typeof LK[s.kind].h === 'function' ? LK[s.kind].h(s) : LK[s.kind].h) },
     rules(s) {
@@ -433,6 +433,16 @@
     build: (s, lod, m) => buildLaundry(s, lod, m),
   });
 
+  // a heap of wash: soft lumps, each its own piece of clothing. L: [[x, y, z, rx, ry, rz], ...] (its middle)
+  const WASH = [0xe8e4da, 0x3a5a8a, 0xb83a34, 0x6a8a5a, 0xd8b84a, 0x8a8a8e, 0xf2f2ee, 0x2a3040, 0xc88aa0, 0x5a8aa8];
+  // (n points round each: more for a heap seen close; folds run over a lump aslant, its rim limp and uneven)
+  function heap(m, name, L, R, n = 12, lim = null) {
+    const HT = F.homeTools(m, true), HS = n > 14 ? [-0.93, -0.7, -0.4, -0.1, 0.2, 0.46, 0.68, 0.85, 0.96] : [-0.92, -0.62, -0.2, 0.22, 0.58, 0.84, 0.97]; let last = -1;
+    for (const [x, y, z, rx, ry, rz, turn] of L) {
+      let c = Math.floor(R() * WASH.length); if (c === last) c = (c + 3) % WASH.length; last = c; const p1 = R() * 6, p2 = R() * 6, p3 = R() * 6, tw = 1.2 + R() * 1.4, ct = Math.cos(turn || 0), st = Math.sin(turn || 0), nf = n > 14 ? 5 : 3, dp = n > 14 ? 0.15 : 0.09;
+      HT.loft(name, 'fabric', HS.map((h) => { const q = Math.sqrt(1 - h * h); return Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, fold = 1 - 2 * Math.abs(Math.sin((nf * a + p1 + tw * h * 2) / 2)), w = 1 + 0.12 * Math.sin(2 * a + p2) * (1 - h * 0.5) + dp * fold * q, dz = h > -0.5 ? q * (0.16 * Math.sin(2 * a + p3) + dp * fold) : 0, u = Math.cos(a) * rx * q * w, v = Math.sin(a) * ry * q * w; const X = x + u * ct - v * st, Y = y + u * st + v * ct, soft = (g, l) => (Math.abs(g) < l * 0.86 ? g : Math.sign(g) * l * (0.86 + 0.14 * (1 - Math.exp(-(Math.abs(g) / l - 0.86) / 0.14)))); return [lim ? soft(X, lim[0]) : X, lim ? soft(Y, lim[1]) : Y, z + (h + dz) * rz]; }); }), lin(WASH[c]), { as: { solid: false } });
+    }
+  }
   function buildLaundry(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), { box, lathe, rod } = T, R = F.rng(s.colors.seed | 0);
@@ -443,23 +453,43 @@
     // a front-loading machine from z0 to z1: cabinet, panel band, round door with its glass, knobs
     function machine(tag, z0, z1, dryer) {
       const fr = yf + 0.02, ph = 0.14;
-      box('cabinet' + tag, 'powder', x0, x1, fr, yb, z0 + 0.03, z1, N(0.01, 0), kB);
-      box('cabinet' + tag + '.toe', 'rubber', x0 + 0.03, x1 - 0.03, fr + 0.03, yb - 0.03, z0, z0 + 0.03, 0, kDark, sharp);
-      box('panel' + tag, 'plastic', x0 + 0.02, x1 - 0.02, fr - 0.012, fr, z1 - ph, z1 - 0.02, N(0.004, 0), dryer ? lin(0x3a3c40) : lin(0x2a2c30));
-      lathe('knob' + tag, 'plastic', [x1 - 0.14, fr - 0.012, z1 - ph / 2 - 0.01], [0, -1, 0], [[0, 0.03], [0.02, 0.028], [0.026, 0.018]], N(14, 6), kSteel);
-      if (hi) box('panel' + tag + '.screen', 'screen', x0 + 0.06, x0 + 0.24, fr - 0.016, fr - 0.012, z1 - ph + 0.04, z1 - 0.06, 0, lin(0x1a3a2a), sharp);
-      // the door: a ring bezel with its glass porthole, a hinge side, a handle
-      const dr = Math.min((x1 - x0) / 2 - 0.08, (z1 - z0 - ph) / 2 - 0.08), dz = z0 + 0.03 + (z1 - ph - z0 - 0.03) / 2;
-      lathe('door' + tag, 'powder', [0, fr, dz], [0, -1, 0], [[0, dr], [0.025, dr - 0.005], [0.04, dr - 0.04], [0.045, dr * 0.68]], N(28, 10), dryer ? kB.map((v) => v * 0.9) : lin(0xc8ccd0));
-      lathe('glass' + tag, 'glass', [0, fr - 0.044, dz], [0, -1, 0], [[0, dr * 0.69], [0.012, dr * 0.66], [0.018, dr * 0.55]], N(24, 8), kGlass, { as: { solid: false } });
-      if (hi) box('door' + tag + '.handle', 'plastic', dr * 0.55, dr * 0.78, fr - 0.05, fr - 0.035, dz - 0.05, dz + 0.05, 0.005, kDark);
-      if (s.coin === 'yes') {
-        // the coin box on the panel's left: slot, push plate, readout
-        box('coin' + tag, 'stainless', x0 + 0.26, x0 + 0.4, fr - 0.03, fr - 0.012, z1 - ph + 0.01, z1 - 0.03, N(0.004, 0), kSteel);
-        if (hi) {
-          box('coin' + tag + '.slot', 'iron', x0 + 0.29, x0 + 0.37, fr - 0.034, fr - 0.03, z1 - 0.06, z1 - 0.055, 0, kDark, sharp);
-          box('coin' + tag + '.read', 'screen', x0 + 0.29, x0 + 0.37, fr - 0.034, fr - 0.03, z1 - ph + 0.03, z1 - ph + 0.055, 0, lin(0x6a1a1a), sharp);
-        }
+      const dr = Math.min((x1 - x0) / 2 - 0.08, (z1 - z0 - ph) / 2 - 0.08), dz = z0 + 0.03 + (z1 - ph - z0 - 0.03) / 2, rh = dr * 0.72, V = [0, 0, 1], F9 = [0, -1, 0], kBez = dryer ? kB.map((v) => v * 0.9) : lin(0xc8ccd0), put = (n, mat, a, b, z8, z9, k, t = 0.004) => box(n + tag, mat, a, b, fr - t, fr + 0.0005, z8, z9, 0, k, sharp);
+      box('cabinet' + tag + '.toe', 'rubber', x0 + 0.03, x1 - 0.03, fr + 0.03, yb - 0.03, z0, z0 + 0.031, 0, kDark, sharp);
+      if (!hi) {
+        box('cabinet' + tag, 'powder', x0, x1, fr, yb, z0 + 0.03, z1, 0, kB); box('panel' + tag, 'plastic', x0 + 0.02, x1 - 0.02, fr - 0.012, fr, z1 - ph, z1 - 0.02, 0, lin(0x2a2c30));
+        lathe('knob' + tag, 'plastic', [x1 - 0.14, fr - 0.012, z1 - ph / 2 - 0.01], F9, [[0, 0.03], [0.02, 0.028]], 6, kSteel);
+        lathe('door' + tag, 'powder', [0, fr, dz], F9, [[0, dr], [0.045, dr * 0.8]], 10, kBez); lathe('glass' + tag, 'gloss', [0, fr - 0.044, dz], F9, [[0, rh], [0.018, dr * 0.5]], 8, lin(0x3a4248));
+        if (s.coin === 'yes') box('coin' + tag, 'stainless', x0 + 0.26, x0 + 0.4, fr - 0.03, fr - 0.012, z1 - ph + 0.01, z1 - 0.03, 0, kSteel);
+        return;
+      }
+      // the body: its front a panel with the hole for the drum, the rest behind a seam
+      const HT = F.homeTools(m, true), n9 = 40, ye = fr + 0.3, za = z0 + 0.03, zu = Math.min(z1 - ph + 0.004, dz + dr + 0.07), zl = Math.max(za, dz - dr - 0.07) < za + 0.06 ? za : dz - dr - 0.07, box9 = (y, e) => Array.from({ length: n9 }, (_, i) => { const a = (i / n9) * PI9 * 2 + PI9 / 4, c = Math.cos(a), d = Math.sin(a), q = 1 / Math.max(Math.abs(c), Math.abs(d)), hx = W / 2 - e, u = d > 0 ? zu - e - dz : dz - zl - e; return [c * q * hx, y, dz + d * q * u]; }), hole = (y, r) => Array.from({ length: n9 }, (_, i) => { const a = (i / n9) * PI9 * 2 + PI9 / 4; return [Math.cos(a) * r, y, dz + Math.sin(a) * r]; });
+      HT.loft('cabinet' + tag, 'powder', [box9(ye - 0.002, 0), box9(fr + 0.007, 0), box9(fr + 0.002, 0.002), box9(fr, 0.007), hole(fr, rh + 0.012), hole(fr + 0.012, rh), hole(ye - 0.002, rh)], (j) => (j === 5 || j === 6 ? kDark : kB), { loop: true, crease: [0, 3, 4, 6] });
+      box('cabinet' + tag, 'powder', x0, x1, ye, yb, za, z1, 0.004, kB); box('cabinet' + tag, 'powder', x0, x1, fr, ye, zu, z1, 0.004, kB); if (zl > za) box('cabinet' + tag, 'powder', x0, x1, fr, ye, za, zl, 0.004, kB);
+      // the drum, its three ribs, a hub, and what is in it
+      const D9 = [0, 1, 0], r9 = rh - 0.002, y9 = fr + 0.016, L9 = ye - y9 + 0.003, kDr = lin(0xb8bcc0); lathe('drum' + tag, 'stainless', [0, y9, dz], D9, [[0, r9], [L9, r9], [L9, 0.03], [L9 - 0.014, 0.03], [L9 - 0.016, r9 - 0.03], [L9 - 0.03, r9 - 0.012], [0, r9 - 0.012], [0, r9]], 28, kDr, { caps: [false, false] }); lathe('drum' + tag + '.hub', 'chrome', [0, y9 + L9 - 0.0145, dz], F9, [[0, 0.05], [0.006, 0.045], [0.012, 0.02]], 18, kSteel);
+      const t0 = R() * 2; for (let i = 0; i < 3; i++) { const a = t0 + (i / 3) * PI9 * 2, c = Math.cos(a), d = Math.sin(a), q = r9 - 0.0135; m.as('drum' + tag, 'stainless', () => K.sweepPath(m, [[c * q, y9 + 0.02, dz + d * q], [c * q, y9 + L9 - 0.03, dz + d * q]], [[-0.022, -0.004], [0.022, -0.004], [0.007, 0.028], [-0.007, 0.028]], kDr, [-d, 0, c]), { joint: true }); }
+      if (R() < 0.72) { const q = r9 - 0.012, L = []; for (let i = 0; i < 6; i++) { const a = -PI9 / 2 + (i % 3 - 1) * 0.62 + (R() - 0.5) * 0.2, up = i > 2 ? 0.045 : 0, rz = 0.045 + R() * 0.012, rr = q - rz - up + 0.004; L.push([Math.cos(a) * rr * (i > 2 ? 0.8 : 1), y9 + 0.075 + (i % 2) * 0.1 + R() * 0.03, dz + Math.sin(a) * rr, 0.062, 0.07, rz]); } heap(m, 'wash' + tag, L, R); }
+      // the door: a deep ring with its catch and two hinges, the bowl of glass in it
+      const kH = lin(0xa8acb0); lathe('door' + tag, 'powder', [0, fr, dz], F9, [[-0.0005, dr], [0.018, dr], [0.032, dr - 0.008], [0.042, dr - 0.03], [0.046, dr * 0.79], [0.044, dr * 0.735], [0.034, dr * 0.705], [-0.0005, dr * 0.74], [-0.0005, dr]], 36, kBez, { caps: [false, false] }); lathe('door' + tag + '.seal', 'rubber', [0, fr, dz], F9, [[0.03, dr * 0.72], [0.0365, dr * 0.72], [0.0385, dr * 0.69], [0.034, dr * 0.675], [0.03, dr * 0.72]], 32, kDark, { caps: [false, false] });
+      lathe('glass' + tag, 'glass', [0, fr - 0.032, dz], F9, [[0, dr * 0.69], [0.008, dr * 0.68], [0.02, dr * 0.52], [0.027, dr * 0.28]], 28, kGlass, { as: { solid: false } });
+      for (const g of [-1, 1]) { box('door' + tag + '.hinge', 'chrome', -dr - 0.03, -dr + 0.022, fr - 0.0235, fr + 0.002, dz + g * 0.07 - 0.022, dz + g * 0.07 + 0.022, 0.004, kH); }
+      box('door' + tag + '.handle', 'gloss', dr * 0.8, dr + 0.022, fr - 0.056, fr - 0.036, dz - 0.06, dz + 0.06, 0.007, kDark); box('door' + tag + '.catch', 'chrome', dr - 0.004, dr + 0.034, fr - 0.02, fr + 0.0005, dz - 0.03, dz + 0.03, 0.004, kH);
+      // the panel: a readout, the cycles to press, a dial with its marks
+      const zm = z1 - ph / 2 - 0.01, kP9 = dryer ? lin(0x3a3c40) : lin(0x2a2c30), coin = s.coin === 'yes'; box('panel' + tag, 'plastic', x0 + 0.02, x1 - 0.02, fr - 0.012, fr + 0.0005, z1 - ph, z1 - 0.02, 0.004, kP9);
+      box('panel' + tag + '.screen', 'screen', x0 + 0.05, x0 + 0.18, fr - 0.0155, fr - 0.0115, zm + 0.004, zm + 0.042, 0, lin(0x1a3a2a), sharp); F.words(m, 'panel' + tag + '.text', 'gloss', dryer ? '45' : '32', x0 + 0.115, zm + 0.023, 0.022, fr - 0.018, fr - 0.015, lin(0x7ae8a0), {}); F.words(m, 'panel' + tag + '.text', 'gloss', dryer ? 'DRYER' : 'WASHER', x0 + 0.115, zm - 0.026, 0.018, fr - 0.0145, fr - 0.0115, lin(0xd8dadc), { wide: 0.13 });
+      lathe('knob' + tag, 'chrome', [x1 - 0.12, fr - 0.0115, zm], F9, [[0, 0.036], [0.004, 0.036], [0.006, 0.029], [0.022, 0.026], [0.026, 0.021]], 20, kSteel); box('knob' + tag, 'plastic', x1 - 0.1225, x1 - 0.1175, fr - 0.0395, fr - 0.036, zm + 0.004, zm + 0.022, 0, kDark, sharp);
+      for (let i = 0; i < 7; i++) { const a = PI9 * (1.25 - i * 0.25), x = x1 - 0.12 + Math.cos(a) * 0.045, z = zm + Math.sin(a) * 0.045; box('panel' + tag + '.mark', 'gloss', x - 0.002, x + 0.002, fr - 0.0145, fr - 0.0115, z - 0.002, z + 0.002, 0, kSteel, sharp); }
+      const bx = coin ? x0 + 0.44 : x0 + 0.24, nb = coin ? 2 : 4, bw = Math.min(0.05, (x1 - 0.18 - bx) / nb); if (bw > 0.024) for (let i = 0; i < nb; i++) for (const z of [zm + 0.022, zm - 0.022]) { const x = bx + (i + 0.5) * bw; box('panel' + tag + '.button', 'plastic', x - bw * 0.36, x + bw * 0.36, fr - 0.0165, fr - 0.0115, z - 0.011, z + 0.011, 0.0015, lin(z > zm && i === 0 ? 0x5ad07a : 0xb8bcc4)); }
+      // under the panel: the soap drawer (a washer), the lint door (a dryer); a rating plate, the kick panel's screws
+      const zt = z1 - ph - 0.014; if (!dryer) { box('drawer' + tag, 'plastic', x0 + 0.03, x0 + 0.17, fr - 0.01, fr + 0.0005, zt - 0.055, zt, 0.004, lin(0xd8dce0)); box('drawer' + tag + '.grip', 'plastic', x0 + 0.06, x0 + 0.14, fr - 0.0145, fr - 0.0095, zt - 0.05, zt - 0.036, 0.0015, kDark); }
+      else if (z1 - z0 > 1.3) { const zb = z0 + 0.09, zc = dz - dr - 0.1; if (zc - zb > 0.1) { F.rim((a, b, c, d) => put('lint', 'powder', a, b, c, d, kB.map((v) => v * 0.8)), x0 + 0.06, x1 - 0.06, zb, zc, 0.012); for (let i = 0; i < 5; i++) put('lint', 'gloss', -0.12, 0.12, zb + 0.05 + i * 0.022, zb + 0.058 + i * 0.022, kDark); put('lint', 'chrome', -0.03, 0.03, zc - 0.05, zc - 0.036, kH, 0.012); } }
+      box('plate' + tag, 'paper', x1 - 0.11, x1 - 0.035, fr - 0.0025, fr + 0.0005, zt - 0.062, zt, 0, lin(0xf0f0ea), sharp); put('plate', 'paper', x1 - 0.1095, x1 - 0.0355, zt - 0.016, zt - 0.001, lin(dryer ? 0xc84a2a : 0x2a5aa8), 0.0045); for (let i = 0; i < 4; i++) put('plate', 'paper', x1 - 0.104, x1 - 0.05 + (i % 2) * 0.008, zt - 0.026 - i * 0.0085, zt - 0.023 - i * 0.0085, lin(0x6a6e74), 0.0045);
+      for (const g of [-1, 1]) lathe('cabinet' + tag + '.screw', 'chrome', [g * (W / 2 - 0.045), fr + 0.0005, za + 0.035], F9, [[0, 0.008], [0.0025, 0.007], [0.004, 0.004]], 10, kH);
+      if (coin) {
+        // the coin box: a push slide with its slots, a price, a lock, the cup the change drops in
+        const a = x0 + 0.225, b = x0 + 0.415, zc = z1 - ph + 0.008, zd = z1 - 0.028, y = fr - 0.03; box('coin' + tag, 'stainless', a, b, y, fr - 0.0115, zc, zd, 0.004, kSteel); box('coin' + tag + '.slide', 'chrome', a + 0.014, a + 0.1, y - 0.016, y + 0.0005, zc + 0.02, zc + 0.036, 0.002, kSteel); box('coin' + tag + '.slide', 'plastic', a + 0.01, a + 0.104, y - 0.024, y - 0.0155, zc + 0.012, zc + 0.044, 0.003, kDark);
+        for (let i = 0; i < 4; i++) box('coin' + tag + '.slot', 'iron', a + 0.022 + i * 0.022, a + 0.026 + i * 0.022, y - 0.003, y + 0.0005, zd - 0.044, zd - 0.018, 0, kDark, sharp); box('coin' + tag + '.read', 'screen', b - 0.07, b - 0.014, y - 0.0035, y + 0.0005, zd - 0.036, zd - 0.014, 0, lin(0x4a1414), sharp); for (let i = 0; i < 3; i++) box('coin' + tag + '.digit', 'lamp', b - 0.062 + i * 0.016, b - 0.0525 + i * 0.016, y - 0.006, y - 0.003, zd - 0.032, zd - 0.018, 0, lin(0xff6a4a), sharp); lathe('coin' + tag + '.lock', 'chrome', [b - 0.042, y + 0.0005, zc + 0.026], F9, [[0, 0.013], [0.005, 0.012], [0.007, 0.007]], 14, kH);
       }
     }
     switch (s.kind) {
@@ -475,9 +505,15 @@
         box('cabinet', 'powder', x0, x1, fr, yb, 0.03, cz, N(0.01, 0), kB);
         box('cabinet.toe', 'rubber', x0 + 0.03, x1 - 0.03, fr + 0.03, yb - 0.03, 0, 0.03, 0, kDark, sharp);
         box('lid', 'powder', x0 + 0.03, x1 - 0.03, fr + 0.03, yb - 0.2, cz, cz + 0.012, N(0.004, 0), kB.map((v) => v * 0.97));
-        if (hi) box('lid.handle', 'plastic', -0.1, 0.1, fr + 0.02, fr + 0.05, cz + 0.012, cz + 0.022, 0.003, kDark);
+        if (hi) { // (a glass in the lid, a finger grip, the front panel's seam and its screws, a soap drawer)
+          box('lid.window', 'gloss', x0 + 0.1, x1 - 0.1, fr + 0.09, yb - 0.27, cz + 0.0115, cz + 0.0155, 0.0015, lin(0x3a4650)); F.rim((a, b, c, d) => box('lid.trim', 'chrome', a, b, c, d, cz + 0.0115, cz + 0.018, 0, kSteel, sharp), x0 + 0.088, x1 - 0.088, fr + 0.078, yb - 0.258, 0.012); box('lid.handle', 'plastic', -0.1, 0.1, fr + 0.02, fr + 0.05, cz + 0.0115, cz + 0.022, 0.003, kDark);
+          const put = (n, mat, a, b, c, d, k, t = 0.004) => box(n, mat, a, b, fr - t, fr + 0.0005, c, d, 0, k, sharp), kS9 = kB.map((v) => v * 0.8); put('cabinet.seam', 'powder', x0 + 0.02, x1 - 0.02, 0.15, 0.156, kS9, 0.0025); put('cabinet.seam', 'powder', x0 + 0.02, x1 - 0.02, cz - 0.07, cz - 0.064, kS9, 0.0025); for (const g of [-1, 1]) lathe('cabinet.screw', 'chrome', [g * (W / 2 - 0.045), fr + 0.0005, 0.09], [0, -1, 0], [[0, 0.008], [0.0025, 0.007], [0.004, 0.004]], 10, kSteel);
+          put('plate', 'gloss', x0 + 0.05, x0 + 0.17, cz - 0.045, cz - 0.02, lin(0x2a3a5a), 0.003); put('plate', 'chrome', x0 + 0.06, x0 + 0.16, cz - 0.035, cz - 0.03, kSteel, 0.006);
+          // (the console's face plate, each dial's marks)
+          box('panel.face', 'plastic', x0 + 0.02, x1 - 0.02, yb - 0.1635, yb - 0.1595, cz + 0.022, H - 0.018, 0, lin(0x2a2c30), sharp); for (let i = 0; i < (s.coin === 'yes' ? 2 : 3); i++) for (let q = 0; q < 7; q++) { const a = PI9 * (1.25 - q * 0.25), x = x0 + 0.14 + i * 0.2 + Math.cos(a) * 0.044, z = H - 0.08 + Math.sin(a) * 0.044; box('panel.mark', 'gloss', x - 0.0022, x + 0.0022, yb - 0.166, yb - 0.163, z - 0.0022, z + 0.0022, 0, kSteel, sharp); }
+        }
         box('panel', 'powder', x0, x1, yb - 0.16, yb, cz, H, N(0.01, 0), kB);
-        for (let i = 0; i < (s.coin === 'yes' ? 2 : 3); i++) lathe('knob.' + i, 'plastic', [x0 + 0.14 + i * 0.2, yb - 0.16, H - 0.08], [0, -1, 0], [[0, 0.03], [0.02, 0.028], [0.026, 0.018]], N(14, 6), kSteel);
+        for (let i = 0; i < (s.coin === 'yes' ? 2 : 3); i++) { const x = x0 + 0.14 + i * 0.2; lathe('knob.' + i, N('chrome', 'plastic'), [x, yb - 0.16, H - 0.08], [0, -1, 0], N([[0, 0.034], [0.008, 0.034], [0.01, 0.028], [0.025, 0.025], [0.029, 0.02]], [[0, 0.03], [0.026, 0.025]]), N(20, 6), kSteel); if (hi) box('knob.' + i, 'plastic', x - 0.0025, x + 0.0025, yb - 0.1925, yb - 0.1885, H - 0.076, H - 0.06, 0, kDark, sharp); }
         if (s.coin === 'yes') {
           box('coin', 'stainless', x1 - 0.2, x1 - 0.05, yb - 0.18, yb - 0.16, H - 0.14, H - 0.02, N(0.004, 0), kSteel);
           if (hi) box('coin.slot', 'iron', x1 - 0.16, x1 - 0.09, yb - 0.184, yb - 0.18, H - 0.05, H - 0.045, 0, kDark, sharp);
@@ -618,6 +654,10 @@
     if (!hi) box('basket', canvas ? 'fabric' : 'chrome', ax[0], ax[1], ay[0], ay[1], zb, zr, 0, canvas ? lin(s.colors.canvas) : kC, { as: { sharp: true, solid: false } });
     else if (canvas) {
       T.openBox('basket', 'fabric', ax[0] + 0.012, ax[1] - 0.012, ay[0] + 0.012, ay[1] - 0.012, zb - 0.006, zr, lin(s.colors.canvas), { t: 0.006, floorT: 0.006, r: 0.002 });
+      // (the hem folded over the rim, laced to it; a seam up each corner; a band of webbing round the middle)
+      { const kH = lin(s.colors.canvas).map((v) => v * 0.72), za = zr - 0.055, zm = (zb + zr) / 2, wrap = (n, z0, z1, t, k) => { for (const [y, g] of [[ay[0] + 0.012, -1], [ay[1] - 0.012, 1]]) box(n, 'fabric', ax[0] + 0.02, ax[1] - 0.02, Math.min(y + g * t, y - g * 0.001), Math.max(y + g * t, y - g * 0.001), z0, z1, 0, k, { as: { sharp: true } }); for (const [x, g] of [[ax[0] + 0.012, -1], [ax[1] - 0.012, 1]]) box(n, 'fabric', Math.min(x + g * t, x - g * 0.001), Math.max(x + g * t, x - g * 0.001), ay[0] + 0.02, ay[1] - 0.02, z0, z1, 0, k, { as: { sharp: true } }); };
+        wrap('basket.hem', za, zr - 0.004, 0.003, kH); wrap('basket.band', zm - 0.022, zm + 0.022, 0.0035, kH);
+        for (const [y, g] of [[ay[0], -1], [ay[1], 1]]) for (let x = ax[0] + 0.07; x < ax[1] - 0.05; x += 0.085) box('basket.lace', 'fabric', x - 0.006, x + 0.006, y - 0.0145, y + 0.0145, zr - 0.026, zr + 0.0145, 0.003, lin(0xe8e4d8)); void 0; }
       zFloor = zb;
     } else {
       const wr = 0.0025, step = 0.06;
@@ -631,11 +671,10 @@
       zFloor = zb + 0.006;
     }
     // laundry in it, often
-    if (hi && R() < 0.6) {
-      const COL = [0xe8e4da, 0x3a5a8a, 0xc83a2a, 0x6a8a5a, 0xd8b84a, 0x8a8a8e];
-      const lw = (ax[1] - ax[0]) * 0.8, ld = (ay[1] - ay[0]) * 0.75, lh = Math.min(0.22, (zr - zFloor) * 0.4);
-      box('load.0', 'fabric', -lw / 2, lw / 2, -ld / 2, ld / 2, zFloor, zFloor + lh, 0.04, lin(pick(COL, R)));
-      box('load.1', 'fabric', -lw * 0.35, lw * 0.15, -ld * 0.3, ld * 0.35, zFloor + lh, zFloor + lh + 0.1, 0.035, lin(pick(COL, R)));
+    if (hi && R() < 0.85) {
+      const lw = (ax[1] - ax[0]) / 2 - 0.03, ld = (ay[1] - ay[0]) / 2 - 0.03, full = canvas ? 0.75 + R() * 0.2 : 0.4 + R() * 0.45, L = [], rows = Math.max(1, Math.round(((zr - zFloor) * full) / 0.085));
+      for (let j = 0; j < rows; j++) for (let i = 0, t = R() * 6, n = j === rows - 1 ? 2 : 3; i < n; i++) { const q = t + (i / n) * Math.PI * 2, r = 0.3 + R() * 0.24, rr = 0.85 + R() * 0.3; L.push([Math.cos(q) * lw * r, Math.sin(q) * ld * r, zFloor + 0.0665 + j * 0.072 + (j ? R() * 0.02 - 0.01 : 0), lw * 0.62 * rr, ld * 0.72 / rr, 0.074, R() * 1.2 - 0.6]); }
+      heap(m, 'load', L, R, 16, [lw, ld]);
     }
     // the rack: uprights off the end rims, the rail, empty hangers
     if (rack) {
