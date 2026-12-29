@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 126;
+  const VERSION = 127;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -299,6 +299,11 @@
         if (old.name === m.name) old.name = 'Hospital (large, no rooms)';
       }
       w.designs.push(m);
+    },
+    // 126 -> 127: town halls with rooms in three sizes, designs of their own (placed by hand, never by zoning)
+    126(w) {
+      w.designs = w.designs || [];
+      for (const m of MB.defaults.civicDesigns ? MB.defaults.civicDesigns() : []) if (/^d-town-hall-/.test(m.id) && !w.designs.some((x) => x.id === m.id)) w.designs.push(m);
     },
     // 125 -> 126: a Navy base type and a design of one (placed by hand, never by zoning)
     125(w) {

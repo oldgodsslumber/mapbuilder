@@ -43,8 +43,8 @@
     },
     Object.assign({}, hospital, { not: JP }),
     Object.assign({}, navy, { not: JP }),
-    { id: 'town-hall', name: 'Town hall', when: OLD, type: 'landmark', design: 'd-nec-town-hall', pic: 'town-hall-old', icon: HALL, sizes: [s('Tight lot', 34, 38, {}), s('With a lawn', 46, 46, {}), s('On a green', 60, 60, {})] },
-    { id: 'town-hall', name: 'Town hall', not: JP, type: 'civic-town-hall', icon: HALL, sizes: [s('Small', 34, 36, {}), s('Medium', 46, 46, {}), s('With a lawn', 60, 60, {})] },
+    { id: 'town-hall', name: 'Town hall', not: JP, type: 'civic-town-hall', icon: HALL, sizes: [s('Small', 34, 36, {}, { design: 'd-town-hall-small' }), s('Medium', 46, 46, { stalls: 13 }, { design: 'd-town-hall-medium' }), s('Large', 60, 60, { stalls: 14 }, { design: 'd-town-hall-large' })] },
+    { id: 'town-hall-tower', name: 'Old brick town hall', when: OLD, type: 'landmark', design: 'd-nec-town-hall', pic: 'town-hall-old', icon: HALL, sizes: [s('Tight lot', 34, 38, {}), s('With a lawn', 46, 46, {}), s('On a green', 60, 60, {})] },
     { id: 'church', name: 'Church', when: OLD, type: 'civic-church', design: 'd-nec-meeting-house', pic: 'church-old', icon: '<path d="M12 2v5M10 4h4M8 21V11l4-4 4 4v10M8 14H4v7h16v-7h-4M12 21v-4"/>', sizes: [s('Tight lot', 24, 38, {}), s('With a lawn', 36, 48, {}), s('On a green', 50, 60, {})] },
     { id: 'church', name: 'Church', not: JP, type: 'civic-church', icon: '<path d="M12 2v5M10 4h4M8 21V11l4-4 4 4v10M8 14H4v7h16v-7h-4M12 21v-4"/>', sizes: [s('Small', 26, 40, {}), s('Medium', 36, 48, {}), s('With a lawn', 50, 60, {})] },
     // ---- Japan

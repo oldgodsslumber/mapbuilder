@@ -122,6 +122,11 @@
     FRONT: [14, 16, 12.5, 18, 11, 9, 7], APRON: 9.5, LEVEL: 6, // (from the front of the lot to the station, the best first; the least from the doors to the street: an engine's length; how much of it is level)
     PATH: 2.4, STOOP: 2.6, SIDE: 1.6, LANE: [6, 5, 4], BACK: 2.6, SPLIT: 0.6, CARS: 11, YARD: [18, 15, 12, 9], GATE: 4.5, // (the walk to the door; the paving before it; the drive by the side; the walk behind; crew cars; how deep the training yard is, the best first)
   };
+  // ---- a town hall's grounds (js/town-carve.js) ----------------------------------------------------------
+  Q.TOWNHALL = {
+    FRONT: [11, 12.5, 9.5, 14, 8, 7], PATH: 2.4, STOOP: 4.6, PORCH: (wide) => (wide > 27 ? Math.min(6, wide * 0.135 + 0.6) : 3.6), // (from the front of the lot to the hall, the best first; the walk to the door; the paving the porch stands on, out from the wall and to each side: as wide as js/townhall-3d.js's)
+    SIDE: 1.4, LANE: [6, 5, 4], BACK: 2.6, CARS: 14, // (from the wall to the drive by it; how wide that is; the walk behind; the most cars)
+  };
   // ---- a gas station's lot (js/fuel-carve.js) ------------------------------------------------------------
   Q.FUEL = {
     ISLAND: 1.2, SPOT: [3, 6.5], PITCH: 7.3, ROWS: 8.8, // (a pump island's width; where a car stands to fill up; one pump to the next along an island; one island's middle to the next's, 24 ft clear between)
