@@ -27,7 +27,7 @@
   const GLOW = [0xff4a6a, 0x4ad8ff, 0xffd84a, 0x7aff5a, 0xd86aff, 0xff9a3a];
   F.family({
     id: 'arcade', name: 'Arcade machines', kind: 'arcade',
-    budget: (s) => ({ l0: { upright: 4600, candy: 3000, driving: 5000, crane: 6000, pinball: 4000, purikura: 3000, pusher: 9000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { upright: 6400, candy: 3000, driving: 5000, crane: 6000, pinball: 4000, purikura: 3000, pusher: 9000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
     // look: a jukebox's whole design (late: every piece placed before it was added rolls as it did)
     slots: { kind: Object.keys(AK), players: ['one', 'two'], look: ['plain', 'bubbler', 'console', 'cd'] },
     late: ['look'],
@@ -234,6 +234,13 @@
         const gi = Math.floor(R() * 16), sa = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9][Math.floor(R() * 10)]; FS.put(m, 'marquee', 'sign', gi, ix0 + 0.008, ix1 - 0.008, H - 0.322, H - 0.048, yf + 0.1, -1, { fit: true }); sideArt(m, side, x0, -1, sa); sideArt(m, side, x1, 1, sa);
         if (hi) for (const [q, x] of [[0, x0 + t / 2], [1, x1 - t / 2]]) m.as('side.trim.' + q, 'rubber', () => K.sweepPath(m, [[x, yf + 0.0605, 0.004], [x, yf - 0.0005, zp], [x, yf - 0.0005, 1.02], [x, yf + 0.0995, H - 0.004]], [[-t / 2 - 0.0005, -0.004], [t / 2 + 0.0005, -0.004], [t / 2 + 0.0005, 0.004], [-t / 2 - 0.0005, 0.004]], kBlack, [1, 0, 0], { smooth: false }), { joint: true });
         box('marquee.top', 'plastic', ix0, ix1, yf + 0.1, yb - 0.01, H - 0.045, H - 0.004, N(0.004, 0), kBlack);
+        if (hi) {
+          // (the coin door in its frame with a lock and two return cups; a card of instructions each side of the
+          // buttons; start buttons on the panel's face; a grille over the speaker; metal strips holding the sign; a vent behind)
+          const f = yf + 0.064; for (const [a, b, c, d] of [[-0.132, 0.132, 0.7, 0.712], [-0.132, 0.132, 0.408, 0.42], [-0.132, -0.12, 0.4195, 0.7005], [0.12, 0.132, 0.4195, 0.7005]]) box('coin.frame', 'powder', a, b, f - 0.004, f + 0.02, c, d, 0.002, kDark); lathe('coin.lock', 'chrome', [0, f + 0.001, 0.54], [0, -1, 0], [[0, 0.011], [0.006, 0.01]], 12, kSteel); for (const x of [-0.05, 0.05]) { box('coin.cup', 'powder', x - 0.024, x + 0.024, f - 0.006, f + 0.001, 0.445, 0.505, 0.003, kDark); box('coin.lip', 'chrome', x - 0.024, x + 0.024, f - 0.012, f - 0.0055, 0.445, 0.452, 0.002, kSteel); }
+          for (const x of [-0.05, 0.05]) lathe('button.start', 'plastic', [x, yf + 0.0045, 0.915], [0, -1, 0], [[0, 0.013], [0.007, 0.012]], 12, x < 0 ? lin(0xf0f0ea) : kG2); for (const x of [ix0 + 0.09, ix1 - 0.09]) { box('card', 'paper', x - 0.05, x + 0.05, yf + 0.045, yf + 0.11, zt - 0.001, zt + 0.0035, 0, lin(0xf2ecd8)); box('card', 'paper', x - 0.042, x + 0.042, yf + 0.09, yf + 0.102, zt + 0.003, zt + 0.0072, 0, kG); for (let i = 0; i < 2; i++) box('card', 'paper', x - 0.042, x + 0.03 - i * 0.014, yf + 0.055 + i * 0.016, yf + 0.061 + i * 0.016, zt + 0.003, zt + 0.0072, 0, kDark); }
+          for (const z of [H - 0.333, H - 0.046]) box('marquee.strip', 'aluminum', ix0 + 0.002, ix1 - 0.002, yf + 0.092, yf + 0.102, z - 0.004, z + 0.012, 0.002, kSteel); for (let i = 0; i < 7; i++) box('vent', 'powder', -0.12, 0.12, yb - 0.0105, yb - 0.0062, H - 0.32 + i * 0.026, H - 0.31 + i * 0.026, 0, lin(0x3a3c40)); box('vent.door', 'plastic', ix0 + 0.06, ix1 - 0.06, yb - 0.0105, yb - 0.0055, 0.25, 1.25, 0.002, kDark); lathe('vent.lock', 'chrome', [0, yb - 0.006, 1.2], [0, 1, 0], [[0, 0.01], [0.005, 0.009]], 10, kSteel);
+        }
         break;
       }
       case 'candy': {

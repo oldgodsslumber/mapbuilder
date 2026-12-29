@@ -111,6 +111,18 @@
           for (let j = 0; j < 2; j++) box('drawer.' + k + '.' + j, bodyMat, a + 0.06 + j * (sw / 2), a + (j + 1) * (sw / 2) - 0.03, yb - 0.02, yb, 0.16 + j * 0, 0.84, N(0.003, 0), kB);
         }
       }
+      if (hi) {
+        // the public's side: a raised panel to each half station in a frame of the store's color, a
+        // chair rail, ribs on the gate's box and its bar half pulled down; at each station a pad to
+        // sign on, a pen, a box of leaflets; the name of each window on its sign
+        const kP = kB.map((v) => Math.min(1, v * 1.12 + 0.01)), WHO = [['DROP OFF', 'PICK UP'], ['DROP OFF', 'CONSULT', 'PICK UP'], ['DROP OFF', 'CONSULT', 'PICK UP', 'PICK UP'], ['DROP OFF', 'CONSULT', 'PICK UP', 'PICK UP', 'VACCINES']][n - 2], np = n * 2, w = (x1 - x0 - 0.06) / np;
+        for (let i = 0; i < np; i++) { const a = x0 + 0.03 + i * w; box('base.panel', bodyMat, a + 0.02, a + w - 0.02, yf - 0.007, yf + 0.001, 0.16, 0.78, 0.003, kP); } box('base.band', 'plastic', x0 + 0.006, x1 - 0.006, yf - 0.0095, yf + 0.001, 0.81, 0.865, 0.003, kA);
+        for (let i = 0, q = Math.max(3, Math.round((bx - ax) / 0.6)); i < q; i++) for (const z of [0.05, 0.12, 0.19]) if (H - hd + z < H - 0.215) box('grille.box', 'powder', ax + 0.01 + ((bx - ax - 0.02) * i) / q + (i ? 0.002 : 0), ax + 0.01 + ((bx - ax - 0.02) * (i + 1)) / q - 0.002, yf - 0.1838, yf - 0.179, H - hd + z, H - hd + z + 0.012, 0, lin(0x7c8084)); box('grille.bar', 'aluminum', x0 + 0.05, x1 - 0.05, yf - 0.055, yf - 0.01, H - hd - 0.05, H - hd + 0.001, 0.004, lin(0xc8ccd0));
+        for (let k = 0; k < n; k++) { const a = ax + k * sw, c = a + sw / 2, zl = 1.0795; F.words(m, 'sign.' + k, 'gloss', WHO[k] || 'PICK UP', c, H - 0.145, 0.07, yf - 0.0235, yf - 0.0195, lin(0xffffff), { wide: sw - 0.42 });
+          box('pad.' + k, 'plastic', c - 0.3, c - 0.16, yf + 0.06, yf + 0.18, zl, zl + 0.03, 0.006, kDark); box('pad.' + k, 'lamp', c - 0.285, c - 0.175, yf + 0.1, yf + 0.17, zl + 0.0295, zl + 0.0335, 0, lin(0xbcd8e4)); box('pad.' + k, 'plastic', c - 0.15, c - 0.142, yf + 0.06, yf + 0.18, zl, zl + 0.008, 0, lin(0x2a5a9a));
+          box('leaflet.' + k, 'plastic', c + 0.2, c + 0.31, yf + 0.13, yf + 0.2, zl, zl + 0.06, 0.003, lin(0xd8e0e4)); for (let j = 0; j < 3; j++) box('leaflet.' + k, 'paper', c + 0.207 + j * 0.003, c + 0.3 + j * 0.003, yf + 0.14 + j * 0.017, yf + 0.146 + j * 0.017, zl + 0.004, zl + 0.13 + j * 0.018, 0, KS[(k + j) % 5]);
+          lathe('gel.' + k, 'plastic', [c + 0.4 < a + sw - 0.05 ? c + 0.4 : c + 0.12, yf + 0.12, zl], [0, 0, 1], [[0, 0.03], [0.1, 0.03], [0.115, 0.012], [0.14, 0.012], [0.142, 0.02], [0.152, 0.02]], 14, lin(0xd4ecf0)); }
+      }
       if (!hi) box('drawer', bodyMat, ax, bx, yb - 0.02, yb, 0.16, 0.84, 0, kB);
       probes.push({ name: 'ledge', size: 'h', value: 1.08, range: [1.0, 1.12] });
       return out({ mount: 'floor', clearance: { front: 1.2, back: 0.9, side: 0 }, surfaces: [{ rect: [ax + 0.05, yf + 0.66, bx - 0.05, yb - 0.05], z: 0.93 }] });

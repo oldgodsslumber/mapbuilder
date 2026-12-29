@@ -558,9 +558,19 @@
     box('jamb.r', 'stainless', ox1 - 0.06, ox1, yw - fd, yb, 0, oh, N(0.006, 0), kJ);
     box('jamb.head', 'stainless', ox0 + 0.06, ox1 - 0.06, yw - fd, yb, oh - 0.06, oh, N(0.006, 0), kJ);
     box('jamb.sill', 'stainless', ox0 + 0.06, ox1 - 0.06, yw - fd, yb, 0, 0.02, N(0.004, 0), kJ);
+    if (hi) {
+      const ff = yw - fd, dk = kF.map((v) => v * 0.72), lt = kF.map((v) => Math.min(1, v * 1.12)), ring = (g, w, p, k) => { const y0 = ff - p, a = ox0 - g, b = ox1 + g, t = oh + g; box('face.step', 'powder', a - w, a, y0, ff + 0.001, 0.12, t + w, 0.003, k); box('face.step', 'powder', b, b + w, y0, ff + 0.001, 0.12, t + w, 0.003, k); box('face.step', 'powder', a - 0.0005, b + 0.0005, y0, ff + 0.001, t, t + w, 0.003, k); };
+      const room = Math.min(ox0 - x0, x1 - ox1, H - oh), w = Math.min(0.09, room * 0.32); ring(0.012, w, 0.014, dk); ring(0.012 + w + 0.012, Math.min(0.03, room * 0.12), 0.007, lt);
+      const bolt = (x, z) => lathe('face.bolt', 'chrome', [x, ff - 0.0135, z], [0, -1, 0], [[0, 0.013], [0.004, 0.0125], [0.0075, 0.007]], 10, kM), g = 0.012 + w / 2, nz = 9, nx = 6; for (let i = 0; i < nz; i++) { const z = 0.2 + ((oh - 0.2) * i) / (nz - 1); bolt(ox0 - g, z); bolt(ox1 + g, z); } for (let i = 0; i <= nx; i++) bolt(ox0 - g + ((ow + 2 * g) * i) / nx, oh + g);
+      for (const [a, b] of [[x0 + 0.004, ox0 - 0.001], [ox1 + 0.001, x1 - 0.004]]) box('face.kick', 'stainless', a, b, ff - 0.009, ff + 0.001, 0.004, 0.118, 0.002, kJ);
+      // (three pairs of holes in the jamb that take the door's bolts, each in its bushing)
+      for (const z of [0.55, 1.05, 1.55]) for (const d of [-0.07, 0.07]) for (const [x, sg] of [[ox0 + 0.0595, 1], [ox1 - 0.0595, -1]]) { lathe('jamb.socket', mMat, [x, yb - VW * 0.5, z + d], [sg, 0, 0], [[0, 0.03], [0.004, 0.03]], 16, kM); lathe('jamb.socket', 'powder', [x, yb - VW * 0.5, z + d], [sg, 0, 0], [[0, 0.021], [0.0062, 0.021]], 14, lin(0x141516)); }
+      const px = x1 - ox1 > ox0 - x0 ? ox1 + 0.1 + w + (x1 - ox1 - 0.1 - w) / 2 : x0 + (ox0 - x0 - 0.1 - w) / 2, pw = Math.min(0.17, (Math.max(x1 - ox1, ox0 - x0) - 0.14 - w) / 2); if (pw > 0.05) { box('face.plate', mMat, px - pw, px + pw, ff - 0.005, ff + 0.001, 1.5, 1.5 + pw * 0.9, 0.002, kM); if (F.words) { F.words(m, 'face.plate', 'powder', 'VAULT', px, 1.5 + pw * 0.4, pw * 0.36, ff - 0.0085, ff - 0.0045, lin(0x1c1c1e), { wide: pw * 1.6 }); F.words(m, 'face.plate', 'powder', 'NO. ' + (100 + ((s.colors.seed | 0) % 900)), px, 1.5 + pw * 0.14, pw * 0.2, ff - 0.0085, ff - 0.0045, lin(0x1c1c1e), { wide: pw * 1.2 }); } }
+    }
+    else { const ff = yw - fd, k = kF.map((v) => v * 0.8), w = Math.min(0.09, Math.min(ox0 - x0, x1 - ox1, H - oh) * 0.32), a = ox0 - 0.012, b = ox1 + 0.012, t = oh + 0.012; box('face.step', 'powder', a - w, a, ff - 0.018, ff + 0.001, 0.12, t + w, 0, k); box('face.step', 'powder', b, b + w, ff - 0.018, ff + 0.001, 0.12, t + w, 0, k); box('face.step', 'powder', a - 0.0005, b + 0.0005, ff - 0.018, ff + 0.001, t, t + w, 0, k); }
     probes.push({ name: 'height', size: 'h', value: H, range: VK.door.h });
     // (collision: the frame's two sides, its sill and its head; the opening is the leaves')
-    const collide = [{ min: [x0, yw - fd, 0], max: [ox0 + 0.06, yb, H] }, { min: [ox0, yw - fd, 0], max: [ox1, yb, 0.02] }, { min: [ox1 - 0.06, yw - fd, 0], max: [x1, yb, H] }, { min: [ox0, yw - fd, oh - 0.06], max: [ox1, yb, H] }];
+    const collide = [{ min: [x0, yw - fd - 0.022, 0], max: [ox0 + 0.066, yb, H] }, { min: [ox0, yw - fd, 0], max: [ox1, yb, 0.02] }, { min: [ox1 - 0.066, yw - fd - 0.022, 0], max: [x1, yb, H] }, { min: [ox0, yw - fd - 0.022, oh - 0.06], max: [ox1, yb, H] }];
     return { wall: true, inWall: VW, opening: [ox0, ox1, oh], through: true, collide, mount: 'floor', clearance: { front: 1.2, back: 0, side: 0 }, probes };
   }
   // ---- checkout: a supermarket's staffed checkstand and its self-checkout (BIGBOX_PLAN.md;

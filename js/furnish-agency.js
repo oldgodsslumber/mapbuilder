@@ -88,7 +88,7 @@
 
   // ---- a table to meet round --------------------------------------------------------------------------
   F.family({
-    id: 'meeting', name: 'Meeting tables', kind: 'table', budget: { l0: 7000, l1: 900 },
+    id: 'meeting', name: 'Meeting tables', kind: 'table', budget: { l0: 8000, l1: 900 },
     slots: { look: ['round', 'racetrack', 'boat', 'legs'], top: ['wood', 'laminate'], base: ['wood', 'black', 'chrome'], species: Object.keys(SPECIES) },
     dims: { w: (s) => (s.look === 'round' ? [1.0, 1.4] : [1.5, 3.2]), d: (s) => (s.look === 'round' ? [s.w || 1.2, s.w || 1.2] : [0.9, 1.2]), h: () => [0.73, 0.76] },
     rules(s) { return s.look === 'boat' && s.base === 'chrome' ? ['the boat table is on panels of wood or black'] : []; },
@@ -99,6 +99,9 @@
       const hi = lod === 0, N = (a, b) => (hi ? a : b), T = F.kitTools(m, hi), { box, lathe } = T, W = s.w, D = s.d, H = s.h, zt = H - 0.032, wt = s.top === 'wood', mt = wt ? s.species  : 'gloss', kT = lin(wt ? s.colors.wood : s.colors.top);
       const [mb, kb] = { wood: [s.species, lin(s.colors.wood)], black: ['powder', lin(0x222428)], chrome: ['chrome', lin(F.CHROME)] }[s.base], wb = s.base === 'wood' ? UP : {};
       const top = (P) => m.as('top', mt, () => { const f = () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, P, zt, H, hi ? 0.005 : 0, kT, { nE: 1, nT: 1 }); if (wt) K.wood(m, [1, 0, 0], f); else f(); }, { joint: true });
+      // a line let into the top all round, following its edge, and a flap in the middle over the sockets
+      const inlay = (P) => { if (!hi) return; const k = wt ? (s.base === 'black' ? lin(0x222428) : kT.map((v) => v * 0.42)) : lin(0xa8a498), at = ([x, y], d) => [x * (1 - (2 * d) / W), y * (1 - (2 * d) / D)]; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.006) return; m.as('top.line', mt === 'gloss' ? 'gloss' : 'powder', () => F.slab(m, { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, [at(p, 0.075), at(q, 0.075), at(q, 0.086), at(p, 0.086)], H - 0.0015, H + 0.0022, 0, k, { nE: 1, nT: 1 }), { joint: true }); }); };
+      const flap = () => { if (!hi) return; const w = Math.min(0.17, W * 0.08); box('port', 'aluminum', -w, w, -0.055, 0.055, H - 0.002, H + 0.0035, 0.0015, lin(0xb4b8bc)); for (const e of [-1, 1]) box('port', 'aluminum', Math.min(e * 0.004, e * (w - 0.012)), Math.max(e * 0.004, e * (w - 0.012)), -0.042, 0.03, H + 0.003, H + 0.0068, 0.0015, lin(0xd2d5d8)); box('port', 'rubber', -w + 0.012, w - 0.012, 0.036, 0.047, H + 0.003, H + 0.0062, 0, lin(0x1c1c1e)); };
       const arc = (cx, cy, r, p, q, n) => Array.from({ length: n + 1 }, (_, i) => { const t = p + ((q - p) * i) / n; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; });
       if (s.look === 'round') {
         top(arc(0, 0, W / 2, 0, 2 * PI, N(40, 12)).slice(0, -1));
@@ -113,15 +116,21 @@
         for (const [i, y] of [[0, -D / 2 + e + 0.014], [1, D / 2 - e - 0.034]]) box('apron.' + i, mb, -W / 2 + e + L - 0.001, W / 2 - e - L + 0.001, y, y + 0.02, zt - 0.09, zt + 0.001, 0, kb, s.base === 'wood' ? AL : {});
         for (const [i, x] of [[2, -W / 2 + e + 0.014], [3, W / 2 - e - 0.034]]) box('apron.' + i, mb, x, x + 0.02, -D / 2 + e + L - 0.001, D / 2 - e - L + 0.001, zt - 0.09, zt + 0.001, 0, kb, s.base === 'wood' ? FR : {});
       } else {
-        if (s.look === 'racetrack') { const r = D / 2, x = W / 2 - r, k = N(12, 4), P = [...arc(x, 0, r, -PI / 2, PI / 2, k), ...arc(-x, 0, r, PI / 2, 1.5 * PI, k)]; top(hi ? F.densify(P, 0.25) : P); }
+        if (s.look === 'racetrack') { const r = D / 2, x = W / 2 - r, k = N(12, 4), P = [...arc(x, 0, r, -PI / 2, PI / 2, k), ...arc(-x, 0, r, PI / 2, 1.5 * PI, k)]; top(hi ? F.densify(P, 0.25) : P); inlay(F.densify(P, 0.28)); }
         // (the boat: its long sides bowed out, its ends square)
-        else { const k = N(12, 4), side = (q) => Array.from({ length: k + 1 }, (_, i) => { const u = (i / k) * 2 - 1; return [(q * W * u) / 2, -q * (D / 2 - 0.13 * u * u)]; }); const P = [...side(1), ...side(-1)]; top(hi ? F.densify(P, 0.25) : P); }
-        const bx = W * 0.27, bw = Math.min(0.42, W * 0.2), bd = D * 0.52;
+        else { const k = N(12, 4), side = (q) => Array.from({ length: k + 1 }, (_, i) => { const u = (i / k) * 2 - 1; return [(q * W * u) / 2, -q * (D / 2 - 0.13 * u * u)]; }); const P = [...side(1), ...side(-1)]; top(hi ? F.densify(P, 0.25) : P); inlay(F.densify(P, 0.28)); }
+        flap(); const bx = W * 0.27, bw = Math.min(0.42, W * 0.2), bd = D * 0.52;
         for (const [i, x] of [[0, -bx], [1, bx]]) {
           if (s.look === 'racetrack') { lathe('base.' + i, mb, [x, 0, 0.02], [0, 0, 1], [[0, bw * 0.55], [zt - 0.0195, bw * 0.55]], N(28, 8), kb); if (hi) lathe('base.kick.' + i, 'powder', [x, 0, 0], [0, 0, 1], [[0, bw * 0.5], [0.021, bw * 0.5]], 24, lin(0x1c1c1e)); else box('base.kick.' + i, 'powder', x - 0.1, x + 0.1, -0.1, 0.1, 0, 0.021, 0, lin(0x1c1c1e)); }
-          else { box('base.' + i, mb, x - 0.03, x + 0.03, -bd / 2, bd / 2, 0.03, zt + 0.001, N(0.004, 0), kb, wb); box('base.foot.' + i, mb, x - 0.07, x + 0.07, -bd / 2 - 0.04, bd / 2 + 0.04, 0, 0.031, N(0.004, 0), kb, s.base === 'wood' ? FR : {}); }
+          else if (!hi) { box('base.' + i, mb, x - 0.03, x + 0.03, -bd / 2, bd / 2, 0.03, zt + 0.001, 0, kb, wb); box('base.foot.' + i, mb, x - 0.07, x + 0.07, -bd / 2 - 0.04, bd / 2 + 0.04, 0, 0.031, 0, kb, {}); }
+          else { // (a panel drawn in toward the top, a frame round a sunk field on both faces; a foot stepped up to it, on glides)
+            const o = x < 0 ? -1 : 1, kf = kb.map((v) => v * (s.base === 'wood' ? 0.82 : 1.5)), fr = { o: [x, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, wst = (z) => bd / 2 - 0.045 * (z - 0.058) / zt, n = 1, zs = Array.from({ length: n + 1 }, (_, j) => 0.058 + ((zt + 0.0005 - 0.058) * j) / n);
+            for (let j = 0; j < n; j++) m.as('base.' + i, mb, () => { const f = () => F.slab(m, fr, [[-wst(zs[j]), zs[j]], [wst(zs[j]), zs[j]], [wst(zs[j + 1]), zs[j + 1]], [-wst(zs[j + 1]), zs[j + 1]]], -0.022, 0.022, 0, kb, { nE: 1, nT: 1 }); if (s.base === 'wood') K.wood(m, [0, 0, 1], f); else f(); }, { joint: true });
+            const g = bd / 2 - 0.05; for (const e of [-1, 1]) { const X2 = (p, q) => [Math.min(x + e * p, x + e * q), Math.max(x + e * p, x + e * q)], rl = (y0, y1, z0, z1, k2, d) => box('base.' + i, mb, ...X2(0.0215, d), y0, y1, z0, z1, 0.002, k2, s.base !== 'wood' ? {} : z1 - z0 > y1 - y0 ? UP : FR); rl(-g, -g + 0.055, 0.08, zt - 0.03, kb, 0.031); rl(g - 0.055, g, 0.08, zt - 0.03, kb, 0.031); rl(-g + 0.0545, g - 0.0545, 0.08, 0.15, kb, 0.031); rl(-g + 0.0545, g - 0.0545, zt - 0.09, zt - 0.03, kb, 0.031); if (e === o || s.look !== 'boat') rl(-g + 0.07, g - 0.07, 0.17, zt - 0.11, kf, 0.027); }
+            box('base.foot.' + i, mb, x - 0.05, x + 0.05, -bd / 2 - 0.012, bd / 2 + 0.012, 0.0335, 0.0585, 0.006, kb, s.base === 'wood' ? FR : {}); box('base.foot.' + i, mb, x - 0.07, x + 0.07, -bd / 2 - 0.04, bd / 2 + 0.04, 0.008, 0.034, 0.006, kb, s.base === 'wood' ? FR : {}); for (const y of [-bd / 2, bd / 2]) lathe('base.glide.' + i, 'rubber', [x, y, 0], [0, 0, 1], [[0, 0.022], [0.0085, 0.022]], 14, lin(0x1c1c1e)); box('base.cleat.' + i, mb, x - 0.055, x + 0.055, -bd / 2 - 0.03, bd / 2 + 0.03, zt - 0.017, zt + 0.001, 0.004, kb, s.base === 'wood' ? FR : {});
+          }
         }
-        if (s.look === 'boat') box('base.beam', mb, -bx + 0.029, bx - 0.029, -0.015, 0.015, 0.2, 0.36, 0, kb, s.base === 'wood' ? AL : {});
+        if (s.look === 'boat') { box('base.beam', mb, -bx + (hi ? 0.021 : 0.029), bx - (hi ? 0.021 : 0.029), -0.017, 0.017, 0.24, 0.35, N(0.004, 0), kb, s.base === 'wood' ? AL : {}); if (hi) { box('base.beam', mb, -bx + 0.09, bx - 0.09, -0.03, 0.03, 0.3495, 0.368, 0.004, kb, s.base === 'wood' ? AL : {}); box('base.wire', 'plastic', -0.045, 0.045, -0.03, 0.03, 0.3675, zt + 0.001, 0.008, lin(0x26282c)); } }
       }
       return { mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0.9 }, probes: [{ name: 'height', size: 'h', value: H, range: [0.73, 0.76] }], surfaces: [{ z: H, rect: [-W * 0.3, -D * 0.3, W * 0.3, D * 0.3] }] };
     },
