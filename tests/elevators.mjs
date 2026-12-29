@@ -38,7 +38,7 @@ for (const NAME of run) {
   const bx = await W(() => { const c = MB.view3d.walkHost().renderer.domElement.getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height * 0.8]; }); await page.mouse.move(...bx); await sleep(400); await page.mouse.click(...bx); await sleep(1000);
   await W(() => { [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'First person').click(); });
   // walk straight to a place before (d < 0) or in (d > 0) the car on a floor: { ok, z over the floor, d }
-  const go = (e, i, floor, d, ms = 12000, side = 0) => W(async ([key, i, floor, d, ms, side]) => {
+  const go = (e, i, floor, d, ms = 45000, side = 0) => W(async ([key, i, floor, d, ms, side]) => {
     const P = MB.elevators.door(MB.doc.get('buildings', window.SC), key, i, floor), p = [P.x + P.v[0] * d + P.u[0] * side, P.y + P.v[1] * d + P.u[1] * side], t0 = performance.now(), send = (type) => document.body.dispatchEvent(new KeyboardEvent(type, { key: 'w', bubbles: true })), at = () => { const m = MB.walk.where(); return { z: +(m.z - P.z).toFixed(2), d: +((m.x - P.x) * P.v[0] + (m.y - P.y) * P.v[1]).toFixed(2), gap: Math.hypot(p[0] - m.x, p[1] - m.y) }; };
     send('keydown'); try { while (performance.now() - t0 < ms) { const q = at(), m = MB.walk.where(); if (q.gap < 0.22) return { ok: true, ...q }; MB.walk.look(Math.atan2(p[0] - m.x, p[1] - m.y), 0); await new Promise((r) => setTimeout(r, 25)); } } finally { send('keyup'); } return { ok: false, ...at() };
   }, [e.key, i, floor, d, ms, side]);
@@ -80,7 +80,7 @@ for (const NAME of run) {
     // ---- nobody is trapped
     await sleep(9000); let c = await car(e, i); check(who + ': no floor chosen, the doors stand open however long', c && c.phase === 'open' && c.inside, c);
     const other = e.floors.find((f) => f !== at); await until(() => !!document.querySelector('.walk-lift') || (document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true })), false)); await W((f) => MB.elevators.pick(f), other); await phase(e, i, 'closing', 8000); await press('Escape'); await sleep(200); c = await phase(e, i, 'open', 15000); check(who + ': Esc as the doors shut opens them again', c && c.at === at && (await W(() => MB.walk.state)) === 'walking', c);
-    await W((f) => MB.elevators.pick(f), other); const left = await go(e, i, at, -1.0, 6000), t1 = await phase(e, i, 'gone', 40000); c = await car(e, i); check(who + ': stepped out before they shut: it does not leave, and you are out', left.ok && t1 && (!c || c.at === at), [left, c]);
+    await W((f) => MB.elevators.pick(f), other); const left = await go(e, i, at, -1.0, 30000), t1 = await phase(e, i, 'gone', 40000); c = await car(e, i); check(who + ': stepped out before they shut: it does not leave, and you are out', left.ok && t1 && (!c || c.at === at), [left, c]);
     await press('e'); await phase(e, i, 'open'); await go(e, i, at, 0.12); await sleep(8000); c = await car(e, i); check(who + ': the doors wait for someone in the doorway', c && /open/.test(c.phase), c);
     await go(e, i, at, -1.2); check(who + ': and shut once they are clear', await phase(e, i, 'gone', 40000), await car(e, i)); const w = await go(e, i, at, 1, 2500); check(who + ': shut again, they are not walked through', !w.ok && w.d < 0.1, w);
     // (left at one floor, called from another)

@@ -70,7 +70,7 @@
     // (the car's are drawn slid back, some of one behind the car's side: put to their closed place and full width)
     q.translate(-min.x, 0, 0); q.scale(s, 1, 1); q.translate(a, 0, 0); m.castShadow = false; m.receiveShadow = true; m.userData.interior = true; m.userData.slide = (k ? 1 : -1) * (dw / 2 - 0.03);
     // (the dark rubber edge the car's two meet by, seen from inside as they shut)
-    if (car) { const e9 = q.clone(), c9 = e9.attributes.color; e9.translate(-(k ? a : b), 0, 0); e9.scale(0.014 / (b - a), 1, 1); e9.translate(k ? a : b, 0, -0.002); for (let j = 0; j < c9.count; j++) c9.setXYZ(j, 0.02, 0.02, 0.022); const r = new THREE.Mesh(e9, m.material); r.receiveShadow = true; m.add(r); }
+    if (car) { const e9 = q.clone(), c9 = e9.attributes.color; e9.translate(-(k ? a : b), 0, 0); e9.scale(0.009 / (b - a), 1, 1); e9.translate(um, 0, -0.002); for (let j = 0; j < c9.count; j++) c9.setXYZ(j, 0.02, 0.02, 0.022); const r = new THREE.Mesh(e9, m.material); r.receiveShadow = true; m.add(r); }
     return m;
   }
   const midOf = (spec, i) => { const r = S.climb(spec.kind, spec.w, spec.d, spec.h).cars[i]; return (r[0] + r[2]) / 2 - spec.w / 2; };
@@ -226,7 +226,7 @@
       if (was !== c.phase && (was === 'shut' || was === 'coming' || c.phase === 'shut')) c.way = '';
       slide(c); through(c);
       if (inn && !c.was && c.phase !== 'riding') { c.panel = true; c.hot = null; } // (stepped in: the panel)
-      if (!inn) c.panel = false; c.was = inn; draw(c);
+      if (!inn) c.panel = false; c.was = inn; c.block = c.pick != null && doorway(c, me); draw(c);
       if (c.phase === 'shut' && c.P && (Math.hypot(me.x - c.P.x, me.y - c.P.y) > 25 || Math.abs(me.z - c.P.z) > 12)) { park.set(k, c.at); gone(c); cars.delete(k); solid(); }
     }
     if (cars.size) raf = requestAnimationFrame(tick); else show(null);
@@ -267,12 +267,12 @@
   function show(c) {
     if (!c) { sig = ''; if (el) { el.remove(); el = null; } return; }
     const fl = floorsOf(c), low = fl[fl.length - 1], ride = c.phase === 'riding', k = Math.min(1, Math.max(0, (c.went - 0.3) / Math.max(0.1, c.took - 0.6))), at = ride ? Math.round(c.from + (c.to - c.from) * k) : c.at, goal = ride ? c.to : c.pick;
-    const s = [name(c.id, c.key, c.i), ride, at, goal, c.hot, c.typed, fl.join()].join('/'), home = MB.view3d.walkHost().renderer.domElement.parentElement; if (s === sig && el && el.isConnected) return; sig = s;
+    const s = [name(c.id, c.key, c.i), ride, at, goal, c.hot, c.typed, fl.join(), c.block].join('/'), home = MB.view3d.walkHost().renderer.domElement.parentElement; if (s === sig && el && el.isConnected) return; sig = s;
     const up = goal != null && goal > c.at ? '▲' : goal != null && (goal < c.at || goal < c.from) ? '▼' : ride && c.to > c.from ? '▲' : '';
     const box = h('div', { class: 'walk-lift', role: 'dialog', 'aria-label': 'Choose a floor' },
       h('div', { class: 'walk-lift-now' }, label(at, low) + (ride || goal != null ? ' ' + (c.from != null && ride ? (c.to > c.from ? '▲' : '▼') : up) : '')),
       h('div', { class: 'walk-lift-floors' + (fl.length > 6 ? ' many' : '') }, fl.map((f) => h('button', { class: 'chip' + (f === goal || f === c.hot ? ' on' : '') + (f === c.at && !ride ? ' here' : ''), disabled: ride ? true : null, 'data-floor': f, onclick: () => EL.pick(f) }, label(f, low)))),
-      ride || goal != null ? null : h('div', { class: 'walk-lift-help' }, 'Type a floor, or turn the wheel and press E'));
+      ride || (goal != null && !c.block) ? null : h('div', { class: 'walk-lift-help' }, goal != null ? 'Step in, clear of the doors' : 'Type a floor, or turn the wheel and press E'));
     if (el) el.replaceWith(box); else home.appendChild(box); el = box; if (!el.isConnected) home.appendChild(el);
   }
   // (js/walk.js asks first) keys in the car: a floor's number typed, B for the basement, Esc puts the panel away or stops the doors shutting
