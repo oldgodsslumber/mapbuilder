@@ -32,7 +32,7 @@
     if (busy) return; busy = true;
     try {
       while (queue.length) {
-        const q = queue.pop(); // (the ones last asked for are the ones on the screen)
+        const q = queue.shift(); // (from the top of the menu down; pictures no longer on the screen are passed over)
         if (!q.img.isConnected) continue;
         if (!kept.has(q.key)) {
           let src = await MB.store.cacheGet(q.key).catch(() => null);

@@ -806,6 +806,14 @@
   // of the brush, from a crawl at the bottom of the slider to 20 m/s at the top.
   const rateOf = (k) => 0.25 * Math.pow(80, k);
   const fmtRate = (r) => (r < 1 ? r.toFixed(2) : r < 10 ? r.toFixed(1) : Math.round(r)) + ' m/s';
+  const ICONS = {
+    raise: '<path d="M2 20h20M5 20c3 0 4-8 7-8s4 8 7 8M12 9V2M9 5l3-3 3 3"/>',
+    lower: '<path d="M2 13h4c3 0 3 8 6 8s3-8 6-8h4M12 2v9M9 8l3 3 3-3"/>',
+    smooth: '<path d="M2 17c5 0 5-7 10-7s5 7 10 7"/><path stroke-dasharray="2 3" d="M3 9l4-4 3 4 4-6 3 5 4-3"/>',
+    level: '<path d="M2 14h20M6 14V9M18 14V9M3 9h6M15 9h6"/>',
+    set: '<path d="M2 20h20M7 20V8h10v12M12 8V3M9 3h6"/>',
+    slope: '<path d="M2 20h20V6z"/>',
+  };
   const MODES = [
     ['raise', 'Raise', 'Hold to pile up ground'],
     ['lower', 'Lower', 'Hold to dig down'],
@@ -890,11 +898,12 @@
     subbar() {
       const ui = MB.ui;
       return [
-        ui.group(MODES.map(([id, name, tip]) => ui.optChip(name, 'terrainMode', id, tip))),
+        ui.group(MODES.map(([id, name, tip]) => ui.optChip([ui.glyph(ICONS[id]), name], 'terrainMode', id, tip))),
         ui.optSlider("Size", "terrainRadius", 2, MAX_RADIUS, 1, (v) => v * 2 + ' m'),
-        T.opts.terrainMode === 'slope' ? null : T.opts.terrainMode === 'raise' || T.opts.terrainMode === 'lower' ? ui.optSlider('Speed', 'terrainStrength', 0.05, 1, 0.05, (v) => fmtRate(rateOf(v))) : ui.optSlider('Strength', 'terrainStrength', 0.05, 1, 0.05, (v) => Math.round(v * 100) + '%'),
         T.opts.terrainMode === 'set' ? h('label', { class: 'group', title: 'Metres above sea level' }, 'Height (m)', ui.num(T.opts.terrainHeight, { step: 0.5, min: -200, max: 2000, style: { width: '70px' } }, (v) => { if (v != null && !isNaN(v)) { T.opts.terrainHeight = v; T.saveOpts(); } })) : null,
-        ui.chip('Contours', T.opts.terrainContours, 'Draw height lines over the map while this tool is open', () => ((T.opts.terrainContours = !T.opts.terrainContours), T.saveOpts())),
+        ui.chip(T.opts.terrainMore ? 'Less' : 'More…', T.opts.terrainMore, 'How fast the brush works, and height lines on the map', () => ((T.opts.terrainMore = !T.opts.terrainMore), T.saveOpts())),
+        !T.opts.terrainMore || T.opts.terrainMode === 'slope' ? null : T.opts.terrainMode === 'raise' || T.opts.terrainMode === 'lower' ? ui.optSlider('Speed', 'terrainStrength', 0.05, 1, 0.05, (v) => fmtRate(rateOf(v))) : ui.optSlider('Strength', 'terrainStrength', 0.05, 1, 0.05, (v) => Math.round(v * 100) + '%'),
+        !T.opts.terrainMore ? null : ui.chip('Height lines', T.opts.terrainContours, 'Draw height lines over the map while this tool is open', () => ((T.opts.terrainContours = !T.opts.terrainContours), T.saveOpts())),
       ];
     },
     inspector() {

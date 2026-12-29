@@ -272,6 +272,9 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 /* ---- named colours next to a colour box ---- */
 .colorpick { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .colorpick select { width: 92px; min-width: 0; }
+.paints { flex-wrap: wrap; gap: 5px; }
+.paints .paint { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); cursor: pointer; }
+.paints .paint.on { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Map view: a look-only street map */
 #app.mapview #layers, #app.mapview #subbar { display: none; }

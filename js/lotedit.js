@@ -721,7 +721,7 @@
           if (T.opts.traceReal && errored) LE.retryReal();
           else T.opts.traceReal = !T.opts.traceReal;
           T.saveOpts();
-          if (T.opts.traceReal && !cards().length) ui.toast('Real outlines come with an imported map. Import the place first (Import tool).');
+          if (T.opts.traceReal && !cards().length) ui.toast('Real outlines come with an imported map. Import the place first (Land, Import).');
           ensureReal();
           V.request();
         }),

@@ -541,7 +541,7 @@
         h('button', { class: 'btn', onclick: () => upd('Reset real map', { scale: 1, rotation: 0 }) }, 'Reset scale & rotation'),
         h('button', { class: 'btn', onclick: () => Ref.refetch(c) }, 'Re-fetch'),
         h('button', { class: 'btn danger', onclick: () => Ref.remove(c.id) }, 'Delete')]),
-      UI.note('A guide to trace over: draw your streets on it with the Road tool. It is left out of exports.'),
+      UI.note('A guide to trace over: draw your streets on it with Roads. It is left out of exports.'),
     ];
   };
 
@@ -653,10 +653,10 @@
         choice('Start flat and sculpt', 'Paint the ground yourself with the terrain brushes.', () => T.set('terrain'))),
       h('ol', { class: 'start-steps' },
         step(cards.length > 0, 'Import a real place, or make up the land'),
-        step(cards.length > 0 && cards.some((c) => c.scale !== 1 || c.rotation !== 0 || c.x !== 0), 'Move and size it (Import tool)'),
+        step(cards.length > 0 && cards.some((c) => c.scale !== 1 || c.rotation !== 0 || c.x !== 0), 'Move and size it (Land, Import)'),
         step(stamped, 'Add the hills'),
         step(land, 'Generate or sculpt the rest of the land'),
-        step(false, 'Start the streets (Road tool)')),
+        step(false, 'Start the streets (Roads)')),
       UI.actions([h('button', { class: 'btn', title: 'The ? button at the top brings it back', onclick: () => UI.showStart(false) }, 'Hide this')]),
     ];
   };
