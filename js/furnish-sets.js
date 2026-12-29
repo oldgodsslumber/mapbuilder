@@ -35,7 +35,7 @@
     const T = F.kitTools(m, hi), { box, lathe, rod, tslab } = T;
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kW = lin(s.colors.wood), kDeck = s.deck === 'carpet' ? lin(s.colors.carpet) : kW;
-    const probes = [{ name: 'deck', x: x0 + 0.3, y: yf + 0.08, range: SK[s.kind].h }];
+    const probes = [{ name: 'deck', x: x0 + 0.3, y: yf + 0.08, range: [SK[s.kind].h[0], SK[s.kind].h[1] + 0.004] }]; // (the floorboards lie 3 mm over it)
     // the platform: a skirt round a frame, the deck on top
     box('skirt', 'fabric', x0, x1, yf, yb, 0, H - 0.03, N(0.006, 0), kBlack);
     box('deck', s.deck === 'carpet' ? 'fabric' : 'oak', x0 - 0.01, x1 + 0.01, yf - 0.01, yb, H - 0.034, H, N(0.008, 0), kDeck);
