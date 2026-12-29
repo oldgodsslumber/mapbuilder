@@ -12,6 +12,47 @@
   const { lin, add, sub, scl, unit, cross } = K;
   const pick = F.pick;
 
+  // ---- upholstery ----------------------------------------------------------------------------------
+  // F.plump: a stuffed cushion across x, its middle line along pts [[y, z], ...] (a curve: a back that leans and
+  // bows), 2 hw wide, t thick, soft at every edge, its face on the side x cross the line (a seat's from front to back:
+  // up; a back's from foot to head: forward). o: crown (how far the face swells), ribs / rows (channels sewn along it /
+  // across it, how many), deep, buttons ([across, along] pulled in), wrap (its sides brought forward), waist (0..1: how
+  // much narrower at the start), r (edge), rc (corners seen from the face), cx, pipe (a cord's color), kb (the buttons').
+  F.plump = (m, name, mat, hw, pts, t, k, o = {}) => {
+    const h = t / 2, r = Math.min(o.r || 0.03, h * 0.96), rc = Math.min(o.rc || 0.045, hw * 0.6), cx = o.cx || 0, wrap = o.wrap || 0, crown = o.crown === undefined ? 0.012 : o.crown, deep = o.deep || 0.009;
+    const G9 = pts.length > 2 ? Array.from({ length: 13 }, (_, i) => { const q = (i / 12) * (pts.length - 1), a = Math.min(pts.length - 2, Math.floor(q)), f = q - a, P = (j) => pts[Math.max(0, Math.min(pts.length - 1, j))]; return [0, 1].map((c) => { const [p0, p1, p2, p3] = [P(a - 1)[c], P(a)[c], P(a + 1)[c], P(a + 2)[c]]; return 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f * f * f); }); }) : pts;
+    const len = [0]; for (let i = 1; i < G9.length; i++) len.push(len[i - 1] + Math.hypot(G9[i][0] - G9[i - 1][0], G9[i][1] - G9[i - 1][1]));
+    const L = len[len.length - 1], mid = (q) => { const d = Math.max(0, Math.min(L, q * L)); let i = 1; while (i < G9.length - 1 && len[i] < d) i++; const f = (d - len[i - 1]) / (len[i] - len[i - 1]); return [0, 1].map((c) => G9[i - 1][c] + (G9[i][c] - G9[i - 1][c]) * f); };
+    const at = (x, q, w) => { const a = mid(q - 0.03), b = mid(q + 0.03), l = Math.hypot(b[0] - a[0], b[1] - a[1]), p = mid(q), over = (Math.max(0, q - 1) + Math.min(0, q)) * L, v = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], ww = w + wrap * (x / hw) ** 2; return [cx + x * (1 - (o.waist || 0) * (1 - Math.max(0, Math.min(1, q)))), p[0] + v[0] * over - v[1] * ww, p[1] + v[1] * over + v[0] * ww]; };
+    const e = r / L, ends = (x) => { const d = Math.abs(x) - (hw - rc); return d <= 0 ? 0 : (rc * (1 - Math.sqrt(Math.max(0, 1 - (d / rc) ** 2)))) / L; };
+    // round the section: the face (sampled at its channels), the far edge, the back, the near edge
+    const ch = (n, i) => [0, 0.09, 0.3, 0.7, 0.91].map((f) => (i + f) / n), along = (n, by, few) => { const A = by ? Array.from({ length: by }, (_, i) => ch(by, i)).flat() : Array.from({ length: few }, (_, i) => i / few); void n; return A.concat(1); };
+    const nb = o.buttons || [0, 0], fs = along(0, o.rows, nb[1] ? nb[1] * 4 : pts.length > 2 ? 8 : 6), S = [], arc = [0.25, 0.5, 0.75].map((f) => (f * PI9) / 2);
+    fs.forEach((q) => S.push([e + (1 - 2 * e) * q, 1, 1, q])); for (const a of arc) S.push([1 - e + e * Math.sin(a), (h - r + r * Math.cos(a)) / h]); S.push([1, (h - r) / h]); if (h - r > 0.004) S.push([1, -(h - r) / h]); for (const a of arc.slice().reverse()) S.push([1 - e + e * Math.sin(a), -(h - r + r * Math.cos(a)) / h]);
+    for (const q of [1, 0.66, 0.33, 0]) S.push([e + (1 - 2 * e) * q, -1]); for (const a of arc) S.push([e - e * Math.sin(a), -(h - r + r * Math.cos(a)) / h]); S.push([0, -(h - r) / h]); if (h - r > 0.004) S.push([0, (h - r) / h]); for (const a of arc.slice().reverse()) S.push([e - e * Math.sin(a), (h - r + r * Math.cos(a)) / h]);
+    const xs = along(0, o.ribs, nb[0] ? nb[0] * 4 : 8).map((u) => (2 * u - 1) * (hw - r)), side = [0.3, 0.6, 0.85, 1].map((f) => (f * PI9) / 2), X9 = [...side.slice().reverse().map((a) => [-(hw - r + r * Math.sin(a)), Math.cos(a)]), ...xs.map((x) => [x, 1]), ...side.map((a) => [hw - r + r * Math.sin(a), Math.cos(a)])];
+    const dip = (n, u) => { if (!n) return 0; const f = u * n, d = Math.abs(f - Math.round(f)) / n; if (Math.round(f) <= 0 || Math.round(f) >= n) return 0; return Math.max(0, 1 - (d * n) / 0.3) ** 1.6; };
+    const B9 = []; for (let i = 0; i < nb[0]; i++) for (let j = 0; j < nb[1]; j++) B9.push([(2 * (i + 0.5)) / nb[0] - 1, (j + 0.5) / nb[1]]);
+    const face = (x, q) => { const u = x / (hw - r), c = crown * Math.max(0, 1 - u ** 4) * Math.max(0, 1 - (2 * q - 1) ** 4); let g = deep * Math.max(dip(o.ribs, (u + 1) / 2), dip(o.rows, q)); for (const [bx, bq] of B9) { const d = Math.hypot((u - bx) * (hw - r), (q - bq) * L * (1 - 2 * e)); g = Math.max(g, 0.012 * Math.exp(-((d / 0.028) ** 2))); } return h + c - g; };
+    const P = X9.map(([x, q9]) => { const z = 1 - 2 * ends(x); return S.map(([q, w, f, fq]) => at(x, 0.5 + (q - 0.5) * z, (f ? face(Math.max(-(hw - r), Math.min(hw - r, x)), fq) : w * h) * q9)); }), I = P.length, J = S.length;
+    m.as(name, mat, () => {
+      const Nn = P.map((R9, i) => R9.map((p, j) => { const a = sub(P[Math.min(I - 1, i + 1)][j], P[Math.max(0, i - 1)][j]), b = sub(R9[(j + 1) % J], R9[(j + J - 1) % J]), n = cross(a, b), l = Math.hypot(...n); return l < 1e-10 || i === 0 || i === I - 1 ? [i < I / 2 ? -1 : 1, 0, 0] : n.map((v) => v / l); }));
+      const T3 = (a, b, c, na, nb2, nc) => { const q = cross(sub(b, a), sub(c, a)), l = Math.hypot(...q), g = Math.max(Math.hypot(...sub(a, b)), Math.hypot(...sub(b, c)), Math.hypot(...sub(c, a))); if (l < 6e-8 || (g * g) / l > 150) return; const f = q.map((v) => v / l), n = (v) => (v[0] * f[0] + v[1] * f[1] + v[2] * f[2] > 0.1 ? v : f); m.tri(a, b, c, f, k, n(na), n(nb2), n(nc)); };
+      for (let i = 0; i + 1 < I; i++) for (let j = 0; j < J; j++) { const j1 = (j + 1) % J; T3(P[i][j], P[i + 1][j], P[i + 1][j1], Nn[i][j], Nn[i + 1][j], Nn[i + 1][j1]); T3(P[i][j], P[i + 1][j1], P[i][j1], Nn[i][j], Nn[i + 1][j1], Nn[i][j1]); }
+    }, { joint: true, solid: false });
+    if (o.pipe) { // (the cord sewn round the face's edge)
+      const w = h * 0.62 + (h > r ? (h - r) * 0.3 : 0), X = hw - r * 0.2, cor = [0, 0.33, 0.67, 1].map((f) => (f * PI9) / 2), Q = [], c9 = rc * 0.9, sq = c9 / L, e9 = e * 0.2;
+      for (const [sx, sq9, turn] of [[1, 1, 0], [-1, 1, 1], [-1, 0, 0], [1, 0, 1]]) for (const a of turn ? cor.slice().reverse() : cor) { const x = X - c9 + c9 * Math.cos(a), q = c9 * (1 - Math.sin(a)) / L + e9; void sq; Q.push([sx * x, sq9 ? 1 - q : q]); }
+      const path = []; Q.forEach((p, i) => { const n = Q[(i + 1) % Q.length], d = Math.hypot(n[0] - p[0], (n[1] - p[1]) * L), c = Math.max(1, Math.ceil(d / 0.09)); for (let j = 0; j < c; j++) path.push(at(p[0] + ((n[0] - p[0]) * j) / c, p[1] + ((n[1] - p[1]) * j) / c, w)); });
+      m.as(name + '.pipe', mat, () => K.sweepPath(m, path, K.circle(0.0055, 6), o.pipe, [1, 0.3, 0.2], { closed: true }), { joint: true });
+    }
+    for (const [bx, bq] of B9) { const x = bx * (hw - r), q = e + (1 - 2 * e) * bq, a = at(x, q, face(x, bq) - 0.003), b = at(x, q, face(x, bq) + 0.02); m.as(name + '.button', mat, () => K.revolve(m, a, unit(sub(b, a)), [[0, 0.0105], [0.004, 0.0105], [0.0068, 0.0075], [0.0078, 0.003]], 10, o.kb || k), { joint: true }); }
+    return { at: (x, q, w = h) => at(x, q, w), L };
+  };
+  const PI9 = Math.PI;
+  // a run of points made into a smooth path (each corner eased), n steps a side
+  const flow = (P, n = 5) => { const O = []; for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j < n; j++) { const f = j / n, g = (q) => P[Math.max(0, Math.min(P.length - 1, q))]; O.push([0, 1, 2].map((c) => 0.5 * (2 * g(i)[c] + (g(i + 1)[c] - g(i - 1)[c]) * f + (2 * g(i - 1)[c] - 5 * g(i)[c] + 4 * g(i + 1)[c] - g(i + 2)[c]) * f * f + (3 * g(i)[c] - g(i - 1)[c] - 3 * g(i + 1)[c] + g(i + 2)[c]) * f * f * f))); } O.push(P[P.length - 1]); return O; };
+
   // ---- salon -------------------------------------------------------------------------------------
   const SK = {
     barber: { w: [0.62, 0.7], d: [0.85, 0.95], h: [1.1, 1.25], sh: [0.52, 0.58] },
@@ -28,7 +69,7 @@
   };
   F.family({
     id: 'salon', name: 'Salon', kind: 'salon',
-    budget: (s) => ({ l0: { barber: 6000, styling: 4000, shampoo: 5000, manicure: 3000, pedicure: 6000, station: 3000, massage: 5000, hooddryer: 6000, colorbar: 14000 }[s.kind], l1: { barber: 700, styling: 500, shampoo: 600, manicure: 400, pedicure: 700, station: 300, massage: 600 , hooddryer: 700, colorbar: 700 }[s.kind] }),
+    budget: (s) => ({ l0: { barber: 15000, styling: 13000, shampoo: 14000, manicure: 13000, pedicure: 15000, station: 13000, massage: 14000, hooddryer: 14000, colorbar: 14000 }[s.kind], l1: { barber: 700, styling: 500, shampoo: 600, manicure: 400, pedicure: 700, station: 300, massage: 600 , hooddryer: 700, colorbar: 700 }[s.kind] }),
     slots: { kind: Object.keys(SK), cover: ['vinyl', 'leather'], metal: ['chrome', 'black'] },
     dims: { w: (s) => SK[s.kind].w, d: (s) => SK[s.kind].d, h: (s) => SK[s.kind].h, sh: (s) => SK[s.kind].sh },
     rules: () => [],
@@ -70,44 +111,64 @@
       const out = hi ? F.densify(K.rrect(hw, hl, Math.max(r + 0.015, 0.04), 3), 0.25) : [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]];
       m.as(name, mat, () => F.slab(m, { o, u, v, w }, out, -t / 2, t / 2, r, k, { nE: hi ? 3 : 1, nT: 1, inset: hi ? 0.05 : undefined }), { joint: true });
     }
+    // the same at L0 as a stuffed cushion, three ways of sewing it (by the chair's roll: ribs, piping, rows or buttons)
+    const way = (s.colors.seed || 0) % 4, kP = kC.map((v) => (way === 1 && v < 0.5 ? Math.min(1, v * 0.4 + 0.42) : v * 0.55)), sewn = (back) => (way === 0 ? { ribs: back ? 6 : 5 } : way === 1 ? { pipe: kP } : way === 2 ? (back ? { rows: 4, pipe: kP } : { rows: 3, pipe: kP }) : back ? { buttons: [3, 3], pipe: kP } : { pipe: kP });
+    const plump = (name, hw, pts, t, o = {}) => { if (hi) return F.plump(m, name, cMat, hw, pts, t, o.k || kC, o); const a = pts[0], b = pts[pts.length - 1], up = name === 'seat' ? SH - 0.001 - t / 2 - (a[1] + b[1]) / 2 : 0; pad(name, o.cx || 0, hw, [0, a[0], a[1] + up], [0, b[0], b[1] + up], t, o.k || kC); };
+    const bar = (name, P, a, b, k = kM, mat = mMat, n = 5) => m.as(name, mat, () => K.sweepPath(m, hi ? flow(P, n) : P, K.rrect(a, b, Math.min(a, b) * 0.9, N(2, 0)), k, [1, 0, 0]), { joint: true });
+    // a panel standing along y (an arm's side): its outline [[y, z], ...], corners eased by r, from xa to xb
+    const ease = (P, r) => P.flatMap((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], u = [a[0] - p[0], a[1] - p[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lv = Math.hypot(...v), q = Math.min(p[2] === undefined ? r : p[2], lu * 0.45, lv * 0.45); if (q < 0.006) return [[p[0], p[1]]]; const n = Math.max(1, Math.min(4, Math.round(q / 0.013))), A = [p[0] + (u[0] / lu) * q, p[1] + (u[1] / lu) * q], B = [p[0] + (v[0] / lv) * q, p[1] + (v[1] / lv) * q]; return Array.from({ length: n + 1 }, (_, j) => { const f = j / n, g = 1 - f; return [0, 1].map((c) => g * g * A[c] + 2 * g * f * p[c] + f * f * B[c]); }); });
+    const side = (name, mat, xa, xb, P, r, k, e = 0.008) => m.as(name, mat, () => F.slab(m, { o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, ease(P, r), xa, xb, e, k, { nE: 2, nT: 1 }), { joint: true });
+    // a block standing up, round at its corners seen from above
+    const block = (name, mat, xa, xb, ya, yz, za, zb, r, k, e = 0.006) => (hi ? m.as(name, mat, () => F.slab(m, { o: [(xa + xb) / 2, (ya + yz) / 2, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, F.densify(K.rrect((xb - xa) / 2, (yz - ya) / 2, r, 4), 0.2), za, zb, e, k, { nE: 2, nT: 1 }), { joint: true }) : box(name, mat, xa, xb, ya, yz, za, zb, 0, k));
+    const kSt = lin(0xd8dadc), dimmer = (k, f) => k.map((v) => v * f);
     // a hydraulic chair (barber or styling): disc base, column, seat, back, arms, footrest
     function hydraulic(barber) {
       const bz = 0.06, cz = SH - 0.1, sd = 0.48, sw = Math.min(0.5, W - 0.14), ys = -0.02;
-      lathe('base', mMat, [0, ys, 0], [0, 0, 1], [[0, 0.3], [0.02, 0.3], [bz - 0.01, 0.24], [bz, 0.1]], N(28, 10), kM);
-      lathe('column', mMat, [0, ys, bz - 0.004], [0, 0, 1], [[0, 0.07], [0.04, 0.06], [cz - bz - 0.04, 0.06], [cz - bz + 0.004, 0.09]], N(20, 8), kM);
-      // the seat frame and its cushion
-      box('seat.pan', mMat, -sw / 2, sw / 2, ys - sd / 2, ys + sd / 2, cz, cz + 0.03, N(0.01, 0), kM);
-      pad('seat', 0, sw / 2 - 0.01, [0, ys - sd / 2 + 0.01, SH - 0.035], [0, ys + sd / 2 - 0.02, SH - 0.035], 0.07);
-      // the back: leaning back 12 degrees from the seat's rear
-      const tilt = (12 * Math.PI) / 180, bt = 0.08, bTop = barber ? H - 0.2 : H - 0.02;
-      const A = [0, ys + sd / 2 - bt / 2 + 0.022, SH - 0.02], B = [0, A[1] + Math.tan(tilt) * (bTop - A[2]), bTop];
-      pad('back', 0, sw / 2 - 0.02, A, B, bt);
-      if (barber) {
-        // the headrest on a post above the back
-        rod('headrest.post', mMat, add(B, [0, 0.03, -0.015]), add(B, [0, 0.035, 0.085]), 0.012, kM, { n: N(8, 4) });
-        pad('headrest', 0, 0.13, add(B, [0, 0.025, 0.07]), add(B, [0, 0.045, 0.19]), 0.07);
+      const star = !barber && way === 1, square = !barber && way === 3;
+      if (star && hi) { for (let i = 0; i < 5; i++) { const a = (i / 5) * PI9 * 2 - PI9 / 2, c = Math.cos(a), d = Math.sin(a); m.as('base', mMat, () => K.sweepPath(m, [[c * 0.055, ys + d * 0.055, 0.0605], [c * 0.16, ys + d * 0.16, 0.044], [c * 0.29, ys + d * 0.29, 0.0165]], K.rrect(0.024, 0.0135, 0.008, 2), kM, [-d, c, 0], { scale: [1.25, 1, 0.72] }), { joint: true }); lathe('base.glide', 'plastic', [c * 0.275, ys + d * 0.275, 0], [0, 0, 1], [[0, 0.016], [0.012, 0.014]], 10, kDark); } }
+      else if (square && hi) m.as('base', mMat, () => F.slab(m, { o: [0, ys, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, K.rrect(0.26, 0.26, 0.05, 5), 0, 0.022, 0.006, kM, { nE: 2, nT: 1 }), { joint: true });
+      else if (square) box('base', mMat, -0.26, 0.26, ys - 0.26, ys + 0.26, 0, bz, 0, kM);
+      else lathe('base', mMat, [0, ys, 0], [0, 0, 1], hi ? [[0, 0.3], [0.012, 0.3], [0.02, 0.294], [0.03, 0.25], [0.04, 0.19], [0.05, 0.12], [bz, 0.085]] : [[0, 0.3], [bz, 0.1]], N(40, 10), kM);
+      const zc = (star || square) && hi ? 0.02 : bz - 0.004;
+      lathe('column', mMat, [0, ys, zc], [0, 0, 1], hi ? [[0, 0.072], [0.05, 0.064], [0.055, 0.052], [(cz - zc) * 0.62, 0.052], [(cz - zc) * 0.62 + 0.004, 0.036], [cz - zc - 0.05, 0.036], [cz - zc - 0.045, 0.075], [cz - zc + 0.004, 0.095]] : [[0, 0.06], [cz - zc + 0.004, 0.06]], N(24, 8), kM);
+      if (hi) { // (the pump's pedal, off to one side; the lock's lever under the seat)
+        bar('column.pedal', [[0.045, ys + 0.03, 0.075], [0.13, ys + 0.09, 0.09], [0.2, ys + 0.14, 0.085]], 0.009, 0.006); box('column.pedal', 'rubber', 0.185, 0.235, ys + 0.115, ys + 0.165, 0.078, 0.098, 0.006, kDark);
       }
-      // the arms: chrome uprights from the seat pan, padded rests on them
-      const az = SH + 0.2;
+      // the seat: a pan, the cushion on it swelling, rolled over at the front
+      box('seat.pan', mMat, -sw / 2 + 0.02, sw / 2 - 0.02, ys - sd / 2 + 0.03, ys + sd / 2 - N(0.02, 0.04), cz, cz + N(0.0315, 0.012), N(0.01, 0), kM);
+      const zs = SH - 0.056, st = 0.09; plump('seat', sw / 2 - 0.004, [[ys - sd / 2 - 0.005, zs - 0.008], [ys - sd / 2 + 0.1, zs], [ys + sd / 2 - 0.02, zs - 0.006]], st, Object.assign({ r: 0.04, rc: 0.075, crown: 0.012 }, sewn(false)));
+      // the back: leaning 12 degrees, bowed in at the small of it, its sides brought round
+      const tilt = (12 * Math.PI) / 180, bt = 0.08, bTop = barber ? H - 0.2 : H - 0.02;
+      const A = [0, ys + sd / 2 - bt / 2 + 0.022, SH - 0.02], B = [0, A[1] + Math.tan(tilt) * (bTop - A[2]), bTop], bl = (f, y) => [A[1] + (B[1] - A[1]) * f + y, A[2] + (B[2] - A[2]) * f];
+      plump('back', sw / 2 - 0.006, [bl(0, 0.008), bl(0.35, -0.008), bl(0.7, 0), bl(1, 0.012)], bt, Object.assign({ r: 0.036, rc: barber ? 0.06 : 0.09, wrap: 0.026, waist: barber ? 0 : 0.1 }, sewn(true)));
+      if (hi) for (const g of [-1, 1]) bar('back.strut', [[g * 0.13, ys + 0.12, cz + 0.012], [g * 0.13, ys + sd / 2 + 0.05, cz + 0.02], [g * 0.13, A[1] + 0.06, SH + 0.06], [g * 0.13, bl(0.5, 0)[0] + 0.029, bl(0.5, 0)[1]]], 0.014, 0.005);
+      if (barber) {
+        // the headrest on its two posts
+        for (const g of N([-1, 1], [0])) rod('headrest.post', mMat, add(B, [g * 0.045, 0.012, N(-0.03, -0.01)]), add(B, [g * 0.045, 0.03, N(0.1, 0.07)]), 0.008, kM, { n: N(8, 4) });
+        const y9 = B[1]; plump('headrest', 0.13, [[y9 + 0.022, B[2] + 0.06], [y9 + 0.026, B[2] + 0.13], [y9 + 0.045, B[2] + 0.195]], 0.075, Object.assign({ r: 0.034, rc: 0.05, wrap: 0.014, crown: 0.008 }, way === 0 ? { ribs: 3 } : { pipe: kP }));
+      }
+      // the arms: a bent bar up from the seat's front, back along the top and down behind, a pad on it
+      const az = SH + 0.2, ya = ys - sd / 2 + 0.03, yz = ys + sd / 2 - 0.05;
       for (const [sx, j] of [[-1, 0], [1, 1]]) {
         const x = sx * (sw / 2 + 0.035);
-        box('arm.post.' + j, mMat, x - 0.015, x + 0.015, ys - 0.117, ys - 0.093, cz, az, N(0.004, 0), kM);
-        box('arm.post.' + j + '.b', mMat, x - 0.015, x + 0.015, ys + 0.123, ys + 0.147, cz, az, N(0.004, 0), kM);
-        box('arm.' + j, cMat, x - 0.035, x + 0.035, ys - sd / 2 + 0.02, ys + sd / 2 - 0.04, az, az + 0.05, N(0.015, 0), kC);
-        box('arm.bar.' + j, mMat, x - 0.012, x + 0.012, ys - 0.12, ys + 0.15, cz + 0.03, cz + 0.05, N(0.004, 0), kM);
+        if (hi) { bar('arm.post.' + j, [[x, yz - 0.03, cz + 0.004], [x, ya + 0.11, cz + 0.002], [x, ya + 0.045, cz + 0.03], [x, ya + 0.02, az - 0.06], [x, ya + 0.045, az - 0.006], [x, yz - 0.1, az - 0.006], [x, yz - 0.02, az - 0.03], [x, yz + 0.0, cz + 0.06], [x, yz - 0.045, cz + 0.004]], 0.014, 0.005, kM, mMat, 5); }
+        else { box('arm.post.' + j, mMat, x - 0.015, x + 0.015, ys - 0.09, ys - 0.06, cz - 0.001, az, 0, kM); box('arm.post.' + j + '.b', mMat, x - 0.015, x + 0.015, ys + 0.075, ys + 0.105, cz - 0.001, az, 0, kM); }
+        plump('arm.' + j, 0.035, [[ya - 0.004, az + 0.012], [ya + 0.06, az + 0.022], [yz - 0.03, az + 0.022]], 0.046, { cx: x, r: 0.021, rc: 0.03, crown: 0.004 });
+        for (const y of [ys - 0.075, ys + 0.09]) box('seat.rail', mMat, Math.min(x + sx * 0.0085, sx * (sw / 2 - 0.06)), Math.max(x + sx * 0.0085, sx * (sw / 2 - 0.06)), y - 0.015, y + 0.015, cz - 0.006, cz + 0.012, N(0.004, 0), kM);
       }
-      // the seat pan reaches the arm posts
-      box('seat.rail', mMat, -sw / 2 - 0.044, sw / 2 + 0.044, ys - 0.12, ys - 0.09, cz - 0.01, cz + 0.02, N(0.004, 0), kM);
-      box('seat.rail.b', mMat, -sw / 2 - 0.044, sw / 2 + 0.044, ys + 0.12, ys + 0.15, cz - 0.01, cz + 0.02, N(0.004, 0), kM);
-      // the footrest: a plate on two struts in front (barber) or a ring round the column (styling)
       if (barber) {
-        const fz = 0.2, fy = yf + 0.06;
-        for (const [sx, j] of [[-1, 0], [1, 1]]) rod('footrest.strut.' + j, mMat, [sx * 0.12, ys - sd / 2 + 0.02, cz + 0.01], [sx * 0.12, fy + 0.02, fz + 0.01], 0.012, kM, { n: N(8, 4) });
-        box('footrest', mMat, -0.18, 0.18, fy - 0.04, fy + 0.06, fz, fz + 0.02, N(0.005, 0), kM);
+        // the leg rest under the seat's front and the plate the feet stand on, treads across it
+        const fz = 0.17, fy = yf + 0.07, y0 = ys - sd / 2 + 0.05;
+        for (const [sx, j] of [[-1, 0], [1, 1]]) { if (hi) bar('footrest.strut.' + j, [[sx * 0.15, y0 + 0.04, cz + 0.012], [sx * 0.15, y0 - 0.04, cz - 0.02], [sx * 0.15, fy + 0.075, fz + 0.07], [sx * 0.15, fy + 0.03, fz + 0.008]], 0.013, 0.006); else rod('footrest.strut.' + j, mMat, [sx * 0.15, y0 + 0.03, cz + 0.01], [sx * 0.15, fy + 0.03, fz + 0.01], 0.012, kM, { n: 4 }); }
+        if (hi) F.plump(m, 'footrest.pad', cMat, 0.145, [[fy + 0.082, fz + 0.1], [y0 - 0.062, cz - 0.05]], 0.036, kC, Object.assign({ r: 0.016, rc: 0.03, crown: 0.005 }, way === 0 ? { ribs: 4 } : {}));
+        box('footrest', mMat, -0.185, 0.185, fy - 0.055, fy + 0.055, fz, fz + 0.016, N(0.006, 0), kM); if (hi) for (let i = 0; i < 6; i++) box('footrest.tread', 'rubber', -0.165, 0.165, fy - 0.042 + i * 0.0152, fy - 0.034 + i * 0.0152, fz + 0.0155, fz + 0.02, 0, kDark, sharp);
+      } else if (way !== 2) {
+        // a loop for the feet, out from under the seat, its bar sleeved
+        const fz = 0.22, fy = yf + 0.055, y0 = ys - sd / 2 + 0.06; if (hi) bar('footrest', [[-0.12, y0 + 0.03, cz + 0.008], [-0.125, y0 - 0.05, cz - 0.03], [-0.14, fy + 0.03, fz + 0.05], [-0.13, fy, fz], [0, fy - 0.004, fz - 0.004], [0.13, fy, fz], [0.14, fy + 0.03, fz + 0.05], [0.125, y0 - 0.05, cz - 0.03], [0.12, y0 + 0.03, cz + 0.008]], 0.0095, 0.0095); else { for (const g of [-1, 1]) rod('footrest', mMat, [g * 0.13, y0 + 0.03, cz + 0.008], [g * 0.13, fy, fz], 0.0095, kM, { n: 4 }); rod('footrest', mMat, [-0.139, fy - 0.004, fz], [0.139, fy - 0.004, fz], 0.013, kM, { n: 4 }); } if (hi) rod('footrest.sleeve', 'rubber', [-0.1, fy - 0.003, fz - 0.003], [0.1, fy - 0.003, fz - 0.003], 0.0155, kDark, { n: 12 });
       } else {
         const fz = 0.24;
-        m.as('footrest', mMat, () => K.sweepPath(m, Array.from({ length: N(24, 8) }, (_, i) => { const a = (i / N(24, 8)) * Math.PI * 2; return [Math.cos(a) * 0.22, ys + Math.sin(a) * 0.22, fz]; }), K.circle(0.01, N(8, 4)), kM, [0, 0, 1], { closed: true }), { joint: true });
-        for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; rod('footrest.spoke.' + i, mMat, [Math.cos(a) * N(0.055, 0.075), ys + Math.sin(a) * N(0.055, 0.075), fz], [Math.cos(a) * 0.215, ys + Math.sin(a) * 0.215, fz], 0.008, kM, { n: N(6, 4) }); }
+        m.as('footrest', mMat, () => K.sweepPath(m, Array.from({ length: N(28, 8) }, (_, i) => { const a = (i / N(28, 8)) * Math.PI * 2; return [Math.cos(a) * 0.22, ys + Math.sin(a) * 0.22, fz]; }), K.circle(0.011, N(8, 4)), kM, [0, 0, 1], { closed: true }), { joint: true });
+        for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; rod('footrest.spoke.' + i, mMat, [Math.cos(a) * 0.045, ys + Math.sin(a) * 0.045, fz], [Math.cos(a) * 0.215, ys + Math.sin(a) * 0.215, fz], 0.008, kM, { n: N(8, 4) }); }
       }
       seats.push({ p: [0, ys - 0.06, SH], facing: [0, -1], h: SH });
     }
@@ -118,21 +179,30 @@
         // the cabinet at the back with its basin (tilted toward the chair, a neck notch), a faucet
         // with its sprayer; in front, the reclined chair on its frame
         const cd = 0.48, cy0 = yb - cd, ch = H - 0.12;
-        box('cabinet', 'powder', x0 + 0.02, x1 - 0.02, cy0, yb, 0, ch, N(0.01, 0), kB);
-        lathe('bowl', 'gloss', [0, cy0 + 0.22, ch - 0.006], [0, 0, 1], hi ? [[0, 0.2], [0.06, 0.24], [0.115, 0.25], [0.126, 0.249], [0.13, 0.243], [0.128, 0.234], [0.11, 0.228], [0.06, 0.212], [0.03, 0.17], [0.022, 0.06]] : [[0, 0.2], [0.06, 0.24], [0.13, 0.25], [0.128, 0.234], [0.03, 0.17]], N(28, 10), kDark); if (hi) lathe('bowl.drain', 'chrome', [0, cy0 + 0.22, ch + 0.0155], [0, 0, 1], [[0, 0.026], [0.004, 0.026], [0.0055, 0.02]], 14, lin(0xd8dadc));
+        if (hi) { block('cabinet.kick', 'powder', x0 + 0.06, x1 - 0.06, cy0 + 0.04, yb - 0.03, 0, 0.0705, 0.04, kDark, 0); block('cabinet', 'powder', x0 + 0.02, x1 - 0.02, cy0, yb, 0.07, ch - 0.0245, 0.07, kB); block('cabinet.top', 'gloss', x0 + 0.012, x1 - 0.012, cy0 - 0.004, yb, ch - 0.025, ch, 0.075, kDark); for (const g of [-1, 1]) { const x = g * (W / 2 - 0.02); for (const [z0, z1] of [[0.13, 0.42], [0.45, ch - 0.07]]) box('cabinet.panel', 'powder', Math.min(x, x + g * 0.005) - (g > 0 ? 0.001 : 0), Math.max(x, x + g * 0.005) + (g < 0 ? 0.001 : 0), cy0 + 0.1, yb - 0.09, z0, z1, 0.0018, dimmer(kB, 0.86)); } for (const [i, x] of [[0, -0.235], [1, 0.235]]) { const k9 = lin([0x7a4a8a, 0x2f7a6a, 0xe8e0d0, 0xc87a3a][(way + i) % 4]); lathe('cabinet.bottle', 'gloss', [x, yb - 0.055, ch - 0.0004], [0, 0, 1], [[0, 0.026], [0.004, 0.028], [0.1, 0.028], [0.118, 0.012], [0.13, 0.012]], 14, k9); rod('cabinet.bottle', 'plastic', [x, yb - 0.055, ch + 0.125], [x, yb - 0.055, ch + 0.158], 0.006, kDark, { n: 8 }); box('cabinet.bottle', 'plastic', x - 0.008, x + 0.008, yb - 0.09, yb - 0.045, ch + 0.156, ch + 0.168, 0.003, kDark); } }
+        else box('cabinet', 'powder', x0 + 0.02, x1 - 0.02, cy0, yb, 0, ch, 0, kB);
+        // (the bowl, its rim dropping at the front for the neck)
         if (hi) {
-          box('bowl.neck', 'rubber', -0.07, 0.07, cy0 - 0.04, cy0, ch + 0.115, ch + 0.16, 0.01, kDark);
-        }
+          const HT = F.homeTools(m, true), cb = cy0 + 0.22, R9 = (r, z, d = 1) => Array.from({ length: 36 }, (_, i) => { const a = (i / 36) * PI9 * 2, f = Math.max(0, -Math.sin(a)) ** 7; return [Math.cos(a) * r, cb + Math.sin(a) * r, ch + z - 0.045 * f * d]; });
+          HT.loft('bowl', 'gloss', [R9(0.13, -0.006, 0), R9(0.17, 0.012, 0), R9(0.215, 0.05, 0.1), R9(0.244, 0.1, 0.7), R9(0.25, 0.116), R9(0.249, 0.123), R9(0.242, 0.127), R9(0.234, 0.123), R9(0.226, 0.1, 0.8), R9(0.19, 0.045, 0.2), R9(0.13, 0.018, 0), R9(0.05, 0.013, 0)], kDark);
+          lathe('bowl.drain', 'chrome', [0, cb, ch + 0.0115], [0, 0, 1], [[0, 0.026], [0.004, 0.026], [0.0055, 0.02]], 14, kSt);
+          m.as('bowl.neck', 'rubber', () => K.sweepPath(m, Array.from({ length: 11 }, (_, i) => { const a = -PI9 / 2 + (i / 10 - 0.5) * 1.05, f = Math.max(0, -Math.sin(a)) ** 7; return [Math.cos(a) * 0.243, cb + Math.sin(a) * 0.243, ch + 0.128 - 0.045 * f]; }), K.circle(0.013, 8), dimmer(kB, 0.35), [0, 0, 1]), { joint: true });
+        } else lathe('bowl', 'gloss', [0, cy0 + 0.22, ch - 0.006], [0, 0, 1], [[0, 0.2], [0.13, 0.25], [0.128, 0.234], [0.03, 0.17]], 10, kDark);
         rod('faucet', 'chrome', [0, yb - 0.024, ch + 0.118], [0, yb - 0.024, ch + 0.22], 0.012, lin(0xd8dadc), { n: N(8, 4) });
         rod('faucet.spout', 'chrome', [0, yb - 0.024, ch + 0.22], [0, yb - 0.16, ch + 0.2], 0.01, lin(0xd8dadc), { n: N(8, 4) });
         // the chair: a frame box on the floor, seat, back reclining onto the basin's rim
         const fy0 = yf + 0.05, fy1 = cy0 - 0.02, sw = W - 0.1;
-        box('frame', 'powder', -sw / 2, sw / 2, fy0, fy1, 0, SH - 0.07, N(0.01, 0), kB);
-        pad('seat', 0, sw / 2, [0, fy0 + 0.01, SH - 0.035], [0, fy1, SH - 0.035], 0.07);
         const A = [0, fy1 - 0.04, SH - 0.01], B = [0, cy0 - 0.08, ch + 0.02];
-        pad('back', 0, sw / 2 - 0.03, A, B, 0.08);
-        box('frame.wing', 'powder', -sw / 2 - 0.02, -sw / 2, fy0, cy0, 0, SH + 0.15, N(0.005, 0), kB);
-        box('frame.wing.r', 'powder', sw / 2, sw / 2 + 0.02, fy0, cy0, 0, SH + 0.15, N(0.005, 0), kB);
+        if (hi) {
+          block('frame.kick', 'powder', -sw / 2 + 0.05, sw / 2 - 0.05, fy0 + 0.06, fy1 - 0.02, 0, 0.0605, 0.03, kDark, 0); block('frame', 'powder', -sw / 2 + 0.012, sw / 2 - 0.012, fy0 + 0.04, fy1, 0.06, SH - 0.085, 0.03, dimmer(kB, 0.9));
+          for (const g of [-1, 1]) {
+            const n = g < 0 ? '' : '.r', a = g < 0 ? -sw / 2 - 0.02 : sw / 2 - 0.006, b = a + 0.026; side('frame.wing' + n, 'powder', a, b, [[fy0 + 0.06, 0], [cy0 - 0.03, 0], [cy0 - 0.005, SH + 0.15], [fy0 + 0.26, SH + 0.15, 0.09], [fy0, SH - 0.02, 0.09]], 0.03, kB);
+            F.plump(m, 'arm.' + (g > 0 ? 1 : 0), cMat, 0.03, [[fy0 + 0.17, SH + 0.147], [fy0 + 0.24, SH + 0.166], [cy0 - 0.05, SH + 0.168]], 0.04, kC, { cx: (a + b) / 2, r: 0.018, rc: 0.026, crown: 0.003 });
+          }
+          F.plump(m, 'seat.leg', cMat, sw / 2 - 0.03, [[fy0 + 0.02, SH - 0.33], [fy0 + 0.026, SH - 0.13]], 0.05, kC, Object.assign({ r: 0.023, crown: 0.006 }, way === 0 ? { ribs: 5 } : {}));
+        } else { box('frame', 'powder', -sw / 2, sw / 2, fy0, fy1, 0, SH - 0.07, 0, kB); box('frame.wing', 'powder', -sw / 2 - 0.02, -sw / 2, fy0, cy0, 0, SH + 0.15, 0, kB); box('frame.wing.r', 'powder', sw / 2, sw / 2 + 0.02, fy0, cy0, 0, SH + 0.15, 0, kB); }
+        plump('seat', sw / 2 - N(0.01, 0), [[fy0 - N(0.012, -0.01), SH - 0.05], [fy0 + 0.12, SH - 0.046], [fy1, SH - 0.05]], 0.085, Object.assign({ r: 0.038, rc: 0.05, crown: 0.004 }, sewn(false)));
+        plump('back', sw / 2 - 0.03, [[A[1], A[2]], [A[1] * 0.68 + B[1] * 0.32 - 0.014, A[2] * 0.68 + B[2] * 0.32], [A[1] * 0.3 + B[1] * 0.7, A[2] * 0.3 + B[2] * 0.7], [B[1], B[2]]], 0.08, Object.assign({ r: 0.036, rc: 0.09, wrap: 0.012 }, sewn(true)));
         seats.push({ p: [0, fy0 + (fy1 - fy0) * 0.35, SH], facing: [0, -1], h: SH });
         probes.push({ name: 'seat', size: 'sh', value: SH, range: SK.shampoo.sh });
         break;
@@ -142,33 +212,60 @@
         const t = 0.03, kT = lin(pick([0xf0eee8, 0x1e1e20, 0xe8d8c8], F.rng(7))), lx = W / 2 - 0.04, ly = D / 2 - 0.04;
         box('top', 'gloss', x0, x1, yf, yb, H - t, H, N(0.006, 0), kT);
         for (const [x, y, j] of [[-lx, -ly, 0], [lx, -ly, 1], [lx, ly, 2], [-lx, ly, 3]]) box('leg.' + j, 'chrome', x - 0.015, x + 0.015, y - 0.015, y + 0.015, 0, H - t, N(0.004, 0), lin(0xd8dadc));
-        box('drawer', 'gloss', x1 - 0.42, x1 - 0.04, yf + 0.04, yb - 0.04, H - t - 0.14, H - t, N(0.006, 0), kT);
-        if (hi) box('drawer.pull', 'chrome', x1 - 0.27, x1 - 0.19, yf + 0.03, yf + 0.04, H - t - 0.08, H - t - 0.065, 0.002, lin(0xd8dadc));
-        // the lamp: a clamp at the back, an arm up and over, a shade
-        const lxp = x0 + 0.12, lyp = yb - 0.06;
-        box('lamp.clamp', 'powder', lxp - 0.03, lxp + 0.03, lyp - 0.03, lyp + 0.03, H, H + 0.04, N(0.004, 0), kDark);
-        rod('lamp', 'powder', [lxp, lyp, H + 0.035], [lxp, lyp - 0.05, H + 0.42], 0.01, kDark, { n: N(8, 4) });
-        rod('lamp.arm', 'powder', [lxp, lyp - 0.05, H + 0.42], [lxp + 0.18, lyp - 0.22, H + 0.38], 0.009, kDark, { n: N(8, 4) });
-        lathe('lamp.shade', 'powder', [lxp + 0.18, lyp - 0.22, H + 0.25], [0, 0, 1], [[0, 0.08], [0.1, 0.035], [0.13, 0.02]], N(16, 6), kDark);
-        if (hi) pad('top.rest', -0.1, 0.09, [0, yf + 0.06, H + 0.03], [0, yf + 0.2, H + 0.03], 0.06, kDark, 'vinyl');
-        probes[0] = { name: 'top', x: 0, y: 0, range: SK.manicure.h };
-        return { probes, seats, surfaces: [{ rect: [x0 + 0.05, yf + 0.25, x1 - 0.45, yb - 0.08], z: H }], mount: 'floor', clearance: { front: 0.7, back: 0.6, side: 0 } };
+        const V = [0, 0, 1], zt = H - 0.0004, kN = [0xc8283a, 0xe88aa0, 0x6a2a6a, 0xe8b04a, 0x2a6a8a, 0xd84a6a, 0xf0c8c0, 0x3a2a4a, 0x8a1a2a, 0xb8a0d0], R = F.rng((s.colors.seed || 1) + 5);
+        // (the drawers open to the one who works there: a box under the top, or a pedestal down to the floor)
+        const tall = way % 2 === 1, dz = tall ? 0.09 : H - t - 0.16; box('drawer', 'gloss', x1 - 0.42, x1 - 0.07, yf + 0.06, yb - 0.05, dz, H - t, N(0.006, 0), kT);
+        if (hi) {
+          const nd = tall ? 4 : 1, dh = (H - t - 0.012 - dz) / nd; for (let i = 0; i < nd; i++) { const z = dz + i * dh; box('drawer.face', 'gloss', x1 - 0.41, x1 - 0.08, yb - 0.0505, yb - 0.038, z + 0.004, z + dh - 0.004, 0.003, kT); box('drawer.pull', 'chrome', x1 - 0.295, x1 - 0.195, yb - 0.0385, yb - 0.022, z + dh - 0.045, z + dh - 0.034, 0.003, kSt); }
+          if (tall) for (const x of [x1 - 0.38, x1 - 0.11]) for (const y of [yf + 0.1, yb - 0.09]) lathe('drawer.foot', 'chrome', [x, y, 0], V, [[0, 0.02], [0.006, 0.02], [0.012, 0.011], [0.0905, 0.011]], 12, kSt);
+          for (const y of [-ly, ly]) rod('leg.tie', 'chrome', [-lx, y, 0.11], [y > 0 && tall ? x1 - 0.43 : lx, y, 0.11], 0.008, kSt, { n: 8 }); // (the rail between the legs)
+        } else if (tall) box('drawer.foot', 'chrome', x1 - 0.38, x1 - 0.11, yf + 0.1, yb - 0.09, 0, dz, 0, kSt);
+        // the lamp: a clamp at the back, two arms with a joint between them, a shade with its bulb
+        const lxp = x0 + 0.12, lyp = yb - 0.06, e9 = [lxp, lyp - 0.05, H + 0.42], h9 = [lxp + 0.18, lyp - 0.22, H + 0.38];
+        lathe('lamp.clamp', 'powder', [lxp, lyp, H - 0.0004], V, N([[0, 0.052], [0.01, 0.052], [0.018, 0.045], [0.022, 0.016], [0.045, 0.013]], [[0, 0.05], [0.04, 0.03]]), N(20, 6), kDark);
+        rod('lamp', 'powder', [lxp, lyp, H + 0.035], e9, 0.0075, kDark, { n: N(8, 4) }); rod('lamp.arm', 'powder', e9, h9, 0.007, kDark, { n: N(8, 4) });
+        if (hi) { lathe('lamp.joint', 'chrome', add(e9, [-0.014, 0, 0]), [1, 0, 0], [[0, 0.009], [0.003, 0.0155], [0.025, 0.0155], [0.028, 0.009]], 14, kSt); lathe('lamp.shade', 'powder', [h9[0], h9[1], H + 0.25], V, [[0, 0.085], [0.05, 0.072], [0.095, 0.036], [0.105, 0.022], [0.145, 0.018], [0.145, 0.006], [0.1, 0.006], [0.09, 0.03], [0.046, 0.066], [0.002, 0.08], [0, 0.085]], 22, kDark, { caps: [false, false] }); lathe('lamp.bulb', 'lamp', [h9[0], h9[1], H + 0.278], V, [[0, 0.008], [0.012, 0.026], [0.032, 0.03], [0.055, 0.016], [0.078, 0.012]], 14, lin(0xfff0d0)); }
+        else lathe('lamp.shade', 'powder', [h9[0], h9[1], H + 0.25], V, [[0, 0.085], [0.1, 0.035], [0.134, 0.014]], 6, kDark);
+        // the curing lamp on the right, open toward the client, violet inside
+        const ux = x1 - 0.24, u0 = yf + 0.07, u1 = u0 + 0.19, kU = lin([0xf2f0ec, 0xe8c8cc, 0x26262a, 0xf2f0ec][way]);
+        if (hi) {
+          const arch = (w, h, n = 9) => [[-w, 0], [w, 0], ...Array.from({ length: n }, (_, i) => { const a = (i / (n - 1)) * PI9; return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6 * w, 0.02 + Math.sin(a) ** 0.6 * (h - 0.02)]; })], fr = (y) => ({ o: [ux, y, zt], u: [1, 0, 0], v: V, w: [0, -1, 0] });
+          m.as('uvlamp', 'gloss', () => F.slab(m, fr(u1), arch(0.105, 0.095), 0, u1 - u0, 0.012, kU, { nE: 3, nT: 1 }), { joint: true }); m.as('uvlamp.mouth', 'plastic', () => F.slab(m, { ...fr(u0 + 0.004), o: [ux, u0 + 0.004, zt + 0.011] }, arch(0.078, 0.062), 0, 0.0055, 0, kDark, { nE: 1, nT: 1 }), { joint: true });
+          for (let i = 0; i < 3; i++) lathe('uvlamp.led', 'lamp', [ux - 0.045 + i * 0.045, u0 + 0.0015, zt + 0.054], [0, -1, 0], [[0, 0.006], [0.0045, 0.005]], 10, lin(0x9a6aff)); box('uvlamp.key', 'chrome', ux - 0.018, ux + 0.018, u0 + 0.05, u0 + 0.07, zt + 0.0935, zt + 0.0975, 0.0015, kSt);
+          // (polish in two rows on a stepped stand; the files in a cup; a bowl to soak in; a towel under the hand rest)
+          const a = x1 - 0.41, b = x1 - 0.05; box('polish.stand', 'gloss', a, b, yb - 0.13, yb - 0.02, zt, zt + 0.012, 0.003, kWhite); box('polish.stand', 'gloss', a, b, yb - 0.075, yb - 0.02, zt + 0.0115, zt + 0.045, 0.003, kWhite);
+          for (const [y, z] of [[yb - 0.102, zt + 0.0117], [yb - 0.047, zt + 0.0447]]) for (let i = 0; i < 9; i++) { if (R() < 0.12) continue; const x = a + 0.022 + (i * (b - a - 0.044)) / 8; lathe('polish', 'gloss', [x, y, z], V, [[0, 0.0125], [0.022, 0.0135], [0.029, 0.0065]], 8, lin(kN[(R() * 10) | 0])); lathe('polish', 'plastic', [x, y, z + 0.0285], V, [[0, 0.007], [0.033, 0.0055]], 7, kDark); }
+          const cx = lxp + 0.13, cy = yb - 0.05; lathe('files.cup', 'china', [cx, cy, zt], V, [[0, 0.028], [0.08, 0.033], [0.08, 0.029], [0.006, 0.025]], 16, lin(pick([0xe8b8c0, 0xf0eee8, 0x9ab8b0], R))); for (let i = 0; i < 5; i++) { const q = i * 1.26 + 0.4, c = Math.cos(q), d = Math.sin(q); rod('files', i % 2 ? 'beech' : 'plastic', [cx + c * 0.008, cy + d * 0.008, zt + 0.006], [cx + c * 0.022, cy + d * 0.022, zt + 0.13 + i * 0.008], 0.0035, lin([0xd8b888, 0xe85a8a, 0xf0f0ec, 0x3a3a40, 0x8ac8d0][i]), { n: 6 }); }
+          lathe('bowl', 'china', [x0 + 0.11, yf + 0.12, zt], V, [[0, 0.035], [0.008, 0.037], [0.04, 0.064], [0.045, 0.064], [0.043, 0.059], [0.014, 0.034]], 22, kWhite); lathe('bowl.water', 'glass', [x0 + 0.11, yf + 0.12, zt + 0.0136], V, [[0, 0.0345], [0.014, 0.0475]], 22, lin(0xa8d8e0));
+          const rx = -0.07; box('towel', 'fabric', rx - 0.14, rx + 0.14, yf + 0.02, yf + 0.235, zt, zt + 0.011, 0.005, kWhite); box('towel.fold', 'fabric', rx - 0.135, rx + 0.135, yf + 0.026, yf + 0.14, zt + 0.0106, zt + 0.02, 0.0045, kWhite);
+          F.plump(m, 'top.rest', 'vinyl', 0.1, [[yf + 0.055, zt + 0.041], [yf + 0.125, zt + 0.05], [yf + 0.195, zt + 0.041]], 0.05, kC, { cx: rx, r: 0.023, rc: 0.03, crown: 0.006, pipe: way === 1 ? kP : undefined });
+        } else { box('uvlamp', 'gloss', ux - 0.1, ux + 0.1, u0, u1, H - 0.001, H + 0.09, 0, kU); box('polish', 'gloss', x1 - 0.41, x1 - 0.05, yb - 0.12, yb - 0.03, H - 0.001, H + 0.09, 0, lin(kN[way])); }
+        probes[0] = { name: 'top', x: 0, y: 0.08, range: SK.manicure.h };
+        return { probes, seats, surfaces: [{ rect: [x0 + 0.05, yf + 0.25, x1 - 0.45, yb - 0.12], z: H }], mount: 'floor', clearance: { front: 0.7, back: 0.6, side: 0 } };
       }
       case 'pedicure': {
         // a raised base with a step, the basin sunk in its front, an armchair on top
         const bz = SH - 0.12, bd = D - 0.55, by0 = yb - bd, kBase = kB;
-        box('base', 'powder', x0, x1, by0, yb, 0, bz, N(0.012, 0), kBase);
-        box('step', 'powder', x0 + 0.06, x1 - 0.06, yf, by0, 0, 0.3, N(0.012, 0), kBase);
+        if (hi) { block('base.kick', 'powder', x0 + 0.05, x1 - 0.05, by0 + 0.0, yb - 0.04, 0, 0.0605, 0.04, kDark, 0); block('base', 'powder', x0, x1, by0, yb, 0.06, bz, 0.06, kBase); block('step.kick', 'powder', x0 + 0.1, x1 - 0.1, yf + 0.04, by0 + 0.012, 0, 0.0505, 0.05, kDark, 0); block('step', 'powder', x0 + 0.06, x1 - 0.06, yf, by0 + 0.015, 0.05, 0.2805, 0.09, kBase); block('step.top', 'gloss', x0 + 0.052, x1 - 0.052, yf + 0.006, by0 + 0.012, 0.28, 0.3, 0.09, dimmer(kBase, 0.8)); for (const g of [-1, 1]) { const x = g * (W / 2 - 0.0005); box('base.panel', 'powder', Math.min(x, x - g * 0.004), Math.max(x, x - g * 0.004) + 0, by0 + 0.1, yb - 0.1, 0.12, bz - 0.05, 0.0015, dimmer(kBase, 0.84)); } box('base.line', 'chrome', x0 + 0.08, x1 - 0.08, by0 - 0.003, by0 + 0.003, bz - 0.05, bz - 0.038, 0.001, kSt); }
+        else { box('base', 'powder', x0, x1, by0, yb, 0, bz, 0, kBase); box('step', 'powder', x0 + 0.06, x1 - 0.06, yf, by0, 0, 0.3, 0, kBase); }
         // the basin: a round bowl set in the step's top
         lathe('basin', 'gloss', [0, yf + (by0 - yf) / 2, 0.3 - 0.002], [0, 0, 1], hi ? [[0, 0.2], [0.04, 0.23], [0.082, 0.24], [0.09, 0.237], [0.092, 0.23], [0.087, 0.222], [0.04, 0.208], [0.018, 0.17], [0.012, 0.06]] : [[0, 0.2], [0.09, 0.24], [0.088, 0.225], [0.018, 0.17]], N(28, 10), kWhite); if (hi) { lathe('basin.drain', 'chrome', [0, yf + (by0 - yf) / 2 + 0.1, 0.3 + 0.0145], [0, 0, 1], [[0, 0.02], [0.004, 0.02], [0.005, 0.015]], 12, lin(0xd8dadc)); box('basin.footrest', 'rubber', -0.05, 0.05, yf + (by0 - yf) / 2 - 0.09, yf + (by0 - yf) / 2 + 0.02, 0.31, 0.352, 0.012, kDark); }
         if (hi) rod('basin.spout', 'chrome', [0.2, by0 - 0.02, 0.3 + 0.085], [0.12, by0 - 0.08, 0.3 + 0.085], 0.01, lin(0xd8dadc), { n: 8 });
         // the chair: seat, back, two padded arm blocks
         const sw = W - 0.24, aw = 0.12;
-        pad('seat', 0, sw / 2, [0, by0 + 0.02, SH - 0.06], [0, yb - 0.12, SH - 0.06], 0.12);
-        const A = [0, yb - 0.1, SH - 0.02], B = [0, yb - 0.04, H - 0.02];
-        pad('back', 0, W / 2 - 0.115, A, B, 0.1);
-        for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) box('arm.' + j, cMat, a, b, by0 + 0.02, yb - 0.1, bz, SH + 0.2, N(0.03, 0), kC);
-        if (hi) box('step.lip', 'chrome', x0 + 0.06, x1 - 0.06, yf - 0.006, yf, 0.27, 0.29, 0, lin(0xd8dadc), sharp);
+        plump('seat', sw / 2 + N(0.004, 0), [[by0 - N(0.012, -0.02), SH - 0.066], [by0 + 0.12, SH - 0.06], [yb - 0.12, SH - 0.064]], 0.115, Object.assign({ r: 0.05, rc: 0.07, crown: 0.003 }, sewn(false)));
+        const A = [0, yb - 0.1, SH - N(0.05, 0.02)], B = [0, yb - 0.04, H - 0.02];
+        if (hi) {
+          plump('back', W / 2 - 0.115, [[A[1], A[2]], [A[1] * 0.65 + B[1] * 0.35 - 0.02, A[2] * 0.65 + B[2] * 0.35], [A[1] * 0.3 + B[1] * 0.7 - 0.006, A[2] * 0.3 + B[2] * 0.7], [B[1] - 0.012, B[2]]], 0.1, Object.assign({ r: 0.045, rc: 0.1, wrap: 0.024 }, sewn(true)));
+          F.plump(m, 'headrest', cMat, 0.15, [[B[1] - 0.085, B[2] - 0.15], [B[1] - 0.082, B[2] - 0.045]], 0.055, kC, { r: 0.025, rc: 0.045, wrap: 0.02, crown: 0.006, pipe: way ? kP : undefined });
+          for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) {
+            side('arm.' + j, 'powder', a + 0.022, b - 0.022, [[by0 + 0.05, bz - 0.0005, 0.004], [yb - 0.08, bz - 0.0005, 0.004], [yb - 0.1, SH + 0.145], [by0 + 0.14, SH + 0.145, 0], [by0 + 0.09, SH + 0.1, 0], [by0 + 0.06, SH + 0.065, 0], [by0 + 0.025, SH + 0.065, 0]], 0.03, kBase);
+            F.plump(m, 'arm.' + j + '.pad', cMat, aw / 2 - 0.004, [[by0 + 0.008, SH + 0.09], [by0 + 0.028, SH + 0.156], [by0 + 0.11, SH + 0.17], [yb - 0.12, SH + 0.168]], 0.062, kC, { cx: (a + b) / 2, r: 0.028, rc: 0.04, crown: 0.004 });
+          }
+          // (a little tray on the left arm, a cup in its hole, polish bottles)
+          const tx = x0 + aw / 2 - 0.01, ty = by0 + 0.2, tz = SH + 0.203; block('tray', 'gloss', tx - 0.05, tx + 0.09, ty - 0.1, ty + 0.13, tz - 0.004, tz + 0.012, 0.03, dimmer(kDark, 1.6), 0.003); lathe('tray.cup', 'china', [tx + 0.045, ty - 0.045, tz + 0.0116], [0, 0, 1], [[0, 0.024], [0.075, 0.031], [0.075, 0.028], [0.006, 0.022]], 14, kWhite); for (let i = 0; i < 3; i++) { const p = [tx - 0.022 + i * 0.035, ty + 0.085, tz + 0.0116]; lathe('tray.polish', 'gloss', p, [0, 0, 1], [[0, 0.011], [0.026, 0.012], [0.032, 0.006]], 10, lin([0xc8283a, 0xe88aa0, 0x6a2a6a, 0xe8b04a, 0x2a6a8a][(way + i * 2) % 5])); lathe('tray.polish', 'plastic', add(p, [0, 0, 0.0315]), [0, 0, 1], [[0, 0.0065], [0.034, 0.005]], 8, kDark); }
+          box('step.lip', 'chrome', x0 + 0.15, x1 - 0.15, yf - 0.004, yf + 0.008, 0.235, 0.247, 0.0015, kSt);
+        } else { pad('back', 0, W / 2 - 0.115, A, B, 0.1); for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) box('arm.' + j, cMat, a, b, by0 + 0.02, yb - 0.1, bz, SH + 0.2, 0, kC); }
         seats.push({ p: [0, by0 + (yb - 0.12 - by0) * 0.35, SH], facing: [0, -1], h: SH });
         probes.push({ name: 'seat', size: 'sh', value: SH, range: SK.pedicure.sh });
         break;
@@ -176,32 +273,60 @@
       case 'station': {
         // a counter cabinet with drawers, a mirror on a backing panel above it
         const ch = SH, kT = kB;
-        box('counter', 'powder', x0, x1, yf, yb, 0, ch - 0.03, N(0.008, 0), kT);
-        box('counter.top', 'gloss', x0 - 0.01, x1 + 0.01, yf - 0.01, yb, ch - 0.03, ch, N(0.005, 0), lin(0x2a2c30));
-        for (let i = 0; i < 3; i++) {
-          const z1 = ch - 0.06 - i * 0.22, z0 = z1 - 0.2;
-          box('drawer.' + i, 'powder', x0 + 0.02, x1 - 0.02, yf - 0.006, yf, z0, z1, 0, kT.map((v) => v * 0.94), sharp);
-          if (hi) box('drawer.' + i + '.pull', 'chrome', -0.06, 0.06, yf - 0.016, yf - 0.006, z1 - 0.05, z1 - 0.035, 0.002, lin(0xd8dadc));
+        const V = [0, 0, 1], zt = ch - 0.0004, R = F.rng((s.colors.seed || 1) + 9), kI = lin(0x26262a);
+        if (hi) { box('counter.kick', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.05, yb, 0, 0.0805, 0, kDark, sharp); box('counter', 'powder', x0, x1, yf, yb, 0.08, ch - 0.03, 0.006, kT); } else box('counter', 'powder', x0, x1, yf, yb, 0, ch - 0.03, 0, kT);
+        box('counter.top', 'gloss', x0 - 0.01, x1 + 0.01, yf - 0.01, yb, ch - 0.03, ch, N(0.005, 0), lin([0x2a2c30, 0xe8e4dc, 0x2a2c30, 0x5a4a40][way]));
+        // (three drawers, or two over a door)
+        const fr9 = way % 2 ? [[0.1, 0.42, 1], [0.426, 0.6, 0], [0.606, ch - 0.045, 0]] : [[0.1, 0.34, 0], [0.346, 0.58, 0], [0.586, ch - 0.045, 0]];
+        fr9.forEach(([z0, z1, door], i) => { box('drawer.' + i, 'powder', x0 + 0.012, x1 - 0.012, yf - 0.016, yf + 0.0005, z0, z1, N(0.003, 0), kT.map((v) => v * 0.94)); if (hi) { const px = door ? x1 - 0.09 : 0, w = door ? 0.0055 : 0.075, a = door ? z1 - 0.17 : z1 - 0.052, b = door ? z1 - 0.03 : z1 - 0.041; box('drawer.' + i + '.pull', 'chrome', px - w, px + w, yf - 0.0305, yf - 0.0215, a, b, 0.003, kSt); for (const g of [-1, 1]) { const q = [px + (door ? 0 : g * 0.06), 0, door ? (a + b) / 2 + g * 0.05 : (a + b) / 2]; rod('drawer.' + i + '.pull', 'chrome', [q[0], yf - 0.026, q[2]], [q[0], yf - 0.0155, q[2]], 0.004, kSt, { n: 8 }); } } });
+        // the mirror, four ways: tubes of light at its sides, bulbs round it, an arch in a thin black frame, a round-cornered one with its glow behind
+        const ym = yb - 0.04, mz0 = ch + 0.16, mz1 = H - 0.05, mc = (mz0 + mz1) / 2, mh = (mz1 - mz0) / 2, fw = { u: [1, 0, 0], v: V, w: [0, -1, 0] };
+        box('frame', 'powder', x0, x1, ym, yb, ch - 0.001, H, N(0.008, 0), kT);
+        if (!hi) box('mirror', 'mirror', x0 + 0.07, x1 - 0.07, ym - 0.006, ym, mz0, mz1, 0, lin(0xe8eef0), sharp);
+        else {
+          const plate = (name, mat, w, h, r, top, a, b, k, e = 0) => { const P = top ? F.densify([[-w, -h], [w, -h], ...Array.from({ length: 13 }, (_, i) => { const q = (i / 12) * PI9; return [Math.cos(q) * w, h - w + Math.sin(q) * w]; })], 0.15) : r ? F.densify(K.rrect(w, h, r, 5), 0.2) : [[-w, -h], [w, -h], [w, h], [-w, h]]; m.as(name, mat, () => F.slab(m, Object.assign({ o: [0, ym, mc] }, fw), P, a, b, e, k, { nE: e ? 2 : 1, nT: 1 }), { joint: true }); }, kG = lin(0xe8eef0), kL = lin(0xfff2dc), hw = W / 2;
+          if (way === 0) { plate('mirror', 'mirror', hw - 0.11, mh, 0, 0, -0.0005, 0.006, kG); for (const g of [-1, 1]) { const x = g * (hw - 0.055); rod('light', 'lamp', [x, ym - 0.026, mz0 + 0.05], [x, ym - 0.026, mz1 - 0.05], 0.014, kL, { n: 12 }); for (const z of [mz0 + 0.03, mz1 - 0.055]) { lathe('light.cap', 'chrome', [x, ym - 0.026, z], V, [[0, 0.013], [0.003, 0.017], [0.0235, 0.017], [0.026, 0.0145]], 14, kSt); box('light.cap', 'chrome', x - 0.012, x + 0.012, ym - 0.024, ym + 0.0005, z + 0.004, z + 0.022, 0.002, kSt); } } }
+          else if (way === 1) { plate('mirror.edge', 'gloss', hw - 0.02, mh + 0.03, 0.02, 0, -0.0005, 0.012, kI, 0.003); plate('mirror', 'mirror', hw - 0.095, mh - 0.045, 0, 0, 0.003, 0.0155, kG); const bulb = (x, z) => { lathe('light.cap', 'chrome', [x, ym - 0.0115, z], [0, -1, 0], [[0, 0.02], [0.006, 0.017], [0.008, 0.012]], 12, kSt); lathe('light', 'lamp', [x, ym - 0.019, z], [0, -1, 0], [[0, 0.01], [0.008, 0.019], [0.02, 0.023], [0.033, 0.018], [0.041, 0.007]], 12, kL); }; for (let i = 0; i < 6; i++) for (const g of [-1, 1]) bulb(g * (hw - 0.0575), mz0 + 0.02 + (i / 5) * (2 * mh - 0.035)); for (const x of [-0.5, 0, 0.5]) bulb(x * (hw - 0.0575), mz1 - 0.015); }
+          else if (way === 2) { plate('mirror.edge', 'powder', hw - 0.07, mh, 0, 1, -0.0005, 0.016, kI); plate('mirror', 'mirror', hw - 0.082, mh - 0.012, 0, 1, 0.006, 0.019, kG); }
+          else { plate('light', 'lamp', hw - 0.055, mh - 0.005, 0.07, 0, -0.0005, 0.007, kL); plate('mirror', 'mirror', hw - 0.07, mh - 0.02, 0.06, 0, 0.0065, 0.022, kG, 0.002); }
+          // on the counter, along the back: combs in blue, bottles, the brushes in their pot, the dryer and irons in a holder
+          const y = ym - 0.055, g = R() < 0.5 ? 1 : -1, X = (u) => g * u * (hw - 0.07), jar = [X(-0.98), y, zt], kA = lin(pick([0x7a4a8a, 0x2f7a6a, 0xe8e0d0, 0xc87a3a, 0xd8909a], R));
+          lathe('jar', 'glass', jar, V, [[0, 0.036], [0.15, 0.036]], 16, lin(0xd8ecf4)); lathe('jar', 'gloss', add(jar, [0, 0, 0.004]), V, [[0, 0.033], [0.1, 0.033]], 14, lin(0x3a8ac0)); lathe('jar', 'chrome', add(jar, [0, 0, 0.1495]), V, [[0, 0.038], [0.012, 0.038], [0.016, 0.02]], 16, kSt); for (let i = 0; i < 3; i++) box('jar', 'plastic', jar[0] - 0.012 + i * 0.01, jar[0] - 0.009 + i * 0.01, y - 0.013, y + 0.013, ch + 0.09, ch + 0.2 + i * 0.012, 0, lin([0x26262a, 0xe8e0d0, 0x26262a][i]), sharp);
+          for (let i = 0; i < 2; i++) { const x = X(-0.68 + i * 0.22), h = 0.13 + i * 0.025; lathe('bottle', 'gloss', [x, y + 0.012, zt], V, [[0, 0.022], [0.004, 0.025], [h, 0.025], [h + 0.016, 0.011], [h + 0.028, 0.011]], 14, i ? kA : lin(0x26262a)); if (i) { rod('bottle', 'plastic', [x, y + 0.012, ch + h + 0.025], [x, y + 0.012, ch + h + 0.05], 0.005, kI, { n: 8 }); box('bottle', 'plastic', x - 0.007, x + 0.007, y - 0.022, y + 0.02, ch + h + 0.048, ch + h + 0.06, 0.003, kI); } else { box('bottle', 'plastic', x - 0.011, x + 0.011, y - 0.026, y + 0.026, ch + h + 0.0265, ch + h + 0.05, 0.004, kA); rod('bottle', 'plastic', [x, y - 0.018, ch + h + 0.028], [x, y - 0.03, ch + h - 0.002], 0.0035, kA, { n: 6 }); } lathe('bottle', 'paper', [x, y + 0.012, ch + h * 0.25], V, [[0, 0.0256], [h * 0.45, 0.0256]], 14, i ? kWhite : kA); }
+          const pot = [X(-0.12), y, zt]; lathe('brush.pot', 'china', pot, V, [[0, 0.036], [0.09, 0.041], [0.09, 0.037], [0.006, 0.033]], 18, way === 1 ? kI : kWhite); for (let i = 0; i < 4; i++) { const q = i * 1.57 + 0.5, c = Math.cos(q), d = Math.sin(q) * 0.7, b0 = [pot[0] + c * 0.012, y + d * 0.012, zt + 0.007], b1 = [pot[0] + c * 0.032, y + d * 0.03, zt + 0.115], up = unit(sub(b1, b0)); rod('brush.' + i, i % 2 ? 'beech' : 'plastic', b0, b1, 0.0055, i % 2 ? lin(0x9a6a40) : kI, { n: 8 }); lathe('brush.' + i, i % 2 ? 'fabric' : 'rubber', add(b1, up.map((v) => v * -0.003)), up, [[0, 0.007], [0.006, 0.018], [0.075, 0.018], [0.083, 0.008]], 12, lin([0x26262a, 0xc8a878, 0x7a2a3a, 0x3a3a40][i])); }
+          const hx = X(0.55), hy = y - 0.002; box('holder', 'stainless', hx - 0.1, hx + 0.1, hy - 0.042, hy + 0.042, zt, zt + 0.075, 0.006, kSt); const dx = hx - g * 0.05, kDry = lin(pick([0x26262a, 0xb03048, 0xe8e6e0, 0x4a4a8a], R));
+          lathe('dryer', 'gloss', [dx, hy, zt + 0.07], V, [[0, 0.021], [0.05, 0.024], [0.056, 0.03], [0.09, 0.038], [0.15, 0.04], [0.165, 0.036]], 18, kDry); lathe('dryer.grille', 'chrome', [dx, hy, zt + 0.2345], V, [[0, 0.033], [0.004, 0.032], [0.006, 0.024]], 18, kSt);
+          m.as('dryer.grip', 'gloss', () => K.sweepPath(m, [[dx, hy - 0.03, zt + 0.185], [dx, hy - 0.08, zt + 0.178], [dx, hy - 0.135, zt + 0.16]], K.rrect(0.015, 0.012, 0.01, 2), kDry, [1, 0, 0]), { joint: true }); m.as('dryer.cord', 'rubber', () => K.sweepPath(m, flow([[dx, hy - 0.132, zt + 0.162], [dx + g * 0.01, hy - 0.16, zt + 0.12], [dx + g * 0.05, hy - 0.12, zt + 0.02], [dx + g * 0.12, hy - 0.07, zt + 0.0045], [dx + g * 0.165, hy + 0.0, zt + 0.0045]], 4), K.circle(0.0035, 6), kI, [1, 0.2, 0.1]), { joint: true });
+          for (let i = 0; i < 2; i++) { const x = hx + g * (0.022 + i * 0.046); lathe('iron.' + i, 'plastic', [x, hy, zt + 0.07], V, [[0, 0.011], [0.02, 0.0155], [0.13, 0.014], [0.145, 0.009]], 12, i ? kI : kDry); box('iron.' + i, 'chrome', x - 0.004, x + 0.004, hy - 0.021, hy - 0.012, zt + 0.1, zt + 0.15, 0.002, kSt); }
         }
-        box('frame', 'powder', x0, x1, yb - 0.04, yb, ch, H, N(0.008, 0), kT);
-        box('mirror', 'mirror', x0 + 0.05, x1 - 0.05, yb - 0.046, yb - 0.04, ch + 0.08, H - 0.08, 0, lin(0xe8eef0), sharp);
         probes.push({ name: 'counter', x: 0, y: 0, range: SK.station.sh });
-        return { probes, seats, surfaces: [{ rect: [x0 + 0.04, yf + 0.04, x1 - 0.04, yb - 0.1], z: ch }], mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 } };
+        return { probes, seats, surfaces: [{ rect: [x0 + 0.04, yf + 0.03, x1 - 0.04, yb - 0.2], z: ch }], mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 } };
       }
       case 'hooddryer': {
         // the chair on its frame (seat, back, padded arms), a post rising behind it and an arm forward
         // from its top holding the hood, its rim at the sitter's ears (about 1.1 m)
         const sw = W - 0.16, fy0 = yf + 0.04, fy1 = yb - 0.16, aw = 0.07;
-        box('frame', 'powder', -sw / 2, sw / 2, fy0, fy1, 0, SH - 0.07, N(0.01, 0), kB);
-        pad('seat', 0, sw / 2, [0, fy0 + 0.01, SH - 0.035], [0, fy1, SH - 0.035], 0.07);
         const A = [0, fy1 - 0.02, SH - 0.01], B = [0, fy1 + 0.06, SH + 0.5];
-        pad('back', 0, sw / 2 - 0.02, A, B, 0.08);
-        for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) box('arm.' + j, cMat, a, b, fy0 + 0.04, fy1, 0, SH + 0.2, N(0.02, 0), kC);
+        if (hi) {
+          block('frame.kick', 'powder', -sw / 2 + 0.05, sw / 2 - 0.05, fy0 + 0.05, fy1 - 0.04, 0, 0.0605, 0.03, kDark, 0); block('frame', 'powder', -sw / 2 + 0.012, sw / 2 - 0.012, fy0 + 0.012, fy1, 0.06, SH - 0.09, 0.03, kB);
+          for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) {
+            const cx = (a + b) / 2, z1 = SH + 0.165; for (const [i, x] of [[0, a + 0.014], [1, b - 0.014]]) if (i === (j ? 1 : 0)) m.as('arm.' + j + '.bar', mMat, () => K.sweepPath(m, F.densify(ease([[fy0 + 0.03, 0.0125], [fy1, 0.0125], [fy1, z1], [fy0 + 0.03, z1]], 0.09), 0.2).map(([y, z]) => [x, y, z]), K.circle(0.0115, 8), kM, [1, 0, 0], { closed: true }), { joint: true });
+            for (const y of [fy0 + 0.13, fy1 - 0.1]) rod('arm.' + j + '.tie', mMat, [j ? b - 0.014 : a + 0.014, y, SH - 0.13], [j ? sw / 2 - 0.02 : -sw / 2 + 0.02, y, SH - 0.13], 0.009, kM, { n: 8 }), rod('arm.' + j + '.tie', mMat, [j ? b - 0.014 : a + 0.014, y, 0.0125], [j ? b - 0.014 : a + 0.014, y, SH - 0.13], 0.007, kM, { n: 8 });
+            F.plump(m, 'arm.' + j, cMat, aw / 2, [[fy0 + 0.035, z1 + 0.008], [fy0 + 0.11, z1 + 0.022], [fy1 - 0.05, z1 + 0.022]], 0.046, kC, { cx, r: 0.021, rc: 0.032, crown: 0.004 });
+          }
+        } else { box('frame', 'powder', -sw / 2, sw / 2, fy0, fy1, 0, SH - 0.088, 0, kB); for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) box('arm.' + j, cMat, a, b, fy0 + 0.04, fy1, 0, SH + 0.2, 0, kC); }
+        plump('seat', sw / 2 - N(0.008, 0), [[fy0 - N(0.012, -0.01), SH - 0.055], [fy0 + 0.1, SH - 0.05], [fy1, SH - 0.054]], 0.092, Object.assign({ r: 0.042, rc: 0.055, crown: 0.004 }, sewn(false)));
+        plump('back', sw / 2 - 0.02, [[A[1], A[2]], [A[1] * 0.65 + B[1] * 0.35 - 0.014, A[2] * 0.65 + B[2] * 0.35], [A[1] * 0.3 + B[1] * 0.7, A[2] * 0.3 + B[2] * 0.7], [B[1], B[2]]], 0.085, Object.assign({ r: 0.038, rc: 0.08, wrap: 0.024 }, sewn(true)));
         const py = yb - 0.04, hz0 = 1.1, hr = Math.min(0.2, W / 2 - 0.06), hy = fy1 - 0.14;
         lathe('post.foot', mMat, [0, py, 0], [0, 0, 1], [[0, 0.12], [0.03, 0.12], [0.04, 0.03]], N(20, 8), kM);
         rod('post', mMat, [0, py, 0.03], [0, py, H - 0.04], 0.022, kM, { n: N(10, 6) });
         rod('post.arm', mMat, [0, py, H - 0.04], [0, hy + N(hr * 0.38, hr - 0.015), H - 0.04], 0.018, kM, { n: N(10, 6) });
-        lathe('hood', 'gloss', [0, hy, hz0], [0, 0, 1], [[0, hr], [0.12, hr * 0.97], [0.24, hr * 0.8], [H - 0.02 - hz0, hr * 0.35]], N(28, 10), kB);
+        const hh = H - 0.02 - hz0; lathe('hood', 'gloss', [0, hy, hz0], [0, 0, 1], hi ? [[0, hr - 0.004], [0.006, hr], [0.1, hr * 0.985], [0.17, hr * 0.92], [0.235, hr * 0.78], [hh * 0.82, hr * 0.56], [hh * 0.94, hr * 0.38], [hh, hr * 0.3], [hh, hr * 0.12], [hh * 0.9, hr * 0.12], [hh * 0.8, hr * 0.46], [0.22, hr * 0.7], [0.16, hr * 0.83], [0.095, hr * 0.9], [0.004, hr * 0.92], [0, hr - 0.004]] : [[0, hr], [hh, hr * 0.35]], N(32, 10), kB, hi ? { caps: [false, false] } : undefined);
+        if (hi) {
+          lathe('hood.rim', 'chrome', [0, hy, hz0], [0, 0, 1], [[0.012, hr * 0.99], [0.012, hr + 0.004], [0.024, hr + 0.004], [0.024, hr * 0.98]], 32, kSt); lathe('hood.cap', 'plastic', [0, hy, H - 0.0204], [0, 0, 1], [[0, hr * 0.3], [0.008, hr * 0.28], [0.014, hr * 0.12]], 20, kDark);
+          // (its controls, on the side by the hand: a dial, a timer, two lamps)
+          const px = hr * 0.93 + 0.008; box('hood.panel', 'plastic', px - 0.008, px + 0.024, hy - 0.05, hy + 0.05, hz0 + 0.045, hz0 + 0.155, 0.008, kDark); for (const [i, z] of [[0, 0.075], [1, 0.122]]) { lathe('hood.dial', 'chrome', [px + 0.0235, hy - 0.012, hz0 + z], [1, 0, 0], [[0, 0.016], [0.01, 0.014], [0.012, 0.01]], 14, kSt); lathe('hood.light', 'lamp', [px + 0.0235, hy + 0.028, hz0 + z], [1, 0, 0], [[0, 0.005], [0.0035, 0.004]], 8, lin(i ? 0xe85a3a : 0x5ad07a)); }
+        }
         seats.push({ p: [0, fy0 + (fy1 - fy0) * 0.35, SH], facing: [0, -1], h: SH });
         probes.push({ name: 'seat', size: 'sh', value: SH, range: SK.hooddryer.sh });
         break;
@@ -241,13 +366,24 @@
         // head pillow, a leg rest sloping down in front
         const bz = SH - 0.12, sw = W - 0.28, aw = 0.14, sy0 = yf + 0.42, sy1 = yb - 0.25;
         box('base', 'powder', x0 + aw - 0.01, x1 - aw + 0.01, sy0, yb - 0.1, 0, bz, N(0.02, 0), kDark);
-        pad('seat', 0, sw / 2, [0, sy0 + 0.01, SH - 0.06], [0, sy1, SH - 0.06], 0.12);
-        const A = [0, sy1 + 0.01, SH - 0.02], B = [0, yb - 0.08, H - 0.02];
-        pad('back', 0, sw / 2 + 0.005, A, B, 0.14);
-        for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) box('arm.' + j, cMat, a, b, sy0, yb - 0.12, 0, SH + 0.22, N(0.04, 0), kC);
-        // the leg rest: from the seat's front edge down and forward
-        const L0 = [0, sy0 - 0.02, SH - 0.08], L1 = [0, yf + 0.06, 0.12];
-        pad('legrest', 0, sw / 2 - 0.02, L0, L1, 0.12);
+        const A = [0, sy1 + 0.01, SH - 0.02], B = [0, yb - 0.08, H - 0.02], L0 = [0, sy0 - N(0.002, 0.02), SH - N(0.076, 0.08)], L1 = [0, yf + N(0.05, 0.072), 0.12], hb = sw / 2 + 0.005, q9 = (f, y = 0) => [A[1] + (B[1] - A[1]) * f + y, A[2] + (B[2] - A[2]) * f];
+        plump('seat', sw / 2, [[sy0 - N(0.012, -0.01), SH - 0.07], [sy0 + 0.1, SH - 0.063], [sy1, SH - 0.07]], 0.12, Object.assign({ r: 0.05, rc: 0.06, crown: 0.003 }, sewn(false)));
+        if (hi) {
+          // (the back: a dark shell behind, its padding in rolls, a pad down each side, a pillow for the head)
+          plump('back', hb, [q9(0), q9(0.3, -0.022), q9(0.65, -0.004), q9(1, 0.006)], 0.12, { r: 0.05, rc: 0.1, rows: way % 2 ? 6 : 0, ribs: way % 2 ? 0 : 2, deep: 0.014, wrap: 0.02 });
+          for (const g of [-1, 1]) F.plump(m, 'back.wing', cMat, 0.042, [q9(0.38, -0.082), q9(0.68, -0.09), q9(0.95, -0.062)], 0.085, dimmer(kC, 0.8), { cx: g * (hb - 0.036), r: 0.036, rc: 0.04, crown: 0.004 });
+          F.plump(m, 'back.pillow', cMat, hb * 0.6, [q9(0.74, -0.083), q9(0.94, -0.07)], 0.06, kC, { r: 0.027, rc: 0.05, wrap: 0.014, pipe: way === 1 ? kP : undefined });
+          for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) {
+            side('arm.' + j, 'gloss', a + 0.008, b - 0.008, [[sy0 + 0.05, 0, 0], [yb - 0.15, 0, 0], [yb - 0.122, SH + 0.1, 0.06], [yb - 0.2, SH + 0.154, 0.06], [sy0 + 0.145, SH + 0.152, 0], [sy0 + 0.102, SH + 0.092, 0], [sy0 + 0.055, SH + 0.035, 0], [sy0 + 0.004, SH + 0.03, 0], [sy0 + 0.002, SH - 0.1, 0.05]], 0.05, kDark, 0.02);
+            F.plump(m, 'arm.' + j + '.pad', cMat, aw / 2, [[sy0 - 0.004, SH + 0.06], [sy0 + 0.018, SH + 0.15], [sy0 + 0.1, SH + 0.182], [yb - 0.2, SH + 0.186]], 0.07, kC, { cx: (a + b) / 2, r: 0.032, rc: 0.045, crown: 0.004 });
+            const xo = j ? b - 0.008 : a + 0.008; box('arm.' + j + '.trim', 'chrome', Math.min(xo, xo + (j ? 0.004 : -0.004)) - 0.0005, Math.max(xo, xo + (j ? 0.004 : -0.004)) + 0.0005, sy0 + 0.1, yb - 0.2, SH - 0.09, SH - 0.078, 0.001, kSt);
+          }
+          F.plump(m, 'legrest', cMat, sw / 2 - 0.02, [[L1[1], L1[2]], [(L0[1] + L1[1]) / 2 + 0.012, (L0[2] + L1[2]) / 2 - 0.012], [L0[1], L0[2]]], 0.12, kC, { r: 0.05, rc: 0.06, ribs: 2, deep: 0.03, crown: 0.012 });
+          // (the remote in its stand on the right arm)
+          const rx = x1 - aw / 2, ry = sy0 + 0.16, rz = SH + 0.222; box('remote', 'plastic', rx - 0.03, rx + 0.03, ry - 0.06, ry + 0.06, rz - 0.008, rz + 0.016, 0.006, lin(0x2c2e34)); box('remote.screen', 'lamp', rx - 0.022, rx + 0.022, ry + 0.005, ry + 0.045, rz + 0.0155, rz + 0.019, 0, lin(0x4a8ab8), sharp); for (let i = 0; i < 6; i++) box('remote.key', 'plastic', rx - 0.021 + (i % 3) * 0.0155, rx - 0.01 + (i % 3) * 0.0155, ry - 0.045 + (i >> 1 & 1) * 0 + Math.floor(i / 3) * 0.019, ry - 0.033 + Math.floor(i / 3) * 0.019, rz + 0.0155, rz + 0.0195, 0, lin(i === 0 ? 0xc8463a : 0xd8dade), sharp);
+        } else {
+          pad('back', 0, hb, A, B, 0.14); for (const [a, b, j] of [[x0, x0 + aw, 0], [x1 - aw, x1, 1]]) box('arm.' + j, cMat, a, b, sy0, yb - 0.12, 0, SH + 0.22, 0, kC); pad('legrest', 0, sw / 2 - 0.02, L0, L1, 0.12);
+        }
         seats.push({ p: [0, sy0 + (sy1 - sy0) * 0.4, SH], facing: [0, -1], h: SH });
         probes.push({ name: 'seat', size: 'sh', value: SH, range: SK.massage.sh });
       }

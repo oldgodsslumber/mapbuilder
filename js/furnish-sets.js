@@ -251,7 +251,7 @@
         rows.forEach((z, r) => {
           for (let i = 0; i < n; i++) {
             const cx = x0 + 0.08 + ((W - 0.16) * (i + 0.5)) / n, id = r + '.' + i, kL = lin(pick([0x8a4a22, 0x6a3a1e, 0xa86a32, 0x3a2418], R));
-            if (hi) box('arm.' + id, 'oak', cx - 0.03, cx + 0.03, yf + 0.1, yb - 0.096, z - 0.05, z, N(0.006, 0), kW);
+            if (hi) box('arm.' + id, 'oak', cx - 0.03, cx + 0.03, yf + 0.108, yb - 0.096, z - 0.05, z, N(0.006, 0), kW);
             const kB = lin(pick([0x8a1e1e, 0x1e3a6a, 0xd8a83a], R)), nm = 'saddle.' + id, y0 = yf + 0.1, y1 = yb - 0.13;
             if (!hi) { box(nm, 'leather', cx - 0.235, cx + 0.235, y0, yb - 0.098, z - 0.2, z + 0.195, 0, kL); continue; }
             // (a stock saddle over a folded blanket: the blanket and the skirts bent down both sides of the arm, the seat
