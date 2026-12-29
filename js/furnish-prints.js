@@ -325,6 +325,9 @@
     return { h: s, w: W * s };
   };
 
+  // a word fitted into the box a..b, e..f of a face at y (l marks already lie on it); far away, a bar
+  F.sayIn = (c, name, y, a, b, e, f, text, k, l = 0) => { const h = Math.min(f - e, (b - a) / F.wordsWide(text, 1)), v = y - 0.0012 * l; if (c.hi) F.words(c.m, name, 'gloss', text, (a + b) / 2, (e + f - h) / 2, h, v - 0.0042, v + 0.0004, k); else c.mark(name, y, [[a, b, e, f]], k, l + 1); };
+
   // the same letters laid on any face fr { o, u, v, w } (o the middle of the word's foot), or bent round a middle: arc { r }
   // (o the middle of the circle, v pointing from the word to it, the word's foot r away)
   F.wordsOn = (m, name, mat, text, fr, h, d0, d1, k, o = {}) => {
