@@ -1984,7 +1984,12 @@
   // the same piece every time, each copy with its own stock (colors.stock: what its shelves, racks
   // and pockets hold; the families draw it before their own seed): INTERIORS_GUIDE.md 1.7d
   const varied = (L, fid, style, fix, dims) => { let s0 = null, i = 0; return () => { s0 = s0 || L.roll(fid, style, fix, dims); return stocked(L, s0, ++i); }; };
-  const stocked = (L, s0, i) => Object.assign({}, s0, { colors: Object.assign({}, s0.colors, { stock: hash(L.room.seed ^ 0x51ed, i * 7919 + (s0.colors.seed | 0)) % 1000000000 }) });
+  const stocked = (L, s0, i) => {
+    const stock = hash(L.room.seed ^ 0x51ed, i * 7919 + (s0.colors.seed | 0)) % 1000000000, s = Object.assign({}, s0, { colors: Object.assign({}, s0.colors, { stock }) });
+    // (an office's desks: a computer on nearly every one, papers only on about one in eight)
+    if (s.family === 'office' && s.kind === 'desk' && s.gear !== 'none') s.gear = stock % 8 ? 'monitor' : 'papers';
+    return s;
+  };
   I.stocked = stocked;
   // (one shelving model a room, each run its own goods: stocked)
   const shelfRun = (L, style, fix) => {

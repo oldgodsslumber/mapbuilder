@@ -34,6 +34,8 @@
   const dim = (k) => (s) => { const v = KK[s.kind][k]; return typeof v === 'function' ? v(s) : v; };
   const PAPER = [0xf4f2ea, 0xf0e6a8, 0xd8e8f0, 0xf0d0d8, 0xe0f0d0];
 
+  // a desk's computer: by whose desk it is (its own stock, else its seed). Two screens need the width
+  const rigOf = (s) => { const v = (((s.colors.stock != null ? s.colors.stock : s.colors.seed) >>> 3) * 2654435761 >>> 0) % 100; return v < 22 && s.w >= 1.35 && s.pedestals !== 'two' ? 'two' : v < 40 ? 'wide' : v < 58 ? 'laptop' : 'one'; };
   F.family({
     id: 'office', name: 'Back office', kind: 'equipment',
     budget: (s) => ({
@@ -142,19 +144,43 @@
         // (small things as they are up close: a sheet with its lines, a leaf, a print on a flat top)
         const flat = (n, mt, a, b, c, d, z, k, t = 0.0015) => box(n, mt, a, b, c, d, z - 0.001, z + t, 0, k, SHARP), lines = (n, a, b, c, d, z, q, k = lin(0x8a8e98)) => { for (let i = 0; i < q; i++) { const y = d - 0.03 - (i / q) * (d - c - 0.05); box(n, 'paper', a + 0.02, b - 0.02 - (i % 3 === 2 ? (b - a) * 0.3 : 0), y - 0.0016, y + 0.0016, z - 0.0006, z + 0.0026, 0, k, SHARP); } };
         if (s.gear === 'monitor') {
-          const mx = x1 - 0.45, my = yb - 0.2;
-          box('monitor.base', 'plastic', mx - 0.11, mx + 0.11, my - 0.09, my + 0.09, H, H + 0.015, N(0.006, 0), kDark);
-          box('monitor.neck', 'plastic', mx - 0.03, mx + 0.03, my + 0.02, my + 0.05, H + 0.015, H + 0.22, N(0.006, 0), kDark);
-          box('monitor', 'plastic', mx - 0.27, mx + 0.27, my - 0.03, my + 0.02, H + 0.12, H + 0.46, N(0.006, 0), kDark);
-          if (hi) box('monitor.screen', 'screen', mx - 0.255, mx + 0.255, my - 0.0335, my - 0.0295, H + 0.14, H + 0.445, 0, lin(0x3a5a7a), SHARP);
-          box('keyboard', 'plastic', mx - 0.22, mx + 0.22, yf + 0.12, yf + 0.27, H, H + 0.025, N(0.006, 0), kDark);
-          if (hi) {
-            for (let r = 0; r < 4; r++) { const q = r ? 12 : 5, w = 0.4 / q; for (let i = 0; i < q; i++) box('keyboard.keys', 'plastic', mx - 0.2 + i * w + 0.0025, mx - 0.2 + (i + 1) * w - 0.0025, yf + 0.133 + r * 0.032, yf + 0.16 + r * 0.032, H + 0.0245, H + 0.0295, 0, lin(r === 3 && i === 11 ? 0x8a3a32 : 0x4a4a4e), SHARP); }
-            // (what is on the screen: a window with its bar and lines, a list beside it; its lamp and stand)
-            const sy = my - 0.0335, on = (a, b, c, d, k, t = 0.003) => box('monitor.view', 'screen', mx + a, mx + b, sy - t, sy + 0.0005, H + c, H + d, 0, lin(k), SHARP); on(-0.235, 0.09, 0.165, 0.425, 0xe8ecf0); on(-0.235, 0.09, 0.405, 0.425, 0x2a5a9a, 0.0055); for (let i = 0; i < 8; i++) on(-0.22, 0.02 + ((i * 37) % 5) * 0.012, 0.185 + i * 0.025, 0.191 + i * 0.025, 0x7a8698, 0.0055); on(0.115, 0.235, 0.165, 0.425, 0x24384e); for (let i = 0; i < 5; i++) on(0.128, 0.222, 0.19 + i * 0.044, 0.216 + i * 0.044, i === 3 ? 0x5a9ad0 : 0x3e5670, 0.0055);
-            box('monitor.lamp', 'lamp', mx + 0.235, mx + 0.243, my - 0.033, my - 0.0295, H + 0.127, H + 0.131, 0, lin(0x6ae08a), SHARP); box('mouse.wheel', 'plastic', mx + 0.327, mx + 0.333, yf + 0.215, yf + 0.235, H + 0.0315, H + 0.0345, 0, lin(0x6a6a6e), SHARP); for (const [z, w] of [[0.2, 0.1], [0.26, 0.13], [0.32, 0.1]]) box('monitor.vent', 'plastic', mx - w, mx + w, my + 0.0195, my + 0.0235, H + z, H + z + 0.006, 0, lin(0x3a3a3c), SHARP);
+          // the computer, each desk its own (colors.stock, else its seed): one screen, two, a wide one, a laptop; a
+          // different job open on each; the tower under the desk, a phone, a pad to write on
+          const id9 = (s.colors.stock != null ? s.colors.stock : s.colors.seed) | 0, RG = F.rng(id9 ^ 0x3c1d), rig = rigOf(s), mx = x1 - 0.45, my = yb - 0.2, pale = RG() < 0.3, kM = pale ? lin(0xc8ccd0) : kDark, kK = lin(pale ? 0xe4e6e8 : 0x4a4a4e), kGy = lin(0xb8bcc2);
+          // (what is on a screen half wide hw, from z0 to z1 at y: on(a, b, c, d) in shares of it)
+          const view = (cx, sy, z0, z1, hw, job, fr) => {
+            const on = (a, b, c, d, k, t = 0.003) => (fr || ((n, mt, a9, b9, t9, c9, d9, k9) => box(n, mt, a9, b9, sy - t9, sy + 0.0005, c9, d9, 0, k9, SHARP)))('monitor.view', 'screen', cx + a * hw, cx + b * hw, t, z0 + c * (z1 - z0), z0 + d * (z1 - z0), lin(k)), bar = pick([0x2a5a9a, 0x2f7d5a, 0x8a3a5a, 0x4a4a8a], RG);
+            if (job === 0) { on(-0.92, 0.36, 0.07, 0.95, 0xe8ecf0); on(-0.92, 0.36, 0.88, 0.95, bar, 0.0055); for (let i = 0; i < 8; i++) on(-0.86, 0.08 + ((i * 37) % 5) * 0.045, 0.14 + i * 0.085, 0.162 + i * 0.085, 0x7a8698, 0.0055); on(0.44, 0.92, 0.07, 0.95, 0x24384e); for (let i = 0; i < 5; i++) on(0.5, 0.87, 0.14 + i * 0.15, 0.23 + i * 0.15, i === 3 ? 0x5a9ad0 : 0x3e5670, 0.0055); }
+            else if (job === 1) { on(-0.95, 0.95, 0.05, 0.96, 0xf0f3f2); on(-0.95, 0.95, 0.87, 0.96, 0x2f7d5a, 0.0055); on(-0.95, 0.95, 0.79, 0.85, 0xc4d4cc, 0.0055); for (let i = 1; i < 5; i++) on(-0.95 + i * 0.38 - 0.006, -0.95 + i * 0.38 + 0.006, 0.05, 0.785, 0xb4bcc0, 0.0055); for (let r = 0; r < 7; r++) for (let q = 0; q < 5; q++) if ((r * 5 + q * 3 + (id9 & 7)) % 4) on(-0.91 + q * 0.38, -0.91 + q * 0.38 + 0.12 + 0.05 * ((r + q) % 3), 0.1 + r * 0.1, 0.125 + r * 0.1, (r + q) % 6 ? 0x5a666e : 0xb8402e, 0.0055); }
+            else if (job === 2) { on(-0.95, 0.95, 0.05, 0.96, 0xf4f4f0); on(-0.9, 0.9, 0.86, 0.92, bar, 0.0055); on(-0.88, 0.1, 0.14, 0.155, 0x6a7078, 0.0055); for (let i = 0; i < 6; i++) on(-0.84 + i * 0.155, -0.74 + i * 0.155, 0.155, 0.3 + 0.45 * ((((id9 >> i) & 3) + i) / 9), i % 2 ? bar : 0xe0a040, 0.0055); for (let i = 0; i < 6; i++) on(0.24, 0.6 + 0.08 * ((i * 2) % 4), 0.2 + i * 0.1, 0.23 + i * 0.1, 0x8a929a, 0.0055); }
+            else { on(-0.95, -0.36, 0.05, 0.95, 0x2c3440); on(-0.32, 0.95, 0.05, 0.95, 0xf0f2f4); for (let i = 0; i < 6; i++) { on(-0.88, -0.52 + 0.05 * (i % 3), 0.16 + i * 0.125, 0.19 + i * 0.125, i === 4 ? 0xf0f2f4 : 0x7a8898, 0.0055); on(-0.26, 0.3 + 0.12 * ((i * 2 + id9) % 4 & 3), 0.16 + i * 0.125, 0.19 + i * 0.125, 0x5a6470, 0.0055); on(0.74, 0.88, 0.16 + i * 0.125, 0.19 + i * 0.125, i % 3 ? 0xb0b8c0 : bar, 0.0055); } }
+          };
+          const screen = (cx, hw, z1, job) => {
+            box('monitor.base', 'plastic', cx - 0.11, cx + 0.11, my - 0.09, my + 0.09, H, H + 0.015, N(0.006, 0), kM);
+            box('monitor.neck', 'plastic', cx - 0.03, cx + 0.03, my + 0.02, my + 0.05, H + 0.015, H + 0.22, N(0.006, 0), kM);
+            box('monitor', 'plastic', cx - hw, cx + hw, my - 0.03, my + 0.02, H + 0.12, H + z1, N(0.006, 0), kDark);
+            if (!hi) return; const z = H + 0.138, y = my - 0.0335; box('monitor.screen', 'screen', cx - hw + 0.013, cx + hw - 0.013, y, my - 0.0295, z, H + z1 - 0.013, 0, lin([0x3a5a7a, 0x3a6a66, 0x5a4a72, 0x2c3a52][job]), SHARP); view(cx, y, z, H + z1 - 0.013, hw - 0.013, job);
+            box('monitor.lamp', 'lamp', cx + hw - 0.035, cx + hw - 0.027, my - 0.033, my - 0.0295, H + 0.127, H + 0.131, 0, lin(0x6ae08a), SHARP); for (const [q, w] of [[0.2, 0.1], [0.26, 0.13], [0.32, 0.1]]) box('monitor.vent', 'plastic', cx - w, cx + w, my + 0.0195, my + 0.0235, H + q, H + q + 0.006, 0, lin(0x3a3a3c), SHARP);
+          };
+          const job = Math.floor(RG() * 4);
+          if (rig === 'laptop') {
+            // (open at a slant: its lid leans back from the hinge, the screen on it)
+            const kL = lin(pick([0xb8bcc0, 0x3a3d42, 0xc8c4bc], RG)), yh = yf + 0.36, lean = 0.3, u = [1, 0, 0], v = [0, Math.sin(lean), Math.cos(lean)], w = [0, -Math.cos(lean), Math.sin(lean)], P = (a, b, c) => [mx + a, yh + v[1] * b + w[1] * c, H + 0.014 + v[2] * b + w[2] * c];
+            const slab = (n, mt, a, b, c0, c1, d0, d1, k, r = 0) => m.as(n, mt, () => K.rbox(m, P((a + b) / 2, (d0 + d1) / 2, (c0 + c1) / 2), u, (b - a) / 2, w, (c1 - c0) / 2, v, (d1 - d0) / 2, r, k), { joint: true, sharp: !r });
+            box('keyboard', 'aluminum', mx - 0.17, mx + 0.17, yf + 0.13, yh, H, H + 0.017, N(0.004, 0), kL); slab('monitor', 'aluminum', -0.17, 0.17, -0.004, 0.004, 0, 0.225, kL, N(0.002, 0));
+            if (hi) { slab('monitor.screen', 'screen', -0.16, 0.16, 0.0035, 0.0055, 0.014, 0.215, lin([0x3a5a7a, 0x3a6a66, 0x5a4a72, 0x2c3a52][job])); view(0, 0, 0.014, 0.215, 0.16, job, (n, mt, a, b, t9, c, d, k) => slab(n, mt, a, b, 0.0045, 0.0055 + t9 * 0.65, c, d, k));
+              for (let r = 0; r < 4; r++) for (let i = 0; i < 11; i++) box('keyboard.keys', 'plastic', mx - 0.148 + i * 0.027, mx - 0.125 + i * 0.027, yh - 0.036 - r * 0.027 - 0.022, yh - 0.036 - r * 0.027, H + 0.0165, H + 0.0195, 0, lin(0x2a2c30), SHARP); box('keyboard.pad', 'plastic', mx - 0.045, mx + 0.045, yf + 0.14, yf + 0.198, H + 0.0145, H + 0.0182, 0, kL.map((q) => q * 0.8), SHARP); }
+          } else {
+            const two = rig === 'two', wide = rig === 'wide'; screen(two ? mx + 0.02 : mx, two ? 0.23 : wide ? 0.355 : 0.27, two ? 0.43 : wide ? 0.47 : 0.46, job); if (two) screen(mx - 0.45, 0.23, 0.43, (job + 1 + (id9 & 1)) % 4);
+            box('keyboard', 'plastic', mx - 0.22, mx + 0.22, yf + 0.12, yf + 0.27, H, H + 0.025, N(0.006, 0), kM);
+            if (hi) for (let r = 0; r < 4; r++) { const q = r ? 12 : 5, w = 0.4 / q; for (let i = 0; i < q; i++) box('keyboard.keys', 'plastic', mx - 0.2 + i * w + 0.0025, mx - 0.2 + (i + 1) * w - 0.0025, yf + 0.133 + r * 0.032, yf + 0.16 + r * 0.032, H + 0.0245, H + 0.0295, 0, r === 3 && i === 11 ? lin(0x8a3a32) : kK, SHARP); }
+            // (its tower on the floor by the end panel, a lamp and a slot in its front)
+            const tx = ka + 0.03; if (kb - ka > 0.62) { box('tower', 'powder', tx, tx + 0.17, yb - 0.5, yb - 0.1, 0, 0.38, N(0.005, 0), kDark); if (hi) { const f = yb - 0.5; box('tower.face', 'gloss', tx + 0.015, tx + 0.155, f - 0.003, f + 0.0005, 0.24, 0.365, 0, lin(0x3a3d44), SHARP); box('tower.lamp', 'lamp', tx + 0.13, tx + 0.142, f - 0.0055, f - 0.0025, 0.335, 0.347, 0, lin(0x5ab0ff), SHARP); box('tower.face', 'gloss', tx + 0.025, tx + 0.115, f - 0.0055, f - 0.0025, 0.3, 0.306, 0, lin(0x8a8e94), SHARP); for (let i = 0; i < 6; i++) box('tower.vent', 'iron', tx + 0.025, tx + 0.145, f - 0.003, f + 0.0005, 0.05 + i * 0.025, 0.06 + i * 0.025, 0, lin(0x4a4e55), SHARP); } }
           }
-          box('mouse', 'plastic', mx + 0.3, mx + 0.36, yf + 0.16, yf + 0.26, H, H + 0.032, N(0.012, 0), kDark);
+          box('mouse', 'plastic', mx + 0.3, mx + 0.36, yf + 0.16, yf + 0.26, H, H + 0.032, N(0.012, 0), kM); if (hi) box('mouse.wheel', 'plastic', mx + 0.327, mx + 0.333, yf + 0.215, yf + 0.235, H + 0.0315, H + 0.0345, 0, lin(0x6a6a6e), SHARP);
+          // (a phone at the near left, its handset on it; or a pad with a pen)
+          const px = x0 + 0.1, py = yf + 0.06; if (hi && W >= 1.35 && s.colors.stock != null) { if (RG() < 0.6) { box('phone', 'plastic', px, px + 0.19, py, py + 0.17, H, H + 0.03, 0.006, kDark); box('phone.handset', 'plastic', px + 0.008, px + 0.054, py - 0.004, py + 0.174, H + 0.0295, H + 0.058, 0.01, lin(0x3a3a3e)); box('phone.screen', 'screen', px + 0.075, px + 0.175, py + 0.12, py + 0.155, H + 0.0275, H + 0.0317, 0, lin(0x9ab8a8), SHARP); for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) box('phone.keys', 'plastic', px + 0.075 + q * 0.035, px + 0.1 + q * 0.035, py + 0.018 + r * 0.025, py + 0.034 + r * 0.025, H + 0.0295, H + 0.033, 0, kGy, SHARP); }
+            else { box('pad', 'paper', px, px + 0.15, py, py + 0.21, H, H + 0.012, 0.001, lin(0xf2e6a0)); lines('pad.text', px, px + 0.15, py + 0.04, py + 0.21, H + 0.012, 6); rod('pad.pen', 'plastic', [px + 0.03, py + 0.02, H + 0.0158], [px + 0.13, py + 0.03, H + 0.0158], 0.0042, lin(0x24408a), { n: 8 }); } }
         } else if (s.gear === 'papers') {
           // stacks of paper and a binder or two
           const n = 2 + Math.floor(R() * 3);
@@ -172,7 +198,7 @@
         // mug, a stack of files, a plant: each desk its own few, the desk itself the room's one model)
         if (hi && s.colors.stock != null && W >= 1.1) {
           const RS = F.rng(s.colors.stock | 0), xa = x0 + 0.08;
-          const things = ['photo', 'nameplate', 'mug', 'files', 'plant', 'tray'].filter(() => RS() < 0.55);
+          const two = s.gear === 'monitor' && rigOf(s) === 'two', gear = s.gear === 'monitor' && W >= 1.35, things = ['photo', 'nameplate', 'mug', 'files', 'plant', 'tray'].filter(() => RS() < 0.55).filter((t) => !(two && t !== 'photo' && t !== 'nameplate' && t !== 'mug') && !(gear && (t === 'files' || t === 'tray')));
           let y = yb - 0.1;
           for (const t of things.slice(0, 3)) {
             if (t === 'photo') { // (a frame on its strut: two people under a sky)
