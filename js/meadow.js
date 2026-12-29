@@ -122,6 +122,26 @@
     }
     return { plants, floor };
   };
+  // The ground under wild country, laid like a painted surface wherever nobody has built (view3d.js rebuildSurfaces): sand under
+  // dunes, dried grass under dry hills, dark earth and leaves under the woods. None where the region's own ground is already right.
+  const LAID = { dunes: { pat: 'sand', color: '#cbbb92' }, dry: { pat: 'grass', color: '#8f7d49' }, woods: { pat: 'forest', color: '#5d5239' } }, LEAFY = new Set(['newengland', 'midatlantic', 'midwest', 'south', 'rockies', 'northwest', 'bay', 'japan', 'snow']), laid = new Map();
+  M.grounds = function () {
+    const out = [], live = new Set();
+    for (const g of D.list('greenery')) {
+      if ((g.kind !== 'meadow' && g.kind !== 'forest') || !g.polygon || g.polygon.length < 3) continue;
+      const c = P.centroid(g.polygon), pack = B.biomeAt(c[0], c[1]), bare = (B.biome(pack) || {}).ground, role = g.kind === 'meadow' ? M.at(g, pack).role : 'woods';
+      const kind = role === 'woods' ? (!bare || bare === 'grass' || bare === 'paddy') && LEAFY.has(W.floraOf(pack)) && 'woods' : role === 'dunes' ? bare !== 'desert' && 'dunes' : role === 'dry' && bare !== 'desert' && bare !== 'dry' && W.floraOf(pack) !== 'rockies' && 'dry';
+      if (!kind) continue;
+      const off = TG.property(g), key = JSON.stringify([kind, g.polygon, g.holes || 0, off]);
+      let l = laid.get(g.id);
+      if (!l || l.key !== key) laid.set(g.id, (l = { key, shapes: off.length ? P.diff([{ polygon: g.polygon, holes: g.holes || [] }], off.map((q) => ({ polygon: q.polygon, holes: q.holes || [] })), 1) : [{ polygon: g.polygon, holes: g.holes || [] }] }));
+      live.add(g.id);
+      for (const q of l.shapes) out.push({ id: g.id, polygon: q.polygon, holes: q.holes, angle: 0, under: true, _type: LAID[kind] });
+    }
+    for (const id of [...laid.keys()]) if (!live.has(id)) laid.delete(id);
+    return out;
+  };
+
   // The squares the camera will want next, one a frame, so a rebuild on the way never waits for them
   M.ahead = function (H, x, y, r) {
     if (M.version(H) !== made || squares.size > 300) return;
@@ -129,13 +149,14 @@
   };
   // the short grass between: none on sand; thin in the shade of a wood
   const LAWN = [0.07, 0.125, 0.028], DRY = [0.17, 0.15, 0.05];
-  let lawnKey = null, lawnOf = null, blondVer = null, blond = [];
+  const SOWN = [LAWN, [0.3, 0.215, 0.085]].map((k) => Object.assign([...k], { up: 0.06 })); // (painted grass lies a little over the ground)
+  let lawnKey = null, lawnOf = null, sownVer = null, sown = [];
   M.lawnAt = function (x, y) {
     const packAt = lawnOf && lawnKey === ver ? lawnOf : ((lawnKey = ver), (lawnOf = W.packsIn([-1e7, -1e7, 1e7, 1e7]))), ground = (B.biome(packAt(x, y)) || {}).ground;
+    // (painted grass is as it was painted, and dry hills blond, wherever they are)
+    if (sownVer !== ver) (sownVer = ver), (sown = [...D.list('surfaces').filter((q) => /^grass/.test(q.kind)), ...D.list('greenery').filter((q) => q.kind === 'meadow').reverse()].map((g) => ({ g, box: MB.areas.box(g) })));
+    for (const { g, box } of sown) if (x > box[0] && x < box[2] && y > box[1] && y < box[3] && P.inShape({ polygon: g.polygon, holes: g.holes || [] }, x, y)) { if (g.kind !== 'meadow') return g.kind === 'grass-dry' ? SOWN[1] : SOWN[0]; if (M.at(g, packAt(x, y)).role === 'dry') return ground === 'desert' ? null : DRY; break; }
     if (ground === 'desert') return null; if (ground === 'dry') return DRY;
-    // (blond on painted dunes and dry hills)
-    if (blondVer !== ver) (blondVer = ver), (blond = D.list('greenery').filter((g) => g.kind === 'meadow').map((g) => ({ g, box: MB.areas.box(g) })));
-    for (const { g, box } of blond) if (x > box[0] && x < box[2] && y > box[1] && y < box[3] && P.inShape({ polygon: g.polygon, holes: g.holes || [] }, x, y)) return /dry|dunes/.test(M.at(g, packAt(x, y)).role) ? DRY : LAWN;
     return LAWN;
   };
 

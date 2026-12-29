@@ -37,13 +37,18 @@ const real = (code, stub = '') => `    #ifndef SHADER_TARGET_SURFACE_ANALYSIS\n$
 
 // ---- out of view3d.js -------------------------------------------------------------------------------
 export function port(src) {
+  // (the shapes loose ground is made of, written once and used by two of them)
+  const E0 = src.indexOf('const EARTH = `'), earth = E0 < 0 ? '' : src.slice(E0 + 15, src.indexOf('`;', E0));
+  if (!earth) throw new Error('view3d.js has moved on: EARTH was not found');
+  src = src.slice(0, E0) + src.slice(src.indexOf('`;', E0) + 2);
   const cut = (t, a, b, keep) => { const i = t.indexOf(a), j = i < 0 ? -1 : t.indexOf(b, i + a.length); if (j < 0) throw new Error(`view3d.js has moved on: "${a.slice(0, 50)}" was not found`); return t.slice(keep ? i : i + a.length, j); };
   const fn = (n) => cut(src, `function ${n}(`, '\n  }\n', true);
   const COLOR = "}`).replace('#include <color_fragment>'", BLOCK = '#include <color_fragment>\n';
   const parts = (n, first) => { const t = fn(n), h = cut(t, first, COLOR, true) + '}', c = t.slice(t.indexOf(BLOCK, t.indexOf(COLOR) + COLOR.length) < 0 ? t.lastIndexOf(BLOCK) + BLOCK.length : t.indexOf(BLOCK, t.indexOf(COLOR) + COLOR.length) + BLOCK.length); return [h, c]; };
   const to = (c, end) => { const i = c.indexOf(end); if (i < 0) throw new Error('view3d.js has moved on: the end of a shader was not found'); return c.slice(0, i); };
   const NORMALS = "`).replace('#include <normal_fragment_maps>'";
-  const [gh, gc] = parts('groundDetail', 'float ghash('), [ph, pc] = parts('pavedDetail', 'float phash('), [sh, sc] = parts('surfaceDetail', 'float sh1('), [th, tc] = parts('treeShade', 'float thash('), [wh, wc] = parts('windowDetail', 'float wh(float x)');
+  src = src.replace(/\$\{EARTH\}/g, () => earth.trim());
+  const [gh, gc] = parts('groundDetail', 'float sh1('), [ph, pc] = parts('pavedDetail', 'float phash('), [sh, sc] = parts('surfaceDetail', 'float sh1('), [th, tc] = parts('treeShade', 'float thash('), [wh, wc] = parts('windowDetail', 'float wh(float x)');
   // (pavedDetail picks its words by "worn")
   const paved = (worn) => to(pc, NORMALS).replace(/\$\{worn \? '([^']*)' : '([^']*)'\}/g, (a, y, n) => (worn ? y : n)).replace(/\$\{worn \? '' : `([\s\S]*?)`\}/g, (a, n) => (worn ? '' : n)).replace(/\$\{worn \? `([\s\S]*?)` : ''\}/g, (a, y) => (worn ? y : ''));
   const SURF = '    float3 surfLook (sampler2D t, float2 uv) { float4 s = tex2D(t, uv); return float3(s.rg * 2 - 1, s.b * 2); }';

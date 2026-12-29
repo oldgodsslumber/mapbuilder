@@ -670,9 +670,9 @@
     return out;
   }
   TG.offProperty = offProperty;
-  function offProperty(g, trees) {
-    const box = MB.areas.box(g), CELL = 40;
-    const blocks = [];
+  TG.property = (g) => property(g).map((b) => b.shape); // (the lots, roads, paths, pitches and paving in a shape's reach)
+  function property(g) {
+    const box = MB.areas.box(g), blocks = [];
     for (const l of D.list('lots')) {
       let lb = lotBoxes.get(l.polygon);
       if (!lb) lotBoxes.set(l.polygon, (lb = G.bbox(l.polygon)));
@@ -704,6 +704,10 @@
       const o = RBm.shape(rb).outer + 0.5, rbox = [rb.x - o, rb.y - o, rb.x + o, rb.y + o];
       if (G.boxOverlap(rbox, box)) blocks.push({ shape: { polygon: P.circle(rb.x, rb.y, o, 24) }, box: rbox });
     }
+    return blocks;
+  }
+  function offProperty(g, trees) {
+    const box = MB.areas.box(g), CELL = 40, blocks = property(g);
     if (!blocks.length) return trees;
     const grid = new Map();
     for (const bl of blocks) {

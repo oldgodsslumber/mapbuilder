@@ -28,8 +28,18 @@
     { id: 'mud', group: 'Loose', name: 'Mud', pat: 'mud', color: '#5e4c39' },
     { id: 'mulch', group: 'Loose', name: 'Bark mulch', pat: 'mulch', color: '#6b4a33' },
     { id: 'flowers', group: 'Loose', name: 'Flower bed', pat: 'flowers', color: '#4f7f3c' },
+    { id: 'grass', group: 'Natural', name: 'Green grass', pat: 'grass', color: '#54692f' },
+    { id: 'grass-dry', group: 'Natural', name: 'Dry grass', pat: 'grass', color: '#8f7d49' },
+    { id: 'grass-worn', group: 'Natural', name: 'Worn grass', pat: 'worn', color: '#5c6835' },
+    { id: 'rock', group: 'Natural', name: 'Bare rock', pat: 'rock', color: '#8d877c' },
+    { id: 'pebbles', group: 'Natural', name: 'Pebbles', pat: 'pebbles', color: '#a89c88' },
+    { id: 'forest-floor', group: 'Natural', name: 'Forest floor', pat: 'forest', color: '#65503a' },
+    { id: 'cracked', group: 'Natural', name: 'Cracked dry earth', pat: 'cracked', color: '#b09a78' },
+    { id: 'snow', group: 'Natural', name: 'Snow', pat: 'snow', color: '#e9eef2' },
   ];
-  S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch', 'flowers', 'turf', 'beach', 'fairway', 'green', 'rough', 'tee']; // (the last four: golf.js)
+  S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch', 'flowers', 'turf', 'beach', 'fairway', 'green', 'rough', 'tee', 'grass', 'worn', 'rock', 'pebbles', 'forest', 'cracked', 'snow']; // (fairway to tee: golf.js)
+  // how far in from its outline each frays into the ground round it (loose), or lets a little green creep over it (paving), in meters
+  S.EDGE = { gravel: 1.3, sand: 2.6, dirt: 2.4, mud: 2.2, mulch: 0.6, grass: 1.8, worn: 2.6, rock: 1.8, pebbles: 1.8, forest: 2.8, cracked: 2.2, snow: 2.8, concrete: 0.3, asphalt: 0.4, cobble: 0.6, brick: 0.4, flag: 0.5 };
   S.type = (s) => S.TYPES.find((t) => t.id === (s && s.kind)) || S.TYPES.find((t) => t.id === 'concrete');
   // The direction the pattern runs, radians: the one set by hand, or along the longest side.
   S.angle = function (s) {

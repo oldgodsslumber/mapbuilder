@@ -487,6 +487,10 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 @media (max-width: 900px) { .region-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } .region-about { grid-template-columns: 1fr; } .region-big { display: none; } }
 /* the Parks & woods menu (js/woods.js) */
 #woods-menu { width: fit-content; max-width: min(948px, calc(100vw - 24px)); }
+#surface-menu { width: fit-content; max-width: min(980px, calc(100vw - 24px)); max-height: calc(var(--room, 560px) - 10px); overflow-y: auto; }
+#surface-menu .wood-card { width: 124px; padding: 4px; }
+#surface-menu .wood-card b { font-size: 12px; }
+#surface-menu .wood-card span { font-size: 11px; }
 .wood-title { font-size: 14px; font-weight: 600; margin: 2px 4px 6px; }
 .wood-cards { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .wood-card { width: 178px; padding: 6px; display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; border: 1px solid transparent; border-radius: 10px; color: var(--text); font: inherit; cursor: pointer; }

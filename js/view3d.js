@@ -14955,17 +14955,7 @@
         }
         // (a planned home's own things: js/home-3d.js; what stands on one of its terraces stands at its height)
         // a flower from a distance: leaves low down, a thin stem, a head of its kind's shape (js/meadow.js GARDEN)
-        const blossom = (fu, fv, hh, fk) => {
-          const [fx, fy] = at(fu, fv), g0 = gz(fu, fv), kind = MB.meadow.flower(fk, fx, fy), [kh, r, hh2, n] = MB.meadow.GARDEN[kind], h = hh * kh, sides = n > 2 ? 3 : 4, lf = r > 0.1 ? 0.14 : 0.075 + n * 0.02;
-          plant.anchor = [fx, -fy];
-          for (let q = 0; q < n; q++) {
-            // (its heads a hand apart, each a little lower than the last)
-            const an = q * 2.3 + fu * 9, o = n > 1 ? 0.075 : 0, ox = fx + Math.cos(an) * o, oy = fy + Math.sin(an) * o, top = h * (1 - q * 0.12), P = (i, d, z) => w3(ox + Math.cos(i) * d, oy + Math.sin(i) * d, g0 + z);
-            for (let i = 0; i < 3; i++) plant.tri(P(i * 2.094, lf, 0.03), P((i + 1) * 2.094, lf, 0.03), P(0, 0, top + 0.02), i ? stem : shadeRgb(stem, 0.82));
-            for (let i = 0; i < sides; i++) { const a = (i / sides) * 6.283 + fu, b = a + 6.283 / sides, z = top + hh2 * 0.35; plant.tri(P(a, r, z), P(b, r, z), P(0, 0, top + hh2), i % 2 ? fk : shadeRgb(fk, 0.9)); plant.tri(P(b, r, z), P(a, r, z), P(0, 0, top - hh2 * 0.3), shadeRgb(fk, 0.72)); }
-          }
-          plant.anchor = null;
-        };
+        const blossom = (fu, fv, hh, fk) => { const [fx, fy] = at(fu, fv); blossomAt(plant, fx, fy, gz(fu, fv), hh, fk, fu, stem); };
         const homeT = { solid, flat, plant, at, gz, w3, col, hex, shade: shadeRgb, ang: angU, cyl, beam, tube: tubeSeg, sea: MB.terrain.exists() ? MB.terrain.seaLevel() : 0,
           ball: (pu, pv, r, h, k, base) => ball(pu, pv, r, h, k, false, base),
           flower: (fu, fv, hh, fk) => { const fp = at(fu, fv); blossom(fu, fv, 0.02 + hh, fk); recs.flowers.push({ x: fp[0], y: fp[1], z: gz(fu, fv) + 0.08, h: hh, color: fk, rot: (fu * 7 + fv * 13) % 6.283, nola }); } };
@@ -18220,13 +18210,41 @@
 
   // Each surface is cut along the triangles of the ground mesh, so it lies exactly on the drawn
   // ground. A dock is level instead, just above the water, with a rim and piles under it.
+  // a flower from a distance (a home's bed, a painted flower bed)
+  function blossomAt(plant, fx, fy, g0, hh, fk, turn, stem) {
+    const kind = MB.meadow.flower(fk, fx, fy), [kh, r, hh2, n] = MB.meadow.GARDEN[kind], h = hh * kh, sides = n > 2 ? 3 : 4, lf = r > 0.1 ? 0.14 : 0.075 + n * 0.02;
+    plant.anchor = [fx, -fy];
+    for (let q = 0; q < n; q++) {
+      // (its heads a hand apart, each a little lower than the last)
+      const an = q * 2.3 + turn * 9, o = n > 1 ? 0.075 : 0, ox = fx + Math.cos(an) * o, oy = fy + Math.sin(an) * o, top = h * (1 - q * 0.12), P = (i, d, z) => w3(ox + Math.cos(i) * d, oy + Math.sin(i) * d, g0 + z);
+      for (let i = 0; i < 3; i++) plant.tri(P(i * 2.094, lf, 0.03), P((i + 1) * 2.094, lf, 0.03), P(0, 0, top + 0.02), i ? stem : shadeRgb(stem, 0.82));
+      for (let i = 0; i < sides; i++) { const a = (i / sides) * 6.283 + turn, b = a + 6.283 / sides, z = top + hh2 * 0.35; plant.tri(P(a, r, z), P(b, r, z), P(0, 0, top + hh2), i % 2 ? fk : shadeRgb(fk, 0.9)); plant.tri(P(b, r, z), P(a, r, z), P(0, 0, top - hh2 * 0.3), shadeRgb(fk, 0.72)); }
+    }
+    plant.anchor = null;
+  }
+  const segDist = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = U.clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); };
+  // a shape as its middle and a band `w` wide round it (narrower on a narrow one), so the nearness to its outline runs true across it
+  function softEdge(shape, w) {
+    for (let k = 0; k < 3; k++, w /= 2) {
+      const inner = MB.poly.offset([shape], -w);
+      if (!inner.length) continue;
+      const out = [...inner, ...MB.poly.diff([shape], inner, 0.0004)];
+      out.w = w;
+      return out;
+    }
+    return [shape];
+  }
+  let surfFlowers = []; // (the painted flower beds' plants, for the close level: gardenNear)
   function rebuildSurfaces() {
+    if (surfFlowers.length) (surfFlowers = []), gardenGen++;
     dropKind('surface');
     V3.parkStats = { bandstands: 0, ponds: 0, statues: 0 }; // (parkPieces counts again, if anything is left to build)
     const Sf = MB.surfaces, Spt = MB.sports, fields = Spt ? D.list('sports') : [];
-    const list = Sf ? [...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : []), ...(MB.furniture && MB.furniture.pierSurfaces ? MB.furniture.pierSurfaces() : []), ...(MB.furniture && MB.furniture.courtSurfaces ? MB.furniture.courtSurfaces() : []), ...(MB.parks ? MB.parks.surfaces() : [])] : [];
+    const list = Sf ? [...(MB.meadow ? MB.meadow.grounds() : []), ...D.list('surfaces'), ...(Spt ? Spt.surfaces() : []), ...(MB.golf ? MB.golf.surfaces() : []), ...(MB.furniture && MB.furniture.pierSurfaces ? MB.furniture.pierSurfaces() : []), ...(MB.furniture && MB.furniture.courtSurfaces ? MB.furniture.courtSurfaces() : []), ...(MB.parks ? MB.parks.surfaces() : [])] : [];
     if (!list.length && !fields.length) return; // pieces with no ground of their own still stand
     const tS = performance.now();
+    const beds = new Geo();
+    beds.anc = []; // (its flowers give way to the close level's)
     const pos = [], colr = [], sp = [], solid = new Geo(), paint = new Geo(), white = col(0xe6e6e0);
     solid.inst = {};
     const has = Tn.exists(), m = has ? Tn.meta() : null, det = has && Tn.detail && Tn.detail();
@@ -18240,17 +18258,20 @@
       if (!s.polygon || s.polygon.length < 3) continue;
       const t = s._type || Sf.type(s), k = col(hex(t.color)), shape = { polygon: s.polygon, holes: s.holes || [] };
       const code = Sf.PATS.indexOf(t.pat) + 1, ang = Sf.angle(s), cs = Math.cos(ang), sn = Math.sin(ang);
-      const box = G.bbox(s.polygon), ox = Math.floor(box[0]), oy = Math.floor(box[1]);
+      const box = G.bbox(s.polygon), ox = s.under ? 0 : Math.floor(box[0]), oy = s.under ? 0 : Math.floor(box[1]);
       let zOf, deck = null;
       if (t.raised) {
         deck = Sf.deckLevel(s, t);
         zOf = (x, y) => Math.max(deck, meshGroundAt(x, y) + 0.14);
-      } else zOf = s._type ? (x, y) => meshGroundAt(x, y) + 0.095 : (x, y) => meshGroundAt(x, y) + 0.05;
+      } else zOf = s.under ? (x, y) => meshGroundAt(x, y) + 0.03 : s._type ? (x, y) => meshGroundAt(x, y) + 0.095 + (t.lift || 0) : (x, y) => meshGroundAt(x, y) + 0.05;
+      // (how near its outline each corner is: loose ground frays there, paving gets a little green: surfaceDetail)
+      const reach = (s._type && !s.under) || t.raised ? 0 : Sf.EDGE[t.pat] || 0, parts = reach ? softEdge(shape, reach) : [shape], frayW = parts.w, rings0 = [shape.polygon, ...shape.holes];
+      const nearEdge = (p) => { let d = frayW; for (const ring of rings0) for (let i = 0; i < ring.length && d > 0.001; i++) d = Math.min(d, G.distToSeg ? G.distToSeg(p[0], p[1], ring[i], ring[(i + 1) % ring.length]) : segDist(p, ring[i], ring[(i + 1) % ring.length])); return 1 - d / frayW; };
       const put = (p) => {
         pos.push(p[0], zOf(p[0], p[1]), -p[1]);
         colr.push(k[0], k[1], k[2]);
         const dx = p[0] - ox, dy = p[1] - oy;
-        sp.push(dx * cs + dy * sn, dy * cs - dx * sn, code);
+        sp.push(dx * cs + dy * sn, dy * cs - dx * sn, frayW ? code + 0.45 * nearEdge(p) : code);
       };
       const tri = (a, b, c) => {
         const up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
@@ -18264,6 +18285,7 @@
         const all = [].concat(sh.polygon, ...(sh.holes || []));
         for (const f of THREE.ShapeUtils.triangulateShape(outer, holes)) tri(all[f[0]], all[f[1]], all[f[2]]);
       };
+      const lay = (shape) => {
       if (!has) fill(shape);
       else {
         // cells an outline passes through are clipped; the rest are simply in or out
@@ -18295,6 +18317,8 @@
           }
         }
       }
+      };
+      for (const part of parts) lay(part);
       if (t.parking) {
         // stall lines: thin strips laid just over the paving, bent once to follow the ground
         const Z = (x, y) => meshGroundAt(x, y) + 0.075;
@@ -18308,49 +18332,21 @@
         }
       }
       if (t.pat === 'flowers') {
-        // a flower bed stands up: leafy mounds with blooms on them and a few taller stems,
-        // the colours running in drifts
+        // a flower bed stands up: a home bed's flowers (js/meadow.js), the colors and kinds running in drifts
         const area = Math.abs(P.area ? P.area(s.polygon) : (box[2] - box[0]) * (box[3] - box[1]));
-        const gap = Math.max(0.5, Math.sqrt(area / 5000)), sea = has ? Tn.seaLevel() : -1e9;
-        const LEAF = [0x3f7a35, 0x4c8a3c, 0x356b30, 0x5a9444, 0x46803a].map((c) => col(c));
+        const gap = Math.max(0.4, Math.sqrt(area / 6000)), sea = has ? Tn.seaLevel() : -1e9, stemK = col(0x3f6b2c);
         const BLOOM = [0xd63a6c, 0xedbd1f, 0xe8e6d6, 0x8250c4, 0xe2552c, 0xe58fb4].map((c) => col(c));
         const h2 = (a, b, c) => { let n = (Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 2147483647)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-        const cone = (x, y, z0, r, h, n, turn, k, k2) => {
-          const ring = (rr, z) => { const o = []; for (let q = 0; q < n; q++) { const a = turn + (q * 2 * Math.PI) / n; o.push(w3(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z)); } return o; };
-          const lo = ring(r, z0), mid = ring(r * 0.62, z0 + h * 0.7), top = w3(x, y, z0 + h);
-          for (let q = 0; q < n; q++) {
-            const q1 = (q + 1) % n;
-            solid.quad(lo[q], mid[q], mid[q1], lo[q1], q % 2 ? k : k2);
-            solid.tri(mid[q], top, mid[q1], q % 2 ? k2 : k);
-          }
-        };
         const i0 = Math.floor(box[0] / gap), i1 = Math.ceil(box[2] / gap), j0 = Math.floor(box[1] / gap), j1 = Math.ceil(box[3] / gap);
-        for (let j = j0; j <= j1; j++) {
-          for (let i = i0; i <= i1; i++) {
-            const x = (i + 0.15 + h2(i, j, 1) * 0.7) * gap, y = (j + 0.15 + h2(i, j, 2) * 0.7) * gap;
-            const r = (0.2 + h2(i, j, 3) * 0.14) * Math.min(1.6, gap / 0.5);
-            if (!P.inShape(shape, x, y) || !P.inShape(shape, x + r, y) || !P.inShape(shape, x - r, y) || !P.inShape(shape, x, y + r) || !P.inShape(shape, x, y - r)) continue;
-            const g = meshGroundAt(x, y);
-            if (g < sea + 0.05) continue;
-            const hgt = (0.22 + h2(i, j, 4) * 0.3) * (r / 0.27), lf = Math.floor(h2(i, j, 5) * LEAF.length), turn = h2(i, j, 6) * 6.28;
-            cone(x, y, g + 0.03, r, hgt, 5, turn, LEAF[lf], shadeRgb(LEAF[lf], 0.82));
-            // drifts: most plants in a patch share a colour
-            const di = Math.floor(x / 1.7), dj = Math.floor(y / 1.7);
-            const bc = h2(i, j, 7) < 0.72 ? Math.floor(h2(di, dj, 8) * BLOOM.length) : Math.floor(h2(i, j, 9) * BLOOM.length);
-            const bk = BLOOM[bc], bk2 = shadeRgb(bk, 0.8);
-            if (h2(i, j, 10) < 0.22) {
-              // a taller stem with a bigger head
-              const top = g + hgt + 0.2 + h2(i, j, 11) * 0.3;
-              solid.box(x, (g + hgt * 0.5 + top) / 2, -y, 0.012, (top - g - hgt * 0.5) / 2, 0.012, turn, shadeRgb(LEAF[lf], 0.7));
-              cone(x, y, top - 0.02, 0.1 * (r / 0.27), 0.11, 4, turn, bk, bk2);
-            }
-            const nb = 2 + Math.floor(h2(i, j, 12) * 3);
-            for (let b = 0; b < nb; b++) {
-              const a = turn + b * 2.4 + h2(i, j, 13 + b) * 0.8, d = r * (0.18 + 0.42 * h2(i, j, 17 + b));
-              const z = g + 0.03 + hgt * (1 - (d / r) * 0.78) - 0.02;
-              cone(x + Math.cos(a) * d, y + Math.sin(a) * d, z, 0.075 * (r / 0.27), 0.075, 4, a, bk, bk2);
-            }
-          }
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const x = (i + 0.15 + h2(i, j, 1) * 0.7) * gap, y = (j + 0.15 + h2(i, j, 2) * 0.7) * gap, r = 0.16;
+          if (!P.inShape(shape, x, y) || !P.inShape(shape, x + r, y) || !P.inShape(shape, x - r, y) || !P.inShape(shape, x, y + r) || !P.inShape(shape, x, y - r)) continue;
+          const g = meshGroundAt(x, y);
+          if (g < sea + 0.05) continue;
+          // drifts: most plants in a patch share a color
+          const di = Math.floor(x / 1.7), dj = Math.floor(y / 1.7), k = BLOOM[Math.floor((h2(i, j, 7) < 0.78 ? h2(di, dj, 8) : h2(i, j, 9)) * BLOOM.length)], h = 0.24 + h2(i, j, 4) * 0.18;
+          blossomAt(beds, x, y, g + 0.05, h, k, h2(i, j, 6) * 6.28, stemK);
+          surfFlowers.push({ x, y, z: g + 0.06, h, color: k, rot: h2(i, j, 6) * 6.28 });
         }
       }
       if (deck == null) continue;
@@ -18405,7 +18401,7 @@
     const standOn = (x, y) => {
       const g = meshGroundAt(x, y);
       let z = g + 0.05;
-      if (covered(x, y) || list.some((s) => s.polygon && s.polygon.length > 2 && P.inShape({ polygon: s.polygon, holes: s.holes || [] }, x, y))) z = g + 0.105;
+      if (covered(x, y) || list.some((s) => !s.under && s.polygon && s.polygon.length > 2 && P.inShape({ polygon: s.polygon, holes: s.holes || [] }, x, y))) z = g + 0.105;
       const dk = Sf && Sf.deckAt ? Sf.deckAt(x, y) : null;
       if (dk != null) z = Math.max(z, dk);
       if (!roadBoxes) roadBoxes = standRoads();
@@ -18501,6 +18497,13 @@
       groups.furniture.add(im);
     }
     if (solid.count) for (const mesh of tileMeshes(solid.build(), mats.flat, { kind: 'surface' })) groups.furniture.add(mesh);
+    if (beds.count) {
+      const bm = new THREE.Mesh(beds.build(), mats.plant);
+      bm.userData.kind = 'surface';
+      bm.receiveShadow = true;
+      groups.furniture.add(bm);
+      gardenGen++;
+    }
     V3.stats.surfaceMs = Math.round(performance.now() - tS);
   }
 
@@ -19366,7 +19369,7 @@
     if (/^roads\.(nodes|segments)$|^buildings$|^lots$|^styleLibrary\.|^terrain/.test(path)) dirty.furniture = true;
     if (/^fences$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.fences = true;
     if (/^objects$|^vehicleDesigns$|^personDesigns$|^terrain|^roads\.(nodes|segments)$|^surfaces$|^sports$|^golf$|^water$/.test(path)) dirty.objects = true;
-    if (/^surfaces$|^sports$|^golf$|^greenery$|^water$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
+    if (/^surfaces$|^sports$|^golf$|^greenery$|^water$|^biomeRegions$|^meta$|^roads\.(nodes|segments)$|^buildings$|^lots$|^terrain/.test(path)) dirty.surfaces = true;
     // anything that can move the ground or a road redoes the poles; styles and the land throw
     // away the kept paving and gardens (a road edit only regrades beside it: they check their ground)
     // (and repainting the packs: a pack can have street lamps of its own, furniture.js polesOn)
@@ -20214,6 +20217,7 @@
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vGW; uniform float uSea;${SURF_DECL}
         ${PIT_DECL}
+        ${EARTH}
         float ghash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float gnoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -20238,33 +20242,75 @@
           c = mix(c, c * vec3(0.7, 0.9, 0.66), grass * lush * 0.6);
           // clover, weeds and thin spots: a little hue as well as light and dark
           c *= vec3(1.0 + (nMid2 - 0.5) * 0.22 * grass, 1.0 + (nMid - 0.5) * 0.10 * grass, 1.0);
+          // farm country's dried grass is straw, no soil; what is neither is sand, dust or stone
+          float straw = (1.0 - grass) * smoothstep(0.38, 0.31, c.b / max(c.r, 0.001)) * step(0.0, gh), turf = max(grass, straw);
+          float near1 = smoothstep(26.0, 9.0, gd), near2 = smoothstep(75.0, 24.0, gd), near3 = smoothstep(420.0, 110.0, gd);
+          float p1 = sno(gp * 0.12 + 21.0) * 0.65 + sno(gp * 0.5 + 5.0) * 0.35, p2 = sno(gp * 0.17 + 57.0) * 0.6 + sno(gp * 0.66 + 31.0) * 0.4;
           // the odd worn, bare patch
-          float bare = grass * smoothstep(0.74, 0.9, gnoise(gp * 0.07 + 41.0) * 0.6 + nMid * 0.4) * (0.4 + 0.6 * dry);
+          float bare = turf * smoothstep(0.74, 0.9, gnoise(gp * 0.07 + 41.0) * 0.6 + nMid * 0.4) * (0.4 + 0.6 * dry);
           c = mix(c, vec3(0.15, 0.115, 0.075) * (0.85 + 0.3 * nFine), bare * 0.65);
           c *= 1.0 + (nMid - 0.5) * 0.22 + (nFine - 0.5) * 0.2 * fineK;
+          // grass: patches of clover and of coarser, darker or bleached grass with edges of their own, clumps, and the thatch showing
+          float clover = smoothstep(0.62, 0.7, p1) * near3, coarse = smoothstep(0.62, 0.72, p2) * near3, clump = sno(gp * 1.3) * 0.55 + sno(gp * 3.7 + 4.0) * 0.45;
+          c = mix(c, c * vec3(0.72, 0.9, 0.72), clover * grass * 0.6);
+          c = mix(c, c * vec3(1.22, 1.08, 0.86), coarse * turf * 0.5);
+          c *= 1.0 + (clump - 0.5) * 0.34 * turf * near2;
+          c = mix(c, vec3(0.19, 0.145, 0.09) * (0.7 + 0.6 * nFine), smoothstep(0.62, 0.8, sno(gp * 2.6 + 50.0) * 0.6 + sno(gp * 8.0) * 0.4) * (0.22 * grass + 0.55 * straw) * near2);
+          // a rock face: laid down in beds that weather to different tones, split by upright joints
           float rock = smoothstep(0.82, 0.64, abs(gn.y)) * step(0.3, gh);
-          c = mix(c, vec3(0.20, 0.19, 0.18) * (0.75 + 0.5 * nMid), rock);
+          if (rock > 0.0) {
+            float alongR = gp.x * 0.7 + gp.y * 0.7, bed = vGW.y * 0.62 + vGW.y * alongR * 0.0016 + sno(gp * 0.035) * 5.0 + sno(gp * 0.21) * 1.3 + sno(gp * 0.9) * 0.3, lay = floor(bed), inBed = fract(bed);
+            vec3 k = vec3(0.20, 0.19, 0.18) * (0.66 + 0.5 * nMid + sh1(vec2(lay, 3.0)) * 0.36) * (sh1(vec2(lay, 8.0)) < 0.4 ? vec3(1.1, 1.0, 0.88) : vec3(1.0));
+            float jr = abs(fract(alongR * 0.16 + sh1(vec2(lay, 5.0)) + sno(vec2(alongR, vGW.y) * 0.5) * 0.25) - 0.5), sight = smoothstep(75.0, 12.0, gd), split = smoothstep(0.3, 0.62, sno(vec2(alongR * 0.22, vGW.y * 0.3) + 9.0)), rough = sno(vec2(alongR, vGW.y) * 1.7) * 0.6 + sno(vec2(alongR, vGW.y) * 5.3) * 0.4;
+            k *= 0.78 + 0.44 * sno(vec2(alongR * 0.16, vGW.y * 0.07) + 31.0); // (long streaks where water runs down it)
+            k *= 1.0 + (rough - 0.5) * 0.6 * near2;
+            k *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.12, inBed)) * sight * split - 0.5 * (1.0 - smoothstep(0.006, 0.02, jr)) * near2;
+            c = mix(c, k, rock);
+            surfH = (smoothstep(0.0, 0.14, inBed) * 0.08 * split + rough * 0.1) * rock * near2 * sight;
+          }
           c *= mix(1.0, 0.74, smoothstep(0.3, 0.0, gh));
           // close up, the blades (surfTextures grass): their shade and their tilt in the light, from
           // two scales of the texture so no tiling shows, fading out as they shrink below a pixel
-          float gNear = grass * (1.0 - rock) * smoothstep(70.0, 3.0, gd);
+          float gNear = turf * (1.0 - rock) * smoothstep(70.0, 3.0, gd);
           if (gNear > 0.001) {
             vec3 G1 = surfLook(uGrass, gp / 2.0), G2 = surfLook(uGrass, gp / 0.77 + 0.31);
             c *= mix(1.0, G1.z * 0.6 + G2.z * 0.4, gNear * 0.9);
             surfN = vec3(G1.xy * 0.6 + G2.xy * 0.4, 1.0);
             surfK = gNear * 1.3;
+            surfH += clump * 0.03 * gNear;
           }
-          // bare ground close up (the desert packs' sand and caliche, a rock face, a dry slope): grit
-          // and pebbles from the aggregate texture, a finer sand from the concrete grain, toned and tilted
-          float soil = (1.0 - grass) * step(0.3, gh) * smoothstep(60.0, 3.0, gd);
+          // bare ground (the desert packs' sand and caliche, a dry slope, the shore): from far off, redder and paler and darker
+          // stretches; nearer, wind ripples where it is sand, a pavement of small stones where the sand has blown away, cracks
+          // where water stood and dried
+          float soil = (1.0 - turf) * step(0.3, gh) * (1.0 - rock);
           if (soil > 0.001) {
+            float land = step(2.2, gh), pave = smoothstep(0.5, 0.8, p2) * land, playa = smoothstep(0.6, 0.82, p1) * land * (1.0 - pave), sandy = (1.0 - pave) * (1.0 - playa);
+            c = mix(c, c * vec3(1.1, 0.95, 0.8), smoothstep(0.45, 0.8, nHuge) * 0.6 * soil * land);
+            c = mix(c, c * vec3(0.76, 0.72, 0.69), pave * 0.6 * soil * mix(0.6, 1.0, near3));
+            c = mix(c, c * vec3(1.17, 1.16, 1.14), playa * 0.7 * soil);
+            c *= 1.0 + (p1 - 0.5) * 0.2 * soil;
+            float s1 = smoothstep(60.0, 3.0, gd) * soil;
             vec3 S1 = surfLook(uAsph, gp / 1.6 + 0.13), S2 = surfLook(uConc, gp / 0.9 + 0.71);
-            c *= mix(1.0, (0.82 + 0.18 * S1.z) * (0.9 + 0.1 * S2.z), soil * 0.85);
-            surfN = mix(surfN, vec3(S1.xy * 0.7 + S2.xy * 0.3, 1.0), soil);
-            surfK = max(surfK, soil);
+            c *= mix(1.0, (0.82 + 0.18 * S1.z) * (0.9 + 0.1 * S2.z), s1 * 0.85);
+            surfN = mix(surfN, vec3(S1.xy * 0.7 + S2.xy * 0.3, 1.0), s1);
+            surfK = max(surfK, s1);
+            if (near2 > 0.0) {
+              float rip = sripple(gp) * sandy;
+              c *= 1.0 + (rip - 0.25) * 0.2 * soil * near2;
+              surfH += rip * 0.013 * soil * near2;
+              float cr = playa > 0.05 ? scrack(gp * 1.7, 0.06) * playa : 0.0;
+              c *= 1.0 - cr * 0.55 * soil * near2;
+              surfH -= cr * 0.012 * soil * near2;
+            }
+            if (near1 > 0.0) {
+              vec3 t1 = sstone(gp * 13.0, mix(0.965, 0.25, pave)), t2 = sstone(gp * 5.0 + 4.0, mix(0.985, 0.72, pave));
+              c = mix(c, mix(stoneK(t1.y), c, 0.45) * (0.5 + 0.7 * t1.x), t1.z * near1 * soil);
+              c = mix(c, mix(stoneK(t2.y), c, 0.3) * (0.5 + 0.7 * t2.x), t2.z * near1 * soil);
+              surfH += max(t1.x * 0.012, t2.x * 0.03) * near1 * soil;
+            }
           }
           diffuseColor.rgb = c;
-        }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF_NORMAL);
+        }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF_NORMAL_LOOSE);
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {\n  if (pitHere(vGW)) discard;');
     };
   }
@@ -21837,12 +21883,67 @@
       vec3 tn = normalize(vec3(surfN.xy * surfK, 1.0));
       normal = normalize(Tv * tn.x + Bv * tn.y + normal * tn.z);
     }`;
+  // What loose ground is made of, shared by the painted surfaces and the bare ground: smooth noise, cells, stones, cracks, ripples
+  // (written out for other engines by tools/unity18/port-shaders.mjs)
+  const EARTH = `
+        float sh1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        vec2 sh2(vec2 p) { return vec2(sh1(p), sh1(p + 17.31)); }
+        float sno(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(sh1(i), sh1(i + vec2(1.0, 0.0)), f.x), mix(sh1(i + vec2(0.0, 1.0)), sh1(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        // x: distance to the nearest stone's middle, y: how far inside its edge, z: a number per stone
+        vec3 svor(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          float d1 = 9.0, d2 = 9.0, id = 0.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y));
+            float d = length(g + 0.15 + 0.7 * sh2(i + g) - f);
+            if (d < d1) { d2 = d1; d1 = d; id = sh1(i + g + 3.7); } else if (d < d2) d2 = d;
+          }
+          return vec3(d1, d2 - d1, id);
+        }
+        vec2 srot(vec2 p, float a) { float k = cos(a), m = sin(a); return vec2(p.x * k - p.y * m, p.x * m + p.y * k); }
+        // loose pieces lying about, one a cell, each turned its own way and long times as long as wide. xy: from its middle,
+        // along and across it; z: a number per piece; w: how far out from the middle
+        vec4 slay(vec2 p, float asp) { // (its number times a whole number, then fract: some compilers make that 0. Use 11.37, not 11.0)
+          vec2 i = floor(p), f = fract(p);
+          vec4 o = vec4(9.0);
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y)), at = i + g;
+            vec2 d = f - g - 0.15 - 0.7 * sh2(at);
+            float id = sh1(at + 3.7);
+            d = srot(d, id * 6.283);
+            float e = length(vec2(d.x, d.y * asp));
+            if (e < o.w) o = vec4(d, id, e);
+          }
+          return o;
+        }
+        // stones. x: how far up its round back, y: a number per stone, z: 1 on one (few: how many cells are empty)
+        vec3 sstone(vec2 p, float few) {
+          vec4 v = slay(p, 1.35);
+          float size = 0.3 + 0.24 * fract(v.z * 37.37), on = (fract(v.z * 11.37) < few ? 0.0 : 1.0) * (1.0 - smoothstep(size * 0.92, size, v.w));
+          return vec3(on * sqrt(max(0.0, 1.0 - v.w * v.w / (size * size))), fract(v.z * 91.7), on);
+        }
+        // the color of a stone: gray, tan, rust, pale or nearly black
+        vec3 stoneK(float n) { return n < 0.4 ? vec3(0.27, 0.26, 0.24) : n < 0.68 ? vec3(0.34, 0.28, 0.2) : n < 0.8 ? vec3(0.25, 0.15, 0.1) : n < 0.93 ? vec3(0.5, 0.47, 0.41) : vec3(0.1, 0.1, 0.105); }
+        // cracks in dried ground: 1 on one
+        float scrack(vec2 p, float wide) { vec2 w = p + 0.35 * vec2(sno(p * 2.3), sno(p * 2.3 + 9.0)); return 1.0 - smoothstep(wide * 0.3, wide, svor(w).y); }
+        // wind ripples, 0 to 1: their crests close, wandering, dying out in smooth patches
+        float sripple(vec2 p) {
+          float wander = sno(p * 0.33) * 9.0 + sno(p * 1.05 + 4.0) * 3.4, r = 0.5 + 0.5 * sin(p.y * 31.0 + wander);
+          return r * r * smoothstep(0.25, 0.62, sno(p * 0.21 + 17.0));
+        }
+        float lump1(vec2 p) { return sno(p * 5.3) + sno(p * 17.0); }`;
   const surfUniforms = (sh) => {
     const T = surfTextures();
     sh.uniforms.uAsph = { value: T.asph };
     sh.uniforms.uConc = { value: T.conc };
     sh.uniforms.uGrass = { value: T.grass };
   };
+  // (for loose ground: a step from one stone to the next is no cliff, however few pixels it falls between)
+  const SURF_NORMAL_LOOSE = SURF_NORMAL.replace('if (dot(dH, dH) > 0.0) {', 'dH *= min(1.0, 0.5 * length(fwidth(vViewPosition)) / max(length(dH), 1e-6));\n      if (dot(dH, dH) > 0.0) {');
   function pavedDetail(mat, worn) {
     mat.onBeforeCompile = (sh) => {
       surfUniforms(sh);
@@ -21966,37 +22067,22 @@
         varying vec3 vSP;
         varying vec3 vSW;
         uniform float uSea;${SURF_DECL}
-        float sh1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-        vec2 sh2(vec2 p) { return vec2(sh1(p), sh1(p + 17.31)); }
-        float sno(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(sh1(i), sh1(i + vec2(1.0, 0.0)), f.x), mix(sh1(i + vec2(0.0, 1.0)), sh1(i + vec2(1.0, 1.0)), f.x), f.y);
-        }
-        // x: distance to the nearest stone's middle, y: how far inside its edge, z: a number per stone
-        vec3 svor(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          float d1 = 9.0, d2 = 9.0, id = 0.0;
-          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-            vec2 g = vec2(float(x), float(y));
-            float d = length(g + 0.15 + 0.7 * sh2(i + g) - f);
-            if (d < d1) { d2 = d1; d1 = d; id = sh1(i + g + 3.7); } else if (d < d2) d2 = d;
-          }
-          return vec3(d1, d2 - d1, id);
-        }`).replace('#include <color_fragment>', `#include <color_fragment>
+        ${EARTH}`).replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec2 q = vSP.xy;
-          float pat = vSP.z, sd = length(cameraPosition - vSW);
+          float pat = floor(vSP.z + 0.02), edge = fract(vSP.z + 0.02) * 2.2, sd = length(cameraPosition - vSW); // (edge: 0 inside, 1 at the outline)
           // detail fades out as it shrinks below a pixel, so far surfaces do not shimmer
           float px = length(fwidth(q)) + sd * 0.00002;
           float fine = clamp(1.5 - px / 0.05, 0.0, 1.0), mid = clamp(1.5 - px / 0.16, 0.0, 1.0), far = clamp(1.5 - px / 0.5, 0.0, 1.0);
-          float beach = step(13.5, pat);
+          float beach = step(13.5, pat) * step(pat, 14.5);
           if (beach > 0.5) pat = 8.0; // a beach is sand that carries on under the water, out to wading depth
           if (beach > 0.5 && vSW.y < uSea - 1.0 - sno(vSW.xz * 0.4) * 0.5) discard;
           if (pat > 1.5 && beach < 0.5 && vSW.y < uSea - 0.3) discard; // nothing but a dock or a beach shows under the sea
           vec3 c = diffuseColor.rgb;
           float big = sno(q * 0.09) * 0.6 + sno(q * 0.31 + 7.0) * 0.4, grit = sno(q * 9.0), speck = sno(q * 31.0);
-          c *= 0.84 + big * 0.32;
+          // slow changes over tens of meters: what is left to see from far away
+          float wide = sno(q * 0.023 + 3.0), patch1 = sno(q * 0.11 + 21.0) * 0.65 + sno(q * 0.47 + 5.0) * 0.35, patch2 = sno(q * 0.16 + 57.0) * 0.6 + sno(q * 0.62 + 31.0) * 0.4;
+          c *= (0.84 + big * 0.32) * (0.93 + wide * 0.14);
           if (pat < 1.5) { // boards, 15 cm wide, in staggered lengths
             float row = floor(q.x / 0.15), fx = fract(q.x / 0.15);
             float along = (q.y + sh1(vec2(row, 3.0)) * 3.4) / 3.4, fy = fract(along);
@@ -22006,11 +22092,26 @@
             float gap = smoothstep(0.0, 0.07, fx) * smoothstep(1.0, 0.93, fx) * smoothstep(0.0, 0.006, fy) * smoothstep(1.0, 0.994, fy);
             c *= mix(0.86, 0.3 + 0.7 * gap, fine);
             surfH = gap * 0.008 * fine;
-          } else if (pat < 2.5) { // gravel
-            vec3 v = svor(q * 11.0);
-            c *= mix(1.0, (0.62 + v.z * 0.7) * (0.8 + 0.3 * smoothstep(0.0, 0.25, v.y)), fine);
-            surfH = smoothstep(0.0, 0.3, v.y) * 0.012 * fine;
-            c *= 1.0 + (grit - 0.5) * 0.3 * mid;
+            // (bays of boards a little grayer or browner, and the walked line down the middle of them)
+            c = mix(c, vec3(dot(c, vec3(0.4))) * vec3(0.88, 0.86, 0.8), smoothstep(0.5, 0.85, patch1) * 0.16);
+            c *= 1.0 + (sh1(vec2(floor(q.x / 0.6), floor(q.y / 3.4))) - 0.5) * 0.14 * far;
+          } else if (pat < 2.5) { // gravel: chips of several stones and sizes heaped on one another, earth showing where it has worn thin
+            float thin = smoothstep(0.62, 0.8, patch1);
+            vec3 k = c * (0.36 + 0.2 * grit);
+            float h = 0.0;
+            if (fine > 0.0) for (int n = 0; n < 4; n++) {
+              float fn = float(n);
+              vec3 st = sstone(srot(q, fn * 1.3) * (25.0 - fn * 5.2) + fn * 7.0, 0.04 + fn * 0.12);
+              st.z *= clamp(1.6 - px * (25.0 - fn * 5.2) * 1.1, 0.0, 1.0);
+              float t = fract(st.y * 7.37);
+              vec3 hue = t < 0.25 ? vec3(1.1, 1.0, 0.84) : t < 0.5 ? vec3(0.92, 0.97, 1.05) : t < 0.57 ? vec3(1.12, 0.84, 0.7) : vec3(1.0);
+              k = mix(k, c * hue * (0.62 + st.y * 0.95) * (0.42 + 0.72 * st.x), st.z);
+              h = mix(h, st.x * (0.008 + fn * 0.004), st.z);
+            }
+            c = mix(c, k, fine);
+            c = mix(c, vec3(0.24, 0.185, 0.125) * (0.8 + 0.4 * grit), thin * 0.55 * (1.0 - fine * step(0.007, h)));
+            c *= 1.0 + (grit - 0.5) * 0.2 * mid + (patch2 - 0.5) * 0.3;
+            surfH = h * fine;
           } else if (pat < 3.5) { // concrete, in slabs
             vec2 sl = q / 1.6, fr = abs(fract(sl) - 0.5);
             float joint = (0.5 - max(fr.x, fr.y)) * 1.6;
@@ -22033,6 +22134,9 @@
             c *= mix(1.0, 0.66 + v.z * 0.62, mid);
             c *= mix(0.9, (0.42 + 0.58 * smoothstep(0.02, 0.16, v.y)) * (1.12 - v.x * 0.3), fine);
             surfH = smoothstep(0.02, 0.2, v.y) * (1.0 - v.x * 0.4) * 0.03 * mid;
+            float moss = smoothstep(0.58, 0.8, patch1);
+            c = mix(c, vec3(0.1, 0.12, 0.05), moss * (0.75 - 0.6 * smoothstep(0.03, 0.2, v.y)) * (0.4 + 0.6 * mid));
+            c *= 1.0 + (patch2 - 0.5) * 0.34;
           } else if (pat < 6.5) { // brick, in running bond
             float row = floor(q.y / 0.105), bx = q.x / 0.215 + 0.5 * mod(row, 2.0);
             float tone = sh1(vec2(floor(bx), row)), fx = fract(bx), fy = fract(q.y / 0.105);
@@ -22041,6 +22145,10 @@
             float mortar = smoothstep(0.0, 0.045, fx) * smoothstep(1.0, 0.955, fx) * smoothstep(0.0, 0.09, fy) * smoothstep(1.0, 0.91, fy);
             c = mix(c, mix(vec3(0.5, 0.47, 0.42), c, 0.25 + 0.75 * mortar), fine);
             surfH = mortar * 0.01 * fine;
+            // (worn paler where it is walked, darker and mossy where it is not; laid in lots that do not quite match)
+            c = mix(c, c * vec3(1.16, 1.14, 1.12), smoothstep(0.55, 0.8, patch1) * 0.7);
+            c = mix(c, mix(c, vec3(0.11, 0.1, 0.06), 0.5 - 0.35 * mortar), smoothstep(0.55, 0.78, patch2) * 0.8);
+            c *= 1.0 + (sh1(floor(q / vec2(3.44, 2.52)) + 9.0) - 0.5) * 0.12 * far;
             c *= 1.0 + (speck - 0.5) * 0.14 * fine;
           } else if (pat < 7.5) { // flagstones
             vec3 v = svor(q * 1.5);
@@ -22048,36 +22156,72 @@
             c *= 1.0 + (grit - 0.5) * 0.14 * mid;
             c = mix(c, mix(vec3(0.2, 0.19, 0.15), c, smoothstep(0.015, 0.06, v.y)), far * (0.35 + 0.65 * mid));
             surfH = smoothstep(0.01, 0.07, v.y) * 0.015 * mid;
-          } else if (pat < 8.5) { // sand, rippled
-            float rip = sno(vec2(q.x * 0.5 + sno(q * 0.3) * 2.0, q.y * 4.5));
-            c *= 1.0 + (rip - 0.5) * 0.12 * mid + (speck - 0.5) * 0.1 * fine;
-            surfH = rip * 0.012 * mid + speck * 0.0015 * fine; // (the ripples' crests and the grains, in the light)
-          } else if (pat < 9.5) { // bare dirt, with a few stones
-            vec3 v = svor(q * 3.2);
-            c *= 1.0 + (sno(q * 1.7) - 0.5) * 0.34 * mid + (speck - 0.5) * 0.22 * fine;
-            float stone = step(0.86, v.z) * (1.0 - smoothstep(0.1, 0.16, v.x));
-            c = mix(c, vec3(0.42, 0.4, 0.36), stone * fine);
-            surfH = (sno(q * 1.7) * 0.012 + stone * (0.16 - v.x) * 0.08 + speck * 0.002) * mid; // (lumps, the stones standing out of it)
-          } else if (pat < 10.5) { // mud: churned, with standing water
-            float churn = sno(q * 2.6 + sno(q * 1.1) * 2.0);
-            c *= 1.0 + (churn - 0.5) * 0.5 * mid + (speck - 0.5) * 0.16 * fine;
-            float wet = smoothstep(0.52, 0.66, sno(q * 0.45 + 3.0) * 0.7 + sno(q * 1.3) * 0.3);
-            c = mix(c, c * 0.55, wet * 0.8);
-            float pud = smoothstep(0.66, 0.7, sno(q * 0.45 + 3.0) * 0.7 + sno(q * 1.3) * 0.3);
-            c = mix(c, vec3(0.2, 0.235, 0.27), pud * 0.75);
-          } else if (pat < 11.5) { // bark mulch
-            vec3 v = svor(vec2(q.x * 16.0, q.y * 7.0));
-            c *= mix(1.0, 0.5 + v.z * 0.95, fine);
-            surfH = v.z * 0.01 * fine;
-            c = mix(c, c * vec3(1.15, 0.92, 0.8), step(0.6, v.z) * 0.5 * fine);
-            c *= 1.0 + (grit - 0.5) * 0.3 * mid;
-          } else if (pat < 12.5) { // a flower bed: leaves, with blooms in a few colours
-            vec3 lf = svor(q * 6.0), bl = svor(q * 8.5 + 3.0);
-            c *= mix(1.0, 0.62 + lf.z * 0.6, mid);
-            vec3 bloom = bl.z < 0.5 ? vec3(0.86, 0.22, 0.42) : bl.z < 0.7 ? vec3(0.93, 0.74, 0.12) : bl.z < 0.86 ? vec3(0.9, 0.9, 0.84) : vec3(0.5, 0.3, 0.78);
-            float on = (1.0 - smoothstep(0.2, 0.3, bl.x)) * step(0.22, bl.z);
-            c = mix(c, bloom, on * mid);
-            c = mix(c, vec3(0.5, 0.36, 0.34), 0.3 * (1.0 - mid));
+            c = mix(c, c * (v.z < 0.35 ? vec3(1.1, 0.98, 0.86) : v.z < 0.6 ? vec3(0.9, 0.97, 1.06) : vec3(1.0)), 0.8 * far);
+            vec3 FC = surfLook(uConc, q / 1.7);
+            c *= mix(1.0, FC.z, mid * 0.8) * (1.0 + (patch2 - 0.5) * 0.26);
+            surfN = vec3(FC.xy, 1.0); surfK = mid * 0.6;
+          } else if (pat < 8.5) { // sand: wind ripples, scuffed hollows, shells and grit, damp and pale patches
+            float rip = sripple(q);
+            vec3 hol = svor(q * 1.15 + 5.0), sh = sstone(q * 12.0, 0.965), G = surfLook(uConc, q / 0.8);
+            float hollow = step(0.45, hol.z) * (1.0 - smoothstep(0.05, 0.34, hol.x));
+            c *= 1.0 + (patch1 - 0.5) * 0.24;
+            c = mix(c, c * vec3(0.8, 0.75, 0.68), smoothstep(0.58, 0.82, patch2) * 0.75);
+            c *= 1.0 + (rip - 0.3) * 0.2 * mid - hollow * 0.09 * mid;
+            c *= mix(1.0, G.z, mid * 0.8) * (1.0 + (speck - 0.5) * 0.16 * fine);
+            c = mix(c, vec3(0.2, 0.17, 0.13), step(0.93, sh1(floor(q * 60.0))) * 0.3 * fine);
+            c = mix(c, (sh.y < 0.6 ? vec3(0.78, 0.7, 0.6) : sh.y < 0.8 ? vec3(0.56, 0.38, 0.3) : vec3(0.22, 0.2, 0.18)) * (0.6 + 0.4 * sh.x), sh.z * fine);
+            surfN = vec3(G.xy, 1.0); surfK = mid * 0.5;
+            surfH = (rip * 0.013 - hollow * 0.02 + sno(q * 1.9) * 0.016 + sh.x * 0.01) * mid;
+          } else if (pat < 9.5) { // bare earth: lumps and grit, stones of all sizes, cracked where it dried, damp where it did not, a weed or two
+            vec3 A = surfLook(uAsph, q / 1.7), st = sstone(q * 5.0, 0.9), st2 = sstone(q * 15.0 + 7.0, 0.8);
+            float lump = sno(q * 1.7) * 0.6 + sno(q * 5.3) * 0.4, dried = smoothstep(0.55, 0.72, patch1), damp = smoothstep(0.58, 0.78, patch2) * (1.0 - dried);
+            c = mix(c, c * vec3(1.28, 1.24, 1.16), dried * 0.7);
+            c = mix(c, c * vec3(0.56, 0.52, 0.48), damp * 0.8);
+            c *= 1.0 + (lump - 0.5) * 0.42 * mid;
+            c *= mix(1.0, 0.45 + 0.55 * A.z, mid);
+            float cr = scrack(q * 2.4, 0.07) * dried * mid;
+            c *= 1.0 - cr * 0.6;
+            c = mix(c, mix(stoneK(st.y), c, 0.4) * (0.5 + 0.6 * st.x), st.z * fine);
+            c = mix(c, mix(stoneK(st2.y), c, 0.5) * (0.5 + 0.6 * st2.x), st2.z * fine * 0.9);
+            float weed = smoothstep(0.66, 0.82, sno(q * 0.8 + 77.0)) * smoothstep(0.5, 0.75, sno(q * 9.0) * 0.5 + sno(q * 34.0) * 0.5);
+            c = mix(c, vec3(0.1, 0.135, 0.045), weed * 0.7 * mid);
+            surfN = vec3(A.xy, 1.0); surfK = mid * 0.8;
+            surfH = (lump * 0.02 - cr * 0.012 + st.x * 0.035 + st2.x * 0.012) * mid;
+          } else if (pat < 10.5) { // mud: trodden into ridges and hollows, shining where it is wet, brown water lying in the low places
+            float low = sno(q * 0.45 + 3.0) * 0.62 + sno(q * 1.3) * 0.26 + sno(q * 4.1 + 8.0) * 0.12, churn = sno(q * 2.6 + sno(q * 1.1) * 2.0) * 0.6 + sno(q * 7.0 + 2.0) * 0.4;
+            vec3 hol = svor(q * 2.1), A = surfLook(uAsph, q / 1.5), st = sstone(q * 9.0 + 2.0, 0.95);
+            float dent = step(0.3, hol.z) * (1.0 - smoothstep(0.08, 0.36, hol.x)), wet = smoothstep(0.5, 0.63, low), pud = smoothstep(0.635, 0.65, low + dent * 0.03), rim = smoothstep(0.6, 0.635, low) * (1.0 - pud);
+            c = mix(c * vec3(0.92, 0.9, 0.9), c * 0.5, wet);
+            c *= (1.0 + (churn - 0.5) * 0.55 * mid - dent * 0.2 * mid) * mix(1.0, 0.6 + 0.4 * A.z, mid * (1.0 - wet));
+            c = mix(c, stoneK(st.y) * 0.6 * (0.5 + 0.6 * st.x), st.z * fine * (1.0 - pud));
+            // (wet mud and water give back the sky at a slant; straight down, the brown bottom shows)
+            vec3 look = normalize(cameraPosition - vSW);
+            float slant = pow(1.0 - clamp(look.y, 0.0, 1.0), 3.0);
+            c += vec3(0.1, 0.11, 0.12) * wet * (1.0 - pud) * (0.15 + slant) * (0.4 + 0.6 * churn);
+            c = mix(c, c * 0.6, rim * 0.6);
+            c = mix(c, mix(vec3(0.062, 0.046, 0.03) * (0.8 + 0.5 * churn), vec3(0.34, 0.39, 0.45), 0.07 + 0.75 * slant), pud);
+            surfN = vec3(A.xy, 1.0); surfK = mid * 0.7 * (1.0 - wet);
+            surfH = (churn * 0.05 - dent * 0.04 - low * 0.05) * (1.0 - pud) * mid;
+          } else if (pat < 11.5) { // bark mulch: shreds and chips lying every way over one another, sun-bleached in places
+            c = mix(c, c * vec3(1.1, 1.16, 1.24), smoothstep(0.5, 0.75, patch1) * 0.8);
+            vec3 k = c * (0.4 + 0.25 * grit);
+            float h = 0.0;
+            if (fine > 0.0) for (int n = 0; n < 4; n++) {
+              float fn = float(n);
+              vec4 v = slay(srot(q, fn * 0.9 + 0.3) * (16.0 - fn * 2.4) + fn * 5.0, 3.4);
+              float on = 1.0 - smoothstep(0.5, 0.56, v.w + 0.1 * sno(v.xy * 9.0 + v.z * 40.0)), t = fract(v.z * 17.37), grain = sno(vec2(v.x * 5.0, v.y * 60.0) + v.z * 90.0);
+              k = mix(k, c * (0.5 + 1.25 * t) * (t > 0.85 ? vec3(1.3, 1.2, 1.0) : t < 0.3 ? vec3(0.9, 0.8, 0.76) : vec3(1.0)) * (0.8 + 0.4 * grain) * (1.1 - v.w * 0.5), on);
+              h = mix(h, 0.006 + fn * 0.003 - v.w * 0.007, on);
+            }
+            c = mix(c, k, fine) * (1.0 + (grit - 0.5) * 0.25 * mid + (patch2 - 0.5) * 0.3);
+            surfH = h * fine;
+          } else if (pat < 12.5) { // a flower bed's ground: dark crumbled soil, leaves low over it (the plants themselves stand up from it)
+            vec3 cl = sstone(q * 11.0, 0.35), soil = vec3(0.075, 0.05, 0.033) * (0.7 + 0.5 * grit + 0.4 * cl.x);
+            vec4 lf = slay(q * 9.0, 1.8);
+            float leaf = smoothstep(0.42, 0.58, sno(q * 1.5 + 3.0)) * (1.0 - smoothstep(0.42, 0.46, lf.w));
+            c = mix(soil, c * (0.4 + 0.5 * lf.z), leaf * 0.85 * mid + 0.55 * (1.0 - mid));
+            c *= 1.0 + (patch2 - 0.5) * 0.3 + (patch1 - 0.5) * 0.4 * (1.0 - mid);
+            surfH = (cl.x * 0.012 + leaf * (0.5 - lf.w) * 0.03) * fine;
           } else if (pat < 13.5) { // sports turf: mown in stripes
             float stripe = mod(floor(q.x / 4.572), 2.0);
             c *= mix(1.0, 0.92 + 0.16 * stripe, far);
@@ -22097,10 +22241,87 @@
           } else if (pat < 17.5) { // rough: long grass in tufts and patches
             c *= 1.0 + (sno(q * 0.6) - 0.5) * 0.26 * mid + (sno(q * 3.1) - 0.5) * 0.2 * fine + (speck - 0.5) * 0.24 * fine;
             c = mix(c, c * vec3(1.08, 1.05, 0.8), smoothstep(0.62, 0.8, sno(q * 0.35 + 7.0)) * 0.5 * mid);
-          } else { // tee box: close-cut in narrow stripes
+          } else if (pat < 18.5) { // tee box: close-cut in narrow stripes
             float stripe = mod(floor(q.y / 1.5), 2.0);
             c *= mix(1.0, 0.94 + 0.12 * stripe, far);
             c *= 1.0 + (speck - 0.5) * 0.06 * fine;
+          } else if (pat < 20.5) { // grass (19), and grass worn thin (20): blades, clumps, clover, straw, earth where feet go
+            vec3 G1 = surfLook(uGrass, q / 2.0), G2 = surfLook(uGrass, q / 0.77 + 0.31);
+            float clump = sno(q * 1.3) * 0.55 + sno(q * 3.7 + 4.0) * 0.45, clover = smoothstep(0.64, 0.72, sno(q * 0.34 + 11.0) * 0.8 + sno(q * 2.2) * 0.2), straw = smoothstep(0.55, 0.85, patch1);
+            c *= 1.0 + (clump - 0.5) * 0.36 * mid;
+            c = mix(c, c * vec3(1.34, 1.12, 0.78), straw * 0.55);
+            c = mix(c, c * vec3(0.7, 0.92, 0.72), clover * 0.65);
+            c *= mix(1.0, G1.z * 0.6 + G2.z * 0.4, mid);
+            float gone = pat < 19.5 ? 0.0 : smoothstep(0.42, 0.62, patch2 * 0.6 + sno(q * 1.9) * 0.28 + G1.z * 0.06);
+            c = mix(c, vec3(0.2, 0.15, 0.098) * (0.7 + 0.35 * grit + 0.25 * lump1(q)), gone * 0.92);
+            surfN = vec3(G1.xy * 0.6 + G2.xy * 0.4, 1.0); surfK = mid * 1.2 * (1.0 - 0.6 * gone);
+            surfH = (clump * 0.03 - gone * 0.03) * mid;
+          } else if (pat < 21.5) { // bare rock: broken into slabs and ledges, lichen on it, grit in the cracks
+            vec2 w = q + 0.9 * vec2(sno(q * 0.55), sno(q * 0.55 + 13.0));
+            float hill = sno(w * vec2(0.28, 0.5)) * 0.62 + sno(w * vec2(0.9, 1.5) + 7.0) * 0.2 + sno(w * 3.3) * 0.05, t = hill * 8.0, ledge = floor(t), up = fract(t), rough = sno(q * 2.3) * 0.45 + sno(q * 6.1) * 0.3 + sno(q * 17.0) * 0.25;
+            // two ways it splits, neither all the way through
+            float j1 = abs(fract(srot(w, 0.5).x * 0.4 + sno(q * 0.7) * 0.4) - 0.5), j2 = abs(fract(srot(w, 1.85).x * 0.27 + sno(q * 0.5 + 5.0) * 0.5) - 0.5);
+            float crack = max((1.0 - smoothstep(0.004, 0.016, j1)) * smoothstep(0.42, 0.56, sno(q * 0.45 + 8.0)), (1.0 - smoothstep(0.003, 0.011, j2)) * smoothstep(0.38, 0.52, sno(q * 0.4 + 30.0)));
+            float lip = smoothstep(0.0, 0.1, up) * (1.0 - smoothstep(0.93, 1.0, up)), face = 1.0 - smoothstep(0.0, 0.16, up);
+            vec3 C = surfLook(uConc, q / 1.3);
+            c *= (0.76 + sh1(vec2(ledge, 4.0)) * 0.36) * (sh1(vec2(ledge, 9.0)) < 0.45 ? vec3(1.08, 1.0, 0.9) : vec3(0.96, 1.0, 1.03));
+            c *= (1.0 + (rough - 0.5) * 0.7 * mid) * mix(1.0, C.z, mid) * (1.0 + (patch2 - 0.5) * 0.35);
+            c = mix(c, c * 0.45, face * 0.75 * far);
+            float lich = smoothstep(0.56, 0.74, sno(q * 1.6 + 40.0) * 0.55 + sno(q * 6.5 + 3.0) * 0.3 + sno(q * 21.0) * 0.15);
+            c = mix(c, sno(q * 0.5 + 90.0) < 0.62 ? vec3(0.3, 0.32, 0.23) : vec3(0.36, 0.27, 0.12), lich * 0.42 * mid);
+            c = mix(c, vec3(0.06, 0.053, 0.042), crack * 0.85 * mid);
+            c = mix(c, vec3(0.1, 0.13, 0.05) * (0.7 + 0.6 * grit), face * smoothstep(0.5, 0.68, patch1) * 0.8 * far);
+            surfN = vec3(C.xy, 1.0); surfK = mid;
+            surfH = ((ledge + smoothstep(0.0, 0.16, up)) * 0.06 + rough * 0.05 - crack * 0.03) * mid;
+          } else if (pat < 22.5) { // pebbles and river cobbles, rounded, of every color, sand between
+            vec3 k = c * (0.5 + 0.3 * grit);
+            float h = 0.0;
+            if (mid > 0.0) for (int n = 0; n < 4; n++) {
+              float fn = float(n);
+              vec3 st = sstone(srot(q, fn * 1.1) * (n == 0 ? 19.0 : n == 1 ? 11.0 : n == 2 ? 6.5 : 3.6) + fn * 9.0, n == 3 ? 0.55 : 0.06);
+              float show = clamp(1.6 - px * (n == 0 ? 19.0 : n == 1 ? 11.0 : n == 2 ? 6.5 : 3.6) * 1.1, 0.0, 1.0);
+              k = mix(k, stoneK(st.y) * 1.35 * (0.42 + 0.78 * st.x) * (0.88 + 0.24 * speck), st.z * show);
+              h = mix(h, st.x * (n == 0 ? 0.01 : n == 1 ? 0.018 : n == 2 ? 0.03 : 0.055), st.z * show);
+            }
+            c = mix(c * 0.82, k, mid) * (1.0 + (patch1 - 0.5) * 0.36);
+            surfH = h * mid;
+          } else if (pat < 23.5) { // a forest's floor: brown leaves over dark earth, twigs, moss, a needle mat
+            float moss = smoothstep(0.6, 0.74, patch1), h = 0.0;
+            vec3 k = c * (0.3 + 0.35 * grit);
+            if (fine > 0.0) for (int n = 0; n < 4; n++) {
+              float fn = float(n);
+              vec4 v = slay(srot(q, fn * 1.4 + 0.5) * (13.0 - fn * 1.5) + fn * 6.0, 1.0);
+              // (a leaf: pointed at both ends, a paler rib down the middle)
+              float L = 0.4 + 0.16 * fract(v.z * 31.37), a = v.x / L, on = (fract(v.z * 53.37) < 0.12 + fn * 0.12 ? 0.0 : 1.0) * step(abs(a), 1.0) * step(abs(v.y), L * 0.46 * (1.0 - a * a)), t = fract(v.z * 23.37);
+              vec3 leaf = t < 0.42 ? vec3(0.17, 0.1, 0.055) : t < 0.68 ? vec3(0.23, 0.125, 0.05) : t < 0.88 ? vec3(0.115, 0.08, 0.052) : vec3(0.28, 0.18, 0.075);
+              k = mix(k, leaf * (0.6 + 0.7 * fract(v.z * 71.37)) * (1.0 + 0.3 * (1.0 - smoothstep(0.0, 0.03, abs(v.y)))) * (0.8 + 0.35 * smoothstep(-0.25, 0.25, v.y)), on);
+              h = mix(h, 0.002 + fn * 0.0015 + abs(v.y) * 0.012, on);
+            }
+            vec4 tw = slay(q * 2.3 + 3.0, 26.0);
+            float twig = step(0.55, fract(tw.z * 13.37)) * (1.0 - smoothstep(0.4, 0.46, tw.w));
+            k = mix(k, vec3(0.13, 0.1, 0.07), twig * 0.85);
+            c = mix(c * vec3(0.66, 0.62, 0.6) * (0.75 + 0.5 * sno(q * 2.7)), k, fine);
+            c = mix(c, vec3(0.075, 0.105, 0.028) * (0.6 + 0.7 * grit), moss * (0.8 - 0.4 * step(0.003, h) * fine));
+            c *= 1.0 + (patch2 - 0.5) * 0.4;
+            surfH = (h + twig * 0.012) * fine + moss * sno(q * 3.0) * 0.03 * mid;
+          } else if (pat < 24.5) { // a dry lake bed: plates curling at their edges, a deep crack round each, finer cracks across
+            vec2 w = q + 0.12 * vec2(sno(q * 3.1), sno(q * 3.1 + 5.0));
+            vec3 v = svor(w * 1.9), f = svor(w * 6.0 + 2.0), C = surfLook(uConc, q / 1.1);
+            float gap = 1.0 - smoothstep(0.03, 0.09, v.y), hair = (1.0 - smoothstep(0.01, 0.05, f.y)) * step(0.45, fract(v.z * 5.37));
+            c *= 0.84 + 0.3 * v.z * far;
+            c *= (1.0 + (patch1 - 0.5) * 0.3) * mix(1.0, C.z, mid);
+            c *= 1.0 + smoothstep(0.24, 0.1, v.y) * 0.13 * mid - hair * 0.28 * fine;
+            c = mix(c, c * 0.24, gap * mid);
+            c *= 1.0 - (1.0 - mid) * 0.12;
+            surfN = vec3(C.xy, 1.0); surfK = mid * 0.6;
+            surfH = (smoothstep(0.03, 0.12, v.y) * 0.03 + smoothstep(0.3, 0.1, v.y) * 0.012 - hair * 0.004) * mid;
+          } else { // snow: drifted, crusted, sparkling, blue in the hollows
+            float drift1 = sno(q * vec2(0.35, 0.9) + sno(q * 0.2) * 2.0), crust = sno(q * vec2(1.6, 4.4) + drift1 * 3.0);
+            c *= 0.92 + drift1 * 0.1;
+            c = mix(c, c * vec3(0.8, 0.88, 1.0), (1.0 - drift1) * 0.5 + smoothstep(0.55, 0.8, patch1) * 0.2);
+            c *= 1.0 + (crust - 0.5) * 0.09 * mid;
+            c += step(0.985, sh1(floor(q * 90.0) + floor(cameraPosition.xz * 4.0))) * 0.35 * fine;
+            surfH = (drift1 * 0.09 + crust * 0.02 + speck * 0.001) * mid;
           }
           if (beach > 0.5) {
             // wet sand by the water, a pale line of dried weed and shells at the top of the tide
@@ -22110,8 +22331,18 @@
             c = mix(c, c * vec3(0.66, 0.62, 0.52), wrack * 0.7 * mid);
             c *= 1.0 + smoothstep(1.2, 3.0, hgt) * 0.07;
           }
+          // its outline: loose ground gives way in ragged tongues, blades of grass reaching in; paving keeps its line, a little
+          // earth and green creeping over it
+          if (edge > 0.07) {
+            float loose = pat < 1.5 ? 0.0 : pat < 2.5 ? 1.0 : pat < 7.5 ? 0.0 : pat < 10.5 ? 1.0 : pat < 18.5 ? 0.0 : 1.0, rag = 0.5 + 1.5 * (sno(q * 0.42 + 3.0) * 0.38 + sno(q * 1.3 + 8.0) * 0.27 + sno(q * 4.2) * 0.2 + sno(q * 13.0) * 0.15 - 0.5);
+            if (loose > 0.5) {
+              float cutAt = 1.0 - edge * 0.8;
+              if (rag > cutAt + 0.05) discard;
+              c *= 1.0 - 0.25 * smoothstep(cutAt - 0.1, cutAt + 0.05, rag);
+            } else if (pat > 1.5 && pat < 7.5) c = mix(c, vec3(0.1, 0.105, 0.05) * (0.7 + 0.6 * grit), smoothstep(0.98, 1.2, edge * 0.75 + rag * 0.72) * 0.8);
+          }
           diffuseColor.rgb = c;
-        }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF_NORMAL);
+        }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF_NORMAL_LOOSE);
     };
   }
 
@@ -23000,7 +23231,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     gardenNear(x, y, r) {
       const near = (p) => Math.abs(p.x - x) < r && Math.abs(p.y - y) < r && Math.hypot(p.x - x, p.y - y) < r;
       const recs = tileRecs('furniture');
-      return { bushes: recs.flatMap((g) => g.bushes).filter(near), flowers: recs.flatMap((g) => g.flowers).filter(near) };
+      return { bushes: recs.flatMap((g) => g.bushes).filter(near), flowers: recs.flatMap((g) => g.flowers).concat(surfFlowers).filter(near) };
     },
     sea: () => (Tn.exists() ? Tn.seaLevel() : -1e5),
   });

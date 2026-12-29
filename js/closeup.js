@@ -478,8 +478,9 @@
     const uBase = { value: 0 };
     const mat = new THREE.ShaderMaterial({
       uniforms: { uBase },
-      vertexShader: `varying float vH;
+      vertexShader: `varying float vH; attribute vec3 sp; varying float vPat;
         void main() {
+          vPat = sp.z;
           vec4 wp = vec4(position, 1.0);
           #ifdef USE_INSTANCING
             wp = instanceMatrix * wp;
@@ -488,9 +489,10 @@
           vH = wp.y;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
-      fragmentShader: 'uniform float uBase; uniform float uPaved; varying float vH; void main(){ gl_FragColor = vec4(vH - uBase, 1.0, uPaved, 1.0); }',
+      fragmentShader: 'uniform float uBase; uniform float uPaved; varying float vH; varying float vPat; void main(){ if (uPaved > 0.5 && vPat > 18.9 && vPat < 20.99) discard; gl_FragColor = vec4(vH - uBase, 1.0, uPaved, 1.0); }',
       side: THREE.DoubleSide,
     });
+    // (painted grass, patterns 19 and 20, grows its tufts like any other)
     // paving (roads, drives, walks, lot surfaces) lies right on the ground, so it is marked as
     // covered whatever its height (blue); everything else by how far it stands up (red)
     const paved = mat.clone();
@@ -547,7 +549,7 @@
   // Every tuft a square of ground could grow, kept until the ground or the map changes (only the squares newly come upon are
   // worked out as the camera moves)
   const LAWN_SQ = 8, lawn = new Map();
-  let lawnVer = null;
+  let lawnVer = null, grassSeen = null, grassAt = 0;
   function lawnSquare(si, sj) {
     const out = [], sea = H.sea(), land = MB.terrain.exists();
     for (let i = si * LAWN_SQ; i < (si + 1) * LAWN_SQ; i++) for (let j = sj * LAWN_SQ; j < (sj + 1) * LAWN_SQ; j++) {
@@ -597,7 +599,7 @@
         pts.forEach((t, n) => {
           const s = t.s;
           q.setFromAxisAngle(up, t.r * 40);
-          ps.set(t.x, t.g - 0.02, -t.y);
+          ps.set(t.x, t.g - 0.02 + (t.k.up || 0), -t.y);
           sc.set(s * wide, s * (low ? 0.28 + 0.14 * t.high : 0.45 + 0.2 * t.high), s * wide);
           im.setMatrixAt(n, mtx.compose(ps, q, sc));
           im.setColorAt(n, col.setRGB(t.k[0] * t.b, t.k[1] * t.b, t.k[2] * t.b));
@@ -856,7 +858,7 @@
     treeGroup.name = 'close-trees';
     H.groups.trees.add(treeGroup);
     grassGroup = new THREE.Group();
-    grassGroup.name = 'close-grass';
+    grassGroup.name = 'close-grass'; C.test.grass = grassGroup;
     H.scene.add(grassGroup);
     openGroup = new THREE.Group();
     openGroup.name = 'close-openings';
@@ -895,7 +897,9 @@
       H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
     } else if (MB.meadow && c.r > 4) MB.meadow.ahead(H, c.x, c.y, c.r + MARGIN * 2 + 2);
     updateCells(c);
-    if (!lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
+    // (painted, built on or moved to another region while standing still: laid again once that has settled)
+    const now = MB.meadow.version(H); if (now !== grassSeen) (grassSeen = now), (grassAt = performance.now());
+    if ((now !== lawnVer && performance.now() - grassAt > 250) || !lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
       lastGrass = c;
       buildGrass(c);
     }

@@ -687,7 +687,7 @@ also has `pin: [x, y]`.
 
 ### surfaces[]
 
-Painted ground (paving, gravel, docks, boardwalks, parking lots):
+Painted ground (paving, grass, sand, rock, gravel, docks, boardwalks, parking lots):
 
 `{ id, kind, polygon, holes?, resolved: { kind, name, group, pattern, color, raisedAboveWater,
 patternAngleDeg, parking? } }`.
@@ -695,6 +695,10 @@ patternAngleDeg, parking? } }`.
 - `raisedAboveWater` > 0 means a deck on piles at that height above the water.
 - A parking surface has `parking: { spaces, stallAngleDeg, stalls: [[x, y, deg]],
   lines: [[x1, y1, x2, y2]] }`.
+- `pattern` is the look: paving `concrete`, `asphalt`, `cobble`, `brick`, `flag`, `plank`; loose ground
+  `gravel`, `sand`, `beach`, `dirt`, `mud`, `mulch`, `flowers`, `grass`, `worn` (grass worn to bare earth), `rock`,
+  `pebbles`, `forest` (fallen leaves), `cracked` (dried mud), `snow`. Loose ground meets the ground
+  round it in a ragged edge, up to about 2.5 m of it; the polygon stays the exact outline.
 
 ### sports[]
 
