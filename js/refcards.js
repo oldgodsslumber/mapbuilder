@@ -563,7 +563,8 @@
     if (hills) await MB.terrain.addHills(card);
     return card;
   };
-  Ref.openPicker = function () {
+  // (cancelled: called when the picker is left without bringing anything in)
+  Ref.openPicker = function (cancelled) {
     const h = U.h;
     let st = { lon: -70.86, lat: 42.5, z: 12 };
     try {
@@ -816,16 +817,17 @@
     });
     // Every way out (Create, Cancel, Esc: the dialog's own Esc handler calls this same close)
     // takes the picker's key listener with it.
-    const closeModal = modal.close;
+    const closeModal = modal.close; let made = false;
     modal.close = () => {
       window.removeEventListener('keydown', onKey, true);
       closeModal();
+      if (!made && cancelled) cancelled();
     };
     const create = (hills) => {
       try {
         localStorage.setItem('mb.picker', JSON.stringify(st));
       } catch (e) {}
-      modal.close();
+      made = true; modal.close();
       Ref.bringIn(sel, nameInput.value.trim(), shape, hills);
     };
     setDraw(false);

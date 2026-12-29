@@ -286,21 +286,8 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .v3-sun input { width: 96px; }
 
 /* start panel */
-.start-choices { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
-.start-choice { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: inherit; font: inherit; cursor: pointer; }
-.start-choice:hover { border-color: var(--accent); background: rgba(76, 194, 255, 0.07); }
-.start-choice.primary { border-color: var(--accent); }
-.start-choice b { font-size: 14px; }
-.start-choice span { font-size: 12px; opacity: 0.75; line-height: 1.35; }
-.start-steps { list-style: none; padding: 0; margin: 0 0 12px; counter-reset: st; }
-.start-steps li { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: 13px; opacity: 0.8; }
-.start-steps li.done { opacity: 0.5; text-decoration: line-through; }
-.start-steps .tick { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex: none; }
-.start-steps li.done .tick { background: var(--accent); border-color: var(--accent); color: #111; }
 /* land generator */
 .gen-preview { width: 100%; aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--line); display: block; margin: 8px 0; background: #222; image-rendering: auto; }
-.gen-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 6px 0 10px; }
-.gen-presets .chip { justify-content: center; }
 
 /* toolbar tabs: one button for several tools, their buttons in a strip above the bar */
 .tool.tab { position: relative; }
@@ -485,3 +472,39 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .region-step { display: inline-flex; align-items: center; gap: 7px; }
 .region-step i { width: 20px; height: 20px; line-height: 20px; border-radius: 50%; background: var(--accent); color: #10161a; text-align: center; font-style: normal; font-weight: 700; font-size: 12px; }
 @media (max-width: 900px) { .region-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } .region-about { grid-template-columns: 1fr; } .region-big { display: none; } }
+/* the start screen (js/start-screen.js) and the pictures of land it shares with the Random area tool */
+.start-screen { position: fixed; inset: 0; z-index: 60; display: flex; overflow: auto; background: rgba(20, 23, 26, 0.975); }
+.start-inner { margin: auto; padding: 24px; width: min(1060px, 100%); box-sizing: border-box; text-align: center; }
+.start-inner h1 { font-size: 28px; font-weight: 600; margin: 0 0 26px; }
+.start-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.start-big { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 22px 26px; min-height: 290px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; color: var(--text); font: inherit; cursor: pointer; }
+.start-big:hover, .start-big:focus-visible { border-color: var(--accent); background: #23303a; outline: none; }
+.start-big svg { width: 180px; height: 126px; display: block; margin-bottom: 14px; }
+.start-big b { font-size: 21px; }
+.start-big .words { color: var(--muted); font-size: 14px; line-height: 1.45; max-width: 240px; }
+.start-name { display: inline-flex; align-items: center; gap: 10px; margin: 26px 0 4px; color: var(--muted); }
+.start-name input { width: 260px; }
+.start-foot { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
+.start-inner .warn { margin: 10px 0 0; }
+.start-step { display: flex; gap: 11px; align-items: center; width: 100%; text-align: left; margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: inherit; font: inherit; cursor: pointer; }
+.start-step:hover { border-color: var(--accent); }
+.start-step i { flex: none; width: 24px; height: 24px; line-height: 24px; border-radius: 50%; background: var(--accent); color: #10161a; text-align: center; font-style: normal; font-weight: 700; }
+.start-step.done { opacity: 0.55; }
+.start-step b { display: block; font-size: 14px; }
+.start-step span span { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.land-page { display: grid; grid-template-columns: 1fr 400px; gap: 26px; text-align: left; align-items: start; }
+.land-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.land-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 7px; background: none; border: 1px solid transparent; border-radius: 10px; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.land-card img { width: 100%; max-width: 150px; aspect-ratio: 1; border-radius: 7px; display: block; }
+.land-card b { font-weight: 500; }
+.land-card:hover { background: var(--panel-2); border-color: var(--line); }
+.land-card.on { border-color: var(--accent); background: rgba(76, 194, 255, 0.1); }
+.land-cards.small { gap: 3px; margin-bottom: 10px; }
+.land-cards.small .land-card { padding: 4px; font-size: 11px; gap: 3px; }
+.land-big { width: 400px; height: 400px; display: block; border-radius: 12px; }
+.land-size { text-align: center; margin: 6px 0 10px; }
+.land-slides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+.land-slide { display: grid; grid-template-columns: 46px 1fr 34px; gap: 6px; align-items: center; font-size: 12.5px; }
+.land-slide input { min-width: 0; width: 100%; }
+@media (max-height: 760px) { .land-big { width: 300px; height: 300px; } .land-page { grid-template-columns: 1fr 300px; } .land-card img { max-width: 104px; } }
+@media (max-width: 780px) { .start-three, .land-page { grid-template-columns: 1fr; } .start-big { min-height: 0; } }

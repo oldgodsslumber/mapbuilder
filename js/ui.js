@@ -338,22 +338,7 @@
     return S.saveAs();
   };
 
-  UI.newMap = function () {
-    const name = h('input', { type: 'text', value: 'Untitled map', class: 'grow' });
-    const hasWork = D.list(R.NODES).length || D.list(Ref.CARDS).length;
-    const warn = hasWork && !S.state.handle ? h('p', { class: 'warn' }, 'The current map has never been saved to a file. Starting a new map replaces it.') : null;
-    const create = () => {
-      m.close();
-      S.newMap(name.value.trim() || 'Untitled map');
-    };
-    name.addEventListener('keydown', (e) => e.key === 'Enter' && create());
-    const m = UI.modal({
-      title: 'New map',
-      body: h('div', null, h('div', { class: 'row' }, h('label', null, 'Name'), name), warn),
-      buttons: [h('button', { class: 'btn', onclick: () => m.close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: create }, 'Create')],
-    });
-    name.select();
-  };
+  UI.newMap = () => MB.startScreen.open({ fresh: true }); // (js/start-screen.js)
 
   UI.help = function () {
     const rows = [
@@ -367,7 +352,7 @@
     const m = UI.modal({
       title: 'Keyboard shortcuts',
       body: h('table', { class: 'keys' }, rows.map(([k, d]) => h('tr', null, h('td', null, h('kbd', null, k)), h('td', null, d)))),
-      buttons: [h('button', { class: 'btn', onclick: () => { m.close(); UI.showStart(true); } }, 'Show the start panel'), h('button', { class: 'btn primary', onclick: () => m.close() }, 'Close')],
+      buttons: [h('button', { class: 'btn', onclick: () => { m.close(); UI.showStart(true); } }, 'Show the first steps'), h('button', { class: 'btn primary', onclick: () => m.close() }, 'Close')],
     });
   };
 
@@ -378,7 +363,7 @@
   // gathers related tools behind one button: pressing it picks the tool last used in it, and
   // its tools show as a strip of smaller buttons just above the bar.
   const TABS = {
-    land: { name: 'Land', tools: ['reference', 'terrain', 'water', 'generate'], icon: 'terrain', tip: 'Import a real place, shape the ground, water, generated land' },
+    land: { name: 'Land', tools: ['reference', 'terrain', 'water', 'generate'], icon: 'terrain', tip: 'Import a real place, shape the ground, water, random land in an area' },
     road: { name: 'Roads', tools: ['road', 'marking', 'footpath', 'rail', 'station'], icon: 'road', tip: 'Roads, markings, footpaths, rail and stations' },
     buildings: { name: 'Buildings', tools: ['building', 'civic', 'roadside'], icon: 'building', tip: 'Homes, shops, offices, civic buildings, rest areas' },
     outdoors: { name: 'Outdoors', tools: ['fence', 'greenery', 'trees', 'surface', 'golf', 'sports'], icon: 'greenery', tip: 'Fences and hedges, plants, trees, ground surfaces, golf, sports and play' },
@@ -633,30 +618,21 @@
   };
   UI.showStart = function (on) {
     UI.startForced = !!on; // asked for by hand: shown even once the map has streets
-    try { if (on) localStorage.removeItem(startKey()); else localStorage.setItem(startKey(), '1'); } catch (e) { /* private mode */ }
+    try { localStorage.setItem(startKey(), on ? '0' : '1'); } catch (e) { /* private mode */ }
     if (on && T.current.id !== 'select') T.set('select');
     refreshInspectorSoon();
   };
+  UI.startAnswer = () => { try { localStorage.setItem(startKey(), '0'); } catch (e) { /* private mode */ } refreshInspectorSoon(); };
+  UI.startAnswered = () => { try { return localStorage.getItem(startKey()) != null; } catch (e) { return false; } };
   UI.startPanel = function (force) {
-    const w = D.world;
-    if (!force && (UI.startHidden() || (w.roads.segments.length && !UI.startForced))) return null;
-    const Tn = MB.terrain, cards = D.list(Ref.CARDS);
-    const stamped = cards.some((c) => c.elevation), land = Tn && Tn.exists();
-    const choice = (title, text, onclick, primary) => h('button', { class: 'start-choice' + (primary ? ' primary' : ''), onclick }, h('b', null, title), h('span', null, text));
-    const step = (done, text) => h('li', { class: done ? 'done' : '' }, h('span', { class: 'tick' }, done ? '✓' : ''), text);
+    const w = D.world, streets = w.roads.segments.length > 0, built = D.list('buildings').length > 0;
+    if (!force && (UI.startHidden() || (!UI.startForced && (built || (streets && !UI.startAnswered()))))) return null;
+    const step = (n, done, name, text, tool) => h('button', { class: 'start-step' + (done ? ' done' : ''), dataset: { step: tool }, onclick: () => { T.set(tool); const t = T.byId[tool]; if (t.menu) t.menu.open(); } }, h('i', null, done ? '✓' : n), h('span', null, h('b', null, name), h('span', null, text)));
     return [
-      UI.title('Start your map'),
-      UI.note('Lay down the land first; streets and lots come after.'),
-      h('div', { class: 'start-choices' },
-        choice('Import a real place', 'Its streets to trace over, on their own or with the real hills and coastline.', () => { T.set('reference'); Ref.openPicker(); }, !cards.length),
-        choice('Generate land', 'Coast, island, valley, lakes, rivers… made from a seed. Fills around imported hills too.', () => T.set('generate'), cards.length && !land),
-        choice('Start flat and sculpt', 'Paint the ground yourself with the terrain brushes.', () => T.set('terrain'))),
-      h('ol', { class: 'start-steps' },
-        step(cards.length > 0, 'Import a real place, or make up the land'),
-        step(cards.length > 0 && cards.some((c) => c.scale !== 1 || c.rotation !== 0 || c.x !== 0), 'Move and size it (Land, Import)'),
-        step(stamped, 'Add the hills'),
-        step(land, 'Generate or sculpt the rest of the land'),
-        step(false, 'Start the streets (Roads)')),
+      UI.title('First steps'),
+      step(1, false, 'Pick a look', 'New England village, Tokyo side street, desert suburb…', 'biome'),
+      step(2, streets, 'Draw a street', 'Click where it starts, click where it ends.', 'road'),
+      step(3, built, 'Fill it with buildings', 'Drag along the side of a street: homes, shops, offices.', 'zone'),
       UI.actions([h('button', { class: 'btn', title: 'The ? button at the top brings it back', onclick: () => UI.showStart(false) }, 'Hide this')]),
     ];
   };
