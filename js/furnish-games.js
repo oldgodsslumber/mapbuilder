@@ -39,7 +39,7 @@
   const LOOKS = { pool: ['turned', 'coinop', 'modern'], darts: ['cabinet', 'ring'], edarts: ['league', 'slim'] };
   F.family({
     id: 'bargame', name: 'Bar games', kind: 'game',
-    budget: (s) => ({ l0: { pool: 9000, shuffleboard: 6000, airhockey: 5000, darts: 5000, edarts: 6000 }[s.kind], l1: { pool: 600, shuffleboard: 500, airhockey: 400, darts: 400, edarts: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { pool: 9000, shuffleboard: 9000, airhockey: 9000, darts: 5000, edarts: 6000 }[s.kind], l1: { pool: 600, shuffleboard: 500, airhockey: 400, darts: 400, edarts: 500 }[s.kind] }),
     // look: the whole design, by kind (late: every piece placed before it was added rolls as it did)
     slots: { kind: Object.keys(BK), look: ['plain', 'turned', 'coinop', 'modern', 'cabinet', 'ring', 'league', 'slim'] },
     late: ['look'],
@@ -257,7 +257,7 @@
         for (const [a, b, j] of [[yf + rw - 0.004, yf + rw + gw, 0], [yb - rw - gw, yb - rw + 0.004, 1]]) box('gutter.' + j, 'powder', x0 + 0.03, x1 - 0.03, a, b, H - 0.1 - 0.002, H - 0.09, 0, kDark, sharp);
         for (const [a, b, j] of [[yf, yf + rw, 0], [yb - rw, yb, 1]]) box('rail.' + j, 'oak', x0, x1, a, b, H - 0.1 - 0.004, H, N(0.008, 0), kW);
         for (const [a, b, j] of [[x0, x0 + 0.06, 2], [x1 - 0.06, x1, 3]]) box('rail.' + j, 'oak', a, b, yf + rw - 0.004, yb - rw + 0.004, H - 0.1 - 0.004, H - 0.001, N(0.008, 0), kW);
-        if (hi) for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const x = sx * (W / 2 - 0.25 - i * 0.15); box('line.' + (sx > 0 ? 'r' : 'l') + i, 'paper', x - 0.005, x + 0.005, yf + rw + gw + 0.01, yb - rw - gw - 0.01, zb - 0.002, zb + 0.002, 0, kBlack, sharp); }
+        if (hi) for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const x = sx * (W / 2 - 0.25 - i * 0.15); box('line.' + (sx > 0 ? 'r' : 'l') + i, 'paper', x - 0.005, x + 0.005, yf + rw + gw + 0.01, yb - rw - gw - 0.01, zb - 0.002, zb + 0.002, 0, kBlack, sharp); if (i) F.wordsOn(m, 'line.words', 'paper', String(i === 1 ? 2 : 1), { o: [x + sx * 0.112, 0, zb], u: [0, sx, 0], v: [-sx, 0, 0], w: [0, 0, 1] }, 0.075, -0.002, 0.0018, kBlack); else F.wordsOn(m, 'line.words', 'paper', '3', { o: [x + sx * 0.14, 0, zb], u: [0, sx, 0], v: [-sx, 0, 0], w: [0, 0, 1] }, 0.09, -0.002, 0.0018, lin(0xb8242a)); }
         const PC = [lin(0xd82a2a), lin(0x2a4ac8)];
         for (let i = 0; i < N(8, 1); i++) lathe('puck.' + i, 'chrome', [x0 + 0.2 + (i % 4) * 0.08, i < 4 ? -0.07 : 0.07, zb - 0.002], [0, 0, 1], [[0, 0.025], [0.004, 0.028], [0.022, 0.028], [0.028, 0.02]], N(12, 6), PC[i < 4 ? 0 : 1]);
         return { probes, mount: 'floor', clearance: { front: 0.8, back: 0.8, side: 1.0 } };
@@ -274,7 +274,14 @@
         for (const [a, b, j] of [[x0, x0 + rw, 2], [x1 - rw, x1, 3]]) box('rail.' + j, 'plastic', a, b, yf + rw - 0.004, yb - rw + 0.004, zr - 0.01, H - 0.001, N(0.01, 0), kDark);
         for (const [a, b, j] of [[x0 - 0.004, x0 + 0.03, 0], [x1 - 0.03, x1 + 0.004, 1]]) box('goal.' + j, 'plastic', a, b, -0.12, 0.12, zr - 0.06, zr - 0.015, 0, kBlack, sharp);
         for (const [x, j] of [[x0 + 0.3, 0], [x1 - 0.3, 1]]) lathe('mallet.' + j, 'plastic', [x, 0, zr + 0.001], [0, 0, 1], [[0, 0.045], [0.02, 0.045], [0.03, 0.02], [0.07, 0.018], [0.08, 0.008]], N(14, 6), j ? lin(0xd82a2a) : lin(0x2a4ac8));
-        if (hi) lathe('puck', 'plastic', [0.1, -0.1, zr + 0.001], [0, 0, 1], [[0, 0.03], [0.006, 0.03]], 12, lin(0xf0c83a));
+        if (hi) {
+          lathe('puck', 'plastic', [0.1, -0.1, zr + 0.001], [0, 0, 1], [[0, 0.03], [0.006, 0.03]], 16, lin(0xf0c83a));
+          // the rink's painted lines and circles, its air holes, stripes and a name down both sides
+          const kR = lin(0xd83a3a), kBl = lin(0x2a5ad0), fz = zr - 0.0012, ft = zr + 0.0034, ya = yf + rw + 0.006, yz = yb - rw - 0.006, lineX = (x, w, k) => box('line', 'gloss', x - w, x + w, ya, yz, fz, ft, 0, k, sharp), ring = (x, r, k) => lathe('line.ring', 'gloss', [x, 0, fz + 0.0006], [0, 0, 1], [[0, r - 0.01], [0, r], [0.0046, r], [0.0046, r - 0.01], [0, r - 0.01]], 36, k, { caps: [false, false] });
+          lineX(0, 0.008, kR); for (const d of [-1, 1]) { lineX(d * W * 0.2, 0.006, kBl); ring(d * (W / 2 - rw - 0.2), 0.13, d < 0 ? kBl : kR); } ring(0, 0.17, kR);
+          for (let i = 0; i < 13; i++) for (let j = 0; j < 6; j++) { const x = (i - 6) * ((W - 0.3) / 13) + 0.045, y = (j - 2.5) * ((D - 0.3) / 6); lathe('rink.hole', 'plastic', [x, y, zr - 0.0016], [0, 0, 1], [[0, 0.0032], [0.0044, 0.0032]], 5, lin(0x9aa2a8)); }
+          for (const [y, sg] of [[yf + 0.02, -1], [yb - 0.02, 1]]) { const p = sg < 0 ? [y - 0.003, y + 0.001] : [y - 0.001, y + 0.003]; for (const [z, k] of [[H - 0.27, kG], [H - 0.115, kG]]) box('body.stripe', 'plastic', x0 + 0.05, x1 - 0.05, p[0], p[1], z, z + 0.018, 0, k, sharp); F.words(m, 'body.words', 'plastic', ['GLACIER', 'FACE OFF', 'COLD SNAP', 'SLAP SHOT'][((s.colors.seed | 0) >>> 0) % 4], 0, H - 0.225, 0.085, p[0], p[1], lin(0xf8f6ee), { back: sg > 0 }); }
+        }
         return { probes, mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 1.0 } };
       }
       case 'darts': {

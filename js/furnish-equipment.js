@@ -65,9 +65,9 @@
   // triangles at most (L0, L1), set from the checker's largest with room to spare
   const BUDGET = {
     espresso: [6000, 1200], grinder: [3000, 500], 'slice-warmer': [7000, 900], 'deck-oven': [5000, 900], slicer: [5000, 900],
-    griddle: [4000, 600], fryer: [4500, 800], trompo: [3500, 600], 'soft-serve': [4000, 800], 'shaved-ice': [5000, 900],
-    popcorn: [3000, 600], smoker: [6000, 1200], register: [2000, 400], 'hot-snack': [12000, 900], oden: [4000, 600],
-    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [5000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [7000, 900], drophood: [3000, 500],
+    griddle: [9000, 600], fryer: [9000, 800], trompo: [3500, 600], 'soft-serve': [7000, 800], 'shaved-ice': [5000, 900],
+    popcorn: [16000, 600], smoker: [6000, 1200], register: [2000, 400], 'hot-snack': [16000, 900], oden: [12000, 600],
+    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [16000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [7000, 900], drophood: [3000, 500],
   };
 
   F.family({
@@ -215,6 +215,7 @@
     const sharp = { as: { sharp: true } }, pane = { as: { sharp: true, solid: false } };
     const probes = [];
     const { lathe, rod, knob, foot, corners, tslab } = kitTools(m, hi);
+    const nrm3 = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); };
     const food = (hex, f = 0.12) => { const k = lin(hex); const j = 1 + (rnd() - 0.5) * f; return [Math.min(1, k[0] * j), Math.min(1, k[1] * j), Math.min(1, k[2] * j)]; };
     const top = (x, y, v, lo, hi2) => probes.push({ name: 'height', x, y, range: [lo, hi2] });
     const R = KIND[s.kind].h;
@@ -339,7 +340,17 @@
         for (let i = 0; i < nk; i++) knob('knob.' + i, x0 + (W * (i + 0.5)) / nk, yf + 0.03, (0.1 + zB) / 2, kDark, 0.018);
         if (hi) {
           const np = Math.max(2, Math.floor((W - 0.1) / 0.14));
-          for (let i = 0; i < np; i++) lathe('goods.' + i, 'food', [x0 + 0.08 + i * 0.14, yf + 0.2 + (i % 2) * 0.12, zB + 0.025], [0, 0, 1], [[0, 0.05], [0.012, 0.047]], 16, food(0x5a3018));
+          // a cook's morning on it: burgers (some with cheese), eggs, bacon, onions in a heap; the spatula laid down
+          const zP = zB + 0.025, yG = yf + 0.13, nr = Math.max(1, Math.floor((yb - 0.05 - yG) / 0.135)), Up = [0, 0, 1];
+          for (let i = 0; i < np; i++) for (let j = 0; j < nr; j++) {
+            const x = x0 + 0.08 + i * 0.14, y = yG + 0.065 + j * 0.135, id = 'goods.' + i + '.' + j, k = (i * 2 + j * 3 + Math.floor(rnd() * 2)) % 6;
+            if (i === np - 1 && j === 0) continue; // (the spatula's place)
+            if (k < 3) { lathe(id, 'food', [x, y, zP], Up, [[0, 0.046], [0.006, 0.05], [0.014, 0.047], [0.017, 0.036]], 14, food(0x5a3018)); if (k === 1) m.as(id + '.cheese', 'food', () => rbox(m, [x, y, zP + 0.0185], [0.8, 0.6, 0], 0.038, [-0.6, 0.8, 0], 0.038, Up, 0.0022, 0, lin(0xf0b030)), { joint: true }); }
+            else if (k === 3) { m.as(id, 'food', () => F.slab(m, { o: [x, y, zP], u: [1, 0, 0], v: [0, 1, 0], w: Up }, Array.from({ length: 12 }, (_, q) => { const a = (q / 12) * Math.PI * 2, r = 0.046 + 0.009 * Math.sin(a * 3 + i); return [r * Math.cos(a), r * Math.sin(a)]; }), -0.001, 0.0045, 0, lin(0xf8f4ea), { nE: 1, nT: 1 }), { joint: true }); lathe(id + '.yolk', 'food', [x + 0.006, y, zP + 0.003], Up, [[0, 0.018], [0.006, 0.016], [0.011, 0.008]], 12, lin(0xf0a020)); }
+            else if (k === 4) for (let q = 0; q < 3; q++) { const yy = y - 0.032 + q * 0.032; for (let e = 0; e < 5; e++) m.as(id + '.' + q, 'food', () => rbox(m, [x - 0.044 + e * 0.022, yy + (e % 2 ? 0.003 : -0.003), zP + 0.003 + (e % 2) * 0.0015], [1, 0, 0], 0.0115, [0, 1, 0], 0.011, Up, 0.003, 0, food(e % 2 ? 0xa83a28 : 0xc86a4a, 0.1)), { joint: true }); }
+            else for (let q = 0; q < 22; q++) { const a = rnd() * 6.28, r = 0.045 * Math.sqrt(rnd()), t = rnd() * 3.14; m.as(id, 'food', () => rbox(m, [x + r * Math.cos(a), y + r * Math.sin(a), zP + 0.002 + (0.045 - r) * 0.28 * rnd()], [Math.cos(t), Math.sin(t), 0.12], 0.016, [-Math.sin(t), Math.cos(t), 0], 0.0028, [-0.12 * Math.cos(t), -0.12 * Math.sin(t), 1], 0.002, 0, food(0xe0b878, 0.3)), { joint: true }); }
+          }
+          const sx = x0 + 0.08 + (np - 1) * 0.14, sy = yG + 0.065; m.as('spatula', 'stainless', () => rbox(m, [sx, sy + 0.01, zP + 0.0025], [1, 0, 0], 0.038, [0, 1, 0], 0.05, Up, 0.002, 0, kSteel), { joint: true }); rod('spatula.neck', 'stainless', [sx, sy - 0.035, zP + 0.004], [sx, sy - 0.1, zP + 0.03], 0.004, kSteel, { n: 6 }); rod('spatula.grip', 'plastic', [sx, sy - 0.095, zP + 0.029], [sx, sy - 0.18, zP + 0.05], 0.011, kDark, { n: 8 });
         }
         top(0, yb - 0.008, 0, R[0], R[1]);
         return meta();
@@ -367,7 +378,16 @@
         const bw = (W - 0.08 - 0.01) / 2;
         for (let i = 0; i < 2; i++) {
           const a = x0 + 0.04 + i * (bw + 0.01), cx = a + bw / 2;
-          box('basket.' + i, 'pegboard', a, a + bw, yf + 0.13, yb - 0.35, 0.865, 0.96, 0.004, kSteel, { as: { solid: false } });
+          const b0 = yf + 0.13, b1 = yb - 0.35, wt = 0.006, mesh = (p, q, r, t, z0, z1) => box('basket.' + i, 'pegboard', p, q, r, t, z0, z1, 0, kSteel, { as: { solid: false, sharp: true } });
+          if (!hi) box('basket.' + i, 'pegboard', a, a + bw, b0, b1, 0.865, 0.96, 0.004, kSteel, { as: { solid: false } });
+          else {
+            // an open wire basket, its rim, and what is frying: chips in one, chicken in the other
+            mesh(a, a + bw, b0, b0 + wt, 0.865, 0.957); mesh(a, a + bw, b1 - wt, b1, 0.865, 0.957); mesh(a, a + wt, b0 + wt, b1 - wt, 0.865, 0.957); mesh(a + bw - wt, a + bw, b0 + wt, b1 - wt, 0.865, 0.957);
+            for (const [p, q] of [[[a - 0.0015, b0], [a + bw + 0.0015, b0]], [[a + bw, b0 - 0.0015], [a + bw, b1 + 0.0015]], [[a + bw + 0.0015, b1], [a - 0.0015, b1]], [[a, b1 + 0.0015], [a, b0 - 0.0015]]]) rod('basket.' + i + '.rim', 'stainless', [p[0], p[1], 0.957], [q[0], q[1], 0.957], 0.0045, kSteel, { n: 6 });
+            box('fill.' + i, 'food', a + wt + 0.001, a + bw - wt - 0.001, b0 + wt + 0.001, b1 - wt - 0.001, 0.87, 0.908, 0, i ? lin(0xa8602a) : lin(0xc8902a), sharp);
+            const nf = i ? Math.round((bw * (b1 - b0)) / 0.0014) : Math.round((bw * (b1 - b0)) / 0.00032);
+            for (let q = 0; q < nf; q++) { const x = a + 0.03 + rnd() * (bw - 0.06), y = b0 + 0.03 + rnd() * (b1 - b0 - 0.06), z = 0.91 + rnd() * 0.02; if (i) lathe('goods.' + i, 'food', [x, y, z - 0.012], [(rnd() - 0.5) * 1.4, (rnd() - 0.5) * 1.4, 1], [[0, 0.01], [0.008, 0.019], [0.022, 0.021], [0.034, 0.013], [0.038, 0.005]], 7, food(0xb06a28, 0.3)); else { const t = rnd() * 3.14, e = (rnd() - 0.5) * 0.7, u = nrm3([Math.cos(t), Math.sin(t), e]), v = [-Math.sin(t), Math.cos(t), 0]; m.as('goods.' + i, 'food', () => rbox(m, [x, y, z], u, 0.02 + rnd() * 0.008, v, 0.0038, K.cross(u, v), 0.0038, 0, food(0xe8b040, 0.22)), { joint: true }); } }
+          }
           rod('basket.' + i + '.handle', 'stainless', [cx, yf + 0.135, 0.955], [cx, yf - 0.02, 0.99], 0.006, kSteel, { n: N(8, 4) });
           rod('basket.' + i + '.grip', 'plastic', [cx, yf - 0.015, 0.989], [cx, yf - 0.08, 1.0], 0.012, kDark);
         }
@@ -412,7 +432,12 @@
         box('drip', 'stainless', x0 + 0.08, x1 - 0.08, yf - 0.12, yf + 0.004, 0.6, 0.62, 0.004, kSteel);
         if (hi) {
           box('drip.grate', 'iron', x0 + 0.09, x1 - 0.09, yf - 0.11, yf - 0.01, 0.62, 0.624, 0, kDark, sharp);
-          box('panel', 'screen', -0.1, 0.1, yf - 0.004, yf + 0.001, 1.28, 1.36, 0, lin(0x203040), sharp);
+          box('panel', 'screen', -0.1, 0.1, yf - 0.004, yf + 0.001, 1.28, 1.36, 0, lin(0x203040), sharp); F.words(m, 'panel.words', 'lamp', 'READY', 0, 1.303, 0.034, yf - 0.007, yf - 0.0035, lin(0x5af0a0));
+          // a flavor card on each spout, a big cone painted on the front, a louvred door below
+          xs.forEach((x, i) => { const [t, k] = [['VANILLA', 0xf4e8c0], ['TWIST', 0xc89868], ['COCOA', 0x5a3420]][i]; box('card.' + i, 'plastic', x - 0.045, x + 0.045, yf - 0.0735, yf - 0.0695, 1.05, 1.15, 0, lin(k), sharp); F.words(m, 'card.words', 'plastic', t, x, 1.09, 0.02, yf - 0.077, yf - 0.073, lin(i === 2 ? 0xf8f0dc : 0x4a2a18), { wide: 0.078 }); });
+          const fr = { o: [0, yf, 0.8], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, ov = (cx, cz, a, b) => Array.from({ length: 12 }, (_, q) => [cx + a * Math.cos((q * Math.PI) / 6), cz + b * Math.sin((q * Math.PI) / 6)]), flat = (n, p, k, d = 0.0036) => m.as(n, 'plastic', () => F.slab(m, fr, p, -d * 0.4, d, 0, k, { nE: 1, nT: 1 }), { joint: true, sharp: true });
+          flat('cone', [[-0.05, 0], [0, -0.13], [0.05, 0]].reverse().map((p) => p).sort((p, q) => Math.atan2(p[1] + 0.05, p[0]) - Math.atan2(q[1] + 0.05, q[0])), lin(0xd89848)); flat('cone.cream', ov(0, 0.018, 0.064, 0.026), lin(0xfff6e0), 0.005); flat('cone.cream', ov(0.003, 0.05, 0.047, 0.022), lin(0xfff0d0), 0.0064); flat('cone.cream', ov(0, 0.077, 0.03, 0.02), lin(0xfff6e0), 0.0078); flat('cone.cream', [[-0.017, 0.088], [0.017, 0.088], [0.005, 0.12]], lin(0xfff0d0), 0.0064);
+          F.rim((a, b, c, d) => box('door', fMat, a, b, yf - 0.004, yf + 0.001, c, d, 0, kF.map((v) => v * 0.6), sharp), x0 + 0.05, x1 - 0.05, 0.14, 0.55, 0.008); for (let i = 0; i < 6; i++) box('door.vent', 'iron', -0.12, 0.12, yf - 0.0035, yf + 0.001, 0.2 + i * 0.03, 0.212 + i * 0.03, 0, kDark, sharp);
           for (let i = 0; i < 4; i++) box('vent.' + i, 'iron', x1 - 0.001, x1 + 0.003, yb - 0.4, yb - 0.1, 0.3 + i * 0.05, 0.32 + i * 0.05, 0, kDark, sharp);
         }
         top(x0 + 0.03, yf + 0.03, 0, R[0] - 0.05, R[1] - 0.05);
@@ -487,13 +512,15 @@
           // popped corn heaped over the mound, the kettle's lid and dump handle, the doors' knobs, the
           // base cabinet's door
           const hAt = (r) => (r >= 0.8 * rp ? (0.03 * (rp - r)) / (0.2 * rp) : r >= 0.3 * rp ? 0.03 + (0.03 * (0.8 * rp - r)) / (0.5 * rp) : 0.06);
-          for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3, rr = rp * (i % 2 ? 0.62 : 0.3); lathe('corn.' + i, 'food', [Math.cos(a) * rr, Math.sin(a) * rr, zc + hAt(rr) - 0.008], [0, 0, 1], [[0, 0.03], [0.015, 0.028], [0.03, 0.012]], 10, lin(0xfff2c0)); }
+          for (let i = 0; i < 260; i++) { const x = (rnd() * 2 - 1) * (W / 2 - 0.045), y = (rnd() * 2 - 1) * (D / 2 - 0.045), r = Math.hypot(x, y), e = 0.011 + rnd() * 0.006, z = zc + (r < rp ? hAt(r) : 0) - 0.004; lathe('corn.pop', 'food', [x, y, z], nrm3([rnd() - 0.5, rnd() - 0.5, 1.2]), [[0, e * 0.5], [e * 0.5, e], [e * 1.1, e * 0.75], [e * 1.5, e * 0.25]], 5, food(i % 5 ? 0xfff6d8 : 0xf4d070, 0.12)); }
+          F.words(m, 'sign.words', 'plastic', 'POPCORN', 0, zt + 0.029, 0.045, yf - 0.007, yf - 0.0035, lin(0xb81c1c), { wide: W - 0.1 });
+          for (const e of [-1, 1]) for (let i = 0, n = 5; i < n; i++) lathe('header.bulb', 'bulb', [x0 + 0.02 + (W - 0.04) * (i + 0.5) / n, yf - 0.001, e < 0 ? zt + 0.0075 : H - 0.0275], [0, -1, 0], [[0, 0.005], [0.004, 0.0045], [0.007, 0.002]], 8, lin(0xfff0c0));
           lathe('kettle.lid', 'stainless', [0, 0, zt - 0.081], [0, 0, 1], [[0, 0.086], [0.012, 0.07], [0.022, 0.02]], 20, kSteel);
           rod('kettle.handle', 'stainless', [0.085, 0, zt - 0.15], [x1 - 0.06, 0, zt - 0.15], 0.006, kSteel, { n: 8 });
           lathe('kettle.handle.grip', 'plastic', [x1 - 0.065, 0, zt - 0.15], [1, 0, 0], [[0, 0.012], [0.03, 0.012]], 12, kDark);
           for (const [x, j] of [[-0.03, 0], [0.03, 1]]) lathe('glass.knob.' + j, 'plastic', [x, yf + 0.009, (zc + zt) / 2], [0, -1, 0], [[0, 0.01], [0.012, 0.012], [0.02, 0.009]], 12, kDark);
-          box('base.door', 'powder', x0 + 0.04, x1 - 0.04, yf - 0.004, yf + 0.002, 0.05, zc - 0.03, 0.002, lin(0x8a1e1c));
-          lathe('base.door.knob', 'chrome', [0, yf - 0.004, (0.05 + zc - 0.03) / 2], [0, -1, 0], [[0, 0.01], [0.008, 0.013], [0.013, 0.01]], 12, kSteel);
+          box('base.door', 'powder', x0 + 0.04, x1 - 0.04, yf - 0.007, yf + 0.002, 0.05, zc - 0.03, 0.002, lin(0x8a1e1c));
+          lathe('base.door.knob', 'chrome', [0, yf - 0.006, (0.05 + zc - 0.03) / 2], [0, -1, 0], [[0, 0.01], [0.008, 0.013], [0.013, 0.01]], 12, kSteel);
         }
         top(x0 + 0.012, 0, 0, R[0] - 0.02, R[1] - 0.02);
         return meta();
@@ -563,13 +590,16 @@
         if (hi) {
           const ch = (D - 2 * t) / 2;
           for (let i = 0; i < nc; i++) for (let j = 0; j < 2; j++) {
-            const cx = x0 + t + (i + 0.5) * cw, cy = yf + t + (j + 0.5) * ch, nm = 'goods.' + i + '.' + j, kind = Math.floor(rnd() * 5);
+            const kind = (i * 2 + j * 3 + Math.floor(rnd() * 2)) % 6, nq = Math.max(1, Math.floor((ch - 0.012) / 0.063));
+            for (let q = 0; q < nq; q++) { const cx = x0 + t + (i + 0.5) * cw, cy = yf + t + j * ch + 0.006 + ((q + 0.5) * (ch - 0.012)) / nq, nm = 'goods.' + i + '.' + j + '.' + q;
+            if (kind === 5) { for (const e of [-1, 1]) lathe(nm + '.egg', 'food', [cx + e * 0.023, cy, zb - 0.012], [0, 0, 1], [[0, 0.01], [0.008, 0.019], [0.02, 0.021], [0.034, 0.013], [0.038, 0.004]], 12, food(0xc8925a)); continue; }
             if (kind === 0) lathe(nm, 'food', [cx, cy, zb - 0.012], [0, 0, 1], [[0, 0.012], [0.008, 0.019], [0.022, 0.02], [0.036, 0.012]], 12, food(0xd8b070));
             else if (kind === 1) lathe(nm, 'food', [cx, cy, zb - 0.012], [0, 0, 1], [[0, 0.03], [0.025, 0.03]], 16, food(0xd8c090));
             else if (kind === 2) m.as(nm, 'food', () => prism(m, [[cx - 0.03, cy - 0.022, zb - 0.008], [cx + 0.03, cy - 0.022, zb - 0.008], [cx, cy + 0.03, zb - 0.008]], [0, 0, 1], 0.015, food(0x6a6460)), { joint: true });
             else if (kind === 3) lathe(nm, 'food', [cx - Math.min(0.04, cw / 2 - 0.012), cy, zb], [1, 0, 0], [[0, 0.012], [2 * Math.min(0.04, cw / 2 - 0.012), 0.012]], 12, food(0xb8864a));
             else m.as(nm, 'food', () => rbox(m, [cx, cy, zb], [1, 0, 0], 0.025, [0, 1, 0], 0.02, [0, 0, 1], 0.0125, 0.004, food(0xb87a3a)), { joint: true });
-          }
+          } }
+          for (const [x, k] of [[x0 + 0.1, 0xb8302a]]) { box('sign', 'plastic', -0.13, 0.13, yf - 0.006, yf + 0.002, 0.045, zw - 0.02, 0, lin(k), sharp); F.words(m, 'sign.words', 'plastic', 'HOT ODEN', 0, (0.025 + zw) / 2 - Math.min(0.045, (zw - 0.065) * 0.6) / 2, Math.min(0.045, (zw - 0.065) * 0.6), yf - 0.009, yf - 0.005, lin(0xf8f0dc), { wide: 0.23 }); void x; }
           knob('knob', x1 - 0.06, yf, (0.02 + zw) / 2, kDark, 0.014);
         }
         top(x0 + 0.006, 0, 0, R[0], R[1]);
@@ -613,7 +643,10 @@
           // (to the mm: a center on a half-tenth of a mm put the rim's seam on the welding grid's edge)
           const bx = Math.round((x0 + 0.04 + ((W - 0.08) * (i + 0.5)) / nb) * 1000) / 1000;
           if (!hi) continue; // (the baskets stand inside the outline: the far view skips them)
-          lathe('basket.' + i, 'stainless', [bx, by, 0.81], [0, 0, 1], [[0, 0.05], [0.048, 0.055]], 16, kSteel);
+          lathe('basket.' + i, 'stainless', [bx, by, 0.81], [0, 0, 1], [[0, 0.05], [0.048, 0.055], [0.048, 0.051], [0.012, 0.046]], 20, kSteel);
+          // (noodles coiled in most of them, water in the rest)
+          if (i % 3 !== 2) { const kN = lin(0xecd08a); lathe('goods.' + i, 'food', [bx, by, 0.821], [0, 0, 1], [[0, 0.04], [0.016, 0.044]], 16, kN); for (let q = 0; q < 6; q++) { const a = rnd() * 6.28, r = 0.012 + q * 0.0045, d = 0.008; m.as('noodle.' + i, 'food', () => torus(m, [bx + d * Math.cos(a), by + d * Math.sin(a), 0.8385 + rnd() * 0.003], [0.22 * Math.sin(a * 2), 0.22 * Math.cos(a * 3), 1], r, 0.0022, 14, 4, food(0xf0d890, 0.2)), { joint: true }); } }
+          else lathe('goods.' + i, 'gloss', [bx, by, 0.821], [0, 0, 1], [[0, 0.044], [0.006, 0.0455]], 16, lin(0xd8dcc8));
           m.as('basket.' + i + '.rim', 'stainless', () => torus(m, [bx, by, 0.858], [0, 0, 1], 0.055, 0.003, 16, 4, kSteel), { joint: true });
           rod('basket.' + i + '.handle', 'stainless', [bx, by + 0.05, 0.855], [bx, yb - 0.075, H - 0.052], 0.005, kSteel, { n: N(8, 4) });
         }
@@ -752,10 +785,11 @@
           for (let i = 0; i < 3; i++) {
             const a = x0 + 0.02 + i * tw, nm = 'goods.' + k + '.' + i, prod = Math.floor(rnd() * 3);
             box(nm + '.tray', 'stainless', a + 0.005, a + tw - 0.005, yF, yBk, z, z + 0.012, 0.002, kSteel);
+            { const [t, p] = [['CHICKEN', '1.80'], ['CROQUETTE', '1.20'], ['SAUSAGE', '1.50']][prod], cx = a + tw / 2, w = Math.min(0.045, tw / 2 - 0.012); box('price', 'paper', cx - w, cx + w, yF - 0.0045, yF + 0.0005, z + 0.001, z + 0.036, 0, lin(0xfaf6ea), sharp); F.words(m, 'price.words', 'paper', t, cx, z + 0.0225, 0.0125, yF - 0.008, yF - 0.004, lin(0x4a2010), { wide: 2 * w - 0.008 }); F.words(m, 'price.words', 'paper', p, cx, z + 0.005, 0.0145, yF - 0.008, yF - 0.004, lin(0xc01c22), { wide: 2 * w - 0.02 }); }
             const zt2 = z + 0.012, cols = Math.max(1, Math.floor((tw - 0.02) / 0.06)), rows = Math.min(3, Math.max(1, Math.floor((yBk - yF - 0.01) / 0.07)));
             for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
               const cx = a + 0.01 + ((tw - 0.02) * (c + 0.5)) / cols, cy = yF + 0.04 + r * 0.07, j = 1 + (rnd() - 0.5) * 0.2;
-              if (prod === 0) m.as(nm + '.' + c + '.' + r, 'food', () => rbox(m, [cx, cy, zt2 + 0.017 * j], [1, 0, 0], 0.024 * j, [0, 1, 0], 0.021, [0, 0, 1], 0.017 * j, 0.015, food(0xc8862a)), { joint: true });
+              if (prod === 0) m.as(nm + '.' + c + '.' + r, 'food', () => rbox(m, [cx, cy, zt2 + 0.017 * j], [1, 0, 0], 0.024 * j, [0, 1, 0], 0.022, [0, 0, 1], 0.017 * j, 0.0165, food(0xc8862a)), { joint: true });
               else if (prod === 1) m.as(nm + '.' + c + '.' + r, 'food', () => rbox(m, [cx, cy, zt2 + 0.013], [1, 0, 0], 0.026, [0, 1, 0], 0.03, [0, 0, 1], 0.013, 0.011, food(0xa86a2a)), { joint: true });
               else lathe(nm + '.' + c + '.' + r, 'food', [cx - 0.022, cy, zt2 + 0.012], [1, 0, 0], [[0, 0.009], [0.004, 0.012], [0.04, 0.012], [0.044, 0.009]], 10, food(0x9a3a22));
             }

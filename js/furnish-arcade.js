@@ -27,7 +27,7 @@
   const GLOW = [0xff4a6a, 0x4ad8ff, 0xffd84a, 0x7aff5a, 0xd86aff, 0xff9a3a];
   F.family({
     id: 'arcade', name: 'Arcade machines', kind: 'arcade',
-    budget: (s) => ({ l0: { upright: 6400, candy: 3000, driving: 5000, crane: 22000, pinball: 4000, purikura: 9000, pusher: 9000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { upright: 6400, candy: 5500, driving: 5000, crane: 22000, pinball: 11000, purikura: 9000, pusher: 13000, jukebox: 9000, rhythm: 5000, jukewall: 7000 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
     // look: a jukebox's whole design (late: every piece placed before it was added rolls as it did)
     slots: { kind: Object.keys(AK), players: ['one', 'two'], look: ['plain', 'bubbler', 'console', 'cd'] },
     late: ['look'],
@@ -252,6 +252,13 @@
         const A = [0, yF, 0.7], B = [0, yb - 0.3, H], n = nrm(A, B), v = unit(sub(B, A));
         tslab('screen', 'screen', x0 + 0.08, x1 - 0.08, add(add(A, scl(n, 0.001)), scl(v, 0.1)), add(add(B, scl(n, 0.001)), scl(v, -0.08)), 0.006, kScreen, { sharp: true });
         if (hi) tslab('screen.band', 'screen', x0 + 0.03, x1 - 0.03, add(add(B, scl(n, 0.001)), scl(v, -0.07)), add(add(B, scl(n, 0.001)), scl(v, -0.01)), 0.006, kG, { sharp: true });
+        if (hi) {
+          // a kick plate, the back's vent and door, how to play on two cards by the screen, the name along the deck's front
+          box('kick', 'powder', x0 + 0.006, x1 - 0.006, yF - 0.006, yF + 0.002, 0.012, 0.1, 0, kDark, sharp); F.words(m, 'deck.words', 'plastic', ['HIGH SCORE', 'PLAYER ONE', 'PRESS START'][Math.floor(R() * 3)], 0, zd - 0.072, 0.045, yf - 0.003, yf + 0.001, lin(0xf8f4e8));
+          for (const [a, b] of [[x0 + 0.012, x0 + 0.07], [x1 - 0.07, x1 - 0.012]]) { const q = (t) => add(add(A, scl(n, 0.001)), scl(v, t)); tslab('cards', 'paper', a, b, q(0.16), q(0.36), 0.004, lin(0xf8e8a0), { sharp: true }); for (let i = 0; i < 6; i++) tslab('cards.line', 'paper', a + 0.008, b - (i % 2 ? 0.016 : 0.008), add(q(0.18 + i * 0.028), scl(n, 0.0012)), add(q(0.188 + i * 0.028), scl(n, 0.0012)), 0.005, i ? kDark : lin(0xc82a2a), { sharp: true }); }
+          for (let i = 0; i < 7; i++) box('vent', 'iron', -0.14, 0.14, yb - 0.001, yb + 0.003, H - 0.3 + i * 0.03, H - 0.288 + i * 0.03, 0, kDark, sharp);
+          for (const sg of [-1, 1]) FS.side(m, 'body.art', 'side', Math.floor((s.colors.seed | 0) >>> 0) % 10, yb - 0.27, yb - 0.02, 0.16, 0.66, sg < 0 ? x0 : x1, sg, { fit: true });
+        }
         box('coin', 'stainless', -0.12, 0.12, yF - 0.016, yF + 0.004, 0.2, 0.5, N(0.004, 0), kSteel);
         if (hi) for (const [cx, j] of [[-0.05, 0], [0.05, 1]]) box('coin.slot.' + j, 'plastic', cx - 0.02, cx + 0.02, yF - 0.022, yF - 0.012, 0.38, 0.44, 0.002, kG);
         break;
@@ -370,6 +377,18 @@
             rod('guide.' + j, 'chrome', at(d * 0.2 * sx, yf + 0.36, 0.005), at(d * 0.12 * sx, yf + 0.19, 0.005), 0.006, kSteel, { n: 6 });
           }
           for (let i = 0; i < 4; i++) { const x = (-0.12 + i * 0.08) * sx; rod('lane.' + i, 'chrome', at(x, yf + L * 0.86, 0.005), at(x, yf + L * 0.95, 0.005), 0.006, kSteel, { n: 6 }); }
+          // its painted field, the lit arrows and spots in it, drop targets, a wire ramp, the ball
+          const G0 = Math.floor(R() * 10), ym = yf + 0.03 + (L - 0.03) / 2, v1 = along(0, 1), hl = (L - 0.03) / 2 / v1[1], CL = [0xffe04a, 0xff5a4a, 0x5ae08a, 0x5ac8ff, 0xff8ae0].map(lin); FS.lay(m, 'field', 'side', G0, at(0, ym, 0), [1, 0, 0], W / 2 - 0.042, v1, hl - 0.002, { fit: true, nx: 2 });
+          const spot = (x, y, k, r = 0.011) => lathe('field.lamp', 'bulb', at(x * sx, yf + L * y, -0.002), nP, [[0, r], [0.0042, r]], 10, k);
+          for (let i = 0; i < 7; i++) { const a = -1.1 + i * 0.37; spot(0.13 * Math.sin(a), 0.36 + 0.09 * Math.cos(a), CL[i % 5]); } for (let i = 0; i < 4; i++) spot(0, 0.24 + i * 0.045, CL[(i + 1) % 5], 0.008); for (let i = 0; i < 4; i++) spot(-0.12 + i * 0.08, 0.83, CL[i], 0.009); for (const x of [-0.22, 0.17]) spot(x, 0.3, CL[1], 0.012);
+          for (let i = 0; i < 4; i++) { const y = yf + L * (0.44 + i * 0.045); m.as('target', 'plastic', () => K.rbox(m, at(-0.235 * sx, y, 0.012), v1, 0.017, nP, 0.015, [1, 0, 0], 0.003, 0, CL[(i + G0) % 5]), { joint: true }); }
+          for (const d of [0, 0.036]) { const P = [[0.2, 0.42, 0.001], [0.2, 0.56, 0.036], [0.17, 0.72, 0.05], [0.08, 0.8, 0.052], [-0.08, 0.8, 0.052], [-0.17, 0.72, 0.05], [-0.2, 0.6, 0.036], [-0.2, 0.52, 0.001]].map(([x, y, u]) => at((x - Math.sign(x) * d) * sx, yf + L * (y - (y > 0.75 ? d * 0.9 : 0)), u)); for (let j = 1; j < P.length; j++) rod('ramp', 'chrome', P[j - 1], P[j], 0.0035, kSteel, { n: 6 }); }
+          lathe('ball', 'chrome', at(x1 - 0.068, yf + 0.1, 0.0005), nP, [[0, 0.004], [0.004, 0.0105], [0.0135, 0.0135], [0.023, 0.0105], [0.027, 0.004]], 10, lin(0xe8eaec));
+          const sideOf = (x, sg) => FS.side(m, 'cabinet.art', 'side', G0, yf + 0.05, yc1 - 0.03, zf1 + 0.02, zPf(yf) - 0.03, x, sg, { fit: true }); sideOf(x0 + 0.01, -1); sideOf(x1 - 0.01, 1);
+          for (const [x, sg] of [[x0 + 0.02, -1], [x1 - 0.02, 1]]) FS.side(m, 'backbox.art', 'side', G0, yc1 - 0.205, yc1 - 0.015, zf1 + ct + 0.04, H - 0.03, x, sg, { fit: true });
+          FS.put(m, 'translite.art', 'side', G0, x0 + 0.056, x1 - 0.056, zf1 + ct + 0.206, H - 0.046, yc1 - 0.226, -1, { fit: true });
+          const T = [['NEON', 'SUNSET'], ['STAR', 'RALLY'], ['MOON', 'PATROL'], ['ROAD', 'HOG'], ['BUG', 'HUNT'], ['THUNDER', 'STRIKE'], ['KICK', 'MASTER'], ['DISCO', 'SUN'], ['BONE', 'FIRE'], ['WAVE', 'RIDER']][G0], zt = H - 0.05; for (const z of [zt - 0.14, zf1 + ct + 0.215]) box('translite.band', 'gloss', x0 + 0.075, x1 - 0.075, yc1 - 0.2285, yc1 - 0.222, z, z + 0.125, 0, lin(0x12101c), sharp); F.words(m, 'translite.words', 'gloss', T[0], 0, zt - 0.121, 0.087, yc1 - 0.232, yc1 - 0.2255, lin(0xfff4c8), { wide: W - 0.18 }); F.words(m, 'translite.words', 'gloss', T[1], 0, zf1 + ct + 0.234, 0.087, yc1 - 0.232, yc1 - 0.2255, lin(0xfff4c8), { wide: W - 0.18 });
+          F.words(m, 'score.words', 'lamp', String(1 + Math.floor(R() * 8)) + String(100000 + Math.floor(R() * 89999) * 10), 0, zf1 + ct + 0.07, 0.07, yc1 - 0.2305, yc1 - 0.2255, lin(0xff9a2a), { wide: W - 0.3 });
           rod('lane.plunger', 'chrome', at(x1 - 0.09, yf + 0.04, 0.006), at(x1 - 0.09, yf + 0.04 + L * 0.7, 0.006), 0.008, kSteel, { n: 6 });
         }
         for (const [x, y, j] of [[x0 + 0.06, yf + 0.06, 0], [x1 - 0.06, yf + 0.06, 1], [x1 - 0.06, yc1 - 0.06, 2], [x0 + 0.06, yc1 - 0.06, 3]]) {
@@ -381,7 +400,7 @@
         box('glass.lockdown', 'chrome', x0 + 0.02, x1 - 0.02, yf - 0.004, yf + 0.025, zTop(yf) - 0.012, zTop(yf) + 0.028, N(0.006, 0), kSteel);
         box('backbox', 'plastic', x0 + 0.02, x1 - 0.02, yc1 - 0.22, yc1, zf1 + ct - 0.004, H, N(0.01, 0), kC);
         box('translite', 'screen', x0 + 0.05, x1 - 0.05, yc1 - 0.226, yc1 - 0.216, zf1 + ct + 0.2, H - 0.04, 0, kG, sharp);
-        if (hi) box('translite.score', 'screen', x0 + 0.12, x1 - 0.12, yc1 - 0.226, yc1 - 0.216, zf1 + ct + 0.04, zf1 + ct + 0.17, 0, lin(0xff8a2a), sharp);
+        if (hi) box('translite.score', 'screen', x0 + 0.12, x1 - 0.12, yc1 - 0.226, yc1 - 0.216, zf1 + ct + 0.04, zf1 + ct + 0.17, 0, lin(0x1a100c), sharp);
         rod('plunger', 'chrome', [x1 - 0.07, yf + 0.015, zf0 + 0.2], [x1 - 0.07, yf - N(0.07, 0.1), zf0 + 0.2], 0.008, kSteel, { n: N(8, 4) });
         if (hi) lathe('plunger.knob', 'plastic', [x1 - 0.07, yf - 0.065, zf0 + 0.2], [0, -1, 0], [[0, 0.014], [0.03, 0.018], [0.04, 0.01]], 10, kG2);
         for (const [x, d, j] of [[x0 + 0.01, -1, 0], [x1 - 0.01, 1, 1]]) lathe('plunger.flip.' + j, 'plastic', [x - d * 0.004, yf + 0.12, zAt(yf + 0.12) + 0.22], [d, 0, 0], [[0, 0.014], [0.012, 0.014], [0.016, 0.01]], N(10, 4), kG);
@@ -420,8 +439,14 @@
         tslab('glass', 'glass', x0 + 0.03, x1 - 0.03, [0, yf + 0.11, zb - 0.002], [0, yf + 0.31, zg - 0.01], 0.008, kGlass, { solid: false });
         box('canopy', 'screen', x0, x1, yf + 0.2, yb, zg - 0.005, H - 0.28, N(0.02, 0), kG); for (let i = 0; i < ns; i++) FS.put(m, 'canopy', 'sign', [9, 15, 4][(i + Math.floor(R() * 3)) % 3], x0 + 0.02 + ((W - 0.04) * i) / ns, x0 + 0.02 + ((W - 0.04) * (i + 1)) / ns, zg + 0.02, H - 0.3, yf + 0.2, -1, { fit: true });
         for (let i = 0; i < ns; i++) FS.put(m, 'body', 'side', [7, 1, 5, 9][i % 4], x0 + 0.03 + ((W - 0.06) * i) / ns, x0 + 0.03 + ((W - 0.06) * (i + 1)) / ns - 0.02, 0.1, zb - 0.2, yf + 0.1, -1, { fit: true });
+        // (each station's painted back, a shelf of prizes sliding under it, the coins heaped before it)
+        if (hi) {
+          const zs = zb + 0.12; for (let i = 0; i < ns; i++) { const a = x0 + 0.03 + ((W - 0.06) * i) / ns, b = x0 + 0.03 + ((W - 0.06) * (i + 1)) / ns; FS.put(m, 'field.art', 'side', [7, 1, 5, 9][i % 4], a + 0.006, b - 0.006, zs + 0.004, zg - 0.012, yf + 0.3, -1, { fit: true }); if (i) box('field.wall', 'chrome', a - 0.004, a + 0.004, yf + 0.292, yf + 0.302, zs, zg - 0.008, 0, kSteel, sharp); }
+          box('shelf', 'stainless', x0 + 0.04, x1 - 0.04, yf + 0.215, yf + 0.302, zb - 0.002, zs, 0.004, kSteel); box('shelf.edge', 'bulb', x0 + 0.045, x1 - 0.045, yf + 0.211, yf + 0.217, zs - 0.03, zs - 0.016, 0, kG, sharp);
+          for (let i = 0, n = Math.floor(W / 0.085); i < n; i++) { const x = x0 + 0.09 + (i * (W - 0.18)) / (n - 1), k = lin(ART[Math.floor(R() * 6)]), t = Math.floor(R() * 3); if (t === 0) box('prize', 'plastic', x - 0.024, x + 0.024, yf + 0.243, yf + 0.283, zs - 0.001, zs + 0.05, 0.006, k); else if (t === 1) { lathe('prize', 'fabric', [x, yf + 0.262, zs - 0.001], [0, 0, 1], [[0, 0.018], [0.018, 0.024], [0.04, 0.016], [0.05, 0.02], [0.068, 0.016], [0.076, 0.005]], 10, k); } else K && m.as('prize', 'brass', () => K.revolve(m, [x, yf + 0.262, zs - 0.001], [0, 0, 1], [[0, 0.02], [0.034 + R() * 0.02, 0.02]], 12, lin(0xd8a838)), { joint: true }); }
+        }
         // (the medals in drifts on the field, two shelves of them, prizes standing at the back)
-        if (hi) { const kM = lin(0xd8a838); m.as('medal', 'brass', () => { const L = Math.floor(W * 90); for (let i = 0; i < L; i++) { const u = x0 + 0.06 + R() * (W - 0.12), a = R(), y = yf + 0.17 + a * 0.11, z = zb + 0.002 + (i % 3) * 0.003; K.revolve(m, [u, y, z - 0.002], [(R() - 0.5) * 0.3, (R() - 0.5) * 0.3, 1], [[0, 0.013], [0.003, 0.013]], 7, kM); } }, { solid: false, joint: true }); }
+        if (hi) { const kM = lin(0xd8a838); m.as('medal', 'brass', () => { const L = Math.floor(W * 130); for (let i = 0; i < L; i++) { const u = x0 + 0.06 + R() * (W - 0.12), a = R(), y = yf + 0.165 + a * 0.035, z = zb + 0.002 + (i % 6) * 0.003; K.revolve(m, [u, y, z - 0.002], [(R() - 0.5) * 0.3, (R() - 0.5) * 0.3, 1], [[0, 0.013], [0.003, 0.013]], 7, kM); } }, { solid: false, joint: true }); }
         lathe('dome', 'glass', [0, (yf + 0.2 + yb) / 2, H - 0.285], [0, 0, 1], [[0, Math.min(0.32, W / 4)], [0.08, Math.min(0.3, W / 4 - 0.02)], [0.2, Math.min(0.2, W / 6)], [0.285, 0.02]], N(24, 8), kG2);
         for (let i = 0; i < ns; i++) {
           const cx = x0 + (W * (i + 0.5)) / ns;
@@ -440,10 +465,12 @@
         if (hi) {
           const f1 = art.front(yf - 0.001), z1 = H - 0.05, tile = (2 * sx - 0.06) / 3, by = {};
           for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const k = ART[(Math.floor(R() * 8))], a = -sx + 0.015 + c * (tile + 0.015), b = z1 - 0.3 - (r + 1) * (tile * 0.8 + 0.015); if (b > zs0 + 0.05) (by[k] = by[k] || []).push([a, a + tile, b, b + tile * 0.8]); }
-          Object.entries(by).forEach(([k, l], i) => art.flat('screen.cover.' + i, 'screen', lin(+k), l, f1));
+          { let i = Math.floor(R() * 20); for (const l of Object.values(by)) for (const [a, b, c, d] of l) { i += 7; FS.put(m, 'screen.cover', i % 2 ? 'tall' : 'tv', i % 2 ? i % 10 : [2, 6, 8, 12, 10, 7][i % 6], a, b, c, d, yf - 0.0002, -1, { fit: true }); } }
           // (what is playing: its cover, two lines for its name, the bar along the bottom)
-          art.flat('screen.now', 'screen', kG2, [[-sx + 0.02, -sx + 0.22, z1 - 0.24, z1 - 0.04]], f1);
-          art.flat('screen.name', 'screen', lin(0xe8ecf4), [[-sx + 0.25, sx - 0.04, z1 - 0.1, z1 - 0.07], [-sx + 0.25, sx - 0.14, z1 - 0.15, z1 - 0.13], [-sx + 0.25, sx - 0.03, z1 - 0.215, z1 - 0.207]], f1);
+          FS.put(m, 'screen.cover', 'tall', Math.floor(R() * 10), -sx + 0.02, -sx + 0.22, z1 - 0.24, z1 - 0.04, yf - 0.0002, -1, { fit: true });
+          art.flat('screen.name', 'screen', lin(0xe8ecf4), [[-sx + 0.25, sx - 0.03, z1 - 0.215, z1 - 0.207]], f1);
+          art.flat('screen.done', 'screen', kG2, [[-sx + 0.25, -sx + 0.25 + (2 * sx - 0.28) * (0.2 + R() * 0.6), z1 - 0.219, z1 - 0.203]], art.front(yf - 0.0022));
+          { const S = [['NIGHT BUS', 'THE LOW TIDES'], ['OLD DOG', 'RAY MARLOW'], ['PAPER MOON', 'KITTY VALE'], ['SLOW TRAIN', 'JUNE AND CO'], ['HOT ASPHALT', 'THE FENDERS'], ['LAST CALL', 'DEL RIO SIX']][Math.floor(R() * 6)], w = 2 * sx - 0.28, wr = (t, z, h, k) => { const q = Math.min(h, w / F.wordsWide(t, 1)); F.words(m, 'screen.words', 'screen', t, -sx + 0.25 + F.wordsWide(t, q) / 2, z, q, yf - 0.0036, yf + 0.0004, k); }; wr(S[0], z1 - 0.095, 0.042, lin(0xf4f6fa)); wr(S[1], z1 - 0.155, 0.03, kG2); }
           art.flat('screen.bar', 'screen', kG, [[-sx + 0.02, sx - 0.02, zs0 + 0.015, zs0 + 0.035]], f1);
         }
         box('slot', 'plastic', -sx + 0.03, -sx + 0.17, yf - 0.004, yf + 0.016, 0.07, 0.13, N(0.004, 0), lin(0x3a3c40));
