@@ -46,7 +46,7 @@
   F.family({
     id: 'kitchen', name: 'Kitchen kit', kind: 'equipment',
     budget: (s) => ({
-      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 6000, prepfridge: 9000, dishmachine: 5000, walkin: 12000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000, rackdolly: 9000 }[s.kind],
+      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 12000, prepfridge: 9000, dishmachine: 5000, walkin: 12000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000, rackdolly: 9000 }[s.kind],
       l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300, charbroiler: 800, pass: 600, dishtable: 900, overshelf: 900, rackdolly: 400 }[s.kind],
     }),
     slots: { kind: Object.keys(KK), splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'], base: ['stand', 'chef-base', 'floor'], side: ['soiled', 'clean'], flow: ['ltr', 'rtl'], shelves: ['single', 'double'] },
@@ -256,10 +256,15 @@
           box('door.' + id, 'stainless', a, b, yf, yf + 0.04, c, d, N(0.004, 0), kS);
           T.barPull('door.' + id + '.handle', [hx, yf - 0.035, hz - 0.15], [hx, yf - 0.035, hz + 0.15], [0, 0.037, 0], 0.012, 0.009, kS);
           const hgx = i % 2 ? b - 0.02 : a + 0.02;
+          if (hi) { // (the door's folded rim, its gasket's dark line, a name plate; a date list taped to one)
+            const kR = kS.map((v) => v * 0.78); F.rim((u, v, e, f) => box('door.' + id + '.rim', 'stainless', u, v, yf - 0.0036, yf + 0.0004, e, f, 0, kR, SHARP), a + 0.075, b - 0.075, c + 0.06, d - 0.06, 0.014);
+            const xm = (a + b) / 2; if (!id) { box('door.plate', 'gloss', xm - 0.085, xm + 0.085, yf - 0.0036, yf + 0.0004, d - 0.15, d - 0.105, 0, kDark, SHARP); F.words(m, 'door.plate.text', 'gloss', 'KEEP COLD', xm, d - 0.139, 0.024, yf - 0.0078, yf - 0.0032, lin(0xe8ecee), { wide: 0.15 }); }
+            if (id === (half ? 2 : nd - 1)) { const z = Math.min(d - 0.42, 1.36); if (z > c + 0.08) { box('door.list', 'paper', xm - 0.08, xm + 0.08, yf - 0.0036, yf + 0.0004, z, z + 0.21, 0, lin(0xf2efe6), SHARP); for (let q = 0; q < 6; q++) box('door.list.line', 'paper', xm - 0.065, xm + 0.06 - (q % 3) * 0.02, yf - 0.007, yf - 0.0032, z + 0.025 + q * 0.024, z + 0.031 + q * 0.024, 0, kDark, SHARP); F.words(m, 'door.list.text', 'gloss', 'USE FIRST', xm, z + 0.18, 0.018, yf - 0.0078, yf - 0.0032, lin(0xb8322a), { wide: 0.14 }); } }
+          }
           for (const z of [c + 0.06, d - 0.1]) box('door.' + id + '.hinge', 'chrome', hgx - 0.015, hgx + 0.015, yf - 0.01, yf + 0.005, z, z + 0.05, N(0.003, 0), kS);
           id++;
         }
-        if (hi) box('display', 'plastic', x1 - 0.2, x1 - 0.08, yf + 0.015, yf + 0.0245, zg + 0.04, zg + 0.08, 0, lin(0x2a6a3a), SHARP);
+        if (hi) box('display', 'plastic', x1 - 0.2, x1 - 0.08, yf + 0.015, yf + 0.0245, zg + 0.04, zg + 0.08, 0, T.kDark || kDark, SHARP), F.words(m, 'display.text', 'gloss', '37', x1 - 0.14, zg + 0.048, 0.024, yf + 0.0108, yf + 0.0154, lin(0x7af0a0), {});
         probes.push({ name: 'height', size: 'h', value: H, range: [2.0, 2.1] });
         break;
       }

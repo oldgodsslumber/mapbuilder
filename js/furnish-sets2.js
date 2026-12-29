@@ -219,6 +219,14 @@
       box('wheel.' + j + '.fork', 'stainless', x - 0.028, x + 0.028, y - 0.02, y + 0.02, hi ? wr - 0.004 : 2 * wr - 0.004, 0.16, 0, kSteel, sharp);
     }
     box('body', 'stainless', x0, x1 - 0.08, yf, yb, 0.155, zt, N(0.01, 0), kSteel);
+    if (hi) { // (two sliding doors a side with their grips and vents, a guard rail round the top, its name on a red plate, the burner's knob)
+      const kR = kSteel.map((v) => v * 0.72), xe = x1 - 0.08, xm = (x0 + xe) / 2, zd = zt - 0.17, w = xe - x0;
+      for (const g of [-1, 1]) { const y = g < 0 ? yf : yb, put = (n, mat, a, b, e, f, k, d = 0.004) => box(n, mat, a, b, g < 0 ? y - d : y - 0.0005, g < 0 ? y + 0.0005 : y + d, e, f, 0, k, sharp);
+        for (const [a, b, q] of [[x0 + 0.03, xm - 0.006, 0], [xm + 0.006, xe - 0.03, 1]]) { F.rim((u, v, e, f) => put('door.rim', 'stainless', u, v, e, f, kR), a, b, 0.2, zd, 0.016); put('door.grip', 'chrome', q ? a + 0.03 : b - 0.044, q ? a + 0.044 : b - 0.03, 0.3 + (zd - 0.3) * 0.35, 0.3 + (zd - 0.3) * 0.75, kSteel, 0.012); for (let i = 0; i < 4; i++) put('door.vent', 'iron', a + 0.05, b - 0.08, 0.23 + i * 0.02, 0.238 + i * 0.02, kDark); }
+        put('plate.name', 'gloss', xm - w * 0.24, xm + w * 0.24, zt - 0.14, zt - 0.05, lin(0xb0261e)); F.words(m, 'plate.text', 'gloss', 'DIM SUM', xm, zt - 0.123, 0.056, g < 0 ? y - 0.0084 : y + 0.0036, g < 0 ? y - 0.0036 : y + 0.0084, lin(0xf4d880), { wide: w * 0.42, back: g > 0 }); }
+      for (const y of [yf + 0.012, yb - 0.012]) { rod('rail', 'chrome', [x0 + 0.012, y, zt + 0.05], [xe - 0.012, y, zt + 0.05], 0.006, kSteel, { n: 8 }); for (const x of [x0 + 0.012, xm, xe - 0.012]) rod('rail', 'chrome', [x, y, zt - 0.002], [x, y, zt + 0.05], 0.005, kSteel, { n: 6 }); }
+      rod('rail', 'chrome', [x0 + 0.012, yf + 0.012, zt + 0.05], [x0 + 0.012, yb - 0.012, zt + 0.05], 0.006, kSteel, { n: 8 }); lathe('knob', 'plastic', [xe - 0.07, yf + 0.0005, zt - 0.095], [0, -1, 0], [[0, 0.022], [0.016, 0.018]], 12, kDark);
+    }
     for (const [y, j] of [[yf + 0.08, 0], [yb - 0.08, 1]]) rod('handle.' + j, 'chrome', [x1 - 0.084, y, zt - 0.1], [x1 - 0.01, y, zt + 0.12], 0.012, kSteel, { n: N(8, 4) });
     rod('handle', 'chrome', [x1 - 0.01, yf + 0.06, zt + 0.12], [x1 - 0.01, yb - 0.06, zt + 0.12], 0.014, kSteel, { n: N(8, 4) });
     if (s.kind === 'steamer') {

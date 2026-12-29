@@ -350,7 +350,7 @@
   const CLOTH = [0x2a3a5a, 0x3a3c40, 0x6a2a2a, 0x8a7a5a, 0xe8e2d4, 0x4a5a3a, 0x5a4a6a, 0xf2f0ea];
   F.family({
     id: 'pressing', name: 'Pressing room', kind: 'equipment',
-    budget: (s) => ({ l0: { press: 8000, spotter: 9000, form: 6000, bagger: 9000, orders: 6000 + Math.round(s.w * 11000), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { press: 14000, spotter: 9000, form: 6000, bagger: 9000, orders: 6000 + Math.round(s.w * 11000), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
     slots: { kind: Object.keys(PK), form: ['shirt', 'jacket', 'pants'] },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => (typeof PK[s.kind].h === 'function' ? PK[s.kind].h(s) : PK[s.kind].h) },
     rules(s) {
@@ -419,6 +419,12 @@
       if (hi) {
         lathe('gauge', 'chrome', [0.06, yb - 0.25, H - 0.3], [0, -1, 0], [[0, 0.04], [0.025, 0.04]], 20, kC);
         lathe('gauge.face', 'paper', [0.06, yb - 0.275, H - 0.3], [0, -1, 0], [[0, 0.034], [0.0035, 0.034]], 20, lin(0xf2f0ea));
+        box('gauge.hand', 'gloss', 0.058, 0.062, yb - 0.282, yb - 0.278, H - 0.302, H - 0.276, 0, T.kDark, SHARP);
+        // (the base's service door: its rim, louvers, latch and warning; the steam pipe up the column, its valve; a bar over the pads)
+        const a = x0 + 0.19, b = x1 - 0.19, kR = kB.map((v) => v * 1.5), at = (n, mat, u, v, e, f, k, d = 0.004) => box(n, mat, u, v, yb0 - d, yb0 + 0.0005, e, f, 0, k, SHARP);
+        F.rim((u, v, e, f) => at('base.rim', 'powder', u, v, e, f, kR), a, b, 0.12, zt - 0.16, 0.018); for (let i = 0; i < 6; i++) at('base.vent', 'iron', a + 0.06, b - 0.06, 0.16 + i * 0.028, 0.172 + i * 0.028, T.kDark); at('base.latch', 'chrome', b - 0.05, b - 0.03, 0.4, 0.47, kC, 0.012);
+        const xm = (a + b) / 2 - 0.02; at('base.note', 'paper', xm - 0.12, xm + 0.12, 0.42, 0.54, lin(0xf0c428)); F.words(m, 'base.text', 'gloss', 'HOT STEAM', xm, 0.485, 0.034, yb0 - 0.0082, yb0 - 0.0036, T.kDark, { wide: 0.21 }); F.words(m, 'base.text', 'gloss', 'MIND YOUR HANDS', xm, 0.443, 0.02, yb0 - 0.0082, yb0 - 0.0036, T.kDark, { wide: 0.21 });
+        rod('pipe', 'brass', [-0.07, yb - 0.262, zt - 0.001], [-0.07, yb - 0.262, H - 0.16], 0.012, lin(0xb8924a), { n: 8 }); for (const z of [zt + 0.08, H - 0.2]) box('pipe.clip', 'chrome', -0.09, -0.05, yb - 0.278, yb - 0.2495, z, z + 0.018, 0, kC, SHARP); lathe('pipe.valve', 'gloss', [-0.07, yb - 0.272, zt + 0.2], [0, -1, 0], [[0, 0.01], [0.03, 0.01], [0.031, 0.032], [0.04, 0.032]], 14, lin(0xb8322a));
       }
       return { mount: 'floor', clearance: { front: 0.8, back: 0.1, side: 0.2 }, probes: [] };
     }
