@@ -246,7 +246,7 @@
   const pick = (list, t) => list[Math.floor(t.hv * 997) % list.length];
   function modelFor(t) {
     if (C.test.dead && t.kind !== 'shrub') return 'DeadTree_' + (1 + (Math.floor(t.hv * 991) % 5));
-    if (MB.treeClose.has(t.species)) return 'Tree_' + t.species + (t.hv < 0.5 ? '_a' : '_b'); // (grown on the middle level's own crown: tree-close.js)
+    if (MB.treeClose.has(t.species)) { const k = MB.treeForms.pick(t.species, t.hv); return 'Tree_' + t.species + (k >= 0 ? '_' + 'abc'[k] : t.hv < 0.5 ? '_a' : '_b'); } // (grown on the middle level's own crown: tree-close.js)
     if (SPECIES[t.species]) return pick(SPECIES[t.species], t);
     if (C.test.twisted && t.kind === 'oak' && t.crown > 6.4) return pick(TWISTED, t);
     if (t.kind === 'shrub') return 'Bush_Common';
@@ -360,7 +360,7 @@
     const flowering = t.kind === 'shrub' && FLOWERING.has(t.species), bloom = BLOOM[t.species];
     const leaves = flowering && !GREEN_SPECIES.has(t.species) ? LEAF_GREEN : t.leaf;
     return { id, x: t.x, y: t.y, z: t.z - 0.05 - sink, rot: t.rot, sx, sy,
-      colour: (part) => (part.mat === 'core' ? leaves.map((v) => v * (tree ? 0.5 : 0.95)) : part.mat === 'dead' ? [0.3, 0.2, 0.1]
+      colour: (part) => (part.mat === 'core' ? leaves.map((v) => v * (tree ? 0.5 : 0.95)) : part.mat === 'dead' ? [0.3, 0.2, 0.1] : part.mat === 'cactus' ? leaves.map((v) => v * 1.15) : part.mat === 'spines' ? [0.75, 0.68, 0.5]
         : !part.foliage ? (t.bark ? t.bark.map((v) => v * 1.25) : [1, 1, 1])
         : part.mat === 'Flowers' && flowering ? bloom || t.leaf.map((v) => v * 1.6) : leaves) };
   }

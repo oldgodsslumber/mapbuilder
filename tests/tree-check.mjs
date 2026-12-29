@@ -14,7 +14,7 @@ const args = process.argv.slice(2), flag = (n) => args.includes(n), only = args.
 
 const t = await boot('tree-check'), { page, open } = t, W = (f, a) => page.evaluate(f, a);
 await open(); // the real trees' sizes and forms: js/tree-forms.js. (A few forms are judged by a plainer outline: LIKE)
-const LIKE = { airy: 'oval', open: 'openpine', fanpalm: 'palm', bamboo: 'column', banana: 'clump', pandanus: 'clump' }, REAL = await W((LIKE) => Object.fromEntries(Object.entries(MB.treeForms.REAL).filter(([s]) => MB.trees.SPECIES.some((e) => e.id === s && !e.shrub && !e.crop)).map(([s, [h, w, f, b]]) => [s, [h, w, LIKE[f] || f, b]])), LIKE);
+const LIKE = { airy: 'oval', open: 'openpine', fanpalm: 'palm', bamboo: 'column', banana: 'clump', pandanus: 'clump', redwood: 'column', saguaro: 'column', joshua: 'umbrella' }, REAL = await W((LIKE) => Object.fromEntries(Object.entries(MB.treeForms.REAL).filter(([s]) => MB.trees.SPECIES.some((e) => e.id === s && !e.shrub && !e.crop)).map(([s, [h, w, f, b]]) => [s, [h, w, LIKE[f] || f, b]])), LIKE);
 await page.waitForFunction(() => MB.assets && MB.assets.ready);
 const ids = Object.keys(REAL).filter((s) => !only.length || only.includes(s));
 const lost = await W((ids) => MB.trees.SPECIES.filter((s) => !s.shrub && !s.crop && !ids.includes(s.id)).map((s) => s.id), Object.keys(REAL));

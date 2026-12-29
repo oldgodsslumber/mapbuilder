@@ -19,9 +19,24 @@
     'fan-palm': [20, 5, 'fanpalm', 0.82], 'queen-palm': [12, 7, 'palm', 0.7], 'coconut-palm': [18, 9.5, 'palm', 0.76], jacaranda: [12, 13, 'umbrella', 0.32], monkeypod: [16, 26, 'umbrella', 0.32], eucalyptus: [32, 14, 'open', 0.4], 'monterey-cypress': [16, 17, 'umbrella', 0.3], ficus: [15, 15, 'round', 0.18], plumeria: [6, 6, 'umbrella', 0.35],
     'brisbane-box': [13, 8, 'oval', 0.18], 'victorian-box': [8, 7, 'round', 0.2], 'nz-christmas-tree': [9, 10, 'broad', 0.14], 'red-flowering-gum': [9, 8, 'round', 0.22], hanamizuki: [7, 6, 'round', 0.22], 'trident-maple': [11, 8, 'oval', 0.2], 'japanese-black-pine': [8, 7, 'openpine', 0.2], 'japanese-maple': [6, 7, 'spread', 0.18], camphor: [20, 20, 'broad', 0.15],
     deigo: [11, 13, 'umbrella', 0.28], 'tropical-almond': [15, 15, 'umbrella', 0.25], gajumaru: [13, 20, 'spread', 0.16], 'ryukyu-pine': [15, 14, 'umbrella', 0.45], cycad: [2.5, 2.8, 'palm', 0.4], fukugi: [12, 5, 'column', 0.06], pandanus: [6, 6, 'pandanus', 0.3],
-    'weeping-cherry': [9, 10, 'weeping', 0.05], 'weeping-willow': [14, 13, 'weeping', 0.03], sugi: [32, 6, 'spire', 0.3], hinoki: [26, 7, 'spire', 0.25], bamboo: [14, 5, 'bamboo', 0.3], persimmon: [8, 7, 'round', 0.2], 'konara-oak': [17, 13, 'round', 0.22], 'japanese-red-pine': [20, 11, 'openpine', 0.5], 'japanese-larch': [25, 8, 'spire', 0.2], 'sakhalin-fir': [24, 7, 'spire', 0.05], beech: [23, 17, 'broad', 0.22],
+    'weeping-cherry': [9, 10, 'weeping', 0.05], 'weeping-willow': [14, 13, 'weeping', 0.03], sugi: [32, 6, 'spire', 0.3], hinoki: [26, 7, 'spire', 0.25], bamboo: [14, 5, 'bamboo', 0.3], persimmon: [8, 7, 'round', 0.2], 'konara-oak': [17, 13, 'round', 0.22], 'japanese-red-pine': [20, 11, 'openpine', 0.5], 'japanese-larch': [25, 8, 'spire', 0.2], 'sakhalin-fir': [24, 7, 'spire', 0.05], redwood: [70, 15, 'redwood', 0.34], 'loblolly-pine': [28, 11, 'openpine', 0.56], saguaro: [11, 4, 'saguaro', 0.01], 'joshua-tree': [9, 7.5, 'joshua', 0.24], beech: [23, 17, 'broad', 0.22],
   });
   F.of = (species, shrub) => (shrub ? 'shrub' : REAL[species] ? REAL[species][2] : 'round');
+  // A few grow every which way, so theirs come in three shapes, picked by where the tree stands (hv, 0..1): 'saguaro0'...
+  const MANY = { saguaro: 3, joshua: 3 };
+  F.pick = (species, hv) => (REAL[species] && MANY[REAL[species][2]] ? Math.floor(hv * 2.9999) : -1);
+  F.shape = (species, shrub, hv) => { const f = F.of(species, shrub); return !shrub && MANY[f] ? f + F.pick(species, hv) : f; };
+  // Their frames, in the box of the crown: a saguaro's column and arms ({pts, r}), a Joshua tree's forks and the tips its leaves
+  // stand on. The middle distance, the far one and the close-up all grow on these.
+  F.frame = {
+    saguaro: [[[0.4, 0.34, 0.46, 0.86], [3.3, 0.45, 0.42, 0.72]], [[1.2, 0.5, 0.4, 0.74]], [[0.2, 0.3, 0.46, 0.7], [2.2, 0.42, 0.44, 0.9], [4.2, 0.52, 0.4, 0.78], [5.3, 0.36, 0.36, 0.56]]].map((arms) => [{ r: 0.115, pts: [[0, -0.02, 0], [0, 0.35, 0], [0, 0.75, 0], [0, 0.97, 0]] },
+      ...arms.map(([a, y, o, top]) => { const c = Math.cos(a), s = Math.sin(a), q = o - 0.07; return { r: 0.075, pts: [[0, y, 0], [c * q * 0.72, y + 0.015, s * q * 0.72], [c * q, y + 0.07, s * q], [c * q, (y + 0.07 + top) / 2, s * q], [c * q, top, s * q]] }; })]),
+    joshua: [11, 29, 47].map((seed) => {
+      let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, limbs = [], tips = []; for (let i = 0; i < 8; i++) rnd();
+      const grow = (p, d, len, r, left) => { const q = p.map((e, i) => e + d[i] * len), h = Math.hypot(q[0], q[2]); if (h > 0.38) q[0] *= 0.38 / h, q[2] *= 0.38 / h; q[1] = Math.min(0.88, q[1]); limbs.push({ a: p, b: q, r }); if (!left) return tips.push(q); const n = left === 2 ? 3 : 2, a0 = rnd() * 6.28; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.28 + rnd() * 0.7, t = 0.55 + 0.35 * rnd(); grow(q, [Math.cos(a) * t, 0.55 + 0.35 * rnd(), Math.sin(a) * t], len * (0.72 + 0.25 * rnd()), r * 0.8, left - 1); } };
+      grow([0, 0, 0], [0.05, 1, 0], 0.2 + 0.06 * rnd(), 0.055, 2); const hi = Math.max(...tips.map((t) => t[1])), up = 0.88 / hi; for (const l of limbs) l.a = [l.a[0], l.a[1] * up, l.a[2]], l.b = [l.b[0], l.b[1] * up, l.b[2]]; return { limbs, tips: tips.map((t) => [t[0], t[1] * up, t[2]]) };
+    }),
+  };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   F.fit = (species, shrub, s, most) => {
     const r = REAL[species];
@@ -38,12 +53,12 @@
   const OUTLINE = {
     round: (v) => arc(v, 0.5), broad: (v) => (v < 0.45 ? arc(v, 0.45, 0.47) ** 0.7 : arc(v, 0.45) ** 0.85), oval: (v) => (v < 0.42 ? arc(v, 0.42, 0.43) ** 0.8 : arc(v, 0.42)), airy: (v) => (v < 0.42 ? arc(v, 0.42, 0.45) : arc(v, 0.42)), open: (v) => (v < 0.6 ? 0.45 + 0.55 * (v / 0.6) : arc(v, 0.6)),
     spread: (v) => (v < 0.45 ? arc(v, 0.45, 0.47) ** 0.8 : arc(v, 0.45) ** 0.9), vase: (v) => (v < 0.65 ? 0.25 + 0.75 * (v / 0.65) ** 0.9 : arc(v, 0.65)), cone: (v) => Math.min(1, 0.35 + v * 7) * (1 - v) ** 0.8, umbrella: (v) => (v < 0.45 ? 0.12 + 0.88 * (v / 0.45) ** 1.4 : arc(v, 0.45) ** 0.8),
-    column: (v) => Math.min(1, v * 6 + 0.45) * (1 - v ** 5) ** 0.6, weeping: (v) => (v < 0.6 ? 0.96 : arc(v, 0.6)), openpine: (v) => Math.min(1, 0.45 + v * 1.6) * (1 - v ** 3) ** 0.6, bamboo: (v) => Math.min(1, 0.3 + v * 1.4) * (1 - v ** 4) ** 0.6, shrub: (v) => Math.min(1, 0.75 + v) * arc(v, 0.3, 0.71), spire: (v) => 1 - v,
+    column: (v) => Math.min(1, v * 6 + 0.45) * (1 - v ** 5) ** 0.6, weeping: (v) => (v < 0.6 ? 0.96 : arc(v, 0.6)), openpine: (v) => Math.min(1, 0.45 + v * 1.6) * (1 - v ** 3) ** 0.6, bamboo: (v) => Math.min(1, 0.3 + v * 1.4) * (1 - v ** 4) ** 0.6, shrub: (v) => Math.min(1, 0.75 + v) * arc(v, 0.3, 0.71), spire: (v) => 1 - v, redwood: (v) => Math.min(1, 0.55 + v * 2.2) * (1 - v) ** 0.62,
   };
   // clumps of leaves: how many, how wide and how high each is, how many loose sprays stick out of the edge, and a solid heart
   const CLUMPS = {
     round: [10, 0.23, 0.22, 18, 0.34], broad: [12, 0.21, 0.22, 20, 0.36], oval: [10, 0.27, 0.17, 16, 0.31], airy: [13, 0.27, 0.14, 20, 0.22], open: [12, 0.27, 0.13, 18, 0.2], spread: [12, 0.19, 0.23, 18, 0.33], vase: [11, 0.21, 0.19, 18, 0.28], cone: [11, 0.22, 0.17, 16, 0.27],
-    umbrella: [11, 0.19, 0.21, 16, 0], column: [9, 0.34, 0.15, 16, 0.34], openpine: [9, 0.25, 0.11, 18, 0.14], bamboo: [11, 0.24, 0.11, 24, 0.17], shrub: [6, 0.25, 0.28, 8, 0.32],
+    umbrella: [11, 0.19, 0.21, 16, 0], column: [9, 0.34, 0.15, 16, 0.34], openpine: [9, 0.25, 0.11, 18, 0.14], bamboo: [11, 0.24, 0.11, 24, 0.17], shrub: [6, 0.25, 0.28, 8, 0.32], redwood: [15, 0.27, 0.075, 22, 0.24],
   };
 
   // (F.layout: where each form's clumps of leaves sit in its box, for the close-up trees that grow on them: tree-close.js)
@@ -69,8 +84,9 @@
         }
       };
       // set to its box (the widest corner at 0.5, the top at 1), so that a crown is never drawn wider than the tree is given
-      const done = (foot) => {
+      const done = (foot, asIs) => {
         let R = 0, lo = Infinity, hi = -Infinity; for (let i = 0; i < pos.length; i += 3) { R = Math.max(R, Math.hypot(pos[i], pos[i + 2])); lo = Math.min(lo, pos[i + 1]); hi = Math.max(hi, pos[i + 1]); }
+        if (asIs) lo = 0, hi = 1, R = 0.5; // (built in its box already)
         if (foot != null) lo = foot; for (let i = 0; i < pos.length; i += 3) { pos[i] *= 0.5 / R; pos[i + 2] *= 0.5 / R; pos[i + 1] = (pos[i + 1] - lo) / (hi - lo); }
         for (const q of at) q.c = [(q.c[0] * 0.5) / R, (q.c[1] - lo) / (hi - lo), (q.c[2] * 0.5) / R], q.rx *= 0.5 / R, q.ry /= hi - lo;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); return g;
@@ -103,7 +119,7 @@
       if (heart) clump(S, [0, f === 'cone' ? 0.36 : f === 'vase' ? 0.6 : 0.5, 0], heart, f === 'column' || f === 'cone' || f === 'oval' ? 0.42 : 0.34, 3, 0.9, true);
       for (let i = 0; i < n; i++) {
         // (spread over the crown's skin from its foot to its top, each a turn on from the last)
-        const t = (i + 0.5) / n, v = f === 'umbrella' ? 0.42 + 0.42 * t : clamp(t, ry * 0.8, 1 - ry * 0.85), a = i * GOLD + 0.5, big = f === 'cone' ? 1.25 - 0.6 * t : 0.9 + 0.25 * S.rnd(), r = Math.max(0, P(v) * 0.5 - rx * big * 0.8) * (i === n - 1 && f !== 'umbrella' ? 0.3 : 1), c = [Math.cos(a) * r, v, Math.sin(a) * r];
+        const t = (i + 0.5) / n, v = f === 'umbrella' ? 0.42 + 0.42 * t : clamp(t, ry * 0.8, 1 - ry * 0.85), a = i * GOLD + 0.5, big = f === 'cone' || f === 'redwood' ? 1.25 - 0.6 * t : 0.9 + 0.25 * S.rnd(), r = Math.max(0, P(v) * 0.5 - rx * big * 0.8) * (i === n - 1 && f !== 'umbrella' ? 0.3 : 1), c = [Math.cos(a) * r, v, Math.sin(a) * r];
         clump(S, c, rx * big, ry * big, i * 7 + 5, 0.95 + 0.1 * S.rnd()); at.push(c);
       }
       if (['umbrella', 'openpine', 'open', 'airy', 'vase'].includes(f)) for (let i = 0; i < at.length; i += 2) if (at[i][1] < 0.85) limb(S, [0, 0, 0], at[i], f === 'umbrella' ? 0.035 : 0.025);
@@ -141,12 +157,21 @@
     }
 
     // ---- far away: rings of five round the same outline, closed at the foot and the top --------------------------------
-    const RINGS = { round: [0.12, 0.5, 0.86], broad: [0.1, 0.45, 0.86], oval: [0.1, 0.42, 0.82], airy: [0.12, 0.42, 0.82], open: [0.15, 0.6, 0.88], spread: [0.12, 0.45, 0.84], vase: [0.04, 0.62, 0.9], cone: [0.05, 0.14, 0.6], umbrella: [0.2, 0.5, 0.86], column: [0.06, 0.4, 0.86], openpine: [0.08, 0.5, 0.86], bamboo: [0.08, 0.5, 0.86], shrub: [0.05, 0.35, 0.78] };
+    const RINGS = { round: [0.12, 0.5, 0.86], broad: [0.1, 0.45, 0.86], oval: [0.1, 0.42, 0.82], airy: [0.12, 0.42, 0.82], open: [0.15, 0.6, 0.88], spread: [0.12, 0.45, 0.84], vase: [0.04, 0.62, 0.9], cone: [0.05, 0.14, 0.6], umbrella: [0.2, 0.5, 0.86], column: [0.06, 0.4, 0.86], openpine: [0.08, 0.5, 0.86], bamboo: [0.08, 0.5, 0.86], shrub: [0.05, 0.35, 0.78], redwood: [0.04, 0.25, 0.68] };
     const lathe = (S, rings, foot, top, light) => {
       const m = 5, R = rings.map(([y, r], i) => Array.from({ length: m }, (_, j) => { const a = ((j + (i % 2) / 2) / m) * TAU, q = r * (0.92 + 0.16 * S.rnd()); return [Math.cos(a) * q, y + (S.rnd() - 0.5) * 0.06, Math.sin(a) * q]; })), L = light || crownLight;
       for (let i = 0; i < R.length; i++) for (let j = 0; j < m; j++) { const k = (j + 1) % m; if (i === 0 && foot != null) S.tri([0, foot, 0], R[0][j], R[0][k], L, 1); if (i === R.length - 1) S.tri(R[i][k], R[i][j], [0, top, 0], L, 1); else { const o = i % 2 ? [R[i + 1][j], R[i + 1][k]] : [R[i + 1][j], R[i + 1][k]]; if (i % 2 === 0) { S.tri(R[i][k], R[i][j], o[0], L, 1); S.tri(o[0], o[1], R[i][k], L, 1); } else { S.tri(R[i][k], R[i][j], o[1], L, 1); S.tri(R[i][j], o[0], o[1], L, 1); } } }
     };
     for (const f in RINGS) { const S = shape(700 + f.length); lathe(S, RINGS[f].map((v) => [v, OUTLINE[f](v) * 0.5]), 0, 1); out['far-' + f] = S.done(f === 'umbrella' ? 0 : null); }
+    // a saguaro: a column and its arms, ribbed close up only
+    const pipe = (S, pts, r, m, tint) => { const ring = pts.map((p, i) => Array.from({ length: m }, (_, j) => { const a = (j / m) * TAU, A = pts[Math.max(0, i - 1)], B = pts[Math.min(pts.length - 1, i + 1)], up = B[1] - A[1], sd = Math.hypot(B[0] - A[0], B[2] - A[2]), flat = sd > up, h = Math.atan2(B[2] - A[2], B[0] - A[0]); return flat ? [p[0] - Math.sin(h) * Math.cos(a) * r, p[1] + Math.sin(a) * r * 0.36, p[2] + Math.cos(h) * Math.cos(a) * r] : [p[0] + Math.cos(a) * r, p[1], p[2] + Math.sin(a) * r]; })), L = (c) => (p) => [p[0] - c[0], 0.15, p[2] - c[2]];
+      for (let i = 0; i + 1 < ring.length; i++) for (let j = 0; j < m; j++) { const k = (j + 1) % m, l = L(pts[i]); S.tri(ring[i][j], ring[i + 1][j], ring[i + 1][k], l, tint); S.tri(ring[i][j], ring[i + 1][k], ring[i][k], l, tint); }
+      const e = pts[pts.length - 1], t = [e[0], Math.min(1, e[1] + 0.03), e[2]], q = ring[ring.length - 1]; for (let j = 0; j < m; j++) S.tri(q[(j + 1) % m], q[j], t, L(e), tint * 1.05); };
+    F.frame.saguaro.forEach((fr, i) => { let S = shape(900 + i); fr.forEach((p) => pipe(S, p.pts, p.r, 6, 1)); out['saguaro' + i] = S.done(null, true); S = shape(910 + i); fr.forEach((p, j) => pipe(S, j ? [p.pts[0], p.pts[2], p.pts[4]] : [p.pts[0], p.pts[3]], p.r, 3, 1)); out['far-saguaro' + i] = S.done(null, true); });
+    // a Joshua tree: thick forking arms, a ball of spikes on the end of each
+    F.frame.joshua.forEach((fr, i) => { let S = shape(930 + i); for (const l of fr.limbs) { const d = [0, 1, 2].map((q) => l.b[q] + (l.b[q] - l.a[q]) * 0.6); limb(S, l.a, d, l.r * 0.9); }
+      fr.tips.forEach((t, j) => { clump(S, t, 0.1, 0.1, j, 0.85); for (let k = 0; k < 7; k++) { const v = 0.95 - k * 0.2, a = k * GOLD + j, h = Math.sqrt(Math.max(0, 1 - v * v)); spray(S, t.map((e, q) => e + [Math.cos(a) * h, v, Math.sin(a) * h][q] * 0.09), [Math.cos(a) * h, v, Math.sin(a) * h], 0.075, 0.035); } }); out['joshua' + i] = S.done(null, true);
+      S = shape(940 + i); limb(S, [0, 0, 0], [0, 0.6, 0], 0.05); fr.tips.filter((_, j) => j % 2 === 0).forEach((t) => { const r = 0.12, P = [0, 1, 2, 3].map((k) => [t[0] + Math.cos(k * 1.571) * r, t[1], t[2] + Math.sin(k * 1.571) * r]), T = [t[0], Math.min(1, t[1] + 0.11), t[2]], B = [t[0], t[1] - 0.11, t[2]]; for (let k = 0; k < 4; k++) { S.tri(P[(k + 1) % 4], P[k], T, crownLight, 0.95); S.tri(P[k], P[(k + 1) % 4], B, crownLight, 0.8); } }); out['far-joshua' + i] = S.done(null, true); });
     { const S = shape(801); lathe(S, [[0.03, 0.46], [0.42, 0.29]], null, 1, (p) => [p[0], 0.13, p[2]]); out['far-spire'] = S.done(); }
     { const S = shape(803); lathe(S, [[0.08, 0.45], [0.6, 0.48], [0.88, 0.3]], null, 1); out['far-weeping'] = S.done(0); }
     { const S = shape(811); fronds(S, { ...PALM, n: 7, wide: 0.17, path: [[0, 0], [0.6, 0.9], [1, -0.4]] }); out['far-palm'] = S.done(); }

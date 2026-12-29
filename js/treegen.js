@@ -117,6 +117,12 @@
     // bougainvillea (a magenta mass)
     { id: 'hibiscus', name: 'Bush · hibiscus', color: '#3f7238', crown: 1.4, shrub: true },
     { id: 'bougainvillea', name: 'Bush · bougainvillea', color: '#b8407a', crown: 1.8, shrub: true },
+    // big trees and desert plants of the American woods (js/woods.js): the coast redwood, the loblolly of the South, the saguaro
+    // of the Sonoran desert, the Joshua tree of the Mojave
+    { id: 'redwood', name: 'Coast redwood', color: '#2f5f3f', crown: 6.4 },
+    { id: 'loblolly-pine', name: 'Loblolly pine', color: '#4a7a48', crown: 4 },
+    { id: 'saguaro', name: 'Saguaro', color: '#6a8a52', crown: 3 },
+    { id: 'joshua-tree', name: 'Joshua tree', color: '#7f9560', crown: 4 },
     // rural Japan: a tea bush, clipped in a rounded row (and the tea fields of phase 2)
     { id: 'tea-bush', name: 'Bush · tea', color: '#3f6a34', crown: 1.4, shrub: true },
     // farm crops (furniture.js farmyard), planted in rows; never part of 'Mixed species'

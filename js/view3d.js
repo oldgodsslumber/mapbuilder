@@ -13924,7 +13924,7 @@
 
   // ---- trees ---------------------------------------------------------------------------------
 
-  const CONIFER = new Set(['sugi', 'hinoki', 'japanese-red-pine', 'pitch-pine', 'japanese-black-pine', 'ryukyu-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir', 'japanese-larch', 'sakhalin-fir']);
+  const CONIFER = new Set(['sugi', 'hinoki', 'japanese-red-pine', 'pitch-pine', 'japanese-black-pine', 'ryukyu-pine', 'douglas-fir', 'cedar', 'balsam-fir', 'lodgepole-pine', 'engelmann-spruce', 'blue-spruce', 'subalpine-fir', 'japanese-larch', 'sakhalin-fir', 'redwood', 'loblolly-pine']);
   // species drawn as one of the shared crowns but in their own proportions: trunk (how much of the
   // trunk is bare, times the usual), h (crown height) and w (crown width), each times the usual.
   // A lodgepole is a tall bare pole with a short narrow crown; a subalpine fir a narrow spire.
@@ -14014,7 +14014,10 @@
     'konara-oak': { trunk: 1.0, h: 1.0, w: 1.15 },
     'japanese-red-pine': { trunk: 1.4, h: 0.55, w: 1.35 },
     // (Snow Country: a larch a soft open spire; a Sakhalin fir a dark narrow one; a beech a tall broad head on a pale trunk)
-    'japanese-larch': { trunk: 1.3, h: 1.4, w: 0.6 }, 'sakhalin-fir': { trunk: 0.8, h: 1.5, w: 0.55 }, beech: { trunk: 1.1, h: 1.05, w: 1.1 },
+    'japanese-larch': { trunk: 1.3, h: 1.4, w: 0.6 }, 'sakhalin-fir': { trunk: 0.8, h: 1.5, w: 0.55 },
+    // the American woods: a redwood twice the height of anything round it on a huge trunk; a loblolly a straight bare pole with an
+    // open head; a saguaro and a Joshua tree, whose whole plant is the crown
+    redwood: { trunk: 2.6, h: 1.3, w: 0.8, thick: 2 }, 'loblolly-pine': { trunk: 2.6, h: 0.85, w: 0.95 }, saguaro: { trunk: 0.1, h: 2.4, w: 0.95 }, 'joshua-tree': { trunk: 0.4, h: 1, w: 0.95 }, beech: { trunk: 1.1, h: 1.05, w: 1.1 },
   };
   // The widest a tree's crown is drawn, half of it, in metres (crownW below at its widest: an oak's
   // 1.12, the hv spread's 1.08): yard trees keep this much clear of the lot line and the walls.
@@ -14037,7 +14040,7 @@
     const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, conifer = CONIFER.has(t.species), palm = PALMS.has(t.species), shrub = !!sp.shrub, kind = crownOf(t, sp), birch = kind === 'birch', oak = kind === 'oak', form = TREE_FORM[t.species] || {};
     const trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
     const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
-    const crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv), thick = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1);
+    const crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv), thick = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1) * (form.thick || 1);
     // ... then set to the real tree's proportions, inside the room these numbers give it
     return Object.assign(MB.treeForms.fit(t.species, shrub, { trunkH, crownH, crownW }, (form.w || 1) * crown * 1.12 * (0.92 + 0.16 * hv)), { thick, trunkR: thick * 0.15 });
   };
@@ -14149,11 +14152,11 @@
     'honey-locust': 0x4a3e36, linden: 0x6a645a, elm: 0x5a4e44, zelkova: 0x8a8478, 'callery-pear': 0x5a4c42, magnolia: 0x7a786e, 'saucer-magnolia': 0x8a8a84,
     'norway-maple': 0x4f463e, 'silver-maple': 0x8a8680, 'green-ash': 0x6a6058, hackberry: 0x8a847a, 'willow-oak': 0x4a4038, 'bur-oak': 0x4a3e32, cottonwood: 0x6e665c,
     'yoshino-cherry': 0x6a4440, 'crape-myrtle': 0xb89a80, jacaranda: 0x6a5e54, monkeypod: 0x5a4e42, deigo: 0x8a7a68, plumeria: 0x8a8478, hanamizuki: 0x5e5048,
-    'weeping-cherry': 0x5a3c38, 'weeping-willow': 0x5a5044, sugi: 0x6a4a36, hinoki: 0x7a5440, bamboo: 0x7a8a4a, persimmon: 0x3e3630, 'konara-oak': 0x6a6258, 'japanese-red-pine': 0x9a5a3a, 'japanese-larch': 0x6a4a3a, 'sakhalin-fir': 0x5a5652, beech: 0x9a9a92,
+    'weeping-cherry': 0x5a3c38, 'weeping-willow': 0x5a5044, sugi: 0x6a4a36, hinoki: 0x7a5440, bamboo: 0x7a8a4a, persimmon: 0x3e3630, 'konara-oak': 0x6a6258, 'japanese-red-pine': 0x9a5a3a, 'japanese-larch': 0x6a4a3a, 'sakhalin-fir': 0x5a5652, beech: 0x9a9a92, redwood: 0x6c4a3a, 'loblolly-pine': 0x8a5e48, saguaro: 0x6a8a52, 'joshua-tree': 0x6e6050,
     camphor: 0x5a4c40, 'tropical-almond': 0x6a6056, 'ryukyu-pine': 0x6a4a3a, fukugi: 0x5a5048, 'japanese-maple': 0x6a6058, 'trident-maple': 0x8a7e6e,
     'douglas-fir': 0x5a4232, cedar: 0x7a5040, 'blue-spruce': 0x5e544a, 'engelmann-spruce': 0x6a5a4a, 'subalpine-fir': 0x7a7468, 'bald-cypress': 0x8a6a52,
     palm: 0x8a8274, 'fan-palm': 0x8a8274, 'queen-palm': 0x9a9488, 'coconut-palm': 0x8a8070, 'live-oak': 0x3e362e, mesquite: 0x4a3a30, 'palo-verde': 0x7a9a4a, banana: 0x6a8a3a };
-  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' || t.species === 'japanese-black-pine' || t.species === 'ryukyu-pine' || t.species === 'japanese-red-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
+  const crownOf = (t, sp) => (sp.shrub ? 'shrub' : t.species === 'pitch-pine' || t.species === 'japanese-black-pine' || t.species === 'ryukyu-pine' || t.species === 'japanese-red-pine' || t.species === 'loblolly-pine' ? 'pine' : CONIFER.has(t.species) ? 'fir' : t.species === 'oak' || t.species === 'pin-oak' ? 'oak' : t.species === 'birch' || t.species === 'quaking-aspen' ? 'birch' : 'maple');
   const spHashes = new Map();
   function spHash(id) {
     let h = spHashes.get(id);
@@ -14202,7 +14205,7 @@
       dropTreeChunk(key);
       const counts = {};
       for (const t of list) {
-        const sp = Tr.species(t.species), fm = MB.treeForms.of(t.species, sp.shrub);
+        const sp = Tr.species(t.species), fm = MB.treeForms.shape(t.species, sp.shrub, Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1);
         kindOf.set(t, crownOf(t, sp));
         counts[fm] = (counts[fm] || 0) + 1;
       }
@@ -14235,7 +14238,7 @@
         const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1, hv2 = Math.abs(Math.sin(t.x * 39.346 + t.y * 11.135) * 24634.6345) % 1;
         const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = z3.get(t);
         const conifer = CONIFER.has(t.species), shrub = !!sp.shrub, kind = kindOf.get(t), size = V3.treeSize(t, hv, hv2), { trunkH, crownH, crownW } = size;
-        const fk = MB.treeForms.of(t.species, shrub);
+        const fk = MB.treeForms.shape(t.species, shrub, hv);
         q.setFromAxisAngle(yAxis, (t.x * 12.9898 + t.y * 78.233) % 6.283);
         ps.set(t.x, z - 0.1, -t.y);
         const tw = size.thick, bark = barks[t.species] || barkDef;

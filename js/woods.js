@@ -33,10 +33,10 @@
       w('open', 'Oak savanna', 'Wide old oaks far apart in grass', 'bur-oak:9,oak:1', 'bramble:1', 0.2, 0.06, 1.15),
       w('young', 'Young growth', 'Saplings in an old field', 'maple:3,green-ash:3,oak:2,cottonwood:2', 'bramble:5,fern:1', 1, 0.75, 0.55)),
     south: F('South', 'the South',
-      w('mixed', 'Live oak woods', 'Spreading oaks and magnolias over palmetto', 'live-oak:5,magnolia:2,oak:2,hackberry:2', 'palmetto:5,fern:3,bramble:1', 0.65, 0.55),
-      w('pine', 'Piney woods', 'Straight pines over palmetto', 'pitch-pine:9,oak:1', 'palmetto:5,bramble:1,fern:1', 0.8, 0.4, 1.2),
+      w('mixed', 'Live oak woods', 'Spreading oaks and magnolias over palmetto', 'live-oak:5,magnolia:2,oak:2,hackberry:2,loblolly-pine:2', 'palmetto:5,fern:3,bramble:1', 0.65, 0.55),
+      w('pine', 'Piney woods', 'Tall loblolly pines over palmetto', 'loblolly-pine:9,oak:1', 'palmetto:5,bramble:1,fern:1', 0.8, 0.4, 1.2),
       w('river', 'Cypress swamp', 'Bald cypress standing close', 'bald-cypress:10', 'palmetto:3,fern:3', 1, 0.3, 1.5),
-      w('young', 'Young growth', 'Saplings and brambles', 'pitch-pine:3,oak:3,magnolia:1,hackberry:2', 'bramble:4,palmetto:3', 1, 0.8, 0.55)),
+      w('young', 'Young growth', 'Saplings and brambles', 'loblolly-pine:3,oak:3,magnolia:1,hackberry:2', 'bramble:4,palmetto:3', 1, 0.8, 0.55)),
     rockies: F('Rocky Mountains', 'the Rockies',
       w('mixed', 'Spruce and fir forest', 'Dark mountain evergreens', 'engelmann-spruce:4,subalpine-fir:3,lodgepole-pine:2,douglas-fir:1', 'huckleberry:4,fern:1', 1, 0.35),
       w('pine', 'Lodgepole pines', 'Thin straight pines, close together', 'lodgepole-pine:9,subalpine-fir:1', 'huckleberry:4,sagebrush:1', 1, 0.2),
@@ -44,10 +44,16 @@
       w('river', 'River cottonwoods', 'Cottonwood, spruce and willow by water', 'narrowleaf-cottonwood:6,blue-spruce:2,quaking-aspen:1', 'willow:6,sagebrush:1', 0.55, 0.7),
       w('young', 'Young pines', 'Growing back after a fire', 'lodgepole-pine:7,quaking-aspen:3', 'huckleberry:3,sagebrush:2', 1, 0.5, 0.5)),
     desert: F('Desert Southwest', 'the desert',
-      w('mixed', 'Mesquite scrub', 'Low trees far apart, creosote between', 'mesquite:5,palo-verde:4', 'creosote:5,sagebrush:3', 0.14, 0.5, 0.85),
+      w('mixed', 'Saguaro desert', 'Tall cactus among mesquite and palo verde', 'saguaro:8,palo-verde:3,mesquite:1', 'creosote:5,sagebrush:3', 0.16, 0.5),
+      w('pine', 'Mesquite scrub', 'Low trees far apart, creosote between', 'mesquite:5,palo-verde:4', 'creosote:5,sagebrush:3', 0.14, 0.5, 0.85),
       w('river', 'Desert wash', 'Thicker trees along a dry creek', 'mesquite:5,palo-verde:5', 'creosote:3,sagebrush:3', 0.4, 0.6),
       w('grove', 'Palm oasis', 'Fan palms round a spring', 'fan-palm:8,mesquite:2', 'creosote:2,sagebrush:1', 0.5, 0.3),
-      w('open', 'Open desert', 'Almost all brush', 'mesquite:3,palo-verde:3', 'creosote:5,sagebrush:4', 0.03, 0.45, 0.75)),
+      w('open', 'Open desert', 'Almost all brush', 'saguaro:4,mesquite:2,palo-verde:2', 'creosote:5,sagebrush:4', 0.03, 0.45, 0.75)),
+    mojave: F('Mojave Desert', 'the Mojave',
+      w('mixed', 'Joshua tree desert', 'Spiky, forking trees far apart', 'joshua-tree:9,mesquite:1', 'creosote:5,sagebrush:4', 0.14, 0.45),
+      w('river', 'Desert wash', 'Mesquite along a dry creek', 'mesquite:8,palo-verde:1', 'creosote:3,sagebrush:3', 0.35, 0.6),
+      w('grove', 'Palm oasis', 'Fan palms round a spring', 'fan-palm:8,mesquite:2', 'creosote:2,sagebrush:1', 0.5, 0.3),
+      w('open', 'Open desert', 'Almost all brush', 'joshua-tree:3,mesquite:1', 'creosote:6,sagebrush:3', 0.03, 0.45, 0.8)),
     northwest: F('Pacific Northwest', 'the Northwest',
       w('mixed', 'Fir and cedar forest', 'Tall evergreens over ferns', 'douglas-fir:5,cedar:4,maple:1', 'fern:6,huckleberry:3', 1, 0.7, 1.15),
       w('pine', 'Fir forest', 'Nothing but Douglas fir', 'douglas-fir:10', 'fern:4,huckleberry:2', 1, 0.4, 1.15),
@@ -60,7 +66,7 @@
       w('grove', 'Eucalyptus grove', 'Tall gums planted long ago', 'eucalyptus:10', 'sagebrush:1', 0.8, 0.1, 1.2)),
     bay: F('San Francisco Bay', 'the Bay Area',
       w('mixed', 'Oak woodland', 'Live oaks on the hills', 'live-oak:8,brisbane-box:1,london-plane:1', 'bramble:2,sagebrush:3,fern:1', 0.4, 0.35),
-      w('pine', 'Evergreen canyon', 'Fir and cedar in the fog', 'douglas-fir:5,cedar:4', 'fern:6,huckleberry:2', 1, 0.65, 1.25),
+      w('pine', 'Redwood canyon', 'Giant redwoods in the fog, ferns below', 'redwood:8,douglas-fir:2', 'fern:7,huckleberry:2', 0.75, 0.65, 1.25),
       w('grove', 'Cypress grove', 'Wind-shaped cypress by the sea', 'monterey-cypress:10', 'bramble:1', 0.65, 0.12),
       w('river', 'Eucalyptus grove', 'Tall gums planted long ago', 'eucalyptus:10', 'bramble:2', 0.8, 0.15, 1.2)),
     hawaii: F('Hawaii', 'Hawaii',
@@ -86,7 +92,7 @@
       w('grove', 'Fukugi grove', 'Tall dark windbreak trees', 'fukugi:9,gajumaru:1', 'fern:2', 1, 0.15),
       w('river', 'Shore trees', 'Screw pine, almond and palms', 'pandanus:5,tropical-almond:4,coconut-palm:1,cycad:1', 'hibiscus:3,palmetto:1', 0.65, 0.35)),
   });
-  const PACKS = [[/^(coastal-new|northeast-col|classic-north|bos-)/, 'newengland'], [/^(nyc|dc)-/, 'midatlantic'], [/^(suburban-mid|rural-farm|dense-down|chi-)/, 'midwest'], [/^(southern|nola-)/, 'south'], [/^jh-/, 'rockies'], [/^(desert|lv-)/, 'desert'], [/^pacific/, 'northwest'], [/^(la|sd)-/, 'california'], [/^sf-/, 'bay'], [/^hnl-/, 'hawaii'], [/^rj-snow/, 'snow'], [/^(tky|rj)-/, 'japan'], [/^oki-/, 'okinawa']];
+  const PACKS = [[/^(coastal-new|northeast-col|classic-north|bos-)/, 'newengland'], [/^(nyc|dc)-/, 'midatlantic'], [/^(suburban-mid|rural-farm|dense-down|chi-)/, 'midwest'], [/^(southern|nola-)/, 'south'], [/^jh-/, 'rockies'], [/^desert/, 'desert'], [/^lv-/, 'mojave'], [/^pacific/, 'northwest'], [/^(la|sd)-/, 'california'], [/^sf-/, 'bay'], [/^hnl-/, 'hawaii'], [/^rj-snow/, 'snow'], [/^(tky|rj)-/, 'japan'], [/^oki-/, 'okinawa']];
   const PLACES = { 'New England': 'newengland', 'Mid-Atlantic': 'midatlantic', Midwest: 'midwest', South: 'south', 'Mountain West': 'rockies', Southwest: 'desert', 'West Coast': 'california', Hawaii: 'hawaii', Okinawa: 'okinawa', Hokkaido: 'snow', Tohoku: 'snow' };
   const known = new Map();
   D.on('load', () => known.clear()); D.on('op', (op) => { if (op.path === BIOMES) known.clear(); });
