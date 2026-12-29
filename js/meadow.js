@@ -124,13 +124,13 @@
   };
   // The ground under wild country, laid like a painted surface wherever nobody has built (view3d.js rebuildSurfaces): sand under
   // dunes, dried grass under dry hills, dark earth and leaves under the woods. None where the region's own ground is already right.
-  const LAID = { dunes: { pat: 'sand', color: '#cbbb92' }, dry: { pat: 'grass', color: '#8f7d49' }, woods: { pat: 'forest', color: '#5d5239' } }, LEAFY = new Set(['newengland', 'midatlantic', 'midwest', 'south', 'rockies', 'northwest', 'bay', 'japan', 'snow']), laid = new Map();
+  const LAID = { dunes: { pat: 'sand', color: '#cbbb92' }, dry: { pat: 'grass', color: '#8f7d49' }, woods: { pat: 'forest', color: '#5d5239' }, farm: { pat: 'crops', color: '#7a6248' } }, LEAFY = new Set(['newengland', 'midatlantic', 'midwest', 'south', 'rockies', 'northwest', 'bay', 'japan', 'snow']), laid = new Map();
   M.grounds = function () {
     const out = [], live = new Set();
     for (const g of D.list('greenery')) {
-      if ((g.kind !== 'meadow' && g.kind !== 'forest') || !g.polygon || g.polygon.length < 3) continue;
-      const c = P.centroid(g.polygon), pack = B.biomeAt(c[0], c[1]), bare = (B.biome(pack) || {}).ground, role = g.kind === 'meadow' ? M.at(g, pack).role : 'woods';
-      const kind = role === 'woods' ? (!bare || bare === 'grass' || bare === 'paddy') && LEAFY.has(W.floraOf(pack)) && 'woods' : role === 'dunes' ? bare !== 'desert' && 'dunes' : role === 'dry' && bare !== 'desert' && bare !== 'dry' && W.floraOf(pack) !== 'rockies' && 'dry';
+      if ((g.kind !== 'meadow' && g.kind !== 'forest' && g.kind !== 'farmland') || !g.polygon || g.polygon.length < 3) continue;
+      const c = P.centroid(g.polygon), pack = B.biomeAt(c[0], c[1]), bare = (B.biome(pack) || {}).ground, role = g.kind === 'meadow' ? M.at(g, pack).role : g.kind === 'farmland' ? 'farm' : 'woods';
+      const kind = role === 'farm' ? 'farm' : role === 'woods' ? (!bare || bare === 'grass' || bare === 'paddy') && LEAFY.has(W.floraOf(pack)) && 'woods' : role === 'dunes' ? bare !== 'desert' && 'dunes' : role === 'dry' && bare !== 'desert' && bare !== 'dry' && W.floraOf(pack) !== 'rockies' && 'dry';
       if (!kind) continue;
       const off = TG.property(g), key = JSON.stringify([kind, g.polygon, g.holes || 0, off]);
       let l = laid.get(g.id);

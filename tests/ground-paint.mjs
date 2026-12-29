@@ -38,4 +38,11 @@ const under = () => W(() => { const V = MB.meadow.grounds(), G = MB.geom, area =
 const open1 = await under(); check('dunes stand on sand, woods on leaves', open1.kinds === 'forest,sand' , open1);
 await W(() => MB.doc.transact('r', () => MB.roads.addRoad({ kind: 'free', x: -150, y: 0 }, { kind: 'free', x: 150, y: 0 }, null, 'residential-street')));
 const cut = await under(); check('a road cuts through both', cut.area < open1.area - 1200, { open1, cut });
+
+// a farm's fields draw with the same material: rows, tracks and straw each their own ground; painted farmland is laid in parcels
+await start('northeast-colonial'); const farm = await W(() => { const D = MB.doc; D.transact('m', () => MB.roads.addRoad({ kind: 'free', x: -220, y: 0 }, { kind: 'free', x: 220, y: 0 }, null, 'residential-street')); D.transact('z', () => { for (const s of D.list('roads.segments')) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'industrial', 'low', { biome: null }); }); D.transact('k', () => D.list('buildings').forEach((b, i) => D.update('buildings', b.id, { buildingType: ['farm-pumpkins', 'farm-berries', 'farm-hay'][i % 3] }))); return D.list('buildings').length; });
+await settle(); const pats = await W(() => { const got = new Set(); let bad = 0; MB.closeup.test.grass.parent.traverse((o) => { const a = o.userData.kind === 'paving' && o.geometry && o.geometry.getAttribute('sp'); if (!a) return; for (let i = 0; i < a.count; i++) { const z = a.getZ(i); if (!Number.isFinite(a.getX(i) + a.getY(i) + z)) bad++; got.add(MB.surfaces.PATS[Math.floor(z + 0.02) - 1]); } }); return { got: [...got].sort().join(), bad }; });
+check("a farm's fields are plowed, planted, mown and tracked", farm >= 3 && !pats.bad && ['soil', 'vines', 'hay', 'straw', 'mulch', 'track'].every((k) => pats.got.split(',').includes(k)), pats);
+await start('suburban-midwest'); check('painted farmland is laid in fields', (await W(() => { MB.doc.transact('g', () => MB.doc.add('greenery', { id: 'g', kind: 'farmland', polygon: [[0, 0], [90, 0], [90, 90], [0, 90]] })); return MB.meadow.grounds().map((g) => g._type.pat).join(); })) === 'crops');
+await settle(); check('and nothing complains', !errors.length, errors);
 await t.done();

@@ -14672,6 +14672,30 @@
     }
     return { near, far };
   };
+  // A farm's ground (furniture.js farmyard fields), drawn with the painted grounds' own material: sheets carrying where they
+  // are in the lot's frame (rows run along the second), and how near their long edges they lie.
+  const FARM_PAT = { paddywater: 'paddy', ricegreen: 'paddy', ricegold: 'stubble', ricestubble: 'stubble', dirt: 'soil', vine: 'vines', mulch: 'mulch', hay: 'hay', stubble: 'straw', straw: 'straw', gravel: 'gravel', track: 'track' };
+  function farmSheets(y) {
+    const o = y.world(0, 0), a = y.world(1, 0), b = y.world(0, 1), U1 = [a[0] - o[0], a[1] - o[1]], V1 = [b[0] - o[0], b[1] - o[1]], out = farmSheets.out;
+    let code = 1, turn = false, mid = 0, half = 0;
+    const put = (p, k) => {
+      const dx = p[0] - o[0], dy = -p[2] - o[1], u = dx * U1[0] + dy * U1[1], v = dx * V1[0] + dy * V1[1], q0 = turn ? v : u, q1 = turn ? u : v;
+      out.pos.push(p[0], p[1], p[2]); out.col.push(k[0], k[1], k[2]);
+      out.sp.push(half ? q0 - mid : q0, q1, code + (half ? 0.45 * Math.min(1, Math.abs(q0 - mid) / half) : 0));
+    };
+    return {
+      quad(p, q, r, s, k) { for (const c of [p, q, r, p, r, s]) put(c, k); },
+      // (a narrow strip is drawn from its middle out, so its sides can fray and a track keep its ruts)
+      field(f) {
+        const pat = FARM_PAT[f.k] || 'soil', du = f.u1 - f.u0, dv = f.v1 - f.v0;
+        code = MB.surfaces.PATS.indexOf(pat) + 1; turn = f.z == null && du > dv * 1.5;
+        const w = turn ? dv : du, strip = f.z == null && (pat === 'track' || ((pat === 'vines' || pat === 'straw') && w < 3));
+        half = strip ? w / 2 : 0; mid = strip ? (turn ? (f.v0 + f.v1) / 2 : (f.u0 + f.u1) / 2) : 0;
+        return strip;
+      },
+    };
+  }
+  farmSheets.out = null;
   let yardFold = null; // (while the yards are built: the geometry a paddy's rows fold away from near the camera in)
   function buildYards(Fu) {
     if (!Fu.yard) return;
@@ -14683,6 +14707,7 @@
     yfold.anc = [];
     yfold.inst = {};
     yardFold = yfold;
+    const farm = (farmSheets.out = { pos: [], col: [], sp: [] });
     const vehSinks = { glass: carGlass, paint: carPaint, chrome: carChrome };
     const asphalt0 = col(0x5a5957), track0 = col(0x444341), apronK = col(0xaaa69d), line = col(0xd8d6cc);
     const gravel = col(0x8e8676), rut = col(0x6f675a); // a boatyard's ground: crushed stone, rutted where the trailers run
@@ -14696,11 +14721,15 @@
       const gz = (p) => meshGroundAt(p[0], p[1]);
       // a rectangle in the lot's frame, laid on the ground in cells of about 3 m
       const sheet = (u0, u1, v0, v1, k, lift) => frameSheet(pave, y.world, u0, u1, v0, v1, k, lift);
-      // a farm's ground (furniture.js farmyard): ploughed earth, vine rows, mulch, hay, gravel; the
+      // a farm's ground (furniture.js farmyard; farmSheets): plowed earth, vine rows, mulch, hay, gravel; the
       // mown grass between orchard rows is left to the ground itself
+      const field = (y.fields || []).length ? farmSheets(y) : null;
       for (const f of y.fields || []) {
-        if (f.z != null) { terracePaddy(pave, solid, y, f, angV, col(Fu.FIELD[f.k]), B.hash('tanada|' + b.id) % 3 === 0); continue; }
-        if (f.k !== 'grass') sheet(f.u0, f.u1, f.v0, f.v1, col(Fu.FIELD[f.k]), f.k === 'vine' || f.k === 'mulch' || f.k === 'stubble' ? 0.062 : 0.055);
+        if (f.k === 'grass' && f.z == null) continue;
+        const k = col(Fu.FIELD[f.k]), strip = field.field(f);
+        if (f.z != null) { terracePaddy(field, solid, y, f, angV, k, B.hash('tanada|' + b.id) % 3 === 0); continue; }
+        const lift = f.k === 'vine' || f.k === 'mulch' || f.k === 'stubble' || f.k === 'straw' ? 0.066 : 0.055, um = (f.u0 + f.u1) / 2, vm = (f.v0 + f.v1) / 2;
+        for (const [u0, u1, v0, v1] of !strip ? [[f.u0, f.u1, f.v0, f.v1]] : f.u1 - f.u0 > (f.v1 - f.v0) * 1.5 ? [[f.u0, f.u1, f.v0, vm], [f.u0, f.u1, vm, f.v1]] : [[f.u0, um, f.v0, f.v1], [um, f.u1, f.v0, f.v1]]) frameSheet(field, y.world, u0, u1, v0, v1, k, lift);
       }
       // (a works on its lot, js/works-plan.js: its drives and the ground each part of the yard stands on)
       if (y.plan) {
@@ -14794,6 +14823,14 @@
       }
     }
     yardLod = null;
+    if (farm.pos.length) {
+      const g = new THREE.BufferGeometry();
+      for (const [n, a] of [['position', farm.pos], ['color', farm.col], ['sp', farm.sp]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
+      g.computeVertexNormals(); g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, mats.surface);
+      Object.assign(mesh.userData, { kind: 'paving', flat: true }); groups.furniture.add(mesh);
+    }
+    farmSheets.out = null;
     yardFold = null;
     lodMeshes(lod, mats.flat, groups.furniture, 'paving');
     for (const [geo, mat, flat] of [[pave, mats.yard, true], [solid, mats.flat, false], [lamps, mats.lamp, false], [carGlass, vehicleGlassMat(), false], [carPaint, vehicleMat('paint'), false], [carChrome, vehicleMat('chrome'), false], [yfold, mats.plant, false]]) {
@@ -22315,6 +22352,80 @@
             c *= 1.0 - (1.0 - mid) * 0.12;
             surfN = vec3(C.xy, 1.0); surfK = mid * 0.6;
             surfH = (smoothstep(0.03, 0.12, v.y) * 0.03 + smoothstep(0.3, 0.1, v.y) * 0.012 - hair * 0.004) * mid;
+          } else if (pat > 25.5) { // a farm's fields: rows run along q.y
+            float wob = (sno(q * vec2(1.1, 0.35)) - 0.5) * 0.12; if (pat < 32.5) edge = max(0.0, edge - 0.6) * 2.5; // (its strips fray along their sides only)
+            if (pat < 26.5) { // plowed: ridges every 0.75 m, clods, damp in the furrows, a weed or two
+              float row = (q.x + wob) / 0.75, ridge = 0.5 + 0.5 * cos(row * 6.2832), clod = sno(q * 7.0) * 0.55 + sno(q * 16.0) * 0.45;
+              c *= mix(1.0, 0.66 + 0.5 * ridge, mid) * (1.0 + (clod - 0.5) * 0.7 * fine);
+              c = mix(c, c * vec3(0.72, 0.68, 0.66), smoothstep(0.55, 0.8, patch1) * 0.7);
+              c = mix(c, vec3(0.1, 0.13, 0.035) * (0.6 + grit), step(0.79, sno(q * 3.1 + 40.0)) * mid * 0.75);
+              surfH = (ridge * 0.05 + clod * 0.03) * mid;
+            } else if (pat < 27.5) { // mown for hay: pale stubble, the mower's swaths, straw left lying, green coming back
+              float swath = sh1(vec2(floor((q.x + wob * 2.0) / 3.5), 6.0)), blade = sno(q * vec2(34.0, 7.0));
+              c *= (0.88 + swath * 0.24) * (1.0 + (blade - 0.5) * 0.55 * fine);
+              c = mix(c, vec3(0.13, 0.19, 0.045) * (0.7 + 0.6 * grit), smoothstep(0.42, 0.75, patch2) * 0.55);
+              vec4 v = slay(q * 6.0, 14.0);
+              c = mix(c, vec3(0.5, 0.41, 0.2) * (0.7 + 0.5 * fract(v.z * 9.37)), step(0.45, fract(v.z * 13.37)) * (1.0 - smoothstep(0.38, 0.48, v.w)) * fine * 0.8);
+              surfH = blade * 0.012 * fine;
+            } else if (pat < 28.5) { // vines: broad leaves over dark earth
+              float lf = 0.0, lh = 0.0; vec3 k = vec3(0.05, 0.05, 0.02);
+              for (int n = 0; n < 3; n++) {
+                float fn = float(n);
+                vec3 st = sstone(srot(q + (vec2(sno(q * 21.0), sno(q * 21.0 + 9.0)) - 0.5) * 0.07, fn * 1.1) * (9.5 - fn * 1.6) + fn * 9.0, 0.18);
+                k = mix(k, c * (0.42 + 0.6 * fract(st.y * 7.37)) * (0.55 + 0.55 * st.x), st.z); lh = mix(lh, 0.02 + st.x * 0.04, st.z);
+              }
+              c = mix(c * (0.7 + 0.5 * patch2), k, mid); surfH = lh * mid;
+            } else if (pat < 29.5) { // a paddy: still water over dark mud, a skin of duckweed in the corners
+              float deep = sno(q * 0.35 + 4.0), ripple = sno(q * vec2(2.2, 3.1)), weed = smoothstep(0.66, 0.8, patch2);
+              c = mix(c * vec3(0.62, 0.86, 0.9), vec3(0.07, 0.07, 0.045), 0.25 + 0.4 * deep);
+              c = mix(c, vec3(0.3, 0.42, 0.5), 0.12 + 0.2 * smoothstep(0.35, 0.75, ripple));
+              c = mix(c, vec3(0.16, 0.24, 0.05) * (0.7 + 0.6 * grit), weed * 0.7);
+              surfH = ripple * 0.004 * mid;
+            } else if (pat < 30.5) { // rice stubble: cut tufts in rows 0.3 m apart on cracked mud
+              vec2 cl = vec2(q.x / 0.3, q.y / 0.2), id = floor(cl), f2 = (fract(cl) - 0.5 + (sh2(id) - 0.5) * 0.35) * vec2(0.3, 0.2);
+              float spike = sno(f2 * vec2(150.0, 95.0) + sh2(id) * 61.0), rad = length(f2);
+              float tuft = (1.0 - smoothstep(0.012 + spike * 0.062, 0.026 + spike * 0.066, rad)) * step(0.08, sh1(id + 3.0)), shade = 1.0 - smoothstep(0.05, 0.13, rad);
+              c *= vec3(0.62, 0.58, 0.52) * (0.75 + 0.35 * patch1 + (sno(q * 6.0) - 0.5) * 0.35 * mid);
+              c = mix(c, c * 0.72, scrack(q * 2.6 + sno(q * 3.0), 0.05) * fine);
+              c *= 1.0 - shade * 0.4 * mid;
+              c = mix(c, vec3(0.36, 0.28, 0.12) * (0.3 + 1.1 * spike) * (0.75 + 0.5 * sh1(id + 8.0)), tuft * mid);
+              float litter = 0.0;
+              if (fine > 0.0) for (int n = 0; n < 2; n++) { float fn = float(n); vec4 v = slay(srot(q, fn * 1.3 + 0.4) * (4.5 + fn * 2.0) + fn * 5.0, 16.0); float on = step(0.4, fract(v.z * 13.37)) * (1.0 - smoothstep(0.38, 0.48, v.w)) * fine; c = mix(c, vec3(0.44, 0.36, 0.17) * (0.7 + 0.5 * fract(v.z * 9.37)), on * 0.85); litter = max(litter, on); }
+              c = mix(c, vec3(0.33, 0.26, 0.13), (1.0 - mid) * 0.45);
+              c = mix(c, vec3(0.13, 0.18, 0.045), smoothstep(0.62, 0.85, patch2) * 0.35);
+              surfH = (tuft * (0.02 + spike * 0.03) + litter * 0.006) * mid;
+            } else if (pat < 31.5) { // straw lying loose, raked into a row
+              c *= vec3(1.45, 1.36, 1.2); vec3 k = c * 0.5; float h = 0.0;
+              if (mid > 0.0) for (int n = 0; n < 4; n++) {
+                float fn = float(n); vec4 v = slay(srot(q, fn * 0.8 - 1.2) * (4.0 + fn * 1.7) + fn * 5.0, 12.0);
+                float on = step(0.2, fract(v.z * 13.37)) * (1.0 - smoothstep(0.4, 0.48, v.w));
+                k = mix(k, c * (0.75 + 0.75 * fract(v.z * 9.37)), on); h = mix(h, 0.01 + fn * 0.008, on);
+              }
+              c = mix(c, k, mid); surfH = h * mid;
+            } else if (pat < 32.5) { // a farm track: two ruts packed smooth, grass down the middle, stones
+              float side = abs(abs(q.x + wob) - 0.8), rut = 1.0 - smoothstep(0.22, 0.42, side), crown = 1.0 - smoothstep(0.25, 0.5, abs(q.x + wob * 1.6)), pud = rut * smoothstep(0.78, 0.84, sno(q * vec2(0.7, 0.55) + 12.0));
+              vec3 st = sstone(q * 6.5, 0.72);
+              c *= 1.0 + (grit - 0.5) * 0.35 * mid;
+              c = mix(c, c * (0.7 + 0.8 * st.y) * 1.25, st.z * (1.0 - rut) * fine);
+              c = mix(c, c * vec3(0.78, 0.75, 0.72), rut * 0.8);
+              c = mix(c, vec3(0.11, 0.15, 0.04) * (0.6 + 0.8 * grit), max(crown, smoothstep(0.0, 0.8, edge)) * smoothstep(0.25, 0.6, sno(q * 1.9) + crown * 0.25) * 0.9);
+              c = mix(c, vec3(0.3, 0.34, 0.37), pud * 0.75);
+              surfH = (crown * 0.03 - rut * 0.05 + st.z * st.x * 0.01) * mid * (1.0 - pud);
+            } else { // painted farmland: parcels of plowed earth, young green rows, ripe grain and hay, a grass strip between
+              vec2 P0 = srot(q, 0.21) / vec2(64.0, 92.0); P0.x += floor(P0.y) * 0.37;
+              vec2 id = floor(P0), f2 = (fract(P0) - 0.5) * vec2(64.0, 92.0);
+              float rim = min(32.0 - abs(f2.x), 46.0 - abs(f2.y)) + (sno(q * 0.8) - 0.5) * 1.2, sort = sh1(id + 7.0), tn = sh1(id + 19.0);
+              vec2 r = tn < 0.6 ? f2 : f2.yx;
+              float wb = (sno(r * vec2(0.9, 0.3)) - 0.5) * 0.14, ridge = 0.5 + 0.5 * cos((r.x + wb) / 0.75 * 6.2832), clod = sno(r * 8.0);
+              vec3 earth = c * mix(0.86, 0.66 + 0.5 * ridge, mid) * (1.0 + (clod - 0.5) * 0.5 * fine) * (0.85 + tn * 0.3), k = earth;
+              float leafy = smoothstep(0.35, 0.75, ridge + (sno(r * vec2(5.0, 6.5)) - 0.5) * 0.7), h = ridge * 0.04 + clod * 0.02;
+              if (sort > 0.3 && sort < 0.68) { k = mix(earth, vec3(0.1, 0.19, 0.035) * (0.65 + 0.7 * sno(r * 11.0)) * (0.85 + tn * 0.4), mix(0.62, leafy, mid)); h += leafy * 0.06; }
+              else if (sort >= 0.68 && sort < 0.86) { float bl = sno(r * vec2(9.0, 7.0)) * 0.4 + sno(r * vec2(37.0, 29.0)) * 0.6; k = vec3(0.42, 0.32, 0.12) * (0.8 + 0.4 * tn) * (0.6 + 0.8 * mix(0.5, bl, fine)) * (1.0 - 0.25 * smoothstep(0.75, 0.95, abs(fract(r.x / 0.2) * 2.0 - 1.0)) * fine) * (0.93 + 0.14 * sh1(vec2(floor(r.x / 6.0), 2.0))); h = bl * 0.03; }
+              else if (sort >= 0.86) { float bl = sno(r * vec2(30.0, 7.0)); k = mix(vec3(0.32, 0.29, 0.1), vec3(0.14, 0.2, 0.05), smoothstep(0.35, 0.7, patch2)) * (0.8 + 0.4 * mix(0.5, bl, fine)) * (0.9 + 0.2 * sh1(vec2(floor(r.x / 3.5), 2.0))); h = bl * 0.012; }
+              k *= 0.9 + 0.2 * patch1;
+              c = mix(vec3(0.12, 0.16, 0.045) * (0.7 + 0.3 * grit + 0.3 * patch2), k, smoothstep(0.7, 1.5, rim));
+              surfH = h * mid * smoothstep(0.7, 1.5, rim);
+            }
           } else { // snow: drifted, crusted, sparkling, blue in the hollows
             float drift1 = sno(q * vec2(0.35, 0.9) + sno(q * 0.2) * 2.0), crust = sno(q * vec2(1.6, 4.4) + drift1 * 3.0);
             c *= 0.92 + drift1 * 0.1;

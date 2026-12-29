@@ -127,7 +127,7 @@
   def.patch = (kind) => (kind === 'forest' ? { wood: 'mixed' } : kind === 'meadow' ? { wood: 'meadow' } : {});
   const isMeadow = () => T.opts.greenKind === 'meadow', kindAt = (g, pack) => (g.kind === 'meadow' ? MB.meadow : W).at(g, pack);
   const label = (g, pack) => kindAt(g, pack).name + ' · ' + (FLORA[g.woodFrom] ? FLORA[g.woodFrom].name : packName(pack));
-  const GROUND = [['park', 'Park', 'Grass, paths and shade trees'], ['lawn', 'Lawn', 'Open grass, a tree here and there'], ['farmland', 'Farmland', 'Fields, no trees'], ['pine-belt', 'Pine belt', 'Black pines along the shore']];
+  const GROUND = [['park', 'Park', 'Grass, paths and shade trees'], ['lawn', 'Lawn', 'Open grass, a tree here and there'], ['farmland', 'Farmland', 'Plowed earth, crops, hay'], ['pine-belt', 'Pine belt', 'Black pines along the shore']];
   // (what the brush is about to put down, written beside it)
   def.tag = (x, y) => (isWood() || isMeadow() ? label(def.make(T.opts.greenKind), B().biomeAt(x, y)) : (GROUND.find((q) => q[0] === T.opts.greenKind) || ['', ''])[1]);
 

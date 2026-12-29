@@ -319,6 +319,80 @@ float sh1(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.3
             c *= 1.0 - (1.0 - mid) * 0.12;
             surfN = float3(C.xy, 1.0); surfK = mid * 0.6;
             surfH = (smoothstep(0.03, 0.12, v.y) * 0.03 + smoothstep(0.3, 0.1, v.y) * 0.012 - hair * 0.004) * mid;
+          } else if (pat > 25.5) {
+            float wob = (sno(q * float2(1.1, 0.35)) - 0.5) * 0.12; if (pat < 32.5) edge = max(0.0, edge - 0.6) * 2.5;
+            if (pat < 26.5) {
+              float row = (q.x + wob) / 0.75, ridge = 0.5 + 0.5 * cos(row * 6.2832), clod = sno(q * 7.0) * 0.55 + sno(q * 16.0) * 0.45;
+              c *= lerp(1.0, 0.66 + 0.5 * ridge, mid) * (1.0 + (clod - 0.5) * 0.7 * fine);
+              c = lerp(c, c * float3(0.72, 0.68, 0.66), smoothstep(0.55, 0.8, patch1) * 0.7);
+              c = lerp(c, float3(0.1, 0.13, 0.035) * (0.6 + grit), step(0.79, sno(q * 3.1 + 40.0)) * mid * 0.75);
+              surfH = (ridge * 0.05 + clod * 0.03) * mid;
+            } else if (pat < 27.5) {
+              float swath = sh1(float2(floor((q.x + wob * 2.0) / 3.5), 6.0)), blade = sno(q * float2(34.0, 7.0));
+              c *= (0.88 + swath * 0.24) * (1.0 + (blade - 0.5) * 0.55 * fine);
+              c = lerp(c, float3(0.13, 0.19, 0.045) * (0.7 + 0.6 * grit), smoothstep(0.42, 0.75, patch2) * 0.55);
+              float4 v = slay(q * 6.0, 14.0);
+              c = lerp(c, float3(0.5, 0.41, 0.2) * (0.7 + 0.5 * frac(v.z * 9.37)), step(0.45, frac(v.z * 13.37)) * (1.0 - smoothstep(0.38, 0.48, v.w)) * fine * 0.8);
+              surfH = blade * 0.012 * fine;
+            } else if (pat < 28.5) {
+              float lf = 0.0, lh = 0.0; float3 k = float3(0.05, 0.05, 0.02);
+              for (int n = 0; n < 3; n++) {
+                float fn = float(n);
+                float3 st = sstone(srot(q + (float2(sno(q * 21.0), sno(q * 21.0 + 9.0)) - 0.5) * 0.07, fn * 1.1) * (9.5 - fn * 1.6) + fn * 9.0, 0.18);
+                k = lerp(k, c * (0.42 + 0.6 * frac(st.y * 7.37)) * (0.55 + 0.55 * st.x), st.z); lh = lerp(lh, 0.02 + st.x * 0.04, st.z);
+              }
+              c = lerp(c * (0.7 + 0.5 * patch2), k, mid); surfH = lh * mid;
+            } else if (pat < 29.5) {
+              float deep = sno(q * 0.35 + 4.0), ripple = sno(q * float2(2.2, 3.1)), weed = smoothstep(0.66, 0.8, patch2);
+              c = lerp(c * float3(0.62, 0.86, 0.9), float3(0.07, 0.07, 0.045), 0.25 + 0.4 * deep);
+              c = lerp(c, float3(0.3, 0.42, 0.5), 0.12 + 0.2 * smoothstep(0.35, 0.75, ripple));
+              c = lerp(c, float3(0.16, 0.24, 0.05) * (0.7 + 0.6 * grit), weed * 0.7);
+              surfH = ripple * 0.004 * mid;
+            } else if (pat < 30.5) {
+              float2 cl = float2(q.x / 0.3, q.y / 0.2), id = floor(cl), f2 = (frac(cl) - 0.5 + (sh2(id) - 0.5) * 0.35) * float2(0.3, 0.2);
+              float spike = sno(f2 * float2(150.0, 95.0) + sh2(id) * 61.0), rad = length(f2);
+              float tuft = (1.0 - smoothstep(0.012 + spike * 0.062, 0.026 + spike * 0.066, rad)) * step(0.08, sh1(id + 3.0)), shade = 1.0 - smoothstep(0.05, 0.13, rad);
+              c *= float3(0.62, 0.58, 0.52) * (0.75 + 0.35 * patch1 + (sno(q * 6.0) - 0.5) * 0.35 * mid);
+              c = lerp(c, c * 0.72, scrack(q * 2.6 + sno(q * 3.0), 0.05) * fine);
+              c *= 1.0 - shade * 0.4 * mid;
+              c = lerp(c, float3(0.36, 0.28, 0.12) * (0.3 + 1.1 * spike) * (0.75 + 0.5 * sh1(id + 8.0)), tuft * mid);
+              float litter = 0.0;
+              if (fine > 0.0) for (int n = 0; n < 2; n++) { float fn = float(n); float4 v = slay(srot(q, fn * 1.3 + 0.4) * (4.5 + fn * 2.0) + fn * 5.0, 16.0); float on = step(0.4, frac(v.z * 13.37)) * (1.0 - smoothstep(0.38, 0.48, v.w)) * fine; c = lerp(c, float3(0.44, 0.36, 0.17) * (0.7 + 0.5 * frac(v.z * 9.37)), on * 0.85); litter = max(litter, on); }
+              c = lerp(c, float3(0.33, 0.26, 0.13), (1.0 - mid) * 0.45);
+              c = lerp(c, float3(0.13, 0.18, 0.045), smoothstep(0.62, 0.85, patch2) * 0.35);
+              surfH = (tuft * (0.02 + spike * 0.03) + litter * 0.006) * mid;
+            } else if (pat < 31.5) {
+              c *= float3(1.45, 1.36, 1.2); float3 k = c * 0.5; float h = 0.0;
+              if (mid > 0.0) for (int n = 0; n < 4; n++) {
+                float fn = float(n); float4 v = slay(srot(q, fn * 0.8 - 1.2) * (4.0 + fn * 1.7) + fn * 5.0, 12.0);
+                float on = step(0.2, frac(v.z * 13.37)) * (1.0 - smoothstep(0.4, 0.48, v.w));
+                k = lerp(k, c * (0.75 + 0.75 * frac(v.z * 9.37)), on); h = lerp(h, 0.01 + fn * 0.008, on);
+              }
+              c = lerp(c, k, mid); surfH = h * mid;
+            } else if (pat < 32.5) {
+              float side = abs(abs(q.x + wob) - 0.8), rut = 1.0 - smoothstep(0.22, 0.42, side), crown = 1.0 - smoothstep(0.25, 0.5, abs(q.x + wob * 1.6)), pud = rut * smoothstep(0.78, 0.84, sno(q * float2(0.7, 0.55) + 12.0));
+              float3 st = sstone(q * 6.5, 0.72);
+              c *= 1.0 + (grit - 0.5) * 0.35 * mid;
+              c = lerp(c, c * (0.7 + 0.8 * st.y) * 1.25, st.z * (1.0 - rut) * fine);
+              c = lerp(c, c * float3(0.78, 0.75, 0.72), rut * 0.8);
+              c = lerp(c, float3(0.11, 0.15, 0.04) * (0.6 + 0.8 * grit), max(crown, smoothstep(0.0, 0.8, edge)) * smoothstep(0.25, 0.6, sno(q * 1.9) + crown * 0.25) * 0.9);
+              c = lerp(c, float3(0.3, 0.34, 0.37), pud * 0.75);
+              surfH = (crown * 0.03 - rut * 0.05 + st.z * st.x * 0.01) * mid * (1.0 - pud);
+            } else {
+              float2 P0 = srot(q, 0.21) / float2(64.0, 92.0); P0.x += floor(P0.y) * 0.37;
+              float2 id = floor(P0), f2 = (frac(P0) - 0.5) * float2(64.0, 92.0);
+              float rim = min(32.0 - abs(f2.x), 46.0 - abs(f2.y)) + (sno(q * 0.8) - 0.5) * 1.2, sort = sh1(id + 7.0), tn = sh1(id + 19.0);
+              float2 r = tn < 0.6 ? f2 : f2.yx;
+              float wb = (sno(r * float2(0.9, 0.3)) - 0.5) * 0.14, ridge = 0.5 + 0.5 * cos((r.x + wb) / 0.75 * 6.2832), clod = sno(r * 8.0);
+              float3 earth = c * lerp(0.86, 0.66 + 0.5 * ridge, mid) * (1.0 + (clod - 0.5) * 0.5 * fine) * (0.85 + tn * 0.3), k = earth;
+              float leafy = smoothstep(0.35, 0.75, ridge + (sno(r * float2(5.0, 6.5)) - 0.5) * 0.7), h = ridge * 0.04 + clod * 0.02;
+              if (sort > 0.3 && sort < 0.68) { k = lerp(earth, float3(0.1, 0.19, 0.035) * (0.65 + 0.7 * sno(r * 11.0)) * (0.85 + tn * 0.4), lerp(0.62, leafy, mid)); h += leafy * 0.06; }
+              else if (sort >= 0.68 && sort < 0.86) { float bl = sno(r * float2(9.0, 7.0)) * 0.4 + sno(r * float2(37.0, 29.0)) * 0.6; k = float3(0.42, 0.32, 0.12) * (0.8 + 0.4 * tn) * (0.6 + 0.8 * lerp(0.5, bl, fine)) * (1.0 - 0.25 * smoothstep(0.75, 0.95, abs(frac(r.x / 0.2) * 2.0 - 1.0)) * fine) * (0.93 + 0.14 * sh1(float2(floor(r.x / 6.0), 2.0))); h = bl * 0.03; }
+              else if (sort >= 0.86) { float bl = sno(r * float2(30.0, 7.0)); k = lerp(float3(0.32, 0.29, 0.1), float3(0.14, 0.2, 0.05), smoothstep(0.35, 0.7, patch2)) * (0.8 + 0.4 * lerp(0.5, bl, fine)) * (0.9 + 0.2 * sh1(float2(floor(r.x / 3.5), 2.0))); h = bl * 0.012; }
+              k *= 0.9 + 0.2 * patch1;
+              c = lerp(float3(0.12, 0.16, 0.045) * (0.7 + 0.3 * grit + 0.3 * patch2), k, smoothstep(0.7, 1.5, rim));
+              surfH = h * mid * smoothstep(0.7, 1.5, rim);
+            }
           } else {
             float drift1 = sno(q * float2(0.35, 0.9) + sno(q * 0.2) * 2.0), crust = sno(q * float2(1.6, 4.4) + drift1 * 3.0);
             c *= 0.92 + drift1 * 0.1;

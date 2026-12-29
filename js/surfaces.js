@@ -37,9 +37,9 @@
     { id: 'cracked', group: 'Natural', name: 'Cracked dry earth', pat: 'cracked', color: '#b09a78' },
     { id: 'snow', group: 'Natural', name: 'Snow', pat: 'snow', color: '#e9eef2' },
   ];
-  S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch', 'flowers', 'turf', 'beach', 'fairway', 'green', 'rough', 'tee', 'grass', 'worn', 'rock', 'pebbles', 'forest', 'cracked', 'snow']; // (fairway to tee: golf.js)
+  S.PATS = ['plank', 'gravel', 'concrete', 'asphalt', 'cobble', 'brick', 'flag', 'sand', 'dirt', 'mud', 'mulch', 'flowers', 'turf', 'beach', 'fairway', 'green', 'rough', 'tee', 'grass', 'worn', 'rock', 'pebbles', 'forest', 'cracked', 'snow', 'soil', 'hay', 'vines', 'paddy', 'stubble', 'straw', 'track', 'crops']; // (fairway to tee: golf.js; soil to track: a farm's fields, crops: painted farmland)
   // how far in from its outline each frays into the ground round it (loose), or lets a little green creep over it (paving), in meters
-  S.EDGE = { gravel: 1.3, sand: 2.6, dirt: 2.4, mud: 2.2, mulch: 0.6, grass: 1.8, worn: 2.6, rock: 1.8, pebbles: 1.8, forest: 2.8, cracked: 2.2, snow: 2.8, concrete: 0.3, asphalt: 0.4, cobble: 0.6, brick: 0.4, flag: 0.5 };
+  S.EDGE = { gravel: 1.3, sand: 2.6, dirt: 2.4, mud: 2.2, mulch: 0.6, grass: 1.8, worn: 2.6, rock: 1.8, pebbles: 1.8, forest: 2.8, cracked: 2.2, snow: 2.8, crops: 1.4, concrete: 0.3, asphalt: 0.4, cobble: 0.6, brick: 0.4, flag: 0.5 };
   S.type = (s) => S.TYPES.find((t) => t.id === (s && s.kind)) || S.TYPES.find((t) => t.id === 'concrete');
   // The direction the pattern runs, radians: the one set by hand, or along the longest side.
   S.angle = function (s) {
