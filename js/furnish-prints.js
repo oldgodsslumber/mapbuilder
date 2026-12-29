@@ -304,24 +304,19 @@
   }
   // ---- Japanese lettering ----
   // A place in Japan has its signs in Japanese (spec.jp, set by the room: js/interiors.js roll): the words below are said so,
-  // mostly in katakana with a few simple characters; a word with no line here stays as it is, as many there do. Strokes on a
-  // grid 9 wide and high ("08 88 55": x y pairs), each a bar LS thick; the voiced and small ones are made from the plain ones.
+  // mostly in katakana with a few simple characters; a word with no line here stays as it is, as many there do. The letters
+  // are js/meshkit.js kana's strokes, each a bar LS thick.
   {
-    const LS = 0.115, bars = (t, f) => { const out = []; for (const p of t.split(';')) { const q = p.split(' ').map((a) => f(+a[0] / 9, +a[1] / 9)); for (let i = 0; i + 1 < q.length; i++) { const [a, b] = [q[i], q[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = ((b[0] - a[0]) / l) * LS * 0.5, v = ((b[1] - a[1]) / l) * LS * 0.5, e = 0.8; out.push([[a[0] - u * e + v, a[1] - v * e - u], [b[0] + u * e + v, b[1] + v * e - u], [b[0] + u * e - v, b[1] + v * e + u], [a[0] - u * e - v, a[1] - v * e + u]]); } } return out; };
-    const J = {}; for (const e of 'ア=08 88 55;46 43 20|イ=89 45 03;50 56|ウ=49 47;14 17 87 85 30|エ=18 78;48 41;01 81|オ=06 86;59 50 40;55 11|カ=06 86 81 60;39 35 10|キ=06 87;03 84;38 50|ク=39 05;37 87 84 20|ケ=29 04;17 87;57 54 20|コ=08 78 70;01 71|サ=06 86;28 23;68 64 30|シ=18 37;05 24;10 52 87|ス=18 78 64 00;44 80|セ=05 87 74;39 31 40 80|ソ=08 16;88 84 20|タ=39 05;37 87 84 20;35 63|チ=28 79;04 84;58 54 10|ツ=08 16;38 46;88 84 20|テ=18 78;05 85;45 43 10|ト=29 20;26 73|ナ=06 86;49 45 10|ニ=17 77;01 81|ネ=49 47;17 77 04;45 40;54 83|ノ=79 64 00|ハ=38 01;58 81|ヒ=18 11 20 80;14 75|フ=08 88 84 20|ヘ=03 36 81|ホ=06 86;49 40 30;24 11;64 71|マ=08 88 43;25 61|ミ=18 77;15 74;12 80|ム=49 11 72;64 80|メ=69 54 00;16 71|モ=18 78;05 85;38 31 40 80|ヤ=06 87 64;29 40|ユ=17 67 61;01 81|ヨ=18 78 70;14 74;10 70|ラ=18 78;05 85 82 20|リ=18 13;78 74 30|ル=38 34 00;58 50 84|レ=18 10 84|ロ=08 88 80 00 08|ワ=04 08 88 84 20|ン=08 26;10 52 87|ー=04 84|日=18 78 70 10 18;14 74|本=07 87;49 40;46 01;46 81;22 62|入=28 48 44 80;44 00|口=17 77 71 11 17|出=49 40;18 15 75 78;04 00 80 84|円=10 18 78 70;48 44;14 74|止=49 40;45 75;16 10;00 80|火=49 45 00;45 80;07 14;87 74|水=49 40 30;07 37 02;87 54;54 80|氷=49 40 30;06 36 02;87 54;54 80;18 27|品=28 68 65 25 28;04 34 30 00 04;54 84 80 50 54|用=18 14 00;18 78 70;15 75;12 72;48 40|立=49 47;07 87;25 32;65 52;00 80|弁=49 26 66;58 75;04 84;34 20;64 60|当=49 46;18 27;78 67;05 75 70 00;02 72'.split('|')) J[e[0]] = e.slice(2);
-    const W = 0.94, at = (x, y) => [0.05 + x * (W - 0.1), 0.05 + y * 0.9], low = (x, y) => [0.05 + x * 0.76, 0.04 + y * 0.82], tick = (x, y) => [[x, y], [x + 0.09, y + 0.03], [x + 0.17, y - 0.13], [x + 0.08, y - 0.16]].reverse();
-    for (const k in J) GLYPH[k] = { w: W, p: bars(J[k], at) };
-    [...'ガギグゲゴザジズゼゾダヂヅデドバビブベボ'].forEach((c, i) => { GLYPH[c] = { w: W + 0.06, p: [...bars(J['カキクケコサシスセソタチツテトハヒフヘホ'[i]], low), tick(0.72, 1.0), tick(0.87, 1.04)] }; });
-    const ring = [0, 1, 2, 3, 4, 5].map((i) => { const P = (r, j) => [0.89 + r * Math.cos((j * Math.PI) / 3), 0.92 + r * Math.sin((j * Math.PI) / 3)]; return [P(0.055, i), P(0.11, i), P(0.11, i + 1), P(0.055, i + 1)]; });
-    [...'パピプペポ'].forEach((c, i) => { GLYPH[c] = { w: W + 0.06, p: [...bars(J['ハヒフヘホ'[i]], low), ...ring] }; });
-    [...'ッャュョァィェォ'].forEach((c, i) => { GLYPH[c] = { w: 0.72, p: bars(J['ツヤユヨアイエオ'[i]], (x, y) => [0.05 + x * 0.62, 0.05 + y * 0.6]) }; });
+    const LS = 0.115, bars = (st, th) => { const out = []; for (const q of st) for (let i = 0; i + 1 < q.length; i++) { const [a, b] = [q[i], q[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = ((b[0] - a[0]) / l) * th * 0.5, v = ((b[1] - a[1]) / l) * th * 0.5, e = 0.8; out.push([[a[0] - u * e + v, a[1] - v * e - u], [b[0] + u * e + v, b[1] + v * e - u], [b[0] + u * e - v, b[1] + v * e + u], [a[0] - u * e - v, a[1] - v * e + u]]); } return out; };
+    const made = {}; // (a letter's pieces, made the first time it is asked for)
+    var letterOf = (c) => { if (GLYPH[c]) return GLYPH[c]; if (made[c] !== undefined) return made[c]; const g = MB.meshkit.kana(c); return (made[c] = g ? { w: g.w, p: [...bars(g.st, LS), ...(g.ring ? bars(g.ring, 0.055) : [])] } : null); };
   }
   const JA = Object.fromEntries('GROCERY=フード|PANTRY=フード|DRY GOODS=インスタント|EVERYDAY FOODS=フード|SNACKS=スナック|CHIPS AND SNACKS=ポテトチップス|COLD DRINKS=ドリンク|DRINKS=ドリンク|BEVERAGES=ノミモノ|WINE AND SPIRITS=ワイン|FINE WINES=ワイン|SPIRITS=ウイスキー|COLD CANS=カンジュース|BEER AND SODA=ビール|HEALTH AND BEAUTY=日用品|PERSONAL CARE=日用品|ESSENTIALS=日用品|SOAP AND BATH=セッケン|HAIR CARE=ヘアケア|VITAMINS=ビタミン|FIRST AID=クスリ|SKIN CARE=スキンケア|BOOKS=本|NEW AND USED=本|STAFF PICKS=オススメ|GAMES=ゲーム|MAGAZINES=ザッシ|NEWSPAPERS=シンブン|COMICS=コミック|GIFTS=ギフト|BAKERY=パン|DAIRY=ミルク|MILK AND DAIRY=ミルク|FROZEN FOODS=レイトウ|FROZEN=レイトウ|READY TO EAT=弁当|FRESH MEALS=弁当|CANDY=オカシ|SPECIALS=オススメ|TOYS=オモチャ|PET FOOD=ペットフード|ELECTRONICS=デンキ|CLEANING=センザイ|HARDWARE=コウグ|KEGS=ビール|CURIOS=コットウ|PIZZA=ピザ|PEAS=エダマメ|WAFFLES=ワッフル|FISH STICKS=フライ|POT PIE=グラタン|DUMPLINGS=ギョーザ|LASAGNA=パスタ|FRIES=ポテト|ZINGO=ジンゴ|CHOMP=チョコット|NUTSO=ナッツォ|FIZZLE=シュワット|MELLO=メロウ|TWANG=スッパイ|CRUNK=ザクット|GOOEY=トロリ|SNIP=ポリット|PUCKER=レモネ|DUNKS=ダンク|PLEASE PAY HERE=レジ|CHECKOUT=レジ|PAY HERE=レジ|SELF CHECKOUT=セルフレジ|TICKETS=チケット|SNACK BAR=スナックバー|HOT SNACKS=ホットスナック|HOT AND FRESH=デキタテ|HOT FOOD=ホットスナック|HOT ODEN=オデン|POPCORN=ポップコーン|MENU=メニュー|THANK YOU=アリガトウ|THANKS=アリガトウ|WELCOME=ヨウコソ|TRASH=ゴミ|PAPER=カミ|GLASS=ビン|CANS=カン|ICE=氷|BAG OF ICE=氷|ICE CREAM=アイス|COFFEE=コーヒー|COCOA=ココア|VANILLA=バニラ|TWIST=ミックス|MILK=ミルク|EGGS=タマゴ|PHOTO=シャシン|PHOTOS=シャシン|PHOTO BOOTH=プリクラ|PHOTO STICKERS=プリクラ|STICKERS=シール|PRIZES=ケイヒン|SOFT PRIZES=ケイヒン|PRIZE EXCHANGE=ケイヒン|PACHINKO=パチンコ|COINS=コイン|CHANGE=リョウガエ|SOAP=センザイ|WASHER=センタク|DRYER=カンソウ|WASH=アラウ|WASH DAY=センタク|DRY CLEAN=クリーニング|PRESS=アイロン|DROP OFF=ウケツケ|PICK UP=オワタシ|COLD=ミズ|HOT=オユ|WATER=水|HOT WATER=オユ|NO SMOKING=キンエン|NOTICE=オシラセ|CLOSED=クローズ|FISH MARKET=サカナ|FRESH FISH=サカナ|LIVE FISH=サカナ|FARM FRESH=ヤサイ|FRESH PRODUCE=ヤサイ|PRIME CUTS=ニク|DELI=ソウザイ|EXIT=出口|DANGER=キケン|CAUTION=チュウイ|HIGH VOLTAGE=コウアツ キケン|LOTTO=クジ|EMERGENCY=キュウキュウ|KITCHEN=キッチン'.split('|').map((e) => e.split('=')));
   // (what a sign says where it stands: F.JP is set while a piece for Japan is built, js/furnish.js)
   const SAY = F.sayHere = (t) => (F.JP && JA[t]) || t;
-  F.letter = (ch) => GLYPH[ch] || null;
+  F.letter = letterOf;
   // how wide such a word comes out, h high
-  F.wordsWide = (text, h, gap = 0.13) => [...SAY(text)].reduce((a, c) => a + (GLYPH[c] || { w: 0.34 }).w + gap, -gap) * h;
+  F.wordsWide = (text, h, gap = 0.13) => [...SAY(text)].reduce((a, c) => a + (letterOf(c) || { w: 0.34 }).w + gap, -gap) * h;
   // a small cut-out picture e big on a face fr { o, u, v, w }: heart, star, flower, balloon, cake, tree, bow; each of convex
   // pieces laid edge to edge, from d0 to d1 out of the face
   const RO = (n, r, x = 0, y = 0, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + (i * 2 * Math.PI) / n; return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
@@ -338,7 +333,7 @@
   F.motif = (m, name, mat, fr, id, e, k, k2, d0 = -0.0005, d1 = 0.0036) => { const D2 = (p) => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + x * v - u * y; }, 0) < 0 ? p.slice().reverse() : p; m.as(name, mat, () => { for (const [p, s] of Array.isArray(id) ? id : MOTIF[((id % MOTIF.length) + MOTIF.length) % MOTIF.length]) F.slab(m, fr, D2(p.map(([x, y]) => [x * e, y * e])), d0, d1 + (s ? 0.0008 : 0), 0, s ? k2 : k, { nE: 1, nT: 1 }); }, { joint: true, sharp: true }); };
   // (z: the foot of the letters; with o.mid, the middle of them)
   F.words = (m, name, mat, text, x, z, h, y0, y1, k, o = {}) => {
-    const T = [...SAY(text)].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), sg = o.back ? -1 : 1, fr = { o: [x, 0, o.mid ? z - s / 2 : z], u: [sg, 0, 0], v: [0, 0, 1], w: [0, -sg, 0] }, d0 = o.back ? y0 : -y1, d1 = o.back ? y1 : -y0;
+    const T = [...SAY(text)].map((c) => letterOf(c) || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), sg = o.back ? -1 : 1, fr = { o: [x, 0, o.mid ? z - s / 2 : z], u: [sg, 0, 0], v: [0, 0, 1], w: [0, -sg, 0] }, d0 = o.back ? y0 : -y1, d1 = o.back ? y1 : -y0;
     m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p of g.p) F.slab(m, fr, p.map(([a, b]) => [(u + a) * s, b * s]), d0, d1, 0, k, { nE: 1, nT: 1 }); u += g.w + gap; } }, { joint: true, sharp: true });
     return { h: s, w: W * s };
   };
@@ -353,7 +348,7 @@
   // words printed flat on a face fr { o, u, v, w } (o the middle of the word's foot, or with o.mid its middle), d out of it:
   // one-sided, a sixth of the triangles of cut-out letters. For print on things there are many of
   F.flatWords = (m, name, mat, text, fr, h, k, o = {}) => {
-    const T = [...SAY(text)].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), d = o.d === undefined ? 0.0014 : o.d, dz = o.mid ? -0.5 : 0;
+    const T = [...SAY(text)].map((c) => letterOf(c) || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), d = o.d === undefined ? 0.0014 : o.d, dz = o.mid ? -0.5 : 0;
     const P = ([a, b]) => fr.o.map((q, i) => q + fr.u[i] * a * s + fr.v[i] * (b + dz) * s + fr.w[i] * d);
     m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p0 of g.p) {
       const ar = p0.reduce((a, [x, y], i) => { const [e, f] = p0[(i + 1) % p0.length]; return a + x * f - e * y; }, 0), p = (ar < 0 ? p0.slice().reverse() : p0).map(([a, b]) => P([a + u, b]));
@@ -366,7 +361,7 @@
   // the same letters laid on any face fr { o, u, v, w } (o the middle of the word's foot), or bent round a middle: arc { r }
   // (o the middle of the circle, v pointing from the word to it, the word's foot r away)
   F.wordsOn = (m, name, mat, text, fr, h, d0, d1, k, o = {}) => {
-    const T = [...SAY(text)].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), mix = (a, b, p, q) => a.map((v, i) => v * p + b[i] * q);
+    const T = [...SAY(text)].map((c) => letterOf(c) || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), mix = (a, b, p, q) => a.map((v, i) => v * p + b[i] * q);
     m.as(name, mat, () => { let u = -W / 2; for (const g of T) {
       let f = fr, off = u; if (o.arc) { const t = ((u + g.w / 2) * s) / (o.arc.r - h / 2), S = Math.sin(t), C = Math.cos(t); f = { u: mix(fr.u, fr.v, C, S), v: mix(fr.u, fr.v, -S, C), w: fr.w }; f.o = fr.o.map((q, i) => q - f.v[i] * o.arc.r); off = -g.w / 2; }
       for (const p of g.p) F.slab(m, f, p.map(([a, b]) => [(off + a) * s, b * s]), d0, d1, 0, k, { nE: 1, nT: 1 }); u += g.w + gap; } }, { joint: true, sharp: true });

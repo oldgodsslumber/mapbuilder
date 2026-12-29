@@ -7384,7 +7384,7 @@
             const cb = along(x, 0.1);
             geo.box(cb[0], z0 + 0.25, -cb[1], PILASTER / 2 + 0.04, 0.25, 0.1, ang, shadeRgb(trim, 0.85)); // its base
           }
-          const lettered = !lowDetail && !B.leftHandPack(B.biome(r.biome)); // (the close level letters an American board: js/close-props.js 'shopname')
+          const lettered = !lowDetail, inJapan = B.leftHandPack(B.biome(r.biome)); // (the close level letters the board: js/close-props.js 'shopname')
           for (const u of bays) {
             const [boardC, letterC, awnC] = B.tradeSign(b, u.trade, u.k);
             const mid = (u.x0 + u.x1) / 2, hw = (u.x1 - u.x0) / 2, zb = (z0 + top + zt) / 2 + 0.02, hb = (zt - z0 - top) / 2 - 0.02;
@@ -7392,7 +7392,7 @@
             geo.box(c[0], zb, -c[1], hw, hb, 0.06, ang, col(boardC));
             c = along(mid, 0.075);
             (lettered ? foldGeo(geo, c[0], c[1]) : geo).box(c[0], zb, -c[1], hw * 0.55, Math.min(0.07, hb * 0.35), 0.06, ang, col(letterC));
-            if (lettered) { const f = along(mid, 0.121); cityRec({ k: 'shopname', x: f[0], y: f[1], z: zb, t: [tx, ty], n: [nx, ny], w: hw * 2, h: hb * 2, letter: col(letterC), name: B.shopName(b, u.trade, u.k) }); }
+            if (lettered) { const f = along(mid, 0.121); cityRec({ k: 'shopname', x: f[0], y: f[1], z: zb, t: [tx, ty], n: [nx, ny], w: hw * 2, h: hb * 2, lh: inJapan ? Math.min(0.5, hb * 1.25) : undefined, letter: col(letterC), name: B.signName(b, u.trade, u.k) }); }
             c = along(mid, 0.05);
             if (r.spans) { for (const [p, q] of u.bays ? [] : [[u.g0, u.g1], [u.g2, u.g3]]) if (q - p > 0.7) { c = along((p + q) / 2, 0.05); geo.box(c[0], z0 + 0.25, -c[1], (q - p) / 2, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); } continue; } // (never across its doors)
             geo.box(c[0], z0 + 0.25, -c[1], hw, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); // the stall riser under the glass
@@ -7436,7 +7436,7 @@
             }
             if (awned) {
               const d = 1.15, zA = z0 + top + 0.02, a0 = u.x0 + 0.05, a1 = u.x1 - 0.05;
-              shopAwning(geo, along(a0, 0.1), along(a1, 0.1), along(a0, d), along(a1, d), zA, zA - 0.62, 0.24, col(awnC), lettered ? B.shopName(b, u.trade, u.k) : null);
+              shopAwning(geo, along(a0, 0.1), along(a1, 0.1), along(a0, d), along(a1, d), zA, zA - 0.62, 0.24, col(awnC), lettered && !inJapan ? B.shopName(b, u.trade, u.k) : null);
             }
           }
         }
@@ -7450,7 +7450,7 @@
           const iron = col(0x1c1d1f), ph = 0.33, pw = 0.42, zc = za - 0.09 - ph;
           // (near the camera the close level draws the whole sign: js/close-props.js 'blade')
           const cb = at(0.72), geo2 = foldGeo(geo, cb[0], cb[1]);
-          if (!lowDetail) { const w0 = at(0); cityRec({ k: 'blade', x: cb[0], y: cb[1], wx: w0[0], wy: w0[1], z: za, t: [tx * sg, ty * sg], n: [nx, ny], board: col(boardC), letter: col(letterC), s: b.seed | 0, name: B.leftHandPack(B.biome(r.biome)) ? null : B.shopName(b, sgn.trade, sgn.k) }); }
+          if (!lowDetail) { const w0 = at(0); cityRec({ k: 'blade', x: cb[0], y: cb[1], wx: w0[0], wy: w0[1], z: za, t: [tx * sg, ty * sg], n: [nx, ny], board: col(boardC), letter: col(letterC), s: b.seed | 0, name: B.signName(b, sgn.trade, sgn.k) }); }
           let c = at(0.64);
           geo2.box(c[0], za, -c[1], 0.022, 0.022, 0.64, ang, iron); // the arm
           c = at(0.42);
@@ -7525,7 +7525,7 @@
           wins.push({ x: sx + nx * 0.12, y: sy + ny * 0.12, z: zr + 1.9, w: sw2 * 2 - 0.7, h: 1.0, nx, ny, k: col(0xf4f2ea), frame: col(B.brand(b)), solid: true, role: 3 });
           // (its name in channel letters, close-props.js 'roofsign': a downtown casino's own, the one on its blade)
           const casinoName = type.id === 'lvs-downtown-casino' ? CASINO_FRONT_NAMES[Math.floor(B.rng(b.seed, 'marquee')() * CASINO_FRONT_NAMES.length)] : null;
-          cityRec({ k: 'roofsign', x: sx, y: sy, z: zr + 1.9, w: sw2 * 2 - 0.9, t: [tx, ty], n: [nx, ny], name: casinoName || 'HOTEL', ink: col(B.brand(b)) });
+          cityRec({ k: 'roofsign', x: sx, y: sy, z: zr + 1.9, w: sw2 * 2 - 0.9, t: [tx, ty], n: [nx, ny], name: casinoName || (B.leftHandPack(B.biome(r.biome)) ? (/hotel/.test(b.buildingType || '') ? 'ホテル' : B.jpTenants(b, 1, 'roof')[0]) : 'HOTEL'), ink: col(B.brand(b)) });
         }
         const gc = F('pump-canopy') && !(r.lot && r.lot.fuel) ? gasCanopy(b, r, fp, type) : null;
         if (gc) {
@@ -12283,7 +12283,7 @@
       F.box(uT, dm, z2 + 0.06, 0.1, 0.06, hd + 0.06, steel); // a cap
       const a0 = F.at(uT, out0), a1 = F.at(uT, out1);
       signBoards.set(b.id, { a: a0, b: a1, z0: z1, z1: z2 }); // (V3.signBoards: tests check them against poles)
-      cityRec({ k: 'kanban', x: (a0[0] + a1[0]) / 2, y: (a0[1] + a1[1]) / 2, a: a0, b: a1, z0: z1, z1: z2, panels: n, faces, t: [F.tx, F.ty], n: [F.nx, F.ny], wall: F.at(uT, 0), h: z2 - z1 });
+      cityRec({ k: 'kanban', x: (a0[0] + a1[0]) / 2, y: (a0[1] + a1[1]) / 2, a: a0, b: a1, z0: z1, z1: z2, panels: n, faces, names: B.jpTenants(b, n), t: [F.tx, F.ty], n: [F.nx, F.ny], wall: F.at(uT, 0), h: z2 - z1 });
     }
     // a big video screen high on the front (feature 'screen'): at the end of the front nearer the
     // street's junction (the corner a scramble crossing is on), else the end the board is not at;
@@ -12314,6 +12314,7 @@
       }
     }
     if (feats.includes('floor-signs')) {
+      const who = B.jpTenants(b, nF, 'floors');
       for (let f = 1; f < nF; f++) {
         const zc = z0 + fh * f + fh * 0.8;
         if (zc + 0.3 > zTop) break;
@@ -12326,7 +12327,7 @@
         if (scr && zc + 0.4 > scr.z0 && zc - 0.4 < scr.z1 && u + w / 2 > scr.u0 && u - w / 2 < scr.u1) continue; // (not over the screen)
         F.box(u, 0.06, zc, w / 2, 0.36, 0.06, steel);
         face(u, 0.09, zc, w - 0.1, 0.62, F.nx, F.ny, kk, kk === 0xf4f2ea ? 0xd8302a : 0xf4f2ea);
-        { const c = F.at(u, 0.12); cityRec({ k: 'floorsign', x: c[0], y: c[1], z: zc, w, t: [F.tx, F.ty], n: [F.nx, F.ny], h: 0.36, face: col(kk) }); }
+        { const c = F.at(u, 0.12); cityRec({ k: 'floorsign', x: c[0], y: c[1], z: zc, w, t: [F.tx, F.ty], n: [F.nx, F.ny], h: 0.36, face: col(kk), name: who[f] }); }
       }
     }
     if (feats.includes('big-fascia')) {
@@ -12334,6 +12335,8 @@
       if (zt - zb > 1) {
         F.box(F.len / 2, 0.15, (zb + zt) / 2, F.len / 2 - 0.1, (zt - zb) / 2 + 0.12, 0.15, col(0xf0c020));
         face(F.len / 2, 0.27, (zb + zt) / 2, F.len - 0.6, zt - zb - 0.15, F.nx, F.ny, kk, 0xf0d020);
+        // (its name across it, as big as the front takes)
+        { const c = F.at(F.len / 2, 0.4); cityRec({ k: 'shopname', x: c[0], y: c[1], z: (zb + zt) / 2, t: [F.tx, F.ty], n: [F.nx, F.ny], w: F.len - 1.4, h: zt - zb, lh: Math.min(2.2, (zt - zb) * 0.6), letter: col(0xfff6d8), name: B.signName(b, r.trade, null) }); }
       }
     }
   }

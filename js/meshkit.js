@@ -373,5 +373,21 @@
     return { T, N, P, box, use(m) { m0 = m; return this; } };
   }
 
-  MB.meshkit = { Mesh, lin, shade, hash, add, sub, scl, cross, dot, unit, UP, wood, rbox, basis, revolve, tube, disc, ring, torus, sidesFor, prism, sweepPath, capOf, circle, rrect, arcPath, frame, boxUV };
+  // Japanese letters as strokes, for signs indoors and out (js/furnish-prints.js, close-props.js paintText, close-city.js):
+  // katakana and a few simple characters, each on a grid 9 wide and high ("08 88 55": x y pairs). kana(ch) gives
+  // { w, st: [[[x, y], ...], ...] } in a box 1 high, or null; the voiced and the small ones are made from the plain ones.
+  const kana = (() => {
+    const J = {}, G = {}; for (const e of 'ア=08 88 55;46 43 20|イ=89 45 03;50 56|ウ=49 47;14 17 87 85 30|エ=18 78;48 41;01 81|オ=06 86;59 50 40;55 11|カ=06 86 81 60;39 35 10|キ=06 87;03 84;38 50|ク=39 05;37 87 84 20|ケ=29 04;17 87;57 54 20|コ=08 78 70;01 71|サ=06 86;28 23;68 64 30|シ=18 37;05 24;10 52 87|ス=18 78 64 00;44 80|セ=05 87 74;39 31 40 80|ソ=08 16;88 84 20|タ=39 05;37 87 84 20;35 63|チ=28 79;04 84;58 54 10|ツ=08 16;38 46;88 84 20|テ=18 78;05 85;45 43 10|ト=29 20;26 73|ナ=06 86;49 45 10|ニ=17 77;01 81|ネ=49 47;17 77 04;45 40;54 83|ノ=79 64 00|ハ=38 01;58 81|ヒ=18 11 20 80;14 75|フ=08 88 84 20|ヘ=03 36 81|ホ=06 86;49 40 30;24 11;64 71|マ=08 88 43;25 61|ミ=18 77;15 74;12 80|ム=49 11 72;64 80|メ=69 54 00;16 71|モ=18 78;05 85;38 31 40 80|ヤ=06 87 64;29 40|ユ=17 67 61;01 81|ヨ=18 78 70;14 74;10 70|ラ=18 78;05 85 82 20|リ=18 13;78 74 30|ル=38 34 00;58 50 84|レ=18 10 84|ロ=08 88 80 00 08|ワ=04 08 88 84 20|ン=08 26;10 52 87|ー=04 84|日=18 78 70 10 18;14 74|本=07 87;49 40;46 01;46 81;22 62|入=28 48 44 80;44 00|口=17 77 71 11 17|出=49 40;18 15 75 78;04 00 80 84|円=10 18 78 70;48 44;14 74|止=49 40;45 75;16 10;00 80|火=49 45 00;45 80;07 14;87 74|水=49 40 30;07 37 02;87 54;54 80|氷=49 40 30;06 36 02;87 54;54 80;18 27|品=28 68 65 25 28;04 34 30 00 04;54 84 80 50 54|用=18 14 00;18 78 70;15 75;12 72;48 40|立=49 47;07 87;25 32;65 52;00 80|弁=49 26 66;58 75;04 84;34 20;64 60|当=49 46;18 27;78 67;05 75 70 00;02 72'.split('|')) J[e[0]] = e.slice(2);
+    const st = (c, f) => J[c].split(';').map((p) => p.split(' ').map((a) => f(+a[0] / 9, +a[1] / 9))), low = (x, y) => [0.05 + x * 0.76, 0.04 + y * 0.82], W = 0.94;
+    for (const k in J) G[k] = { w: W, st: st(k, (x, y) => [0.05 + x * (W - 0.1), 0.05 + y * 0.9]) };
+    [...'ガギグゲゴザジズゼゾダヂヅデドバビブベボ'].forEach((c, i) => { G[c] = { w: W + 0.06, st: [...st('カキクケコサシスセソタチツテトハヒフヘホ'[i], low), [[0.75, 1.0], [0.82, 0.87]], [[0.9, 1.04], [0.97, 0.91]]] }; });
+    const ring = [Array.from({ length: 7 }, (_, i) => [0.89 + 0.08 * Math.cos((i * Math.PI) / 3), 0.92 + 0.08 * Math.sin((i * Math.PI) / 3)])];
+    [...'パピプペポ'].forEach((c, i) => { G[c] = { w: W + 0.06, st: st('ハヒフヘホ'[i], low), ring }; });
+    [...'ッャュョァィゥェォ'].forEach((c, i) => { G[c] = { w: 0.72, st: st('ツヤユヨアイウエオ'[i], (x, y) => [0.05 + x * 0.62, 0.05 + y * 0.6]) }; });
+    // (written down a sign the long mark stands upright)
+    G['|'] = { w: W, st: [[[0.47, 0.92], [0.47, 0.08]]] };
+    return (ch) => G[ch] || null;
+  })();
+
+  MB.meshkit = { kana, Mesh, lin, shade, hash, add, sub, scl, cross, dot, unit, UP, wood, rbox, basis, revolve, tube, disc, ring, torus, sidesFor, prism, sweepPath, capOf, circle, rrect, arcPath, frame, boxUV };
 })();

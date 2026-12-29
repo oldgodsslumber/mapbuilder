@@ -629,7 +629,14 @@
     // each panel's name down it, letter under letter, on both faces
     const ph = (o.z1 - o.z0) / o.panels, gs = Math.min(W - 0.2, 0.62);
     for (let j = 0; j < o.panels; j++) {
-      const ink = inkFor(o.faces && o.faces[j]), nG = Math.max(1, Math.min(4, Math.floor((ph - 0.25) / (gs * 1.15))));
+      const ink = inkFor(o.faces && o.faces[j]);
+      const word = o.names && o.names[j];
+      if (word) {
+        const L = [...word], g = Math.min(gs, (ph - 0.3) / (L.length * 1.14));
+        L.forEach((ch, i) => { const zc = o.z0 + ph * (j + 0.5) + (((L.length - 1) / 2 - i) * g * 1.14); for (const s of [-1, 1]) { const fn = [t[0] * s, t[1] * s, 0], q = rightOf(ax, fn); kanaAt(m, [o.a[0] + ax[0] * W * 0.5 + t[0] * s * 0.125, o.a[1] + ax[1] * W * 0.5 + t[1] * s * 0.125, zc], ax.map((v) => v * q), UP, fn, g, ink, ch === 'ー' ? '|' : ch); } });
+        continue;
+      }
+      const nG = Math.max(1, Math.min(4, Math.floor((ph - 0.25) / (gs * 1.15))));
       for (let i = 0; i < nG; i++) {
         const zc = o.z0 + ph * (j + 0.5) + (((nG - 1) / 2 - i) * gs * 1.15);
         for (const s of [-1, 1]) {
@@ -642,6 +649,8 @@
   // Lettering on a sign: a glyph as a few brush strokes (a kanji's look, not a real word), centred
   // at c in the plane of ax (across) and up, standing d off it along nrm; s its size; seed its shape.
   // The letter's colour reads against the face: dark red on a pale face, else near white.
+  // (1 when t runs left to right as the face n is read, else -1)
+  const rightOf = (t, n) => (t[0] * -n[1] + t[1] * n[0] > 0 ? 1 : -1);
   const inkFor = (face) => (face && face[0] * 0.3 + face[1] * 0.59 + face[2] * 0.11 > 0.45 ? lin(0xa0221c) : lin(0xf6f4ee));
   function glyph(m, c, ax, up, nrm, s, k, seed) {
     const h = (q) => { const v = Math.sin(seed * 12.9898 + q * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -654,6 +663,12 @@
     if (h(5) > 0.45) st(0.05, 0.0, 0.42, -0.42); else st(0.38, 0.2, 0.38, -0.3);
     if (h(6) > 0.6) st(-0.3, -0.42, 0.3, -0.42); // a foot
   }
+  // a real letter there, s high (js/meshkit.js kana), its middle at c, each stroke a flat strip
+  function kanaAt(m, c, ax, up, nrm, s, k, ch) {
+    const g = MB.meshkit.kana(ch); if (!g) return;
+    const P = ([a, v]) => add(add(c, ax, (a - g.w / 2) * s), up, (v - 0.5) * s);
+    for (const [st, th] of [[g.st, 0.055], [g.ring || [], 0.026]]) for (const q of st) for (let i = 0; i + 1 < q.length; i++) bar(m, P(q[i]), P(q[i + 1]), nrm, th * s, 0.004, k);
+  }
   // a sign box on a floor (view3d.js 'floor-signs'): a lip round its face and two lamps over it
   function floorsign(m, o) {
     const t = [o.t[0], o.t[1], 0], n = [o.n[0], o.n[1], 0], steel = lin(0x3a3d42), hw = o.w / 2;
@@ -665,7 +680,9 @@
       obox(m, at(u, 0.32, 0.52), n, 0.05, t, 0.07, UP, 0.03, lin(0xd8dbde));
     }
     // the name across its face
-    const gs = 0.42, nG = Math.max(1, Math.min(6, Math.floor((o.w - 0.3) / (gs * 1.2)))), ink = inkFor(o.face);
+    const ink = inkFor(o.face);
+    if (o.name) { const L = [...o.name], g = Math.min(0.42, (o.w - 0.22) / (L.length * 1.04)); L.forEach((ch, i) => kanaAt(m, at((i - (L.length - 1) / 2) * g * 1.04 * rightOf(t, n), 0.045, 0), [t[0] * rightOf(t, n), t[1] * rightOf(t, n), 0], UP, n, g, ink, ch)); return; }
+    const gs = 0.42, nG = Math.max(1, Math.min(6, Math.floor((o.w - 0.3) / (gs * 1.2))));
     for (let i = 0; i < nG; i++) glyph(m, at((i - (nG - 1) / 2) * gs * 1.2, 0.045, 0), t, UP, n, gs, ink, o.x * 3 + i);
   }
   // a rigid-frame viaduct's column (view3d.js jpViaduct; o at its middle, n out from the deck's

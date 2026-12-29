@@ -1938,6 +1938,17 @@
     for (let i = 1; i < 40 && (e.never || []).includes(name); i++) name = roll('~' + i);
     return name;
   };
+  // What a shop's board says as it is painted: in Japan the trade in Japanese (js/meshkit.js kana draws it), else its name.
+  const JP_WORDS = Object.fromEntries('general=日用品,ザッカ,ショップ|takeout=弁当,オニギリ,タコヤキ|salon=ヘアサロン,ビヨウ|cleaners=クリーニング|phones=ケータイ|books=本,コミック|sembei=センベイ|tofu=トウフ|sake=ジザケ|rice=オコメ|greengrocer=ヤサイ,クダモノ|liquor=サケ,ワイン|soba=ソバ,ウドン|ramen=ラーメン|izakaya=イザカヤ,ヤキトリ|gifts=オミヤゲ,ギフト|boutique=ブティック|fashion=ファッション,フク|gallery=ギャラリー|outfitter=アウトドア|icecream=アイス|seafood=サカナ|hardware=カナモノ|tax=ゼイム|cards=カード|sweets=ワガシ,スイーツ|cafe=カフェ,コーヒー|bar=バー,スナック|tattoo=タトゥー|surplus=フルギ|restaurant=レストラン,ショクドウ|eatery=ショクドウ,カフェ|diner=ショクドウ|pachinko=パチンコ|sento=セントウ|laundry=コインランドリー|pharmacy=クスリ|bakery=パン|antique=コットウ|nails=ネイル|pizza=ピザ|barber=リハツ|florist=ハナ|optician=メガネ|jazz=ジャズ|pub=パブ|juice=ジュース|bank=ギンコウ|realtor=フドウサン|market=イチバ|grocer=スーパー|jewelry=ホウセキ|shoes=クツ|bowling=ボウリング|deli=ソウザイ|inn=リョカン|electronics=デンキ|fish=サカナ|dried-fish=ヒモノ|juice=ジュース'.split('|').map((e) => { const [k, l] = e.split('='); return [k, l.split(',')]; }));
+  const JP_TYPES = [[/konbini/, 'コンビニ'], [/drugstore/, 'ドラッグストア'], [/roadside-store|coop-store/, 'スーパー'], [/dept-store/, 'デパート'], [/home-center/, 'ホームセンター'], [/batting/, 'バッティング'], [/machinery/, 'ノウキ'], [/hotel|guesthouse/, 'ホテル'], [/big-store/, 'デンキ']];
+  B.signName = (b, trade, k) => {
+    if (!B.leftHandPack(B.biome((b.resolved || {}).biome))) return B.shopName(b, trade, k);
+    // (a type that is one kind of store by itself says so)
+    const own = !k && JP_TYPES.find(([re]) => re.test(b.buildingType || '')), l = own ? [own[1]] : JP_WORDS[trade] || ['ショップ']; return l[Math.floor(B.rng(b.seed | 0, 'jp-word' + (k || ''))() * l.length)];
+  };
+  // (who is upstairs in a building of tenants: n of them, no two the same)
+  const JP_TENANTS = 'イザカヤ,カラオケ,バー,スナック,マッサージ,シカ,クリニック,マージャン,ネイル,ヨガ,マンガ,ヤキトリ,ラーメン,カレー,スシ,ジム,エステ,カフェ,ダーツ,ギョーザ'.split(',');
+  B.jpTenants = (b, n, salt) => { const rng = B.rng(b.seed | 0, 'jp-tenants' + (salt || '')), L = JP_TENANTS.slice(), out = []; while (out.length < n) out.push(L.length ? L.splice(Math.floor(rng() * L.length), 1)[0] : JP_TENANTS[out.length % JP_TENANTS.length]); return out; };
   B.tradeSign = (b, trade, k) => {
     const gas = MB.fuelPlan && MB.fuelPlan.colors(b); if (gas) return [gas.a, gas.ink, gas.a]; // (a gas station's units: the company's own)
     const l = TRADE_SIGNS[trade] || TRADE_SIGNS.antique;
