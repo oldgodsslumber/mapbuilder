@@ -386,7 +386,7 @@
     let c = segCache.get(g);
     const fv = MB.furniture ? MB.furniture.version() : 0;
     // (the driveways along it: a building edit can move them, on its own road only)
-    const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [], boards = MB.furniture && MB.furniture.signsOn ? MB.furniture.signsOn(seg.id) : [], cutSig = cuts.concat(boards).map((w) => w.side + ':' + w.s.toFixed(3)).join(' ');
+    const cuts = MB.furniture ? MB.furniture.cutsOn(seg.id) : [], boards = MB.furniture && MB.furniture.signsOn ? MB.furniture.signsOn(seg.id) : [], cutSig = cuts.concat(boards).map((w) => w.side + ':' + w.s.toFixed(3) + (w.r ? ':' + w.r : '')).join(' ');
     const dm0 = R.dims(seg, type), walls = wallsNear(G.bbox(g.poly, dm0.total / 2 + 10));
     if (c && c.version === version && c.type === type && c.fv === fv && c.side === side && c.cutSig === cutSig && c.wallSig === walls.sig) return c.trees;
     // in the grass strip where there is one, else in its pit by the curb (TG.pit)
@@ -422,7 +422,7 @@
           })();
           if (onGround && !onGround(s)) continue;
           if (walks.some((w) => Math.abs(w - s) < 4)) continue; // keep crosswalks clear
-          if (!med && cuts.some((w) => w.side === side && Math.abs(w.s - s) < 3.5)) continue; // and driveways
+          if (!med && cuts.some((w) => w.side === side && Math.abs(w.s - s) < (w.r || 3.5))) continue; // and driveways
           if (inOtherRoad(seg, tr)) continue; // sharp corners and wide junctions
           if (monoKeep.some((k) => G.pointInPoly(k, tr.x, tr.y))) continue;
           if (wet(tr.x, tr.y)) continue;

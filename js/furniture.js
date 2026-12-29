@@ -290,6 +290,16 @@
           }
           continue;
         }
+        // (the drives of a hospital, a school, a station: what would stand in one stands clear of it, nothing beside it moves.
+        // r: how far to each side of s it reaches)
+        if (sh && sh.campus) {
+          const wo = MB.shorePlan.world(sh);
+          for (const a of sh.areas) if (a.kind === 'driveway') {
+            const [u0, v0, u1] = a.rect, p = wo((u0 + u1) / 2, v0), h = R.hitSegment(p[0], p[1], 40, true), sg = h && h.seg; if (!sg) continue;
+            const st = R.stationAt(R.geo(sg), p[0], p[1]), off = Math.hypot(p[0] - st.n.x, p[1] - st.n.y); if (off > R.dims(sg).total / 2 + 1.5) continue; // (one inside the grounds)
+            if (!cuts.has(sg.id)) cuts.set(sg.id, []); cuts.get(sg.id).push({ s: st.s, side: st.side, r: (u1 - u0) / 2 + 0.5 });
+          }
+        }
         const pd = F.pad(b);
         if (pd && pd.seg) {
           if (!cuts.has(pd.seg.id)) cuts.set(pd.seg.id, []);
@@ -2198,7 +2208,7 @@
       const s0 = t0 + (usable * (i + 0.5)) / n, p0 = G.polyAt(g.poly, g.cum, s0);
       // a pole never stands in a driveway: it steps along the street to the nearest clear spot
       const side0 = -p0.ty * 0.34 + p0.tx * 0.94 >= 0 ? 1 : -1;
-      const blocked = (q) => cuts.some((c) => (both || c.side === side0) && Math.abs(c.s - q) < 2.6) || shows.some((c) => (both ? n === 1 || c.side === (i % 2 ? -1 : 1) : c.side === side0) && Math.abs(c.s - q) < c.half) || (decks.length && (() => { const pq = G.polyAt(g.poly, g.cum, q); return underDeck(pq.x, pq.y) || underDeck(pq.x - pq.ty * off, pq.y + pq.tx * off) || underDeck(pq.x + pq.ty * off, pq.y - pq.tx * off); })());
+      const blocked = (q) => cuts.some((c) => (both || c.side === side0) && Math.abs(c.s - q) < (c.r || 2.6)) || shows.some((c) => (both ? n === 1 || c.side === (i % 2 ? -1 : 1) : c.side === side0) && Math.abs(c.s - q) < c.half) || (decks.length && (() => { const pq = G.polyAt(g.poly, g.cum, q); return underDeck(pq.x, pq.y) || underDeck(pq.x - pq.ty * off, pq.y + pq.tx * off) || underDeck(pq.x + pq.ty * off, pq.y - pq.tx * off); })());
       let s = s0;
       for (let k = 1; k <= 14 && blocked(s); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, t0, g.len - t1);
       if (blocked(s) || (onGround && !onGround(s))) continue;
@@ -2249,7 +2259,7 @@
           s = s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.2;
           if (s < t0 || s > t1 || (onGround && !onGround(s))) continue;
           const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side, x = p.x + nx * off, y = p.y + ny * off;
-          if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3)) continue;
+          if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < (q.r || 3))) continue;
           if (poles.some((q) => Math.hypot(q.x - x, q.y - y) < 1.6) || trees.some((q) => Math.hypot(q.x - x, q.y - y) < 1.4)) continue;
           out.push({ x, y, nx: -nx, ny: -ny, s, side, h: d.roadway > 8 ? 5 : 4.2 });
           ok = true;
@@ -2294,7 +2304,7 @@
       const flush = () => { if (run.length >= 3) out.push({ n: run.n, posts: run.slice() }); run = []; };
       for (let s = t0; s <= t1; s += 4) {
         const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side, x = p.x + nx * off, y = p.y + ny * off;
-        if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 4) || near(x, y) || onRoad(x, y) || wet(x, y)) { flush(); continue; }
+        if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < (q.r || 4)) || near(x, y) || onRoad(x, y) || wet(x, y)) { flush(); continue; }
         if (!run.length) run.n = [-nx, -ny];
         run.push([x, y]);
       }
@@ -2374,8 +2384,8 @@
         while (covered(s) && s > t0 - 1 && s < t1 + 1) s += dir * 0.8;
         if (s < t0 - 0.01 || s > t1 + 0.01) continue;
         const s1 = s;
-        while (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3) && Math.abs(s - s1) < 12) s += dir * 0.8;
-        if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < 3)) continue;
+        while (cuts.some((q) => q.side === side && Math.abs(q.s - s) < (q.r || 3)) && Math.abs(s - s1) < 12) s += dir * 0.8;
+        if (cuts.some((q) => q.side === side && Math.abs(q.s - s) < (q.r || 3))) continue;
         out.push(Object.assign({ k: 'drain', s, side }, at(s, side, kerb - 0.32)));
       }
       const lanes = Math.max(1, Math.round(d.roadway / 3.4)), lw = d.roadway / lanes;
@@ -2419,7 +2429,7 @@
     // a spot at s on a side, off metres from the centre line, if it is clear (r: the piece's reach)
     const place = (k, s, side, off, r, extra) => {
       if (s < t0 || s > t1) return null;
-      if (cuts.some((c) => c.side === side && Math.abs(c.s - s) < 2.4 + r)) return null;
+      if (cuts.some((c) => c.side === side && Math.abs(c.s - s) < (c.r || 2.4) + r)) return null;
       if (onGround && !onGround(s)) return null;
       const p = G.polyAt(g.poly, g.cum, s), nx = -p.ty * side, ny = p.tx * side, x = p.x + nx * off, y = p.y + ny * off;
       if (poles.some((q) => Math.hypot(q.x - x, q.y - y) < 0.7 + r)) return null;
@@ -2662,7 +2672,7 @@
         // (at a sharp fork, on out along the arm to where the street beside it has drawn clear)
         if (arms.some((b) => b.seg.id !== seg.id && G.nearestOnPoly(R.geo(b.seg).poly, x, y).d < R.dims(b.seg).roadway / 2 + 0.2)) { on += 0.5; j -= 0.5; continue; }
         const sideOf = right[0] * -p.ty + right[1] * p.tx > 0 ? 1 : -1; // (the zone side it is on)
-        if (cuts.some((c) => c.side === sideOf && Math.abs(c.s - st) < 2.4 + r)) continue;
+        if (cuts.some((c) => c.side === sideOf && Math.abs(c.s - st) < (c.r || 2.4) + r)) continue;
         if (onGround && !onGround(st)) continue;
         if (poles.some((q) => Math.hypot(q.x - x, q.y - y) < 0.8 + r)) continue;
         if (trees.some((q) => Math.hypot(q.x - x, q.y - y) < 1.1 + r)) continue;

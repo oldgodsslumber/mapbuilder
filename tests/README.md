@@ -228,6 +228,7 @@ harness.
 | louis-grounds | The grounds of Louis', the palace casino (Node, no browser; js/louis-carve.js) on 294 lots: all of it on the lot, nothing on top of anything else, the full garden on the lot it is made for, a court and a smaller garden on a tight one |
 | louis-place | Louis' put down on a map (js/louis-design.js, js/louis-3d.js): an older map gets it, it is listed with the Las Vegas landmarks and found by search elsewhere, no zone builds it; flat, sloped and tight lots; no street tree or lamp before a drive, no cars; a window to a room; four looks of each garden piece; saved and opened again the same |
 | louis-walk | Inside Louis' (js/louis-rooms.js): each floor at its own height; every room, stair and elevator reached from the front doors, staff's rooms without crossing a public one, the count room by its two doors alone; no wall ending on a window; the hotel floors all one; on foot through the grounds, up the hall's stairs, up both back stairs from the cellar to the roof. PART=plan, grounds or stairs for one part |
+| civic-drives | No street tree, lamp or pole in the drive of a hospital, station, town hall, school or the Navy base; no tree clear of one gone |
 
 ## Known gaps (scooter tests)
 
