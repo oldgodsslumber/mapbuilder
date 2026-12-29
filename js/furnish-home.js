@@ -166,7 +166,15 @@
         const cy0 = yf + 0.035 + 0.019;
         box('panel', aMat, x0 + 0.003, x1 - 0.003, cy0 - 0.019, yb, KICK, zC, N(0.004, 0), kA);
         box('kick', 'powder', x0 + 0.004, x1 - 0.004, cy0 + 0.05, yb - 0.004, 0, KICK, 0, kDark, SHARP);
-        if (hi) box('panel.controls', 'plastic', x0 + 0.03, x1 - 0.03, cy0 - 0.024, cy0 - 0.019, zC - 0.09, zC - 0.03, 0, kDark, SHARP);
+        if (hi) {
+          // (the buttons and the lit clock on its strip, a vent low on the door, the badge, slots in the kick, the hinge covers)
+          const yp = cy0 - 0.019, yk = cy0 - 0.024; box('panel.controls', 'plastic', x0 + 0.03, x1 - 0.03, yk, yp, zC - 0.09, zC - 0.03, 0, kDark, SHARP);
+          for (let i = 0; i < 6; i++) box('panel.button.' + i, 'plastic', x0 + 0.06 + i * 0.034, x0 + 0.084 + i * 0.034, yk - 0.004, yk, zC - 0.066, zC - 0.054, 0.001, lin(i === 0 ? 0xc8483a : 0xd8dadc));
+          box('panel.clock', 'plastic', x1 - 0.17, x1 - 0.08, yk - 0.0035, yk, zC - 0.073, zC - 0.047, 0, lin(0x10181c), SHARP); for (let i = 0; i < 4; i++) box('panel.clock.lit', 'plastic', x1 - 0.158 + i * 0.018, x1 - 0.147 + i * 0.018, yk - 0.007, yk - 0.0035, zC - 0.068, zC - 0.052, 0, lin(0x6fd0c0), SHARP);
+          for (const [a, b, c, d] of [[x0 + 0.02, x1 - 0.02, KICK + 0.012, KICK + 0.018], [x0 + 0.02, x1 - 0.02, zC - 0.22, zC - 0.216], [x0 + 0.02, x0 + 0.024, KICK + 0.018, zC - 0.22], [x1 - 0.024, x1 - 0.02, KICK + 0.018, zC - 0.22]]) box('panel.bead', aMat, a, b, yp - 0.0045, yp, c, d, 0, kA, SHARP);
+          box('panel.badge', 'chrome', -0.035, 0.035, yp - 0.004, yp, zC - 0.2, zC - 0.186, 0.001, lin(0xd8dadc)); for (let i = 0; i < 7; i++) box('panel.vent', 'plastic', x0 + 0.05 + i * 0.014, x0 + 0.057 + i * 0.014, yp - 0.0036, yp, KICK + 0.05, KICK + 0.1, 0, kDark, SHARP);
+          for (let i = 0; i < 9; i++) box('kick.slot', 'plastic', x0 + 0.08 + (i * (W - 0.2)) / 8, x0 + 0.12 + (i * (W - 0.2)) / 8, cy0 + 0.046, cy0 + 0.05, 0.045, 0.053, 0, lin(0x0c0c0d), SHARP);
+        }
         pull('panel.handle', [x0 + 0.1, cy0 - 0.06, zC - 0.12], [x1 - 0.1, cy0 - 0.06, zC - 0.12], [0, 0.041, 0], 0.008, 0.006, lin(0xd8dadc));
         // (the countertop over it from the cabinets either side: hung over the panel's top, a hair clear)
         box('top', tMat, x0, x1, yf, yb, zC, H, N(0.003, 0), kT);
@@ -181,17 +189,35 @@
         box('body.foot.b', 'rubber', -0.025, 0.025, yb - 0.08, yb - 0.03, 0, 0.02, 0, kDark, SHARP);
         box('oven', aMat, x0 + 0.02, x1 - 0.02, yF - 0.03, yF, zO, zT - 0.12, N(0.004, 0), kA);
         box('oven.window', 'glass', x0 + 0.12, x1 - 0.12, yF - 0.034, yF - 0.03, zO + 0.12, zT - 0.3, 0, kGlass, SHARP);
+        if (hi) {
+          // (a frame round the glass, the slots the heat leaves by, a badge, the drawer's lip, a pressed line down the side)
+          const yw = yF - 0.03, a = x0 + 0.12, b = x1 - 0.12, c = zO + 0.12, d = zT - 0.3; for (const [p, q, u, v] of [[a - 0.014, b + 0.014, d, d + 0.014], [a - 0.014, b + 0.014, c - 0.014, c], [a - 0.014, a, c, d], [b, b + 0.014, c, d]]) box('oven.frame', 'plastic', p, q, yw - 0.007, yw, u, v, 0.001, kDark);
+          for (let i = 0; i < 9; i++) box('body.vent', 'plastic', x0 + 0.1 + (i * (W - 0.26)) / 8, x0 + 0.16 + (i * (W - 0.26)) / 8, yF - 0.004, yF, zT - 0.06, zT - 0.052, 0, kDark, SHARP);
+          box('oven.badge', 'chrome', -0.04, 0.04, yw - 0.004, yw, c - 0.07, c - 0.056, 0.001, lin(0xd8dadc)); box('drawer.lip', aMat, x0 + 0.12, x1 - 0.12, yF - 0.034, yF - 0.02, zO - 0.026, zO - 0.014, 0.002, kA);
+          for (const s1 of [-1, 1]) for (const z of [0.1, zT - 0.1]) T.lathe('body.screw', 'chrome', [s1 * (W / 2 - 0.0005), yb - 0.05, z], [s1, 0, 0], [[0, 0.007], [0.004, 0.005]], 8, lin(0xb8babc));
+        }
         pull('oven.handle', [x0 + 0.08, yF - 0.07, zT - 0.17], [x1 - 0.08, yF - 0.07, zT - 0.17], [0, 0.04, 0], 0.009, 0.007, lin(0xd8dadc));
         box('drawer', aMat, x0 + 0.02, x1 - 0.02, yF - 0.02, yF, 0.03, zO - 0.006, N(0.003, 0), kA);
         box('top', 'iron', x0 + 0.003, x1 - 0.003, yF + 0.003, yb - 0.08, zT, H, 0, kDark, SHARP);
         const gy = [yF + 0.03, yb - 0.1];
         for (let i = 0; i < 2; i++) {
           const ga = i === 0 ? x0 + 0.04 : 0.01, gb = i === 0 ? -0.01 : x1 - 0.04;
-          box('grate.' + i, 'iron', ga, gb, gy[0], gy[1], H, H + 0.025, 0, kDark, SHARP);
-          if (hi) for (const [yy, j] of [[gy[0] + 0.12, 0], [gy[1] - 0.12, 1]]) T.lathe('burner.' + i + '.' + j, 'iron', [(ga + gb) / 2, yy, H + 0.025], [0, 0, 1], [[0, 0.045], [0.012, 0.04]], N(14, 6), lin(0x3a3a3c));
+          if (!hi) { box('grate.' + i, 'iron', ga, gb, gy[0], gy[1], H, H + 0.03, 0, kDark, SHARP); continue; }
+          // (cast bars on short feet, four fingers in over each flame, its ring and its cap under them)
+          const kI = lin(0x2c2c2f), g0 = H + 0.018, g1 = H + 0.03, bar = (a, b, c, d) => box('grate.' + i, 'iron', a, b, c, d, g0, g1, 0.002, kI), gm = (ga + gb) / 2, ym = (gy[0] + gy[1]) / 2, t = 0.012;
+          bar(ga, gb, gy[0], gy[0] + t); bar(ga, gb, gy[1] - t, gy[1]); bar(ga, ga + t, gy[0] + t, gy[1] - t); bar(gb - t, gb, gy[0] + t, gy[1] - t); bar(ga + t, gb - t, ym - t / 2, ym + t / 2);
+          for (const [x, y] of [[ga, gy[0]], [gb - t, gy[0]], [ga, gy[1] - t], [gb - t, gy[1] - t]]) box('grate.foot.' + i, 'iron', x, x + t, y, y + t, H, g0, 0, kI, SHARP);
+          for (const [yy, j, y0, y1] of [[(gy[0] + ym) / 2, 0, gy[0] + t, ym - t / 2], [(gy[1] + ym) / 2, 1, ym + t / 2, gy[1] - t]]) {
+            const r = i === j ? 0.05 : 0.04; T.lathe('burner.' + i + '.' + j, 'aluminum', [gm, yy, H], [0, 0, 1], [[0, r + 0.012], [0.004, r + 0.01], [0.006, r], [0.011, r]], 16, lin(0x9a9c9e)); T.lathe('burner.cap.' + i + '.' + j, 'iron', [gm, yy, H + 0.011], [0, 0, 1], [[0, r * 0.86], [0.005, r * 0.84], [0.007, r * 0.6]], 16, lin(0x222224));
+            const f = r * 0.62; bar(ga + t, gm - f, yy - t / 2, yy + t / 2); bar(gm + f, gb - t, yy - t / 2, yy + t / 2); bar(gm - t / 2, gm + t / 2, y0, yy - f); bar(gm - t / 2, gm + t / 2, yy + f, y1);
+          }
         }
         box('back', aMat, x0, x1, yb - 0.08, yb, zT, H + 0.16, N(0.004, 0), kA);
-        if (hi) for (let i = 0; i < 4; i++) knob('knob.' + i, x0 + 0.14 + (i * (W - 0.28)) / 3, yb - 0.08, H + 0.08, kDark, 0.017);
+        if (hi) {
+          // (two knobs each side of a black panel with its clock and keys, a mark over every knob)
+          const yk = yb - 0.08, zk = H + 0.08; for (let i = 0; i < 4; i++) { const x = (i < 2 ? -1 : 1) * (W / 2 - 0.08 - (i % 2 ? 0.075 : 0)); T.lathe('knob.ring.' + i, 'chrome', [x, yk, zk], [0, -1, 0], [[0, 0.025], [0.003, 0.024]], 16, lin(0xc8cacc)); knob('knob.' + i, x, yk - 0.003, zk, kDark, 0.017); box('back.mark', 'plastic', x - 0.002, x + 0.002, yk - 0.0036, yk, zk + 0.031, zk + 0.041, 0, kDark, SHARP); }
+          box('back.panel', 'plastic', -W * 0.2, W * 0.2, yk - 0.005, yk, zk - 0.034, zk + 0.04, 0.001, lin(0x141518)); for (let i = 0; i < 4; i++) box('back.clock', 'plastic', -0.045 + i * 0.023, -0.031 + i * 0.023, yk - 0.0086, yk - 0.005, zk + 0.006, zk + 0.028, 0, lin(0x6fd0c0), SHARP); for (let i = 0; i < 7; i++) box('back.key', 'plastic', -W * 0.17 + i * W * 0.05, -W * 0.17 + i * W * 0.05 + 0.02, yk - 0.0086, yk - 0.005, zk - 0.022, zk - 0.012, 0, lin(0x8a8c90), SHARP);
+        }
         probes.push({ name: 'height', size: 'h', value: H, range: [0.89, 0.93] });
         clr = { front: 1.0, back: 0, side: 0 };
         break;
@@ -251,7 +277,19 @@
         box('top', tMat, x0, x1, yf, yb, zC, H, N(0.003, 0), kT);
         // (corbels under the overhang, every 0.9 m or so)
         const nc = Math.max(2, Math.ceil(W / 0.9) + 1);
-        for (let i = 0; i < nc; i++) { const x = x0 + 0.1 + ((W - 0.2) * i) / (nc - 1); box('top.corbel.' + i, cMat, x - 0.025, x + 0.025, cy1 + 0.019, cy1 + 0.2, zC - 0.2, zC, 0, kC, SHARP); }
+        for (let i = 0; i < nc; i++) {
+          const x = x0 + 0.1 + ((W - 0.2) * i) / (nc - 1), y = cy1 + 0.019; if (!hi) { box('top.corbel.' + i, cMat, x - 0.025, x + 0.025, y, y + 0.18, zC - 0.2, zC, 0, kC, SHARP); continue; }
+          // (a bracket, drawn in under itself in steps to a curve, on a plate)
+          const n = 7, yo = y + 0.028; box('top.corbel.plate.' + i, cMat, x - 0.036, x + 0.036, y, yo, zC - 0.25, zC, 0.003, kC); for (let j = 0; j < n; j++) { const a = j / n, e = 0.152 * (1 - Math.pow(a, 1.6)); box('top.corbel.' + i, cMat, x - 0.024, x + 0.024, yo, yo + Math.max(0.012, e), zC - 0.21 * (j + 1) / n, zC - 0.21 * a, j ? 0 : 0.002, kC, j ? SHARP : undefined); }
+        }
+        if (hi) {
+          // (the seating side in framed panels between the brackets, and one on each end; a plug in the end; a skirting over the kick)
+          const fr = (put, a, b, c, d, w = 0.055) => { put(a, b, d - w, d); put(a, b, c, c + w); put(a, a + w, c + w, d - w); put(b - w, b, c + w, d - w); }, y = cy1 + 0.019, zp0 = KICK + 0.085, zp1 = zC - 0.265;
+          for (let i = 0; i + 1 < nc; i++) { const a = x0 + 0.1 + ((W - 0.2) * i) / (nc - 1), b = x0 + 0.1 + ((W - 0.2) * (i + 1)) / (nc - 1); fr((p, q, u, v) => box('carcass.panel', cMat, p, q, y, y + 0.009, u, v, 0.0015, kC), a + 0.02 - (i ? 0 : 0.06), b - 0.02 + (i + 2 < nc ? 0 : 0.06), zp0, zp1); }
+          box('carcass.skirt', cMat, x0 + 0.02, x1 - 0.02, y, y + 0.012, KICK, KICK + 0.075, 0.002, kC);
+          for (const g of [-1, 1]) { const xe = g * (W / 2 - 0.02); fr((p, q, u, v) => box('carcass.end', cMat, Math.min(xe, xe + g * 0.009), Math.max(xe, xe + g * 0.009), p, q, u, v, 0.0015, kC), cy0 + 0.004, cy1 - 0.004, KICK + 0.004, zC - 0.03, 0.065); }
+          const xo = W / 2 - 0.02, yo = (cy0 + cy1) / 2; box('carcass.outlet', 'plastic', xo, xo + 0.006, yo - 0.036, yo + 0.036, zC - 0.24, zC - 0.125, 0.001, lin(0xf2f0ea)); for (const z of [zC - 0.207, zC - 0.158]) { box('carcass.outlet.face', 'plastic', xo + 0.006, xo + 0.0095, yo - 0.017, yo + 0.017, z - 0.014, z + 0.014, 0.0005, lin(0xe2e0da)); for (const e of [-0.007, 0.007]) box('carcass.outlet.slot', 'plastic', xo + 0.0095, xo + 0.013, yo + e - 0.0017, yo + e + 0.0017, z - 0.004, z + 0.006, 0, kDark, SHARP); }
+        }
         const nb = Math.max(1, Math.round((W - 0.04) / 0.76)), bw = (W - 0.04) / nb;
         for (let i = 0; i < nb; i++) {
           const a = x0 + 0.02 + i * bw, b = a + bw, zd = zC - 0.16;
