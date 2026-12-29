@@ -222,6 +222,9 @@ harness.
 | room-sheet | Review shots of a recipe's rooms (furniture.html?room=...): from the door, overhead, the back corner, close at the counter, into tests/out/room-<recipe>.png. Flags in its header (`--venue`, `--region jp`, `--free`, ...). |
 | trade-rooms | Walk-in bars, dry cleaners, coin laundries and banking halls: the teller line, the vault as its own room with its door to the staff strip, the glass partition, the office and staff restroom. Shots: gfx-bank-*. |
 | zone-mix | An audit that prints, per pack and commercial zone, what share of rooms roll which recipe (and "closed"). Runs in the suite but only fails on errors. `[pack ...] --json out.json`. |
+| town-hall | The town hall in its three sizes, opened in the Building Designer: every room worked out and furnished on the ground floor, upstairs and in the basement (`node town-hall.mjs large`: that size only) |
+| town-hall-walk | A town hall put down on a lot: its porch, its clock and its grounds; a person walks in, on to the council chamber, down to the shelter and up to the mayor; nothing stands across a doorway; older maps get the designs |
+| town-grounds | A town hall's grounds (Node, no browser; js/town-carve.js) on 240 lots: all of it on the lot, nothing on top of anything else, parking behind wherever there is room |
 
 ## Known gaps (scooter tests)
 

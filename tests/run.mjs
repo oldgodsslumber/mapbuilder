@@ -59,6 +59,7 @@ if (flag('--changed')) {
 const FC_SHARDS = 8;
 const jobs = tests.flatMap((f) => {
   const n = f === 'furniture-check.mjs' ? FC_SHARDS : f === 'storefronts.mjs' ? 3 : f === 'plain-check.mjs' ? 4 : 0; // (the storefront check: every pack, in three parts)
+  if (f === 'town-hall-walk.mjs') return ['small', 'medium', 'large'].map((z) => ({ name: `${f} [${z}]`, file: f, args: [z] })); // (a town hall of each size)
   if (!n) return [{ name: f, file: f, args: [] }];
   return Array.from({ length: n }, (_, k) => ({ name: `${f} [${k + 1}/${n}]`, file: f, args: ['--shard', `${k}/${n}`, ...(f === 'furniture-check.mjs' && flag('--all') ? ['--all'] : [])] }));
 });
