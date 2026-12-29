@@ -27,7 +27,7 @@
   const GLOW = [0xff4a6a, 0x4ad8ff, 0xffd84a, 0x7aff5a, 0xd86aff, 0xff9a3a];
   F.family({
     id: 'arcade', name: 'Arcade machines', kind: 'arcade',
-    budget: (s) => ({ l0: { upright: 6400, candy: 3000, driving: 5000, crane: 6000, pinball: 4000, purikura: 3000, pusher: 9000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { upright: 6400, candy: 3000, driving: 5000, crane: 22000, pinball: 4000, purikura: 3000, pusher: 9000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
     // look: a jukebox's whole design (late: every piece placed before it was added rolls as it did)
     slots: { kind: Object.keys(AK), players: ['one', 'two'], look: ['plain', 'bubbler', 'console', 'cd'] },
     late: ['look'],
@@ -303,6 +303,12 @@
         box('top', 'plastic', x0, x1, yf, yb, zt, H - 0.08, N(0.01, 0), kA);
         box('top.sign', 'screen', x0 + 0.03, x1 - 0.03, yf - 0.01, yf + 0.004, zt + 0.02, H - 0.1, N(0.004, 0), kG);
         box('top.crown', 'screen', x0 + 0.06, x1 - 0.06, yf + 0.06, yb - 0.06, H - 0.084, H, N(0.01, 0), kG2);
+        if (hi) { // (its name on the lit sign, stars and hearts on its sides, what to do on its front)
+          const kw = lin(0xfdf6e0), kd = lin(0x2a1a2a), w2 = s.players === 'two' ? 'SOFT PRIZES' : 'LUCKY CLAW'; F.words(m, 'top.text', 'gloss', w2, 0, zt + 0.045, 0.085, yf - 0.0142, yf - 0.0096, kd, { wide: x1 - x0 - 0.14 });
+          F.words(m, 'body.text', 'gloss', 'WIN', x0 + 0.38 + (x1 - x0 - 0.42) / 2, 0.44, 0.17, yf - 0.0042, yf + 0.0004, kG2, { wide: x1 - x0 - 0.46 }); F.words(m, 'body.text', 'gloss', 'A PAL', x0 + 0.38 + (x1 - x0 - 0.42) / 2, 0.34, 0.07, yf - 0.0042, yf + 0.0004, kw, { wide: x1 - x0 - 0.46 });
+          for (const g of [-1, 1]) for (const [y, z, e, id, k] of [[-0.18, 0.5, 0.15, 1, kG2], [0.14, 0.32, 0.12, 0, kG], [0.2, 0.68, 0.07, 1, kw]]) F.motif(m, 'body.art', 'gloss', { o: [g > 0 ? x1 : x0, y, z], u: [0, g, 0], v: [0, 0, 1], w: [g, 0, 0] }, id, e, k, kw);
+          for (const x of [x0 + 0.16, x0 + 0.26]) box('body.door.light', 'screen', x - 0.012, x + 0.012, yf - 0.0156, yf - 0.0116, 0.22, 0.25, 0, kG2, sharp);
+        }
         // the chute: a clear box in the front-left corner with a lip
         const cx0 = x0 + 2 * pr + 0.003, cx1 = cx0 + 0.22, cy0 = yf + 2 * pr + 0.003, cy1 = cy0 + 0.22;
         box('chute', 'glass', cx0, cx1, cy0, cy1, zb - 0.004, zb + 0.22, 0, kGlass.map((v) => v * 0.9), pane);
@@ -322,7 +328,12 @@
           for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
             const px = cx1 + 0.06 + ((x1 - 2 * pr - cx1 - 0.1) * (i + 0.5)) / nx, py = yf + 2 * pr + 0.06 + ((yb - yf - 4 * pr - 0.1) * (j + 0.5)) / ny, r = 0.04 + R() * 0.015, kP = lin(pick(PZ, R));
             if (px < cx1 + 0.05 && py < cy1 + 0.05) continue;
-            if (R() < 0.6) lathe('prize.' + i + '.' + j, 'fabric', [px, py, zb - 0.003], [0, 0, 1], [[0, r * 0.4], [r * 0.4, r * 0.95], [r, r], [r * 1.6, r * 0.9], [r * 1.95, r * 0.3]], 10, kP);
+            if (R() < 0.6) { // (a plush animal sitting: body, head, ears, a pale snout, eyes; its face toward the front)
+              const nm = 'prize.' + i + '.' + j, hz = zb - 0.003 + r * 1.9, kq = kP.map((v) => Math.min(1, v * 0.55 + 0.4)), ey = (i + j) % 3; lathe(nm, 'fabric', [px, py, zb - 0.003], [0, 0, 1], [[0, r * 0.5], [r * 0.4, r * 0.86], [r * 0.9, r * 0.74], [r * 1.4, r * 0.4]], 8, kP);
+              lathe(nm, 'fabric', [px, py, hz - r * 0.72], [0, 0, 1], [[0, r * 0.3], [r * 0.3, r * 0.68], [r * 0.75, r * 0.78], [r * 1.2, r * 0.6], [r * 1.42, r * 0.22]], 8, kP);
+              for (const g of [-1, 1]) { rod(nm, 'fabric', [px + g * r * 0.42, py, hz + r * 0.35], [px + g * r * (ey ? 0.62 : 0.5), py, hz + r * (ey ? 0.95 : 1.7)], r * (ey ? 0.26 : 0.18), kP, { n: 6 }); rod(nm, 'fabric', [px + g * r * 0.42, py - r * 0.45, zb + r * 0.24], [px + g * r * 0.6, py - r * 1.08, zb + r * 0.26], r * 0.24, kP, { n: 6 }); }
+              lathe(nm + '.face', 'fabric', [px, py - r * 0.62, hz - r * 0.14], [0, -1, 0], [[0, r * 0.34], [r * 0.24, r * 0.2]], 8, kq); for (const g of [-1, 1]) box(nm + '.eye', 'gloss', px + g * r * 0.3 - r * 0.07, px + g * r * 0.3 + r * 0.07, py - r * 0.8, py - r * 0.6, hz + r * 0.18, hz + r * 0.34, 0, kDark, sharp);
+            }
             else box('prize.' + i + '.' + j, 'carton', px - r, px + r, py - r * 0.8, py + r * 0.8, zb - 0.003, zb + r * 1.6, 0.006, kP);
           }
         }

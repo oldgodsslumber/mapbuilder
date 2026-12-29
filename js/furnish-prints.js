@@ -305,6 +305,18 @@
   F.letter = (ch) => GLYPH[ch] || null;
   // how wide such a word comes out, h high
   F.wordsWide = (text, h, gap = 0.13) => [...text].reduce((a, c) => a + (GLYPH[c] || { w: 0.34 }).w + gap, -gap) * h;
+  // a small cut-out picture e big on a face fr { o, u, v, w }: heart, star, flower, balloon, cake, tree, bow; each of convex
+  // pieces laid edge to edge, from d0 to d1 out of the face
+  const RO = (n, r, x = 0, y = 0, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + (i * 2 * Math.PI) / n; return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
+  const HH = [[0, -1], [0, 0.55], [-0.45, 0.9], [-0.86, 0.68], [-1, 0.2]], KITE = (n, r, r2, w) => Array.from({ length: n }, (_, i) => { const a = Math.PI / 2 + (i * 2 * Math.PI) / n, p = (q, t) => [q * Math.cos(t), q * Math.sin(t)]; return [[0, 0], p(r2, a - w), p(r, a), p(r2, a + w)]; });
+  const MOTIF = [
+    [[HH, 0], [HH.map(([x, y]) => [-x, y]).reverse(), 0]], KITE(5, 1, 0.42, Math.PI / 5).map((p) => [p, 0]),
+    KITE(6, 0.85, 0.62, Math.PI / 7).map((p) => [p, 0]).concat([[RO(8, 0.27), 1]]), [[RO(10, 0.58, 0, 0.36), 0], [[[-0.03, -1], [0.03, -1], [0.03, -0.215], [-0.03, -0.215]], 1]],
+    [[[[-0.8, -0.8], [0.8, -0.8], [0.8, -0.2], [-0.8, -0.2]], 0], [[[-0.5, -0.2], [0.5, -0.2], [0.5, 0.3], [-0.5, 0.3]], 1], [[[-0.06, 0.3], [0.06, 0.3], [0.06, 0.75], [-0.06, 0.75]], 0]],
+    [[[[-0.8, -0.7], [0.8, -0.7], [0, 0.1]], 0], [[[-0.6, 0.1], [0.6, 0.1], [0, 0.95]], 0], [[[-0.12, -1], [0.12, -1], [0.12, -0.7], [-0.12, -0.7]], 1]],
+    [[[[0, 0], [-0.95, 0.6], [-0.95, -0.4]], 0], [[[0, 0], [0.95, -0.4], [0.95, 0.6]], 0], [RO(8, 0.2), 1], [[[-0.3, -0.95], [-0.05, -0.9], [0, -0.2], [-0.12, -0.2]], 0]],
+  ];
+  F.motif = (m, name, mat, fr, id, e, k, k2, d0 = -0.0005, d1 = 0.0036) => { const D2 = (p) => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + x * v - u * y; }, 0) < 0 ? p.slice().reverse() : p; m.as(name, mat, () => { for (const [p, s] of MOTIF[((id % MOTIF.length) + MOTIF.length) % MOTIF.length]) F.slab(m, fr, D2(p.map(([x, y]) => [x * e, y * e])), d0, d1 + (s ? 0.0008 : 0), 0, s ? k2 : k, { nE: 1, nT: 1 }); }, { joint: true, sharp: true }); };
   F.words = (m, name, mat, text, x, z, h, y0, y1, k, o = {}) => {
     const T = [...text].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), sg = o.back ? -1 : 1, fr = { o: [x, 0, z], u: [sg, 0, 0], v: [0, 0, 1], w: [0, -sg, 0] }, d0 = o.back ? y0 : -y1, d1 = o.back ? y1 : -y0;
     m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p of g.p) F.slab(m, fr, p.map(([a, b]) => [(u + a) * s, b * s]), d0, d1, 0, k, { nE: 1, nT: 1 }); u += g.w + gap; } }, { joint: true, sharp: true });
