@@ -319,8 +319,9 @@
   // the four strips of a frame inside a..b, z0..z1, t wide, meeting without lying over each other: put(a, b, z0, z1) draws one
   F.rim = (put, a, b, z0, z1, t = 0.03) => { put(a, a + t, z0, z1); put(b - t, b, z0, z1); put(a + t - 0.0004, b - t + 0.0004, z0, z0 + t); put(a + t - 0.0004, b - t + 0.0004, z1 - t, z1); };
   F.motif = (m, name, mat, fr, id, e, k, k2, d0 = -0.0005, d1 = 0.0036) => { const D2 = (p) => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + x * v - u * y; }, 0) < 0 ? p.slice().reverse() : p; m.as(name, mat, () => { for (const [p, s] of Array.isArray(id) ? id : MOTIF[((id % MOTIF.length) + MOTIF.length) % MOTIF.length]) F.slab(m, fr, D2(p.map(([x, y]) => [x * e, y * e])), d0, d1 + (s ? 0.0008 : 0), 0, s ? k2 : k, { nE: 1, nT: 1 }); }, { joint: true, sharp: true }); };
+  // (z: the foot of the letters; with o.mid, the middle of them)
   F.words = (m, name, mat, text, x, z, h, y0, y1, k, o = {}) => {
-    const T = [...text].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), sg = o.back ? -1 : 1, fr = { o: [x, 0, z], u: [sg, 0, 0], v: [0, 0, 1], w: [0, -sg, 0] }, d0 = o.back ? y0 : -y1, d1 = o.back ? y1 : -y0;
+    const T = [...text].map((c) => GLYPH[c] || { w: 0.34, p: [] }), gap = o.gap || 0.13, W = T.reduce((a, g) => a + g.w + gap, -gap), s = Math.min(h, (o.wide || 99) / W), sg = o.back ? -1 : 1, fr = { o: [x, 0, o.mid ? z - s / 2 : z], u: [sg, 0, 0], v: [0, 0, 1], w: [0, -sg, 0] }, d0 = o.back ? y0 : -y1, d1 = o.back ? y1 : -y0;
     m.as(name, mat, () => { let u = -W / 2; for (const g of T) { for (const p of g.p) F.slab(m, fr, p.map(([a, b]) => [(u + a) * s, b * s]), d0, d1, 0, k, { nE: 1, nT: 1 }); u += g.w + gap; } }, { joint: true, sharp: true });
     return { h: s, w: W * s };
   };

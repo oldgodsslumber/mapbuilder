@@ -261,7 +261,7 @@
           pull('drawer.' + i + '.pull', 0, yf, d - 0.11, f.lat ? 0.22 : 0.14, 'chrome', kC);
           box('drawer.' + i + '.label', 'chrome', -0.045, 0.045, yf - 0.004, yf, d - 0.07, d - 0.035, 0.001, kC);
           if (hi) box('drawer.' + i + '.label.card', 'paper', -0.04, 0.04, yf - 0.0045, yf - 0.001, d - 0.066, d - 0.039, 0, kWhite, SHARP);
-          F.words(m, 'drawer.text', 'paper', FT[(i + Math.abs(s.colors.seed | 0)) % FT.length], 0, d - 0.0525, 0.0155, yf - 0.0072, yf - 0.0042, lin(0x2a3a5a), { wide: 0.072 }); box('drawer.latch', 'chrome', (f.lat ? 0.13 : 0.09), (f.lat ? 0.155 : 0.115), yf - 0.007, yf + 0.0005, d - 0.118, d - 0.102, 0.002, kC);
+          F.words(m, 'drawer.text', 'paper', FT[(i + Math.abs(s.colors.seed | 0)) % FT.length], 0, d - 0.0525, 0.0155, yf - 0.0072, yf - 0.0042, lin(0x2a3a5a), { wide: 0.072, mid: 1 }); box('drawer.latch', 'chrome', (f.lat ? 0.13 : 0.09), (f.lat ? 0.155 : 0.115), yf - 0.007, yf + 0.0005, d - 0.118, d - 0.102, 0.002, kC);
           if (top) lathe('lock', 'chrome', [x1 - 0.05, yf, d - 0.05], [0, -1, 0], [[0, 0.012], [0.01, 0.012], [0.012, 0.009]], 12, kC);
         }
         if (!hi) lathe('lock', 'chrome', [x1 - 0.05, yf - 0.01, H - 0.08], [0, -1, 0], [[0, 0.012], [0.005, 0.012]], 4, kC);
@@ -280,7 +280,7 @@
         const cx = (dx0 + dx1) / 2;
         if (hi) { // (the seam round the door, the maker's plate, a wear plate at the foot)
           F.rim((a, b, c, d) => box('door.seam', 'powder', a, b, yf + 0.0275, yf + 0.031, c, d, 0, kSf.map((v) => v * 0.35), SHARP), dx0 - 0.01, dx1 + 0.01, dz0 - 0.01, dz1 + 0.01, 0.0095); const zp = drop ? dz0 + 0.045 : dz1 - 0.055, pw = Math.min(0.17, (dx1 - dx0) * 0.5);
-          box('plate', 'brass', cx - pw / 2, cx + pw / 2, yf + 0.0045, yf + 0.0085, zp - 0.016, zp + 0.016, 0.001, lin(0xc9a14a)); F.words(m, 'plate.text', 'gloss', ['IRONSIDE', 'STRONGHOLD', 'OAKES & SON'][Math.abs(s.colors.seed | 0) % 3], cx, zp, 0.015, yf + 0.0015, yf + 0.0048, lin(0xf4ecd4), { wide: pw - 0.03 });
+          box('plate', 'brass', cx - pw / 2, cx + pw / 2, yf + 0.0045, yf + 0.0085, zp - 0.016, zp + 0.016, 0.001, lin(0xc9a14a)); F.words(m, 'plate.text', 'gloss', ['IRONSIDE', 'STRONGHOLD', 'OAKES & SON'][Math.abs(s.colors.seed | 0) % 3], cx, zp, 0.015, yf + 0.0015, yf + 0.0048, lin(0xf4ecd4), { wide: pw - 0.03, mid: 1 });
           if (drop) { for (const z of [dz0 + 0.07, dz1 - 0.07]) lathe('hinge', 'chrome', [dx0 - 0.002, yf + 0.016, z - 0.035], [0, 0, 1], [[0, 0.011], [0.07, 0.011]], 12, kC, { as: { joint: true } }); box('hopper.lip', 'chrome', x0 + 0.05, x1 - 0.05, yf - 0.0095, yf - 0.0055, H - 0.146, H - 0.136, 0, kS, SHARP); for (const [i, k] of [[0, 0x4ae06a], [1, 0xe04a3a]]) box('keypad.lamp', 'lamp', cx - 0.03 + i * 0.045, cx - 0.018 + i * 0.045, yf - 0.0055, yf - 0.0015, dz1 - 0.062, dz1 - 0.052, 0, lin(k), SHARP); }
         }
         if (!drop) {
@@ -363,7 +363,7 @@ if (!hi) rod('faucet.spout', 'chrome', [fx, fy, zt + 0.09], [fx, fy - 0.2, zt + 
         if (hi) { // (the frame and mesh of its window, the oven's plate behind it, vents, its name, a big start and stop)
           const a = x0 + 0.04, b = x1 - pw - 0.07, c = zf + 0.05, d = H - 0.05; F.rim((p, q, u, v) => box('door.frame', 'chrome', p, q, yf - 0.0045, yf + 0.001, u, v, 0, lin(0x9a9ea2), SHARP), a - 0.006, b + 0.006, c - 0.006, d + 0.006, 0.0065);
           const nx = 13, nz = 7; for (let i = 1; i < nx; i++) box('door.mesh', 'plastic', a + ((b - a) * i) / nx - 0.0016, a + ((b - a) * i) / nx + 0.0016, yf - 0.0052, yf - 0.002, c + 0.004, d - 0.004, 0, lin(0x4a4e54), SHARP); for (let i = 1; i < nz; i++) box('door.mesh', 'plastic', a + 0.004, b - 0.004, yf - 0.0046, yf - 0.0014, c + ((d - c) * i) / nz - 0.0016, c + ((d - c) * i) / nz + 0.0016, 0, lin(0x565a60), SHARP);
-          F.words(m, 'door.text', 'gloss', ['WAVEMATE', 'QUICKHEAT', 'NOONTIDE'][Math.abs(s.colors.seed | 0) % 3], (a + b) / 2, zf + 0.027, 0.013, yf - 0.003, yf + 0.0005, s.colors.appliance === 0x36383c ? lin(0xc8ccd0) : lin(0x3a3e44), { wide: 0.09 });
+          F.words(m, 'door.text', 'gloss', ['WAVEMATE', 'QUICKHEAT', 'NOONTIDE'][Math.abs(s.colors.seed | 0) % 3], (a + b) / 2, zf + 0.027, 0.013, yf - 0.003, yf + 0.0005, s.colors.appliance === 0x36383c ? lin(0xc8ccd0) : lin(0x3a3e44), { wide: 0.09, mid: 1 });
           for (const e of [-1, 1]) for (let i = 0; i < 7; i++) { const y = yb - 0.05 - i * 0.016, p = e < 0 ? x0 : x1; box('body.vent', 'plastic', p - 0.0012, p + 0.0012, y - 0.004, y + 0.004, zf + 0.06, H - 0.07, 0, kDark, SHARP); }
           for (const [i, k] of [[0, 0xc83a2a], [1, 0x3a9a4a]]) { const w = (pw - 0.048) / 2; box('panel.go', 'plastic', x1 - pw + 0.02 + i * w, x1 - pw + 0.02 + (i + 1) * w - 0.006, yf + 0.0005, yf + 0.0045, zf + 0.022, zf + 0.04, 0, lin(k), SHARP); }
         }
@@ -391,8 +391,8 @@ if (!hi) rod('faucet.spout', 'chrome', [fx, fy, zt + 0.09], [fx, fy - 0.2, zt + 
         if (hi) { // (hinge caps, its name, the slats of its grille, the coil on its back, a note and magnets somebody left)
           const Q = Math.abs(s.colors.seed | 0), kL = s.colors.appliance === 0x36383c ? lin(0xc8ccd0) : lin(0x4a4e54); for (const z of [H - 0.004, zf + 0.073]) box('door.hinge', 'plastic', x0 + 0.015, x0 + 0.06, yf + 0.005, yf + 0.032, z - 0.001, z + 0.0065, 0.001, lin(0x6a6e72));
           for (let i = 0; i < 4; i++) box('grille.slat', 'plastic', x0 + 0.05, x1 - 0.05, yf + 0.0215, yf + 0.0255, zf + 0.018 + i * 0.012, zf + 0.0225 + i * 0.012, 0, lin(0x5a5e62), SHARP);
-          F.words(m, 'door.text', 'gloss', ['FROSTLINE', 'POLARETTE', 'COLDWELL'][Q % 3], x0 + 0.085, H - 0.045, 0.016, yf - 0.0028, yf + 0.0005, kL, { wide: 0.1 });
-          const nx = x0 + 0.13 + (Q % 5) * 0.016, nz = H - 0.27 - (Q % 4) * 0.03; box('note', 'paper', nx - 0.05, nx + 0.05, yf - 0.0028, yf + 0.0005, nz - 0.065, nz + 0.065, 0, lin(PAPER[Q % 5]), SHARP); [['LABEL', 'YOUR', 'LUNCH'], ['CLEAN', 'OUT ON', 'FRIDAY'], ['NOT', 'YOUR', 'YOGURT']][Q % 3].forEach((t, i) => F.words(m, 'note.text', 'paper', t, nx, nz + 0.024 - i * 0.03, 0.019, yf - 0.0056, yf - 0.0025, lin(0x2a3a6a), { wide: 0.08 }));
+          F.words(m, 'door.text', 'gloss', ['FROSTLINE', 'POLARETTE', 'COLDWELL'][Q % 3], x0 + 0.085, H - 0.045, 0.016, yf - 0.0028, yf + 0.0005, kL, { wide: 0.1, mid: 1 });
+          const nx = x0 + 0.13 + (Q % 5) * 0.016, nz = H - 0.27 - (Q % 4) * 0.03; box('note', 'paper', nx - 0.05, nx + 0.05, yf - 0.0028, yf + 0.0005, nz - 0.065, nz + 0.065, 0, lin(PAPER[Q % 5]), SHARP); [['LABEL', 'YOUR', 'LUNCH'], ['CLEAN', 'OUT ON', 'FRIDAY'], ['NOT', 'YOUR', 'YOGURT']][Q % 3].forEach((t, i) => F.words(m, 'note.text', 'paper', t, nx, nz + 0.024 - i * 0.03, 0.019, yf - 0.0056, yf - 0.0025, lin(0x2a3a6a), { wide: 0.08, mid: 1 }));
           [[nx, nz + 0.058, 0xc83a2a], [x0 + 0.1, H * 0.42, 0xe8c83a], [x0 + 0.17, H * 0.46, 0x2a6ac8]].forEach(([x, z, k]) => lathe('magnet', 'plastic', [x, yf - (z > nz ? 0.0025 : -0.0005), z], [0, -1, 0], [[0, 0.011], [0.005, 0.011], [0.0075, 0.008]], 14, lin(k)));
         }
         probes.push({ name: 'height', size: 'h', value: H, range: KK.minifridge.h });
@@ -409,7 +409,7 @@ if (!hi) rod('faucet.spout', 'chrome', [fx, fy, zt + 0.09], [fx, fy - 0.2, zt + 
         if (hi) box('head.switch', 'plastic', x0 + ww + 0.02, x0 + ww + 0.06, ty - 0.004, ty, H - 0.09, H - 0.06, 0, lin(0xc83a2a), SHARP);
         const cy = (yf + 0.05 + ty) / 2, bx = x0 + ww / 2;
         if (hi) { // (its name on the head, a lamp and switch for each warmer, a water lid on top, a brewed-at card)
-          F.words(m, 'head.text', 'gloss', ['MORNING BELL', 'BREWMASTER', 'DAYBREAK'][Math.abs(s.colors.seed | 0) % 3], bx, H - 0.05, 0.02, yf + 0.0465, yf + 0.0505, lin(0x8a2a20), { wide: ww - 0.05 });
+          F.words(m, 'head.text', 'gloss', ['MORNING BELL', 'BREWMASTER', 'DAYBREAK'][Math.abs(s.colors.seed | 0) % 3], bx, H - 0.05, 0.02, yf + 0.0465, yf + 0.0505, lin(0x8a2a20), { wide: ww - 0.05, mid: 1 });
           for (let i = 0; i < nw; i++) { const x = x0 + (i + 0.5) * ww; box('base.switch', 'plastic', x - 0.02, x + 0.008, yf - 0.0035, yf + 0.001, 0.02, 0.036, 0, lin(0x5a5e62), SHARP); box('base.lamp', 'lamp', x + 0.02, x + 0.03, yf - 0.0035, yf + 0.001, 0.023, 0.033, 0, lin(0xff8a3a), SHARP); }
           box('tower.lid', 'plastic', x1 - ww + 0.02, x1 - 0.03, ty + 0.03, yb - 0.03, H - 0.002, H + 0.005, 0.0015, kDark);
         }

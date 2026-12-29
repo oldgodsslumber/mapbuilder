@@ -321,7 +321,7 @@
       konbini: { kind: ['atm-lobby', 'copier', 'terminal'] },
       photo: { kind: ['photo', 'copier'] },
     },
-    palette(s, r) { return { bank: pick(BANK, r), body: pick([0xe8e6e0, 0xd8dadc, 0x3a3c40, 0xf2f0ea], r) }; },
+    palette(s, r) { return { bank: pick(BANK, r), body: pick([0xe8e6e0, 0xd8dadc, 0x5c6068, 0xf2f0ea], r) }; },
     details(s) {
       const atm = /^atm/.test(s.kind);
       return atm ? ['fascia', 'screen', 'hood', 'keypad', 'shield', 'card', 'cash', 'receipt', 'camera', 'band', s.kind !== 'atm-wall' && 'plinth', s.kind === 'atm-drive' && 'island', s.kind === 'atm-drive' && 'bollard']
@@ -415,6 +415,19 @@
       tslab('panel.screen', 'screen', x0 + 0.1, x0 + 0.32, [0, yf + 0.025, zt + 0.0], [0, yf - 0.06, zt - 0.03], 0.034, lin(0x2a5a8a), { sharp: true });
       box('tray.exit', 'powder', x1, x1 + 0.2, -0.15, 0.15, 0.55, 0.57, 0.004, kBody);
       box('tray.exit.post', 'powder', x1, x1 + 0.02, -0.12, 0.12, 0.45, 0.55, 0.003, kBody);
+      if (hi) {
+        // (up close: the front cover with its latch, sizes and levels on the paper drawers, keys and a
+        // green start on the panel, originals in the feeder, copies in the tray, vents, a jam label)
+        const kIn = kBody.map((v) => v * 0.55), kInk = lin(0x3a4048), kNm = kBody[0] < 0.3 ? kWhite : kInk, Pn = (f) => [0, yf + 0.04 - 0.12 * f, zt + 0.02 - 0.05 * f], key = (a, b, f0, f1, k, t = 0.036, mt = 'plastic', nm = 'panel.key') => tslab(nm, mt, a, b, Pn(f0), Pn(f1), t, k, { sharp: true });
+        box('cover', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.006, yf + 0.0205, 0.49, 0.86, 0.004, kBody.map((v) => Math.min(1, v * 1.04))); box('cover.latch', 'plastic', x1 - 0.17, x1 - 0.06, yf + 0.0025, yf + 0.0065, 0.815, 0.837, 0.0015, kIn); F.words(m, 'cover.text', 'gloss', ['COPYWELL', 'DUPLEX 400', 'PAGEMATE'][Math.round(W * 1000) % 3], x0 + 0.13, 0.826, 0.02, yf + 0.0025, yf + 0.0065, kNm, { wide: 0.17, mid: 1 });
+        for (let i = 0; i < 3; i++) { const z = 0.09 + i * 0.13 + 0.058; box('tray.card', 'paper', x0 + 0.05, x0 + 0.1, yf - 0.0025, yf + 0.0005, z - 0.02, z + 0.02, 0, kWhite, sharp); F.words(m, 'tray.text', 'paper', ['A3', 'B4', 'A4'][i], x0 + 0.075, z, 0.022, yf - 0.0055, yf - 0.002, kInk, { mid: 1 }); box('tray.level', 'plastic', x1 - 0.062, x1 - 0.052, yf - 0.0025, yf + 0.0005, z - 0.025, z + 0.025, 0, kDark, sharp); box('tray.level', 'plastic', x1 - 0.0605, x1 - 0.0535, yf - 0.0052, yf - 0.002, z - 0.023, z - 0.012 + i * 0.012, 0, lin(0xe8a03a), sharp); }
+        const kx = x0 + 0.37; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) key(kx + c * 0.026, kx + c * 0.026 + 0.02, 0.14 + r * 0.2, 0.14 + r * 0.2 + 0.14, lin(0xc8ccd0)); key(kx + 0.095, kx + 0.13, 0.5, 0.86, lin(0x3aa84a)); key(kx + 0.095, kx + 0.13, 0.16, 0.36, lin(0xc83a2a));
+        for (let i = 0; i < 4; i++) key(x0 + 0.112 + i * 0.05, x0 + 0.152 + i * 0.05, 0.24, 0.42, lin([0xe8eef4, 0x7ab0e0, 0xe8eef4, 0xf0c050][i]), 0.0388, 'screen', 'panel.view'); key(x0 + 0.112, x0 + 0.262, 0.52, 0.56, lin(0xc0d8ec), 0.0388, 'screen', 'panel.view'); key(x0 + 0.112, x0 + 0.222, 0.64, 0.68, lin(0xc0d8ec), 0.0388, 'screen', 'panel.view');
+        // (the feeder's bed: a raised rim, originals between its guides)
+        const a = x0 + 0.1, b = x1 - 0.16, c = yf + 0.15, d = yb - 0.12, zf = zt + 0.16; box('feeder.head', 'powder', x1 - 0.14, x1 - 0.07, yf + 0.11, yb - 0.09, zf - 0.001, zf + 0.0175, 0.006, kBody); box('feeder.paper', 'paper', a + 0.01, b + 0.024, c + 0.012, d - 0.012, zf - 0.0005, zf + 0.007, 0, kWhite, sharp); for (const [e, g] of [[c, c + 0.008], [d - 0.008, d]]) box('feeder.guide', 'plastic', a + 0.03, b, e, g, zf - 0.0005, zf + 0.0135, 0, kIn, sharp); for (let i = 0; i < 9; i++) box('feeder.line', 'paper', a + 0.04 + i * 0.026, a + 0.0435 + i * 0.026, c + 0.03, d - 0.03 - ((i * 5) % 3) * 0.03, zf + 0.0062, zf + 0.0098, 0, lin(0x8a8e98), sharp);
+        for (let i = 0; i < 3; i++) box('copies.' + i, 'paper', x1 + 0.006 + i * 0.004, x1 + 0.176 + i * 0.004, -0.115 + (i % 2) * 0.008, 0.11 + (i % 2) * 0.008, 0.5695 + i * 0.004, 0.574 + i * 0.004, 0, lin([0xf4f2ea, 0xe8ecf2, 0xf8f6f0][i]), sharp); for (let i = 0; i < 7; i++) box('copies.line', 'paper', x1 + 0.035 + i * 0.018, x1 + 0.0385 + i * 0.018, -0.09, 0.085 - ((i * 7) % 3) * 0.02, 0.5812, 0.5848, 0, lin(0x8a8e98), sharp);
+        for (let i = 0; i < 9; i++) box('vent', 'plastic', x0 - 0.0018, x0 + 0.0016, yb - 0.3, yb - 0.06, 0.62 + i * 0.022, 0.63 + i * 0.022, 0, kIn, sharp);
+      }
       if (s.coinbox === 'yes') {
         // the coin box on a post beside it (left)
         const cx = x0 - 0.18;
@@ -436,6 +449,18 @@
       box('screen', 'screen', x0 + 0.05, x1 - 0.05, yf + 0.04, yf + 0.05, H - 0.27, H - 0.07, 0, lin(0x2a5a8a), sharp);
       box('body.cap', 'powder', x0 + 0.01, x1 - 0.01, yf + 0.06, yb - 0.02, H - 0.05, H, 0.008, lin(s.kind === 'photo' ? 0x2f5fa8 : 0xc83a32));
       box('slot', 'iron', -0.1, 0.1, yf + 0.05, yf + 0.06, H - 0.42, H - 0.39, 0.002, kDark);
+      if (hi) {
+        // (its front dressed: what it is on the head's sides, a colored panel with its steps, a slip
+        // in the slot; prints on show, or a card pad)
+        const y0 = yf + 0.06, ph = s.kind === 'photo', kA = lin(ph ? 0x2f5fa8 : 0xc83a32), zt = ph ? H - 0.68 : H - 0.6, zb = zt - 0.34, a = -pw / 2 + 0.02, b = pw / 2 - 0.02, P = (n, mt, p, q, l, e, f, k) => box(n, mt, p, q, y0 - 0.0028 * l - 0.0004, y0 - 0.0028 * (l - 1) + 0.0004, e, f, 0, k, sharp);
+        P('front', 'gloss', a, b, 1, zb, zt, kA.map((v) => v * 0.9)); F.words(m, 'front.text', 'gloss', ph ? 'PHOTOS' : 'TICKETS', 0, zt - 0.035, 0.04, y0 - 0.0062, y0 - 0.0024, kWhite, { wide: b - a - 0.03, mid: 1 });
+        for (let i = 0; i < 3; i++) { const z = zt - 0.115 - i * 0.075; if (z - 0.03 < zb) break; lathe('front.step', 'gloss', [a + 0.035, y0 - 0.0024, z], [0, -1, 0], [[0, 0.018], [0.0034, 0.0175]], 18, kWhite); F.words(m, 'front.num', 'gloss', String(i + 1), a + 0.035, z, 0.02, y0 - 0.0092, y0 - 0.0054, kA, { mid: 1 }); for (const [q, w] of [[0.007, 1], [-0.007, 0.65]]) P('front.line', 'gloss', a + 0.065, a + 0.065 + (b - a - 0.085) * w, 2, z + q - 0.0024, z + q + 0.0024, kWhite); }
+        for (const g of [-1, 1]) box('head.band', 'gloss', g > 0 ? x1 - 0.0115 : x0 + 0.0085, g > 0 ? x1 - 0.0085 : x0 + 0.0115, yf + 0.08, yb - 0.05, H - 0.21, H - 0.14, 0, kA, sharp);
+        F.rim((p, q, e, f) => box('rim', 'plastic', p, q, yf + 0.0365, yf + 0.0505, e, f, 0, kDark, sharp), x0 + 0.043, x1 - 0.043, H - 0.277, H - 0.063, 0.0075);
+        box('slot.lamp', 'lamp', 0.11, 0.122, yf + 0.0555, yf + 0.0605, H - 0.41, H - 0.4, 0, lin(0x5ae07a), sharp);
+        if (ph) { const zz = H - 0.54; [[-0.095, 0xd87a4a], [-0.03, 0x4a8ab8], [0.035, 0x6aa05a]].forEach(([x, k], i) => { box('print.' + i, 'paper', x, x + 0.06, yf - 0.05 + i * 0.006, yf + 0.04, zz - 0.0005, zz + 0.0035, 0, kWhite, sharp); box('print.pic', 'paper', x + 0.005, x + 0.055, yf - 0.045 + i * 0.006, yf + 0.035, zz + 0.0028, zz + 0.0062, 0, lin(k), sharp); }); }
+        else { box('slip', 'paper', -0.04, 0.04, yf + 0.02, yf + 0.052, H - 0.4075, H - 0.4035, 0, kWhite, sharp); box('pad', 'plastic', 0.03, 0.115, y0 - 0.022, y0 + 0.001, H - 0.56, H - 0.45, 0.005, kDark); box('pad.view', 'screen', 0.04, 0.105, y0 - 0.0252, y0 - 0.0215, H - 0.482, H - 0.46, 0, lin(0x9ad0b0), sharp); for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) box('pad.key', 'plastic', 0.0415 + c * 0.0225, 0.0575 + c * 0.0225, y0 - 0.0252, y0 - 0.0215, H - 0.5 - r * 0.0155, H - 0.489 - r * 0.0155, 0, lin(r === 3 ? [0xc83a2a, 0xe8c83a, 0x3aa84a][c] : 0xc8ccd0), sharp); }
+      }
       if (s.kind === 'photo') {
         box('tray', 'plastic', -0.12, 0.12, yf - 0.06, yf + 0.06, H - 0.56, H - 0.54, 0.003, kDark);
         box('tray.side.0', 'plastic', -0.12, -0.11, yf - 0.06, yf + 0.06, H - 0.54, H - 0.5, 0.002, kDark);
