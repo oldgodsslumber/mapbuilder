@@ -119,12 +119,12 @@
         // with its sprayer; in front, the reclined chair on its frame
         const cd = 0.48, cy0 = yb - cd, ch = H - 0.12;
         box('cabinet', 'powder', x0 + 0.02, x1 - 0.02, cy0, yb, 0, ch, N(0.01, 0), kB);
-        lathe('bowl', 'gloss', [0, cy0 + 0.22, ch - 0.006], [0, 0, 1], [[0, 0.2], [0.06, 0.24], [0.12, 0.25], [0.13, 0.23]], N(24, 10), kDark);
+        lathe('bowl', 'gloss', [0, cy0 + 0.22, ch - 0.006], [0, 0, 1], hi ? [[0, 0.2], [0.06, 0.24], [0.115, 0.25], [0.126, 0.249], [0.13, 0.243], [0.128, 0.234], [0.11, 0.228], [0.06, 0.212], [0.03, 0.17], [0.022, 0.06]] : [[0, 0.2], [0.06, 0.24], [0.13, 0.25], [0.128, 0.234], [0.03, 0.17]], N(28, 10), kDark); if (hi) lathe('bowl.drain', 'chrome', [0, cy0 + 0.22, ch + 0.0155], [0, 0, 1], [[0, 0.026], [0.004, 0.026], [0.0055, 0.02]], 14, lin(0xd8dadc));
         if (hi) {
           box('bowl.neck', 'rubber', -0.07, 0.07, cy0 - 0.04, cy0, ch + 0.115, ch + 0.16, 0.01, kDark);
         }
-        rod('faucet', 'chrome', [0, yb - 0.05, ch + 0.12], [0, yb - 0.05, ch + 0.22], 0.012, lin(0xd8dadc), { n: N(8, 4) });
-        rod('faucet.spout', 'chrome', [0, yb - 0.05, ch + 0.22], [0, yb - 0.16, ch + 0.2], 0.01, lin(0xd8dadc), { n: N(8, 4) });
+        rod('faucet', 'chrome', [0, yb - 0.024, ch + 0.118], [0, yb - 0.024, ch + 0.22], 0.012, lin(0xd8dadc), { n: N(8, 4) });
+        rod('faucet.spout', 'chrome', [0, yb - 0.024, ch + 0.22], [0, yb - 0.16, ch + 0.2], 0.01, lin(0xd8dadc), { n: N(8, 4) });
         // the chair: a frame box on the floor, seat, back reclining onto the basin's rim
         const fy0 = yf + 0.05, fy1 = cy0 - 0.02, sw = W - 0.1;
         box('frame', 'powder', -sw / 2, sw / 2, fy0, fy1, 0, SH - 0.07, N(0.01, 0), kB);
@@ -160,7 +160,7 @@
         box('base', 'powder', x0, x1, by0, yb, 0, bz, N(0.012, 0), kBase);
         box('step', 'powder', x0 + 0.06, x1 - 0.06, yf, by0, 0, 0.3, N(0.012, 0), kBase);
         // the basin: a round bowl set in the step's top
-        lathe('basin', 'gloss', [0, yf + (by0 - yf) / 2, 0.3 - 0.002], [0, 0, 1], [[0, 0.2], [0.04, 0.23], [0.09, 0.24]], N(24, 10), kWhite);
+        lathe('basin', 'gloss', [0, yf + (by0 - yf) / 2, 0.3 - 0.002], [0, 0, 1], hi ? [[0, 0.2], [0.04, 0.23], [0.082, 0.24], [0.09, 0.237], [0.092, 0.23], [0.087, 0.222], [0.04, 0.208], [0.018, 0.17], [0.012, 0.06]] : [[0, 0.2], [0.09, 0.24], [0.088, 0.225], [0.018, 0.17]], N(28, 10), kWhite); if (hi) { lathe('basin.drain', 'chrome', [0, yf + (by0 - yf) / 2 + 0.1, 0.3 + 0.0145], [0, 0, 1], [[0, 0.02], [0.004, 0.02], [0.005, 0.015]], 12, lin(0xd8dadc)); box('basin.footrest', 'rubber', -0.05, 0.05, yf + (by0 - yf) / 2 - 0.09, yf + (by0 - yf) / 2 + 0.02, 0.31, 0.352, 0.012, kDark); }
         if (hi) rod('basin.spout', 'chrome', [0.2, by0 - 0.02, 0.3 + 0.085], [0.12, by0 - 0.08, 0.3 + 0.085], 0.01, lin(0xd8dadc), { n: 8 });
         // the chair: seat, back, two padded arm blocks
         const sw = W - 0.24, aw = 0.12;

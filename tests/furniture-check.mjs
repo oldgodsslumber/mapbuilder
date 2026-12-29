@@ -226,6 +226,36 @@ function coplanarOverlap(t, u) {
   return true;
 }
 
+// the pieces (triangles joined by corners, one part and one material): the closed ones whose volume is negative, and
+// those where faces disagree which side is out along many of their edges (a few may: cloth folded on itself, a knot)
+function facing(T) {
+  const id = new Map(), par = [], find = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  const K3 = T.map((t) => t.P.map((p) => {
+    const q = t.part + '|' + t.mat + '|' + p.map((x) => Math.round(x * 1e4)).join();
+    let a = id.get(q);
+    if (a === undefined) { a = par.length; par.push(a); id.set(q, a); }
+    return a;
+  }));
+  for (const k of K3) { par[find(k[0])] = find(k[1]); par[find(k[1])] = find(k[2]); }
+  const C = new Map();
+  T.forEach((t, i) => {
+    const k = K3[i], r = find(k[0]);
+    let e = C.get(r);
+    if (!e) C.set(r, (e = { part: t.part, V: 0, o: t.P[0], E: new Map() }));
+    const [a, b, d] = t.P.map((p) => p.map((x, j) => x - e.o[j]));
+    e.V += (a[0] * (b[1] * d[2] - b[2] * d[1]) - a[1] * (b[0] * d[2] - b[2] * d[0]) + a[2] * (b[0] * d[1] - b[1] * d[0])) / 6;
+    for (let j = 0; j < 3; j++) { const p = k[j], q = k[(j + 1) % 3], h = p < q ? p + '_' + q : q + '_' + p; let g = e.E.get(h); if (!g) e.E.set(h, (g = { s: 0, f: [] })); g.s += p < q ? 1 : -1; g.f.push(t.fn); }
+  });
+  const inOut = [], mixed = [];
+  for (const e of C.values()) {
+    const G = [...e.E.values()];
+    if (e.V < -1e-6 && G.every((g) => g.f.length % 2 === 0)) inOut.push(e.part);
+    const bad = G.filter((g) => g.f.length === 2 && g.s !== 0 && dot(g.f[0], g.f[1]) < 0.5).length;
+    if (bad >= 12 && bad >= G.length * 0.04) mixed.push(e.part);
+  }
+  return { inOut, mixed };
+}
+
 function check(spec, def, B0, B1) {
   const fails = [];
   const fail = (code, msg) => fails.push(code + ' ' + msg);
@@ -255,6 +285,13 @@ function check(spec, def, B0, B1) {
       const open = [...E.values()].filter((c) => c % 2).length; // (four: two closed things of one part brushing edges, as clothes on a rail do)
       if (open) fail('F3', `${tag}: part ${p.name} is not closed (${open} edges used other than twice)`);
     }
+    // F2, whole pieces: a closed piece whose triangles all face inward shows its far wall instead of its near one
+    // (its normals agree with its winding, so the corner test above cannot see it)
+    const { inOut, mixed } = facing(T);
+    if (inOut.length) fail('F2', `${tag}: ${inOut.length} pieces inside out (parts ${[...new Set(inOut)].slice(0, 4).join(', ')})`);
+    // and one with a wall or an end turned the wrong way (the inside of a pot, a lid's top): two faces that meet
+    // at an angle must run along their edge opposite ways
+    if (mixed.length) fail('F2', `${tag}: ${mixed.length} pieces with some faces turned the wrong way (parts ${[...new Set(mixed)].slice(0, 4).join(', ')})`);
     // F4
     const allV = T.flatMap((t) => t.P), box = bboxOf(allV);
     // (a floor is a surface laid on the room's floor, not a standing piece: no F4 or F5)

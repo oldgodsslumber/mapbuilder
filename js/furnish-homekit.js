@@ -135,7 +135,7 @@
         four(A[j][i], A[j][i + 1], A[j + 1][i + 1], A[j + 1][i], q[i], q[i + 1], Nn[j + 1][i + 1], Nn[j + 1][i], k);
         four(B[j][i], B[j][i + 1], B[j + 1][i + 1], B[j + 1][i], neg(q[i]), neg(q[i + 1]), neg(Nn[j + 1][i + 1]), neg(Nn[j + 1][i]), k);
       }
-      const e = put(0, 0, 1);
+      const e = put(0, 0, c1 < c0 ? -1 : 1); // (either way up)
       for (let i = 0; i + 1 < n; i++) { flat(A[0][i], A[0][i + 1], B[0][i + 1], B[0][i], neg(e), col(i, 0)); flat(A[nc][i], A[nc][i + 1], B[nc][i + 1], B[nc][i], e, col(i, nc - 1)); }
       for (let j = 0; j < nc; j++) for (const [i, s] of [[0, -1], [n - 1, 1]]) { const o = i ? n - 2 : 1, d = unit(sub(A[j][i], A[j][o])); flat(A[j][i], A[j + 1][i], B[j + 1][i], B[j][i], d, col(i ? n - 2 : 0, j)); void s; }
     }, Object.assign({ joint: true }, as || {}));

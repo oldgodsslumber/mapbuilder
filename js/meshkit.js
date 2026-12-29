@@ -129,7 +129,8 @@
   // A body of revolution about the axis from c along ax: prof = [[s, r], ...] (s along the axis);
   // smooth normals round it; capped at the first and last ring if they have a radius (caps: [start,
   // end]). a0..a1: only part of the way round (a hood). UVs: round the shape (meters at the radius)
-  // and along it.
+  // and along it. The outside is on the left of the outline as it runs up the axis, so where it comes back down
+  // inside (a pot, a bowl, a cup) the wall there faces in; an outline given from the top down is turned round.
   function revolve(m, c, ax, prof, n, k, caps = [true, true], a0 = 0, a1 = Math.PI * 2) {
     ax = unit(ax);
     const [u, v] = basis(ax), full = a1 - a0 > 6.28;
@@ -140,18 +141,22 @@
     // (the lean of each length's face, and at each step between two the light runs across if they turn less than 50
     // degrees: the longer length has the say, so a small bevel rounds an edge and a wall stays straight)
     const lean = [], at = [[], []];
-    for (let j = 0; j + 1 < prof.length; j++) { const ds = prof[j + 1][0] - prof[j][0], dr = prof[j + 1][1] - prof[j][1], l = Math.hypot(ds, dr); lean.push(l < 1e-9 ? null : [ds / l, -dr / l, l]); }
-    for (let j = 0; j < lean.length; j++) for (const e of [0, 1]) { const a = lean[j], b = lean[e ? j + 1 : j - 1]; if (!a || !b || a[0] < -1e-9 || b[0] < -1e-9 || a[0] * b[0] + a[1] * b[1] < 0.642) continue; const x = a[0] * a[2] + b[0] * b[2], y = a[1] * a[2] + b[1] * b[2], q = Math.hypot(x, y); if (q > 1e-9) at[e][j] = [x / q, y / q]; }
+    let vol = 0;
+    for (let j = 0; j + 1 < prof.length; j++) { const [s0, r0] = prof[j], [s1, r1] = prof[j + 1]; vol += (s1 - s0) * (r0 * r0 + r0 * r1 + r1 * r1); }
+    const out = vol < -1e-12 ? -1 : 1;
+    for (let j = 0; j + 1 < prof.length; j++) { const ds = prof[j + 1][0] - prof[j][0], dr = prof[j + 1][1] - prof[j][1], l = Math.hypot(ds, dr); lean.push(l < 1e-9 ? null : [(out * ds) / l, (-out * dr) / l, l]); }
+    for (let j = 0; j < lean.length; j++) for (const e of [0, 1]) { const a = lean[j], b = lean[e ? j + 1 : j - 1]; if (!a || !b || a[0] * b[0] + a[1] * b[1] < 0.642) continue; const x = a[0] * a[2] + b[0] * b[2], y = a[1] * a[2] + b[1] * b[2], q = Math.hypot(x, y); if (q > 1e-9) at[e][j] = [x / q, y / q]; }
     let sAcc = 0;
     for (let j = 0; j + 1 < prof.length; j++) {
       const [sa, ra] = prof[j], [sb, rb] = prof[j + 1];
       const seg = Math.hypot(sb - sa, rb - ra), s0 = sAcc;
       sAcc += seg;
       if (ra < 1e-4 && rb < 1e-4) continue;
-      const sl = (ra - rb) / Math.max(1e-5, Math.hypot(sb - sa, ra - rb));
+      if (!lean[j]) continue;
+      const [lr, la] = lean[j];
       for (let i = 0; i < n; i++) {
         const t0 = a0 + ((a1 - a0) * i) / n, t1 = a0 + ((a1 - a0) * (i + 1)) / n;
-        const n0 = unit(add(rad(t0), ax.map((x) => x * sl))), n1 = unit(add(rad(t1), ax.map((x) => x * sl))), nm = unit(add(n0, n1)), nv = (e, t, d) => (at[e][j] ? add(rad(t).map((x) => x * at[e][j][0]), ax.map((x) => x * at[e][j][1])) : d);
+        const n0 = add(rad(t0).map((x) => x * lr), ax.map((x) => x * la)), n1 = add(rad(t1).map((x) => x * lr), ax.map((x) => x * la)), nm = unit(add(n0, n1)), nv = (e, t, d) => (at[e][j] ? add(rad(t).map((x) => x * at[e][j][0]), ax.map((x) => x * at[e][j][1])) : d);
         const na = nv(0, t0, n0), nb = nv(0, t1, n1), nc = nv(1, t1, n1), nd = nv(1, t0, n0);
         const A = ring(sa, ra, t0), B = ring(sa, ra, t1), C = ring(sb, rb, t1), D = ring(sb, rb, t0);
         const UA = [t0 * rm, s0], UB = [t1 * rm, s0], UC = [t1 * rm, s0 + seg], UD = [t0 * rm, s0 + seg];
@@ -162,7 +167,7 @@
     if (!full) return;
     const cap = (s, r, dir, fan) => {
       if (r < 1e-4) return;
-      const o = add(c, ax, s), nn = ax.map((x) => x * dir);
+      const o = add(c, ax, s), nn = ax.map((x) => x * dir * out);
       if (fan && n <= 12 && full) { // (caps: 'fan', for goods by the dozen: from its first corner, two triangles fewer than round a middle)
         const at = (i) => { const t = a0 + ((a1 - a0) * i) / n; return [ring(s, r, t), [Math.cos(t) * r, Math.sin(t) * r]]; }, [p0, u0] = at(0), kk = m.full ? k : shade(k, dir > 0 ? 1.05 : 0.85);
         for (let i = 1; i + 1 < n; i++) { const [p1, u1] = at(i), [p2, u2] = at(i + 1); m.triUV(p0, p1, p2, nn, kk, null, null, null, u0, u1, u2); }
@@ -228,6 +233,52 @@
       m.quad(b[i], b[j], f[j], f[i], out, m.full ? k : shade(k, 0.9));
     }
   }
+  // How to fill a flat outline ([[x, y], ...] counter-clockwise): { mid } a point that sees every side, for a fan
+  // round it (the average of the corners when that does); { tris } corner triples, when a hollow in the outline
+  // leaves no such point. (A fan round a point that does not see a side spills over the edge there.)
+  function capOf(pts) {
+    const L = pts.length, ar = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const mid = [pts.reduce((a, p) => a + p[0], 0) / L, pts.reduce((a, p) => a + p[1], 0) / L];
+    let size = 0;
+    for (const p of pts) size = Math.max(size, Math.abs(p[0] - mid[0]), Math.abs(p[1] - mid[1]));
+    const eps = size * size * 1e-6, sees = (c) => pts.every((p, i) => ar(c, p, pts[(i + 1) % L]) > -eps);
+    if (sees(mid)) return { mid };
+    // what every side looks in on: a box round the outline cut by each side in turn
+    let ker = [[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, y]) => [mid[0] + x * size, mid[1] + y * size]);
+    for (let i = 0; i < L && ker.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % L], cut = [];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9) continue;
+      ker.forEach((p, j) => {
+        const q = ker[(j + 1) % ker.length], dp = ar(a, b, p), dq = ar(a, b, q);
+        if (dp >= 0) cut.push(p);
+        if (dp >= 0 !== dq >= 0) { const t = dp / (dp - dq); cut.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+      });
+      ker = cut;
+    }
+    if (ker.length > 2) {
+      const c = [ker.reduce((a, p) => a + p[0], 0) / ker.length, ker.reduce((a, p) => a + p[1], 0) / ker.length];
+      // (one squeezed against a side would leave slivers)
+      if (pts.every((p, i) => { const q = pts[(i + 1) % L], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return l < 1e-9 || ar(c, p, q) / l > size * 0.03; })) return { mid: c };
+    }
+    // cut off a corner at a time, the best shaped first
+    const idx = pts.map((_, i) => i), tris = [], same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-9;
+    while (idx.length > 3) {
+      let best = -1, score = 0;
+      for (let i = 0; i < idx.length; i++) {
+        const a = pts[idx[(i + idx.length - 1) % idx.length]], b = pts[idx[i]], c = pts[idx[(i + 1) % idx.length]], q = ar(a, b, c);
+        if (q <= eps * 1e-3) continue;
+        const l2 = Math.max((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, (c[0] - b[0]) ** 2 + (c[1] - b[1]) ** 2, (a[0] - c[0]) ** 2 + (a[1] - c[1]) ** 2);
+        if (q / l2 <= score) continue;
+        if (idx.some((j) => { const p = pts[j]; return !same(p, a) && !same(p, b) && !same(p, c) && ar(a, b, p) >= 0 && ar(b, c, p) >= 0 && ar(c, a, p) >= 0; })) continue;
+        score = q / l2; best = i;
+      }
+      if (best < 0) return { mid }; // (an outline that crosses itself: the fan, as ever)
+      tris.push([idx[(best + idx.length - 1) % idx.length], idx[best], idx[(best + 1) % idx.length]]);
+      idx.splice(best, 1);
+    }
+    tris.push(idx);
+    return { tris };
+  }
   // A closed profile swept along a path of points (a bent tube frame, a curved back rail, piping):
   // prof = [[x, y], ...] counter-clockwise, x along `side` (kept square to the path and carried
   // along it without twist), y along the path tangent x side. Options: closed (the path is a loop:
@@ -284,9 +335,12 @@
       }
       along += seg;
     }
-    const cx = prof.reduce((a, q) => a + q[0], 0) / L, cy = prof.reduce((a, q) => a + q[1], 0) / L;
+    if (!caps[0] && !caps[1]) return;
+    const fill = capOf(prof);
     const cap = (i, dir) => {
-      const o2 = P(i, [cx, cy]), nn = scl(T[i], dir);
+      const nn = scl(T[i], dir);
+      if (fill.tris) { for (const t of fill.tris) m.tri(P(i, prof[t[0]]), P(i, prof[t[1]]), P(i, prof[t[2]]), nn, k); return; }
+      const o2 = P(i, fill.mid);
       for (let j = 0; j < L; j++) m.tri(o2, P(i, prof[j]), P(i, prof[(j + 1) % L]), nn, k);
     };
     if (caps[0]) cap(0, -1);
@@ -319,5 +373,5 @@
     return { T, N, P, box, use(m) { m0 = m; return this; } };
   }
 
-  MB.meshkit = { Mesh, lin, shade, hash, add, sub, scl, cross, dot, unit, UP, wood, rbox, basis, revolve, tube, disc, ring, torus, sidesFor, prism, sweepPath, circle, rrect, arcPath, frame, boxUV };
+  MB.meshkit = { Mesh, lin, shade, hash, add, sub, scl, cross, dot, unit, UP, wood, rbox, basis, revolve, tube, disc, ring, torus, sidesFor, prism, sweepPath, capOf, circle, rrect, arcPath, frame, boxUV };
 })();

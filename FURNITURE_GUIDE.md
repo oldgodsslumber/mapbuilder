@@ -1933,7 +1933,7 @@ and fails on any breach, printing the family, spec, check and where:
 | # | Check | Fails when |
 |---|---|---|
 | F1 | Finite, not degenerate | Any NaN, or a triangle under 1e-8 m² |
-| F2 | Facing | A stored normal is more than 90° from the triangle's own face normal |
+| F2 | Facing | A stored normal is more than 90° from the triangle's own face normal, or a closed piece is inside out (all its triangles face inward, so the far wall shows instead of the near one), or has a wall or an end turned the wrong way (the inside of a pot, a lid's top) |
 | F3 | Closed | A part marked solid has an edge used by other than two triangles (corners welded at 0.1 mm) |
 | F4 | On the floor | The lowest point is not 0 ± 1 mm (wall-hung pieces: their back not on the wall plane) |
 | F5 | Stable | The center of mass falls outside the feet's support polygon, or within 2 cm of its edge |
