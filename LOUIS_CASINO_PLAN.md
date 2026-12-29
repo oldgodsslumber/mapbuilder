@@ -136,7 +136,7 @@ The user's rule for hotels, offices and apartments generally (2026-12-29): a few
 
 The table games on today's maps have printed words on the felt and stay exactly as they are. The new ones use lines and shapes only.
 
-**New: `casinofix`** (js/furnish-casino.js), four themes each
+**New: `casinofix`** (js/furnish-casino.js), four themes each. Built in stage 3; FURNITURE_GUIDE.md 6.41 describes it.
 
 | Piece | Notes |
 |---|---|
@@ -191,7 +191,7 @@ Each stage ends with pictures for you and a commit on this branch. No full suite
 |---|---|---|
 | 1 | Outside: palace, tower, gardens, fountain | placed on flat, sloped and tight lots; four views |
 | 2 (built) | Empty rooms: walls, doors, stairs, roof doors | a walk test reaches every room; staff never need a public room; no wall ends on a window |
-| 3 | Games set, four themes | furniture check and plainness check; review sheet |
+| 3 (built) | Games set, four themes | furniture check and plainness check; review sheet |
 | 4 | Palace set | same |
 | 5 | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |
 | 6 | Café, banquet hall, theater, kitchens | walk test, no empty floor |

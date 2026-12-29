@@ -1853,6 +1853,26 @@ ceiling (h, set to the room's height). The panel tops sit at 1.95 m. `meta.clear
 
 The material `perforated` (staggered 4.8 mm holes) is the return grille's face.
 
+### 6.41 Casino set (js/furnish-casino.js)
+
+Family `casinofix`, made for the big casinos (the printed tables and small slots of 6.22 stay as they are). Slots:
+`kind`, `theme` (royal, classic, deco, desert; also the four styles) and `base` for seats (swivel or fixed). A room
+gives every piece the same theme. Tables: the dealer stands at +y, the players at -y. Felt and screens carry shapes and
+numbers, never words.
+
+- **Tables:** `blackjack` (half moon, six places), `baccarat` (seven places round an oval), `roulette` (a wheel of 37
+  pockets and its layout), `craps` (a deep tub, two matching ends and a middle), `poker` (nine places, cups in a wooden
+  track), `wheel` (the big wheel, 48 pegs, its own small counter).
+- **Machines:** `slot`, `bank` (a row; over 2.15 m high it gets a lit sign), `island` (two rows back to back), `ring`
+  (six or seven round a column with a lit drum). Games change along a row; most neighbors come in pairs.
+- **Seats:** `chair` (seat 0.475) and `stool` (seat 0.63, for the machines).
+- **Pit and cage:** `podium`, `chipcab`, `lamp`, `cage` (bars, an arch and a tray per window), `chipbank`,
+  `counttable`, `dropcart`, `notes`, `players` (the club's desk), `kiosk`, `ropes`.
+- `F.CASINO.seats(spec)` gives where a table's players sit; `F.CASINO.THEMES` its colors.
+
+**Budgets (L0 / L1):** tables 26,000 to 34,000 / 420 to 620; slot 5,600 / 90 (a slot is about 3,500 / 76 as built);
+bank and island by width; seats 7,000 / 150.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -1899,6 +1919,7 @@ spec.
 | Cellar | keg box 0.9–1.85 × 0.68–0.74, top 0.91, tower to 1.38–1.52; keg walk-in 1.8–2.4 × 1.8–2.4 × 2.2–2.45, door 0.86 × 2.0 (w adds a 0.29 CO2 bay) |
 | Pressing | finishing form 0.56–0.7 × 0.6–0.75 × shirt 1.72–1.9 / jacket 1.78–1.95 / pants 1.5–1.68, cabinet 0.78; bagger 0.9–1.3 × 0.6–0.8 × 2.05–2.2 |
 | Laundry | dry-cleaning machine 1.6–2.2 × 1.2–1.6 × 1.9–2.2; cart 0.6–0.95 × 0.45–0.65 × 0.85–1.0 (with rack 1.6–1.85); bulkhead 1.4–7.2 × 2.2–2.5 × 1.4–1.65, plinth 0.2–0.3, chase 0.6–0.9 |
+| Casino (w × d × h) | blackjack 1.9–2.1 × 1.15–1.25 × 0.78–0.80; baccarat 2.7–3.1 × 1.35–1.5; roulette 2.6–2.9 × 1.3–1.45; craps 3.3–3.7 × 1.45–1.6 × 0.94–1.0; poker 2.4–2.6 × 1.15–1.25 × 0.76–0.78; big wheel 1.7–1.9 × 2.3–2.5 high; slot 0.62–0.66 × 0.74–0.80 × 1.82–1.92; ring 2.7–3.2 across; cage window 1.2 wide, counter 1.06 |
 | 2×2 lay-in diffuser, return grille | 0.59–0.61 square (return up to 1.22 long) |
 | Sprinkler head below the ceiling (pendent) | 0.05–0.08 |
 | Sprinkler spacing (light / ordinary hazard) | 4.6 max (app 4.2) / 4.6 at 12 m² (app 3.4) |
@@ -2063,6 +2084,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 27 | Exit signs | Done: US and Japan, wall or hung (629 specs); placed over every way out |
 | 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
 | 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
+| 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)
