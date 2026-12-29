@@ -1,6 +1,6 @@
 // How good are the trees? Every species as it is drawn close up, in the middle distance and far away, scored against the tree
 // it is meant to be.
-//   node tests/tree-check.mjs [species ...] [--level close|mid|far] [--sheet] [--json]
+//   node tests/tree-check.mjs [species ...] [--level close|mid|far] [--sheet] [--json] [--shrubs: the bushes instead]
 // Each level gets up to 100 points:
 //   SHAPE  40  how well its outline fits the real tree's: how tall for its width, how much bare trunk, and the form of the
 //              crown (js/tree-forms.js REAL: height and spread in meters of a grown one, its habit, how much of it is bare trunk)
@@ -14,10 +14,10 @@ const args = process.argv.slice(2), flag = (n) => args.includes(n), only = args.
 
 const t = await boot('tree-check'), { page, open } = t, W = (f, a) => page.evaluate(f, a);
 await open(); // the real trees' sizes and forms: js/tree-forms.js. (A few forms are judged by a plainer outline: LIKE)
-const LIKE = { airy: 'oval', open: 'openpine', fanpalm: 'palm', bamboo: 'column', banana: 'clump', pandanus: 'clump', redwood: 'column', saguaro: 'column', joshua: 'umbrella' }, REAL = await W((LIKE) => Object.fromEntries(Object.entries(MB.treeForms.REAL).filter(([s]) => MB.trees.SPECIES.some((e) => e.id === s && !e.shrub && !e.crop)).map(([s, [h, w, f, b]]) => [s, [h, w, LIKE[f] || f, b]])), LIKE);
+const SHRUBS = flag('--shrubs'), LIKE = { mound: 'round', clipped: 'round', sage: 'round', thicket: 'spread', fern: 'vase', palmetto: 'vase', fountain: 'vase', airy: SHRUBS ? 'vase' : 'oval', open: 'openpine', fanpalm: 'palm', bamboo: 'column', banana: 'clump', pandanus: 'clump', redwood: 'column', saguaro: 'column', joshua: 'umbrella' }, REAL = await W(([LIKE, SHRUBS]) => Object.fromEntries((SHRUBS ? Object.entries(MB.treeForms.SHRUB).map(([s, r]) => [s, [r[0], r[1], r[2], 0]]) : Object.entries(MB.treeForms.REAL)).filter(([s]) => MB.trees.SPECIES.some((e) => e.id === s && !e.shrub === !SHRUBS && !e.crop)).map(([s, [h, w, f, b]]) => [s, [h, w, LIKE[f] || f, b]])), [LIKE, SHRUBS]);
 await page.waitForFunction(() => MB.assets && MB.assets.ready);
 const ids = Object.keys(REAL).filter((s) => !only.length || only.includes(s));
-const lost = await W((ids) => MB.trees.SPECIES.filter((s) => !s.shrub && !s.crop && !ids.includes(s.id)).map((s) => s.id), Object.keys(REAL));
+const lost = await W((ids) => MB.trees.SPECIES.filter((s) => !s.shrub === !ids.shrubs && !s.crop && !ids.l.includes(s.id)).map((s) => s.id), { l: Object.keys(REAL), shrubs: SHRUBS });
 await W((ids) => { const D = MB.doc, w = D.newWorld('trees'); w.meta.baseBiome = 'coastal-new-england'; D.load(w); D.transact('t', () => D.addItems('trees', ids.map((s, i) => ({ x: (i % 10) * 40 - 180, y: Math.floor(i / 10) * 40 - 180, species: s, scale: 1 })))); MB.view3d.setMode('full'); if (!MB.closeup.on) MB.closeup.toggle(true); }, ids);
 await page.waitForFunction(() => MB.view3d.ready && !MB.view3d.pending() && MB.closeup.ready(), { timeout: 60000 }); await new Promise((r) => setTimeout(r, 1500));
 

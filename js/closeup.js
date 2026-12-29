@@ -206,8 +206,8 @@
     boxwood: ['Gen_Boxwood'], rhododendron: ['Gen_Rhododendron'], 'mountain-laurel': ['Gen_Laurel'],
     hydrangea: ['Gen_Hydrangea'], rose: ['Gen_Rose'], forsythia: ['Gen_Forsythia'],
     sagebrush: ['Gen_Sage'], creosote: ['Gen_Creosote'], palmetto: ['Gen_Palmetto'], palm: ['Gen_Palm'], 'fan-palm': ['Gen_Palm'], 'queen-palm': ['Gen_Palm'], 'coconut-palm': ['Gen_Palm'], cycad: ['Gen_Palm'], pandanus: ['Gen_Pandanus'], gajumaru: ['Gen_Gajumaru'],
-    hibiscus: ['Gen_Rhododendron'], bougainvillea: ['Gen_Rose'],
-    fern: ['Fern_1'], huckleberry: ['Bush_Common'], bramble: ['Bush_Common'],
+    hibiscus: ['Gen_Rhododendron'], bougainvillea: ['Gen_Bougainvillea'], willow: ['Gen_Willow'],
+    fern: ['Fern_1'], huckleberry: ['Gen_Huckleberry'], blueberry: ['Gen_Huckleberry'], bramble: ['Gen_Bramble'],
     mesquite: TWISTED, 'live-oak': TWISTED, 'palo-verde': ['CommonTree_3', 'CommonTree_4'],
     // San Francisco's street trees, each its own (REGION_PACK_GUIDE.md 8a): the pohutukawa's low
     // gnarled spread, the Brisbane box upright, the ficus a dense dome, the plane the broad common
@@ -353,7 +353,7 @@
     const tree = MB.treeClose.has(t.species), spire = t.kind !== 'shrub' && MB.treeForms.of(t.species) === 'spire' && !isGen(id);
     // (a fir's boughs start where they should: the pack's bare lower trunk goes into the ground)
     if (spire && cr[0] * sy > t.trunkH) (sy = t.crownH / (cr[1] - cr[0])), (sink = cr[0] * sy - t.trunkH);
-    let sx = tree ? t.crownW / m.w : spire ? t.crownW / 2 / cr[2] : Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
+    let sx = tree ? t.crownW / m.w : t.kind === 'shrub' ? Math.min(sy * 1.8, Math.max(sy * 0.6, t.crownW / 2 / cr[2])) : spire ? t.crownW / 2 / cr[2] : Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
     // a street tree in its pit (t.pit, the pit's side): the trunk's flare stays inside the earth,
     // a hand's width clear of the paving round it (narrowing the whole tree if it must)
     if (t.pit > 0) { const fr = trunkFoot(id); if (fr > 0) sx = Math.min(sx, (t.pit / 2 - 0.08) / fr); }

@@ -14243,7 +14243,8 @@
         q.setFromAxisAngle(yAxis, (t.x * 12.9898 + t.y * 78.233) % 6.283);
         ps.set(t.x, z - 0.1, -t.y);
         const tw = size.thick, bark = barks[t.species] || barkDef;
-        sc.set(tw, trunkH + 0.3 + (shrub ? 0 : crownH * 0.25), tw); // the trunk runs on up into the crown
+        if (shrub && !trunkH) sc.set(0.001, 0.001, 0.001); // (a bush has none)
+        else sc.set(tw, trunkH + 0.3 + (shrub ? 0 : crownH * 0.25), tw); // the trunk runs on up into the crown
         const has = closeHas(t, kind);
         meshes.trunk.geometry.attributes.aClose.array[n.trunk] = has;
         meshes[fk].geometry.attributes.aClose.array[n[fk]] = has;
@@ -14253,7 +14254,8 @@
         ps.set(t.x, z + trunkH, -t.y);
         sc.set(crownW, crownH, crownW);
         meshes[fk].setMatrixAt(n[fk], mtx.compose(ps, q, sc));
-        meshes[fk].setColorAt(n[fk]++, c3.setRGB(k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)));
+        const sb = shrub && MB.treeForms.SHRUB[t.species], lk = sb && sb[5] ? MB.treeForms.LEAF : k; // (a rose is green with red flowers, not a red bush)
+        meshes[fk].setColorAt(n[fk]++, c3.setRGB(lk[0] * kb * (1 + warm), lk[1] * kb, lk[2] * kb * (1 - warm)));
         recs.push({ x: t.x, y: t.y, z, kind, species: t.species, crown, crownW, crownH, trunkH, rot: (t.x * 12.9898 + t.y * 78.233) % 6.283, hv, hv2,
           leaf: [k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)], bark, pit: pitOf(t) });
         const pw = pitOf(t);

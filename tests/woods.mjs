@@ -17,6 +17,9 @@ await W(() => MB.select.set([{ path: 'greenery', id: 'g1' }])).catch(() => {}); 
 await W(() => MB.doc.undo()); n = await count(); check('Undo puts it back', JSON.stringify(n.n) === JSON.stringify(old.n));
 // every region
 await fresh('lv-strip'); await grow({ wood: 'mixed' }); const lv = await count(); await fresh('coastal-new-england'); await grow({ wood: 'mixed' }); const ne = await count(); check('the desert is thin and its own, New England thick', lv.all < 200 && lv.n['joshua-tree'] > 60 && !lv.n.saguaro && !lv.n['fan-palm'] && ne.all > 450 && ne.n.maple > 100, [lv, ne].map((q) => q.n));
+// a bush: on the ground, no trunk, a shape of its own at every distance, and never bigger than the room it is given
+const bush = await W(() => { const V = MB.view3d, out = []; for (const s of MB.trees.SPECIES.filter((e) => e.shrub)) { if (!MB.treeForms.SHRUB[s.id]) out.push(s.id + ' has no form'); for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1], [0.5, 0.5]]) { const t = { x: 0, y: 0, species: s.id, scale: 1.1 }, z = V.treeSize(t, a, b); if (z.trunkH) out.push(s.id + ' has a trunk'); if (z.trunkH + z.crownH > V.treeTop(t) + 0.001 || z.crownW / 2 > V.crownRadius(t) + 0.001) out.push(s.id + ' outgrows its room'); } } return out; });
+check('every bush has a form of its own and keeps to its room', !bush.length, bush.slice(0, 6));
 // a forest's trees stand tall, on old maps and new; the same tree on a street or in a park is as it was
 const tall = await W(() => { const V = MB.view3d, D = MB.doc, h = (t) => { const z = V.treeSize(t, 0.5, 0.5); return z.trunkH + z.crownH; }, avg = (l) => l.reduce((a, t) => a + h(t), 0) / l.length;
   const P = (x) => [[x, 0], [x + 100, 0], [x + 100, 100], [x, 100]]; D.transact('g', () => { D.add('greenery', { id: 'told', kind: 'forest', polygon: P(300) }); D.add('greenery', { id: 'tnew', kind: 'forest', wood: 'mixed', polygon: P(450) }); D.add('greenery', { id: 'tpark', kind: 'park', polygon: P(600) }); });

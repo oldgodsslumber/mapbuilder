@@ -245,8 +245,8 @@
     // creosote: an open vase of thin dark stems with small tufts along them (1.6 m across, 1.6 high)
     Gen_Creosote(rand) {
       const st = new Part(R.bark, 'Bark', false), lf = new Part(R.cluster, 'Leaves');
-      for (let k = 0; k < 16; k++) {
-        const th = rand() * Math.PI * 2, lean = 0.25 + rand() * 0.45, len = 1.1 + rand() * 0.5;
+      for (let k = 0; k < 26; k++) {
+        const th = k * 2.399963 + rand() * 0.4, lean = 0.12 + rand() * 0.55, len = 1.05 + rand() * 0.5;
         const spine = [], wid = [];
         for (let i = 0; i <= 5; i++) {
           const s = i / 5;
@@ -257,18 +257,20 @@
         st.strip(R.bark, spine, wid, side, () => out);
         for (let i = 2; i <= 5; i++) {
           const p = spine[i];
-          for (let j = 0; j < 3; j++) lf.card(R.cluster, [p[0] + (rand() - 0.5) * 0.15, p[1] + (rand() - 0.5) * 0.12, p[2] + (rand() - 0.5) * 0.15], jitterDir(out, rand, 1.6), 0.18, 0.18, rand() * 6.28, out);
+          for (let j = 0; j < 5; j++) lf.card(R.cluster, [p[0] + (rand() - 0.5) * 0.24, p[1] + (rand() - 0.5) * 0.2, p[2] + (rand() - 0.5) * 0.24], jitterDir(out, rand, 1.6), 0.25, 0.25, rand() * 6.28, out);
         }
       }
       return { parts: [st, lf], h: 1.6, w: 1.6, crown: [0.3, 1.6, 0.8] };
     },
     // saw palmetto: fans of long leaflets on stalks rising from the ground (1.8 m across, 1.2 high)
     Gen_Palmetto(rand) {
-      const lf = new Part(R.leafLong, 'Leaves');
-      for (let k = 0; k < 11; k++) {
-        const th = (k / 11) * Math.PI * 2 + rand() * 0.4, lean = 0.4 + rand() * 0.35, len = 0.7 + rand() * 0.35;
+      const lf = new Part(R.leafLong, 'Leaves'), st = new Part(R.bark, 'Bark', false);
+      for (let k = 0; k < 19; k++) {
+        // (the outer fans low, near the ground; the inner ones up on their stalks)
+        const th = k * 2.399963 + rand() * 0.3, outer = k < 9, lean = outer ? 0.75 + rand() * 0.2 : 0.2 + rand() * 0.45, len = outer ? 0.42 + rand() * 0.2 : 0.65 + rand() * 0.3;
         const tip = [Math.cos(th) * lean * len, len * (1 - lean * 0.4), Math.sin(th) * lean * len];
         const out = norm([Math.cos(th) * 0.6, 0.8, Math.sin(th) * 0.6]);
+        st.strip(R.bark, [[0, 0, 0], [tip[0] * 0.45, tip[1] * 0.6, tip[2] * 0.45], tip], [0.03, 0.022, 0.014], [-Math.sin(th), 0, Math.cos(th)], () => out);
         // the fan: leaflets spread in a half circle, in the plane facing out along the stalk
         const side = [-Math.sin(th), 0, Math.cos(th)];
         for (let j = 0; j < 11; j++) {
@@ -277,7 +279,51 @@
           leafCard(lf, R.leafLong, mid, dir, norm(cross(dir, side)), 0.09, L, out);
         }
       }
-      return { parts: [lf], h: 1.2, w: 1.8, crown: [0, 1.2, 0.9] };
+      return { parts: [st, lf], h: 1.35, w: 2, crown: [0, 1.35, 1] };
+    },
+    // bramble: a low wide tangle, leaves heaped in humps down to the ground, long canes arching out over them (2.6 m across, 1.2 high)
+    Gen_Bramble(rand) {
+      const lf = new Part(R.cluster, 'Leaves'), st = new Part(R.bark, 'Bark', false), core = new Part(R.cluster, 'core');
+      const humps = [[0, 0, 0.8, 0.95], [0.62, 0.2, 0.6, 0.72], [-0.55, 0.4, 0.66, 0.82], [-0.2, -0.62, 0.62, 0.68], [0.45, -0.5, 0.56, 0.85]];
+      for (const [x, z, r, h] of humps) {
+        core.blob([x, h * 0.3, z], r * 0.72, h * 0.56, r * 0.72, 9);
+        for (const d of sphereDirs(105, rand, -0.25)) { const [p, n] = onEllipsoid([x, h * 0.25, z], r, h * 0.75, r, d, 0.86 + rand() * 0.2); if (p[1] > 0.02) lf.card(R.cluster, p, jitterDir(n, rand, 1.1), 0.3, 0.3, rand() * 6.28, n); }
+      }
+      for (let k = 0; k < 17; k++) {
+        const th = k * 2.399963, c = Math.cos(th), s = Math.sin(th), top = 0.85 + rand() * 0.35, reach = 0.95 + rand() * 0.35, r0 = 0.2 + rand() * 0.25, spine = [];
+        for (let i = 0; i <= 6; i++) { const q = i / 6; spine.push([c * (r0 + (reach - r0) * q), 0.45 + (top - 0.45) * Math.sin(Math.min(1, q * 1.5) * 1.57) - Math.max(0, q - 0.55) * top * 1.35, s * (r0 + (reach - r0) * q)]); }
+        const out = norm([c, 0.8, s]); st.strip(R.bark, spine, spine.map((_, i) => 0.022 * (1 - i * 0.1)), [-s, 0, c], () => out);
+        for (let i = 1; i <= 6; i++) for (let j = 0; j < 2; j++) lf.card(R.cluster, spine[i].map((e) => e + (rand() - 0.5) * 0.08), jitterDir(out, rand, 1.3), 0.2, 0.2, rand() * 6.28, out);
+      }
+      return { parts: [core, st, lf], h: 1.2, w: 2.6, crown: [0, 1.2, 1.3] };
+    },
+    // huckleberry: many fine twigs from the ground, small leaves in loose flat layers (1.4 m across, 1 high)
+    Gen_Huckleberry(rand) {
+      const lf = new Part(R.cluster, 'Leaves'), st = new Part(R.bark, 'Bark', false);
+      for (let k = 0; k < 30; k++) {
+        const th = k * 2.399963, q = Math.sqrt((k + 0.5) / 30), r = 0.6 * q, h = 0.9 - 0.42 * q * q + (rand() - 0.5) * 0.14, c = Math.cos(th), s = Math.sin(th), tip = [c * r, h, s * r], out = norm([c * q, 0.9, s * q]);
+        st.strip(R.bark, [[c * r * 0.2, 0, s * r * 0.2], [c * r * 0.6, h * 0.5, s * r * 0.6], tip], [0.018, 0.013, 0.007], [-s, 0, c], () => out);
+        for (let j = 0; j < 9; j++) { const g = 0.3 + 0.7 * ((j + 1) / 9), p = [c * r * (0.3 + 0.7 * g) + (rand() - 0.5) * 0.24, h * g + (rand() - 0.5) * 0.06, s * r * (0.3 + 0.7 * g) + (rand() - 0.5) * 0.24]; lf.card(R.cluster, p, jitterDir(out, rand, 0.8), 0.2, 0.2, rand() * 6.28, out); }
+      }
+      return { parts: [st, lf], h: 1, w: 1.4, crown: [0, 1, 0.7] };
+    },
+    // a shrub willow: a sheaf of long whips from one foot, narrow leaves all the way up (2.2 m across, 2.2 high)
+    Gen_Willow(rand) {
+      const lf = new Part(R.leafLong, 'Leaves'), st = new Part(R.bark, 'Bark', false);
+      for (let k = 0; k < 34; k++) {
+        const th = k * 2.399963, c = Math.cos(th), s = Math.sin(th), lean = 0.1 + 0.9 * Math.sqrt((k + 0.5) / 34), H = 2.15 - 0.55 * lean * lean + (rand() - 0.5) * 0.2, spine = [];
+        for (let i = 0; i <= 6; i++) { const q = i / 6; spine.push([c * lean * q ** 1.4, H * q, s * lean * q ** 1.4]); }
+        const out = norm([c, 0.35, s]); st.strip(R.bark, spine, spine.map((_, i) => 0.03 * (1 - i * 0.13)), [-s, 0, c], () => out);
+        for (let i = 1; i <= 6; i++) for (let j = 0; j < 5; j++) { const a = rand() * 6.28, d = norm([Math.cos(a) + c * 0.4, 0.75, Math.sin(a) + s * 0.4]), p = spine[i], b = 0.2 * (rand() - 0.5); leafCard(lf, R.leafLong, [p[0] + d[0] * 0.13, p[1] + d[1] * 0.13 + b, p[2] + d[2] * 0.13], d, norm(cross(d, [-d[2], 0.2, d[0]])), 0.075, 0.28, out); }
+      }
+      return { parts: [st, lf], h: 2.2, w: 2.2, crown: [0, 2.2, 1.1] };
+    },
+    // bougainvillea: a sprawling mound all but hidden under its papery flowers (2.8 m across, 2.2 high)
+    Gen_Bougainvillea(rand) {
+      const lf = new Part(R.cluster, 'Leaves'), fl = new Part(R.flowerRed, 'Flowers'), c = [0, 0.85, 0];
+      for (const d of sphereDirs(330, rand, -0.6)) { const [p, n] = onEllipsoid(c, 1.25, 1.2, 1.25, d, 0.72 + rand() * 0.34); if (p[1] > 0.03) lf.card(R.cluster, p, jitterDir(n, rand, 1.2), 0.42, 0.42, rand() * 6.28, n); }
+      for (const d of sphereDirs(85, rand, -0.35)) { const [h, n] = onEllipsoid(c, 1.28, 1.24, 1.28, d, 0.94 + rand() * 0.14); if (h[1] < 0.1) continue; for (let j = 0; j < 7; j++) { const q = jitterDir(n, rand, 1.6); fl.card(R.flowerRed, [h[0] + q[0] * 0.14, h[1] + q[1] * 0.14, h[2] + q[2] * 0.14], q, 0.15, 0.15, rand() * 6.28, n); } }
+      return { parts: [lf, fl], h: 2.15, w: 2.7, crown: [0, 2.15, 1.35] };
     },
     // elephant ears (colocasia, New Orleans' gardens): a clump of long stalks rising and leaning out
     // from the ground, each ending in a great heart-shaped leaf hung tip down (1.6 m across, 1.4 high)

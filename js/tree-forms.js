@@ -21,7 +21,16 @@
     deigo: [11, 13, 'umbrella', 0.28], 'tropical-almond': [15, 15, 'umbrella', 0.25], gajumaru: [13, 20, 'spread', 0.16], 'ryukyu-pine': [15, 14, 'umbrella', 0.45], cycad: [2.5, 2.8, 'palm', 0.4], fukugi: [12, 5, 'column', 0.06], pandanus: [6, 6, 'pandanus', 0.3],
     'weeping-cherry': [9, 10, 'weeping', 0.05], 'weeping-willow': [14, 13, 'weeping', 0.03], sugi: [32, 6, 'spire', 0.3], hinoki: [26, 7, 'spire', 0.25], bamboo: [14, 5, 'bamboo', 0.3], persimmon: [8, 7, 'round', 0.2], 'konara-oak': [17, 13, 'round', 0.22], 'japanese-red-pine': [20, 11, 'openpine', 0.5], 'japanese-larch': [25, 8, 'spire', 0.2], 'sakhalin-fir': [24, 7, 'spire', 0.05], redwood: [70, 15, 'redwood', 0.34], 'loblolly-pine': [28, 11, 'openpine', 0.56], saguaro: [11, 4, 'saguaro', 0.01], 'joshua-tree': [9, 7.5, 'joshua', 0.24], beech: [23, 17, 'broad', 0.22],
   });
-  F.of = (species, shrub) => (shrub ? 'shrub' : REAL[species] ? REAL[species][2] : 'round');
+  // The bushes: height and spread in meters, form, and for one in bloom its flowers' color (linear) and how much of it they cover.
+  // `green`: its own color is its flowers', so its leaves are drawn in LEAF.
+  const LEAF = (F.LEAF = [0.06, 0.16, 0.04]), SHRUB = (F.SHRUB = {
+    boxwood: [1.1, 1.2, 'clipped'], 'tea-bush': [0.9, 1.4, 'clipped'], rhododendron: [2.2, 2.6, 'mound', [0.75, 0.16, 0.36], 0.22], 'mountain-laurel': [2.2, 2.6, 'mound', [0.95, 0.62, 0.72], 0.2],
+    hibiscus: [1.8, 1.8, 'mound', [0.78, 0.1, 0.12], 0.12], hydrangea: [1.3, 1.5, 'mound', [0.42, 0.55, 1.05], 0.4, 'green'], rose: [1.1, 1.2, 'mound', [0.9, 0.13, 0.24], 0.16, 'green'], bougainvillea: [2.4, 2.8, 'mound', [0.75, 0.08, 0.3], 0.5, 'green'],
+    forsythia: [2.1, 2.5, 'fountain', [0.95, 0.62, 0.03], 0.85, 'green'], willow: [2.8, 2.8, 'fountain'], fern: [0.9, 1.4, 'fern'], bramble: [1.3, 2.8, 'thicket'], huckleberry: [1, 1.4, 'thicket'], blueberry: [0.75, 0.9, 'thicket'],
+    sagebrush: [1, 1.3, 'sage'], creosote: [1.8, 2.1, 'airy'], palmetto: [1.4, 2.1, 'palmetto'],
+  });
+  const shrubForm = (species) => { const r = SHRUB[species]; return !r ? 'shrub' : 'sh-' + r[2] + (r[3] ? '-' + species : ''); };
+  F.of = (species, shrub) => (shrub ? shrubForm(species) : REAL[species] ? REAL[species][2] : 'round');
   // A few grow every which way, so theirs come in three shapes, picked by where the tree stands (hv, 0..1): 'saguaro0'...
   const MANY = { saguaro: 3, joshua: 3 };
   F.pick = (species, hv) => (REAL[species] && MANY[REAL[species][2]] ? Math.floor(hv * 2.9999) : -1);
@@ -39,6 +48,9 @@
   };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   F.fit = (species, shrub, s, most) => {
+    // (a bush stands on the ground, no trunk; as wide and no higher than the room it had)
+    const b = shrub && SHRUB[species];
+    if (b) { const T0 = s.trunkH + s.crownH, W = s.crownW * clamp(b[1] / MB.trees.species(species).crown, 0.9, 1.12); return { trunkH: 0, crownH: Math.min(T0, ((W * b[0]) / b[1]) * clamp(T0 / s.crownW / 0.95, 0.9, 1.12)), crownW: W }; }
     const r = REAL[species];
     if (shrub || !r) return s;
     // (a fir may be half as wide again: `most` gives it hardly a sixth of its height, and up close it was always drawn wider still)
@@ -100,7 +112,7 @@
       S.at.push({ c, rx, ry, heart });
       const pts = []; for (let i = 0; i < 60; i++) { const d = [ICO.getX(i), ICO.getY(i), ICO.getZ(i)], j = 0.78 + 0.44 * S.jit(d, k); pts.push([c[0] + d[0] * rx * j, c[1] + d[1] * ry * j, c[2] + d[2] * rx * j]); }
       const l = (p) => { const a = crownLight(p); return [a[0] + ((p[0] - c[0]) / rx) * 0.5, a[1] + ((p[1] - c[1]) / ry) * 0.5, a[2] + ((p[2] - c[2]) / rx) * 0.5]; }, cr = Math.hypot(c[0], c[2]);
-      for (let i = 0; i < 60; i += 3) { const m = [0, 1, 2].map((q) => (pts[i][q] + pts[i + 1][q] + pts[i + 2][q]) / 3 - c[q]); if (cr > 0.12 && (m[0] * c[0] + m[2] * c[2]) / (cr * rx) < -0.55) continue; S.tri(pts[i], pts[i + 1], pts[i + 2], l, tint * (0.94 + 0.12 * S.jit(c, k))); }
+      for (let i = 0; i < 60; i += 3) { const m = [0, 1, 2].map((q) => (pts[i][q] + pts[i + 1][q] + pts[i + 2][q]) / 3 - c[q]); if (cr > 0.12 && (m[0] * c[0] + m[2] * c[2]) / (cr * rx) < -0.55) continue; S.tri(pts[i], pts[i + 1], pts[i + 2], l, Array.isArray(tint) ? tint : tint * (0.94 + 0.12 * S.jit(c, k))); }
     };
     // a loose spray at the edge of the crown, seen from both sides
     const spray = (S, p, d, len, wide) => {
@@ -178,6 +190,35 @@
     { const S = shape(821); lathe(S, [[0.12, 0.2], [0.6, 0.5]], 0, 1); out['far-fanpalm'] = S.done(); }
     { const S = shape(823); fronds(S, { n: 6, y0: 0.05, up: 0.95, drop: 0.3, wide: 0.16, path: [[0, 0], [0.5, 0.85], [1, 0.3]] }); out['far-banana'] = S.done(0); }
     { const S = shape(827); fronds(S, { n: 8, y0: 0.35, up: 0.65, drop: 0.35, wide: 0.13, path: [[0, 0], [0.6, 0.7], [1, -0.3]] }); out['far-pandanus'] = S.done(0); }
+    // ---- bushes: no trunk, leaves down to the ground; flowers are specks of their own color on green ---------------------
+    const low = (p) => [p[0] * 1.3, p[1] * 0.9 + 0.12, p[2] * 1.3];
+    const dome = (S, rings, m, tint) => { const R = rings.map(([y, r], i) => Array.from({ length: m }, (_, j) => { const a = ((j + (i % 2) / 2) / m) * TAU, q = r * (0.93 + 0.14 * S.rnd()); return [Math.cos(a) * q, y + (S.rnd() - 0.5) * 0.05 * (i ? 1 : 0), Math.sin(a) * q]; })), T = tint || (() => 1);
+      for (let i = 0; i < R.length; i++) for (let j = 0; j < m; j++) { const k = (j + 1) % m, e = i % 2; if (i === R.length - 1) { S.tri(R[i][k], R[i][j], [0, 1, 0], low, T()); continue; } const A = R[i], B = R[i + 1]; if (!e) { S.tri(A[k], A[j], B[j], low, T()); S.tri(A[k], B[j], B[k], low, T()); } else { S.tri(A[j], B[j], B[k], low, T()); S.tri(A[k], A[j], B[k], low, T()); } } };
+    // flowers: small bright leaves lying on the skin of a mound, or strung along a wand
+    const speck = (S, p, n, r, tint) => { const a = S.rnd() * TAU, u = [-n[2], 0, n[0]], ul = Math.hypot(...u) || 1, U = u.map((e) => e / ul), V = [n[1] * U[2] - n[2] * U[1], n[2] * U[0] - n[0] * U[2], n[0] * U[1] - n[1] * U[0]], P = (q) => p.map((e, i) => e + (U[i] * Math.cos(q) + V[i] * Math.sin(q)) * r + n[i] * 0.015); const L = () => [n[0], n[1] + 0.5, n[2]]; for (let i = 1; i < 4; i++) S.tri(P(a), P(a + i * 1.257), P(a + (i + 1) * 1.257), L, tint); };
+    const mound = (S, n, rx, ry, hump) => { clump(S, [0, 0.36 * hump, 0], 0.4, 0.42 * hump, 2, 0.92, true); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, up = t > 0.55, a = i * GOLD + 0.4, y = up ? hump * (0.56 + 0.4 * (t - 0.55)) : ry * (0.7 + 0.5 * S.rnd()), r = up ? 0.36 * (1.25 - t) + 0.03 : 0.5 - rx * 0.92; clump(S, [Math.cos(a) * r, y, Math.sin(a) * r], rx * (0.9 + 0.25 * S.rnd()), ry * (0.85 + 0.2 * S.rnd()), i * 7 + 4, 0.95 + 0.1 * S.rnd()); } };
+    const blend = (S, bl, k) => { const q = k * (0.7 + 0.6 * S.rnd()); return bl ? bl.map((e) => 1 + (e - 1) * Math.min(1, q)) : 0.95 + 0.1 * S.rnd(); }; // (far away the flowers and the leaves run together)
+    const flowers = (S, bl, n, size) => { for (let i = 0; i < n; i++) { const v = 0.16 + 0.82 * ((i + 0.5) / n), a = i * GOLD, h = Math.sqrt(Math.max(0, 1 - ((v - 0.35) / 0.68) ** 2)), N = [Math.cos(a) * h, 0.25 + v * 0.75, Math.sin(a) * h], l = Math.hypot(...N), k = 0.8 + 0.35 * S.rnd(); speck(S, [Math.cos(a) * h * 0.48, v * 0.97, Math.sin(a) * h * 0.48], N.map((e) => e / l), size * (0.8 + 0.4 * S.rnd()), bl.map((e) => e * k)); } };
+    const FORM = {
+      clipped: [(S) => dome(S, [[0, 0.4], [0.22, 0.49], [0.5, 0.5], [0.76, 0.4], [0.93, 0.2]], 9), (S) => dome(S, [[0, 0.42], [0.45, 0.5], [0.85, 0.3]], 5)],
+      mound: [(S, bl, share) => { mound(S, 8, 0.23, 0.26, 1); if (bl) flowers(S, bl, Math.round(20 + share * 40), 0.03 + 0.1 * share);  },
+        (S, bl, share) => dome(S, [[0, 0.4], [0.35, 0.5], [0.78, 0.34]], 5, () => blend(S, bl, share * share * 1.2))],
+      thicket: [(S) => { mound(S, 9, 0.21, 0.27, 0.92); for (let i = 0; i < 13; i++) { const a = i * GOLD + 0.8, c = Math.cos(a), s = Math.sin(a), y = 0.62 + 0.38 * S.rnd(), r = 0.16 + 0.12 * S.rnd(); strip(S, [[c * r * 0.6, y * 0.72, s * r * 0.6], [c * (r + 0.14), y, s * (r + 0.14)], [c * 0.5, y * 0.55, s * 0.5]], 0.05, [-s, 0, c], 0.95 + 0.25 * S.rnd(), low); } }, (S) => dome(S, [[0, 0.44], [0.3, 0.5], [0.72, 0.36]], 5)],
+      sage: [(S) => { mound(S, 6, 0.24, 0.27, 0.95); for (let i = 0; i < 26; i++) { const v = 0.98 - (i / 26) * 0.75, a = i * GOLD, h = Math.sqrt(1 - v * v), d = [Math.cos(a) * h, v, Math.sin(a) * h]; spray(S, [d[0] * 0.44, 0.1 + d[1] * 0.78, d[2] * 0.44], d, 0.12, 0.05); } }, (S) => dome(S, [[0, 0.32], [0.45, 0.5], [0.84, 0.32]], 5)],
+      airy: [(S) => { for (let i = 0; i < 11; i++) { const a = i * GOLD, r = i > 7 ? 0.14 : 0.38, y = i > 7 ? 0.82 : 0.5 + 0.25 * ((i * 0.618) % 1), c = [Math.cos(a) * r, y, Math.sin(a) * r]; limb(S, [0, 0, 0], c, 0.018); clump(S, c, 0.11, 0.13, i * 3 + 1, 1); clump(S, [c[0] * 0.72, y * 0.72, c[2] * 0.72], 0.07, 0.09, i * 5 + 2, 0.9); } }, (S) => dome(S, [[0, 0.09], [0.55, 0.46], [0.85, 0.32]], 5)],
+      fern: [(S) => { fronds(S, { n: 12, y0: 0.02, up: 1, drop: 0.2, wide: 0.1, path: [[0, 0], [0.3, 0.68], [0.7, 0.82], [1, 0.5]] }); fronds(S, { n: 5, y0: 0.02, up: 1.1, drop: 0.2, wide: 0.08, path: [[0, 0], [0.16, 0.65], [0.42, 0.9], [0.62, 0.8]] }); }, (S) => fronds(S, { n: 9, y0: 0.02, up: 1, drop: 0.2, wide: 0.13, path: [[0, 0], [0.5, 0.85], [1, 0.45]] })],
+      palmetto: [(S) => { for (let i = 0; i < 13; i++) { const a = i * GOLD, in2 = i > 8, r = in2 ? 0.12 : 0.27, y = in2 ? 0.62 : 0.28 + 0.16 * (i % 3), c = Math.cos(a), s = Math.sin(a), h = [c * r, y, s * r], out = [c * (in2 ? 0.45 : 0.6), in2 ? 0.95 : 0.8, s * (in2 ? 0.45 : 0.6)], sd = [-s, 0, c]; limb(S, [0, 0, 0], h, 0.016);
+        for (let j = 0; j < 5; j++) { const P = (q, k) => h.map((e, m) => e + (out[m] * Math.cos(q) + sd[m] * Math.sin(q)) * k), q = -1.3 + j * 0.65; S.tri(h, P(q - 0.24, 0.17), P(q, 0.3), low, 0.86 + 0.24 * S.rnd(), true); S.tri(h, P(q, 0.3), P(q + 0.24, 0.17), low, 0.86 + 0.24 * S.rnd(), true); } } }, (S) => fronds(S, { n: 9, y0: 0.02, up: 1, drop: 0.2, wide: 0.17, path: [[0, 0], [0.55, 0.85], [1, 0.6]] })],
+      fountain: [(S, bl, share) => { if (bl) { mound(S, 8, 0.23, 0.26, 0.9); flowers(S, bl, 62, 0.085); } else clump(S, [0, bl ? 0.34 : 0.46, 0], bl ? 0.36 : 0.3, bl ? 0.36 : 0.44, 3, bl ? bl.map((e) => 1 + (e - 1) * 0.35) : 0.85, true); for (let i = 0; i < (bl ? 14 : 34); i++) { const a = i * GOLD, c = Math.cos(a), s = Math.sin(a), k = 0.35 + 0.65 * S.rnd(), up = bl ? 0.95 : 0.9, end = bl ? 0.12 + 0.3 * S.rnd() : 0.98 - 0.35 * k * k; strip(S, [[c * 0.03, 0, s * 0.03], [c * 0.2 * k, up * (bl ? 0.72 : 0.5), s * 0.2 * k], [c * 0.36 * k, up * (0.78 + 0.17 * S.rnd()), s * 0.36 * k], [c * 0.5 * k, end, s * 0.5 * k]], 0.075, [-s, 0, c], bl && S.rnd() < share ? bl : 0.9 + 0.25 * S.rnd(), low); } },
+        (S, bl, share) => dome(S, bl ? [[0, 0.2], [0.42, 0.5], [0.85, 0.3]] : [[0, 0.16], [0.6, 0.48], [0.9, 0.3]], 5, () => blend(S, bl, share))],
+    };
+    const own = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+    for (const sp in SHRUB) {
+      const [, , f, bloom, share, green] = SHRUB[sp], key = shrubForm(sp); if (out[key]) continue;
+      // (a flower's color is given as so many times the leaves', which every bush's own color is multiplied by)
+      const base = green ? LEAF : own(MB.trees.species(sp).color), bl = bloom && bloom.map((v, i) => Math.min(16, (v * 0.5) / Math.max(0.03, base[i])));
+      let S = shape(1000 + f.length * 13 + f.charCodeAt(0)); FORM[f][0](S, bl, share); out[key] = S.done(0); S = shape(1100 + f.length); FORM[f][1](S, bl, share); out['far-' + key] = S.done(0);
+    }
     return out;
   };
 })();
