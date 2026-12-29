@@ -476,6 +476,10 @@
           for (let j = 0; j < Math.min(3, Math.floor((dAv - 0.006) / (th + 0.006))); j++) {
             const [ya, yb] = ys(0.006 + j * (th + 0.006), 0.006 + j * (th + 0.006) + th);
             put(xx, xx + bw, ya, yb, z, z + ht, kp, () => m.as(name, onigiri ? 'foil' : 'plastic', () => sweepPath(m, [[xx + bw / 2, ya, z + ht / 3], [xx + bw / 2, yb, z + ht / 3]], prof.map(([zz, xq]) => [zz - ht / 3, xq - bw / 2]), kp, [0, 0, 1], { smooth: false }), { joint: true }));
+            // (on the front one: seaweed and a flavor flash on a rice ball, the filling's layers and a price sticker on a sandwich)
+            if (hi && !j) { const yf = yAt(0.0045), nf = [0, Math.sign(yAt(0) - yAt(1)), 0], g = Math.abs(Math.floor(xx / 0.29) + Math.round(z * 7)) % 5, face = (za, zb, ins, kk, l = 0) => { const wa = (za * bw) / 2 / ht + ins, wb = (zb * bw) / 2 / ht + ins, y = yf + nf[1] * l * 0.001; if (wa < bw / 2 - 0.004 && wb < bw / 2) m.as(name, 'paper', () => m.quad([xx + wa, y, z + za], [xx + bw - wa, y, z + za], [xx + bw - wb, y, z + zb], [xx + wb, y, z + zb], nf, kk), SITS); };
+              if (onigiri) { face(0.004, ht * 0.5, 0.02, lin(0x1e2a22)); face(ht * 0.55, ht * 0.75, 0.004, lin([0xd8462e, 0xf09040, 0x3a8a4a, 0x3a6ab0, 0xd8a83a][g])); }
+              else { face(ht * 0.14, ht * 0.24, 0.006, lin(0x5a9a3a)); face(ht * 0.27, ht * 0.4, 0.006, lin([0xe8a0a0, 0xf6e27a, 0xc8482e, 0xf4efe0, 0xb87850][g])); face(ht * 0.55, ht * 0.74, 0.008, lin([0xc8382e, 0x2f6a9a, 0x3a7a4a, 0xf4f0e6, 0xd8982a][g])); } }
           }
           x += bw + 0.006;
         } else break;
