@@ -18,7 +18,7 @@
 
   F.family({
     id: 'booth', name: 'Seated booths', kind: 'booth',
-    budget: (s) => ({ l0: 5700 * benches(s), l1: 500 * benches(s) }),
+    budget: (s) => ({ l0: 6000 * benches(s), l1: 500 * benches(s) }),
     slots: {
       layout: ['single', 'double', 'corner', 'u'],
       back: ['plain', 'channel', 'button', 'slat', 'high'],
