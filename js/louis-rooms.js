@@ -12,8 +12,8 @@
   const batten = { kind: 'batten', form: 'tubes', temp: 'neutral', every: 5 }, panel = { kind: 'troffer', form: 'opal', temp: 'soft', every: 4 }, can = { kind: 'downlight', form: 'baffle', temp: 'warm', every: 2.6 }, chand = (every, z) => ({ kind: 'chandelier', form: 'arms', temp: 'warm', finish: 'brass', glow: 'cream', every, ...(z ? { z } : {}) });
   const F = {
     palace: { finish: { wall: CREAM, ceiling: WHITE, floorMat: 'floor.marble-slab.0', light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
-    parquet: { finish: { wall: 0xe9dfca, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
-    royal: { finish: { wall: 0x9fb0c2, ceiling: WHITE, floorMat: 'floor.parquet.0', light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
+    parquet: { finish: { wall: 0xe9dfca, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', floor: 0xb48554, light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
+    royal: { finish: { wall: 0x9fb0c2, ceiling: WHITE, floorMat: 'floor.parquet.0', floor: 0xa9784a, light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
     great: { finish: { wall: CREAM, ceiling: WHITE, floorMat: 'floor.marble-cabochon.0', light: { gain: 3.2 } }, lamp: chand(7, 6.6) },
     wash: { finish: { wall: 0xf0ede4, ceiling: WHITE, floorMat: 'floor.hex.0', light: { gain: 1.4 } }, lamp: panel },
     office: { finish: { wall: 0xe6e2d6, ceiling: WHITE, floorMat: 'floor.vct.2', light: { gain: 1.4 } }, lamp: panel },
@@ -27,12 +27,16 @@
     bath: { finish: { wall: 0xeeeae0, ceiling: WHITE, floorMat: 'floor.marble-slab.0', light: { gain: 1.4 } }, lamp: { kind: 'pendant', form: 'globe', finish: 'brass', temp: 'warm', glow: 'white', every: 3 } },
   };
 
+  // rooms furnished so far, and the color each wears
+  const FIT = { casino: 'blue', mirrors: 'blue', arcade: 'white', kings: 'crimson', cards: 'green', salon: 'blue', desk: 'white', lounge: 'green', lobby: 'blue', garden: 'green', phones: 'crimson', pass: 'white', lifts: 'white', balcony: 'white', gallery: 'blue', side2: 'white' };
+  const OWN = ['gallery', 'balcony', 'side2']; // (these keep the lamps they had)
+
   Lo.rooms = (P) => {
     const X = -P.W / 2, Y = -P.D / 2, to = (r) => [r2(r[0] + X), r2(r[1] + Y), r2(r[2] + X), r2(r[3] + Y)], out = [], by = new Map(), FH = P.FH;
     const Z = (id, floor, name, rect, look, who, more = {}) => { const { tall, repeat, ...rest } = more, L = F[look], z = { id, floor, hall: true, name, who, rect, seed: out.length + 1, ...(tall ? { tall } : {}), ...(repeat ? { repeat } : {}), bare: { finish: L.finish, lamp: L.lamp, doors: [], views: [], walls: [], blocks: [], ...rest } }; out.push(z); by.set(id, z); return z; };
     // kind: 'open' (nothing in it), 'wood', 'steel'
-    const HANG = { wood: { steel: true, color: OAK }, steel: { steel: true, color: STEEL } };
-    const D = (a, b, x, y, w = 1.1, kind = 'wood', top) => { const d = { x, y, w, ...(top ? { top } : {}) }; by.get(a).bare.doors.push(d); by.get(b).bare.doors.push(kind === 'open' ? d : Object.assign({}, d, { hang: HANG[kind] })); };
+    const HANG = { wood: { steel: true, color: OAK }, palace: { steel: true, color: 0xe9dfc8 }, steel: { steel: true, color: STEEL } };
+    const D = (a, b, x, y, w = 1.1, kind = 'wood', top) => { const d = { x, y, w, ...(top ? { top } : {}) }; by.get(a).bare.doors.push(d); by.get(b).bare.doors.push(kind === 'open' ? d : Object.assign({}, d, { hang: HANG[kind === 'wood' && (FIT[a] || FIT[b]) ? 'palace' : kind] })); };
     const S = (id, floor, top, shaft, name, rect, face, more = {}) => out.push({ id, floor, to: top, shaft, name, rect, face, seed: out.length + 1, ...(shaft === 'stairwell' ? { long: P.STAIR } : {}), ...more });
     const block = (z, rect, z0, z1, color, more = {}) => by.get(z).bare.blocks.push({ rect, z0, z1, color, ...more });
     // (a rail along x, or y, from a to b, on the line c, toward the side s of it: js/inside-plan.js KITS)
@@ -49,11 +53,11 @@
     const [C1, C2] = P.CORES, right = C1.stairs, left = C2.stairs;
 
     // ---- the ground floor ------------------------------------------------------------------------------------------
-    Z('cafe', 0, 'Café', [0, 0, 18, 18], 'parquet', 'public'); Z('salon', 0, 'Salon bar', [18, 0, 32, 9], 'royal', 'public'); Z('pantry', 0, 'Pantry', [18, 9, 24.1, 18], 'kitchen', 'staff', { lamp: Object.assign({}, panel, { every: 3 }) }); Z('cards', 0, 'Card room', [24.1, 9, 32, 18], 'royal', 'public');
+    Z('cafe', 0, 'The Little Peasant', [0, 0, 18, 18], 'parquet', 'public'); Z('salon', 0, 'Salon bar', [18, 0, 32, 9], 'royal', 'public'); Z('pantry', 0, 'Pantry', [18, 9, 24.1, 18], 'kitchen', 'staff', { lamp: Object.assign({}, panel, { every: 3 }) }); Z('cards', 0, 'Card room', [24.1, 9, 32, 18], 'royal', 'public');
     Z('mirrors', 0, 'Hall of Mirrors', [32, -1.5, 60, 14], 'great', 'public', { tall: 2 }); Z('arcade', 0, 'Arcade', [32, 14, 60, 18], 'palace', 'public', { lamp: chand(5.6, 4.4) });
-    Z('desk', 0, 'Hotel desk', [60, 0, 78, 18], 'palace', 'public'); Z('bell', 0, 'Bell office', [78, 0, 92, 12], 'office', 'staff'); Z('bags', 0, 'Bag room', [82, 12, 92, 18], 'staff', 'staff', { lamp: Object.assign({}, batten, { every: 2.6 }) }); Z('pass', 0, 'Way to the elevators', [78, 12, 82, 18], 'palace', 'public', { lamp: can });
+    Z('desk', 0, 'Hotel desk', [60, 11, 78, 18], 'palace', 'public'); Z('lounge', 0, 'Hotel lounge', [60, 0, 67, 11], 'palace', 'public', { lamp: chand(5, 3.9) }); Z('rien', 0, 'Rien', [67, 0, 78, 11], 'royal', 'public'); Z('bell', 0, 'Bell office', [78, 0, 92, 12], 'office', 'staff'); Z('bags', 0, 'Bag room', [82, 12, 92, 18], 'staff', 'staff', { lamp: Object.assign({}, batten, { every: 2.6 }) }); Z('pass', 0, 'Way to the elevators', [78, 12, 82, 18], 'palace', 'public', { lamp: can });
     Z('lobby', 0, 'Elevator lobby', [77.4, 18, 85.9, 22.2], 'palace', 'public', { lamp: chand(4, 3.9) }); Z('garden', 0, 'Garden hall', [85.9, 18, 92, 30.2], 'palace', 'public', { lamp: chand(5, 3.9) }); Z('lifts', 0, 'Elevators', [77.4, 28, 85.9, 30.2], 'palace', 'public', { lamp: can }); Z('phones', 0, 'Quiet room', [80.4, 22.2, 85.9, 25.8], 'parquet', 'public', { lamp: can });
-    Z('casino', 0, 'Casino', [14, 18, 77.4, 42], 'great', 'public', { tall: 2, finish: Object.assign({}, F.great.finish, { floorMat: 'floor.parquet.0' }), lamp: chand(7.95, 6.8) }); Z('kings', 0, 'King’s Chamber', [0, 18, 14, 27.8], 'royal', 'public');
+    Z('casino', 0, 'Casino', [14, 18, 77.4, 42], 'great', 'public', { tall: 2, finish: Object.assign({}, F.great.finish, { floorMat: 'floor.marble-cabochon.1' }), lamp: chand(7.95, 6.8) }); Z('kings', 0, 'King’s Chamber', [0, 18, 14, 27.8], 'royal', 'public');
     Z('back', 0, 'Service hall', [0, 27.8, 14, 30.2], 'staff', 'staff'); Z('strip', 0, 'Side hall', [0, 30.2, 2.4, 42], 'staff', 'staff'); Z('store', 0, 'Floor store', [2.4, 30.2, 8.1, 36.2], 'store', 'staff'); Z('women', 0, 'Women’s restroom', [2.4, 36.2, 14, 39.1], 'wash', 'public', { lamp: Object.assign({}, panel, { every: 2.9 }) }); Z('men', 0, 'Men’s restroom', [2.4, 39.1, 14, 42], 'wash', 'public', { lamp: Object.assign({}, panel, { every: 2.9 }) });
     Z('cage', 0, 'Cashiers’ cage', [77.4, 30.2, 84, 42], 'secure', 'secure'); Z('vault', 0, 'Vault', [84, 30.2, 92, 42], 'secure', 'secure');
     Z('hall', 0, 'Staff hall', [0, 42, 92, 44.4], 'staff', 'staff'); Z('kitchen', 0, 'Kitchen', [0, 44.4, 16, 56], 'kitchen', 'staff'); Z('dock', 0, 'Dock', [16, 44.4, 27, 56], 'store', 'staff'); Z('exit1', 0, 'Staff way out', [27, 44.4, 29.4, 56], 'staff', 'staff'); Z('lockers', 0, 'Staff lockers', [29.4, 44.4, 41, 56], 'staff', 'staff'); Z('dining', 0, 'Staff dining room', [41, 44.4, 56, 56], 'office', 'staff'); Z('security', 0, 'Security', [56, 44.4, 67.6, 56], 'office', 'staff'); Z('exit2', 0, 'Way out by security', [67.6, 44.4, 70, 56], 'staff', 'staff');
@@ -61,7 +65,7 @@
     D('cafe', 'salon', 18, 4.5, 2.4, 'open', 2.8); D('casino', 'cafe', 16, 18, 1.8); D('salon', 'mirrors', 32, 2.2, 1.8, 'open', 2.8); D('salon', 'cards', 28, 9, 1.6, 'open', 2.8); D('cards', 'arcade', 32, 16, 1.8, 'open', 2.8); D('casino', 'cards', 28, 18, 1.8);
     D('pantry', 'cafe', 18, 10.5); D('pantry', 'salon', 20, 9); D('pantry', 'cards', 24.1, 11);
     D('mirrors', 'arcade', 46, 14, 22.6, 'open', 4.6); for (const x of [37, 46, 55]) D('arcade', 'casino', x, 18, 5, 'open', 4.2);
-    D('mirrors', 'desk', 60, 2.2, 1.8, 'open', 2.8); D('arcade', 'desk', 60, 16, 1.8, 'open', 2.8); D('desk', 'casino', 69, 18, 3, 'open', 3.2); D('desk', 'pass', 78, 15, 2.4, 'open', 2.8); D('desk', 'bell', 78, 6, 1.1); D('pass', 'bell', 80, 12, 1.1); D('pass', 'bags', 82, 15.6, 1.1); D('bell', 'bags', 84, 12, 1.5);
+    D('mirrors', 'lounge', 60, 2.2, 1.8, 'open', 2.8); D('lounge', 'desk', 63.5, 11, 4.4, 'open', 3.2); D('lounge', 'rien', 67, 5, 1.6, 'open', 2.8); D('arcade', 'desk', 60, 16, 1.8, 'open', 2.8); D('desk', 'casino', 69, 18, 3, 'open', 3.2); D('desk', 'pass', 78, 15, 2.4, 'open', 2.8); D('bell', 'rien', 78, 6, 1.1); D('pass', 'bell', 80, 12, 1.1); D('pass', 'bags', 82, 15.6, 1.1); D('bell', 'bags', 84, 12, 1.5);
     D('pass', 'lobby', 79.9, 18, 2.8, 'open', 2.8); D('lobby', 'casino', 77.4, 20.1, 2.8, 'open', 3.2); D('lobby', 'garden', 85.9, 20.1, 3.4, 'open', 3.2); D('garden', 'lifts', 85.9, 29.1, 1.9, 'open', 2.8); D('lifts', 'casino', 77.4, 29.1, 1.9, 'open', 2.8); D('lobby', 'phones', 83, 22.2, 1.6, 'open', 2.6);
     D('casino', 'kings', 14, 23, 1.8); D('back', 'kings', 5, 27.8); D('back', 'casino', 14, 29.1); D('back', 'strip', 1.2, 30.2, 2, 'open', 2.4); D('back', 'store', 5, 30.2, 1.5, 'steel'); D('casino', 'women', 14, 37.6, 1.1, 'open'); D('casino', 'men', 14, 40.5, 1.1, 'open');
     D('strip', 'hall', 1.2, 42, 2, 'open', 2.4); for (const x of [30, 61.5]) D('hall', 'casino', x, 42, 1.5); D('hall', 'cage', 80.5, 42, 1.1, 'steel'); D('cage', 'vault', 84, 36, 1.2, 'steel');
@@ -74,8 +78,8 @@
     for (const [a, b, open] of [[32.06, 34.3, 1], [57.7, 59.94, -1]]) block('mirrors', [a, 4.68, b, 14], 0, FH, 0xe8e0cc, { kit: 'steps', n: 31, open, rail: GOLD });
 
     // ---- the second floor --------------------------------------------------------------------------------------------
-    Z('banquet', 1, 'Banquet hall', [0, 0, 32, 18], 'parquet', 'public', { lamp: chand(6, 3.9) }); Z('bkitchen', 1, 'Banquet kitchen', [0, 18, 14, 27.8], 'kitchen', 'staff'); Z('balcony', 1, 'Balcony', [32, 14, 60, 18], 'palace', 'public', { lamp: chand(5.6, 3.9) });
-    Z('foyer', 1, 'Theater foyer', [60, 14, 81.2, 18], 'palace', 'public', { lamp: chand(5, 3.9) }); Z('theater', 1, 'Theater', [60, 0, 81.2, 14], 'royal', 'public'); Z('stage', 1, 'Backstage', [81.2, 0, 92, 18], 'staff', 'staff');
+    Z('banquet', 1, 'Let Them Eat', [0, 0, 32, 18], 'parquet', 'public', { lamp: chand(6, 3.9) }); Z('bkitchen', 1, 'Banquet kitchen', [0, 18, 14, 27.8], 'kitchen', 'staff'); Z('balcony', 1, 'Balcony', [32, 14, 60, 18], 'palace', 'public', { lamp: chand(5.6, 3.9) });
+    Z('foyer', 1, 'Theater foyer', [60, 14, 81.2, 18], 'palace', 'public', { lamp: chand(5, 3.9) }); Z('theater', 1, 'Après Moi', [60, 0, 81.2, 14], 'royal', 'public'); Z('stage', 1, 'Backstage', [81.2, 0, 92, 18], 'staff', 'staff');
     Z('lobby2', 1, 'Elevator lobby', [77.4, 18, 85.9, 22.2], 'palace', 'public', { lamp: chand(4, 3.9) }); Z('garden2', 1, 'Garden landing', [85.9, 18, 92, 30.2], 'palace', 'public'); Z('lifts2', 1, 'Elevators', [77.4, 28, 85.9, 30.2], 'palace', 'public', { lamp: can }); Z('phones2', 1, 'Quiet room', [80.4, 22.2, 85.9, 25.8], 'parquet', 'public', { lamp: can });
     Z('side2', 1, 'Side gallery', [77.4, 30.2, 81.4, 45], 'palace', 'public', { lamp: chand(4, 3.9) }); Z('gallery', 1, 'Gallery', [14, 42, 77.4, 45], 'palace', 'public', { lamp: chand(7.95, 3.9) }); Z('women2', 1, 'Women’s restroom', [81.4, 30.2, 92, 33.3], 'wash', 'public', { lamp: Object.assign({}, panel, { every: 3 }) }); Z('men2', 1, 'Men’s restroom', [81.4, 33.3, 92, 36.4], 'wash', 'public', { lamp: Object.assign({}, panel, { every: 3 }) }); Z('execs', 1, 'Executive offices', [81.4, 36.4, 92, 45], 'office', 'staff');
     Z('back2', 1, 'Service hall', [0, 27.8, 14, 30.2], 'staff', 'staff'); Z('strip2', 1, 'Side hall', [0, 30.2, 2.4, 45], 'staff', 'staff'); Z('linen2', 1, 'Linen store', [2.4, 30.2, 8.1, 36.2], 'store', 'staff'); Z('manager', 1, 'Manager’s office', [2.4, 36.2, 14, 41.9], 'office', 'staff'); Z('landing2', 1, 'Staff landing', [2.4, 41.9, 14, 45], 'staff', 'staff');
@@ -88,7 +92,7 @@
     overlook('balcony', 'casino', true, 18, -1, [37, 46, 55], 6.4, 3.4); overlook('gallery', 'casino', true, 42, 1, Array.from({ length: 8 }, (_, i) => 14 + bay * (i + 0.5)), 7, 3.4); overlook('side2', 'casino', false, 77.4, 1, [33.4, 38.6], 4.4, 3.4);
 
     // (what is seen from one of the big rooms, however far off: js/interiors-live.js keeps those standing)
-    for (const [id, l] of Object.entries({ casino: 'gallery balcony side2 arcade mirrors desk lobby lifts cage', mirrors: 'balcony arcade casino gallery', arcade: 'mirrors casino balcony gallery desk', balcony: 'mirrors casino gallery arcade side2', gallery: 'casino balcony side2 arcade', side2: 'casino gallery balcony', hall: 'strip', back: 'casino strip' })) by.get(id).sees = l.split(' ');
+    for (const [id, l] of Object.entries({ casino: 'gallery balcony side2 arcade mirrors desk pass lobby lifts cage women men women2 men2', mirrors: 'balcony arcade casino gallery side2 lounge salon', arcade: 'mirrors casino balcony gallery side2 desk lounge pass salon', desk: 'arcade mirrors casino lounge pass lobby lifts garden', lounge: 'desk mirrors rien', salon: 'mirrors lounge cafe cards', balcony: 'mirrors casino gallery arcade side2', gallery: 'casino balcony side2 arcade', side2: 'casino gallery balcony', hall: 'strip', back: 'casino strip' })) by.get(id).sees = l.split(' ');
 
     // ---- the cellar ----------------------------------------------------------------------------------------------------
     const c = -1; Z('c-hall', c, 'Cellar hall', [0, 27.8, 77.4, 30.2], 'cellar', 'staff'); Z('c-west', c, 'West passage', [0, 2.4, 2.4, 27.8], 'cellar', 'staff'); Z('c-front', c, 'Front passage', [0, 0, 92, 2.4], 'cellar', 'staff'); Z('c-east', c, 'East passage', [83.4, 2.4, 86, 18], 'cellar', 'staff');
@@ -141,6 +145,9 @@
     for (const z of ['c-hall', 'back', 'back2', 'g-hall2', 'g-hall', 'p-hall']) { way(z, mid(left), left[1], 1.1); way(z, mid(C2.lifts), left[1], 1.4, 2.3); } way('roof2', mid(left), left[1], 1.1);
     way('c-land', 19.5, 12.1, 1.1); way('c-east', 86, 13.5, 1.1);
     S('s-right', -1, top + 1, 'stairwell', 'Stairs', right, 'n'); S('l-right', -1, top, 'lift', 'Elevators', L1, 'n', { cars: 2 }); S('s-left', -1, top + 1, 'stairwell', 'Staff stairs', left, 's'); S('l-left', -1, top, 'service', 'Service elevator', C2.lifts, 's'); S('s-pantry', -1, 0, 'stairwell', 'Pantry stairs', [18.1, 12.1, 20.9, 17.9], 's'); S('s-stage', -1, 1, 'stairwell', 'Backstage stairs', [86, 12.1, 91.8, 14.9], 'w');
+
+    // (the rooms with something in them: js/louis-fit.js; the lamps are its own there)
+    for (const [id, tone] of Object.entries(FIT)) { const z = by.get(id); z.bare.fit = { id, at: z.rect.slice(0, 2), tone }; if (!OWN.includes(id)) z.bare.lamp = { kind: null }; }
 
     // (into the design's meters)
     const pt = (d) => Object.assign({}, d, { x: r2(d.x + X), y: r2(d.y + Y) }), fine = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => Math.round(v * 1000) / 1000);

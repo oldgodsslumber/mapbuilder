@@ -1889,6 +1889,14 @@ casino set's own kit (`F.CASINO.kit`) and loads after it.
 - **Ceilings:** `ceilpanel` (a painted sky, seen from below) and `chandelier`: six candles under 1.05 m wide, sixteen under
   1.75, thirty-two over that. Its height follows its width. Chandeliers and sconces light their room (`royalfix` is in
   js/interiors.js's `LAMPS`), one lamp to each piece.
+- **Doors and windows:** `overdoor` (one panel, 0.5 to 3.1 m high, over a door or under a window; as deep as `panel`) and
+  `drape` (two curtains and a valance; stands at a window's side of the room, `w` past the opening; `art: 'silk'` puts cloth behind it).
+- **Pictures:** `portrait`, one of four (the king, a lady, a rider, the gardens) by `colors.seed`; hangs, 1.1 to 2 m wide.
+- **Bars:** `bar` (runs join side by side at one width), `backbar` (against the wall behind it, 1.1 m clear between),
+  `roundbar` (4.8 m across, its stools about 0.3 m out) and `barstool` (seat 0.76 m).
+- **Hotel:** `keys`, the pigeonholes behind a hotel desk.
+- **Its carpet** is the floor material `floor.carpet-royal.0` to `.3` (crimson, blue, green, cream), not in the floor family's
+  own slots: nothing rolls it by chance.
 - **Bedroom and food:** `bed` (four posts, curtains), `cakes` (a glass counter, served from behind), `champagne` (a
   tower of glasses), `buffet` (an island, food on both sides).
 
@@ -2108,7 +2116,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
 | 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
 | 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
-| 32 | Palace set | Done: section 6.42, 23 kinds, 4 tones; pass at 600 rolls |
+| 32 | Palace set | Done: section 6.42, 31 kinds, 4 tones; pass at 600 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)

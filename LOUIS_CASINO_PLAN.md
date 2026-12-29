@@ -1,6 +1,6 @@
 # Louis': plan for a French 18th-century casino
 
-Status: stages 1 to 4 are built (2026-12-29): the outside, every room with its walls, doors, floors and lamps but nothing in it yet, and the casino and palace furniture that will go in. Branch `casino-louis`. In the app it is the landmark `d-lv-louis-casino`.
+Status: stages 1 to 5 are built (2026-12-29): the outside, every room with its walls, doors, floors and lamps, the casino and palace furniture, and the rooms by the front doors furnished: the hall, the casino floor, the King's Chamber, the card room, the salon bar, the hotel desk and lounge, the elevator lobby and the galleries. Branch `casino-louis`. In the app it is the landmark `d-lv-louis-casino`.
 
 ## The idea
 
@@ -9,6 +9,21 @@ A palace from the last years of Louis XVI (reigned 1774 to 1792, guillotined 179
 - **Style: Louis XVI, not Louis XV.** Straight lines, fluted tapering legs, oval chair backs, laurel wreaths, urns and Greek keys [1]. No curly rococo legs.
 - **Color: mostly white and one soft color.** Wall panels in two tones, such as white carving on pale blue; gold only on chosen edges [2][3]. All-over gold looks fake.
 - **Floor: a mansion, not a maze.** Two schools of casino design exist: low ceilings and a maze of slots, or tall, grand rooms with clear views [4]. Louis' is the second.
+
+- **The joke** (the user, 2026-12-29): satire in the Grand Theft Auto manner, about rich people who notice nothing right before their downfall. Upstairs everyone is having a wonderful time, and nobody hears the noise from the cellar.
+
+### Names
+
+Approved by the user on 2026-12-29. They are the rooms' names in the app. Inside the building there is still no writing: a room's sign is an emblem or a few lines.
+
+| Name | What it is | The joke | Stage |
+|---|---|---|---|
+| **Rien** | A small fine dining room, new. Huge plates with almost nothing on them, far too many waiters' stations, one tiny thing under each silver dome | "Rien" (nothing) is what Louis XVI wrote in his diary on the day the Bastille fell | 6 |
+| **Let Them Eat** | The buffet in the banquet hall. A mountain of cake, a velvet rope, and a window where staff may watch | | 6 |
+| **The Little Peasant** | The queen's café and its pretend farm corner: a gilded butter churn, silk aprons on hooks, a spotless hay bale | the queen's own play village | 6 |
+| **Après Moi** | The show in the Queen's Theater. The stage is slowly flooding: painted waves, real shallow water on the stage floor, a gilded boat, scenery that still smiles | "après moi, le déluge" | 6 |
+| **The Last Drop** | The cellar bar | unchanged | 8 |
+| **The Royal Getaway** | A carriage ride after the king's failed escape, new. It never gets there: every ride ends with being recognized and brought back to the gift shop | the king was recognized on the road and brought back | 8 |
 
 ## What the app has today
 
@@ -87,6 +102,20 @@ CELLAR
 TOWER               one guest floor, repeated on every level; penthouses on the top floor; the roof above
 ```
 
+### The furnished rooms, as built (stage 5)
+
+`js/louis-fit.js` lays 16 rooms by hand, in the plan's own meters; `tests/louis-rooms.mjs` checks them. The layout is worked out once, when the casino is placed, and saved with it. What stands where:
+
+- **Casino floor:** 179 slot seats in 17 double rows and one ring, at both ends; two pits of blackjack, roulette and baccarat with podiums and chip cabinets; two craps tables, the big wheel, the round bar in the middle, the players' club desk, three kiosks, and a roped line for the cashier. Main ways are 3 m, no other is under 1.8 m.
+- **Every room** is paneled from floor to ceiling, over its doors and windows too, in one color to a room, with chandeliers and candle sconces that light it.
+
+Differences from the plan:
+
+- **Three poker tables**, not four: a fourth left no way through.
+- **One ring of slots**, not two: the players' club desk has the other's place.
+- **The balcony and the galleries** keep the lamps they had, besides what hangs there.
+- **Far things are simple:** each 9 m of a furnished room is drawn in full within 23 m (chandeliers, 37 m) and simply beyond, so the whole floor can stay in view.
+
 ### Rooms for guests
 
 | Room | What is in it |
@@ -94,11 +123,11 @@ TOWER               one guest floor, repeated on every level; penthouses on the 
 | **Hall of Mirrors** (28 x 18, two floors high) | Arched mirrors facing arched windows, four big chandeliers, checkered marble, the double staircase, the King's portrait, flowers on a round table, gilt benches |
 | **Casino floor** | Slots in short banks at both ends, none tall enough to block the view across. Three pits in the middle: tables back to back in two rows with the dealers' space between them [5], a podium and chip cabinet in each. A round bar at the center. A painted sky ceiling with chandeliers, columns every 8 m |
 | **King's Chamber** (14 x 12) | High rollers: a baccarat table and two blackjack tables, a throne at the head, crimson drapes, a private bar and cashier's window |
-| **Card room** (14 x 9) | Four poker tables, a sign-in desk, a rail for people watching |
+| **Card room** (14 x 9) | Three poker tables, a sign-in desk, a rail for people watching |
 | **Salon bar** (14 x 9) | Marble bar, mirrored back bar, sofas in pairs |
-| **Queen's café** (18 x 18) | Pastel cake counter, a tower of champagne glasses, small round tables, a corner made up like the queen's little farm |
-| **Banquet hall** (32 x 18) | Buffet islands down the middle, long gilded tables, a head table under a canopy, a painted ceiling |
-| **Queen's Theater** (21 x 14) | A small gold and blue theater: raked seats, side boxes, a stage with painted scenery, sound desk |
+| **The Little Peasant**, the queen's café (18 x 18) | Pastel cake counter, a tower of champagne glasses, small round tables, a corner made up like the queen's little farm |
+| **Let Them Eat**, the banquet hall (32 x 18) | Buffet islands down the middle, long gilded tables, a head table under a canopy, a painted ceiling |
+| **Après Moi**, in the Queen's Theater (21 x 14) | A small gold and blue theater: raked seats, side boxes, a stage with painted scenery, sound desk |
 | **Hotel desk and elevators** | Marble desk, key cabinet, concierge table, two public elevators and one for staff |
 | **The Last Drop** (cellar) | Rough stone vaults, barrels, candles, plank tables, pamphlets (lines only), a barricade of furniture as the bar's front, tricolor ribbons and **the guillotine** on a low stage. No blood or heads |
 | **Guest rooms** (4.2 x 7.5) | Canopy bed, writing desk, armchair, paneled bath. Two room types, king and double |
@@ -130,6 +159,54 @@ The user's rule for hotels, offices and apartments generally (2026-12-29): a few
 - **Two room types** (king, double), mirrored left and right along the corridor, and **one penthouse type** on the top floor.
 - **The same on every floor:** furniture, colors and pictures too. Only what shows outside, such as curtains and lit windows, varies.
 - **How it is saved:** a room with `repeat: n` is worked out and saved once and shown on n levels. Ordinary hotels and offices can take it later; doing that is a separate job, for newly placed buildings only.
+
+### Where Rien and the Royal Getaway go
+
+Neither changes the outside, and the casino floor keeps its size.
+
+**Rien: 11 x 11 m, ground floor, front right** (67 to 78 across, 0 to 11 back). The hotel desk had 18 x 18 m, far more than it needs. Two of the front windows are Rien's.
+
+```
+      60      67           78        84      92
+   0  +-------+-- window --+---------+-------+
+      | Hotel |            | serving | Bell  |
+   2.2= lounge|   RIEN     | pantry  | office|
+      |       =            =  (6)    |       |
+      |  7x11 |   11 x 11  +---------+       |
+  11  +-- = --+------------+   . . . . . .   |
+      | Hotel desk  18 x 7 =  way to the     |
+  16  =                    =  elevators      |
+  18  +-------- = ---------+-----------------+
+            to the casino        ( = : a door)
+```
+
+- **Guests** come in from the lounge. The lounge and desk are open to each other, and the doors to the Hall of Mirrors, the arcade, the casino and the elevators are where they were.
+- **Waiters** use the door to the bell office, which was the hotel desk's. In stage 6 a serving pantry of 6 x 7 m is walled off in the bell office, which is 14 x 12 m and thin. Food comes from the kitchen by the cellar and the stairs by the bag room, never through a guest room.
+- **The porters** reach the desk by the door beside the elevators.
+- **Built:** the walls and doors in stage 5, because the hotel desk is furnished around them; everything else in stage 6.
+
+**The Royal Getaway: 24 x 9.8 m, in the cellar beside The Last Drop** (28 to 52 across, 18 to 27.8 back). It takes the larger part of the event store (34 x 9.8 m), which keeps 10 x 9.8 m. Guests reach it from the vaulted passage, so it is on the way from the elevators to The Last Drop.
+
+```
+      28                          43.5   48     52
+  18  +------- The Last Drop ------+------+-----+
+      |  forest    village   road  | BOARDING   |
+      |  flats  <--- track --------| pavilion   = vaulted passage
+      |   )                        | carriage 1 |
+  23  |   )    painted countryside +-----= -----+
+      |   )--- track ---> CHECK-   | GIFT SHOP  |
+      |        carriage 2  POINT ==>  8.5 x 4.8 |
+  27.8+---=------------------------+------------+
+        staff door from the cellar hall
+```
+
+- **Boarding pavilion:** gilded, eight posts and a striped roof, about 4 x 3 m, with ropes for the queue.
+- **The ride:** a U of track, about 30 m long, between painted flats of forest, village and fields. Two gilded carriages stand on it, each about 4 x 1.8 m with a pair of carved horses on poles, as on a carousel. They are fixed scenery. Nothing moves.
+- **The checkpoint:** a barrier and a guard's hut by the last carriage, a big coin with the king's profile held up beside its window.
+- **The way out** is through the gift shop: crowns, fans, toy carriages, snow globes. It opens back on the pavilion.
+- **Doors:** the event store's door in the cellar hall (30 across) becomes the ride's staff door, and the store gets a door of its own at 23.
+- **Height:** the cellar's 4 m is enough for a carriage (2.6 m).
+- **Built:** all of it in stage 8, with the cellar. It needs one new set, `getawayfix`: carriage, horse, pavilion, flats, checkpoint, coin, each with four looks.
 
 ## New furniture
 
@@ -194,10 +271,10 @@ Each stage ends with pictures for you and a commit on this branch. No full suite
 | 2 (built) | Empty rooms: walls, doors, stairs, roof doors | a walk test reaches every room; staff never need a public room; no wall ends on a window |
 | 3 (built) | Games set, four themes | furniture check and plainness check; review sheet |
 | 4 (built) | Palace set; the lights outside at night | same |
-| 5 | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |
-| 6 | Café, banquet hall, theater, kitchens | walk test, no empty floor |
+| 5 (built) | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |
+| 6 | The Little Peasant, Let Them Eat, Rien, Après Moi, kitchens | walk test, no empty floor |
 | 7 | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |
-| 8 | The Last Drop and the cellar | same |
+| 8 | The Last Drop, the Royal Getaway and the cellar | same |
 | 9 | The repeated guest floor, penthouses, roof | same; every floor reached by the stairs and identical; frame rate and file size with 14 floors against one; save, reopen, identical |
 
 Stages 1 to 5 already give a place worth walking. The new games can then go to the ordinary casinos as a separate step, for newly placed buildings only.

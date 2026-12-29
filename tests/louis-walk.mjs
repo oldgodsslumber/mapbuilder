@@ -69,8 +69,8 @@ if (PART !== 'stairs') {
   await out9('through the parking to the back', [[93.5, 29.1], [103.5, 27.3], [103.5, 63.5], [40, 63.5]]); await out9('and in at the dock', [[21.5, 63.5], [21.5, 57.6], [21.5, 50]]);
 }
 // (in at the front, up a stair of the hall, round the balcony)
-if (PART !== 'stairs') { await jump(46, -7, 0.2); await leg('in at the front doors', [[46, -3], [46, 1.5]], 0); await leg('through the arcade onto the casino floor', [[46, 16], [46, 22]], 0);
-await leg('up the hall\'s stairs to the balcony', [[46, 16], [46, 9], [36, 3.6], [33.1, 3.6], [33.1, 15.8]], 5.5); await leg('round to the elevators upstairs', [[46, 16.6], [61, 16], [79.7, 16.4], [79.7, 20], [87, 20.1], [88, 29.1], [79.4, 29.1]], 5.5); await leg('along the gallery', [[79.4, 43.5], [70, 43.8], [16, 43.8]], 5.5);
+if (PART !== 'stairs') { await jump(46, -7, 0.2); await leg('in at the front doors', [[46, -3], [46, 1.5]], 0); await leg('through the arcade onto the casino floor, round the flowers', [[43.7, 3.4], [43.7, 9.2], [46, 12], [46, 16], [46, 20.4], [47.9, 21.4], [47.9, 24]], 0);
+await leg('up the hall\'s stairs to the balcony', [[47.9, 21.2], [46, 20], [46, 12], [43.7, 9.2], [43.4, 2.7], [36, 2.7], [33.1, 3.6], [33.1, 15.8]], 5.5); await leg('round to the elevators upstairs', [[46, 16.6], [61, 16], [79.7, 16.4], [79.7, 20], [87, 20.1], [88, 29.1], [79.4, 29.1]], 5.5); await leg('along the gallery', [[79.4, 43.5], [70, 43.4], [16, 43.4]], 5.5);
 // (down the other)
 await jump(58.8, 16, 5.5); await leg('and down the other', [[58.8, 3.6], [52, 3]], 0); }
 // a back stair, floor by floor: the first flight on the right hand going in, the next back on the left; two turns to a

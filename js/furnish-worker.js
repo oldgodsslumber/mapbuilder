@@ -46,7 +46,7 @@ self.onmessage = (e) => {
   if (q.inside) {
     try {
       whole(); layouts();
-      if (!self.MB.insidePlan) importScripts('venue-colors.js?v=540', 'inside-plan.js?v=540');
+      if (!self.MB.insidePlan) importScripts('venue-colors.js?v=540', 'inside-plan.js?v=540', 'louis-fit.js?v=540');
       self.postMessage({ id: q.id, plan: self.MB.insidePlan.run(q.inside) });
     } catch (err) {
       self.postMessage({ id: q.id, error: String((err && err.stack) || err) });

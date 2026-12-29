@@ -228,6 +228,7 @@
   //   doors: [{ x, y, w, top?, hang?: { steel?, color? } }] its ways through, on a side of it or in one of its walls (a leaf
   //     hung there: hang); the building's own doors on it come by themselves
   //   views: [{ x, y, w, sill, head, pass? }] open to the next room over a rail, or past the head of a stair (pass)
+  //   fit: { id, at, tone? } what stands in it, laid by hand (js/louis-fit.js)
   //   blocks: [{ rect, z0, z1, color | mat, soft?, ghost? }] what is built in: columns, steps, rails (soft: nothing to walk
   //     into; ghost: only that, nothing drawn; kit: a rail or a stair, js/inside-plan.js KITS)
   N.askBare = (z, list, polys, ways, more) => {
@@ -238,7 +239,7 @@
     const glaze = (o, up) => { for (const s of SIDES) { const m = onSide(z.rect, s, o); if (m == null) continue; const at = s === 's' || s === 'n' ? f.to(m, 0)[0] : f.to(0, m)[1]; if (o.kind === 'door' && !up) doors.push({ wall: side[s], x: r2(at), w: r2(o.w), top: r2(Math.min(o.head, H)), hang: { out: true, ...(o.steel ? { steel: true } : {}), ...(o.w > 2.4 && o.head > 2.6 && o.color ? { roll: true, color: o.color } : {}) } }); else if (o.kind !== 'door') { const a = Math.max(0.05, at - o.w / 2), b = Math.min(lim(s) - 0.05, at + o.w / 2); if (b - a > 0.3) windows.push({ wall: side[s], a: r2(a), b: r2(b), sill: r2(o.sill + up), head: r2(Math.min(H, o.head + up)) }); } } };
     for (const o of ways) glaze(o, 0); for (let k = 1, z9 = 0, up = ways.above && ways.above(); k < (z.tall || 1) && up; k++, up = up.ways.above && up.ways.above()) { z9 += up.fh; for (const o of up.ways) glaze(o, z9); } // (z9: the floors under it, this one as high as the next)
     const rooms = (B.rooms || [{ rect: z.rect }]).map((q) => ({ ...q, rect: box(q.rect).map((v, i) => r2(Math.max(0, Math.min(i % 2 ? D : W, v)))) }));
-    return { q: { op: 'bare', seed: z.seed | 0, W, D, H, doors, windows, rooms, walls: (B.walls || []).map(box), blocks: (B.blocks || []).map((b) => ({ ...b, rect: box(b.rect) })), finish: B.finish || {}, lamp: B.lamp || null, stood: list.filter((q) => q.shaft && solid(q) && onF(q, z.floor) && over(q.rect, z.rect)).map((q) => box(q.rect)) }, entry: { s: 's', x: z.rect[0], y: z.rect[1], w: 0 }, frame: f };
+    return { q: { op: 'bare', seed: z.seed | 0, W, D, H, doors, windows, rooms, walls: (B.walls || []).map(box), blocks: (B.blocks || []).map((b) => ({ ...b, rect: box(b.rect) })), finish: B.finish || {}, lamp: B.lamp || null, ...(B.fit ? { fit: Object.assign({}, B.fit, { at: ((c) => [B.fit.at[0] - c[0], B.fit.at[1] - c[1]].map((v) => Math.round(v * 1000) / 1000))(box(z.rect)) }) } : {}), stood: list.filter((q) => q.shaft && solid(q) && onF(q, z.floor) && over(q.rect, z.rect)).map((q) => box(q.rect)) }, entry: { s: 's', x: z.rect[0], y: z.rect[1], w: 0 }, frame: f };
   };
   N.askHall = (z, list, polys, ways, entries, more) => {
     if (z.bare) return N.askBare(z, list, polys, ways, more);
