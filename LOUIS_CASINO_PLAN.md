@@ -1,0 +1,191 @@
+# Louis': plan for a French 18th-century casino
+
+Status: plan only (2026-12-29). Nothing is built. Branch `casino-louis`.
+
+## The idea
+
+A palace from the last years of Louis XVI (reigned 1774 to 1792, guillotined 1793), run as a casino on the Strip. Upstairs is the court: mirrors, gilding, powder blue. Down in the cellar is the revolution that ended it.
+
+- **Style: Louis XVI, not Louis XV.** Straight lines, fluted tapering legs, oval chair backs, laurel wreaths, urns and Greek keys [1]. No curly rococo legs.
+- **Color: mostly white and one soft color.** Wall panels in two tones, such as white carving on pale blue; gold only on chosen edges [2][3]. All-over gold looks fake.
+- **Floor: a mansion, not a maze.** Two schools of casino design exist: low ceilings and a maze of slots, or tall, grand rooms with clear views [4]. Louis' is the second.
+
+## What the app has today
+
+- Las Vegas has a resort tower, a casino podium, a downtown casino block and a neighborhood casino, plus one landmark (`d-lv-resort-casino`, 120 x 48 m, 34-floor tower, no rooms laid out).
+- Inside, all of them use one small recipe: slots down the walls, a few blackjack tables, one roulette table, a cage at the back.
+- The large-building tools are ready: rooms by hand (`inside`), tall rooms (`tall: 2`), basements, stairs, elevator shafts, roof exits, mansard roofs and grounds carved around the building.
+- Elevator cars do not move yet. People walk up by the stairs.
+
+## Outside
+
+A pale stone palace, 92 x 56 m, two tall floors (5.5 m each), with a hotel tower set back behind its front.
+
+- **Front:** a center block that steps forward under a pediment, tall arched windows, paired columns, a balustrade, a steep slate mansard with round dormers. "LOUIS'" in gold letters (outside, so letters are fine).
+- **Tower:** 64 x 18 m, 14 floors, the same stone, its own mansard. It stands over the back of the casino floor.
+- **Grounds** (`louis-carve.js`, on the hospital's pattern): gilded gates, a loop to the front doors round a fountain, clipped hedges in patterns, statues, lamp posts, two rows of parking at one side, dock and staff parking behind. Lot about 130 x 125 m; a smaller garden when the lot is tighter.
+- **No vehicles.** The loop, dock and stalls stay empty until the vehicle pack.
+
+## Inside
+
+Sizes in meters, from the front-left corner (across, then back). The casino floor is about 1,540 square meters (16,500 square feet), roughly half a real Strip floor, as our other big places are.
+
+```
+GROUND     0        18       32            60        78     92
+        0  +--------+--------+-------------+---------+------+
+           | Queen's| Salon  |  HALL OF    | Hotel   | Bell |
+           | cafe   | bar    |  MIRRORS    | desk    |office|
+           |        +--------+  double     |         +------+
+           |        | Cards  |  staircase  |         | Bags |
+       18  +------+-+--------+---- open ---+---------+------+
+           |King's|                                  | Lifts|
+           |Chamb.|     CASINO FLOOR (two floors     |stairs|
+       28  |      |      high, 64 x 24)              +------+
+       30  +------+   slots | pits | slots           | Cage |
+           | Rest-|                                  | and  |
+           | rooms|                                  | vault|
+       42  +------+----------------------------------+------+
+           | staff hall, the whole width                    |
+     44.4  +--------+------+--------+-------+--------+------+
+           | Kitchen| Dock | Lockers| Staff | Secur- |Count |
+           |        |      |        | dining| ity    |room  |
+       56  +--------+------+--------+-------+--------+------+
+
+SECOND FLOOR: a ring round the two tall rooms
+  front left   Banquet hall (32 x 18), its kitchen behind it over the King's Chamber
+  front right  The Queen's Theater (32 x 18)
+  back         Gallery with a rail over the casino, linking both sides (3 m)
+               behind it: surveillance, offices, wardrobe, dressing rooms
+CELLAR
+  under the lobby   The Last Drop (28 x 18) and its restrooms
+  the rest          wine cellar, laundry, linen, plant room, staff stair
+TOWER               guest floors, a royal suite on the top floor, the roof above
+```
+
+### Rooms for guests
+
+| Room | What is in it |
+|---|---|
+| **Hall of Mirrors** (28 x 18, two floors high) | Arched mirrors facing arched windows, four big chandeliers, checkered marble, the double staircase, the King's portrait, flowers on a round table, gilt benches |
+| **Casino floor** | Slots in short banks at both ends, none tall enough to block the view across. Three pits in the middle: tables back to back in two rows with the dealers' space between them [5], a podium and chip cabinet in each. A round bar at the center. A painted sky ceiling with chandeliers, columns every 8 m |
+| **King's Chamber** (14 x 12) | High rollers: a baccarat table and two blackjack tables, a throne at the head, crimson drapes, a private bar and cashier's window |
+| **Card room** (14 x 9) | Four poker tables, a sign-in desk, a rail for people watching |
+| **Salon bar** (14 x 9) | Marble bar, mirrored back bar, sofas in pairs |
+| **Queen's café** (18 x 18) | Pastel cake counter, a tower of champagne glasses, small round tables, a corner made up like the queen's little farm |
+| **Banquet hall** (32 x 18) | Buffet islands down the middle, long gilded tables, a head table under a canopy, a painted ceiling |
+| **Queen's Theater** (32 x 18) | A small gold and blue theater: raked seats, side boxes, a stage with painted scenery, sound desk |
+| **Hotel desk and elevators** | Marble desk, key cabinet, concierge table, two public elevators and one for staff |
+| **The Last Drop** (cellar) | Rough stone vaults, barrels, candles, plank tables, pamphlets (lines only), a barricade of furniture as the bar's front, tricolor ribbons and **the guillotine** on a low stage. No blood or heads |
+| **Guest rooms** (4.2 x 7.5) | Canopy bed, writing desk, armchair, paneled bath. Four room types |
+| **Royal suite** (tower top) | Bedroom, salon, dining room, a bath in marble, a balcony |
+
+### Rooms for staff
+
+| Room | Why it is there |
+|---|---|
+| **Cage and vault** | Windows to the floor, a barred gate, the chip bank and vault behind |
+| **Count room** | Beside the cage, reached only through two locked doors in a row (a mantrap), as in real casino plans [6]. Clear tables, counters, drop boxes on carts, a camera over each table |
+| **Surveillance** | Upstairs, no door to any public room: a wall of screens, a desk, a records rack |
+| **Security office** | Desk, radios, one plain interview room |
+| **Kitchens** | Main one on the ground floor by the dock; a finishing kitchen behind the banquet hall; a pantry behind the café. A service elevator joins them |
+| **The rest** | Lockers and showers, staff dining, uniforms, slot workshop, dressing rooms, laundry, plant room |
+
+### Getting around
+
+- **Guests:** front doors, Hall of Mirrors, then straight onto the casino floor. Everything public opens off those two rooms or the gallery above. The hotel desk and elevators can be reached without crossing the floor.
+- **Staff:** one hall runs the full width at the back, joined to every floor by a staff stair and service elevator. It reaches the cage, kitchens, bars and the banquet hall without using a public room.
+- **Money:** pits to cage to count room, never through the public side beyond the cage gate.
+- **Ways out:** main doors, a side door at the café, one by the elevators, two steel doors at the back, the dock. Two enclosed stairs go from the cellar to the tower roof, each with a roof door. The podium roof has its own door for the machines up there.
+
+## New furniture
+
+**The main decision: one casino set, many skins.** Each piece is one working shape (sizes, seats, where chips and cards go) with a `theme` that swaps legs, edges, panels, trim and cloth. Louis' uses `royal`. The next casino adds a theme, not a new set. Four themes are built at once so every piece has its four looks from the start: **royal**, **classic** (dark wood and brass), **deco** (black, chrome, curves) and **desert** (light wood, copper, hide).
+
+The table games on today's maps have printed words on the felt and stay exactly as they are. The new ones use lines and shapes only.
+
+**New: `casinofix`** (js/furnish-casino.js), four themes each
+
+| Piece | Notes |
+|---|---|
+| Blackjack, baccarat, roulette, craps, poker, big wheel | the six games; seats, chip rack, drop box |
+| Slot machine, slot bank (straight, round, back to back) | cabinet shape changes with the theme; screens are shapes |
+| Game chair and slot stool | swivel or fixed |
+| Pit podium, chip cabinet, table lamp | |
+| Cage front, chip bank, count table, drop-box cart, note counter | |
+| Players' desk, change kiosk, rope and posts | |
+
+**New: `royalfix`** (js/furnish-royal.js), the palace pieces, each in four looks (white and gold, blue, crimson, green)
+
+| Piece | Notes |
+|---|---|
+| Oval-back chair, armchair, bench, sofa, throne | fluted tapering legs |
+| Console, round center table, writing desk, clock, urn | |
+| Wall panels, tall arched mirror, columns, painted ceiling panel | set along any wall length; most of the look comes from these |
+| Crystal chandelier (three sizes), wall candles | the existing ones are iron, wood or antler |
+| Canopy bed, folding screen | |
+| Cake counter, champagne tower, buffet island | |
+
+**New: `revoltfix`**, for the cellar bar: guillotine, barricade, plank table, candle barrel, pamphlet press, flag cluster. Four looks each.
+
+**New outdoors** (louis-3d.js): fountain, statues, clipped hedges, gates.
+
+**Restyle or reuse**
+
+| Need | Use |
+|---|---|
+| Bars and back bars | `bar`, `backbar`: add a marble and gilt look |
+| Banquet tables, podium, portable bar, stage | `banquet`, `platform`, `bandstage` (velvet look) |
+| Buffet lines | `cafefix`, inside a new gilt body |
+| Framed portraits | `clubfix` portrait, `townfix` founders |
+| Vault door, security screens, counters | `vault`, `navyfix` vault and wall of screens, `policefix`, `bank` |
+| Barrels, wine racks, kegs, stone cellar | `winebarrel`, `winerack`, `cellar` |
+| Kitchens, lockers, restrooms, laundry, offices, elevators, stairs, plant room | as they are |
+
+About 40 new pieces. The slot bank and wall panels need the lightest far versions: a full floor has about 160 slots and 14 tables.
+
+## In the app
+
+- **Where:** Buildings, then **Landmarks**, shown when the map is in the Las Vegas region and found by search anywhere. As with the hospital, the place is one design, `d-louis-casino`, with its own building type (`landmark-casino`) and grounds.
+- **Never rolled by zoning.** You place it. The ordinary Las Vegas casinos stay as they are.
+- **Two sizes:** **Louis'** as above, and later a smaller one without the tower (60 x 40 m) for tighter lots, if you want it.
+- **What the roll changes:** which wall color each salon gets, chair cloth, the pits' mix of games, slot art, table layouts, bedroom types. The rooms and their places stay fixed.
+
+## Build order
+
+Each stage ends with pictures for you and a commit on this branch. No full suite until the batch goes up.
+
+| Stage | Built | Checked by |
+|---|---|---|
+| 1 | Outside: palace, tower, gardens, fountain | placed on flat, sloped and tight lots; four views |
+| 2 | Empty rooms: walls, doors, stairs, roof doors | a walk test reaches every room; staff never need a public room; no wall ends on a window |
+| 3 | Games set, four themes | furniture check and plainness check; review sheet |
+| 4 | Palace set | same |
+| 5 | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |
+| 6 | Café, banquet hall, theater, kitchens | walk test, no empty floor |
+| 7 | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |
+| 8 | The Last Drop and the cellar | same |
+| 9 | Guest floor, royal suite, roof | same; save, reopen, identical |
+
+Stages 1 to 5 already give a place worth walking. The new games can then go to the ordinary casinos as a separate step, for newly placed buildings only.
+
+**Risks:** the casino floor is the most detailed single room we have made, so its frame rate is tested in stage 5 before more rooms are added. Mirrors are shiny panels, not true reflections.
+
+## Questions
+
+1. **How much of the tower can you walk?** Recommended: one full guest floor and the royal suite floor, the rest lit windows. Every floor would be about 300 rooms.
+2. **Should elevators start working for this?** The suite is a 14-floor climb otherwise. Recommended: yes, as its own small job, since the hospital and the Navy headquarters gain too.
+3. **How dark is the joke in The Last Drop?** Recommended: a clean guillotine and ribbons, no blood.
+4. **Do the four themes suit your next casinos?** Recommended: royal, classic, deco and desert now. If you already have other themes in mind, swap them in before stage 3.
+5. **Las Vegas only?** Recommended: listed there, and found by search for any region.
+6. **Is the Queen's Theater wanted in the first version?** Recommended: yes, the black box theater's parts cover most of it.
+
+## Sources
+
+1. Louis XVI furniture: [Louis XVI style](https://en.wikipedia.org/wiki/Louis_XVI_style), [Louis XVI furniture](https://en.wikipedia.org/wiki/Louis_XVI_furniture)
+2. Panel colors, a secondary source: [Marie Antoinette: interiors and fashion](https://www.mayfairgallery.com/blog/marie-antoinette-interiors-fashion-style-icon/)
+3. Soft, chalky paint: [House tour: Petit Trianon](https://www.apartmenttherapy.com/house-tour-marie-antoinettes-p-90254)
+4. Maze and mansion floors: [Gizmodo on casino design](https://gizmodo.com/how-casinos-use-design-psychology-to-get-you-to-gamble-1667182023), [Bill Friedman](https://en.wikipedia.org/wiki/Bill_Friedman)
+5. Pits: [Casino pit](https://en.wikipedia.org/wiki/Casino_pit)
+6. Cage, count room and mantrap: public New York license plans, such as [Montreign](https://coap.gaming.ny.gov/pdf/Redacted%20RFA%20Applications/Montreign/Redacted%20RFA%20Application/Exhibit%20VIII.C.6.a/Preferred%20Scenario/MontreignExhibitVIII-C6a_final2.pdf); access limited during a count: [Nevada card game controls](https://www.gaming.nv.gov/uploadedFiles/gamingnvgov/content/divisions/tax-license/icp/icp-CardGames-V4-final.pdf)
+
+Slot space: an architect's older rule of thumb is about 3.3 square meters per machine ([Casino Style](https://casinostylemagazine.com/?p=1963)). No source gave a standard aisle width; 1.8 m and 3 m are our own figures.
