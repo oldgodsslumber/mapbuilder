@@ -37,7 +37,7 @@
   F.family({
     id: 'office', name: 'Back office', kind: 'equipment',
     budget: (s) => ({
-      l0: { desk: 9000, taskchair: 5000, filer: 4000, safe: 4000, kitchenette: 12000, microwave: 2500, minifridge: 2500, coffee: 4000, timeclock: 9000, board: 5400 }[s.kind],
+      l0: { desk: 9000, taskchair: 9000, filer: 4000, safe: 4000, kitchenette: 12000, microwave: 2500, minifridge: 2500, coffee: 4000, timeclock: 9000, board: 5400 }[s.kind],
       l1: { desk: 700, taskchair: 500, filer: 300, safe: 300, kitchenette: 900, microwave: 200, minifridge: 200, coffee: 400, timeclock: 300, board: 200 }[s.kind],
     }),
     slots: {
@@ -183,7 +183,15 @@
         // its spine, and arms on posts
         const SH = 0.46 + (H - 0.88) * 0.3, sw = 0.25, Rb = Math.min(W, D) / 2 - 0.03, kCv = lin(s.colors.cover);
         lathe('base', 'plastic', [0, 0, 0.07], [0, 0, 1], [[0, 0.045], [0.05, 0.04], [0.07, 0.03]], N(16, 6), kDark);
-        for (let i = 0; i < 5; i++) {
+        const way = Math.abs((s.colors.cover | 0) + (s.colors.seed | 0)) % 3;
+        if (hi) for (let i = 0; i < 5; i++) { // (a leg arching down to its caster: a stem, a hood, two wheels)
+          const a = (i / 5) * Math.PI * 2 + Math.PI / 2, c = Math.cos(a), d = Math.sin(a), cx = c * Rb, cy = d * Rb;
+          m.as('leg.' + i, 'plastic', () => K.sweepPath(m, [[c * 0.03, d * 0.03, 0.115], [c * 0.11, d * 0.11, 0.112], [c * 0.2, d * 0.2, 0.097], [cx + c * 0.012, cy + d * 0.012, 0.079]], K.rrect(0.024, 0.0165, 0.009, 2), kDark, [-d, c, 0], { scale: [1.15, 1, 0.8, 0.62] }), { joint: true });
+          rod('caster.' + i + '.stem', 'chrome', [cx, cy, 0.044], [cx, cy, 0.076], 0.006, kC, { n: 8 });
+          m.as('caster.' + i + '.fork', 'plastic', () => F.slab(m, { o: [cx, cy, 0], u: [c, d, 0], v: [0, 0, 1], w: [d, -c, 0] }, [[-0.026, 0.024], [0.026, 0.024], [0.024, 0.041], [0.012, 0.05], [-0.012, 0.05], [-0.024, 0.041]], -0.006, 0.006, 0, kDark, { nE: 1, nT: 1 }), { joint: true });
+          for (const g of [-1, 1]) lathe('caster.' + i, 'rubber', [cx - d * g * 0.0055, cy + c * g * 0.0055, 0.026], [-d * g, c * g, 0], [[0, 0.026], [0.013, 0.026], [0.017, 0.022], [0.018, 0.01]], 14, kRub);
+        }
+        else for (let i = 0; i < 5; i++) {
           const a = (i / 5) * Math.PI * 2 + Math.PI / 2, u = [Math.cos(a), Math.sin(a), 0], e2 = [-Math.sin(a), Math.cos(a), 0];
           const r0 = 0.045, r1 = Rb, zc0 = 0.1, zc1 = 0.085, mid = [((r0 + r1) / 2) * u[0], ((r0 + r1) / 2) * u[1], (zc0 + zc1) / 2];
           const d = unit([(r1 - r0) * u[0], (r1 - r0) * u[1], zc1 - zc0]), e3 = cross(d, e2);
@@ -196,16 +204,29 @@
         lathe('column.rod', 'chrome', [0, 0, 0.29], [0, 0, 1], [[0, 0.02], [SH - 0.1 - 0.29 + 0.005, 0.02]], N(14, 6), kC);
         box('mechanism', 'powder', -0.1, 0.1, -0.12, 0.12, SH - 0.1, SH - 0.07, N(0.006, 0), kDark, { as: { joint: true } });
         if (hi) rod('mechanism.lever', 'plastic', [0.1, 0.02, SH - 0.085], [0.2, -0.02, SH - 0.09], 0.006, kDark, { n: 6 });
-        box('seat', 'fabric', -sw, sw, -0.24, 0.22, SH - 0.07, SH, N(0.03, 0), kCv);
-        // the spine: under the seat back to an upright behind it, up into the back
-        box('back.spine', 'powder', -0.03, 0.03, 0.1, 0.275, SH - 0.1, SH - 0.07, N(0.006, 0), kDark, { as: { joint: true } });
-        box('back.upright', 'powder', -0.03, 0.03, 0.245, 0.275, SH - 0.07, SH + 0.24, N(0.006, 0), kDark, { as: { joint: true } });
-        box('back', 'fabric', -sw + 0.03, sw - 0.03, 0.275, 0.335, SH + 0.07, H, N(0.03, 0), kCv);
+        if (hi) {
+          // the seat rolled over at the front on its shell; the back on a bent bar behind it: padded, padded in rows, or a mesh in a frame
+          const plump = (name, mat, hw, pts, t, k, o) => F.plump(m, name, mat, hw, pts, t, k, o), leather = way === 1, mt = leather ? 'leather' : 'fabric';
+          box('seat.shell', 'plastic', -sw + 0.035, sw - 0.035, -0.195, 0.19, SH - 0.078, SH - 0.06, 0.007, kDark);
+          plump('seat', mt, sw, [[-0.236, SH - 0.052], [-0.13, SH - 0.0365], [0.215, SH - 0.0335]], 0.062, kCv, { r: 0.028, rc: 0.075, crown: 0.003, rows: leather ? 3 : 0, deep: 0.006 });
+          const bz = SH + 0.08, bh = H - 0.004 - bz, bk = (f) => [0.292 - 0.03 * Math.sin(f * Math.PI * 0.9) * (1 - f * 0.4) + 0.012 * f, bz + bh * f];
+          m.as('back.spine', 'powder', () => K.sweepPath(m, [[0, 0.08, SH - 0.085], [0, 0.23, SH - 0.085], [0, 0.29, SH - 0.07], [0, 0.318, SH - 0.02], [0, 0.322, SH + 0.1], [0, 0.312, SH + 0.12 + bh * 0.35]], K.rrect(0.03, 0.0065, 0.006, 2), kDark, [1, 0, 0]), { joint: true });
+          if (way === 2) {
+            const hw = sw - 0.04, r = 0.07, P = []; for (const [x, z, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let q = 0; q < 4; q++) { const a = (a0 + q / 3) * Math.PI / 2; P.push([x * (hw - r) + Math.cos(a) * r, z * (bh / 2 - r) + Math.sin(a) * r]); }
+            const E = []; P.forEach((p, q) => { const n = P[(q + 1) % P.length], c = Math.max(1, Math.round(Math.hypot(n[0] - p[0], n[1] - p[1]) / 0.08)); for (let g = 0; g < c; g++) E.push([p[0] + (n[0] - p[0]) * g / c, p[1] + (n[1] - p[1]) * g / c]); });
+            m.as('back.frame', 'plastic', () => K.sweepPath(m, E.map(([x, z]) => { const [y, zz] = bk((z + bh / 2) / bh); return [x, y - 0.018 * (x / hw) ** 2 + 0.008, zz]; }), K.circle(0.0105, 8), kDark, [0, 1, 0], { closed: true }), { joint: true });
+            plump('back', 'fabric', hw - 0.004, [0.02, 0.35, 0.7, 0.98].map((f) => { const p = bk(f); return [p[0] + 0.008, p[1]]; }), 0.009, kCv.map((v) => v * 0.8), { r: 0.004, rc: 0.065, crown: 0, wrap: 0.018 }); box('back.lumbar', 'plastic', -hw * 0.75, hw * 0.75, 0.292, 0.314, SH + 0.15, SH + 0.2, 0.007, kDark);
+          } else { plump('back', mt, sw - 0.03, [bk(0), bk(0.33), bk(0.68), bk(1)], 0.052, kCv, { r: 0.024, rc: 0.08, crown: 0.005, wrap: 0.02, rows: leather ? 4 : 0, deep: 0.007 }); box('back.plate', 'plastic', -0.07, 0.07, 0.296, 0.318, SH + 0.13, SH + 0.13 + bh * 0.3, 0.007, kDark); }
+        } else {
+          box('seat', 'fabric', -sw, sw, -0.24, 0.22, SH - 0.07, SH, 0, kCv); box('back', 'fabric', -sw + 0.03, sw - 0.03, 0.25, 0.3, SH + 0.07, H, 0, kCv);
+          box('back.spine', 'powder', -0.03, 0.03, 0.1, 0.325, SH - 0.1, SH - 0.068, 0, kDark, { as: { joint: true } }); box('back.upright', 'powder', -0.03, 0.03, 0.299, 0.325, SH - 0.07, SH + 0.24, 0, kDark, { as: { joint: true } });
+        }
         if (s.arms === 'arms') for (const sx of [-1, 1]) {
-          const ax = sx * (sw + 0.03);
-          box('arm.' + (sx > 0 ? 1 : 0) + '.bracket', 'powder', Math.min(sx * 0.1, ax), Math.max(sx * 0.1, ax), -0.02, 0.04, SH - 0.1, SH - 0.075, N(0.004, 0), kDark, { as: { joint: true } });
-          box('arm.' + (sx > 0 ? 1 : 0) + '.post', 'powder', ax - 0.015, ax + 0.015, -0.03, 0.05, SH - 0.1, SH + 0.2, N(0.005, 0), kDark, { as: { joint: true } });
-          box('arm.' + (sx > 0 ? 1 : 0), 'plastic', ax - 0.035, ax + 0.035, -0.16, 0.1, SH + 0.2, SH + 0.23, N(0.01, 0), kDark);
+          const ax = sx * (sw + 0.03), id = 'arm.' + (sx > 0 ? 1 : 0);
+          if (hi) { m.as(id + '.post', 'plastic', () => K.sweepPath(m, [[sx * 0.09, 0.01, SH - 0.0855], [ax - sx * 0.05, 0.01, SH - 0.0855], [ax - sx * 0.012, 0.01, SH - 0.07], [ax, 0.01, SH - 0.03], [ax, 0.01, SH + 0.206]], K.rrect(0.03, 0.0075, 0.006, 2), kDark, [0, 1, 0]), { joint: true }); box(id + '.sleeve', 'plastic', ax - 0.0125, ax + 0.0125, -0.028, 0.048, SH + 0.05, SH + 0.202, 0.005, kDark); F.plump(m, id, 'rubber', 0.038, [[-0.155, SH + 0.208], [-0.08, SH + 0.216], [0.1, SH + 0.216]], 0.026, kDark, { cx: ax, r: 0.0115, rc: 0.032, crown: 0.002 }); continue; }
+          box(id + '.bracket', 'powder', Math.min(sx * 0.1, ax), Math.max(sx * 0.1, ax), -0.02, 0.04, SH - 0.1, SH - 0.075, 0, kDark, { as: { joint: true } });
+          box(id + '.post', 'powder', ax - 0.015, ax + 0.015, -0.03, 0.05, SH - 0.1, SH + 0.2, 0, kDark, { as: { joint: true } });
+          box(id, 'plastic', ax - 0.035, ax + 0.035, -0.16, 0.1, SH + 0.2, SH + 0.23, 0, kDark);
         }
         probes.push({ name: 'seat height', x: 0, y: -0.06, range: [0.43, 0.53] });
         meta = { mount: 'floor', seats: [{ p: [0, -0.06, SH], facing: [0, -1], h: SH }], clearance: { front: 0.5, back: 0.3, side: 0 }, collideSplit: [SH + 0.01] };
