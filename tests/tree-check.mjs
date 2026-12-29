@@ -3,7 +3,7 @@
 //   node tests/tree-check.mjs [species ...] [--level close|mid|far] [--sheet] [--json]
 // Each level gets up to 100 points:
 //   SHAPE  40  how well its outline fits the real tree's: how tall for its width, how much bare trunk, and the form of the
-//              crown (REAL below: height and spread in meters of a grown one, its habit, how much of it is bare trunk)
+//              crown (js/tree-forms.js REAL: height and spread in meters of a grown one, its habit, how much of it is bare trunk)
 //   OWN    20  how far it can be told, by outline and color, from the nearest tree of another habit
 //   DETAIL 20  light and dark in the crown and an uneven edge, for a level: a far tree needs far less than a close one
 //   STEADY 20  how little it changes when the next closer level takes over (middle against close, far against middle)
@@ -12,21 +12,10 @@
 import { boot, OUT } from './harness.mjs'; import path from 'node:path'; import fs from 'node:fs';
 const args = process.argv.slice(2), flag = (n) => args.includes(n), only = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--level'), level = flag('--level') ? args[args.indexOf('--level') + 1] : null;
 
-// species: height, spread, habit, bare trunk (share of the height)
-export const REAL = {
-  maple: [18, 13, 'round', 0.18], oak: [20, 18, 'broad', 0.18], birch: [15, 8, 'oval', 0.22], 'pitch-pine': [15, 9, 'openpine', 0.35], elm: [22, 18, 'vase', 0.3], 'honey-locust': [16, 13, 'vase', 0.25], cottonwood: [26, 20, 'broad', 0.22],
-  'douglas-fir': [35, 10, 'spire', 0.12], cedar: [30, 9, 'spire', 0.06], palm: [15, 5, 'palm', 0.8], 'live-oak': [15, 24, 'spread', 0.16], magnolia: [18, 11, 'cone', 0.06], mesquite: [7, 9, 'spread', 0.2], 'palo-verde': [8, 8, 'vase', 0.18],
-  'london-plane': [24, 19, 'broad', 0.24], 'pin-oak': [20, 12, 'cone', 0.14], ginkgo: [18, 9, 'oval', 0.2], linden: [18, 11, 'oval', 0.15], 'callery-pear': [12, 8, 'oval', 0.15],
-  'lodgepole-pine': [24, 5, 'spire', 0.5], 'engelmann-spruce': [30, 7, 'spire', 0.06], 'blue-spruce': [20, 7, 'cone', 0.03], 'subalpine-fir': [22, 4, 'spire', 0.03], 'quaking-aspen': [14, 6, 'oval', 0.4], 'narrowleaf-cottonwood': [15, 8, 'oval', 0.22],
-  'norway-maple': [15, 13, 'round', 0.18], 'saucer-magnolia': [7, 7, 'round', 0.14], ailanthus: [18, 12, 'umbrella', 0.4], zelkova: [18, 15, 'vase', 0.25], 'willow-oak': [22, 14, 'oval', 0.2], 'yoshino-cherry': [10, 12, 'spread', 0.2], 'crape-myrtle': [6, 5, 'vase', 0.3],
-  'green-ash': [18, 12, 'oval', 0.22], 'silver-maple': [23, 17, 'vase', 0.18], hackberry: [18, 15, 'round', 0.22], 'bur-oak': [23, 23, 'broad', 0.18], 'bald-cypress': [28, 9, 'spire', 0.15], banana: [5, 4, 'clump', 0.35],
-  'fan-palm': [20, 3.5, 'palm', 0.86], 'queen-palm': [12, 6, 'palm', 0.7], 'coconut-palm': [18, 7, 'palm', 0.78], jacaranda: [12, 13, 'umbrella', 0.32], monkeypod: [16, 26, 'umbrella', 0.32], eucalyptus: [32, 14, 'openpine', 0.4], 'monterey-cypress': [16, 17, 'umbrella', 0.3], ficus: [15, 15, 'round', 0.18], plumeria: [6, 6, 'umbrella', 0.35],
-  'brisbane-box': [13, 8, 'oval', 0.18], 'victorian-box': [8, 7, 'round', 0.2], 'nz-christmas-tree': [9, 10, 'broad', 0.14], 'red-flowering-gum': [9, 8, 'round', 0.22], hanamizuki: [7, 6, 'round', 0.22], 'trident-maple': [11, 8, 'oval', 0.2], 'japanese-black-pine': [8, 7, 'openpine', 0.2], 'japanese-maple': [6, 7, 'spread', 0.18], camphor: [20, 20, 'broad', 0.15],
-  deigo: [11, 13, 'umbrella', 0.28], 'tropical-almond': [15, 15, 'umbrella', 0.25], gajumaru: [13, 20, 'spread', 0.16], 'ryukyu-pine': [15, 14, 'umbrella', 0.45], cycad: [2.5, 2.8, 'palm', 0.4], fukugi: [12, 5, 'column', 0.06], pandanus: [6, 6, 'clump', 0.3],
-  'weeping-cherry': [9, 10, 'weeping', 0.05], 'weeping-willow': [14, 13, 'weeping', 0.03], sugi: [32, 6, 'spire', 0.3], hinoki: [26, 7, 'spire', 0.25], bamboo: [14, 5, 'column', 0.3], persimmon: [8, 7, 'round', 0.2], 'konara-oak': [17, 13, 'round', 0.22], 'japanese-red-pine': [20, 11, 'openpine', 0.5], 'japanese-larch': [25, 8, 'spire', 0.2], 'sakhalin-fir': [24, 7, 'spire', 0.05], beech: [23, 17, 'broad', 0.22],
-};
 const t = await boot('tree-check'), { page, open } = t, W = (f, a) => page.evaluate(f, a);
-await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready);
+await open(); // the real trees' sizes and forms: js/tree-forms.js. (A few forms are judged by a plainer outline: LIKE)
+const LIKE = { airy: 'oval', open: 'openpine', fanpalm: 'palm', bamboo: 'column', banana: 'clump', pandanus: 'clump' }, REAL = await W((LIKE) => Object.fromEntries(Object.entries(MB.treeForms.REAL).filter(([s]) => MB.trees.SPECIES.some((e) => e.id === s && !e.shrub && !e.crop)).map(([s, [h, w, f, b]]) => [s, [h, w, LIKE[f] || f, b]])), LIKE);
+await page.waitForFunction(() => MB.assets && MB.assets.ready);
 const ids = Object.keys(REAL).filter((s) => !only.length || only.includes(s));
 const lost = await W((ids) => MB.trees.SPECIES.filter((s) => !s.shrub && !s.crop && !ids.includes(s.id)).map((s) => s.id), Object.keys(REAL));
 await W((ids) => { const D = MB.doc, w = D.newWorld('trees'); w.meta.baseBiome = 'coastal-new-england'; D.load(w); D.transact('t', () => D.addItems('trees', ids.map((s, i) => ({ x: (i % 10) * 40 - 180, y: Math.floor(i / 10) * 40 - 180, species: s, scale: 1 })))); MB.view3d.setMode('full'); if (!MB.closeup.on) MB.closeup.toggle(true); }, ids);
@@ -39,7 +28,7 @@ const got = await W(({ REAL, ids, sheet }) => {
   S.add(new THREE.HemisphereLight(0xdfe8f2, 0x5a6048, 1.7)); const sun = new THREE.DirectionalLight(0xfff2dc, 2.2); sun.position.set(-3, 5, 4); S.add(sun);
   const rt = new THREE.WebGLRenderTarget(N, N), px = new Uint8Array(N * N * 4), recs = H.treesNear(0, 0, 900), m4 = new THREE.Matrix4(), c = new THREE.Color();
   const sets = { mid: [], far: [] }; H.groups.trees.traverse((m) => { if (m.isInstancedMesh && m.instanceColor) sets[m.userData.lod === 'far' ? 'far' : 'mid'].push(m); });
-  const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const plain = new THREE.MeshLambertMaterial({ vertexColors: true });
   const lod = (rec, k) => { const g = new THREE.Group(); let tris = 0; for (const m of sets[k]) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, m4); if (Math.abs(m4.elements[12] - rec.x) > 0.01 || Math.abs(-m4.elements[14] - rec.y) > 0.01) continue; m.getColorAt(i, c); const mt = plain.clone(); mt.color.copy(c); const q = new THREE.Mesh(m.geometry, mt); q.matrixAutoUpdate = false; q.matrix.copy(m4); g.add(q); const a = m.geometry; tris += (a.index ? a.index.count : a.attributes.position.count) / 3; } g.userData.tris = tris; return g; };
   const close = (rec) => { const it = MB.closeup.treeItem(rec), g = new THREE.Group(); g.userData.tris = 0; if (!it) return g; g.userData.id = it.id; for (const p of it.parts) { const [r, a, b] = it.colour({ mat: p.mat, foliage: p.kind !== 'bark' }), q = new THREE.InstancedMesh(p.geo, p.material, 1); q.setMatrixAt(0, new THREE.Matrix4()); q.setColorAt(0, c.setRGB(r, a, b)); q.frustumCulled = false; q.position.set(rec.x, it.z, -rec.y); q.rotation.y = it.rot; q.scale.set(it.sx, it.sy, it.sz || it.sx); g.add(q); g.userData.tris += (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3; } return g; };
   const shoot = (g, rec, size, yaw) => { S.add(g); const h = size / 2; Object.assign(cam, { left: -h, right: h, top: h, bottom: -h }); cam.updateProjectionMatrix(); const z = rec.z + h - size * 0.03; cam.position.set(rec.x + Math.sin(yaw) * 150, z, -rec.y + Math.cos(yaw) * 150); cam.lookAt(rec.x, z, -rec.y); const cc = new THREE.Color(); renderer.getClearColor(cc); const al = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(S, cam); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); renderer.setRenderTarget(null); renderer.setClearColor(cc, al); S.remove(g); return px.slice(); };

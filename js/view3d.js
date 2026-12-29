@@ -14063,20 +14063,13 @@
     if (!seg) return 0;
     return MB.treegen && MB.treegen.pit ? MB.treegen.pit(R.dims(seg), seg).w : 0; // (treegen TG.pit: a square by the curb)
   }
-  // Tree shapes, built once and shared by every tree of that kind. Each fits a box one unit wide
-  // and one high, standing on y = 0, and is stretched to the tree's crown. A crown is a few
-  // lumpy blobs run together, shaded darker underneath and lighter on top (in the vertex
-  // colours, so it costs nothing to draw); a conifer is a stack of skirts. The four trees are
-  // the New England ones the map plants: a rounded maple, a broad oak, a slim birch and a
-  // ragged pitch pine.
+  // Tree trunks, built once and shared by every tree; the crowns, one for each form of tree, are in tree-forms.js. Each fits
+  // a box one unit wide and one high, standing on y = 0, and is stretched to the tree's own size.
   function makeTreeGeos() {
     const jit = (x, y, z, s) => {
       const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + s * 19.19) * 43758.5453;
       return h - Math.floor(h);
     };
-    // Crowns carry their own normals: mostly the direction out from the blob's middle, with a
-    // little of each facet's own, so light rolls softly round the crown instead of picking out
-    // hard facets, but the lumps still read.
     const merge = (parts) => {
       const pos = [], colr = [], nrm = [];
       let smooth = true;
@@ -14118,33 +14111,14 @@
       src.dispose();
       return { pos, col: colr, nrm };
     };
-    // a blob: an icosahedron with every corner pushed in or out a little
-    const lobe = (cx, cy, cz, r, hh, seed, tint) => finish(new THREE.IcosahedronGeometry(0.5, 1), (x, y, z) => {
-      const k = 0.84 + 0.32 * jit(x, y, z, seed);
-      return [cx + x * 2 * r * k, cy + y * hh * k, cz + z * 2 * r * k];
-    }, tint || 1, (x, y, z) => [x / r, (y * 2) / hh, z / r]);
-    // a skirt of needles: a low six-sided cone, its rim uneven
-    const skirt = (cx, y0, cz, r, hh, seed, tint) => finish(new THREE.ConeGeometry(0.5, 1, 6), (x, y, z) => {
-      const rim = y < 0 ? 0.82 + 0.36 * jit(x, 0, z, seed) : 1;
-      return [cx + x * 2 * r * rim, y0 + (y + 0.5) * hh + (y < 0 ? (jit(z, 1, x, seed) - 0.5) * hh * 0.16 : 0), cz + z * 2 * r * rim];
-    }, tint || 1, (x, y, z) => (y > 0.49 ? [0, 1, 0] : [x, 0.55 + (y < 0 ? -0.25 : 0), z]));
     const trunk = finish(new THREE.CylinderGeometry(0.1, 0.18, 1, 5), (x, y, z) => [x, y + 0.5, z], 1);
     for (let i = 0; i < trunk.col.length; i++) trunk.col[i] = 1; // bark keeps its own colour
     return {
       trunk: merge([trunk]),
-      maple: merge([lobe(-0.03, 0.42, 0.02, 0.47, 0.82, 1), lobe(0.1, 0.72, -0.05, 0.32, 0.54, 2, 1.04)]),
-      oak: merge([lobe(0.12, 0.4, 0.05, 0.38, 0.72, 4), lobe(-0.2, 0.46, -0.08, 0.3, 0.62, 6, 0.97), lobe(0.02, 0.72, 0.04, 0.28, 0.52, 7, 1.05)]),
-      birch: merge([lobe(0, 0.36, 0, 0.36, 0.66, 8), lobe(0.05, 0.74, 0.03, 0.25, 0.5, 9, 1.05)]),
-      // the same trees for far away: one plain blob or cone and a three-sided trunk
+      // (a three-sided one for far away)
       farTrunk: merge([Object.assign(finish(new THREE.CylinderGeometry(0.1, 0.18, 1, 3, 1, true), (x, y, z) => [x, y + 0.5, z], 1), { col: new Array(3 * 18).fill(1) })]),
-      farBall: merge([finish(new THREE.IcosahedronGeometry(0.5, 0), (x, y, z) => [x, y + 0.5, z], 1, (x, y, z) => [x, y, z])]),
-      farCone: merge([finish(new THREE.ConeGeometry(0.5, 1, 5, 1, true), (x, y, z) => [x, y + 0.5, z], 1, (x, y, z) => [x, 0.55, z])]),
-      pine: merge([skirt(0.03, 0.0, -0.02, 0.5, 0.42, 10, 0.92), skirt(-0.05, 0.27, 0.04, 0.4, 0.42, 11), skirt(0.04, 0.55, 0.0, 0.27, 0.45, 12, 1.06)]),
-      fir: merge([skirt(0, 0.0, 0, 0.5, 0.4, 13, 0.92), skirt(0, 0.24, 0, 0.38, 0.4, 14), skirt(0, 0.5, 0, 0.26, 0.5, 15, 1.05)]),
-      shrub: merge([lobe(-0.1, 0.42, -0.04, 0.38, 0.8, 16), lobe(0.2, 0.36, 0.08, 0.3, 0.66, 17, 1.04)]),
     };
   }
-  const CROWNS = ['maple', 'oak', 'birch', 'pine', 'fir', 'shrub'];
   // The species colours are picked to read on the 2D map; real foliage is darker and duller,
   // most of a crown being leaves in each other's shade.
   const leafCache = new Map();
@@ -14185,7 +14159,7 @@
       shade.rotateX(-Math.PI / 2);
       const pit = new THREE.PlaneGeometry(1, 1);
       pit.rotateX(-Math.PI / 2);
-      treeGeos = Object.assign(makeTreeGeos(), { shade, pit });
+      treeGeos = Object.assign(makeTreeGeos(), MB.treeForms.build(THREE), { shade, pit });
     }
     const e = Tn.extent(), big = [Math.min(e[0], -1e5), Math.min(e[1], -1e5), Math.max(e[2], 1e5), Math.max(e[3], 1e5)];
     TG.forceAll = true;
@@ -14217,9 +14191,9 @@
       dropTreeChunk(key);
       const counts = {};
       for (const t of list) {
-        const kd = crownOf(t, Tr.species(t.species));
-        kindOf.set(t, kd);
-        counts[kd] = (counts[kd] || 0) + 1;
+        const sp = Tr.species(t.species), fm = MB.treeForms.of(t.species, sp.shrub);
+        kindOf.set(t, crownOf(t, sp));
+        counts[fm] = (counts[fm] || 0) + 1;
       }
       // each mesh gets its own copy of the shared shape (same buffers) carrying aClose per tree
       const withClose = (src, count) => {
@@ -14231,9 +14205,9 @@
       };
       const closeHas = (t, kd) => (MB.closeup && MB.closeup.has(t.species, kd) ? 1 : 0);
       const meshes = { trunk: new THREE.InstancedMesh(withClose(treeGeos.trunk, list.length), mats.tree, list.length) };
-      for (const kd of CROWNS) if (counts[kd]) (meshes[kd] = new THREE.InstancedMesh(withClose(treeGeos[kd], counts[kd]), mats.tree, counts[kd])).customDepthMaterial = mats.leafDepth;
+      for (const kd in counts) (meshes[kd] = new THREE.InstancedMesh(withClose(treeGeos[kd], counts[kd]), mats.tree, counts[kd])).customDepthMaterial = mats.leafDepth;
       const n = { trunk: 0 };
-      for (const kd of CROWNS) n[kd] = 0;
+      for (const kd in counts) n[kd] = 0;
       // a patch of darker ground under every tree, lying on the slope: with sun shadows on, only a
       // small soft darkening round the foot of the trunk; with them off, a stand-in shadow (see treeShadeMat)
       const shade = new THREE.InstancedMesh(treeGeos.shade, mats.treeShade, list.length), q2 = new THREE.Quaternion(), nrm = new THREE.Vector3();
@@ -14254,23 +14228,26 @@
         const kind = kindOf.get(t), birch = kind === 'birch', oak = kind === 'oak';
         const form = TREE_FORM[t.species] || {};
         // (V3.crownRadius above must cover this crownW: yard trees keep their crowns in the lot)
-        const trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
-        const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
-        const crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv);
+        let trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
+        let crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
+        let crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv);
+        // ... then set to the real tree's proportions, inside the room the numbers above give it
+        ({ trunkH, crownH, crownW } = MB.treeForms.fit(t.species, shrub, { trunkH, crownH, crownW }, (form.w || 1) * crown * 1.12 * (0.92 + 0.16 * hv)));
+        const fk = MB.treeForms.of(t.species, shrub);
         q.setFromAxisAngle(yAxis, (t.x * 12.9898 + t.y * 78.233) % 6.283);
         ps.set(t.x, z - 0.1, -t.y);
         const tw = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1), bark = barks[t.species] || barkDef;
         sc.set(tw, trunkH + 0.3 + (shrub ? 0 : crownH * 0.25), tw); // the trunk runs on up into the crown
         const has = closeHas(t, kind);
         meshes.trunk.geometry.attributes.aClose.array[n.trunk] = has;
-        meshes[kind].geometry.attributes.aClose.array[n[kind]] = has;
+        meshes[fk].geometry.attributes.aClose.array[n[fk]] = has;
         meshes.trunk.setMatrixAt(n.trunk, mtx.compose(ps, q, sc));
         meshes.trunk.setColorAt(n.trunk++, c3.setRGB(bark[0], bark[1], bark[2]));
         const k = leafCol(sp.color), kb = 0.84 + 0.3 * hv2, warm = (hv - 0.5) * 0.16;
         ps.set(t.x, z + trunkH, -t.y);
         sc.set(crownW, crownH, crownW);
-        meshes[kind].setMatrixAt(n[kind], mtx.compose(ps, q, sc));
-        meshes[kind].setColorAt(n[kind]++, c3.setRGB(k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)));
+        meshes[fk].setMatrixAt(n[fk], mtx.compose(ps, q, sc));
+        meshes[fk].setColorAt(n[fk]++, c3.setRGB(k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)));
         recs.push({ x: t.x, y: t.y, z, kind, species: t.species, crown, crownW, crownH, trunkH, rot: (t.x * 12.9898 + t.y * 78.233) % 6.283, hv, hv2,
           leaf: [k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)], bark, pit: pitOf(t) });
         const pw = pitOf(t);
@@ -14308,7 +14285,7 @@
       const far = [];
       for (const kind in meshes) {
         if (kind === 'pit') continue;
-        const src = meshes[kind], fm = new THREE.InstancedMesh(kind === 'trunk' ? treeGeos.farTrunk : kind === 'pine' || kind === 'fir' ? treeGeos.farCone : treeGeos.farBall, mats.tree, 1);
+        const src = meshes[kind], fm = new THREE.InstancedMesh(kind === 'trunk' ? treeGeos.farTrunk : treeGeos['far-' + kind], mats.tree, 1);
         fm.instanceMatrix = src.instanceMatrix;
         if (kind !== 'trunk') fm.customDepthMaterial = mats.leafDepth;
         fm.instanceColor = src.instanceColor;
