@@ -124,7 +124,7 @@
   });
 
   famOf('serverfix', 'Server room', L4, {
-    racks: kind([0.62, 3.2], [0.95, 1.05], [2.0, 2.1], 40000, 3400), battery: kind([0.6, 1.0], [0.76, 0.86], [1.6, 1.9], 5000, 500), cooler: kind([0.9, 1.5], [0.7, 0.8], [1.95, 2.05], 6000, 600), patch: kind([0.9, 2.0], [0.2, 0.26], [1.3, 1.5], 22000, 2200), tray: kind([1.4, 6.0], [0.3, 0.36], [0.3, 0.36], 30000, 1100),
+    racks: kind([0.62, 3.2], [0.95, 1.05], [2.0, 2.1], 40000, 3400), battery: kind([0.6, 1.0], [0.76, 0.86], [1.6, 1.9], 8000, 500), cooler: kind([0.9, 1.5], [0.7, 0.8], [1.95, 2.05], 6000, 600), patch: kind([0.9, 2.0], [0.2, 0.26], [1.3, 1.5], 22000, 2200), tray: kind([1.4, 6.0], [0.3, 0.36], [0.3, 0.36], 30000, 1100),
   }, {
     racks: ['cabinet', 'unit', 'light'], battery: ['case', 'face'], cooler: ['case', 'grille'], patch: ['board', 'panel', 'cable'], tray: ['tray', 'cable'],
   }, {
@@ -141,7 +141,10 @@
     },
     battery(c) {
       const { x0, x1, y0, y1, H, C, B, hi } = c; B('case.foot', 'iron', x0 + 0.04, x1 - 0.04, y0 + 0.06, y1 - 0.04, 0, 0.0605, C.dark); B('case', 'powder', x0, x1, y0 + 0.02, y1, 0.06, H, C.base, 0.01); B('case.door', 'powder', x0 + 0.03, x1 - 0.03, y0 + 0.01, y0 + 0.0205, 0.1, H - 0.42, C.dark, 0.003); B('face', 'gloss', -0.12, 0.12, y0 + 0.012, y0 + 0.0205, H - 0.32, H - 0.16, C.dark); B('face.screen', 'lamp', -0.1, 0.1, y0 + 0.0085, y0 + 0.0124, H - 0.3, H - 0.18, lin(0x9ad0e8)); B('face.band', 'powder', x0 + 0.02, x1 - 0.02, y0 + 0.014, y0 + 0.0205, H - 0.09, H - 0.05, C.a);
-      if (hi) { for (let i = 0; i < 12; i++) B('case.slot', 'iron', x0 + 0.08, x1 - 0.08, y0 + 0.0065, y0 + 0.0104, 0.18 + i * 0.045, 0.198 + i * 0.045, C.steel); for (let i = 0; i < 4; i++) B('face.bar', 'lamp', -0.085 + i * 0.044, -0.05 + i * 0.044, y0 + 0.0055, y0 + 0.0089, H - 0.255, H - 0.215, GREEN); } return c.wall(0.9);
+      if (hi) { for (let i = 0; i < 12; i++) B('case.slot', 'iron', x0 + 0.08, x1 - 0.08, y0 + 0.0065, y0 + 0.0104, 0.18 + i * 0.045, 0.198 + i * 0.045, C.steel); for (let i = 0; i < 4; i++) B('face.bar', 'lamp', -0.085 + i * 0.044, -0.05 + i * 0.044, y0 + 0.0055, y0 + 0.0089, H - 0.255, H - 0.215, GREEN);
+        // (the door's rails, its hinges, latch, warning and name; two keys by the screen)
+        const a = x0 + 0.03, b = x1 - 0.03, zt = H - 0.42, k = dim(C.dark, 1.7); for (const [u, v, s, t] of [[a + 0.006, a + 0.03, 0.106, zt - 0.006], [b - 0.03, b - 0.006, 0.106, zt - 0.006], [a + 0.0296, b - 0.0296, 0.106, 0.13], [a + 0.0296, b - 0.0296, zt - 0.03, zt - 0.006], [a + 0.0296, b - 0.0296, 0.74, 0.76]]) B('case.rail', 'powder', u, v, y0 + 0.0055, y0 + 0.0104, s, t, k); for (const z of [0.2, zt - 0.16]) B('case.hinge', 'chrome', x0 + 0.012, x0 + 0.029, y0 + 0.008, y0 + 0.0205, z, z + 0.08, C.steel, 0.002); B('case.latch', 'chrome', b - 0.062, b - 0.036, y0 + 0.0, y0 + 0.0104, 0.8, 0.93, C.steel, 0.003);
+        const xm = (x0 + x1) / 2; B('case.sign', 'paper', xm - 0.13, xm + 0.07, y0 + 0.0066, y0 + 0.0104, 0.84, 0.94, lin(0xf0c428)); F.words(c.m, 'case.text', 'gloss', 'DANGER', xm - 0.03, 0.872, 0.036, y0 + 0.0026, y0 + 0.007, C.dark, { wide: 0.17 }); F.words(c.m, 'face.text', 'gloss', 'BACKUP POWER', xm, H - 0.135, 0.028, y0 + 0.0152, y0 + 0.0205, C.white, { wide: 0.4 }); for (const g of [-1, 1]) c.Lt('face.key', 'plastic', [xm + g * 0.17, y0 + 0.0204, H - 0.24], [0, -1, 0], [[0, 0.017], [0.012, 0.014]], g < 0 ? lin(0xc8382e) : GREEN, 12); } return c.wall(0.9);
     },
     cooler(c) {
       const { x0, x1, y0, y1, W, H, C, B, hi } = c; B('case.foot', 'powder', x0 + 0.03, x1 - 0.03, y0 + 0.06, y1 - 0.03, 0, 0.1005, C.dark); B('case', 'powder', x0, x1, y0 + 0.02, y1, 0.1, H, C.wash, 0.012); B('grille', 'iron', x0 + 0.08, x1 - 0.08, y0 + 0.014, y0 + 0.0205, H - 0.5, H - 0.1, C.dark); for (let i = 0; i < (hi ? 11 : 3); i++) { const z = H - 0.485 + (i * 0.37) / (hi ? 10 : 2); B('grille', 'aluminum', x0 + 0.08, x1 - 0.08, y0 + 0.004, y0 + 0.0144, z - 0.007, z + 0.007, C.steel); }
