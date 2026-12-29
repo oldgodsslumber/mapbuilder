@@ -4856,6 +4856,9 @@
     // (a task chair rolls out to its sitter: reached from a little farther)
     const seat = (p) => { if (p && p.seats && p.seats.length) out.targets.push(...seatTargets(p, 'a chair').map((q) => (p.role === 'desk chair' ? Object.assign(q, { r: 0.95 }) : q))); return p; };
     const jp = kind === 'jp', storefront = kind === 'realtor' || kind === 'tax';
+    // (an office's own colors for its visitors' chairs, not a diner's; what is on a table people meet at)
+    const calm = (c) => { const h = hash(room.seed | 0, 0xca1f), q = Object.assign({}, c.colors); if (q.cover != null) q.cover = [0x3c4250, 0x5a6472, 0x6a6c70, 0x3f5a58, 0x6a3038, 0x8a7a62][h % 6]; if (q.metal != null) q.metal = [0x34363a, 0x8a8e92, 0xd8dadc][(h >>> 5) % 3]; return Object.assign({}, c, { colors: q }); };
+    const dressed = (t, a) => { if (!t) return t; const n0 = L.n; L.n += 5000 + L.pieces.length; const s = L.roll('meetset', 'office', { places: [t.spec.W >= 2.05 ? 'three' : 'two'] }); L.n = n0; L.put(s, t.x, t.y, a, t.z1 - 0.0005, { role: 'on the desk', on: t, group: t.group }); return t; };
     const dk = L.roll('office', 'office', { kind: ['desk'], desk: jp ? ['steel'] : ['laminate', 'steel'], gear: ['monitor', 'papers'] }, { w: jp ? 1.2 : storefront ? 1.5 : 1.4, d: jp ? 0.7 : 0.75 });
     const df = L.fp(dk), dW = df.mx[0] - df.mn[0], dD = df.mx[1] - df.mn[1];
     const tc = L.roll('office', 'office', { kind: ['taskchair'] }), tD = depthOf(L, tc);
@@ -4875,7 +4878,7 @@
     const yE = D - 0.05 - (room.hasBack ? 1.0 : 0.5);
     let di = 0;
     const filer0 = varied(L, 'office', 'office', { kind: ['filer'], drawers: jp ? ['four', 'lateral3'] : ['lateral2', 'lateral3', 'four'] });
-    const cc = storefront ? L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'solid'] }) : null, cD = cc ? depthOf(L, cc) : 0;
+    const cc = storefront ? calm(L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'solid'] })) : null, cD = cc ? depthOf(L, cc) : 0;
     const inn = [], iwalls = [], idoors = [], irooms = [];
     // islands down the room's depth: desks in facing pairs (back to back), a chair outside each; an
     // aisle 1.0 m (1.2 behind two chairs) between islands, 0.9 m off the walls for the filing
@@ -4923,11 +4926,11 @@
     if (!storefront) {
       const chief = jp ? L.roll('office', 'office', { kind: ['desk'], desk: ['steel'], pedestals: ['two'], gear: ['papers', 'monitor'] }, { w: 1.6, d: 0.8 }) : null;
       // (about six in ten keep a table to meet at, near the door for visitors or at the back)
-      const hm = hash(room.seed | 0, 0x3ee7), mTs = same(L, 'table', 'dining', { shape: ['rectangle'] }, { W: 1.8, D: 0.9 }), mC = L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'solid'] }), mD = depthOf(L, mC);
+      const hm = hash(room.seed | 0, 0x3ee7), mTs = same(L, 'table', 'dining', { shape: ['rectangle'] }, { W: 1.8, D: 0.9 }), mC = calm(L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'solid'] })), mD = depthOf(L, mC);
       const meet = {
         at: ['front', 'back', null, 'back', null][(hm >>> 8) % 5], i: (hm >> 4) & 3,
         put(x, y, long) {
-          const mT = Object.assign(mTs(), long ? { W: 2.4 } : {}), m = tryPut(mT, x, y, Math.PI / 2, { role: 'meeting table', group: 'meet' });
+          const mT = Object.assign(mTs(), long ? { W: 2.4 } : {}), m = dressed(tryPut(mT, x, y, Math.PI / 2, { role: 'meeting table', group: 'meet' }), Math.PI / 2);
           if (m) for (const s2 of [-1, 1]) for (const q of long ? [-0.75, 0, 0.75] : [-0.45, 0.45]) seat(tryPut(mC, x + s2 * (depthOf(L, mT) / 2 + mD / 2 + 0.02), y + q, -s2 * Math.PI / 2, { role: 'meeting chair', group: 'meet' }));
         },
       };
@@ -4949,7 +4952,7 @@
       const rowD = cD + 0.05 + dD + 0.05 + tD;
       // a table with three chairs a long side, at (x, y); along: its length down the room
       const meeting = (x, y, along, group) => {
-        const tb = meetT(), tw = depthOf(L, tb), t = tryPut(tb, x, y, along ? Math.PI / 2 : 0, { role: 'meeting table', group }), got = t ? [t] : [];
+        const tb = meetT(), tw = depthOf(L, tb), t = dressed(tryPut(tb, x, y, along ? Math.PI / 2 : 0, { role: 'meeting table', group }), along ? Math.PI / 2 : 0), got = t ? [t] : [];
         if (t) for (const s2 of [-1, 1]) for (const q of [-0.7, 0, 0.7]) {
           const o = s2 * (tw / 2 + cD / 2 + 0.02), c = tryPut(cc, x + (along ? o : q), y + (along ? q : o), along ? -s2 * Math.PI / 2 : s2 > 0 ? 0 : Math.PI, { role: 'client chair', group });
           if (c) got.push(seat(c));

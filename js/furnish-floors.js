@@ -152,7 +152,7 @@
       }, pt.g, grout),
       'sheet-vinyl': (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const f = P.noise(x, y, 96, 96); P.set(x, y, clamp(0.8 + (P.fbm(x, y, 4, 4, 4) - 0.5) * 0.1 + (f > 0.82 ? -0.1 : f < 0.12 ? 0.08 : 0))); } },
       carpet: (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, clamp(0.78 + (P.noise(x, y, 170, 170) - 0.5) * 0.22 + (P.fbm(x, y, 6, 6, 3) - 0.5) * 0.08)); },
-      'carpet-tile': (P) => paintField(P, pt.cell, (c, x, y) => { const s = (c.i + c.j) % 2 ? P.noise(x, y, 40, 300) : P.noise(x, y, 300, 40); return clamp(0.78 + (s - 0.5) * 0.18 + (P.noise(x, y, 170, 170) - 0.5) * 0.12 + (hash(c.key, 4) - 0.5) * 0.03); }, pt.g, [0.62, 0.62, 0.62]),
+      'carpet-tile': (P) => paintField(P, pt.cell, (c, x, y) => { const s = (c.i + c.j) % 2 ? P.noise(x, y, 40, 300) : P.noise(x, y, 300, 40); const f = c.i + c.j & 1 ? P.noise(x, y, 26, 210) : P.noise(x, y, 210, 26); return clamp(0.78 + (s - 0.5) * 0.24 + (f > 0.72 ? 0.1 : f < 0.24 ? -0.12 : 0) + (P.noise(x, y, 170, 170) - 0.5) * 0.12 + (hash(c.key, 4) - 0.5) * 0.07); }, pt.g, [0.62, 0.62, 0.62]),
       'carpet-loud': (P) => {
         // per repeat cell: a diamond outline, a ring inside it, a dot in each corner; pile noise over all
         for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
@@ -261,7 +261,7 @@
   // (the trims run there), the door at its front (-y). Raised: a platform over the back half (the
   // zashiki of an izakaya), its edge a wood step nosing, the lower floor sealed concrete (the doma).
   const PX = 1.2, PY = 1.0;
-  const TINT = { 'wood-strip': 'wood', parquet: 'wood', 'sheet-vinyl': [0x9a8a70, 0x6a7a8a, 0xb8a888, 0x7a6a5a, 0x5a6a5a], carpet: [0x5a2a2a, 0x2a3a5a, 0x4a4a4a, 0x6a5a40, 0x2a4a3a], 'carpet-tile': [0x4a4a50, 0x3a4250, 0x5a5048, 0x3a4a40], 'polished-concrete': [0x9a9894, 0x8a8682, 0xa8a49c], 'sealed-concrete': [0x6a6864, 0x7a746a, 0x5a5a58] };
+  const TINT = { 'wood-strip': 'wood', parquet: 'wood', 'sheet-vinyl': [0x9a8a70, 0x6a7a8a, 0xb8a888, 0x7a6a5a, 0x5a6a5a], carpet: [0x8e4c48, 0x50688f, 0x85868a, 0x9c8a6a, 0x587a6a], 'carpet-tile': [0x85878d, 0x66768e, 0x968a7a, 0x6c7e70], 'polished-concrete': [0x9a9894, 0x8a8682, 0xa8a49c], 'sealed-concrete': [0x6a6864, 0x7a746a, 0x5a5a58] };
   const THICK = { tile: 0.012, checker: 0.012, hex: 0.01, penny: 0.008, quarry: 0.015, marble: 0.015, terrazzo: 0.012, 'wood-strip': 0.015, parquet: 0.015, vct: 0.004, 'sheet-vinyl': 0.003, carpet: 0.01, 'carpet-loud': 0.01, 'carpet-tile': 0.008, 'polished-concrete': 0.004, 'sealed-concrete': 0.004, tatami: 0.05 };
   const TILEY = ['tile', 'checker', 'hex', 'penny', 'quarry', 'marble', 'vct', 'terrazzo'];
   const SCALED = ['tile', 'checker', 'hex', 'penny', 'quarry', 'marble', 'vct', 'carpet-tile', 'wood-strip', 'parquet'];
