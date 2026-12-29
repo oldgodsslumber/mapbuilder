@@ -59,7 +59,7 @@ SECOND FLOOR: a ring round the two tall rooms
 CELLAR
   under the lobby   The Last Drop (28 x 18) and its restrooms
   the rest          wine cellar, laundry, linen, plant room, staff stair
-TOWER               guest floors, a royal suite on the top floor, the roof above
+TOWER               one guest floor, repeated on every level; penthouses on the top floor; the roof above
 ```
 
 ### Rooms for guests
@@ -76,8 +76,8 @@ TOWER               guest floors, a royal suite on the top floor, the roof above
 | **Queen's Theater** (32 x 18) | A small gold and blue theater: raked seats, side boxes, a stage with painted scenery, sound desk |
 | **Hotel desk and elevators** | Marble desk, key cabinet, concierge table, two public elevators and one for staff |
 | **The Last Drop** (cellar) | Rough stone vaults, barrels, candles, plank tables, pamphlets (lines only), a barricade of furniture as the bar's front, tricolor ribbons and **the guillotine** on a low stage. No blood or heads |
-| **Guest rooms** (4.2 x 7.5) | Canopy bed, writing desk, armchair, paneled bath. Four room types |
-| **Royal suite** (tower top) | Bedroom, salon, dining room, a bath in marble, a balcony |
+| **Guest rooms** (4.2 x 7.5) | Canopy bed, writing desk, armchair, paneled bath. Two room types, king and double |
+| **Penthouse** (tower top, one type) | Bedroom, salon, dining room, a bath in marble, a balcony |
 
 ### Rooms for staff
 
@@ -96,6 +96,15 @@ TOWER               guest floors, a royal suite on the top floor, the roof above
 - **Staff:** one hall runs the full width at the back, joined to every floor by a staff stair and service elevator. It reaches the cage, kitchens, bars and the banquet hall without using a public room.
 - **Money:** pits to cage to count room, never through the public side beyond the cage gate.
 - **Ways out:** main doors, a side door at the café, one by the elevators, two steel doors at the back, the dock. Two enclosed stairs go from the cellar to the tower roof, each with a roof door. The podium roof has its own door for the machines up there.
+
+### Repeated floors
+
+The user's rule for hotels, offices and apartments generally (2026-12-29): a few set layouts, and in hotels and offices the same layout floor to floor, so they are lighter to make and run.
+
+- **One floor, worked out once.** The room plan, walls and furniture of a guest floor are made and saved a single time; each level is that floor drawn again at its own height. Every floor can then be walked.
+- **Two room types** (king, double), mirrored left and right along the corridor, and **one penthouse type** on the top floor.
+- **The same on every floor:** furniture, colors and pictures too. Only what shows outside, such as curtains and lit windows, varies.
+- **To check before stage 9:** whether today's saved layouts and drawing can share one floor between levels, or need a small addition. Built so ordinary hotels and offices can take it later; doing that is a separate job, for newly placed buildings only.
 
 ## New furniture
 
@@ -148,7 +157,7 @@ About 40 new pieces. The slot bank and wall panels need the lightest far version
 - **Where:** Buildings, then **Landmarks**, shown when the map is in the Las Vegas region and found by search anywhere. As with the hospital, the place is one design, `d-louis-casino`, with its own building type (`landmark-casino`) and grounds.
 - **Never rolled by zoning.** You place it. The ordinary Las Vegas casinos stay as they are.
 - **Two sizes:** **Louis'** as above, and later a smaller one without the tower (60 x 40 m) for tighter lots, if you want it.
-- **What the roll changes:** which wall color each salon gets, chair cloth, the pits' mix of games, slot art, table layouts, bedroom types. The rooms and their places stay fixed.
+- **What the roll changes:** which wall color each salon gets, chair cloth, the pits' mix of games, slot art, table layouts. The rooms and their places stay fixed.
 
 ## Build order
 
@@ -164,7 +173,7 @@ Each stage ends with pictures for you and a commit on this branch. No full suite
 | 6 | Café, banquet hall, theater, kitchens | walk test, no empty floor |
 | 7 | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |
 | 8 | The Last Drop and the cellar | same |
-| 9 | Guest floor, royal suite, roof | same; save, reopen, identical |
+| 9 | The repeated guest floor, penthouses, roof | same; every floor reached by the stairs and identical; frame rate and file size with 14 floors against one; save, reopen, identical |
 
 Stages 1 to 5 already give a place worth walking. The new games can then go to the ordinary casinos as a separate step, for newly placed buildings only.
 
@@ -172,8 +181,8 @@ Stages 1 to 5 already give a place worth walking. The new games can then go to t
 
 ## Questions
 
-1. **How much of the tower can you walk?** Recommended: one full guest floor and the royal suite floor, the rest lit windows. Every floor would be about 300 rooms.
-2. **Should elevators start working for this?** The suite is a 14-floor climb otherwise. Recommended: yes, as its own small job, since the hospital, school, museum, town hall and police station gain too.
+1. **How much of the tower can you walk?** Decided by the user, 2026-12-29: every guest floor has the same layout, with one or two room types, and the penthouses are another type. See "Repeated floors".
+2. **Should elevators start working for this?** The penthouse is a 14-floor climb otherwise. Recommended: yes, as its own small job, since the hospital, school, museum, town hall and police station gain too.
 3. **How dark is the joke in The Last Drop?** Recommended: a clean guillotine and ribbons, no blood.
 4. **Do the four themes suit your next casinos?** Recommended: royal, classic, deco and desert now. If you already have other themes in mind, swap them in before stage 3.
 5. **Las Vegas only?** Recommended: listed there, and found by search for any region.
