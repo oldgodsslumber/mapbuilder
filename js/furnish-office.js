@@ -34,6 +34,48 @@
   const dim = (k) => (s) => { const v = KK[s.kind][k]; return typeof v === 'function' ? v(s) : v; };
   const PAPER = [0xf4f2ea, 0xf0e6a8, 0xd8e8f0, 0xf0d0d8, 0xe0f0d0];
 
+  // ---- a bank's own signs --------------------------------------------------------------------------------------------
+  // rates: a lit board of what it pays and charges. poster: what it wants to sell you, a picture, two words and a
+  // number, in a frame. stand: the same poster on a post and a round foot
+  const LOANS = [['HOME LOANS', 6.25, 1.35, 'house'], ['AUTO LOANS', 5.49, 2.4, 'car'], ['SAVE MORE', 4.1, 0.3, 'coins'], ['MOBILE BANKING', 0, 0, 'phone'], ['COLLEGE FUND', 3.75, 0.4, 'cap']];
+  F.family({
+    id: 'banksign', name: "A bank's signs", kind: 'walldecor', budget: { l0: 6000, l1: 300 },
+    slots: { kind: ['rates', 'poster', 'stand'], ad: [0, 1, 2, 3, 4] },
+    dims: { w: (s) => ({ rates: [0.95, 1.2], poster: [0.62, 0.72], stand: [0.5, 0.56] }[s.kind]), d: (s) => ({ rates: [0.05, 0.06], poster: [0.024, 0.03], stand: [0.34, 0.38] }[s.kind]), h: (s) => ({ rates: [0.6, 0.68], poster: [0.9, 1.02], stand: [1.45, 1.6] }[s.kind]) },
+    rules: () => [], styles: { lobby: { kind: ['rates', 'poster', 'stand'] } },
+    palette: (s, r) => ({ seed: Math.floor(r() * 1e9), main: pick([0x1f4f8a, 0x1f6a58, 0x8a2a34, 0x3a3f78, 0x2a6a8a], r), second: pick([0xe8a83a, 0xe87a4a, 0x7ac0d8, 0x9ac870], r) }), details: () => ['sign'],
+    build(s, lod, m) {
+      const hi = lod === 0, T = F.kitTools(m, hi), { box, lathe, rod } = T, W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2, FW = [0, -1, 0], Z9 = [0, 0, 1], X9 = [1, 0, 0], stand = s.kind === 'stand', on = stand ? undefined : WALLSHARP, kM = lin(s.colors.main), k2 = lin(s.colors.second), white = lin(0xf6f5f0), dk = lin(0x33363c), R = F.rng(s.colors.seed | 0);
+      const out = () => ({ probes: [], wall: !stand, mount: stand ? 'floor' : 'wall', clearance: { front: stand ? 0.5 : 0, back: 0, side: 0 } });
+      const say = (t, x, z, h, y, k, wide) => F.flatWords(m, 'sign', 'gloss', t, { o: [x, y, z], u: X9, v: Z9, w: FW }, h, k, { mid: true, wide, d: 0.0016 });
+      // (a number with its percent sign, which the letters lack: two rings' dots and a stroke)
+      const pct = (v, x, z, h, y, k, wide) => { const q = say(v.toFixed(2), x - h * 0.45, z, h, y, k, wide - h * 0.9), a = x - h * 0.45 + q.w / 2 + h * 0.18, e = q.h, d = y - 0.0016, tri = (P) => m.as('sign', 'gloss', () => { for (let i = 1; i + 1 < P.length; i++) m.tri([P[0][0], d, P[0][1]], [P[i][0], d, P[i][1]], [P[i + 1][0], d, P[i + 1][1]], FW, k); }, { solid: false, joint: true, sharp: true }), dot = (cx, cz) => tri(Array.from({ length: 8 }, (_, i) => [cx + e * 0.14 * Math.cos(i * 0.7854), cz + e * 0.17 * Math.sin(i * 0.7854)])); dot(a + e * 0.12, z + e * 0.3); dot(a + e * 0.6, z - e * 0.3); tri([[a + e * 0.06, z - e * 0.48], [a + e * 0.2, z - e * 0.48], [a + e * 0.66, z + e * 0.48], [a + e * 0.52, z + e * 0.48]]); };
+      if (s.kind === 'rates') {
+        box('sign', 'powder', x0, x1, yf + 0.004, yb, 0, H, hi ? 0.006 : 0, dk, WALL); box('sign', 'screen', x0 + 0.02, x1 - 0.02, yf, yf + 0.012, 0.02, H - 0.02, 0, white, WALLSHARP); if (!hi) return out();
+        box('sign', 'screen', x0 + 0.02, x1 - 0.02, yf - 0.002, yf + 0.001, H - 0.13, H - 0.02, 0, kM, WALLSHARP); say('RATES', 0, H - 0.075, 0.055, yf - 0.002, white, W - 0.3);
+        const jp = F.JP, add = Math.floor(R() * 5) * (jp ? 0.02 : 0.05), L = [['SAVINGS', 0.45, 0.1], ['1 YEAR', 3.9, 0.25], ['5 YEARS', 4.2, 0.4], ['HOME LOANS', 6.25, 1.35]], st = (H - 0.17) / 4;
+        L.forEach(([t, us, ja], i) => { const z = H - 0.14 - (i + 0.5) * st; if (i % 2) box('sign', 'screen', x0 + 0.03, x1 - 0.03, yf - 0.0016, yf + 0.001, z - st / 2, z + st / 2, 0, lin(0xe2e8ee), WALLSHARP); say(t, x0 + W * 0.32, z, 0.042, yf - 0.0018, dk, W * 0.5); pct((jp ? ja : us) + add, x1 - W * 0.2, z, 0.05, yf - 0.0018, kM, W * 0.3); });
+        return out();
+      }
+      // (the sheet in its frame: on the wall, or on its post)
+      const z0 = stand ? H - W * 1.42 : 0, y1 = stand ? 0.012 : yb, y0 = stand ? -0.012 : yf, f = 0.018, ys = y0 + 0.004;
+      if (stand) { lathe('sign.foot', 'iron', [0, 0, 0], Z9, [[0, D / 2 - 0.004], [0.012, D / 2], [0.02, D / 2 - 0.01], [0.026, 0.03]], hi ? 28 : 8, dk); rod('sign.post', 'aluminum', [0, 0, 0.02], [0, 0, z0 + 0.01], 0.014, lin(0xc8ccd0), { n: hi ? 12 : 5 }); }
+      box('sign', 'aluminum', x0, x1, y0, y1, z0, H, 0, lin(0x9a9ea4), on || SHARP); box('sign', 'paper', x0 + f, x1 - f, y0 - 0.0014, ys, z0 + f, H - f, 0, white, on || SHARP);
+      if (!hi) { box('sign', 'paper', x0 + f, x1 - f, y0 - 0.004, ys, z0 + (H - z0) * 0.42, H - f, 0, kM, on || SHARP); return out(); }
+      const y = y0 - 0.0014, hS = H - z0, zp = z0 + hS * 0.4, B = (a, b, c, d, k, l = 1) => m.as('sign', 'paper', () => { const e = y - 0.0016 * l; m.quad([a, e, c], [b, e, c], [b, e, d], [a, e, d], FW, k); }, { solid: false, joint: true, sharp: true }), disc = (x, z, r, l, k, q = 22) => lathe('sign', 'paper', [x, y + 0.0004, z], FW, [[0, r], [0.0004 + 0.0016 * l, r]], q, k), poly = (P, l, k) => m.as('sign', 'paper', () => { const Q = P.map(([a, b]) => [a, y - 0.0016 * l, b]); for (let i = 1; i + 1 < Q.length; i++) m.tri(Q[0], Q[i], Q[i + 1], FW, k); }, { solid: false, joint: true, sharp: true });
+      const [t, us, ja, art] = LOANS[s.ad], w = W - 2 * f, u = w / 2, zc = (zp + H - f) / 2, r = Math.min(u, (H - f - zp) / 2), k3 = kM.map((v) => v * 0.55);
+      B(x0 + f, x1 - f, zp, H - f, kM); disc(-u * 0.25, zc + r * 0.1, r * 0.78, 2, k2, 30); B(x0 + f, x1 - f, zp, zp + r * 0.3, k3, 3);
+      if (art === 'house') { const b = zp + r * 0.3; B(-0.5 * r, 0.5 * r, b, b + 0.75 * r, white, 4); poly([[-0.66 * r, b + 0.74 * r], [0.66 * r, b + 0.74 * r], [0, b + 1.25 * r]], 5, k3); B(-0.12 * r, 0.12 * r, b, b + 0.42 * r, kM, 5); for (const g of [-1, 1]) B(g * 0.33 * r - 0.1 * r, g * 0.33 * r + 0.1 * r, b + 0.3 * r, b + 0.52 * r, k2, 5); }
+      else if (art === 'car') { const b = zp + r * 0.2; B(-0.75 * r, 0.75 * r, b + 0.12 * r, b + 0.42 * r, white, 4); poly([[-0.48 * r, b + 0.41 * r], [0.5 * r, b + 0.41 * r], [0.28 * r, b + 0.74 * r], [-0.3 * r, b + 0.74 * r]], 4, white); poly([[-0.36 * r, b + 0.43 * r], [-0.03 * r, b + 0.43 * r], [-0.03 * r, b + 0.67 * r], [-0.24 * r, b + 0.67 * r]], 5, k3); poly([[0.03 * r, b + 0.43 * r], [0.38 * r, b + 0.43 * r], [0.24 * r, b + 0.67 * r], [0.03 * r, b + 0.67 * r]], 5, k3); for (const g of [-1, 1]) { disc(g * 0.42 * r, b + 0.13 * r, 0.16 * r, 6, dk); disc(g * 0.42 * r, b + 0.13 * r, 0.07 * r, 7, white, 14); } }
+      else if (art === 'coins') { for (let i = 0; i < 4; i++) for (let j = 0; j <= i; j++) { const a = -0.62 * r + i * 0.42 * r, z = zp + r * 0.3 + j * 0.15 * r; B(a - 0.17 * r, a + 0.17 * r, z, z + 0.13 * r, white, 4); B(a - 0.17 * r, a + 0.17 * r, z + 0.05 * r, z + 0.075 * r, kM, 5); } poly([[0.5 * r, zp + 0.98 * r], [0.82 * r, zp + 0.98 * r], [0.66 * r, zp + 1.3 * r]], 5, white); }
+      else if (art === 'phone') { const b = zp + r * 0.14; B(-0.36 * r, 0.36 * r, b, b + 1.35 * r, dk, 4); B(-0.31 * r, 0.31 * r, b + 0.1 * r, b + 1.27 * r, white, 5); B(-0.31 * r, 0.31 * r, b + 0.95 * r, b + 1.27 * r, kM, 6); for (let i = 0; i < 4; i++) { B(-0.24 * r, 0.02 * r + 0.05 * r * (i % 3), b + (0.2 + i * 0.18) * r, b + (0.25 + i * 0.18) * r, lin(0x8a929c), 6); B(0.16 * r, 0.25 * r, b + (0.2 + i * 0.18) * r, b + (0.25 + i * 0.18) * r, k2, 6); } }
+      else { const b = zp + r * 0.75; poly([[-0.72 * r, b], [0, b - 0.3 * r], [0.72 * r, b], [0, b + 0.3 * r]], 5, white); B(-0.34 * r, 0.34 * r, b - 0.42 * r, b - 0.1 * r, white.map((v) => v * 0.7), 4); B(0.5 * r, 0.54 * r, b - 0.42 * r, b - 0.02 * r, white, 6); disc(0.52 * r, b - 0.45 * r, 0.06 * r, 6, white, 12); }
+      say(t, 0, z0 + hS * 0.32, hS * 0.07, y, kM, w - 0.06); if (us) pct(F.JP ? ja : us, 0, z0 + hS * 0.2, hS * 0.1, y, dk, w - 0.1); else for (let i = 0; i < 2; i++) B(-w * 0.32, w * (0.32 - i * 0.12), z0 + hS * (0.22 - i * 0.04), z0 + hS * (0.232 - i * 0.04), lin(0x8a929c));
+      B(-w * 0.36, w * 0.36, z0 + hS * 0.08, z0 + hS * 0.086, k2); B(-w * 0.3, w * 0.26, z0 + hS * 0.055, z0 + hS * 0.062, lin(0xa8aeb4));
+      return out();
+    },
+  });
+
   // ---- what a meeting leaves on its table: at each place along the two long sides a pad, a laptop, a chart or
   // nothing, a mug or a bottle by it; in the middle the speakerphone (call), a jug and glasses (water) or a roll of
   // plans spread out (plans). Stands on a table, w along it

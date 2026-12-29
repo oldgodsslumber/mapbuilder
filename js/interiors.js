@@ -1946,6 +1946,10 @@
     const ck = L.roll('walldecor', null, { kind: ['clock'] }), kf = L.fp(ck);
     const ckX = tc;
     if (H - 0.2 - kf.mx[2] >= 2.2) L.put(ck, ckX, D - kf.mx[1], 0, Math.min(H - 0.2 - kf.mx[2], 2.4), { role: 'clock' });
+    // (the bank's own signs, one color a branch: its rates beside the clock, its loans in frames on the bare walls)
+    const nS = L.n; L.n += 5000; const bs0 = L.roll('banksign', 'lobby', { kind: ['rates'] }); L.n = nS; let ads = bs0.colors.seed % 5, nB = 0;
+    const bankSign = (kind) => { const n0 = L.n; L.n += 6000 + 7 * nB++; const s = L.roll('banksign', 'lobby', { kind: [kind], ad: [ads++ % 5] }); L.n = n0; s.colors = Object.assign({}, bs0.colors, { seed: s.colors.seed }); return s; };
+    if (tW >= 3 && H >= 2.9) { const f = L.fp(bs0), z = Math.min(H - 0.3 - f.mx[2], 2.05); L.put(bs0, tc + (vL ? -1.15 : 1.15), D - 0.002 - f.mx[1], 0, z, { role: 'wall sign' }); }
     // the doors: the vault (bankBack lays it out), the office's door past the teller partition (the
     // staff's, kept locked in a real branch); with no back zone a staff door on the back wall
     if (vd) {
@@ -1958,10 +1962,12 @@
       floor: [
         { make: one(L, 'lounge', 'lobby', { kind: ['sofa'] }), role: 'sofa', seat: true, max: 1 },
         { make: varied(L, 'fixture', 'lobby', { kind: ['brochure'] }), role: 'brochures', max: 2 },
+        { make: () => bankSign('stand'), role: 'sign stand', max: 1 },
         { make: arm, role: 'armchair', seat: true, max: 4, repeat: true },
         { make: varied(L, 'fixture', 'plant', { form: ['tree'] }), role: 'plant', max: 4 },
       ],
-      decor: { fix: { kind: ['frame', 'clock'] } },
+      // (three of its own posters for each framed print)
+      decor: { fix: { kind: ['frame', 'clock'] }, make: (i) => (i % 4 === 3 ? null : bankSign('poster')) },
     };
     out.floor = L.roll('floor', 'store', { pattern: classic ? ['marble', 'terrazzo'] : ['terrazzo', 'polished-concrete', 'carpet-tile'], level: ['flush'] });
     out.wall = classic ? [0xf2ece0, 0xe8e0cc, 0xd8d0bc][Math.floor(R() * 3)] : [0xf4f4f0, 0xe4e6e8, 0xdcd8d0][Math.floor(R() * 3)];
