@@ -4092,7 +4092,7 @@
       if (tgP) { L.pieces.splice(L.pieces.indexOf(tgP), 1); out.targets = out.targets.filter((q) => q.what !== 'the tag station'); }
       out.targets.push({ what: 'the conveyor', p: [cvX, conv.rect[1] - 0.45], r: 0.35 });
       // the folding table between the counter and the conveyor, when there is room for it
-      const ft = L.roll('laundry', 'cleaners', { kind: ['folding'] }), ff = L.fp(ft);
+      const ft = Object.assign(L.roll('laundry', 'cleaners', { kind: ['folding'] }), { work: 'press' }), ff = L.fp(ft);
       const gap = conv.rect[1] - counter.rect[3], ftD = ff.mx[1] - ff.mn[1];
       // (a piece kept only when it and an aisle round it overlap nothing but the counter and conveyor)
       const clear = (p) => !L.pieces.some((q) => q !== p && !q.on && !q.flat && !q.zone && Math.min(p.rect[2], q.rect[2] + 0.9) - Math.max(p.rect[0], q.rect[0] - 0.9) > 0 && Math.min(p.rect[3], q.rect[3] + 0.9) - Math.max(p.rect[1], q.rect[1] - 0.9) > 0 && q.role !== 'counter' && q.role !== 'conveyor');
@@ -4176,7 +4176,7 @@
       }
     }
     // (the laundromat style pins its machines' coin boxes: a table or a cart has none)
-    const ft = L.roll('laundry', 'laundromat', { kind: ['folding'], coin: ['no'] }), ff = L.fp(ft), fl = ff.mx[0] - ff.mn[0], fd = ff.mx[1] - ff.mn[1];
+    const ft = Object.assign(L.roll('laundry', 'laundromat', { kind: ['folding'], coin: ['no'] }), { work: 'wash' }), ff = L.fp(ft), fl = ff.mx[0] - ff.mn[0], fd = ff.mx[1] - ff.mn[1];
     const sideD = Math.max(depthOf(L, washer), depthOf(L, dryer)) + 0.02;
     const cart = L.roll('laundry', 'island', { kind: ['cart'] }), cf = L.fp(cart), cW = cf.mx[0] - cf.mn[0], cD = cf.mx[1] - cf.mn[1];
     let ym = y0 + 0.6, nMach = L.pieces.filter((p) => p.role === 'washer' || p.role === 'dryer').length;
@@ -4210,7 +4210,7 @@
     // the folding tables down the middle, an aisle (0.95 m) either side of them
     if (W - 2 * sideD - 2 * 0.95 >= fd + 0.9 + 0.05) {
       const n = Math.floor((y1 - 0.6 - ym) / (fl + 0.6));
-      for (let i = 0; i < n; i++) L.put(ft, W / 2, ym + fl / 2 + i * (fl + 0.6), Math.PI / 2, 0, { role: 'folding table' });
+      for (let i = 0; i < n; i++) L.put(Object.assign({}, ft, { colors: Object.assign({}, ft.colors, { seed: (ft.colors.seed + i * 7919) % 1e9 }) }), W / 2, ym + fl / 2 + i * (fl + 0.6), Math.PI / 2, 0, { role: 'folding table' });
       if (n) out.targets.push({ what: 'a folding table', p: [W / 2 - fd / 2 - 0.45, ym + fl / 2], r: 0.35 });
     }
     // the carts (about one for every seven machines): parked in a row across the middle's far end,
@@ -4229,8 +4229,27 @@
         if (spans.length) { yC = Math.max(yC, D - 0.08 - cD / 2); xC = (spans[0][0] + spans[0][1]) / 2; parked = true; }
       }
       if (mid.length && yC + cD / 2 <= (parked ? D - 0.05 : y1 - 0.1) && row <= W - 2 * sideD - 2 * 1.0) {
-        for (let i = 0; i < k; i++) L.put(cart, xC - row / 2 + cW / 2 + i * (cW + 0.1), yC, 0, 0, { role: 'cart', group: 'carts' });
+        // (each with a wash of its own, one of them empty)
+        const none = Math.floor(cart.colors.seed / 7) % (k + 1);
+        for (let i = 0; i < k; i++) L.put(Object.assign({}, cart, { load: i === none ? 'none' : 'some', colors: Object.assign({}, cart.colors, { seed: (cart.colors.seed + i * 7919) % 1e9 }) }), xC - row / 2 + cW / 2 + i * (cW + 0.1), yC, 0, 0, { role: 'cart', group: 'carts' });
       }
+    }
+    // over the machines, on the walls: what each side is for, big; how it is done and what it costs; one look a place
+    {
+      const n0 = L.n; L.n += 5000; const look = ['letters', 'band', 'lit'][Math.floor(L.roll('laundrysign', 'coin', { kind: ['word'] }).colors.seed / 13) % 3]; let k0 = null;
+      const sign = (fix, w) => { const s = L.roll('laundrysign', 'coin', Object.assign({ look: [look] }, fix), w ? { w } : undefined); if (k0) s.colors = Object.assign({}, k0, { seed: s.colors.seed }); else k0 = s.colors; return s; };
+      const hang = (s, wall, at, top) => {
+        const f = L.fp(s), h = f.mx[2] - f.mn[2], z = Math.min(H - 0.25 - h, Math.max(1.55, top + 0.22)); if (z < top + 0.06) return;
+        const w = wall === 'back' ? null : sideWall(W, wall === 'right'), p = w ? L.put(s, w.at(f.mx[1], 0.002), at, w.a, z, { role: 'wall sign' }) : L.put(s, at, D - 0.002 - f.mx[1], 0, z, { role: 'wall sign' });
+        if (L.pieces.some((q) => q !== p && Math.min(p.rect[2], q.rect[2]) - Math.max(p.rect[0], q.rect[0]) > 0 && Math.min(p.rect[3], q.rect[3]) - Math.max(p.rect[1], q.rect[1]) > 0 && Math.min(p.z1, q.z1) - Math.max(p.z0, q.z0) > 0)) L.pieces.pop();
+      };
+      for (const [role, right, say, kinds] of [['washer', door.x < W / 2, 'WASH', ['steps']], ['dryer', door.x >= W / 2, 'DRY', ['prices']]]) {
+        const row = L.pieces.filter((p) => p.role === role && p.group !== 'island' && (right ? p.rect[2] > W - 0.3 : p.rect[0] < 0.3)); if (!row.length) continue;
+        const a = Math.min(...row.map((p) => p.rect[1])), b = Math.max(...row.map((p) => p.rect[3])), top = Math.max(...row.map((p) => p.z1)), wall = right ? 'right' : 'left', len = b - a;
+        if (len < 1.5) continue; const two = len >= 5.2; hang(sign({ kind: ['word'], say: [say] }, Math.min(3.2, Math.max(1.2, len * 0.32))), wall, a + len * (two ? 0.68 : 0.5), top); if (two) hang(sign({ kind: kinds }), wall, a + len * 0.24, top);
+      }
+      if (W >= 6) hang(sign({ kind: ['word'], say: [k0 && k0.seed % 2 ? 'LAUNDRY' : 'FOLD'] }, Math.min(2.8, W * 0.3)), 'back', W / 2, 1.95);
+      L.n = n0;
     }
     // by the door: the detergent machine; at the window, a row of chairs facing in
     // (the detergent machine against the washers' wall, between the front and the first washer)

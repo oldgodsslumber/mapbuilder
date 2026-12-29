@@ -346,11 +346,12 @@
     orders: { w: [0.6, 3.2], d: [0.55, 0.65], h: [2.0, 2.3] },
     tagger: { w: [0.8, 1.3], d: [0.5, 0.65], h: [0.88, 0.95] },
   };
+  const TICKET = [0xe8a0b0, 0xf0d060, 0x8ac0e0, 0x9ad0a0, 0xf0a860];
   const BAG = [0xe8eef0, 0xd8e2e8, 0xf2f0ea, 0xdce6ec];
   const CLOTH = [0x2a3a5a, 0x3a3c40, 0x6a2a2a, 0x8a7a5a, 0xe8e2d4, 0x4a5a3a, 0x5a4a6a, 0xf2f0ea];
   F.family({
     id: 'pressing', name: 'Pressing room', kind: 'equipment',
-    budget: (s) => ({ l0: { press: 14000, spotter: 9000, form: 6000, bagger: 9000, orders: 6000 + Math.round(s.w * 11000), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { press: 14000, spotter: 9000, form: 6000, bagger: 9000, orders: 6000 + Math.round(s.w * 12500), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
     slots: { kind: Object.keys(PK), form: ['shirt', 'jacket', 'pants'] },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => (typeof PK[s.kind].h === 'function' ? PK[s.kind].h(s) : PK[s.kind].h) },
     rules(s) {
@@ -549,10 +550,13 @@
         const a = xs(i) + 0.03, b = xs(i + 1) - 0.03;
         if (!hi) { box('garment.' + j, 'fabric', a + 0.01, b - 0.01, -0.22, 0.22, gt - gl, gt, 0, lin(BAG[0]), SHARP); continue; }
         const n = Math.max(2, Math.floor((b - a - 0.02) / 0.055)), pitch = (b - a - 0.02) / n;
+        // (order by order: two to four things together, the first with the ticket; one day's tickets one color)
+        let left = 0, kt = null, cape = null;
         for (let q = 0; q < n; q++) {
-          if (R() < 0.12) continue; // (an order gone out)
-          const x = a + 0.01 + pitch * (q + 0.5), bag = R() < 0.8, len = gl * (0.75 + 0.25 * R());
-          const kg = lin(pick(CLOTH, R)); F.garments.hang(m, 'garment.' + j + '.' + k++, [x, 0, zr], [0, 1, 0], ['shirt', 'suit', 'shirt', 'dress', 'trousers', 'coat', 'blouse'][Math.floor(kg[0] * 97 + (q >> 1)) % 7], kg, { rr, len, hw: 0.22, t: 0.021, seed: q + i * 31, bag, near: q === 0 || q === n - 1 });
+          if (!left) { if (R() < 0.3) continue; left = 2 + Math.floor(R() * 3); kt = lin(pick(TICKET, R)); cape = R() < 0.55 ? lin(pick([0x2a5aa0, 0xb0342c, 0x2a7a5a], R)) : null; } // (a gap: an order gone out)
+          const first = kt; kt = null; left--;
+          const x = a + 0.01 + pitch * (q + 0.5), bag = R() < 0.88, len = gl * (0.75 + 0.25 * R());
+          const kg = lin(pick(CLOTH, R)); F.garments.hang(m, 'garment.' + j + '.' + k++, [x, 0, zr], [0, 1, 0], ['shirt', 'suit', 'shirt', 'dress', 'trousers', 'coat', 'blouse'][Math.floor(kg[0] * 97 + (q >> 1)) % 7], kg, { rr, len, hw: 0.22, t: 0.021, seed: q + i * 31, bag, cape, ticket: first, near: q === 0 || q === n - 1 });
         }
       }
     });

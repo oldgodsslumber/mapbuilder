@@ -130,6 +130,17 @@
     const strip = (a0, a1, b0, b1, kk, up, side, seg = 5, mt = mat) => patch(Array.from({ length: seg + 1 }, (_, i) => [a0, b0 + ((b1 - b0) * i) / seg]), Array.from({ length: seg + 1 }, (_, i) => [a1, b0 + ((b1 - b0) * i) / seg]), kk, up, side, mt, 1);
     const studs = (a, b0, b1, q, kk) => { if (near) for (let i = 0; i < q; i++) { const b = b0 + ((b1 - b0) * i) / Math.max(1, q - 1), r = 0.0062, c = onto(a, b, 0.0052), P = Array.from({ length: 6 }, (_, j) => [c[0] + r * Math.cos(j * PI / 3), c[1] + r * Math.sin(j * PI / 3), c[2]]); as('gloss', () => { for (let j = 0; j < 6; j++) layTri(m, S, c, P[j], P[(j + 1) % 6], kk, null, null, null, [0, 0], [0, 0], [0, 0], [0, 0, 1]); }); } };
 
+    // from the cleaner's: a paper cover over its shoulders, a clear film bag over it all (a little larger than what
+    // is in it, open and uneven at its foot), the order's ticket stapled to its edge where the aisle sees it
+    const cleaned = (wide) => {
+      const W9 = wide * sx, q9 = near ? 12 : 8, keep = (r) => (near ? r : r.filter((_, i) => i !== 1));
+      if (o.cape && C.sl !== 'x' && C.sl !== 'p') as('paper', () => shell(m, S, [oval(q9, 0, z0 + 0.004, 0, 0.062, T * 0.7), oval(q9, 0, z0 - 0.03, 0, 0.15 * sx, T + 0.001), oval(q9, 0, z0 - 0.062, 0, 0.205 * sx, T + 0.003), oval(q9, 0, z0 - 0.15, 0, W9 - 0.007, T + 0.004), oval(q9, 0, z0 - 0.178, 0, W9 - 0.006, T + 0.004), oval(q9, 0, z0 - 0.2, 0, W9 - 0.006, T + 0.004)], (j) => (j === 3 ? o.cape : lin(0xf2f0ea)), null));
+      if (o.bag) as('glass', () => shell(m, S, keep([oval(q9, 0, z0 + 0.012, 0, 0.022, T * 0.5), oval(q9, 0, z0 - 0.03, 0, 0.158 * sx, T + 0.004), oval(q9, 0, z0 - 0.068, 0, W9 - 0.004, T + 0.0065), oval(q9, 0, -L * 0.55, 0, W9, T + 0.0065), oval(q9, 0, -L - 0.014, 0, W9 + 0.002, T + 0.007, { db: (a) => 0.005 * Math.sin(a * 31 + ph[0]) })]), () => lin(0xf4f8fa), null));
+      if (o.ticket) for (const g of [-1, 1]) {
+        const a = g * (W9 + 0.0022), b = z0 - 0.15, n9 = [g, 0, 0], bit = (c0, c1, b0, b1, kk) => { const e = a + g * 0.0014, A = [e, b0, c0], B = [e, b0, c1], D = [e, b1, c1], E = [e, b1, c0], z = [0, 0]; layTri(m, S, A, B, D, kk, null, null, null, z, z, z, n9); layTri(m, S, A, D, E, kk, null, null, null, z, z, z, n9); };
+        as('paper', () => { K.rbox(m, S.P(a, b - 0.041, 0), S.V(0, 0, 1), 0.017, S.V(g, 0, 0), 0.0008, [0, 0, 1], 0.041, 0, lin(0xf6f3e6)); bit(-0.017, 0.017, b - 0.02, b, o.ticket); for (let i = 0; i < 3; i++) bit(-0.013, 0.004 + 0.004 * ((i * 2 + (o.seed | 0)) % 3), b - 0.036 - i * 0.014, b - 0.032 - i * 0.014, lin(0x4a4c54)); });
+      }
+    };
     if (C.sl === 'x' || C.sl === 'p') {
       // clipped by the waist to a bar: a skirt, or trousers with their two legs
       const zt = z0 - 0.018, wt = C.top || 0.165;
@@ -140,6 +151,7 @@
         for (const g of [-1, 1]) { const q = near ? 5 : 3, rs = []; for (let i = 0; i <= q; i++) { const s = i / q, w = 0.0925 + (C.hem - 0.0925) * s; rs.push(oval(near ? 10 : 8, g * (0.0925 + 0.004 * s) * sx, cr + 0.02 - (L + cr + 0.02) * s, 0.003 * g * s, w * sx, T * (1 - 0.1 * s), { sway: sway(0.3 + 0.6 * s), dim: dimmed(0.6) })); } as(mat, () => { shell(m, S, rs, (j) => (j === q - 1 && C.denim ? k : k), [null, pit]); }); }
         if (near) { const st = C.denim ? lin(0xc8923a) : dk; strip(-0.003, 0.003, zt - 0.036, cr + 0.03, C.denim ? st : dk, 0.0012, 1, 3); for (const g of [-1, 1]) { const p = [[0.07, zt - 0.04], [0.085, zt - 0.085], [0.12, zt - 0.115], [0.16, zt - 0.12]].map(([a, b]) => [g * a * sx, b]); patch(p, p.map(([a, b]) => [a, b - 0.006]), st, 0.0012, 1, mat, 1); const e = (a) => [[a, zt - 0.075], [a, zt - 0.16], [(a + g * 0.125) / 2, zt - 0.185]], f = [[g * 0.125, zt - 0.075], [g * 0.125, zt - 0.16], [(g * 0.03 + g * 0.125) / 2, zt - 0.185]]; patch(e(g * 0.03), f, dk, 0.0022, -1); } if (C.denim) { as('gloss', () => K.rbox(m, S.P(0, zt - 0.018, T * 0.62 + 0.003), S.V(1, 0, 0), 0.007, S.V(0, 0, 1), 0.002, [0, 0, 1], 0.007, 0, lin(0xb87a3a))); strip(0.06, 0.12, zt - 0.004, zt - 0.034, lin(0x8a5a34), 0.002, -1, 1); } if (C.draw) for (const g of [-1, 1]) strip(g * 0.012 - 0.003, g * 0.012 + 0.003, zt - 0.02, zt - 0.15, k2, 0.003, 1, 3); }
       }
+      cleaned(C.sl === 'x' ? 0.215 : 0.2);
       return;
     }
 
@@ -183,8 +195,7 @@
     if (C.sash) { const zw = -0.5 * (L / C.L) * (cut === 'gi' ? 1 : 1.05), g = at9(zw); as(mat, () => shell(m, S, [oval(n, 0, zw + 0.02, 0, g.w + 0.003, g.t + 0.0025, { sway: sway(g.f) }), oval(n, 0, zw - 0.02, 0, g.w + 0.003, g.t + 0.0025, { sway: sway(g.f) })], () => k2, [k2, k2])); for (const g2 of [-1, 1]) strip(g2 * 0.02 - 0.013, g2 * 0.02 + 0.013, zw - 0.018, zw - 0.2 - 0.03 * g2, k2, 0.006, 1, 2); }
     if (C.straps) for (const b of cut === 'turnout' ? [-0.3, -0.6] : [-0.24, -0.38]) { const g = at9(b); as('fabric', () => shell(m, S, [oval(n, 0, b + 0.014, 0, g.w + 0.0015, g.t + 0.002), oval(n, 0, b - 0.014, 0, g.w + 0.0015, g.t + 0.002)], () => k2, [k2, k2])); }
     if (C.net) { const zw = -0.36 * (L / C.L); for (const [d, w, v] of [[0, 0.215, 1.15], [0.03, 0.2, 1.0]]) as('voile', () => shell(m, S, [oval(16, 0, zw - d, 0, 0.1, T), oval(16, 0, zw - 0.045 - d, 0, w * sx, T * 1.5, { db: (a) => 0.008 * Math.sin(a * 60) }), oval(16, 0, zw - 0.09 - d, 0, w * 0.99 * sx, T * 1.4, { db: (a) => 0.012 * Math.sin(a * 60 + 1) })], () => mul(k, v), null)); }
-    // (from the cleaner's: a clear bag over it)
-    if (o.bag) { const b0 = L * 0.86; as('voile', () => shell(m, S, [oval(8, 0, z0 + 0.002, 0, 0.04, T * 0.5), oval(8, 0, z0 - 0.04, 0, 0.15 * sx, T * 0.9), oval(8, 0, z0 - 0.09, 0, 0.226 * sx, T + 0.004), oval(8, 0, -b0, 0, 0.232 * sx, T + 0.006)], () => lin(0xf2f6f8), null)); }
+    cleaned(0.234);
     // a print on the chest, or a number on the front and back
     if (C.number) { const D = [[1, 1, 1, 0, 1, 1, 1], [0, 0, 1, 0, 0, 1, 0], [1, 0, 1, 1, 1, 0, 1], [1, 0, 1, 1, 0, 1, 1], [0, 1, 1, 1, 0, 1, 0], [1, 1, 0, 1, 0, 1, 1], [1, 1, 0, 1, 1, 1, 1], [1, 0, 1, 0, 0, 1, 0], [1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 0, 1, 1]], num = [1 + Math.floor(R() * 8), Math.floor(R() * 10)]; for (const side of near ? [1, -1] : [1]) num.forEach((d, i) => { const w = o.flat ? 0.078 : 0.05, h = side > 0 ? (o.flat ? 0.22 : 0.13) : 0.18, x0 = side * (i ? 0.012 : -0.012 - w), x1 = x0 + side * w, a = Math.min(x0, x1), b = Math.max(x0, x1), zt = side > 0 ? (o.flat ? -0.235 : -0.26) : -0.22, e = o.flat ? 0.024 : 0.013, sg = D[d], hz = (z) => strip(a, b, z, z - e, k2, 0.0026, side, 1), vt = (l, z) => { const p = (side > 0 ? l : !l) ? a : b - e; strip(p, p + e, z, z - h / 2 - e / 2, k2, 0.0028, side, 1); }; if (sg[0]) hz(zt); if (sg[1]) vt(true, zt); if (sg[2]) vt(false, zt); if (sg[3]) hz(zt - h / 2 + e / 2); if (sg[4]) vt(true, zt - h / 2); if (sg[5]) vt(false, zt - h / 2); if (sg[6]) hz(zt - h + e); }); }
     // a drawing of its own, as [a0, a1, b0, b1] blocks measured from the hook
