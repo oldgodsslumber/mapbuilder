@@ -262,7 +262,9 @@
           lay(0.012, zh + 0.045, zs - 0.004, kb.map((v) => v * 0.55)); lay(0.005, zs + 0.04, H - 0.03, kb2.map((v) => v * 0.55)); zig([x0 + 0.03, yf + 0.03, H - 0.004], X, Y, Z, W - 0.06, D - 0.06, kb2.map((v) => v * 0.55));
           for (const [e, z, k] of [[0.012, zh, kb], [0.005, zs, kb2]]) { const kh = k.map((v) => v * 0.4), n = 'body.hem'; box(n, 'fabric', x0 + e + 0.02, x1 - e - 0.02, yf + e - 0.003, yf + e + 0.001, z + 0.003, z + 0.032, 0, kh); for (const [p, q] of [[x0 + e - 0.003, x0 + e + 0.001], [x1 - e - 0.001, x1 - e + 0.003]]) box(n, 'fabric', p, q, yf + e + 0.02, yb - e - 0.02, z + 0.003, z + 0.032, 0, kh); }
           // (two straps, each with its buckle and a loose end; the mover's tag, packing tape over the lap)
-          [[H * 0.3, 0.016], [H * 0.76, 0.009]].forEach(([z, e], i) => {
+          // (a strap's edge never level with a turn of the stitching)
+          const clear = (z, za, zb) => { const g = (zb - za) / Math.max(2, Math.round((zb - za) / 0.08)); let q = z; for (let t = 0; t < 12; t++) { if ([0, 0.001, 0.034, 0.035].every((e) => { const f = (q + e - za) / g; return Math.abs(f - Math.round(f)) * g > 0.0012; })) break; q += 0.0017; } return q; };
+          [[clear(H * 0.3, zh + 0.045, zs - 0.004), 0.016], [clear(H * 0.76, zs + 0.04, H - 0.03), 0.009]].forEach(([z, e], i) => {
             const nm = 'strap'; box(nm, 'plastic', x0 + 0.012, x1 - 0.012, yf, yf + e, z, z + 0.035, 0, kS); box(nm, 'plastic', x0 + 0.012, x1 - 0.012, yb - e, yb, z, z + 0.035, 0, kS); box(nm, 'plastic', x0, x0 + e, yf + 0.012, yb - 0.012, z + 0.001, z + 0.034, 0, kS); box(nm, 'plastic', x1 - e, x1, yf + 0.012, yb - 0.012, z + 0.001, z + 0.034, 0, kS);
             const bx = W * (i ? 0.2 : -0.22); box('strap.buckle', 'chrome', bx - 0.035, bx + 0.035, yf - 0.012, yf + 0.0004, z - 0.006, z + 0.041, 0.003, lin(0xb8bcc0)); box('strap.end', 'plastic', bx + 0.036, bx + 0.066, yf - 0.0035, yf + 0.0004, z - 0.16, z + 0.03, 0, kS);
           });
