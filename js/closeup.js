@@ -246,6 +246,7 @@
   const pick = (list, t) => list[Math.floor(t.hv * 997) % list.length];
   function modelFor(t) {
     if (C.test.dead && t.kind !== 'shrub') return 'DeadTree_' + (1 + (Math.floor(t.hv * 991) % 5));
+    if (MB.treeClose.has(t.species)) return 'Tree_' + t.species + (t.hv < 0.5 ? '_a' : '_b'); // (grown on the middle level's own crown: tree-close.js)
     if (SPECIES[t.species]) return pick(SPECIES[t.species], t);
     if (C.test.twisted && t.kind === 'oak' && t.crown > 6.4) return pick(TWISTED, t);
     if (t.kind === 'shrub') return 'Bush_Common';
@@ -254,7 +255,7 @@
   }
   const LEAF_GREEN = [0.06, 0.16, 0.04];
   // Does the close level draw this tree itself? (view3d marks the middle copy to give way, aClose)
-  C.has = (species, kind) => !!SPECIES[species] || kind === 'shrub' || !!MODELS[kind];
+  C.has = (species, kind) => MB.treeClose.has(species) || !!SPECIES[species] || kind === 'shrub' || !!MODELS[kind];
 
   // ---- building the close set --------------------------------------------------------------------
   function clearGroup(g) {
@@ -278,7 +279,8 @@
     if (footR.has(id)) return footR.get(id);
     const m = meta(id);
     let r = 0;
-    if (m && !isGen(id)) for (const p of m.parts) {
+    if (m && isGen(id)) r = m.foot || 0;
+    else if (m) for (const p of m.parts) {
       if (p.foliage) continue;
       const pos = dec(p.pos, Int16Array), lim = m.h * 0.04;
       for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] * p.ps < lim) r = Math.max(r, Math.hypot(pos[i] * p.ps, pos[i + 2] * p.ps));
@@ -293,7 +295,8 @@
   function crownSkin(id) {
     if (skinV.has(id)) return skinV.get(id);
     const m = meta(id), pts = [];
-    if (m && !isGen(id)) for (const p of m.parts) {
+    if (m && isGen(id)) for (const p of m.built) { if (!p.foliage || p.mat === 'core') continue; const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) pts.push([a.getX(i), a.getY(i), a.getZ(i)]); }
+    else if (m) for (const p of m.parts) {
       if (!p.foliage) continue;
       const pos = dec(p.pos, Int16Array);
       for (let i = 0; i < pos.length; i += 3) pts.push([pos[i] * p.ps, pos[i + 1] * p.ps, pos[i + 2] * p.ps]);
@@ -346,15 +349,18 @@
     const m = id && meta(id);
     if (!m) return null;
     const cr = m.crown || [0, m.h, m.w / 2];
-    const sy = (t.trunkH + t.crownH) / cr[1];
-    let sx = Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
+    let sy = (t.trunkH + t.crownH) / cr[1], sink = 0;
+    const tree = MB.treeClose.has(t.species), spire = t.kind !== 'shrub' && MB.treeForms.of(t.species) === 'spire' && !isGen(id);
+    // (a fir's boughs start where they should: the pack's bare lower trunk goes into the ground)
+    if (spire && cr[0] * sy > t.trunkH) (sy = t.crownH / (cr[1] - cr[0])), (sink = cr[0] * sy - t.trunkH);
+    let sx = tree ? t.crownW / m.w : spire ? t.crownW / 2 / cr[2] : Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
     // a street tree in its pit (t.pit, the pit's side): the trunk's flare stays inside the earth,
     // a hand's width clear of the paving round it (narrowing the whole tree if it must)
     if (t.pit > 0) { const fr = trunkFoot(id); if (fr > 0) sx = Math.min(sx, (t.pit / 2 - 0.08) / fr); }
     const flowering = t.kind === 'shrub' && FLOWERING.has(t.species), bloom = BLOOM[t.species];
     const leaves = flowering && !GREEN_SPECIES.has(t.species) ? LEAF_GREEN : t.leaf;
-    return { id, x: t.x, y: t.y, z: t.z - 0.05, rot: t.rot, sx, sy,
-      colour: (part) => (part.mat === 'core' ? leaves.map((v) => v * 0.95)
+    return { id, x: t.x, y: t.y, z: t.z - 0.05 - sink, rot: t.rot, sx, sy,
+      colour: (part) => (part.mat === 'core' ? leaves.map((v) => v * (tree ? 0.5 : 0.95)) : part.mat === 'dead' ? [0.3, 0.2, 0.1]
         : !part.foliage ? (t.bark ? t.bark.map((v) => v * 1.25) : [1, 1, 1])
         : part.mat === 'Flowers' && flowering ? bloom || t.leaf.map((v) => v * 1.6) : leaves) };
   }

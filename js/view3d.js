@@ -14030,6 +14030,17 @@
     const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * 1.12;
     return trunkH + crownH;
   };
+  // A tree as it is drawn: how much of its trunk is bare, how high and how wide its crown, how thick its trunk is (its radius),
+  // in meters. hv, hv2 (0..1) make no two alike: a little wider or taller than the next. (V3.crownRadius above must cover
+  // crownW: yard trees keep their crowns in the lot.)
+  V3.treeSize = (t, hv, hv2) => {
+    const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, conifer = CONIFER.has(t.species), palm = PALMS.has(t.species), shrub = !!sp.shrub, kind = crownOf(t, sp), birch = kind === 'birch', oak = kind === 'oak', form = TREE_FORM[t.species] || {};
+    const trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
+    const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
+    const crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv), thick = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1);
+    // ... then set to the real tree's proportions, inside the room these numbers give it
+    return Object.assign(MB.treeForms.fit(t.species, shrub, { trunkH, crownH, crownW }, (form.w || 1) * crown * 1.12 * (0.92 + 0.16 * hv)), { thick, trunkR: thick * 0.15 });
+  };
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
@@ -14223,20 +14234,11 @@
         // no two alike: each tree a little wider or taller, lighter or darker, than its neighbour
         const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1, hv2 = Math.abs(Math.sin(t.x * 39.346 + t.y * 11.135) * 24634.6345) % 1;
         const sp = Tr.species(t.species), s = t.scale || 1, crown = sp.crown * s, z = z3.get(t);
-        const conifer = CONIFER.has(t.species), palm = PALMS.has(t.species);
-        const shrub = !!sp.shrub;
-        const kind = kindOf.get(t), birch = kind === 'birch', oak = kind === 'oak';
-        const form = TREE_FORM[t.species] || {};
-        // (V3.crownRadius above must cover this crownW: yard trees keep their crowns in the lot)
-        let trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
-        let crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
-        let crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv);
-        // ... then set to the real tree's proportions, inside the room the numbers above give it
-        ({ trunkH, crownH, crownW } = MB.treeForms.fit(t.species, shrub, { trunkH, crownH, crownW }, (form.w || 1) * crown * 1.12 * (0.92 + 0.16 * hv)));
+        const conifer = CONIFER.has(t.species), shrub = !!sp.shrub, kind = kindOf.get(t), size = V3.treeSize(t, hv, hv2), { trunkH, crownH, crownW } = size;
         const fk = MB.treeForms.of(t.species, shrub);
         q.setFromAxisAngle(yAxis, (t.x * 12.9898 + t.y * 78.233) % 6.283);
         ps.set(t.x, z - 0.1, -t.y);
-        const tw = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1), bark = barks[t.species] || barkDef;
+        const tw = size.thick, bark = barks[t.species] || barkDef;
         sc.set(tw, trunkH + 0.3 + (shrub ? 0 : crownH * 0.25), tw); // the trunk runs on up into the crown
         const has = closeHas(t, kind);
         meshes.trunk.geometry.attributes.aClose.array[n.trunk] = has;

@@ -492,6 +492,9 @@
     part.idx.push(i0, i1, i2, i0, i2, i3);
   }
 
+  // (js/tree-close.js makes its trees with the same tools)
+  SG.kit = { R, Part, tube, norm, cross, jitterDir, sphereDirs };
+  SG.add = (id, make) => (MAKERS[id] = make);
   SG.ids = Object.keys(MAKERS);
   SG.has = (id) => !!MAKERS[id];
   // build one model (three geometries); seeded by its name, so it is the same every time
@@ -499,6 +502,6 @@
     let seed = 7;
     for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) >>> 0;
     const m = MAKERS[id](rng(seed));
-    return { h: m.h, w: m.w, crown: m.crown, gen: true, built: m.parts.map((p) => p.build(THREE)).filter(Boolean) };
+    return { h: m.h, w: m.w, crown: m.crown, foot: m.foot || 0, gen: true, built: m.parts.map((p) => p.build(THREE)).filter(Boolean) };
   };
 })();

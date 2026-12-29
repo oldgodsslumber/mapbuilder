@@ -11,12 +11,12 @@
   // species: height and spread of a grown one in meters, its form, and how much of its height is bare trunk
   const REAL = (F.REAL = {
     maple: [18, 13, 'round', 0.18], oak: [20, 18, 'broad', 0.18], birch: [15, 8, 'airy', 0.22], 'pitch-pine': [15, 9, 'openpine', 0.35], elm: [22, 18, 'vase', 0.3], 'honey-locust': [16, 13, 'vase', 0.25], cottonwood: [26, 20, 'broad', 0.22], apple: [5, 5, 'round', 0.25],
-    'douglas-fir': [35, 10, 'spire', 0.12], cedar: [30, 9, 'spire', 0.06], 'balsam-fir': [18, 6, 'spire', 0.04], palm: [15, 5, 'palm', 0.8], 'live-oak': [15, 24, 'spread', 0.16], magnolia: [18, 11, 'cone', 0.06], mesquite: [7, 9, 'spread', 0.2], 'palo-verde': [8, 8, 'vase', 0.18],
+    'douglas-fir': [35, 10, 'spire', 0.12], cedar: [30, 9, 'spire', 0.06], 'balsam-fir': [18, 6, 'spire', 0.04], palm: [15, 7, 'palm', 0.78], 'live-oak': [15, 24, 'spread', 0.16], magnolia: [18, 11, 'cone', 0.06], mesquite: [7, 9, 'spread', 0.2], 'palo-verde': [8, 8, 'vase', 0.18],
     'london-plane': [24, 19, 'broad', 0.24], 'pin-oak': [20, 12, 'cone', 0.14], ginkgo: [18, 9, 'oval', 0.2], linden: [18, 11, 'oval', 0.15], 'callery-pear': [12, 8, 'oval', 0.15],
     'lodgepole-pine': [24, 5, 'spire', 0.5], 'engelmann-spruce': [30, 7, 'spire', 0.06], 'blue-spruce': [20, 7, 'spire', 0.03], 'subalpine-fir': [22, 4, 'spire', 0.03], 'quaking-aspen': [14, 6, 'airy', 0.4], 'narrowleaf-cottonwood': [15, 8, 'oval', 0.22],
     'norway-maple': [15, 13, 'round', 0.18], 'saucer-magnolia': [7, 7, 'round', 0.14], ailanthus: [18, 12, 'umbrella', 0.4], zelkova: [18, 15, 'vase', 0.25], 'willow-oak': [22, 14, 'oval', 0.2], 'yoshino-cherry': [10, 12, 'spread', 0.2], 'crape-myrtle': [6, 5, 'vase', 0.3],
     'green-ash': [18, 12, 'oval', 0.22], 'silver-maple': [23, 17, 'vase', 0.18], hackberry: [18, 15, 'round', 0.22], 'bur-oak': [23, 23, 'broad', 0.18], 'bald-cypress': [28, 9, 'spire', 0.15], banana: [5, 4, 'banana', 0.35],
-    'fan-palm': [20, 5, 'fanpalm', 0.82], 'queen-palm': [12, 6, 'palm', 0.7], 'coconut-palm': [18, 7, 'palm', 0.78], jacaranda: [12, 13, 'umbrella', 0.32], monkeypod: [16, 26, 'umbrella', 0.32], eucalyptus: [32, 14, 'open', 0.4], 'monterey-cypress': [16, 17, 'umbrella', 0.3], ficus: [15, 15, 'round', 0.18], plumeria: [6, 6, 'umbrella', 0.35],
+    'fan-palm': [20, 5, 'fanpalm', 0.82], 'queen-palm': [12, 7, 'palm', 0.7], 'coconut-palm': [18, 9.5, 'palm', 0.76], jacaranda: [12, 13, 'umbrella', 0.32], monkeypod: [16, 26, 'umbrella', 0.32], eucalyptus: [32, 14, 'open', 0.4], 'monterey-cypress': [16, 17, 'umbrella', 0.3], ficus: [15, 15, 'round', 0.18], plumeria: [6, 6, 'umbrella', 0.35],
     'brisbane-box': [13, 8, 'oval', 0.18], 'victorian-box': [8, 7, 'round', 0.2], 'nz-christmas-tree': [9, 10, 'broad', 0.14], 'red-flowering-gum': [9, 8, 'round', 0.22], hanamizuki: [7, 6, 'round', 0.22], 'trident-maple': [11, 8, 'oval', 0.2], 'japanese-black-pine': [8, 7, 'openpine', 0.2], 'japanese-maple': [6, 7, 'spread', 0.18], camphor: [20, 20, 'broad', 0.15],
     deigo: [11, 13, 'umbrella', 0.28], 'tropical-almond': [15, 15, 'umbrella', 0.25], gajumaru: [13, 20, 'spread', 0.16], 'ryukyu-pine': [15, 14, 'umbrella', 0.45], cycad: [2.5, 2.8, 'palm', 0.4], fukugi: [12, 5, 'column', 0.06], pandanus: [6, 6, 'pandanus', 0.3],
     'weeping-cherry': [9, 10, 'weeping', 0.05], 'weeping-willow': [14, 13, 'weeping', 0.03], sugi: [32, 6, 'spire', 0.3], hinoki: [26, 7, 'spire', 0.25], bamboo: [14, 5, 'bamboo', 0.3], persimmon: [8, 7, 'round', 0.2], 'konara-oak': [17, 13, 'round', 0.22], 'japanese-red-pine': [20, 11, 'openpine', 0.5], 'japanese-larch': [25, 8, 'spire', 0.2], 'sakhalin-fir': [24, 7, 'spire', 0.05], beech: [23, 17, 'broad', 0.22],
@@ -26,7 +26,8 @@
   F.fit = (species, shrub, s, most) => {
     const r = REAL[species];
     if (shrub || !r) return s;
-    const T0 = s.trunkH + s.crownH, want = r[1] / r[0], W = clamp(want * T0, s.crownW * 0.85, Math.max(s.crownW, most)), T = clamp(W / want, T0 * (r[2] === 'spread' ? 0.7 : 0.94), T0);
+    // (a fir may be half as wide again: `most` gives it hardly a sixth of its height, and up close it was always drawn wider still)
+    const T0 = s.trunkH + s.crownH, want = r[1] / r[0], W = clamp(want * T0, s.crownW * 0.85, Math.max(s.crownW, most) * (r[2] === 'spire' ? 1.5 : 1)), T = clamp(W / want, T0 * (r[2] === 'spread' ? 0.7 : 0.94), T0);
     // (no lower than a head over the sidewalk, unless the old crown hung lower still; a needle tree's or a willow's may sweep the ground)
     const low = r[2] === 'spire' || r[2] === 'weeping' ? 0 : Math.min(s.trunkH, 2.3), trunkH = Math.max(r[3] * T, low);
     return { trunkH, crownH: T - trunkH, crownW: W };
@@ -41,17 +42,20 @@
   };
   // clumps of leaves: how many, how wide and how high each is, how many loose sprays stick out of the edge, and a solid heart
   const CLUMPS = {
-    round: [10, 0.23, 0.22, 18, 0.34], broad: [12, 0.21, 0.22, 20, 0.36], oval: [10, 0.27, 0.17, 16, 0.31], airy: [11, 0.25, 0.13, 20, 0.17], open: [10, 0.26, 0.13, 18, 0.17], spread: [12, 0.19, 0.23, 18, 0.33], vase: [11, 0.21, 0.19, 18, 0.28], cone: [11, 0.22, 0.17, 16, 0.27],
+    round: [10, 0.23, 0.22, 18, 0.34], broad: [12, 0.21, 0.22, 20, 0.36], oval: [10, 0.27, 0.17, 16, 0.31], airy: [13, 0.27, 0.14, 20, 0.22], open: [12, 0.27, 0.13, 18, 0.2], spread: [12, 0.19, 0.23, 18, 0.33], vase: [11, 0.21, 0.19, 18, 0.28], cone: [11, 0.22, 0.17, 16, 0.27],
     umbrella: [11, 0.19, 0.21, 16, 0], column: [9, 0.34, 0.15, 16, 0.34], openpine: [9, 0.25, 0.11, 18, 0.14], bamboo: [11, 0.24, 0.11, 24, 0.17], shrub: [6, 0.25, 0.28, 8, 0.32],
   };
 
+  // (F.layout: where each form's clumps of leaves sit in its box, for the close-up trees that grow on them: tree-close.js)
+  F.layout = null;
   F.build = (THREE) => {
+    F.layout = {};
     const out = {}, TAU = Math.PI * 2, GOLD = 2.39996;
     const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
     // A shape being put together: corners, the soft light each takes, and its shade. Lighter to the top, darker underneath;
     // every corner a little warmer or cooler, so no crown is one flat green.
     const shape = (seed) => {
-      const pos = [], nrm = [], col = [], rnd = seeded(seed);
+      const pos = [], nrm = [], col = [], at = [], rnd = seeded(seed);
       const jit = (p, k) => { const h = Math.sin(p[0] * 127.1 + p[1] * 311.7 + p[2] * 74.7 + k * 19.19) * 43758.5453; return h - Math.floor(h); };
       // tri: `light` gives the direction a corner faces; 0.3 of the triangle's own is mixed in, so the clumps read
       const tri = (a, b, c, light, tint, two) => {
@@ -68,14 +72,16 @@
       const done = (foot) => {
         let R = 0, lo = Infinity, hi = -Infinity; for (let i = 0; i < pos.length; i += 3) { R = Math.max(R, Math.hypot(pos[i], pos[i + 2])); lo = Math.min(lo, pos[i + 1]); hi = Math.max(hi, pos[i + 1]); }
         if (foot != null) lo = foot; for (let i = 0; i < pos.length; i += 3) { pos[i] *= 0.5 / R; pos[i + 2] *= 0.5 / R; pos[i + 1] = (pos[i + 1] - lo) / (hi - lo); }
+        for (const q of at) q.c = [(q.c[0] * 0.5) / R, (q.c[1] - lo) / (hi - lo), (q.c[2] * 0.5) / R], q.rx *= 0.5 / R, q.ry /= hi - lo;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); return g;
       };
-      return { tri, done, rnd, jit };
+      return { tri, done, rnd, jit, at };
     };
     const ICO = new THREE.IcosahedronGeometry(1, 0).toNonIndexed().getAttribute('position');
     const crownLight = (p) => [p[0] * 1.6, p[1] - 0.35, p[2] * 1.6];
     // one clump: twenty uneven triangles, less those turned to the middle of the tree
-    const clump = (S, c, rx, ry, k, tint) => {
+    const clump = (S, c, rx, ry, k, tint, heart) => {
+      S.at.push({ c, rx, ry, heart });
       const pts = []; for (let i = 0; i < 60; i++) { const d = [ICO.getX(i), ICO.getY(i), ICO.getZ(i)], j = 0.78 + 0.44 * S.jit(d, k); pts.push([c[0] + d[0] * rx * j, c[1] + d[1] * ry * j, c[2] + d[2] * rx * j]); }
       const l = (p) => { const a = crownLight(p); return [a[0] + ((p[0] - c[0]) / rx) * 0.5, a[1] + ((p[1] - c[1]) / ry) * 0.5, a[2] + ((p[2] - c[2]) / rx) * 0.5]; }, cr = Math.hypot(c[0], c[2]);
       for (let i = 0; i < 60; i += 3) { const m = [0, 1, 2].map((q) => (pts[i][q] + pts[i + 1][q] + pts[i + 2][q]) / 3 - c[q]); if (cr > 0.12 && (m[0] * c[0] + m[2] * c[2]) / (cr * rx) < -0.55) continue; S.tri(pts[i], pts[i + 1], pts[i + 2], l, tint * (0.94 + 0.12 * S.jit(c, k))); }
@@ -94,7 +100,7 @@
 
     for (const f in CLUMPS) {
       const [n, rx, ry, sprays, heart] = CLUMPS[f], P = OUTLINE[f], S = shape(101 + f.length * 37 + f.charCodeAt(0)), at = [];
-      if (heart) clump(S, [0, f === 'cone' ? 0.36 : f === 'vase' ? 0.6 : 0.5, 0], heart, f === 'column' || f === 'cone' || f === 'oval' ? 0.42 : 0.34, 3, 0.9);
+      if (heart) clump(S, [0, f === 'cone' ? 0.36 : f === 'vase' ? 0.6 : 0.5, 0], heart, f === 'column' || f === 'cone' || f === 'oval' ? 0.42 : 0.34, 3, 0.9, true);
       for (let i = 0; i < n; i++) {
         // (spread over the crown's skin from its foot to its top, each a turn on from the last)
         const t = (i + 0.5) / n, v = f === 'umbrella' ? 0.42 + 0.42 * t : clamp(t, ry * 0.8, 1 - ry * 0.85), a = i * GOLD + 0.5, big = f === 'cone' ? 1.25 - 0.6 * t : 0.9 + 0.25 * S.rnd(), r = Math.max(0, P(v) * 0.5 - rx * big * 0.8) * (i === n - 1 && f !== 'umbrella' ? 0.3 : 1), c = [Math.cos(a) * r, v, Math.sin(a) * r];
@@ -102,7 +108,7 @@
       }
       if (['umbrella', 'openpine', 'open', 'airy', 'vase'].includes(f)) for (let i = 0; i < at.length; i += 2) if (at[i][1] < 0.85) limb(S, [0, 0, 0], at[i], f === 'umbrella' ? 0.035 : 0.025);
       for (let i = 0; i < sprays; i++) { const v = 0.06 + 0.9 * ((i + 0.5) / sprays), a = i * GOLD * 1.7 + 1.1, r = P(v) * 0.5 * 0.93, y = f === 'bamboo' ? -0.5 : (v - 0.45) * 1.3, l = Math.hypot(1, y), d = [Math.cos(a) / l, y / l, Math.sin(a) / l]; spray(S, [Math.cos(a) * r, v, Math.sin(a) * r], d, f === 'bamboo' ? 0.11 : 0.07, 0.065); }
-      out[f] = S.done(f === 'umbrella' || f === 'vase' ? 0 : null);
+      F.layout[f] = { clumps: S.at }; out[f] = S.done(f === 'umbrella' || f === 'vase' ? 0 : null);
     }
     { // a needle tree: whorls of branches, each a skirt with a jagged rim hanging lower at the tips
       const S = shape(977), tiers = 6, m = 7;
@@ -114,7 +120,7 @@
       out.spire = S.done();
     }
     { // a willow: a dome of leaves with strands hanging from its rim nearly to the ground
-      const S = shape(431); clump(S, [0, 0.66, 0], 0.34, 0.26, 3, 0.95);
+      const S = shape(431); F.layout.weeping = { clumps: S.at }; clump(S, [0, 0.66, 0], 0.34, 0.26, 3, 0.95, true);
       for (let i = 0; i < 7; i++) { const a = i * GOLD, r = i === 6 ? 0 : 0.27; clump(S, [Math.cos(a) * r, i === 6 ? 0.85 : 0.68 + 0.08 * S.rnd(), Math.sin(a) * r], 0.2, 0.15, i * 5 + 2, 1); }
       for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU + S.rnd() * 0.2, r = i % 3 === 0 ? 0.33 : 0.46, y = 0.74 - S.rnd() * 0.08, low = i % 3 === 0 ? 0.18 : 0.3 * S.rnd(), c = Math.cos(a), s = Math.sin(a); strip(S, [[c * r * 0.86, y, s * r * 0.86], [c * r * 1.03, (y + low) * 0.52, s * r * 1.03], [c * r, low, s * r]], 0.075, [-s, 0, c], 0.88 + 0.2 * S.rnd(), (p) => [p[0], 0.12, p[2]]); }
       out.weeping = S.done(0);
