@@ -77,7 +77,7 @@
         wardrobe: ['case', 'door', 'crown'],
         rolltop: ['pedestal', 'top', 'roll'],
         quiltrack: ['end', 'rail', 'quilt'],
-        wrapped: ['body', 'strap'],
+        wrapped: ['body', 'foot'],
       }[s.kind];
     },
     build: (s, lod, m) => buildCase(s, lod, m),
@@ -251,14 +251,22 @@
       case 'wrapped': {
         // a moving blanket over whatever it is, two straps round it
         const kb = lin(pick([0x3a4a6a, 0x5a5e66, 0x2a3a5a, 0x6a5a4a], F.rng(s.colors.seed | 0)));
-        box('body', 'fabric', x0 + 0.004, x1 - 0.004, yf + 0.004, yb - 0.004, 0, H - 0.004, N(0.06, 0), kb);
-        // (each strap four bands, 4 mm into the blanket, the side ones a hair lower so no faces share a plane)
-        if (hi) for (const [i, z] of [[0, H * 0.3], [1, H * 0.7]]) {
-          const kS = lin(0x1e1e20), nm = 'strap.' + i;
-          box(nm, 'plastic', x0 + 0.004, x1 - 0.004, yf, yf + 0.008, z, z + 0.035, 0, kS);
-          box(nm + '.back', 'plastic', x0 + 0.004, x1 - 0.004, yb - 0.008, yb, z, z + 0.035, 0, kS);
-          box(nm + '.l', 'plastic', x0, x0 + 0.008, yf + 0.004, yb - 0.004, z + 0.001, z + 0.034, 0, kS);
-          box(nm + '.r', 'plastic', x1 - 0.008, x1, yf + 0.004, yb - 0.004, z + 0.001, z + 0.034, 0, kS);
+        // (its feet show under the hem; a second blanket over the top half; both bound at the hem and stitched in zigzags)
+        const zh = 0.1, zs = H * 0.52, kb2 = lin([0x8a4a3a, 0x4a6a5a, 0x7a7e86, 0x8a7a4a][Math.floor(kb[2] * 97) % 4]), kS = lin(0xd8782a);
+        for (const [x, y, i] of T.corners(x0 + 0.07, x1 - 0.07, yf + 0.07, yb - 0.07)) box('foot.' + i, 'walnut', x - 0.03, x + 0.03, y - 0.03, y + 0.03, 0, zh + 0.012, N(0.004, 0), kW);
+        box('body', 'fabric', x0 + 0.012, x1 - 0.012, yf + 0.012, yb - 0.012, zh, zs + 0.07, N(0.02, 0), kb);
+        box('body', 'fabric', x0 + 0.005, x1 - 0.005, yf + 0.005, yb - 0.005, zs, H - 0.004, N(0.02, 0), kb2);
+        if (hi) {
+          const zig = (o, u, v, w, L, h, k) => m.as('body.stitch', 'fabric', () => { const n = Math.max(2, Math.round(L / 0.13)), p = L / n, q = Math.max(2, Math.round(h / 0.08)), g = h / q, A = Math.min(0.055, p * 0.45), t = 0.008; for (let i = 0; i < n; i++) for (let j = 0; j < q; j++) { const a = (i + 0.5) * p - A / 2 - t / 2 + (j % 2 ? A : 0), b = (i + 0.5) * p - A / 2 - t / 2 + (j % 2 ? 0 : A); F.slab(m, { o, u, v, w }, [[a, j * g], [a + t, j * g], [b + t, (j + 1) * g], [b, (j + 1) * g]], -0.001, 0.0028, 0, k, { nE: 1, nT: 1 }); } }, { joint: true, sharp: true });
+          const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], lay = (e, za, zb, k) => { zig([x0 + 0.03, yf + e, za], X, Z, [0, -1, 0], W - 0.06, zb - za, k); zig([x0 + e, yb - 0.03, za], [0, -1, 0], Z, [-1, 0, 0], D - 0.06, zb - za, k); zig([x1 - e, yf + 0.03, za], Y, Z, X, D - 0.06, zb - za, k); };
+          lay(0.012, zh + 0.045, zs - 0.004, kb.map((v) => v * 0.55)); lay(0.005, zs + 0.04, H - 0.03, kb2.map((v) => v * 0.55)); zig([x0 + 0.03, yf + 0.03, H - 0.004], X, Y, Z, W - 0.06, D - 0.06, kb2.map((v) => v * 0.55));
+          for (const [e, z, k] of [[0.012, zh, kb], [0.005, zs, kb2]]) { const kh = k.map((v) => v * 0.4), n = 'body.hem'; box(n, 'fabric', x0 + e + 0.02, x1 - e - 0.02, yf + e - 0.003, yf + e + 0.001, z + 0.003, z + 0.032, 0, kh); for (const [p, q] of [[x0 + e - 0.003, x0 + e + 0.001], [x1 - e - 0.001, x1 - e + 0.003]]) box(n, 'fabric', p, q, yf + e + 0.02, yb - e - 0.02, z + 0.003, z + 0.032, 0, kh); }
+          // (two straps, each with its buckle and a loose end; the mover's tag, packing tape over the lap)
+          [[H * 0.3, 0.016], [H * 0.76, 0.009]].forEach(([z, e], i) => {
+            const nm = 'strap'; box(nm, 'plastic', x0 + 0.012, x1 - 0.012, yf, yf + e, z, z + 0.035, 0, kS); box(nm, 'plastic', x0 + 0.012, x1 - 0.012, yb - e, yb, z, z + 0.035, 0, kS); box(nm, 'plastic', x0, x0 + e, yf + 0.012, yb - 0.012, z + 0.001, z + 0.034, 0, kS); box(nm, 'plastic', x1 - e, x1, yf + 0.012, yb - 0.012, z + 0.001, z + 0.034, 0, kS);
+            const bx = W * (i ? 0.2 : -0.22); box('strap.buckle', 'chrome', bx - 0.035, bx + 0.035, yf - 0.012, yf + 0.0004, z - 0.006, z + 0.041, 0.003, lin(0xb8bcc0)); box('strap.end', 'plastic', bx + 0.036, bx + 0.066, yf - 0.0035, yf + 0.0004, z - 0.16, z + 0.03, 0, kS);
+          });
+          const tx = W * (kb[0] > 0.05 ? 0.16 : -0.16), tz = H * 0.6, y = yf + 0.0025; box('tag', 'paper', tx - 0.09, tx + 0.09, y - 0.004, y, tz, tz + 0.12, 0, lin(0xf4f0e4)); F.words(m, 'tag.word', 'gloss', ['FRAGILE', 'HOLD', 'SOLD', 'THIS SIDE UP'][Math.floor(kb[1] * 131 + W * 50) % 4], tx, tz + 0.055, 0.045, y - 0.0074, y - 0.0036, lin(0xb8302a), { wide: 0.15 }); box('tag.line', 'paper', tx - 0.07, tx + 0.07, y - 0.0072, y - 0.0036, tz + 0.025, tz + 0.03, 0, lin(0x3a3a3e));
         }
         clr = { front: 0.3, back: 0, side: 0 };
         break;
