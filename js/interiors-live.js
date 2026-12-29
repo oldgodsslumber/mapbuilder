@@ -130,7 +130,9 @@
       // (its inside drawn in the Building Designer: each hall and place of it a room, js/inside-live.js)
       const laid = laidOf(b);
       // (being read or worked out: the rooms of it standing stay)
-      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(FULL_OUT + 0.5, a * 0.3)) : Math.min(a, c) }); } continue; }
+      // (seen: from a big room open to others over rails and through wide ways, those, the far ones too: the zone's sees)
+      const here = laid && !laid.wait && inside ? laid.rooms.find((r) => r.g.sees && LL.holds(r, me.x, me.y, me.z, r.fh)) : null, seen = here ? here.g.sees : [];
+      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE || seen.includes(r.g.id)) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: seen.includes(r.g.id) ? Math.min(a, c, FULL_IN - 1) : LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(FULL_OUT + 0.5, a * 0.3)) : Math.min(a, c) }); } continue; }
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k)) && !worksDoor(b)) continue;
       const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });

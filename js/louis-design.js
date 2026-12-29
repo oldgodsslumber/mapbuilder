@@ -1,6 +1,6 @@
 /* Louis': a French palace of the 1780s run as a casino on the Strip, its hotel tower set back behind the front
  * (LOUIS_CASINO_PLAN.md). One design (js/landmark-designs.js lists it), its own type (landmark-casino, js/defaults.js),
- * its grounds js/louis-carve.js, what it wears js/louis-3d.js. The shell so far: no rooms laid out yet.
+ * its grounds js/louis-carve.js, what it wears js/louis-3d.js, its rooms js/louis-rooms.js.
  *   MB.louis.design(base)   the design
  *   MB.louis.PLAN           the measures both the design and its ornament go by, in the plan's own meters: across from the
  *                           left end, back from the wings' front
@@ -14,7 +14,8 @@
     SPRING: 3.3, WIDE: 2, // (where a ground window's arch starts, how wide it is)
     TOWER: { x: 6, y: 20, W: 80, D: 18, floors: 14, FH: 3.4, SPACING: 4.2 }, // (19 bays: a guest room behind each)
     HALL: [28, 30.2], // (the guest floors' corridor, across the lot; the elevators' hall and the staff hall under it)
-    CORES: [{ stairs: [78.1, 22.2, 80.9, 28], lifts: [[81, 25.8, 83.4, 28], [83.5, 25.8, 85.9, 28]], face: 'n' }, { stairs: [11.1, 30.2, 13.9, 36], lifts: [[8, 30.2, 10.9, 33.2]], face: 's' }],
+    CORES: [{ stairs: [77.5, 22.2, 80.3, 28], lifts: [80.3, 25.92, 85.83, 28], face: 'n' }, { stairs: [11.1, 30.2, 13.9, 36], lifts: [8.2, 30.2, 10.8, 33.25], face: 's' }], // (sizes: js/stair-shape.js; the guests' two elevators in one shaft)
+    CELLAR: 4, STAIR: 5.8, // (how high the cellar is; how deep both stairs' shafts are on every floor, tall or low)
     // blind windows (closed shutters in the same frames), where a stage, a vault, a count room or a restroom is behind: [x, floor]
     BLIND: { 4: P2(1), 5: [[3.2, 1], [9.6, 1], [16, 1], [35.2, 0], [41.6, 0], [48, 0], [54, 0]], 7: [[35.2, 0], [41.6, 0], [22.4, 1]] },
   });
@@ -30,7 +31,7 @@
     const lifts = side.filter((y) => y !== 28.8), cafe = side.filter((y) => y !== 9.6 && y !== 28.8), ends = Array.from({ length: T.floors - 1 }, (_, i) => w(P.HALL[0] + 1.1 - T.y, (i + 1) * T.FH + 1.35, 1.2, 2.3));
     const head = (hid, name, [a, b, c, e], front) => ({ id: hid, name, on: 'tower', footprint: rect(a - 0.17, front ? b - 2 : b - 0.17, c + 0.17, front ? e + 0.17 : e + 2), floors: 1, floorHeight: 3.2, roof: 'flat', ...look, windowStyle: 'french-door', features: [], facadeRules: [0, 1, 2, 3].map((s) => (s === (front ? 0 : 2) ? { side: s, openings: [d('metal', (c - a + 0.34) / 2, 1.1, 2.2)] } : { side: s, windows: false })) });
     return Object.assign({}, base, {
-      id: 'd-lv-louis-casino', name: 'Louis’, a French palace casino', buildingType: 'landmark-casino', frontSide: 2, floors: 2, floorHeight: P.FH, roof: 'flat', parking: false, grounds: 'palace', yardRoom: [19, 22, 50], ...look, windowStyle: 'arched', features: ['louis-palace'],
+      id: 'd-lv-louis-casino', name: 'Louis’, a French palace casino', buildingType: 'landmark-casino', frontSide: 2, floors: 2, floorHeight: P.FH, roof: 'flat', parking: false, grounds: 'palace', yardRoom: [19, 22, 50], ...look, windowStyle: 'arched', features: ['louis-palace'], ownHeights: true, cellarHeight: P.CELLAR, inside: Lo.rooms(P),
       footprint: poly([[0, 0], [P.MID[0], 0], [P.MID[0], -P.OUT], [P.MID[1], -P.OUT], [P.MID[1], 0], [P.W, 0], [P.W, P.D], [0, P.D]]),
       facadeRules: [
         { side: 0, openings: row(0, P.WINGS[0]) }, { side: 1, windows: false }, { side: 3, windows: false },

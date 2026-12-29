@@ -1,6 +1,6 @@
 # Louis': plan for a French 18th-century casino
 
-Status: stage 1, the outside, is built (2026-12-29). Nothing inside yet. Branch `casino-louis`. In the app it is the landmark `d-lv-louis-casino`.
+Status: stages 1 and 2 are built (2026-12-29): the outside, and every room with its walls, doors, floors and lamps but nothing in it yet. Branch `casino-louis`. In the app it is the landmark `d-lv-louis-casino`.
 
 ## The idea
 
@@ -31,13 +31,24 @@ A pale stone palace, 92 x 56 m, two tall floors (5.5 m each), with a hotel tower
 The numbers are in `js/louis-design.js` (`PLAN`). The walls, windows and outside doors below are fixed; the rooms must meet them.
 
 - **Center block** steps 1.5 m forward, 32 to 60 m across. Three pairs of glass doors into the Hall of Mirrors.
-- **Right core** (guests): stairs and two lifts, 78 to 86 across, 22 to 28 back. The lift hall is at 28 to 30.2, with a glass door on the right side, next to the parking.
-- **Left core** (staff): stairs and the service lift, 8 to 14 across, 30 to 36 back, on the staff hall down the left side, which ends at a steel door.
+- **Right core** (guests): stairs (77.5 to 80.3 across, 22.2 to 28 back) and two elevators beside them (to 85.83, 25.92 to 28). The lift hall is at 28 to 30.2, with a glass door on the right side, next to the parking.
+- **Left core** (staff): stairs (11.1 to 13.9 across, 30.2 to 36 back) and the service elevator (8.2 to 10.8, 30.2 to 33.25), on the staff hall down the left side, which ends at a steel door.
 - **Both stairs** go up through the tower to a stair head on its roof. Steel doors at both ends of the lowest guest corridor lead out on the palace roof.
 - **Left side:** a glass door into the café. King's Chamber is 18 to 28 back.
 - **Back strip, across:** kitchen 0 to 16, dock 16 to 27 (roll-up door), exit 27 to 29.4 (steel door), lockers to 41, staff dining to 56, security to 67.6, exit to 70 (steel door), count room 70 to 92 with no windows.
 - **Blind windows** (closed shutters outside, solid wall inside) stand where the theater, vault, count room and restrooms are.
-- **For stage 9:** `js/inside.js` uses one floor height for a whole design and stops at 4.2 m. The palace is 5.5 m a floor and the tower 3.4 m, so floors of different heights must be added first.
+- **Floor heights** (built in stage 2): a design with `ownHeights` takes each floor's height from the block it is in, and its cellar's from `cellarHeight`. The palace is 5.5 m a floor, the tower 3.4 m, the cellar 4 m. No other design has it, so none changes.
+
+### The empty rooms, as built
+
+The rooms are in `js/louis-rooms.js`, each marked public, guest, staff or secure; `tests/louis-walk.mjs` checks the ways through them. They follow the plan below, with these differences:
+
+- **Theater:** 21 x 14 m, not 32 x 18. A foyer in front of it is how guests get from the elevators to the balcony and the banquet hall, and the right end is backstage, with its own stair from the cellar.
+- **Arcade:** the back 4 m of the Hall of Mirrors is a passage under the balcony, open to the hall and to the casino.
+- **Two more stairs for staff:** cellar to pantry, and cellar to bag room to backstage. Without them the pantry, the bell office and the theater could only be reached through public rooms.
+- **Quiet rooms** (5.5 x 3.6 m) fill the space behind the right core on three floors.
+- **The guest floor and penthouses** were due in stage 9. Their walls are in now: one floor saved once and shown on 13 levels, with 17 rooms on the front (the last one a corner suite) and 17 on the back; above it eight penthouses. Stage 9 furnishes them.
+- **Rooms with `sees`** (casino, Hall of Mirrors, balcony, galleries, arcade) keep the rooms they look into standing, however far off.
 
 ## Inside
 
@@ -86,7 +97,7 @@ TOWER               one guest floor, repeated on every level; penthouses on the 
 | **Salon bar** (14 x 9) | Marble bar, mirrored back bar, sofas in pairs |
 | **Queen's café** (18 x 18) | Pastel cake counter, a tower of champagne glasses, small round tables, a corner made up like the queen's little farm |
 | **Banquet hall** (32 x 18) | Buffet islands down the middle, long gilded tables, a head table under a canopy, a painted ceiling |
-| **Queen's Theater** (32 x 18) | A small gold and blue theater: raked seats, side boxes, a stage with painted scenery, sound desk |
+| **Queen's Theater** (21 x 14) | A small gold and blue theater: raked seats, side boxes, a stage with painted scenery, sound desk |
 | **Hotel desk and elevators** | Marble desk, key cabinet, concierge table, two public elevators and one for staff |
 | **The Last Drop** (cellar) | Rough stone vaults, barrels, candles, plank tables, pamphlets (lines only), a barricade of furniture as the bar's front, tricolor ribbons and **the guillotine** on a low stage. No blood or heads |
 | **Guest rooms** (4.2 x 7.5) | Canopy bed, writing desk, armchair, paneled bath. Two room types, king and double |
@@ -117,7 +128,7 @@ The user's rule for hotels, offices and apartments generally (2026-12-29): a few
 - **One floor, worked out once.** The room plan, walls and furniture of a guest floor are made and saved a single time; each level is that floor drawn again at its own height. Every floor can then be walked.
 - **Two room types** (king, double), mirrored left and right along the corridor, and **one penthouse type** on the top floor.
 - **The same on every floor:** furniture, colors and pictures too. Only what shows outside, such as curtains and lit windows, varies.
-- **To check before stage 9:** whether today's saved layouts and drawing can share one floor between levels, or need a small addition. Built so ordinary hotels and offices can take it later; doing that is a separate job, for newly placed buildings only.
+- **How it is saved:** a room with `repeat: n` is worked out and saved once and shown on n levels. Ordinary hotels and offices can take it later; doing that is a separate job, for newly placed buildings only.
 
 ## New furniture
 
@@ -179,7 +190,7 @@ Each stage ends with pictures for you and a commit on this branch. No full suite
 | Stage | Built | Checked by |
 |---|---|---|
 | 1 | Outside: palace, tower, gardens, fountain | placed on flat, sloped and tight lots; four views |
-| 2 | Empty rooms: walls, doors, stairs, roof doors | a walk test reaches every room; staff never need a public room; no wall ends on a window |
+| 2 (built) | Empty rooms: walls, doors, stairs, roof doors | a walk test reaches every room; staff never need a public room; no wall ends on a window |
 | 3 | Games set, four themes | furniture check and plainness check; review sheet |
 | 4 | Palace set | same |
 | 5 | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |

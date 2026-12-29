@@ -6887,9 +6887,10 @@
     if (r.sections && !b._sec) {
       // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
       // (its porches first: the downspouts from the roofs above end on them)
-      for (const s of r.sections.some((q) => q.structure === 'porch') ? r.sections.slice().sort((p, q) => (q.structure === 'porch') - (p.structure === 'porch')) : r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _solid: [r.structure ? null : r.footprint, ...r.sections.map((q) => (q.structure ? null : q.footprint))], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, r.shops && !s.shops && !rowFits(r, s) ? { shops: null, stair: null } : null, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
+      for (const s of r.sections.some((q) => q.structure === 'porch') ? r.sections.slice().sort((p, q) => (q.structure === 'porch') - (p.structure === 'porch')) : r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _of: b.designId, _all: r.sections, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _solid: [r.structure ? null : r.footprint, ...r.sections.map((q) => (q.structure ? null : q.footprint))], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, r.shops && !s.shops && !rowFits(r, s) ? { shops: null, stair: null } : null, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (a waterfront lot's drive, pier, ramp, racks and mast: js/shore-3d.js)
+    if (r.shore && r.shore.palace && !b._sec) LP.dirty = true; // (its lanterns' light)
     if (r.shore && !b._sec) (r.shore.campus ? MB.campus3d : MB.shore3d).draw({ geo, w3, beam, prism, col, shade: shadeRgb, ground: meshGroundAt, mast: (q, z, h) => mastGeo(geo, q, z, h) }, b, lowDetail);
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
     if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout' || TOKYO_STRUCT.has(r.structure)) {
@@ -7117,7 +7118,7 @@
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
       // (what stands on this roof: where a stairwell comes up inside it, the roof is open under it)
-      const upon = b._sec ? [] : (r.sections || []).filter((s) => !s.structure && s.z > 0 && Math.abs(s.z - r.floors * fh) < 0.1 && s.footprint.length >= 3 && s.footprint.every((q) => G.pointInPoly(roofPoly, q[0], q[1]))), dz = upon.length && b.designId ? D.get('designs', b.designId) : null;
+      const mine = b._sec && b._of ? D.get('designs', b._of) : null, base = b._sec ? b._lift || 0 : 0, upon = b._sec && !(mine && mine.ownHeights) ? [] : ((b._sec ? b._all : r.sections) || []).filter((s) => !s.structure && s.z > 0 && Math.abs(s.z - base - r.floors * fh) < 0.1 && s.footprint.length >= 3 && s.footprint.every((q) => G.pointInPoly(roofPoly, q[0], q[1]))), dz = upon.length ? mine || (b.designId ? D.get('designs', b.designId) : null) : null; // (a tower's too, in a design whose floors have their own heights)
       const open = dz && (dz.inside || []).some((q) => q.shaft && q.to >= r.floors) ? upon.map((s) => s.footprint) : [];
       cap(geo, roofPoly, top + 0.12, roofCol, open);
       if (!lowDetail && !b._sec && SOFT_PARAPET_RE.test(type.id)) adobeCoping(geo, roofPoly, top + lip, lip, wallCol);
@@ -22219,6 +22220,11 @@
         const x = p.x + nx * reach, y = p.y + ny * reach;
         out.push({ x, z: -y, g: meshGroundAt(p.x, p.y), H, k, e });
       }
+    }
+    // (the lanterns of a palace's court and its drive)
+    for (const b of D.list('buildings')) {
+      const sh = b.resolved && b.resolved.shore; if (!sh || !sh.palace) continue; const wo = MB.shorePlan.world(sh);
+      for (const a of sh.areas) if (a.kind === 'lamp') { const p = wo((a.rect[0] + a.rect[2]) / 2, (a.rect[1] + a.rect[3]) / 2); if (p[0] > x0 - 40 && p[0] < x1 + 40 && -p[1] > z0 - 40 && -p[1] < z1 + 40) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: 4.6, k: [1, 0.8, 0.52], e: 0.9 }); }
     }
     return out;
   }
