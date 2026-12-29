@@ -286,12 +286,12 @@
   // What a .mappy holds, in words (mappy.js pack summary).
   const count = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
   UI.contentsText = function (sum) {
-    const bits = [MB.mappy.sizeText(sum.bytes), count(sum.cards || 0, 'reference card'), count(sum.snapshots || 0, 'snapshot')];
+    const bits = [MB.mappy.sizeText(sum.bytes), count(sum.cards || 0, 'real map'), count(sum.snapshots || 0, 'snapshot')];
     if (sum.pictures) bits.push(count(sum.pictures, 'picture'));
     if (sum.osmPieces) bits.push(count(sum.osmPieces, 'building piece'));
     let t = 'The file holds: ' + bits.join(', ');
     if (sum.left && sum.left.length) t += '. Left out: ' + sum.left.join(', ');
-    if (sum.stillLoading) t += '. ' + count(sum.stillLoading, 'reference card') + ' still downloading; packed on a later save';
+    if (sum.stillLoading) t += '. ' + count(sum.stillLoading, 'real map') + ' still downloading; packed on a later save';
     return t + '.';
   };
 
@@ -301,7 +301,7 @@
       return { box, row: h('label', { class: 'check' }, box, h('span', null, label, note ? h('small', { class: 'note' }, ' ' + note) : null)) };
     };
     const cards = D.list(Ref.CARDS).length, snaps = D.list('snapshots').length;
-    const imagery = opt('Reference imagery and street lines', true, cards ? '(' + count(cards, 'card') + '; left out, they download again when opened online)' : '(no reference cards)');
+    const imagery = opt('Real map pictures and street lines', true, cards ? '(' + count(cards, 'map') + '; left out, they download again when opened online)' : '(no real maps)');
     const pieces = opt('OpenStreetMap building pieces', true, '(fetched for importing buildings)');
     const shots = opt('Snapshots', false, snaps ? '(' + count(snaps, 'snapshot') + ', with pictures)' : '(none)');
     if (!cards) imagery.box.disabled = pieces.box.disabled = true;
@@ -495,35 +495,35 @@
     const upd = (label, patch) => D.transact(label, () => D.update(Ref.CARDS, c.id, patch));
     const opacity = h('input', { type: 'range', min: 0.05, max: 1, step: 0.05, value: c.opacity });
     opacity.addEventListener('input', () => {
-      if (!D.inTx()) D.begin('Card opacity');
+      if (!D.inTx()) D.begin('Map opacity');
       D.update(Ref.CARDS, c.id, { opacity: +opacity.value });
       V.request();
     });
     opacity.addEventListener('change', () => D.inTx() && D.commit());
     const show = c.show || {};
-    const check = (label, key) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: show[key] !== false, onchange: (e) => upd('Card display', { show: Object.assign({}, show, { [key]: e.target.checked }) }) }), label);
+    const check = (label, key) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: show[key] !== false, onchange: (e) => upd('Map display', { show: Object.assign({}, show, { [key]: e.target.checked }) }) }), label);
     const state = [
       r.progress || (r.rasterState === 'error' ? 'Tiles: ' + r.rasterError : r.rasterState === 'ready' ? 'Tiles ready' : 'Tiles loading…'),
       r.vectorState === 'error' ? 'Streets: ' + r.vectorError : r.vectorState === 'ready' ? 'Street lines ready' : 'Street lines loading…',
     ];
     return [
-      UI.title('Reference card'),
-      UI.field('Name', UI.text(c.name, (v) => upd('Rename card', { name: v || c.name }))),
-      UI.field('Scale', UI.num(c.scale, { min: 0.02, max: 50, step: 0.05 }, (v) => v && upd('Scale card', { scale: U.clamp(v, 0.02, 50) }))),
-      UI.field('Rotation (°)', UI.num(c.rotation, { step: 1 }, (v) => upd('Rotate card', { rotation: v || 0 }))),
+      UI.title('Real map'),
+      UI.field('Name', UI.text(c.name, (v) => upd('Rename real map', { name: v || c.name }))),
+      UI.field('Scale', UI.num(c.scale, { min: 0.02, max: 50, step: 0.05 }, (v) => v && upd('Scale real map', { scale: U.clamp(v, 0.02, 50) }))),
+      UI.field('Rotation (°)', UI.num(c.rotation, { step: 1 }, (v) => upd('Rotate real map', { rotation: v || 0 }))),
       UI.field('Opacity', opacity),
       h('div', { class: 'checks' }, check('Map tiles', 'raster'), check('Street lines', 'vector')),
       UI.readout('Real size', `${U.fmtLen(c.wMeters)} × ${U.fmtLen(c.hMeters)}` + (Array.isArray(c.shape) && c.shape.length >= 3 ? ' · custom shape' : '')),
       UI.readout('Size on map', `${U.fmtLen(c.wMeters * c.scale)} × ${U.fmtLen(c.hMeters * c.scale)}`),
       UI.note(state.join(' · ')),
+      ...UI.cardExtras.flatMap((fn) => fn(c)),
       ...stackSection(c),
       ...pieceSection(c),
       UI.actions([
-        h('button', { class: 'btn', onclick: () => upd('Reset card', { scale: 1, rotation: 0 }) }, 'Reset scale & rotation'),
+        h('button', { class: 'btn', onclick: () => upd('Reset real map', { scale: 1, rotation: 0 }) }, 'Reset scale & rotation'),
         h('button', { class: 'btn', onclick: () => Ref.refetch(c) }, 'Re-fetch'),
         h('button', { class: 'btn danger', onclick: () => Ref.remove(c.id) }, 'Delete')]),
-      UI.note('Trace-only: nothing snaps to a card, and cards are left out of engine exports.'),
-      ...UI.cardExtras.flatMap((fn) => fn(c)),
+      UI.note('A guide to trace over: draw your streets on it with the Road tool. It is left out of exports.'),
     ];
   };
 
@@ -536,11 +536,11 @@
     return [
       UI.readout('Stack', pos === n - 1 ? 'Top of ' + n : pos === 0 ? 'Bottom of ' + n : `${n - pos} of ${n} from the top`),
       UI.actions([
-        b('To top', 'top', pos === n - 1, 'Bring this card to the top of the stack'),
+        b('To top', 'top', pos === n - 1, 'Bring this map to the top of the stack'),
         b('Up', 'up', pos === n - 1, 'Up one place'),
         b('Down', 'down', pos === 0, 'Down one place'),
-        b('To bottom', 'bottom', pos === 0, 'Send this card to the bottom of the stack')]),
-      UI.note('Where cards overlap, the top one is drawn over the others, and its stamped elevation wins whichever order you stamp them in.'),
+        b('To bottom', 'bottom', pos === 0, 'Send this map to the bottom of the stack')]),
+      UI.note('Where maps overlap, the top one shows, and its hills win.'),
     ];
   }
   // Cutting a piece out of the card, to move and resize on its own.
@@ -555,12 +555,12 @@
     if (cutting) {
       out.push(
         UI.note('Click the corners of the piece on the map. Click the first corner again, double-click or press Enter to finish. Backspace takes the last corner back; Esc or right-click cancels.'),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: tool.cutHole, onchange: (e) => (tool.cutHole = e.target.checked) }), 'Leave a hole in this card'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: tool.cutHole, onchange: (e) => (tool.cutHole = e.target.checked) }), 'Leave a hole in this map'),
         UI.actions([h('button', { class: 'btn', onclick: () => tool.endCut() }, 'Cancel cut')]));
     } else {
       out.push(
-        UI.actions([h('button', { class: 'btn', disabled: !tool || MB.tools.current !== tool, title: 'Draw an outline over this card; that area becomes a card of its own', onclick: () => tool.startCut(c.id) }, 'Cut out a piece…')]),
-        UI.note('The piece gets its own card on top, in the same spot, so you can move it, scale it up or down and stamp it on its own. The hole means the original doesn\'t show through around a piece you shrink; when stamped, ground left uncovered in the hole is cleared for you to sculpt. Delete the piece and the card is whole again.'));
+        UI.actions([h('button', { class: 'btn', disabled: !tool || MB.tools.current !== tool, title: 'Draw an outline over this map; that area becomes a map of its own', onclick: () => tool.startCut(c.id) }, 'Cut out a piece…')]),
+        UI.note('The piece becomes a map of its own on top, in the same spot, so you can move it, scale it up or down and add its hills on its own. The hole means the original doesn\'t show through around a piece you shrink; when its hills go in, ground left uncovered in the hole is cleared for you to sculpt. Delete the piece and the map is whole again.'));
     }
     return out;
   }
@@ -568,14 +568,14 @@
   UI.inspectCardList = function () {
     const cards = D.list(Ref.CARDS).slice().reverse(); // top of the stack first
     return [
-      UI.title('Reference cards'),
-      cards.length ? null : UI.note('Clip an area of OpenStreetMap into a card, then move, scale and rotate it to fit your compressed map.'),
+      UI.title('Real maps'),
+      cards.length ? null : UI.note('Import a real place, then move, scale and turn it to fit.'),
       cards.length > 1 ? UI.note('Top of the stack first.') : null,
       ...cards.map((c) => h('div', { class: 'layer' + (c.hidden ? ' off' : '') },
-        h('button', { class: 'mini', html: icon(c.hidden ? 'eyeOff' : 'eye', 16), onclick: () => D.transact('Show/hide card', () => D.update(Ref.CARDS, c.id, { hidden: !c.hidden })) }),
+        h('button', { class: 'mini', html: icon(c.hidden ? 'eyeOff' : 'eye', 16), onclick: () => D.transact('Show/hide real map', () => D.update(Ref.CARDS, c.id, { hidden: !c.hidden })) }),
         h('button', { class: 'link grow', onclick: () => Ref.select(c.id) }, c.name),
         h('span', { class: 'dim' }, '×' + c.scale))),
-      UI.actions([h('button', { class: 'btn primary', onclick: Ref.openPicker }, '+ New card…')]),
+      UI.actions([h('button', { class: 'btn primary', onclick: Ref.openPicker }, '+ Import a real place…')]),
     ];
   };
 
@@ -602,7 +602,7 @@
       count('Surfaces', (w.surfaces || []).length),
       count('Sports and play pieces', (w.sports || []).length),
       count('Points of interest', w.pois.length),
-      count('Reference cards', w.referenceCards.length),
+      count('Real maps', w.referenceCards.length),
       UI.note('Units are meters; X is east, Y is north, and the origin is the map center.'),
     ];
   }
@@ -630,14 +630,14 @@
       UI.title('Start your map'),
       UI.note('Lay down the land first; streets and lots come after.'),
       h('div', { class: 'start-choices' },
-        choice('Import a real place', 'Clip a piece of OpenStreetMap into a card, place and size it, then stamp its real hills and coastline.', () => { T.set('reference'); Ref.openPicker(); }, !cards.length),
-        choice('Generate land', 'Coast, island, valley, lakes, rivers… made from a seed. Fills around stamped cards too.', () => T.set('generate'), cards.length && !land),
+        choice('Import a real place', 'Its streets to trace over, on their own or with the real hills and coastline.', () => { T.set('reference'); Ref.openPicker(); }, !cards.length),
+        choice('Generate land', 'Coast, island, valley, lakes, rivers… made from a seed. Fills around imported hills too.', () => T.set('generate'), cards.length && !land),
         choice('Start flat and sculpt', 'Paint the ground yourself with the terrain brushes.', () => T.set('terrain'))),
       h('ol', { class: 'start-steps' },
-        step(cards.length > 0, 'Import reference cards'),
-        step(cards.length > 0 && cards.some((c) => c.scale !== 1 || c.rotation !== 0 || c.x !== 0), 'Place and size them (Reference tool)'),
-        step(stamped, 'Stamp their elevation'),
-        step(land, 'Generate or sculpt the land between them'),
+        step(cards.length > 0, 'Import a real place, or make up the land'),
+        step(cards.length > 0 && cards.some((c) => c.scale !== 1 || c.rotation !== 0 || c.x !== 0), 'Move and size it (Import tool)'),
+        step(stamped, 'Add the hills'),
+        step(land, 'Generate or sculpt the rest of the land'),
         step(false, 'Start the streets (Road tool)')),
       UI.actions([h('button', { class: 'btn', title: 'The ? button at the top brings it back', onclick: () => UI.showStart(false) }, 'Hide this')]),
     ];
@@ -675,7 +675,7 @@
   function refreshHint() {
     if (!D.world || !T.current) return;
     $('st-hint').textContent = T.current.hint || '';
-    $('st-attr').textContent = D.list(Ref.CARDS).length ? 'Reference: © OpenStreetMap contributors' : '';
+    $('st-attr').textContent = D.list(Ref.CARDS).length ? 'Map: © OpenStreetMap contributors' : '';
   }
 
   // ---- keyboard ----------------------------------------------------------------------------

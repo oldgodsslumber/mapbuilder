@@ -654,7 +654,7 @@
     get() {
       if (!tracing()) return baseHint.get.call(this);
       if (T.opts.traceReal) return 'Click a real building\'s outline to copy it · or click the corners of a building yourself · click the first corner, double-click or press Enter to close';
-      return 'Click the corners of the building, following the reference card · click the first corner, double-click or press Enter to close · Backspace takes the last corner back';
+      return 'Click the corners of the building, following the real map · click the first corner, double-click or press Enter to close · Backspace takes the last corner back';
     },
   });
   tool.realHover = null;
@@ -710,22 +710,22 @@
   tool.subbar = function () {
     const ui = MB.ui;
     const out = base.subbar.call(this);
-    out.push(ui.group(ui.optChip('Trace building', 'buildMode', 'trace', 'Draw a building\'s outline by hand over a reference card, or copy a real building\'s outline')));
+    out.push(ui.group(ui.optChip('Trace building', 'buildMode', 'trace', 'Draw a building\'s outline by hand over a real map, or copy a real building\'s outline')));
     if (tracing()) {
       const states = cards().map((c) => realOf(c.id).state);
       const label = !T.opts.traceReal ? 'Real outlines' : states.includes('loading') ? 'Real outlines · loading…' : states.includes('error') ? 'Real outlines · retry' : 'Real outlines';
       out.push(ui.group(
         ui.chip('Square corners', T.opts.traceSquare !== false, 'Straighten an outline whose walls are nearly parallel and square, so it can carry a proper pitched roof', () => ((T.opts.traceSquare = T.opts.traceSquare === false), T.saveOpts())),
-        ui.chip(label, !!T.opts.traceReal, 'Show the real buildings\' outlines from OpenStreetMap on your reference cards. Click one to copy its shape and whatever the map knows about it.', () => {
+        ui.chip(label, !!T.opts.traceReal, 'Show the real buildings\' outlines from OpenStreetMap on your imported maps. Click one to copy its shape and whatever the map knows about it.', () => {
           const errored = cards().some((c) => realOf(c.id).state === 'error');
           if (T.opts.traceReal && errored) LE.retryReal();
           else T.opts.traceReal = !T.opts.traceReal;
           T.saveOpts();
-          if (T.opts.traceReal && !cards().length) ui.toast('Real outlines come through a reference card. Clip one over the area first (Reference tool).');
+          if (T.opts.traceReal && !cards().length) ui.toast('Real outlines come with an imported map. Import the place first (Import tool).');
           ensureReal();
           V.request();
         }),
-        T.opts.traceReal && cards().some((c) => Math.abs(c.scale - 1) > 0.02) ? ui.chip('True size', T.opts.traceTrueSize !== false, 'Your reference card is scaled to fit a compressed map. On: a copied building comes in at its real size, centred where the card shows it. Off: it is shrunk with the card.', () => ((T.opts.traceTrueSize = T.opts.traceTrueSize === false), T.saveOpts())) : null));
+        T.opts.traceReal && cards().some((c) => Math.abs(c.scale - 1) > 0.02) ? ui.chip('True size', T.opts.traceTrueSize !== false, 'Your imported map is scaled to fit. On: a copied building comes in at its real size, centered where the map shows it. Off: it is shrunk with the map.', () => ((T.opts.traceTrueSize = T.opts.traceTrueSize === false), T.saveOpts())) : null));
     }
     return out;
   };

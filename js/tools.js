@@ -1031,9 +1031,9 @@
   // ---- Reference cards ---------------------------------------------------------------------
 
   const refTool = {
-    id: 'reference', name: 'Reference cards', key: 'f', cursor: 'default', group: 'edit',
+    id: 'reference', name: 'Real maps', short: 'Import', key: 'f', cursor: 'default', group: 'edit',
     icon: '<path d="M9 4l6 2 5-2v14l-5 2-6-2-5 2V6zM9 4v14M15 6v14"/>',
-    hint: 'Click a card to select · drag to move · corner handles scale · top handle rotates (Shift = 15° steps)',
+    hint: 'Click an imported map to select it · drag to move · corner handles scale · top handle rotates (Shift = 15° steps)',
     drag: null,
     handles(c) {
       const cs = Ref.corners(c);
@@ -1122,7 +1122,7 @@
       if (!d.moved) {
         if (Math.hypot(ev.sx - d.sx, ev.sy - d.sy) < 3) return;
         d.moved = true;
-        D.begin(d.kind === 'move' ? 'Move card' : d.kind === 'scale' ? 'Scale card' : 'Rotate card');
+        D.begin(d.kind === 'move' ? 'Move real map' : d.kind === 'scale' ? 'Scale real map' : 'Rotate real map');
       }
       const o = d.orig;
       if (d.kind === 'move') D.update(Ref.CARDS, d.id, { x: U.r2(o.x + ev.x - d.x), y: U.r2(o.y + ev.y - d.y) });
@@ -1173,7 +1173,7 @@
       Ref.select(null);
     },
     subbar() {
-      return [MB.ui.group(U.h('button', { class: 'chip', onclick: Ref.openPicker }, '+ New card from OpenStreetMap…'))];
+      return [MB.ui.group(U.h('button', { class: 'chip', onclick: Ref.openPicker }, '+ Import a real place…'))];
     },
     drawCut(ctx) {
       const cut = this.cut;

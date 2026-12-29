@@ -1068,7 +1068,7 @@
       meta.realSeaLevel ? ui.readout('Stands for', `${(+meta.realSeaLevel).toFixed(1)} m above the real sea`) : null,
       m.inside ? ui.readout('Under the pointer', `${(Tn.heightAt(m.x, m.y) - meta.seaLevel).toFixed(1)} m ${Tn.heightAt(m.x, m.y) < meta.seaLevel ? 'deep' : 'above the sea'}`) : null,
       ui.actions([h('button', { class: 'btn', onclick: () => Tn.openImport() }, 'Import real elevation…')]),
-      ui.note('Ground below sea level is water, so the coastline is wherever the land crosses it. Raising or lowering the sea moves every coastline on the map, stamped ones included. Roads cut and fill their own path and buildings get a level pad; you see that in 3D.'),
+      ui.note('Ground below sea level is water, so the coastline is wherever the land crosses it. Raising or lowering the sea moves every coastline on the map, imported ones included. Roads cut and fill their own path and buildings get a level pad; you see that in 3D.'),
     ];
   };
   Tn.setSeaLevel = function (v) {
@@ -1400,7 +1400,7 @@
     const datum = +o.waterLevel;
     const corners = MB.ref.corners(card);
     const r = range(G.bbox(corners), 1);
-    if (!r) throw new Error('The card is outside the terrain. Make the terrain cover a larger area first.');
+    if (!r) throw new Error('the map lies outside the land');
     const [w, s, e, n] = card.bbox;
     const cx = (lon2x(w, 0) + lon2x(e, 0)) / 2, cy = (lat2y(n, 0) + lat2y(s, 0)) / 2;
     const k = 156543.03392804097 * Math.cos((((s + n) / 2) * Math.PI) / 180), zf = 2 ** dem.z;
@@ -1598,30 +1598,63 @@
     });
     return { samples: count, min: lo, max: hi, water: wet / Math.max(1, count), zoom: dem.z, outside, flooded, coast: mask ? 'map' : 'heights', waterLevel: datum, waterKind: found ? found.kind : 'given' };
   };
+  // The land made big enough to lie under the card, if it is not; false when no size is.
+  Tn.reach = function (card) {
+    const far = Math.max(...MB.ref.corners(card).flat().map(Math.abs)) * 2; Tn.ensure();
+    const e = Tn.extent(), now = e[2] - e[0]; if (Math.max(...MB.ref.corners(card).flat().map(Math.abs)) <= Math.min(-e[0], e[2])) return true;
+    const size = Tn.SIZES.find((s) => s >= far) || Tn.SIZES[Tn.SIZES.length - 1]; if (size > now) Tn.resize(size);
+    return size >= far;
+  };
+  // Real hills and coastline under a real map where it sits now: the land grows to fit first. o: stampElevation's
+  // settings, those last used on the card where left out. Says how it went; the stamp's result, or null.
+  const busy = new Set(); // cards whose hills are on their way
+  Tn.hillsBusy = (id) => busy.has(id);
+  Tn.addHills = async function (card, o, onProgress) {
+    const ui = MB.ui, id = card.id; if (busy.has(id)) return null; busy.add(id); ui.refreshInspector();
+    const world = D.world, gone = () => D.world !== world || !D.get(MB.ref.CARDS, id);
+    try {
+      // the coast is read off the map's picture: wait for it, a big one takes a while
+      const say = onProgress || (() => {}); ui.toast('Fetching the hills…'); await Tn.loadDem(card, say);
+      for (let t = 0; t < 600 && !gone() && (MB.ref.res.get(id) || {}).rasterState === 'loading'; t++) await new Promise((r) => setTimeout(r, 100));
+      if (gone()) return null;
+      card = D.get(MB.ref.CARDS, id); const all = Tn.reach(card), was = stampPrefs(id);
+      const r = await Tn.stampElevation(card, Object.assign({ heightScale: card.scale, smooth: hillSmooth(card) }, card.elevation, was, o));
+      saveStampPrefs(id, Object.assign(stampPrefs(id), { waterLevel: r.waterLevel }));
+      const hi = Math.round(r.max - Tn.seaLevel());
+      ui.toast(`Hills added, up to ${hi} m high` + (r.water > 0.005 ? `, ${Math.round(r.water * 100)}% water` : '') + '.' + (r.waterLevel ? ' ' + levelText(r.waterLevel, r.waterKind) : '') + (r.coast === 'map' ? '' : ' The map picture did not load, so the coastline is a guess from heights.') + (all ? '' : ` This place is bigger than the largest land, ${U.fmtLen(Tn.SIZES[Tn.SIZES.length - 1])}: its edges are left flat.`));
+      return r;
+    } catch (e) {
+      console.warn('Hills failed', e); ui.toast('The hills did not arrive (' + e.message + '). Press Add the hills to try again.');
+      return null;
+    } finally { busy.delete(id); ui.refreshInspector(); }
+  };
+  // a card shrunk to a quarter turns real hills into bumps a quarter the size: by default,
+  // smooth away hills narrower than about what the shrinking made of a 50 m-wide real feature
+  const hillSmooth = (card) => (card.scale < 0.95 ? Math.min(150, Math.round(20 * (1 / card.scale - 1))) : 0);
   Tn.openImport = function () {
     const ui = MB.ui;
     const cards = D.list(MB.ref.CARDS);
     const m = ui.modal({
       title: 'Import real elevation',
       body: h('div', null,
-        h('p', null, 'Real terrain is stamped through a reference card, so the hills land exactly where the streets you are tracing do.'),
+        h('p', null, 'Real hills come in with a real map, so they land exactly where the streets you are tracing do.'),
         h('ol', { class: 'steps' },
-          h('li', null, 'Clip the area into a reference card (or use one you already have).'),
-          h('li', null, 'Move, scale and rotate the card until it fits your compressed map.'),
-          h('li', null, 'Select the card and press Stamp elevation. Heights are squashed by the height scale so shrunken hills don\'t become cliffs.')),
-        cards.length ? h('div', { class: 'note' }, 'Cards on this map: ' + cards.map((c) => c.name).join(', ') + '. Select one with the Reference tool to stamp it.') : null,
+          h('li', null, 'Import the place, and pick Streets + terrain.'),
+          h('li', null, 'Or select a real map you already have, and move, scale and turn it until it fits.'),
+          h('li', null, 'Then press Add the hills. A shrunken map gets lower hills, so they don\'t become cliffs.')),
+        cards.length ? h('div', { class: 'note' }, 'Real maps here: ' + cards.map((c) => c.name).join(', ') + '. Select one with the Import tool to add its hills.') : null,
         h('p', { class: 'dim' }, 'Elevation: Terrarium tiles (USGS 3DEP in the US, rough sea-floor depths offshore), courtesy of Mapzen / AWS Open Data.')),
       buttons: [
         h('button', { class: 'btn', onclick: () => m.close() }, 'Close'),
-        h('button', { class: 'btn primary', onclick: () => { m.close(); T.set('reference'); MB.ref.openPicker(); } }, 'Clip a new card…'),
+        h('button', { class: 'btn primary', onclick: () => { m.close(); T.set('reference'); MB.ref.openPicker(); } }, 'Import a real place…'),
       ],
     });
   };
   function levelText(v, kind) {
     const m = (+v).toFixed(1).replace(/\.0$/, '') + ' m';
-    if (kind === 'sea') return 'This card is by the sea: heights are measured from the real sea.';
-    if (kind === 'lake') return `The water on this card is ${m} above the real sea; that becomes the map's sea level.`;
-    if (kind === 'low') return `No sea or lake on this card: its lowest ground is just over ${m}, which becomes the map's sea level.`;
+    if (kind === 'sea') return 'This place is by the sea: heights are measured from the real sea.';
+    if (kind === 'lake') return `The water here is ${m} above the real sea; that becomes the map's sea level.`;
+    if (kind === 'low') return `No sea or lake here: the lowest ground is just over ${m}, which becomes the map's sea level.`;
     return `Real height ${m} becomes the map's sea level.`;
   }
   function stampPrefs(id) {
@@ -1630,6 +1663,7 @@
   function saveStampPrefs(id, v) {
     try { localStorage.setItem('mb.stamp.' + id, JSON.stringify(v)); } catch (e) { /* private mode */ }
   }
+  let advancedOpen = false; // (the settings under Advanced, as they were left)
   // Extra controls in a reference card's inspector.
   MB.ui.cardExtras.push((card) => {
     const ui = MB.ui;
@@ -1638,18 +1672,16 @@
     const el = Object.assign({}, card.elevation || {}, stampPrefs(card.id));
     const scale = ui.num(el.heightScale != null ? el.heightScale : card.scale, { min: 0.01, max: 10, step: 0.05 }, () => {});
     const depth = ui.num(el.seaDepth != null ? el.seaDepth : 3, { min: 0.5, max: 100, step: 0.5 }, () => {});
-    const below = ui.num(el.waterBelow != null ? el.waterBelow : 1, { min: 0, max: 20, step: 0.25, title: 'The coastline comes from the card\'s map: blue on the map is sea. Water on the map whose real ground is higher than this (a pond up a hill) stays as land. Only if the map picture is missing does this height alone decide what is sea.' }, () => {});
-    // a card shrunk to a quarter turns real hills into bumps a quarter the size: by default,
-    // smooth away hills narrower than about what the shrinking made of a 50 m-wide real feature
-    const autoSmooth = card.scale < 0.95 ? Math.min(150, Math.round(20 * (1 / card.scale - 1))) : 0;
-    const smoothF = ui.num(el.smooth != null ? el.smooth : autoSmooth, { min: 0, max: 300, step: 5, title: 'Blur away hills narrower than this many metres on the map. A card shrunk to fit a compressed map squeezes real hills into small bumps; this smooths them out before stamping. The coastline is kept. 0: every bump as it is.' }, () => {});
+    const below = ui.num(el.waterBelow != null ? el.waterBelow : 1, { min: 0, max: 20, step: 0.25, title: 'The coastline comes from the real map: blue on the map is sea. Water on the map whose real ground is higher than this (a pond up a hill) stays as land. Only if the map picture is missing does this height alone decide what is sea.' }, () => {});
+    const autoSmooth = hillSmooth(card);
+    const smoothF = ui.num(el.smooth != null ? el.smooth : autoSmooth, { min: 0, max: 300, step: 5, title: 'Blur away hills narrower than this many metres on the map. A map shrunk to fit squeezes real hills into small bumps; this smooths them out. The coastline is kept. 0: every bump as it is.' }, () => {});
     const around = ui.select(el.outside || 'auto', [['auto', 'Automatic'], ['sea', 'Open sea'], ['keep', 'Leave as it is']], () => {});
     // the real height that lands on the map's sea level; empty = work it out
     const mapLevel = Tn.exists() && meta.realSeaLevel != null ? meta.realSeaLevel : null;
     const level = ui.num(el.waterLevel != null ? el.waterLevel : mapLevel, { min: -500, max: 9000, step: 0.1, placeholder: 'Auto', style: { width: '84px', minWidth: '0' }, title: 'The real-world height, in metres above the true sea, that becomes this map\'s sea level. Zero by the ocean; about 175 for Chicago, whose lake sits that high. Leave it empty and it is found from the card: the sea, else the big lake on it, else just under its lowest ground. Every card on one map should use the same number so their edges meet.' }, () => {});
     level.id = 'stamp-level';
     const readLevel = () => (level.value === '' || isNaN(+level.value) ? null : +level.value);
-    const find = h('button', { class: 'btn', id: 'stamp-detect', title: 'Read the water level off this card', onclick: async () => {
+    const find = h('button', { class: 'btn', id: 'stamp-detect', title: 'Read the water level off this map', onclick: async () => {
       find.disabled = true;
       try {
         const f = await Tn.detectWater(card, (a, b) => (status.textContent = `Fetching elevation… ${a} / ${b}`));
@@ -1668,22 +1700,17 @@
     scale.id = 'stamp-scale';
     const keep = () => saveStampPrefs(card.id, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel(), smooth: +smoothF.value || 0 });
     for (const f of [scale, depth, below, around, level, smoothF]) { f.addEventListener('input', keep); f.addEventListener('change', keep); }
-    around.title = 'What the untouched ground around the card becomes. Automatic: open sea when the edges of the card are mostly water (an island, a peninsula, a harbour), otherwise the ground is left alone. Ground you have already painted, dug or stamped is never changed.';
-    const status = h('div', { class: 'note' }, card.elevation ? 'Stamped. Move or rescale the card and stamp again to redo it (Undo removes it).' : 'Puts this area\'s real hills and coastline into the terrain, where the card sits now.');
-    const btn = h('button', { class: 'btn primary', id: 'stamp-elevation', onclick: async () => {
-      btn.disabled = true;
-      keep();
-      try {
-        const r = await Tn.stampElevation(card, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel(), smooth: +smoothF.value || 0 }, (a, b) => (status.textContent = `Fetching elevation… ${a} / ${b}`));
-        saveStampPrefs(card.id, Object.assign(stampPrefs(card.id), { waterLevel: r.waterLevel }));
-        ui.toast((r.waterLevel ? levelText(r.waterLevel, r.waterKind) + ' ' : '') + `Elevation stamped: ${(r.min - Tn.seaLevel()).toFixed(0)} m to ${(r.max - Tn.seaLevel()).toFixed(0)} m, ${Math.round(r.water * 100)}% water` + (r.coast === 'map' ? ' · coastline from the map' : ' · coastline from heights only (map picture not available)') + (r.outside === 'sea' ? ' · the untouched ground around the card is now open sea' : ''));
-      } catch (e) {
-        console.error(e);
-        status.textContent = 'Could not import elevation: ' + e.message;
-        btn.disabled = false;
-      }
-    } }, 'Stamp elevation');
-    return [ui.title('Elevation'), ui.field('Height scale', scale), ui.field('Water level (m)', h('span', { style: { display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'flex-end' } }, level, find)), ui.field('Smoothing (m)', smoothF), ui.field('Open-water depth (m)', depth), ui.field('Water below (m)', below), ui.field('Around the card', around), status, ui.actions([btn])];
+    around.title = 'What the untouched ground around the map becomes. Automatic: open sea when its edges are mostly water (an island, a peninsula, a harbour), otherwise the ground is left alone. Ground you have already painted, dug or imported is never changed.';
+    const waiting = Tn.hillsBusy(card.id), has = !!card.elevation;
+    const status = h('div', { class: 'note' }, waiting ? 'Fetching the hills…' : has ? 'The real hills are in. Moved or resized the map? Press it again to lay them down where it is now.' : 'The ground under this map is flat. This lays down its real hills and coastline, where the map sits now.');
+    const btn = MB.ref.wayButton('terrain', async () => {
+      btn.disabled = true; keep();
+      await Tn.addHills(card, { heightScale: +scale.value || card.scale, seaDepth: +depth.value || 3, waterBelow: below.value === '' ? 1 : +below.value, outside: around.value, waterLevel: readLevel(), smooth: +smoothF.value || 0 }, (a, b) => (status.textContent = `Fetching the hills… ${a} / ${b}`));
+    }, { name: has ? 'Lay the hills again' : 'Add the hills', text: has ? 'Where the map sits now' : 'Real hills and coastline' });
+    btn.id = 'stamp-elevation'; btn.disabled = waiting;
+    const more = h('details', { class: 'advanced', id: 'hill-settings', open: advancedOpen, ontoggle: (e) => (advancedOpen = e.target.open) }, h('summary', null, 'Advanced'),
+      ui.field('Height scale', scale), ui.field('Water level (m)', h('span', { style: { display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'flex-end' } }, level, find)), ui.field('Smoothing (m)', smoothF), ui.field('Depth of open water (m)', depth), ui.field('Counts as water below (m)', below), ui.field('Land around the map', around));
+    return [ui.title('Terrain'), status, h('div', { class: 'ways' }, btn), more];
   });
 
   // ---- grading: roads and buildings shape the ground -----------------------------------------

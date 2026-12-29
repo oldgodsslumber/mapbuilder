@@ -378,9 +378,9 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .walk-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
 
 /* the Civic button's menu: the buildings in a row, the lots of the one clicked above them */
-#civic-menu, #roadside-menu { position: fixed; z-index: 30; background: rgba(29, 32, 36, 0.98); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 24px); box-sizing: border-box; }
-#civic-menu[hidden], #roadside-menu[hidden] { display: none; }
-#app.mapview #civic-menu, #app.mapview #roadside-menu { display: none; }
+#civic-menu, #roadside-menu, .pick-menu { position: fixed; z-index: 30; background: rgba(29, 32, 36, 0.98); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 24px); box-sizing: border-box; }
+#civic-menu[hidden], #roadside-menu[hidden], .pick-menu[hidden] { display: none; }
+#app.mapview #civic-menu, #app.mapview #roadside-menu, #app.mapview .pick-menu { display: none; }
 .civic-sizes { display: flex; gap: 8px; align-items: flex-end; justify-content: center; margin-bottom: 10px; overflow-x: auto; }
 .civic-size { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; width: 172px; padding: 8px; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; text-align: left; }
 .civic-size:hover { background: var(--panel-2); border-color: var(--line); }
@@ -394,3 +394,27 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .civic-kind:hover { color: var(--text); background: var(--panel-2); }
 .civic-kind.on { color: var(--accent); border-color: var(--accent); background: rgba(76, 194, 255, 0.1); }
 .civic-tip { color: var(--muted); font-size: 12px; text-align: center; margin-bottom: 8px; }
+/* picking by picture (js/pick-menu.js, js/fence-menu.js) */
+.pick-styles { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 700px; max-height: calc(100vh - 330px); overflow-y: auto; margin: 0 auto 8px; }
+.pick-style { width: 110px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; line-height: 1.2; text-align: center; }
+.pick-style b { font-weight: 500; }
+.pick-style svg, .pick-kind svg { display: block; border-radius: 5px; }
+.pick-style:hover { background: var(--panel-2); border-color: var(--line); }
+.pick-style.on { border-color: var(--accent); background: rgba(76, 194, 255, 0.1); }
+.pick-all { display: block; margin: 0 auto 8px; font-size: 12px; color: var(--accent); }
+.civic-kind.pick-kind { width: 104px; font-size: 13px; }
+.pick-kind svg { width: 72px; height: 39px; }
+/* the two ways to bring in a real map (js/refcards.js Ref.wayButton) */
+.ways { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+.way { flex: 1 1 0; max-width: 340px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.way svg { flex: none; width: 52px; height: 52px; }
+.way b { display: block; font-size: 14px; }
+.way span span { display: block; font-size: 12px; opacity: 0.75; line-height: 1.35; margin-top: 2px; }
+.way:hover:not(:disabled), .way.on { border-color: var(--accent); background: rgba(76, 194, 255, 0.08); }
+.way:disabled { opacity: 0.45; cursor: default; }
+#inspector .ways { flex-direction: column; margin: 6px 0 8px; }
+#inspector .way { max-width: none; padding: 8px 10px; }
+#inspector .way svg { width: 40px; height: 40px; }
+.advanced { margin: 8px 0; }
+.advanced summary { cursor: pointer; font-size: 12.5px; color: var(--muted); padding: 4px 0; }
+.advanced summary:hover { color: var(--text); }
