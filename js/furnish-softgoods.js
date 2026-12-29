@@ -12,7 +12,7 @@
 
   // plump: how much (1 is a sofa's cushion). not: parts of it that are taut or hard
   const PLUMP = {
-    homesofa: { a: 1, not: /^(skirt|throw|pillow)/, skip: (s, part, n) => s.kind === 'futon' && part === 'back' && n[2] < 0 }, homechair: { a: 1, not: /^(skirt|throw|pillow)/ }, lounge: { a: 1 }, booth: { a: 0.6, up: 0 }, banquette: { a: 0.6, up: 0 },
+    homesofa: { a: 1, not: /^(skirt|throw|pillow)/, skip: (s, part, n) => s.kind === 'futon' && part === 'back' && n[2] < 0 }, homechair: { a: 1, not: /^(skirt|throw|pillow)/ }, lounge: { a: 1 }, booth: { a: 0.6, up: 0, not: /^back\.panel/ }, banquette: { a: 0.6, up: 0 },
     gamefix: { a: 1, only: /^couch/ }, crewfix: { a: 0.42, only: /^(chair|recliner|seat|back|arm|cushion)/ }, clubfix: { a: 0.6, only: /^bench|^pad/ }, coffeetable: { a: 0.7 }, barberchair: { a: 0.7 }, shampoobowl: { a: 0.7 }, examtable: { a: 0.45, top: false },
     spafix: { a: 0.6 }, gymfix: { a: 0.5, only: /^(seat|back|pad)/ }, bed: { a: 0.7, not: /^pillow/ }, homebed: { a: 0.7, not: /^(mattress|pillow|sham|cushion)/ }, kidbed: { a: 0.6 }, oldward: { a: 0.6, only: /mattress|pillow|bed|blanket/ }, firefix: { a: 0.6, only: /mattress|cot|seat|cushion/ },
     bedgoods: { a: 0.6 }, boxfix: { a: 0.6, only: /^set\.sofa/ }, shoeshine: { a: 0.6 }, policefix: { a: 0.5, only: /seat|back|pad/ }, surplusfix: { a: 0.7, only: /^(pack|bed)/ }, homedesk: { a: 0.6 },
@@ -115,11 +115,74 @@
     }
   }
 
+  // backs: what people see who walk behind a piece (tests/plain-check.mjs judges it). Its widest bare stretches of flat
+  // back, clear of whatever hangs there, get one of:
+  //   panel  rails and stiles, a bay about every 60 cm      doors  a counter's staff side: framed doors, pulls, a kick plate
+  //   vent   louvers over a service plate, its screws       boards battens under two rails (crates, sheds, sets)
+  //   cloth  upholstery: welted seams, a kick rail
+  // { as: which, min: the least width and height worth dressing, k: how dark its trim is }
+  const BACKS = {
+    booth: { as: 'cloth' }, 'popfix:halfwall': { as: 'panel' }, 'museumfix:crates': { as: 'boards' }, 'museumfix:audio': { as: 'vent' }, 'navyfix:watchrow': { as: 'panel' },
+    'jazzfix:piano': { as: 'panel' }, 'jazzfix:listen': { as: 'doors', min: [0.5, 0.5] }, 'kitchen:prepfridge': { as: 'vent' }, 'policefix:console': { as: 'panel' }, 'station:steam': { as: 'doors' }, 'dollhouse:townhouse': { as: 'panel' },
+    // (counters: the staff side; cold and powered things: a service panel; cases, walls and stands: panels; props and signs: battens)
+    'banquet:bar': { as: 'doors', min: [0.4, 0.4] }, 'boxfix:bar': { as: 'doors', min: [0.4, 0.4] }, 'cafefix:pickup': { as: 'doors', min: [0.4, 0.4] }, 'cafefix:till': { as: 'doors', min: [0.4, 0.4] }, 'cellfix:booking': { as: 'doors', min: [0.4, 0.4] }, 'checkout:checkstand': { as: 'doors', min: [0.4, 0.4] }, 'checkstand:slab': { as: 'doors', min: [0.4, 0.4] }, 'costumefix:desk': { as: 'doors', min: [0.4, 0.4] }, 'gamefix:handheld': { as: 'doors', min: [0.4, 0.4] }, 'gamefix:rare': { as: 'doors', min: [0.4, 0.4] }, 'golffix:counter': { as: 'doors', min: [0.4, 0.4] }, 'gymfix:serve': { as: 'doors', min: [0.4, 0.4] }, 'jokefix:counter': { as: 'doors', min: [0.4, 0.4] }, 'magicfix:counter': { as: 'doors', min: [0.4, 0.4] }, 'market:rawbar': { as: 'doors', min: [0.4, 0.4] }, 'market:rawboards': { as: 'doors', min: [0.4, 0.4] }, 'market:rawmarble': { as: 'doors', min: [0.4, 0.4] }, 'market:rawtile': { as: 'doors', min: [0.4, 0.4] }, 'museumfix:admit': { as: 'doors', min: [0.4, 0.4] }, 'navyfix:issue': { as: 'doors', min: [0.4, 0.4] }, 'pachinko:prize': { as: 'doors', min: [0.4, 0.4] }, 'phonefix:repairbar': { as: 'doors', min: [0.4, 0.4] }, 'policefix:drop': { as: 'vent' }, 'policefix:front': { as: 'doors', min: [0.4, 0.4] }, 'popfix:case': { as: 'doors', min: [0.4, 0.4] }, 'rangefix:rounds': { as: 'panel', min: [0.3, 0.2] }, 'sodafountain:chrome': { as: 'doors', min: [0.4, 0.4] }, 'sodafountain:tile': { as: 'doors', min: [0.4, 0.4] }, 'sportgear:hirecounter': { as: 'doors', min: [0.4, 0.4] }, 'sportgear:sharpcounter': { as: 'doors', min: [0.4, 0.4] }, 'sportgear:teamcounter': { as: 'doors', min: [0.4, 0.4] }, 'surplusfix:knives': { as: 'doors', min: [0.4, 0.4] }, 'tastingbar:tiled': { as: 'doors', min: [0.4, 0.4] }, 'tellerline:arcade': { as: 'doors', min: [0.4, 0.4] }, 'tellerline:cage': { as: 'doors', min: [0.4, 0.4] }, 'tellerline:glass': { as: 'doors', min: [0.4, 0.4] }, 'tellerline:open': { as: 'doors', min: [0.4, 0.4] }, 'showfront:ticket': { as: 'doors', min: [0.4, 0.4] }, 'gamecase:cards': { as: 'doors', min: [0.4, 0.4] }, 'gamecase:dice': { as: 'doors', min: [0.4, 0.4] }, 'comicfix:bin': { as: 'doors', min: [0.4, 0.4] },
+    'cooler:chest': { as: 'vent' }, 'cooler:dipping': { as: 'vent' }, 'dipping:curved': { as: 'vent' }, 'dipping:square': { as: 'vent' }, 'dipping:striped': { as: 'vent' }, 'serverfix:racks': { as: 'vent' }, 'arcadecab:table': { as: 'vent' }, 'laundry:drycleaner': { as: 'vent' },
+    'booktable:cabinet': { as: 'panel' }, 'groomtable:cabinet': { as: 'panel' }, 'museumfix:floorplan': { as: 'panel' }, 'navyfix:chartglow': { as: 'panel' }, 'pharmacy:medcounter': { as: 'panel' }, 'photofix:zoetrope': { as: 'panel' }, 'artpanel:posts': { as: 'panel' }, 'artpanel:slab': { as: 'panel' }, 'artpanel:timber': { as: 'panel' }, 'magicfix:cabinet': { as: 'panel' }, 'showcase:tower': { as: 'panel' }, 'reception:boards': { as: 'panel' }, 'reception:panelled': { as: 'panel' }, 'showgear:host': { as: 'panel' }, 'museumfix:pedestal': { as: 'panel' }, 'artfix:bust': { as: 'panel' }, 'artfix:cat': { as: 'panel' }, bar: { as: 'panel' },
+    'jokefix:cutout': { as: 'boards' }, 'carvedsigns:posts': { as: 'boards' }, 'bigsigns:leaning': { as: 'boards' },
+  };
+  F.softLists.BACKS = BACKS;
+  const dressBack = (m, o) => {
+    // the flat faces that look straight back, by the plane they lie in (in map space: x right, y back, z up)
+    const C = 0.02, PL = new Map(), lo = [9, 9, 9], hi = [-9, -9, -9], at = (t, i) => [m.pos[t * 9 + i * 3], -m.pos[t * 9 + i * 3 + 2], m.pos[t * 9 + i * 3 + 1]], n0 = m.count;
+    const T = []; for (let t = 0; t < n0; t++) { const p = [at(t, 0), at(t, 1), at(t, 2)]; T.push(p); for (const v of p) for (let i = 0; i < 3; i++) { if (v[i] < lo[i]) lo[i] = v[i]; if (v[i] > hi[i]) hi[i] = v[i]; } }
+    for (let t = 0; t < n0; t++) { if (/^(glass|voile|mirror|screen|lamp|print)/.test(m.mats[t]) || -m.nrm[t * 9 + 2] < 0.995 || Math.max(...T[t].map((v) => v[1])) - Math.min(...T[t].map((v) => v[1])) > 0.0004) continue; const k = m.parts[t] + '|' + m.mats[t] + '|' + Math.round(T[t][0][1] * 2000); let g = PL.get(k); if (!g) PL.set(k, (g = { y: T[t][0][1], part: m.parts[t], mat: m.mats[t], t: [], area: 0 })); g.t.push(t); const [a, b, c] = T[t]; g.area += Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) / 2; }
+    const W = Math.ceil((hi[0] - lo[0]) / C), H = Math.ceil((hi[2] - lo[2]) / C), in3 = (p, x, z) => { const s = (i, j) => (p[j][0] - p[i][0]) * (z - p[i][2]) - (p[j][2] - p[i][2]) * (x - p[i][0]), a = s(0, 1), b = s(1, 2), c = s(2, 0); return (a >= -1e-9 && b >= -1e-9 && c >= -1e-9) || (a <= 1e-9 && b <= 1e-9 && c <= 1e-9); };
+    const cells = (p, f, whole) => { const X = p.map((v) => v[0]), Z = p.map((v) => v[2]), x0 = Math.max(0, Math.floor((Math.min(...X) - lo[0]) / C)), x1 = Math.min(W - 1, Math.floor((Math.max(...X) - lo[0]) / C)), z0 = Math.max(0, Math.floor((Math.min(...Z) - lo[2]) / C)), z1 = Math.min(H - 1, Math.floor((Math.max(...Z) - lo[2]) / C)); for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (whole || in3(p, lo[0] + (x + 0.5) * C, lo[2] + (z + 0.5) * C)) f(z * W + x); };
+    const [mw, mh] = o.min || [0.34, 0.26], jobs = [];
+    for (const g of [...PL.values()].filter((q) => q.area > mw * mh * 0.8).sort((a, b) => b.area - a.area).slice(0, 8)) {
+      const free = new Uint8Array(W * H); for (const t of g.t) cells(T[t], (i) => { free[i] = 1; });
+      for (let t = 0; t < n0; t++) { const p = T[t]; if (Math.max(p[0][1], p[1][1], p[2][1]) < g.y + 0.0006) continue; const w = Math.max(p[0][0], p[1][0], p[2][0]) - Math.min(p[0][0], p[1][0], p[2][0]), h = Math.max(p[0][2], p[1][2], p[2][2]) - Math.min(p[0][2], p[1][2], p[2][2]); cells(p, (i) => { free[i] = 0; }, w < C * 2 || h < C * 2 || w * h < 0.004); }
+      // its widest clear oblongs, one after the other
+      for (let r = 0; r < 4; r++) {
+        const up = new Int32Array(W); let best = null; for (let z = 0; z < H; z++) { const st = []; for (let x = 0; x <= W; x++) { if (x < W) up[x] = free[z * W + x] ? up[x] + 1 : 0; const h = x < W ? up[x] : 0; let s = x; while (st.length && st[st.length - 1][1] >= h) { const [x2, h2] = st.pop(), w = x - x2; if (h2 * C >= mh && w * C >= mw && (!best || w * h2 > best.a)) best = { a: w * h2, x: x2, w, z: z - h2 + 1, h: h2 }; s = x2; } if (h) st.push([s, h]); } }
+        if (!best) break; for (let z = best.z; z < best.z + best.h; z++) for (let x = best.x; x < best.x + best.w; x++) free[z * W + x] = 0;
+        // (the cells are 2 cm: stay clear of what is beside it, and inside the face's own edge)
+        const a = lo[0] + best.x * C + 0.012, b = lo[0] + (best.x + best.w) * C - 0.012, e = lo[2] + best.z * C + 0.012, f = lo[2] + (best.z + best.h) * C - 0.012, t = g.t[0]; jobs.push({ a, b, e, f, y: g.y, mat: g.mat, part: g.part, k: [m.col[t * 9], m.col[t * 9 + 1], m.col[t * 9 + 2]] });
+      }
+    }
+    for (const j of jobs) { const c = o.as === 'vent' ? Math.max(1, Math.round((j.b - j.a) / 0.85)) : 1, w = (j.b - j.a) / c; for (let i = 0; i < c; i++) back1(m, o, Object.assign({}, j, { a: j.a + i * w + (i ? 0.003 : 0), b: j.a + (i + 1) * w - (i < c - 1 ? 0.003 : 0) })); } // (a long service side: a panel a bay)
+  };
+  const back1 = (m, o, { a, b, e, f, y, mat, part, k }) => {
+    const wood = /^(oak|walnut|maple|cherry|pine|beech|hinoki)$/.test(mat), lum = (k[0] + k[1] + k[2]) / 3, q = o.k || (lum < 0.02 ? 2.6 : lum < 0.07 ? 0.42 : 0.68), kt = k.map((v) => Math.min(1, v * q + (lum < 0.02 ? 0.012 : 0))), W = b - a, H = f - e, nm = 'back', steel = [0.62, 0.64, 0.66];
+    const put = (n, mt, x0, x1, z0, z1, d, kk, d0 = -0.0006) => { if (x1 - x0 < 0.0035 || z1 - z0 < 0.0035) return; const box = () => K.rbox(m, [(x0 + x1) / 2, y + (d + d0) / 2, (z0 + z1) / 2], [1, 0, 0], (x1 - x0) / 2, [0, 1, 0], (d - d0) / 2, [0, 0, 1], (z1 - z0) / 2, 0, kk); m.as(nm + '.' + n, mt, () => (wood && mt === mat ? K.wood(m, x1 - x0 > z1 - z0 ? [1, 0, 0] : [0, 0, 1], box) : box()), { joint: true, sharp: true }); };
+    const turned = (n, mt, x, z, pts, kk, s) => F.kitTools(m, true).lathe(nm + '.' + n, mt, [x, y, z], [0, 1, 0], pts, s, kk);
+    const frame = (n, x0, x1, z0, z1, t, d, kk = kt, mt = mat) => F.rim((p, r, g, h) => put(n, mt, p, r, g, h, d, kk), x0, x1, z0, z1, t);
+    const bays = (w, fn) => { const c = Math.max(1, Math.round(W / w)), s = W / c; for (let i = 0; i < c; i++) fn(a + i * s, a + (i + 1) * s, i, c); };
+    void part;
+    if (o.as === 'cloth') { // (a welt round it and down every seam, a rail to take the kicks)
+      put('kick', 'powder', a, b, e, e + Math.min(0.1, H * 0.2), 0.0055, [0.03, 0.03, 0.032]); const z = e + Math.min(0.1, H * 0.2) + 0.012; for (const zz of [z, f - 0.008]) put('welt', mat, a, b, zz, zz + 0.008, 0.0052, kt); bays(0.5, (p, r, i) => { if (i) put('welt', mat, p - 0.004, p + 0.004, z + 0.0084, f - 0.0084, 0.005, kt); }); return;
+    }
+    if (o.as === 'boards') { const t = Math.min(0.085, H * 0.16); for (const z of [e, f - t]) put('batten', mat, a, b, z, z + t, 0.018, kt); const c = Math.max(1, Math.round(W / 0.55)); for (let i = 0; i <= c; i++) { const x = Math.min(b - 0.075, Math.max(a, a + (W * i) / c - 0.0375)); put('batten', mat, x, x + 0.075, e + t + 0.0005, f - t - 0.0005, 0.0175, kt); } return; }
+    if (o.as === 'vent') { // (a service panel: louvers above, a plate with its number and a switched outlet below)
+      frame('trim', a, b, e, f, 0.018, 0.0052); const t = 0.03, zv = f - t - Math.min(0.34, H * 0.42), g = kt.map((v) => v * 0.45), x0 = a + t, x1 = b - t; for (let z = zv; z < f - t - 0.01; z += 0.024) put('louver', 'powder', x0, x1, z, z + 0.011, 0.0068, g); for (const x of [a + 0.0275, b - 0.0275]) for (const z of [e + 0.0275, zv - 0.02]) turned('screw', 'chrome', x, z, [[-0.0005, 0.007], [0.0034, 0.0045]], steel, 8);
+      if (zv - e > 0.5) put('rail', mat, x0, x1, zv - 0.026, zv - 0.0005, 0.0046, kt); if (zv - e > 0.5 && W > 0.7) { const zm = e + (zv - e) * 0.62; put('rail', mat, x0, x1, zm, zm + 0.018, 0.0046, kt); put('seam', mat, (a + b) / 2 - 0.009, (a + b) / 2 + 0.009, zm + 0.0184, zv - 0.0264, 0.0046, kt); }
+      if (zv - e > 0.16) { const pw = Math.min(0.2, W * 0.35), xp = b - t - pw - 0.02, zp = e + (zv - e) * 0.42; put('plate', 'aluminum', xp, xp + pw, zp, zp + 0.075, 0.0042, steel); F.words(m, 'back.word', 'gloss', 'SERVICE', xp + pw / 2, zp + 0.025, 0.026, y + 0.0036, y + 0.0078, [0.03, 0.03, 0.03], { back: true, wide: pw * 0.8 }); const xo = a + t + 0.03; put('outlet', 'plastic', xo, xo + 0.075, zp - 0.015, zp + 0.1, 0.006, [0.04, 0.04, 0.045]); for (const z of [zp + 0.018, zp + 0.062]) turned('outlet', 'plastic', xo + 0.0375, z, [[0.0055, 0.018], [0.0095, 0.018]], [0.75, 0.74, 0.7], 14); }
+      return;
+    }
+    if (o.as === 'doors') { // (a door a bay, its pull by the edge that opens, plates to kick)
+      const kz = Math.min(0.09, H * 0.14); put('kick', 'stainless', a, b, e, e + kz, 0.0045, steel); bays(0.52, (p, r, i) => { const g = 0.005, x0 = p + g, x1 = r - g, z0 = e + kz + 0.008; frame('door', x0, x1, z0, f, 0.05, 0.0068); const x = i % 2 ? x0 + 0.018 : x1 - 0.03; put('pull', 'chrome', x, x + 0.012, f - 0.26 > z0 ? f - 0.24 : z0 + 0.02, f - 0.09, 0.022, steel, 0.0058); for (const z of [z0 + 0.09, f - 0.12]) { const h = i % 2 ? x1 - 0.012 : x0; put('hinge', 'chrome', h, h + 0.012, z, z + 0.045, 0.0098, steel, 0.0058); } }); return;
+    }
+    // panel
+    const t = Math.min(0.055, H * 0.12, W * 0.12), kz = Math.min(0.1, H * 0.16); put('rail', mat, a, b, e, e + kz, 0.0066, kt); put('rail', mat, a, b, f - t, f, 0.0066, kt); const c = Math.max(1, Math.round(W / 0.6)); for (let i = 0; i <= c; i++) { const x = Math.min(b - t, Math.max(a, a + (W * i) / c - t / 2)); put('stile', mat, x, x + t, e + kz + 0.0004, f - t - 0.0004, 0.0062, kt); }
+    for (let i = 0; i < c; i++) { const x0 = Math.max(a, a + (W * i) / c - t / 2) + t + 0.022, x1 = Math.min(b - t, a + (W * (i + 1)) / c - t / 2) - 0.022, z0 = e + kz + 0.022, z1 = f - t - 0.022; if (x1 - x0 > 0.1 && z1 - z0 > 0.1) frame('bead', x0, x1, z0, z1, 0.009, 0.0045); }
+  };
+
   // F.build's last step on a near mesh
   F.soften = (spec, m) => {
     const h = HANG[spec.family], p = PLUMP[spec.family], seed = ((spec.seed || (spec.colors && spec.colors.seed) || 0) % 97) / 10;
     if (h && h.kinds.includes(spec[h.key || 'kind'])) hang(m, h, seed);
     if (p) plump(m, p, seed, spec);
+    const b = BACKS[spec.family + ':' + (spec.kind || spec.look || '')] || BACKS[spec.family]; if (b) dressBack(m, b);
   };
 
   // one piece of draped cloth of any shape: at(u, v) gives a point of its middle, u across and v down it, 0..1 each;

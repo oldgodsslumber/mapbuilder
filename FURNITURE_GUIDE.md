@@ -1970,6 +1970,16 @@ piece has a shape, not at the end.
 | stiff | Over half of its cloth lies in big flat planes | `F.garments` (hang, folded), `F.pleats` for a curtain, a line in `PLUMP` or `HANG` (below) |
 | lines | Under 9 m of edges, seams and color changes per square meter | Doors, rails, trim, hardware |
 | boxy | Over 92% faces square-on, with under four small parts | Feet, handles, hinges, screws; round or slope something |
+| back | People get behind it, and its back alone has a bare square over 55 cm (or one that is most of the back), or under 5 m of edges per square meter | One line in `BACKS` (below), or draw it: jacks, vents, a cord, a staff side |
+
+**Every side people can reach is a side.** A piece's back is judged alone, so a good front cannot hide a bare one,
+when any of these is so: it asks for half a meter or more behind it (`clearance.back`); its `meta.behind` is true (an
+amp on a stage: it needs no floor behind it, but the band sees it); or rooms stand it with its back to open floor.
+`tests/seen-behind.mjs` lays out rooms of every type and keeps that last list (`seen-behind.json`): run it with
+`--write` after adding a type or a wall piece. A flat back is dressed by one line in `BACKS`
+(js/furnish-softgoods.js): `panel` (rails, stiles, beads), `doors` (a counter's staff side), `vent` (louvers and a
+service plate), `boards` (battens), `cloth` (welted seams). It finds the bare flat stretches itself and keeps clear of
+what already hangs there. Draw a back by hand only where it has something to say, like the amps' jacks and cord.
 
 Soft goods (js/furnish-softgoods.js): `F.build` ends by softening the near mesh of every family listed there.
 `PLUMP` swells cushions, mattresses and padded backs out from their seams; `HANG` ripples cloth that hangs.

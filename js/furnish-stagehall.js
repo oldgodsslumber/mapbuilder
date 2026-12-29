@@ -18,7 +18,7 @@
   };
   F.family({
     id: 'bandstage', name: 'Stage and band gear', kind: 'stage',
-    budget: (s) => ({ l0: { deck: 26000, drums: 16000, amp: 5000, wedge: 2500, keys: 9000, desk: 30000, case: 5000 }[s.kind], l1: { deck: 1600, drums: 1500, amp: 300, wedge: 200, keys: 400, desk: 700, case: 620 }[s.kind] }),
+    budget: (s) => ({ l0: { deck: 26000, drums: 16000, amp: 6000, wedge: 2500, keys: 9000, desk: 30000, case: 5000 }[s.kind], l1: { deck: 1600, drums: 1500, amp: 300, wedge: 200, keys: 400, desk: 700, case: 620 }[s.kind] }),
     slots: Object.assign({ kind: Object.keys(FIT), look: LOOKS }, WOODY),
     dims: { w: (s) => pickOne(FIT, s).w, d: (s) => pickOne(FIT, s).d, h: (s) => pickOne(FIT, s).h },
     rules: () => [], styles: { stagehall: { kind: Object.keys(FIT), look: LOOKS } }, palette, details: (s) => ({ deck: ['deck', 'front', 'step'], drums: ['kick', 'tom', 'cymbal'], amp: ['cab', 'grille'], wedge: ['cab', 'grille'], keys: ['keys', 'stand'], desk: ['desk', 'console'], case: ['case', 'edge'] })[s.kind],
@@ -71,7 +71,7 @@
         const wx = W / 2; for (const [x, y, z, r, t] of [[-wx + 0.24, -0.14, H - 0.04, 0.22, 0.09], [wx - 0.27, -0.2, H - 0.05, 0.25, -0.09]]) { stand('cymbal.stand', x, y, z + 0.012); plate(x, y, z, r, t); }
         stand('hat', -0.62 > -wx + 0.18 ? -0.62 : -wx + 0.18, 0.28, 0.93); const hx = Math.max(-0.62, -wx + 0.18); lathe('cymbal.hat', 'brass', [hx, 0.28, 0.83], Z, [[0, 0.03], [0.014, 0.17], [0.024, 0.17], [0.04, 0.03]], N(24, 10), lin(0xd8b050));
         const yt = y1 - 0.19; rod('stool', mr, [0.02, yt, 0.2], [0.02, yt, 0.45], 0.015, kr, { n: N(10, 4) }); for (let i = 0; i < 3; i++) { const t = (i * 2 * PI) / 3 + 0.2; const fx = 0.02 + 0.16 * Math.cos(t), fy = yt + 0.16 * Math.sin(t); rod('stool', mr, [0.02, yt, 0.24], [fx, fy, 0.013], 0.009, kr, { n: N(6, 3) }); rod('stool.foot', 'rubber', [fx, fy, 0], [fx, fy, 0.024], 0.013, kD, { n: N(6, 3) }); } lathe('stool.seat', 'vinyl', [0.02, yt, 0.449], Z, [[0, 0.15], [0.01, 0.165], [0.05, 0.165], [0.065, 0.14]], n14, kD);
-        return done({ clearance: { front: 0.3, back: 0.3, side: 0.2 } });
+        return done({ behind: true, clearance: { front: 0.3, back: 0.3, side: 0.2 } });
       }
       if (s.kind === 'amp') {
         // (a combo, or a head on its cabinet where there is the height)
@@ -84,7 +84,20 @@
         for (const x of [x0 + 0.05, x1 - 0.05]) for (const y of [y0 + 0.07, y1 - 0.06]) lathe('foot', 'rubber', [x, y, 0], Z, [[0, 0.018], [0.0205, 0.018]], N(8, 5), kD);
         if (tall) { unit('cab', x0, x1, 0.02, zh + 0.0004, false); unit('cab.head', x0 + 0.02, x1 - 0.02, zh, H - 0.012, true); } else unit('cab', x0, x1, 0.02, H - 0.012, true);
         if (hi) { rod('handle', 'leather', [-0.09, 0.02, H - 0.0065], [0.09, 0.02, H - 0.0065], 0.0065, kD, { n: 8 }); for (const x of [x0 + 0.02, x1 - 0.02]) for (const z of [0.045, zh - 0.03]) Q.ball('corner', 'chrome', x < 0 ? x0 + 0.008 : x1 - 0.008, y0 + 0.02, z, 0.014, kC, 7); }
-        return done({ topH: H - 0.012, clearance: { front: 0.4, back: 0, side: 0 } });
+        if (hi) { // (its back, for whoever walks round it: a panel screwed on, the jacks, a vented or open top, the cord; a grip each side)
+          const yb = y1, BK = (n, mat, a, b, e, f, k, d = 0.0042) => box(n, mat, a, b, yb + (d > 0.005 ? 0.0022 : -0.0006), yb + d, e, f, 0, k, SJ), kp = dim(kt, 0.55), kW = lin(0xe8e2d0), bk = [0, 1, 0], screws = (a, b, e, f) => { for (const x of [a, b]) for (const z of [e, f]) lathe('back.screw', 'chrome', [x, yb + 0.004, z], bk, [[0, 0.0065], [0.0036, 0.0045]], 8, kC); };
+          const jacks = (x, z, words) => { BK('back.plate', 'aluminum', x - 0.075, x + 0.075, z - 0.032, z + 0.04, lin(0x7a7e84), 0.0078); for (const e of [-1, 1]) { lathe('back.jack', 'plastic', [x + e * 0.035, yb + 0.0074, z - 0.006], bk, [[0, 0.0125], [0.005, 0.0125], [0.0062, 0.01]], 12, kD); lathe('back.jack', 'chrome', [x + e * 0.035, yb + 0.0132, z - 0.006], bk, [[0, 0.0062], [0.0038, 0.005]], 8, kC); } F.words(m, 'back.word', 'gloss', words, x, z + 0.016, 0.014, yb + 0.0072, yb + 0.0114, kW, { back: true, wide: 0.13 }); };
+          // the cabinet: its back panel, a brace down the middle, where the speakers plug in, its rating
+          const za = 0.05, zc = zh - 0.035, a = x0 + 0.035, b = x1 - 0.035;
+          if (tall) { BK('back.panel', 'leather', a + 0.001, b - 0.001, za + 0.001, zc - 0.001, kp); F.rim((p, q, g, h) => BK('back.trim', 'plastic', p, q, g, h, dim(kt, 0.35), 0.0076), a, b, za, zc, 0.014); screws(a + 0.03, b - 0.03, za + 0.03, zc - 0.03); jacks(0, za + (zc - za) * 0.62, 'SPEAKERS'); F.words(m, 'back.word', 'gloss', '16 OHM 100 WATT', 0, za + (zc - za) * 0.4, 0.02, yb + 0.0036, yb + 0.0078, kW, { back: true, wide: b - a - 0.12 }); F.words(m, 'back.word', 'gloss', 'VOLTA', 0, za + (zc - za) * 0.16, 0.05, yb + 0.0036, yb + 0.0078, lin(0xe8c860), { back: true, wide: b - a - 0.2 }); }
+          // the head (or the combo): vents over the hot tubes, a chassis plate with the fuse, the switch and the jacks
+          const z0 = tall ? zh + 0.02 : za, z1 = H - 0.034, zv = tall ? z0 + (z1 - z0) * 0.56 : z1 - 0.1, a2 = a + 0.02, b2 = b - 0.02; BK('back.vent', 'powder', a2, b2, zv, z1, kD); for (let z = zv + 0.012; z < z1 - 0.012; z += 0.015) BK('back.slat', 'aluminum', a2 + 0.012, b2 - 0.012, z, z + 0.006, lin(0x8a8e94), 0.0078);
+          BK('back.chassis', 'aluminum', a2, b2, tall ? z0 : zv - 0.11, zv - 0.004, lin(0xa8acb0)); const zj = tall ? (z0 + zv) / 2 : zv - 0.057; for (let i = 0; i < 4; i++) { const x = a2 + 0.05 + i * 0.042; lathe('back.jack', 'plastic', [x, yb + 0.004, zj], bk, [[0, 0.0115], [0.005, 0.0115], [0.0062, 0.009]], 12, kD); } lathe('back.fuse', 'plastic', [b2 - 0.12, yb + 0.004, zj], bk, [[0, 0.013], [0.012, 0.011]], 12, kD); BK('back.switch', 'plastic', b2 - 0.085, b2 - 0.06, zj - 0.016, zj + 0.016, lin(0xb8302a), 0.0115);
+          if (!tall) { BK('back.panel', 'leather', a + 0.001, b - 0.001, za + 0.001, zv - 0.121, kp); F.rim((p, q, g, h) => BK('back.trim', 'plastic', p, q, g, h, dim(kt, 0.35), 0.0076), a, b, za, zv - 0.12, 0.012); screws(a + 0.028, b - 0.028, za + 0.028, zv - 0.148); if (zv - 0.12 - za > 0.14) F.words(m, 'back.word', 'gloss', 'VOLTA', 0, za + (zv - 0.12 - za) * 0.36, 0.045, yb + 0.0036, yb + 0.0078, lin(0xe8c860), { back: true, wide: 0.24 }); }
+          rod('back.cord', 'rubber', [b2 - 0.028, yb + 0.002, zj], [b2 - 0.028, yb + 0.011, zj - 0.02], 0.0045, kD, { n: 6 }); rod('back.cord', 'rubber', [b2 - 0.028, yb + 0.011, zj - 0.018], [b2 - 0.024, yb + 0.0125, 0.0055], 0.0045, kD, { n: 6 }); rod('back.cord', 'rubber', [b2 - 0.024, yb + 0.0125, 0.0055], [b2 - 0.17, yb + 0.0125, 0.0055], 0.0045, kD, { n: 6 });
+          if (tall) for (const e of [-1, 1]) { const x = e < 0 ? x0 : x1, zg = za + (zc - za) * 0.68; box('side.cup', 'plastic', x - 0.0042, x + 0.0042, -0.07, 0.07, zg - 0.045, zg + 0.045, 0, kD, SJ); box('side.grip', 'chrome', x - 0.0085, x + 0.0085, -0.052, 0.052, zg + 0.006, zg + 0.022, 0.003, kC); }
+        }
+        return done({ topH: H - 0.012, behind: true, clearance: { front: 0.4, back: 0, side: 0 } });
       }
       if (s.kind === 'wedge') {
         // (its speaker looks up and back at whoever sings)
@@ -94,7 +107,7 @@
           const zp = H * 0.32, kW = lin(0xe8e2d0); box('plate', 'aluminum', -0.13, 0.13, y0 - 0.0034, y0 + 0.0006, zp, zp + 0.1, 0, lin(0x7a7e84), SJ); for (const x of [-0.08, 0]) { lathe('plate.jack', 'plastic', [x, y0 - 0.003, zp + 0.05], FW, [[0, 0.019], [0.006, 0.019], [0.008, 0.015]], 16, lin(0x1a1a1c)); lathe('plate.jack', 'chrome', [x, y0 - 0.0105, zp + 0.05], FW, [[0, 0.009], [0.004, 0.007]], 10, kC); } lathe('plate.knob', 'plastic', [0.075, y0 - 0.003, zp + 0.05], FW, [[0, 0.013], [0.014, 0.011]], 14, lin(0xb8302a));
           for (const [x, y] of [[x0 + 0.02, y0], [x1 - 0.02, y0], [x0 + 0.02, y1], [x1 - 0.02, y1]]) box('corner', 'chrome', x - 0.022, x + 0.022, y - 0.0034, y + 0.0034, 0.008, 0.05, 0, kC, SJ); F.words(m, 'cab.word', 'gloss', 'MON 2', 0, H * 0.68, 0.036, y0 - 0.0038, y0 + 0.0004, kW); F.words(m, 'cab.word', 'gloss', 'VOLTA', 0, H * 0.17, 0.034, y1 - 0.0004, y1 + 0.0038, lin(0xe8c860), { back: true });
         }
-        return done({ topH: H, clearance: { front: 0.2, back: 0.2, side: 0 } });
+        return done({ topH: H, behind: true, clearance: { front: 0.2, back: 0.2, side: 0 } });
       }
       if (s.kind === 'keys') {
         const zt = H - 0.11; for (const y of [-0.12, 0.12]) { rod('stand', 'powder', [-0.34, y, 0.016], [0.34, y, zt - 0.012], 0.014, kD, { n: N(8, 4) }); rod('stand', 'powder', [0.34, y + 0.029, 0.016], [-0.34, y + 0.029, zt - 0.012], 0.014, kD, { n: N(8, 4) }); } for (const e of [-1, 1]) for (const z of [0.0142, zt - 0.0135]) rod('stand', 'powder', [e * 0.34, -0.19, z], [e * 0.34, 0.19, z], 0.014, kD, { n: N(8, 4) });
