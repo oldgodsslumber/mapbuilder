@@ -803,7 +803,7 @@
         const zg = zu + 0.25, zb = zg - 0.09, yp = yf + 0.07, ybk = yb - 0.06, sw = 0.025, nk = Math.max(2, Math.round(W / 0.3));
         box('body', 'stainless', x0, x1, yp, yb, zu, zb, N(0.004, 0), kS);
         box('panel', 'stainless', x0, x1, yf, yp, zu, zb, N(0.004, 0), kSd);
-        for (let i = 0; i < nk; i++) knob('knob.' + i, x0 + (W * (i + 0.5)) / nk, yf, (zu + zb) / 2, kDark, 0.02);
+        for (let i = 0; i < nk; i++) { const x = x0 + (W * (i + 0.5)) / nk, z = (zu + zb) / 2; knob('knob.' + i, x, yf, z, kDark, 0.02); if (hi) for (let q = 0; q < 5; q++) { const t = Math.PI * (0.1 + q * 0.2), a = x + Math.cos(t) * 0.031, e = z + Math.sin(t) * 0.031, v = yf - 0.0014; m.as('knob.mark', 'gloss', () => m.quad([a - 0.0024, v, e - 0.0024], [a + 0.0024, v, e - 0.0024], [a + 0.0024, v, e + 0.0024], [a - 0.0024, v, e + 0.0024], [0, -1, 0], q === 4 ? lin(0xc83a2a) : lin(0x2c2e32)), { solid: false, sharp: true, joint: true }); } }
         T.openBox('trough', 'stainless', x0 + 0.002, x1 - 0.002, yf, yp, zb, zb + 0.045, kSd, { t: 0.004 });
         for (const [a, b, j] of [[x0, x0 + sw, 0], [x1 - sw, x1, 1]]) box('body.side.' + j, 'stainless', a, b, yp, ybk, zb, zg + 0.03, N(0.003, 0), kS);
         box('backguard', 'stainless', x0, x1, ybk, yb, zb, H, N(0.004, 0), kS);
@@ -822,12 +822,17 @@
         if (hi) {
           for (let i = 0; i < nbar; i++) { const x = gx0 + sp * (i + 0.5); box('grate', 'iron', x - 0.007, x + 0.007, ga, gb, zg - 0.022, zg, 0.002, kDark); }
           // burgers on the grates, sometimes
-          if (R() < 0.6) {
+          if (R() < 0.85) {
             const cols = Math.floor((gx1 - gx0 - 0.04) / 0.13), rows = Math.floor((gb - ga - 0.04) / 0.13);
             for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
               if (R() < 0.55) continue;
               const fx = gx0 + 0.02 + 0.13 * (i + 0.5), fy = ga + 0.02 + 0.13 * (j + 0.5);
-              lathe('food.' + i + '.' + j, 'food', [fx, fy, zg], [0, 0, 1], [[0, 0.05], [0.006, 0.055], [0.014, 0.05], [0.016, 0.02]], 14, lin(0x5a3220));
+              // (by the column: burgers, some with cheese; steaks; corn; sausages; peppers. The meat scorched by the bars)
+              const nm = 'food.' + i + '.' + j, what = (i * 3 + Math.abs(s.colors.seed | 0)) % 5, L = (n, pr, c, k, z = zg) => lathe(n, 'food', [fx, fy, z], [0, 0, 1], pr, c, lin(k)), bars = (r) => { for (const e of [-0.026, 0, 0.026]) { const l = Math.sqrt(Math.max(0, r * r - e * e)) * 0.92; m.as(nm + '.bar', 'food', () => m.quad([fx + e - 0.004, fy - l, zg + 0.0174], [fx + e + 0.004, fy - l, zg + 0.0174], [fx + e + 0.004, fy + l, zg + 0.0174], [fx + e - 0.004, fy + l, zg + 0.0174], [0, 0, 1], lin(0x24140c)), { solid: false, sharp: true, joint: true }); } };
+              if (what < 2) { L(nm, [[0, 0.05], [0.006, 0.055], [0.014, 0.05], [0.016, 0.044]], 14, [0x6a3a24, 0x7a4630, 0x54301e][(i + j) % 3]); if (j % 2) lathe(nm + '.cheese', 'food', [fx, fy, zg + 0.0156], [0, 0, 1], [[0, 0.05], [0.0036, 0.048]], 4, lin(0xf0b030)); else bars(0.044); }
+              else if (what === 2) { T.prism(nm, 'food', [[-0.052, -0.02], [-0.03, -0.048], [0.02, -0.044], [0.05, -0.012], [0.044, 0.03], [0.01, 0.046], [-0.038, 0.036]].map(([a, b]) => [fx + a, fy + b]), zg, zg + 0.016, 0.003, lin(j % 2 ? 0x7a3a26 : 0x6a3020)); bars(0.036); }
+              else if (what === 3) for (const e of [-0.022, 0.022]) lathe(nm, 'food', [fx + e, fy - 0.055, zg + 0.0138], [0, 1, 0], [[0, 0.008], [0.012, 0.0155], [0.095, 0.0155], [0.108, 0.008]], 9, lin(e < 0 ? 0xe8b830 : 0xd89a28));
+              else for (const e of [-0.03, 0, 0.03]) lathe(nm, 'food', [fx + e, fy - 0.05, zg + 0.0102], [0, 1, 0], [[0, 0.005], [0.008, 0.0115], [0.09, 0.0115], [0.1, 0.005]], 8, lin([0x8a3a20, 0x9a4a28, 0x7a3018][Math.round((e + 0.03) / 0.03)]));
             }
           }
         } else box('grate', 'iron', gx0, gx1, ga, gb, zg - 0.022, zg, 0, kDark, SHARP);

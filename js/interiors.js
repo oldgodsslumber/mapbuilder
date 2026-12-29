@@ -408,6 +408,7 @@
     const tbf = L.fp(tb), tW = tbf.mx[0] - tbf.mn[0], tL = tbf.mx[1] - tbf.mn[1], ov = 0.03;
     const unit = 2 * bD + tW - 2 * ov; // (bench, table, bench)
     let k = 0;
+    const booths = [], aOf = (b, g) => Math.atan2(g * b.u[0], -g * b.u[1]);
     // s0..s1 along the wall; at(s, t): the room point s along it and t in from it; u, n: along and in
     const boothRun = (s0, s1, at, u, n) => {
       const cnt = Math.floor((s1 - s0 + 0.02) / (unit + 0.02));
@@ -418,6 +419,7 @@
         L.put(bo, ...at(c - unit / 2 + bD / 2, tb0), aF, 0, { role: 'booth', group: grp, atWindow: true });
         L.put(bo, ...at(c + unit / 2 - bD / 2, tb0), aB, 0, { role: 'booth', group: grp, atWindow: true });
         const t = L.put(tb, ...at(c, 0.05 + tL / 2), aT, 0, { role: 'booth table', group: grp });
+        booths.push({ c, at, u, t, grp });
         out.targets.push({ what: 'a booth', p: at(c, 0.05 + bLen + 0.3), r: 0.35 });
         L.put(L.roll('dressing', 'diner', null), ...at(c, 0.25), R() * Math.PI * 2, t.z1, { role: 'caddy', on: t, group: grp });
       }
@@ -464,6 +466,24 @@
       const cd = L.roll('dressing', 'diner', null), x = (counter.rect[0] + counter.rect[2]) / 2 + (i - (nS - 1) / 2) * pitch;
       if (Math.abs(x - rgX) < rgW / 2 + 0.25) continue;
       L.put(cd, x, (counter.rect[1] + counter.rect[3]) / 2, 0, counter.z1, { role: 'caddy', on: counterAt(x) });
+    }
+    // between the caddies, some places laid or just eaten at, each its own plate, and a pie under its dome;
+    // coffee on the back line (from their own seed: nothing else of the room rolls differently)
+    {
+      const xr = F.rng(((room.seed | 0) + 91) >>> 0), dish = () => L.roll('dressing', 'dinerplate', { kind: ['setting'] }), yS = counter.rect[1] + 0.03, n0 = L.n;
+      L.n += 5000;
+      let dome = false;
+      for (let i = 1; i < nS; i += 2) {
+        const x = (counter.rect[0] + counter.rect[2]) / 2 + (i - (nS - 1) / 2) * pitch; if (Math.abs(x - rgX) < rgW / 2 + 0.26) continue;
+        const roll = xr(), on = counterAt(x); if (x - 0.24 < on.rect[0] || x + 0.24 > on.rect[2]) continue;
+        if (!dome && roll > 0.5) { dome = true; const cs = L.roll('dressing', 'bakery', { kind: ['cakestand'], stand: ['dome'] }, { w: 0.28 }), cf = L.fp(cs); L.put(cs, x, counter.rect[3] - 0.04 - cf.mx[1], 0, counter.z1, { role: 'pie dome', on }); }
+        else if (roll < 0.62) { const ds = dish(), f = L.fp(ds); L.put(ds, x, yS - f.mn[1], 0, counter.z1, { role: 'place setting', on }); }
+      }
+      // (a booth's: at its aisle end, turned to its bench, on one side or both)
+      for (const b of booths) { const q = xr(); if (q > 0.6 || tL < 0.9) continue; for (const [g, a] of q < 0.22 ? [[-1, aOf(b, -1)], [1, aOf(b, 1)]] : [[q < 0.41 ? -1 : 1, aOf(b, q < 0.41 ? -1 : 1)]]) { const ds = dish(), f = L.fp(ds); if (tW < 0.62) continue; L.put(ds, ...b.at(b.c + g * (tW / 2 - 0.02 - f.mx[1]), 0.05 + tL - 0.05 - f.mx[0]), a, b.t.z1, { role: 'place setting', on: b.t, group: b.grp }); } }
+      const cb = L.roll('office', null, { kind: ['coffee'] }), cf = L.fp(cb), cw = cf.mx[0] - cf.mn[0], cx = blX + (kitchenAt === 'right' ? -1 : 1) * ((gfp.mx[0] - gfp.mn[0]) / 2 + 0.14 + cw / 2);
+      if (cx - cw / 2 > back.rect[0] + 0.04 && cx + cw / 2 < back.rect[2] - 0.04) L.put(cb, cx, (back.rect[1] + back.rect[3]) / 2 - (cf.mx[1] + cf.mn[1]) / 2, 0, topH, { role: 'coffee brewer', on: back });
+      L.n = n0;
     }
     // the menu board over the back line, signs on the side walls, lights from the ceiling
     const mb = L.roll('walldecor', 'diner', { kind: ['menuboard'] }, { w: Math.min(1.9, blLen - 0.3) });
@@ -3129,6 +3149,18 @@
         if (vid === 'pizzeria') {
           const sv = L.rolled('equipment', 'pizzeria', { kind: ['slice-warmer'] }), svw = widthOf(L, sv), sx = nearLo ? rx + rw / 2 + 0.2 + svw / 2 : rx - rw / 2 - 0.2 - svw / 2, ss = segAt(sx, svw / 2);
           if (ss) putAt(sv, sx, (cr[1] + cr[3]) / 2, 0, top, { role: 'slice warmer', on: ss });
+        }
+        // (orders packed and waiting along the rest of it, a menu card between: from their own numbers, so
+        // nothing else of the room rolls differently)
+        if (vid === 'takeout' || vid === 'fastfood' || vid === 'pizzeria' || vid === 'platelunch') {
+          const n0 = L.n; L.n += 6000; const sgn = nearLo ? 1 : -1, taken = L.pieces.filter((p) => segs.includes(p.on)).map((p) => [p.rect[0] - 0.12, p.rect[2] + 0.12]), free = (x, w) => !taken.some(([a, b]) => x + w / 2 > a && x - w / 2 < b);
+          const max = vid === 'fastfood' ? 2 : 3; let put = 0, tries = 0;
+          for (let u = rw + 0.55; u < cr[2] - cr[0] - 0.2 && put < max && tries < 24; tries++) {
+            const g = put % 2 === 1 ? L.roll('dressing', 'family', { kind: ['menu'] }) : L.roll('dressing', 'togo', { kind: ['togo'], set: [vid === 'pizzeria' ? 'pizzeria' : 'us'] }), gw = widthOf(L, g), x = (nearLo ? cr[0] : cr[2]) + sgn * (u + gw / 2), sg = segAt(x, gw / 2);
+            if (!sg || !free(x, gw)) { u += 0.15; continue; }
+            putAt(g, x, (cr[1] + cr[3]) / 2, 0, top, { role: put % 2 ? 'menu card' : 'packed orders', on: sg }); put++; u += gw + 0.4;
+          }
+          L.n = n0;
         }
       }
       // the shokudo's stools along its front, a caddy at every other one
