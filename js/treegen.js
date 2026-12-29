@@ -133,12 +133,12 @@
 
   // Default fill per greenery kind: trees per 100 m² at density 1 is 2.5.
   // Clearings start at 0 (an even fill); the area's Clearings slider opens gaps on purpose.
-  const FILL = { forest: { density: 0.85, clearings: 0 }, 'pine-belt': { density: 1, clearings: 0, species: 'japanese-black-pine', grow: 2 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
+  const FILL = { meadow: { density: 0, clearings: 0 }, forest: { density: 0.85, clearings: 0 }, 'pine-belt': { density: 1, clearings: 0, species: 'japanese-black-pine', grow: 2 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
   const MAX_PER_100 = 2.5;
   const fillOf = (kind, wood) => (kind === 'forest' && wood && MB.woods ? { density: MB.woods.USUAL, clearings: 0 } : FILL[kind]); // (a wood has its own density: its slider starts in the middle)
   // Undergrowth: bushes and ferns under the trees, in thickets with open floor between. 0..1 per
   // area (treeArea.undergrowth); an area that has never had it set takes its kind's usual amount.
-  const UNDER = { forest: 0.5, 'pine-belt': 0.08, park: 0.06, lawn: 0 }, UNDER_CELL = 3, UNDER_PER_100 = 3;
+  const UNDER = { meadow: 0.5, forest: 0.5, 'pine-belt': 0.08, park: 0.06, lawn: 0 }, UNDER_CELL = 3, UNDER_PER_100 = 3;
   TG.undergrowth = (g, ta) => (ta && ta.undergrowth != null ? ta.undergrowth : UNDER[g.kind] || 0);
   TG.UNDER_PER_100 = UNDER_PER_100;
   // Which bushes: the biome's own list if it has one, else what suits its trees.
@@ -669,6 +669,7 @@
     }
     return out;
   }
+  TG.offProperty = offProperty;
   function offProperty(g, trees) {
     const box = MB.areas.box(g), CELL = 40;
     const blocks = [];
@@ -827,7 +828,8 @@
     }
     // the undergrowth, on a finer grid of its own; noise gathers it into thickets
     const under = TG.undergrowth(g, ta), low = [];
-    if (under > 0.001) {
+    if (g.kind === 'meadow') low.push(...MB.meadow.fill(g, under, (x, y, species, rng, index) => tree(x, y, species, rng, 'under', g.id, index)));
+    else if (under > 0.001) {
       const box = G.bbox(g.polygon), shape = { polygon: g.polygon, holes: g.holes || [] }, cell = UNDER_CELL;
       const c0 = Math.floor(box[0] / cell), r0 = Math.floor(box[1] / cell);
       const cols = Math.ceil(box[2] / cell) - c0, rows = Math.ceil(box[3] / cell) - r0;
@@ -931,7 +933,7 @@
       return ui.field(label, inp);
     };
     return [
-      ...(g.kind === 'forest' && MB.woods ? MB.woods.inspect(g) : []),
+      ...((g.kind === 'forest' || g.kind === 'meadow') && MB.woods ? MB.woods.inspect(g) : []),
       ui.title('Tree fill'),
       slider('density', 'Density'),
       slider('clearings', 'Clearings'),

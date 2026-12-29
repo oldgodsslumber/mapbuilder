@@ -63,6 +63,7 @@
     V.worldSpace(ctx);
     const bySpecies = new Map();
     for (const t of trees) {
+      if (z < 2.5 && Tr.species(t.species).meadow) continue; // (a meadow's grass: its painted ground says it from far off)
       if (!bySpecies.has(t.species)) bySpecies.set(t.species, []);
       bySpecies.get(t.species).push(t);
     }

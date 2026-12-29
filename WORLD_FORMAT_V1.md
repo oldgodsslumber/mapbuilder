@@ -671,7 +671,8 @@ reader can match the density.
 
 ### greenery[]
 
-`{ id, kind, polygon, holes?, layout? }` with `kind` one of `park`, `lawn`, `forest`, `farmland`. This is
+`{ id, kind, polygon, holes?, layout? }` with `kind` one of `park`, `lawn`, `forest`, `meadow`, `farmland`. (A `meadow` is wild grass and flowers with no trees: its `wood` is the kind
+of meadow, `meadow`, `tall`, `dry`, `dunes`, `marsh` or `lily`, its `woodFrom` the part of the world it is from, if not the one it lies in.) This is
 the ground cover itself; its trees are the forest area of the same `greenery` id. A park's `layout`
 (optional) is `common`, `garden`, `cemetery`, `fieldhouse` or `tombs`, written as laid out (a Chicago pack's park takes `fieldhouse` when none was chosen; `open` and none mean no layout): the editor lays it out from the outline (js/parks.js
 `MB.parks.layout`). `common`: an iron fence with gates, gravel paths from the gates to a plaza with a

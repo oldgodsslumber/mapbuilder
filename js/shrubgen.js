@@ -539,7 +539,7 @@
   }
 
   // (js/tree-close.js makes its trees with the same tools)
-  SG.kit = { R, Part, tube, norm, cross, jitterDir, sphereDirs };
+  SG.kit = { R, Part, tube, norm, cross, jitterDir, sphereDirs, leafCard };
   SG.add = (id, make) => (MAKERS[id] = make);
   SG.ids = Object.keys(MAKERS);
   SG.has = (id) => !!MAKERS[id];

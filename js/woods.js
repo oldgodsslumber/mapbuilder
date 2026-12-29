@@ -119,48 +119,55 @@
   W.speciesHere = (pack) => new Set([...FLORA[W.floraOf(pack)].woods.flatMap((q) => [...q.trees, ...q.under]), ...((D.get(BIOMES, pack) || {}).treeSpecies || [])].map((s) => s.v));
 
   // ---- the tool: what is in hand ------------------------------------------------------------------
-  T.defOpts({ wood: 'mixed', woodFrom: null });
+  T.defOpts({ wood: 'mixed', woodFrom: null, meadow: 'meadow', meadowFrom: null });
   const here = () => B().biomeAt(V.cam.x, V.cam.y), packName = (id) => (MB.where ? MB.where.nameOf(id) : id);
   const def = MB.areas.defs.greenery, isWood = () => T.opts.greenKind === 'forest';
-  def.make = (kind) => (kind === 'forest' ? { kind, wood: T.opts.wood || 'mixed', ...(FLORA[T.opts.woodFrom] ? { woodFrom: T.opts.woodFrom } : {}) } : { kind });
-  def.same = (a, b) => a.kind !== 'forest' || (a.wood === b.wood && (a.woodFrom || null) === (b.woodFrom || null));
-  def.patch = (kind) => (kind === 'forest' ? { wood: 'mixed' } : {});
-  const label = (g, pack) => W.at(g, pack).name + ' · ' + (FLORA[g.woodFrom] ? FLORA[g.woodFrom].name : packName(pack));
+  def.make = (kind) => (kind === 'meadow' ? { kind, wood: T.opts.meadow || 'meadow', ...(FLORA[T.opts.meadowFrom] ? { woodFrom: T.opts.meadowFrom } : {}) } : kind === 'forest' ? { kind, wood: T.opts.wood || 'mixed', ...(FLORA[T.opts.woodFrom] ? { woodFrom: T.opts.woodFrom } : {}) } : { kind });
+  def.same = (a, b) => (a.kind !== 'forest' && a.kind !== 'meadow') || (a.wood === b.wood && (a.woodFrom || null) === (b.woodFrom || null));
+  def.patch = (kind) => (kind === 'forest' ? { wood: 'mixed' } : kind === 'meadow' ? { wood: 'meadow' } : {});
+  const isMeadow = () => T.opts.greenKind === 'meadow', kindAt = (g, pack) => (g.kind === 'meadow' ? MB.meadow : W).at(g, pack);
+  const label = (g, pack) => kindAt(g, pack).name + ' · ' + (FLORA[g.woodFrom] ? FLORA[g.woodFrom].name : packName(pack));
   const GROUND = [['park', 'Park', 'Grass, paths and shade trees'], ['lawn', 'Lawn', 'Open grass, a tree here and there'], ['farmland', 'Farmland', 'Fields, no trees'], ['pine-belt', 'Pine belt', 'Black pines along the shore']];
   // (what the brush is about to put down, written beside it)
-  def.tag = (x, y) => (isWood() ? label(def.make('forest'), B().biomeAt(x, y)) : (GROUND.find((q) => q[0] === T.opts.greenKind) || ['', ''])[1]);
+  def.tag = (x, y) => (isWood() || isMeadow() ? label(def.make(T.opts.greenKind), B().biomeAt(x, y)) : (GROUND.find((q) => q[0] === T.opts.greenKind) || ['', ''])[1]);
 
   // ---- the menu ---------------------------------------------------------------------------------
   const pic = (id, cls) => h('img', { class: cls, src: `assets/woods/${id}.jpg?v=${VER}`, alt: '', draggable: false });
   let far = false;
   const close = () => menu.close();
   W.pick = function (kind, role, from) {
-    Object.assign(T.opts, { greenKind: kind, greenErase: false }, kind === 'forest' ? { wood: role, woodFrom: from || null } : {}); T.saveOpts(); close();
+    Object.assign(T.opts, { greenKind: kind, greenErase: false }, kind === 'forest' ? { wood: role, woodFrom: from || null } : kind === 'meadow' ? { meadow: role, meadowFrom: from || null } : {}); T.saveOpts(); close();
     if (!T.current || T.current.id !== 'greenery') T.set('greenery'); V.request();
   };
   const on = (role, from) => T.current && T.current.id === 'greenery' && isWood() && T.opts.wood === role && (T.opts.woodFrom || null) === from;
   const card = (q, flora, from) => h('button', { class: 'wood-card' + (on(q.role, from) ? ' on' : ''), dataset: { wood: (from || '') + ':' + q.role }, onclick: () => W.pick('forest', q.role, from) }, pic(flora + '-' + q.role, 'region-pic'), h('b', null, q.name), h('span', null, q.note));
+  const mcard = (q, flora, from) => h('button', { class: 'wood-card' + (T.current && T.current.id === 'greenery' && isMeadow() && T.opts.meadow === q.role && (T.opts.meadowFrom || null) === from ? ' on' : ''), dataset: { meadow: (from || '') + ':' + q.role }, onclick: () => W.pick('meadow', q.role, from) }, pic(flora + '-m-' + q.role, 'region-pic'), h('b', null, q.name), h('span', null, q.note));
   const menu = MB.pickMenu('woods-menu', () => {
     const pack = here(), mine = W.floraOf(pack), jp = ['japan', 'snow', 'okinawa'].includes(mine);
-    if (far) return [h('div', { class: 'wood-far-top' }, h('button', { class: 'btn wood-back', onclick: () => { far = false; menu.refill(); } }, '‹ Woods from here'), h('span', { class: 'dim' }, 'Only the forest you paint is from there. The map stays in ' + packName(pack) + '.')),
-      h('div', { class: 'wood-far' }, Object.keys(FLORA).filter((k) => k !== mine).flatMap((k) => [h('div', { class: 'build-head' }, h('span', null, FLORA[k].name)), h('div', { class: 'wood-cards' }, FLORA[k].woods.map((q) => card(q, k, k)))]))];
+    if (far) return [h('div', { class: 'wood-far-top' }, h('button', { class: 'btn wood-back', onclick: () => { far = false; menu.refill(); } }, '‹ Woods and meadows from here'), h('span', { class: 'dim' }, 'Only what you paint is from there. The map stays in ' + packName(pack) + '.')),
+      h('div', { class: 'wood-far' }, Object.keys(FLORA).filter((k) => k !== mine).flatMap((k) => [h('div', { class: 'build-head' }, h('span', null, FLORA[k].name)), h('div', { class: 'wood-cards' }, FLORA[k].woods.map((q) => card(q, k, k)), MB.meadow.MEADOWS[k].map((q) => mcard(q, k, k)))]))];
     return [h('div', { class: 'wood-title' }, 'Woods in ' + packName(pack)), h('div', { class: 'wood-cards' }, FLORA[mine].woods.map((q) => card(q, mine, null))),
+      h('div', { class: 'wood-title' }, 'Meadows and wild grass'), h('div', { class: 'wood-cards' }, MB.meadow.MEADOWS[mine].map((q) => mcard(q, mine, null))),
       h('div', { class: 'wood-title' }, 'Open ground'), h('div', { class: 'wood-cards' }, GROUND.filter((q) => q[0] !== 'pine-belt' || jp).map(([id, name, note]) => h('button', { class: 'wood-card' + (T.current && T.current.id === 'greenery' && T.opts.greenKind === id ? ' on' : ''), dataset: { green: id }, onclick: () => W.pick(id) }, pic(id, 'region-pic'), h('b', null, name), h('span', null, note)))),
-      h('button', { class: 'link pick-all wood-more', onclick: () => { far = true; menu.refill(); } }, 'Woods from other places…')];
+      h('button', { class: 'link pick-all wood-more', onclick: () => { far = true; menu.refill(); } }, 'Woods and meadows from other places…')];
   });
   W.menu = menu; W.open = () => { far = false; menu.open(); };
   const tool = T.byId.greenery;
   tool.menu = { isOpen: menu.isOpen, close, open: W.open };
   const off = tool.deactivate; tool.deactivate = function () { close(); return off && off.apply(this, arguments); };
   def.chips = function () {
-    const ui = MB.ui, g = def.make('forest'), pack = here(), name = isWood() ? W.at(g, pack).name + (FLORA[g.woodFrom] ? ' · ' + FLORA[g.woodFrom].name : '') : def.tag();
-    return [ui.group(ui.chip([pic(isWood() ? (FLORA[g.woodFrom] ? g.woodFrom : W.floraOf(pack)) + '-' + W.at(g, pack).role : T.opts.greenKind, 'region-chip'), name + ' ▴'], !T.opts.greenErase, 'Choose other woods, or a park, lawn or field', () => (menu.isOpen() ? close() : W.open()), 'menu-chip'))];
+    const ui = MB.ui, wildK = isWood() || isMeadow(), g = def.make(isMeadow() ? 'meadow' : 'forest'), pack = here(), name = wildK ? kindAt(g, pack).name + (FLORA[g.woodFrom] ? ' · ' + FLORA[g.woodFrom].name : '') : def.tag();
+    return [ui.group(ui.chip([pic(wildK ? (FLORA[g.woodFrom] ? g.woodFrom : W.floraOf(pack)) + (isMeadow() ? '-m-' : '-') + kindAt(g, pack).role : T.opts.greenKind, 'region-chip'), name + ' ▴'], !T.opts.greenErase, 'Choose other woods, or a park, lawn or field', () => (menu.isOpen() ? close() : W.open()), 'menu-chip'))];
   };
 
   // ---- a forest's own panel -----------------------------------------------------------------------
   W.inspect = function (g) {
     const ui = MB.ui, c = MB.poly.centroid(g.polygon), pack = B().biomeAt(c[0], c[1]), mine = W.floraOf(pack);
     const set = (wood, from) => D.transact('Change the woods', () => { const ta = MB.treegen.areaOf(g.id); D.update('greenery', g.id, { wood, woodFrom: from || undefined }); if (ta && !g.wood) D.update('treeAreas', ta.id, { density: W.USUAL, clearings: 0, species: null }); });
+    if (g.kind === 'meadow') {
+      const list = (k, from) => MB.meadow.MEADOWS[k].map((q) => [(from || '') + ':' + q.role, q.name]);
+      return [ui.field('Meadow', ui.select((FLORA[g.woodFrom] ? g.woodFrom : '') + ':' + MB.meadow.at(g, pack).role, [{ group: 'From ' + packName(pack), options: list(mine) }, ...Object.keys(FLORA).filter((k) => k !== mine || g.woodFrom === k).map((k) => ({ group: FLORA[k].name, options: list(k, k) }))], (v) => { const [from, role] = v.split(':'); D.transact('Change the meadow', () => D.update('greenery', g.id, { wood: role, woodFrom: from || undefined })); }, { id: 'meadow-kind' })), ui.note('Thicker or thinner: the Undergrowth slider. A few trees in it: Density.')];
+    }
     if (!g.wood) return [ui.note('This forest is from an older map and grows its region\'s street trees.'), ui.actions([h('button', { class: 'btn', id: 'wood-update', onclick: () => set('mixed') }, 'Plant ' + FLORA[mine].woods[0].name.toLowerCase() + ' instead')])];
     const opts = (k, from) => FLORA[k].woods.map((q) => [(from || '') + ':' + q.role, q.name]), now = FLORA[g.woodFrom] ? g.woodFrom + ':' + W.at(g, pack).role : ':' + W.at(g, pack).role;
     return [ui.field('Woods', ui.select(now, [{ group: 'From ' + packName(pack), options: opts(mine) }, ...Object.keys(FLORA).filter((k) => k !== mine || g.woodFrom === k).map((k) => ({ group: FLORA[k].name, options: opts(k, k) }))], (v) => { const [from, role] = v.split(':'); set(role, from); }, { id: 'wood-kind' })),

@@ -403,6 +403,7 @@
     for (const t of list) {
       if (t.x < x0 || t.x > x1 || t.y < y0 || t.y > y1) continue;
       const sp = Tr && Tr.species ? Tr.species(t.species) : null;
+      if (sp && sp.meadow) continue; // (you walk through grass)
       const r = (sp && sp.shrub ? 0.35 : 0.2) * (t.scale || 1);
       const id = trees.length / 3;
       trees.push(t.x, t.y, r);

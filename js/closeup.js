@@ -243,6 +243,8 @@
   const BLOOM = { forsythia: [0.95, 0.62, 0.03], rhododendron: [0.75, 0.16, 0.36], 'mountain-laurel': [0.95, 0.62, 0.72], hibiscus: [0.78, 0.1, 0.12] };
   const GREEN_SPECIES = new Set(['rhododendron', 'mountain-laurel', 'hibiscus']); // species whose own colour is their leaves
   const FLOWERING = new Set(['hydrangea', 'rose', 'forsythia', 'rhododendron', 'mountain-laurel', 'hibiscus', 'bougainvillea']);
+  // (wild grass and wildflowers, and the flowers of a garden: js/meadow.js)
+  if (MB.meadow) { for (const s in MB.meadow.models) SPECIES[s] = MB.meadow.models[s]; for (const s in MB.meadow.color) { BLOOM[s] = MB.meadow.color[s]; FLOWERING.add(s); } }
   const pick = (list, t) => list[Math.floor(t.hv * 997) % list.length];
   function modelFor(t) {
     if (C.test.dead && t.kind !== 'shrub') return 'DeadTree_' + (1 + (Math.floor(t.hv * 991) % 5));
@@ -360,7 +362,7 @@
     const flowering = t.kind === 'shrub' && FLOWERING.has(t.species), bloom = BLOOM[t.species];
     const leaves = flowering && !GREEN_SPECIES.has(t.species) ? LEAF_GREEN : t.leaf;
     return { id, x: t.x, y: t.y, z: t.z - 0.05 - sink, rot: t.rot, sx, sy,
-      colour: (part) => (part.mat === 'core' ? leaves.map((v) => v * (tree ? 0.5 : 0.95)) : part.mat === 'dead' ? [0.3, 0.2, 0.1] : part.mat === 'cactus' ? leaves.map((v) => v * 1.15) : part.mat === 'spines' ? [0.75, 0.68, 0.5]
+      colour: (part) => (part.mat === 'heads' ? MB.meadow.heads[t.species] || leaves : part.mat === 'core' ? leaves.map((v) => v * (tree ? 0.5 : 0.95)) : part.mat === 'dead' ? [0.3, 0.2, 0.1] : part.mat === 'cactus' ? leaves.map((v) => v * 1.15) : part.mat === 'spines' ? [0.75, 0.68, 0.5]
         : !part.foliage ? (t.bark ? t.bark.map((v) => v * 1.25) : [1, 1, 1])
         : part.mat === 'Flowers' && flowering ? bloom || t.leaf.map((v) => v * 1.6) : leaves) };
   }
@@ -406,14 +408,15 @@
       if (r < 0.72) return nolaPlant(f.x, f.y, f.z - 0.06, 0.8 + hpick(f.x, f.y, 4) * 0.4, 0.9, f.rot, [0.05, 0.16, 0.035], [['Gen_ElephantEar', 1]], 2);
     }
     // (which of the two by where it stands, so an edit elsewhere never swaps it)
-    const id = Math.abs(Math.sin(f.x * 12.9898 + f.y * 78.233) * 43758.5) % 1 < 0.5 ? 'Flower_3_Single' : 'Flower_4_Single', m = kit.models[id], s = (f.h + 0.1) / m.h;
-    return { id, x: f.x, y: f.y, z: f.z - 0.02, rot: f.rot, sx: s * 0.9, sy: s, colour: (part) => (part.mat === 'Flowers' ? f.color.map((v) => v * 1.5) : STEM) };
+    const kd = MB.meadow.flower(f.color, f.x, f.y), id = 'Gen_Bed_' + kd, s = ((f.h + 0.1) * MB.meadow.GARDEN[kd][0]) / meta(id).h;
+    return { id, x: f.x, y: f.y, z: f.z - 0.02, rot: f.rot, sx: s, sy: s, colour: (part) => (part.mat === 'Flowers' ? f.color.map((v) => v * 1.25) : part.mat === 'eye' ? (kd === 'sunflower' ? [0.06, 0.025, 0.01] : [0.75, 0.42, 0.02]) : STEM) };
   }
   // every plant the close level draws within R of a point
   function gather(x, y, R) {
     const items = [], bloom = [];
     for (const t of H.treesNear(x, y, R)) { const it = treeItem(t); if (it) { items.push(it); blossomFor(t, it, bloom); } }
     items.bloom = bloom;
+    if (R < 1000 && MB.meadow) { const wild = MB.meadow.near(H, x, y, R); for (const t of wild.plants) { const it = treeItem(t); if (it) items.push(it); } for (const f of wild.floor) items.push({ id: f.id, x: f.x, y: f.y, z: f.z, rot: f.rot, sx: f.s, sy: f.s, colour: () => f.k }); }
     const gd = H.gardenNear(x, y, R);
     gd.bushes.forEach((b) => items.push(bushItem(b)));
     if (H.hedgesNear) H.hedgesNear(x, y, R).forEach((e) => items.push(hedgeItem(e)));
@@ -541,48 +544,63 @@
     const h = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453;
     return h - Math.floor(h);
   };
-  const LAWN = [0.07, 0.125, 0.028]; // the ground's own grass colour (view3d GROUND), linear
+  // Every tuft a square of ground could grow, kept until the ground or the map changes (only the squares newly come upon are
+  // worked out as the camera moves)
+  const LAWN_SQ = 8, lawn = new Map();
+  let lawnVer = null;
+  function lawnSquare(si, sj) {
+    const out = [], sea = H.sea(), land = MB.terrain.exists();
+    for (let i = si * LAWN_SQ; i < (si + 1) * LAWN_SQ; i++) for (let j = sj * LAWN_SQ; j < (sj + 1) * LAWN_SQ; j++) {
+      const x0 = i + hash(i, j, 1), y0 = j + hash(i, j, 2);
+      for (let k = 0; k < 5; k++) {
+        const keep = hash(i, j, 20 + k) + k;
+        if (keep > 4.2) continue;
+        const x = k ? i + hash(i, j, 30 + k) : x0, y = k ? j + hash(i, j, 40 + k) : y0, g = H.meshGroundAt(x, y), above = g - sea;
+        if (land && (above < 1.7 || above > 140)) continue; // (a flat map has no sea to be above)
+        const tint = MB.meadow.lawnAt(x, y);
+        if (!tint || Math.hypot(H.meshGroundAt(x + 1, y) - g, H.meshGroundAt(x, y + 1) - g) > 0.5) continue;
+        const r = hash(i, j, 50 + k);
+        // clover in patches (a slow wave over the lawn), a little taller grass here and there
+        const patch = Math.sin(x * 0.31 + Math.sin(y * 0.23) * 2) * Math.sin(y * 0.27 + Math.sin(x * 0.19) * 2);
+        out.push({ x0, y0, x, y, g, r, keep, clover: patch > 0.55 && r < 0.5, s: 0.8 + 0.4 * hash(x, y, 7), high: hash(y, x, 8), b: 0.85 + 0.35 * hash(x, y, 11), k: tint });
+      }
+    }
+    return out;
+  }
   function buildGrass(c) {
     clearGroup(grassGroup);
     const R = Math.min(C.grassR, c.r);
     if (R < 4) return;
     drawMask(c, R + 2);
     mask.uFade.value.set(c.x, -c.y, R);
-    const sea = H.sea(), picks = new Map();
-    const i0 = Math.floor(c.x - R), i1 = Math.ceil(c.x + R), j0 = Math.floor(c.y - R), j1 = Math.ceil(c.y + R);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const x = i + hash(i, j, 1), y = j + hash(i, j, 2), d = Math.hypot(x - c.x, y - c.y);
-      if (d > R) continue;
-      // tries per square metre: four near the camera, thinning to under one at the edge
-      // (smaller tufts, so more of them)
-      const p = d < 10 ? 4.2 : 4.2 - ((d - 10) / (R - 10)) * 3.4;
-      for (let k = 0; k < 5; k++) {
-        if (hash(i, j, 20 + k) > p - k) continue;
-        const xx = k ? i + hash(i, j, 30 + k) : x, yy = k ? j + hash(i, j, 40 + k) : y;
-        const g = H.meshGroundAt(xx, yy), above = g - sea;
-        if (above < 1.7 || above > 140) continue;
-        const slope = Math.hypot(H.meshGroundAt(xx + 1, yy) - g, H.meshGroundAt(xx, yy + 1) - g);
-        if (slope > 0.5) continue;
-        const r = hash(i, j, 50 + k);
-        // clover in patches (a slow wave over the lawn), a little taller grass here and there
-        const patch = Math.sin(xx * 0.31 + Math.sin(yy * 0.23) * 2) * Math.sin(yy * 0.27 + Math.sin(xx * 0.19) * 2);
-        const id = d < 14 && patch > 0.55 && r < 0.5 ? 'Clover_1' : r < 0.03 ? 'Grass_Common_Tall' : 'Grass_Common_Short';
+    const picks = new Map(), ver = MB.meadow.version(H), S = LAWN_SQ;
+    if (ver !== lawnVer || lawn.size > 900) (lawnVer = ver), lawn.clear();
+    for (let i = Math.floor((c.x - R) / S); i <= Math.floor((c.x + R) / S); i++) for (let j = Math.floor((c.y - R) / S); j <= Math.floor((c.y + R) / S); j++) {
+      const key = i + ',' + j;
+      let l = lawn.get(key);
+      if (!l) lawn.set(key, (l = lawnSquare(i, j)));
+      for (const t of l) {
+        const d = Math.hypot(t.x0 - c.x, t.y0 - c.y);
+        // tries per square metre: four near the camera, thinning to under one at the edge
+        // (smaller tufts, so more of them)
+        if (d > R || t.keep > (d < 10 ? 4.2 : 4.2 - ((d - 10) / (R - 10)) * 3.4)) continue;
+        const id = d < 14 && t.clover ? 'Clover_1' : t.r < 0.03 ? 'Grass_Common_Tall' : 'Grass_Common_Short';
         if (!picks.has(id)) picks.set(id, []);
-        picks.get(id).push([xx, yy, g, r]);
+        picks.get(id).push(t);
       }
     }
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     for (const [id, pts] of picks) {
       for (const part of partsOf(id)) {
         const im = new THREE.InstancedMesh(part.geo, material(part, 'tint', 'grass'), pts.length);
-        pts.forEach(([x, y, g, r], n) => {
-          const s = 0.8 + 0.4 * hash(x, y, 7), wide = id === 'Clover_1' ? 1.0 : 1.1;
-          q.setFromAxisAngle(up, r * 40);
-          ps.set(x, g - 0.02, -y);
-          sc.set(s * wide, s * (id === 'Grass_Common_Short' ? 0.28 + 0.14 * hash(y, x, 8) : 0.45 + 0.2 * hash(y, x, 8)), s * wide);
+        const wide = id === 'Clover_1' ? 1.0 : 1.1, low = id === 'Grass_Common_Short';
+        pts.forEach((t, n) => {
+          const s = t.s;
+          q.setFromAxisAngle(up, t.r * 40);
+          ps.set(t.x, t.g - 0.02, -t.y);
+          sc.set(s * wide, s * (low ? 0.28 + 0.14 * t.high : 0.45 + 0.2 * t.high), s * wide);
           im.setMatrixAt(n, mtx.compose(ps, q, sc));
-          const b = 0.85 + 0.35 * hash(x, y, 11);
-          im.setColorAt(n, col.setRGB(LAWN[0] * b, LAWN[1] * b, LAWN[2] * b));
+          im.setColorAt(n, col.setRGB(t.k[0] * t.b, t.k[1] * t.b, t.k[2] * t.b));
         });
         im.instanceMatrix.needsUpdate = true;
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -875,7 +893,7 @@
       buildLive(c);
       buildStructures(c);
       H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
-    }
+    } else if (MB.meadow && c.r > 4) MB.meadow.ahead(H, c.x, c.y, c.r + MARGIN * 2 + 2);
     updateCells(c);
     if (!lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
       lastGrass = c;

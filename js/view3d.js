@@ -893,6 +893,7 @@
     for (const k of now) if (!fineSet.has(k)) toggled.push(k);
     for (const k of fineSet) if (!now.has(k)) toggled.push(k);
     fineSet = now;
+    if (toggled.length) groundGen++;
     const tileOf = (x, y) => Math.floor(x / TW) + ',' + Math.floor(y / TW);
     // which chunks to build: those the box reaches, and round any tile that gained or lost detail
     const coarse = new Set(), fine = new Set();
@@ -991,9 +992,11 @@
   // how far under the ground height a map with no terrain draws its plane (just clear of what lies
   // on it: the drives, the sidewalks' tops 2 cm over it)
   const FLAT_DROP = 0.01;
+  let groundGen = 0; // (bumped when the ground is laid again, or goes finer or coarser somewhere)
   function rebuildGround(box) {
     groundCtx = null;
     groundHoles = null; // (the streets may have moved: holeShapes)
+    groundGen++;
     sunkGrid = null; // (and sunkAt's buckets)
     const look = groundLookSig();
     if (look !== groundLookWas) {
@@ -14045,6 +14048,12 @@
     const z = MB.treeForms.fit(t.species, shrub, { trunkH, crownH, crownW }, (form.w || 1) * crown * 1.12 * (0.92 + 0.16 * hv)), up = t.tall || 1, th = thick * Math.sqrt(up);
     return { trunkH: z.trunkH * up, crownH: z.crownH * up, crownW: z.crownW, thick: th, trunkR: th * 0.15 }; // (tall: a forest's tree, drawn up by its neighbors: treegen.js TG.stand)
   };
+  // (a plant that is on no list, as rebuildTrees would record it for the close level: js/meadow.js)
+  V3.plantRec = (t, z) => {
+    const hv = Math.abs(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453) % 1, hv2 = Math.abs(Math.sin(t.x * 39.346 + t.y * 11.135) * 24634.6345) % 1, sp = Tr.species(t.species), size = V3.treeSize(t, hv, hv2), k = leafCol(sp.color), kb = 0.84 + 0.3 * hv2, warm = (hv - 0.5) * 0.16;
+    return { x: t.x, y: t.y, z, kind: 'shrub', species: t.species, crown: sp.crown * t.scale, crownW: size.crownW, crownH: size.crownH, trunkH: size.trunkH, rot: (t.x * 12.9898 + t.y * 78.233) % 6.283, hv, hv2, leaf: [k[0] * kb * (1 + warm), k[1] * kb, k[2] * kb * (1 - warm)], bark: barkDef0, pit: 0 };
+  };
+  const barkDef0 = [0.2, 0.16, 0.12];
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
@@ -14945,9 +14954,21 @@
           }
         }
         // (a planned home's own things: js/home-3d.js; what stands on one of its terraces stands at its height)
+        // a flower from a distance: leaves low down, a thin stem, a head of its kind's shape (js/meadow.js GARDEN)
+        const blossom = (fu, fv, hh, fk) => {
+          const [fx, fy] = at(fu, fv), g0 = gz(fu, fv), kind = MB.meadow.flower(fk, fx, fy), [kh, r, hh2, n] = MB.meadow.GARDEN[kind], h = hh * kh, sides = n > 2 ? 3 : 4, lf = r > 0.1 ? 0.14 : 0.075 + n * 0.02;
+          plant.anchor = [fx, -fy];
+          for (let q = 0; q < n; q++) {
+            // (its heads a hand apart, each a little lower than the last)
+            const an = q * 2.3 + fu * 9, o = n > 1 ? 0.075 : 0, ox = fx + Math.cos(an) * o, oy = fy + Math.sin(an) * o, top = h * (1 - q * 0.12), P = (i, d, z) => w3(ox + Math.cos(i) * d, oy + Math.sin(i) * d, g0 + z);
+            for (let i = 0; i < 3; i++) plant.tri(P(i * 2.094, lf, 0.03), P((i + 1) * 2.094, lf, 0.03), P(0, 0, top + 0.02), i ? stem : shadeRgb(stem, 0.82));
+            for (let i = 0; i < sides; i++) { const a = (i / sides) * 6.283 + fu, b = a + 6.283 / sides, z = top + hh2 * 0.35; plant.tri(P(a, r, z), P(b, r, z), P(0, 0, top + hh2), i % 2 ? fk : shadeRgb(fk, 0.9)); plant.tri(P(b, r, z), P(a, r, z), P(0, 0, top - hh2 * 0.3), shadeRgb(fk, 0.72)); }
+          }
+          plant.anchor = null;
+        };
         const homeT = { solid, flat, plant, at, gz, w3, col, hex, shade: shadeRgb, ang: angU, cyl, beam, tube: tubeSeg, sea: MB.terrain.exists() ? MB.terrain.seaLevel() : 0,
           ball: (pu, pv, r, h, k, base) => ball(pu, pv, r, h, k, false, base),
-          flower: (fu, fv, hh, fk) => { const fp = at(fu, fv); plant.anchor = [fp[0], -fp[1]]; put(plant, fu, fv, 0.05, 0.05, 0.04, 0.02 + hh, stem); put(plant, fu, fv, 0.07, 0.07, 0.01 + hh, 0.08 + hh, fk); plant.anchor = null; recs.flowers.push({ x: fp[0], y: fp[1], z: gz(fu, fv) + 0.08, h: hh, color: fk, rot: (fu * 7 + fv * 13) % 6.283, nola }); } };
+          flower: (fu, fv, hh, fk) => { const fp = at(fu, fv); blossom(fu, fv, 0.02 + hh, fk); recs.flowers.push({ x: fp[0], y: fp[1], z: gz(fu, fv) + 0.08, h: hh, color: fk, rot: (fu * 7 + fv * 13) % 6.283, nola }); } };
         for (const p of g.props) if (p.t === 'home') { const top = p.rect ? MB.home3d.top(p, homeT) : null; if (top != null) decks.push({ rc: { u0: p.rect[0], v0: p.rect[1], u1: p.rect[2], v1: p.rect[3] }, top: top - 0.01 }); }
         const onRc = (rc, pu, pv) => pu > rc.u0 && pu < rc.u1 && pv > rc.v0 && pv < rc.v1;
         for (const p of g.props) {
@@ -14960,10 +14981,7 @@
             for (let k = 0; k < n; k++) {
               const fu = p.u0 + 0.08 + rr() * (p.u1 - p.u0 - 0.16), fv = p.v0 + 0.08 + rr() * (p.v1 - p.v0 - 0.16), hh = 0.18 + rr() * 0.22;
               const fp = at(fu, fv), fk = col(hex(p.flowers[k % p.flowers.length]));
-              plant.anchor = [fp[0], -fp[1]];
-              put(plant, fu, fv, 0.05, 0.05, 0.04, 0.08 + hh - 0.06, stem);
-              put(plant, fu, fv, 0.07, 0.07, 0.08 + hh - 0.07, 0.08 + hh, fk);
-              plant.anchor = null;
+              blossom(fu, fv, 0.04 + hh, fk);
               recs.flowers.push({ x: fp[0], y: fp[1], z: gz(fu, fv) + 0.08, h: hh, color: fk, rot: rr() * 6.283, nola });
             }
             continue;
@@ -15155,11 +15173,15 @@
             if (p.bloom) {
               const bk = col(hex(p.bloom)), z0 = lowAt(p.u, p.v, p.r * 0.8) - 0.03, rr = U.mulberry32(Math.round(p.u * 733 + p.v * 197) >>> 0);
               // (p.fine: lantana's many small flower heads)
-              const nb = p.fine ? 60 : 14, fs = p.fine ? 0.019 : 0.045, fz = p.fine ? 0.011 : fs * 0.6;
+              const nb = p.fine ? 60 : 24, fs = p.fine ? 0.026 : 0.062, pet = p.fine ? 3 : 5;
               for (let i = 0; i < nb; i++) {
-                const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * p.r * 0.85, du = Math.cos(a) * d, dv = Math.sin(a) * d;
-                const z = z0 + p.h * 0.36 + p.h * 0.64 * Math.sqrt(Math.max(0, 1 - (d / p.r) ** 2));
-                put(solid, p.u + du, p.v + dv, fs, fs, z - fz, z + fz, i % 3 ? bk : shadeRgb(bk, 1.12), null, 0);
+                const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * p.r * 0.92, du = Math.cos(a) * d, dv = Math.sin(a) * d, up = Math.sqrt(Math.max(0, 1 - (d / p.r) ** 2));
+                // an open flower lying on the leaves, facing out: pointed petals round a deeper middle
+                const c = at(p.u + du, p.v + dv), z = z0 + p.h * 0.36 + p.h * 0.64 * up + 0.012, o = at(p.u, p.v), ox = (c[0] - o[0]) / p.r, oy = (c[1] - o[1]) / p.r, nn = Math.hypot(ox, oy, up) || 1, nx = ox / nn, ny = oy / nn, nz = up / nn;
+                const tl = Math.hypot(nx, ny), ax = tl > 0.01 ? -ny / tl : 1, ay = tl > 0.01 ? nx / tl : 0, bx = -nz * ay, by = nz * ax, bz = nx * ay - ny * ax, k1 = i % 3 ? bk : shadeRgb(bk, 1.12), k2 = shadeRgb(k1, 0.8);
+                const F = (t, q, l) => { const g = Math.cos(t) * q, m = Math.sin(t) * q; return w3(c[0] + ax * g + bx * m + nx * l, c[1] + ay * g + by * m + ny * l, z + bz * m + nz * l); };
+                const mid = F(0, 0, 0.004);
+                for (let j = 0; j < pet; j++) { const t = (j / pet) * 6.283 + a, w = 3.1416 / pet; plant.tri(F(t - w, fs * 0.55, 0.012), F(t, fs, 0.022), mid, k1); plant.tri(F(t, fs, 0.022), F(t + w, fs * 0.55, 0.012), mid, k2); }
               }
             }
           } else if (p.t === 'potstand') {
@@ -22931,6 +22953,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     // (what of that was not buildings drawn again, and the boxes of those that were: null, everywhere)
     restVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen + ':' + hedgeGen + ':' + (buildGen - redrawGen),
     takeRedrawn: () => { const l = redrawn; redrawn = []; return l; },
+    groundVersion: () => groundGen,
     treeVersion: () => treeGen + ':' + treeChunks.size + ':' + gardenGen + ':' + hedgeGen + ':' + buildGen,
     // the doors and windows near a point, as drawn (records of each chunk's windows mesh)
     openingsNear(x, y, r) {
