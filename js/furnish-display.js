@@ -353,6 +353,7 @@
         const zb = neta ? 0.035 : H - 0.42, zt = H - (neta ? 0.01 : 0.05), yA = yf + 0.004, yB = sloped ? yf + (neta ? 0.08 : 0.2) : yA, pw = neta ? 0.012 : 0.02;
         if (!neta) box('kick', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.03, yb - 0.03, 0, 0.08, 0.003, kDark);
         box('base', bMat, x0, x1, yf, yb, neta ? 0 : 0.08, zb, neta ? 0.004 : 0.006, kB, grain);
+        if (!neta && hi) { const kG = lin(s.base === 'steel' ? 0x7a1c1e : 0xd0a850), y = yf; F.words(m, 'base.text', 'gloss', ['PRIME CUTS', 'DRY AGED', 'BUTCHER'][Math.floor(W * 1000) % 3], 0, 0.42, 0.15, y - 0.0036, y + 0.0004, kG, { wide: W * 0.6 }); F.rim((a, b, e, f) => box('base.line', 'gloss', a, b, y - 0.0036, y + 0.0004, e, f, 0, kG, sharp), x0 + 0.06, x1 - 0.06, 0.16, zb - 0.07, 0.008); }
         if (!neta) box('deck', 'stainless', x0 + 0.02, x1 - 0.02, yf + 0.012, yb - 0.03, zb, zb + 0.012, 0.002, lin(0xd8dadc));
         const zd = neta ? zb : zb + 0.012;
         // (posts at the back corners; a flat front's at the front ones too)

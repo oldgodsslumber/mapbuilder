@@ -1,0 +1,75 @@
+{
+  "id": "fallout-shelter",
+  "label": "Fallout shelter",
+  "within": [
+    "civic-town-hall"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SHELTER"
+  ],
+  "research": [
+    {
+      "fact": "A public shelter was stocked with drums for water and Geiger counters.",
+      "source": "https://wisconsinhistory.org/museum/exhibits/atomic/takecovr.asp"
+    },
+    {
+      "fact": "A town hall kept its civil defense first aid kit and Geiger counter for over fifty years.",
+      "source": "https://spectersofsalemvillage.com/2020/03/06/danvers-fallout-shelters/"
+    }
+  ],
+  "size": {
+    "us": [
+      30,
+      150
+    ]
+  },
+  "must": [
+    "shelter supplies",
+    "shelter bunks",
+    "siren desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "overhead pipes": 0.9,
+    "stored boxes": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "undertownold",
+  "areas": [
+    {
+      "type": "shelter floor",
+      "must": true
+    }
+  ]
+}

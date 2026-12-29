@@ -69,7 +69,7 @@
     id: 'shelving', name: 'Shelving', kind: 'shelving',
     // the stock is most of it: up to 2,000 triangles a stocked level at L0 (a row of cans two high),
     // 60 at L1 (the shelf and one block of stock)
-    budget: (s) => ({ l0: 2500 + 2000 * levels(s), l1: 300 + 60 * levels(s) }),
+    budget: (s) => ({ l0: 2500 + (s.kind === 'stepped' || s.kind === 'platform' ? 7000 : 2000) * levels(s), l1: 300 + 60 * levels(s) }),
     slots: {
       kind: ['wall', 'island', 'endcap', 'magazine', 'stepped', 'platform'],
       frame: ['white', 'gray', 'black', 'wood'],
@@ -476,6 +476,10 @@
           for (let j = 0; j < Math.min(3, Math.floor((dAv - 0.006) / (th + 0.006))); j++) {
             const [ya, yb] = ys(0.006 + j * (th + 0.006), 0.006 + j * (th + 0.006) + th);
             put(xx, xx + bw, ya, yb, z, z + ht, kp, () => m.as(name, onigiri ? 'foil' : 'plastic', () => sweepPath(m, [[xx + bw / 2, ya, z + ht / 3], [xx + bw / 2, yb, z + ht / 3]], prof.map(([zz, xq]) => [zz - ht / 3, xq - bw / 2]), kp, [0, 0, 1], { smooth: false }), { joint: true }));
+            // (on the front one: seaweed and a flavor flash on a rice ball, the filling's layers and a price sticker on a sandwich)
+            if (hi && !j) { const yf = yAt(0.0045), nf = [0, Math.sign(yAt(0) - yAt(1)), 0], g = Math.abs(Math.floor(xx / 0.29) + Math.round(z * 7)) % 5, face = (za, zb, ins, kk, l = 0) => { const wa = (za * bw) / 2 / ht + ins, wb = (zb * bw) / 2 / ht + ins, y = yf + nf[1] * l * 0.001; if (wa < bw / 2 - 0.004 && wb < bw / 2) m.as(name, 'paper', () => m.quad([xx + wa, y, z + za], [xx + bw - wa, y, z + za], [xx + bw - wb, y, z + zb], [xx + wb, y, z + zb], nf, kk), SITS); };
+              if (onigiri) { face(0.004, ht * 0.5, 0.02, lin(0x1e2a22)); face(ht * 0.55, ht * 0.75, 0.004, lin([0xd8462e, 0xf09040, 0x3a8a4a, 0x3a6ab0, 0xd8a83a][g])); }
+              else { face(ht * 0.14, ht * 0.24, 0.006, lin(0x5a9a3a)); face(ht * 0.27, ht * 0.4, 0.006, lin([0xe8a0a0, 0xf6e27a, 0xc8482e, 0xf4efe0, 0xb87850][g])); face(ht * 0.55, ht * 0.74, 0.008, lin([0xc8382e, 0x2f6a9a, 0x3a7a4a, 0xf4f0e6, 0xd8982a][g])); } }
           }
           x += bw + 0.006;
         } else break;
@@ -498,6 +502,8 @@
         m.tri(A, D, Ra, [-1, 0, 0], k);
         m.tri(B, C, Rb, [1, 0, 0], k);
       }
+    // (the packages that belong in a freezer: fruit, chips, fish, pasta, greens)
+    const FROZEN = [2, 4, 7, 10, 11, 18, 20, 23, 26, 27, 34, 36, 39, 42, 43, 50, 55, 59];
     function flat(name, gx0, gx1, gy0, gy1, z, hMax, goods) {
       const run = runOf(name), R = run.R;
       const bread = goods === 'bread';
@@ -505,7 +511,7 @@
       const cols = Math.max(1, Math.floor((gx1 - gx0 - 0.03) / (w + 0.02))), rows = Math.max(1, Math.floor((gy1 - gy0 - 0.03) / (d + 0.02)));
       const sx = (gx1 - gx0 - cols * w) / (cols + 1), sy = (gy1 - gy0 - rows * d) / (rows + 1);
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
-        const bx0 = gx0 + sx + c * (w + sx), by0 = gy0 + sy + r * (d + sy), k = lin(pick(books ? SPINE : bread ? CRUST : PACK, R));
+        const bx0 = gx0 + sx + c * (w + sx), by0 = gy0 + sy + r * (d + sy), k0 = pick(books ? SPINE : bread ? CRUST : PACK, R), pk = goods === 'packaged' ? F.screens.AISLE.packaged[(PACK.indexOf(k0) + c * 3 + r) % F.screens.AISLE.packaged.length] + 16 * ((c + r * 2) % 4) : frozen ? FROZEN[(PACK.indexOf(k0) + c * 7 + r * 3) % FROZEN.length] : -1, k = lin(pk >= 0 ? F.screens.packHex(pk) : k0);
         let zz = z;
         const nStack = bread ? 1 : books ? 3 + Math.floor(R() * 5) : frozen ? 2 + Math.floor(R() * 4) : 1 + Math.floor(R() * 3);
         for (let q = 0; q < nStack; q++) {
@@ -513,8 +519,16 @@
           if (zz + hh > z + hMax) break;
           // (stacked boxes a little smaller up the stack, so no two faces share a plane)
           const ins = q * 0.004, z0 = zz;
-          run.put(bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, kb, () => (bread ? box(name, 'food', bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, hh * 0.45, kb) : box(name, books ? 'paper' : 'carton', bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0, z0 + hh, 0, kb, { as: { sharp: true } })));
+          run.put(bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, kb, () => (bread && hi ? (() => { // (a loaf: round over the top, drawn in at its ends, three cuts opened pale)
+              const xm = bx0 + w / 2, ym = by0 + d / 2, at = (p, v, e) => { const r = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(p), 2.8)), 0.45), an = Math.PI * v; const cs = Math.cos(an), sn = Math.sin(an); return [xm + p * (w / 2 - 0.001), ym - Math.sign(cs) * Math.pow(Math.abs(cs), 0.8) * (d / 2 - 0.004 + e) * (0.35 + 0.65 * r), z0 + 0.0004 + Math.pow(Math.max(0, sn), 0.8) * (hh - 0.0009 + e) * (0.3 + 0.7 * r)]; };
+              F.sheet(m, hi, name, 'food', (u, v) => at(-Math.cos(Math.PI * u) * 0.985, v, 0), kb, { nu: 8, nv: 7, t: 0.003 }); for (let i = 0; i < 3; i++) { const p = -0.45 + 0.45 * i; F.sheet(m, hi, name, 'food', (u, v) => at(p + (u - 0.5) * 0.13 * Math.sin(Math.PI * (0.12 + 0.76 * v)) + (v - 0.5) * 0.3, 0.26 + 0.48 * v, 0.0015), kb.map((q) => Math.min(1, q * 1.5 + 0.05)), { nu: 1, nv: 4, t: 0.0042 }); }
+            })() : bread ? box(name, 'food', bx0, bx0 + w, by0, by0 + d, z0, z0 + hh, hh * 0.45, kb) : box(name, books ? 'paper' : 'carton', bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0, z0 + hh, 0, kb, { as: { sharp: true } })));
           if (books && hi) { F.prints.lying(m, name, id, bx0 + ins, bx0 + w - ins, z0, z0 + hh, by0 + ins); F.prints.flat(m, name, id, bx0 + ins, bx0 + w - ins, by0 + ins, by0 + d - ins, z0 + hh); }
+          if (hi && pk >= 0) F.screens.put(m, name, 'pack', pk, bx0 + ins + 0.0005, bx0 + w - ins - 0.0005, z0 + 0.0005, z0 + hh - 0.0005, by0 + ins, -1, { fit: true });
+          if (hi && frozen && (q === nStack - 1 || zz + hh > z + hMax - 0.03)) F.screens.lay(m, name, 'pack', pk, [bx0 + w / 2, by0 + d / 2, z0 + hh], [1, 0, 0], w / 2 - ins - 0.0005, [0, 1, 0], d / 2 - ins - 0.0005, { fit: true });
+          if (hi && goods === 'gifts') { // (a ribbon round it both ways, a bow on the one on top)
+            const kr = lin([0xf4f0e8, 0xc83a44, 0xe0b040, 0x2e4a3a, 0x6a3a7a][(c * 2 + r + q) % 5]), a = bx0 + ins, b = bx0 + w - ins, e = by0 + ins, f = by0 + d - ins, xm = a + (b - a) * 0.36, ym = (e + f) / 2, rb = (p, q2, r2, s2, z1) => box(name, 'gloss', p, q2, r2, s2, z0 + 0.0004, z1, 0, kr, { as: { sharp: true } }); rb(xm - 0.009, xm + 0.009, e - 0.0021, f + 0.0021, z0 + hh + 0.0024); rb(a - 0.0021, b + 0.0021, ym - 0.009, ym + 0.009, z0 + hh + 0.0019);
+            if (q === nStack - 1 || zz + hh * 1.6 > z + hMax) for (const g of [-1, 1]) m.as(name, 'gloss', () => K.torus(m, [xm + g * 0.019, ym, z0 + hh + 0.0065], K.unit([0.1 * g, 0.5, 1]), 0.0145, 0.0052, 12, 5, kr), { joint: true }); }
           zz += hh;
         }
       }
@@ -587,6 +601,10 @@
         box('step.' + j, fMat, x0, x1, y0(j), D / 2, j ? zt(j - 1) - t : 0, zt(j) - t, 0.002, kF, g([1, 0, 0]));
         box('tread.' + j, tMat, x0, x1, y0(j), y1(j), zt(j) - t, zt(j), 0.003, kT, g([1, 0, 0]));
         shelves.push({ rect: [x0 + 0.03, y0(j) + 0.03, x1 - 0.03, y1(j) - 0.03], z: zt(j) });
+        if (!mag && hi) { // (a framed panel in the riser, a bead under the tread, a card for each stack)
+          const za = j ? zt(j - 1) + 0.0005 : 0.07, zb2 = zt(j) - t - 0.004, yf = y0(j), np = Math.max(1, Math.round(W / 0.62)), pw = (W - 0.03) / np, kd = kF.map((v) => v * 0.8); if (zb2 - za > 0.09) for (let i = 0; i < np; i++) { const a = x0 + 0.015 + i * pw + 0.02, b = a + pw - 0.04, u = za + 0.02, v = zb2 - 0.02; for (const [p, q, r, z] of [[a, b, u, u + 0.018], [a, b, v - 0.018, v], [a, a + 0.018, u + 0.0175, v - 0.0175], [b - 0.018, b, u + 0.0175, v - 0.0175]]) box('step.' + j, fMat, p, q, yf - 0.0055, yf + 0.0005, r, z, 0.0015, kd, g(q - p > z - r ? [1, 0, 0] : [0, 0, 1])); }
+          m.as('tread.' + j, tMat, () => K.sweepPath(m, Array.from({ length: Math.ceil(W / 0.3) + 1 }, (_, i) => [x0 + 0.0005 + ((W - 0.001) * i) / Math.ceil(W / 0.3), yf - 0.002, zt(j) - t - 0.003]), K.circle(0.0058, 8), kd, [0, 0, 1]), { joint: true }); const nc = Math.max(2, Math.round(W / 0.3)); for (let i = 0; i < nc; i++) { const x = x0 + ((i + 0.5) * W) / nc; box('card.' + j, 'brass', x - 0.031, x + 0.031, yf - 0.0045, yf + 0.0005, zt(j) - t + 0.0005, zt(j) + 0.021, 0, lin(0xb8924a), { as: { sharp: true } }); box('card.' + j, 'paper', x - 0.027, x + 0.027, yf - 0.0065, yf - 0.004, zt(j) - t + 0.0035, zt(j) + 0.018, 0, lin(0xf6f0e0), { as: { sharp: true } }); box('card.' + j, 'paper', x - 0.021, x + 0.006 + 0.004 * (i % 4), yf - 0.0085, yf - 0.006, zt(j) + 0.001, zt(j) + 0.0065, 0, lin(0x2a2c30), { as: { sharp: true } }); }
+          if (!j) box('step.0', fMat, x0 + 0.0005, x1 - 0.0005, yf - 0.009, yf + 0.0005, 0, 0.066, 0.002, kd, g([1, 0, 0])); }
         if (mag) {
           box('lip.' + j, 'glass', x0, x1, y0(j), y0(j) + 0.008, zt(j), zt(j) + 0.05, 0, lin(0xd8e8e8), { as: { sharp: true } });
           // magazines leaning back on the riser (or the back board) behind the tread
@@ -604,7 +622,7 @@
         }
       }
       if (mag) box('back.board', fMat, x0, x1, D / 2 - bb, D / 2, zt(nt - 1) - t, H, 0.002, kF);
-      for (const [a, b, j] of [[x0 - 0.018, x0, 0], [x1, x1 + 0.018, 1]]) box('end.' + j, fMat, a, b, -D / 2, D / 2, 0, H, 0.003, kF, g([0, 0, 1]));
+      for (const [a, b, j] of [[x0 - 0.018, x0, 0], [x1, x1 + 0.018, 1]]) { box('end.' + j, fMat, a, b, -D / 2, D / 2, 0, H, 0.003, kF, g([0, 0, 1])); if (!mag && hi) { const xo = j ? b : a, s2 = j ? 1 : -1, xx = [Math.min(xo - s2 * 0.0005, xo + s2 * 0.0065), Math.max(xo - s2 * 0.0005, xo + s2 * 0.0065)], kd = kF.map((v) => v * 0.84); for (const [p, q, r, z] of [[-D / 2 + 0.03, D / 2 - 0.03, 0.07, 0.125], [-D / 2 + 0.03, D / 2 - 0.03, H - 0.085, H - 0.03], [-D / 2 + 0.03, -D / 2 + 0.085, 0.1245, H - 0.0845], [D / 2 - 0.085, D / 2 - 0.03, 0.1245, H - 0.0845], [-D / 2 + 0.0845, D / 2 - 0.0845, H * 0.5 - 0.0275, H * 0.5 + 0.0275]]) box('end.' + j, fMat, ...xx, p, q, r, z, 0.002, kd, g(q - p > z - r ? [0, 1, 0] : [0, 0, 1])); box('end.' + j, fMat, ...xx, -D / 2 + 0.002, D / 2 - 0.002, 0, 0.058, 0.002, kd, g([0, 1, 0])); } }
       probes.push({ name: 'height', x: x0 - 0.009, y: 0, range: mag ? [0.9, 1.2] : [0.8, 1.3] });
       return { clearance: { front: 0.9, back: 0, side: 0 } };
     }
@@ -870,10 +888,11 @@
     else if (s.kind === 'news') news();
     else if (s.kind === 'impulse') trays();
     else filler();
-    // a header sign over the back (wordless: a colored panel with a pale band where the words go)
+    // a header sign over the back (a colored panel, a pale band, what the rack holds)
     if (s.header === 'sign') {
       B('header', 'gloss', x0, x1, D / 2 - 0.016, D / 2, H, H + 0.16, 0.003, lin(s.colors.header));
       if (hi) B('header.band', 'paper', x0 + 0.06, x1 - 0.06, D / 2 - 0.02, D / 2 - 0.016, H + 0.05, H + 0.11, 0, lin(0xf4f2ea), { as: { sharp: true } });
+      if (hi) F.words(m, 'header.words', 'gloss', { papers: 'NEWSPAPERS', magazines: 'MAGAZINES', comics: 'COMICS', candy: 'CANDY', sundries: 'ESSENTIALS' }[s.goods] || 'SPECIALS', 0, H + 0.062, 0.036, D / 2 - 0.0225, D / 2 - 0.0185, lin(0x24282c), { wide: (x1 - x0) - 0.16 });
     }
     probes.push({ name: 'bay width', size: 'bayW', value: bw, range: { magazine: [0.6, 1.2], manga: [0.6, 1.0], news: [0.35, 0.6], impulse: [0.45, 0.65], filler: [0.25, 0.6] }[s.kind] });
     return { shelves, probes, clearance: { front: 0.9, back: 0, side: 0 } };

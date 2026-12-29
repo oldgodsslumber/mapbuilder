@@ -6,7 +6,7 @@ const only = process.env.ONE, t = await boot('civic-small' + (only || '') + (pro
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
 for (const [key, design, type, hw, hd] of [['police', 'd-police-small', 'civic-police-station', 12, 7], ['hospital', 'd-hospital-small', 'civic-hospital', 22, 10]]) {
   if (only && only !== key) continue; const say = (n) => key + ': ' + n;
-  const older = await W((id) => { const run = (f) => { const w = MB.doc.newWorld('old'); w.version = 126; const d = w.designs.find((q) => q.id === id); delete d.inside; delete d.insideStyle; f(d); return (MB.doc.migrate(w).designs.find((x) => x.id === id).inside || []).length; }; return [run(() => {}), run((d) => { d.footprint[1][0] += 3; })]; }, design);
+  const older = await W((id) => { const run = (f) => { const w = MB.doc.newWorld('old'); w.version = 127; const d = w.designs.find((q) => q.id === id); delete d.inside; delete d.insideStyle; f(d); return (MB.doc.migrate(w).designs.find((x) => x.id === id).inside || []).length; }; return [run(() => {}), run((d) => { d.footprint[1][0] += 3; })]; }, design);
   check(say('an older map gets the rooms, one made another size does not'), older[0] > 10 && older[1] === 0, older);
   const r = await W(([design, type, hw]) => {
     const D = MB.doc, B = MB.buildings; D.load(D.newWorld('small')); let id; D.transact('road', () => MB.roads.addRoad({ kind: 'free', x: -200, y: 0 }, { kind: 'free', x: 200, y: 0 }, null, 'residential-street'));
@@ -31,7 +31,7 @@ for (const [key, design, type, hw, hd] of [['police', 'd-police-small', 'civic-p
   const plain = await W((id) => { const o = MB.insideLive.of(MB.doc.get('buildings', window.SC)), d = MB.doc.get('designs', id), bad = []; for (const r of o.rooms) { const z = d.inside.find((q) => q.name === r.name && q.floor === r.floor && !q.hall && !q.shaft); if (z) for (const a of r.g.plan.areas || []) if (/^(station|hospital) hall$/.test(a.kind)) bad.push([r.name, r.g.W, r.g.D]); } return bad; }, design);
   check(say('each is the place it was asked for, not a plain hall in its stead'), !plain.length, plain);
   const desks = await W(() => MB.insideLive.of(MB.doc.get('buildings', window.SC)).rooms.flatMap((r) => MB.roomFlat.unflat(r.g.plan).pieces.filter((e) => e.role === 'station front desk').map((e) => e.spec.colors.seed)));
-  check(say('its front desks wear ' + (key === 'hospital' ? 'a cross' : 'the shield')), desks.length > 0 && desks.every((v) => (key === 'hospital' ? v >= 2000 && v < 3000 : v >= 3000 || v < 1000)), desks);
+  check(say('its front desks wear ' + (key === 'hospital' ? 'a cross' : 'the shield')), desks.length > 0 && desks.every((v) => (key === 'hospital' ? v >= 3000 && v < 4000 : v >= 4000 || v < 1000)), desks);
   check(say('nothing stands across a way through'), !R.some((q) => q.block.length), R.filter((q) => q.block.length).map((q) => [q.name, q.block]));
   // from the front door out through every door that a room can be crossed to; the stairs join the floors
   const seen = new Set(), Q = [], id = (i, c) => i + ':' + c, front = R.findIndex((q) => /obby/.test(q.name) && q.floor === 0); const start = R[front].doors.find((d) => d.at[1] < -hd + 0.6); check(say('a front door in to the lobby'), !!(start && start.c), R[front].doors.map((d) => [d.at, d.c]));

@@ -4,7 +4,7 @@
 import { boot } from './harness.mjs';
 const t = await boot('fire-small' + (process.env.TAG || '')), { page, open, shot, check } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
-const older = await W(() => { const run = (f) => { const w = MB.doc.newWorld('old'); w.version = 126; const d = w.designs.find((q) => q.id === 'd-fire-small'); delete d.inside; delete d.insideStyle; f(d); const q = MB.doc.migrate(w).designs.filter((x) => x.id === 'd-fire-small'); return [q.length, (q[0].inside || []).length]; }; return { asItCame: run(() => {}), changed: run((d) => { d.footprint[1][0] += 3; }) }; });
+const older = await W(() => { const run = (f) => { const w = MB.doc.newWorld('old'); w.version = 127; const d = w.designs.find((q) => q.id === 'd-fire-small'); delete d.inside; delete d.insideStyle; f(d); const q = MB.doc.migrate(w).designs.filter((x) => x.id === 'd-fire-small'); return [q.length, (q[0].inside || []).length]; }; return { asItCame: run(() => {}), changed: run((d) => { d.footprint[1][0] += 3; }) }; });
 check('an older map gets the rooms', older.asItCame[0] === 1 && older.asItCame[1] > 10, older); check('but not one made another size', older.changed[1] === 0, older);
 const r = await W(() => {
   const D = MB.doc, B = MB.buildings; D.load(D.newWorld('fire')); let id;

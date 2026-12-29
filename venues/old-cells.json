@@ -2,7 +2,8 @@
   "id": "old-cells",
   "label": "Old cell block",
   "within": [
-    "civic-police-station"
+    "civic-police-station",
+    "civic-town-hall"
   ],
   "inner": true,
   "replaces": "shop",

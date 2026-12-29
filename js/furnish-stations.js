@@ -431,6 +431,13 @@
         const fa = bay.a + 0.06, fb = bay.b - 0.06, fz1 = under - 0.05, fz0 = fz1 - 0.12;
         box(tn + '.flap', 'gloss', fa, fb, cyf - 0.026, cyf - 0.02, fz0, fz1, 0.002, lin(0x18181a));
         rod(tn + '.hinge', 'chrome', [fa + 0.005, cyf - 0.026, fz1 - 0.002], [fb - 0.005, cyf - 0.026, fz1 - 0.002], 0.004, kC, { n: N(8, 4) });
+        if (hi) { // (what the flap says, a steel surround worn by trays, a frame on the door, a plate where shoes hit it)
+          const yd = cyf - 0.02, xm = (fa + fb) / 2, kF = kB.map((v) => v * 0.8), da = bay.a + 0.012, db = bay.b - 0.012, dz = fz0 - 0.02, z0 = zb + 0.016, put = (n, mat, a, b, e, f, k, d = 0.0036) => box(n, mat, a, b, yd - d, yd + 0.0004, e, f, 0, k, { as: { sharp: true, joint: true } });
+          F.words(m, tn + '.text', 'gloss', i ? 'TRASH' : 'THANK YOU', xm, (fz0 + fz1) / 2 - 0.026, 0.045, cyf - 0.0302, cyf - 0.0256, lin(0xf4f0e6), { wide: (fb - fa) * 0.8 });
+          put(tn + '.guard', 'stainless', fa - 0.018, fa - 0.002, fz0 - 0.016, fz1 + 0.012, kS); put(tn + '.guard', 'stainless', fb + 0.002, fb + 0.018, fz0 - 0.016, fz1 + 0.012, kS); put(tn + '.guard', 'stainless', fa - 0.002, fb + 0.002, fz0 - 0.016, fz0 - 0.002, kS);
+          put(tn + '.rim', bMat, da, da + 0.03, z0 + 0.12, dz, kF); put(tn + '.rim', bMat, db - 0.03, db, z0 + 0.12, dz, kF); put(tn + '.rim', bMat, da + 0.03, db - 0.03, dz - 0.03, dz, kF); put(tn + '.kick', 'stainless', da, db, z0, z0 + 0.118, kS);
+          for (const q of [z0 + 0.16, dz - 0.1]) put(tn + '.leaf', 'chrome', i ? bay.b - 0.0115 : bay.a + 0.0035, i ? bay.b - 0.0035 : bay.a + 0.0115, q, q + 0.06, kC, 0.005);
+        }
       } else {
         // the open bay: a shelf, a bus tub on it and one on the floor
         const sz = zb + t + (under - zb - t) * 0.48;

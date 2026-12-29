@@ -424,7 +424,7 @@
         if (hi) lathe('wand.nozzle', 'plastic', [-r - 0.03, yc, zb + 0.08], [0, 0, -1], [[0, 0.012], [0.04, 0.016]], 10, T.kDark);
         if (hi) box('wand.clip', 'powder', -r - 0.045, -r + 0.005, yc - 0.008, yc + 0.008, zb + 0.25, zb + 0.27, N(0.002, 0), lin(0x2e3032), { as: { joint: true } });
         box('sign', 'plastic', -W / 2, W / 2, yb - 0.004, yb, zs, H, 0, lin(0xf2f0ea), { as: { wall: true, sharp: true } });
-        if (hi) box('sign.mark', 'plastic', -0.045, 0.045, yb - 0.007, yb - 0.004, zs + 0.02, H - 0.02, 0, lin(0x2a2a2c), SHARP);
+        if (hi) { const h9 = H - zs - 0.05; F.words(m, 'sign.mark', 'gloss', 'K', -W * 0.33, zs + 0.025 + h9 * 0.1, h9 * 0.8, yb - 0.0076, yb - 0.0036, lin(0x2a2a2c)); ['KITCHEN', 'FIRES ONLY'].forEach((t, i) => F.words(m, 'sign.mark', 'gloss', t, W * 0.16, zs + 0.025 + h9 * (i ? 0.14 : 0.56), h9 * 0.28, yb - 0.0076, yb - 0.0036, lin(i ? 0xc8201a : 0x2a2a2c), { wide: W * 0.54 })); }
         probes.push({ name: 'cylinder top', size: 'h', value: zc + 0.07, range: [0.5, 0.7] });
         meta = { wall: true, mount: 'wall', clearance: { front: 0.5, back: 0, side: 0 } };
         break;

@@ -161,6 +161,51 @@
     });
   };
 
+  // A town hall in three sizes, the same plan drawn to each (TOWN below): the lobby in the middle of the front, the clerk
+  // and the tax collector to the sides of it, one hall across, the council chamber behind, the mayor and the offices
+  // upstairs; under it the shelter, the old lockup and the stores. Its porch, its name, its clock and what stands on
+  // its lawn: js/townhall-3d.js; its grounds: js/town-carve.js.
+  const TOWN = {
+    small: { W: 24.6, F: 7.4, B: 8, lobby: [8.6, 16], back: 11, rest: 2.2, stairs: 1, look: { insideStyle: 'ranger', wallMaterial: 'clapboard', wallColor: '#f2efe6', trimColor: '#ffffff', roofColor: '#3f4a47', windowStyle: 'double-hung-6over6' } },
+    medium: { W: 30, F: 7.8, B: 9, lobby: [10.2, 19.8], back: 13, rest: 2.3, stairs: 2, look: { insideStyle: 'burgundy', wallMaterial: 'brick', wallColor: '#96503f', trimColor: '#efe9da', roofColor: '#4b5054', windowStyle: 'double-hung-6over6' } },
+    large: { W: 36, F: 8.2, B: 10, lobby: [13, 23], back: 16, rest: 2.3, stairs: 2, split: { up: 9.6, low: 10 }, look: { insideStyle: 'bluegold', wallMaterial: 'stone', wallColor: '#cfc8b6', trimColor: '#e9e4d6', roofColor: '#4f6f62', windowStyle: 'double-hung-2over2' } },
+  };
+  const townHall = (size) => {
+    const T = TOWN[size], { W, F, B, back } = T, [la, lb] = T.lobby, H = 2.8, y0 = F + H, D = +(y0 + B).toFixed(2), X = -W / 2, Y = -D / 2, FH = 4.2, r2 = (v) => +v.toFixed(2), at = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map(r2); let id = 0, zn = 0;
+    const list = [], hall = (zid, floor, name, rect) => list.push({ id: zid, floor, hall: true, name, rect: at(rect), seed: +zid.slice(1) }), shaft = (zid, kind, name, rect, face) => list.push({ id: zid, floor: -1, to: 1, shaft: kind, name, rect: at(rect), face, seed: +zid.slice(1) });
+    // (a room's door where the stairs at the ends of the hall leave the wall free)
+    const free = [T.stairs > 0 ? 6.5 : 0.7, T.stairs > 1 ? W - 6.5 : W - 0.7], rooms = [], Z = (floor, name, place, rect, more = {}) => {
+      zn++; const face = more.face || (rect[1] < F ? 'n' : 's'), a = Math.max(rect[0] + 0.75, free[0]), c = Math.min(rect[2] - 0.75, free[1]), m = (rect[0] + rect[2]) / 2, t = face === 'n' || face === 's' ? { at: r2(((m < a ? a : m > c ? c : m) - rect[0]) / (rect[2] - rect[0])) } : {};
+      const q = { id: 'z' + zn, floor, name, place, rect: at(rect), seed: zn, face, ...t, ...more, ...(more.own ? { areas: [{ id: 'a1', type: 'restroom', rect: at(rect) }] } : {}) }; list.push(q); rooms.push({ floor, rect, rest: !!more.own, place });
+    };
+    const hr = back + 2, lift = [hr + 0.05, y0 + 0.1, hr + 2.15, y0 + 2.95], ra = r2(hr + 2.2), rb = r2(ra + T.rest), rc = r2(rb + T.rest), rd = y0 + 4, right = [rc, y0, W, D], behind = [hr, rd, rc, D];
+    for (const [k, n] of [[0, 'Main hall'], [1, 'Upstairs hall'], [-1, 'Basement hall']]) { hall('h' + (k < 0 ? 11 : 1 + k * 2), k, n, [0, F, W, y0]); hall('h' + (k < 0 ? 12 : 2 + k * 2), k, ['Basement rear hall', 'Rear hall', 'Upstairs rear hall'][k + 1], [back, y0, hr, D]); }
+    const two = (floor, a, c, at2) => (at2 ? (Z(floor, a[0], a[1], [0, y0, at2, D]), Z(floor, c[0], c[1], [at2, y0, back, D])) : Z(floor, a[0], a[1], [0, y0, back, D])), wc = (floor) => { Z(floor, 'Women’s restroom', null, [ra, y0, rb, rd], { own: true, face: 's' }); Z(floor, 'Men’s restroom', null, [rb, y0, rc, rd], { own: true, face: 's' }); };
+    Z(0, 'Lobby', 'town-lobby', [la, 0, lb, F], { at: 0.5 }); Z(0, 'Town clerk', 'town-clerk', [0, 0, la, F]); Z(0, 'Tax collector', 'tax-collector', [lb, 0, W, F]);
+    two(0, ['Council chamber', 'council-chamber']); wc(0); Z(0, 'Town records', 'town-records', behind, { face: 'w' }); Z(0, 'Permits', 'permit-office', right);
+    Z(1, 'Mayor’s office', 'mayors-office', [0, 0, la, F]); Z(1, 'Meeting room', 'town-meeting-room', [la, 0, lb, F]); Z(1, 'Assessor', 'town-offices', [lb, 0, W, F]);
+    two(1, ['Historical society', 'historical-society'], ['Hearing room', 'hearing-room'], T.split && T.split.up); wc(1); Z(1, 'Break room', 'town-break-room', behind, { face: 'w' }); Z(1, 'Planning', 'town-offices', right);
+    // (under the ground floor)
+    Z(-1, 'Fallout shelter', 'fallout-shelter', [0, 0, la, F]); Z(-1, 'Holiday decorations', 'holiday-storage', [la, 0, lb, F]); Z(-1, 'Mechanical room', 'mechanical-room', [lb, 0, W, F]);
+    if (T.split) { Z(-1, 'Old lockup', 'old-cells', [0, y0, T.split.low, D]); Z(-1, 'Voting machines', 'voting-storage', [T.split.low, y0, back, D]); Z(-1, 'Trunks and frames', 'basement-storage', behind, { face: 'w' }); } else { Z(-1, 'Old lockup', 'old-cells', [0, y0, back, D]); Z(-1, 'Voting machines', 'voting-storage', behind, { face: 'w' }); }
+    Z(-1, 'Supplies', 'basement-storage', [ra, y0, rc, rd], { face: 's' }); Z(-1, 'Old town records', 'basement-storage', right);
+    shaft('s1', 'stairwell', 'Stairs', [0.1, F, 5.88, y0], 'e'); shaft('s2', 'lift', 'Elevator', lift, 'w'); if (T.stairs > 1) shaft('s3', 'stairwell', 'Stairs', [W - 5.88, F, W - 0.1, y0], 'w');
+    // ---- the windows: so many to each room's stretch of an outside wall, a door in the middle of the front and one at the
+    // end of the rear hall
+    const win = (x, z, w, h) => ({ id: 't' + ++id, kind: 'window', x: r2(x), z: r2(z), w, h }), door = (kind, x, w, h) => ({ id: 't' + ++id, kind: 'door', door: kind, x: r2(x), z: h / 2, w, h });
+    const wall = (side, len, on, span) => [0, 1].flatMap((k) => rooms.filter((q) => q.floor === k && !q.rest && on(q.rect)).flatMap((q) => { const [a, c] = span(q.rect), n = Math.max(1, Math.round((c - a) / 3)), out = []; for (let i = 0; i < n; i++) { const x = a + ((c - a) * (i + 0.5)) / n; if (side === 0 && !k && q.place === 'town-lobby' && Math.abs(x - W / 2) < 1.8) continue; out.push(win(x, k * FH + 2.05, 1.3, 2.2)); } return out; }));
+    return Object.assign({}, base, {
+      id: 'd-town-hall-' + size, name: `Town hall (${size})`, buildingType: 'civic-town-hall', footprint: rect(X, r2(Y), W / 2, r2(D / 2)), floors: 2, floorHeight: FH, roof: 'hip', parking: false, grounds: 'townhall', ...T.look, features: ['town-front', 'town-clock', 'quoins'],
+      facadeRules: [
+        { side: 0, openings: [door('double-wood', W / 2, 2, 2.6), ...wall(0, W, (r) => r[1] === 0, (r) => [r[0], r[2]])] },
+        { side: 1, openings: wall(1, D, (r) => r[2] === W, (r) => [r[1], r[3]]) },
+        { side: 2, openings: [door('metal', W - (back + 1), 1.1, 2.2), win(W - (back + 1), FH + 2.05, 1.1, 2.2), ...wall(2, W, (r) => r[3] === D, (r) => [W - r[2], W - r[0]])] },
+        { side: 3, openings: wall(3, D, (r) => r[0] === 0, (r) => [D - r[3], D - r[1]]) },
+      ],
+      inside: list,
+    });
+  };
+
   // A police station of a town, two floors along one hall: the lobby behind a front of glass, booking and the cells at
   // the back by the closed bay prisoners are driven into. Every room in it laid out (js/inside.js); its sign, shield,
   // flagpole and mast: js/police-3d.js.
@@ -499,6 +544,7 @@
         insideStyle: 'bluegold', inside: smallPoliceRooms(),
       }),
       policeStation(),
+      townHall('small'), townHall('medium'), townHall('large'),
       Object.assign({}, base, {
         id: 'd-fire-small', name: 'Fire station (small)', buildingType: 'civic-fire-station',
         footprint: rect(-11, -8, 11, 8), floors: 1, floorHeight: 5.4, roof: 'parapet', setback: 14,

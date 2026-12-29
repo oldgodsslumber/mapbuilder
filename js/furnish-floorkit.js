@@ -364,11 +364,10 @@
           if (!wet) {
             // the slate in a frame, a few lines of chalk
             plate('slate.' + j, 'gloss', x0 + 0.045, x1 - 0.045, A, B, 0.004, lin(0x26302c), o * (t / 2 + 0.0005), 0.06, 0.05, SHARP);
-            const nl = 3 + Math.floor(R() * 3), span = L - 0.11 - 0.08;
-            for (let i = 0; i < nl; i++) {
-              const sa = 0.1 + (span * i) / nl, ww = (W - 0.15) * (0.35 + R() * 0.5), xc = (R() - 0.5) * (W - 0.15 - ww);
-              plate('chalk.' + j + '.' + i, 'paper', xc - ww / 2, xc + ww / 2, A, B, 0.003, lin(pick([0xf2f0ea, 0xf2b8c8, 0xf2e08a, 0xa8d0f0], R)), o * (t / 2 + 0.0035), sa, L - sa - 0.014, SHARP);
-            }
+            const v9 = scl(sub(B, A), 1 / L), n9 = scl(nrm, o), T9 = [['HELLO', 'COME ON IN', 'STAY A WHILE'], ['OPEN', 'ALL DAY TODAY', 'EVEN SUNDAYS'], ['TODAY', 'HALF OFF TWO', 'ASK US WHY'], ['NEW', 'JUST CAME IN', 'HAVE A LOOK']][(s.colors.seed | 0) % 4], KC = [0xf2e08a, 0xf2f0ea, 0xf2b8c8, 0xa8d0f0].map(lin), q0 = (s.colors.seed | 0) >> 2;
+            const fr = (at, x9 = 0) => ({ o: add(add(A, scl(v9, L * at)), [x9, 0, 0]), u: [j ? -1 : 1, 0, 0], v: v9, w: n9 });
+            T9.forEach((tx, i) => F.wordsOn(m, 'chalk.' + j, 'paper', tx, fr([0.7, 0.53, 0.41][i]), L * [0.14, 0.075, 0.075][i], (t / 2) + 0.0022, (t / 2) + 0.0058, KC[(i + q0) % 4], { wide: W - 0.16 }));
+            F.motif(m, 'chalk.' + j, 'paper', fr(0.24), [0, 1, 2, 4][q0 % 4], Math.min(W * 0.16, L * 0.09), KC[(q0 + 2) % 4], KC[1], (t / 2) + 0.0022, (t / 2) + 0.0058);
           } else {
             // the caution sign's pictogram, on both sides: a black triangle with a mark in it, a figure slipping under it
             const e = scl(sub(B, A), 1 / L), n0 = o * nrm[1] < 0 === A[1] < 0 ? scl(nrm, o) : scl(nrm, o), PT = (x, a, l) => add(add(A, scl(e, a)), add(scl(n0, t / 2 + l), [x, 0, 0])), poly = (nm, pts, l, k) => m.as(nm, 'plastic', () => { const Q = pts.map(([x, a]) => PT(x, a, l)); for (let q = 1; q + 1 < Q.length; q++) { const f = K.cross(sub(Q[q], Q[0]), sub(Q[q + 1], Q[0])), g = f[0] * n0[0] + f[1] * n0[1] + f[2] * n0[2] > 0; m.tri(Q[0], g ? Q[q] : Q[q + 1], g ? Q[q + 1] : Q[q], n0, k); } }, { solid: false, joint: true, sharp: true });
@@ -644,8 +643,9 @@
         if (hi) {
           const L = Math.hypot(...sub(B, A)), o = (ny[1] < 0 ? 1 : -1) * (off + 0.0075), kP = lin(pick(ACCENT, R));
           plate('poster', 'paper', -bw / 2 + 0.03, bw / 2 - 0.03, A, B, 0.003, kP, o, 0.03, 0.03, SHARP);
-          plate('poster.band', 'paper', -bw / 2 + 0.06, bw / 2 - 0.06, A, B, 0.003, kWhite, o + (ny[1] < 0 ? 0.0025 : -0.0025), L * 0.55, L * 0.25, SHARP);
-          plate('poster.band', 'paper', -bw / 2 + 0.1, bw / 2 - 0.1, A, B, 0.003, kDark, o + (ny[1] < 0 ? 0.0025 : -0.0025), L * 0.2, L * 0.6, SHARP);
+          plate('poster.band', 'paper', -bw / 2 + 0.06, bw / 2 - 0.06, A, B, 0.003, kWhite, o + (ny[1] < 0 ? 0.0025 : -0.0025), L * 0.355, L * 0.49, SHARP);
+          const T9 = [['TODAY', 'ONLY', 'HALF OFF', 'EVERYTHING ON THE TABLE'], ['COME', 'ON IN', 'WE ARE OPEN', 'ALL WELCOME'], ['NEW', 'ARRIVALS', 'JUST IN', 'SEE THEM FIRST'], ['BIG', 'WEEKEND', 'SAT & SUN', 'TEN TO SIX']][(s.colors.seed | 0) % 4], vv = unit(sub(B, A)), sg = ny[1] < 0 ? 1 : -1, w9 = [0, -vv[2] * sg, vv[1] * sg];
+          T9.forEach((t, i) => F.wordsOn(m, 'poster.words', 'gloss', t, { o: add(A, scl(vv, L * [0.8, 0.6, 0.38, 0.27][i])), u: [1, 0, 0], v: vv, w: w9 }, L * [0.12, 0.12, 0.1, 0.05][i], Math.abs(o) + (i === 2 ? 0.0025 : 0), Math.abs(o) + (i === 2 ? 0.0068 : 0.0048), i === 2 ? kDark : kWhite, { wide: bw - (i === 2 ? 0.17 : 0.12) }));
         }
         meta = { mount: 'floor', clearance: { front: 0.6, back: 0.1, side: 0 } };
         break;

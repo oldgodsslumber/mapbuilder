@@ -179,7 +179,7 @@
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const steel = s.colors.box !== 0x1e1e20, bMat = steel ? 'stainless' : 'powder', kBx = lin(s.colors.box), kS = lin(F.STEEL), kC = lin(F.CHROME);
     const zt = 0.91, zf = 0.06, nd = W < 1.25 ? 1 : W < 1.6 ? 2 : 3;
-    const fx = nd === 3 ? [x0 + 0.06, 0, x1 - 0.06] : [x0 + 0.06, x1 - 0.06];
+    const COL = [0x2a2a2c, 0xc83a2a, 0x2a5aa8, 0xe8b81a, 0x6a4a32, 0x2a8a4a, 0xe8e4da];    const fx = nd === 3 ? [x0 + 0.06, 0, x1 - 0.06] : [x0 + 0.06, x1 - 0.06];
     let fi = 0;
     for (const x of fx) for (const y of [yf + 0.08, yb - 0.06]) foot('foot.' + fi++, x, y, zf, 0.022, 'stainless', kS);
     box('cabinet', bMat, x0, x1, yf + 0.02, yb, zf, zt - 0.03, N(0.008, 0), kBx);
@@ -195,6 +195,13 @@
       if (hi) barPull('door.' + i + '.pull', [px, yf - 0.03, dz1 - 0.08], [px, yf - 0.03, dz1 - 0.34], [0, 0.032, 0], 0.009, 0.006, kC);
       else box('door.' + i + '.pull', 'chrome', px - 0.01, px + 0.01, yf - 0.04, yf, dz1 - 0.35, dz1 - 0.07, 0, kC, SHARP);
       const hx = left ? xa : xb;
+      if (hi) { // (the door's folded rim, a name plate, how cold it is)
+        const e = 0.03, kR = kBx.map((v) => v * (steel ? 0.82 : 1.7)), xm = (xa + xb) / 2, fr = (a, b, z0, z1) => box('door.' + i + '.rim', bMat, a, b, yf - 0.0034, yf + 0.0004, z0, z1, 0, kR, SHARP);
+        fr(xa + 0.012, xa + e, dz0 + 0.012, dz1 - 0.012); fr(xb - e, xb - 0.012, dz0 + 0.012, dz1 - 0.012); fr(xa + e, xb - e, dz0 + 0.012, dz0 + e); fr(xa + e, xb - e, dz1 - e, dz1 - 0.012);
+        const pw = Math.min(0.15, dw / 2 - 0.09), zp = (dz0 + dz1) / 2 + 0.06, t = ['LAGER', 'ALE', 'STOUT', 'CIDER', 'PILSNER'][((s.colors.seed | 0) + i * 2) % 5];
+        box('door.' + i + '.plate', 'gloss', xm - pw, xm + pw, yf - 0.0045, yf + 0.0004, zp - 0.06, zp + 0.06, 0, lin(COL[((s.colors.seed | 0) + i) % 3]), SHARP); F.words(m, 'door.' + i + '.text', 'gloss', t, xm, zp - 0.024, 0.048, yf - 0.0086, yf - 0.0041, lin(0xf4efe0), { wide: pw * 1.7 });
+        if (!i) { box('gauge', 'plastic', xm - 0.045, xm + 0.045, yf - 0.0045, yf + 0.0004, dz1 - 0.09, dz1 - 0.045, 0, T.kDark, SHARP); F.words(m, 'gauge.text', 'gloss', '36', xm, dz1 - 0.08, 0.025, yf - 0.0086, yf - 0.0041, lin(0x6ae0f0), {}); }
+      }
       if (hi) for (const [z, j] of [[dz1 - 0.08, 0], [dz0 + 0.08, 1]]) box('door.' + i + '.hinge.' + j, 'chrome', hx - 0.009, hx + 0.009, yf - 0.008, yf + 0.004, z - 0.03, z + 0.03, 0.002, kC);
     }
     // the T tower on its flange, the faucets on the bar's front with their tap handles
@@ -202,7 +209,6 @@
     lathe('tower.base', 'chrome', [0, ty, zt], [0, 0, 1], [[0, 0.06], [0.012, 0.05], [0.02, 0.04]], N(24, 8), kC);
     lathe('tower', 'chrome', [0, ty, zt + 0.01], [0, 0, 1], [[0, 0.032], [zT - zt - 0.025, 0.032]], N(20, 8), kC);
     lathe('tower.bar', 'chrome', [-bl / 2, ty, zT], [1, 0, 0], [[0, 0.02], [0.012, 0.033], [0.02, 0.035], [bl - 0.02, 0.035], [bl - 0.012, 0.033], [bl, 0.02]], N(20, 8), kC);
-    const COL = [0x2a2a2c, 0xc83a2a, 0x2a5aa8, 0xe8b81a, 0x6a4a32, 0x2a8a4a, 0xe8e4da];
     for (let i = 0; i < nf; i++) {
       const x = -bl / 2 + 0.07 + i * sp, yF = ty - 0.09, hl = H - zT - 0.055, kHi = i === 0 ? kH : lin(pick(COL, R));
       if (!hi) continue;
@@ -210,7 +216,7 @@
       lathe('faucet.' + i, 'chrome', [x, yF, zT - 0.065], [0, 0, 1], [[0, 0.008], [0.02, 0.011], [0.035, 0.016], [0.075, 0.016], [0.09, 0.011]], 14, kC);
       rod('faucet.' + i + '.lever', 'chrome', [x, yF, zT + 0.02], [x, yF, zT + 0.062], 0.006, kC, { n: 8 });
       lathe('faucet.' + i + '.handle', 'plastic', [x, yF, zT + 0.055], [0, 0, 1], [[0, 0.011], [0.02, 0.016], [hl - 0.012, 0.018], [hl, 0.012]], 12, kHi);
-    }
+      box('faucet.' + i + '.badge', 'paper', x - 0.009, x + 0.009, yF - 0.0195, yF - 0.0145, zT + 0.055 + hl * 0.4, zT + 0.055 + hl * 0.7, 0, lin(i % 2 ? 0xf0d890 : 0xf4efe0), SHARP);    }
     if (!hi) {
       const xa = -bl / 2 + 0.07 - 0.018, xb = -bl / 2 + 0.07 + (nf - 1) * sp + 0.018;
       box('faucet', 'chrome', xa, xb, ty - 0.108, ty - 0.03, zT - 0.065, zT + 0.05, 0, kC, SHARP);
@@ -344,7 +350,7 @@
   const CLOTH = [0x2a3a5a, 0x3a3c40, 0x6a2a2a, 0x8a7a5a, 0xe8e2d4, 0x4a5a3a, 0x5a4a6a, 0xf2f0ea];
   F.family({
     id: 'pressing', name: 'Pressing room', kind: 'equipment',
-    budget: (s) => ({ l0: { press: 8000, spotter: 9000, form: 6000, bagger: 9000, orders: 6000 + Math.round(s.w * 11000), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { press: 14000, spotter: 9000, form: 6000, bagger: 9000, orders: 6000 + Math.round(s.w * 11000), tagger: 6000 }[s.kind], l1: { press: 600, spotter: 600, form: 800, bagger: 900, orders: 300 + Math.round(s.w * 100), tagger: 500 }[s.kind] }),
     slots: { kind: Object.keys(PK), form: ['shirt', 'jacket', 'pants'] },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => (typeof PK[s.kind].h === 'function' ? PK[s.kind].h(s) : PK[s.kind].h) },
     rules(s) {
@@ -413,6 +419,12 @@
       if (hi) {
         lathe('gauge', 'chrome', [0.06, yb - 0.25, H - 0.3], [0, -1, 0], [[0, 0.04], [0.025, 0.04]], 20, kC);
         lathe('gauge.face', 'paper', [0.06, yb - 0.275, H - 0.3], [0, -1, 0], [[0, 0.034], [0.0035, 0.034]], 20, lin(0xf2f0ea));
+        box('gauge.hand', 'gloss', 0.058, 0.062, yb - 0.282, yb - 0.278, H - 0.302, H - 0.276, 0, T.kDark, SHARP);
+        // (the base's service door: its rim, louvers, latch and warning; the steam pipe up the column, its valve; a bar over the pads)
+        const a = x0 + 0.19, b = x1 - 0.19, kR = kB.map((v) => v * 1.5), at = (n, mat, u, v, e, f, k, d = 0.004) => box(n, mat, u, v, yb0 - d, yb0 + 0.0005, e, f, 0, k, SHARP);
+        F.rim((u, v, e, f) => at('base.rim', 'powder', u, v, e, f, kR), a, b, 0.12, zt - 0.16, 0.018); for (let i = 0; i < 6; i++) at('base.vent', 'iron', a + 0.06, b - 0.06, 0.16 + i * 0.028, 0.172 + i * 0.028, T.kDark); at('base.latch', 'chrome', b - 0.05, b - 0.03, 0.4, 0.47, kC, 0.012);
+        const xm = (a + b) / 2 - 0.02; at('base.note', 'paper', xm - 0.12, xm + 0.12, 0.42, 0.54, lin(0xf0c428)); F.words(m, 'base.text', 'gloss', 'HOT STEAM', xm, 0.485, 0.034, yb0 - 0.0082, yb0 - 0.0036, T.kDark, { wide: 0.21 }); F.words(m, 'base.text', 'gloss', 'MIND YOUR HANDS', xm, 0.443, 0.02, yb0 - 0.0082, yb0 - 0.0036, T.kDark, { wide: 0.21 });
+        rod('pipe', 'brass', [-0.07, yb - 0.262, zt - 0.001], [-0.07, yb - 0.262, H - 0.16], 0.012, lin(0xb8924a), { n: 8 }); for (const z of [zt + 0.08, H - 0.2]) box('pipe.clip', 'chrome', -0.09, -0.05, yb - 0.278, yb - 0.2495, z, z + 0.018, 0, kC, SHARP); lathe('pipe.valve', 'gloss', [-0.07, yb - 0.272, zt + 0.2], [0, -1, 0], [[0, 0.01], [0.03, 0.01], [0.031, 0.032], [0.04, 0.032]], 14, lin(0xb8322a));
       }
       return { mount: 'floor', clearance: { front: 0.8, back: 0.1, side: 0.2 }, probes: [] };
     }
@@ -550,7 +562,7 @@
   // the tag station: a laminate-topped cabinet (an open shelf of bins for the soiled orders under its
   // top), the tag printer on the top with a tag out of its slot, the tag gun, a roll of tags
   function buildTagger(s, hi, m, T) {
-    const N = (a, b) => (hi ? a : b), { box, lathe } = T, kDark = T.kDark, R = F.rng(s.colors.seed | 0);
+    const N = (a, b) => (hi ? a : b), { box, openBox, lathe } = T, kDark = T.kDark, R = F.rng(s.colors.seed | 0);
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kB = lin(s.colors.body), kTop = lin(0xe8e4da), zt = H - 0.03, zs = 0.42;
     box('cabinet', 'powder', x0, x1, yf + 0.02, yb, 0, zs, N(0.006, 0), kB);
@@ -565,8 +577,15 @@
     if (!hi) box('bin', 'plastic', x0 + 0.04, x1 - 0.04, yf + 0.08, yb - 0.04, zs + 0.02, zbt, 0, kBin[0]);
     else for (let i = 0; i < nb; i++) {
       const a = x0 + 0.04 + i * (bw + 0.02);
-      box('bin.' + i, 'plastic', a, a + bw, yf + 0.08, yb - 0.04, zs + 0.02, zbt, 0.006, kBin[i % 4]);
+      openBox('bin.' + i, 'plastic', a, a + bw, yf + 0.08, yb - 0.04, zs + 0.02, zbt - 0.05, kBin[i % 4], { t: 0.005, floorT: 0.005, r: 0.0015 });
+      // (what came in: folded shirts and trousers, one on another, the top ones over the rim)
+      const y9 = yf + 0.095, y8 = yb - 0.055, nf = 5, hf = (zbt - zs - 0.026) / nf;
+      for (let q = 0; q < nf; q++) { const e = 0.012 + 0.014 * F.rng(s.colors.seed + i * 7 + q)(), k = lin([0xf2f0ea, 0x9ab4d0, 0x2a3550, 0xc87a6a, 0x8a8c84, 0xe0d2b0, 0x4a6a5a][(q * 3 + i * 2 + (s.colors.seed | 0)) % 7]); box('bin.' + i + '.fold', 'fabric', a + 0.008 + e, a + bw - 0.008 - (0.026 - e), y9 + (q % 2) * 0.008, y8 - ((q + 1) % 2) * 0.01, zs + 0.0245 + q * hf, zs + 0.0245 + (q + 1) * hf - 0.0006, Math.min(0.012, hf * 0.42), k); }
+      { const t = ['WASH', 'PRESS', 'DRY CLEAN', 'REPAIR'][i % 4]; box('bin.' + i + '.card', 'paper', a + bw * 0.18, a + bw * 0.82, yf + 0.0765, yf + 0.0803, zs + 0.06, zs + 0.13, 0, lin(0xf4f2ea), SHARP); F.words(m, 'bin.' + i + '.card', 'gloss', t, a + bw / 2, zs + 0.081, 0.03, yf + 0.0731, yf + 0.0768, kDark, { wide: bw * 0.54 }); }
     }
+    // two doors under the shelf, their pulls
+    if (hi) for (const e of [-1, 1]) { const a = e < 0 ? x0 + 0.02 : 0.002, b = e < 0 ? -0.002 : x1 - 0.02; box('cabinet.door', 'powder', a, b, yf + 0.006, yf + 0.0205, 0.08, zs - 0.02, 0.003, kB); box('cabinet.pull', 'chrome', -e * -0.03 - 0.006, -e * -0.03 + 0.006, yf - 0.004, yf + 0.0065, zs - 0.16, zs - 0.05, 0.002, lin(F.CHROME)); }
+    if (hi) box('cabinet.kick', 'plastic', x0 + 0.004, x1 - 0.004, yf + 0.014, yf + 0.0205, 0, 0.07, 0, kDark, SHARP);
     // the printer, its tag out of the front slot; the gun; the roll of tags
     const px = x0 + 0.22, pw = 0.2;
     box('printer', 'plastic', px - pw / 2, px + pw / 2, yb - 0.3, yb - 0.08, H, H + 0.12, N(0.01, 0), lin(0xd8dadc));
@@ -655,7 +674,7 @@
   const TOP = 1.07;
   F.family({
     id: 'bank', name: 'Banking hall', kind: 'equipment',
-    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000, pod: 9000, coin: 5000, tube: 6000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500, tube: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { teller: 40000, checkdesk: 10000, stanchion: 5000, pod: 9000, coin: 5000, tube: 9000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500, tube: 400 }[s.kind] }),
     slots: { kind: Object.keys(BK), screen: ['none', 'glass', 'grille'], line: ['belt', 'rope'], metal: ['chrome', 'brass'] },
     dims: { w: (s) => BK[s.kind].w, d: (s) => BK[s.kind].d, h: (s) => (typeof BK[s.kind].h === 'function' ? BK[s.kind].h(s) : BK[s.kind].h) },
     rules(s) {
@@ -785,6 +804,7 @@
         for (let i = 0; i < ns; i++) for (const [y0, y1, j] of [[-0.064, -0.06, 0], [0.06, 0.064, 1]]) {
           const cx = x0 + 0.2 + ((W - 0.4) * (i + 0.5)) / ns;
           box('rack.slip.' + i + '.' + j, 'paper', cx - 0.07, cx + 0.07, y0 - (j ? 0 : 0.0), y1, zt + 0.02, zt + 0.135, 0, lin(0xf0ece0), { as: { sharp: true, solid: false } });
+          { const t = ['DEPOSIT', 'CASH', 'TRANSFER'][i % 3], y = j ? 0.064 : -0.064, g = j ? 1 : -1, Y9 = (p, q) => (j ? [y + p, y + q] : [y - q, y - p]), k = lin([0x2a5aa0, 0x2f8a4a, 0xa8402e][i % 3]); F.words(m, 'rack.slip.' + i + '.' + j, 'gloss', t, cx, zt + 0.106, 0.018, ...Y9(-0.0006, 0.003), k, { wide: 0.11, back: !!j }); for (let q = 0; q < 3; q++) box('rack.slip.' + i + '.' + j, 'paper', cx - 0.055, cx + 0.055 - (q % 2) * 0.03, ...Y9(-0.0006, 0.003), zt + 0.036 + q * 0.02, zt + 0.039 + q * 0.02, 0, k, SHARP); void g; }
         }
       }
       const pens = [[x0 + 0.25, yf + 0.12], [x1 - 0.25, yf + 0.12], [x0 + 0.25, yb - 0.12], [x1 - 0.25, yb - 0.12]];
@@ -900,6 +920,10 @@
     box('base', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.05, yb - 0.02, 0, 0.08, N(0.004, 0), kDark);
     box('cabinet', 'plastic', x0, x1, yf + 0.02, yb, 0.08, zt - 0.03, N(0.008, 0), kC);
     box('top', 'stainless', x0, x1, yf, yb, zt - 0.03, zt, N(0.005, 0), kS);
+    if (hi) { // (the cabinet's door in its frame with a lock and a kick plate, the lane it serves)
+      const y = yf + 0.02, put = (n, mat, a, b, e, f, k, d = 0.004) => box(n, mat, a, b, y - d, y + 0.0005, e, f, 0, k, SHARP); F.rim((a, b, e, f) => put('cabinet.rim', 'plastic', a, b, e, f, lin(0x9a968e)), x0 + 0.03, x1 - 0.03, 0.2, zt - 0.06, 0.018); put('cabinet.kick', 'stainless', x0 + 0.02, x1 - 0.02, 0.095, 0.18, kS); put('cabinet.pull', 'chrome', x1 - 0.085, x1 - 0.07, 0.48, 0.66, lin(F.CHROME), 0.014); put('cabinet.vent', 'plastic', x0 + 0.1, x1 - 0.14, 0.28, 0.284, lin(0x55524c)); put('cabinet.vent', 'plastic', x0 + 0.1, x1 - 0.14, 0.31, 0.314, lin(0x55524c));
+      const u = -0.03, w = W - 0.24; put('cabinet.plate', 'gloss', u - w / 2, u + w / 2, 0.56, 0.78, lin(0x1f4a7a)); F.words(m, 'cabinet.text', 'gloss', 'LANE', u, 0.71, 0.045, y - 0.0084, y - 0.0036, lin(0xf4f2ea), { wide: w * 0.7 }); F.words(m, 'cabinet.text', 'gloss', String(1 + (Math.floor(W * 1000) % 3)), u, 0.58, 0.11, y - 0.0084, y - 0.0036, lin(0xf4f2ea));
+    }
     // the station: a steel housing on the top's back half, its clear door on the front
     // (a hollow box: its back, sides, roof and floor round the cavity the carrier lies in)
     const kH = lin(0x8a8e94), ht = 0.02;
@@ -942,6 +966,7 @@
     // the tower's face: the screen, the lit sign over it, buttons under it
     box('screen', 'screen', x0 + 0.07, x1 - 0.07, yt - 0.003, yt, zt + 0.08, H - 0.09, 0, lin(0x2a5a7a), { as: { sharp: true, solid: false } });
     box('sign', 'lamp', x0 + 0.04, x1 - 0.04, yt - 0.006, yt, H - 0.07, H - 0.02, N(0.002, 0), lin(0xf4e8b0));
+    if (hi) { F.words(m, 'sign', 'gloss', 'COINS TO CASH', 0, H - 0.0575, 0.025, yt - 0.0096, yt - 0.0057, kDark, { wide: W - 0.12 }); if (H - zt > 0.24) F.words(m, 'screen', 'lamp', 'POUR THEM IN', 0, (zt + H) / 2 - 0.018, 0.026, yt - 0.0068, yt - 0.0027, lin(0xf2f6fa), { wide: W - 0.2 }); F.words(m, 'cabinet', 'gloss', 'COINS', 0, 0.57, 0.1, yf + 0.0162, yf + 0.0203, lin(0xf2f0ea), { wide: W - 0.3 }); }
     if (hi) for (let i = 0; i < 3; i++) knob('screen.button.' + i, -0.08 + i * 0.08, yt, zt + 0.05, lin([0x2a8a4a, 0xe8b81a, 0xc83a2a][i]), 0.012);
     // the coin-return cup and the voucher slot on the front
     openBox('cup', 'stainless', -0.08, 0.08, yf - 0.05, yf + 0.025, 0.42, 0.5, kS, { t: 0.004, floorT: 0.004, r: 0.0015 });

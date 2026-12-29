@@ -218,6 +218,12 @@
     box('frame.back', fMat, x0, x1, yb - wall, yb, kick, zTop, N(0.006, 0), kF);
     for (const [a, b, j] of [[x0, x0 + wall, 0], [x1 - wall, x1, 1]]) box('frame.end.' + j, fMat, a, b, yf + wall, yb - wall, kick, zTop, N(0.006, 0), kF);
     box('frame.floor', fMat, x0 + wall, x1 - wall, yf + wall, yb - wall, kick, zIn, 0, lin(0xd8dadc), sharp);
+    if (hi) { // (the front dressed: a frame, cones either side of its name, the flavors on cards along the rail)
+      const kR = lin(0xc83a5a), kC = lin(0xd8a058), fy = yf, put = (n, mat, a, b, e, f, k) => box(n, mat, a, b, fy - 0.0036, fy + 0.0005, e, f, 0, k, sharp); F.rim((u, v, e, f) => put('front.line', 'gloss', u, v, e, f, kR), x0 + 0.06, x1 - 0.06, kick + 0.06, zTop - 0.05, 0.012);
+      F.words(m, 'front.text', 'gloss', 'ICE CREAM', 0, 0.47, 0.15, fy - 0.0042, fy + 0.0004, kR, { wide: W - 0.66 }); F.words(m, 'front.text', 'gloss', 'SCOOPED TO ORDER', 0, 0.37, 0.05, fy - 0.0042, fy + 0.0004, lin(0x5a4a44), { wide: W - 0.7 });
+      const oct = Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6; return [0.52 * Math.cos(a), 0.42 + 0.46 * Math.sin(a)]; }).filter((p) => p[1] > 0.1), CONE = [[[[-0.46, 0.04], [0, -1], [0.46, 0.04]], 1], [[...oct, [-0.5, 0.0405], [0.5, 0.0405]].sort((a, b) => Math.atan2(a[1] - 0.4, a[0]) - Math.atan2(b[1] - 0.4, b[0])), 0]];
+      for (const g of [-1, 1]) F.motif(m, 'front.cone', 'gloss', { o: [g * (W / 2 - 0.2), fy, 0.48], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, CONE, 0.15, lin(g < 0 ? 0xf0a8bc : 0x8a5a3a), kC);
+    }
     // the tubs: two rows across the well, a flavor each
     const nc = Math.max(2, Math.floor((W - 2 * wall) / (2 * rT + 0.02))), pc = (W - 2 * wall) / nc, rows = [yf + wall + 0.02 + rT, yb - wall - 0.02 - rT];
     const FLAVOR = [0xf4ecd0, 0x5a3420, 0xf0b8c4, 0xb8e0b0, 0xf4e080, 0xe8d8b0, 0x8a3a5a, 0xd88a40];

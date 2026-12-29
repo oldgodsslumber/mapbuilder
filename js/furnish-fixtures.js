@@ -111,6 +111,7 @@
           const z = H - 0.06 - (t + 1) * 0.24 + 0.02, a = x0 + 0.02 + c * (cw + 0.02), b = a + cw, i = t * nc + c;
           box('pocket.' + i, 'plastic', a + 0.01, b - 0.01, by0 - 0.05, by0, z, z + 0.12, N(0.003, 0), lin(0xd8e4e8), { as: { sharp: !hi } });
           box('leaflet.' + i, 'paper', a + 0.03, b - 0.03, by0 - 0.035, by0 - 0.015, z + 0.12, z + 0.2, 0, lin(pick(LEAFLET, R)), SHARP);
+          F.screens.put(m, 'leaflet.show.' + i, 'art', [1, 0, 3, 11, 5, 15, 2, 13, 16, 4][(i * 3 + s.colors.seed) % 10], a + 0.036, b - 0.036, z + 0.122, z + 0.186, by0 - 0.035, -1, { fit: true });
         }
         probes.push({ name: 'height', size: 'h', value: H, range: FK.brochure.h });
         break;
@@ -145,7 +146,7 @@
           const a = x0 + i * bw + 0.06, b = a + bw - 0.12, k = lin(BIN[(i + (s.colors.seed % BIN.length)) % BIN.length]);
           box('slot.' + i, 'plastic', a, b, yf + 0.012, yf + 0.022, H - 0.22, H - 0.12, N(0.003, 0), kDark);
           box('label.' + i, 'powder', a, b, yf + 0.014, yf + 0.022, H - 0.32, H - 0.25, N(0.002, 0), k);
-          if (hi) box('label.' + i + '.door', 'powder', a, b, yf + 0.016, yf + 0.022, 0.06, H - 0.4, 0.002, kBody.map((v) => v * 0.95));
+          if (hi) box('label.' + i + '.door', 'powder', a, b, yf + 0.016, yf + 0.022, 0.06, H - 0.4, 0.002, kBody.map((v) => v * 0.95)), F.words(m, 'label.' + i + '.words', 'gloss', ['PAPER', 'GLASS', 'CANS', 'PLASTIC', 'TRASH'][(i + (s.colors.seed % BIN.length)) % BIN.length], (a + b) / 2, H - 0.302, 0.034, yf + 0.0105, yf + 0.0145, lin(0xf6f4ee), { wide: (b - a) * 0.86 });
         }
         probes.push({ name: 'height', size: 'h', value: H, range: FK.bins.h });
         break;

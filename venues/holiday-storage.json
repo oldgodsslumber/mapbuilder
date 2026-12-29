@@ -1,0 +1,73 @@
+{
+  "id": "holiday-storage",
+  "label": "Holiday decorations",
+  "within": [
+    "civic-town-hall"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "STORAGE"
+  ],
+  "research": [
+    {
+      "fact": "Ballot boxes and voting booths are kept in secure storage between elections.",
+      "source": "https://aceproject.org/main/english/po/poc06.htm"
+    },
+    {
+      "fact": "Several town halls have a vault in the basement where ballots are kept before an election.",
+      "source": "https://www.wgbh.org/news/politics/2022/11/04/your-town-might-have-a-secret-vault-its-purpose-storing-election-ballots"
+    }
+  ],
+  "size": {
+    "us": [
+      18,
+      100
+    ]
+  },
+  "must": [
+    "holiday shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "old sign": 0.6,
+    "sheeted furniture": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "undertown",
+  "areas": [
+    {
+      "type": "holiday store",
+      "must": true
+    }
+  ]
+}

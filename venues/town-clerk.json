@@ -1,0 +1,75 @@
+{
+  "id": "town-clerk",
+  "label": "Town clerk",
+  "within": [
+    "civic-town-hall"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "TOWN CLERK"
+  ],
+  "research": [
+    {
+      "fact": "The clerk needs a service window, a working area behind it and a vault.",
+      "source": "https://www.hudsonnh.gov/administration/page/2024-municipal-facility-building-assessment"
+    },
+    {
+      "fact": "The clerk's area sits next to the front counter and the vault, with a printer and copier and a place for people doing research.",
+      "source": "https://westfordvt.us/wp-content/uploads/2023/12/Program-of-Space-Requirements.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      24,
+      110
+    ]
+  },
+  "must": [
+    "clerk's counter",
+    "detective's desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "carpet-tile"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "forms desk": 0.9,
+    "deed books": 0.9,
+    "town seal": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "townwork",
+  "areas": [
+    {
+      "type": "clerk's office floor",
+      "must": true
+    }
+  ]
+}

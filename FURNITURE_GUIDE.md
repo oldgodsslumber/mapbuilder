@@ -2022,6 +2022,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 - [ ] L0 and L1 both built by the one builder; budgets met
 - [ ] Metadata: footprint, height, anchors (seats, surfaces, shelves, rails), collision boxes, clearances
 - [ ] `node tests/furniture-check.mjs <family>` passes with no failures
+- [ ] a new or changed material: its grain is as fine and as shallow as the real thing (paint 2 to 4 mm and almost flat, planed wood flat), seen from 0.5 m, and `node tests/material-relief.mjs` passes
 - [ ] `node tests/plain-check.mjs <family>` passes, and nothing new was added to `plain-known.json`
 - [ ] Review shots taken and looked at against section 8
 - [ ] Section 13 updated; tests/README.md updated if a test was added
@@ -2128,7 +2129,7 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
 | Batch | Families | File |
 |---|---|---|
 | 1 Bath (built) | `hometub` (alcove, glass, claw, stall, walkin), `homewc`, `homesink`, `bathgoods` (27 kinds) | js/furnish-homebath.js |
-| 2 Bedroom (built) | `homebed` (10 kinds, 5 beddings), `kidbed` (bunk, loft, toddler, crib) | js/furnish-homebeds.js |
+| 2 Bedroom (built) | `homebed` (11 kinds, a water bed among them; 5 beddings), `kidbed` (bunk, loft, toddler, crib) | js/furnish-homebeds.js |
 | | `nightstand` (7 kinds), `homedresser` (10), `homewardrobe` (6), `bedgoods` (18), `homerug` (7, for any room) | js/furnish-homebedroom.js |
 | 3 Living room (built) | `homesofa` (10 kinds, 7 covers), `homechair` (10) | js/furnish-homesofas.js |
 | | `coffeetable` (12), `sidetable` (11) | js/furnish-hometables.js |

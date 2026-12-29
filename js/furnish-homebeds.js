@@ -1,4 +1,4 @@
-// Beds for the furniture catalog's homes (HOME_FURNITURE_LIST.md 2): `homebed`, ten frames with real
+// Beds for the furniture catalog's homes (HOME_FURNITURE_LIST.md 2): `homebed`, eleven frames (one a water bed) with real
 // bedding on them (a duvet, a quilt, a tucked blanket and a throw, a spread to the floor, or left unmade), and
 // `kidbed`, the children's (bunk, loft over a desk, toddler, crib). Head toward +y (the wall), foot
 // toward -y; the daybed lies along the wall. Loads after js/furnish-homekit.js.
@@ -25,12 +25,12 @@
   };
 
   const KIND = {
-    panel: [1.05, 1.3], post: [1.9, 2.1], spindle: [1.05, 1.25], sleigh: [1.0, 1.15], iron: [1.1, 1.3], platform: [0.85, 1.05], tufted: [1.15, 1.35], bookcase: [0.95, 1.1], frame: [0.66, 0.74], daybed: [0.95, 1.05],
+    panel: [1.05, 1.3], post: [1.9, 2.1], spindle: [1.05, 1.25], sleigh: [1.0, 1.15], iron: [1.1, 1.3], platform: [0.85, 1.05], tufted: [1.15, 1.35], bookcase: [0.95, 1.1], frame: [0.66, 0.74], daybed: [0.95, 1.05], water: [1.22, 1.4],
   };
-  const WOODS = ['panel', 'post', 'spindle', 'sleigh', 'platform', 'bookcase', 'daybed'], FOOTED = ['panel', 'post', 'spindle', 'sleigh', 'iron'];
+  const WOODS = ['panel', 'post', 'spindle', 'sleigh', 'platform', 'bookcase', 'daybed', 'water'], FOOTED = ['panel', 'post', 'spindle', 'sleigh', 'iron'];
   const EDGE = 0.055; // (the rail and what hangs over it, each side of the mattress)
-  const HEAD = { panel: 0.06, post: 0.09, spindle: 0.06, sleigh: 0.17, iron: 0.05, platform: 0.06, tufted: 0.1, bookcase: 0.24, frame: 0.02 };
-  const FOOT = { panel: 0.05, post: 0.09, spindle: 0.06, sleigh: 0.15, iron: 0.05, platform: 0.08, tufted: 0.09, bookcase: 0.08, frame: 0.05 };
+  const HEAD = { panel: 0.06, post: 0.09, spindle: 0.06, sleigh: 0.17, iron: 0.05, platform: 0.06, tufted: 0.1, bookcase: 0.24, frame: 0.02, water: 0.27 };
+  const FOOT = { panel: 0.05, post: 0.09, spindle: 0.06, sleigh: 0.15, iron: 0.05, platform: 0.08, tufted: 0.09, bookcase: 0.08, frame: 0.05, water: 0.1 };
   F.family({
     id: 'homebed', name: 'Home beds', kind: 'bed',
     budget: { l0: 16000, l1: 1400 },
@@ -48,6 +48,7 @@
       if (only(s, 'finish', WOODS, 'wood')) out.push('no painted wood in an iron, upholstered or bare-framed bed (wood as a placeholder)');
       if (s.kind === 'daybed' && s.size !== undefined && s.size !== 'twin') out.push('a daybed is a twin');
       if (s.size === 'king' && ['spindle', 'iron', 'bookcase', 'frame'].includes(s.kind)) out.push('a king has a panel, post, sleigh, platform or upholstered bed');
+      if (s.kind === 'water' && s.size !== undefined && !['queen', 'king'].includes(s.size)) out.push('a water bed is a queen or a king'); if (s.kind === 'water' && s.bedding !== undefined && !['blanket', 'unmade'].includes(s.bedding)) out.push('a water bed is made up inside its rails: a blanket tucked in, or left unmade');
       if (s.bedding !== undefined && s.cover !== undefined && (s.cover === 'patch') !== (s.bedding === 'quilt')) out.push('a quilt is patchwork, and only a quilt');
       if (s.kind === 'daybed' && s.bedding !== undefined && !['quilt', 'spread'].includes(s.bedding)) out.push('a daybed is made up with a quilt or a spread');
       if (s.pillows === 'shams' && ['frame', 'iron', 'daybed'].includes(s.kind)) out.push('shams stand against a solid headboard');
@@ -60,7 +61,7 @@
       farmhouse: { kind: ['panel', 'spindle', 'iron', 'daybed'], bedding: ['duvet', 'quilt', 'quilt', 'blanket', 'unmade'], cover: ['plain', 'check', 'patch', 'stripe'] },
       midcentury: { kind: ['platform', 'bookcase', 'panel', 'frame'], finish: ['wood'], bedding: ['blanket', 'duvet', 'unmade'], cover: ['plain', 'stripe', 'border'] },
       modern: { kind: ['platform', 'tufted', 'bookcase', 'frame'], bedding: ['duvet', 'duvet', 'blanket', 'unmade'], cover: ['plain', 'plain', 'stripe', 'border'] },
-      dated: { kind: ['panel', 'sleigh', 'bookcase', 'frame'], bedding: ['spread', 'duvet', 'blanket', 'unmade'], cover: ['plain', 'check', 'stripe', 'border'] },
+      dated: { kind: ['panel', 'sleigh', 'bookcase', 'frame', 'water'], bedding: ['spread', 'duvet', 'blanket', 'unmade'], cover: ['plain', 'check', 'stripe', 'border'] },
     },
     palette(s, r) {
       const [a, b] = two(r);
@@ -68,7 +69,7 @@
     },
     details: (s) => ['mattress', 'cover', 'pillow', ...({
       panel: ['headboard', 'footboard', 'rail'], post: ['post', 'headboard', 'tester', 'rail'], spindle: ['headboard', 'spindle', 'rail'], sleigh: ['headboard', 'footboard', 'rail'], iron: ['headboard', 'footboard', 'knob', 'rail'],
-      platform: ['headboard', 'base', 'plinth'], tufted: ['headboard', 'button', 'base', 'leg'], bookcase: ['headboard', 'book', 'base', 'leg'], frame: ['frame', 'leg', 'box'], daybed: ['back', 'end', 'rail'],
+      platform: ['headboard', 'base', 'plinth'], tufted: ['headboard', 'button', 'base', 'leg'], bookcase: ['headboard', 'book', 'base', 'leg'], frame: ['frame', 'leg', 'box'], daybed: ['back', 'end', 'rail'], water: ['headboard', 'mirror', 'base', 'pad', 'plinth'],
     }[s.kind]), s.bedding === 'blanket' && 'throw', s.bedding === 'unmade' && 'heap'],
     build: (s, lod, m) => (s.kind === 'daybed' ? buildDay(s, lod, m) : buildBed(s, lod, m)),
   });
@@ -83,18 +84,18 @@
     const quilted = (x, y) => 0.004 * Math.abs(Math.sin((x * Math.PI) / 0.14) * Math.sin((y * Math.PI) / 0.14));
     // (the sheet turned back over the cover's head edge)
     const turn = (n) => (i, j, x, v) => (v < n ? kS : base(i, j, x, v, hw - 0.12, (kind === 'spread' ? y0 : top) - y1 - 0.16));
-    const over = { hw: wide + 0.004, R: 0.035 }, cells = (n) => Math.max(2, Math.round((2 * hw) / n));
+    const ins = o.inside, fall = (d) => (ins ? 0.08 : d), over = ins ? { hw: hw + 0.002, R: 0.03 } : { hw: wide + 0.004, R: 0.035 },  cells = (n) => Math.max(2, Math.round((2 * hw) / n));
     if (kind === 'duvet') drape('cover', fab, { ...over, y0: top, y1: open ? foot : y1 + 0.01, z: z - 0.002, t: 0.03, ds: 0.27, df: open ? 0.27 : 0, wave: 0.006, puff: puffy(0.022, 7), nx: s.cover === 'plain' ? 12 : cells(0.14), ny: 14, color: turn(0.16) });
     else if (kind === 'quilt') drape('cover', fab, { ...over, y0: top, y1: open ? foot : y1 + 0.01, z: z - 0.002, t: 0.014, ds: 0.3, df: open ? 0.3 : 0, wave: 0.005, puff: quilted, nx: cells(0.14), ny: 11, color: turn(0) });
     else if (kind === 'spread') drape('cover', fab, { ...over, y0: y0 - 0.03, y1: open ? foot : y1 + 0.01, z: z - 0.002, t: 0.008, ds: o.floor, df: open ? o.floor : 0, wave: 0.009, nd: 4, nx: s.cover === 'plain' ? 8 : cells(0.14), ny: 16, puff: (x, y) => (y > y0 - 0.46 ? 0.004 : 0), color: turn(0) });
     else if (kind === 'blanket') {
       drape('cover', fab, { hw: hw + 0.003, R: 0.03, y0: top, y1: y1 - 0.003, z: z - 0.002, t: 0.008, ds: o.tuck, df: o.tuck, nx: s.cover === 'plain' ? 8 : cells(0.14), ny: 14, nd: 1, puff: puffy(0.004, 5), color: turn(0.2) });
       const L = y0 - y1, a = y1 + L * 0.12, b = y1 + L * 0.36;
-      drape('throw', fab, { ...over, y0: b, y1: a, z: z + 0.007, t: 0.012, ds: 0.24, wave: 0.006, nx: 10, ny: 6, puff: puffy(0.008, 9), color: lin(c.throw) });
+      drape('throw', fab, { ...over, hw: over.hw + (ins ? 0.0045 : 0), y0: b, y1: a, z: z + 0.007, t: 0.012, ds: fall(0.24), wave: 0.006, nx: 10, ny: 6, puff: puffy(0.008, 9), color: lin(c.throw) });
     } else {
       // (thrown back toward the foot in a heap, the sheet left showing)
       const mid = y0 - (y0 - y1) * (0.42 + rnd() * 0.12);
-      drape('cover', fab, { ...over, y0: mid, y1: open ? foot : y1 + 0.01, z: z - 0.002, t: 0.03, ds: 0.27, df: open ? 0.27 : 0, wave: 0.012, puff: (x, y) => puffy(0.045, 8)(x, y) * Math.max(0, Math.min(1, (mid - 0.36 - y) / 0.2)), nx: 12, ny: 12, color: (i, j, x, v) => base(i, j, x, v, hw - 0.12, 9) });
+      drape('cover', fab, { ...over, y0: mid, y1: open ? foot : y1 + 0.01, z: z - 0.002, t: 0.03, ds: fall(0.27), df: open ? fall(0.27) : 0, wave: 0.012, puff: (x, y) => puffy(0.045, 8)(x, y) * Math.max(0, Math.min(1, (mid - 0.36 - y) / 0.2)), nx: 12, ny: 12, color: (i, j, x, v) => base(i, j, x, v, hw - 0.12, 9) });
       const sk = 0.1 + rnd() * 0.12, u = K.unit([1, sk, 0]);
       pillow('heap', fab, [hw * 0.05, mid - 0.16, z + 0.088], u, [-u[1], u[0], 0], hw * 0.93, 0.27, 0.075, (i, j) => (j > 4 ? kS : lin(c.cover)), { n: N(10, 2) });
     }
@@ -116,9 +117,9 @@
     const hi = lod === 0, T = F.homeTools(m, hi), { box, lathe, rod, sheet, N, loft, lift } = T, kind = s.kind;
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2, [mw, ml] = SIZE[s.size], hw = mw / 2;
     const y0 = yb - HEAD[kind], y1 = y0 - ml, kW = lin(s.colors.wood), wm = s.finish === 'wood' ? 'oak' : 'gloss', AL = { grain: [1, 0, 0] }, UP = { grain: [0, 0, 1] }, FR = { grain: [0, 1, 0] };
-    const low = kind === 'platform' || kind === 'bookcase', zM = { panel: 0.6, post: 0.66, spindle: 0.6, sleigh: 0.6, iron: 0.62, platform: 0.46, tufted: 0.58, bookcase: 0.5, frame: 0.6 }[kind], zR = zM - 0.24, open = !FOOTED.includes(kind);
+    const low = kind === 'platform' || kind === 'bookcase', zM = { panel: 0.6, post: 0.66, spindle: 0.6, sleigh: 0.6, iron: 0.62, platform: 0.46, tufted: 0.58, bookcase: 0.5, frame: 0.6, water: 0.5 }[kind], zR = zM - 0.24, open = !FOOTED.includes(kind);
     const xr = hw + 0.012, wide = hw + 0.034, probes = [{ name: 'mattress top', x: 0, y: 0, range: [0.4, 0.86] }, { name: 'height', size: 'h', value: H, range: KIND[kind] }];
-    box('mattress', 'fabric', -hw, hw, y1, y0, zM - 0.25, zM, N(0.035, 0), lin(s.colors.sheet));
+    if (kind !== 'water') box('mattress', 'fabric', -hw, hw, y1, y0, zM - 0.25, zM, N(0.035, 0), lin(s.colors.sheet));
     // side rails, and a slat deck's edge under the mattress
     const rails = (mat, k, za, zb, yA = y1, yB = y0) => { for (const e of [-1, 1]) box('rail.' + (e > 0 ? 1 : 0), mat, e > 0 ? xr : -wide, e > 0 ? wide : -xr, yA - 0.004, yB + 0.004, za, zb, N(0.004, 0), k, FR); box('deck', 'pine', -xr - 0.004, xr + 0.004, y1 + 0.02, y0 - 0.02, zM - 0.272, zM - 0.249, 0, lin(0xc8a878), SHARP); };
     const board = (name, ya, yb2, zt, z0, arch) => {
@@ -197,6 +198,36 @@
         const room = zt - t - zs - 0.01; T.books('book.0', xs[0] + t + 0.004, xs[0] + W * 0.2, yb - 0.02, zs, room, rnd, 0.14); T.books('book.1', xs[3] - W * 0.16, xs[3] - t - 0.03, yb - 0.02, zs, room, rnd, 0.14);
         if (hi) { box('clock', 'plastic', -0.07, 0.05, a + 0.05, a + 0.12, zs, zs + 0.07, 0.008, lin(0x2a2c30)); box('clock.face', 'gloss', -0.06, 0.04, a + 0.048, a + 0.052, zs + 0.014, zs + 0.056, 0, lin(0x401a14), SHARP); }
       }
+    } else if (kind === 'water') {
+      // a water bed: a deep box of paneled wood on a kick, its rails padded, the vinyl bag of water in it with ripples on
+      // it, shelves behind the head round an arched mirror, a lava lamp, the heater's control on the side
+      const rnd = F.rng(s.colors.seed | 0), kV = lin(pick([0x3a7aa8, 0x2f6a98, 0x4a8ab0], rnd)), kU = lin(pick([0x5a3420, 0x2a2420, 0x7a5a3a, 0x6a2a24], rnd)), z0 = 0.13, zw = zM - 0.02, xw = hw + 0.046, yw = y1 - 0.09, a = y0 + 0.004, kl = kW.map((v) => Math.min(1, v * 1.12)), kd = kW.map((v) => v * 0.8), J = { as: { sharp: true, joint: true } };
+      box('plinth', 'gloss', -xw + 0.09, xw - 0.09, yw + 0.09, y0 - 0.02, 0, z0 + 0.001, 0, lin(0x1e1c1a), SHARP); box('base.deck', 'pine', -xr - 0.003, xr + 0.003, y1 - 0.013, y0 + 0.002, z0 - 0.0008, zM - 0.249, 0, lin(0xc8a878), SHARP);
+      for (const e of [-1, 1]) box('base.side.' + (e > 0 ? 1 : 0), wm, e > 0 ? xr : -xw, e > 0 ? xw : -xr, yw, y0 + 0.004, z0, zw, N(0.004, 0), kW, FR); box('base.foot', wm, -xr - 0.002, xr + 0.002, yw, y1 - 0.012, z0, zw, N(0.004, 0), kW, AL);
+      box('mattress', 'vinyl', -hw, hw, y1, y0, zM - 0.25, zM - (hi ? 0.02 : 0), N(0.035, 0), kV);
+      const pad = (nm, xa, xb, ya, yb2) => box(nm, 'vinyl', xa, xb, ya, yb2, zw - 0.006, zM + 0.045, N(0.021, 0), kU);
+      const ns = N(4, 1), Ls = (y0 - yf) / ns; for (const e of [-1, 1]) for (let i = 0; i < ns; i++) pad('pad', e > 0 ? hw + 0.004 : x0, e > 0 ? x1 : -hw - 0.004, yf + i * Ls + (i ? 0.0015 : 0), yf + (i + 1) * Ls - 0.0015); const nf = N(3, 1), Lf = (2 * hw + 0.004) / nf; for (let i = 0; i < nf; i++) pad('pad', -hw - 0.002 + i * Lf + 0.0015, -hw - 0.002 + (i + 1) * Lf - 0.0015, yf, y1 - 0.004);
+      // (the shelves behind the head)
+      const t = 0.022, zs = zM + 0.12, zq = zs + (H - t - zs) * 0.52, xi = W * 0.23; box('headboard', wm, x0 + 0.002, x1 - 0.002, yb - 0.014, yb, 0, H - 0.002, N(0.002, 0), kW, AL); box('headboard.top', wm, x0, x1, a - 0.0, yb - 0.004, H - t, H, N(0.005, 0), kl, AL); box('headboard.shelf', wm, x0 + 0.004, x1 - 0.004, a + 0.002, yb - 0.004, zs - t, zs, N(0.004, 0), kW, AL);
+      for (const [i, x] of [[0, x0], [1, x1 - t], [2, -xi - t / 2], [3, xi - t / 2]]) box('headboard.end.' + i, wm, x + 0.001, x + t - 0.001, a + 0.003, yb - 0.005, i > 1 ? zs - 0.002 : 0, H - 0.004, N(0.002, 0), kW, UP); box('headboard.low', wm, x0 + t - 0.002, x1 - t + 0.002, a + 0.004, a + 0.02, 0.1, zs - t + 0.002, 0, kW, SHARP);
+      const mz = zs - 0.001, mt = H - t + 0.001, mr = xi - t / 2; box('mirror', 'mirror', -mr, mr, yb - 0.032, yb - 0.0135, mz, mt, 0, lin(0xe8ecee), SHARP);
+      for (const [i, u, v] of [[0, x0 + t, -xi - t / 2], [1, xi + t / 2, x1 - t]]) box('headboard.mid.' + i, wm, u - 0.002, v + 0.002, a + 0.03, yb - 0.006, zq - 0.018, zq, N(0.003, 0), kW, AL);
+      if (hi) {
+        // (raised panels, brass tacks along the pads' foot, the arch over the mirror and smoked strips on it)
+        const yS = yw + 0.02, yE = y0 - 0.02, np = 4, wp = (yE - yS) / np; for (const e of [-1, 1]) for (let i = 0; i < np; i++) { const p = yS + i * wp + 0.022, q = p + wp - 0.044, xx = (d) => (e > 0 ? [xw - 0.001, xw + d] : [-xw - d, -xw + 0.001]); box('base.panel', wm, ...xx(0.0055), p, q, z0 + 0.05, zw - 0.06, 0, kl, { ...FR, ...J }); box('base.panel', wm, ...xx(0.0085), p + 0.03, q - 0.03, z0 + 0.08, zw - 0.09, 0, kW, { ...FR, ...J }); }
+        for (let i = 0; i < 3; i++) { const wq = (2 * xw - 0.04) / 3, p = -xw + 0.02 + i * wq + 0.022, q = p + wq - 0.044; box('base.panel', wm, p, q, yw - 0.0055, yw + 0.001, z0 + 0.05, zw - 0.06, 0, kl, { ...AL, ...J }); box('base.panel', wm, p + 0.03, q - 0.03, yw - 0.0085, yw + 0.001, z0 + 0.08, zw - 0.09, 0, kW, { ...AL, ...J }); }
+        const nr = 12, P = [[-mr, mt], [-mr, mt - 0.16]]; for (let i = 1; i < nr; i++) { const q = Math.PI - (i * Math.PI) / nr; P.push([mr * Math.cos(q), mt - 0.16 + 0.12 * Math.sin(q)]); } P.push([mr, mt - 0.16], [mr, mt]); for (let i = 1; i + 2 < P.length; i++) { const [p, q] = [P[i], P[i + 1]]; m.as('headboard.arch', wm, () => F.slab(m, { o: [0, yb - 0.04, 0], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, [[p[0], p[1]], [q[0], q[1]], [q[0], mt], [p[0], mt]], -0.005, 0.012, 0, kl, { nE: 1, nT: 1 }), { joint: true, sharp: true }); }
+        for (const e of [-1, 1]) for (let i = 0; i < 2; i++) { const x = e * (mr - 0.05 - i * 0.05); box('mirror.line', 'gloss', x - 0.003, x + 0.003, yb - 0.0355, yb - 0.0315, mz + 0.03, mt - 0.2, 0, lin(0xc8a860), J); }
+        // (books and an old clock on the shelves; a lava lamp)
+        const top = H - t - zq - 0.012, low = zq - 0.018 - zs - 0.012; T.books('book.0', x0 + t + 0.004, -xi - 0.05, yb - 0.02, zq, top, rnd, 0.14); T.books('book.1', xi + 0.1, x1 - t - 0.03, yb - 0.02, zs, low, rnd, 0.14); const cx = (x0 + t - xi) / 2; box('clock', 'oak', cx - 0.09, cx + 0.09, a + 0.05, a + 0.14, zs - 0.0005, zs + 0.085, 0.008, lin(0x5a3a22)); box('clock.face', 'gloss', cx - 0.075, cx + 0.075, a + 0.0465, a + 0.052, zs + 0.016, zs + 0.068, 0, lin(0x1a1412), SHARP); { const u0 = cx, v0 = zs + 0.026; for (const [p, q, e, f] of F.faceArt(m).figures('1145', u0, v0, 0.032)) box('clock.face', 'bulb', p, q, a + 0.0425, a + 0.0475, e, f, 0, lin(0xf04a28), J); }
+        const lx = (xi + x1 - t) / 2, ly = (a + yb) / 2, LZ = [0, 0, 1], hl = Math.min(0.32, top - 0.01), f = hl / 0.32, lv = lin(pick([0xf0522a, 0xe8408a, 0x5ac84a, 0xf0902a], rnd)); lathe('lamp.lava', 'brass', [lx, ly, zq - 0.0005], LZ, [[0, 0.052], [0.05 * f, 0.03], [0.055 * f, 0.03], [0.085 * f, 0.044]], 20, lin(0xc8a24a)); lathe('lamp.lava', 'bulb', [lx, ly, zq + 0.0835 * f], LZ, [[0, 0.041], [0.03 * f, 0.041], [0.17 * f, 0.024], [0.172 * f, 0.02]], 20, lin(0x6a3aa0)); lathe('lamp.lava', 'brass', [lx, ly, zq + 0.254 * f], LZ, [[0, 0.0255], [0.05 * f, 0.018], [0.0645 * f, 0.012]], 18, lin(0xc8a24a)); for (const [u, v, r] of [[0.02, 0.03, 0.02], [-0.014, 0.07, 0.017], [0.01, 0.105, 0.013], [-0.004, 0.14, 0.01]]) T.lathe('lamp.lava', 'bulb', [lx + u, ly - 0.031 + 0.1 * v, zq + (0.0835 + v) * f - r], LZ, [[0, r * 0.35], [r * 0.4, r * 0.85], [r, r], [r * 1.6, r * 0.8], [r * 2, r * 0.3]], 10, lv);
+        // (the water: rings going out over it from where somebody sat; its seam and its plug)
+        const px = hw * 0.3, py = (y0 + y1) / 2 + 0.25, wv = (x, y) => { const q = Math.hypot(x - px, y - py), e = Math.min(1, Math.min(hw - 0.03 - Math.abs(x), y - y1 - 0.03, y0 - 0.03 - y) / 0.12); return zM - 0.026 + 0.019 * Math.sqrt(Math.max(0, e)) + 0.0075 * Math.max(0, e) * Math.sin(q * 19) * Math.exp(-q * 0.7); }; F.sheet(m, hi, 'mattress', 'vinyl', (u, v) => { const x = -hw + 0.03 + (2 * hw - 0.06) * u, y = y1 + 0.03 + (y0 - y1 - 0.06) * v; return [x, y, wv(x, y)]; }, kV.map((v) => Math.min(1, v * 1.12)), { nu: 26, nv: 34, t: 0.0044 });
+        if (s.bedding === 'unmade') { const x = -hw * 0.72, y = y0 - 0.78; lathe('mattress', 'plastic', [x, y, wv(x, y) - 0.001], LZ, [[0, 0.034], [0.006, 0.032], [0.0065, 0.02], [0.013, 0.019]], 16, lin(0xe8ecee)); } else T.drape('sheet', 'fabric', { hw: hw + 0.001, R: 0.03, y0: y0 - 0.004, y1: y0 - 0.56, z: zM + 0.0005, t: 0.005, ds: 0.08, wave: 0.002, nx: 8, ny: 5, nd: 1, color: lin(s.colors.sheet) });
+        // (the heater's control, a wire down from it)
+        const hy = y0 - 0.34; box('heater', 'plastic', xw - 0.001, xw + 0.022, hy - 0.05, hy + 0.05, zw - 0.055, zw - 0.012, 0.003, lin(0x2a2a2c)); lathe('heater', 'gloss', [xw + 0.0215, hy - 0.02, zw - 0.034], [1, 0, 0], [[0, 0.013], [0.007, 0.011]], 12, lin(0xd8d4c8)); lathe('heater', 'bulb', [xw + 0.0215, hy + 0.025, zw - 0.034], [1, 0, 0], [[0, 0.005], [0.004, 0.003]], 8, lin(0xf03a20));
+        for (const e of [-1, 1]) for (let i = 0; i < 12; i++) lathe('base.tack', 'brass', [e * (xw - 0.0005), yw + 0.06 + ((y0 - yw - 0.1) * i) / 11, zw - 0.0145], [e, 0, 0], [[0, 0.006], [0.004, 0.003]], 6, lin(0xc8a24a));
+      }
     } else {
       // a bare steel frame, a box spring on it
       const kI = lin(0x2a2c30);
@@ -204,7 +235,7 @@
       for (const y of [y1 + 0.25, (y0 + y1) / 2, y0 - 0.25]) { const q = y > y0 - 0.3 ? 2 : y > y1 + 0.3 ? 1 : 0; box('frame.cross.' + q, 'powder', -hw + 0.01, hw - 0.01, y - 0.015, y + 0.015, 0.142, 0.1605, 0, kI, SHARP); for (const e of [-1, 0, 1]) if (hi || e) { rod(`leg.${q}.${e + 1}`, 'powder', [e * (hw - 0.12), y, 0.03], [e * (hw - 0.12), y, 0.145], 0.012, kI, { n: N(8, 4) }); lathe(`leg.wheel.${q}.${e + 1}`, 'plastic', [e * (hw - 0.12) - 0.013, y, 0.0248], [1, 0, 0], [[0, 0.0245], [0.026, 0.0245]], N(16, 8), lin(0x1a1a1a)); } }
       box('box', 'fabric', -hw + 0.002, hw - 0.002, y1 + 0.002, y0 - 0.002, 0.18, zM - 0.245, N(0.014, 0), lin(0xd8d2c4));
     }
-    dress(s, T, { hw, y0, y1, z: zM, open, wide: kind === 'frame' ? hw + 0.012 : kind === 'tufted' || low ? wide + 0.002 : wide + 0.002, tuck: 0.12, floor: zM - 0.045, foot: low || kind === 'tufted' ? y1 - (kind === 'tufted' ? 0.05 : 0.04) : y1 - 0.004 });
+    dress(s, T, { hw, y0, y1: kind === 'water' ? y1 + 0.012 : y1, z: zM + (kind === 'water' ? 0.0055 : 0), open, wide: kind === 'frame' ? hw + 0.012 : kind === 'tufted' || low ? wide + 0.002 : wide + 0.002, tuck: kind === 'water' ? 0.08 : 0.12, inside: kind === 'water', floor: zM - 0.045, foot: kind === 'water' ? y1 + 0.011 : low || kind === 'tufted' ? y1 - (kind === 'tufted' ? 0.05 : 0.04) : y1 - 0.004 });
     return { probes, wall: true, mount: 'floor', clearance: { front: 0.6, back: 0, side: 0.6 } };
   }
 
