@@ -171,7 +171,7 @@
       return;
     }
     if (o.as === 'doors') { // (a door a bay, its pull by the edge that opens, plates to kick)
-      const kz = Math.min(0.09, H * 0.14); put('kick', 'stainless', a, b, e, e + kz, 0.0045, steel); bays(0.52, (p, r, i) => { const g = 0.005, x0 = p + g, x1 = r - g, z0 = e + kz + 0.008; frame('door', x0, x1, z0, f, 0.05, 0.0068); const x = i % 2 ? x0 + 0.018 : x1 - 0.03; put('pull', 'chrome', x, x + 0.012, f - 0.26 > z0 ? f - 0.24 : z0 + 0.02, f - 0.09, 0.022, steel, 0.0058); for (const z of [z0 + 0.09, f - 0.12]) { const h = i % 2 ? x1 - 0.0135 : x0 + 0.0015; put('hinge', 'chrome', h, h + 0.012, z, z + 0.045, 0.0098, steel, 0.0058); } }); return;
+      const kz = Math.min(0.09, H * 0.14); put('kick', 'stainless', a, b, e, e + kz, 0.0045, steel); bays(0.52, (p, r, i) => { const g = 0.005, x0 = p + g, x1 = r - g, z0 = e + kz + 0.008; frame('door', x0, x1, z0, f, 0.05, 0.0068); const x = i % 2 ? x0 + 0.018 : x1 - 0.03; put('pull', 'chrome', x, x + 0.012, f - 0.26 > z0 ? f - 0.24 : z0 + 0.02, f - 0.09, 0.0172, steel, 0.0058); for (const z of [z0 + 0.09, f - 0.12]) { const h = i % 2 ? x1 - 0.0135 : x0 + 0.0015; put('hinge', 'chrome', h, h + 0.012, z, z + 0.045, 0.0098, steel, 0.0058); } }); return;
     }
     // panel
     const t = Math.min(0.055, H * 0.12, W * 0.12), kz = Math.min(0.1, H * 0.16); put('rail', mat, a, b, e, e + kz, 0.0066, kt); put('rail', mat, a, b, f - t, f, 0.0066, kt); const c = Math.max(1, Math.round(W / 0.6)); for (let i = 0; i <= c; i++) { const x = Math.min(b - t, Math.max(a, a + (W * i) / c - t / 2)); put('stile', mat, x, x + t, e + kz + 0.0004, f - t - 0.0004, 0.0062, kt); }
