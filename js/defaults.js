@@ -549,6 +549,8 @@
     T({ id: 'civic-navy-base', name: 'Navy harbor base', character: 'navybase', fills: [], floors: [1, 3], floorHeight: 4, setbacks: { front: 0, side: 0, rear: 0 }, maxWidth: 200, maxDepth: 140, roofTypes: ['parapet', 'flat'], windowStyles: ['double-hung-1over1', 'ribbon'], wallMaterials: ['brick', 'concrete'], yardTrees: [0, 0] }),
     // a landmark: a design placed by hand that is nothing else (a light tower, a monument); no fills
     T({ id: 'landmark', name: 'Landmark (placed by hand)', fills: [], floors: [1, 1], floorHeight: 3.5, setbacks: { front: 0, side: 0, rear: 0 }, maxWidth: 60, maxDepth: 60, roofTypes: ['flat'], yardTrees: [0, 0] }),
+    // (Louis', a palace casino with its hotel tower, js/louis-design.js: placed by hand, never by zoning)
+    T({ id: 'landmark-casino', name: 'Palace casino (placed by hand)', fills: [], floors: [2, 2], floorHeight: 5.5, setbacks: { front: 16, side: 2, rear: 2 }, maxWidth: 100, maxDepth: 60, roofTypes: ['flat'], windowStyles: ['arched'], wallMaterials: ['limestone'], yardTrees: [0, 0] }),
   ];
 
   // A mansion: the house of an estate-density lot. Wide, two or three tall floors, set well back

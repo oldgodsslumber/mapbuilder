@@ -225,6 +225,8 @@ harness.
 | town-hall | The town hall in its three sizes, opened in the Building Designer: every room worked out and furnished on the ground floor, upstairs and in the basement (`node town-hall.mjs large`: that size only) |
 | town-hall-walk | A town hall put down on a lot: its porch, its clock and its grounds; a person walks in, on to the council chamber, down to the shelter and up to the mayor; nothing stands across a doorway; older maps get the designs |
 | town-grounds | A town hall's grounds (Node, no browser; js/town-carve.js) on 240 lots: all of it on the lot, nothing on top of anything else, parking behind wherever there is room |
+| louis-grounds | The grounds of Louis', the palace casino (Node, no browser; js/louis-carve.js) on 294 lots: all of it on the lot, nothing on top of anything else, the full garden on the lot it is made for, a court and a smaller garden on a tight one |
+| louis-place | Louis' put down on a map (js/louis-design.js, js/louis-3d.js): an older map gets it, it is listed with the Las Vegas landmarks and found by search elsewhere, no zone builds it; flat, sloped and tight lots; no street tree or lamp before a drive, no cars; a window to a room; four looks of each garden piece; saved and opened again the same |
 
 ## Known gaps (scooter tests)
 

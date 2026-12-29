@@ -3927,7 +3927,7 @@
   const STORE_SILL = 0.55;
   const WINDOWS = {
     'double-hung-6over6': [1.0, 1.5, 3.0], 'double-hung-2over2': [1.0, 1.6, 3.0], 'double-hung-1over1': [1.0, 1.5, 3.0], casement: [0.9, 1.3, 2.8], picture: [1.9, 1.4, 3.6],
-    bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6], 'french-door': [1.2, 2.5, 2.8],
+    bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6], 'french-door': [1.2, 2.5, 2.8], palace: [1.7, 2.6, 4.2],
     // Japan's aluminium sliding window: wide and low, two leaves
     'sliding-sash': [1.65, 1.15, 3.2],
     // a traditional Japanese house's: a close wooden lattice (koshi), a shoji-like grid of small lights
@@ -3944,7 +3944,7 @@
   // a pair of French doors (floor to fanlight, a panel at the foot) [lights across, lights up, 3].
   // A Japanese sliding window [1, 1, 4]: two leaves meeting at a stile up the middle, no rail across.
   // A lattice window [9, 1, 0]: close upright bars; a shoji-like window [4, 2, 0]: a grid of small lights.
-  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0], jalousie: [1, 4, 0], mushiko: [11, 1, 0] };
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], palace: [2, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0], jalousie: [1, 4, 0], mushiko: [11, 1, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
   const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
@@ -5678,6 +5678,7 @@
     };
     const roofOver = (pt, x, y) => {
       const rr = pt.r;
+      if (/^louis-/.test((rr.features || [])[0] || '')) return pt.top - 0.1; // (Louis': its tower's lowest windows and its doors open on the roof below)
       if (!rr.roof || B.flatRoof(rr.roof)) return pt.top + 0.4; // a parapet or coping
       const half = Math.max(1, (rr.roofSpan || 6) / 2), rise = half * 2 * 0.4 + 0.3;
       if (rr.ridge) return pt.top + rise * Math.max(0, 1 - segDist(x, y, rr.ridge[0], rr.ridge[1]) / half) + 0.2;
@@ -7321,6 +7322,8 @@
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; peak = Math.max(peak || 0, MB.townhall3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, peak: peak || top, trim, wall: wallCol, roof: roofCol, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f))); }
     }
+    // (Louis' columns, its slate and its name, js/louis-3d.js)
+    if (r.features.some((f) => /^louis-(palace|tower)$/.test(f))) peak = Math.max(peak || 0, MB.louis3d.draw({ geo, w3, col, shade: shadeRgb, slate: (pts, k) => slopeFace(geo, pts, k, rowV('slate')) }, { poly: fp, dir: r.frontDir, z0, top, trim, wall: wallCol, roof: roofCol, low: lowDetail, rules: rules || r.facades }, (f) => r.features.includes(f)));
     // (a fire station's sign, its engines' doors and its tower, js/fire-3d.js)
     if (r.features.some((f) => /^(fire-front|engine-front|hose-tower)$/.test(f))) {
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
@@ -7867,7 +7870,7 @@
           for (let f = 0; f < part.floors; f++) {
             const wh = Math.min(sideSpec[1], fh - (sideSpec === WINDOWS.storefront ? STORE_SILL + 0.35 : 0.5)), ww = Math.min(sideSpec[0], gap - 0.35);
             if (ww < 0.4) continue;
-            const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + STORE_SILL : sideSpec === WINDOWS['french-door'] ? wh / 2 + 0.04 : fh * 0.55);
+            const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + STORE_SILL : sideSpec === WINDOWS['french-door'] || sideSpec === WINDOWS.palace ? wh / 2 + 0.04 : fh * 0.55);
             for (let k = 0; k < bays; k++) {
               if (f === 0 && lower && doorBay >= 0 && (k === doorBay || Math.abs(gap * (k + 0.5) - doorAt) < (doorW + ww) / 2 + 0.25)) continue; // a wide door takes its neighbours' place
               at(gap * (k + 0.5), zc, ww, wh, sideGlass, null, false, undefined, panesFor(sideSpec, (rule && rule.windowStyle) || wstyle));

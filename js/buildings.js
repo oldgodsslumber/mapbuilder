@@ -3413,8 +3413,8 @@
     if (face) [fx, fy] = face;
     // the lot: the outline plus 2 m round it, its setback in front (the building is set back by it
     // on its lot), and the room a design asks for beside and behind it for its yard (yardRoom:
-    // [side, rear] metres; a gassho house's kura and fire pond)
-    const m = 2, yr = Array.isArray(design.yardRoom) ? design.yardRoom : [0, 0], side = Math.max(m, yr[0] || 0), rear = Math.max(m, yr[1] || 0), front = Math.max(m, design.setback || 0);
+    // [side, rear, front] metres; a gassho house's kura and fire pond)
+    const m = 2, yr = Array.isArray(design.yardRoom) ? design.yardRoom : [0, 0], side = Math.max(m, yr[0] || 0), rear = Math.max(m, yr[1] || 0), front = Math.max(m, design.setback || 0, yr[2] || 0);
     const hw = (u1 - u0) / 2 + side, hd = (v1 - v0 + front + rear) / 2;
     const tw = [-fy, fx], vw = [-fx, -fy];
     if (head) {

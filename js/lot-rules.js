@@ -127,6 +127,12 @@
     FRONT: [11, 12.5, 9.5, 14, 8, 7], PATH: 2.4, STOOP: 4.6, PORCH: (wide) => (wide > 27 ? Math.min(6, wide * 0.135 + 0.6) : 3.6), // (from the front of the lot to the hall, the best first; the walk to the door; the paving the porch stands on, out from the wall and to each side: as wide as js/townhall-3d.js's)
     SIDE: 1.4, LANE: [6, 5, 4], BACK: 2.6, CARS: 14, // (from the wall to the drive by it; how wide that is; the walk behind; the most cars)
   };
+  // ---- the grounds of Louis', a palace casino (js/louis-carve.js) -----------------------------------------
+  Q.PALACE = {
+    FRONT: [52, 56, 48, 44, 40, 36, 33, 31, 28, 24, 20, 16.5], STOOP: 5.2, GATE: 1.4, RUN: 2.7, // (from the front of the lot to the palace; the paving its columns stand on; the gates in from the lot's edge, and the least from them to the court)
+    ROUND: [8, 6.5, 5, 3.8], LANE: 6, PLAIN: [6, 12], DRIVE: 7.2, WALK: 1.8, OFF: 0.5, // (the fountain's round bed, the drive about it, the court's least and most without one; the drive up to it; a walk, and how far off the wall)
+    BACK: 2.1, YARD: [13, 10.5, 8.5], STAFF: 26, DOCK: 21.5, CAFE: 9.6, LIFTS: 29.1, // (the walk behind, the yard for the dock, staff cars; the doors: from the palace's left end, and back from the wings' front)
+  };
   // ---- a gas station's lot (js/fuel-carve.js) ------------------------------------------------------------
   Q.FUEL = {
     ISLAND: 1.2, SPOT: [3, 6.5], PITCH: 7.3, ROWS: 8.8, // (a pump island's width; where a car stands to fill up; one pump to the next along an island; one island's middle to the next's, 24 ft clear between)

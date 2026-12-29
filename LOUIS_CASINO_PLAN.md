@@ -1,6 +1,6 @@
 # Louis': plan for a French 18th-century casino
 
-Status: plan only (2026-12-29). Nothing is built. Branch `casino-louis`.
+Status: stage 1, the outside, is built (2026-12-29). Nothing inside yet. Branch `casino-louis`. In the app it is the landmark `d-lv-louis-casino`.
 
 ## The idea
 
@@ -22,9 +22,22 @@ A palace from the last years of Louis XVI (reigned 1774 to 1792, guillotined 179
 A pale stone palace, 92 x 56 m, two tall floors (5.5 m each), with a hotel tower set back behind its front.
 
 - **Front:** a center block that steps forward under a pediment, tall arched windows, paired columns, a balustrade, a steep slate mansard with round dormers. "LOUIS'" in gold letters (outside, so letters are fine).
-- **Tower:** 64 x 18 m, 14 floors, the same stone, its own mansard. It stands over the back of the casino floor.
+- **Tower:** 80 x 18 m (19 windows of 4.2 m a side, one to a room), 14 floors, the same stone, its own mansard. It stands over the back of the casino floor.
 - **Grounds** (`louis-carve.js`, on the hospital's pattern): gilded gates, a loop to the front doors round a fountain, clipped hedges in patterns, statues, lamp posts, two rows of parking at one side, dock and staff parking behind. Lot about 130 x 125 m; a smaller garden when the lot is tighter.
 - **No vehicles.** The loop, dock and stalls stay empty until the vehicle pack.
+
+### As built, for the stages inside
+
+The numbers are in `js/louis-design.js` (`PLAN`). The walls, windows and outside doors below are fixed; the rooms must meet them.
+
+- **Center block** steps 1.5 m forward, 32 to 60 m across. Three pairs of glass doors into the Hall of Mirrors.
+- **Right core** (guests): stairs and two lifts, 78 to 86 across, 22 to 28 back. The lift hall is at 28 to 30.2, with a glass door on the right side, next to the parking.
+- **Left core** (staff): stairs and the service lift, 8 to 14 across, 30 to 36 back, on the staff hall down the left side, which ends at a steel door.
+- **Both stairs** go up through the tower to a stair head on its roof. Steel doors at both ends of the lowest guest corridor lead out on the palace roof.
+- **Left side:** a glass door into the café. King's Chamber is 18 to 28 back.
+- **Back strip, across:** kitchen 0 to 16, dock 16 to 27 (roll-up door), exit 27 to 29.4 (steel door), lockers to 41, staff dining to 56, security to 67.6, exit to 70 (steel door), count room 70 to 92 with no windows.
+- **Blind windows** (closed shutters outside, solid wall inside) stand where the theater, vault, count room and restrooms are.
+- **For stage 9:** `js/inside.js` uses one floor height for a whole design and stops at 4.2 m. The palace is 5.5 m a floor and the tower 3.4 m, so floors of different heights must be added first.
 
 ## Inside
 
@@ -182,11 +195,11 @@ Stages 1 to 5 already give a place worth walking. The new games can then go to t
 ## Questions
 
 1. **How much of the tower can you walk?** Decided by the user, 2026-12-29: every guest floor has the same layout, with one or two room types, and the penthouses are another type. See "Repeated floors".
-2. **Should elevators start working for this?** The penthouse is a 14-floor climb otherwise. Recommended: yes, as its own small job, since the hospital, school, museum, town hall and police station gain too.
-3. **How dark is the joke in The Last Drop?** Recommended: a clean guillotine and ribbons, no blood.
-4. **Do the four themes suit your next casinos?** Recommended: royal, classic, deco and desert now. If you already have other themes in mind, swap them in before stage 3.
-5. **Las Vegas only?** Recommended: listed there, and found by search for any region.
-6. **Is the Queen's Theater wanted in the first version?** Recommended: yes, the black box theater's parts cover most of it.
+2. **Should elevators start working for this?** Settled: yes, by a separate agent. The penthouse is a 14-floor climb otherwise. Recommended: yes, as its own small job, since the hospital, school, museum, town hall and police station gain too.
+3. **How dark is the joke in The Last Drop?** Settled as recommended: a clean guillotine and ribbons, no blood.
+4. **Do the four themes suit your next casinos?** Settled as recommended: royal, classic, deco and desert. More can be added later.
+5. **Las Vegas only?** Settled by default (the user approved the plan without naming this one): listed there, and found by search for any region.
+6. **Is the Queen's Theater wanted in the first version?** Settled by default (also not named by the user): yes, the black box theater's parts cover most of it.
 
 ## Sources
 
