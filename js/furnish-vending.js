@@ -182,7 +182,14 @@
       const xa = x0 + 0.05, xb = xm0 - 0.02;
       box('body.panel', litMat, xa, xb, fr - 0.01, fr, 1.05, H - 0.12, 0.004, lit ? lin(0xfff4e0) : kPale);
       if (hi) {
-        lathe('body.panel.mug', 'plastic', [(xa + xb) / 2, fr - 0.01, 1.32], [0, -1, 0], [[0, 0.11], [0.006, 0.11]], 24, lin(0x6a3a1a));
+        { // the graphic: a mug with its handle, steam over it, the word under
+          const xc = (xa + xb) / 2, km = lin(0x7a4420), ks = lin(0xe0d2bc), f9 = { o: [xc, fr - 0.01, 1.2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] };
+          m.as('body.panel.mug', 'plastic', () => F.slab(m, f9, [[-0.06, 0], [0.06, 0], [0.078, 0.02], [0.082, 0.13], [-0.082, 0.13], [-0.078, 0.02]], -0.0005, 0.0045, 0, km), { sharp: true });
+          m.as('body.panel.mug', 'plastic', () => K.sweepPath(m, [[0.079, 0.105], [0.115, 0.1], [0.122, 0.065], [0.108, 0.038], [0.077, 0.035]].map(([a, b]) => [xc + a, fr - 0.0125, 1.2 + b]), K.circle(0.007, 6), km, [0, 1, 0]), { joint: true });
+          for (const e of [-1, 0, 1]) m.as('body.panel.steam', 'plastic', () => K.sweepPath(m, [0, 1, 2, 3, 4].map((q) => [xc + e * 0.045 + (q % 2 ? 0.01 : -0.01), fr - 0.0105, 1.345 + q * 0.022]), K.circle(0.005, 6), ks, [0, 1, 0]), { joint: true });
+          F.words(m, 'body.panel.word', 'gloss', 'COFFEE', xc, 1.09, 0.07, fr - 0.0136, fr - 0.0096, lit ? lin(0x7a4420) : ks, { wide: xb - xa - 0.08 });
+          F.words(m, 'body.lower.word', 'gloss', 'HOT AND FRESH', xc, 0.44, 0.05, fr - 0.0136, fr - 0.0096, ks, { wide: xb - xa - 0.06 });
+        }
         for (let i = 0; i < 6; i++) box('button.' + i, 'plastic', xa + 0.03 + (i % 3) * ((xb - xa - 0.06) / 3), xa + 0.03 + (i % 3) * ((xb - xa - 0.06) / 3) + (xb - xa - 0.06) / 3 - 0.012, fr - 0.018, fr - 0.01, 1.48 + Math.floor(i / 3) * 0.06, 1.52 + Math.floor(i / 3) * 0.06, 0.002, lin(pick([0x6a3a1a, 0xc8a050, 0xe8e2d4, 0x2a2a2a], R)));
       }
       // the cup station: a recess (dark mouth), a grate, a cup in it
@@ -301,7 +308,7 @@
   };
   F.family({
     id: 'kiosk', name: 'ATMs and kiosks', kind: 'kiosk',
-    budget: (s) => ({ l0: { 'atm-wall': 4000, 'atm-lobby': 4500, 'atm-drive': 5500, copier: 3500, terminal: 3000, photo: 3200 }[s.kind], l1: 450 }),
+    budget: (s) => ({ l0: { 'atm-wall': 6000, 'atm-lobby': 6500, 'atm-drive': 7500, copier: 3500, terminal: 3000, photo: 3200 }[s.kind], l1: 450 }),
     slots: { kind: Object.keys(KK), coinbox: ['no', 'yes'] },
     dims: { w: (s) => KK[s.kind].w, d: (s) => KK[s.kind].d, h: (s) => KK[s.kind].h },
     rules(s) {
@@ -364,11 +371,17 @@
       const zt = H; // top
       // the bank's band across the top
       box('band', 'screen', fx0 + 0.03, fx1 - 0.03, fy - 0.006, fy, zt - 0.12, zt - 0.03, 0, kBank, sharp);
+      if (hi) F.words(m, 'band', 'lamp', 'CASH 24 HOURS', (fx0 + fx1) / 2, zt - 0.097, 0.044, fy - 0.0098, fy - 0.0057, lin(0xfaf8f0), { wide: fx1 - fx0 - 0.13 });
       // the screen in a hood, tilted back
       const sz1 = Math.min(zb + 0.8, zt - 0.2), sz0 = sz1 - 0.25;
       box('hood', 'powder', fx0 + 0.08, fx1 - 0.08, fy - 0.08, fy, sz1, sz1 + 0.03, 0.004, kDark);
       for (const [a, j] of [[fx0 + 0.08, 0], [fx1 - 0.1, 1]]) box('hood.side.' + j, 'powder', a, a + 0.02, fy - 0.08, fy, sz0, sz1, 0.003, kDark);
-      tslab('screen', 'screen', fx0 + 0.1, fx1 - 0.1, [0, fy - 0.004, sz0 + 0.01], [0, fy - 0.03, sz1 - 0.01], 0.008, lin(0x2a5a8a), { sharp: true });
+      tslab('screen', 'lamp', fx0 + 0.1, fx1 - 0.1, [0, fy - 0.004, sz0 + 0.01], [0, fy - 0.03, sz1 - 0.01], 0.008, lin(0x1c4a80), { sharp: true });
+      if (hi) { // what it says: welcome, and a button for each thing it does
+        const v = K.unit([0, -0.026, sz1 - sz0 - 0.02]), xm = (fx0 + fx1) / 2, ww = fx1 - fx0 - 0.2, on = (x, z) => { const t = (z - sz0 - 0.01) / (sz1 - sz0 - 0.02); return { o: [x, fy - 0.004 - 0.026 * t, z], u: [1, 0, 0], v, w: [0, -v[2], v[1]] }; };
+        F.wordsOn(m, 'screen', 'lamp', 'WELCOME', on(xm, sz1 - 0.065), 0.034, 0.0036, 0.0072, lin(0xf4f8fc), { wide: ww - 0.08 });
+        ['CASH', 'DEPOSIT', 'BALANCE', 'TRANSFER'].forEach((t, i) => { const x = xm + (i % 2 ? 1 : -1) * ww * 0.24, z = sz1 - 0.125 - (i >> 1) * 0.055, w2 = ww * 0.21; m.as('screen', 'lamp', () => F.slab(m, on(x, z), [[-w2, -0.012], [w2, -0.012], [w2, 0.03], [-w2, 0.03]], 0.0004, 0.0056, 0, lin(i ? 0x2f74b8 : 0xe8b030)), { sharp: true }); F.wordsOn(m, 'screen', 'lamp', t, on(x, z), 0.018, 0.0052, 0.0088, lin(i ? 0xf4f8fc : 0x14263c), { wide: w2 * 1.7 }); });
+      }
       // the keypad ledge, sloped, under the privacy shield
       const kz = zb + 0.32;
       tslab('keypad', 'stainless', fx0 + 0.1, fx1 - 0.25, [0, fy, kz], [0, fy - 0.14, kz - 0.03], 0.02, kSteel);

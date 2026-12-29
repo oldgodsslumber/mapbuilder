@@ -245,8 +245,8 @@
         // the sign: a white panel with a red band and the pictogram's red block
         const zs = zb + H - 0.18;
         box('sign', 'plastic', x0, x1, yb - 0.004, yb, zs, zb + H, 0, kWhite, { as: { wall: true, sharp: true } });
-        if (hi) box('sign.band', 'plastic', x0 + 0.01, x1 - 0.01, yb - 0.007, yb - 0.004, zs + 0.01, zs + 0.05, 0, kRd, SHARP);
-        if (hi) box('sign.mark', 'plastic', -0.03, 0.03, yb - 0.007, yb - 0.004, zs + 0.07, zb + H - 0.02, 0, kRd, SHARP);
+        if (hi) { box('sign.band', 'plastic', x0 + 0.01, x1 - 0.01, yb - 0.007, yb - 0.004, zs + 0.01, zs + 0.05, 0, kRd, SHARP); F.words(m, 'sign.band', 'gloss', 'EXTINGUISHER', 0, zs + 0.02, 0.02, yb - 0.0104, yb - 0.0066, kWhite, { wide: x1 - x0 - 0.05 }); F.words(m, 'sign.word', 'gloss', 'FIRE', 0.035, zs + 0.085, 0.06, yb - 0.0076, yb - 0.0037, kRd, { wide: 0.12 }); }
+        if (hi) box('sign.mark', 'plastic', x0 + 0.03, x0 + 0.062, yb - 0.007, yb - 0.004, zs + 0.07, zb + H - 0.02, 0, kRd, SHARP);
         probes.push({ name: 'height', size: 'h', value: H, range: UK.extinguisher.h });
         meta = { wall: true, mount: 'wall', clearance: { front: 0.5, back: 0, side: 0 } };
         break;

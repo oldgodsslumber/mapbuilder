@@ -454,7 +454,7 @@
           snake: { n: [6, 12], e: [1.3, 1.5], b: [0.05, 0.3], w: table ? [0.012, 0.02] : [0.022, 0.034], th: 0.003, sh: SH.sword, mat: 'plastic', fr: 0.5, hf: [0.6, 1] },
           aloe: { n: [10, 16], e: [0.5, 1.2], b: [0.5, 0.9], w: table ? [0.012, 0.018] : [0.026, 0.04], th: 0.008, sh: SH.taper, mat: 'plastic', fr: 0.15, hf: [0.6, 1] },
           lily: { n: [9, 14], e: [0.95, 1.35], b: [0.9, 1.4], w: table ? [0.022, 0.03] : [0.04, 0.055], th: 0.002, sh: stalk(SH.lance, 0.4), mat: 'gloss', fr: 0.3, hf: [0.7, 0.92] },
-          monstera: { n: [6, 9], e: [0.95, 1.4], b: [1.3, 1.9], w: table ? [0.05, 0.065] : [0.11, 0.15], th: 0.002, sh: stalk(SH.heart, 0.45, 0.08), mat: 'gloss', fr: 0.3, hf: [0.75, 1] },
+          monstera: { n: [6, 9], e: [0.95, 1.4], b: [1.3, 1.9], w: table ? [0.05, 0.065] : [0.11, 0.15], th: 0.002, sh: stalk(SH.heart, 0.45, 0.08), mat: 'gloss', fr: 0.3, hf: [0.75, 1], seg: 11 },
           paradise: { n: [7, 10], e: [1.2, 1.45], b: [0.25, 0.6], w: [0.12, 0.16], th: 0.002, sh: stalk(SH.oblong, 0.5, 0.06), mat: 'plastic', fr: 0.35, hf: [0.75, 1] },
         }[kind];
         const n = cfg.n[0] + Math.floor(R() * (cfg.n[1] - cfg.n[0] + 1));
@@ -462,7 +462,7 @@
           const az = i * 2.39996 + R() * 0.3, e0 = between(...cfg.e), bend = between(...cfg.b), rr = (P.sq ? Math.min(P.sx, P.sy) : P.rs) * cfg.fr * between(0.3, 1);
           // (each leaf rises from its own side of the crown, so none crosses the middle)
           const b = [Math.cos(az) * rr, Math.sin(az) * rr, zIn()];
-          let pts = arcTo(b, az, e0, bend, kind === 'aloe' || kind === 'snake' ? 5 : 7, zS + (top - zS) * (i === 0 ? 1 : between(...cfg.hf)));
+          let pts = arcTo(b, az, e0, bend, cfg.seg || (kind === 'aloe' || kind === 'snake' ? 5 : 7), zS + (top - zS) * (i === 0 ? 1 : between(...cfg.hf)));
           const ro = Math.max(...pts.map((p) => Math.hypot(p[0], p[1])));
           if (ro > reach) pts = arcReach(b, az, e0, bend, pts.length, reach - Math.hypot(b[0], b[1]));
           crown('leaf.' + i, cfg.mat, [blade(keep(pts), az, between(...cfg.w), cfg.th, cfg.sh, jit(kLeaf, kind === 'snake' ? 0.3 : 0.15))]);

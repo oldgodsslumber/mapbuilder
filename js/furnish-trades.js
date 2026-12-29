@@ -562,7 +562,7 @@
   // the tag station: a laminate-topped cabinet (an open shelf of bins for the soiled orders under its
   // top), the tag printer on the top with a tag out of its slot, the tag gun, a roll of tags
   function buildTagger(s, hi, m, T) {
-    const N = (a, b) => (hi ? a : b), { box, lathe } = T, kDark = T.kDark, R = F.rng(s.colors.seed | 0);
+    const N = (a, b) => (hi ? a : b), { box, openBox, lathe } = T, kDark = T.kDark, R = F.rng(s.colors.seed | 0);
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     const kB = lin(s.colors.body), kTop = lin(0xe8e4da), zt = H - 0.03, zs = 0.42;
     box('cabinet', 'powder', x0, x1, yf + 0.02, yb, 0, zs, N(0.006, 0), kB);
@@ -577,8 +577,15 @@
     if (!hi) box('bin', 'plastic', x0 + 0.04, x1 - 0.04, yf + 0.08, yb - 0.04, zs + 0.02, zbt, 0, kBin[0]);
     else for (let i = 0; i < nb; i++) {
       const a = x0 + 0.04 + i * (bw + 0.02);
-      box('bin.' + i, 'plastic', a, a + bw, yf + 0.08, yb - 0.04, zs + 0.02, zbt, 0.006, kBin[i % 4]);
+      openBox('bin.' + i, 'plastic', a, a + bw, yf + 0.08, yb - 0.04, zs + 0.02, zbt - 0.05, kBin[i % 4], { t: 0.005, floorT: 0.005, r: 0.0015 });
+      // (what came in: folded shirts and trousers, one on another, the top ones over the rim)
+      const y9 = yf + 0.095, y8 = yb - 0.055, nf = 5, hf = (zbt - zs - 0.026) / nf;
+      for (let q = 0; q < nf; q++) { const e = 0.012 + 0.014 * F.rng(s.colors.seed + i * 7 + q)(), k = lin([0xf2f0ea, 0x9ab4d0, 0x2a3550, 0xc87a6a, 0x8a8c84, 0xe0d2b0, 0x4a6a5a][(q * 3 + i * 2 + (s.colors.seed | 0)) % 7]); box('bin.' + i + '.fold', 'fabric', a + 0.008 + e, a + bw - 0.008 - (0.026 - e), y9 + (q % 2) * 0.008, y8 - ((q + 1) % 2) * 0.01, zs + 0.0245 + q * hf, zs + 0.0245 + (q + 1) * hf - 0.0006, Math.min(0.012, hf * 0.42), k); }
+      { const t = ['WASH', 'PRESS', 'DRY CLEAN', 'REPAIR'][i % 4]; box('bin.' + i + '.card', 'paper', a + bw * 0.18, a + bw * 0.82, yf + 0.0765, yf + 0.0803, zs + 0.06, zs + 0.13, 0, lin(0xf4f2ea), SHARP); F.words(m, 'bin.' + i + '.card', 'gloss', t, a + bw / 2, zs + 0.081, 0.03, yf + 0.0731, yf + 0.0768, kDark, { wide: bw * 0.54 }); }
     }
+    // two doors under the shelf, their pulls
+    if (hi) for (const e of [-1, 1]) { const a = e < 0 ? x0 + 0.02 : 0.002, b = e < 0 ? -0.002 : x1 - 0.02; box('cabinet.door', 'powder', a, b, yf + 0.006, yf + 0.0205, 0.08, zs - 0.02, 0.003, kB); box('cabinet.pull', 'chrome', -e * -0.03 - 0.006, -e * -0.03 + 0.006, yf - 0.004, yf + 0.0065, zs - 0.16, zs - 0.05, 0.002, lin(F.CHROME)); }
+    if (hi) box('cabinet.kick', 'plastic', x0 + 0.004, x1 - 0.004, yf + 0.014, yf + 0.0205, 0, 0.07, 0, kDark, SHARP);
     // the printer, its tag out of the front slot; the gun; the roll of tags
     const px = x0 + 0.22, pw = 0.2;
     box('printer', 'plastic', px - pw / 2, px + pw / 2, yb - 0.3, yb - 0.08, H, H + 0.12, N(0.01, 0), lin(0xd8dadc));
@@ -667,7 +674,7 @@
   const TOP = 1.07;
   F.family({
     id: 'bank', name: 'Banking hall', kind: 'equipment',
-    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000, pod: 9000, coin: 5000, tube: 9000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500, tube: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { teller: 40000, checkdesk: 10000, stanchion: 5000, pod: 9000, coin: 5000, tube: 9000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500, tube: 400 }[s.kind] }),
     slots: { kind: Object.keys(BK), screen: ['none', 'glass', 'grille'], line: ['belt', 'rope'], metal: ['chrome', 'brass'] },
     dims: { w: (s) => BK[s.kind].w, d: (s) => BK[s.kind].d, h: (s) => (typeof BK[s.kind].h === 'function' ? BK[s.kind].h(s) : BK[s.kind].h) },
     rules(s) {
@@ -797,6 +804,7 @@
         for (let i = 0; i < ns; i++) for (const [y0, y1, j] of [[-0.064, -0.06, 0], [0.06, 0.064, 1]]) {
           const cx = x0 + 0.2 + ((W - 0.4) * (i + 0.5)) / ns;
           box('rack.slip.' + i + '.' + j, 'paper', cx - 0.07, cx + 0.07, y0 - (j ? 0 : 0.0), y1, zt + 0.02, zt + 0.135, 0, lin(0xf0ece0), { as: { sharp: true, solid: false } });
+          { const t = ['DEPOSIT', 'CASH', 'TRANSFER'][i % 3], y = j ? 0.064 : -0.064, g = j ? 1 : -1, Y9 = (p, q) => (j ? [y + p, y + q] : [y - q, y - p]), k = lin([0x2a5aa0, 0x2f8a4a, 0xa8402e][i % 3]); F.words(m, 'rack.slip.' + i + '.' + j, 'gloss', t, cx, zt + 0.106, 0.018, ...Y9(-0.0006, 0.003), k, { wide: 0.11, back: !!j }); for (let q = 0; q < 3; q++) box('rack.slip.' + i + '.' + j, 'paper', cx - 0.055, cx + 0.055 - (q % 2) * 0.03, ...Y9(-0.0006, 0.003), zt + 0.036 + q * 0.02, zt + 0.039 + q * 0.02, 0, k, SHARP); void g; }
         }
       }
       const pens = [[x0 + 0.25, yf + 0.12], [x1 - 0.25, yf + 0.12], [x0 + 0.25, yb - 0.12], [x1 - 0.25, yb - 0.12]];
@@ -958,6 +966,7 @@
     // the tower's face: the screen, the lit sign over it, buttons under it
     box('screen', 'screen', x0 + 0.07, x1 - 0.07, yt - 0.003, yt, zt + 0.08, H - 0.09, 0, lin(0x2a5a7a), { as: { sharp: true, solid: false } });
     box('sign', 'lamp', x0 + 0.04, x1 - 0.04, yt - 0.006, yt, H - 0.07, H - 0.02, N(0.002, 0), lin(0xf4e8b0));
+    if (hi) { F.words(m, 'sign', 'gloss', 'COINS TO CASH', 0, H - 0.0575, 0.025, yt - 0.0096, yt - 0.0057, kDark, { wide: W - 0.12 }); if (H - zt > 0.24) F.words(m, 'screen', 'lamp', 'POUR THEM IN', 0, (zt + H) / 2 - 0.018, 0.026, yt - 0.0068, yt - 0.0027, lin(0xf2f6fa), { wide: W - 0.2 }); F.words(m, 'cabinet', 'gloss', 'COINS', 0, 0.57, 0.1, yf + 0.0162, yf + 0.0203, lin(0xf2f0ea), { wide: W - 0.3 }); }
     if (hi) for (let i = 0; i < 3; i++) knob('screen.button.' + i, -0.08 + i * 0.08, yt, zt + 0.05, lin([0x2a8a4a, 0xe8b81a, 0xc83a2a][i]), 0.012);
     // the coin-return cup and the voucher slot on the front
     openBox('cup', 'stainless', -0.08, 0.08, yf - 0.05, yf + 0.025, 0.42, 0.5, kS, { t: 0.004, floorT: 0.004, r: 0.0015 });

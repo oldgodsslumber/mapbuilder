@@ -37,7 +37,7 @@
   F.family({
     id: 'office', name: 'Back office', kind: 'equipment',
     budget: (s) => ({
-      l0: { desk: 9000, taskchair: 5000, filer: 4000, safe: 4000, kitchenette: 12000, microwave: 2500, minifridge: 2500, coffee: 4000, timeclock: 9000, board: 3000 }[s.kind],
+      l0: { desk: 9000, taskchair: 5000, filer: 4000, safe: 4000, kitchenette: 12000, microwave: 2500, minifridge: 2500, coffee: 4000, timeclock: 9000, board: 5400 }[s.kind],
       l1: { desk: 700, taskchair: 500, filer: 300, safe: 300, kitchenette: 900, microwave: 200, minifridge: 200, coffee: 400, timeclock: 300, board: 200 }[s.kind],
     }),
     slots: {
@@ -354,8 +354,8 @@
           // a carafe on every warmer but the last (left off on the counter elsewhere)
           if (i === nw - 1 && R() < 0.4) continue;
           const z = zb + 0.006, kLid = lin(i === nw - 1 ? 0xd06a1a : 0x1e1e20);
-          lathe('pot.' + i, 'glass', [x, cy, z], [0, 0, 1], [[0, 0.055], [0.02, 0.075], [0.08, 0.075], [0.13, 0.05], [0.165, 0.045]], N(18, 8), lin(0xd8e8e8), { as: { solid: false, sharp: true } });
-          if (hi) lathe('pot.' + i + '.coffee', 'gloss', [x, cy, z + 0.001], [0, 0, 1], [[0, 0.054], [0.02, 0.073], [0.06, 0.073]], 16, lin(0x2a160c));
+          lathe('pot.' + i, 'glass', [x, cy, z], [0, 0, 1], hi ? [[0.06, 0.075], [0.08, 0.075], [0.13, 0.05], [0.165, 0.045]] : [[0, 0.055], [0.02, 0.075], [0.08, 0.075], [0.13, 0.05], [0.165, 0.045]], N(18, 8), lin(0xd8e8e8), { as: { solid: false, sharp: true } });
+          if (hi) lathe('pot.' + i + '.coffee', 'gloss', [x, cy, z], [0, 0, 1], [[0, 0.055], [0.02, 0.075], [0.0602, 0.075]], 18, lin(0x2a160c));
           lathe('pot.' + i + '.lid', 'plastic', [x, cy, z + 0.165], [0, 0, 1], [[0, 0.048], [0.025, 0.045], [0.03, 0.02]], N(16, 6), kLid);
           box('pot.' + i + '.handle', 'plastic', x - 0.012, x + 0.012, cy + 0.075, cy + 0.11, z + 0.06, z + 0.16, N(0.006, 0), kLid, { as: { joint: true } });
         }
@@ -433,6 +433,11 @@
 
         } else {
           box('tray', 'aluminum', x0 + 0.1, x1 - 0.1, yb - D - 0.045, yb, z0 - 0.025, z0, N(0.003, 0), kS, WALL);
+          if (hi) { // what somebody wrote on it: a heading, its line, a list
+            const T9 = [['TO DO', 'ORDER PAPER', 'FIX THE BACK DOOR', 'CALL THE PLUMBER', 'INVENTORY FRIDAY'], ['THIS WEEK', 'MON DELIVERY 8.00', 'WED STAFF MEETING', 'THU WINDOWS', 'SAT EARLY CLOSE'], ['REMINDERS', 'LOCK THE SAFE', 'LIGHTS OFF LAST', 'NO DRINKS HERE', 'SMILE'], ['SCHEDULE', 'ANA 8 TO 4', 'BEN 10 TO 6', 'CARLA 12 TO 8', 'DEV OFF']][(s.colors.seed | 0) % 4], top = z1 - fw - 0.05, hh = Math.min(0.07, H * 0.11), wm = W - 2 * fw - 0.14, xa = x0 + fw + 0.06, KW = [0x1e3a8a, 0x1e1e20, 0x1e1e20, 0xb82a22, 0x1e1e20];
+            T9.forEach((t, i) => { const h = i ? hh * 0.72 : hh, wd = Math.min(wm, F.wordsWide(t, h)), z = top - hh - (i ? i * hh * 1.35 + 0.02 : 0); if (z > z0 + fw + 0.03) F.words(m, 'writing', 'gloss', t, xa + wd / 2, z, h, yb - 0.0154, yb - 0.0116, lin(KW[(i + (s.colors.seed | 0)) % 5]), { wide: wd }); });
+            box('writing', 'gloss', xa, xa + Math.min(wm, F.wordsWide(T9[0], hh)), yb - 0.0154, yb - 0.0116, top - hh - 0.02, top - hh - 0.014, 0, lin(0xb82a22), SHARP);
+          }
           for (let i = 0; i < 2; i++) {
             const mx = x0 + 0.2 + i * 0.16;
             rod('marker.' + i, 'plastic', [mx, yb - D - 0.022, z0 + 0.009], [mx + 0.13, yb - D - 0.022, z0 + 0.009], 0.009, lin(pick([0x1e1e20, 0x2a4ac8, 0xc83a2a, 0x2a9a4a], R)), { n: N(10, 4) });
