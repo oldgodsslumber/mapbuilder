@@ -89,7 +89,9 @@
   F.build = (spec, lod = 0, measure = false) => {
     const def = F.families[spec.family];
     const m = new Mesh({ full: true, measure });
+    F.JP = !!spec.jp; // (its signs in Japanese: js/furnish-prints.js)
     const meta = def.build(spec, lod, m) || {};
+    F.JP = false;
     if (F.screens && !measure) F.screens.light(spec, m); // (a picture on every blank screen: js/furnish-pictures.js)
     if (F.soften && !measure && !lod) F.soften(spec, m); // (cushions swell, cloth ripples: js/furnish-softgoods.js)
     meta.details = def.details ? def.details(spec).filter(Boolean) : [];

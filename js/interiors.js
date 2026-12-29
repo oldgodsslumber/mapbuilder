@@ -53,10 +53,13 @@
       const st = Object.assign({}, typeof style === 'string' ? def.styles[style] || {} : style || {}, fix || {});
       const s = F.roll(fid, hash(room.seed, ++L.n), st);
       if (typeof style === 'string') s.style = style;
+      if (isJP(room)) s.jp = 1; // (signs in Japanese)
       // (a menu board says what this place sells)
       if (fid === 'walldecor' && s.kind === 'menuboard') s.menu = F.menuFor(L.sells || ((I.venueId(room.recipe, room.venue) || room.venue || '') + ' ' + room.recipe), isJP(room));
       if (fid === 'counter' && s.goods === 'pastry' && /donuts/.test(F.menuFor(L.sells || room.venue || ''))) s.food = 'donuts';
       if (fid === 'counter' && s.goods === 'boxed' && room.recipe === 'hall') s.food = 'candy';
+      // (a shop's counter says so: js/furnish-counters.js)
+      if (fid === 'counter' && /^(store|konbini)$/.test(style) && /^(shop|countershop|konbini)$/.test(room.recipe)) s.pay = ['PLEASE PAY HERE', 'CHECKOUT', 'PAY HERE'][(room.seed >>> 0) % 3];
       // (the room's own palette, L.paint: one wood, stone and metal for every fixture in it, whatever
       // each family would roll alone: INTERIORS_GUIDE.md 1.7h)
       // (a black or lacquered piece keeps its own: the room's wood is for its wood)
@@ -4676,7 +4679,7 @@
         L.n = n0;
       }
       if (W >= 6) {
-        const bo = L.roll('counter', 'store', { shape: ['straight'], base: ['toe-kick'], front: ['panelled', 'plain'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: 1.4 }), bof = L.fp(bo), bl = bof.mx[0] - bof.mn[0];
+        const bo = L.roll('counter', 'store', { shape: ['straight'], base: ['toe-kick'], front: ['panelled', 'plain'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: 1.4 }); bo.pay = 'TICKETS'; const bof = L.fp(bo), bl = bof.mx[0] - bof.mn[0];
         const b = L.put(bo, X(W - 0.3 - bl / 2), 1.4 - bof.mn[1], 0, 0, { role: 'box office' });
         out.staff.push([b.rect[0], b.rect[3], b.rect[2], b.rect[3] + 0.8]);
         out.targets.push({ what: 'the box office', p: [(b.rect[0] + b.rect[2]) / 2, b.rect[1] - 0.45], r: 0.35 });
@@ -5927,7 +5930,7 @@
         const parts = span > 6 ? 2 : 1, len = (span - (parts - 1) * 1.1) / parts, bays = Math.min(6, Math.floor(len / 0.95));
         if (bays >= 1) for (let j = 0; j < nR; j++) for (let i = 0; i < parts; i++) {
           const y = (y0 + y1) / 2 + (j - (nR - 1) / 2) * (iD + AI);
-          L.put(stocked(L, Object.assign({}, isl0, { bays: bays + 0.5 }), 70 + j * 4 + i), X(u0 + len / 2 + i * (len + 1.1)), y, 0, 0, { role: 'gondola', group: 'row' + j + i });
+          L.put(stocked(L, Object.assign({}, isl0, { bays: bays + 0.5, say: j }), 70 + j * 4 + i), X(u0 + len / 2 + i * (len + 1.1)), y, 0, 0, { role: 'gondola', group: 'row' + j + i });
           if (!i && !j) out.targets.push({ what: 'a gondola aisle', p: [X(u0 + len / 2), y - iD / 2 - 0.45], r: 0.3 });
         }
       }
@@ -5955,7 +5958,7 @@
         }
         const runLenC = y1c - y0 - 2 * eD;
         const nb = Math.min(8, Math.floor(runLenC / 0.95)), parts = nb > 4 ? [Math.ceil(nb / 2), Math.floor(nb / 2)] : [nb];
-        const gs = parts.map((b) => Object.assign(L.roll('shelving', st, { kind: ['island'], ...mod }, { bays: b + 0.5, depth: 0.4 }), { colors: isl0.colors, frame: isl0.frame, strip: isl0.strip, goods: isl0.goods }));
+        const gs = parts.map((b) => Object.assign(L.roll('shelving', st, { kind: ['island'], ...mod }, { bays: b + 0.5, depth: 0.4 }), { colors: isl0.colors, frame: isl0.frame, strip: isl0.strip, goods: isl0.goods, say: i })); // (say: each aisle its own sign)
         const lens = gs.map((g) => widthOf(L, g)), gl = lens.reduce((a, b) => a + b, 0), ym = (y0 + y1c) / 2, grp = 'island' + i;
         let yy = ym - gl / 2;
         gs.forEach((g, k) => { L.put(g, xx, yy + lens[k] / 2, Math.PI / 2, 0, { role: 'gondola', group: grp }); yy += lens[k]; });

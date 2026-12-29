@@ -64,7 +64,7 @@
   // a regional pack's look (a pack of one's own: the country's everyday one)
   I.lookOf = (packId, region) => LOOK_OF[packId] || (region === 'jp' ? 'jp-urban' : 'suburban');
   const JP_LOOKS = ['jp-urban', 'jp-old', 'okinawa', 'jp-snow', 'onsen'];
-  I.lookOfRoom = (room) => (room.look && LOOK_PACKS[room.look] ? room.look : JP_LOOKS.includes(room.look) ? room.look : room.region === 'jp' || room.recipe === 'konbini' ? 'jp-urban' : 'suburban');
+  I.lookOfRoom = (room) => (room.look && LOOK_PACKS[room.look] ? room.look : JP_LOOKS.includes(room.look) ? room.look : room.region === 'jp' || (!room.region && room.recipe === 'konbini') ? 'jp-urban' : 'suburban');
 
   // ---- venue kinds ----------------------------------------------------------------------------------
   // A trade's sub-kinds (RECIPE_REWORK.md "Venue kinds", INTERIORS_GUIDE.md 2): a bar is a dive, a
