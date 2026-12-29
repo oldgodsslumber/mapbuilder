@@ -85,6 +85,7 @@
   const picture = (b, cls) => (M.NOTES[b.id] ? h('img', { class: cls, src: `assets/regions/${b.id}.jpg?v=${VER}`, alt: '', draggable: false }) : h('span', { class: cls, style: { background: b.color || '#556' } }));
   const areaName = (g) => (g.region === 'Nationwide' ? 'Anywhere' : g.region === 'Kanto' ? 'Tokyo' : g.region);
   const inHand = () => D.get(BIOMES, T.opts.biomeKind), base = () => D.get(BIOMES, D.world.meta.baseBiome);
+  M.parts = { picture, nameOf, noteOf: (b) => noteOf(b), areaName, groups };
   let look = null, words = '';
   const groupOf = (id) => groups().find((g) => g.packs.some((p) => p.biome.id === id));
   const noteOf = (b) => M.NOTES[b.id] || 'A neighborhood of your own, made in the Style Library.';

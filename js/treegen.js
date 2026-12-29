@@ -129,6 +129,7 @@
   // Clearings start at 0 (an even fill); the area's Clearings slider opens gaps on purpose.
   const FILL = { forest: { density: 0.85, clearings: 0 }, 'pine-belt': { density: 1, clearings: 0, species: 'japanese-black-pine', grow: 2 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
   const MAX_PER_100 = 2.5;
+  const fillOf = (kind, wood) => (kind === 'forest' && wood && MB.woods ? { density: MB.woods.USUAL, clearings: 0 } : FILL[kind]); // (a wood has its own density: its slider starts in the middle)
   // Undergrowth: bushes and ferns under the trees, in thickets with open floor between. 0..1 per
   // area (treeArea.undergrowth); an area that has never had it set takes its kind's usual amount.
   const UNDER = { forest: 0.5, 'pine-belt': 0.08, park: 0.06, lawn: 0 }, UNDER_CELL = 3, UNDER_PER_100 = 3;
@@ -751,7 +752,7 @@
   D.on('load', () => areaCache.clear());
   TG.forArea = function (g) {
     const ta = TG.areaOf(g.id);
-    const def = FILL[g.kind];
+    const def = g.wood ? fillOf(g.kind, g.wood) : FILL[g.kind];
     if (!ta && !def) return [];
     let c = areaCache.get(g.id);
     if (c && c.polygon === g.polygon && c.version === version && c.kind === g.kind && c.layout === (MB.parks ? MB.parks.kindOf(g) : g.layout || null)) {
@@ -766,9 +767,10 @@
     const density = ta ? ta.density : def.density, clearings = ta && ta.clearings != null ? ta.clearings : def ? def.clearings : 0;
     const seed = ta ? ta.seed : B.hash(g.id) % 100000;
     const out = [];
+    const wild = g.kind === 'forest' && g.wood && MB.woods ? MB.woods : null, packAt = wild && wild.packsIn(G.bbox(g.polygon)); // (js/woods.js: each tree of the wood where it stands)
     const parkL = MB.parks && g.kind === 'park' ? MB.parks.layout(g) : null; // (its paths, plaza, pond, fieldhouse: parks.js)
     if (density > 0.001) {
-      const cell = Math.sqrt(100 / (density * MAX_PER_100));
+      const cell = Math.sqrt(100 / ((wild ? 1 : density) * MAX_PER_100));
       const box = G.bbox(g.polygon), shape = { polygon: g.polygon, holes: g.holes || [] };
       const c0 = Math.floor(box[0] / cell), r0 = Math.floor(box[1] / cell);
       const cols = Math.ceil(box[2] / cell) - c0, rows = Math.ceil(box[3] / cell) - r0;
@@ -784,6 +786,10 @@
             if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
             if (!P.inShape(shape, x, y) || wet(x, y)) continue;
             if (parkL && MB.parks.clearOf(parkL, x, y)) continue; // (a park's paths, plaza and pond: parks.js)
+            if (wild) {
+              const w = wild.at(g, packAt(x, y)); if (rng() > (w.density * density) / wild.USUAL) continue;
+              const t = tree(x, y, (ta && ta.species) || B.pick(rng, w.trees), rng, 'area', g.id, index); t.scale = Math.round(t.scale * w.grow * 100) / 100; out.push(t); continue;
+            }
             out.push(tree(x, y, speciesFor(biome, rng, (ta && ta.species) || (def && def.species)), rng, 'area', g.id, index)); // (a pine belt plants black pines whatever the pack)
             if (def && def.grow) out[out.length - 1].scale = Math.round(out[out.length - 1].scale * def.grow * 100) / 100; // (grown tall in a belt, not a garden's clipped size)
           }
@@ -799,20 +805,21 @@
       const centroid = P.centroid(g.polygon), mix = TG.shrubMix(B.biome(B.biomeAt(centroid[0], centroid[1])));
       const clearScale = 28 + clearings * 40;
       // a cell holds a bush with chance top * (noise squared * 3.6): thick in places, bare in others
-      const top = Math.min(1, (under * UNDER_PER_100 * cell * cell) / 100);
+      let top = Math.min(1, (under * UNDER_PER_100 * cell * cell) / 100);
       if (cols * rows < 1500000) {
         for (let cy = 0; cy < rows; cy++) {
           for (let cx = 0; cx < cols; cx++) {
             const rng = U.mulberry32(B.hash(seed + '|u|' + (c0 + cx) + '|' + (r0 + cy)));
             const roll = rng();
-            if (roll > top * 3.6) continue;
+            if (!wild && roll > top * 3.6) continue;
             const x = (c0 + cx + 0.1 + rng() * 0.8) * cell, y = (r0 + cy + 0.1 + rng() * 0.8) * cell;
+            const w = wild && wild.at(g, packAt(x, y)); if (w) top = Math.min(1, (((under * w.shrubs) / UNDER.forest) * UNDER_PER_100 * cell * cell) / 100);
             const n = noise(x / 13, y / 13, seed + 17);
             if (roll > top * 3.6 * n * n) continue;
             if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
             if (!P.inShape(shape, x, y) || wet(x, y)) continue;
             if (parkL && MB.parks.clearOf(parkL, x, y)) continue;
-            const t = tree(x, y, B.pick(rng, mix), rng, 'under', g.id, cy * cols + cx);
+            const t = tree(x, y, B.pick(rng, w ? w.under : mix), rng, 'under', g.id, cy * cols + cx);
             t.scale = Math.round((0.7 + rng() * 0.7) * 100) / 100;
             low.push(t);
           }
@@ -835,11 +842,11 @@
     // an area changed from one kind to another takes the new kind's usual tree cover, unless it was set by hand
     for (const op of live) {
       if (op.path !== 'greenery' || op.t !== 'upd' || !op.before || op.before.kind == null) continue;
-      const g = D.get('greenery', op.id), ta = have.get(op.id), was = FILL[op.before.kind], now = g && FILL[g.kind];
+      const g = D.get('greenery', op.id), ta = have.get(op.id), was = fillOf(op.before.kind, op.before.wood || (g && g.wood)), now = g && fillOf(g.kind, g.wood);
       if (ta && was && now && ta.density === was.density) D.update(AREAS, ta.id, { density: now.density, clearings: ta.clearings === was.clearings ? now.clearings : ta.clearings });
     }
     for (const g of D.list('greenery')) {
-      const def = FILL[g.kind];
+      const def = fillOf(g.kind, g.wood);
       if (def && !have.has(g.id)) D.add(AREAS, { id: 'ta-' + g.id, greenery: g.id, density: def.density, clearings: def.clearings, seed: B.hash(g.id) % 100000, species: null });
       if (!def && have.has(g.id)) D.remove(AREAS, have.get(g.id).id);
       have.delete(g.id);
@@ -895,15 +902,16 @@
       return ui.field(label, inp);
     };
     return [
+      ...(g.kind === 'forest' && MB.woods ? MB.woods.inspect(g) : []),
       ui.title('Tree fill'),
       slider('density', 'Density'),
       slider('clearings', 'Clearings'),
       slider('undergrowth', 'Undergrowth'),
-      ui.field('Species', ui.select(ta.species || '', [['', 'From the regional pack'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => upd({ species: v || null }))),
+      ui.field('Species', ui.select(ta.species || '', [['', g.wood ? 'What grows there' : 'From the regional pack'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => upd({ species: v || null }))),
       ui.readout('Trees', String(TG.forArea(g).filter((t) => t.src.source !== 'under').length)),
       ui.readout('Bushes', String(TG.forArea(g).filter((t) => t.src.source === 'under').length)),
       ui.actions([h('button', { class: 'btn', onclick: () => D.transact('Reroll trees', () => { D.update(AREAS, ta.id, { seed: Math.floor(Math.random() * 100000) }); TG.clearRemovals('area', g.id); TG.clearRemovals('under', g.id); }) }, 'Reroll trees')]),
-      ui.note('Undergrowth is the bushes and ferns under the trees. Which ones grow comes from the regional pack.'),
+      ui.note('Undergrowth is the bushes and ferns under the trees. Which ones grow comes from the region.'),
     ];
   };
 

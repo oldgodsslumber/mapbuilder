@@ -26,13 +26,15 @@
       box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
     }
     if (!box) return;
+    // (areas of a kind that differ in something else, as two kinds of forest do, stay two)
+    const fresh = erase ? null : def.make(value), alike = (a) => a[field] === value && (!def.same || def.same(a, fresh));
     const minArea = def.minArea || 2; // square metres below which a scrap is dropped
     const touched = D.list(path).filter((a) => G.boxOverlap(A.box(a), box));
     const write = (a, s) => D.update(path, a.id, { polygon: P.round(s.polygon), holes: s.holes.length ? s.holes.map(P.round) : undefined });
     const create = (s, proto) => D.add(path, Object.assign(proto ? U.clone(proto) : def.make(value), { id: D.uid(def.idPrefix, path), polygon: P.round(s.polygon), holes: s.holes.length ? s.holes.map(P.round) : undefined }));
     // Carve the stroke out of everything it should not overlap.
     for (const a of touched) {
-      if (!erase && a[field] === value) continue;
+      if (!erase && alike(a)) continue;
       const left = P.diff([shapeOf(a)], strokes, minArea);
       if (!left.length) D.remove(path, a.id);
       else {
@@ -42,7 +44,7 @@
     }
     if (erase) return;
     // Merge the stroke with same-kind areas it touches; reuse their ids where possible.
-    const same = touched.filter((a) => a[field] === value);
+    const same = touched.filter(alike);
     const merged = P.union([...same.map(shapeOf), ...strokes], minArea);
     const free = new Set(same);
     for (const s of merged) {
@@ -137,7 +139,7 @@
         const area = objs.reduce((s, o) => s + P.shapeArea(shapeOf(o)), 0);
         return [
           ui.title(objs.length === 1 ? kindOf(objs[0][def.field]).name : objs.length + ' areas'),
-          ui.field(def.fieldLabel || 'Kind', ui.select(vals.size === 1 ? [...vals][0] : '', [...(vals.size === 1 ? [] : [['', 'Mixed']]), ...def.kinds().map((k) => [k.id, k.name])], (v) => v && D.transact('Change area', () => objs.forEach((o) => D.update(def.path, o.id, { [def.field]: v }))))),
+          ui.field(def.fieldLabel || 'Kind', ui.select(vals.size === 1 ? [...vals][0] : '', [...(vals.size === 1 ? [] : [['', 'Mixed']]), ...def.kinds().map((k) => [k.id, k.name])], (v) => v && D.transact('Change area', () => objs.forEach((o) => D.update(def.path, o.id, Object.assign({ [def.field]: v }, def.patch && o[def.field] !== v ? def.patch(v) : {})))))),
           ui.readout('Area', area >= 10000 ? (area / 10000).toFixed(2) + ' ha' : Math.round(area) + ' m²'),
           ...(def.inspectExtra ? def.inspectExtra(objs) : []),
           ui.actions([ui.deleteBtn()]),
@@ -274,6 +276,8 @@
           ctx.strokeStyle = erase ? V.COLORS.danger : '#fff';
           ctx.lineWidth = 1.5;
           ctx.stroke();
+          const tag = !erase && def.tag && def.tag(this.cur[0], this.cur[1]); // (what is about to be painted, under the brush)
+          if (tag) { const y = Math.min(sy + r * V.cam.zoom + 18, ctx.canvas.clientHeight - 14); ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(tag, sx, y); ctx.fillStyle = '#fff'; ctx.fillText(tag, sx, y); ctx.textAlign = 'start'; }
         }
       },
     });

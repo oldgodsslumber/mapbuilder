@@ -577,7 +577,7 @@
     let drawMode = false, drag = null;
     const tiles = new Map();
     // the map fills the window: the dialog is as wide as the screen allows
-    const W = Math.max(600, Math.min(1900, window.innerWidth - 24) - 38), H = Math.max(240, window.innerHeight - 362);
+    const W = Math.max(600, Math.min(1900, window.innerWidth - 24) - 38), ask = D.world && !D.list(CARDS).length && !D.list('roads.nodes').length && !D.list('buildings').length, H = Math.max(240, window.innerHeight - (ask ? 424 : 362));
     const cv = h('canvas', { width: W, height: H, class: 'picker-map' });
     const c = cv.getContext('2d');
     const info = h('div', { class: 'picker-info' }, 'Press Draw rectangle and drag (or Shift+drag), or press Draw shape and click the corners of any outline.');
@@ -681,7 +681,20 @@
       const big = (w * hh) / 1e6 > MAX_VECTOR_KM2;
       info.textContent = (shape ? 'Custom shape, ' + shape.length + ' corners · ' : '') + `${(w / 1000).toFixed(2)} × ${(hh / 1000).toFixed(2)} km · ${shape ? 'up to ' : ''}${tileCount(sel, z)} tiles at zoom ${z}` + (big ? ' · too large for street lines: only the map picture comes in' : (w * hh) / 1e6 > PATHS_KM2 ? ' · plus street lines (no footpaths at this size)' : ' · plus street lines') + (z < 15 ? ' · for a sharper picture, make several smaller cards' : '');
       for (const b of ways) b.disabled = false;
+      findRegion();
     }
+    // on an empty map the place says what region the map is in; the choice can be changed before it comes in
+    let region = null, picked = false; const whereLine = h('div', { class: 'picker-where', hidden: true });
+    function findRegion() {
+      if (!ask) return;
+      const f = MB.where.at((sel[1] + sel[3]) / 2, (sel[0] + sel[2]) / 2); if (!picked) region = f.pack;
+      const few = !picked && !f.sure ? [f.pack, ...f.others] : [region];
+      whereLine.hidden = false;
+      whereLine.replaceChildren(h('span', null, picked ? 'It will look like' : f.sure ? 'This looks like' : 'We have nothing from this part of the world yet. Closest:'),
+        ...few.map((p) => h('button', { class: 'chip where-pick' + (p === region ? ' on' : ''), dataset: { pack: p }, onclick: () => { if (few.length > 1) { region = p; for (const b of whereLine.querySelectorAll('.where-pick')) b.classList.toggle('on', b.dataset.pack === p); } else change(); } }, MB.where.picture(p, 'region-chip'), MB.where.nameOf(p))),
+        h('button', { class: 'btn where-change', onclick: change }, few.length > 1 ? 'Something else…' : 'Change…'));
+    }
+    const change = () => MB.where.ask({ pack: region, done: (p) => { region = p; picked = true; findRegion(); } });
     const pos = (e) => {
       const r = cv.getBoundingClientRect();
       return [((e.clientX - r.left) * W) / r.width, ((e.clientY - r.top) * H) / r.height];
@@ -805,7 +818,7 @@
     const body = h('div', { class: 'picker' },
       h('div', { class: 'row' }, searchInput, h('button', { class: 'btn', onclick: search }, 'Search'), drawBtn, shapeBtn),
       cv,
-      info,
+      info, whereLine,
       h('div', { class: 'row' }, h('label', null, 'Name'), nameInput),
       h('div', { class: 'ways' }, ways)
     );
@@ -828,6 +841,7 @@
         localStorage.setItem('mb.picker', JSON.stringify(st));
       } catch (e) {}
       made = true; modal.close();
+      if (region) MB.where.set(region);
       Ref.bringIn(sel, nameInput.value.trim(), shape, hills);
     };
     setDraw(false);

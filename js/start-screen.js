@@ -1,5 +1,6 @@
 /* The start screen: what a new map opens with. Three big buttons in the middle of the screen: a blank map, random land (its
- * shapes as pictures, shuffled until one looks right), or a real place. Shown when the app opens on an empty map and by New.
+ * shapes as pictures, shuffled until one looks right), or a real place. The first two then ask where it is (js/where.js); a real
+ * place knows. Shown when the app opens on an empty map and by New.
  *
  *   MB.startScreen.open({ fresh })  fresh: the choice makes a new map in place of the one open (the New button)
  *   MB.startScreen.boot()           at startup: opens on an empty map unless it was answered before
@@ -13,11 +14,11 @@
     real: '<path d="M16 20l28-9 30 9 28-9v54l-28 9-30-9-28 9z" fill="#dfe7d8" stroke="#8b979f" stroke-width="1.5"/><path d="M44 11v54M74 20v54" stroke="#aab6ae" stroke-width="1.5"/><path d="M16 52c12-8 18 4 28 0s18-14 30-8 18 2 28-6v27l-28 9-30-9-28 9z" fill="#8cc0dc" opacity=".8"/><path d="M20 34l24-4 30 12 26-14M55 15l4 54" stroke="#f0a64a" stroke-width="3.5"/><path d="M78 36c-9-12-14-17-14-24a14 14 0 0 1 28 0c0 7-5 12-14 24z" fill="#e5484d" stroke="#1d2024" stroke-width="2"/><circle cx="78" cy="12" r="5" fill="#fff"/>',
   };
   const empty = () => { const w = D.world; return !!w && !w.roads.segments.length && !D.list('referenceCards').length && !D.list('buildings').length && !D.list('water').length && !(MB.terrain && MB.terrain.exists()); };
-  let el = null, fresh = false, name = null, land = null;
+  let el = null, fresh = false, name = null, land = null, where = null;
   M.isOpen = () => !!el && el.isConnected;
   M.close = () => { if (el) el.remove(); el = null; window.removeEventListener('keydown', key, true); };
-  // (with a map behind it Esc goes back to that map; on the first empty one it is the blank map)
-  function key(e) { if (!M.isOpen() || $('modal-root').lastElementChild !== el) return; if (e.key === 'Escape') { if (land) { land = null; draw(); } else if (fresh) M.close(); else go(); } if (e.key !== 'Tab') e.stopPropagation(); }
+  // (Esc goes a step back; on the first page to the map behind it, or, on the first empty one, on to the blank map)
+  function key(e) { if (!M.isOpen() || $('modal-root').lastElementChild !== el) return; if (e.key === 'Escape') { if (where || land) back(); else if (fresh) M.close(); else M.blank(); } if (e.key !== 'Tab') e.stopPropagation(); }
 
   // ---- the ways to start -------------------------------------------------------------------------
   async function ready() {
@@ -26,15 +27,18 @@
     if (fresh) await MB.store.newMap(n); else if (n !== D.world.meta.name) D.transact('Rename map', () => D.update('meta', null, { name: n }));
     MB.ui.startAnswer(); T.set('select');
   }
-  const go = async () => { await ready(); V.fit(); };
-  M.blank = go;
+  // (the last question: where it is, and then `then` with the neighborhood)
+  const askWhere = (then) => { where = { then }; draw(); };
+  const back = () => { if (where && where.group) where.group = where.pack = null; else if (where) where = null; else land = null; draw(); };
+  M.blank = () => askWhere(async (pack) => { await ready(); MB.where.set(pack); V.fit(); });
   M.real = async function () { await ready(); MB.ref.openPicker(() => { if (empty()) M.open({ again: true }); }); };
-  M.random = async function (o) {
-    const btn = el && el.querySelector('.land-go'); if (btn) { btn.disabled = true; btn.textContent = 'Making the land…'; await new Promise((r) => setTimeout(r, 40)); }
-    await ready();
+  M.random = (o) => askWhere((pack) => makeLand(o, pack));
+  async function makeLand(o, pack) {
+    const btn = el && el.querySelector('.where-go'); if (btn) { btn.disabled = true; btn.textContent = 'Making the land…'; await new Promise((r) => setTimeout(r, 40)); }
+    await ready(); MB.where.set(pack);
     try { LG().generate(o); } catch (e) { MB.ui.toast(e.message, 'warn'); return; }
     V.fitBox(MB.terrain.extent()); MB.ui.toast('Your land is ready. Rivers and lakes can be moved or deleted like anything else.');
-  };
+  }
 
   // ---- random land: its shapes, and the one chosen drawn big ----------------------------------------
   const optsOf = (l) => Object.assign({}, LG().fresh(l.preset), { seed: l.seed }, l.own);
@@ -48,24 +52,25 @@
     return [h('h1', null, 'Pick a kind of land'), h('div', { class: 'land-page' },
       h('div', { class: 'land-cards' }, LG().PRESETS.map((p) => h('button', { class: 'land-card' + (p.id === land.preset ? ' on' : ''), title: p.tip, dataset: { preset: p.id }, onclick: () => pick(p.id) }, LG().thumb(p.id), h('b', null, p.name)))),
       h('div', null, big, h('div', { class: 'dim land-size' }, 'About 2 km across'), h('div', { class: 'land-slides' }, slide('Hills', 'hills', 0, 1, 0.05, pct), sea ? slide('Sea', 'water', 0.05, 0.85, 0.05, pct) : null, slide('Rivers', 'rivers', 0, 5, 1, String), slide('Lakes', 'lakes', 0, 8, 1, String)))),
-      h('div', { class: 'start-foot' }, h('button', { class: 'btn', onclick: () => { land = null; draw(); } }, '‹ Back'), h('button', { class: 'btn land-shuffle', onclick: () => { land.seed = roll(); draw(); } }, 'Shuffle'), h('button', { class: 'btn primary land-go', onclick: () => M.random(optsOf(land)) }, 'Use this land'))];
+      h('div', { class: 'start-foot' }, h('button', { class: 'btn', onclick: back }, '‹ Back'), h('button', { class: 'btn land-shuffle', onclick: () => { land.seed = roll(); draw(); } }, 'Shuffle'), h('button', { class: 'btn primary land-go', onclick: () => M.random(optsOf(land)) }, 'Use this land'))];
   }
   const big = (id, title, text, fn) => h('button', { class: 'start-big', dataset: { start: id }, onclick: fn }, h('span', { html: svg(ICONS[id]) }), h('b', null, title), h('span', { class: 'words' }, text));
   function firstPage() {
     const lost = fresh && !empty() && !MB.store.state.handle;
     return [h('h1', null, 'Start a new map'),
       h('div', { class: 'start-three' },
-        big('blank', 'Blank map', 'Start designing on flat, empty ground.', go),
+        big('blank', 'Blank map', 'Start designing on flat, empty ground.', M.blank),
         big('random', 'Random land', 'Coasts, islands, hills and rivers, made for you.', () => { land = { preset: 'coastal', seed: roll(), own: {} }; draw(); }),
         big('real', 'Real place', 'Bring in the streets and hills of any town from open maps.', M.real)),
       h('label', { class: 'start-name' }, 'Name', name),
       lost ? h('p', { class: 'warn' }, 'The map you have open was never saved to a file. A new one replaces it.') : null,
       h('div', { class: 'start-foot' }, fresh ? h('button', { class: 'btn', onclick: M.close }, 'Back to my map') : null, h('button', { class: 'btn', onclick: () => MB.store.open() }, 'Open a saved map…'))];
   }
-  function draw() { el.firstElementChild.replaceChildren(...(land ? landPage() : firstPage()).filter(Boolean)); }
+  const wherePage = () => [...MB.where.chooser(where, draw), h('div', { class: 'start-foot' }, h('button', { class: 'btn where-back', onclick: back }, '‹ Back'), where.pack ? h('button', { class: 'btn primary where-go', onclick: () => where.then(where.pack) }, 'Start here') : null)];
+  function draw() { el.firstElementChild.replaceChildren(...(where ? wherePage() : land ? landPage() : firstPage()).filter(Boolean)); el.scrollTop = 0; }
   M.open = function (o) {
-    M.close(); fresh = !!(o && o.fresh); land = null;
-    name = h('input', { type: 'text', id: 'start-name', value: fresh ? 'Untitled map' : D.world.meta.name, onkeydown: (e) => { if (e.key === 'Enter') go(); } });
+    M.close(); fresh = !!(o && o.fresh); land = where = null;
+    name = h('input', { type: 'text', id: 'start-name', value: fresh ? 'Untitled map' : D.world.meta.name, onkeydown: (e) => { if (e.key === 'Enter') M.blank(); } });
     el = h('div', { class: 'start-screen' }, h('div', { class: 'start-inner' })); draw(); $('modal-root').append(el); window.addEventListener('keydown', key, true);
   };
   M.boot = () => { if (empty() && !MB.ui.startAnswered()) M.open(); };

@@ -630,7 +630,7 @@
     const step = (n, done, name, text, tool) => h('button', { class: 'start-step' + (done ? ' done' : ''), dataset: { step: tool }, onclick: () => { T.set(tool); const t = T.byId[tool]; if (t.menu) t.menu.open(); } }, h('i', null, done ? '✓' : n), h('span', null, h('b', null, name), h('span', null, text)));
     return [
       UI.title('First steps'),
-      step(1, false, 'Pick a look', 'New England village, Tokyo side street, desert suburb…', 'biome'),
+      step(1, true, MB.where.nameOf(w.meta.baseBiome), 'Where this map is. Change it, or paint another place over part of it.', 'biome'),
       step(2, streets, 'Draw a street', 'Click where it starts, click where it ends.', 'road'),
       step(3, built, 'Fill it with buildings', 'Drag along the side of a street: homes, shops, offices.', 'zone'),
       UI.actions([h('button', { class: 'btn', title: 'The ? button at the top brings it back', onclick: () => UI.showStart(false) }, 'Hide this')]),

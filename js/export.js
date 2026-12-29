@@ -365,15 +365,15 @@
         const ta = TG.areaOf(g.id);
         if (!ta) continue;
         const all = TG.forArea(g), list = all.filter((t) => t.src.source !== 'under'), c = P.centroid(g.polygon);
-        const biome = B.biome(B.biomeAt(c[0], c[1]));
+        const biome = B.biome(B.biomeAt(c[0], c[1])), wood = g.kind === 'forest' && g.wood ? MB.woods.at(g, biome.id) : null, dens = wood ? Math.min(1, (wood.density * ta.density) / MB.woods.USUAL) : ta.density, low = TG.undergrowth(g, ta) * (wood ? wood.shrubs / 0.5 : 1);
         const area = Math.abs(P.area(g.polygon)) - (g.holes || []).reduce((a, hole) => a + Math.abs(P.area(hole)), 0);
         out.forestAreas.push({
           id: ta.id, greenery: g.id, kind: g.kind, polygon: U.clone(g.polygon), holes: U.clone(g.holes || []), areaM2: Math.round(area),
-          density: ta.density, treesPer100m2: r2(ta.density * 2.5), clearings: ta.clearings, seed: ta.seed,
-          species: ta.species ? [{ v: ta.species, w: 1 }] : U.clone(biome.treeSpecies || [{ v: 'maple', w: 1 }]), biome: biome.id,
+          density: wood ? r2(dens) : ta.density, treesPer100m2: r2(dens * 2.5), clearings: ta.clearings, seed: ta.seed,
+          species: ta.species ? [{ v: ta.species, w: 1 }] : U.clone(wood ? wood.trees : biome.treeSpecies || [{ v: 'maple', w: 1 }]), biome: biome.id,
           editorTreeCount: list.length, treesListed: !!opts.forestTrees,
           // bushes and ferns under the trees: how thick (0..1) and which
-          undergrowth: r2(TG.undergrowth(g, ta)), shrubsPer100m2: r2(TG.undergrowth(g, ta) * TG.UNDER_PER_100), shrubSpecies: U.clone(TG.shrubMix(biome)), editorShrubCount: all.length - list.length,
+          undergrowth: r2(low), shrubsPer100m2: r2(low * TG.UNDER_PER_100), shrubSpecies: U.clone(wood ? wood.under : TG.shrubMix(biome)), editorShrubCount: all.length - list.length,
         });
         if (opts.forestTrees) for (const t of all) push(t, t.src.source === 'under' ? 'undergrowth' : 'area', ta.id);
       }
