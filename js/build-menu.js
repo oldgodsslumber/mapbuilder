@@ -69,7 +69,7 @@
     if (!list.length) return [h('div', { class: 'civic-tip' }, found ? 'Nothing is called that.' : kind === 'mine' ? 'Buildings you design show up here.' : kind === 'landmark' ? 'No landmarks from this region. Pick another region above.' : 'Nothing of this kind here.')];
     const gridOf = (l) => h('div', { class: 'build-grid' }, l.map((item) => h('button', { class: 'build-card' + (same(item, now) ? ' on' : ''), dataset: { item: item.design ? 'design:' + item.design : item.type }, title: M.name(item, true), onclick: () => M.pick(item) },
       S.image(item, packOf(item)), h('b', null, M.name(item, !!found)), h('span', { class: 'dim' }, floorsOf(item)))));
-    if (groups.length && !one) return groups.flatMap((g) => [h('div', { class: 'build-head', html: svg(g.icon, 16) + `<span>${g.name}</span>` }), gridOf(g.list)]);
+    if (groups.length && !one) return [h('div', { class: 'build-groups' }, groups.map((g) => h('div', { class: 'build-group' }, h('div', { class: 'build-head', html: svg(g.icon, 16) + `<span>${g.name}</span>` }), gridOf(g.list))))];
     return [gridOf(list.slice(0, MANY)),
       list.length > MANY ? h('div', { class: 'civic-tip' }, `${list.length - MANY} more: add a word to narrow it down`) : null];
   }
