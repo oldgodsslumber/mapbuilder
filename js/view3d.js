@@ -14031,7 +14031,7 @@
     const conifer = CONIFER.has(t.species), palm = PALMS.has(t.species), birch = kind === 'birch', oak = kind === 'oak';
     const trunkH = (form.trunk || 1) * (shrub ? crown * 0.1 : conifer ? crown * (kind === 'pine' ? 0.6 : 0.35) : palm ? crown * 2.2 : birch ? crown * 0.85 : oak ? crown * 0.42 : crown * 0.55);
     const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * 1.12;
-    return trunkH + crownH;
+    return (trunkH + crownH) * (t.tall || 1);
   };
   // A tree as it is drawn: how much of its trunk is bare, how high and how wide its crown, how thick its trunk is (its radius),
   // in meters. hv, hv2 (0..1) make no two alike: a little wider or taller than the next. (V3.crownRadius above must cover
@@ -14042,7 +14042,8 @@
     const crownH = (form.h || 1) * (shrub ? crown * 0.85 : conifer ? crown * (kind === 'pine' ? 1.75 : 2.1) : palm ? crown * 0.5 : birch ? crown * 1.5 : oak ? crown * 0.86 : crown * 0.98) * (0.9 + 0.22 * hv2);
     const crownW = (form.w || 1) * crown * (oak ? 1.12 : birch ? 0.86 : 1) * (0.92 + 0.16 * hv), thick = shrub ? 0.4 : Math.max(1, crown * 0.28) * (birch ? 0.6 : oak ? 1.2 : 1) * (form.thick || 1);
     // ... then set to the real tree's proportions, inside the room these numbers give it
-    return Object.assign(MB.treeForms.fit(t.species, shrub, { trunkH, crownH, crownW }, (form.w || 1) * crown * 1.12 * (0.92 + 0.16 * hv)), { thick, trunkR: thick * 0.15 });
+    const z = MB.treeForms.fit(t.species, shrub, { trunkH, crownH, crownW }, (form.w || 1) * crown * 1.12 * (0.92 + 0.16 * hv)), up = t.tall || 1, th = thick * Math.sqrt(up);
+    return { trunkH: z.trunkH * up, crownH: z.crownH * up, crownW: z.crownW, thick: th, trunkR: th * 0.15 }; // (tall: a forest's tree, drawn up by its neighbors: treegen.js TG.stand)
   };
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
@@ -14198,7 +14199,7 @@
       let acc = 0;
       // heights and shapes are kept here, never on the trees: hand-placed ones are the saved records
       const z3 = new Map(), kindOf = new Map(), zSet = (t, z) => (z3.set(t, z), z);
-      for (const t of list) acc += pitOf(t) * 1.37 + t.x * 31 + t.y * 17 + (t.scale || 1) * 7 + zSet(t, standAt(t.x, t.y)) * 13 + (t.species ? spHash(t.species) : 0);
+      for (const t of list) acc += pitOf(t) * 1.37 + t.x * 31 + t.y * 17 + (t.scale || 1) * 7 + (t.tall || 1) * 11 + zSet(t, standAt(t.x, t.y)) * 13 + (t.species ? spHash(t.species) : 0);
       const sig = list.length + ':' + acc.toFixed(2);
       const old = treeChunks.get(key);
       if (old && old.sig === sig) continue;

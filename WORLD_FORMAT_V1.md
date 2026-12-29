@@ -653,6 +653,8 @@ Single trees, one record each: `{ x, y, z, species, scale, source, ref, tile }`.
 - `source` is `placed` (by hand), `street`, `yard`, `area` or `undergrowth`. The last two
   appear only when the export lists forest trees one by one.
 - `ref` is the road, building or forest area the tree belongs to.
+- `tall`, when present, multiplies the tree's height once more after `scale` (its width stays): trees in a forest grow taller
+  than the same tree on a street.
 - The list is sorted by tile ([section 10](#10-tilesjson-streaming)).
 
 ### forestAreas[]
@@ -663,7 +665,8 @@ Forests, parks and lawns as areas for an engine's own foliage scatter:
 species: [{ v: name, w: weight }], biome, undergrowth, shrubsPer100m2, shrubSpecies,
 editorTreeCount, treesListed }`.
 
-`species` is a weighted mix. `editorTreeCount` is how many trees the editor draws there, so a
+`species` is a weighted mix. In a `forest` each entry also has `scale` (the usual size of that tree there) and `tall` (times its
+height again). `editorTreeCount` is how many trees the editor draws there, so a
 reader can match the density.
 
 ### greenery[]

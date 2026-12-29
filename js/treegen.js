@@ -756,6 +756,28 @@
 
   const areaCache = new Map(); // greenery id -> {polygon, version, raw, blockVersion, trees}
   D.on('load', () => areaCache.clear());
+  // Trees standing close together in a forest grow taller than the same tree on a street, up to near three quarters of the real
+  // one's height; more of it goes up than out, and they stand further apart, so as much of the sky is covered as before.
+  //   TG.stand(species, grow)   { scale, tall, keep }: times its size, times its height again, and how many of them there are
+  // (grow: how big this wood's trees are, 1 the usual; saplings stay saplings. A tree already that tall is left as it is.)
+  const stands = new Map();
+  TG.stand = (species, grow = 1) => {
+    const key = species + '|' + grow; let s = stands.get(key);
+    if (s) return s;
+    const real = MB.treeForms && MB.treeForms.REAL[species], V3 = MB.view3d;
+    if (!V3 || !V3.treeSize) return { scale: 1, tall: 1, keep: 1 };
+    let k = 1;
+    if (real && !Tr.species(species).shrub) { const z = V3.treeSize({ x: 0, y: 0, species, scale: 1.05 }, 0.5, 0.5); k = U.clamp((0.75 * real[0] * Math.min(1, grow)) / ((z.trunkH + z.crownH) * grow), 1, 3); }
+    const scale = Math.pow(k, 0.4), r = (v) => Math.round(v * 1000) / 1000;
+    stands.set(key, (s = { scale: r(scale), tall: r(k / scale), keep: r(1 / (scale * scale)) }));
+    return s;
+  };
+  const grown = (t, grow, rng) => {
+    const s = TG.stand(t.species, grow);
+    t.scale = Math.round(t.scale * grow * s.scale * 100) / 100;
+    if (s.tall > 1) t.tall = Math.round(s.tall * 100) / 100;
+    return rng() <= s.keep;
+  };
   TG.forArea = function (g) {
     const ta = TG.areaOf(g.id);
     const def = g.wood ? fillOf(g.kind, g.wood) : FILL[g.kind];
@@ -794,10 +816,11 @@
             if (parkL && MB.parks.clearOf(parkL, x, y)) continue; // (a park's paths, plaza and pond: parks.js)
             if (wild) {
               const w = wild.at(g, packAt(x, y)); if (rng() > (w.density * density) / wild.USUAL) continue;
-              const t = tree(x, y, (ta && ta.species) || B.pick(rng, w.trees), rng, 'area', g.id, index); t.scale = Math.round(t.scale * w.grow * 100) / 100; out.push(t); continue;
+              const t = tree(x, y, (ta && ta.species) || B.pick(rng, w.trees), rng, 'area', g.id, index); if (grown(t, w.grow, rng)) out.push(t); continue;
             }
-            out.push(tree(x, y, speciesFor(biome, rng, (ta && ta.species) || (def && def.species)), rng, 'area', g.id, index)); // (a pine belt plants black pines whatever the pack)
-            if (def && def.grow) out[out.length - 1].scale = Math.round(out[out.length - 1].scale * def.grow * 100) / 100; // (grown tall in a belt, not a garden's clipped size)
+            const t = tree(x, y, speciesFor(biome, rng, (ta && ta.species) || (def && def.species)), rng, 'area', g.id, index);
+            if (g.kind !== 'forest' || grown(t, 1, rng)) out.push(t); // (a pine belt plants black pines whatever the pack)
+            if (def && def.grow) t.scale = Math.round(t.scale * def.grow * 100) / 100; // (grown tall in a belt, not a garden's clipped size)
           }
         }
       }
@@ -973,7 +996,7 @@
         D.begin('Move tree');
         const t = this.picked;
         takeOut(t);
-        this.picked = { x: t.x, y: t.y, species: t.species, scale: t.scale };
+        this.picked = Object.assign({ x: t.x, y: t.y, species: t.species, scale: t.scale }, t.tall ? { tall: t.tall } : {}); // (a forest's tree keeps its height: TG.stand)
         D.addItems(Tr.TREES, [this.picked]);
       }
       D.removeItems(Tr.TREES, [this.picked]);
