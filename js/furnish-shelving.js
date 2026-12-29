@@ -205,7 +205,9 @@
       // one or two products on a level, repeated in facings
       const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
       // (what is printed on each: a package front or a bag front of the shared sheet, js/furnish-pictures.js)
-      const FS = F.screens; for (const p of prods) { const q = Math.floor(p.f * 7919 + p.w * 48611), L = FS.AISLE[goods] || FS.AISLE.packaged; p.i = goods === 'snacks' ? q % 32 : L[q % L.length] + 16 * ((q >> 4) % 4); }
+      const FS = F.screens; for (const p of prods) { const q = Math.floor(p.f * 7919 + p.w * 48611), L = FS.AISLE[goods] || FS.AISLE.packaged; p.i = goods === 'snacks' ? q % 32 : L[q % L.length] + 16 * ((q >> 4) % 4); p.d = goods === 'drinks' && o.liquor ? 15 + ((q >> 3) % 5) : (q >> 3) % (goods === 'cans' ? 12 : 13); }
+      // (what is printed on a bottle or a can, and the color of its drink and cap)
+      const lab = (p) => FS.DRINKS[p.d], hexOf = (t) => lin(parseInt(t.slice(1), 16));
       let x = gx0 + 0.006, i = 0;
       while (i < 400) {
         const p = prods[i % 2 && R() < 0.6 ? 1 : 0], k = lin(goods === 'packaged' || goods === 'sundries' ? FS.packHex(p.i) : goods === 'snacks' ? FS.packHex(p.i % 32, 1) : PRINTED.includes(goods) || goods === 'canned' ? FS.packHex(p.i) : p.c);
@@ -370,14 +372,20 @@
           const wine = goods === 'drinks' && liquor, big = !wine && goods === 'drinks' && hMax > 0.34 && p.f > 0.7;
           const r = goods === 'sundries' ? 0.024 : wine ? 0.038 : big ? 0.054 : 0.033, h = goods === 'sundries' ? Math.min(hMax, 0.15) : wine ? Math.min(hMax, 0.3) : big ? Math.min(hMax, 0.31) : Math.min(hMax, 0.21);
           if (x + 2 * r > gx1 - 0.006) break;
-          const prof = wine ? [[0, r * 0.94], [0.004, r], [h * 0.62, r], [h * 0.72, r * 0.55], [h * 0.76, r * 0.36], [h, r * 0.34]] : [[0, r * 0.9], [0.006, r], [h * 0.66, r], [h * 0.84, r * 0.45], [h, r * 0.42]];
-          const c = [x + r, yAt(0.006 + r), z];
-          put(x, x + 2 * r, c[1] - r, c[1] + r, z, z + h, k, () => m.as(name, wine ? 'glass' : 'plastic', () => revolve(m, c, [0, 0, 1], prof, 8, k, SAT), SITS));
+          const prof = wine ? [[0, r * 0.98], [h * 0.62, r], [h * 0.72, r * 0.55], [h * 0.76, r * 0.36], [h, r * 0.34]] : [[0, r * 0.97], [h * 0.66, r], [h * 0.84, r * 0.45], [h, r * 0.42]];
+          const c = [x + r, yAt(0.006 + r), z], sun = goods === 'sundries', kd = sun ? k : lin(lab(p)[3]), kc = sun ? lin(0xf4f4f0) : lin(lab(p)[4]);
+          put(x, x + 2 * r, c[1] - r, c[1] + r, z, z + h, kd, () => {
+            m.as(name, wine ? 'glass' : 'plastic', () => revolve(m, c, [0, 0, 1], prof, 8, kd, [false, false]), SITS);
+            // (its label round the front, its cap or the foil over a wine's neck)
+            FS.wrap(m, name, sun ? 'pack' : 'drink', sun ? p.i : p.d, c, r, z + h * (wine ? 0.16 : 0.13), z + h * (wine ? 0.5 : 0.62), [0, sg], 2.36, 3);
+            const rc = r * (wine ? 0.4 : 0.47), z1 = z + h, hc = wine ? h * 0.13 : 0.014;
+            m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z1 - hc], [0, 0, 1], [[0, rc], [hc + 0.0008, rc * 0.96]], 6, kc), { joint: true });
+          });
           x += 2 * r + 0.006;
         } else if (goods === 'cans') {
           const r = 0.033, h = 0.122, tiers = Math.max(1, Math.min(2, Math.floor((hMax + 0.001) / (h + 0.001))));
           if (x + 2 * r > gx1 - 0.006) break;
-          for (let t = 0; t < tiers; t++) { const c = [x + r, yAt(0.006 + r), z + t * h]; put(x, x + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'aluminum', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.008, r], [h, r * 0.86]], 8, k, SAT), SITS)); }
+          for (let t = 0; t < tiers; t++) { const c = [x + r, yAt(0.006 + r), z + t * h]; const kf = hexOf(lab(p)[0]); put(x, x + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, kf, () => { m.as(name, 'aluminum', () => revolve(m, c, [0, 0, 1], [[0, r * 0.97], [h - 0.01, r], [h, r * 0.84]], 8, kf, SAT), SITS); FS.wrap(m, name, 'drink', p.d, c, r, c[2] + 0.009, c[2] + h - 0.011, [0, sg], 2.36, 3); }); }
           x += 2 * r + 0.004;
         } else if (goods === 'bread') {
           // loaves side by side across the shelf, a rounded crust each
@@ -423,14 +431,15 @@
         } else if (goods === 'dairy') {
           // gable-top cartons (the first product) and yogurt cups (the second)
           if (p === prods[0]) {
-            const w = 0.07, hb = Math.min(hMax - 0.045, p.h > 0.8 ? 0.19 : 0.12), rh = 0.03, xx = x;
+            const w = 0.07, hb = Math.min(hMax - 0.045, p.h > 0.8 ? 0.19 : 0.12), rh = 0.03, xx = x, km = hexOf(FS.DRINKS[13 + (p.d % 2)][1]);
             if (x + w > gx1 - 0.006 || hb < 0.06) break;
             for (let j = 0; j < Math.min(3, Math.floor((dAv - 0.006) / (w + 0.004))); j++) {
               const [ya, yb] = ys(0.004 + j * (w + 0.004), 0.004 + j * (w + 0.004) + w);
-              put(xx, xx + w, ya, yb, z, z + hb + rh + 0.012, k, () => m.as(name, 'carton', () => {
-                gable(xx, xx + w, ya, yb, z, z + hb, rh, k);
-                rbox(m, [xx + w / 2, (ya + yb) / 2, z + hb + rh + 0.004], [1, 0, 0], w / 2, [0, 1, 0], 0.0025, [0, 0, 1], 0.008, 0, k);
+              put(xx, xx + w, ya, yb, z, z + hb + rh + 0.012, km, () => m.as(name, 'carton', () => {
+                gable(xx, xx + w, ya, yb, z, z + hb, rh, km);
+                rbox(m, [xx + w / 2, (ya + yb) / 2, z + hb + rh + 0.004], [1, 0, 0], w / 2, [0, 1, 0], 0.0025, [0, 0, 1], 0.008, 0, km);
               }, { joint: true, sharp: true }));
+              if (hi && !j) FS.put(m, name, 'drink', 13 + (p.d % 2), xx + 0.0005, xx + w - 0.0005, z + 0.004, z + hb - 0.002, yAt(0.004), sg, { fit: true });
             }
             x += w + 0.004;
           } else {
@@ -439,6 +448,7 @@
             for (let j = 0; j < Math.min(2, Math.floor((dAv - 0.006) / (2 * r + 0.004))); j++) {
               const c = [xx + r, yAt(0.006 + r + j * (2 * r + 0.004)), z];
               put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, k, () => m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.8], [h - 0.005, r * 0.98], [h, r]], 8, k, SAT), SITS));
+              if (hi && !j) FS.wrap(m, name, 'drink', [9, 11, 8, 2, 1][p.d % 5], c, r * 0.95, z + 0.018, z + h - 0.01, [0, sg], 2.36, 3);
             }
             x += 2 * r + 0.004;
           }
