@@ -67,7 +67,7 @@
     espresso: [6000, 1200], grinder: [3000, 500], 'slice-warmer': [7000, 900], 'deck-oven': [5000, 900], slicer: [5000, 900],
     griddle: [4000, 600], fryer: [4500, 800], trompo: [3500, 600], 'soft-serve': [4000, 800], 'shaved-ice': [5000, 900],
     popcorn: [3000, 600], smoker: [6000, 1200], register: [2000, 400], 'hot-snack': [12000, 900], oden: [4000, 600],
-    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [5000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [5000, 900], drophood: [3000, 500],
+    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [5000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [7000, 900], drophood: [3000, 500],
   };
 
   F.family({
@@ -664,6 +664,10 @@
         tslab('slope', 'stainless', x0 + t, x1 - t, add([0, yf, z0 + 0.15], scl(inn, t / 2)), add([0, yf + 0.25, z1], scl(inn, t / 2)), t, kSteel);
         tslab('filter', 'slatwall', x0 + t, x1 - t, [0, yb - t - 0.008, z0 + 0.12], [0, yb - 0.3, z1 - t - 0.008], 0.016, lin(0xb8bcc0));
         if (hi) {
+          const ns = Math.max(2, Math.round(W / 0.75)), at = (d, o) => add([0, yf + 0.25 * d, z0 + 0.15 + (H - 0.15) * d], scl(inn, -o)); for (let i = 0; i <= ns; i++) { const xs = i === 0 ? x0 + t + 0.012 : i === ns ? x1 - t - 0.012 : x0 + (W * i) / ns; tslab('slope.seam', 'stainless', xs - 0.009, xs + 0.009, at(0.02, 0.0015), at(0.98, 0.0015), 0.008, kSteel); for (const d of [0.12, 0.5, 0.88]) lathe('slope.screw', 'chrome', at(d, 0.001), scl(inn, -1), [[0, 0.0055], [0.0078, 0.004]], 8, kSteel); }
+          for (const z of [z0 + 0.004, z0 + 0.137]) rod('skirt.edge', 'stainless', [x0 + 0.002, yf + 0.004, z], [x1 - 0.002, yf + 0.004, z], 0.0075, kSteel, { n: 8 }); box('skirt.panel', 'powder', x1 - t - 0.3, x1 - t - 0.1, yf - 0.0035, yf + 0.002, z0 + 0.035, z0 + 0.115, 0.001, kDark); for (const [i, k] of [0x2f9a4a, 0xc8302a, 0xe8e4d8].entries()) lathe('skirt.switch', 'plastic', [x1 - t - 0.26 + i * 0.06, yf - 0.003, z0 + 0.078], [0, -1, 0], [[0, 0.014], [0.0055, 0.013]], 12, F.lin ? F.lin(k) : MB.meshkit.lin(k)); box('skirt.plate', 'chrome', x0 + t + 0.08, x0 + t + 0.24, yf - 0.0035, yf + 0.002, z0 + 0.055, z0 + 0.1, 0.001, kSteel);
+          for (const g of [-1, 1]) { const xs = g < 0 ? x0 : x1; for (const [y, z] of [[yb - 0.06, z0 + 0.06], [yb - 0.06, z1 - 0.06], [yf + 0.3, z1 - 0.05], [yf + 0.06, z0 + 0.06], [(yf + yb) / 2, z0 + 0.06]]) lathe('side.screw', 'chrome', [xs - g * 0.001, y, z], [g, 0, 0], [[0, 0.007], [0.0045, 0.005]], 8, kSteel); }
+          for (const xs of [x0 + 0.12, x1 - 0.12]) { box('hanger', 'galvanized', xs - 0.025, xs + 0.025, yb - 0.16, yb - 0.08, z1 - 0.001, z1 + 0.006, 0.001, kSteel); }
           box('gutter', 'stainless', x0 + t, x1 - t, yf + t, yf + 0.06, z0, z0 + 0.03, 0.003, kSteel);
           const ly1 = Math.min(yf + 0.42, yb - 0.32);
           for (const [x, j] of [[x0 + W * 0.25, 0], [x0 + W * 0.75, 1]]) box('light.' + j, 'screen', x - 0.15, x + 0.15, yf + 0.28, ly1, z1 - t - 0.006, z1 - t, 0, kLight, sharp);
