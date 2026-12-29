@@ -19,7 +19,8 @@ if (!args.includes('--shard')) { // (the whole: in parts side by side: --jobs N,
   }
   // (twice or more, and one time in seven: not a single odd corner)
   const now = Object.keys(got).filter((id) => got[id].open >= 2 && got[id].open / got[id].n > 0.15).sort();
-  if (args.includes('--write')) { fs.writeFileSync(LIST, JSON.stringify(now, null, 1) + '\n'); console.log(`${rooms} rooms, wrote ${now.length}`); process.exit(0); }
+  // (--write only ever adds: a run looks at some rooms, so a piece it did not meet this time was still seen from behind before)
+  if (args.includes('--write')) { const all = [...new Set([...JSON.parse(fs.readFileSync(LIST, 'utf8')), ...now])].sort(); fs.writeFileSync(LIST, JSON.stringify(all, null, 1) + '\n'); console.log(`${rooms} rooms, ${now.length} seen, ${all.length} on the list`); process.exit(0); }
   const known = new Set(JSON.parse(fs.readFileSync(LIST, 'utf8'))), fresh = now.filter((id) => !known.has(id));
   for (const id of fresh) console.log(`FAIL ${id}: ${got[id].open} of ${got[id].n} stand with their backs to open floor (${got[id].at}), and it is not in seen-behind.json: run --write, then plain-check.mjs ${id}`);
   console.log(`${rooms} rooms, ${now.length} wall pieces seen from behind`); console.log(rooms > 120 ? 'PASS rooms enough to tell' : 'FAIL too few rooms laid out'); console.log(fresh.length || rooms <= 120 ? `${fresh.length || 1} FAILED` : 'ALL PASSED');
