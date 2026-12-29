@@ -23,7 +23,7 @@
   for (const k of RAW) MK[k] = MK.rawbar;
   F.family({
     id: 'market', name: 'Market stands', kind: 'display',
-    budget: (s) => ({ l0: { bulk: 9000, produce: 16000, fish: 9000, rawbar: 20000, rawtile: 26000, rawboards: 22000, rawmarble: 22000 }[s.kind], l1: { bulk: 500, produce: 500, fish: 400, rawbar: 700, rawtile: 760, rawboards: 760, rawmarble: 760 }[s.kind] }),
+    budget: (s) => ({ l0: { bulk: 30000, produce: 44000, fish: 32000, rawbar: 34000, rawtile: 40000, rawboards: 36000, rawmarble: 36000 }[s.kind], l1: { bulk: 500, produce: 500, fish: 400, rawbar: 700, rawtile: 760, rawboards: 760, rawmarble: 760 }[s.kind] }),
     slots: { kind: Object.keys(MK) },
     dims: { w: (s) => MK[s.kind].w, d: (s) => MK[s.kind].d, h: (s) => MK[s.kind].h },
     rules: () => [],
@@ -33,6 +33,30 @@
     details: (s) => ({ bulk: ['stand', 'bin', 'bin.0.lid', 'bin.0.goods'], produce: ['stand', 'crate', 'crate.0.fruit'], fish: ['stand', 'ice', 'fish'], rawbar: ['carcass', 'kick', 'front', 'ledge', 'well', 'ice', 'shell', 'work', 'board'] })[RAW.includes(s.kind) ? 'rawbar' : s.kind],
     build: (s, lod, m) => buildMarket(s, lod, m),
   });
+
+  // what fills a crate, heaped a little to the middle: [label, colors, shape, radius, length]
+  const CROP = [
+    ['APPLES', [0xb8201e, 0xc83a22, 0xa81a20], 'apple', 0.037], ['ORANGES', [0xf08a1e, 0xe87c18], 'ball', 0.038], ['LEMONS', [0xf0d83a, 0xe8cc30], 'long', 0.026, 0.08], ['TOMATOES', [0xc82a1a, 0xd83a22], 'apple', 0.034],
+    ['LIMES', [0x5a9a2a, 0x6aa838], 'long', 0.024, 0.062], ['BANANAS', [0xf0cc3a, 0xe4bc30], 'banana', 0.017, 0.19], ['CARROTS', [0xe8701e, 0xdc641a], 'root', 0.014, 0.17], ['POTATOES', [0xb08a58, 0xa47c4c, 0xba9666], 'long', 0.032, 0.095],
+    ['EGGPLANT', [0x3a1a3e, 0x46204a], 'root', 0.033, 0.19], ['CUCUMBERS', [0x2a6a2a, 0x347a30], 'long', 0.02, 0.2], ['LETTUCE', [0x6ab040, 0x5aa038], 'head', 0.072], ['PEPPERS', [0xc8281e, 0xe8b820, 0x3a8a2a], 'apple', 0.038],
+  ];
+  function heap(T, nm, c, a, b, y0, y1, z, R) {
+    const { lathe, rod, box } = T, [, KS, shape, r, L] = c, w = b - a, d = y1 - y0, cx = (a + b) / 2, cy = (y0 + y1) / 2, k0 = lin(KS[0]).map((v) => v * 0.45), GR = lin(0x4a7a2a);
+    box(nm + '.fill', 'food', a, b, y0, y1, z, z + 0.088, 0, k0, sharp); box(nm + '.fill', 'food', a + w * 0.2, b - w * 0.2, y0 + d * 0.2, y1 - d * 0.2, z + 0.0876, z + 0.0985, 0, k0, sharp);
+    const long = L || 2 * r, nx = Math.max(1, Math.floor(w / (2 * r * (shape === 'banana' ? 5.4 : 1)))), ny = Math.max(1, Math.floor(d / (long * 0.98))), sx = w / nx, sy = d / ny;
+    for (let q = 0; q < ny; q++) for (let p = 0; p < nx; p++) {
+      const off = shape === 'apple' || shape === 'ball' ? (q % 2 ? 0.2 : -0.2) * sx : 0, x = Math.min(b - r, Math.max(a + r, a + (p + 0.5) * sx + off + (R() - 0.5) * 0.004)), y = y0 + (q + 0.5) * sy, top = Math.abs(x - cx) < w * 0.3 && Math.abs(y - cy) < d * 0.3 ? 0.0985 : 0.088, zc = z + top + r * (shape === 'head' ? 0.72 : 0.77), k = lin(pick(KS, R)).map((v) => v * (0.9 + R() * 0.2));
+      if (shape === 'ball') lathe(nm + '.fruit', 'food', [x, y, zc - r], [0, 0, 1], [[0, r * 0.3], [r * 0.45, r * 0.84], [r, r], [r * 1.55, r * 0.84], [r * 1.98, r * 0.2]], 9, k);
+      else if (shape === 'apple') { lathe(nm + '.fruit', 'food', [x, y, zc - r], [(R() - 0.5) * 0.4, (R() - 0.5) * 0.4, 1], [[0, r * 0.45], [r * 0.6, r * 0.92], [r * 1.15, r], [r * 1.65, r * 0.7], [r * 1.72, r * 0.3], [r * 1.5, r * 0.1]], 9, k); lathe(nm + '.stem', 'food', [x, y, zc + r * 0.45], [0.2, 0.1, 1], [[0, 0.0024], [r * 0.5, 0.002]], 4, GR); }
+      else if (shape === 'head') { lathe(nm + '.fruit', 'food', [x, y, zc - r * 0.75], [0, 0, 1], [[0, r * 0.7], [r * 0.4, r * 0.98], [r * 0.62, r * 0.8]], 11, k); lathe(nm + '.fruit', 'food', [x, y, zc - r * 0.5], [0.15, -0.1, 1], [[0, r * 0.6], [r * 0.5, r * 0.78], [r * 0.8, r * 0.55], [r * 0.92, r * 0.2]], 9, k.map((v) => v * 1.25)); }
+      else if (shape === 'banana') for (let j = 0; j < 5; j++) { const u = x + (j - 2) * r * 1.72, at = (t) => [u + (j - 2) * 0.006 * t, y - long / 2 + 0.01 + (long - 0.02) * t, z + top + r * 0.45 + 0.034 * 4 * t * (1 - t)]; for (let i = 0; i < 5; i++) rod(nm + '.fruit', 'food', at(i / 5), at((i + 1.04) / 5.04), i === 0 || i === 4 ? r * 0.72 : r, i === 4 ? k.map((v) => v * 0.6) : k, { n: 6 }); }
+      else { const tw = (R() - 0.5) * 0.12, ry = shape === 'root' ? [[0, r * 0.75], [L * 0.1, r], [L * 0.45, r * 0.85], [L * 0.8, r * 0.5], [L * 0.98, r * 0.12]] : [[0, r * 0.25], [L * 0.12, r * 0.72], [L * 0.35, r], [L * 0.65, r], [L * 0.88, r * 0.7], [L * 0.99, r * 0.2]]; lathe(nm + '.fruit', 'food', [x - tw * L * 0.5, y + L * 0.49, zc], [tw, -1, 0], ry, r < 0.018 ? 6 : 8, k); if (shape === 'root') lathe(nm + '.stem', 'food', [x - tw * L * 0.5, y + L * 0.485, zc], [0, 1, 0.3], [[0, r * 0.5], [0.012, r * 0.3]], 5, GR); }
+    }
+  }
+  // chips of ice over a bed: at(x, t) a point on it, t 0..1 up its slope
+  const chips = (m, n, x0, x1, at, R, ok) => m.as('ice', 'food', () => { for (let i = 0; i < n; i++) { const c = at(x0 + (x1 - x0) * R(), 0.03 + 0.94 * R()); if (ok && !ok(c)) continue; const a = R() * 6.28, e = 0.006 + R() * 0.007, b = 0.25 + R() * 0.4, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); K.rbox(m, c, [ca * cb, sa * cb, sb], e, [-sa, ca, 0], e * 0.8, [-ca * sb, -sa * sb, cb], e * 0.7, 0, lin(pick([0xf4f8fc, 0xdce8f0, 0xe8f2f8], R))); } }, { joint: true, sharp: true });
+  // a price card on the face y: its name, what it costs
+  const price = (T, m, nm, x, y, z, w, text, cost, ink = 0x2a2c30) => { T.box(nm, 'paper', x - w / 2, x + w / 2, y - 0.0036, y + 0.0004, z, z + w * 0.52, 0, lin(0xf6f0dc), sharp); F.words(m, nm + '.text', 'paper', text, x, z + w * 0.3, w * 0.14, y - 0.0074, y - 0.0032, lin(ink), { wide: w * 0.86 }); F.words(m, nm + '.text', 'paper', cost, x, z + w * 0.07, w * 0.18, y - 0.0074, y - 0.0032, lin(0xb0261e), { wide: w * 0.7 }); };
 
   function buildMarket(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
@@ -45,14 +69,20 @@
         // a stand with three tiers of sloped bins, a clear lid on each, the goods inside
         box('stand', 'oak', x0, x1, yf + 0.1, yb, 0, 0.5, N(0.008, 0), kW);
         box('stand.back', 'oak', x0, x1, yb - 0.1, yb, 0.496, H, N(0.008, 0), kW);
-        const nc = Math.max(3, Math.floor(W / 0.3)), cw = (W - 0.02) / nc, GOODS = [0xc8a06a, 0x6a3a1e, 0xf0e0b0, 0x8a5a2a, 0xd8c890, 0x3a2a1a, 0xe8c040];
+        const nc = Math.max(3, Math.floor(W / 0.3)), cw = (W - 0.02) / nc, BULK = [['OATS', 0xd8c090, 0.006], ['COFFEE', 0x3a2214, 0.007], ['RICE', 0xf0e8d0, 0.005], ['ALMONDS', 0xa86a34, 0.011], ['LENTILS', 0xa8622a, 0.005], ['PASTA', 0xe8c870, 0.014], ['BEANS', 0x7a2a22, 0.008], ['GRANOLA', 0xb8844a, 0.01], ['PEAS', 0x8aa04a, 0.006], ['WALNUTS', 0xb8906a, 0.014]];
+        if (hi) { const kR = kW.map((v) => v * 0.7), y = yf + 0.1, nd = Math.max(2, Math.round(W / 0.5)); for (let i = 0; i < nd; i++) { const a = x0 + 0.02 + (i * (W - 0.04)) / nd + 0.012, b = x0 + 0.02 + ((i + 1) * (W - 0.04)) / nd - 0.012; F.rim((u, v, e, f) => box('stand.rim', 'oak', u, v, y - 0.006, y + 0.0005, e, f, 0, kR, sharp), a, b, 0.08, 0.45, 0.03); box('stand.pull', 'brass', (a + b) / 2 - 0.04, (a + b) / 2 + 0.04, y - 0.014, y + 0.0005, 0.385, 0.397, 0, lin(0xb08a48), sharp); } F.words(m, 'stand.text', 'oak', 'BULK FOODS', 0, H - 0.078, 0.056, yb - 0.1036, yb - 0.0996, lin(0xf4ecd8), { wide: W * 0.7 }); }
         for (let r = 0; r < 3; r++) {
           const z = 0.5 + r * ((H - 0.55) / 3), y0 = yf + 0.1 + r * ((D - 0.22) / 3);
+          if (r) box('stand.shelf.' + r, 'oak', x0 + 0.004, x1 - 0.004, y0 + 0.012, yb - 0.0995, z - 0.026, z - 0.0035, 0, kW, sharp);
           for (let i = 0; i < nc; i++) {
             const a = x0 + 0.01 + i * cw + 0.004, b = a + cw - 0.008, id = 'bin.' + (r * nc + i);
             box(id, 'plastic', a, b, y0, yb - 0.096, z - 0.004, z + 0.16, N(0.006, 0), lin(0xe8e8e4));
             if (hi) {
-              box(id + '.goods', 'food', a + 0.01, b - 0.01, y0 + 0.01, yb - 0.11, z + 0.155, z + 0.164, 0, lin(pick(GOODS, R)), sharp);
+              // (what it is on a card, a window in the front, the goods loose in it, a scoop in one of three)
+              const [text, kh, gr] = BULK[(r * 5 + i * 3 + ((s.colors.seed | 0) & 7)) % BULK.length], k = lin(kh), ym = yb - 0.11; box(id + '.goods', 'food', a + 0.01, b - 0.01, y0 + 0.01, ym, z + 0.155, z + 0.164, 0, k.map((v) => v * 0.8), sharp);
+              m.as(id + '.goods', 'food', () => { for (let j = 0; j < 34; j++) { const u = a + 0.022 + (b - a - 0.044) * R(), v = y0 + 0.03 + Math.min(0.2, ym - y0 - 0.06) * R(), t = R() * 6.28, e = gr * (0.85 + R() * 0.3), kk = k.map((q) => q * (0.85 + R() * 0.4)); K.rbox(m, [u, v, z + 0.163], [Math.cos(t), Math.sin(t), 0], e, [-Math.sin(t), Math.cos(t), 0], e * 0.6, [0, 0, 1], e * 0.45, 0, kk); } }, { joint: true, sharp: true });
+              box(id + '.window', 'gloss', a + 0.02, b - 0.02, y0 - 0.0034, y0 + 0.0005, z + 0.085, z + 0.145, 0, k, sharp); price(T, m, id + '.card', (a + b) / 2, y0, z + 0.008, Math.min(0.13, b - a - 0.05), text, (1 + ((r * 7 + i * 5) % 8)) + '.' + ['49', '99', '25'][(r + i) % 3]);
+              if ((i + r) % 3 === 0) { rod(id + '.scoop', 'chrome', [b - 0.05, y0 + 0.03, z + 0.172], [b - 0.05, y0 + 0.1, z + 0.17], 0.005, kSteel, { n: 6 }); lathe(id + '.scoop', 'chrome', [b - 0.05, y0 + 0.098, z + 0.171], [0, 1, 0], [[0, 0.012], [0.01, 0.0175], [0.05, 0.0165]], 9, kSteel); }
               tslab(id + '.lid', 'glass', a + 0.004, b - 0.004, [0, y0 - 0.01, z + 0.162], [0, y0 + 0.16, z + 0.2], 0.006, kGlass, { sharp: true, solid: false });
             }
           }
@@ -63,17 +93,20 @@
         // a sloped stand, crates on it heaped with fruit (domes of color)
         box('stand', 'oak', x0, x1, yf + 0.04, yb, 0, H - 0.3, N(0.01, 0), kW);
         box('stand.step', 'oak', x0, x1, yf + 0.04 + (D - 0.06) / 2, yb, H - 0.304, H - 0.18, N(0.008, 0), kW);
-        const nc = Math.max(2, Math.floor(W / 0.5)), nr = 2, cw = (W - 0.04) / nc, rd = (D - 0.06) / nr, FRUIT = [0xd82a2a, 0xf08a2a, 0xf0d83a, 0x6ab83a, 0x7a2a6a, 0xd8b88a, 0x3a8a2a];
+        const crop = (s.colors.seed | 0) % 12; if (hi) { // (boards down its front, a kick, its name painted on)
+          const y = yf + 0.04, q = Math.round(W / 0.16); for (let i = 1; i < q; i++) box('stand.gap', 'oak', x0 + (i * W) / q - 0.002, x0 + (i * W) / q + 0.002, y - 0.0012, y + 0.0024, 0.1, H - 0.32, 0, kW.map((v) => v * 0.45), sharp); box('stand.kick', 'powder', x0 + 0.01, x1 - 0.01, y - 0.004, y + 0.0005, 0.004, 0.09, 0, kDark, sharp); box('stand.trim', 'oak', x0 + 0.004, x1 - 0.004, y - 0.012, y + 0.0005, H - 0.345, H - 0.31, 0, kW.map((v) => v * 1.25), sharp);
+          const zw = (H - 0.3) * 0.5 - 0.03, hw = W * 0.34; box('stand.sign', 'pine', -hw, hw, y - 0.012, y + 0.0005, zw - 0.045, zw + 0.165, 0, lin(0x2f5a3a), sharp); F.words(m, 'stand.text', 'gloss', ['FRESH PRODUCE', 'PICKED TODAY', 'FARM FRESH'][crop % 3], 0, zw, 0.12, y - 0.0164, y - 0.0116, lin(0xf4ecd4), { wide: hw * 1.86 });
+        }
+        const nc = Math.max(2, Math.floor(W / 0.5)), nr = 2, cw = (W - 0.04) / nc, rd = (D - 0.06) / nr;
         for (let r = 0; r < nr; r++) for (let i = 0; i < nc; i++) {
           const a = x0 + 0.02 + i * cw + 0.005, b = a + cw - 0.01, y0 = yf + 0.04 + r * rd + 0.005, y1 = y0 + rd - 0.01, z0 = H - 0.304 + r * 0.12 + (r ? 0.004 : 0), id = 'crate.' + (r * nc + i);
-          box(id, 'oak', a, b, y0, y1, z0, z0 + 0.14, N(0.006, 0), kW.map((v) => v * 1.1));
-          const kF = lin(pick(FRUIT, R));
-          if (!hi) { box(id + '.fruit', 'food', a + 0.02, b - 0.02, y0 + 0.02, y1 - 0.02, z0 + 0.136, z0 + 0.18, 0, kF); continue; }
-          const fr = 0.04, nx = Math.max(2, Math.floor((b - a - 0.04) / (2 * fr))), ny = Math.max(2, Math.floor((y1 - y0 - 0.04) / (2 * fr)));
-          for (let p = 0; p < nx; p++) for (let q = 0; q < ny; q++) {
-            if (p > 4 || q > 3) continue;
-            lathe(id + '.fruit.' + p + '.' + q, 'food', [a + 0.02 + (b - a - 0.04) * ((p + 0.5) / nx), y0 + 0.02 + (y1 - y0 - 0.04) * ((q + 0.5) / ny), z0 + 0.13], [0, 0, 1], dome(fr * 0.95), 8, kF.map((v) => v * (0.9 + R() * 0.2)));
+          if (hi) { // (a crate of slats on corner posts, heaped, its card in front)
+            const kC = lin(0xc8a26a).map((v) => v * (0.9 + 0.2 * R())), t = 0.009; box(id, 'pine', a + 0.002, b - 0.002, y0 + 0.002, y1 - 0.002, z0, z0 + 0.012, 0, kC, sharp); for (const u of [a + t, b - t - 0.018]) for (const v of [y0 + t, y1 - t - 0.018]) box(id, 'pine', u, u + 0.018, v, v + 0.018, z0 + 0.0115, z0 + 0.136, 0, kC, sharp);
+            for (const [e, f] of [[0.006, 0.066], [0.078, 0.138]]) { box(id, 'pine', a, b, y0, y0 + t + 0.0004, z0 + e, z0 + f, 0, kC, sharp); box(id, 'pine', a, b, y1 - t - 0.0004, y1, z0 + e, z0 + f, 0, kC, sharp); box(id, 'pine', a, a + t + 0.0004, y0 + t, y1 - t, z0 + e, z0 + f, 0, kC, sharp); box(id, 'pine', b - t - 0.0004, b, y0 + t, y1 - t, z0 + e, z0 + f, 0, kC, sharp); }
+            const c = CROP[(crop + (r * nc + i) * 5) % CROP.length]; heap(T, id, c, a + 0.028, b - 0.028, y0 + 0.028, y1 - 0.028, z0 + 0.0115, R); price(T, m, id + '.card', (a + b) / 2, y0, z0 + 0.03, Math.min(0.17, b - a - 0.1), c[0], (1 + ((r * 5 + i * 3 + crop) % 5)) + '.' + ['49', '99', '79'][(r + i) % 3]); continue;
           }
+          box(id, 'oak', a, b, y0, y1, z0, z0 + 0.14, N(0.006, 0), kW.map((v) => v * 1.1));
+          const cr = CROP[(crop + (r * nc + i) * 5) % CROP.length]; box(id + '.fruit', 'food', a + 0.02, b - 0.02, y0 + 0.02, y1 - 0.02, z0 + 0.136, z0 + 0.11 + (cr[2] === 'banana' ? 0.056 : cr[2] === 'head' ? 0.076 : cr[3] * 1.72), 0, lin(cr[1][0]));
         }
         probes[0] = { name: 'height', x: 0, y: yb - 0.05, range: [MK.produce.h[0] - 0.2, MK.produce.h[1] + 0.05] };
         break;
@@ -116,17 +149,21 @@
         box('work', 'stainless', x0, x1, yW, yb, zc, H - 0.01, N(0.004, 0), kSteel);
         box('board', 'plastic', x0 + 0.2, x0 + 0.65, yW + 0.03, yb - 0.03, H - 0.01, H + 0.008, N(0.003, 0), lin(0xf2f0ea));
         if (!hi) { T.tslab('shell', 'gloss', x0 + 0.08, x1 - 0.08, [0, yL + 0.05, H + 0.082], [0, yW - 0.04, H + 0.122], 0.02, lin(0x9a9488), { sharp: true }); break; }
-        const nr = Math.max(1, Math.min(3, Math.floor((yW - yL - 0.03) / 0.09))), n = Math.max(6, Math.floor((W - 0.12) / 0.1));
+        if (look !== 'rawtile') F.words(m, 'front.text', look === 'rawmarble' ? 'brass' : 'gloss', ['RAW BAR', 'OYSTERS', 'OYSTER BAR'][(s.colors.seed | 0) % 3], 0, zc - (look === 'rawboards' ? 0.42 : 0.36), 0.16, y0 - (look === 'rawboards' ? 0.0044 : 0.0036), y0 + 0.0004, lin(look === 'rawmarble' ? 0xb8904a : kFront[0] + kFront[1] + kFront[2] > 1.4 ? 0x1e2a3a : 0xf0ead8), { wide: W * 0.6 });
+        if (look === 'rawbar') { const q = Math.max(2, Math.round(W / 0.7)); for (let i = 0; i < q; i++) F.rim((a, b, e, f) => box('front.rim', 'oak', a, b, y0 - 0.007, y0 + 0.0005, e, f, 0, kFront.map((v) => v * 1.5 + 0.01), sharp), a0 + 0.02 + (i * (a1 - a0 - 0.04)) / q + 0.02, a0 + 0.02 + ((i + 1) * (a1 - a0 - 0.04)) / q - 0.02, z0 + 0.06, zc - 0.44, 0.018); }
+        const nr = Math.max(2, Math.floor((yW - yL - 0.03) / 0.082)), n = Math.max(6, Math.floor((W - 0.12) / 0.086)), KIND = ['oyster', 'clam', 'shrimp', 'oyster', 'claw', 'clam'], k0 = (s.colors.seed | 0) % 6, near = (v, k) => Math.abs(v * k - Math.floor(v * k) - 0.5) / k;
+        chips(m, Math.round(W * 260), x0 + 0.055, x1 - 0.055, (x, t) => { const y = yL + 0.03 + (yW - yL - 0.05) * t; return [x, y, iz(y) + 0.003]; }, R, (c) => { const u = (c[0] - x0 - 0.06) / (W - 0.12), v = (c[1] - yL - 0.035) / (yW - yL - 0.06); return u > 0 && u < 1 && v > 0 && v < 1 && Math.hypot(near(u, n) * (W - 0.12), near(v, nr) * (yW - yL - 0.06)) > 0.05; }); // (only in the gaps)
         for (let r = 0; r < nr; r++) for (let i = 0; i < n; i++) {
           const y = yL + 0.035 + (yW - yL - 0.06) * ((r + 0.5) / nr), x = x0 + 0.06 + (W - 0.12) * ((i + 0.5) / n), z = iz(y), nm = 'shell.' + r + '.' + i;
-          const what = (i % 7 === 3 || i % 7 === 6) && r === 1 ? 'lemon' : r === 0 && i % 5 === 2 ? 'claw' : r === 2 && i % 4 === 1 ? 'shrimp' : r === 2 ? 'clam' : 'oyster';
+          const what = i % 6 === 5 ? (r % 2 ? 'green' : 'lemon') : KIND[(k0 + Math.floor(i / 6)) % 6]; // (each kind its own stretch of the ice, lemons and parsley between)
           if (what === 'oyster' || what === 'clam') {
             const rr = what === 'oyster' ? 0.04 : 0.03;
-            lathe(nm, 'gloss', [x, y, z], [0, 0, 1], [[0, rr * 0.6], [0.008, rr], [0.014, rr * 0.92]], 10, lin(what === 'oyster' ? pick([0x8a8478, 0x9a9488, 0x7a766c], R) : 0xa89a88));
-            lathe(nm + '.meat', 'food', [x, y, z + 0.012], [0, 0, 1], [[0, rr * 0.62], [0.004, rr * 0.5]], 10, lin(what === 'oyster' ? 0xd8d0b8 : 0xe8c8a8));
-          } else if (what === 'lemon') lathe(nm, 'food', [x, y, z], [0, 0, 1], [[0, 0.03], [0.012, 0.028], [0.022, 0.012]], 10, lin(0xf0d040));
-          else if (what === 'claw') rod(nm, 'gloss', [x - 0.035, y, z + 0.006], [x + 0.035, y + 0.01, z + 0.012], 0.013, lin(0xd04a24), { n: 8 });
-          else m.as(nm, 'food', () => K.rbox(m, [x, y, z + 0.008], [1, 0, 0], 0.03, [0, 1, 0], 0.012, [0, 0, 1], 0.009, 0.006, lin(0xf08a6a)), { joint: true });
+            const tl = [(R() - 0.5) * 0.24, (R() - 0.5) * 0.24, 1]; lathe(nm, 'gloss', [x, y, z - 0.004], tl, [[0, rr * 0.5], [0.012, rr], [0.0165, rr * 0.97]], what === 'oyster' ? 7 : 10, lin(what === 'oyster' ? pick([0x5a564e, 0x6a665c, 0x4e4a44], R) : 0xb09a80));
+            lathe(nm, 'gloss', [x, y, z + 0.0095], tl, [[0, rr * 0.88], [0.005, rr * 0.84]], what === 'oyster' ? 7 : 10, lin(0xf0ece2)); lathe(nm + '.meat', 'food', [x + 0.003, y, z + 0.0135], tl, [[0, rr * 0.6], [0.005, rr * 0.52], [0.008, rr * 0.2]], 8, lin(what === 'oyster' ? 0xb8ae98 : 0xe0a878));
+          } else if (what === 'lemon') lathe(nm, 'food', [x, y, z - 0.004], [0.12, 0.06, 1], [[0, 0.028], [0.016, 0.028], [0.026, 0.012]], 10, lin(0xf0d040));
+          else if (what === 'green') for (let j = 0; j < 4; j++) { const t = j * 1.57 + R(), u = x + 0.018 * Math.cos(t), v = y + 0.018 * Math.sin(t); lathe(nm, 'food', [u, v, z - 0.002], [Math.cos(t) * 0.5, Math.sin(t) * 0.5, 1], [[0, 0.004], [0.012, 0.014], [0.022, 0.009], [0.028, 0.002]], 6, lin(j % 2 ? 0x3a7a2a : 0x2c641f)); }
+          else if (what === 'claw') { const a = 0.5 + (R() - 0.5) * 0.5, d = [Math.cos(a), Math.sin(a), 0.05], k = lin(0xc83c1c); lathe(nm, 'gloss', [x - d[0] * 0.035, y - d[1] * 0.035, z + 0.007], d, [[0, 0.006], [0.016, 0.0145], [0.036, 0.014], [0.058, 0.006], [0.07, 0.002]], 8, k); lathe(nm + '.tip', 'gloss', [x + d[0] * 0.02, y + d[1] * 0.02, z + 0.0085], d, [[0, 0.0075], [0.014, 0.003]], 6, kDark); }
+          else { const a = R() * 6.28, k = lin(0xf08a6a), at = (t) => [x + 0.021 * Math.cos(a + t), y + 0.021 * Math.sin(a + t), z + 0.007]; for (let j = 0; j < 5; j++) rod(nm, 'food', at(j * 0.75), at((j + 1) * 0.75 + 0.06), 0.0095 - j * 0.0012, j % 2 ? k.map((v) => v * 1.12) : k, { n: 6 }); }
         }
         probes[0] = { name: 'height', x: 0, y: yf + 0.1, range: MK.rawbar.h };
         return { probes, mount: 'floor', surfaces: [{ rect: [x0 + 0.02, yf + 0.02, x1 - 0.02, yL - 0.02], z: H }], clearance: { front: 0.9, back: 0.9, side: 0 } };
@@ -135,13 +172,32 @@
         // a stainless stand with a sloped bed of ice, fish laid on it in rows, a front lip
         box('stand', 'stainless', x0, x1, yf, yb, 0, H - 0.2, N(0.008, 0), kSteel);
         tslab('ice', 'food', x0 + 0.03, x1 - 0.03, [0, yf + 0.04, H - 0.164], [0, yb - 0.04, H - 0.06], 0.08, lin(0xf0f4f8));
-        if (hi) box('stand.lip', 'stainless', x0, x1, yf, yf + 0.03, H - 0.204, H - 0.12, 0.004, kSteel);
+        // (the bed's ends and back, so it stands on something)
+        for (const [x, j] of [[x0, 0], [x1 - 0.026, 1]]) m.as('stand.end.' + j, 'stainless', () => F.slab(m, { o: [x, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, [[yf, H - 0.2005], [yb, H - 0.2005], [yb, H - 0.012], [yf, H - 0.116]], 0, 0.026, 0, kSteel, { nE: 1, nT: 1 }), { joint: true, sharp: true });
+        box('stand.back', 'stainless', x0 + 0.0255, x1 - 0.0255, yb - 0.036, yb, H - 0.2005, H - 0.014, 0, kSteel, sharp);
+        if (hi) {
+          box('stand.lip', 'stainless', x0 + 0.0255, x1 - 0.0255, yf, yf + 0.03, H - 0.204, H - 0.12, 0.004, kSteel); const kB = lin(0x1f4f78); box('stand.band', 'gloss', x0 + 0.05, x1 - 0.05, yf - 0.004, yf + 0.0005, 0.34, 0.62, 0, kB, sharp); F.words(m, 'stand.text', 'gloss', ['FRESH FISH', 'FISH MARKET', 'CATCH OF THE DAY'][(s.colors.seed | 0) % 3], 0, 0.41, 0.14, yf - 0.0084, yf - 0.0036, lin(0xf4f2ea), { wide: W * 0.78 }); box('stand.kick', 'powder', x0 + 0.02, x1 - 0.02, yf - 0.0036, yf + 0.0005, 0.004, 0.1, 0, kDark, sharp);
+          const len = Math.hypot(D - 0.08, 0.104), vy = (D - 0.08) / len, vz = 0.104 / len, P = (x, t, h) => [x, yf + 0.04 + (D - 0.08) * t - vz * h, H - 0.164 + 0.104 * t + 0.0405 / vy + vy * h], nn = [0, -vz, vy];
+          const SP = [['SALMON', 0x8a9aa4, 0.05, 0.4], ['SNAPPER', 0xc8483a, 0.045, 0.32], ['SHRIMP', 0xe88a68, 0], ['MACKEREL', 0x3a6a86, 0.034, 0.32], ['COD', 0xa89a78, 0.046, 0.36], ['CLAMS', 0xc0a888, 0]];
+          chips(m, Math.round(W * 90), x0 + 0.04, x1 - 0.04, (x, t) => P(x, 0.05 + 0.88 * t, -0.001), R, (c) => { const ns = Math.max(3, Math.round(W / 0.42)); return SP[(((s.colors.seed | 0) % 6) + Math.min(ns - 1, Math.max(0, Math.floor(((c[0] - x0 - 0.05) * ns) / (W - 0.1))))) % 6][2]; }); // (none under the shrimp and clams: they cover it)
+          const ns = Math.max(3, Math.round(W / 0.42)), w = (W - 0.1) / ns, f0 = (s.colors.seed | 0) % 6;
+          for (let q = 0; q < ns; q++) {
+            const a = x0 + 0.05 + q * w, [text, kh, r, L] = SP[(f0 + q) % 6], nm = 'fish.' + q; price(T, m, nm + '.card', a + w / 2, yf, H - 0.196, Math.min(0.14, w * 0.5), text, (6 + ((q * 5 + f0) % 14)) + '.99', 0x1f4f78);
+            if (q) for (let j = 0; j < 7; j++) lathe('green', 'food', P(a, 0.1 + j * 0.13, -0.003), [R() - 0.5, R() - 0.5, 1], [[0, 0.006], [0.014, 0.019], [0.026, 0.012], [0.032, 0.003]], 6, lin(j % 2 ? 0x3a7a2a : 0x2c641f));
+            if (r) { const nc = Math.max(2, Math.floor((w - 0.04) / (r * 2.15))), nr = Math.max(1, Math.floor((len * 0.92) / (L + 0.02))); for (let e = 0; e < nr; e++) for (let i = 0; i < nc; i++) {
+              const x = a + 0.02 + ((i + 0.5) * (w - 0.04)) / nc, t = (e + 0.5) / nr, b = 0.12 * (R() - 0.3), d = [b, -vy, -vz], k = lin(kh).map((v) => v * (0.88 + R() * 0.24)), k2 = k.map((v) => v * 0.6), c = P(x, t, r * 0.86), up = (u) => [c[0] + d[0] * u, c[1] + d[1] * u, c[2] + d[2] * u], fr = { o: up(0), u: d, v: [vy, b, 0], w: nn };
+              lathe(nm, 'gloss', up(-L * 0.36), d, [[0, r * 0.2], [L * 0.16, r * 0.62], [L * 0.38, r], [L * 0.6, r * 0.96], [L * 0.76, r * 0.62], [L * 0.84, r * 0.14]], 10, k);
+              F.motif(m, nm + '.fin', 'gloss', fr, [[[[-L * 0.33, 0], [-L * 0.5, r * 0.95], [-L * 0.45, 0]], 0], [[[-L * 0.33, 0], [-L * 0.45, 0], [-L * 0.5, -r * 0.95]], 0], [[[-L * 0.02, r * 0.8], [L * 0.2, r * 0.8], [L * 0.02, r * 1.3]], 0]], 1, k2, k2, -0.0019, 0.0019); lathe(nm + '.eye', 'gloss', [up(L * 0.37)[0], up(L * 0.37)[1] + nn[1] * r * 0.56, up(L * 0.37)[2] + nn[2] * r * 0.56], nn, [[0, 0.007], [0.005, 0.005]], 8, kDark);
+            } } else { const clam = text === 'CLAMS', p = clam ? 0.058 : 0.05, nx = Math.floor((w - 0.05) / p), ny = Math.floor((len * 0.88) / p); for (let e = 0; e < ny; e++) for (let i = 0; i < nx; i++) { const x = a + 0.025 + ((i + 0.5 + (e % 2 ? 0.18 : -0.18)) * (w - 0.05)) / nx, t = 0.07 + (0.86 * (e + 0.5)) / ny, o = P(x, t, 0.004), g = R() * 6.28, k = lin(kh).map((v) => v * (0.85 + R() * 0.3)); if (clam) lathe(nm, 'gloss', P(x, t, -0.012), [R() * 0.5 - 0.25, R() * 0.5 - 0.25, 1], [[0, 0.012], [0.018, 0.029], [0.028, 0.02], [0.034, 0.006]], 9, k); else { const at = (u) => [o[0] + 0.02 * Math.cos(g + u), o[1] + 0.02 * Math.sin(g + u), o[2] + 0.004]; for (let j = 0; j < 4; j++) rod(nm, 'food', at(j * 0.95), at((j + 1) * 0.95 + 0.06), 0.0095 - j * 0.0014, j % 2 ? k.map((v) => v * 1.12) : k, { n: 5 }); } } }
+          }
+          break;
+        }
         const nr = 3, n = Math.max(3, Math.floor((W - 0.1) / 0.16));
         for (let r = 0; r < nr; r++) for (let i = 0; i < n; i++) {
           if (!hi && i) continue;
           const t = (r + 0.5) / nr, y = yf + 0.04 + (D - 0.08) * t, z = H - 0.164 + 0.104 * t + 0.065, cx = x0 + 0.05 + (W - 0.1) * ((i + 0.5) / n), kF = lin(pick([0x8a9aa8, 0xc8a8a0, 0x6a7a8a, 0xd8c8b8], R));
           if (hi) lathe('fish.' + r + '.' + i, 'gloss', [cx, y - 0.13, z - 0.013], [0, 1, 0.12], [[0, 0.01], [0.05, 0.035], [0.14, 0.04], [0.22, 0.02], [0.26, 0.008]], 8, kF);
-          else box('fish.' + r, 'gloss', x0 + 0.06, x1 - 0.06, y - 0.12, y + 0.12, z - 0.015, z + 0.045, 0, kF);
+          else box('fish.' + r, 'gloss', x0 + 0.06, x1 - 0.06, y - 0.12, y + 0.12, z - 0.015, z + (Math.hypot(D - 0.08, 0.104) * 0.92 >= 0.68 ? 0.046 : 0.026), 0, kF);
         }
         break;
       }

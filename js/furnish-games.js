@@ -315,7 +315,7 @@
   };
   F.family({
     id: 'pachinko', name: 'Pachinko', kind: 'game',
-    budget: (s) => ({ l0: { island: 3000 + Math.round(s.w * 3500), machine: 4000, endcap: 1600, ballbox: 2400, chair: 2400, prize: 9000 }[s.kind], l1: { island: 312 + Math.round(s.w * 120), machine: 300, endcap: 200, ballbox: 200, chair: 300, prize: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { island: 3400 + Math.round(s.w * 4000), machine: 4600, endcap: 7000, ballbox: 10000, chair: 2400, prize: 22000 }[s.kind], l1: { island: 312 + Math.round(s.w * 120), machine: 300, endcap: 200, ballbox: 200, chair: 300, prize: 400 }[s.kind] }),
     slots: { kind: Object.keys(PK) },
     dims: { w: (s) => PK[s.kind].w, d: (s) => PK[s.kind].d, h: (s) => PK[s.kind].h },
     rules: () => [],
@@ -348,6 +348,7 @@
         box('counter', 'plastic', x0, x1, yf + 0.04, yb, 0, zc, N(0.008, 0), kB.map((v) => v * 0.7));
         box('counter.shelf', 'stainless', x0, x1, yf, yf + 0.055, zc - 0.05, zc, N(0.006, 0), lin(0xc8ccd0));
         box('band', 'plastic', x0, x1, fr, yb, zc - 0.004, H - 0.12, N(0.008, 0), kB);
+        if (hi) { const y = yf + 0.04; box('counter.kick', 'stainless', x0 + 0.01, x1 - 0.01, y - 0.004, y + 0.0005, 0.004, 0.11, 0, lin(0xa8acb0), sharp); for (let i = 0; i < n; i++) F.rim((a, b, e, f) => box('counter.rim', 'plastic', a, b, y - 0.004, y + 0.0005, e, f, 0, kB.map((v) => v * 1.5 + 0.01), sharp), x0 + i * mw + 0.03, x0 + (i + 1) * mw - 0.03, 0.16, zc - 0.09, 0.014); }
         box('band.top', 'screen', x0, x1, fr - 0.03, yb, H - 0.124, H, N(0.01, 0), kG2); const g0 = (s.colors.seed | 0) >>> 0; for (let i = 0, q = Math.max(1, Math.round(W / 0.6)); i < q; i++) F.screens.put(m, 'band.top', 'sign', [9, 11, 9, 5][(i + g0) % 4], x0 + 0.015 + ((W - 0.03) * i) / q, x0 + 0.015 + ((W - 0.03) * (i + 1)) / q, H - 0.112, H - 0.012, fr - 0.03, -1, { fit: true });
         for (let i = 0; i < n; i++) {
           const a = x0 + i * mw + 0.01, b = a + mw - 0.02, cx = (a + b) / 2, id = 'machine.' + i;
@@ -369,7 +370,11 @@
         box('base', 'plastic', x0, x1, yf + 0.02, yb, 0, 0.82, N(0.01, 0), kB.map((v) => v * 0.7));
         box('panel', 'plastic', x0 + 0.02, x1 - 0.02, yf + 0.04, yb, 0.816, H, N(0.01, 0), kB);
         box('sign', 'screen', x0 + 0.08, x1 - 0.08, yf + 0.03, yf + 0.044, 1.0, H - 0.12, N(0.006, 0), kG);
-        if (hi) box('sign.band', 'screen', x0 + 0.08, x1 - 0.08, yf + 0.026, yf + 0.034, 1.25, 1.4, 0, kG2, sharp);
+        if (hi) { // (a picture lit from behind in a chrome frame, the game's name over it; the skirt with its kick and its stripe)
+          const g = (s.colors.seed | 0) >>> 0, yp = yf + 0.03, yb0 = yf + 0.02, c = (v) => v; F.screens.put(m, 'sign', 'tall', (g % 5) * 2, x0 + 0.09, 0, 1.01, H - 0.24, yp, -1, {}); F.screens.put(m, 'sign', 'tall', (g % 5) * 2 + 1, 0, x1 - 0.09, 1.01, H - 0.24, yp, -1, {}); void c;
+          F.rim((a, b, e, f) => box('sign.frame', 'chrome', a, b, yf + 0.018, yf + 0.0415, e, f, 0, kSteel, sharp), x0 + 0.062, x1 - 0.062, 0.982, H - 0.102, 0.019); F.words(m, 'sign.text', 'gloss', 'PACHINKO', 0, H - 0.212, 0.075, yp - 0.0044, yp + 0.0004, lin(0xd8201e), { wide: W - 0.24 });
+          box('base.kick', 'stainless', x0 + 0.01, x1 - 0.01, yb0 - 0.004, yb0 + 0.0005, 0.004, 0.11, 0, lin(0xa8acb0), sharp); for (let i = 0; i < 3; i++) box('base.stripe', 'gloss', x0 + 0.012, x1 - 0.012, yb0 - 0.0038, yb0 + 0.0005, 0.62 + i * 0.045, 0.645 + i * 0.045, 0, [kG, kG2, kG][i], sharp); F.words(m, 'base.text', 'gloss', String(1 + (g % 12)), 0, 0.24, 0.26, yb0 - 0.0036, yb0 + 0.0004, kG);
+        }
         return { probes, mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 } };
       }
       case 'ballbox': {
@@ -378,7 +383,11 @@
         for (let i = 0; i < n; i++) box('crate.' + i, 'plastic', x0 + (i % 2) * 0.004, x1 - (i % 2) * 0.004, yf, yb, i * ch - (i ? 0.004 : 0), (i + 1) * ch, N(0.008, 0), kC);
         const zt = n * ch;
         box('balls', 'chrome', x0 + 0.02, x1 - 0.02, yf + 0.02, yb - 0.02, zt - 0.015, zt + 0.006, 0, kBall, sharp);
-        if (hi) for (let i = 0; i < 12; i++) lathe('balls.' + i, 'chrome', [x0 + 0.05 + ((i % 4) + 0.2 + R() * 0.6) * ((W - 0.1) / 4), yf + 0.05 + (Math.floor(i / 4) + 0.2 + R() * 0.6) * ((D - 0.1) / 3), zt + 0.004], [0, 0, 1], ballProf(0.0055), 6, kBall);
+        if (hi) { // (balls packed across it; each crate's rim, its hand holes, its number)
+          const r = 0.0105, nx = Math.floor((W - 0.05) / (r * 2.02)), ny = Math.floor((D - 0.05) / (r * 1.76)); m.as('balls', 'chrome', () => { for (let q = 0; q < ny; q++) for (let p = 0; p < nx - (q % 2); p++) { const u = x0 + 0.025 + r + (p + (q % 2) / 2) * ((W - 0.05 - 2 * r) / (nx - 1)), v = yf + 0.025 + r + q * ((D - 0.05 - 2 * r) / (ny - 1)); K.revolve(m, [u, v, zt + 0.0005 + 0.003 * R()], [0, 0, 1], [[0, r * 0.9], [r * 0.85, r * 0.86], [r * 1.6, r * 0.2]], 5, kBall); } }, { joint: true });
+          for (const [a, b, e, f] of [[x0, x1, yf, yf + 0.0195], [x0, x1, yb - 0.0195, yb], [x0, x0 + 0.0195, yf + 0.019, yb - 0.019], [x1 - 0.0195, x1, yf + 0.019, yb - 0.019]]) box('crate.' + (n - 1), 'plastic', a, b, e, f, zt - 0.006, zt + 0.02, 0, kC, sharp);
+          for (let i = 0; i < n; i++) { const z = i * ch, kD = kC.map((v) => v * 0.55); for (const [y, g] of [[yf, -1], [yb, 1]]) { const put = (nm, a, b, e, f, k) => box(nm, 'plastic', a, b, g < 0 ? y - 0.0036 : y - 0.0005, g < 0 ? y + 0.0005 : y + 0.0036, e, f, 0, k, sharp); put('crate.rib', x0 + 0.012, x1 - 0.012, z + 0.012, z + 0.022, kD); put('crate.rib', x0 + 0.012, x1 - 0.012, z + 0.122, z + 0.132, kD); put('crate.hole', -0.05, 0.05, z + 0.088, z + 0.11, lin(0x1a1a1c)); if (g < 0) { put('crate.tag', -0.045, 0.045, z + 0.035, z + 0.075, lin(0xf4f2ea)); F.words(m, 'crate.text', 'plastic', String(101 + ((s.colors.seed + i * 37) % 890)), 0, z + 0.042, 0.026, y - 0.0074, y - 0.0032, lin(0xb0261e)); } } }
+        }
         probes[0] = { name: 'height', x: 0, y: 0, range: [0.14, 1.21] };
         return { probes, mount: 'floor', clearance: { front: 0, back: 0, side: 0 } };
       }
@@ -402,9 +411,18 @@
         else {
           const nx = Math.max(3, Math.floor((W - 0.12) / 0.16));
           for (let i = 0; i < nx; i++) for (let j = 0; j < 2; j++) {
-            const cx = x0 + 0.06 + ((W - 0.12) * (i + 0.5)) / nx, cy = j ? 0.1 : -0.1, w = 0.05 + R() * 0.02, h = 0.04 + R() * 0.08;
-            box('goods.' + i + '.' + j, 'carton', cx - w, cx + w, cy - 0.06, cy + 0.06, zc - 0.002, zc + h, 0.004, lin(pick(GC, R)));
+            // (a tin, a box with its picture, a soft toy, gold cards in a stand, cans)
+            const cx = x0 + 0.06 + ((W - 0.12) * (i + 0.5)) / nx, cy = j ? 0.1 : -0.1, w = 0.05 + R() * 0.012, hm = H - zc - 0.025, h = Math.min(hm, 0.07 + R() * 0.05), nm = 'goods.' + i + '.' + j, k = lin(pick(GC, R)), z = zc - 0.002, q = (i * 2 + j * 3 + (s.colors.seed | 0)) % 5, k2 = lin(0xf6f2e8);
+            if (q === 0) { lathe(nm, 'gloss', [cx, cy, z], [0, 0, 1], [[0, w], [h * 0.45, w], [h * 0.46, w * 1.05], [h * 0.62, w * 1.05]], 16, k); lathe(nm + '.lid', 'gloss', [cx, cy, z + h * 0.61], [0, 0, 1], [[0, w * 0.7], [0.0045, w * 0.66]], 14, k2); }
+            else if (q === 1) { const e = 0.02; lathe(nm, 'fabric', [cx, cy, z], [0, 0, 1], [[0, 0.028], [0.02, 0.036], [0.045, 0.026], [0.05, 0.012]], 9, k); lathe(nm, 'fabric', [cx, cy, z + 0.044], [0, 0, 1], [[0, 0.018], [0.014, 0.03], [0.034, 0.028], [0.05, 0.01]], 9, k); for (const g of [-1, 1]) { lathe(nm, 'fabric', [cx + g * e, cy, z + 0.08], [g * 0.4, 0, 1], [[0, 0.01], [0.014, 0.011], [0.024, 0.004]], 7, k.map((v) => v * 0.8)); lathe(nm + '.eye', 'gloss', [cx + g * 0.0105, cy - 0.0255, z + 0.068], [0, -1, 0], [[0, 0.0042], [0.004, 0.003]], 6, kDark); } }
+            else if (q === 2) for (let t = 0; t < 3; t++) { box(nm, 'gloss', cx - 0.036, cx + 0.036, cy + 0.03 - t * 0.03, cy + 0.036 - t * 0.03, z, z + 0.085 - t * 0.012, 0, lin(0xd8a838), sharp); box(nm + '.mark', 'gloss', cx - 0.022, cx + 0.022, cy + 0.0266 - t * 0.03, cy + 0.0304 - t * 0.03, z + 0.03, z + 0.058 - t * 0.006, 0, k, sharp); }
+            else if (q === 3) for (const g of [-1, 1]) for (const v of [-0.032, 0.032]) { lathe(nm, 'gloss', [cx + g * 0.032, cy + v, z], [0, 0, 1], [[0, 0.025], [0.004, 0.028], [0.086, 0.028], [0.092, 0.023]], 10, v < 0 ? k : k.map((x) => x * 0.6)); lathe(nm + '.lid', 'chrome', [cx + g * 0.032, cy + v, z + 0.0915], [0, 0, 1], [[0, 0.021], [0.0036, 0.021]], 10, kSteel); }
+            else { box(nm, 'paper', cx - w, cx + w, cy - 0.04, cy + 0.04, z, z + h, 0.003, k); box(nm + '.band', 'paper', cx - w + 0.003, cx + w - 0.003, cy - 0.0436, cy - 0.0395, z + 0.008, z + h * 0.32, 0, k2, sharp); F.motif(m, nm + '.pic', 'paper', { o: [cx, cy - 0.04, z + h * 0.66], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, (i + j) % 7, h * 0.24, k2, lin(0xd82a2a)); }
           }
+          // (the front: a kick, panels between lit strips, what it is)
+          const y = yf + 0.02, kP = kB.map((v) => v * 1.6 + 0.012), np = Math.max(2, Math.round(W / 0.7)); box('counter.kick', 'stainless', x0 + 0.012, x1 - 0.012, y - 0.004, y + 0.0005, 0.004, 0.11, 0, lin(0xa8acb0), sharp); for (let i = 0; i < np; i++) F.rim((a, b, e, f) => box('counter.rim', 'plastic', a, b, y - 0.004, y + 0.0005, e, f, 0, kP, sharp), x0 + 0.02 + (i * (W - 0.04)) / np + 0.012, x0 + 0.02 + ((i + 1) * (W - 0.04)) / np - 0.012, 0.15, 0.44, 0.014);
+          box('counter.light', 'screen', x0 + 0.02, x1 - 0.02, y - 0.004, y + 0.0005, zc - 0.06, zc - 0.035, 0, kG, sharp); F.words(m, 'counter.text', 'gloss', ['PRIZES', 'PRIZE EXCHANGE', 'PRIZE COUNTER'][(s.colors.seed | 0) % 3], 0, 0.54, 0.13, y - 0.0044, y + 0.0004, kG2, { wide: W * 0.75 });
+
         }
         return { probes, surfaces: [], mount: 'floor', clearance: { front: 1.0, back: 0.8, side: 0 } };
       }
