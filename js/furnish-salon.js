@@ -28,7 +28,7 @@
   };
   F.family({
     id: 'salon', name: 'Salon', kind: 'salon',
-    budget: (s) => ({ l0: { barber: 6000, styling: 4000, shampoo: 5000, manicure: 3000, pedicure: 6000, station: 3000, massage: 5000, hooddryer: 6000, colorbar: 6000 }[s.kind], l1: { barber: 700, styling: 500, shampoo: 600, manicure: 400, pedicure: 700, station: 300, massage: 600 , hooddryer: 700, colorbar: 700 }[s.kind] }),
+    budget: (s) => ({ l0: { barber: 6000, styling: 4000, shampoo: 5000, manicure: 3000, pedicure: 6000, station: 3000, massage: 5000, hooddryer: 6000, colorbar: 14000 }[s.kind], l1: { barber: 700, styling: 500, shampoo: 600, manicure: 400, pedicure: 700, station: 300, massage: 600 , hooddryer: 700, colorbar: 700 }[s.kind] }),
     slots: { kind: Object.keys(SK), cover: ['vinyl', 'leather'], metal: ['chrome', 'black'] },
     dims: { w: (s) => SK[s.kind].w, d: (s) => SK[s.kind].d, h: (s) => SK[s.kind].h, sh: (s) => SK[s.kind].sh },
     rules: () => [],
@@ -213,7 +213,13 @@
         box('cabinet', 'powder', x0, x1, yf, yb, 0, ch - 0.03, N(0.008, 0), kT);
         box('top', 'gloss', x0 - 0.01, x1 + 0.01, yf - 0.01, yb, ch - 0.03, ch, N(0.005, 0), kTop);
         const sx = x1 - 0.3;
-        box('sink', 'stainless', sx - 0.17, sx + 0.17, yf + 0.08, yf + 0.38, ch, ch + 0.012, N(0.004, 0), lin(0xc8cacc));
+        if (!hi) box('sink', 'stainless', sx - 0.17, sx + 0.17, yf + 0.08, yf + 0.38, ch, ch + 0.09, 0, lin(0xc8cacc));
+        else { // (a steel basin standing on the top, open, its drain; the cabinet's doors; the shades on a board, brushes on a rail)
+          const kSt = lin(0xc8cacc), a = sx - 0.17, b = sx + 0.17, c = yf + 0.08, d = yf + 0.38, w = 0.012; box('sink', 'stainless', a + 0.006, b - 0.006, c + 0.006, d - 0.006, ch, ch + 0.014, 0, kSt, { as: { sharp: true } }); for (const [e, f, g, h] of [[a, b, c, c + w], [a, b, d - w, d], [a, a + w, c + w - 0.0005, d - w + 0.0005], [b - w, b, c + w - 0.0005, d - w + 0.0005]]) box('sink', 'stainless', e, f, g, h, ch, ch + 0.09, 0, kSt, { as: { sharp: true } }); lathe('sink.drain', 'chrome', [sx, (c + d) / 2, ch + 0.0136], [0, 0, 1], [[0, 0.024], [0.004, 0.02]], 14, lin(0x8a8e92));
+          const put = (n, mat, e, f, g, h, k, t = 0.004) => box(n, mat, e, f, yf - t, yf + 0.0005, g, h, 0, k, { as: { sharp: true } }), nd = W > 1.5 ? 3 : 2, dw = W / nd, kR = kT.map((v) => v * 0.7); for (let i = 0; i < nd; i++) { const e = x0 + i * dw + 0.012, f = x0 + (i + 1) * dw - 0.012; F.rim((u, v, g, h) => put('cabinet.rim', 'powder', u, v, g, h, kR), e, f, 0.11, ch - 0.045, 0.022); put('cabinet.pull', 'chrome', i % 2 ? e + 0.04 : f - 0.052, i % 2 ? e + 0.052 : f - 0.04, ch - 0.28, ch - 0.12, lin(0xd8dadc), 0.0095); } put('cabinet.kick', 'powder', x0 + 0.006, x1 - 0.006, 0.002, 0.09, kDark);
+          const yp = yb - pt, wall = (n, mat, e, f, g, h, k, t = 0.004) => box(n, mat, e, f, yp - t, yp + 0.0005, g, h, 0, k, { as: { sharp: true } }), xl = x0 + 0.08, xr = sx - 0.3, SW = [0x2a1c18, 0x4a2a1c, 0x7a4424, 0xa8683a, 0xd0a060, 0xe8d0a0, 0xb83a2a, 0x7a2a5a, 0x3a4a9a, 0x2a8a7a], q = Math.min(10, Math.floor((xr - xl) / 0.055)), sw = (xr - xl) / q; F.words(m, 'panel.text', 'gloss', 'COLOR BAR', (xl + xr) / 2, ch + 0.3, 0.09, yp - 0.0036, yp + 0.0004, kDark, { wide: xr - xl }); for (let i = 0; i < q; i++) wall('panel.shade', 'gloss', xl + i * sw + 0.004, xl + (i + 1) * sw - 0.004, ch + 0.15, ch + 0.25, lin(SW[i]));
+          const bx = sx - 0.22; rod('rail', 'chrome', [bx, yp - 0.03, ch + 0.34], [x1 - 0.06, yp - 0.03, ch + 0.34], 0.005, lin(0xd8dadc), { n: 6 }); for (const u of [bx + 0.01, x1 - 0.07]) rod('rail', 'chrome', [u, yp - 0.03, ch + 0.34], [u, yp + 0.0005, ch + 0.34], 0.004, lin(0xd8dadc), { n: 6 }); for (let i = 0; i < 4; i++) { const u = bx + 0.05 + i * 0.045; rod('brush', 'plastic', [u, yp - 0.03, ch + 0.337], [u, yp - 0.03, ch + 0.22], 0.0045, kDark, { n: 6 }); box('brush.head', 'fabric', u - 0.014, u + 0.014, yp - 0.034, yp - 0.026, ch + 0.17, ch + 0.222, 0, lin([0xd8c8a8, 0xc83a32, 0x2a2420, 0x8a3a8a][i]), { as: { sharp: true } }); }
+        }
         rod('faucet', 'chrome', [sx, yb - pt - 0.04, ch], [sx, yb - pt - 0.04, ch + 0.3], 0.012, lin(0xd8dadc), { n: N(8, 4) });
         rod('faucet.spout', 'chrome', [sx, yb - pt - 0.04, ch + 0.3], [sx, yf + 0.26, ch + 0.26], 0.01, lin(0xd8dadc), { n: N(8, 4) });
         box('panel', 'powder', x0, x1, yb - pt, yb, ch, H, N(0.006, 0), kT);
@@ -223,7 +229,7 @@
           const n = Math.floor((W - 0.08) / 0.05);
           for (let i = 0; i < n; i++) {
             const tx = x0 + 0.04 + 0.05 * i + 0.025, th = 0.14 + 0.04 * R();
-            if (hi) box('tube.' + j + '.' + i, 'gloss', tx - 0.018, tx + 0.018, yb - pt - 0.15, yb - pt - 0.11, z + 0.02, z + 0.02 + th, 0.004, lin(pick(TUBE, R)));
+            if (hi) { const nm = 'tube.' + j + '.' + i, k = lin(pick(TUBE, R)), ya = yb - pt - 0.15, z9 = z + 0.02; if ((i >> 2) % 3 === 2) { box(nm, 'gloss', tx - 0.016, tx + 0.016, ya, ya + 0.03, z9 + 0.022, z9 + th, 0.006, k); box(nm, 'plastic', tx - 0.011, tx + 0.011, ya + 0.004, ya + 0.026, z9, z9 + 0.0224, 0, lin(0xf0eee8), { as: { sharp: true } }); } else { box(nm, 'paper', tx - 0.02, tx + 0.02, ya, ya + 0.05, z9, z9 + 0.15, 0, lin((i >> 2) % 2 ? 0xf0ece4 : 0x2a2c34), { as: { sharp: true } }); box(nm, 'paper', tx - 0.0204, tx + 0.0204, ya - 0.0036, ya + 0.0005, z9 + 0.012, z9 + 0.07, 0, k, { as: { sharp: true } }); box(nm, 'paper', tx - 0.013, tx + 0.013, ya - 0.0036, ya + 0.0005, z9 + 0.105, z9 + 0.115, 0, k, { as: { sharp: true } }); } }
           }
           if (!hi) box('tube.' + j, 'gloss', x0 + 0.04, x0 + 0.04 + 0.05 * n, yb - pt - 0.15, yb - pt - 0.11, z + 0.02, z + 0.16, 0, lin(pick(TUBE, R)));
         }
@@ -263,7 +269,7 @@
   };
   F.family({
     id: 'laundry', name: 'Laundry', kind: 'laundry',
-    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 2400, conveyor: 6000 + Math.round(s.w * 9000), drycleaner: 9000, cart: 8000, bulkhead: 5000 + Math.round(s.w * 3400) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
+    budget: (s) => ({ l0: { front: 3500, top: 2600, dryer: 4000, stack: 6000, folding: 14000, conveyor: 6000 + Math.round(s.w * 9000), drycleaner: 9000, cart: 8000, bulkhead: 5000 + Math.round(s.w * 3400) }[s.kind], l1: { front: 300, top: 260, dryer: 360, stack: 500, folding: 300, conveyor: 300 + Math.round(s.w * 150), drycleaner: 900, cart: 600, bulkhead: 400 + Math.round(s.w * 70) }[s.kind] }),
     slots: { kind: Object.keys(LK), coin: ['yes', 'no'], shelf: ['yes', 'no'] },
     dims: { w: (s) => LK[s.kind].w, d: (s) => LK[s.kind].d, h: (s) => (typeof LK[s.kind].h === 'function' ? LK[s.kind].h(s) : LK[s.kind].h) },
     rules(s) {
@@ -354,6 +360,10 @@
             for (let i = 0; i < nb; i++) {
               const cx = -lx + 0.05 + (i + 0.5) * ((2 * lx - 0.1) / nb), kBk = lin(pick([0x3a7ac8, 0xd84a3a, 0xf0eee8, 0x3a8a4a], R));
               box('shelf.basket.' + i, 'plastic', cx - 0.22, cx + 0.22, -0.16, 0.16, 0.22, 0.24, 0, kBk, sharp);
+              // (a laundry basket: a rolled rim, rows of slots in its sides, the wash heaped in it)
+              const kIn = kBk.map((v) => v * 0.35), nm = 'shelf.basket.' + i; for (const [a, b, c, d2] of [[cx - 0.232, cx + 0.232, -0.172, -0.158], [cx - 0.232, cx + 0.232, 0.158, 0.172], [cx - 0.232, cx - 0.218, -0.16, 0.16], [cx + 0.218, cx + 0.232, -0.16, 0.16]]) box(nm + '.rim', 'plastic', a, b, c, d2, 0.466, 0.486, 0.004, kBk);
+              for (let r = 0; r < 3; r++) { for (let q = 0; q < 8; q++) for (const g of [-1, 1]) box(nm + '.slot', 'plastic', cx - 0.196 + q * 0.05, cx - 0.154 + q * 0.05, g < 0 ? -0.1636 : 0.1596, g < 0 ? -0.1596 : 0.1636, 0.275 + r * 0.062, 0.315 + r * 0.062, 0, kIn, sharp); for (let q = 0; q < 5; q++) for (const g of [-1, 1]) box(nm + '.slot', 'plastic', cx + (g < 0 ? -0.2236 : 0.2196), cx + (g < 0 ? -0.2196 : 0.2236), -0.121 + q * 0.05, -0.079 + q * 0.05, 0.275 + r * 0.062, 0.315 + r * 0.062, 0, kIn, sharp); }
+              for (let q = 0; q < 3; q++) { const u = cx - 0.135 + q * 0.135, n = 3 + Math.floor(R() * 3); box(nm + '.wash', 'fabric', u - 0.062, u + 0.062, -0.135, 0.135, 0.2396, 0.4, 0.01, lin(0xd8d4cc)); for (let j = 0, z = 0.3996; j < n; j++) { const t = 0.022 + R() * 0.012, e = R() * 0.012, k = lin(pick([0xe8e4dc, 0x5a7aa8, 0xb85a4a, 0x7a9a7a, 0xd8b860, 0x3a4458, 0xc8a0b0], R)); box(nm + '.wash', 'fabric', u - 0.062 + e, u + 0.062 - e, -0.14 + R() * 0.012, 0.128 + R() * 0.012, z, z + t, Math.min(0.01, t * 0.45), k); z += t - 0.0006; } }
               for (const [a, b, c, d2, k2] of [[cx - 0.22, cx + 0.22, -0.16, -0.15, 0], [cx - 0.22, cx + 0.22, 0.15, 0.16, 1], [cx - 0.22, cx - 0.21, -0.15, 0.15, 2], [cx + 0.21, cx + 0.22, -0.15, 0.15, 3]]) box('shelf.basket.' + i + '.w' + k2, 'plastic', a, b, c, d2, 0.24, 0.48, 0, kBk, sharp);
             }
           }

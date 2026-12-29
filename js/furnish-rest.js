@@ -55,6 +55,7 @@
     },
     desk(c) {
       const { x0, x1, y0, y1, W, H, C, B, hi, seed } = c, n = Math.max(3, Math.round(W / 0.62)), p = (W - 0.04) / n, zt = H; B('body.foot', 'powder', x0 + 0.05, x1 - 0.05, y0 + 0.1, y1 - 0.06, 0, 0.1004, C.dark); B('body', 'oak', x0 + 0.02, x1 - 0.02, y0 + 0.05, y0 + 0.36, 0.1, zt - 0.0396, C.wood, 0.006); for (let i = 0; i < n; i++) B('body.front', 'powder', x0 + 0.03 + i * p, x0 + 0.01 + (i + 1) * p, y0 + 0.036, y0 + 0.0504, 0.18, zt - 0.1, i % 2 ? C.wash : C.a, 0.004);
+      { const u = Math.min(W * 0.36, 0.95); B('body.sign', 'powder', -u, u, y0 + 0.026, y0 + 0.0364, zt - 0.38, zt - 0.17, C.dark, 0.003); c.say('body.sign', y0 + 0.026, [[-u + 0.05, u - 0.05, zt - 0.34, zt - 0.21]], [seed % 2 ? 'INFORMATION' : 'WELCOME'], C.wash, 1, false, true); }
       B('top', 'gloss', x0, x1, y0, y0 + 0.42, zt - 0.04, zt, C.base, 0.008); for (const [a, b] of [[x0 + 0.02, x0 + 0.06], [x1 - 0.06, x1 - 0.02]]) B('body', 'oak', a, b, y0 + 0.3596, y1 - 0.02, 0.1, 0.7204, C.wood); B('top.work', 'oak', x0 + 0.02, x1 - 0.02, y0 + 0.3596, y1, 0.72, 0.755, C.wood, 0.004);
       // (a road map under the top's edge, fliers in stands, the clerk's screen behind)
       if (hi) for (const g of [-1, 1]) { const u = g * W * 0.3; B('leaflet.stand', 'plastic', u - 0.17, u + 0.17, y0 + 0.13, y0 + 0.26, zt - 0.0004, zt + 0.02, C.dark, 0.003); pockets(c, u - 0.165, u + 0.165, y0 + 0.14, y0 + 0.2, zt + 0.0196, 0.2, 3, g + 2); } else B('leaflet', 'paper', -W * 0.3 - 0.16, -W * 0.3 + 0.16, y0 + 0.14, y0 + 0.2, zt - 0.0004, zt + 0.22, C.b);

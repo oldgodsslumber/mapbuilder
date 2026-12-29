@@ -37,7 +37,7 @@
   F.family({
     id: 'office', name: 'Back office', kind: 'equipment',
     budget: (s) => ({
-      l0: { desk: 9000, taskchair: 5000, filer: 4000, safe: 4000, kitchenette: 12000, microwave: 2500, minifridge: 2500, coffee: 4000, timeclock: 5000, board: 3000 }[s.kind],
+      l0: { desk: 9000, taskchair: 5000, filer: 4000, safe: 4000, kitchenette: 12000, microwave: 2500, minifridge: 2500, coffee: 4000, timeclock: 9000, board: 3000 }[s.kind],
       l1: { desk: 700, taskchair: 500, filer: 300, safe: 300, kitchenette: 900, microwave: 200, minifridge: 200, coffee: 400, timeclock: 300, board: 200 }[s.kind],
     }),
     slots: {
@@ -369,6 +369,10 @@
         const z0 = 1.0, cw = 0.22, rw = (W - cw) / 2 - 0.02, kCl = lin(pick([0xe8e4da, 0x2e3032, 0xc8c2b0], R)), kR = lin(s.colors.body);
         const cz0 = z0 + H * 0.3, cz1 = cz0 + 0.27;
         box('clock', 'plastic', -cw / 2, cw / 2, yb - D, yb, cz0, cz1, N(0.012, 0), kCl, WALL);
+        if (hi) { // (its hours round the dial, a panel with the slot's arrow, IN and OUT over the racks, a name line on each card below)
+          if (s.clock !== 'digital') for (let q = 0; q < 12; q++) { const t = (q * Math.PI) / 6, big = q % 3 === 0, r0 = big ? 0.05 : 0.057, u = [Math.cos(t), 0, Math.sin(t)], c0 = [((r0 + 0.067) / 2) * u[0], yb - D - 0.0045, cz1 - 0.1 + ((r0 + 0.067) / 2) * u[2]]; m.as('clock.face.tick', 'plastic', () => rbox(m, c0, u, (0.067 - r0) / 2, [0, 1, 0], 0.0017, [-u[2], 0, u[0]], big ? 0.0022 : 0.0018, 0, kDark), { sharp: true, joint: true }); }
+          F.words(m, 'clock.text', 'plastic', 'PUNCH HERE', 0, cz0 + 0.028, 0.02, yb - D - 0.0036, yb - D + 0.0004, lin(0xb03028), { wide: 0.15 });
+        }
         if (hi) box('clock.slot', 'plastic', -0.05, 0.05, yb - D + 0.025, yb - D + 0.045, cz1, cz1 + 0.004, 0, kDark, SHARP);
         if (s.clock === 'digital') {
           box('clock.face', 'screen', -0.07, 0.07, yb - D - 0.003, yb - D, cz1 - 0.1, cz1 - 0.04, 0, lin(0xd04a2a), SHARP);
@@ -379,6 +383,7 @@
         const rows = Math.max(2, Math.floor((H - 0.06) / 0.17)), rh = (H - 0.04) / rows, rd = 0.045;
         for (const [a, b, q] of [[x0 + 0.01, x0 + 0.01 + rw, 0], [x1 - 0.01 - rw, x1 - 0.01, 1]]) {
           box('rack.' + q, 'powder', a, b, yb - 0.008, yb, z0, z0 + H, N(0.003, 0), kR, WALL);
+          if (hi) F.words(m, 'rack.text.' + q, 'plastic', q ? 'OUT' : 'IN', (a + b) / 2, z0 + 0.02 + 0.018, 0.036, yb - rd - 0.0036, yb - rd + 0.0004, lin(0xf0ece0), { wide: (b - a) * 0.8 });
           if (!hi) { box('rack.pocket.' + q, 'powder', a, b, yb - rd, yb - 0.008, z0 + 0.02, z0 + H - 0.02, 0, kR, SHARP); continue; }
           for (let r = 0; r < rows; r++) {
             const zr = z0 + 0.02 + r * rh;
@@ -389,7 +394,8 @@
             for (let c = 0; c < nc; c++) {
               if (hi ? R() < 0.25 : c % nc !== 0) continue;
               const cx0 = a + 0.008 + c * ((b - a - 0.016) / nc), cx1 = cx0 + (b - a - 0.016) / nc - 0.012;
-              if (hi) box('card', 'paper', cx0, cx1, yb - 0.012, yb - 0.0085, zr + 0.004, zr + 0.18, 0, kWhite, SHARP);
+              if (hi) box('card', 'paper', cx0, cx1, yb - 0.012, yb - 0.0085, zr + 0.004, zr + 0.18 - (hi ? (c + r) % 3 * 0.006 : 0), 0, kWhite, SHARP);
+              if (hi && Math.min(rh, 0.18) > 0.12) for (const [e, f, g] of [[Math.min(rh, 0.176) - 0.016, 0.008, 1], [Math.min(rh, 0.176) - 0.034, 0.0036, 0], [Math.min(rh, 0.176) - 0.046, 0.0036, 0], [Math.min(rh, 0.176) - 0.058, 0.0036, 0]]) box('card.line', 'paper', cx0 + 0.008, g ? cx1 - 0.008 : cx1 - 0.012 - ((c * 7 + r * 3) % 4) * 0.006, yb - 0.0135, yb - 0.0099, zr + e - f, zr + e, 0, lin(g ? 0xb03028 : 0x4a5a78), SHARP);
               else box('card', 'paper', a + 0.008, b - 0.008, yb - 0.012, yb - 0.0085, zr + 0.004, zr + 0.18, 0, kWhite, SHARP);
             }
           }

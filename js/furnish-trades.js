@@ -667,7 +667,7 @@
   const TOP = 1.07;
   F.family({
     id: 'bank', name: 'Banking hall', kind: 'equipment',
-    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000, pod: 9000, coin: 5000, tube: 6000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500, tube: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { teller: 40000, checkdesk: 8000, stanchion: 5000, pod: 9000, coin: 5000, tube: 9000 }[s.kind], l1: { teller: 3600, checkdesk: 400, stanchion: 300, pod: 900, coin: 500, tube: 400 }[s.kind] }),
     slots: { kind: Object.keys(BK), screen: ['none', 'glass', 'grille'], line: ['belt', 'rope'], metal: ['chrome', 'brass'] },
     dims: { w: (s) => BK[s.kind].w, d: (s) => BK[s.kind].d, h: (s) => (typeof BK[s.kind].h === 'function' ? BK[s.kind].h(s) : BK[s.kind].h) },
     rules(s) {
@@ -912,6 +912,10 @@
     box('base', 'powder', x0 + 0.03, x1 - 0.03, yf + 0.05, yb - 0.02, 0, 0.08, N(0.004, 0), kDark);
     box('cabinet', 'plastic', x0, x1, yf + 0.02, yb, 0.08, zt - 0.03, N(0.008, 0), kC);
     box('top', 'stainless', x0, x1, yf, yb, zt - 0.03, zt, N(0.005, 0), kS);
+    if (hi) { // (the cabinet's door in its frame with a lock and a kick plate, the lane it serves)
+      const y = yf + 0.02, put = (n, mat, a, b, e, f, k, d = 0.004) => box(n, mat, a, b, y - d, y + 0.0005, e, f, 0, k, SHARP); F.rim((a, b, e, f) => put('cabinet.rim', 'plastic', a, b, e, f, lin(0x9a968e)), x0 + 0.03, x1 - 0.03, 0.2, zt - 0.06, 0.018); put('cabinet.kick', 'stainless', x0 + 0.02, x1 - 0.02, 0.095, 0.18, kS); put('cabinet.pull', 'chrome', x1 - 0.085, x1 - 0.07, 0.48, 0.66, lin(F.CHROME), 0.014); put('cabinet.vent', 'plastic', x0 + 0.1, x1 - 0.14, 0.28, 0.284, lin(0x55524c)); put('cabinet.vent', 'plastic', x0 + 0.1, x1 - 0.14, 0.31, 0.314, lin(0x55524c));
+      const u = -0.03, w = W - 0.24; put('cabinet.plate', 'gloss', u - w / 2, u + w / 2, 0.56, 0.78, lin(0x1f4a7a)); F.words(m, 'cabinet.text', 'gloss', 'LANE', u, 0.71, 0.045, y - 0.0084, y - 0.0036, lin(0xf4f2ea), { wide: w * 0.7 }); F.words(m, 'cabinet.text', 'gloss', String(1 + (Math.floor(W * 1000) % 3)), u, 0.58, 0.11, y - 0.0084, y - 0.0036, lin(0xf4f2ea));
+    }
     // the station: a steel housing on the top's back half, its clear door on the front
     // (a hollow box: its back, sides, roof and floor round the cavity the carrier lies in)
     const kH = lin(0x8a8e94), ht = 0.02;

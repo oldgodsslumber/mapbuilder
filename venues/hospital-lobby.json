@@ -27,7 +27,7 @@
   },
   "must": [
     "station front desk",
-    "station seats",
+    "hospital seats",
     "donor wall",
     "hospital directions"
   ],

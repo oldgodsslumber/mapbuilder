@@ -27,7 +27,7 @@
   const GLOW = [0xff4a6a, 0x4ad8ff, 0xffd84a, 0x7aff5a, 0xd86aff, 0xff9a3a];
   F.family({
     id: 'arcade', name: 'Arcade machines', kind: 'arcade',
-    budget: (s) => ({ l0: { upright: 6400, candy: 3000, driving: 5000, crane: 22000, pinball: 4000, purikura: 3000, pusher: 9000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { upright: 6400, candy: 3000, driving: 5000, crane: 22000, pinball: 4000, purikura: 9000, pusher: 9000, jukebox: 9000, rhythm: 5000, jukewall: 3500 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
     // look: a jukebox's whole design (late: every piece placed before it was added rolls as it did)
     slots: { kind: Object.keys(AK), players: ['one', 'two'], look: ['plain', 'bubbler', 'console', 'cd'] },
     late: ['look'],
@@ -401,6 +401,10 @@
         box('header', 'screen', x0 - 0.02, x1 - sw + 0.02, yf, yb, H - 0.204, H, N(0.012, 0), kG);
         box('curtain', 'fabric', x0 + 0.12, x1 - sw - 0.12, yf + 0.028, yf + 0.044, 0.5, H - 0.204, 0, kA, sharp);
         if (hi) for (let i = 1; i < 6; i++) { const x = x0 + 0.12 + ((W - sw - 0.24) * i) / 6; box('curtain.fold.' + i, 'fabric', x - 0.012, x + 0.012, yf + 0.022, yf + 0.03, 0.51, H - 0.21, 0, kA.map((v) => v * 0.8), sharp); }
+        if (hi) { // (what it is on the skirt, a kick rail, the trim round the opening; on the station where the strips drop)
+          const xb = x1 - sw, c0 = (x0 + xb) / 2, w = xb - x0, kP = lin(0xe8408a); F.words(m, 'booth.text', 'gloss', 'PHOTO STICKERS', c0, 0.23, 0.13, yf + 0.0364, yf + 0.0404, kP, { wide: w - 0.5 }); for (const g of [-1, 1]) F.motif(m, 'booth.heart', 'gloss', { o: [c0 + g * (w / 2 - 0.13), yf + 0.04, 0.29], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, 0, 0.09, g < 0 ? kP : lin(0xf0b020), lin(0xffffff));
+          box('booth.kick', 'stainless', x0 + 0.02, xb - 0.02, yf + 0.0362, yf + 0.0405, 0.02, 0.12, 0, kSteel, sharp); const sx = x1 - sw / 2, sy = yf + 0.3; F.words(m, 'station.text', 'gloss', 'DECORATE', sx, 1.5, 0.05, sy - 0.0036, sy + 0.0004, lin(0xffffff), { wide: sw - 0.08 }); box('station.slot', 'plastic', sx - 0.09, sx + 0.09, sy - 0.004, sy + 0.0005, 0.72, 0.82, 0, kBlack, sharp); F.rim((u, v, e, f) => box('station.rim', 'chrome', u, v, sy - 0.0075, sy + 0.0005, e, f, 0, kSteel, sharp), sx - 0.105, sx + 0.105, 0.705, 0.835, 0.015); F.words(m, 'station.text', 'gloss', 'STICKERS', sx, 0.875, 0.034, sy - 0.0036, sy + 0.0004, lin(0xffffff), { wide: sw - 0.1 }); box('station.kick', 'stainless', x1 - sw + 0.02, x1 - 0.02, sy - 0.0038, sy + 0.0005, 0.02, 0.12, 0, kSteel, sharp);
+        }
         const pi = Math.floor(R() * 5) * 2; box('art.l', 'screen', x0 - 0.006, x0 + 0.002, yf + 0.2, yb - 0.2, 0.3, H - 0.3, 0, kG2, sharp); { const mid = (yf + yb) / 2; FS.side(m, 'art.l', 'tall', pi, mid, yb - 0.2, 0.3, H - 0.3, x0 - 0.006, -1); FS.side(m, 'art.l', 'tall', pi + 2, yf + 0.2, mid, 0.3, H - 0.3, x0 - 0.006, -1); }
         FS.put(m, 'header', 'sign', 9, x0 + 0.02, x1 - sw - 0.02, H - 0.19, H - 0.014, yf, -1, { fit: true });
         box('station', 'plastic', x1 - sw, x1, yf + 0.3, yb - 0.3, 0, 1.6, N(0.01, 0), kA);

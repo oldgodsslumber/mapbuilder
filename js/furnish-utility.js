@@ -415,6 +415,12 @@
     box('cabinet.plinth', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.06, yb, 0, 0.1, N(0.004, 0), kDark);
     box('cabinet', s.body === 'powder' ? 'powder' : 'plastic', x0, x1, yf + 0.02, yb, 0.1, sill - tT, N(0.006, 0), kB, WALL);
     if (hi) for (const i of [0, 1]) box('cabinet.door.' + i, s.body === 'powder' ? 'powder' : 'plastic', i ? 0.005 : x0 + 0.03, i ? x1 - 0.03 : -0.005, yf + 0.005, yf + 0.02, 0.14, sill - tT - 0.04, 0.003, kB);
+    if (hi) { // (each door framed, a bar pull and a kick plate; what the staff must not forget on a sheet taped up)
+      const mt = s.body === 'powder' ? 'powder' : 'plastic', kR = kB.map((v) => v * 0.68), zd = sill - tT - 0.045, put = (n, mat, a, b, e, f, k, y = 0.0014) => box(n, mat, a, b, yf + y, yf + 0.0054, e, f, 0, k, SHARP), note = { food: ['CHECK THE BAG', 'STRAWS', 'NAPKINS', 'SAUCE'], bank: ['COUNT IT TWICE', 'CHECK THE ID', 'CLOSE DRAWER'], pharmacy: ['CHECK THE NAME', 'DATE OF BIRTH', 'ANY QUESTIONS?'] }[s.kind];
+      for (const [a, b, q] of [[x0 + 0.035, -0.01, 0], [0.01, x1 - 0.035, 1]]) { F.rim((u, v, e, f) => put('cabinet.rim', mt, u, v, e, f, kR), a, b, 0.26, zd, 0.022); put('cabinet.kick', 'stainless', a, b, 0.145, 0.245, kS); const h = q ? a + 0.05 : b - 0.062; put('cabinet.pull', 'chrome', h, h + 0.012, zd - 0.24, zd - 0.08, lin(F.CHROME), -0.0045); }
+      const w = Math.min(0.3, W / 2 - 0.24), c0 = (x0 + 0.035 - 0.07) / 2, zt = zd - 0.07, zs = zt - w * 1.05; put('cabinet.note', 'paper', c0 - w / 2, c0 + w / 2, zs, zt, lin(0xf6f2e4), 0.0018); put('cabinet.note.head', 'paper', c0 - w / 2, c0 + w / 2, zt - w * 0.27, zt + 0.0004, lin({ food: 0xc8342a, bank: 0x1f4a7a, pharmacy: 0x2a7a5a }[s.kind]), 0.0008);
+      note.forEach((t, i) => F.words(m, 'cabinet.note.text', 'paper', t, c0, i ? zt - w * (0.27 + i * 0.2) : zt - w * 0.18, i ? w * 0.1 : w * 0.11, yf + (i ? -0.0014 : -0.0026), yf + (i ? 0.0024 : 0.0014), lin(i ? 0x2a2c30 : 0xffffff), { wide: w * 0.86 }));
+    }
     box('top', 'stainless', x0, x1, yf, yb, sill - tT, sill, N(0.006, 0), kS);
     // the surround in the wall's inner face, round the opening, the mullion off center (the sliding
     // half the wider, toward the drawer)

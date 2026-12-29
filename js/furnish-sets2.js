@@ -153,7 +153,7 @@
   const TK = { lobster: { w: [1.0, 1.6], d: [0.6, 0.75], h: [1.3, 1.5] }, fish: { w: [1.0, 1.6], d: [0.5, 0.6], h: [1.6, 1.9] }, stack: { w: [1.2, 1.8], d: [0.6, 0.7], h: [1.9, 2.1] } };
   F.family({
     id: 'livetank', name: 'Live tanks', kind: 'display',
-    budget: (s) => ({ l0: 7000, l1: 400 }),
+    budget: (s) => ({ l0: 16000, l1: 400 }),
     slots: { kind: Object.keys(TK) },
     dims: { w: (s) => TK[s.kind].w, d: (s) => TK[s.kind].d, h: (s) => TK[s.kind].h },
     rules: () => [],
@@ -163,6 +163,31 @@
     build: (s, lod, m) => buildTank(s, lod, m),
   });
 
+  // a lobster on the sand z, its head along a: the shell, five rings of tail and the fan, two claws
+  // with their bands, legs, feelers
+  function crawl(T, m, nm, cx, cy, z, a, k, kBand) {
+    const { lathe, rod } = T, ca = Math.cos(a), sa = Math.sin(a), P = (u, v, h) => [cx + u * ca - v * sa, cy + u * sa + v * ca, z + h], d = [ca, sa, 0], k2 = k.map((v) => v * 1.5), rel = (v) => [ca * v[0] - sa * v[1], sa * v[0] + ca * v[1], 0];
+    lathe(nm, 'gloss', P(-0.02, 0, 0.03), d, [[0, 0.02], [0.02, 0.0255], [0.055, 0.024], [0.085, 0.013], [0.1, 0.003]], 10, k);
+    for (let i = 0; i < 5; i++) lathe(nm + '.tail', 'gloss', P(-0.034 - i * 0.017, 0, 0.026 - i * 0.003), d, [[0, 0.0205 - i * 0.002], [0.018, 0.0165 - i * 0.002]], 8, i % 2 ? k : k2);
+    const fan = [-0.8, -0.4, 0, 0.4, 0.8].map((q) => { const c = Math.cos(q), t = Math.sin(q), e = (u, v) => [-(u * c - v * t), u * t + v * c]; return [[e(0, -0.004), e(0.036, -0.011), e(0.044, 0), e(0.036, 0.011), e(0, 0.004)], Math.round(q * 2.5) % 2 ? 1 : 0]; });
+    F.motif(m, nm + '.fan', 'gloss', { o: P(-0.1, 0, 0.011), u: d, v: rel([0, 1]), w: [0, 0, 1] }, fan, 1, k, k2, -0.002, 0.002);
+    for (const g of [-1, 1]) {
+      const n = nm + '.claw.' + (g > 0 ? 1 : 0), w = P(0.09, g * 0.052, 0.02), dir = rel([Math.cos(g * 0.12), -Math.sin(g * 0.12)]);
+      rod(n, 'gloss', P(0.045, g * 0.014, 0.024), P(0.062, g * 0.05, 0.021), 0.0055, k, { n: 6 }); rod(n, 'gloss', P(0.06, g * 0.05, 0.021), w, 0.007, k, { n: 6 });
+      lathe(n, 'gloss', P(0.082, g * 0.052, 0.021), dir, [[0, 0.007], [0.018, 0.0175], [0.04, 0.0165], [0.066, 0.007], [0.074, 0.002]], 8, k2); lathe(n + '.band', 'rubber', P(0.123, g * 0.0475, 0.021), dir, [[0, 0.0182], [0.01, 0.016]], 8, kBand);
+      for (let i = 0; i < 4; i++) { const u = 0.035 - i * 0.015, q = (1.5 - i) * 0.012; rod(nm + '.leg', 'gloss', P(u, g * 0.016, 0.022), P(u + q, g * 0.045, 0.026), 0.0022, k2, { n: 4 }); rod(nm + '.leg', 'gloss', P(u + q, g * 0.045, 0.026), P(u + q * 1.8, g * 0.062, 0.0015), 0.002, k, { n: 4 }); }
+      rod(nm + '.feeler', 'gloss', P(0.07, g * 0.006, 0.035), P(0.15, g * 0.02, 0.075), 0.0018, k2, { n: 4 });
+    }
+  }
+
+  // a fish hanging in the water, its nose toward g: the body, the tail, the fins, an eye each side
+  function swim(T, m, nm, cx, cy, z, g, k) {
+    const { lathe } = T, d = [g, 0, 0], k2 = k.map((v) => v * 0.6), fr = { o: [cx, cy, z], u: d, v: [0, 0, 1], w: [0, -g, 0] };
+    lathe(nm, 'gloss', [cx - g * 0.09, cy, z], d, [[0, 0.01], [0.04, 0.026], [0.09, 0.036], [0.14, 0.031], [0.17, 0.018], [0.182, 0.005]], 10, k);
+    F.motif(m, nm + '.fin', 'gloss', fr, [[[[-0.078, 0], [-0.13, 0.045], [-0.118, 0]], 0], [[[-0.078, 0], [-0.118, 0], [-0.13, -0.045]], 0], [[[-0.05, 0.02], [-0.045, 0.045], [0.02, 0.054], [0.05, 0.03]], 0], [[[-0.03, -0.022], [-0.03, -0.046], [0.02, -0.03]], 0]], 1, k2, k2, -0.002, 0.002);
+    for (const e of [-1, 1]) lathe(nm + '.eye', 'gloss', [cx + g * 0.065, cy + e * 0.02, z + 0.008], [0, e, 0], [[0, 0.006], [0.007, 0.004]], 8, kDark);
+  }
+
   function buildTank(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), { box, lathe, rod } = T, R = F.rng((s.colors.seed | 0) + 19);
@@ -170,6 +195,12 @@
     const kS = lin(s.colors.stand), kWater = lin(0x8ac8d8);
     const tiers = s.kind === 'stack' ? 3 : 1, zs = s.kind === 'stack' ? 0.3 : 0.75, th = (H - zs - 0.05 * tiers) / tiers;
     box('stand', 'powder', x0, x1, yf, yb, 0, zs, N(0.008, 0), kS);
+    if (hi) { // (the stand dressed: two framed panels with their catches, louvers for the chiller, what is alive on a board)
+      const kP = lin(s.kind === 'fish' ? 0x1f5a78 : 0x9a2a22), tall = zs > 0.5, put = (n, mat, a, b, e, f, k, d = 0.004) => box(n, mat, a, b, yf - d, yf + 0.0005, e, f, 0, k, sharp), kL = kS.map((v) => v * 0.6 + 0.05);
+      const wz = tall ? zs - 0.2 : 0.09, wh = tall ? 0.15 : 0.14; put('stand.board', 'gloss', x0 + 0.06, x1 - (tall ? 0.06 : 0.36), wz, wz + wh, kP); F.words(m, 'stand.text', 'gloss', s.kind === 'fish' ? 'LIVE FISH' : 'LIVE LOBSTER', tall ? 0 : -0.15, wz + wh * 0.24, wh * 0.52, yf - 0.0084, yf - 0.0036, lin(0xf6ecd0), { wide: W - (tall ? 0.24 : 0.52) });
+      if (tall) for (const [a, b, q] of [[x0 + 0.06, -0.01, 0], [0.01, x1 - 0.06, 1]]) { F.rim((u, v, e, f) => put('stand.rim', 'powder', u, v, e, f, kL), a, b, 0.08, zs - 0.24, 0.018); put('stand.catch', 'chrome', q ? a + 0.035 : b - 0.05, q ? a + 0.05 : b - 0.035, 0.26, 0.38, kSteel, 0.012); }
+      for (let i = 0; i < 6; i++) put('stand.louver', 'iron', tall ? 0.09 : x1 - 0.3, x1 - (tall ? 0.12 : 0.06), (tall ? 0.12 : 0.09) + i * 0.022, (tall ? 0.13 : 0.1) + i * 0.022, kL);
+    }
     for (let t = 0; t < tiers; t++) {
       const z0 = zs + t * (th + 0.05), z1 = z0 + th, tg = tiers > 1 ? '.' + t : '';
       // the glass box (its own open shell), the water inside to 3 cm below the rim, sand on the floor
@@ -182,12 +213,16 @@
       const n = N(s.kind === 'fish' ? 5 : 4, 1);
       for (let i = 0; i < n; i++) {
         const cx = x0 + 0.15 + (W - 0.3) * ((i + 0.5) / n), cy = yf + 0.15 + (D - 0.3) * (i % 2 ? 0.85 : 0.15) + R() * 0.02;
-        if (s.kind === 'fish') lathe('animal' + tg + '.' + i, 'gloss', [cx - 0.12, cy, z0 + 0.072], [1, 0, 0], [[0, 0.01], [0.04, 0.04], [0.14, 0.05], [0.22, 0.02], [0.24, 0.005]], 8, lin(pick([0xd8a03a, 0x8a9aa8, 0xc84a3a], R)));
+        if (hi) { const nm = 'animal' + tg + '.' + i; if (s.kind === 'fish') swim(T, m, nm, cx, cy, z0 + 0.09 + (th - 0.22) * ((i * 0.37 + 0.1 + R() * 0.15) % 1), i % 2 ? 1 : -1, lin(pick([0xd8a03a, 0x8a9aa8, 0xc84a3a, 0xa8b0a0], R))); else crawl(T, m, nm, cx, cy, z0 + 0.03, (i % 2 ? 1 : -1) * (0.1 + R() * 0.4) + (R() < 0.5 ? Math.PI : 0), lin(pick([0x5a2a1a, 0x4a3218, 0x6e2e18, 0x3c3a26, 0x2c3a4c], R)), lin(pick([0xe8b820, 0x2a6ac0, 0xd04a30], R))); }
+        else if (s.kind === 'fish') lathe('animal' + tg + '.' + i, 'gloss', [cx - 0.12, cy, z0 + 0.072], [1, 0, 0], [[0, 0.01], [0.04, 0.04], [0.14, 0.05], [0.22, 0.02], [0.24, 0.005]], 8, lin(pick([0xd8a03a, 0x8a9aa8, 0xc84a3a], R)));
         else {
           const kL = lin(0x3a2a1e);
           lathe('animal' + tg + '.' + i, 'gloss', [cx - 0.1, cy, z0 + 0.055], [1, 0.1, 0], [[0, 0.012], [0.05, 0.03], [0.14, 0.035], [0.2, 0.02]], N(8, 4), kL);
-          if (hi) for (const [dy, q] of [[-0.04, 0], [0.04, 1]]) rod('animal' + tg + '.' + i + '.claw.' + q, 'gloss', [cx + 0.08, cy + dy * 0.3, z0 + 0.055], [cx + 0.17, cy + dy, z0 + 0.05], 0.012, kL, { n: 6 });
         }
+      }
+      if (hi) { // (the air stone in a back corner and its bubbles going up, the pipe that brings the cold water)
+        const bx = x1 - 0.09, by = yb - 0.08, top = z1 - 0.05; lathe('air' + tg, 'stone', [bx, by, z0 + 0.029], [0, 0, 1], [[0, 0.018], [0.02, 0.016]], 10, lin(0x5a6a78)); for (let i = 0, z = z0 + 0.075; z < top; z += 0.034 + R() * 0.02, i++) { const r = 0.0036 + R() * 0.004; lathe('air' + tg + '.bubble.' + i, 'glass', [bx + (R() - 0.5) * 0.03, by + (R() - 0.5) * 0.03, z - r], [0, 0, 1], [[0, r * 0.4], [r, r], [r * 2, r * 0.4]], 6, lin(0xf0fafc)); }
+        rod('pipe' + tg, 'plastic', [x0 + 0.06, yb - 0.05, z0 + 0.06], [x0 + 0.06, yb - 0.05, z1 + 0.004], 0.009, lin(0xe8e8e4), { n: 8 });
       }
     }
     return { probes: [{ name: 'height', size: 'h', value: H, range: TK[s.kind].h }], mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 } };

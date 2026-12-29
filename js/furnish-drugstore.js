@@ -43,7 +43,7 @@
         } else if (s.look === 'tower') {
           // (each make its own tower: black, a line of light down both edges, a name in light over it)
           for (const [j, p] of [[0, a], [1, b - 0.03]]) { box(`post.${i}.${j}`, 'gloss', p, p + 0.03, yb - 0.17, yb + 0.0005, zc - 0.0004, H - 0.001, 0, kD, SJ); if (hi) box('light.post.' + i, 'screen', p + 0.01, p + 0.02, yb - 0.1735, yb - 0.1695, zc + 0.02, H - 0.03, 0, kL, SJ); }
-          box('light.head.' + i, 'screen', a + 0.029, b - 0.029, yb - 0.16, yb + 0.0005, H - 0.2, H - 0.02, 0, lin(pick([0xf6d8e0, 0xf4f7fa, 0xf0e4d0], R)), SJ); if (hi) box('light.name.' + i, 'gloss', mid - 0.16, mid + 0.16, yb - 0.1625, yb - 0.1595, H - 0.13, H - 0.09, 0, kD, SJ);
+          box('light.head.' + i, 'screen', a + 0.029, b - 0.029, yb - 0.16, yb + 0.0005, H - 0.2, H - 0.02, 0, lin(pick([0xf6d8e0, 0xf4f7fa, 0xf0e4d0], R)), SJ); if (hi) F.words(m, 'light.name.' + i, 'gloss', ['ROSELLE', 'VELOUR', 'MIRABEL', 'ODETTE'][(i + (s.colors.seed | 0)) & 3], mid, H - 0.145, 0.07, yb - 0.1636, yb - 0.1596, kD, { wide: b - a - 0.14 });
           const top = H - 0.21; for (const z of [1.16, 1.42, 1.67]) if (z + 0.2 < top) shelf(z, Math.min(z + 0.225, top), a + 0.03, b - 0.03, 0.16);
         } else if (s.look === 'strip') {
           // (rows of it all the way along, one long lit picture over them)
