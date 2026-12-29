@@ -86,7 +86,7 @@
       return c.wall(0.6);
     },
     honor(c) {
-      const { x0, x1, y0, y1, W, H, C, B, hi, bm, seed } = c, yf = y0 + 0.02; B('panel', bm, x0, x1, yf, y1, 0, H, C.wood, 0.004); B('panel.rail', 'brass', x0 + 0.05, x1 - 0.05, yf - 0.006, yf + 0.0005, H - 0.27, H - 0.255, C.b); shield(c, 'panel.badge', yf, 0, H - 0.14, 0.2, C.a, C.b, 1); for (const g of [-1, 1]) c.mark('text', yf, [[Math.min(g * 0.18, g * (W / 2 - 0.1)), Math.max(g * 0.18, g * (W / 2 - 0.1)), H - 0.165, H - 0.12]], C.b, 1);
+      const { x0, x1, y0, y1, W, H, C, B, hi, bm, seed } = c, yf = y0 + 0.02; B('panel', bm, x0, x1, yf, y1, 0, H, C.wood, 0.004); B('panel.rail', 'brass', x0 + 0.05, x1 - 0.05, yf - 0.006, yf + 0.0005, H - 0.27, H - 0.255, C.b); shield(c, 'panel.badge', yf, 0, H - 0.14, 0.2, C.a, C.b, 1); for (const g of [-1, 1]) c.say('text', yf, [[Math.min(g * 0.18, g * (W / 2 - 0.1)), Math.max(g * 0.18, g * (W / 2 - 0.1)), H - 0.165, H - 0.11]], [g < 0 ? 'ROLL' : 'OF HONOR'], C.b, 1, false, true);
       const n = Math.floor((W - 0.12) / 0.3), p = (W - 0.12) / n; for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) { const x = x0 + 0.06 + (i + 0.5) * p, z = H - 0.66 - j * 0.42; B('face.frame', 'brass', x - 0.105, x + 0.105, yf - 0.014, yf + 0.0005, z, z + 0.28, C.b, 0); face(c, 'face', yf - 0.014, x - 0.09, x + 0.09, z + 0.015, z + 0.265, i * 3 + j + seed, 1); if (hi) { B('text.plate', 'brass', x - 0.07, x + 0.07, yf - 0.005, yf + 0.0005, z - 0.055, z - 0.02, C.b); c.mark('text', yf - 0.005, [[x - 0.055, x + 0.055, z - 0.036, z - 0.028], [x - 0.04, x + 0.04, z - 0.048, z - 0.043]], C.dark, 1); } }
       return c.wall(0.7);
     },
