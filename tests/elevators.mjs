@@ -4,7 +4,7 @@
 // doors wait for whoever is in them or in the car, and open again on Esc or on stepping out. The saved rooms are the same
 // after as before. node tests/elevators.mjs [hospital museum hall tower ...: only these]. SHOTS=1: pictures too.
 import { boot } from './harness.mjs';
-const NAMES = ['hospital', 'museum', 'hall', 'tower', 'police', 'fire', 'school', 'navy', 'yacht', 'smallhospital'], only = process.argv.slice(2).filter((a) => NAMES.includes(a)), run = only.length ? only : NAMES.slice(0, 4);
+const NAMES = ['hospital', 'museum', 'hall', 'tower', 'police', 'fire', 'school', 'navy', 'yacht', 'smallhospital'], last = 'tower', only = process.argv.slice(2).filter((a) => NAMES.includes(a)), run = (only.length ? only : NAMES.slice(0, 4)).sort((a, b) => (a === last) - (b === last));
 const t = await boot('elevators' + (process.env.TAG || '')), { page, open, shot, check } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 page.on('pageerror', (e) => console.log('PAGE', String(e.stack || e).slice(0, 400)));
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
@@ -60,7 +60,7 @@ for (const NAME of run) {
     if (main) { const q = await go(e, i, low, 1, 2500); check(who + ': shut doors are not walked through', !q.ok && q.d < 0.1, q); await stand(e, i, low, -1); }
     await press('e'); check(who + ': the doors open', await phase(e, i, 'open'), await car(e, i)); await look(e, i, low, false); if (main) await pic('open');
     let q = await go(e, i, low, 1.05); check(who + ': stepped in', q.ok && Math.abs(q.z) < 0.1, q); await sleep(200); const p = await panel(); check(who + ': the panel lists its own floors', p && p.floors.slice().reverse().join() === e.floors.join() && p.text.slice().reverse().join() === e.floors.map((f) => label(e, f)).join(), p);
-    if (main) { await look(e, i, low, true); await pic('inside'); await look(e, i, low, false, -0.1); await pic('car'); }
+    if (main) { await look(e, i, low, true); await pic('inside'); await look(e, i, low, false, -0.1); await pic('car'); if (process.env.SHOTS) { await W(() => MB.walk.setView('third')); await pic('third'); await W(() => MB.walk.setView('first')); } }
     // every floor on the way up, then from the top every other way down, and the whole way in one
     const way = [...e.floors.slice(1), ...(full ? e.floors.slice(0, -1).reverse() : [low]), ...(e.floors.length > 2 ? [top, low] : [])]; let at = low, n = 0; const bad = [];
     for (const f of way) {
@@ -89,5 +89,9 @@ for (const NAME of run) {
   }
   check(NAME + ': the saved rooms are as they were', JSON.stringify(await saved()) === JSON.stringify(before), before);
   await W(() => MB.walk.stop()); await sleep(700); check(NAME + ': nothing left once the walk stops', await W(() => !MB.elevators.cars().length && !document.querySelector('.walk-lift')));
+}
+if (run.includes('tower')) { // a hall saved before each car of a pair had a way in of its own: its wall runs across their doors, so they stay shut and nothing is offered
+  const q = await W(async () => { const N = MB.inside, was = N.carDoors, D = MB.doc, d = D.list('designs').find((e) => e.id === 'd-tower'), P = () => MB.elevators.of(D.get('buildings', window.SC)); const now = P(); N.carDoors = () => [null]; D.transact('t', () => D.update('designs', d.id, { floorHeight: 3.61 })); await new Promise((r) => setTimeout(r, 800)); await MB.insideLive.all(); N.carDoors = was; for (let i = 0; i < 150; i++) { await new Promise((r) => setTimeout(r, 200)); const l = P(); if (l.length && !l[0].works) return { l, now }; } return { l: P(), now }; });
+  check('a pair behind a wall is left shut', q.now[0].works && q.l.length === 1 && !q.l[0].works, q);
 }
 await t.done();

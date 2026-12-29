@@ -21,6 +21,13 @@
   const found = new WeakMap(); // (by js/inside-live.js L.of's answer, a new one when the building or its rooms change)
   const lifts = (p) => p.family === 'shaft' && LIFT.test(p.spec.kind);
   const spot = (r, p, x, y) => { const c = Math.cos(p.a), s = Math.sin(p.a); return MB.interiors.toMap(r.frame, p.x + c * x - s * y, p.y + s * x + c * y, 0); };
+  const local = (r, m) => { const f = r.frame, x = m[0] - f.o[0], y = m[1] - f.o[1]; return [x * f.u[0] + y * f.u[1], x * f.n[0] + y * f.n[1]]; };
+  // from a (the doors) to b (before them) in room q: nothing between, or a way through its wall
+  const clear = (q, a, b) => {
+    const { W, D } = q.g, [x, y] = local(q, a), [u, v] = local(q, b); if (x > 0.05 && x < W - 0.05 && y > 0.05 && y < D - 0.05) return true;
+    const side = v - y > 0.5 ? 'front' : y - v > 0.5 ? 'back' : u > x ? 'left' : 'right', m = side === 'front' || side === 'back' ? x : y;
+    return MB.roomFlat.unflat(q.g.plan).doors.some((d) => d.wall === side && Math.abs(d.x - m) < d.w / 2 - 0.2);
+  };
   function of(o) {
     if (!o || o.wait || !EL.enabled) return null;
     let by = found.get(o); if (by) return by; by = new Map();
@@ -28,14 +35,16 @@
       if (!lifts(p)) continue;
       let e = by.get(p.key); if (!e) by.set(p.key, (e = { key: p.key, kind: p.spec.kind, spec: p.spec, stops: [], shut: [] }));
       const [x, y] = spot(r, p, 0, -p.spec.d / 2 - 0.7), on = o.rooms.some((q) => q.floor === r.floor && LL.far(q, x, y, null, true) < 0.05);
-      (on ? e.stops : e.shut).push({ floor: r.floor, unit: r.unit, frame: r.frame, p, room: r.name });
+      const s = { floor: r.floor, unit: r.unit, frame: r.frame, p, room: r.name }; (on ? e.stops : e.shut).push(s);
+      // (which of its cars you can walk into here: elevators side by side in an older saved hall may have its wall across their doors)
+      s.cars = Array.from({ length: p.spec.cars || 1 }, (_, i) => { const um = midOf(p.spec, i), a = spot(r, p, um, -p.spec.d / 2), b = spot(r, p, um, -p.spec.d / 2 - 0.7), q = o.rooms.find((c) => c.floor === r.floor && LL.far(c, b[0], b[1], null, true) < 0.05); return on && !!q && clear(q, a, b); });
     }
-    for (const e of by.values()) { e.stops.sort((a, b) => a.floor - b.floor); e.works = new Set(e.stops.map((q) => q.floor)).size > 1; }
+    for (const e of by.values()) { e.stops.sort((a, b) => a.floor - b.floor); e.can = Array.from({ length: e.spec.cars || 1 }, (_, i) => [...new Set(e.stops.filter((q) => q.cars[i]).map((q) => q.floor))]); e.works = e.can.some((l) => l.length > 1); }
     found.set(o, by); return by;
   }
   const building = (id) => { const b = MB.doc.get('buildings', id); return b && b.resolved ? of(LL.of(b)) : null; };
   // building b's (for tests, and for whoever asks which work)
-  EL.of = (b) => { const by = of(LL.of(b)); return by ? [...by.values()].map((e) => ({ key: e.key, kind: e.kind, works: e.works, cars: e.spec.cars || 1, floors: e.stops.map((q) => q.floor), shut: e.shut.map((q) => q.floor) })) : []; };
+  EL.of = (b) => { const by = of(LL.of(b)); return by ? [...by.values()].map((e) => ({ key: e.key, kind: e.kind, works: e.works, cars: e.spec.cars || 1, can: e.can, floors: e.stops.map((q) => q.floor), shut: e.shut.map((q) => q.floor) })) : []; };
   // (1: the floor at the ground, as an American building's; B, or B1, B2: under it)
   const label = (k, low) => (k >= 0 ? String(k + 1) : low < -1 ? 'B' + -k : 'B');
 
@@ -57,9 +66,12 @@
     const dw = DOOR[spec.kind], own = mine(i), end = `.${i}.${k}`, car = part === 'car';
     const g = cut(C, Object.assign({}, spec, { span: car ? 'bottom' : 'middle' }), lod, part + end, car ? (n) => n === `car.door.${k}.${i}` && own(n) : (n) => n === 'hall.door' + end || n === 'hall.door.panel' + end);
     if (!g.tris) return null;
-    const m = C.F.three(THREE, spec, lod, host.renderer, g, set), q = m.geometry; q.computeBoundingBox(); const { min, max } = q.boundingBox, a = k ? um - 0.0005 : um - dw / 2 - 0.012, b = k ? um + dw / 2 + 0.012 : um + 0.0005, s = (b - a) / (max.x - min.x);
+    const m = C.F.three(THREE, spec, lod, host.renderer, g, set), q = m.geometry; q.computeBoundingBox(); const { min, max } = q.boundingBox, e = car ? -0.003 : 0.0005, a = k ? um - e : um - dw / 2 - 0.012, b = k ? um + dw / 2 + 0.012 : um + e, s = (b - a) / (max.x - min.x);
     // (the car's are drawn slid back, some of one behind the car's side: put to their closed place and full width)
-    q.translate(-min.x, 0, 0); q.scale(s, 1, 1); q.translate(a, 0, 0); m.castShadow = false; m.receiveShadow = true; m.userData.interior = true; m.userData.slide = (k ? 1 : -1) * (dw / 2 - 0.03); return m;
+    q.translate(-min.x, 0, 0); q.scale(s, 1, 1); q.translate(a, 0, 0); m.castShadow = false; m.receiveShadow = true; m.userData.interior = true; m.userData.slide = (k ? 1 : -1) * (dw / 2 - 0.03);
+    // (the dark rubber edge the car's two meet by, seen from inside as they shut)
+    if (car) { const e9 = q.clone(), c9 = e9.attributes.color; e9.translate(-(k ? a : b), 0, 0); e9.scale(0.014 / (b - a), 1, 1); e9.translate(k ? a : b, 0, -0.002); for (let j = 0; j < c9.count; j++) c9.setXYZ(j, 0.02, 0.02, 0.022); const r = new THREE.Mesh(e9, m.material); r.receiveShadow = true; m.add(r); }
+    return m;
   }
   const midOf = (spec, i) => { const r = S.climb(spec.kind, spec.w, spec.d, spec.h).cars[i]; return (r[0] + r[2]) / 2 - spec.w / 2; };
 
@@ -172,7 +184,7 @@
     if (!EL.enabled || MB.walk.state !== 'walking' || (MB.ride && MB.ride.riding && MB.ride.riding())) return null;
     for (const c of cars.values()) if (inside(c, me)) return { c, id: c.id, e: c.e, i: c.i, floor: c.at, d: 0, in: true };
     const cur = IL.inner.cur(); if (!cur || !cur.at.laid) return null; const by = building(cur.id); if (!by) return null; let best = null;
-    for (const e of by.values()) { if (!e.works) continue; for (const q of e.stops) { if (Math.abs(me.z - q.frame.z) > 1.5) continue; for (let i = 0; i < (e.spec.cars || 1); i++) { const P = place(e, i, q), [, v] = rel(P, me), d = Math.hypot(P.x - me.x, P.y - me.y); if (v < 0.1 && d < CALL && (!best || d < best.d)) best = { c: cars.get(name(cur.id, e.key, i)), id: cur.id, e, i, floor: q.floor, d }; } } }
+    for (const e of by.values()) { if (!e.works) continue; for (const q of e.stops) { if (Math.abs(me.z - q.frame.z) > 1.5) continue; for (let i = 0; i < (e.spec.cars || 1); i++) { if (e.can[i].length < 2 || !e.can[i].includes(q.floor)) continue; const P = place(e, i, q), [, v] = rel(P, me), d = Math.hypot(P.x - me.x, P.y - me.y); if (v < 0.1 && d < CALL && (!best || d < best.d)) best = { c: cars.get(name(cur.id, e.key, i)), id: cur.id, e, i, floor: q.floor, d }; } } }
     return best;
   }
   EL.near = () => { const q = here(MB.walk.where()); return q ? q.d : null; };
@@ -185,7 +197,7 @@
   EL.use = () => {
     const q = here(MB.walk.where()); if (!q) return false; let c = q.c;
     if (q.in) { if (c.phase === 'riding') return true; if (c.pick != null) { c.pick = null; return true; } if (c.panel && c.hot != null) return EL.pick(c.hot); c.panel = !c.panel; c.hot = null; draw(c); return true; }
-    if (!c) { const k = name(q.id, q.e.key, q.i); c = { id: q.id, key: q.e.key, i: q.i, e: q.e, at: park.has(k) ? park.get(k) : q.e.stops[0].floor, t: 0, phase: 'shut', wait: 0, pick: null, to: null }; if (!stop(c, c.at)) c.at = q.e.stops[0].floor; cars.set(k, c); }
+    if (!c) { const k = name(q.id, q.e.key, q.i); c = { id: q.id, key: q.e.key, i: q.i, e: q.e, at: park.has(k) ? park.get(k) : q.e.can[q.i][0], t: 0, phase: 'shut', wait: 0, pick: null, to: null }; if (!q.e.can[q.i].includes(c.at)) c.at = q.e.can[q.i][0]; cars.set(k, c); }
     call(c, q.floor); run(); return true;
   };
   function call(c, floor) {
@@ -195,7 +207,7 @@
   }
   // the floor chosen: the doors shut once you are clear of them
   EL.pick = (floor) => {
-    const c = [...cars.values()].find((q) => inside(q, MB.walk.where())); if (!c || c.phase === 'riding' || !stop(c, floor)) return false;
+    const c = [...cars.values()].find((q) => inside(q, MB.walk.where())); if (!c || c.phase === 'riding' || !c.e.can[c.i].includes(floor)) return false;
     c.panel = false; c.hot = null; c.typed = ''; if (floor !== c.at) c.pick = floor; draw(c); return true;
   };
 
@@ -207,7 +219,7 @@
     for (const [k, c] of [...cars]) {
       // (its building changed: the same elevator again in the new rooms; none there now: let go)
       const b = MB.doc.get('buildings', c.id), o = b && b.resolved ? LL.of(b) : null, by = o && of(o), e = by && by.get(c.key);
-      if (!o || (!o.wait && !(e && e.works && e.stops.some((q) => q.floor === c.at)))) { gone(c); cars.delete(k); solid(); continue; }
+      if (!o || (!o.wait && !(e && e.can[c.i] && e.can[c.i].length > 1 && e.can[c.i].includes(c.at)))) { gone(c); cars.delete(k); solid(); continue; }
       if (e && e !== c.e) { c.e = e; put(c); c.way = ''; }
       const was = c.phase, inn = inside(c, me); step(c, dt, me, inn);
       if (c.grp) { c.grp.visible = c.phase !== 'shut' && c.phase !== 'coming'; const cur = IL.inner.cur(); if (cur && cur.set) c.set.env.value = cur.set.env.value; }
@@ -248,7 +260,7 @@
 
   // ---- the panel --------------------------------------------------------------------------------------
   let el = null, sig = '';
-  const floorsOf = (c) => [...new Set(c.e.stops.map((q) => q.floor))].sort((a, b) => b - a);
+  const floorsOf = (c) => [...c.e.can[c.i]].sort((a, b) => b - a);
   function draw(c) {
     if (c.panel || c.phase === 'riding' || c.pick != null) { held = c; show(c); } else if (held === c) { held = null; show(null); }
   }
