@@ -42,7 +42,7 @@
 
   F.family({
     id: 'pharmacy', name: 'Pharmacy', kind: 'equipment',
-    budget: (s) => ({ l0: { service: 30000, workstation: 14000, stock: 48000, willcall: 30000, fridge: 9000, safe: 4000, kiosk: 6000, drawers: 30000, packager: 9000, medcounter: 9000 }[s.kind], l1: { service: 2400, workstation: 1600, stock: 2200, willcall: 1200, fridge: 900, safe: 400, kiosk: 600, drawers: 600, packager: 600, medcounter: 900 }[s.kind] }),
+    budget: (s) => ({ l0: { service: 30000, workstation: 14000, stock: 48000, willcall: 30000, fridge: 9000, safe: 5000, kiosk: 8000, drawers: 30000, packager: 9000, medcounter: 9000 }[s.kind], l1: { service: 2400, workstation: 1600, stock: 2200, willcall: 1200, fridge: 900, safe: 400, kiosk: 600, drawers: 600, packager: 600, medcounter: 900 }[s.kind] }),
     slots: { kind: Object.keys(PK), sided: ['one', 'two'], file: ['bags', 'bins'], finish: ['light', 'wood', 'gray'] },
     dims: { w: dim('w'), d: dim('d'), h: dim('h') },
     styles: {
@@ -295,6 +295,13 @@
       box('keypad', 'plastic', 0.0, 0.1, yf - 0.02, yf, H - 0.3, H - 0.16, N(0.003, 0), kDark);
       box('handle', 'chrome', -0.12, -0.02, yf - 0.05, yf, H * 0.5, H * 0.5 + 0.04, N(0.004, 0), lin(F.CHROME));
       for (const [i, z] of [[0, 0.2], [1, H - 0.3]]) box('hinge.' + i, 'iron', x0 + 0.04, x0 + 0.07, yf - 0.02, yf, z, z + 0.1, N(0.003, 0), kDark);
+      if (hi) { // (keys and a lamp on its pad, a bright round behind the lever, a sunk line round the door, bolts, what it is for, its log on a clip)
+        const kL = lin(0x4e5256), kP = lin(0xf4f0e4), wd = (n, t, x, z, h, y, k, w) => F.words(m, n, 'gloss', t, x, z, h, y - 0.0040, y + 0.0004, k, { wide: w });
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) box('keypad.key', 'plastic', 0.014 + c * 0.026, 0.034 + c * 0.026, yf - 0.0245, yf - 0.0196, H - 0.292 + r * 0.024, H - 0.275 + r * 0.024, 0.001, kW, SHARP); box('keypad.lamp', 'lamp', 0.014, 0.086, yf - 0.0236, yf - 0.0196, H - 0.186, H - 0.17, 0, lin(0x6ad07a), SHARP);
+        lathe('handle.round', 'chrome', [-0.07, yf + 0.001, H * 0.5 + 0.02], [0, -1, 0], [[0, 0.062], [0.008, 0.06], [0.012, 0.05]], 24, lin(F.CHROME)); F.rim((u, v, g, f) => box('door.line', 'powder', u, v, yf - 0.0036, yf + 0.0004, g, f, 0, kL, SHARP), x0 + 0.075, x1 - 0.075, 0.135, H - 0.075, 0.01);
+        for (const x of [x0 + 0.022, x1 - 0.022]) for (const z of [0.12, H * 0.5, H - 0.06]) lathe('body.bolt', 'chrome', [x, yf + 0.041, z], [0, -1, 0], [[0, 0.009], [0.004, 0.008], [0.006, 0.004]], 10, lin(F.CHROME));
+        box('door.plate', 'paper', -0.13, 0.13, yf - 0.0036, yf + 0.0004, 0.24, 0.36, 0, kP, SHARP); wd('door.word', 'CONTROLLED', 0, 0.31, 0.03, yf - 0.0036, lin(0xa82a22), 0.23); wd('door.word', 'SIGN THE LOG', 0, 0.262, 0.026, yf - 0.0036, kDark, 0.23); wd('door.word', 'NO 2', -0.09, H - 0.2, 0.045, yf, kP, 0.11);
+      }
       probes.push({ name: 'height', size: 'h', value: H, range: PK.safe.h });
       return out({ wall: true, mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 } });
     }
@@ -304,12 +311,20 @@
       const kF = lin(0xe8e8e6);
       box('base', 'powder', x0, x1, yf, yb, 0, 0.04, N(0.004, 0), lin(0x5a5e62));
       box('seat.column', 'chrome', -0.05, 0.05, yf + 0.25, yf + 0.35, 0.04, 0.44, N(0.004, 0), lin(F.CHROME));
-      box('seat', 'vinyl', -0.24, 0.24, yf + 0.06, yf + 0.52, 0.44, 0.5, N(0.008, 0), lin(0x2a4a6a));
+      box('seat', 'vinyl', -0.24, 0.24, yf + 0.06, yf + 0.52, 0.44, 0.5, N(0.026, 0), lin(0x2a4a6a));
       box('tower', 'plastic', x0, x1, yb - 0.3, yb, 0.04, H, N(0.008, 0), kF);
       box('arm', 'plastic', x0, x0 + 0.16, yb - 0.75, yb - 0.3, 0.68, 0.78, N(0.008, 0), kF);
       box('arm.post', 'plastic', x0 + 0.04, x0 + 0.12, yb - 0.7, yb - 0.62, 0.04, 0.68, N(0.004, 0), kF);
-      box('cuff', 'fabric', x0 + 0.02, x0 + 0.14, yb - 0.62, yb - 0.38, 0.78, 0.86, N(0.01, 0), lin(0x2a2c30));
-      box('screen', 'screen', x0 + 0.2, x1 - 0.12, yb - 0.32, yb - 0.3, H - 0.5, H - 0.12, N(0.003, 0), kScr);
+      if (!hi) box('cuff', 'fabric', x0 + 0.02, x0 + 0.14, yb - 0.62, yb - 0.38, 0.78, 0.9, 0, lin(0x2a2c30));
+      box('screen', 'lamp', x0 + 0.2, x1 - 0.12, yb - 0.32, yb - 0.3, H - 0.5, H - 0.12, N(0.003, 0), kScr);
+      if (hi) { // (a sleeve for the arm with its dark mouth, a reading on the screen, what to do in three lines, a start button)
+        const kP = lin(0xf4f0e4), kR = lin(0xc8302a), kT = lin(0x2f7474), yt = yb - 0.3, ys = yb - 0.32, xm = (x0 + 0.2 + x1 - 0.12) / 2, sw = x1 - x0 - 0.32, wd = (n, mt, t, x, z, h, y, k, w) => F.words(m, n, mt, t, x, z, h, y - 0.0040, y + 0.0004, k, { wide: w });
+        lathe('cuff', 'fabric', [x0 + 0.08, yb - 0.62, 0.838], [0, 1, 0], [[0, 0.056], [0.008, 0.064], [0.232, 0.064], [0.24, 0.056]], 22, lin(0x3a5a7a)); lathe('cuff.mouth', 'fabric', [x0 + 0.08, yb - 0.618, 0.838], [0, -1, 0], [[0, 0.046], [0.0055, 0.045]], 20, lin(0x16181a)); for (const q of [0.06, 0.18]) lathe('cuff', 'fabric', [x0 + 0.08, yb - 0.62 + q, 0.838], [0, 1, 0], [[0, 0.0665], [0.014, 0.0665]], 22, lin(0x2a2c30));
+        box('tower.head', 'plastic', x0 + 0.03, x1 - 0.03, yt - 0.0045, yt + 0.0005, H - 0.1, H - 0.025, 0, kT, SHARP); wd('tower.word', 'gloss', 'BLOOD PRESSURE', 0, H - 0.082, 0.04, yt - 0.0045, kP, W - 0.14);
+        wd('screen.word', 'lamp', '118', xm - sw * 0.22, H - 0.28, 0.09, ys, lin(0x8af0a0), sw * 0.42); wd('screen.word', 'lamp', '76', xm + sw * 0.25, H - 0.28, 0.09, ys, lin(0x8ad0f0), sw * 0.4); wd('screen.word', 'lamp', 'UPPER', xm - sw * 0.22, H - 0.17, 0.022, ys, kP, sw * 0.4); wd('screen.word', 'lamp', 'LOWER', xm + sw * 0.25, H - 0.17, 0.022, ys, kP, sw * 0.4); box('screen.line', 'lamp', xm - sw * 0.44, xm + sw * 0.44, ys - 0.0036, ys + 0.0004, H - 0.325, H - 0.32, 0, kT, SHARP); wd('screen.word', 'lamp', 'PULSE 64', xm, H - 0.39, 0.036, ys, kP, sw * 0.8); wd('screen.word', 'lamp', 'THANK YOU', xm, H - 0.455, 0.026, ys, lin(0xf0d060), sw * 0.8);
+        lathe('button', 'gloss', [x1 - 0.14, yt + 0.001, H - 0.57], [0, -1, 0], [[0, 0.036], [0.006, 0.036], [0.008, 0.026], [0.02, 0.024], [0.023, 0.018]], 20, lin(0x2f9a4a)); wd('tower.word', 'gloss', 'START', x1 - 0.14, H - 0.65, 0.026, yt, kDark, 0.12); for (const [i, t] of ['1 SIT BACK', '2 ARM IN SLEEVE', '3 PRESS START'].entries()) wd('tower.word', 'gloss', t, x0 + 0.2 + (sw - 0.12) / 2, H - 0.56 - i * 0.045, 0.024, yt, i === 2 ? kR : kDark, sw - 0.14);
+        box('tower.seam', 'plastic', x0 + 0.01, x1 - 0.01, yt - 0.0036, yt + 0.0004, 0.6, 0.606, 0, lin(0xb8bab8), SHARP); for (let q = 0; q < 6; q++) box('tower.vent', 'plastic', -0.1, 0.1, yt - 0.0036, yt + 0.0004, 0.12 + q * 0.025, 0.13 + q * 0.025, 0, kDark, SHARP); box('arm.pad', 'vinyl', x0 + 0.012, x0 + 0.148, yb - 0.745, yb - 0.63, 0.7795, 0.794, 0.005, lin(0x2a4a6a));
+      }
       probes.push({ name: 'seat', size: 'h', value: 0.5, range: [0.44, 0.52] });
       return out({ mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.3 }, seats: [{ p: [0, yf + 0.29, 0.5], facing: [0, 1], h: 0.5 }] });
     }

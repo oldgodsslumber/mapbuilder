@@ -263,6 +263,12 @@
         const zc = 0.22;
         box('canopy', 'stainless', x0, x1, yf, yb, 0, zc, N(0.006, 0), lin(0xd0d4d6));
         if (hi) box('canopy.filter', 'perforated', x0 + 0.05, x1 - 0.05, yf + 0.06, yb - 0.08, -0.004, 0, 0, lin(0x8a8c8e), SHARP);
+        if (hi) { // (a lip along its foot, keys and a clock, two lamps under it, a collar and a sleeve seam on the chimney, grease filters' bars)
+          const kS = lin(0xb4b8bc), kK = lin(0x2a2c30); for (const z of [0.012, 0.196]) box('canopy.lip', 'stainless', x0 + 0.006, x1 - 0.006, yf - 0.0045, yf + 0.0005, z, z + 0.012, 0.001, kS);
+          box('canopy.panel', 'gloss', -0.15, 0.15, yf - 0.004, yf + 0.0005, 0.085, 0.135, 0.001, kK, SHARP); for (let i = 0; i < 4; i++) box('canopy.key', 'chrome', (i < 2 ? -0.135 : 0.075) + (i % 2) * 0.034, (i < 2 ? -0.135 : 0.075) + (i % 2) * 0.034 + 0.024, yf - 0.0074, yf - 0.0036, 0.1, 0.12, 0.001, kS, SHARP); F.words(m, 'canopy.clock', 'lamp', '6.45', 0, 0.099, 0.022, yf - 0.0078, yf - 0.0036, lin(0x8ad8f0));
+          for (const e of [-1, 1]) box('canopy.lamp', 'lamp', e * 0.24 - 0.035, e * 0.24 + 0.035, yf + 0.018, yf + 0.046, -0.0045, 0.0005, 0, lin(0xfff0d0), SHARP); for (let i = 0; i < 3; i++) { const w = (x1 - x0 - 0.1) / 3; box('canopy.bar', 'chrome', x0 + 0.05 + (i + 0.5) * w - 0.03, x0 + 0.05 + (i + 0.5) * w + 0.03, yf + 0.09, yf + 0.102, -0.0085, -0.0035, 0.001, kS, SHARP); }
+          box('chimney', 'stainless', -0.156, 0.156, yb - 0.266, yb - 0.002, zc - 0.0005, zc + 0.02, 0.002, kS); box('chimney', 'stainless', -0.1535, 0.1535, yb - 0.2635, yb - 0.002, zc + (H - zc) * 0.55, zc + (H - zc) * 0.55 + 0.006, 0, kS, SHARP); for (let i = 0; i < 5; i++) box('chimney.slot', 'iron', -0.09, 0.09, yb - 0.2636, yb - 0.2596, H - 0.13 + i * 0.018, H - 0.122 + i * 0.018, 0, kK, SHARP);
+        }
         box('chimney', 'stainless', -0.15, 0.15, yb - 0.26, yb, zc, H, N(0.004, 0), lin(0xd0d4d6), F.WALL);
         mount = 'wall'; clr = { front: 0, back: 0, side: 0 };
         break;
