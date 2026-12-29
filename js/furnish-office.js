@@ -115,7 +115,7 @@
         // the top on a pedestal (or two) and an end panel, a modesty panel behind the knees, a
         // pencil drawer under the top; a monitor and keyboard, or papers, on the top
         const steel = s.desk === 'steel', zt = H - 0.03, nP = s.pedestals === 'two' && W >= 1.45 ? 2 : 1, pw = 0.4;
-        const bodyMat = steel ? 'powder' : 'gloss', kB = steel ? kBody : kTop, topMat = steel ? 'gloss' : 'maple';
+        const bodyMat = steel ? 'powder' : 'maple', kB = steel ? kBody : kTop, topMat = steel ? 'gloss' : 'maple';
         box('top', topMat, x0, x1, yf, yb, zt, H, N(0.004, 0), steel ? lin(0x9a9690) : kTop);
         if (steel) box('top.band', 'aluminum', x0 + 0.003, x1 - 0.003, yf - 0.004, yf, zt + 0.004, H - 0.004, 0, kS, SHARP);
         const peds = nP === 2 ? [[x0 + 0.01, x0 + 0.01 + pw], [x1 - 0.01 - pw, x1 - 0.01]] : [[x1 - 0.01 - pw, x1 - 0.01]];
@@ -139,6 +139,8 @@
         // the pencil drawer, across the knee space
         box('drawer.' + id, bodyMat, ka + 0.01, kb - 0.01, yf + 0.03, yf + 0.06, zt - 0.075, zt, N(0.003, 0), kB);
         if (hi) pull('drawer.' + id + '.pull', (ka + kb) / 2, yf + 0.03, zt - 0.04, 0.16, steel ? 'chrome' : 'aluminum', kC);
+        // (small things as they are up close: a sheet with its lines, a leaf, a print on a flat top)
+        const flat = (n, mt, a, b, c, d, z, k, t = 0.0015) => box(n, mt, a, b, c, d, z - 0.001, z + t, 0, k, SHARP), lines = (n, a, b, c, d, z, q, k = lin(0x8a8e98)) => { for (let i = 0; i < q; i++) { const y = d - 0.03 - (i / q) * (d - c - 0.05); box(n, 'paper', a + 0.02, b - 0.02 - (i % 3 === 2 ? (b - a) * 0.3 : 0), y - 0.0016, y + 0.0016, z - 0.0006, z + 0.0026, 0, k, SHARP); } };
         if (s.gear === 'monitor') {
           const mx = x1 - 0.45, my = yb - 0.2;
           box('monitor.base', 'plastic', mx - 0.11, mx + 0.11, my - 0.09, my + 0.09, H, H + 0.015, N(0.006, 0), kDark);
@@ -146,7 +148,12 @@
           box('monitor', 'plastic', mx - 0.27, mx + 0.27, my - 0.03, my + 0.02, H + 0.12, H + 0.46, N(0.006, 0), kDark);
           if (hi) box('monitor.screen', 'screen', mx - 0.255, mx + 0.255, my - 0.0335, my - 0.0295, H + 0.14, H + 0.445, 0, lin(0x3a5a7a), SHARP);
           box('keyboard', 'plastic', mx - 0.22, mx + 0.22, yf + 0.12, yf + 0.27, H, H + 0.025, N(0.006, 0), kDark);
-          if (hi) for (let r = 0; r < 4; r++) box('keyboard.keys', 'plastic', mx - 0.2, mx + 0.2, yf + 0.14 + r * 0.03, yf + 0.16 + r * 0.03, H + 0.025, H + 0.029, 0, lin(0x3a3a3c), SHARP);
+          if (hi) {
+            for (let r = 0; r < 4; r++) { const q = r ? 12 : 5, w = 0.4 / q; for (let i = 0; i < q; i++) box('keyboard.keys', 'plastic', mx - 0.2 + i * w + 0.0025, mx - 0.2 + (i + 1) * w - 0.0025, yf + 0.133 + r * 0.032, yf + 0.16 + r * 0.032, H + 0.0245, H + 0.0295, 0, lin(r === 3 && i === 11 ? 0x8a3a32 : 0x4a4a4e), SHARP); }
+            // (what is on the screen: a window with its bar and lines, a list beside it; its lamp and stand)
+            const sy = my - 0.0335, on = (a, b, c, d, k, t = 0.003) => box('monitor.view', 'screen', mx + a, mx + b, sy - t, sy + 0.0005, H + c, H + d, 0, lin(k), SHARP); on(-0.235, 0.09, 0.165, 0.425, 0xe8ecf0); on(-0.235, 0.09, 0.405, 0.425, 0x2a5a9a, 0.0055); for (let i = 0; i < 8; i++) on(-0.22, 0.02 + ((i * 37) % 5) * 0.012, 0.185 + i * 0.025, 0.191 + i * 0.025, 0x7a8698, 0.0055); on(0.115, 0.235, 0.165, 0.425, 0x24384e); for (let i = 0; i < 5; i++) on(0.128, 0.222, 0.19 + i * 0.044, 0.216 + i * 0.044, i === 3 ? 0x5a9ad0 : 0x3e5670, 0.0055);
+            box('monitor.lamp', 'lamp', mx + 0.235, mx + 0.243, my - 0.033, my - 0.0295, H + 0.127, H + 0.131, 0, lin(0x6ae08a), SHARP); box('mouse.wheel', 'plastic', mx + 0.327, mx + 0.333, yf + 0.215, yf + 0.235, H + 0.0315, H + 0.0345, 0, lin(0x6a6a6e), SHARP); for (const [z, w] of [[0.2, 0.1], [0.26, 0.13], [0.32, 0.1]]) box('monitor.vent', 'plastic', mx - w, mx + w, my + 0.0195, my + 0.0235, H + z, H + z + 0.006, 0, lin(0x3a3a3c), SHARP);
+          }
           box('mouse', 'plastic', mx + 0.3, mx + 0.36, yf + 0.16, yf + 0.26, H, H + 0.032, N(0.012, 0), kDark);
         } else if (s.gear === 'papers') {
           // stacks of paper and a binder or two
@@ -154,9 +161,12 @@
           for (let i = 0; i < n; i++) {
             const x = x0 + 0.45 + i * 0.27, hgt = 0.01 + R() * 0.05;
             if (x + 0.22 > x1 - 0.4) break;
-            box('papers.' + i, 'paper', x, x + 0.22, yf + 0.12, yf + 0.4, H, H + hgt, N(0.002, 0), lin(pick(PAPER, R)));
+            const kP = lin(pick(PAPER, R)); box('papers.' + i, 'paper', x, x + 0.22, yf + 0.12, yf + 0.4, H, H + hgt, N(0.002, 0), kP);
+            if (hi) { flat('papers.' + i, 'paper', x + 0.006, x + 0.213, yf + 0.125, yf + 0.392, H + hgt, lin(0xf6f4ee), 0.0022); lines('papers.text', x + 0.006, x + 0.213, yf + 0.125, yf + 0.392, H + hgt + 0.0022, 12); if (i === 0) { rod('papers.pen', 'plastic', [x + 0.05, yf + 0.17, H + hgt + 0.0085], [x + 0.16, yf + 0.225, H + hgt + 0.0085], 0.0042, lin(0x24408a), { n: 8 }); rod('papers.pen', 'chrome', [x + 0.155, yf + 0.2225, H + hgt + 0.0085], [x + 0.172, yf + 0.231, H + hgt + 0.0085], 0.0028, kC, { n: 8 }); } }
           }
-          box('papers.binder', 'plastic', x1 - 0.35, x1 - 0.05, yb - 0.3, yb - 0.04, H, H + 0.05, N(0.004, 0), lin(pick([0x2a3a6a, 0x8a2a2a, 0x1e1e20], R)));
+          const kBi = lin(pick([0x2a3a6a, 0x8a2a2a, 0x1e1e20], R));
+          if (!hi) box('papers.binder', 'plastic', x1 - 0.35, x1 - 0.05, yb - 0.3, yb - 0.04, H, H + 0.05, 0, kBi);
+          else { const a = x1 - 0.35, b = x1 - 0.05, c = yb - 0.3, d = yb - 0.04; box('papers.binder', 'plastic', a, b, c, d, H, H + 0.004, 0.0015, kBi); box('papers.binder', 'plastic', a, b, c, d, H + 0.046, H + 0.05, 0.0015, kBi); box('papers.binder', 'plastic', a, a + 0.005, c, d, H + 0.003, H + 0.047, 0.0015, kBi); box('papers.leaves', 'paper', a + 0.02, b - 0.008, c + 0.006, d - 0.006, H + 0.0035, H + 0.034, 0, kWhite, SHARP); flat('papers.label', 'paper', a + 0.09, b - 0.09, c + 0.08, d - 0.09, H + 0.05, kWhite, 0.0022); lines('papers.text', a + 0.09, b - 0.09, c + 0.06, d - 0.09, H + 0.0522, 3); for (const y of [c + 0.05, (c + d) / 2, d - 0.05]) box('papers.ring', 'chrome', a + 0.004, a + 0.03, y - 0.0025, y + 0.0025, H + 0.0335, H + 0.038, 0, kC, SHARP); }
         }
         // (a desk of its own, colors.stock: its user's things at the left end, a photo, a nameplate, a
         // mug, a stack of files, a plant: each desk its own few, the desk itself the room's one model)
@@ -165,12 +175,19 @@
           const things = ['photo', 'nameplate', 'mug', 'files', 'plant', 'tray'].filter(() => RS() < 0.55);
           let y = yb - 0.1;
           for (const t of things.slice(0, 3)) {
-            if (t === 'photo') { box('own.photo', 'walnut', xa, xa + 0.13, y - 0.03, y - 0.015, H, H + 0.18, 0.002, lin(pick([0x2a2420, 0xc8b8a0, 0x8a6a4a, 0x1e1e20], RS))); box('own.photo.pic', 'paper', xa + 0.015, xa + 0.115, y - 0.032, y - 0.03, H + 0.02, H + 0.16, 0, lin(pick([0x8aa0b8, 0xb8a080, 0x7a9a6a], RS)), SHARP); y -= 0.1; }
-            else if (t === 'nameplate') { box('own.nameplate', 'walnut', xa, xa + 0.24, yf + 0.06, yf + 0.11, H, H + 0.05, 0.002, lin(pick([0x2a2420, 0x4a3426], RS))); box('own.nameplate.plate', 'brass', xa + 0.02, xa + 0.22, yf + 0.058, yf + 0.06, H + 0.012, H + 0.04, 0, lin(0xc9a14a), SHARP); }
-            else if (t === 'mug') { lathe('own.mug', 'china', [xa + 0.3, yf + 0.2, H], [0, 0, 1], [[0, 0.04], [0.1, 0.04]], N(10, 6), lin(pick([0xf2f0ea, 0x2a4a8a, 0xc83a32, 0x3a3a3c], RS))); }
-            else if (t === 'files') { const n = 1 + Math.floor(RS() * 3); for (let i = 0; i < n; i++) box('own.files.' + i, 'paper', xa, xa + 0.24, y - 0.32, y, H + i * 0.02, H + (i + 1) * 0.02 - 0.002, 0, lin(pick([0xe8c040, 0xf2f0ea, 0x8ab0d8, 0xe8a0a0], RS)), SHARP); y -= 0.34; }
-            else if (t === 'plant') { lathe('own.pot', 'china', [xa + 0.07, y - 0.07, H], [0, 0, 1], [[0, 0.05], [0.1, 0.06]], N(10, 6), lin(pick([0xf2f0ea, 0xa85a3a, 0x3a3a3c], RS))); lathe('own.plant', 'fabric', [xa + 0.07, y - 0.07, H + 0.09], [0, 0, 1], [[0, 0.03], [0.05, 0.07], [0.12, 0.04], [0.14, 0]], N(10, 6), lin(0x4a7a3a)); y -= 0.16; }
-            else { box('own.tray', 'plastic', xa, xa + 0.26, y - 0.34, y, H, H + 0.06, 0.003, lin(0x2a2a2c)); y -= 0.36; }
+            if (t === 'photo') { // (a frame on its strut: two people under a sky)
+              const kF = lin(pick([0x2a2420, 0xc8b8a0, 0x8a6a4a, 0x1e1e20], RS)), kS9 = lin(pick([0x8aa0b8, 0xb8a080, 0x7a9a6a], RS)), yo = y - 0.026, pt = (n, a, b, c, d, t2, k) => box(n, 'paper', xa + a, xa + b, yo - t2, yo + 0.0005, H + c, H + d, 0, k, SHARP); box('own.photo', 'walnut', xa, xa + 0.13, yo, y - 0.014, H, H + 0.18, 0.002, kF); F.rim((a, b, c, d) => box('own.photo.edge', 'walnut', a, b, yo - 0.007, yo + 0.001, c, d, 0, kF, SHARP), xa + 0.001, xa + 0.129, H + 0.001, H + 0.179, 0.014);
+              pt('own.photo.pic', 0.014, 0.116, 0.014, 0.166, 0.001, kS9); pt('own.photo.pic', 0.0145, 0.1155, 0.0145, 0.06, 0.0025, kS9.map((v) => v * 0.5)); for (const [x, h, k] of [[0.047, 0.09, 0x2a3a5a], [0.081, 0.078, 0xb04a3a]]) { pt('own.photo.who', x - 0.015, x + 0.015, 0.03, h, 0.004, lin(k)); lathe('own.photo.who', 'paper', [xa + x, yo - 0.0005, H + h + 0.011], [0, -1, 0], [[0, 0.0115], [0.004, 0.011]], 12, lin(0xd8a888)); }
+              rod('own.photo.strut', 'walnut', [xa + 0.065, y - 0.0155, H + 0.11], [xa + 0.065, y + 0.03, H + 0.004], 0.004, kF, { n: 6 }); y -= 0.1; }
+            else if (t === 'nameplate') { // (it faces whoever comes to the desk)
+              const kW9 = lin(pick([0x2a2420, 0x4a3426], RS)), p0 = yb - 0.075, p1 = yb - 0.035; box('own.nameplate', 'walnut', -0.12, 0.12, p0, p1, H, H + 0.05, 0.003, kW9); box('own.nameplate.plate', 'brass', -0.105, 0.105, p1 - 0.0005, p1 + 0.0025, H + 0.01, H + 0.041, 0, lin(0xc9a14a), SHARP); for (const [a, b, z] of [[-0.07, -0.02, 0.029], [-0.01, 0.07, 0.029], [-0.045, 0.045, 0.018]]) box('own.nameplate.name', 'gloss', a, b, p1 + 0.002, p1 + 0.005, H + z - (z > 0.02 ? 0.0035 : 0.002), H + z + (z > 0.02 ? 0.0035 : 0.002), 0, lin(0x3a2a14), SHARP); }
+            else if (t === 'mug') { const kM = lin(pick([0xf2f0ea, 0x2a4a8a, 0xc83a32, 0x3a3a3c], RS)), mx = xa + 0.3, my = yf + 0.2; lathe('own.mug', 'china', [mx, my, H], [0, 0, 1], [[0, 0.034], [0.004, 0.038], [0.092, 0.04], [0.095, 0.0385], [0.092, 0.036], [0.01, 0.034]], 20, kM); lathe('own.coffee', 'gloss', [mx, my, H + 0.0095], [0, 0, 1], [[0, 0.0335], [0.066, 0.0352]], 18, lin(0x3a2214)); m.as('own.mug', 'china', () => K.sweepPath(m, [[0.037, 0.078], [0.058, 0.076], [0.066, 0.056], [0.058, 0.033], [0.036, 0.026]].map(([a, z]) => [mx + a * 0.8, my - a * 0.6, H + z]), K.circle(0.0052, 8), kM, [0.6, 0.8, 0]), { joint: true }); }
+            else if (t === 'files') { const n = 1 + Math.floor(RS() * 3); for (let i = 0; i < n; i++) { const kF = lin(pick([0xe8c040, 0xf2f0ea, 0x8ab0d8, 0xe8a0a0], RS)), z = H + i * 0.02, o = ((i * 7) % 3 - 1) * 0.006; box('own.files.' + i, 'paper', xa + o + 0.0005, xa + o + 0.24, y - 0.32, y - 0.008, z, z + 0.003, 0, kF, SHARP); box('own.files.' + i, 'paper', xa + o + 0.0045, xa + o + 0.234, y - 0.312, y - 0.012, z + 0.0025, z + 0.015, 0, lin(0xf4f2ec), SHARP); box('own.files.' + i, 'paper', xa + o + 0.0005, xa + o + 0.24, y - 0.32, y - 0.014, z + 0.0145, z + 0.0202, 0, kF, SHARP); box('own.files.' + i, 'paper', xa + o + 0.02 + i * 0.07, xa + o + 0.085 + i * 0.07, y - 0.009, y + 0.006, z + 0.0002, z + 0.0028, 0, kF, SHARP); if (i === n - 1) { flat('own.files.label', 'paper', xa + o + 0.07, xa + o + 0.17, y - 0.2, y - 0.13, z + 0.0202, lin(0xfaf8f2), 0.0022); lines('own.files.text', xa + o + 0.06, xa + o + 0.18, y - 0.215, y - 0.12, z + 0.0224, 2); } } y -= 0.34; }
+            else if (t === 'plant') { // (a pot with its saucer and soil, a rosette of leaves bent outward)
+              const kP = lin(pick([0xf2f0ea, 0xa85a3a, 0x3a3a3c], RS)), px = xa + 0.07, py = y - 0.07; lathe('own.saucer', 'china', [px, py, H], [0, 0, 1], [[0, 0.052], [0.004, 0.062], [0.01, 0.064], [0.0095, 0.058], [0.005, 0.05]], 18, kP); lathe('own.pot', 'china', [px, py, H + 0.0045], [0, 0, 1], [[0, 0.04], [0.074, 0.052], [0.075, 0.057], [0.093, 0.0585], [0.094, 0.054], [0.08, 0.05]], 18, kP); lathe('own.soil', 'food', [px, py, H + 0.075], [0, 0, 1], [[0, 0.048], [0.012, 0.05], [0.016, 0.03]], 14, lin(0x3a281c));
+              const snake = RS() < 0.4; for (let i = 0; i < 13; i++) { const a = i * 2.4, c = Math.cos(a), d = Math.sin(a), q = i / 13, r0 = 0.024 * (1 - q), L = snake ? 0.1 + q * 0.09 : 0.085 + 0.02 * ((i * 5) % 3), out = snake ? 0.014 * (1 - q) : 0.062 * (1 - q * 0.75), kL = lin([0x3f7434, 0x4f8a3e, 0x5f9a4a][i % 3]); m.as('own.plant', 'fabric', () => K.sweepPath(m, [0, 0.35, 0.7, 1].map((g) => [px + c * (r0 + out * g * (0.5 + g * 0.5)), py + d * (r0 + out * g * (0.5 + g * 0.5)), H + 0.084 + L * (snake ? g : Math.sin(g * 1.9) * 0.8) + q * 0.012]), [[-0.013, 0], [0, -0.0022], [0.013, 0], [0, 0.003]], kL, [-d, c, 0], { scale: [0.55, 1, 0.85, 0.16] }), { joint: true, solid: false }); } y -= 0.16; }
+            else { // (a letter tray in two tiers, post in both)
+              const kT = lin(0x2a2a2c), a = xa, b = xa + 0.26, c = y - 0.34; for (const z of [0, 0.062]) { box('own.tray', 'plastic', a, b, c, y, H + z, H + z + 0.004, 0, kT, SHARP); for (const [e, f] of [[a, a + 0.004], [b - 0.004, b]]) box('own.tray', 'plastic', e, f, c, y, H + z + 0.0035, H + z + 0.028, 0, kT, SHARP); box('own.tray', 'plastic', a, b, y - 0.004, y, H + z + 0.0035, H + z + 0.028, 0, kT, SHARP); const h = 0.006 + RS() * 0.014; box('own.mail', 'paper', a + 0.014, b - 0.016, c + 0.006, y - 0.02, H + z + 0.0035, H + z + 0.0035 + h, 0, lin(0xf4f2ea), SHARP); if (z) { flat('own.mail', 'paper', a + 0.02, b - 0.06, c + 0.03, c + 0.15, H + z + 0.0035 + h, lin(0xd8c49a), 0.0022); lines('own.mail.text', a + 0.03, b - 0.09, c + 0.03, c + 0.13, H + z + 0.0057 + h, 3); } } for (const x of [a + 0.0065, b - 0.0065]) for (const yy of [c + 0.03, y - 0.03]) rod('own.tray', 'plastic', [x, yy, H + 0.003], [x, yy, H + 0.0625], 0.004, kT, { n: 6 }); y -= 0.36; }
             if (y < yf + 0.3) break;
           }
         }

@@ -7885,7 +7885,7 @@
     }
     // (a trade with no island of its own on the floor: a salon's product table)
     if (!zi && plan.room.recipe === 'salon' && kinds.every((k) => k.cl.length && k.key !== 'retail')) {
-      kinds.push(made([{ spec: L.roll('apparel', 'gifts', { kind: ['table'], goods: ['gifts'] }, { w: 1.2, d: 0.7 }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
+      kinds.push(made([{ spec: L.roll('apparel', 'gifts', { kind: ['table'], goods: ['gifts'], demo: ['none'] }, { w: 1.2, d: 0.7 }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
       count.retail = 1;
     }
     // (a stock room's: shelving back to back down its middle, the room's own wall racks' kind)
