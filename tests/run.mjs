@@ -13,6 +13,8 @@ import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { here, OUT } from './harness.mjs';
+import { NEED, needRoom, sweep } from './lib-room.mjs';
+import { folders } from '../tools/tidy.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
@@ -29,6 +31,14 @@ const names = argv.filter((a, i) => !a.startsWith('-') && !(i > 0 && skip.has(ar
 const HAND = ['harness.mjs', 'run.mjs', 'pack-review.mjs', 'rooms-sample.mjs', 'ext-light.mjs', 'ext-light-probe.mjs', 'perf-probe.mjs', 'probe-room.mjs', 'ascii-plan.mjs', 'home-plans.mjs', 'rest-rooms-try.mjs'];
 const all = fs.readdirSync(here).filter((f) => f.endsWith('.mjs') && !HAND.includes(f) && !f.startsWith('lib-') && !f.endsWith('-local.mjs')).sort();
 let tests = names.length ? all.filter((f) => names.some((w) => f.startsWith(w))) : all;
+
+// (lib-room.mjs: room on the drive, and for a full run no finished work folder left standing)
+if (!names.length) {
+  sweep(OUT);
+  try { needRoom(OUT, NEED.run); } catch (e) { console.error(e.message); process.exit(1); }
+  const old = folders().filter((w) => w.finished);
+  if (old.length) { console.error('These work folders are finished, their work is live: take them away first (node tools/tidy.mjs remove <folder>; ask the owner if it is not yours)\n  ' + old.map((w) => w.dir).join('\n  ')); process.exit(1); }
+}
 
 // --changed: the files changed since ref, each to the tests it touches (a test file itself; an app
 // file by the groups below); a file no group knows, or one every test leans on, runs them all
