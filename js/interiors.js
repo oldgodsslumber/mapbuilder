@@ -54,8 +54,14 @@
       const s = F.roll(fid, hash(room.seed, ++L.n), st);
       if (typeof style === 'string') s.style = style;
       if (isJP(room)) s.jp = 1; // (signs in Japanese)
+      // (a restaurant buys its tables and its seats in one color: a booth's as the floor's)
+      if (room.recipe === 'restaurant' && s.colors) {
+        const m = L.match || (L.match = {});
+        if (fid === 'table' && s.top === 'laminate' && s.colors.top != null) s.colors.top = m.top != null ? m.top : (m.top = s.colors.top);
+        if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && s.colors.cover != null) s.colors.cover = m.cover != null ? m.cover : (m.cover = s.colors.cover);
+      }
       // (a shop's vinyl tile is one quiet color; a checkerboard is a rare shop's own)
-      if (fid === 'floor' && s.pattern === 'vct' && !(fix && fix.colorway) && (style == null || style === 'store') && s.seed % 7) s.colorway = 'defgh'[s.seed % 5];
+      if (fid === 'floor' && s.pattern === 'vct' && !(fix && fix.colorway) && !/^(diner|konbini)$/.test(style || '') && s.seed % 7) s.colorway = 'defgh'[s.seed % 5];
       // (a menu board says what this place sells)
       if (fid === 'walldecor' && s.kind === 'menuboard') s.menu = F.menuFor(L.sells || ((I.venueId(room.recipe, room.venue) || room.venue || '') + ' ' + room.recipe), isJP(room));
       if (fid === 'counter' && s.goods === 'pastry' && /donuts/.test(F.menuFor(L.sells || room.venue || ''))) s.food = 'donuts';
@@ -998,7 +1004,7 @@
       if (nC) out.targets.push({ what: 'the freezers', p: [X(1.2 + 2 * cD + 0.9), yL + tD + 1.8 + cW], r: 0.4 });
       // the middle: low tables (folded apparel, books) across the front, the rack rows behind
       const cu0 = ZA + RT, cu1 = W - 0.05 - rD - RT;
-      const tA = L.roll('apparel', null, { kind: ['table'], goods: ['folded'], demo: ['none'], finish: ['wood', 'black'] }, { w: 1.8, d: 1.0, h: 0.76 }), tB = L.roll('apparel', null, { kind: ['table'], goods: ['gifts'], demo: ['none'], finish: ['wood', 'black'] }, { w: 1.8, d: 1.0, h: 0.76 });
+      const tA = L.roll('apparel', null, { kind: ['table'], goods: ['folded'], demo: ['none'], finish: ['wood', 'black'] }, { w: 1.8, d: 1.0, h: 0.76 }), tB = L.roll('shoptable', null, { look: ['farm'], goods: ['housewares', 'playthings', 'towels', 'seasonal'] }, { w: 1.8, d: 1.0, h: 0.76 });
       const af = L.fp(tA), aW = af.mx[0] - af.mn[0], aD = af.mx[1] - af.mn[1];
       let yT = yC0 + 0.3;
       for (let j = 0; j < 2; j++, yT += aD + 1.2) for (let u = cu0 + 0.3, i = 0; u + aW <= cu1; u += aW + 1.2, i++) L.put((i + j) % 2 ? tB : tA, X(u + aW / 2), yT + aD / 2, 0, 0, { role: 'pallet table' });
@@ -6167,7 +6173,8 @@
     } else {
       // apparel: a display table of folded goods first, past the decompression zone; then racks (round
       // and four-way in turn) on a grid, 0.9 m aisles; a gift shop: tables and stepped displays
-      const tb = L.roll('apparel', apparel ? aStyle : 'gifts', { kind: ['table'], goods: apparel ? ['folded'] : ['gifts'], demo: [phones ? 'phones' : 'none'] }, { w: phones ? (W < 7 ? 1.2 : 1.6) : 1.4, d: phones ? (W < 7 ? 0.75 : 0.9) : 0.8 }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
+      const giftsy = kind === 'gifts'; // (its tables each their own line of things: candles, toys, vases, local wares)
+      const tb = giftsy ? goodsTable('gifts') : L.roll('apparel', apparel ? aStyle : 'gifts', { kind: ['table'], goods: apparel ? ['folded'] : ['gifts'], demo: [phones ? 'phones' : 'none'] }, { w: phones ? (W < 7 ? 1.2 : 1.6) : 1.4, d: phones ? (W < 7 ? 0.75 : 0.9) : 0.8 }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
       let yA = y0;
       if (!market && !gallery && !beds && !antiques && !books && !general && kind !== 'outfitter' && span >= tW && y1 - y0 >= tD + 1.0) {
         L.put(tb, X(u0 + span / 2), y0 + tD / 2 + 0.2, 0, 0, { role: 'display table' });
@@ -6177,7 +6184,7 @@
             const make = (i) => (market ? stand(Math.max(1.4, Math.min(1.8, u1 - u0 - 0.05))) : beds ? L.roll('bed', 'showroom', { size: [['queen', 'full', 'king', 'twin'][i % 4]] }) : phones ? tb : gallery || antiques || books ? L.roll('display', 'gallery', { kind: ['plinth'] }) : kind === 'gifts'
         ? (i % 2 ? L.roll('shelving', 'giftshop', { kind: ['stepped'] }, { bays: 1.5 }) : tb)
         : L.roll('apparel', aStyle, { kind: [i % 2 ? 'fourway' : 'round'] }, i % 2 ? { w: 1.3, d: 1.3 } : { w: 1.45 }));
-      const cellGoods = turnOf(general ? ['sweets', 'folded', 'hardware', 'toys', 'jars', 'candles', 'seasonal', 'housewares'] : ['boots', 'gear', 'fishing', 'folded']);
+      const cellGoods = turnOf(general ? ['sweets', 'folded', 'hardware', 'toys', 'jars', 'candles', 'seasonal', 'housewares'] : giftsy ? ['candles', 'local', 'toys', 'vases', 'wrap', 'plush', 'teas', 'seasonal'] : ['boots', 'gear', 'fishing', 'folded']);
       const s0 = general ? goodsTable('jars') : make(0), s1 = general ? s0 : make(1), sx = Math.max(widthOf(L, s0), widthOf(L, s1)), sy = Math.max(depthOf(L, s0), depthOf(L, s1)), AI = gallery ? 1.8 : (phones && W >= 7) || beds ? 1.1 : 0.9, AX = beds ? 0.6 : AI, px = sx + AX, py = sy + AI;
       // (the grid across the whole floor past the cash wrap's queue: the counter's wall's stock, an
       // aisle off it, beyond the counter's far end)
@@ -6185,10 +6192,10 @@
       const nx = Math.floor((spanL + AX) / px), ny = antiques || books || kind === 'outfitter' ? 0 : Math.floor((y1 - yA + AI) / py);
       let k = 0;
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const sp = beds ? make(i + j) : general ? goodsTable(cellGoods()) : (i + j) % 2 ? s1 : s0, ua = uL + (spanL - (nx * px - AX)) / 2 + px * i + sx / 2, y = yA + (y1 - yA - (ny * py - AI)) / 2 + py * j + sy / 2;
+        const sp = beds ? make(i + j) : general || (giftsy && (i + j) % 2 === 0) ? goodsTable(cellGoods()) : (i + j) % 2 ? s1 : s0, ua = uL + (spanL - (nx * px - AX)) / 2 + px * i + sx / 2, y = yA + (y1 - yA - (ny * py - AI)) / 2 + py * j + sy / 2;
         if (ua - sx / 2 < u0 - 1e-6 && y - sy / 2 < yQ) continue;
         const role = beds ? 'mattress' : phones ? 'demo table' : gallery ? 'plinth' : null;
-        const pp = L.put(sp, X(ua), y, 0, 0, { role: role || (market ? (kind === 'grocer' ? 'produce stand' : 'fish case') : general ? 'display table' : kind === 'gifts' ? (sp === tb ? 'display table' : 'stepped display') : sp.kind === 'round' ? 'round rack' : 'four-way rack') });
+        const pp = L.put(sp, X(ua), y, 0, 0, { role: role || (market ? (kind === 'grocer' ? 'produce stand' : 'fish case') : general ? 'display table' : giftsy ? (sp.family === 'shoptable' ? 'display table' : 'stepped display') : sp.kind === 'round' ? 'round rack' : 'four-way rack') });
         if (pp.seats && pp.seats.length) out.targets.push(...seatTargets(pp, 'a chair'));
         // (a mattress store dresses every other bed on a rug, a bedroom's look on the sales floor)
         if (beds && (i + j) % 2 === 0) {
@@ -10023,7 +10030,8 @@
   // thing; a diner bright and warm; a konbini brightest). tint: [color, share] the lamps' color
   // drawn toward, whatever the look's lamps: a konbini's cool fluorescent white)
   I.LIGHT_LEVELS = {
-    bar: { gain: 0.8, bounce: 0.04, wall: 3.5, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.1, spill: 1, up: 1 },
+    // (a bar of a few cans on black walls lifted till its seats read, still the dimmest of them)
+    bar: { even: 0.36, lift: 1, gain: 0.8, bounce: 0.04, wall: 3.5, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.1, spill: 1, up: 1 },
     konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { even: 0.4, lift: 1, gain: 1.1, bounce: 0.13, wall: 0.4, spill: 0.7, up: 0.7, tint: [0xfff4e4, 0.4] },
     bank: { even: 0.62, gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
     cleaners: { gain: 1.15, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f6fa, 0.4] },
