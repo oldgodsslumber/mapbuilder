@@ -9863,8 +9863,8 @@
     // a door's casing on a wall face: two uprights and a head, 7 cm wide. at2(u): the face's point at u; o as foot's
     const casing = (at2, u0, u1, lo2, hi2, top, o, back) => {
       if (!joined || top + 0.07 > H - 0.02) return;
-      const m = at2((u0 + u1) / 2), a = areas && areaAt(plan, m[0] + o[0] * 0.15, m[1] + o[1] * 0.15); if (a && a.finish && a.finish.trim) return;
-      const d = back ? 0.012 : 0.02, key = 'paint:' + hex6(back ? joined.back : joined.door), A = at2(u0), B = at2(u1), phi = Math.atan2(B[1] - A[1], B[0] - A[0]);
+      const m = at2((u0 + u1) / 2), a = areas && areaAt(plan, m[0] + o[0] * 0.15, m[1] + o[1] * 0.15); const own = a && a.finish && a.finish.trim; if (own && (plan.type !== 'bare' || own.base == null)) return;
+      const d = back ? 0.012 : 0.02, key = 'paint:' + hex6(own ? own.base : back ? joined.back : joined.door), A = at2(u0), B = at2(u1), phi = Math.atan2(B[1] - A[1], B[0] - A[0]);
       const b = (p, q, z0, z1) => { if (q - p < 0.02) return; const c = at2((p + q) / 2); box(parts, key, [c[0] + (o[0] * d) / 2, (z0 + z1) / 2, -(c[1] + (o[1] * d) / 2)], [q - p, z1 - z0, d], phi); };
       b(Math.max(lo2, u0 - 0.07), u0, 0, top + 0.07); b(u1, Math.min(hi2, u1 + 0.07), 0, top + 0.07); b(u0, u1, top, top + 0.07);
     };
@@ -10015,6 +10015,9 @@
           box(lp, 'door', [m, 0.525, 0], [d.w - 0.02, 1.05, 0.04]); box(lp, 'door', [m, 1.965, 0], [d.w - 0.02, 0.23, 0.04]);
           for (const e of [-1, 1]) box(lp, 'door', [m + e * (gw / 2 + sw / 2), 1.45, 0], [sw, 0.8, 0.04]);
           quadV(lp, 'glass', x0, 0, x1, 0, 1.05, 1.85);
+        } else if (d.look === 'gilt') { // (a palace's: cream, two panels in gilt moldings each side)
+          box(lp, 'paint:e9dfc8', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
+          for (const [z0, z1] of [[0.2, 0.86], [1.16, 1.94]]) for (const v of [-1, 1]) { const P = (u0, u1, a0, a1) => box(lp, 'paint:c6a24e', [(s * (u0 + u1)) / 2, (a0 + a1) / 2, v * 0.023], [u1 - u0, a1 - a0, 0.007]), l = 0.14, h = d.w - 0.16; P(l, h, z0, z0 + 0.018); P(l, h, z1 - 0.018, z1); P(l, l + 0.018, z0 + 0.018, z1 - 0.018); P(h - 0.018, h, z0 + 0.018, z1 - 0.018); }
         } else box(lp, leaf, [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
         if (d.look !== 'bookcase') hardware(lp, s * (d.w - 0.09), -s, false);
         // (in a wall running front to back the leaf lies along y: turned a quarter, so it opens the other way round)
@@ -10058,7 +10061,7 @@
       if (plan.transom && plan.transom.z1 - top > 0.15) { const A = at(d.wall, a), B = at(d.wall, b); quadV(parts, 'glass', A[0], A[1], B[0], B[1], top + 0.05, plan.transom.z1); bar(parts, 'frame', d.wall, a, b, plan.transom.z1 - 0.05, plan.transom.z1); }
     }
     // (what is built in, js/inside.js N.askBare: columns, steps, rails)
-    for (const b of plan.blocks || []) { if (b.ghost) continue; const [x0, y0, x1, y1] = b.rect, key = b.mat || 'paint:' + hex6(b.color), n0 = parts[key] ? parts[key].pos.length : 0; box(parts, key, [(x0 + x1) / 2, (b.z0 + b.z1) / 2, -(y0 + y1) / 2], [x1 - x0, b.z1 - b.z0, y1 - y0]); if (b.rise) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.rise * (-p[i + 2] - y0)) / (y1 - y0); } // (rise: a handrail's slope, up along the room)
+    for (const b of plan.blocks || []) { if (b.ghost) continue; const [x0, y0, x1, y1] = b.rect, key = b.mat || 'paint:' + hex6(b.color), n0 = parts[key] ? parts[key].pos.length : 0; box(parts, key, [(x0 + x1) / 2, (b.z0 + b.z1) / 2, -(y0 + y1) / 2], [x1 - x0, b.z1 - b.z0, y1 - y0]); if (b.rise) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.rise * (-p[i + 2] - y0)) / (y1 - y0); if (b.riseX) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.riseX * (p[i] - x0)) / (x1 - x0); } // (rise: a handrail's slope, up along the room; riseX: across it)
     // the walls between rooms: both faces, cut round their doors (a header over each), the gaps'
     // jambs and soffits; a free end capped; a wall off the floor (z0) its underside
     const IN_TOP = 2.1;
@@ -10471,7 +10474,7 @@
     }
     plan.doors.forEach((d, i) => {
       if (open[i] || d.fixed) {
-        if (o.leaves && d.wall === 'inner') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
+        if (o.leaves && d.wall === 'inner' && d.kind !== 'opening') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
         return;
       }
       if (d.kind === 'opening') return;

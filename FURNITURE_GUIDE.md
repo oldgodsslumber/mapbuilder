@@ -1907,9 +1907,11 @@ casino set's own kit (`F.CASINO.kit`) and loads after it.
 - **Pictures:** `portrait`, one of four (the king, a lady, a rider, the gardens) by `colors.seed`; hangs, 1.1 to 2 m wide.
 - **Bars:** `bar` (runs join side by side at one width), `backbar` (against the wall behind it, 1.1 m clear between),
   `roundbar` (4.8 m across, its stools about 0.3 m out) and `barstool` (seat 0.76 m).
+- **Music:** `harpsichord` (its player at the front, the bench of the set before it; the long straight side, on the player's left,
+  goes against a wall, and the lid is propped open from there).
 - **Hotel:** `keys`, the pigeonholes behind a hotel desk.
 - **Its carpet** is the floor material `floor.carpet-royal.0` to `.3` (crimson, blue, green, cream), not in the floor family's
-  own slots: nothing rolls it by chance.
+  own slots: nothing rolls it by chance. `floor.wall-royal.0` and `.1` are a striped paper for walls (blue, crimson).
 - **Bedroom and food:** `bed` (four posts, curtains), `cakes` (a glass counter, served from behind), `champagne` (a
   tower of glasses), `buffet` (an island, food on both sides).
 
@@ -1953,6 +1955,41 @@ What an old downtown casino has kept since the twenties, for Jazz Age. Two famil
 - **`billfix`**, on the museum's kit: `bills`, a row of framed pictures as wide as asked. Twelve pictures (four players, a
   house with an iron balcony, a cocktail, a hand of cards, a paddle steamer, a saxophone, piano keys, a dancer, a drum) in
   eight sets of colors, rolled from the piece's own seed.
+
+### 6.45 Backstairs set (js/furnish-backstairs.js)
+
+Family `backfix`: what the staff of a palace use that no other house has. Same `tone` and kit as `royalfix`; loads after
+`feastfix`. No words.
+
+- **Hung:** `camera` (a dark dome, on the ceiling), `bells` (the servants' bells, on springs), `bars` (gilt, for the
+  opening of a cashier's window: set `w` and `h` to the opening).
+- **On a top:** `till`.
+- **Bell desk:** `bellcart`, `baggage` (a stack of trunks and boxes), `bagrack` (bags on shelves).
+
+**Budgets (L0 / L1):** `camera` 1,500 / 120 to `bellcart` 13,000 / 760; `bells` and `bagrack` by width.
+
+### 6.46 Cellar bar of the revolution (js/furnish-revolt.js)
+
+Family `revoltfix`: the bar under Louis'. Its `tone` is its wood, paint and iron (`tavern`, `smoked`, `bleached`,
+`oxblood`). Loads after `backfix`. No words, no blood.
+
+- **The bar:** `barricade` (palace furniture piled against a counter; bar front toward the guests), `dresser` (jugs and
+  bottles behind it), `tun` (a great cask with a tap).
+- **To sit at:** `planktable`, `plankbench`, `candlebarrel`, `caskstool`.
+- **To look at:** `scaffold` (a clean guillotine on its stage, roses in its basket), `press`, `sheets` (pamphlets on a
+  wall: lines and small pictures), `banners`.
+- **The vault:** `pillar`, `ribs` (hung from the ceiling; its foot at the pillar's top), `stonearch` (blind, at a wall).
+
+Its room asks for `floor.wall-rubble.n` as its walls and `floor.flagstone.n` underfoot (js/furnish-floors.js `FINE`).
+
+### 6.47 The Royal Getaway (js/furnish-getaway.js)
+
+Family `getawayfix`: a carriage ride through a painted forest, and its gift shop. `tone`: `gilt`, `rose`, `celadon`,
+`midnight`. No words, no real animals.
+
+- **The ride:** `carriage`, `horse` (carousel, on its pole), `track` (5 cm high, walked over), `canopy` (hung) and `mast`.
+- **Along it:** `flats` (painted scenery; slot `scene`: `forest`, `village`, `fields`, `palace`), `barrier`, `hut`, `coin`.
+- **The shop:** `giftwall` and `gifttable` (slot `goods`: `crowns`, `fans`, `carriages`, `globes`), `gifttill`, `fanwall`.
 
 ## 7. Real dimensions
 
@@ -2177,11 +2214,11 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
 | 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
 | 31 | Warehouse and parcel work | Done: warefix (17 kinds, 4 looks) |
-
-| 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
-| 32 | Palace set | Done: section 6.42, 31 kinds, 4 tones; pass at 600 rolls |
-| 33 | Feast set | Done: section 6.43, 33 kinds, 4 tones; pass at 600 rolls |
-| 34 | Old casino set | Done: section 6.44, 6 kinds in 2 families; pass at 200 rolls |
+| 32 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
+| 33 | Palace set | Done: section 6.42, 32 kinds, 4 tones; pass at 600 rolls |
+| 34 | Feast set | Done: section 6.43, 33 kinds, 4 tones; pass at 600 rolls |
+| 35 | Old casino set | Done: section 6.44, 6 kinds in 2 families; pass at 200 rolls |
+| 36 | Backstairs set | Done: section 6.45, 7 kinds, 4 tones; pass at 600 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)

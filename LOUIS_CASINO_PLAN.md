@@ -1,5 +1,7 @@
 # Louis': plan for a French 18th-century casino
 
+**Changing size (2026-12-29):** the user wants Louis' at about 60%. See "The smaller Louis'" for the plans; the other sections describe the full size, built up to stage 7.
+
 Status: stages 1 to 5 are built (2026-12-29): the outside, every room with its walls, doors, floors and lamps, the casino and palace furniture, and the rooms by the front doors furnished: the hall, the casino floor, the King's Chamber, the card room, the salon bar, the hotel desk and lounge, the elevator lobby and the galleries. Branch `casino-louis`. In the app it is the landmark `d-lv-louis-casino`.
 
 ## The idea
@@ -178,6 +180,27 @@ Differences from the plan:
 - **The water does not move.** Its level is fixed when the casino is placed.
 - **The Hall of Mirrors** has its tall mirrors now, with painted reflections, on every pier and beside the stairs, and seats round two carpets.
 
+### Behind the scenes, as built (stage 7)
+
+`js/louis-fit.js` lays 33 more rooms, with a small new set, `backfix` (js/furnish-backstairs.js). `tests/louis-rooms.mjs` checks them; `PART=staff` of `tests/louis-walk.mjs` walks through them.
+
+- **Cage:** four windows with gilt bars, a till and a note counter at each, chip cabinets, a supervisor's desk under the camera pictures.
+- **Vault:** behind the cage, by one door; a steel fence across it with an open gap for a gate, safe-deposit boxes, shelves, two counting tables.
+- **Count room:** eight clear tables with two seats each and a camera over every one. The way in is through the metal detector, with lockers on both sides of it so nobody walks around. The carts have a room of their own, reached only from the count room.
+- **Surveillance** (upstairs): ten banks of camera pictures on one wall, six double desks in two rows, the recorders beside them.
+- **Security:** a counter, three desks, the radio, a console, and a small interview room with a mirror, walled off in the corner.
+- **Staff side, ground floor:** dining room (15 tables, food along the front wall), lockers and showers, loading dock, dry store, two staff ways out, the long hall. A row of servants' bells hangs in each hall.
+- **Upstairs:** wardrobe with its mending and pressing, slot workshop, two dressing rooms, offices, meeting room, records, linen, and two offices in full palace style for the people who run it.
+- **Bell desk, luggage store and the store behind the theater stair:** racks of trunks and hat boxes, brass carts.
+
+Differences from the plan:
+
+- **The count room's two doors** do not lock: the app has no locks between rooms. The rule that is tested is that there is no other way in.
+- **The gate of the vault** is a gap, not a leaf that swings.
+- **Laundry and plant room** are in the cellar, stage 8. The public restrooms, the upstairs elevator lobby, its quiet room and the upper garden landing are in no stage yet and still have only their lamps and fittings.
+
+Changed from stage 6: more tables and one green runner in The Little Peasant; a second carpet and a rope for the buffet line in Let Them Eat; five pictures in the theater's foyer that show the feast with the water higher in each; paler painted curtains in the mirrors, which read as black windows by day.
+
 ### Where Rien and the Royal Getaway go
 
 Neither changes the outside, and the casino floor keeps its size.
@@ -225,6 +248,188 @@ Neither changes the outside, and the casino floor keeps its size.
 - **Doors:** the event store's door in the cellar hall (30 across) becomes the ride's staff door, and the store gets a door of its own at 23.
 - **Height:** the cellar's 4 m is enough for a carriage (2.6 m).
 - **Built:** all of it in stage 8, with the cellar. It needs one new set, `getawayfix`: carriage, horse, pavilion, flats, checkpoint, coin, each with four looks.
+
+## The smaller Louis'
+
+The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **All of it is built: stages A to G.**
+
+The building is not scaled down. Doors, furniture, ceilings, stairs, elevators and walkways stay life-size, and there is less of everything.
+
+### Sizes
+
+| | Full size | Smaller | |
+|---|---|---|---|
+| Palace, wide x deep | 92 x 56 m | 56 x 34 m | 61% each way, 37% of the floor |
+| Middle of the front | 28 m, 5 windows | 24 m, 5 windows | steps forward 1.5 m, as before |
+| Each wing of the front | 32 m, 5 windows | 16 m, 3 windows | the windows are 5.1 m apart, not 6.4 |
+| Palace floors | two of 5.5 m | the same | |
+| Tower, wide x deep | 80 x 18 m, 19 windows | 46.2 x 16.4 m, 11 windows | the windows stay 4.2 m apart |
+| Tower floors | 14 of 3.4 m | 8 of 3.4 m | 7 guest floors and the penthouses |
+| Height to the top of the roof | about 67 m | about 46 m | |
+| Guest rooms | 442, and 8 penthouses | 119 rooms, 7 suites, 5 penthouses | |
+| Cellar | 4 m high | 4 m high, 832 m2 | dug only where it is needed |
+| Lot it wants | 130 x 129 m | 86 x 86 m | fountain, 24 guest and 12 staff places, dock yard |
+| Smallest with the dock yard | about 114 x 100 m | about 76 x 80 m | fountain, 12 guest places |
+| Smallest it takes | about 94 x 80 m | 62 x 58 m | a court and two beds; no fountain, parking or dock yard |
+
+The lot sizes were tried in the app in stage A (`tests/louis-place.mjs`), and on 294 lots by script (`tests/louis-grounds.mjs`).
+
+### The front
+
+- **Stays:** the pediment, the paired columns, three pairs of glass doors, the five tall windows above them, the balustrade, the slate roofs with round dormers, both gold names, and the tower in three parts with the higher middle.
+- **Goes:** two windows from each wing on each floor; the tower's 7 + 5 + 7 windows become 3 + 5 + 3; six tower floors.
+- **What changes in its look:** the middle is 43% of the front instead of 30%. It could only be kept at 30% with three doors and no windows beside them.
+
+### Rooms
+
+| | Rooms |
+|---|---|
+| **Kept, smaller** | Hall of Mirrors (24 x 9.2 m, still two floors high, with a balcony), casino floor (28 x 15.5 m, two floors high; 61 slots where there were 179, 8 tables, round bar, big wheel, players' desk), The Little Peasant (16 x 10.5 m, 40 seats), Rien (10 x 5.8 m, 5 tables), Let Them Eat (16 x 10.5 m, 64 seats where there were 180), the Queen's Theater (16 x 12.2 m with its stage, 90 seats), King's Chamber (10 x 4.2 m), The Last Drop (16 x 10 m), the Royal Getaway with its gift shop (18 x 8.8 m, still two carriages), hotel desk and lounge |
+| **Kept, one of each** | cage, vault, count room with its locked way in and carts, security with the interview room, camera room, main kitchen, dock, office, luggage, laundry, heating plant, power |
+| **Merged** | card room + salon bar = the salon, upstairs at the front right; staff dining + lockers and showers; two dressing rooms + wardrobe; linen + uniforms + housekeeping; kegs + wine + ice; slot workshop + furniture and event stores; two executives' offices + manager + offices = one office; bell office + luggage + bags |
+| **Dropped** | galleries round the casino (the balcony stays), three quiet rooms, meeting room, records, the garden halls, barrel store |
+
+Everything the user named fits.
+
+### Getting about
+
+- **Staff** have one hall down the left side and along the back, on both floors. Checked by script: every staff room can be reached from the dock without a public room, but for the tower, where housekeeping uses the guests' corridor from the service lift, as in the full size.
+- **A third stair**, for staff, from the cellar to the second floor at the front right. It serves Rien's pantry, the office and the salon's bar pantry. A servants' passage in the cellar leads to it.
+- **Guests:** the front doors, the Hall of Mirrors, the passage under the balcony, the casino. The elevators can be reached past the hotel desk without crossing the casino.
+- **The grand stair** has two flights that rise toward the middle. People walk between and under them.
+- **The count room** has one way in, through the locked room.
+- **Ways out:** front doors, a side door at the café, one at the elevators, two at the back, the dock. Both tower stairs run from the cellar to the roof, and the tower's lowest corridor has a door to the palace roof at each end.
+- **The tower's columns** stand at the ends of the slot rows. Three down each side, 18 m apart across the room, under beams that part the ceiling in fields. The full size had one every 8 m and no beams.
+
+### The guest floors
+
+One layout, repeated on 7 floors: 17 rooms of one type, 4.2 m wide, and one suite in the space round the elevators. The 6 at the front are 8 m deep and the 11 at the back 6.6 m: the front ones get a pair of chairs by the window. The top floor has 5 penthouses of one type, 12.6 m wide, a butlers' pantry and a small salon for their guests.
+
+### The cellar
+
+- **The Last Drop:** rough stone, a barricade for a bar front, plank tables, the guillotine on a low stage. No polish and no Deco, so it cannot be taken for the cellar bar of the Jazz Age casino.
+- **The Royal Getaway:** the pavilion and first carriage by the vaulted passage, the painted countryside, the checkpoint with the second carriage, and out through the gift shop.
+
+### Every room's corners
+
+In meters: across from the left end, then back from the wings' front. Doors and furniture blocks are in the picture, `small-plans.png`.
+
+- **Ground floor:** Staff stairs 7.7, 13.8 to 10.5, 19.6; Service lift 5.1, 16.55 to 7.7, 19.6; Two elevators 45.37, 17.52 to 51.1, 19.6; Guest stairs 42.57, 13.8 to 45.37, 19.6; Hall of Mirrors two floors high 16, -1.5 to 40, 7.7; Passage under the balcony 16, 7.7 to 40, 10.5; Casino floor, two floors high 12, 10.5 to 40, 26; The Little Peasant 0, 0 to 16, 10.5; Café pantry 2, 10.5 to 12, 13.8; Staff hall 0, 10.5 to 2, 28; Food store 2, 13.8 to 5.1, 19.6; Glass and silver 5.1, 13.8 to 7.7, 16.55; Cleaning 10.5, 13.8 to 12, 19.6; Staff landing 2, 19.6 to 12, 21.8; King's Chamber 2, 21.8 to 12, 26; Staff hall 2, 26 to 42, 28; Kitchen 0, 28 to 12, 34; Loading dock 12, 28 to 18.6, 34; Way out 18.6, 28 to 21, 34; Staff dining and lockers 21, 28 to 33, 34; Security 33, 28 to 39.6, 34; Way out 39.6, 28 to 42, 34; Locked way in 42, 26 to 45.4, 28.8; Carts 42, 28.8 to 45.4, 34; Count room 45.4, 26 to 56, 34; Cage 40, 21.8 to 47, 26; Vault 47, 21.8 to 56, 26; Elevator hall 40, 19.6 to 56, 21.8; Way to elevators 40, 13.8 to 42.57, 19.6; Luggage 45.37, 13.8 to 51.1, 17.52; Women 51.1, 13.8 to 53.55, 19.6; Men 53.55, 13.8 to 56, 19.6; Lounge 40, 0 to 46, 5.8; Rien 46, 0 to 56, 5.8; Hotel desk 40, 5.8 to 49, 13.8; Rien's pantry 49, 5.8 to 56, 8; Office 49, 8 to 53.2, 13.8; Staff stairs 53.2, 8 to 56, 13.8.
+- **Second floor:** Staff stairs 7.7, 13.8 to 10.5, 19.6; Service lift 5.1, 16.55 to 7.7, 19.6; Two elevators 45.37, 17.52 to 51.1, 19.6; Guest stairs 42.57, 13.8 to 45.37, 19.6; Hall of Mirrors, open below 16, -1.5 to 40, 7.7; Balcony 16, 7.7 to 40, 10.5; Casino floor, open below 12, 10.5 to 40, 26; Let Them Eat 0, 0 to 16, 10.5; Banquet kitchen 2, 10.5 to 12, 13.8; Dishwashing 2, 13.8 to 5.1, 19.6; Cold store 5.1, 13.8 to 7.7, 16.55; Cleaning 10.5, 13.8 to 12, 19.6; Staff hall 0, 10.5 to 2, 28; Staff landing 2, 19.6 to 12, 21.8; Linen and uniforms 2, 21.8 to 12, 26; Staff hall 2, 26 to 40, 28; Laundry 0, 28 to 10, 34; Camera room 10, 28 to 18.6, 34; Wardrobe and dressing 18.6, 28 to 28.4, 34; Backstage 28.4, 28 to 40, 34; Queen's Theater 40, 21.8 to 56, 34; Elevator hall 40, 19.6 to 56, 21.8; Way to elevators 40, 13.8 to 42.57, 19.6; Cloakroom 45.37, 13.8 to 51.1, 17.52; Women 51.1, 13.8 to 53.55, 19.6; Men 53.55, 13.8 to 56, 19.6; Salon: bar and card tables 40, 0 to 56, 5.8; Salon, sofas 40, 5.8 to 49, 8; Pantry landing 49, 5.8 to 56, 8; Foyer 40, 8 to 48, 13.8; Bar pantry 48, 8 to 53.2, 13.8; Staff stairs 53.2, 8 to 56, 13.8.
+- **Cellar:** Staff stairs 7.7, 13.8 to 10.5, 19.6; Service lift 5.1, 16.55 to 7.7, 19.6; Two elevators 45.37, 17.52 to 51.1, 19.6; Guest stairs 42.57, 13.8 to 45.37, 19.6; The Last Drop 24, 8 to 40, 19.6; Vaulted passage 24, 19.6 to 40, 21.8; Elevator hall 40, 19.6 to 56, 21.8; Women 51.1, 13.8 to 53.55, 19.6; Men 53.55, 13.8 to 56, 19.6; Royal Getaway ride 22, 21.8 to 33.5, 30.6; Boarding 33.5, 21.8 to 40, 26.4; Gift shop 33.5, 26.4 to 40, 30.6; Servants’ passage 22, 6 to 56, 8; Servants’ passage 22, 8 to 24, 19.6; Staff hall 2, 19.6 to 24, 21.8; Kegs, wine and ice 12, 13.8 to 22, 19.6; Lift machines 5.1, 13.8 to 7.7, 16.55; Cleaning 10.5, 13.8 to 12, 19.6; Power 2, 13.8 to 5.1, 19.6; Heating, cooling, water 2, 21.8 to 12, 28; Workshop and store 12, 21.8 to 22, 28; Staff stairs 53.2, 8 to 56, 13.8.
+- **Tower:** 4.9, 11.6 to 51.1, 28; corridor 19.6 to 21.4; every room 4.2 m wide from 4.9 on, 8 m deep at the front and 6.6 m at the back. Suite: sitting room 38.5, 11.6 to 42.57, 19.6; dressing room 42.57, 11.6 to 51.1, 13.8; bedroom 45.37, 13.8 to 51.1, 17.52. Housekeeping: 10.5, 13.8 to 13.3, 19.6; linen 4.9, 11.6 to 13.3, 13.8; carts 4.9, 13.8 to 7.7, 16.55.
+
+### What carries over
+
+| Stage | As is | To do again |
+|---|---|---|
+| 1 Outside | the way every part is drawn: stone, columns, roofs, gardens | `PLAN` in `louis-design.js`; positions written as numbers in `louis-3d.js`; distances in `Q.PALACE` |
+| 2 Empty rooms | how rooms, halls, stairs and repeated floors are declared | the whole room list with its doors, lamps and views; the walk test's list |
+| 3 Games | all of it | nothing |
+| 4 Palace set, night lights | all of the furniture | the places of the outside lights |
+| 5 Public rooms | furniture, colors, wall panels, chandeliers | the layout of all of them |
+| 6 Places to eat, show | furniture, the flood set (the stage is 16 m wide, the old theater 21 m) | the layout of all of them; the backcloth's width |
+| 7 Staff rooms | furniture | the layout; about half as many rooms |
+| 8 Cellar (unfinished) | the revolution furniture, written but not checked | the layout |
+
+Rooms are laid by hand in the plan's own meters, so none of the old layouts can be reused as they stand. The casino is not published, so no saved map is affected.
+
+### New order of stages
+
+| Stage | Built |
+|---|---|
+| A (built) | Outside at the new size, its lot and gardens, night lights |
+| B (built) | Empty rooms on every floor, cellar and tower too; the walk test |
+| C (built) | Hall of Mirrors, casino floor, King's Chamber, salon, hotel desk, lounge, elevator halls, restrooms |
+| D (built) | The Little Peasant, Let Them Eat, Rien, the Queen's Theater, their kitchens |
+| E (built) | Money rooms and staff rooms, with whiter, brighter light than the full size had |
+| F (built) | The Last Drop, the Royal Getaway, the cellar |
+| G (built) | Guest floor, penthouses, roof |
+
+No room is left for later this time: every room in the plan belongs to a stage. What was noted for stage 8 (bare restrooms, dim staff rooms, the empty wall in the carts room, the high cost of drawing The Little Peasant) goes into C, D and E.
+
+### Settled by the user, 2026-12-29
+
+Eight tower floors; King's Chamber and the salon both kept; one room type and a suite; this version replaces the full-size one.
+
+### Stage A, as built
+
+The outside at the new size, its lot, garden and night lights. Different from the approved plan:
+
+- **The tower is 1.4 m deeper at the front**, so that both stairs come out on its roof behind the slate, as in the full size.
+- **The stairs and elevators changed places** with each other in both cores, for the same reason. The rooms beside them moved with them; the corners above are the new ones.
+- **The big machines stand on the tower's roof**, inside the slate. The low roof behind the tower is only 6 m deep, and guest rooms look out on it, so it has one low air handler and the kitchens' fans.
+- **Side windows** are 4.6 to 5.3 m apart, not 6.4, seven to a side. On the right, those by the staff stair, the restrooms, the money rooms and the theater are blind, as before.
+- **One garden bed each side** of the court, where the full size had four.
+- **Inside** there are only the bare Hall of Mirrors, its passage and the casino floor with its columns and beams. Stages C to G furnish them.
+
+### Stage B, as built
+
+All 97 rooms are in `js/louis-rooms.js`: walls, doors, floors, lamps. The guest floor is worked out once and shown on 7 levels, so 150 can be walked. `louis-walk` and `louis-keep` check them. Different from the plans:
+
+- **The slot rows on the casino's right moved**, so that each column stands at the end of a row or free: the double row is at 16.5 back, in line with the middle column, and the single row is along the right wall. The players' desk went to the back wall, beside the cage. Every way across the floor is 1.8 m or more, stools counted; the middle one, up to the round bar, is nearly 3 m. Checked by script before the walls were set; stage C lays the tables to it.
+- **The salon is L-shaped.** The front staff stair opens toward the front on every floor, so it needed a landing (7 x 2.2 m) where the salon's back right corner was. The bar moved up by a meter; it loses one stool.
+- **The servants' passage in the cellar** runs in front of that stair, not beside it. The Last Drop reaches up to it, 1.6 m deeper than drawn: the app digs a cellar out as eight boxes at most, and the strip between the two was left as ground one could not walk through. `louis-walk` checks that now.
+- **The suite and the housekeeping rooms** are parted further back from the front, where no wall ends on a window.
+- **The luggage room** has a second door, to the office, so porters need not cross the hotel desk.
+- **The grand stair** is a new built-in piece, a flight along a wall that is open to walk under (kit `flight`, js/inside-plan.js). Each half has 31 steps of 17.7 cm and a landing half way; two columns carry the landing in the middle.
+- **Staff rooms** are lit by one cool white light, hung at 3.6 m under the 5.5 m ceilings, and evenly. Kitchens have flat panels.
+- **At night** about two thirds of the guest windows glow, by the same seeded roll in the window shader that lights every home and small hotel. The tall windows had been taken for offices, dim and gray. The tower's windows carry a number of their own (60, `B.roomUser`), used by no other building. No light was added.
+- **The machines on the tower's roof** stood a meter in front of the doors out of the stair heads, and one could not cross the roof. They are smaller now and stand beside the heads.
+- **Kitchens' cold stores and the theater's tiers and stage** are walls and steps inside a room; they come with its furniture, in stage D.
+- **Frame times outside, full size against this one**, measured in turn, twice, at 1920 x 1080 with no frame limit, going round the front at 120 and 60 m: by day 4.2 to 4.8 ms against 2.9 to 3.7, by night 4.5 to 4.9 against 2.8 to 3.4. 416,000 triangles against 877,000. The rooms were still empty in this one, and partly furnished in the full-size one.
+
+### Stage C, as built
+
+The hall, arcade, casino, balcony, King's Chamber, salon, desk, lounge, elevator halls, cloakroom and restrooms, in `js/louis-fit.js`. `louis-rooms`, `louis-keep` and the rooms of `louis-walk` check them.
+
+- **The windows at night.** The tower's (user 60) now light as an ordinary hotel's do, warm rooms next to dark ones, compared from the same distance. The palace's own front windows (user 61) are halls lit all night. No light was added.
+- **The casino's ways** are 1.8 m or more, stools counted. The main ones are 2.6 m, not the 3 m of the full size; the test asks for 2.6.
+- **Sizes are fixed, looks are rolled.** A smaller room has no slack for a chair that is 4 cm wider in another house, so `T.one` takes the middle of a piece's range where a layout does not say. Colors and looks still roll.
+- **The walk test** passes over a pocket under 1.7 m2 (behind a dealer, inside a bar), unless a door opens on nothing else.
+
+### Stage D, as built
+
+The Little Peasant, Let Them Eat, Rien, Après Moi, and the kitchens, pantries, stores and stage behind them.
+
+- **Seats:** The Little Peasant 39, Let Them Eat 48 at four long tables (64 were planned), Rien 10, the theater 80.
+- **The Little Peasant costs less to draw** because its tables, chairs, trees and fences are the same few meshes, repeated.
+- **The theater** has five rows of steps, an arch over a stage 0.9 m up, and steps to the stage from the house and from behind.
+- **Kitchens** are lit by flat panels in one cool white.
+- **A lamp may have a set length** (`w` in a lamp of `js/inside-plan.js`); it then lies along a narrow room. Rooms that do not ask for it are lit as before.
+
+### Stage E, as built
+
+The cashiers' cage, vault, count room, security, staff dining, lockers, loading dock, staff halls, office, luggage, linen, laundry, camera room, wardrobe and cleaning rooms.
+
+- **Light:** long white batten lamps in one cool white, spaced along each room. The full size's dim corners are gone.
+- **No dressing rooms** apart from the wardrobe, which has its own mirrors; the smaller theater has no room for them.
+- **The security office** sits between the vault and the staff hall, so money never crosses a guest room.
+
+### Stage F, as built
+
+The Last Drop, the vaulted passage, the Royal Getaway with its boarding room and gift shop, the cellar's staff halls, stores and machine rooms.
+
+- **The Last Drop** has walls of rough stone, a floor of worn slabs, four pillars with ribs, a counter made of piled-up palace furniture, a press at work and a clean guillotine on its stage. Two new wall and floor patterns were drawn for it (`wall-rubble`, `flagstone`).
+- **The ride** is walked, not ridden: one carriage waits under the tent, the other stands before the barrier at the end. Horses are carousel horses on poles. The track is 5 cm high and can be stepped over.
+- **The way out** is past the guard's hut and the big coin, through the gift shop.
+- **Sizes changed from the plan:** the boarding canopy is 4.4 x 2.4 m on four masts, not eight posts.
+- **In the Hall of Mirrors** the two benches beside the stairs are gone: they left 0.4 m to get round to the first step.
+
+### Stage G, as built
+
+The guest floor (once, shown on 7 levels), the penthouses, housekeeping and the two stair heads on the roof. One new piece: a harpsichord (`royalfix`).
+
+- **A guest room** has a bed with a canopy, a desk under a mirror, a wardrobe by the door and a bath with a tub. The six at the front are deeper and have two chairs at the window.
+- **The suite** is a sitting room, a dressing room and a bedroom in the space round the elevators.
+- **A penthouse** has a bedroom, a bath with a tub and a walk-in shower, a salon with a seating group and a harpsichord, and a table for eight. There is no balcony: the tower's front stays as it was approved.
+- **The top floor's guests** share a small salon with a bar and a card table. A butlers' pantry, plates and silver are opposite.
+- **Walls** are papered over a cream dado with gilt moldings: blue on the guest floors, crimson at the top. Paper and moldings are drawn with the walls, once for all seven guest floors, and add no furniture.
+- **Corridors** have pictures, mirrors and wall lights between the doors, under a row of small ceiling lamps.
+- **Doors between guest rooms and halls**, and the palace's own downstairs, are cream with gilt moldings and a lever. They had a push bar like the staff's doors.
+- **A door's head** is at 2.1 m on both sides of the wall. A room's front wall opens 2.2 m by default, which left a strip to see through over the leaf.
+- **An opening with no door** had an unseen leaf standing in the walker's way beside it (`I.solids` in js/interiors.js, so in every building). It is gone; the penthouse's walk round the table found it.
+- **Frame times inside**, turning on the spot at 1920 x 1080 with no frame limit, on an RTX 5090 (the middle frame, then the slow twentieth): Hall of Mirrors 7 and 10 ms, casino floor 8 and 10, The Last Drop 8 and 10, boarding for the ride 8 and 9, guest hall 10 and 13, a front guest room 12 and 16, a back one 10 and 15 (23 in one run), a penthouse's salon and dining room 11 and 14. 2.0 to 3.8 million triangles in view; the guest rooms have the most, since the rooms next to them are drawn too.
 
 ## New furniture
 
@@ -291,7 +496,7 @@ Each stage ends with pictures for you and a commit on this branch. No full suite
 | 4 (built) | Palace set; the lights outside at night | same |
 | 5 (built) | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |
 | 6 (built) | The Little Peasant, Let Them Eat, Rien, Après Moi, kitchens | walk test, no empty floor |
-| 7 | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |
+| 7 (built) | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |
 | 8 | The Last Drop, the Royal Getaway and the cellar | same |
 | 9 | The repeated guest floor, penthouses, roof | same; every floor reached by the stairs and identical; frame rate and file size with 14 floors against one; save, reopen, identical |
 

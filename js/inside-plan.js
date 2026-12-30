@@ -130,7 +130,8 @@
   };
   // What is built in, in one line of the design's: a rail over its rect (kit 'rail': two bars on balusters), a stair up its
   // rect toward the back in n risers of one height, a landing half way, a rail down its open side (kit 'steps': open 1 the
-  // right, -1 the left)
+  // right, -1 the left), or along it, open to walk under from its landing up, a rail down both sides (kit 'flight', of `mat`, a runner on it: carpet [its edge, itself]; up 1
+  // to the right, -1 to the left)
   const DOTS = Object.fromEntries('A:14,17,17,31,17,17,17 B:30,17,17,30,17,17,30 C:14,17,16,16,16,17,14 D:30,17,17,17,17,17,30 E:31,16,16,30,16,16,31 F:31,16,16,30,16,16,16 G:14,17,16,23,17,17,14 H:17,17,17,31,17,17,17 I:14,4,4,4,4,4,14 J:7,2,2,2,2,18,12 K:17,18,20,24,20,18,17 L:16,16,16,16,16,16,31 M:17,27,21,21,17,17,17 N:17,25,21,19,17,17,17 O:14,17,17,17,17,17,14 P:30,17,17,30,16,16,16 R:30,17,17,30,20,18,17 S:15,16,16,14,1,1,30 T:31,4,4,4,4,4,4 U:17,17,17,17,17,17,14 V:17,17,17,17,17,10,4 W:17,17,17,21,21,27,17 Y:17,17,10,4,4,4,4 Z:31,1,2,4,8,16,31'.split(' ').map((q) => { const [c, l] = q.split(':'); return [c, l.split(',').map(Number)]; }));
   const IRON = 0x2c2a28, KITS = {
     rail: ({ rect: [x0, y0, x1, y1], z0, z1, color }) => {
@@ -152,6 +153,14 @@
       for (const z of [z0, z1 - 0.03]) out.push({ rect: at(0, L, 0.03), z0: z, z1: z + 0.03, color: 0xc99a3c, soft: true }); for (const u of [0, L - 0.03]) out.push({ rect: at(u, u + 0.03, 0.03), z0, z1, color: 0xc99a3c, soft: true });
       [...text].forEach((c, i) => (DOTS[c] || []).forEach((bits, row) => { for (let k = 0; k < 5; k++) if (bits & (16 >> k)) { const u = a + (i * 6 + k + 0.5) * p, z = zt - (row + 0.5) * p; out.push({ rect: at(u - r, u + r, 0.02), z0: z - r, z1: z + r, mat: 'bulb', soft: true }); } })); return out;
     },
+    flight: ({ rect: [x0, y0, x1, y1], z0, z1, color, mat, carpet, bars = IRON, n, up, rail }) => {
+      const T = 0.28, half = (n - 1) / 2, L = x1 - x0, h = (z1 - z0) / n, a = half * T, b = L - half * T, mid = z0 + (half + 1) * h, out = [], X = (u, v) => (up > 0 ? [x0 + u, x0 + v] : [x1 - v, x1 - u]);
+      const hand = (s) => 0.93 + (s < a ? mid - ((a - s) / T) * h : s > b ? mid + ((s - b) / T) * h : mid), lean = (u, v, zu, zv) => (up > 0 ? { z: zu, riseX: zv - zu } : { z: zv, riseX: zu - zv }), sides = [y0 + 0.05, y1 - 0.05];
+      for (const e of sides) for (const [u, v] of [[0, a], [a, b], [b, L]]) { const q = X(u, v), l = lean(u, v, hand(u), hand(v)); out.push({ rect: [q[0], e - 0.03, q[1], e + 0.03], z0: l.z, z1: l.z + 0.06, riseX: l.riseX, color: rail, soft: true }); }
+      const step = (u, v, k, low) => { const z = z0 + k * h, q = X(u, v); out.push({ rect: [q[0], y0, q[1], y1], z0: low, z1: z, color, mat }); if (carpet) for (const [mt, w, d] of [[carpet[0], 0.42, 0.006], [carpet[1], 0.36, 0.01]]) { const m = (y0 + y1) / 2, o = up > 0 ? [-d, 0] : [0, d]; out.push({ rect: [q[0] + o[0], m - w, q[1] + o[1], m + w], z0: z - h, z1: z + d, color, mat: mt, soft: true }); } for (const e of sides) { out.push({ rect: [q[0], e - 0.04, q[1], e + 0.04], z0: z, z1: z + 0.95, ghost: true }); for (let s = u + T / 4; s < v; s += T / 2) { const c = X(s, s)[0]; out.push({ rect: [c - 0.01, e - 0.01, c + 0.01, e + 0.01], z0: z, z1: hand(s) + 0.02, color: bars, soft: true }); } } };
+      for (let i = 0; i < half; i++) step(i * T, (i + 1) * T, i + 1, z0); step(a, b, half + 1, mid - 0.26); for (let i = 0; i < half; i++) step(b + i * T, b + (i + 1) * T, half + 2 + i, mid + i * h - 0.02);
+      { const q = X(b, L), l = lean(b, L, mid - 0.26, z1 - h - 0.02); out.push({ rect: [q[0], y0, q[1], y1], z0: l.z, z1: l.z + 0.26, riseX: l.riseX, color, mat, soft: true }); } return out; // (its underside, one slope)
+    },
   };
   // A room of walls, doors and lamps alone (js/inside.js N.askBare)
   P.bare = (q) => {
@@ -162,13 +171,13 @@
     for (const d of q.doors) {
       if (d.wall !== 'inner') { plan.doors.push({ wall: d.wall, x: d.x, w: d.w, leaves: 1, open: 'none', kind: 'opening', glass: false, ...(d.top ? { top: Math.min(d.top, H) } : {}) }); continue; }
       const [x, y] = d.at, wi = walls.findIndex((w) => x > w.x0 - 0.1 && x < w.x1 + 0.1 && y > w.y0 - 0.1 && y < w.y1 + 0.1); if (wi < 0) { plan.wrong.push('a door in no wall'); continue; } const w = walls[wi], up = w.x1 - w.x0 < w.y1 - w.y0;
-      plan.doors.push({ wall: 'inner', wi, kind: d.hang ? 'staff' : 'opening', x: up ? y : x, w: d.w, swing: d.swing || 1, at: up ? [r2((w.x0 + w.x1) / 2), y] : [x, r2((w.y0 + w.y1) / 2)], ...(d.top ? { top: d.top } : {}) });
+      plan.doors.push({ wall: 'inner', wi, kind: d.hang ? 'staff' : 'opening', x: up ? y : x, w: d.w, swing: d.swing || 1, ...(d.hang && d.hang.fine ? { look: 'gilt' } : {}), at: up ? [r2((w.x0 + w.x1) / 2), y] : [x, r2((w.y0 + w.y1) / 2)], ...(d.top ? { top: d.top } : {}) });
     }
     // (lamps in rows, one for every `every` meters each way; a tall room's hung down on rods)
     q.rooms.forEach((r, i) => {
       const L = Object.assign({ kind: 'batten', form: 'tubes', every: 5 }, q.lamp, r.lamp); if (!L.kind) return; const [x0, y0, x1, y1] = r.rect, w = x1 - x0, d = y1 - y0, nx = Math.max(1, Math.round(w / L.every)), ny = Math.max(1, Math.round(d / L.every));
-      let spec = null; for (let k = 0; k < 12 && !spec; k++) { const s = F.roll('light', (q.seed || 1) * 31 + k, { kind: [L.kind], form: [L.form], finish: [L.finish || 'white'], temp: [L.temp || 'soft'], glow: [L.glow || 'white'], ...(L.kind === 'chandelier' ? { w: [0.95, 1], h: [0.9, 1] } : {}) }); if (s && good(s)) spec = s; } if (!spec) { plan.wrong.push('no lamp: ' + L.kind); return; }
-      const f = I.Layout({ W: 10, D: 10, H: 3 }).fp(spec), h = f.mx[2] - (f.mn[2] || 0), top = L.z || H, a = L.turn ? Math.PI / 2 : 0;
+      let spec = null; for (let k = 0; k < 12 && !spec; k++) { const s = F.roll('light', (q.seed || 1) * 31 + k, { kind: [L.kind], form: [L.form], finish: [L.finish || 'white'], temp: [L.temp || 'soft'], glow: [L.glow || 'white'], ...(L.kind === 'chandelier' ? { w: [0.95, 1], h: [0.9, 1] } : L.w ? { w: L.w } : {}) }); if (s && good(s)) spec = s; } if (!spec) { plan.wrong.push('no lamp: ' + L.kind); return; }
+      const f = I.Layout({ W: 10, D: 10, H: 3 }).fp(spec), h = f.mx[2] - (f.mn[2] || 0), top = L.z || H, a = L.turn || (L.w && spec.w > w - 0.4 && d > w) ? Math.PI / 2 : 0; // (one of a set length, `w`, lies along a narrow room)
       for (let u = 0; u < nx; u++) for (let v = 0; v < ny; v++) { const x = r2(x0 + (w * (u + 0.5)) / nx), y = r2(y0 + (d * (v + 0.5)) / ny), z = r2(top - f.mx[2]), e = Math.max(f.mx[0], f.mx[1]); if ((q.stood || []).some((s) => x > s[0] - e && x < s[2] + e && y > s[1] - e && y < s[3] + e)) continue; plan.pieces.push({ zone: i, family: 'light', spec, x, y, z, a, rect: [x - e, y - e, x + e, y + e].map(r2), z0: r2(top - h), z1: top, role: 'light', on: null, seats: [], surfaces: [], hung: true }); if (L.z) plan.blocks.push({ rect: [x - 0.012, y - 0.012, x + 0.012, y + 0.012], z0: top - 0.02, z1: H, color: 0x8a7a50, soft: true }); }
     });
     if (q.fit) (q.fit.set === 'jazz' ? MB.jazzFit : MB.louisFit).place(q.fit, plan); // (furnished by hand)
