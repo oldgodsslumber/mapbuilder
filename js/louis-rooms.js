@@ -9,24 +9,28 @@
   const MB = (g.MB = g.MB || {}), Lo = MB.louis, r2 = (v) => Math.round(v * 100) / 100;
   // the plain finishes: walls, floor, ceiling, lamps (the staff's: one cool white, close enough together to be even)
   const CREAM = 0xefe6d2, WHITE = 0xf4efe4, GOLD = 0xc2a058, OAK = 0x6e4a2c, STEEL = 0x848c8a, STONE = 0xe2d8c2;
-  const batten = { kind: 'batten', form: 'tubes', temp: 'cool', every: 3, z: 3.6 }, panel = { kind: 'troffer', form: 'opal', temp: 'cool', every: 2.4 }, soft = { kind: 'troffer', form: 'opal', temp: 'soft', every: 2.9 }, can = { kind: 'downlight', form: 'baffle', temp: 'warm', every: 2.2 }, lantern = { kind: 'lantern', form: 'gaslamp', finish: 'black', temp: 'warm', glow: 'cream', every: 3.4 }, school = (every) => ({ kind: 'pendant', form: 'schoolhouse', finish: 'brass', temp: 'warm', glow: 'cream', every });
+  const batten = { kind: 'batten', form: 'tubes', w: [1.45, 1.6], temp: 'cool', every: 3, z: 3.6 }, panel = { kind: 'troffer', form: 'opal', temp: 'cool', every: 2.4 }, soft = { kind: 'troffer', form: 'opal', temp: 'soft', every: 2.9 }, can = { kind: 'downlight', form: 'baffle', temp: 'warm', every: 2.2 }, lantern = { kind: 'lantern', form: 'gaslamp', finish: 'black', temp: 'warm', glow: 'cream', every: 3.4 }, school = (every) => ({ kind: 'pendant', form: 'schoolhouse', finish: 'brass', temp: 'warm', glow: 'cream', every });
   const chand = (every, z) => ({ kind: 'chandelier', form: 'arms', temp: 'warm', finish: 'brass', glow: 'cream', every, ...(z ? { z } : {}) });
   const F = {
     palace: { finish: { wall: CREAM, ceiling: WHITE, floorMat: 'floor.marble-slab.0', light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
     parquet: { finish: { wall: 0xe9dfca, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', floor: 0xb48554, light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
     royal: { finish: { wall: 0x9fb0c2, ceiling: WHITE, floorMat: 'floor.parquet.0', floor: 0xa9784a, light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
     great: { finish: { wall: CREAM, ceiling: WHITE, floorMat: 'floor.marble-cabochon.0', light: { gain: 3.2 } }, lamp: chand(7, 6.6) },
-    wash: { finish: { wall: 0xf0ede4, ceiling: WHITE, floorMat: 'floor.hex.0', light: { gain: 1.4 } }, lamp: soft },
-    office: { finish: { wall: 0xe6e6e0, ceiling: 0xf2f2ee, floorMat: 'floor.vct.2', light: { gain: 1.9 } }, lamp: Object.assign({}, batten, { every: 2.7 }) },
-    staff: { finish: { wall: 0xe2e3de, ceiling: 0xeeeeea, floorMat: 'floor.vct.2', light: { gain: 1.6 } }, lamp: batten },
-    kitchen: { finish: { wall: 0xf6f8f8, ceiling: 0xf8f8f6, floorMat: 'floor.quarry.0', low: { color: 0xf4f6f6, top: 2.6, mat: 'floor:floor.tile.0#f6f8f8' }, light: { gain: 1.9 } }, lamp: panel },
-    store: { finish: { wall: 0xdcdcd6, ceiling: 0xe6e6e0, floorMat: 'floor.sealed-concrete.0', light: { gain: 1.6 } }, lamp: batten },
-    secure: { finish: { wall: 0xd0d5d7, ceiling: 0xeaeae6, floorMat: 'floor.polished-concrete.0', light: { gain: 1.9 } }, lamp: Object.assign({}, batten, { every: 2.7 }) },
+    wash: { finish: { wall: 0xf0ede4, ceiling: WHITE, floorMat: 'floor.marble-cabochon.0', light: { gain: 2.1 } }, lamp: Object.assign({}, soft, { every: 2.4 }) },
+    office: { finish: { wall: 0xe6e6e0, ceiling: 0xf2f2ee, floorMat: 'floor.vct.2', light: { gain: 2.4 } }, lamp: Object.assign({}, batten, { every: 2.7 }) },
+    staff: { finish: { wall: 0xe2e3de, ceiling: 0xeeeeea, floorMat: 'floor.vct.2', light: { gain: 2.3 } }, lamp: batten },
+    kitchen: { finish: { wall: 0xf6f8f8, ceiling: 0xf8f8f6, floorMat: 'floor.quarry.0', low: { color: 0xf4f6f6, top: 2.6, mat: 'floor:floor.tile.0#f6f8f8' }, light: { gain: 3.4 } }, lamp: panel },
+    store: { finish: { wall: 0xdcdcd6, ceiling: 0xe6e6e0, floorMat: 'floor.sealed-concrete.0', light: { gain: 2.4 } }, lamp: batten },
+    secure: { finish: { wall: 0xd0d5d7, ceiling: 0xeaeae6, floorMat: 'floor.polished-concrete.0', light: { gain: 2.4 } }, lamp: Object.assign({}, batten, { every: 2.7 }) },
     vault: { finish: { wall: 0xb09a7c, ceiling: 0x9c8a70, floorMat: 'floor.quarry.0', light: { gain: 1.4 } }, lamp: lantern },
     guest: { finish: { wall: 0xe7dcc6, ceiling: WHITE, floorMat: 'floor.wood-strip.0', light: { gain: 1.7 } }, lamp: school(4) },
     bath: { finish: { wall: 0xeeeae0, ceiling: WHITE, floorMat: 'floor.marble-slab.0', light: { gain: 1.4 } }, lamp: { kind: 'pendant', form: 'globe', finish: 'brass', temp: 'warm', glow: 'white', every: 3 } },
   };
 
+  // the furnished rooms, each with its color of js/furnish-royal.js; those that keep the lamps above
+  const FIT = { casino: 'blue', mirrors: 'blue', arcade: 'white', kings: 'crimson', salon: 'blue', salon2: 'blue', desk: 'white', lounge: 'green', pass: 'white', pass2: 'white', lobby: 'blue', lobby2: 'blue', balcony: 'white', foyer: 'blue', cloak: 'white', women: 'white', men: 'white', women2: 'white', men2: 'white', women0: 'white', men0: 'white',
+    cafe: 'green', rien: 'white', banquet: 'crimson', theater: 'blue', pantry: 'white', closet: 'white', store: 'white', rpantry: 'white', bkitchen: 'white', dishes: 'white', cold: 'white', bar: 'white', landing: 'white', kitchen: 'white', stage: 'blue' };
+  const OWN = new Set(['women', 'men', 'women2', 'men2', 'women0', 'men0', 'pantry', 'closet', 'store', 'rpantry', 'bkitchen', 'dishes', 'cold', 'bar', 'landing', 'kitchen', 'stage']);
   Lo.rooms = (P) => {
     const X = -P.W / 2, Y = -P.D / 2, to = (r) => [r2(r[0] + X), r2(r[1] + Y), r2(r[2] + X), r2(r[3] + Y)], out = [], by = new Map(), FH = P.FH;
     const Z = (id, floor, name, rect, look, who, more = {}) => { const { tall, repeat, ...rest } = more, L = F[look], lamp = Object.assign({}, rest.lamp || L.lamp), z = { id, floor, hall: true, name, who, rect, seed: out.length + 1, ...(tall ? { tall } : {}), ...(repeat ? { repeat } : {}), bare: { finish: L.finish, doors: [], views: [], walls: [], blocks: [], ...rest, lamp } }; if (floor > 1 && !tall) delete lamp.z; out.push(z); by.set(id, z); return z; }; // (z: the tower’s ceilings are lower than that)
@@ -56,7 +60,7 @@
       ['lounge', 'Hotel lounge', [40, 0, 46, 5.8], 'palace', 'public'], ['rien', 'Rien', [46, 0, 56, 5.8], 'royal', 'public'], ['desk', 'Hotel desk', [40, 5.8, 49, 13.8], 'palace', 'public', small(chand(5, 3.9), 4.4)], ['pass', 'Way to the elevators', [40, 13.8, 42.57, 19.6], 'palace', 'public', { lamp: can }], ['lobby', 'Elevator hall', [40, 19.6, 56, 21.8], 'palace', 'public', small(chand(5, 3.9), 4)],
       ['women', 'Women’s restroom', [51.1, 13.8, 53.55, 19.6], 'wash', 'public'], ['men', 'Men’s restroom', [53.55, 13.8, 56, 19.6], 'wash', 'public'],
       ['pantry', 'Café pantry', [2, 10.5, 12, 13.8], 'kitchen', 'staff'], ['strip', 'Side hall', [0, 10.5, 2, 28], 'staff', 'staff'], ['land', 'Staff landing', [2, 19.6, 12, 21.8], 'staff', 'staff'], ['hall', 'Staff hall', [2, 26, 42, 28], 'staff', 'staff'],
-      ['store', 'Food store', [2, 13.8, 5.1, 19.6], 'store', 'staff'], ['closet', 'Glass and silver', [5.1, 13.8, 7.7, 16.55], 'store', 'staff', small(batten, 2.6)], ['clean', 'Cleaning', [10.5, 13.8, 12, 19.6], 'store', 'staff'],
+      ['store', 'Food store', [2, 13.8, 5.1, 19.6], 'store', 'staff'], ['closet', 'Glass and silver', [5.1, 13.8, 7.7, 16.55], 'store', 'staff', small(batten, 2.6)], ['clean', 'Cleaning', [10.5, 13.8, 12, 19.6], 'store', 'staff', small(panel, 2.8)],
       ['kitchen', 'Kitchen', [0, 28, 12, 34], 'kitchen', 'staff'], ['dock', 'Loading dock', [12, 28, 18.6, 34], 'store', 'staff'], ['exit1', 'Staff way out', [18.6, 28, 21, 34], 'staff', 'staff'], ['dining', 'Staff dining and lockers', [21, 28, 33, 34], 'staff', 'staff'], ['security', 'Security', [33, 28, 39.6, 34], 'office', 'staff'], ['exit2', 'Way out by security', [39.6, 28, 42, 34], 'staff', 'staff'],
       ['rpantry', 'Rien’s pantry', [49, 5.8, 56, 8], 'kitchen', 'staff'], ['office', 'Office', [49, 8, 53.2, 13.8], 'office', 'staff'], ['luggage', 'Luggage', [45.37, 13.8, 51.1, 17.52], 'store', 'staff'],
       ['trap', 'Count room entry', [42, 26, 45.4, 28.8], 'secure', 'secure'], ['carts', 'Cash carts', [42, 28.8, 45.4, 34], 'secure', 'secure'], ['count', 'Count room', [45.4, 26, 56, 34], 'secure', 'secure'], ['cage', 'Cashiers’ cage', [40, 21.8, 47, 26], 'secure', 'secure'], ['vault', 'Vault', [47, 21.8, 56, 26], 'secure', 'secure'],
@@ -72,13 +76,14 @@
     for (const y of [22.6, 23.75, 24.9]) { for (const z of ['cage', 'casino']) by.get(z).bare.views.push({ x: 40, y, w: 0.95, sill: 1.1, head: 2.3 }); block('cage', [40, y - 0.57, 40.55, y + 0.57], 1.02, 1.1, 0xd8d0c0); block('casino', [39.65, y - 0.57, 40, y + 0.57], 1.02, 1.1, 0xd8d0c0); }
     // (the casino's columns: three down each side, at the ends of the slot rows and 1.9 m or more from the tables, under
     // beams that part the ceiling in fields)
+    const MARBLE = 'floor:floor.marble-slab.0#f6efe2';
     { const COL = [16.95, 35.05], ROWS = [12.5, 17.3, 21.9], [x0, y0, x1, y1] = by.get('casino').rect, beam = (r) => block('casino', r, 9.8, 10.7, WHITE, { soft: true });
       for (const x of COL) for (const y of ROWS) { block('casino', [x - 0.35, y - 0.35, x + 0.35, y + 0.35], 0, 10.7, WHITE); block('casino', [x - 0.46, y - 0.46, x + 0.46, y + 0.46], 0, 0.3, STONE); block('casino', [x - 0.5, y - 0.5, x + 0.5, y + 0.5], 9.2, 9.8, STONE, { soft: true }); }
       for (const y of ROWS) beam([x0, y - 0.32, x1, y + 0.32]); for (const x of COL) { let a = y0; for (const y of [...ROWS, y1 + 0.32]) { beam([x - 0.32, a, x + 0.32, y - 0.32]); a = y + 0.32; } } }
     // (the hall's grand stair: a flight up from each side to one landing over the way to the casino, 31 steps with a landing
     // half way; one walks between them, and under where they are high)
-    for (const [r, up] of [[[17.1, 5.9, 26.88, 7.6], 1], [[29.12, 5.9, 38.9, 7.6], -1]]) block('mirrors', r, 0, FH, 0xe8e0cc, { kit: 'flight', n: 31, up, rail: GOLD });
-    block('mirrors', [26.88, 5.9, 29.12, 7.7], FH - 0.32, FH, 0xe8e0cc); for (const x of [26.6, 29.12]) block('mirrors', [x, 7.6, x + 0.28, 7.7], FH - 0.32, FH, 0xe8e0cc); rail('mirrors', true, 26.88, 29.12, 5.91, 1, FH);
+    for (const [r, up] of [[[17.1, 5.9, 26.88, 7.6], 1], [[29.12, 5.9, 38.9, 7.6], -1]]) block('mirrors', r, 0, FH, 0xe8e0cc, { kit: 'flight', n: 31, up, rail: GOLD, bars: GOLD, mat: MARBLE, carpet: ['floor:floor.carpet.0#b8903c', 'floor:floor.carpet.0#24427c'] });
+    block('mirrors', [26.88, 5.9, 29.12, 7.7], FH - 0.32, FH, 0xe8e0cc, { mat: MARBLE }); for (const x of [26.6, 29.12]) block('mirrors', [x, 7.6, x + 0.28, 7.7], FH - 0.32, FH, 0xe8e0cc); rail('mirrors', true, 26.88, 29.12, 5.91, 1, FH);
     for (const x of [27.05, 28.95]) { block('mirrors', [x - 0.15, 6, x + 0.15, 6.3], 0, FH - 0.32, WHITE); block('mirrors', [x - 0.21, 5.94, x + 0.21, 6.36], 0, 0.24, STONE); }
 
     // ---- the second floor --------------------------------------------------------------------------------------------
@@ -87,7 +92,7 @@
       ['salon', 'Salon', [40, 0, 56, 5.8], 'royal', 'public'], ['salon2', 'Salon, by the bar', [40, 5.8, 49, 8], 'royal', 'public', small(chand(5, 3.9), 4)], ['foyer', 'Theater foyer', [40, 8, 48, 13.8], 'palace', 'public'], ['pass2', 'Way to the elevators', [40, 13.8, 42.57, 19.6], 'palace', 'public', { lamp: can }], ['cloak', 'Cloakroom', [45.37, 13.8, 51.1, 17.52], 'parquet', 'public', small(chand(5, 3.9), 4)],
       ['lobby2', 'Elevator hall', [40, 19.6, 56, 21.8], 'palace', 'public', small(chand(5, 3.9), 4)], ['women2', 'Women’s restroom', [51.1, 13.8, 53.55, 19.6], 'wash', 'public'], ['men2', 'Men’s restroom', [53.55, 13.8, 56, 19.6], 'wash', 'public'], ['theater', 'Après Moi', [40, 21.8, 56, 34], 'royal', 'public'],
       ['bkitchen', 'Banquet kitchen', [2, 10.5, 12, 13.8], 'kitchen', 'staff'], ['strip2', 'Side hall', [0, 10.5, 2, 28], 'staff', 'staff'], ['land2', 'Staff landing', [2, 19.6, 12, 21.8], 'staff', 'staff'], ['hall2', 'Upper staff hall', [2, 26, 40, 28], 'staff', 'staff'],
-      ['dishes', 'Dishwashing', [2, 13.8, 5.1, 19.6], 'kitchen', 'staff'], ['cold', 'Cold store', [5.1, 13.8, 7.7, 16.55], 'kitchen', 'staff', small(panel, 2.6)], ['clean2', 'Cleaning', [10.5, 13.8, 12, 19.6], 'store', 'staff'], ['linen', 'Linen and uniforms', [2, 21.8, 12, 26], 'store', 'staff'],
+      ['dishes', 'Dishwashing', [2, 13.8, 5.1, 19.6], 'kitchen', 'staff'], ['cold', 'Cold store', [5.1, 13.8, 7.7, 16.55], 'kitchen', 'staff', small(panel, 2.6)], ['clean2', 'Cleaning', [10.5, 13.8, 12, 19.6], 'store', 'staff', small(panel, 2.8)], ['linen', 'Linen and uniforms', [2, 21.8, 12, 26], 'store', 'staff'],
       ['laundry', 'Laundry', [0, 28, 10, 34], 'kitchen', 'staff'], ['cameras', 'Camera room', [10, 28, 18.6, 34], 'office', 'staff'], ['wardrobe', 'Wardrobe and dressing', [18.6, 28, 28.4, 34], 'staff', 'staff'], ['stage', 'Backstage', [28.4, 28, 40, 34], 'staff', 'staff'],
       ['landing', 'Pantry landing', [49, 5.8, 56, 8], 'staff', 'staff'], ['bar', 'Bar pantry', [48, 8, 53.2, 13.8], 'kitchen', 'staff'],
     ]);
@@ -100,6 +105,14 @@
     overlook('balcony', 'mirrors', 7.7, 1, [21.7, 34.3], 9.6, 3.9); overlook('balcony', 'mirrors', 7.7, 1, [28], 2.6, 3.9, true); overlook('balcony', 'casino', 10.5, -1, [20.6, 28, 35.4], 6.4, 3.4);
     for (const z of ['bkitchen', 'banquet']) by.get(z).bare.views.push({ x: 7.3, y: 10.5, w: 1.6, sill: 1.1, head: 2.2 });
 
+    // (the theater: five rows, a step of 18 cm to each, up from the way before the stage; the way in is level, along the wall
+    // behind the last of them and down both sides, a parapet between. The stage 90 cm up, steps to it from the house and from
+    // the door behind it)
+    { const BLUE = 0x2c4470, DECK = 0x6a4a30, RUG = { mat: 'floor:floor.carpet.0#2c4470' }, BOARDS = { mat: 'floor:floor.wood-strip.0#8a6440' }, up = 0.18, x0 = 41.6, x1 = 54.4, yb = 23.15, edge = (i) => r2(27.65 - 0.9 * i), b = (r, z0, z1, c, m) => block('theater', r, z0, z1, c, m);
+      for (let i = 1; i < 5; i++) { b([x0, yb, x1, edge(i)], up * (i - 1), up * i, BLUE, RUG); b([x0, edge(i), x1, edge(i) + 0.012], up * i - 0.035, up * i - 0.004, GOLD, { soft: true }); const a = i < 4 ? edge(i + 1) : yb, z1 = up * i + 0.85; for (const [p, q] of [[x0 - 0.12, x0], [x1, x1 + 0.12]]) { b([p, a, q, edge(i)], 0, z1, WHITE); b([p - 0.03, a, q + 0.03, edge(i)], z1, z1 + 0.05, GOLD, { soft: true }); } }
+      b([x0 - 0.12, yb - 0.12, x1 + 0.12, yb], 0, up * 4 + 0.85, WHITE); b([x0 - 0.15, yb - 0.15, x1 + 0.15, yb + 0.03], up * 4 + 0.85, up * 4 + 0.9, GOLD, { soft: true });
+      for (const q of [[42.02, 29.3, 56, 34], [40, 31.6, 42.02, 34], [54.22, 28.65, 56, 29.3]]) b(q, 0, 5 * up, DECK, BOARDS); for (let k = 1; k <= 4; k++) { b([r2(53.1 + 0.28 * (k - 1)), 28.65, r2(53.1 + 0.28 * k), 29.3], 0, up * k, BLUE, RUG); b([r2(40.9 + 0.28 * (k - 1)), 30.45, r2(40.9 + 0.28 * k), 31.6], 0, up * k, DECK, BOARDS); } b([42.02, 29.27, 54.22, 29.3], 0.84, 0.9, GOLD, { soft: true }); }
+
     // (what is seen from one of the big rooms, however far off: js/interiors-live.js keeps those standing)
     for (const [id, l] of Object.entries({ casino: 'arcade mirrors balcony lobby cage kings', mirrors: 'arcade casino balcony lounge cafe', arcade: 'mirrors casino balcony desk', balcony: 'mirrors casino arcade foyer banquet', desk: 'arcade lounge pass', lounge: 'desk mirrors rien', rien: 'lounge', cafe: 'mirrors', pass: 'desk lobby', lobby: 'pass casino', foyer: 'balcony salon2 pass2 cloak', salon: 'salon2', salon2: 'salon foyer', pass2: 'foyer lobby2', lobby2: 'pass2', banquet: 'balcony', hall: 'strip exit1 exit2', strip: 'hall land', strip2: 'hall2 land2', hall2: 'strip2' })) by.get(id).sees = l.split(' ');
 
@@ -108,7 +121,7 @@
       ['drop', 'The Last Drop', [24, 8, 40, 19.6], 'vault', 'public'], ['vaults', 'Vaulted passage', [24, 19.6, 40, 21.8], 'vault', 'public'], ['lobby0', 'Elevator hall', [40, 19.6, 56, 21.8], 'vault', 'public'], ['women0', 'Women’s restroom', [51.1, 13.8, 53.55, 19.6], 'wash', 'public'], ['men0', 'Men’s restroom', [53.55, 13.8, 56, 19.6], 'wash', 'public'],
       ['ride', 'The Royal Getaway', [22, 21.8, 33.5, 30.6], 'vault', 'public'], ['boarding', 'Boarding', [33.5, 21.8, 40, 26.4], 'vault', 'public'], ['gifts', 'Gift shop', [33.5, 26.4, 40, 30.6], 'vault', 'public'],
       ['c-front', 'Servants’ passage', [22, 6, 56, 8], 'staff', 'staff'], ['c-side', 'Servants’ side passage', [22, 8, 24, 19.6], 'staff', 'staff'], ['c-hall', 'Cellar hall', [2, 19.6, 24, 21.8], 'staff', 'staff'],
-      ['kegs', 'Kegs, wine and ice', [12, 13.8, 22, 19.6], 'store', 'staff'], ['machines', 'Lift machines', [5.1, 13.8, 7.7, 16.55], 'store', 'staff', small(batten, 2.6)], ['clean0', 'Cleaning', [10.5, 13.8, 12, 19.6], 'store', 'staff'], ['power', 'Electrical room', [2, 13.8, 5.1, 19.6], 'store', 'staff'], ['plant', 'Heating, cooling and water', [2, 21.8, 12, 28], 'store', 'staff'], ['shop', 'Workshop and store', [12, 21.8, 22, 28], 'store', 'staff'],
+      ['kegs', 'Kegs, wine and ice', [12, 13.8, 22, 19.6], 'store', 'staff'], ['machines', 'Lift machines', [5.1, 13.8, 7.7, 16.55], 'store', 'staff', small(batten, 2.6)], ['clean0', 'Cleaning', [10.5, 13.8, 12, 19.6], 'store', 'staff', small(panel, 2.8)], ['power', 'Electrical room', [2, 13.8, 5.1, 19.6], 'store', 'staff'], ['plant', 'Heating, cooling and water', [2, 21.8, 12, 28], 'store', 'staff'], ['shop', 'Workshop and store', [12, 21.8, 22, 28], 'store', 'staff'],
     ]);
     D('vaults', 'drop', 32, 19.6, 2.4, 'open', 2.6); D('vaults', 'lobby0', 40, 20.7, 2, 'open', 2.8); D('vaults', 'boarding', 36.8, 21.8, 2, 'open', 2.6); D('boarding', 'ride', 33.5, 24.1, 2.6, 'open', 2.8); D('ride', 'gifts', 33.5, 28.4, 1.4, 'open', 2.6); D('gifts', 'boarding', 39, 26.4, 1.4, 'open', 2.6); D('lobby0', 'women0', 52.3, 19.6, 1); D('lobby0', 'men0', 54.8, 19.6, 1);
     D('c-hall', 'vaults', 24, 20.7, 1.1, 'steel'); D('c-hall', 'ride', 23, 21.8); D('c-hall', 'c-side', 23, 19.6, 1.8, 'open', 2.4); D('c-side', 'c-front', 23, 8, 1.8, 'open', 2.4); D('c-side', 'drop', 24, 14); D('c-side', 'kegs', 22, 16.6, 1.2, 'steel');
@@ -161,6 +174,9 @@
     for (const z of ['c-hall', 'land', 'land2', ...tower]) { way(z, mid(left), left[3], 1.1); way(z, mid(C2.lifts), left[3], 1.4, 2.3); } way('roof2', mid(left), left[3], 1.1);
     for (const z of ['c-front', 'rpantry', 'landing']) way(z, mid(REAR), REAR[1], 1.1);
     S('s-right', -1, top + 1, 'stairwell', 'Stairs', right, 'n'); S('l-right', -1, top, 'lift', 'Elevators', L1, 'n', { cars: 2 }); S('s-left', -1, top + 1, 'stairwell', 'Staff stairs', left, 'n'); S('l-left', -1, top, 'service', 'Service elevator', C2.lifts, 'n'); S('s-pantry', -1, 1, 'stairwell', 'Pantry stairs', REAR, 's');
+
+    // (the rooms with something in them: js/louis-fit.js; the lamps are its own there, but for those in OWN)
+    for (const [id, tone] of Object.entries(FIT)) { const z = by.get(id); z.bare.fit = { id, at: z.rect.slice(0, 2), tone }; if (!OWN.has(id)) z.bare.lamp = { kind: null }; }
 
     // (into the design's meters)
     const pt = (d) => Object.assign({}, d, { x: r2(d.x + X), y: r2(d.y + Y) }), fine = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => Math.round(v * 1000) / 1000), mm = (v) => Math.round(v * 1000) / 1000;

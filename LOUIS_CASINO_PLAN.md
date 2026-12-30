@@ -251,7 +251,7 @@ Neither changes the outside, and the casino floor keeps its size.
 
 ## The smaller Louis'
 
-The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stages A and B.**
+The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stages A to D.**
 
 The building is not scaled down. Doors, furniture, ceilings, stairs, elevators and walkways stay life-size, and there is less of everything.
 
@@ -340,8 +340,8 @@ Rooms are laid by hand in the plan's own meters, so none of the old layouts can 
 |---|---|
 | A (built) | Outside at the new size, its lot and gardens, night lights |
 | B (built) | Empty rooms on every floor, cellar and tower too; the walk test |
-| C | Hall of Mirrors, casino floor, King's Chamber, salon, hotel desk, lounge, elevator halls, restrooms |
-| D | The Little Peasant, Let Them Eat, Rien, the Queen's Theater, their kitchens |
+| C (built) | Hall of Mirrors, casino floor, King's Chamber, salon, hotel desk, lounge, elevator halls, restrooms |
+| D (built) | The Little Peasant, Let Them Eat, Rien, the Queen's Theater, their kitchens |
 | E | Money rooms and staff rooms, with whiter, brighter light than the full size had |
 | F | The Last Drop, the Royal Getaway, the cellar |
 | G | Guest floor, penthouses, roof |
@@ -378,6 +378,25 @@ All 97 rooms are in `js/louis-rooms.js`: walls, doors, floors, lamps. The guest 
 - **The machines on the tower's roof** stood a meter in front of the doors out of the stair heads, and one could not cross the roof. They are smaller now and stand beside the heads.
 - **Kitchens' cold stores and the theater's tiers and stage** are walls and steps inside a room; they come with its furniture, in stage D.
 - **Frame times outside, full size against this one**, measured in turn, twice, at 1920 x 1080 with no frame limit, going round the front at 120 and 60 m: by day 4.2 to 4.8 ms against 2.9 to 3.7, by night 4.5 to 4.9 against 2.8 to 3.4. 416,000 triangles against 877,000. The rooms were still empty in this one, and partly furnished in the full-size one.
+
+### Stage C, as built
+
+The hall, arcade, casino, balcony, King's Chamber, salon, desk, lounge, elevator halls, cloakroom and restrooms, in `js/louis-fit.js`. `louis-rooms`, `louis-keep` and the rooms of `louis-walk` check them.
+
+- **The windows at night.** The tower's (user 60) now light as an ordinary hotel's do, warm rooms next to dark ones, compared from the same distance. The palace's own front windows (user 61) are halls lit all night. No light was added.
+- **The casino's ways** are 1.8 m or more, stools counted. The main ones are 2.6 m, not the 3 m of the full size; the test asks for 2.6.
+- **Sizes are fixed, looks are rolled.** A smaller room has no slack for a chair that is 4 cm wider in another house, so `T.one` takes the middle of a piece's range where a layout does not say. Colors and looks still roll.
+- **The walk test** passes over a pocket under 1.7 m2 (behind a dealer, inside a bar), unless a door opens on nothing else.
+
+### Stage D, as built
+
+The Little Peasant, Let Them Eat, Rien, Après Moi, and the kitchens, pantries, stores and stage behind them.
+
+- **Seats:** The Little Peasant 39, Let Them Eat 48 at four long tables (64 were planned), Rien 10, the theater 80.
+- **The Little Peasant costs less to draw** because its tables, chairs, trees and fences are the same few meshes, repeated.
+- **The theater** has five rows of steps, an arch over a stage 0.9 m up, and steps to the stage from the house and from behind.
+- **Kitchens** are lit by flat panels in one cool white.
+- **A lamp may have a set length** (`w` in a lamp of `js/inside-plan.js`); it then lies along a narrow room. Rooms that do not ask for it are lit as before.
 
 ## New furniture
 

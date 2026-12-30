@@ -2000,6 +2000,7 @@
     const tid = type.id || '';
     const usRoom = (h, trade) => {
       if ((r.features || []).includes('louis-tower')) return 60; // (a hotel room, however tall its window)
+      if ((r.features || []).includes('louis-palace')) return 61; // (its halls)
       const ground = h < fh * 0.95;
       if (trade === 'seafood') return ground ? (chr === 'shack' ? 46 : 41) : 0;
       if (trade && US_TRADE[trade]) return ground ? US_TRADE[trade] : 0;

@@ -20549,7 +20549,10 @@
           float night = smoothstep(0.34, 0.05, uSun.y);
           // what is behind the glass (the number the window carries; without one, big panes are offices)
           float use = floor(vWi.z + 0.0005), bv = fract(vWi.z) * 10.0;
-          if (use > 59.5) { use = 8.0; big = 0.0; tint = 0.0; } // a hotel room, however tall its window: curtains, a warm lamp
+          // a palace casino's: 60 a hotel room, however tall its window: curtains, a warm lamp; 61 its halls: the
+          // tall windows warm and lit all night, the small ones at the back offices
+          float pal = step(59.5, use), hall = step(60.5, use) * big;
+          if (pal > 0.5) { use = hall > 0.5 ? 7.0 : use > 60.5 ? 2.0 : 8.0; if (hall < 0.5) big = 0.0; tint = 0.0; }
           // a Japanese pack's rooms (roomUse): 18-27 shops and places to eat (trades 21-30 below), 28 an office
           float jpT = use > 17.5 && use < 29.5 ? use - 17.0 : 0.0, jpo = step(10.5, jpT);
           if (jpT > 0.5) use = jpo > 0.5 ? 2.0 : 1.0;
@@ -21578,7 +21581,9 @@
             float bx = abs(fract((p.x / S.x + 0.5) * max(vWp.x, 1.0) + 0.5) - 0.5) * S.x / max(vWp.x, 1.0);
             float by = abs(fract((p.y - pb) / (tf - pb) * max(vWp.y, 1.0) + 0.5) - 0.5) * (tf - pb) / max(vWp.y, 1.0);
             float mid = step(pb, p.y) * step(p.y, tf);
-            rail = max(max(step(abs(p.x), max(0.045, px * 0.6)), step(abs(p.y - tf), max(0.04, px * 0.6))), max(step(p.y, pb), mid * max(step(bx, mb), step(by, mb))));
+            // (a palace's bars, narrower than a pixel far off, let that much light by)
+            float thin = pal > 0.5 ? clamp(0.036 / max(px, 1e-4), 0.12, 1.0) : 1.0;
+            rail = max(max(step(abs(p.x), max(0.045, px * 0.6)), step(abs(p.y - tf), max(0.04, px * 0.6))) * thin, max(step(p.y, pb) * (pal > 0.5 ? smoothstep(0.16, 0.05, px) : 1.0), mid * max(step(bx, mb), step(by, mb)) * thin));
           }
           // ... or a shop window's transom: a bar across near the top, small lights above it,
           // and the big glass below split into vWp.x lights
@@ -21613,6 +21618,7 @@
           // strength it was set for, as the night's exposure opens up)
           float roomK = mix(1.0, 0.4 + 0.6 * h5, night) * uGlowK;
           warm = mix(warm, warm * vec3(1.0, 0.84, 0.64), 0.6 * night); // (lamplight is warm against the night)
+          if (pal > 0.5) { inside = mix(inside, hall > 0.5 ? vec3(1.0, 0.74, 0.32) * (1.6 + 0.35 * smoothstep(-0.5, 0.5, vWuv.y)) : vec3(0.80, 0.74, 0.64), (hall > 0.5 ? 0.7 : 0.55) * night); roomK = mix(roomK, max(roomK, 0.8 * uGlowK), night); } // (pale walls, more than one lamp)
           totalEmissiveRadiance += (inside * warm * lamp * roomK * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
         } else if (vWi.x > 2.95) {
           // a lit sign face (role 3): its own colour by day, glowing after dusk; a sign as big as a
