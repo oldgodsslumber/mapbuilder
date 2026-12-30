@@ -52,6 +52,22 @@
     },
   });
 
+  // what a plinth wears close by, its faces at +-a (x) and +-b (y), z0 to z1: the maker's card in front, a hatch with its screws and
+  // a vent at the back, and by what it is made of: joints between blocks of stone, grooves in wood, a metal foot and a line on paint
+  F.plinthDress = (box, a, b, z0, z1, kind, k, seed, part = 'plinth') => {
+    const h = z1 - z0, sj = { as: { sharp: true, joint: true } }, lum = (k[0] + k[1] + k[2]) / 3, ks = k.map((v) => (lum < 0.06 ? v * 2.6 + 0.02 : v * 0.55)), ink = lin(0x2a2b2e), steel = lin(0xb4b8bc), v = seed % 3;
+    const front = (nm, mt, p, q, e, f, d, c) => box(nm, mt, p, q, -b - d, -b + 0.0012, e, f, 0, c, sj), back = (nm, mt, p, q, e, f, d, c) => box(nm, mt, p, q, b - 0.0005, b + d, e, f, 0, c, sj);
+    const zc = z0 + h * 0.74, ring = (z, t, d, mt, c) => { for (const q of [zc - 0.05, zc + 0.05]) if (Math.abs(z + t / 2 - q) < 0.009) z = q + 0.009;  box(part + '.band', mt, -a - d, a + d, -b - d, -b + 0.0005, z, z + t, 0, c, sj); for (const [u, w] of z > z0 + h * 0.1 && z < z0 + h * 0.79 ? [[-a - d, -a + 0.038], [a - 0.038, a + d]] : [[-a - d, a + d]]) box(part + '.band', mt, u, w, b - 0.0018, b + d, z, z + t, 0, c, sj); for (const e of [-1, 1]) box(part + '.band', mt, e < 0 ? -a - d : a - 0.0005, e < 0 ? -a + 0.0005 : a + d, -b + 0.0004, b - 0.0004, z, z + t, 0, c, sj); };
+    if (kind === 'stone') for (const f of v ? [0.14, 0.9] : [0.34, 0.67]) ring(z0 + h * f, 0.005, 0.0036, 'paper', ks);
+    else if (kind === 'wood') for (const f of v === 0 ? [0.2, 0.4, 0.6, 0.8] : v === 1 ? [0.1, 0.9] : [0.5]) ring(z0 + h * f, 0.006, 0.0036, 'paper', k.map((q) => q * 0.35));
+    else { ring(z0 + 0.0005, 0.03, 0.0044, v === 1 ? 'brass' : 'aluminum', v === 1 ? lin(0xb8923e) : steel); if (v !== 2) ring(z1 - 0.032, 0.005, 0.0036, 'paper', ks); }
+    // (the card: a title, whose it is, two lines of what)
+    const ph = Math.min(0.075, a * 0.4), dark = kind === 'black' || kind === 'wood', kc = dark ? lin(0xb8923e) : lin(0xfbfaf6), pc = v === 2 ? 0 : (v ? 1 : -1) * (a - ph - 0.03); front(part + '.card', dark ? 'brass' : 'paper', pc - ph, pc + ph, zc - 0.05, zc + 0.05, 0.0041, kc); [[0.026, 0.008, 0.7], [0.012, 0.004, 0.5], [-0.012, 0.003, 0.82], [-0.02, 0.003, 0.76], [-0.028, 0.003, 0.4]].forEach(([z, t, w]) => front(part + '.card', 'paper', pc - ph * 0.84, pc - ph * 0.84 + ph * 1.68 * w, zc + z, zc + z + t, 0.0049, ink));
+    // (the hatch)
+    const p = a - 0.045, e = z0 + h * 0.12, f = z0 + h * 0.775, t = 0.005; back(part + '.hatch', 'paper', -p, p, e, e + t, 0.0027, ks); back(part + '.hatch', 'paper', -p, p, f - t, f, 0.0027, ks); for (const x of [-p, p - t]) back(part + '.hatch', 'paper', x, x + t, e + t - 0.0004, f - t + 0.0004, 0.0027, ks); for (const x of [-p + 0.022, p - 0.022]) for (const z of [e + 0.022, (e + f) / 2, f - 0.022]) { back(part + '.screw', 'chrome', x - 0.0055, x + 0.0055, z - 0.0055, z + 0.0055, 0.0052, steel); back(part + '.screw', 'paper', x - 0.004, x + 0.004, z - 0.0008, z + 0.0008, 0.0058, ink); }
+    for (let i = 0; i < 6; i++) back(part + '.vent', 'paper', -p * 0.5, p * 0.5, e + 0.05 + i * 0.017, e + 0.057 + i * 0.017, 0.0031, ink); back(part + '.lock', 'chrome', -0.011, 0.011, f - 0.05, f - 0.028, 0.0062, steel);
+  };
+
   // ---- works on plinths ------------------------------------------------------------------------------------------------
   const WORKS = ['ring', 'stones', 'heron', 'vessel', 'twist', 'sail', 'fluke', 'knot'], TALLW = { ring: 0.46, stones: 0.52, heron: 0.72, vessel: 0.5, twist: 0.66, sail: 0.7, fluke: 0.52, knot: 0.35 };
   F.family({
@@ -64,7 +80,7 @@
     details: () => ['plinth', 'work'],
     build(s, lod, m) {
       const hi = lod === 0, N = (a, b) => (hi ? a : b), R = rngOf(s), Q = F.shopGoods(m, hi, R), { box, lathe, rod } = Q.T, h = TALLW[s.look], zp = s.h - h, a = half(s.w), k = lin({ bronze: 0x6a4a2a, steel: 0xc8ccd0, stone: 0xb8b0a4, glaze: s.colors.glaze, wood: s.colors.wood }[s.stuff]), mt = { bronze: 'brass', steel: 'stainless', stone: 'terrazzo', glaze: 'china', wood: s.species }[s.stuff], z = zp - 0.0005, q = (n) => n.map((v) => v), W = (f, o = JT) => m.as('work', mt, () => K.wood(m, Z, f), o);
-      const pm = { white: ['paper', 0xf6f4ee], black: ['gloss', 0x1e1f22], wood: [s.species, s.colors.wood], stone: ['terrazzo', 0xc8c2b6] }[s.plinth]; const wd = s.plinth === 'wood'; box('plinth', pm[0], -a, a, -a, a, 0, wd ? zp - 0.018 : zp, 0, lin(pm[1]), wd ? Object.assign({}, SJ, UP) : SJ); if (wd) box('plinth', pm[0], -a - 0.0004, a + 0.0004, -a - 0.0004, a + 0.0004, zp - 0.0184, zp, 0, lin(pm[1]), Object.assign({}, SJ, AL));
+      const pm = { white: ['paper', 0xf6f4ee], black: ['gloss', 0x1e1f22], wood: [s.species, s.colors.wood], stone: ['terrazzo', 0xc8c2b6] }[s.plinth]; const wd = s.plinth === 'wood'; { const q9 = hi ? a - 0.0065 : a, zk = hi ? 0.03 : 0; if (hi) box('plinth.foot', 'powder', -a + 0.018, a - 0.018, -a + 0.018, a - 0.018, 0, 0.0305, 0, lin(0x1c1d20), SJ); box('plinth', pm[0], -q9, q9, -q9, q9, zk, wd ? zp - 0.018 : zp, hi && !wd ? 0.003 : 0, lin(pm[1]), wd ? Object.assign({}, SJ, UP) : hi ? {} : SJ); if (hi) F.plinthDress(box, q9, q9, zk, wd ? zp - 0.018 : zp, s.plinth, lin(pm[1]), s.colors.seed); } if (wd) box('plinth', pm[0], -a - 0.0004, a + 0.0004, -a - 0.0004, a + 0.0004, zp - 0.0184, zp, 0, lin(pm[1]), Object.assign({}, SJ, AL));
       const foot = (r2, h2 = 0.02) => lathe('work', 'iron', [0, 0, z], Z, [[0, r2], [h2 - 0.003, r2], [h2, r2 - 0.004]], N(20, 6), lin(0x232427));
       if (!hi) { const w = { ring: 0.4, stones: 0.2, heron: 0.2, vessel: 0.3, twist: 0.16, sail: 0.24, fluke: 0.44, knot: 0.3 }[s.look] / 2; box('work', mt, -w, w, -0.06, 0.06, z, s.h, 0, k, SJ); return { mount: 'floor', clearance: { front: 0.6, back: 0.6, side: 0.6 }, probes: [], surfaces: [] }; }
       if (s.look === 'ring') { foot(0.09, 0.03); W(() => torus(m, [0, 0, z + 0.245], Y, 0.17, 0.045, 40, 14, k)); W(() => torus(m, [0.035, 0, z + 0.2], Y, 0.085, 0.026, 28, 10, k.map((v) => v * 0.8))); }

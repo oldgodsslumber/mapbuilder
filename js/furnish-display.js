@@ -408,7 +408,7 @@
         // ---- the gallery plinth: a painted (or wood) box on a shadow-gap kick, a piece on top, in an
         // acrylic vitrine or not
         box('kick', 'powder', x0 + 0.015, x1 - 0.015, yf + 0.015, yb - 0.015, 0, 0.04, 0.002, kDark);
-        box('plinth', bMat, x0, x1, yf, yb, 0.04, H, 0.003, kB, grain);
+        { const e = hi ? 0.0065 : 0; box('plinth', bMat, x0 + e, x1 - e, yf + e, yb - e, 0.04, H, 0.003, kB, grain); if (hi && F.plinthDress) F.plinthDress(box, x1 - e, yb - e, 0.04, H, s.base, kB, Math.round((s.w * 7 + s.h * 13) * 1000)); }
         const vit = s.vitrine === 'acrylic', room = vit ? 0.32 : 0.5;
         if (vit) {
           const vt = 0.005, zv = H + 0.36;
@@ -421,7 +421,7 @@
         const k = shade(pick(GLAZE)), wide = Math.min(W - 0.08, 0.3);
         if (s.goods === 'art') vase('goods', 0, 0, H, room * (0.7 + rnd() * 0.3), wide, k, rnd() < 0.5 ? 'brass' : 'gloss');
         else (rnd() < 0.5 ? vase : plateOnStand)('goods', 0, 0, H, room * 0.8, wide, k);
-        top(x0 + 0.005, 0, KIND.plinth.h[0], KIND.plinth.h[1]);
+        top(x0 + 0.0085, 0, KIND.plinth.h[0], KIND.plinth.h[1]);
         return { probes, surfaces: [], mount: 'floor', clearance: { front: 0.6, back: 0.6, side: 0.6 } };
       }
     }
