@@ -9512,7 +9512,7 @@
           quadV(lp, 'glass', x0, 0, x1, 0, 1.05, 1.85);
         } else if (d.look === 'gilt') { // (a palace's: cream, two panels in gilt moldings each side)
           box(lp, 'paint:e9dfc8', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
-          for (const [z0, z1] of [[0.2, 0.86], [1.16, 1.94]]) for (const v of [-1, 1]) { const P = (u0, u1, a0, a1) => box(lp, 'brass', [(s * (u0 + u1)) / 2, (a0 + a1) / 2, v * 0.023], [u1 - u0, a1 - a0, 0.007]), l = 0.14, h = d.w - 0.16; P(l, h, z0, z0 + 0.018); P(l, h, z1 - 0.018, z1); P(l, l + 0.018, z0 + 0.018, z1 - 0.018); P(h - 0.018, h, z0 + 0.018, z1 - 0.018); }
+          for (const [z0, z1] of [[0.2, 0.86], [1.16, 1.94]]) for (const v of [-1, 1]) { const P = (u0, u1, a0, a1) => box(lp, 'paint:c6a24e', [(s * (u0 + u1)) / 2, (a0 + a1) / 2, v * 0.023], [u1 - u0, a1 - a0, 0.007]), l = 0.14, h = d.w - 0.16; P(l, h, z0, z0 + 0.018); P(l, h, z1 - 0.018, z1); P(l, l + 0.018, z0 + 0.018, z1 - 0.018); P(h - 0.018, h, z0 + 0.018, z1 - 0.018); }
         } else box(lp, 'door', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
         if (d.look !== 'bookcase') hardware(lp, s * (d.w - 0.09), -s, false);
         // (in a wall running front to back the leaf lies along y: turned a quarter, so it opens the other way round)
@@ -9964,7 +9964,7 @@
     }
     plan.doors.forEach((d, i) => {
       if (open[i] || d.fixed) {
-        if (o.leaves && d.wall === 'inner') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
+        if (o.leaves && d.wall === 'inner' && d.kind !== 'opening') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
         return;
       }
       if (d.kind === 'opening') return;

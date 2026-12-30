@@ -27,9 +27,9 @@
     guest: { finish: { wall: 0xe7dcc6, ceiling: WHITE, floorMat: 'floor.wood-strip.0', light: { gain: 1.7 } }, lamp: school(4) },
     // (the hotel's own: paper over a cream dado with gilt panels, drawn with the walls; blue, and crimson at the top)
     blueroom: { finish: { wall: 0xa9bdd4, wallMat: 'floor:floor.wall-royal.0', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-strip.0', light: { gain: 1.8 } }, lamp: school(4) },
-    redroom: { finish: { wall: 0x9c3745, wallMat: 'floor:floor.wall-royal.1', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-strip.0', light: { gain: 2 } }, lamp: school(4) },
+    redroom: { finish: { wall: 0x9c3745, wallMat: 'floor:floor.wall-royal.1', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-strip.0', light: { gain: 1.5 } }, lamp: school(4) },
     bluehall: { finish: { wall: 0xa9bdd4, wallMat: 'floor:floor.wall-royal.0', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', floor: 0xb48554, light: { gain: 1.7 } }, lamp: can },
-    redhall: { finish: { wall: 0x9c3745, wallMat: 'floor:floor.wall-royal.1', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', floor: 0xb48554, light: { gain: 1.9 } }, lamp: can },
+    redhall: { finish: { wall: 0x9c3745, wallMat: 'floor:floor.wall-royal.1', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', floor: 0xb48554, light: { gain: 1.45 } }, lamp: can },
     bath: { finish: { wall: 0xeeeae0, ceiling: WHITE, floorMat: 'floor.marble-slab.0', light: { gain: 1.4 } }, lamp: { kind: 'pendant', form: 'globe', finish: 'brass', temp: 'warm', glow: 'white', every: 3 } },
   };
 
@@ -45,7 +45,7 @@
     const Z = (id, floor, name, rect, look, who, more = {}) => { const { tall, repeat, ...rest } = more, L = F[look], lamp = Object.assign({}, rest.lamp || L.lamp), z = { id, floor, hall: true, name, who, rect, seed: out.length + 1, ...(tall ? { tall } : {}), ...(repeat ? { repeat } : {}), bare: { finish: L.finish, doors: [], views: [], walls: [], blocks: [], ...rest, lamp } }; if (floor > 1 && !tall) delete lamp.z; out.push(z); by.set(id, z); return z; }; // (z: the tower’s ceilings are lower than that)
     // kind: 'open' (nothing in it), 'wood' (painted in a room for guests), 'steel'
     const HANG = { wood: { steel: true, color: OAK }, palace: { steel: true, fine: true, color: 0xe9dfc8 }, steel: { steel: true, color: STEEL } }, fine9 = (id) => { const z = by.get(id); return (z.who === 'public' || z.who === 'guest' || id === 'office') && z.floor >= 0; };
-    const D = (a, b, x, y, w = 1.1, kind = 'wood', top) => { const d = { x, y, w, ...(top ? { top } : {}) }; by.get(a).bare.doors.push(d); by.get(b).bare.doors.push(kind === 'open' ? d : Object.assign({}, d, { hang: HANG[kind === 'wood' && (fine9(a) || fine9(b)) ? 'palace' : kind] })); };
+    const D = (a, b, x, y, w = 1.1, kind = 'wood', top) => { const d = { x, y, w, ...(top ? { top } : kind === 'open' ? {} : { top: 2.1 }) }; /* (a door's head at its leaf's: a front wall's opening would be 2.2) */ by.get(a).bare.doors.push(d); by.get(b).bare.doors.push(kind === 'open' ? d : Object.assign({}, d, { hang: HANG[kind === 'wood' && (fine9(a) || fine9(b)) ? 'palace' : kind] })); };
     const S = (id, floor, top, shaft, name, rect, face, more = {}) => out.push({ id, floor, to: top, shaft, name, rect, face, seed: out.length + 1, ...(shaft === 'stairwell' ? { long: P.STAIR } : {}), ...more });
     const block = (z, rect, z0, z1, color, more = {}) => by.get(z).bare.blocks.push({ rect, z0, z1, color, ...more });
     // (a rail along x, or y, from a to b, on the line c, toward the side s of it: js/inside-plan.js KITS)

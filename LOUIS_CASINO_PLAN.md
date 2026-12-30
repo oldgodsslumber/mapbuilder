@@ -427,6 +427,9 @@ The guest floor (once, shown on 7 levels), the penthouses, housekeeping and the 
 - **Walls** are papered over a cream dado with gilt moldings: blue on the guest floors, crimson at the top. Paper and moldings are drawn with the walls, once for all seven guest floors, and add no furniture.
 - **Corridors** have pictures, mirrors and wall lights between the doors, under a row of small ceiling lamps.
 - **Doors between guest rooms and halls**, and the palace's own downstairs, are cream with gilt moldings and a lever. They had a push bar like the staff's doors.
+- **A door's head** is at 2.1 m on both sides of the wall. A room's front wall opens 2.2 m by default, which left a strip to see through over the leaf.
+- **An opening with no door** had an unseen leaf standing in the walker's way beside it (`I.solids` in js/interiors.js, so in every building). It is gone; the penthouse's walk round the table found it.
+- **Frame times inside**, turning on the spot at 1920 x 1080 with no frame limit, on an RTX 5090 (the middle frame, then the slow twentieth): Hall of Mirrors 7 and 10 ms, casino floor 8 and 10, The Last Drop 8 and 10, boarding for the ride 8 and 9, guest hall 10 and 13, a front guest room 12 and 16, a back one 10 and 15 (23 in one run), a penthouse's salon and dining room 11 and 14. 2.0 to 3.8 million triangles in view; the guest rooms have the most, since the rooms next to them are drawn too.
 
 ## New furniture
 
