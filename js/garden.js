@@ -82,7 +82,7 @@
   const FURNITURE = [{ frame: '#f0efea', seat: '#f0efea' }, { frame: '#2b2c2e', seat: '#5d6a74' }, { frame: '#8a6a48', seat: '#8a6a48' }, { frame: '#3b4a3c', seat: '#c9c2ae' }];
   // Adirondack lawn chairs: painted white, green, red, blue, or natural wood
   const LAWN_CHAIRS = ['#efece4', '#3d5a3f', '#a8382f', '#2f5f8a', '#9a7350'];
-  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c', gravel: '#aca79b', engawa: '#97724c', dg: '#b09474', 'dg-rose': '#a98a76', bark: '#5e4636', earth: '#9a8b70', drive: '#5c5d60' }; // (earth: a Japanese farmhouse's work yard, packed and swept)
+  const PATIO = { concrete: '#b5b1a8', brick: '#9a5444', flag: '#a39d90', deck: '#8b6b4c', gravel: '#aca79b', engawa: '#97724c', dg: '#b09474', 'dg-rose': '#a98a76', bark: '#5e4636', earth: '#9a8b70', coral: '#cdc4ab', moss: '#64743f', drive: '#5c5d60' }; // (earth: a Japanese farmhouse's work yard, packed and swept)
   // a Japanese yard's things (japaneseYard): glazed and terracotta pots, clipped evergreens,
   // a steel shed's paint, washing on the line
   const JP_POTS = ['#a0583a', '#8a4a32', '#3f5a78', '#6b6f73', '#cfc8b8', '#2f3a44'];
@@ -334,6 +334,10 @@
       }
     }
 
+    if (r.niwa) { // (laid out as areas: js/niwa.js)
+      props.push(...MB.niwa.furnish(b, { le, be, trees, corners: [...fp, ...(gar ? gar.polygon : [])].map((p) => local(p)), bare: (pu, pv) => inLot(pu, pv) && !inHouse(pu, pv) && !onPaving(pu, pv, 0) && !wet(...world(pu, pv)) }));
+      return { world, local, fences, fenceStyles, props, flen };
+    }
     if (jpStyle) {
       japaneseYard();
       return props.length || fences.length ? { world, local, fences, fenceStyles, props, flen } : null;

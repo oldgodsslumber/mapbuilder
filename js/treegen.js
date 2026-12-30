@@ -501,6 +501,8 @@
         const tx = -z.ny, ty = z.nx, at = (s2, o) => [z.x + tx * s2 + z.nx * o, z.y + ty * s2 + z.ny * o];
         clear.push({ polygon: [at(-z.hw - 0.5, -0.3), at(z.hw + 0.5, -0.3), at(z.hw + 0.5, z.reach + 0.5), at(-z.hw - 0.5, z.reach + 0.5)] });
       }
+      // (nor where a Japanese home's plan has something, or keeps the ground open: js/niwa.js)
+      if (r.niwa) { const f = B.frontFrame(lot); for (const a of r.niwa.areas) { const q = a.rect, m = 0.35; clear.push({ polygon: [[q[0] - m, q[1] - m], [q[2] + m, q[1] - m], [q[2] + m, q[3] + m], [q[0] - m, q[3] + m]].map((p) => f.world(p[0], p[1])) }); } }
       // a business on a paved lot (furniture.js F.pad): its trees stand in the planted strip along
       // the street, never in the parking or on the entries
       const pad = MB.furniture && MB.furniture.pad ? MB.furniture.pad(b) : null;
