@@ -11,7 +11,7 @@ struct Lamp { float4 p, c, d, k; };                         // place, reach; col
 
 StructuredBuffer<Node> Nodes; StructuredBuffer<Tri> Tris; StructuredBuffer<Spot> Spots; StructuredBuffer<Lamp> Lamps;
 RWStructuredBuffer<float4> Out; RWStructuredBuffer<float> Shut_; // (Shut_: how many ways out end at the back of something: a spot inside or under it)
-int From, Count, S0, SN, NLamps, Bounces;
+int From, Count, S0, SN, NLamps, Bounces; float Tight; // (Tight: a way out shorter than this counts as shut in too: the gap behind a room's wall)
 float4 SunE, SunAt, Zenith, Horizon, Floor;
 
 uint Hash (uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
@@ -111,6 +111,7 @@ void Trace (uint3 tid : SV_DispatchThreadID) {
     [loop] for (int b = 0; b < Bounces; b++) {
       float t; int id;
       if (!Meet(p, d, 3000, false, t, id)) { e += keep * Sky(d); break; }
+      if (b == 0 && t < Tight && q.n.w > 1.5) in_ += 1; // (n.w 2: a room's)
       Tri T = Tris[id];
       uint c = asuint(T.a.w); float3 alb = float3(c & 255, (c >> 8) & 255, (c >> 16) & 255) / 255; alb *= alb;
       float3 m = normalize(cross(T.e1.xyz, T.e2.xyz)); if (dot(m, d) > 0) { m = -m; if (b == 0 && T.e2.w > 0.5) in_ += 1; }

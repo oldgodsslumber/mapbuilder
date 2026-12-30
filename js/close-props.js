@@ -2835,7 +2835,7 @@
   // the net racks: their detail is by distance from the camera). Without it, everything within R.
   CP.build = function (THREE, H, x, y, R, part) {
     const cell = part && part.cell, live = !!(part && part.live);
-    const inR = cell ? (px, py) => px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3] : (px, py) => Math.hypot(px - x, py - y) <= R;
+    const inR = part && part.has ? part.has : cell ? (px, py) => px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3] : (px, py) => Math.hypot(px - x, py - y) <= R;
     camXY = [x, y];
     const m = new Mesh(), st = (CP.stats = { tris: 0 });
     CP.nameTiles = []; // (where the New Orleans name tiles went, with the way their text faces)

@@ -1323,10 +1323,11 @@
   // its middle and the circle round it), built once and kept while the camera is near: without fine,
   // all but the fine pieces (FINE); with fine ([x, y], the camera's ground point), only the fine
   // pieces within their own reach of it (closeup.js builds those again as the camera moves on)
+  // (cell.has, js/unitypack.js: what is in it asked of it instead)
   CC.build = function (THREE, H, x, y, R, cell, fine) {
     const m = new Mesh(), st = (CC.stats = { tris: 0 });
     const count = (k) => (st[k] = (st[k] || 0) + 1);
-    const out = cell ? (px, py) => !(px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3]) : (px, py, r = R) => Math.hypot(px - x, py - y) > r;
+    const out = cell && cell.has ? (px, py) => !cell.has(px, py) : cell ? (px, py) => !(px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3]) : (px, py, r = R) => Math.hypot(px - x, py - y) > r;
     if (H.cityNear) for (const o of H.cityNear(x, y, R)) {
       const f = DRAW[o.k];
       if (!f || HIGH[o.k]) continue;
