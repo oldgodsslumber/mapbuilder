@@ -1891,6 +1891,17 @@ its parts. Sizes come from `MACHINES` in `js/factory-rules.js`. Work runs from l
 - `foodline` (`js/furnish-foodline.js`): icebins, fillet, rails, grinder, prep, kettles, oven, retort, freezer, canline,
   packline, palletizer, stall, lots, icetank, iceblocks.
 - `linenline` (`js/furnish-linenline.js`): sorting, washers, tunnel, dryers, ironer.
+- `tankline`: mill, brewhouse, tanks, vats, press, stills, steamer, koji, bottler, washerline, pasteur, jars.
+- `printline`: rolls, webpress, sheetpress, plates, binding, bundler.
+- `handline`: carding, spinning, looms, reeling, basins, cutting, sewing, lasting, pianos, strings.
+- `assyline`: cnc, weld, assembly, inspect, stamping.
+- `hallgear`: jig, sections, plasma, forms, batcher, lathe, veneer, glue, hotpress, trim. Stands and jigs only: the ship or
+  the plane itself is not modeled.
+- `bulkline`: bins, hammer, mixer, pellet, roller, sifter, bagger, crusher, pans, centrifuge, dryer, reactor, column, drums,
+  tearoll.
+- `cleanline`: servers, batteries, airunits, tools, pumps, testers.
+- In the families after `linenline`, `millFam`'s last argument says which parts are one thing, by kind (`'*'`: by all):
+  `'kettle leg stack; pipe valve'`. Their far forms draw valves and gauges as plain boxes, so both forms are as large.
 - A floor holds many, so the far form stays under 2,600 triangles for a 13 m machine and near 300 for a washer.
 - The checker sorts parts by name: parts that sink into each other share one.
 
