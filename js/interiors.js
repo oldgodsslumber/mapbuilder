@@ -5315,6 +5315,11 @@
     };
     if (irooms.length) out.inset = { walls: iwalls, doors: idoors, rooms: irooms, pieces: inn };
     out.floor = L.roll('floor', 'store', { pattern: jp ? ['carpet-tile'] : storefront ? ['carpet-tile', 'carpet', 'wood-strip'] : ['carpet-tile', 'polished-concrete', 'carpet'], level: ['flush'] });
+    // (a storefront office's middle: a rug down a wood floor; its planters, fillOpen)
+    if (storefront && W >= 6 && out.floor.pattern === 'wood-strip' && !L.pieces.some((p) => /meeting/.test(p.role || ''))) {
+      const rg = L.roll('homegoods', 'home', { kind: ['rug'] }, { w: 2.7, d: 1.6 }), p = L.put(rg, W / 2, (yS + D - 1.2) / 2, Math.PI / 2, 0, { role: 'rug' });
+      if (L.pieces.some((q) => q !== p && !q.on && !q.flat && Math.min(p.rect[2], q.rect[2]) - Math.max(p.rect[0], q.rect[0]) > 0.05 && Math.min(p.rect[3], q.rect[3]) - Math.max(p.rect[1], q.rect[1]) > 0.05)) L.pieces.splice(L.pieces.indexOf(p), 1);
+    }
     out.wall = (jp ? [0xf4f4f0, 0xeeeeea, 0xe8ecee] : [0xf2f0ec, 0xe8e4dc, 0xe4e8ea])[Math.floor(R() * 3)];
     out.doors = [{ x: X(0.65), w: 0.9, wall: 'back', kind: 'staff' }];
     if (room.hasBack) out.restroom = { x: X(W - 0.6), side: sd > 0 ? 'right' : 'left' };
@@ -6181,9 +6186,10 @@
         out.targets.push({ what: 'the display table', p: [X(u0 + span / 2), y0 + 0.2 + tD + 0.45], r: 0.35 });
         yA = y0 + 0.2 + tD + 0.9;
       }
-            const make = (i) => (market ? stand(Math.max(1.4, Math.min(1.8, u1 - u0 - 0.05))) : beds ? L.roll('bed', 'showroom', { size: [['queen', 'full', 'king', 'twin'][i % 4]] }) : phones ? tb : gallery || antiques || books ? L.roll('display', 'gallery', { kind: ['plinth'] }) : kind === 'gifts'
+            const make = (i) => (market ? stand(Math.max(1.4, Math.min(1.8, u1 - u0 - 0.05))) : beds ? L.roll('bed', 'showroom', { size: [['queen', 'full', 'king', 'twin'][i % 4]] }) : phones ? tb : gallery ? (i % 2 ? L.roll('sculpture', 'gallery', null) : L.roll('display', 'gallery', { kind: ['plinth'] })) : antiques || books ? L.roll('display', 'gallery', { kind: ['plinth'] }) : kind === 'gifts'
         ? (i % 2 ? L.roll('shelving', 'giftshop', { kind: ['stepped'] }, { bays: 1.5 }) : tb)
         : L.roll('apparel', aStyle, { kind: [i % 2 ? 'fourway' : 'round'] }, i % 2 ? { w: 1.3, d: 1.3 } : { w: 1.45 }));
+      const works = gallery ? turnOf(['vessel', 'ring', 'heron', 'stones', 'twist', 'sail', 'knot', 'fluke']) : null; // (no two of a gallery's sculptures alike)
       const cellGoods = turnOf(general ? ['sweets', 'folded', 'hardware', 'toys', 'jars', 'candles', 'seasonal', 'housewares'] : giftsy ? ['candles', 'local', 'toys', 'vases', 'wrap', 'plush', 'teas', 'seasonal'] : ['boots', 'gear', 'fishing', 'folded']);
       const s0 = general ? goodsTable('jars') : make(0), s1 = general ? s0 : make(1), sx = Math.max(widthOf(L, s0), widthOf(L, s1)), sy = Math.max(depthOf(L, s0), depthOf(L, s1)), AI = gallery ? 1.8 : (phones && W >= 7) || beds ? 1.1 : 0.9, AX = beds ? 0.6 : AI, px = sx + AX, py = sy + AI;
       // (the grid across the whole floor past the cash wrap's queue: the counter's wall's stock, an
@@ -6192,7 +6198,7 @@
       const nx = Math.floor((spanL + AX) / px), ny = antiques || books || kind === 'outfitter' ? 0 : Math.floor((y1 - yA + AI) / py);
       let k = 0;
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const sp = beds ? make(i + j) : general || (giftsy && (i + j) % 2 === 0) ? goodsTable(cellGoods()) : (i + j) % 2 ? s1 : s0, ua = uL + (spanL - (nx * px - AX)) / 2 + px * i + sx / 2, y = yA + (y1 - yA - (ny * py - AI)) / 2 + py * j + sy / 2;
+        const sp = beds ? make(i + j) : gallery ? ((i + j) % 2 ? L.roll('sculpture', 'gallery', { look: [works()] }) : make(0)) : general || (giftsy && (i + j) % 2 === 0) ? goodsTable(cellGoods()) : (i + j) % 2 ? s1 : s0, ua = uL + (spanL - (nx * px - AX)) / 2 + px * i + sx / 2, y = yA + (y1 - yA - (ny * py - AI)) / 2 + py * j + sy / 2;
         if (ua - sx / 2 < u0 - 1e-6 && y - sy / 2 < yQ) continue;
         const role = beds ? 'mattress' : phones ? 'demo table' : gallery ? 'plinth' : null;
         const pp = L.put(sp, X(ua), y, 0, 0, { role: role || (market ? (kind === 'grocer' ? 'produce stand' : 'fish case') : general ? 'display table' : giftsy ? (sp.family === 'shoptable' ? 'display table' : 'stepped display') : sp.kind === 'round' ? 'round rack' : 'four-way rack') });
@@ -6299,7 +6305,7 @@
         ...(OWN || gallery || antiques ? [] : [{ make: rackRun(L, 'store', { frame: ['white', 'black'], goods: books ? ['magazines'] : ['sundries', 'candy'] }, 'filler', { depth: 0.32, height: 1.35 }), role: 'filler shelf', repeat: true, step: 0.1 }]),
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: OWN ? 2 : 1, near: 'door' },
       ],
-      decor: antiques ? { fix: { kind: ['frame', 'frame', 'clock', 'wheel', 'head'] }, make: (() => { const left = ['clocks', 'mirrors', 'platerail', 'figurehead'].filter((k) => k !== 'figurehead' || R() < 0.4); return () => { const k = left.shift(); return !k ? null : k === 'figurehead' ? L.roll('curio', 'antiques', { kind: [k] }) : stocked(L, L.roll('antwall', 'antiques', { kind: [k] }), 970); }; })() } : { fix: { kind: gallery ? ['frame'] : ['frame', 'clock'] } },
+      decor: antiques ? { fix: { kind: ['frame', 'frame', 'clock', 'wheel', 'head'] }, make: (() => { const left = ['clocks', 'mirrors', 'platerail', 'figurehead'].filter((k) => k !== 'figurehead' || R() < 0.4); return () => { const k = left.shift(); return !k ? null : k === 'figurehead' ? L.roll('curio', 'antiques', { kind: [k] }) : stocked(L, L.roll('antwall', 'antiques', { kind: [k] }), 970); }; })() } : gallery ? { only: true, fix: { kind: ['frame'] }, make: ((hung) => () => L.roll('homeart', 'modern', { kind: [hung()], hang: ['one'], frame: ['gilt', 'black', 'white', 'natural'] }, { w: 1.4, h: 1.0 }))(turnOf(['landscape', 'abstract', 'sea', 'portrait', 'still', 'lines', 'abstract', 'botanical'])) } : { fix: { kind: ['frame', 'clock'] } },
     };
     if (gallery || antiques || beds || books) out.fill.floor.splice(out.fill.floor.findIndex((f) => f.role === 'filler shelf'), 1);
     out.floor = market ? L.roll('floor', 'store', { pattern: ['polished-concrete', 'sheet-vinyl', 'tile'], level: ['flush'] }) : L.roll('floor', 'store', antiques || general ? { pattern: ['wood-strip'], level: ['flush'] } : beds ? { pattern: ['wood-strip', 'polished-concrete', 'carpet'], level: ['flush'] } : apparel || ['gifts', 'sakaya', 'books', 'gallery'].includes(kind) ? { pattern: ['wood-strip', 'polished-concrete', 'carpet-tile'], level: ['flush'] } : { pattern: ['sheet-vinyl', 'polished-concrete', 'tile'], level: ['flush'] });
@@ -8100,7 +8106,8 @@
     }
     if (!fill.decor) { if (fill.sconce && fill.sconce.last) sconces(1.8); return; }
     // (a hall hangs pictures and its region's own pieces, never a row of mirrors or an office's calendar, pinboard or coat hooks)
-    const wk = lookKinds('wallkit').filter((k) => k !== 'noren' && !(recipe === 'hall' && ['mirror', 'calendar', 'board', 'hooks', 'pennants', 'plates', 'shelf', 'ac'].includes(k)));
+    // (only: nothing but its own on the walls, a gallery's paintings)
+    const wk = fill.decor.only ? [] : lookKinds('wallkit').filter((k) => k !== 'noren' && !(recipe === 'hall' && ['mirror', 'calendar', 'board', 'hooks', 'pennants', 'plates', 'shelf', 'ac'].includes(k)));
     let nDecor = 0;
     for (const run of I.bareWalls(plan).filter((r) => r.len >= 0.9 && WALLS.includes(r.wall))) {
       const n = Math.max(1, Math.floor(run.len / 1.6));
@@ -8221,6 +8228,12 @@
       const goods = [plan.room.venue === 'barber' ? 'grooming' : 'beauty'], look = [['tier'], ['round'], ['farm']][(plan.room.seed >>> 0) % 3];
       for (const [w, d, lk] of [[1.2, 0.7, look], [0.9, 0.5, ['farm']]]) kinds.push(made([{ spec: L.roll('shoptable', null, { look: lk, goods }, { w, d }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
       count.retail = 1;
+    }
+    // (a storefront office's, between its rows of desks: a potted plant or two, no wider than the way past allows)
+    if (!zi && plan.room.recipe === 'office' && /^(realtor|tax)$/.test(plan.room.venue || '')) {
+      const pl = L.roll('plant', 'urban', { kind: ['snake', 'rubber', 'fiddle'], mount: ['floor'], pot: ['concrete', 'fiberglass'] }, { w: 0.5, d: 0.5, h: 1.3 });
+      kinds.push(made([{ spec: pl, x: 0, y: 0, a: 0, z: 0, role: 'planter' }], [], 'planter'));
+      count.planter = 2;
     }
     // (a stock room's: shelving back to back down its middle, the room's own wall racks' kind)
     if (zi && kinds.every((k) => k.key !== 'center')) {
