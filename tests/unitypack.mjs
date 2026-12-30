@@ -50,6 +50,7 @@ const r = await W(async () => {
   const L = UP.buildings(base), R = [base.area].concat(L.map((b) => { const f = b.resolved.footprint, xs = f.map((p) => p[0]), ys = f.map((p) => p[1]); return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs) + 2.02, d: Math.max(...ys) - Math.min(...ys) + 2.02, turn: 0 }; }));
   const look = (S) => {
     const o = { bad: 0, outside: 0, back: 0, faces: 0, ground: 0, lo: [9e9, 9e9, 9e9], hi: [-9e9, -9e9, -9e9] };
+    const two = new Set((S.j.materials || []).filter((q) => q.shader === 'leaf' && q.double).map((q) => q.id)); // (leaves are drawn from both sides)
     for (const m of S.j.meshes) {
       const P = S.arr(Float32Array, m.pos), N = S.arr(Int8Array, m.nrm), I = S.arr(Uint32Array, m.idx);
       if (P.length !== m.n * 3 || I.length !== m.i || I.some((i) => i >= m.n) || P.some((v) => !Number.isFinite(v))) o.bad++;
@@ -60,7 +61,7 @@ const r = await W(async () => {
         // (clockwise from the front, in a left-handed space: the cross product points out)
         const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], len = Math.hypot(...n), j = I[k] * 4, d = n[0] * N[j] + n[1] * N[j + 1] + n[2] * N[j + 2];
         if (len < 1e-5) continue;
-        o.faces++; if (d < 0) o.back++;
+        o.faces++; if (d < 0 && !two.has(m.mat)) o.back++;
       }
     }
     return o;
