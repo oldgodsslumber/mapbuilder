@@ -638,9 +638,9 @@
   function planned(b, lot, world, local, len) {
     const out = { world, local, kind: 'industry', props: [], office: 'lo', apron: 0, seg: null, s: 0, side: 1 }, geo = frontage(lot, world, len, out);
     MB.industry3d.fill(out, b, U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0))), lot);
-    // (a dock's or a ferry landing's quay: the pier, the slip and what lies at them, out from its edge)
-    const F0 = out.industry, q = F0 && /^(dock|ferry)$/.test(F0.kind) && F0.lot.find((a) => a.kind === 'quay' && a.water !== false), slip = q && F0.kind === 'ferry', rp = slip && q.fit && q.fit[0];
-    if (q) { const w = slip ? Math.min(14, q.rect[2] - q.rect[0] - 1) : B.type(b.buildingType).shrimp ? 8 : 6.5, fit = (x) => U.clamp(x, q.rect[0] + w / 2 + 0.3, q.rect[2] - w / 2 - 0.3), be = { u0: q.rect[0], u1: q.rect[2], v0: q.rect[1], v1: q.rect[3] }; pierOf(b, lot, out, be, 0, len, MB.buildings.rng(b.seed | 0, 'pier'), { u: fit(rp ? (rp[0] + rp[2]) / 2 : quayGap(q)), v: q.rect[3] - 0.3, w }); }
+    // (a dock's or a ferry landing's quay, and a fish market's or a plant's with a place at the water: the pier, the slip and what lies at them, out from its edge)
+    const F0 = out.industry, T0 = B.type(b.buildingType) || {}, wetSide = F0 && F0.family === 'factory' && (/^(dock|ferry)$/.test(F0.kind) || T0.waterfront), q = wetSide && (F0.lot.find((a) => a.kind === 'quay' && a.water !== false) || (/^(dock|ferry)$/.test(F0.kind) ? null : F0.lot.find((a) => a.kind === 'back yard'))), slip = q && F0.kind === 'ferry', rp = slip && q.fit && q.fit[0];
+    if (q) { const w = slip ? Math.min(14, q.rect[2] - q.rect[0] - 1) : T0.shrimp || T0.breakwater ? 8 : 6.5, fit = (x) => U.clamp(x, q.rect[0] + w / 2 + 0.3, q.rect[2] - w / 2 - 0.3), be = { u0: q.rect[0], u1: q.rect[2], v0: q.rect[1], v1: q.rect[3] }; pierOf(b, lot, out, be, 0, len, MB.buildings.rng(b.seed | 0, 'pier'), { u: fit(rp ? (rp[0] + rp[2]) / 2 : quayGap(q)), v: q.rect[3] - 0.3, w }); }
     if (geo && out.gate) { const p = world((out.gate.u0 + out.gate.u1) / 2, 0), st = R.stationAt(geo, p[0], p[1]); out.s = st.s; out.side = st.side; } else out.seg = null;
     return out;
   }

@@ -267,3 +267,10 @@ Every machine marked outside or both in the list above is drawn, near and far, i
 - Tracks lie flush in the ground before the depot doors. Bus stands, ferry lanes, trailer places and boat stands are painted and stay empty; the stalls and docks hold the vehicles the app already has.
 - A dock or ferry landing by water keeps its pier or slip, out from the quay's edge (js/furniture.js pierOf). One with no water behind it has none.
 - Old maps keep their own list of building types, so the seven new types reach them only through a step in js/doc.js that is not written yet.
+
+### The lots are filled
+
+- No type leaves part of its lot as plain grass. Water works, sewage works and the container yard spread over the whole of a 104 x 130 m lot, the substation over 58 x 80 m, the docks, the ferry landings and the incinerator over all of theirs.
+- The recycling center and the transfer station come up in industrial/medium (58 x 80 m), where their halls fill the lot. Only LA's flats and Chicago's bungalow belt have them in industrial/high, since their medium lots are too small. By hand on the largest lots they leave a strip 12 m deep at the back.
+- The widest docks have two rows of empty boat stands back to back, with a way round.
+- Where fuel or waste is burned, large stacks stand over the boilers: three on the power station, two on a heating plant, one tall one on the incinerator, one on the gas works' retort house.

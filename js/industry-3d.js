@@ -28,12 +28,13 @@
   const COLD = (p) => p.kind === 'cold', TRADE = (p) => p.family === 'trade', FAC = (p) => p.family === 'factory', F3 = () => MB.factory3d;
   I.finish = (r, seed) => {
     const p = r.industry, B = MB.buildings; if (!p) return; if (p.lift > 0) r.foundation = p.lift;
+    const vent = FAC(p) && (r.features || []).includes('ridge-vent'); // (a tea factory's dryers want one)
     r.features = (r.features || []).filter((f) => !['loading-doors', 'ac-units', 'roof-monitors', 'truck-ramp', 'penthouse', 'blade-sign', 'awnings', 'ridge-vent', 'fascia'].includes(f)).concat('industry');
     // (no house's shutters, and no house's sashes: factory windows, whatever the pack has)
     r.shutters = null; r.shutterColor = null;
     if (!p.up && /^(double-hung|casement|picture|bay$|french|jp-|jalousie|mushiko|storefront|arched)/.test(r.windowStyle || 'double-hung') || (r.windowStyle === 'small-punched' && r.wallMaterial === 'brick' && !COLD(p) && p.kind !== 'tower')) r.windowStyle = B.pick(B.rng(seed | 0, 'industry-windows'), /brick|stone|granite/.test(r.wallMaterial || '') ? [{ v: 'industrial-grid', w: 3 }, { v: 'chicago', w: 1 }] : [{ v: 'industrial-grid', w: 2 }, { v: 'ribbon', w: 2 }]);
     if (FAC(p)) r.features = r.features.filter((f) => f !== 'smokestack'); // (its stack stands over its boiler room: js/factory-3d.js)
-    if (!B.flatRoof(r.roof) && p.storeys === 1 && (p.lift > 0 || p.big) && !COLD(p)) r.features.push('ridge-vent');
+    if (!B.flatRoof(r.roof) && p.storeys === 1 && (p.lift > 0 || p.big || vent) && !COLD(p)) r.features.push('ridge-vent');
   };
   // (a roof over more than 34 m, or over a truck court, is flat)
   I.flat = (p) => Math.min(wide(p.building), deep(p.building)) > 34 || p.shell.some((s) => Math.abs(wide(s.rect) * deep(s.rect) - wide(p.building) * deep(p.building)) > 1);
@@ -64,7 +65,7 @@
       for (const d of fl.docks) if (w.on(d) && d.use !== 'bay') { const u = w.along(d.at), h = dockH(d, fh), dw = /ramp|drive/.test(d.use) ? 3 : d.w; at(u, z + h / 2 + 0.01, dw, h, d.use === 'trash' ? shade(dk, 0.7) : dk, dfr, true, 2.8); keep(u, dw / 2, h); }
       for (const d of fl.doors) if (d.leads[1] === 'out' && w.on(d)) {
         const u = w.along(d.at);
-        if (d.kind === 'bay') { const h = Math.min(d.h || 4.2, fh - 0.55); at(u, z + h / 2 + 0.01, d.w, h, dk, dfr, true, 2.8); keep(u, d.w / 2, h); }
+        if (d.kind === 'bay') { const h = Math.min(d.h || 4.2, fh - 0.55); if ((MB.buildings.type(b.buildingType) || {}).carBarn && MB.view3d) MB.view3d.carBays = (MB.view3d.carBays || 0) + 1; at(u, z + h / 2 + 0.01, d.w, h, dk, dfr, true, 2.8); keep(u, d.w / 2, h); }
         else if (d.kind === 'front') { const dw = Math.max(1.1, d.w), h = 2.25, wood = /brick|granite|stone/.test(r.wallMaterial || '') && p.lift === 0; at(u, z + h / 2, dw, h, wood ? shade(col(S.paint), 0.6) : col(0x26323e), wood ? trim : S.dark ? col(0x2b2d30) : col(0x8b8e94), false, dw > 1.4 ? 1.75 : 1.5); last().own = p.lift > 0; if (fh > 3.2) at(u, z + h + 0.32, dw, 0.5, glass, wood ? trim : S.dark ? col(0x2b2d30) : col(0x8b8e94), false, undefined, [dw > 1.4 ? 2 : 1, 0, 0]); keep(u, dw / 2); }
         else { const sk = col(['#6c7075', '#55595e', '#7d858c', '#9a9c98'][S.steps]); at(u, z + 1.05, 1, 2.1, sk, shade(sk, 0.72), true, 2.0); Object.assign(last(), { steel: 1, fg: 0.12, fo: 0.06, own: p.lift > 0 }); keep(u, 0.5); }
       }
