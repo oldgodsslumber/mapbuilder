@@ -1900,6 +1900,19 @@ its parts. Sizes come from `MACHINES` in `js/factory-rules.js`. Work runs from l
 - `bulkline`: bins, hammer, mixer, pellet, roller, sifter, bagger, crusher, pans, centrifuge, dryer, reactor, column, drums,
   tearoll.
 - `cleanline`: servers, batteries, airunits, tools, pumps, testers.
+- For utilities and depots (`F.plantKit` in `js/furnish-heatline.js` is what they share: mounds, ladders, rails, gratings,
+  stairs, bolted shells; sizes in `js/utility-rules.js`, front a small walkway deep):
+  `heatline`: coalheap, coalmill, boilers, oldboilers, turbine, ash, fans, bigpumps, softener, chillers, icetanks, heatex,
+  hottank, towers. `wireline`: transformer, switchgear, relays, cableracks, frame, switches, operators.
+  `wasteline`: bunker, heapwall, furnace, gasclean, sortbelt, baler, chute.
+  `depotline`: filters, dosing, retorts, winding, trucksets, bodywork, sorttable. No vehicle is drawn.
+- Large plates are never left bare. `c.dress(name, material, box, color, sides, {w, p, r})` gives a side what such a machine
+  really has: joints with bolts, and in their cells what `w` lists (0 hatch with a handle, 1 louver, 2 cable box, 4 round
+  cover, 6 steel door with hinges and latch, 9 corner bolts only). Concrete gets the joints of its formwork. `c.cover` is a
+  round lid, `c.stays` the posts that hold a brick furnace, `c.bands` the joints of a round shell. Ends, backs and low tops
+  of large boxes get it by themselves (not where the machine dressed that side, and not the sides named in `c.skip`: put
+  `c.skip = 't'` where goods lie on the top).
+- A machine over its triangle budget is built again with fewer fittings (`c.lite` 1, then 2). It should stay the exception.
 - In the families after `linenline`, `millFam`'s last argument says which parts are one thing, by kind (`'*'`: by all):
   `'kettle leg stack; pipe valve'`. Their far forms draw valves and gauges as plain boxes, so both forms are as large.
 - A floor holds many, so the far form stays under 2,600 triangles for a 13 m machine and near 300 for a washer.
