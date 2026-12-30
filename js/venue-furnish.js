@@ -7131,6 +7131,31 @@
     const look = S.opt.look || (S.region === 'jp' ? 'jp-urban' : 'suburban');
     // a mat at the door
     if (!S.def.inner) { const d = plan.doors[0], m = L.roll('floorkit', look, { kind: ['mat'], mat: ['entry'] }, { w: Math.min(1.5, d.w + 0.2) }), f = L.fp(m); S.put(null, m, d.x, 0.12 - f.mn[1], 0, 0, { role: 'mat', free: true }); }
+    // (a public building's vinyl floor: a band of its own color laid in, a step in from the walls of each open room)
+    // (its color as a tile's: a wall's own, named lighter than it draws, brought down to a deep one)
+    const deep = (c) => { const v = [16, 8, 0].map((k) => (c >> k) & 255), f = Math.min(1, 105 / Math.max(...v)); return v.reduce((s, q) => (s << 8) | Math.round(q * f * (q === Math.max(...v) ? 1 : 0.86)), 0); };
+    if (mood.inlay != null) for (const a of open) {
+      if (a.inset || a.part || a.kind === 'singing room' || !/\.(vct|sheet-vinyl|terrazzo)\./.test((a.finish || {}).floorMat || '')) continue;
+      const [x0, y0, x1, y1] = a.rect, short = Math.min(x1 - x0, y1 - y0), off = short < 3.4 ? 0.3 : 0.75, w = x1 - x0 - 2 * off, d = y1 - y0 - 2 * off;
+      if (Math.min(w, d) < 1.2 || Math.max(w, d) > 16) continue;
+      const m = L.roll('floorkit', look, { kind: ['inlay'] }, { w, d });
+      m.colors = Object.assign({}, m.colors, { accent: deep(mood.inlay), light: 0xe8e4d8 });
+      S.put(a, m, (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, { role: 'floor inlay', free: true });
+      // (a lobby's seal, in the middle of its widest clear floor)
+      if (!/^(police|school|town|fire)-lobby$/.test(S.def.id) || L.pieces.some((p) => p.role === 'floor seal')) continue;
+      for (const r of [1.1, 0.9, 0.75]) {
+        let best = null; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        for (let y = y0 + off + 0.3 + r; y <= y1 - off - 0.3 - r + 1e-6; y += 0.2) for (let x = x0 + off + 0.3 + r; x <= x1 - off - 0.3 - r + 1e-6; x += 0.2) {
+          if (L.pieces.some((p) => p.role !== 'floor inlay' && !p.on && (p.z0 || 0) < 1 && p.rect && p.rect[0] < x + r + 0.1 && p.rect[2] > x - r - 0.1 && p.rect[1] < y + r + 0.1 && p.rect[3] > y - r - 0.1)) continue;
+          const far = Math.hypot((x - cx) * 1.5, y - cy); if (!best || far < best[0] - 1e-6) best = [far, x, y];
+        }
+        if (!best) continue;
+        const q = L.roll('floorkit', look, { kind: ['seal'] }, { w: 2 * r, d: 2 * r });
+        q.colors = Object.assign({}, q.colors, { accent: deep(mood.inlay), light: 0xe8e4d8 });
+        S.put(a, q, best[1], best[2], 0, 0, { role: 'floor seal', free: true });
+        break;
+      }
+    }
     // plants in the corners left
     const navyWork = inNavy(S) && /^(navy(shore)?(work|store|shop|gym)|policewet)$/.test(S.def.moods || ''); let plants = navyWork ? 99 : 0;
     const plant = [0, 1].map(() => { let q; for (let k = 0; k < 6; k++) { q = L.roll('plant', look, { mount: ['floor'] }); if (!mood.rich || !/cact|succ|agave|saguaro|barrel|prickly|column/.test(JSON.stringify(q))) break; } return q; });

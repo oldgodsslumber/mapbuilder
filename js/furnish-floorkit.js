@@ -54,6 +54,8 @@
     tipjar: () => ({ h: [0.15, 0.22], w: [0.11, 0.15], d: [0.11, 0.15] }),
     bell: () => ({ h: [0.06, 0.08], w: [0.08, 0.1], d: [0.08, 0.1] }),
     cashtray: () => ({ h: [0.012, 0.02], w: [0.18, 0.24], d: [0.12, 0.16] }),
+    inlay: () => ({ h: [0.002, 0.003], w: [1.2, 16], d: [1.2, 16] }),
+    seal: () => ({ h: [0.003, 0.004], w: [1.4, 2.4], d: [1.4, 2.4] }),
   };
   const dimOf = (k) => (s) => KD[s.kind](s)[k];
   // a slot and the kinds it belongs to (any other kind holds its first value as a placeholder)
@@ -69,7 +71,7 @@
     id: 'floorkit', name: 'Floor and table details', kind: 'floorkit',
     budget: (s) => ({ l0: BIG[s.kind] || 6000, l1: 400 }),
     slots: {
-      kind: FLOOR.concat(TABLE),
+      kind: FLOOR.concat(TABLE, 'inlay', 'seal'),
       side: ['left', 'right'],
       lid: ['swing', 'step'],
       mat: ['entry', 'rug'],
@@ -145,6 +147,8 @@
         tipjar: ['jar', 'cash', 'label'],
         bell: ['base', 'dome', 'plunger'],
         cashtray: ['tray', 'mat', 'coin'],
+        inlay: ['tile', 'corner'],
+        seal: ['disc', 'ring', 'star'],
       })[s.kind];
     },
     build: (s, lod, m) => buildKit(s, lod, m),
@@ -299,6 +303,33 @@
           if (hi) { rod('flap.pivot', 'chrome', [-W * 0.32 - 0.01, yf + 0.004, H - 0.05], [W * 0.32 + 0.01, yf + 0.004, H - 0.05], 0.005, kC, { n: 8 }); box('flap.push', 'plastic', -0.05, 0.05, yf - 0.0085, yf - 0.004, H - 0.085, H - 0.07, 0.001, kT); }
         }
         meta = { mount: 'floor', clearance: { front: 0.4, back: 0, side: 0 } };
+        break;
+      }
+      case 'inlay': {
+        // a school's or a station's band of colored vinyl tile, laid into the floor a step in from its walls: tiles
+        // each a shade apart, a lighter one at the corners (colors.accent the band, colors.light its corners)
+        const t = W * D > 30 ? 0.3 : 0.2, kA = lin(s.colors.accent), kL = lin(s.colors.light || 0xe8e4d8), g = 0.0008;
+        const tile = (nm, a, b, c, d, k) => { const f = 0.94 + 0.12 * R(), q = k.map((v) => v * f), up = [0, 0, 1], P = [[a + g, c + g, H], [b - g, c + g, H], [b - g, d - g, H], [a + g, d - g, H]]; m.as(nm, 'plastic', () => { m.tri(P[0], P[1], P[2], up, q); m.tri(P[0], P[2], P[3], up, q); }, { solid: false, sharp: true }); };
+        const run = (nm, len, at) => { const n = hi ? Math.max(1, Math.round(len / t)) : 1; for (let i = 0; i < n; i++) at(nm + '.' + i, (len * i) / n, (len * (i + 1)) / n); };
+        run('tile.0', W - 2 * t, (nm, a, b) => tile(nm, x0 + t + a, x0 + t + b, yf, yf + t, kA));
+        run('tile.1', W - 2 * t, (nm, a, b) => tile(nm, x0 + t + a, x0 + t + b, yb - t, yb, kA));
+        run('tile.2', D - 2 * t, (nm, a, b) => tile(nm, x0, x0 + t, yf + t + a, yf + t + b, kA));
+        run('tile.3', D - 2 * t, (nm, a, b) => tile(nm, x1 - t, x1, yf + t + a, yf + t + b, kA));
+        [[x0, yf], [x1 - t, yf], [x0, yb - t], [x1 - t, yb - t]].forEach(([a, b], i) => tile('corner.' + i, a, a + t, b, b + t, kL));
+        meta = { mount: 'floor', floor: true, clearance: { front: 0, back: 0, side: 0 } };
+        break;
+      }
+      case 'seal': {
+        // a lobby's seal set in its floor: a disc of the building's color, brass rings, a faceted star on it
+        const r = Math.min(W, D) / 2, n = N(48, 12), kA = lin(s.colors.accent), kL = lin(s.colors.light || 0xe8e4d8), up = [0, 0, 1];
+        const ring = (nm, mat, r0, r1, z, k) => m.as(nm, mat, () => { for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI, b = ((i + 1) / n) * 2 * Math.PI, P = (q, t) => [q * Math.cos(t), q * Math.sin(t), z]; if (r0 > 0) { m.tri(P(r0, a), P(r1, a), P(r1, b), up, k); m.tri(P(r0, a), P(r1, b), P(r0, b), up, k); } else m.tri([0, 0, z], P(r1, a), P(r1, b), up, k); } }, { solid: false, sharp: true });
+        ring('disc', 'plastic', 0, r * 0.95, H * 0.6, kA);
+        ring('ring.0', 'brass', r * 0.95, r, H * 0.75, kGold);
+        ring('ring.1', 'plastic', r * 0.8, r * 0.93, H * 0.75, kL);
+        if (hi) ring('ring.2', 'brass', r * 0.77, r * 0.8, H * 0.85, kGold);
+        // (each point of the star in two halves, one a shade darker: cut stone)
+        m.as('star', 'plastic', () => { for (let i = 0; i < 10; i++) { const P = (j) => { const a = Math.PI / 2 + (j * Math.PI) / 5, q = r * (j % 2 ? 0.28 : 0.7); return [q * Math.cos(a), q * Math.sin(a), H]; }; m.tri([0, 0, H], P(i), P(i + 1), up, i % 2 ? kL : kL.map((v) => v * 0.72)); } }, { solid: false, sharp: true });
+        meta = { mount: 'floor', floor: true, clearance: { front: 0, back: 0, side: 0 } };
         break;
       }
       case 'mat': {
@@ -807,7 +838,7 @@
           m.as('paw.low', 'gloss', () => K.sweepPath(m, [[-sx * 0.222 * u, -0.1 * u, 0.36 * u], [-sx * 0.24 * u, -0.2 * u, 0.3 * u], [-sx * 0.17 * u, -0.325 * u, 0.255 * u], [-sx * 0.11 * u, -0.36 * u, 0.25 * u], [-sx * 0.085 * u, -0.372 * u, 0.25 * u], [-sx * 0.078 * u, -0.375 * u, 0.25 * u]], K.circle(0.055 * u, 12), kK, [0, 0, 1], { scale: [0.9, 1.1, 1, 1, 0.65, 0.2] }), { joint: true });
           for (const ex of [-1, 1]) m.as('foot.' + (ex > 0 ? 1 : 0), 'gloss', () => K.sweepPath(m, [[ex * 0.17 * u, -0.258 * u, 0.054 * u], [ex * 0.17 * u, -0.32 * u, 0.055 * u], [ex * 0.168 * u, -0.37 * u, 0.053 * u], [ex * 0.167 * u, -0.383 * u, 0.053 * u]], K.circle(0.052 * u, 12), kK, [1, 0, 0], { scale: [1, 1, 0.7, 0.25] }), { joint: true });
           // (the coin: a long gold oval, its rim proud, marks on it)
-          const cx = -sx * 0.02 * u, co = (f, y0, y1, k) => m.as('koban', 'gloss', () => K.sweepPath(m, [[cx, y0, 0.16 * u], [cx, y1, 0.165 * u]], Array.from({ length: 22 }, (_, i) => { const t = (i / 22) * 2 * Math.PI; return [Math.cos(t) * 0.075 * u * f, Math.sin(t) * 0.125 * u * f]; }), k, [1, 0, 0]), { joint: true, sharp: true }); co(1, -0.33 * u, -0.372 * u, kGold); co(0.82, -0.36 * u, -0.377 * u, lin(0xa87a28)); for (const e of [-0.05, 0, 0.05]) box('koban.mark', 'gloss', cx - 0.034 * u, cx + 0.034 * u, -0.386 * u, -0.366 * u, (0.157 + e) * u, (0.171 + e) * u, 0, kGold, SHARP);
+          const cx = -sx * 0.02 * u, co = (f, y0, y1, k) => m.as('koban', 'gloss', () => K.sweepPath(m, [[cx, y0, 0.16 * u], [cx, y1, 0.165 * u]], Array.from({ length: 22 }, (_, i) => { const t = (i / 22) * 2 * Math.PI; return [Math.cos(t) * 0.075 * u * f, Math.sin(t) * 0.125 * u * f]; }), k, [1, 0, 0]), { joint: true, sharp: true }); co(1, -0.33 * u, -0.372 * u, kGold); co(0.82, -0.36 * u, -0.377 * u, lin(0xa87a28)); for (const e of [-0.05, 0, 0.05]) box('koban.mark', 'gloss', cx - 0.034 * u, cx + 0.034 * u, -0.366 * u - Math.max(0.0032, 0.02 * u), -0.366 * u, (0.164 + e) * u - Math.max(0.0016, 0.007 * u), (0.164 + e) * u + Math.max(0.0016, 0.007 * u), 0, kGold, SHARP);
           m.as('collar', 'fabric', () => K.torus(m, [0, 0, 0.462 * u], Z, 0.198 * u, 0.02 * u, 28, 8, kCol), { joint: true }); ball('collar.bell', 'brass', [0, -0.225 * u, 0.44 * u], 0.036 * u, kGold, { n: 14, np: 7 });
         }
         break;
