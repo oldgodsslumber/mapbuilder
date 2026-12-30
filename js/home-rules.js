@@ -44,7 +44,18 @@
     kayaks: { label: 'Kayak rack', sizes: [[3.6, 1.2]], turn: true, fall: 0.6, house: 3, line: 0.4 },
     bins: { label: 'Trash bins', sizes: [[2.1, 0.9], [1.5, 0.9]], turn: true, fall: 0.4, house: 0.1, line: 0.3, must: 'out of sight of the street, by the driveway' },
   };
-  Q.ORDER = ['dining', 'tennis', 'pool', 'poolhouse', 'boat', 'overlook', 'play', 'orchard', 'flowers', 'vegetables', 'greenhouse', 'firepit', 'gazebo', 'shed', 'sitting', 'kayaks', 'bins', 'clothesline', 'compost', 'woodpile'];
+  // (open ground is a place of its own: kept clear in one piece, the household's size, before the smaller things are put
+  // in; whatever is left over before the house is the front yard)
+  Object.assign(Q.AREAS, {
+    'open yard': { label: 'Open yard', least: [5, 5], area: 32, line: 0.9, must: 'kept clear: nothing planted or put in it' },
+    'front yard': { label: 'Front yard', least: [3, 3], area: 14 },
+    trampoline: { label: 'Trampoline', sizes: [[5, 5], [4.2, 4.2]], fall: 0.5, house: 2.5, line: 1.5, round: true, must: 'in sight of the house, clear all round' },
+    // (its wall is 4 ft high and its ladder comes away: a fence of its own is not asked for *)
+    roundpool: { label: 'Above-ground pool', sizes: [[8.4, 8.4], [7.2, 7.2], [5.6, 5.6]], fall: 0.4, house: 3, line: 2, round: true, walk: true },
+    hottub: { label: 'Hot tub', sizes: [[2.6, 2.6]], fall: 0.35, house: 0.4, line: 1.2, walk: true, must: 'a few steps from the back door' },
+    hoop: { label: 'Basketball hoop', sizes: [[1, 1]], fall: 0.4, house: 0.1, line: 0.3, front: true, must: 'at the edge of the driveway' },
+  });
+  Q.ORDER = ['dining', 'tennis', 'pool', 'poolhouse', 'roundpool', 'hoop', 'hottub', 'boat', 'overlook', 'play', 'trampoline', 'open yard', 'orchard', 'flowers', 'vegetables', 'greenhouse', 'firepit', 'gazebo', 'shed', 'sitting', 'kayaks', 'bins', 'clothesline', 'compost', 'woodpile'];
 
   // Who lives there. must, may (odds); lawn: the open grass wanted, in m2; hedge: how often a line is planted rather
   // than fenced or left open; trim: how much is planted along the house and the patio.
@@ -56,6 +67,22 @@
     formal: { label: 'Formal garden', must: ['flowers'], may: { dining: 0.8, sitting: 0.8, shed: 0.4, bins: 0.7, vegetables: 0.2 }, large: { pool: 0.45 }, lawn: 30, hedge: 0.9, trim: 1, trees: [1, 4] },
     plain: { label: 'Keep it simple', must: [], may: { dining: 0.45, shed: 0.45, clothesline: 0.2, bins: 0.8, woodpile: 0.2 }, lawn: 50, hedge: 0.15, trim: 0.35, trees: [1, 3] },
   };
+  // how often each household keeps open ground, and how much of what is free behind the house, from and to
+  Q.OPEN = { gardener: [0.55, 0.25, 0.4], entertainer: [0.8, 0.35, 0.55], family: [0.95, 0.4, 0.7], boater: [0.8, 0.35, 0.6], formal: [0.6, 0.3, 0.45], plain: [1, 0.55, 1] };
+  // A region's own yards, over the households above: add (odds by who lives there, or `all`), drop (never there), lawn (how
+  // many times the open grass wanted), hedge and trim (how many times as much), street, fence (how often the back is
+  // closed in), fences (with what), mat (the patio's paving, the paths'), sheds; screen (how often a hedge is planted by where
+  // people sit). A house names its own (`yard`).
+  Q.YARDS = {
+    // the Midwest: a front lawn run into the neighbors', a deck or a poured patio, a big back lawn
+    midwest: {
+      add: { trampoline: { family: 0.4, plain: 0.05 }, roundpool: { family: 0.2, entertainer: 0.2, plain: 0.06 }, hottub: { entertainer: 0.35, all: 0.07 }, hoop: { family: 0.5, all: 0.12 }, firepit: { entertainer: 0.75, family: 0.45, all: 0.2 }, dining: { all: 0.85 }, shed: { all: 0.55 }, clothesline: { all: 0.05 } },
+      drop: ['kayaks'], lawn: 1.8, hedge: 0.3, trim: 0.85, screen: 0.3, street: [['open', 16], ['low hedge', 0.6], ['picket fence', 0.7]], fence: 0.5,
+      fences: [['privacy', 5], ['vinyl-privacy', 3], ['chain-link', 3], ['picket', 1]],
+      mat: { patio: [['concrete', 6], ['flag', 2], ['brick', 2]], path: [['concrete', 5], ['flag', 2], ['bark', 1], ['gravel', 1]] },
+      sheds: [['board', '#8a3a30'], ['board', '#d9d2c0'], ['board', '#6f7a80'], ['board', '#a08a68'], ['board', '#f1efe8'], ['board', '#5f6f5a']],
+    },
+  };
   // how often each lives in each kind of house: [gardener, entertainer, family, boater, formal, plain], and how often a
   // garage stands out back where none is built on: [one car, two cars]
   Q.WHO = ['gardener', 'entertainer', 'family', 'boater', 'formal', 'plain'];
@@ -66,6 +93,16 @@
     'cne-farmhouse': { who: [5, 2, 3, 1.5, 0.5, 2], garage: [0.2, 0.2] },
     'cne-victorian': { who: [3, 2, 3, 1, 3, 2], garage: [0.25, 0.05] },
     'cne-captains-house': { who: [2, 3, 2, 2, 5, 1], garage: [0.25, 0.05] },
+    'smw-ranch': { yard: 'midwest', who: [3, 2, 4, 0, 0.5, 5], garage: [0.15, 0.25] },
+    'smw-split-level': { yard: 'midwest', who: [2, 3, 5, 0, 0.3, 4], garage: [0.1, 0.15] },
+    'smw-two-storey': { yard: 'midwest', who: [2, 4, 6, 0, 0.7, 3], garage: [0, 0.1] },
+    'smw-cape-cod': { yard: 'midwest', who: [4, 2, 3, 0, 1, 4], garage: [0.35, 0.2] },
+    'smw-foursquare': { yard: 'midwest', who: [5, 2, 3, 0, 1.5, 3], garage: [0.35, 0.35] },
+    'smw-craftsman-bungalow': { yard: 'midwest', who: [5, 3, 2, 0, 1.5, 3], garage: [0.35, 0.3] },
+    'smw-ranch-duplex': { yard: 'midwest', who: [2, 2, 3, 0, 0, 6], garage: [0.05, 0.05] },
+    'smw-executive-colonial': { yard: 'midwest', who: [2, 5, 5, 0, 3, 2], garage: [0, 0, 0.1] },
+    'smw-modern-farmhouse': { yard: 'midwest', who: [4, 5, 5, 0, 1.5, 2], garage: [0, 0.1, 0.15] },
+    'smw-estate-ranch': { yard: 'midwest', who: [3, 5, 3, 0, 2, 4], garage: [0, 0, 0.1] },
     'cne-captains-mansion': { estate: true, who: [1, 4, 2, 0, 6, 0], garage: [0, 0.55, 0.35] },
     'cne-shingle-estate': { estate: true, who: [1.5, 5, 2, 0, 4, 0], garage: [0, 0.5, 0.4] },
   };
