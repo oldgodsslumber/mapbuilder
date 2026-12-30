@@ -138,6 +138,7 @@
 <script src="js/furnish-phones.js?v=540"></script>
 <script src="js/furnish-rehab.js?v=540"></script>
 <script src="js/furnish-blackbox.js?v=540"></script>
+<script src="js/furnish-cinema.js?v=540"></script>
 <script src="js/furnish-comics.js?v=540"></script>
 <script src="js/furnish-surplus.js?v=540"></script>
 <script src="js/furnish-magic.js?v=540"></script>
@@ -395,6 +396,8 @@ if (q.get('room')) {
       if (v === 'door') { camera.position.set(plan.doors[0].x, 1.6, 0.3); camera.lookAt(W / 2, 1.0, -D * 0.8); }
       // (the ceiling's services: from low in the front room's front, looking up across it)
       if (v === 'ceiling') { const Df = plan.rooms && plan.rooms.length > 1 ? plan.rooms[0].rect[3] : D; camera.position.set(W / 2, 1.0, -0.4); camera.lookAt(W / 2, H, -Df * 0.75); }
+      // (a theater's house: from over the last row to the screen or the stage; from before it, back up the rows)
+      if (v === 'house' || v === 'rows' || v === 'seat') { const h = plan.pieces.find((p) => /^(movie screen|theater stage)$/.test(p.role)), a = h && plan.areas.find((q) => q.id === h.area); if (h) { const s = Math.sin(h.a), c = Math.cos(h.a), f = [s, -c], cx = (h.rect[0] + h.rect[2]) / 2, cy = (h.rect[1] + h.rect[3]) / 2, deep = Math.abs(f[0]) > 0.5 ? a.rect[2] - a.rect[0] - (h.rect[2] - h.rect[0]) / 2 : a.rect[3] - a.rect[1] - (h.rect[3] - h.rect[1]) / 2, at = (d, e, z) => new THREE.Vector3(cx + f[0] * d + c * e, z, -(cy + f[1] * d + s * e)); if (v === 'house') { camera.position.copy(at(deep - 0.9, 1.6, H - 0.5)); camera.lookAt(at(0, 0, 1.5)); } else if (v === 'seat') { camera.position.copy(at(deep * 0.52, -0.6, 1.75)); camera.lookAt(at(0, 0, 1.9)); } else { camera.position.copy(at(1.4, 2.4, 2.3)); camera.lookAt(at(deep, -0.8, 1.0)); } } }
       if (v === 'overhead') { camera.position.set(W / 2, H + Math.max(W, D) * 0.9, -D * 0.15); camera.lookAt(W / 2, 0, -D * 0.55); }
       if (v === 'corner') {
         // (from the open floor nearest the back corner: never from inside a piece)

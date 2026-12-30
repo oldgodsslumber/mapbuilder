@@ -1,0 +1,99 @@
+{
+  "id": "movie-theater",
+  "label": "Movie theater",
+  "replaces": "hall/theatre",
+  "restroom": true,
+  "signs": [
+    "CINEMA",
+    "THE BIJOU",
+    "MOVIE HOUSE",
+    "PICTURE HOUSE"
+  ],
+  "research": [
+    {
+      "fact": "The first row sits at least 0.6 of the picture width back from the screen, and the size and place of the screen settle the shape of the room.",
+      "source": "https://unic-cinemas.org/fileadmin/CinemaAuditoriumDesign_v1.0.pdf"
+    },
+    {
+      "fact": "Row spacing is measured from the back of one seat to the back of the seat in the next row; the floor steps up so each row sees over the one ahead.",
+      "source": "https://edcf.net/edcf_docs/EDCF_ABestPracticesGuide_Architecture_Seating.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      120,
+      360
+    ]
+  },
+  "areas": [
+    {
+      "type": "box office",
+      "must": true
+    },
+    {
+      "type": "movie lobby",
+      "must": true
+    },
+    {
+      "type": "snack bar",
+      "must": true
+    },
+    {
+      "type": "movie auditorium",
+      "must": true
+    },
+    {
+      "type": "projection room",
+      "must": true
+    },
+    {
+      "type": "office",
+      "odds": 0.5,
+      "from": 200
+    }
+  ],
+  "must": [
+    "ticket counter",
+    "movie screen",
+    "theater seats",
+    "snack counter",
+    "film poster"
+  ],
+  "style": {
+    "light": "dim",
+    "floor": [
+      "carpet",
+      "terrazzo"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "cherry"
+    ]
+  },
+  "moods": "cinema",
+  "where": {
+    "colonial": 1,
+    "nautical": 1,
+    "urban": 1,
+    "vintage": 1,
+    "suburban": 1,
+    "farm": 1,
+    "gulf": 1,
+    "lodge": 1,
+    "southwest": 1,
+    "vegas": 1,
+    "socal": 1,
+    "tropical": 1,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "extras": {
+    "pinball": 0.6,
+    "potted plant": 0.6
+  },
+  "brisk": true
+}

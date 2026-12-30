@@ -241,7 +241,7 @@
   I.VENUES.hall = {
     lobby: { label: 'Hotel lobby', minArea: 40 },
     banquet: { label: 'Banquet hall', minArea: 60 },
-    theatre: { label: 'Theatre lobby', minArea: 30 },
+    theatre: { label: 'Theatre lobby', minArea: 30 }, playhouse: { label: 'Playhouse lobby', minArea: 30 },
   };
   // gaming halls (rooms 26, 47; INTERIORS_GUIDE.md 4, "Pachinko and casinos"): 26 Japan's pachinko
   // parlor, 47 a casino (js/interiors.js RECIPES.gaming)
@@ -303,6 +303,7 @@
     'civic:warehouse': { must: ['shipping desk', 'shelving'] },
     'hall:lobby': { must: ['front desk', ['club chair', 'sofa', 'bench']], roomy: [{ role: 'sofa', from: 65 }] },
     'hall:banquet': { must: ['table', 'chair'], roomy: [{ role: 'band stand', from: 80 }] },
+    'hall:playhouse': { must: ['concession stand', 'popcorn machine'], expected: [{ any: ['box office'], from: 60, wide: 6 }] },
     'hall:theatre': { must: ['concession stand', 'popcorn machine'], expected: [{ any: ['box office'], from: 60, wide: 6 }] },
     'gaming:pachinko': { must: ['pachinko island', 'chair', 'prize counter'] },
     'gaming:casino': { must: ['cage', 'slot bank', 'stool'], expected: [{ any: ['blackjack table', 'roulette table'], from: 120, wide: 9, deep: 9 }] },
@@ -440,7 +441,7 @@
   // the trade's others at its own odds.
   // (a works on its lot, js/works-plan.js: a building type's own `works` names its place)
   I.VENUES.works = {}; VENUE_COLS.works = []; VENUE_ODDS.works = { suburban: [], 'jp-urban': [] };
-  const darkIn = (d) => (d.areas || []).some((a) => ['singing room', 'dance floor', 'black box'].includes(a.type));
+  const darkIn = (d) => (d.areas || []).some((a) => ['singing room', 'dance floor', 'black box', 'movie auditorium', 'stage auditorium'].includes(a.type));
   I.PLACES = [];
   for (const [id, d] of Object.entries(MB.venueDefs || {})) {
     const [rec, was] = String(d.replaces || 'bar').split('/');
@@ -576,7 +577,7 @@
       return (r.venue && I.venueId('shop', r.venue)) || byUse || (t && I.VENUES.shop[t] ? t : null) || (chr === 'pharmacy' ? 'pharmacy' : null);
     }
     if (recipe === 'civic') return (r.venue && I.venueId('civic', r.venue)) || { 3: 'warehouse', 4: 'classroom', 5: 'chapel' }[use] || null;
-    if (recipe === 'hall') return (r.venue && I.venueId('hall', r.venue)) || { 45: 'banquet', 48: 'theatre', 49: 'lobby' }[use] || null;
+    if (recipe === 'hall') return (r.venue && I.venueId('hall', r.venue)) || { 45: 'banquet', 48: /opera|playhouse|theat(re|er)-block/.test((b && b.buildingType) || '') ? 'playhouse' : 'theatre', 49: 'lobby' }[use] || null;
     if (recipe === 'gaming') return (r.venue && I.venueId('gaming', r.venue)) || { 26: 'pachinko', 47: 'casino' }[use] || null;
     if (recipe === 'office') return (r.venue && I.venueId('office', r.venue)) || { 16: 'realtor', 37: 'tax', 28: 'jp' }[use] || (/realt/.test(r.trade || '') ? 'realtor' : r.trade === 'tax' ? 'tax' : null);
     if (recipe === 'salon') return (r.venue && I.venueId('salon', r.venue)) || (use === 31 || /nail/.test(r.trade || '') ? 'nails' : /barber/.test(r.trade || '') ? 'barber' : null);

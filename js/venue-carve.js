@@ -146,7 +146,7 @@
   const studios = (rect, items, space, rnd) => {
     const reg = R.REGIONS[space.region], hall = items.find((p) => p.type === 'hall'), wings = items.find((p) => typeOf(p).wings), big = shuffled(items.filter((p) => typeOf(p).big), rnd), few = shuffled(items.filter((p) => !typeOf(p).big && p !== hall && p !== wings), rnd), [x0, y0, x1, y1] = rect, H = y1 - y0, out = [];
     if (!hall || !few.length) return null;
-    const show = big.some((p) => p.type === 'black box'), rank = (p) => ({ restroom: 0, 'changing room': 1, ...(show ? { office: 1, utility: 2, 'props and costumes': 3, 'dressing room': 3, 'scene shop': 4 } : {}) }[p.type] ?? 2); few.sort((a, b) => rank(a) - rank(b)); if (rnd() < 0.25 && !show) few.reverse(); if (show) big.sort((a, b) => (b.type === 'black box') - (a.type === 'black box')); // (a theater: the audience's rooms by the lobby, the actors' at the far end)
+    const SHOW = /^(black box|movie auditorium|stage auditorium)$/, show = big.some((p) => SHOW.test(p.type)), rank = (p) => ({ restroom: 0, 'changing room': 1, ...(show ? { office: 1, utility: 2, 'props and costumes': 3, 'dressing room': 3, 'projection room': 3, 'scene shop': 4 } : {}) }[p.type] ?? 2); few.sort((a, b) => rank(a) - rank(b)); if (rnd() < 0.25 && !show) few.reverse(); if (show) big.sort((a, b) => SHOW.test(b.type) - SHOW.test(a.type)); // (a theater: the audience's rooms by the lobby, the actors' at the far end)
     const own = (p) => p.type === 'restroom' || p.type === 'utility', sum = few.reduce((s, p) => s + p.want, 0), right = rnd() < 0.5, w = hall.width + T;
     let m = Math.max(Math.max(...few.map((p) => p.short)) + T + 0.05, Math.min(show ? 4.9 : 3.1, sum / H * (show ? 1.06 : 1))) + 0.3 * rnd();
     // (now and then the hall ends at the back door, where there is room for it)
@@ -995,7 +995,7 @@
       if (tiles.some((q) => q !== c && !seen.has(q)) || (space.backAt != null && c.rect[3] > D - 0.01 && space.backAt > c.rect[0] && space.backAt < c.rect[2])) return `${c.id}: walked across to get by`;
     }
     // (studios: who comes in goes from the desk to the hall)
-    if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => ['hall,reception', 'box office,hall', 'hall,theater lobby'].includes([t.p.type, t.q.type].sort().join()) && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
+    if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => ['hall,reception', 'box office,hall', 'hall,theater lobby', 'hall,movie lobby'].includes([t.p.type, t.q.type].sort().join()) && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
     if (B.suites && tiles.reduce((s, c) => s + (typeOf(c).rooms ? areaOf(c.net) : 0), 0) < W * D * R.ROOMSHARE * (space.few ? 0.65 : 1)) return 'too little of the floor in rooms';
     for (const t of touches) if (t.p.type === t.q.type && typeOf(t.p).open && !t.p.part && !t.q.part) return 'two dance floors side by side';
     // the way out at the back: past 50 people down the hall, never through a kitchen or a storeroom;

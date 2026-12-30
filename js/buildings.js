@@ -2031,7 +2031,8 @@
         if (/casino/.test(tid)) return ground ? 47 : 0;
         if (/chapel/.test(tid)) return 5;
         if (/museum/.test(tid)) return 40;
-        if (/movie|theat|opera|convention/.test(tid)) return ground ? 48 : 0;
+        if (/convention/.test(tid)) return ground ? 45 : 0; // (a great hall of tables, not a movie theater)
+        if (/movie|theat|opera/.test(tid)) return ground ? 48 : 0;
         return 0;
       }
       if (chr === 'hotel' && ground) return /casino|resort-tower/.test(tid) ? 47 : 49;

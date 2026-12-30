@@ -4696,7 +4696,7 @@
   };
 
   RECIPES.hall = (L, room, R) => {
-    const { W, D } = room, door = room.doors[0], out = { targets: [], staff: [] }, kind = I.venueOf(room) || 'lobby';
+    const { W, D } = room, door = room.doors[0], out = { targets: [], staff: [] }, kind = { playhouse: 'theatre' }[I.venueOf(room)] || I.venueOf(room) || 'lobby';
     const sd = door.x < W / 2 ? 1 : -1, X = (u) => (sd > 0 ? u : W - u);
     const clash = (p) => L.pieces.some((q) => q !== p && !q.on && !q.flat && Math.min(p.rect[2], q.rect[2]) - Math.max(p.rect[0], q.rect[0]) > 0.01 && Math.min(p.rect[3], q.rect[3]) - Math.max(p.rect[1], q.rect[1]) > 0.01);
     const tryPut = (spec, x, y, a, opts) => { const p = L.put(spec, x, y, a, 0, opts); if (clash(p)) { L.pieces.pop(); return null; } return p; };
@@ -8415,7 +8415,7 @@
     const ant = plan.room.recipe === 'shop' && (plan.room.venue === 'antiques' || plan.room.venue === 'books') && !jpL ? { kind: 'pendant', forms: ['schoolhouse', 'bell', 'tin', 'dome'], step: 2.4, feature: ['chandelier', ['arms']] } : null;
     // (a hall is where people dress up: a hotel lobby's chandelier over its recessed lights, a banquet hall's
     // chandeliers, a theatre lobby's globes; no office panels)
-    const hk = plan.room.recipe === 'hall' ? I.venueOf(plan.room) || 'lobby' : null, HALL = { lobby: { kind: 'downlight', step: 2.4, feature: jpL ? undefined : ['chandelier', hasL('lodge') ? ['antler'] : hasL('southwest', 'farm') ? ['wagon'] : ['arms']] }, banquet: jpL ? { kind: 'downlight', step: 2.2 } : { kind: 'chandelier', forms: hasL('lodge') ? ['antler'] : hasL('southwest', 'farm') ? ['wagon'] : ['arms'], step: 3.4 }, theatre: { kind: 'pendant', forms: ['globe', 'schoolhouse', 'drum'], step: 2.8 } };
+    const hk = plan.room.recipe === 'hall' ? { playhouse: 'theatre' }[I.venueOf(plan.room)] || I.venueOf(plan.room) || 'lobby' : null, HALL = { lobby: { kind: 'downlight', step: 2.4, feature: jpL ? undefined : ['chandelier', hasL('lodge') ? ['antler'] : hasL('southwest', 'farm') ? ['wagon'] : ['arms']] }, banquet: jpL ? { kind: 'downlight', step: 2.2 } : { kind: 'chandelier', forms: hasL('lodge') ? ['antler'] : hasL('southwest', 'farm') ? ['wagon'] : ['arms'], step: 3.4 }, theatre: { kind: 'pendant', forms: ['globe', 'schoolhouse', 'drum'], step: 2.8 } };
     const g = ant || (hk && HALL[hk] ? HALL[hk] : plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : sk === 'general' || (sk === 'grocer' && !isJP(plan.room)) ? { kind: 'pendant', forms: ['tin', 'schoolhouse', 'bell'], step: 2.4 } : sk === 'outfitter' ? { kind: 'pendant', forms: ['cone', 'cage', 'dome'], step: 2.4 } : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look));
     // (a feature fixture first, over the middle of the floor: a lobby's chandelier)
     if (g.feature && Z[2] - Z[0] > 4 && Z[3] - Z[1] > 4) {
