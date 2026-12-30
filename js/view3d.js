@@ -22847,7 +22847,10 @@
   }
   // Add the lamps' light to a material (wrapping its own onBeforeCompile, and keeping its program
   // apart from the others').
-  function lampPools(mat) {
+  // (only: which of the material's pixels, as a GLSL test; the sky's fill is then left alone. A window's material gives its
+  // solid doors and the frames round its openings: DOORS)
+  const DOORS = '(vWi.x < 0.5 || (vWi.x > 1.95 && vWi.x < 2.95))';
+  function lampPools(mat, only) {
     const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey.call(mat);
     mat.onBeforeCompile = (sh, r) => {
       if (prev) prev.call(mat, sh, r);
@@ -22865,11 +22868,11 @@
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uLampTex; uniform vec4 uLampExt; uniform float uLampOn; uniform vec3 uSkyBackHi; uniform vec3 uSkyBackLo; varying vec3 vLpW; varying vec3 vLpN;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         // (the sky's fill taken away while you stand in a room, given back to the city outside: the
         // street seen through a door is as lit as it is; only the room is lit by its own lamps)
-        if (uSkyBackHi.r + uSkyBackLo.r > 0.0) {
+        if (${only ? 'false' : 'uSkyBackHi.r + uSkyBackLo.r > 0.0'}) {
           float sl = length(vLpN), sy = sl > 0.0 ? vLpN.y / sl : 1.0;
           reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * mix(uSkyBackLo, uSkyBackHi, 0.5 * sy + 0.5);
         }
-        if (uLampOn > 0.0) {
+        if (uLampOn > 0.0${only ? ' && ' + only : ''}) {
           vec2 luv = (vLpW.xz - uLampExt.xy) * uLampExt.zw;
           if (luv.x > 0.0 && luv.x < 1.0 && luv.y > 0.0 && luv.y < 1.0) {
             vec4 Lp = texture2D(uLampTex, luv);
@@ -22885,7 +22888,7 @@
           }
         }`);
     };
-    mat.customProgramCacheKey = () => prevKey + '|lampPools';
+    mat.customProgramCacheKey = () => prevKey + '|lampPools' + (only ? ':' + only : '');
   }
   // Put the sun where the time of day says, and tint light, sky and haze to match.
   // the share of the sky's fill light taken away inside a room (walls and a ceiling block the sky)
@@ -23202,6 +23205,7 @@
       mats.tree = new THREE.MeshLambertMaterial({ vertexColors: true });
       treeShade(mats.tree);
       for (const m of [mats.ground, mats.flat, mats.paved, mats.yard, ...mats.surface.families, mats.building, mats.tree]) lampPools(m);
+      for (const m of mats.window.families) lampPools(m, DOORS); // (a lit door shows its color, as the wall round it does)
       mats.mask = new THREE.ShaderMaterial({
         vertexShader: 'attribute vec3 bid; varying vec3 v; void main(){ v = bid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'varying vec3 v; void main(){ gl_FragColor = vec4(v, 1.0); }',
