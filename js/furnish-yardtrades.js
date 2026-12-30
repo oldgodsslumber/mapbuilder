@@ -280,7 +280,7 @@
       void W; return done(OUT);
     },
   });  // the same bins with what a trade keeps in them: coal and coke, bark, sawn ends, leaves, cane trash. No boards on these
-  F.family(Object.assign({}, bin, { id: 'tradebin', name: 'Coal, bark and scrap wood bins', budget: { l0: 24000, l1: 700 }, slots: Object.assign({}, bin.slots, { fill: Object.keys(MORE) }) }));
+  F.family(Object.assign({}, bin, { id: 'tradebin', name: 'Coal, bark and scrap wood bins', budget: { l0: 24000, l1: 700 }, slots: Object.assign({}, bin.slots, { fill: Object.keys(MORE).concat('sand', 'gravel') }), dims: { w: () => [2.1, 4.6], d: () => [2.2, 7], h: () => [1, 2.1] } }));
 
 
   // ---- racks in the yard --------------------------------------------------------------------------------------------------------
