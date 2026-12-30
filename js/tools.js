@@ -828,7 +828,7 @@
     afterAdd: (res) => MB.bus.emit('road-drawn', res),
     keys(e) {
       if (e.key === '[' || e.key === ']') {
-        const types = D.list(R.TYPES).filter((t) => !t.ring);
+        const types = T.roadTypesHere();
         const i = types.findIndex((t) => t.id === roadType().id);
         T.opts.roadType = types[(i + (e.key === ']' ? 1 : types.length - 1)) % types.length].id;
         T.saveOpts();
@@ -836,22 +836,13 @@
       }
     },
     subbar() {
-      const ui = MB.ui, h = U.h, cur = roadType();
-      const types = ui.group(D.list(R.TYPES).filter((t) => !t.ring).map((t) =>
-        h('button', { class: 'chip road' + (t.id === cur.id ? ' on' : ''), title: describeType(t), onclick: () => ((T.opts.roadType = t.id), T.saveOpts()) },
-          h('i', { style: { background: t.surface === 'dirt' ? V.COLORS.dirt : t.surface === 'coral-sand' ? V.COLORS.coralSand : t.divided ? V.COLORS.highway : V.COLORS.asphalt, height: Math.round(U.clamp(R.dims(null, t).roadway / 2.2, 3, 14)) + 'px' } }), t.name)));
-      // how the roadside is laid out, for the roads drawn next
-      const pick = (key, list, tip) => h('label', { class: 'dim', title: tip, style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, { roadWalk: 'Sidewalks', roadPark: 'Parking', roadTrees: 'Trees' }[key],
-        ui.select(T.opts[key] || '', list, (v) => ((T.opts[key] = v || ''), T.saveOpts())));
-      const sides = ui.group(pick('roadWalk', R.WALKS, 'Sidewalks for the roads you draw next: as the road type says, wide, a strip of grass between the kerb and the sidewalk, or none'),
-        pick('roadPark', R.PARKS, 'Kerbside parking for the roads you draw next: as the road type says, parallel, slanted, perpendicular, or none. Slanted and perpendicular parking make the road a good deal wider: deep spaces plus room to back out.'),
-        pick('roadTrees', R.TREES, 'Street trees for the roads you draw next'));
-      return [types, ui.modeChips(), sides, ui.group(ui.snapChips())];
+      return [this.typeChip(), MB.ui.modeChips(), MB.ui.group(MB.ui.snapChips())]; // (its menu: js/road-menu.js)
     },
     inspector() {
       const ui = MB.ui, t = roadType(), d = R.dims(roadside(), t);
       return [
         ui.title(t.name),
+        U.h('div', { class: 'road-now', html: R.picture(t, roadside(), { w: 260, h: 140 }) }),
         ui.readout('Lanes', t.lanes + (t.lanesMax > t.lanesMin ? ` (${t.lanesMin}–${t.lanesMax})` : '')),
         ui.readout('Direction', t.oneWay ? 'One-way' : t.divided ? 'Two-way, divided' : 'Two-way'),
         ui.readout('Roadway', d.roadway.toFixed(1) + ' m'),
@@ -863,10 +854,6 @@
       ];
     },
   });
-  function describeType(t) {
-    const d = R.dims(null, t);
-    return `${t.name}: ${t.lanes}${t.lanesMax > t.lanesMin ? ` (${t.lanesMin}–${t.lanesMax})` : ''} lane${t.lanes > 1 ? 's' : ''}, ${t.oneWay ? 'one-way' : 'two-way'}, ${d.roadway.toFixed(1)} m wide${t.sidewalk ? ', sidewalks' : ''}${t.median ? ', median' : ''}, ${t.speedLimitMph} mph`;
-  }
 
   T.graphKinds(R, {
     layer: 'roads', order: 60,
@@ -1031,9 +1018,9 @@
   // ---- Reference cards ---------------------------------------------------------------------
 
   const refTool = {
-    id: 'reference', name: 'Reference cards', key: 'f', cursor: 'default', group: 'edit',
+    id: 'reference', name: 'Real maps', short: 'Import', key: 'f', cursor: 'default', group: 'edit',
     icon: '<path d="M9 4l6 2 5-2v14l-5 2-6-2-5 2V6zM9 4v14M15 6v14"/>',
-    hint: 'Click a card to select · drag to move · corner handles scale · top handle rotates (Shift = 15° steps)',
+    hint: 'Click an imported map to select it · drag to move · corner handles scale · top handle rotates (Shift = 15° steps)',
     drag: null,
     handles(c) {
       const cs = Ref.corners(c);
@@ -1122,7 +1109,7 @@
       if (!d.moved) {
         if (Math.hypot(ev.sx - d.sx, ev.sy - d.sy) < 3) return;
         d.moved = true;
-        D.begin(d.kind === 'move' ? 'Move card' : d.kind === 'scale' ? 'Scale card' : 'Rotate card');
+        D.begin(d.kind === 'move' ? 'Move real map' : d.kind === 'scale' ? 'Scale real map' : 'Rotate real map');
       }
       const o = d.orig;
       if (d.kind === 'move') D.update(Ref.CARDS, d.id, { x: U.r2(o.x + ev.x - d.x), y: U.r2(o.y + ev.y - d.y) });
@@ -1173,7 +1160,7 @@
       Ref.select(null);
     },
     subbar() {
-      return [MB.ui.group(U.h('button', { class: 'chip', onclick: Ref.openPicker }, '+ New card from OpenStreetMap…'))];
+      return [MB.ui.group(U.h('button', { class: 'chip', onclick: Ref.openPicker }, '+ Import a real place…'))];
     },
     drawCut(ctx) {
       const cut = this.cut;

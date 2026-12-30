@@ -49,7 +49,7 @@
   const ROUND = ['clock', 'wheel', 'lifering'];
   F.family({
     id: 'walldecor', name: 'Wall decor', kind: 'walldecor',
-    budget: (s) => ({ l0: { tv: 2000, neon: 6000, menuboard: 2400, head: 6000, wheel: 5000, lifering: 3000, guitar: 4000, sanshin: 2400, clock: 1800, frame: 900 }[s.kind], l1: { tv: 300, neon: 120, menuboard: 200, head: 900, wheel: 600, lifering: 400, guitar: 400, sanshin: 300, clock: 200, frame: 100 }[s.kind] }),
+    budget: (s) => ({ l0: { tv: 2000, neon: 6000, menuboard: 13000, head: 6000, wheel: 5000, lifering: 3000, guitar: 4000, sanshin: 2400, clock: 1800, frame: 900 }[s.kind], l1: { tv: 300, neon: 120, menuboard: 200, head: 900, wheel: 600, lifering: 400, guitar: 400, sanshin: 300, clock: 200, frame: 100 }[s.kind] }),
     slots: {
       kind: Object.keys(WK),
       neon: Object.keys(NEON),
@@ -148,12 +148,15 @@
         box('frame.l', 'oak', x0, x0 + t, yb - D, yb, t, H - t, 0, kFrame, { as: { wall: true, sharp: true } });
         box('frame.r', 'oak', x1 - t, x1, yb - D, yb, t, H - t, 0, kFrame, { as: { wall: true, sharp: true } });
         const kInk = b === 'chalk' ? lin(0xe8e8e0) : b === 'lit' ? lin(0x2a2a2a) : lin(0xf0eee8), fy = yb - 0.018;
-        box('header', 'plastic', x0 + t + 0.05, x1 - t - 0.05, fy - 0.004, fy, H - t - 0.11, H - t - 0.04, 0, b === 'chalk' ? lin(0xe8b84a) : kInk, sharp);
-        const cols = W > 1.5 ? 3 : 2, cw = (W - 2 * t - 0.06) / cols, rows = Math.max(3, Math.floor((H - 2 * t - 0.2) / 0.07));
+        if (!hi) box('header', 'plastic', x0 + t + 0.05, x1 - t - 0.05, fy - 0.004, fy, H - t - 0.11, H - t - 0.04, 0, b === 'chalk' ? lin(0xe8b84a) : kInk, sharp);
+        else { F.words(m, 'header', 'gloss', 'MENU', 0, H - t - 0.115, 0.075, fy - 0.004, fy + 0.0004, b === 'chalk' ? lin(0xe8b84a) : kInk); const hw = F.wordsWide('MENU', 0.075) / 2 + 0.06; for (const e of [-1, 1]) box('header', 'plastic', e < 0 ? x0 + t + 0.05 : hw, e < 0 ? -hw : x1 - t - 0.05, fy - 0.004, fy, H - t - 0.084, H - t - 0.076, 0, b === 'chalk' ? lin(0xe8b84a) : kInk, sharp); }
+        const DISH = ['SOUP', 'SALAD', 'WINGS', 'FRIES', 'BURGER', 'NOODLES', 'FISH', 'RICE', 'PIE', 'TACOS', 'CURRY', 'PICKLES', 'STEAK', 'BEANS', 'CORN'], d0 = (s.colors.seed | 0) >>> 0;
+        const cols = W > 1.5 ? 3 : 2, cw = (W - 2 * t - 0.06) / cols, pt9 = b === 'lit' ? 0.07 : 0.11, hl = b === 'lit' ? 0.032 : 0.044, rows = Math.max(3, Math.floor((H - 2 * t - 0.2) / pt9));
         for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
-          const a = x0 + t + 0.03 + c * cw + 0.02, z = H - t - 0.17 - r * 0.07, len = Math.min(cw * (0.45 + R() * 0.3), cw - 0.14);
+          const a = x0 + t + 0.03 + c * cw + 0.02, z = H - t - 0.17 - r * pt9, len = Math.min(cw * (0.45 + R() * 0.3), cw - 0.14);
           if (z < t + 0.04) continue;
-          if (b === 'lit' && r % 3 === 0) { box('line.pic.' + c + '.' + r, 'paper', a, a + 0.1, fy - 0.004, fy, z - 0.05, z + 0.02, 0, lin(pick([0xc87a3a, 0xe8c070, 0x8a3a1a, 0x6a8a3a], R)), sharp); continue; }
+          if (b === 'lit' && r % 3 === 0) { if (hi) { const kp = pick([0xc87a3a, 0xe8c070, 0x8a3a1a, 0x6a8a3a], R); if (z - 0.14 < t + 0.04) continue; box('line.pic.' + c + '.' + r, 'paper', a, a + 0.115, fy - 0.004, fy, z - 0.15, z - 0.035, 0, lin(kp), sharp); F.screens.put(m, 'line.pic.' + c + '.' + r + '.show', 'art', 18 + ((d0 + c + Math.floor(r / 3)) % 3), a + 0.0005, a + 0.1145, z - 0.1495, z - 0.0355, fy - 0.004, -1, { fit: true }); continue; } box('line.pic.' + c + '.' + r, 'paper', a, a + 0.1, fy - 0.004, fy, z - 0.05, z + 0.02, 0, lin(pick([0xc87a3a, 0xe8c070, 0x8a3a1a, 0x6a8a3a], R)), sharp); continue; }
+          if (hi) { const q = d0 + c * 5 + r * 2, tx = DISH[q % 15], in9 = b === 'lit' ? 0.135 : 0, wd = Math.min(cw - 0.16 - in9, F.wordsWide(tx, hl)); F.words(m, 'line.' + c + '.' + r, 'gloss', tx, a + in9 + wd / 2, z - 0.006, hl, fy - 0.004, fy + 0.0004, kInk, { wide: wd }); F.words(m, 'line.price.' + c + '.' + r, 'gloss', String(4 + ((q * 11) % 15)), a + cw - 0.075, z - 0.006, hl, fy - 0.004, fy + 0.0004, kInk); continue; }
           box('line.' + c + '.' + r, 'plastic', a, a + len, fy - 0.004, fy, z, z + 0.018, 0, kInk, sharp);
           box('line.price.' + c + '.' + r, 'plastic', a + cw - 0.1, a + cw - 0.05, fy - 0.004, fy, z, z + 0.018, 0, kInk, sharp);
         }
@@ -427,6 +430,7 @@
       const t = 0.03, a = x0 + t + 0.03, b = x1 - t - 0.03, c = t + 0.03, d = H - t - 0.13, w = b - a, h = d - c;
       const yp = framed(t, lin(0xf4f0e2));
       flat('header', yp, 0.0005, a, a + w * 0.45, H - t - 0.09, H - t - 0.045, kBrand);
+      if (hi) F.words(m, 'header', 'gloss', 'AREA MAP', a + w * 0.225, H - t - 0.082, 0.029, yp - 0.0046, yp - 0.0002, lin(0xf6f4ee), { wide: w * 0.4 });
       // the border of the drawing, its water (a shore down one side, or a river across), its park
       const lw = 0.004, X = (u) => a + u * w, Z = (v) => c + v * h;
       const shore = R() < 0.5, side = R() < 0.5 ? 0 : 1, m1 = (u) => X(side ? 1 - u : u), kWater = lin(0xb4d0dc);
@@ -610,6 +614,11 @@
         for (let i = 0; i <= ribs; i++) { const t = i / ribs, rr = r * (0.48 + 0.52 * Math.sin(t * Math.PI)) * (hi && i % 2 && i < ribs ? 0.985 : 1); prof.push([Lh * t, rr]); }
         prof[0][1] = r * 0.45; prof[ribs][1] = r * 0.45;
         lathe('lantern', 'paper', [0, 0, 0.03], [0, 0, 1], prof, N(20, 8), kP);
+        if (hi) { // (two brushed characters down its front, the same behind: great, mountain, river)
+          const CH = { great: [[-0.95, 0.35, 0.95, 0.35], [0, 0.95, -0.05, 0.3], [-0.05, 0.3, -0.85, -0.9], [0.02, 0.32, 0.9, -0.9]], mountain: [[0, 0.95, 0, -0.75], [-0.8, 0.25, -0.8, -0.75], [0.8, 0.25, 0.8, -0.75], [-0.88, -0.75, 0.88, -0.75]], river: [[-0.7, 0.85, -0.9, -0.9], [0, 0.7, 0, -0.6], [0.78, 0.9, 0.78, -0.95]] };
+          const kI = lin((s.colors.paper != null ? s.colors.paper : paper) === 0xd82a22 ? 0xfaf4e4 : 0x1c1a1a), rAt = (z) => { const f = Math.min(ribs, Math.max(0, (z / Lh) * ribs)), a = Math.floor(f), b = Math.min(ribs, a + 1); return prof[a][1] + (prof[b][1] - prof[a][1]) * (f - a); }, e = Lh * 0.15;
+          pick([['great', 'river'], ['mountain', 'river'], ['great', 'mountain']], R).forEach((c, j) => { for (const back of [0, Math.PI]) for (const [xa, za, xb, zb] of CH[c]) { const l = Math.hypot(xb - xa, zb - za), nx = (-(zb - za) / l) * 0.13, nz = ((xb - xa) / l) * 0.13; F.sheet(m, hi, 'lantern.ink', 'paper', (u, v) => { const w = 1 - 2 * v, x = (xa + (xb - xa) * u + nx * w) * e * 1.15, z = Lh * (j ? 0.32 : 0.68) + (za + (zb - za) * u + nz * w) * e, rr = rAt(z) + 0.003, an = -Math.PI / 2 + back + x / r; return [rr * Math.cos(an), rr * Math.sin(an), z + 0.03]; }, kI, { nu: 6, nv: 1, t: 0.0038 }); } });
+        }
         lathe('cap.1', 'gloss', [0, 0, 0.03 + Lh], [0, 0, 1], [[0, r * 0.45], [0.025, r * 0.45], [0.035, r * 0.2]], N(16, 8), kDark);
         rod('cord', 'rubber', [0, 0, 0.03 + Lh + 0.03], [0, 0, H - 0.025], 0.004, kDark, { n: N(6, 4) });
         break;

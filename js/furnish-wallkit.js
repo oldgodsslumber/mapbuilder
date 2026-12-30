@@ -39,7 +39,7 @@
 
   // (triangle budgets: about a quarter over the most any roll draws)
   const clampT = (t) => Math.max(0, Math.min(1, t));
-  const L0 = { mirror: 1200, shelf: 3600, hooks: 2800, board: 2100, pennants: 640, plates: 2800, calendar: 760, kamidana: 1600, ristra: 6400, skull: 800, snowshoes: 1200, surfboard: 1400, masks: 7200, uchiwa: 760, noren: 960, ac: 480 };
+  const L0 = { mirror: 1200, shelf: 3600, hooks: 2800, board: 2100, pennants: 640, plates: 2800, calendar: 1300, kamidana: 1600, ristra: 6400, skull: 800, snowshoes: 1200, surfboard: 1400, masks: 7200, uchiwa: 1000, noren: 960, ac: 480 };
   const L1 = { mirror: 180, shelf: 120, hooks: 200, board: 40, pennants: 40, plates: 40, calendar: 40, kamidana: 280, ristra: 60, skull: 120, snowshoes: 100, surfboard: 200, masks: 80, uchiwa: 80, noren: 120, ac: 40 };
 
   const ALL = Object.keys(WK);
@@ -234,8 +234,8 @@
             else lathe(nm, 'brass', [cx, yc, zT], [0, 0, 1], [[0, r], [0.02, r], [0.022, r * 0.3], [h * 0.55, r * 0.2], [h * 0.6, r * 0.7], [h, r * 0.95]], 14, kBrass);
           } else {
             const r = it.r, ph = Math.min(0.09, it.h * 0.45);
-            lathe(nm, 'fiberglass', [cx, yc, zT], [0, 0, 1], [[0, r * 0.75], [ph, r]], 14, lin(pick([0xb8643a, 0xe8e4dc, 0x3a3a3c], R)));
-            lathe(nm + '.leaf', 'fabric', [cx, yc, zT + ph - 0.006], [0, 0, 1], [[0, r * 0.6], [(it.h - ph) * 0.35, r + 0.015], [(it.h - ph) * 0.7, r * 0.8], [it.h - ph + 0.006, 0.01]], 12, lin(pick([0x3a6a2a, 0x4a7a3a, 0x2a5a2e], R)));
+            lathe(nm, 'fiberglass', [cx, yc, zT], [0, 0, 1], [[0, r * 0.75], [ph, r]], 14, lin(pick([0xb8643a, 0xe8e4dc, 0x3a3a3c], R))); lathe(nm + '.leaf', 'felt', [cx, yc, zT + ph - 0.008], [0, 0, 1], [[0, 0.007], [(it.h - ph) * 0.55, 0.005]], 6, lin(0x4a5a2a));
+            const kl = lin(pick([0x3a6a2a, 0x4a7a3a, 0x2a5a2e], R)), hl = it.h - ph + 0.006; m.as(nm + '.leaf', 'felt', () => F.leafmass(m, { c: [cx, yc, zT + ph - 0.006 + hl / 2], r: [r + 0.014, r + 0.014, hl / 2], k: kl, size: 0.034 + 0.01 * (i % 3), n: 40, floor: zT + ph - 0.006, seed: (s.colors.seed | 0) + i * 17 }), { solid: false, joint: true, sharp: true });
           }
         });
         break;
@@ -346,10 +346,12 @@
           signs.forEach((q, i) => {
             const bg = lin(pick([0x1e3a8a, 0xb82a22, 0x2a6a3a, 0xe8c860, 0x1e1e20, 0xf2f0ea], R));
             box('plate.' + i, 'gloss', q.a, q.a + q.sw, yb - pd, yb, q.z, q.z + q.sh, 0.008, bg, WALL);
-            box('panel.' + i, 'gloss', q.a + 0.022, q.a + q.sw - 0.022, yb - pd - 0.003, yb - pd + 0.001, q.z + 0.022, q.z + q.sh - 0.022, 0, lin(pick([0xf2f0ea, 0xe8c860, 0x1e1e20, 0xc83a32], R)), sharp);
-            // marks: a bar and a disc on the panel
-            box('mark.' + i + '.bar', 'gloss', q.a + 0.05, q.a + q.sw - 0.05, yb - pd - 0.005, yb - pd - 0.001, q.z + q.sh * 0.62, q.z + q.sh * 0.62 + Math.min(0.06, q.sh * 0.14), 0, bg, sharp);
-            lathe('mark.' + i + '.disc', 'gloss', [q.a + q.sw / 2, yb - pd - 0.001, q.z + q.sh * 0.32], [0, -1, 0], [[0, Math.min(q.sw, q.sh) * 0.16], [0.0045, Math.min(q.sw, q.sh) * 0.16]], 16, bg);
+            const kp9 = pick([0xf2f0ea, 0xe8c860, 0x1e1e20, 0xc83a32], R);
+            box('panel.' + i, 'gloss', q.a + 0.022, q.a + q.sw - 0.022, yb - pd - 0.003, yb - pd + 0.001, q.z + 0.022, q.z + q.sh - 0.022, 0, lin(kp9), sharp);
+            // marks: a word or two, a little picture under
+            const ki = kp9 === 0x1e1e20 || kp9 === 0xc83a32 ? (bg[0] + bg[1] + bg[2] > 1 ? bg : lin(0xf2f0ea)) : bg[0] + bg[1] + bg[2] > 1 ? lin(0x1e2a4a) : bg, [t1, t2] = [['ICE', 'COLD'], ['FRESH', 'EGGS'], ['HOT', 'COFFEE'], ['LIVE', 'BAIT'], ['HOME', 'COOKING'], ['COLD', 'MILK'], ['FAMILY', 'GARAGE'], ['SWEET', 'CORN']][((s.colors.seed | 0) + i * 3) % 8];
+            [t1, t2].forEach((t, j) => F.words(m, 'mark.' + i + '.words', 'gloss', t, q.a + q.sw / 2, q.z + q.sh * (j ? 0.5 : 0.7), q.sh * 0.15, yb - pd - 0.0062, yb - pd - 0.0024, ki, { wide: q.sw - 0.09 }));
+            F.motif(m, 'mark.' + i + '.disc', 'gloss', { o: [q.a + q.sw / 2, yb - pd - 0.003, q.z + q.sh * 0.27], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, [1, 2, 5, 1][(i + (s.colors.seed | 0)) % 4], Math.min(q.sw, q.sh) * 0.14, ki, lin(kp9 === 0xe8c860 ? 0xf2f0ea : 0xe8c860), -0.0005, 0.0032);
           });
         }
         break;
@@ -363,8 +365,8 @@
         lathe('nail.head', 'iron', [0, yb - D + 0.004, H - 0.015], [0, -1, 0], [[0, 0.005], [0.004, 0.005]], 8, kDark);
         const pz0 = H * 0.5, zp = yb - 0.006;
         box('picture', 'paper', x0 + 0.02, x1 - 0.02, zp - 0.003, zp + 0.001, pz0, H - 0.05, 0, lin(pick([0x6a8aa8, 0x8aa86a, 0xc8a070, 0xd87a5a, 0x5a7a9a], R)), sharp);
-        if (H - 0.05 - pz0 > 0.12) box('picture.hill', 'paper', x0 + 0.04, x1 - 0.04, zp - 0.005, zp - 0.001, pz0 + 0.02, pz0 + (H - 0.05 - pz0) * 0.4, 0, lin(pick([0x3a5a2a, 0x2a3a5a, 0x6a4a2a], R)), sharp);
-        box('date.month', 'paper', x0 + 0.03, x0 + 0.03 + W * 0.3, zp - 0.003, zp + 0.001, pz0 - 0.05, pz0 - 0.02, 0, kAcc, sharp);
+        F.screens.put(m, 'picture.show', 'art', [0, 1, 2, 3, 4, 5, 11, 13][(s.colors.seed | 0) % 8], x0 + 0.021, x1 - 0.021, pz0 + 0.001, H - 0.051, zp - 0.003, -1, { fit: true });
+        { const t = ['JANUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'OCTOBER'][((s.colors.seed | 0) >> 3) % 8], w9 = Math.min(W - 0.06, F.wordsWide(t, 0.034)); F.words(m, 'date.month', 'gloss', t, x0 + 0.03 + w9 / 2, pz0 - 0.052, 0.034, zp - 0.0036, zp + 0.0004, kAcc, { wide: w9 }); }
         const cw = (W - 0.06) / 7, rh = (pz0 - 0.08) / 5;
         for (let r = 0; r < 5; r++) for (let c = 0; c < 7; c++) {
           if ((r === 0 && c < 2) || (r === 4 && c > 4)) continue;
@@ -551,8 +553,10 @@
           // an open folding fan: the paper sector over its ribs, the guard sticks, the rivet
           const Rr = H, n = N(16, 6), a0 = Math.PI / 6, a1 = (5 * Math.PI) / 6, pz = 0.004;
           const arc = Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [Rr * Math.cos(a), pz + (Rr - pz) * Math.sin(a)]; });
-          wslab('paper', 'paper', [[0, pz], ...arc.map(([x, z]) => [x * 0.995, z])], 0, 0.004, 0, lin(pick([0xf0ece0, 0xc83a32, 0x2a3a6a, 0xe8c860], R)), { wall: true, sharp: true });
+          const pf9 = pick([0xf0ece0, 0xc83a32, 0x2a3a6a, 0xe8c860], R);
+          wslab('paper', 'paper', [[0, pz], ...arc.map(([x, z]) => [x * 0.995, z])], 0, 0.004, 0, lin(pf9), { wall: true, sharp: true });
           if (!hi) break;
+          for (const [a9, r9, q9] of [[0.36, 0.79, 0.12], [0.5, 0.84, 0.085], [0.62, 0.77, 0.1]]) F.motif(m, 'paper.show', 'paper', { o: [Rr * r9 * Math.cos(a9 * Math.PI), yb - 0.004, pz + (Rr - pz) * r9 * Math.sin(a9 * Math.PI)], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, 2, Rr * q9, lin(pf9 === 0xf0ece0 ? 0xc83a32 : pf9 === 0xe8c860 ? 0x7a2a3a : 0xf0ece0), lin(0xf0c84a), -0.0005, 0.0034);
           const nr = 13;
           for (let i = 0; i < nr; i++) {
             const a = a0 + ((a1 - a0) * i) / (nr - 1), edge = i === 0 || i === nr - 1, rr = Rr * 0.96;
@@ -570,7 +574,7 @@
         if (hi) {
           loop('rim', 'rattan', circ(0, cz, Rr - 0.004, 32), 0.003, 0.003, 0.004, lin(0xb08a52), {}, { sides: 6 });
           // the motif: a disc of color (a sun, a goldfish's pond) and a wave bar
-          disc('motif', 'paper', Rr * 0.25 * (R() < 0.5 ? -1 : 1), cz + Rr * 0.2, 0.003, 0.004, Rr * 0.32, kAcc, 16);
+          const g9 = R() < 0.5 ? -1 : 1; for (const [q, u, v] of [[0.36, 0.22, 0.26], [0.2, -0.42, 0.42], [0.16, -0.3, -0.06]]) F.motif(m, 'motif', 'paper', { o: [Rr * u * g9, yb - 0.004, cz + Rr * v], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, 2, Rr * q, kAcc, lin(0xf0c84a), -0.0005, 0.0034);
           box('motif.wave', 'paper', -Rr * 0.55, Rr * 0.55, yb - 0.008, yb - 0.003, cz - Rr * 0.45, cz - Rr * 0.32, 0, lin(0x2f5fa8), sharp);
         }
         break;

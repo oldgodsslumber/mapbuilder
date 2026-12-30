@@ -456,7 +456,7 @@
   // taken from it.
   Ref.create = function (bbox, name, shapeLL) {
     const card = makeCard(bbox, name, shapeLL);
-    D.transact('Add reference card', () => D.add(CARDS, card));
+    D.transact('Import a real map', () => D.add(CARDS, card));
     Ref.ensure(card);
     return card;
   };
@@ -473,7 +473,7 @@
     const [w, h] = sizeMeters(bbox);
     const V = MB.view;
     const card = {
-      id: D.uid('r', CARDS), name: name || 'Card ' + (D.list(CARDS).length + 1), source: 'osm',
+      id: D.uid('r', CARDS), name: name || 'Real map ' + (D.list(CARDS).length + 1), source: 'osm',
       bbox: bbox.map((v) => Math.round(v * 1e6) / 1e6),
       x: U.r2(V.cam.x), y: U.r2(V.cam.y), scale: 1, rotation: 0, opacity: 0.6,
       wMeters: U.r2(w), hMeters: U.r2(h), show: { raster: true, vector: true }, hidden: false,
@@ -500,7 +500,7 @@
     const mx = (lon2x(bw, 0) + lon2x(be, 0)) / 2, my = (lat2y(bn, 0) + lat2y(bs, 0)) / 2;
     const at = Ref.toWorld(card, (mx - cx) * k, (cy - my) * k);
     Object.assign(piece, { x: U.r2(at[0]), y: U.r2(at[1]), scale: card.scale, rotation: card.rotation, opacity: card.opacity, show: U.clone(card.show || {}), pieceOf: card.id });
-    D.transact('Cut piece from card', () => {
+    D.transact('Cut piece from real map', () => {
       D.add(CARDS, piece);
       if (o.hole) D.update(CARDS, card.id, { cutouts: [...(card.cutouts || []), { id: piece.id, ring: local }] });
     });
@@ -522,14 +522,14 @@
     if (i < 0) return;
     const to = where === 'top' ? last : where === 'bottom' ? 0 : where === 'up' ? Math.min(last, i + 1) : Math.max(0, i - 1);
     if (to === i) return;
-    D.transact(where === 'top' || where === 'up' ? 'Bring card forward' : 'Send card back', () => {
+    D.transact(where === 'top' || where === 'up' ? 'Bring map forward' : 'Send map back', () => {
       D.remove(CARDS, id);
       D.add(CARDS, c, to);
     });
   };
 
   Ref.remove = function (id) {
-    D.transact('Delete reference card', () => D.remove(CARDS, id));
+    D.transact('Delete real map', () => D.remove(CARDS, id));
     if (Ref.selectedId === id) Ref.select(null);
     // The cache is left in place so undo brings the card back instantly.
   };
@@ -546,6 +546,23 @@
 
   // ---- area picker (a small slippy map in a dialog) ----------------------------------------
 
+  // The two ways to bring a place in: its streets to trace, or those and the real ground under them.
+  const STREET = '<path d="M14 45L21 14M38 45L31 14" stroke="#e8ecf0" stroke-width="2.4"/><path d="M26 17v5M26 28v6M26 40v6" stroke="#ffd391" stroke-width="2.4"/>';
+  const WAYS = {
+    streets: { name: 'Streets only', text: 'The street map to trace over. The ground stays flat.', icon: STREET },
+    terrain: { name: 'Streets + terrain', text: 'The street map, with its real hills and coastline.', icon: '<path d="M1 30L14 9l7 11 8-14 21 24z" fill="#5f8f5a" stroke="#8fc79a" stroke-width="1.4"/><path d="M24.500 14L29 6l6 8-3 2-3-2.500-2.500 2z" fill="#f2f4f6"/><path d="M16 47L22 29M36 47L30 29" stroke="#e8ecf0" stroke-width="2.4"/><path d="M26 31v3M26 38v3M26 45v2" stroke="#ffd391" stroke-width="2.4"/>' },
+  };
+  Ref.wayButton = (way, onclick, words) => { const w = Object.assign({}, WAYS[way], words); return U.h('button', { class: 'way', dataset: { way }, onclick, html: `<svg viewBox="0 0 52 52" fill="none" stroke-linecap="round" stroke-linejoin="round">${w.icon}</svg><span><b>${w.name}</b><span>${w.text}</span></span>` }); };
+  // Brings a place in, in view; with hills, the land made big enough for it and its ground laid down as well.
+  Ref.bringIn = async function (bbox, name, shape, hills) {
+    const ui = MB.ui, V = MB.view;
+    // the first thing on a map goes in its middle, where the land is
+    if (!D.list(CARDS).length && !D.list('roads.nodes').length) { V.cam.x = 0; V.cam.y = 0; }
+    const card = Ref.create(bbox, name, shape);
+    MB.tools.set('reference'); Ref.select(card.id); V.fitBox(MB.geom.bbox(Ref.corners(card)));
+    if (hills) await MB.terrain.addHills(card);
+    return card;
+  };
   Ref.openPicker = function () {
     const h = U.h;
     let st = { lon: -70.86, lat: 42.5, z: 12 };
@@ -559,11 +576,11 @@
     let drawMode = false, drag = null;
     const tiles = new Map();
     // the map fills the window: the dialog is as wide as the screen allows
-    const W = Math.max(600, Math.min(1900, window.innerWidth - 24) - 38), H = Math.max(320, window.innerHeight - 270);
+    const W = Math.max(600, Math.min(1900, window.innerWidth - 24) - 38), H = Math.max(240, window.innerHeight - 362);
     const cv = h('canvas', { width: W, height: H, class: 'picker-map' });
     const c = cv.getContext('2d');
     const info = h('div', { class: 'picker-info' }, 'Press Draw rectangle and drag (or Shift+drag), or press Draw shape and click the corners of any outline.');
-    const nameInput = h('input', { type: 'text', placeholder: 'Card name, e.g. Downtown Lynn', class: 'grow' });
+    const nameInput = h('input', { type: 'text', placeholder: 'A name for it, e.g. Downtown Lynn', class: 'grow' });
     const searchInput = h('input', { type: 'text', placeholder: 'Find a place, e.g. Marblehead Harbor', class: 'grow' });
     const drawBtn = h('button', { class: 'btn', title: 'Drag out a rectangle', onclick: () => { setShape(false); setDraw(!drawMode); } }, 'Draw rectangle');
     const shapeBtn = h('button', { class: 'btn', title: 'Click the corners of any outline: follow a coast, a town line, a neighbourhood', onclick: () => { setDraw(false); setShape(!pts); } }, 'Draw shape');
@@ -586,7 +603,8 @@
       describe();
       paint();
     }
-    const createBtn = h('button', { class: 'btn primary', disabled: true }, 'Create card');
+    const ways = [Ref.wayButton('streets', () => create(false)), Ref.wayButton('terrain', () => create(true))];
+    for (const b of ways) b.disabled = true;
 
     function setDraw(on) {
       drawMode = on;
@@ -660,8 +678,8 @@
       const [w, hh] = sizeMeters(sel);
       const z = chooseZoom(sel);
       const big = (w * hh) / 1e6 > MAX_VECTOR_KM2;
-      info.textContent = (shape ? 'Custom shape, ' + shape.length + ' corners · ' : '') + `${(w / 1000).toFixed(2)} × ${(hh / 1000).toFixed(2)} km · ${shape ? 'up to ' : ''}${tileCount(sel, z)} tiles at zoom ${z}` + (big ? ' · too large for street lines (picture only)' : (w * hh) / 1e6 > PATHS_KM2 ? ' · plus street lines (no footpaths at this size)' : ' · plus street lines') + (z < 15 ? ' · for a sharper picture, make several smaller cards' : '');
-      createBtn.disabled = false;
+      info.textContent = (shape ? 'Custom shape, ' + shape.length + ' corners · ' : '') + `${(w / 1000).toFixed(2)} × ${(hh / 1000).toFixed(2)} km · ${shape ? 'up to ' : ''}${tileCount(sel, z)} tiles at zoom ${z}` + (big ? ' · too large for street lines: only the map picture comes in' : (w * hh) / 1e6 > PATHS_KM2 ? ' · plus street lines (no footpaths at this size)' : ' · plus street lines') + (z < 15 ? ' · for a sharper picture, make several smaller cards' : '');
+      for (const b of ways) b.disabled = false;
     }
     const pos = (e) => {
       const r = cv.getBoundingClientRect();
@@ -787,13 +805,14 @@
       h('div', { class: 'row' }, searchInput, h('button', { class: 'btn', onclick: search }, 'Search'), drawBtn, shapeBtn),
       cv,
       info,
-      h('div', { class: 'row' }, h('label', null, 'Name'), nameInput)
+      h('div', { class: 'row' }, h('label', null, 'Name'), nameInput),
+      h('div', { class: 'ways' }, ways)
     );
     const modal = MB.ui.modal({
-      title: 'New reference card from OpenStreetMap',
+      title: 'Import a real place',
       body,
       wide: true,
-      buttons: [h('button', { class: 'btn', onclick: () => modal.close() }, 'Cancel'), createBtn],
+      buttons: [h('button', { class: 'btn', onclick: () => modal.close() }, 'Cancel')],
     });
     // Every way out (Create, Cancel, Esc: the dialog's own Esc handler calls this same close)
     // takes the picker's key listener with it.
@@ -802,14 +821,12 @@
       window.removeEventListener('keydown', onKey, true);
       closeModal();
     };
-    createBtn.onclick = () => {
+    const create = (hills) => {
       try {
         localStorage.setItem('mb.picker', JSON.stringify(st));
       } catch (e) {}
       modal.close();
-      const card = Ref.create(sel, nameInput.value.trim(), shape);
-      MB.tools.set('reference');
-      Ref.select(card.id);
+      Ref.bringIn(sel, nameInput.value.trim(), shape, hills);
     };
     setDraw(false);
     paint();

@@ -441,8 +441,10 @@
   const bedIn = (R, ctx, sizes, o = {}) => {
     const { H, roll, pick, chance } = ctx, colors = { cover: H.cloth, cover2: H.cloth2 }, bedding = H.tidy < 0.25 ? ['unmade', 'duvet'] : H.tidy < 0.5 ? ['duvet', 'unmade', 'quilt', 'blanket'] : undefined;
     const frame = H.who === 'student' || H.rich < 0.12 ? ['frame', 'platform'] : BED[H.taste];
+    // (now and then, where the taste is an old one, a water bed)
+    const wet = ['dated', 'midcentury'].includes(H.taste) && frame === BED[H.taste] && chance(H.taste === 'dated' ? 0.22 : 0.12);
     for (const z of sizes) for (const at of ['mid', 'corner']) {
-      const s = roll('homebed', { kinds: frame.filter((k) => z !== 'king' || !['spindle', 'iron', 'bookcase', 'frame'].includes(k)), slots: Object.assign({ size: z }, bedding ? { bedding } : {}), colors: chance(0.6) ? colors : {} }) || roll('homebed', { kinds: ['panel', 'platform', 'frame'], slots: { size: z } });
+      const s = (wet && (z === 'queen' || z === 'king') && roll('homebed', { kinds: ['water'], slots: { size: z, bedding: ['blanket', 'blanket', 'unmade'] }, colors: chance(0.6) ? colors : {} })) || roll('homebed', { kinds: frame.filter((k) => z !== 'king' || !['spindle', 'iron', 'bookcase', 'frame'].includes(k)), slots: Object.assign({ size: z }, bedding ? { bedding } : {}), colors: chance(0.6) ? colors : {} }) || roll('homebed', { kinds: ['panel', 'platform', 'frame'], slots: { size: z } });
       if (!s) continue;
       const wide = z === 'queen' || z === 'king', w = s.w, side = (p) => { // (a way in on both sides of a big bed, on one of a narrow one)
         const v = alongX(p.wall), r = p.rect, B = R.B, lo = v ? r[0] - B[0] : r[1] - B[1], hi = v ? B[2] - r[2] : B[3] - r[3], cl = (e) => { const q = v ? (e ? [r[2], r[1], r[2] + 0.55, r[3]] : [r[0] - 0.55, r[1], r[0], r[3]]) : e ? [r[0], r[3], r[2], r[3] + 0.55] : [r[0], r[1] - 0.55, r[2], r[1]]; return !R.occ.some((k) => !k.walk && hit(k.rect, q, 0.05)); };

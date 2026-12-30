@@ -27,7 +27,7 @@
   },
   "must": [
     "station front desk",
-    "station seats",
+    "hospital seats",
     "hospital directions"
   ],
   "style": {

@@ -237,7 +237,13 @@
               T.opts[ok + 'Erase'] = false;
               T.saveOpts();
             };
-            return [ui.group(ui.select(open, groups.map((g) => [g, g || 'Other']), pick, { title: def.groupLabel || 'Group', class: 'group-pick' }), kinds.filter((k) => (k.group || '') === open).map(kindChip))];
+            // ("Country · Area" groups: the country first, then its areas)
+            const landOf = (g) => (g.includes(' · ') ? g.split(' · ')[0] : ''), lands = [...new Set(groups.map(landOf))], land = landOf(open), here = groups.filter((g) => landOf(g) === land);
+            const areaOf = (g) => (g.slice(land ? land.length + 3 : 0)) || 'Other';
+            return [
+              lands.length > 1 ? ui.group(lands.map((l) => ui.chip(l || 'Your own', l === land, l ? 'Areas in ' + l : 'Packs of your own', () => l !== land && pick(groups.find((g) => landOf(g) === l))))) : null,
+              ui.group(ui.select(open, here.map((g) => [g, areaOf(g)]), pick, { title: def.groupLabel || 'Group', class: 'group-pick' }), kinds.filter((k) => (k.group || '') === open).map(kindChip)),
+            ];
           }
           // kinds that name a group get a block of chips each, so a long list wraps tidily
           return groups.map((g) => ui.group(kinds.filter((k) => (k.group || '') === g).map(kindChip)));
@@ -304,6 +310,6 @@
     id: 'greenery', name: 'Greenery', order: 20, path: 'greenery', field: 'kind', idPrefix: 'g', optKey: 'green',
     kinds: () => A.GREENERY,
     make: (kind) => ({ kind }),
-    tool: { id: 'greenery', name: 'Greenery', short: 'Green', key: 'g', group: 'nature', icon: '<path d="M12 21v-6M5 15c-2-4 1-7 3-7 0-3 2-5 4-5s4 2 4 5c2 0 5 3 3 7z"/>' },
+    tool: { id: 'greenery', name: 'Greenery', short: 'Parks & woods', key: 'g', group: 'nature', icon: '<path d="M12 21v-6M5 15c-2-4 1-7 3-7 0-3 2-5 4-5s4 2 4 5c2 0 5 3 3 7z"/>' },
   });
 })();

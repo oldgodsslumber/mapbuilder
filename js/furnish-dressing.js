@@ -205,6 +205,11 @@
         box('base', 'plastic', -W / 2, W / 2, -D / 2, D / 2, 0, 0.02, N(0.004, 0), kAcc);
         tslab('holder', 'plastic', -W / 2 + 0.005, W / 2 - 0.005, [0, 0.004, 0.02], [0, D / 2 - 0.012, H - 0.004], 0.006, kGlass, { sharp: true, solid: false });
         tslab('card', 'paper', -W / 2 + 0.012, W / 2 - 0.012, [0, -0.0015, 0.024], [0, D / 2 - 0.0175, H - 0.02], 0.003, kWhite, { sharp: true });
+        if (hi) { // its print: a heading, dishes and their prices
+          const A = [0, -0.0015, 0.024], B = [0, D / 2 - 0.0175, H - 0.02], K = MB.meshkit, dv = K.sub(B, A), L = Math.hypot(...dv), v = dv.map((q) => q / L), hw = W / 2 - 0.018, fr = (t) => ({ o: A.map((q, i) => q + v[i] * t), u: [1, 0, 0], v, w: K.cross([1, 0, 0], v) }), rc = (a, b, p, q, k) => m.as('card.print', 'paper', () => F.slab(m, fr(0), [[a, p], [b, p], [b, q], [a, q]], -0.001, 0.0024, 0, k, { nE: 1, nT: 1 }), { joint: true, sharp: true });
+          const top = L - 0.012, th = Math.min(0.03, L * 0.2); rc(-hw, hw, top - th, top, kAcc); F.wordsOn(m, 'card.words', 'gloss', 'MENU', fr(top - th * 0.8), th * 0.6, -0.0003, 0.0034, kWhite, { wide: hw * 1.5 });
+          const n = Math.max(3, Math.floor((top - th - 0.012) / 0.017)), p = (top - th - 0.01) / n; for (let i = 0; i < n; i++) { const z = top - th - 0.006 - (i + 0.7) * p; rc(-hw, -hw + hw * (0.8 + 0.5 * R()), z, z + 0.0045, kDark); rc(hw * 0.68, hw, z, z + 0.0045, kAcc); }
+        }
         probes.push({ name: 'height', size: 'h', value: H, range: KD.menu.h });
         break;
       }

@@ -16,13 +16,13 @@
     finish: Object.assign({ rough: 0.9, metal: 0, env: 0.12, normal: 0.4 }, fin) }; };
   // (cotton, close and soft, with the odd slub; wool in ribs of stitches; denim's twill; a checked flannel; a nylon shell)
   // (camouflage: four tones of whatever color it is dyed, in blots that run into each other)
-  cloth('cloth.camo', 0.5, {}, (u, v, P, x, y) => { const a = P.noise(x, y, 5, 7), b = P.noise(x + 37, y + 91, 7, 5), c = P.noise(x + 11, y + 53, 9, 11); return (a > 0.6 ? 0.42 : b > 0.6 ? 0.62 : c > 0.62 ? 0.3 : 0.95) * (0.96 + 0.08 * P.noise(x, y, 90, 90)); }, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 60, 90) - 0.5) * 0.3);
-  cloth('cloth.jersey', 0.12, {}, (u, v, P, x, y) => 0.93 + (P.noise(x, y, 9, 9) - 0.5) * 0.1 + (P.noise(x, y, 40, 90) - 0.5) * 0.08, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 6, 7) - 0.5) * 0.28 + (P.noise(x, y, 60, 90) - 0.5) * 0.12);
+  cloth('cloth.camo', 0.5, {}, (u, v, P, x, y) => { const a = P.noise(x, y, 5, 7), b = P.noise(x + 37, y + 91, 7, 5), c = P.noise(x + 11, y + 53, 9, 11); return (a > 0.6 ? 0.42 : b > 0.6 ? 0.62 : c > 0.62 ? 0.3 : 0.95) * (0.96 + 0.08 * P.noise(x, y, 90, 90)); }, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 128, 128) - 0.5) * 0.05);
+  cloth('cloth.jersey', 0.12, {}, (u, v, P, x, y) => 0.93 + (P.noise(x, y, 9, 9) - 0.5) * 0.1 + (P.noise(x, y, 40, 90) - 0.5) * 0.08, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 6, 7) - 0.5) * 0.08 + (P.noise(x, y, 60, 90) - 0.5) * 0.12);
   cloth('cloth.knit', 0.1, { normal: 0.9 }, (u, v) => { const c = (u * 12) % 1, s = Math.abs(((v * 16 + Math.abs(c - 0.5) * 1.2) % 1) - 0.5) * 2; return 0.7 + 0.24 * Math.sin(c * PI) * (0.65 + 0.35 * s); }, (u, v) => { const c = (u * 12) % 1, s = Math.abs(((v * 16 + Math.abs(c - 0.5) * 1.2) % 1) - 0.5) * 2; return 0.2 + 0.6 * Math.sin(c * PI) * (0.6 + 0.4 * s); });
   cloth('cloth.denim', 0.1, { normal: 0.35 }, (u, v, P, x, y) => 0.8 + 0.14 * Math.sin((u * 48 + v * 48) * 2 * PI) + (P.noise(x, y, 24, 5) - 0.5) * 0.16, (u, v) => 0.5 + 0.18 * Math.sin((u * 48 + v * 48) * 2 * PI));
   const chk = (q) => { const f = q % 1; return f < 0.34 ? 0.55 : f < 0.4 ? 0.98 : f < 0.46 ? 0.55 : f > 0.7 && f < 0.75 ? 0.66 : 1; };
-  cloth('cloth.flannel', 0.11, {}, (u, v, P, x, y) => (0.1 + 0.85 * chk(u) * chk(v)) * (0.94 + 0.1 * P.noise(x, y, 60, 60)), (u, v, P, x, y) => 0.5 + (P.noise(x, y, 6, 7) - 0.5) * 0.4);
-  cloth('cloth.shell', 0.2, { rough: 0.42, env: 0.4, normal: 0.5 }, (u, v, P, x, y) => 0.92 + (P.noise(x, y, 12, 12) - 0.5) * 0.08, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 7, 13) - 0.5) * 0.3);
+  cloth('cloth.flannel', 0.11, {}, (u, v, P, x, y) => (0.1 + 0.85 * chk(u) * chk(v)) * (0.94 + 0.1 * P.noise(x, y, 60, 60)), (u, v, P, x, y) => 0.5 + (P.noise(x, y, 6, 7) - 0.5) * 0.08 + (P.noise(x, y, 80, 80) - 0.5) * 0.06);
+  cloth('cloth.shell', 0.2, { rough: 0.42, env: 0.4, normal: 0.5 }, (u, v, P, x, y) => 0.92 + (P.noise(x, y, 12, 12) - 0.5) * 0.08, (u, v, P, x, y) => 0.5 + (P.noise(x, y, 7, 13) - 0.5) * 0.09);
 
   // skin(): a smooth surface from a formula, P(u, v) for u and v from 0 to 1, colored k(u, v) cell by cell; its
   // faces look along dP/du x dP/dv (flip: the other way). A closed one shuts on itself; an open one lies on something.

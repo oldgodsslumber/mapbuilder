@@ -26,7 +26,7 @@
     ]
   },
   "must": [
-    "station seats",
+    "hospital seats",
     "hospital directions"
   ],
   "style": {

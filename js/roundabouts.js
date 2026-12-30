@@ -611,7 +611,7 @@
     subbar() {
       const ui = MB.ui, out = base.subbar.call(this) || [];
       const sizes = on() ? RB.SIZES.map((s) => ui.optChip(s.name + ' ' + s.d + ' m', 'roundaboutSize', s.id, s.name + ' roundabout: ' + s.d + ' m across, ' + s.lanes + (s.lanes > 1 ? ' lanes' : ' lane') + ' round the ring')) : [];
-      out.splice(Math.min(2, out.length), 0, ui.group(ui.optChip('Roundabout', 'roadMode', 'roundabout', 'Put a roundabout on an intersection (3)'), ...sizes));
+      out.splice(Math.min(2, out.length), 0, ui.group(ui.optChip([ui.glyph('<path d="M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 2v4M12 18v4M2 12h4M18 12h4"/>'), 'Roundabout'], 'roadMode', 'roundabout', 'Put a roundabout on an intersection (3)'), ...sizes));
       return out;
     },
     draw(ctx) {

@@ -27,7 +27,7 @@
     'civic-school': [['maple', 'Maroon and gold'], ['navy', 'Navy and white'], ['forest', 'Green and gold'], ['scarlet', 'Red and black']],
     'civic-museum': [['granite', 'White stone and pale oak'], ['brick', 'Cream and old brick'], ['slate', 'Pale gray and slate blue'], ['olive', 'Cream and olive']],
     'civic-police-station': [['bluegold', 'Navy and gold'], ['steel', 'Gray and silver'], ['ranger', 'Green and tan'], ['burgundy', 'Burgundy and brass']] };
-  N.STYLES['civic-fire-station'] = N.STYLES['civic-police-station'];
+  N.STYLES['civic-fire-station'] = N.STYLES['civic-town-hall'] = N.STYLES['civic-police-station'];
   // (rest areas in a road department's colors, truck stops in a fuel company's: js/furnish-rest.js)
   N.STYLES['rest-area'] = [['parkway', 'Stone and dark green'], ['interstate', 'Brick and road-sign blue'], ['prairie', 'Limestone and barn red'], ['mesa', 'Adobe and turquoise']];
   N.STYLES['truck-stop'] = N.STYLES['service-plaza'] = [['gasred', 'Red and yellow'], ['gasblue', 'Blue and red'], ['gasgreen', 'Green and gold'], ['gasorange', 'Orange and navy']];
@@ -38,7 +38,7 @@
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
   N.styleOf = (d) => { const l = d && N.STYLES[N.kindOf(d)]; if (!l) return null; if (l.some(([k]) => k === d.insideStyle)) return d.insideStyle; let n = 0; for (const c of String(d.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return l[n % l.length][0]; };
   // (whose halls are not a club's: js/venue-furnish.js V.hall)
-  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-fire-station': 'fire', 'rest-area': 'rest', 'service-plaza': 'rest', 'truck-stop': 'showers', 'civic-hospital': 'hospital', 'civic-navy-base': 'navy' };
+  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-town-hall': 'town', 'civic-fire-station': 'fire', 'rest-area': 'rest', 'service-plaza': 'rest', 'truck-stop': 'showers', 'civic-hospital': 'hospital', 'civic-navy-base': 'navy' };
   // what a building's look adds to each thing the builder is asked; and the look its stairs and elevators are made in
   N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(HALLS[N.kindOf(d)] ? { of: HALLS[N.kindOf(d)] } : {}) } : {}; };
   N.shaftLook = (style) => (/^(maple|forest|scarlet|granite|brick|slate|olive|bluegold|steel|ranger|burgundy|lagoon|maplewood|sunup|regent)$/.test(style || '') ? 'federal' : style || 'federal');
@@ -207,11 +207,13 @@
     // (through: a room between two halls, a way on into the other)
     if (p.out || z.through) { const on = p.found.filter((k) => k.hall && k.run && (p.out || k.s !== p.s)).map((k) => { const flat = k.s === 's' || k.s === 'n', l = k.run.map((m) => (flat ? f.to(m, p.y) : f.to(p.x, m))).map(([u, v]) => (/front|back/.test(WALL[p.s][k.s]) ? u : v)); return { to: k.to, wall: WALL[p.s][k.s], lo: r2(Math.min(...l)), hi: r2(Math.max(...l)), ...(z.through ? { staff: true } : {}) }; }); if (on.length) q.thru = on; }
     // (a door of the building on one of its side walls: there, and as wide)
-    for (const s of SIDES) for (const o of ways) { const wall = WALL[p.s][s]; if (o.kind !== 'door' || !/left|right/.test(wall) || onSide(z.rect, s, o) == null) continue; const v = r2(f.to(o.x, o.y)[1]); if (v - o.w / 2 > 0.1 && v + o.w / 2 < D - 0.1) q.thru = [...(q.thru || []), { to: 'outside', wall, lo: v, hi: v, at: v, w: r2(o.w) }]; }
+    for (const s of SIDES) for (const o of ways) { const wall = WALL[p.s][s]; if (o.kind !== 'door' || !/left|right/.test(wall) || onSide(z.rect, s, o) == null) continue; const v = r2(f.to(o.x, o.y)[1]); if (v - o.w / 2 > 0.1 && v + o.w / 2 < D - 0.1) q.thru = [...(q.thru || []), { to: 'outside', wall, lo: v, hi: v, at: v, w: r2(o.w), ...(o.head > 2.6 ? { top: r2(o.head) } : {}) }]; }
     // (dock: a big bay, the building's roll-up doors across from its own way in: kept clear)
-    if (z.dock) for (const s of SIDES) for (const o of ways) if (o.kind === 'door' && o.w > 2.4 && WALL[p.s][s] === 'back' && onSide(z.rect, s, o) != null) { const u = r2(f.to(o.x, o.y)[0]); q.thru = [...(q.thru || []), { to: 'outside', wall: 'back', lo: u, hi: u, at: u, w: r2(Math.min(o.w, 2 * Math.min(u, W - u) - 0.2)) }]; }
+    // (a room opening off this one instead of a hall: its doorway kept clear on this side)
+    for (const k of list) if (k.floor === z.floor && k !== z && !k.hall && !k.shaft && k.rect[0] < z.rect[2] + 0.3 && k.rect[2] > z.rect[0] - 0.3 && k.rect[1] < z.rect[3] + 0.3 && k.rect[3] > z.rect[1] - 0.3) { const e = N.entry(k, list, ways), n = edge(k.rect, e.s).n, x = e.x + n[0] * 0.3, y = e.y + n[1] * 0.3, on = (r) => x > r[0] && x < r[2] && y > r[1] && y < r[3]; if (e.out || !on(z.rect) || list.some((q) => q.hall && q.floor === z.floor && on(q.rect))) continue; const wall = WALL[p.s][across[e.s]], [u, v] = f.to(e.x, e.y), m = r2(wall === 'front' || wall === 'back' ? u : v); q.thru = [...(q.thru || []), { to: k.id, wall, lo: m, hi: m, at: m, w: r2(e.w), staff: true }]; }
+    if (z.dock) for (const s of SIDES) for (const o of ways) if (o.kind === 'door' && o.w > 2.4 && WALL[p.s][s] === 'back' && onSide(z.rect, s, o) != null) { const u = r2(f.to(o.x, o.y)[0]); q.thru = [...(q.thru || []), { to: 'outside', wall: 'back', lo: u, hi: u, at: u, w: r2(Math.min(o.w, 2 * Math.min(u, W - u) - 0.2)), ...(o.head > 2.6 ? { top: r2(o.head) } : {}) }]; }
     if (z.areas) { const snap = (v, lim) => (v < 0.2 ? 0 : v > lim - 0.2 ? lim : r2(v)); q.areas = z.areas.map((a) => { const b = f.toBox(a.rect); return { id: a.id, type: a.type, rect: [snap(b[0], W), snap(b[1], D), snap(b[2], W), snap(b[3], D)] }; }); }
-    if (bows.length) q.bows = bows; Object.assign(q, more); if (z.tall > 1 && q.H) q.H = r2(z.tall * (q.H + 0.3) - 0.3);
+    if (bows.length) q.bows = bows; Object.assign(q, more); if (z.tall && z.tall !== 1 && q.H) q.H = r2(z.tall * (q.H + 0.3) - 0.3); // (under 1: a ceiling hung lower than the floor above, js/civic-designs.js's small fire station)
     return { q, entry: p, frame: f };
   };
 
@@ -230,6 +232,7 @@
     for (const q of list) if (q.shaft && solid(q) && onF(q, z.floor) && over(q.rect, z.rect)) { const b = f.toBox(q.rect), by = { front: [b[1], b[0], b[2]], back: [D - b[3], b[0], b[2]], left: [b[0], b[1], b[3]], right: [W - b[2], b[1], b[3]] }; for (let i = windows.length - 1; i >= 0; i--) { const [gap, lo, hi] = by[windows[i].wall]; if (gap < 0.6 && Math.min(hi, windows[i].b) - Math.max(lo, windows[i].a) > 0.05) windows.splice(i, 1); } }
     // (two on one stretch of wall are one)
     doors.sort((a, b) => b.w - a.w); const own = doors.filter((d, i) => !doors.slice(0, i).some((o) => o.wall === d.wall && Math.abs(o.x - d.x) < (o.w + d.w) / 2));
+    if (z.tall < 1 && more.H) more = Object.assign({}, more, { H: r2(z.tall * (more.H + 0.3) - 0.3) });
     // (the stairs and elevators standing in it: its furniture goes elsewhere)
     const keep = [...N.stood(z, list, polys), ...N.under(z, list)].map((r) => f.toBox(r).map(r2));
     return { q: Object.assign({ hall: true, seed: z.seed | 0, W, D, ...(keep.length ? { keep } : {}), doors: own, windows: windows.filter((w) => !own.some((d) => d.wall === w.wall && w.a < d.x + d.w / 2 + 0.1 && w.b > d.x - d.w / 2 - 0.1)) }, more), entry: { s: 's', x: z.rect[0], y: z.rect[1], w: 0 }, frame: f };
@@ -568,6 +571,21 @@
       { name: 'Patient room', place: 'patient-room', up: true, m2: 36, min: 4.4 },
       { name: 'Nurses’ station', place: 'nurses-station', up: true, m2: 56, min: 4.2 },
       { name: 'Supplies', place: 'supply-room', up: true, rear: true, m2: 34, min: 4 },
+    ],
+    'civic-town-hall': [
+      { name: 'Lobby', place: 'town-lobby', lead: true },
+      { name: 'Town clerk', place: 'town-clerk', m2: 66, min: 6 },
+      { name: 'Tax collector', place: 'tax-collector', m2: 60, min: 6 },
+      { name: 'Council chamber', place: 'council-chamber', rear: true, m2: 120, min: 9 },
+      { name: 'Permits', place: 'permit-office', rear: true, m2: 60, min: 6 },
+      { name: 'Town records', place: 'town-records', rear: true, m2: 36, min: 4.6 },
+      { name: 'Mayor’s office', place: 'mayors-office', up: true, m2: 76, min: 8 },
+      { name: 'Meeting room', place: 'town-meeting-room', up: true, m2: 56, min: 6 },
+      { name: 'Assessor', place: 'town-offices', up: true, m2: 70, min: 6 },
+      { name: 'Hearing room', place: 'hearing-room', up: true, rear: true, m2: 70, min: 6.5 },
+      { name: 'Historical society', place: 'historical-society', up: true, rear: true, m2: 90, min: 7 },
+      { name: 'Planning', place: 'town-offices', up: true, rear: true, m2: 60, min: 6 },
+      { name: 'Break room', place: 'town-break-room', up: true, rear: true, m2: 40, min: 5 },
     ],
     'civic-police-station': [
       { name: 'Lobby', place: 'police-lobby', lead: true },

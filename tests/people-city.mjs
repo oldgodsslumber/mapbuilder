@@ -7,7 +7,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 try {
  await open();
  await page.evaluate(()=>MB.doc.load(MB.doc.newWorld('Menswear test')));
- await page.click('#person-builder-btn');await wait(500);
+ await page.click('#design-btn'); await page.click('#person-builder-btn');await wait(500);
  await page.evaluate(()=>[...document.querySelectorAll('.vd-card')].find(b=>b.textContent.startsWith('Woman')).click());
  await wait(1400);
  await page.click('.pd-outfit');await wait(900);

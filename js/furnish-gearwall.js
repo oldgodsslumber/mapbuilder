@@ -253,6 +253,11 @@
             const u = -hw + 0.04 + ((2 * hw - 0.08) * (c + 0.5)) / 3, cw = 0.11, ch = Math.min(0.17, gap - 0.04), kC = lin(pick(BRIGHT, R)), nm = 'card.' + t + '.' + f + '.' + c;
             const r = [[u - cw / 2, u + cw / 2, -hw + 0.005, -hw + 0.015], [u - cw / 2, u + cw / 2, hw - 0.015, hw - 0.005], [-hw + 0.005, -hw + 0.015, u - cw / 2, u + cw / 2], [hw - 0.015, hw - 0.005, u - cw / 2, u + cw / 2]][f];
             box(nm, 'paper', r[0], r[1], r[2], r[3], z + 0.02, z + 0.02 + ch, 0, kC);
+            // (what's on it: a picture on a pale panel, a stripe under it)
+            const o = [[u, -hw + 0.005], [u, hw - 0.005], [-hw + 0.005, u], [hw - 0.005, u]][f], ux = [[1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 1, 0]][f], id = (t * 5 + f * 3 + c * 2) % 7, pale = (t + c + f) % 2, fr = (dz) => ({ o: [o[0], o[1], z + 0.02 + dz], u: ux, v: [0, 0, 1], w: MB.meshkit.cross(ux, [0, 0, 1]) }), rc = (a, b, y0, y1, k) => m.as(nm + '.print', 'paper', () => F.slab(m, fr(0), [[a, y0], [b, y0], [b, y1], [a, y1]], -0.0028, 0.0012, 0, k, { nE: 1, nT: 1 }), { joint: true, sharp: true }), ink = lin([0xc83a4a, 0x2f6db3, 0x7a3a8a, 0x2f7f4a, 0xe07a1e][(t + f * 2 + c) % 5]);
+            if (pale) rc(-cw / 2 + 0.008, cw / 2 - 0.008, ch * 0.3, ch - 0.008, lin(0xfaf6ea));
+            rc(-cw * 0.32, cw * 0.32, ch * 0.13, ch * 0.18, lin(0xfaf6ea));
+            F.motif(m, nm + '.art', 'gloss', fr(ch * 0.63), id, Math.min(cw * 0.36, ch * 0.28), pale ? ink : lin(0xfaf6ea), pale ? lin(0xe8b030) : ink, -0.0005, 0.0038);
           }
         }
         out.clearance = { front: 0.9, back: 0.9, side: 0.9 };

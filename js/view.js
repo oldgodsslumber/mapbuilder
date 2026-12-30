@@ -52,6 +52,14 @@
     viewChanged();
   };
 
+  // looks at a box [x0, y0, x1, y1], clear of the bars
+  V.fitBox = function (box) {
+    const w = Math.max(box[2] - box[0], 50), h = Math.max(box[3] - box[1], 50);
+    V.cam.x = (box[0] + box[2]) / 2;
+    V.cam.y = (box[1] + box[3]) / 2;
+    V.cam.zoom = U.clamp(Math.min((V.w - 120) / w, (V.h - 220) / h), MIN_ZOOM, 8);
+    viewChanged();
+  };
   V.fit = function () {
     let box = null;
     const grow = (x, y) => {
@@ -65,10 +73,7 @@
     if (!box) {
       V.cam = { x: 0, y: 0, zoom: 1 };
     } else {
-      const w = Math.max(box[2] - box[0], 50), h = Math.max(box[3] - box[1], 50);
-      V.cam.x = (box[0] + box[2]) / 2;
-      V.cam.y = (box[1] + box[3]) / 2;
-      V.cam.zoom = U.clamp(Math.min((V.w - 120) / w, (V.h - 220) / h), MIN_ZOOM, 8);
+      V.fitBox(box);
     }
     viewChanged();
   };
@@ -723,7 +728,7 @@
     viewChanged();
   };
 
-  V.addLayer({ id: 'reference', name: 'Reference cards', order: 10, draw: (c) => MB.ref.draw(c) });
+  V.addLayer({ id: 'reference', name: 'Real maps', order: 10, draw: (c) => MB.ref.draw(c) });
   V.addLayer({ id: 'grid', name: 'Grid', order: 30, locked: null, draw: drawGrid });
   V.addLayer({ id: 'roads', name: 'Roads', order: 60, draw: drawRoads });
   V.roadTrim = trimAt;

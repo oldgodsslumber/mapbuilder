@@ -122,14 +122,14 @@
     return [o.x + Math.cos(t) * d, o.y + Math.sin(t) * d, b];
   };
   const PAINT_NAMES = [['Red', '#b8322a'], ['White', '#d8d8d4'], ['Black', '#2a2c30'], ['Silver', '#8e9296'], ['Maroon', '#6b1f1f'], ['Navy', '#2f4566'], ['Blue', '#1f3f6e'], ['Beige', '#b8b2a4'], ['Dark green', '#3f4a3e'], ['Yellow', '#d8a91e']];
-  const INTERIOR_NAMES = [['Black', '#2a2a2c'], ['Grey', '#55575b'], ['Brown', '#6a5442'], ['Tan', '#b9ad94'], ['Oxblood', '#5e2622']];
-  // a colour box plus a list of named colours
+  const INTERIOR_NAMES = [['Black', '#2a2a2c'], ['Gray', '#55575b'], ['Brown', '#6a5442'], ['Tan', '#b9ad94'], ['Oxblood', '#5e2622']];
+  // the named colors as swatches to press, and a box for any other color
   function colourPick(val, named, set) {
-    const h = U.h, ui = MB.ui;
+    const h = U.h;
     const box = h('input', { type: 'color', value: val });
     box.addEventListener('change', () => set(box.value));
-    const cur = named.find((s) => s[1].toLowerCase() === String(val).toLowerCase());
-    return h('span', { class: 'colorpick' }, box, ui.select(cur ? cur[1] : '', [['', cur ? cur[0] : 'Named…'], ...named.filter((s) => s !== cur).map((s) => [s[1], s[0]])], (v) => v && set(v)));
+    box.title = 'Any other color';
+    return h('span', { class: 'colorpick paints' }, named.map(([name, v]) => h('button', { class: 'paint' + (String(v).toLowerCase() === String(val).toLowerCase() ? ' on' : ''), title: name, 'aria-label': name, style: { background: v }, onclick: (e) => { e.preventDefault(); set(v); } })), box);
   }
   const setAll = (objs, label, patch) => D.transact(label, () => objs.forEach((o) => D.update(PATH, o.id, patch)));
 
@@ -235,17 +235,26 @@
     },
     subbar() {
       const ui = MB.ui, list = O.placeable();
-      const designer = [
-        ...(MB.personDesigner ? [ui.chip('Person Builder…', false, 'Make people: body, hair, clothes and colours', () => MB.personDesigner.open())] : []),
-        ...(MB.vehicleDesigner ? [ui.chip('Vehicle Designer…', false, 'Build your own vehicle: reshape a built-in body with sliders and add parts on top', () => MB.vehicleDesigner.open())] : [])];
+      const person = MB.personDesigner && ui.chip('New person…', false, 'Make people: body, hair, clothes and colors (Person Builder)', () => MB.personDesigner.open());
+      const vehicle = MB.vehicleDesigner && ui.chip('New vehicle…', false, 'Build your own vehicle: reshape a built-in body with sliders and add parts on top (Vehicle Designer)', () => MB.vehicleDesigner.open());
+      const designer = [person, vehicle].filter(Boolean);
       if (!list.length) return [...designer, ui.note('No models yet. Turn a 3D model into one with tools\\make-asset.bat (drag a GLB onto it); it shows up here.')];
       if (!list.some((a) => a.id === T.opts.objectAsset)) T.opts.objectAsset = list[0].id;
-      const cur = current();
       const optColour = (key, named) => colourPick(T.opts[key], named, (v) => ((T.opts[key] = v), T.saveOpts(), MB.ui.refresh && MB.ui.refresh()));
+      // one kind of thing at a time: the kind of the one in hand, or of the tab last pressed when that kind has nothing yet
+      const sortOf = (a) => (isVehicle(a) ? 'vehicles' : a.personDesign ? 'people' : 'models');
+      const waited = this.sort && list.find((a) => sortOf(a) === this.sort);
+      if (waited) (T.opts.objectAsset = waited.id), (this.sort = null); // (the first person just made)
+      const sort = this.sort || sortOf(current()), some = list.filter((a) => sortOf(a) === sort);
+      const tab = (id, name) => ui.chip(name, sort === id, '', () => { const a = list.find((x) => sortOf(x) === id); this.sort = a ? null : id; if (a && sort !== id) T.opts.objectAsset = a.id; T.saveOpts(); });
+      const tabs = ui.group(tab('vehicles', 'Vehicles'), tab('people', 'People'), tab('models', 'Models'));
+      const add = sort === 'people' ? person : sort === 'vehicles' ? vehicle : null;
+      if (!some.length) return [tabs, add || null, ui.note(sort === 'people' ? 'Nobody here yet. Press New person to make somebody.' : sort === 'vehicles' ? 'No vehicles yet.' : 'No models yet. Drag a GLB file onto tools\\make-asset.bat and it shows up here.')];
       return [
-        ...designer,
-        ui.group(list.map((a) => ui.optChip(a.name, 'objectAsset', a.id, a.name + ' · ' + a.len.toFixed(1) + ' × ' + a.w.toFixed(1) + ' m' + (a.vehicle ? ' · built in' : a.vehicleDesign ? ' · custom' : a.personDesign ? ' · person' : '') + (a.replaces.length ? ' · also stands in for: ' + a.replaces.join(', ') : '')))),
-        ...(isVehicle(cur) ? [ui.field('Paint', optColour('objectPaint', PAINT_NAMES)), ui.field('Interior', optColour('objectInterior', INTERIOR_NAMES))] : []),
+        tabs,
+        ui.group(some.map((a) => ui.optChip(a.name, 'objectAsset', a.id, a.name + ' · ' + a.len.toFixed(1) + ' × ' + a.w.toFixed(1) + ' m' + (a.vehicle ? ' · built in' : a.vehicleDesign ? ' · custom' : a.personDesign ? ' · person' : '') + (a.replaces.length ? ' · also stands in for: ' + a.replaces.join(', ') : '')))),
+        add,
+        ...(sort === 'vehicles' ? [ui.field('Paint', optColour('objectPaint', PAINT_NAMES)), ui.field('Interior', optColour('objectInterior', INTERIOR_NAMES))] : []),
         ui.optSlider('Facing', 'objectAngle', -180, 180, 5, (v) => v + '°'),
         ui.optSlider('Scale', 'objectScale', 0.25, 4, 0.05, (v) => Math.round(v * 100) + '%'),
       ];

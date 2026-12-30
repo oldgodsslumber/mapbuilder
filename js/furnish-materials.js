@@ -18,36 +18,28 @@
   const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 
   // ---- wood -------------------------------------------------------------------------------------
-  // u (x) runs along the fibre. Growth rings show as bands across the board, wandering; pores as fine
-  // dark dashes along it; oak adds ray flecks, pine knots and wide late-wood bands.
+  // u (x) runs along the fibre. It is planed and finished wood: growth rings a centimeter apart run the length of the
+  // board as long lines that drift and swell, a fine fibre in them, pores as short dark dashes; oak adds ray flecks,
+  // pine knots. What can be felt is the pores and a trace of the rings: almost nothing.
   function woodPainter(o) {
+    const at = (P, x, y) => { const { px } = P, q = (y / px) * o.rings * 6 + (P.fbm(x, y, 1, 5, 2) - 0.5) * o.wander * 9 + (P.noise(x, y, 5, 40) - 0.5) * o.wander * 0.35; return q - Math.floor(q); };
+    const pore = (P, x, y) => (o.pores ? smooth(1 - o.pores * 1.6, 1 - o.pores * 0.5, P.noise(x, y, 36, 200)) : 0);
     return {
       paint(P) {
         const { px } = P;
         for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
-          const w = P.fbm(x, y, 19, 192, 4) * o.wander;
-          const ring = (y / px) * o.rings + w + P.noise(x, y, 2, 16) * 0.6;
-          const f = ring - Math.floor(ring);
-          const late = smooth(o.lateA, o.lateB, f) * (1 - smooth(o.lateB + 0.05, 1, f));
-          let v = 0.86 - late * o.contrast + (P.fbm(x, y, 64, 64, 3) - 0.5) * 0.08;
-          // pores: fine dashes along the fibre
-          const pore = P.noise(x, y, 8, 128);
-          if (pore > 1 - o.pores) v -= 0.12 * o.poreDepth;
-          // oak's ray flecks: short pale lenses across the grain
-          if (o.rays && P.noise(x, y, 29, 6) > 0.86) v += 0.06;
+          const f = at(P, x, y), late = smooth(0.25, o.lateB, f) * (1 - smooth(o.lateB + 0.04, 1, f)), wide = P.fbm(x, y, 2, 7, 2);
+          let v = 0.862 - late * o.contrast * (0.35 + 0.8 * wide) + (wide - 0.5) * o.contrast * 0.45 + (P.noise(x, y, 5, 220) - 0.5) * (0.03 + o.contrast * 0.12);
+          v -= 0.09 * o.poreDepth * pore(P, x, y);
+          // oak's ray flecks: short pale lenses
+          if (o.rays) v += 0.035 * smooth(0.84, 0.95, P.noise(x, y, 60, 34));
           P.set(x, y, clamp(v, 0, 1));
         }
         if (o.knots) knots(P, o.knots, (x, y, d) => P.set(x, y, clamp(P.get(x, y)[0] * (0.55 + 0.45 * smooth(0, 1, d)))));
       },
       relief(P) {
         const { px } = P;
-        for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
-          const ring = (y / px) * o.rings + P.fbm(x, y, 19, 192, 4) * o.wander;
-          const f = ring - Math.floor(ring);
-          let h = 0.55 + 0.12 * Math.sin(f * Math.PI * 2) * o.raise;
-          if (P.noise(x, y, 8, 128) > 1 - o.pores) h -= 0.25 * o.poreDepth;
-          P.set(x, y, clamp(h));
-        }
+        for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) P.set(x, y, clamp(0.55 + 0.012 * o.raise * Math.sin(at(P, x, y) * Math.PI * 2) - 0.05 * o.poreDepth * pore(P, x, y)));
       },
       finish: { rough: o.rough || 0.55, metal: 0, env: 0.25, normal: 0.28 },
       size: o.size || 0.6,
@@ -64,10 +56,10 @@
     }
   }
   def('oak', Object.assign({ group: 'wood' }, woodPainter({ rings: 9, wander: 2.2, lateA: 0.55, lateB: 0.8, contrast: 0.28, pores: 0.1, poreDepth: 1, rays: true, raise: 1 })));
-  def('walnut', Object.assign({ group: 'wood' }, woodPainter({ rings: 7, wander: 3, lateA: 0.5, lateB: 0.78, contrast: 0.34, pores: 0.06, poreDepth: 0.8, raise: 0.8 })));
+  def('walnut', Object.assign({ group: 'wood' }, woodPainter({ rings: 7, wander: 1.7, lateA: 0.5, lateB: 0.78, contrast: 0.34, pores: 0.06, poreDepth: 0.8, raise: 0.8 })));
   def('maple', Object.assign({ group: 'wood' }, woodPainter({ rings: 12, wander: 1.4, lateA: 0.62, lateB: 0.82, contrast: 0.12, pores: 0.02, poreDepth: 0.4, raise: 0.4, rough: 0.45 })));
   def('cherry', Object.assign({ group: 'wood' }, woodPainter({ rings: 10, wander: 1.8, lateA: 0.6, lateB: 0.82, contrast: 0.16, pores: 0.03, poreDepth: 0.5, raise: 0.5, rough: 0.45 })));
-  def('pine', Object.assign({ group: 'wood' }, woodPainter({ rings: 5, wander: 2.6, lateA: 0.45, lateB: 0.75, contrast: 0.4, pores: 0.01, poreDepth: 0.3, raise: 1.2, knots: 2 })));
+  def('pine', Object.assign({ group: 'wood' }, woodPainter({ rings: 5, wander: 1.35, lateA: 0.45, lateB: 0.75, contrast: 0.4, pores: 0.01, poreDepth: 0.3, raise: 1.2, knots: 2 })));
   def('beech', Object.assign({ group: 'wood' }, woodPainter({ rings: 14, wander: 1.2, lateA: 0.65, lateB: 0.85, contrast: 0.1, pores: 0.05, poreDepth: 0.3, rays: true, raise: 0.3, rough: 0.5 })));
   def('hinoki', Object.assign({ group: 'wood' }, woodPainter({ rings: 16, wander: 0.8, lateA: 0.7, lateB: 0.86, contrast: 0.1, pores: 0.0, poreDepth: 0, raise: 0.5, rough: 0.6 })));
   // plywood's edge: thin plies in bands, alternating light and dark
@@ -87,15 +79,15 @@
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 2, 256) - 0.5) * 0.12); },
     finish: { rough: 0.32, metal: 1, env: 1.0, normal: 0.3 } });
   def('powder', { group: 'metal', size: 0.2,
-    // powder coat: a fine orange peel
-    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8 + (P.fbm(x, y, 19, 19, 2) - 0.5) * 0.05); },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.fbm(x, y, 16, 16, 3)); },
-    finish: { rough: 0.5, metal: 0.15, env: 0.45, normal: 0.25 } });
+    // powder coat: a fine orange peel, 3 mm across and almost flat: it shows only as a waver in the shine
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8 + (P.fbm(x, y, 64, 64, 2) - 0.5) * 0.03); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 64, 64)); },
+    finish: { rough: 0.5, metal: 0.15, env: 0.45, normal: 0.016 } });
   def('iron', { group: 'metal', size: 0.4,
-    // black iron: mill scale mottling, a little rough
-    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.78 + (P.fbm(x, y, 5, 5, 4) - 0.5) * 0.25); },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.fbm(x, y, 10, 10, 4)); },
-    finish: { rough: 0.55, metal: 0.7, env: 0.5, normal: 0.35 } });
+    // black iron: mill scale, faintly mottled, its grain 4 mm and shallow
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.78 + (P.fbm(x, y, 11, 11, 4) - 0.5) * 0.13); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 100, 100)); },
+    finish: { rough: 0.55, metal: 0.7, env: 0.5, normal: 0.016 } });
   def('brass', { group: 'metal', size: 0.3,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.84 + (P.fbm(x, y, 3, 3, 3) - 0.5) * 0.1); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 64, 64) - 0.5) * 0.04); },
@@ -135,9 +127,9 @@
   // ---- upholstery -----------------------------------------------------------------------------
   def('vinyl', { group: 'upholstery', size: 0.12,
     // a fine pebble grain
-    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.82 + (P.noise(x, y, 11, 11) - 0.5) * 0.05); },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const n = P.noise(x, y, 10, 10); P.set(x, y, 0.4 + n * n * 0.5); } },
-    finish: { rough: 0.38, metal: 0, env: 0.5, normal: 0.35 } });
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.82 + (P.noise(x, y, 11, 11) - 0.5) * 0.02); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const n = P.noise(x, y, 74, 74); P.set(x, y, 0.4 + n * n * 0.5); } },
+    finish: { rough: 0.38, metal: 0, env: 0.5, normal: 0.055 } });
   def('fabric', { group: 'upholstery', size: 0.08,
     // a tweed weave: over-under threads, flecks of lighter and darker yarn
     paint(P) {
@@ -146,7 +138,7 @@
         const cx = Math.floor((x / P.px) * n), cy = Math.floor((y / P.px) * n), over = (cx + cy) % 2;
         const fx = ((x / P.px) * n) % 1, fy = ((y / P.px) * n) % 1, thread = over ? Math.sin(fy * Math.PI) : Math.sin(fx * Math.PI);
         let v = 0.66 + thread * 0.22 + (P.noise(x, y, 26, 26) - 0.5) * 0.1;
-        if (P.noise(x, y, 16, 2) > 0.9) v += 0.12;
+        if (P.noise(x, y, 16, 2) > 0.9) v += 0.05;
         P.set(x, y, clamp(v));
       }
     },
@@ -158,7 +150,7 @@
         P.set(x, y, 0.3 + 0.6 * (over ? Math.sin(fy * Math.PI) : Math.sin(fx * Math.PI)));
       }
     },
-    finish: { rough: 0.92, metal: 0, env: 0.05, normal: 0.7 } });
+    finish: { rough: 0.92, metal: 0, env: 0.05, normal: 0.26 } });
   def('leather', { group: 'upholstery', size: 0.05,
     // a fine grain of small cells between shallow creases, and a soft mottle in the dye
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8 + (P.fbm(x, y, 3, 3, 3) - 0.5) * 0.12 + (P.noise(x, y, 40, 40) - 0.5) * 0.03); },
@@ -205,20 +197,20 @@
   // ---- plastic, rubber, felt ----------------------------------------------------------------------
   def('plastic', { group: 'other', size: 0.2,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.82 + (P.noise(x, y, 16, 16) - 0.5) * 0.02); },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 26, 26) * 0.15 + 0.4); },
-    finish: { rough: 0.45, metal: 0, env: 0.3, normal: 0.15 } });
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 80, 80) * 0.15 + 0.4); },
+    finish: { rough: 0.45, metal: 0, env: 0.3, normal: 0.06 } });
   def('gloss', { group: 'other', size: 0.2,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.84); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
     finish: { rough: 0.16, metal: 0, env: 0.7, normal: 0 } });
   def('rubber', { group: 'other', size: 0.1,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8 + (P.noise(x, y, 19, 19) - 0.5) * 0.06); },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 19, 19) * 0.3 + 0.35); },
-    finish: { rough: 0.92, metal: 0, env: 0.05, normal: 0.3 } });
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 50, 50) * 0.3 + 0.35); },
+    finish: { rough: 0.92, metal: 0, env: 0.05, normal: 0.12 } });
   def('felt', { group: 'other', size: 0.05,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8 + (P.fbm(x, y, 32, 32, 3) - 0.5) * 0.12); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.fbm(x, y, 32, 32, 3)); },
-    finish: { rough: 1, metal: 0, env: 0, normal: 0.4 } });
+    finish: { rough: 1, metal: 0, env: 0, normal: 0.2 } });
 
   // ---- stone and tile -----------------------------------------------------------------------------
   def('marble', { group: 'stone', size: 0.8, tint: false,
@@ -248,7 +240,7 @@
     paint(P) {
       for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
         // crystals a few millimeters across: dark mica, pale quartz, grey feldspar
-        const n = P.noise(x, y, 96, 96), q = P.noise(x, y, 61, 61), m = P.noise(x, y, 8, 8);
+        const u = x + (P.noise(x, y, 70, 70) - 0.5) * 9, w = y + (P.noise(x + 41, y + 87, 70, 70) - 0.5) * 9, n = P.noise(u, w, 96, 96), q = P.noise(u, w, 61, 61), m = P.noise(x, y, 8, 8);
         const v = n > 0.74 ? 0.1 : q > 0.8 ? 0.82 : 0.36 + m * 0.16 + (n - 0.5) * 0.12;
         P.set(x, y, [v, v * 0.98, v * 0.96]);
       }
@@ -264,7 +256,7 @@
     finish: { rough: 0.94, metal: 0, env: 0.06, normal: o.normal } });
   grit('stone', { size: 0.5, dots: 80, cloud: 5, mottle: 0.5, dark: 0.16, deep: 0.16, pale: 0.12, lump: 9, rough: 1.1, normal: 0.9 });
   grit('concrete', { size: 1, dots: 90, cloud: 3, mottle: 0.24, dark: 0.1, deep: 0.14, pale: 0.03, lump: 24, rough: 0.25, normal: 0.45 });
-  grit('brick', { size: 0.3, dots: 64, cloud: 8, mottle: 0.34, dark: 0.18, deep: 0.2, pale: 0.08, lump: 28, rough: 0.6, normal: 0.6 });
+  grit('brick', { size: 0.3, dots: 64, cloud: 8, mottle: 0.34, dark: 0.18, deep: 0.2, pale: 0.08, lump: 56, rough: 0.5, normal: 0.3 });
   grit('soil', { size: 0.3, dots: 72, cloud: 9, mottle: 0.4, dark: 0.22, deep: 0.2, pale: 0.12, lump: 30, rough: 1, normal: 0.9 });
   const pebble = (P, fn) => { const q = 15, c = P.px / q, at = (i, j) => { const v = Math.sin((((i % q) + q) % q) * 127.1 + (((j % q) + q) % q) * 311.7) * 43758.5453, f = v - Math.floor(v), g = (f * 57.3) % 1; return [(i + 0.05 + 0.9 * f) * c, (j + 0.05 + 0.9 * g) * c, (f * 91.7) % 1]; }; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const i = Math.floor(x / c), j = Math.floor(y / c); let a = 1e9, b = 1e9, k = 0; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const [px, py, s] = at(i + u, j + v), d = Math.hypot(px - x, py - y); if (d < a) { b = a; a = d; k = s; } else if (d < b) b = d; } P.set(x, y, fn(Math.min(1, (b - a) / (c * 0.55)), k)); } };
   def('gravel', { group: 'stone', size: 0.6, paint(P) { pebble(P, (e, k) => 0.34 + 0.28 * smooth(0, 0.45, e) + 0.36 * k); }, relief(P) { pebble(P, (e) => 0.15 + 0.7 * Math.sqrt(e)); }, finish: { rough: 0.9, metal: 0, env: 0.08, normal: 1 } });
@@ -272,7 +264,7 @@
   const course = (P, x, y) => { const cw = P.px / 2, ch = P.px / 4, j = Math.floor(y / ch), sx = x + (j % 2 ? cw / 2 : 0), fx = sx % cw, fy = y % ch; return Math.min(fx, cw - fx, fy, ch - fy); };
   def('blockwork', { group: 'stone', size: 0.8,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const d = course(P, x, y); P.set(x, y, (d < 3 ? 0.62 : d < 5 ? 0.76 : 0.86) + (P.fbm(x, y, 5, 5, 3) - 0.5) * 0.06); } },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.2 + 0.5 * smooth(1, 6, course(P, x, y)) + (P.fbm(x, y, 48, 48, 2) - 0.5) * 0.2); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.2 + 0.5 * smooth(1, 6, course(P, x, y)) + (P.noise(x, y, 170, 170) - 0.5) * 0.05); },
     finish: { rough: 0.5, metal: 0, env: 0.2, normal: 0.7 } });
 
   // vitreous china: a glaze with a soft sheen and the faintest ripple in it, no craze
@@ -297,8 +289,8 @@
     finish: { rough: 0.02, metal: 1, env: 1.6, mirror: true, normal: 0 } });
   def('paper', { group: 'other', size: 0.2,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.88 + (P.fbm(x, y, 32, 32, 2) - 0.5) * 0.05); },
-    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.fbm(x, y, 32, 32, 2) * 0.2 + 0.4); },
-    finish: { rough: 0.85, env: 0.05, normal: 0.2 } });
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 100, 100) * 0.2 + 0.4); },
+    finish: { rough: 0.85, env: 0.05, normal: 0.06 } });
   // pegboard: powder-coated hardboard with holes on a 25.4 mm grid (8 across the tile)
   def('pegboard', { group: 'other', size: 0.2032,
     paint(P) { const c = P.px / 8, r = c * 0.12; for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const dx = (x % c) - c / 2, dy = (y % c) - c / 2, d = Math.hypot(dx, dy); P.set(x, y, d < r ? 0.18 : d < r + 1.5 ? 0.55 : 0.8 + (P.fbm(x, y, 16, 16, 2) - 0.5) * 0.04); } },

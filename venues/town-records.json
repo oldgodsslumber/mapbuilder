@@ -1,0 +1,74 @@
+{
+  "id": "town-records",
+  "label": "Town records",
+  "within": [
+    "civic-town-hall"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RECORDS"
+  ],
+  "research": [
+    {
+      "fact": "The clerk's area sits next to the front counter and the vault, with a printer and copier and a place for people doing research.",
+      "source": "https://westfordvt.us/wp-content/uploads/2023/12/Program-of-Space-Requirements.pdf"
+    },
+    {
+      "fact": "The clerk needs a service window, a working area behind it and a vault.",
+      "source": "https://www.hudsonnh.gov/administration/page/2024-municipal-facility-building-assessment"
+    }
+  ],
+  "size": {
+    "us": [
+      20,
+      130
+    ]
+  },
+  "must": [
+    "deed books",
+    "case file shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "chart drawers": 0.7,
+    "old safe": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "townquiet",
+  "areas": [
+    {
+      "type": "deed vault",
+      "must": true
+    }
+  ]
+}

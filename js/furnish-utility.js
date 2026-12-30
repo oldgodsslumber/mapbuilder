@@ -245,8 +245,8 @@
         // the sign: a white panel with a red band and the pictogram's red block
         const zs = zb + H - 0.18;
         box('sign', 'plastic', x0, x1, yb - 0.004, yb, zs, zb + H, 0, kWhite, { as: { wall: true, sharp: true } });
-        if (hi) box('sign.band', 'plastic', x0 + 0.01, x1 - 0.01, yb - 0.007, yb - 0.004, zs + 0.01, zs + 0.05, 0, kRd, SHARP);
-        if (hi) box('sign.mark', 'plastic', -0.03, 0.03, yb - 0.007, yb - 0.004, zs + 0.07, zb + H - 0.02, 0, kRd, SHARP);
+        if (hi) { box('sign.band', 'plastic', x0 + 0.01, x1 - 0.01, yb - 0.007, yb - 0.004, zs + 0.01, zs + 0.05, 0, kRd, SHARP); F.words(m, 'sign.band', 'gloss', 'EXTINGUISHER', 0, zs + 0.02, 0.02, yb - 0.0104, yb - 0.0066, kWhite, { wide: x1 - x0 - 0.05 }); F.words(m, 'sign.word', 'gloss', 'FIRE', 0.035, zs + 0.085, 0.06, yb - 0.0076, yb - 0.0037, kRd, { wide: 0.12 }); }
+        if (hi) box('sign.mark', 'plastic', x0 + 0.03, x0 + 0.062, yb - 0.007, yb - 0.004, zs + 0.07, zb + H - 0.02, 0, kRd, SHARP);
         probes.push({ name: 'height', size: 'h', value: H, range: UK.extinguisher.h });
         meta = { wall: true, mount: 'wall', clearance: { front: 0.5, back: 0, side: 0 } };
         break;
@@ -415,6 +415,12 @@
     box('cabinet.plinth', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.06, yb, 0, 0.1, N(0.004, 0), kDark);
     box('cabinet', s.body === 'powder' ? 'powder' : 'plastic', x0, x1, yf + 0.02, yb, 0.1, sill - tT, N(0.006, 0), kB, WALL);
     if (hi) for (const i of [0, 1]) box('cabinet.door.' + i, s.body === 'powder' ? 'powder' : 'plastic', i ? 0.005 : x0 + 0.03, i ? x1 - 0.03 : -0.005, yf + 0.005, yf + 0.02, 0.14, sill - tT - 0.04, 0.003, kB);
+    if (hi) { // (each door framed, a bar pull and a kick plate; what the staff must not forget on a sheet taped up)
+      const mt = s.body === 'powder' ? 'powder' : 'plastic', kR = kB.map((v) => v * 0.68), zd = sill - tT - 0.045, put = (n, mat, a, b, e, f, k, y = 0.0014) => box(n, mat, a, b, yf + y, yf + 0.0054, e, f, 0, k, SHARP), note = { food: ['CHECK THE BAG', 'STRAWS', 'NAPKINS', 'SAUCE'], bank: ['COUNT IT TWICE', 'CHECK THE ID', 'CLOSE DRAWER'], pharmacy: ['CHECK THE NAME', 'DATE OF BIRTH', 'ANY QUESTIONS?'] }[s.kind];
+      for (const [a, b, q] of [[x0 + 0.035, -0.01, 0], [0.01, x1 - 0.035, 1]]) { F.rim((u, v, e, f) => put('cabinet.rim', mt, u, v, e, f, kR), a, b, 0.26, zd, 0.022); put('cabinet.kick', 'stainless', a, b, 0.145, 0.245, kS); const h = q ? a + 0.05 : b - 0.062; put('cabinet.pull', 'chrome', h, h + 0.012, zd - 0.24, zd - 0.08, lin(F.CHROME), -0.0045); }
+      const w = Math.min(0.3, W / 2 - 0.24), c0 = (x0 + 0.035 - 0.07) / 2, zt = zd - 0.07, zs = zt - w * 1.05; put('cabinet.note', 'paper', c0 - w / 2, c0 + w / 2, zs, zt, lin(0xf6f2e4), 0.0018); box('cabinet.note.head', 'paper', c0 - w / 2 - 0.0008, c0 + w / 2 + 0.0008, yf + 0.0008, yf + 0.0046, zt - w * 0.27, zt + 0.0008, 0, lin({ food: 0xc8342a, bank: 0x1f4a7a, pharmacy: 0x2a7a5a }[s.kind]), SHARP);
+      note.forEach((t, i) => F.words(m, 'cabinet.note.text', 'paper', t, c0, i ? zt - w * (0.27 + i * 0.2) : zt - w * 0.18, i ? w * 0.1 : w * 0.11, yf + (i ? -0.0014 : -0.0026), yf + (i ? 0.0024 : 0.0014), lin(i ? 0x2a2c30 : 0xffffff), { wide: w * 0.86 }));
+    }
     box('top', 'stainless', x0, x1, yf, yb, sill - tT, sill, N(0.006, 0), kS);
     // the surround in the wall's inner face, round the opening, the mullion off center (the sliding
     // half the wider, toward the drawer)
@@ -558,9 +564,19 @@
     box('jamb.r', 'stainless', ox1 - 0.06, ox1, yw - fd, yb, 0, oh, N(0.006, 0), kJ);
     box('jamb.head', 'stainless', ox0 + 0.06, ox1 - 0.06, yw - fd, yb, oh - 0.06, oh, N(0.006, 0), kJ);
     box('jamb.sill', 'stainless', ox0 + 0.06, ox1 - 0.06, yw - fd, yb, 0, 0.02, N(0.004, 0), kJ);
+    if (hi) {
+      const ff = yw - fd, dk = kF.map((v) => v * 0.72), lt = kF.map((v) => Math.min(1, v * 1.12)), ring = (g, w, p, k) => { const y0 = ff - p, a = ox0 - g, b = ox1 + g, t = oh + g; box('face.step', 'powder', a - w, a, y0, ff + 0.001, 0.12, t + w, 0.003, k); box('face.step', 'powder', b, b + w, y0, ff + 0.001, 0.12, t + w, 0.003, k); box('face.step', 'powder', a - 0.0005, b + 0.0005, y0, ff + 0.001, t, t + w, 0.003, k); };
+      const room = Math.min(ox0 - x0, x1 - ox1, H - oh), w = Math.min(0.09, room * 0.32); ring(0.012, w, 0.014, dk); ring(0.012 + w + 0.012, Math.min(0.03, room * 0.12), 0.007, lt);
+      const bolt = (x, z) => lathe('face.bolt', 'chrome', [x, ff - 0.0135, z], [0, -1, 0], [[0, 0.013], [0.004, 0.0125], [0.0075, 0.007]], 10, kM), g = 0.012 + w / 2, nz = 9, nx = 6; for (let i = 0; i < nz; i++) { const z = 0.2 + ((oh - 0.2) * i) / (nz - 1); bolt(ox0 - g, z); bolt(ox1 + g, z); } for (let i = 0; i <= nx; i++) bolt(ox0 - g + ((ow + 2 * g) * i) / nx, oh + g);
+      for (const [a, b] of [[x0 + 0.004, ox0 - 0.001], [ox1 + 0.001, x1 - 0.004]]) box('face.kick', 'stainless', a, b, ff - 0.009, ff + 0.001, 0.004, 0.118, 0.002, kJ);
+      // (three pairs of holes in the jamb that take the door's bolts, each in its bushing)
+      for (const z of [0.55, 1.05, 1.55]) for (const d of [-0.07, 0.07]) for (const [x, sg] of [[ox0 + 0.0595, 1], [ox1 - 0.0595, -1]]) { lathe('jamb.socket', mMat, [x, yb - VW * 0.5, z + d], [sg, 0, 0], [[0, 0.03], [0.004, 0.03]], 16, kM); lathe('jamb.socket', 'powder', [x, yb - VW * 0.5, z + d], [sg, 0, 0], [[0, 0.021], [0.0062, 0.021]], 14, lin(0x141516)); }
+      const px = x1 - ox1 > ox0 - x0 ? ox1 + 0.1 + w + (x1 - ox1 - 0.1 - w) / 2 : x0 + (ox0 - x0 - 0.1 - w) / 2, pw = Math.min(0.17, (Math.max(x1 - ox1, ox0 - x0) - 0.14 - w) / 2); if (pw > 0.05) { box('face.plate', mMat, px - pw, px + pw, ff - 0.005, ff + 0.001, 1.5, 1.5 + pw * 0.9, 0.002, kM); if (F.words) { F.words(m, 'face.plate', 'powder', 'VAULT', px, 1.5 + pw * 0.4, pw * 0.36, ff - 0.0085, ff - 0.0045, lin(0x1c1c1e), { wide: pw * 1.6 }); F.words(m, 'face.plate', 'powder', 'NO. ' + (100 + ((s.colors.seed | 0) % 900)), px, 1.5 + pw * 0.14, pw * 0.2, ff - 0.0085, ff - 0.0045, lin(0x1c1c1e), { wide: pw * 1.2 }); } }
+    }
+    else { const ff = yw - fd, k = kF.map((v) => v * 0.8), w = Math.min(0.09, Math.min(ox0 - x0, x1 - ox1, H - oh) * 0.32), a = ox0 - 0.012, b = ox1 + 0.012, t = oh + 0.012; box('face.step', 'powder', a - w, a, ff - 0.018, ff + 0.001, 0.12, t + w, 0, k); box('face.step', 'powder', b, b + w, ff - 0.018, ff + 0.001, 0.12, t + w, 0, k); box('face.step', 'powder', a - 0.0005, b + 0.0005, ff - 0.018, ff + 0.001, t, t + w, 0, k); }
     probes.push({ name: 'height', size: 'h', value: H, range: VK.door.h });
     // (collision: the frame's two sides, its sill and its head; the opening is the leaves')
-    const collide = [{ min: [x0, yw - fd, 0], max: [ox0 + 0.06, yb, H] }, { min: [ox0, yw - fd, 0], max: [ox1, yb, 0.02] }, { min: [ox1 - 0.06, yw - fd, 0], max: [x1, yb, H] }, { min: [ox0, yw - fd, oh - 0.06], max: [ox1, yb, H] }];
+    const collide = [{ min: [x0, yw - fd - 0.022, 0], max: [ox0 + 0.066, yb, H] }, { min: [ox0, yw - fd, 0], max: [ox1, yb, 0.02] }, { min: [ox1 - 0.066, yw - fd - 0.022, 0], max: [x1, yb, H] }, { min: [ox0, yw - fd - 0.022, oh - 0.06], max: [ox1, yb, H] }];
     return { wall: true, inWall: VW, opening: [ox0, ox1, oh], through: true, collide, mount: 'floor', clearance: { front: 1.2, back: 0, side: 0 }, probes };
   }
   // ---- checkout: a supermarket's staffed checkstand and its self-checkout (BIGBOX_PLAN.md;
@@ -575,7 +591,7 @@
   const CK = { checkstand: { w: [3.5, 4.4], d: [0.7, 0.8], h: [2.1, 2.3] }, self: { w: [1.35, 1.5], d: [0.58, 0.66], h: [2.0, 2.3] } };
   F.family({
     id: 'checkout', name: 'Checkouts', kind: 'equipment',
-    budget: (s) => ({ l0: s.kind === 'self' ? 4000 : 7000, l1: s.kind === 'self' ? 300 : 500 }),
+    budget: (s) => ({ l0: s.kind === 'self' ? 7000 : 15000, l1: s.kind === 'self' ? 300 : 500 }),
     slots: { kind: Object.keys(CK), body: ['laminate', 'powder'] },
     dims: { w: (s) => CK[s.kind].w, d: (s) => CK[s.kind].d, h: (s) => CK[s.kind].h },
     styles: { grocery: { kind: ['checkstand', 'self'] }, staffed: { kind: ['checkstand'] }, self: { kind: ['self'] } },
@@ -630,7 +646,29 @@
         box('carousel.bag', 'plastic', bx - 0.08, bx + 0.08, by - 0.06, by + 0.06, 0.78, 1.18, 0, kBag, SH);
       }
       laneLight(x0 + 0.08, yb - 0.035, zT + 0.03);
-      probes.push({ name: 'height', x: (x0 + xs) / 2, y: 0, range: [0.84, 0.965] });
+      if (hi) F.screens.put(m, 'register.show', 'app', 0, xb - 0.005, xb - 0.295, zT + 0.325, zT + 0.515, yb - 0.028, 1, { fit: true });
+      if (hi) {
+        const sd = (s.colors.seed | 0) >>> 0, R = F.rng(sd + 5), FS = F.screens, pickR = (l) => l[Math.floor(R() * l.length)], kB2 = kB.map((v) => v * 0.55), lx = x0 + 0.08, ly = yb - 0.035;
+        // the lane's number on its lamp, both ways; steel bumpers and panel joints along the body
+        const num = String(1 + (sd % 12)); for (const g of [-1, 1]) { const y = ly + g * 0.022, y2 = ly + g * 0.036; box('lamp.sign', 'plastic', lx - 0.1, lx + 0.1, Math.min(y, y2), Math.max(y, y2), H - 0.5, H - 0.29, 0.004, lin(0x1c5aa8)); F.words(m, 'lamp.words', 'plastic', num, lx, H - 0.465, 0.14, g < 0 ? y2 - 0.003 : y2 - 0.001, g < 0 ? y2 + 0.001 : y2 + 0.003, lin(0xf8f8f4), { back: g > 0, wide: 0.17 }); }
+        for (const [z, h] of [[0.16, 0.05], [0.46, 0.05]]) box('body.bumper', 'rubber', x0 + 0.04, xb - 0.04, yf - 0.012, yf + 0.002, z, z + h, 0.003, kDark);
+        for (let i = 1; i < 4; i++) { const x = x0 + ((xb - x0) * i) / 4; box('body.joint', bMat, x - 0.003, x + 0.003, yf - 0.0015, yf + 0.0025, 0.215, 0.455, 0, kB2, SH); if (Math.abs(x - (x0 + xs) / 2) > 0.62) box('body.joint', bMat, x - 0.003, x + 0.003, yf - 0.0015, yf + 0.0025, 0.515, zT - 0.024, 0, kB2, SH); }
+        F.words(m, 'body.words', 'plastic', ['FRESH EVERY DAY', 'THANK YOU', 'SAVE MORE HERE'][sd % 3], (x0 + xs) / 2, 0.585, 0.11, yf - 0.003, yf + 0.001, Math.max(...kB) > 0.4 ? lin(0x1e6a3a) : lin(0xf4f0e4));
+        // a shopper's things riding up the belt
+        const yM = yf + 0.12, yN = yb - 0.24; let x = x0 + 1.0; const K9 = [0xc83028, 0x2a6ab0, 0xe8b830, 0x3a8a4a, 0xe07828];
+        while (x < xs - 0.35) {
+          const t = Math.floor(R() * 5), y = yM + 0.09 + R() * (yN - yM - 0.16), k = lin(pickR(K9)); let w = 0.1;
+          if (t === 0) { w = 0.15; const h = 0.22; box('goods.box', 'paper', x, x + w, y - 0.03, y + 0.03, zT - 0.001, zT + h, 0, k, SH); FS.put(m, 'goods.face', 'pack', Math.floor(R() * 64), x + 0.002, x + w - 0.002, zT + 0.002, zT + h - 0.002, y - 0.03, -1, { fit: true }); FS.put(m, 'goods.face', 'pack', Math.floor(R() * 64), x + 0.002, x + w - 0.002, zT + 0.002, zT + h - 0.002, y + 0.03, 1, { fit: true }); }
+          else if (t === 1) { w = 0.17; for (const [a, b] of [[0.04, -0.04], [0.04, 0.045], [0.125, 0]]) { lathe('goods.can', 'aluminum', [x + a, y + b, zT - 0.001], [0, 0, 1], [[0, 0.034], [0.004, 0.036], [0.1, 0.036], [0.104, 0.033]], 14, kS); lathe('goods.label', 'paper', [x + a, y + b, zT + 0.012], [0, 0, 1], [[0, 0.0366], [0.078, 0.0366]], 14, k); } }
+          else if (t === 2) { w = 0.12; box('goods.milk', 'plastic', x, x + 0.11, y - 0.055, y + 0.055, zT - 0.001, zT + 0.17, 0.014, lin(0xf4f6f8)); lathe('goods.milk', 'plastic', [x + 0.055, y, zT + 0.165], [0, 0, 1], [[0, 0.05], [0.035, 0.024], [0.055, 0.02]], 12, lin(0xf4f6f8)); lathe('goods.cap', 'plastic', [x + 0.055, y, zT + 0.216], [0, 0, 1], [[0, 0.023], [0.016, 0.023]], 12, k); box('goods.label', 'paper', x + 0.02, x + 0.09, y - 0.0565, y - 0.05, zT + 0.05, zT + 0.12, 0, k, SH); }
+          else if (t === 3) { w = 0.24; const f = lin(pickR([0xc8202a, 0x6ab03a, 0xf08a20])); for (const [a, b, c] of [[0.05, -0.04, 0], [0.12, -0.045, 0], [0.19, -0.03, 0], [0.085, 0.022, 0], [0.155, 0.028, 0]]) lathe('goods.fruit', 'food', [x + a, y + b, zT - 0.001 + c], [0, 0, 1], [[0, 0.016], [0.014, 0.03], [0.034, 0.036], [0.054, 0.029], [0.066, 0.012]], 10, f); }
+          else { w = 0.3; lathe('goods.bread', 'food', [x + 0.004, y, zT + 0.036], [1, 0, 0], [[0, 0.01], [0.02, 0.031], [0.06, 0.037], [0.23, 0.037], [0.27, 0.031], [0.29, 0.01]], 12, lin(0xc88a48)); }
+          x += w + 0.04 + R() * 0.12;
+        }
+        // what sticks up out of the bags, the words on them
+        for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.4, bx = cx + Math.cos(a) * 0.2, by = cy + Math.sin(a) * 0.17; F.words(m, 'bag.words', 'plastic', 'THANKS', bx, 0.95, 0.04, by - 0.063, by - 0.0595, lin(0xc82a2a), { wide: 0.13 }); F.words(m, 'bag.words', 'plastic', 'THANKS', bx, 0.95, 0.04, by + 0.0595, by + 0.063, lin(0xc82a2a), { wide: 0.13, back: true }); }
+      }
+      probes.push({ name: 'height', x: x0 + 0.45, y: 0, range: [0.84, 0.965] });
       return { probes, mount: 'floor', clearance: { front: 0.9, back: 0.9, side: 0 } };
     }
     // ---- self-checkout
@@ -652,6 +690,16 @@
     if (hi) for (const yy of [yf + 0.1, yb - 0.08]) rod('scale.rack', 'chrome', [xk + 0.05, yy, 1.12], [x1 - 0.05, yy, 1.12], 0.008, kS, { n: 6 });
     box('rack', 'plastic', xk + 0.08, x1 - 0.08, yf + 0.12, yb - 0.1, 0.74, 1.1, 0, kBag, SH);
     laneLight(x0 + 0.06, yb - 0.06, zT);
+    if (hi) {
+      // what the screen shows, the card reader's keys, the bank-note and coin slots, the locked door, the number on its pole
+      const sd = (s.colors.seed | 0) >>> 0, FS = F.screens, yk = yf + 0.04; FS.put(m, 'screen.show', 'app', 0, x0 + 0.235, xk - 0.235, zT + 0.275, zT + 0.585, yb - 0.104, -1, { fit: true });
+      box('reader.screen', 'glass', xk - 0.165, xk - 0.055, yf + 0.0165, yf + 0.021, zT + 0.105, zT + 0.145, 0, lin(0x8ac8a0), SH); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) box('reader.key', 'plastic', xk - 0.155 + c * 0.034, xk - 0.133 + c * 0.034, yf + 0.0165, yf + 0.021, zT + 0.025 + r * 0.025, zT + 0.041 + r * 0.025, 0, lin(0xd8dadc), SH);
+      F.rim((a, b, c, d) => box('kiosk.door', bMat, a, b, yk - 0.004, yk + 0.002, c, d, 0, kB.map((v) => v * 0.6), SH), x0 + 0.06, xk - 0.06, 0.13, 0.58, 0.008); lathe('kiosk.lock', 'chrome', [xk - 0.11, yk + 0.001, 0.36], [0, -1, 0], [[0, 0.014], [0.006, 0.012]], 12, kS);
+      for (const [a, w, k] of [[x0 + 0.1, 0.16, 0x40e070], [x0 + 0.42, 0.1, 0xf0c040]]) { box('kiosk.slot', 'plastic', a, a + w, yk - 0.012, yk + 0.002, 0.7, 0.79, 0.004, kDark); box('kiosk.slot.lit', 'bulb', a + 0.02, a + w - 0.02, yk - 0.0155, yk - 0.0115, 0.742, 0.75, 0, lin(k), SH); }
+      F.words(m, 'kiosk.words', 'plastic', 'SELF CHECKOUT', (x0 + xk) / 2, 0.625, 0.05, yk - 0.003, yk + 0.001, Math.max(...kB) > 0.4 ? lin(0x1c5aa8) : lin(0xf4f0e4));
+      const lx = x0 + 0.06, y = yb - 0.082, y2 = yb - 0.096; box('lamp.sign', 'plastic', lx - 0.05, lx + 0.13, y2, y, H - 0.5, H - 0.3, 0.004, lin(0x1c5aa8)); F.words(m, 'lamp.words', 'plastic', String(1 + (sd % 8)), lx + 0.04, H - 0.465, 0.13, y2 - 0.003, y2 + 0.001, lin(0xf8f8f4));
+      F.words(m, 'bag.words', 'plastic', 'THANKS', (xk + x1) / 2, 0.9, 0.06, yf + 0.117, yf + 0.1205, lin(0xc82a2a), { wide: x1 - xk - 0.24 });
+    }
     probes.push({ name: 'height', x: (x0 + xk) / 2, y: 0, range: [0.85, 0.965] });
     return { probes, mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
   }

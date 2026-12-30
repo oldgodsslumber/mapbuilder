@@ -7,7 +7,7 @@ const W = (fn, arg) => page.evaluate(fn, arg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open();
 await W(() => { MB.doc.load(MB.doc.newWorld('mh test')); });
-await page.click('#person-builder-btn'); await sleep(600);
+await page.click('#design-btn'); await page.click('#person-builder-btn'); await sleep(600);
 await W(() => [...document.querySelectorAll('.vd-card')].find((b) => b.textContent.startsWith('Woman')).click());
 await sleep(1500);
 check('clips', await W(() => MB.personDesigns.loadClips()));

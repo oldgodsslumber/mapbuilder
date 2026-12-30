@@ -2981,15 +2981,19 @@
       const pk = MB.buildings.biome(MB.zones.streetPack(seg.id)) || {};
       if (MB.buildings.leftHandPack && MB.buildings.leftHandPack(pk)) continue;
       const t0 = Vw.roadTrim(seg, seg.from, g.len), t1 = g.len - Vw.roadTrim(seg, seg.to, g.len), e0 = dm.roadway / 2 + 0.18, e1 = dm.roadway / 2 + dm.sidewalk - 0.05;
-      const jk = lin(pk.sidewalks === 'slate' ? 0x4a4e52 : 0x8a8a86), yk = lin(0xd8b02a), yd = lin(0xe8c440), slate = pk.sidewalks === 'slate';
+      const yk = lin(0xd8b02a), yd = lin(0xe8c440);
+      // (each side by the pack its own zones build in, as view3d paves it, and no further than its miter at a corner)
+      for (const sd of [1, -1]) {
+      const paved = (MB.buildings.biome(MB.zones.streetPack(seg.id, -sd)) || {}).sidewalks || '', slate = paved === 'slate', jk = lin(slate ? 0x4a4e52 : 0x8a8a86), mi = [0, 1].map((e) => (Rd.walkMiter ? Rd.walkMiter(seg, e, -sd) : null)), from = mi[0] ? mi[0].s : 0, to = g.len - (mi[1] ? mi[1].s : 0);
       // (slate flags: irregular lengths, a joint down the middle of a wide walk, each flag a shade
       // of its own; brick and pavers keep their own pattern)
       const sStep = (st) => (slate ? 0.9 + hash(st, seg.id.length, 3) * 0.8 : 1.5);
       const pits = slate && MB.treegen && MB.treegen.forSeg ? MB.treegen.forSeg(seg) : [];
-      if (pk.sidewalks !== 'brick' && pk.sidewalks !== 'pavers') for (let st = t0 + 0.8; st < t1 - 0.8; st += sStep(st)) {
+      if (paved !== 'brick' && paved !== 'pavers') for (let st = t0 + 0.8; st < t1 - 0.8; st += sStep(st)) {
+        if (st < from || st + (slate ? sStep(st) : 0) > to) continue;
         if (slate) {
           const p = Gm.polyAt(g.poly, g.cum, st), nn = [p.ty, -p.tx, 0], l = sStep(st);
-          if (inR(p.x, p.y)) for (const sd of [1, -1]) {
+          if (inR(p.x, p.y)) {
             const em = (e0 + e1) / 2, half = dm.sidewalk > 2 ? [[e0, em - 0.01], [em + 0.01, e1]] : [[e0, e1]];
             half.forEach(([a, b2], hi) => {
               const f = 0.88 + hash(st + hi, sd, 7) * 0.24, k = lin(SLATE[Math.floor(hash(st + hi, sd, 9) * SLATE.length)]).map((v) => v * f); // (bluestone runs blue-grey to rust)
@@ -3004,12 +3008,13 @@
 
         const p = Gm.polyAt(g.poly, g.cum, st), nn = [p.ty, -p.tx, 0];
         if (!inR(p.x, p.y)) continue;
-        for (const sd of [1, -1]) {
+        {
           const a0 = [p.x + nn[0] * sd * e0, p.y + nn[1] * sd * e0], a1 = [p.x + nn[0] * sd * e1, p.y + nn[1] * sd * e1];
           const z0 = walk(a0[0], a0[1]) + FLAT, z1 = walk(a1[0], a1[1]) + FLAT, T = [p.tx * 0.01, p.ty * 0.01, 0];
           m.quad([a0[0] - T[0], a0[1] - T[1], z0], [a0[0] + T[0], a0[1] + T[1], z0], [a1[0] + T[0], a1[1] + T[1], z1], [a1[0] - T[0], a1[1] - T[1], z1], UP, jk);
         }
         count('joint');
+      }
       }
       // New England's and New York's granite kerbs: long stones laid end to end, each its own grey,
       // the joints between them showing on the top and down the face to the road

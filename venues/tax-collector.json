@@ -1,0 +1,74 @@
+{
+  "id": "tax-collector",
+  "label": "Tax collector",
+  "within": [
+    "civic-town-hall"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "TAX COLLECTOR"
+  ],
+  "research": [
+    {
+      "fact": "A new town hall is planned round a council chamber with public seating, the departments' offices and their shared rooms.",
+      "source": "https://tillsonburg.ca/media/ewfmt41y/tillsonburg-space-needs-study-final-report-may-2-2016-revised-may-10-2016.pdf"
+    },
+    {
+      "fact": "The clerk needs a service window, a working area behind it and a vault.",
+      "source": "https://www.hudsonnh.gov/administration/page/2024-municipal-facility-building-assessment"
+    }
+  ],
+  "size": {
+    "us": [
+      24,
+      110
+    ]
+  },
+  "must": [
+    "tax counter",
+    "detective's desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "carpet-tile"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "forms desk": 0.8,
+    "copier": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "townwork",
+  "areas": [
+    {
+      "type": "tax office floor",
+      "must": true
+    }
+  ]
+}

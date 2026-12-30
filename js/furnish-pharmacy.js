@@ -42,7 +42,7 @@
 
   F.family({
     id: 'pharmacy', name: 'Pharmacy', kind: 'equipment',
-    budget: (s) => ({ l0: { service: 30000, workstation: 14000, stock: 40000, willcall: 30000, fridge: 9000, safe: 4000, kiosk: 6000, drawers: 30000, packager: 9000, medcounter: 9000 }[s.kind], l1: { service: 2400, workstation: 1600, stock: 2200, willcall: 1200, fridge: 900, safe: 400, kiosk: 600, drawers: 600, packager: 600, medcounter: 900 }[s.kind] }),
+    budget: (s) => ({ l0: { service: 30000, workstation: 14000, stock: 48000, willcall: 30000, fridge: 9000, safe: 5000, kiosk: 8000, drawers: 30000, packager: 9000, medcounter: 9000 }[s.kind], l1: { service: 2400, workstation: 1600, stock: 2200, willcall: 1200, fridge: 900, safe: 400, kiosk: 600, drawers: 600, packager: 600, medcounter: 900 }[s.kind] }),
     slots: { kind: Object.keys(PK), sided: ['one', 'two'], file: ['bags', 'bins'], finish: ['light', 'wood', 'gray'] },
     dims: { w: dim('w'), d: dim('d'), h: dim('h') },
     styles: {
@@ -111,6 +111,18 @@
           for (let j = 0; j < 2; j++) box('drawer.' + k + '.' + j, bodyMat, a + 0.06 + j * (sw / 2), a + (j + 1) * (sw / 2) - 0.03, yb - 0.02, yb, 0.16 + j * 0, 0.84, N(0.003, 0), kB);
         }
       }
+      if (hi) {
+        // the public's side: a raised panel to each half station in a frame of the store's color, a
+        // chair rail, ribs on the gate's box and its bar half pulled down; at each station a pad to
+        // sign on, a pen, a box of leaflets; the name of each window on its sign
+        const kP = kB.map((v) => Math.min(1, v * 1.12 + 0.01)), WHO = [['DROP OFF', 'PICK UP'], ['DROP OFF', 'CONSULT', 'PICK UP'], ['DROP OFF', 'CONSULT', 'PICK UP', 'PICK UP'], ['DROP OFF', 'CONSULT', 'PICK UP', 'PICK UP', 'VACCINES']][n - 2], np = n * 2, w = (x1 - x0 - 0.06) / np;
+        for (let i = 0; i < np; i++) { const a = x0 + 0.03 + i * w; box('base.panel', bodyMat, a + 0.02, a + w - 0.02, yf - 0.007, yf + 0.001, 0.16, 0.78, 0.003, kP); } box('base.band', 'plastic', x0 + 0.006, x1 - 0.006, yf - 0.0095, yf + 0.001, 0.81, 0.865, 0.003, kA);
+        for (let i = 0, q = Math.max(3, Math.round((bx - ax) / 0.6)); i < q; i++) for (const z of [0.05, 0.12, 0.19]) if (H - hd + z < H - 0.215) box('grille.box', 'powder', ax + 0.01 + ((bx - ax - 0.02) * i) / q + (i ? 0.002 : 0), ax + 0.01 + ((bx - ax - 0.02) * (i + 1)) / q - 0.002, yf - 0.1838, yf - 0.179, H - hd + z, H - hd + z + 0.012, 0, lin(0x7c8084)); box('grille.bar', 'aluminum', x0 + 0.05, x1 - 0.05, yf - 0.055, yf - 0.01, H - hd - 0.05, H - hd + 0.001, 0.004, lin(0xc8ccd0));
+        for (let k = 0; k < n; k++) { const a = ax + k * sw, c = a + sw / 2, zl = 1.0795; F.words(m, 'sign.' + k, 'gloss', WHO[k] || 'PICK UP', c, H - 0.145, 0.07, yf - 0.0235, yf - 0.0195, lin(0xffffff), { wide: sw - 0.42 });
+          box('pad.' + k, 'plastic', c - 0.3, c - 0.16, yf + 0.06, yf + 0.18, zl, zl + 0.03, 0.006, kDark); box('pad.' + k, 'lamp', c - 0.285, c - 0.175, yf + 0.1, yf + 0.17, zl + 0.0295, zl + 0.0335, 0, lin(0xbcd8e4)); box('pad.' + k, 'plastic', c - 0.15, c - 0.142, yf + 0.06, yf + 0.18, zl, zl + 0.008, 0, lin(0x2a5a9a));
+          box('leaflet.' + k, 'plastic', c + 0.2, c + 0.31, yf + 0.13, yf + 0.2, zl, zl + 0.06, 0.003, lin(0xd8e0e4)); for (let j = 0; j < 3; j++) box('leaflet.' + k, 'paper', c + 0.207 + j * 0.003, c + 0.3 + j * 0.003, yf + 0.14 + j * 0.017, yf + 0.146 + j * 0.017, zl + 0.004, zl + 0.13 + j * 0.018, 0, KS[(k + j) % 5]);
+          lathe('gel.' + k, 'plastic', [c + 0.4 < a + sw - 0.05 ? c + 0.4 : c + 0.12, yf + 0.12, zl], [0, 0, 1], [[0, 0.03], [0.1, 0.03], [0.115, 0.012], [0.14, 0.012], [0.142, 0.02], [0.152, 0.02]], 14, lin(0xd4ecf0)); }
+      }
       if (!hi) box('drawer', bodyMat, ax, bx, yb - 0.02, yb, 0.16, 0.84, 0, kB);
       probes.push({ name: 'ledge', size: 'h', value: 1.08, range: [1.0, 1.12] });
       return out({ mount: 'floor', clearance: { front: 1.2, back: 0.9, side: 0 }, surfaces: [{ rect: [ax + 0.05, yf + 0.66, bx - 0.05, yb - 0.05], z: 0.93 }] });
@@ -126,8 +138,9 @@
       if (hi) for (let i = 0; i < nb; i++) for (let j = 0; j < 3; j++) {
         const z0 = kick + 0.02 + j * ((top - 0.03 - kick - 0.04) / 3), z1 = z0 + (top - 0.03 - kick - 0.04) / 3 - 0.01;
         box('drawer.' + i + '.' + j, bodyMat, x0 + i * bw + 0.01, x0 + (i + 1) * bw - 0.01, yf, yf + 0.02, z0, z1, N(0.003, 0), kB);
+        const cx9 = x0 + (i + 0.5) * bw; T.barPull ? rod('drawer.pull', 'chrome', [cx9 - 0.07, yf - 0.016, z1 - 0.05], [cx9 + 0.07, yf - 0.016, z1 - 0.05], 0.005, kS, { n: 8 }) : 0; for (const e of [-0.055, 0.055]) rod('drawer.pull', 'chrome', [cx9 + e, yf + 0.002, z1 - 0.05], [cx9 + e, yf - 0.016, z1 - 0.05], 0.004, kS, { n: 6 }); box('drawer.label', 'paper', cx9 - 0.035, cx9 + 0.035, yf - 0.0036, yf + 0.001, z1 - 0.105, z1 - 0.082, 0, lin(0xf4f1e6), SHARP);
       }
-      else box('drawer', bodyMat, x0 + 0.01, x1 - 0.01, yf, yf + 0.02, kick + 0.02, top - 0.05, 0, kB);
+      else box('drawer', bodyMat, x0 + 0.01, x1 - 0.01, yf - 0.02, yf + 0.02, kick + 0.02, top - 0.05, 0, kB);
       box('top', 'stainless', x0, x1, yf, yb, top - 0.03, top, N(0.004, 0), kS);
       box('riser', bodyMat, x0, x1, yb - 0.03, yb, top, H, N(0.003, 0), kB, WALL);
       box('shelf', bodyMat, x0, x1, yb - 0.33, yb - 0.03, H - 0.4, H - 0.37, N(0.003, 0), kB);
@@ -141,8 +154,15 @@
         box('printer.' + k, 'plastic', a + 0.05, a + 0.27, yb - 0.3, yb - 0.08, top, top + 0.17, N(0.004, 0), lin(0xd8d6d0));
         box('tray.' + k, 'plastic', c + 0.32, c + 0.52, yf + 0.08, yf + 0.33, top, top + 0.02, N(0.003, 0), lin(0x3a8a8a));
         if (hi) box('tray.' + k + '.spatula', 'stainless', c + 0.35, c + 0.37, yf + 0.1, yf + 0.3, top + 0.02, top + 0.025, 0, kS, SHARP);
+        if (hi) { // (the printer's mouth and its strip of labels, a keyboard, a scanner on its stand, vials ready to fill, the tray's gutter)
+          const px = a + 0.16, pf = yb - 0.3; box('printer.' + k + '.mouth', 'plastic', px - 0.075, px + 0.075, pf - 0.004, pf + 0.002, top + 0.055, top + 0.075, 0, kDark, SHARP); box('printer.' + k + '.label', 'paper', px - 0.05, px + 0.05, pf - 0.045, pf + 0.001, top + 0.06, top + 0.064, 0, lin(0xfaf8f0), SHARP); box('printer.' + k + '.panel', 'plastic', px - 0.08, px + 0.08, pf - 0.0036, pf + 0.002, top + 0.11, top + 0.15, 0, lin(0x4a4e54), SHARP); box('printer.' + k + '.light', 'lamp', px + 0.045, px + 0.06, pf - 0.0072, pf - 0.003, top + 0.124, top + 0.136, 0, lin(0x5ae08a), SHARP);
+          box('keys.' + k, 'plastic', c - 0.2, c + 0.2, yf + 0.06, yf + 0.18, top - 0.0004, top + 0.014, 0.003, kDark); for (let q = 0; q < 4; q++) box('keys.' + k, 'plastic', c - 0.19, c + 0.19, yf + 0.07 + q * 0.026, yf + 0.091 + q * 0.026, top + 0.0135, top + 0.0195, 0, lin(0x4a4e54), SHARP);
+          for (let q = 0; q < 5; q++) { const vx = a + 0.32 + (q % 3) * 0.05, vy = yb - 0.12 - Math.floor(q / 3) * 0.055; if (vx > c - 0.3) continue; lathe('vial.' + k, 'plastic', [vx, vy, top - 0.0004], [0, 0, 1], [[0, 0.019], [0.06, 0.019]], 12, amber[0]); lathe('vial.' + k, 'plastic', [vx, vy, top + 0.0595], [0, 0, 1], [[0, 0.022], [0.016, 0.021]], 12, lin(0xf4f2ec)); }
+          box('tray.' + k + '.gutter', 'plastic', c + 0.32, c + 0.325, yf + 0.08, yf + 0.33, top + 0.0195, top + 0.034, 0, lin(0x2f7474), SHARP); box('tray.' + k + '.gutter', 'plastic', c + 0.515, c + 0.52, yf + 0.08, yf + 0.33, top + 0.0195, top + 0.034, 0, lin(0x2f7474), SHARP); for (let q = 0; q < 9; q++) lathe('pill.' + k, 'gloss', [c + 0.42 + 0.03 * ((q * 7) % 3), yf + 0.13 + 0.022 * ((q * 5) % 7), top + 0.0195], [0, 0, 1], [[0, 0.0065], [0.004, 0.006]], 8, lin(0xf6f4ee));
+          box('shelf.light', 'lamp', a + 0.08, a + sw - 0.08, yb - 0.2, yb - 0.17, H - 0.406, H - 0.3995, 0, lin(0xf4f0e0), SHARP); box('riser.rail', 'aluminum', a + 0.06, a + sw - 0.06, yb - 0.036, yb - 0.0295, top + 0.56, top + 0.585, 0, kS, SHARP); for (let q = 0; q < 3; q++) { const nx = a + sw * (0.2 + 0.28 * q); if (top + 0.56 < H - 0.42) box('note.' + k, 'paper', nx, nx + 0.1, yb - 0.0395, yb - 0.0355, top + 0.45, top + 0.58, 0, lin([0xf6f4ec, 0xf0e08a, 0xd8e8f0][q]), SHARP); } }
         const nbn = hi ? Math.max(2, Math.floor((sw - 0.1) / 0.22)) : 1, bwid = hi ? (sw - 0.06) / nbn : sw - 0.06;
         for (let j = 0; j < nbn; j++) box('bin.' + k + '.' + j, 'plastic', a + 0.03 + j * bwid + 0.005, a + 0.03 + (j + 1) * bwid - 0.005, yb - 0.31, yb - 0.05, H - 0.37, H - 0.22, N(0.003, 0), pick([lin(0x2f6db3), lin(0xe8b83a), lin(0xd84a3a), lin(0x3a8a4a)], R));
+        if (hi) for (let j = 0; j < nbn; j++) { const p = a + 0.03 + j * bwid + 0.005, q = p + bwid - 0.01; box('bin.label', 'paper', p + 0.03, q - 0.03, yb - 0.3138, yb - 0.309, H - 0.335, H - 0.3, 0, lin(0xf6f4ec), SHARP); box('bin.lip', 'plastic', p + 0.004, q - 0.004, yb - 0.3165, yb - 0.309, H - 0.262, H - 0.248, 0, kDark, SHARP); box('bin.in', 'paper', p + 0.012, q - 0.012, yb - 0.29, yb - 0.07, H - 0.221, H - 0.2 + 0.02 * ((j * 3) % 2), 0, lin([0xf0ece0, 0xd8dce0, 0xe8d8c0][j % 3]), SHARP); }
       }
       probes.push({ name: 'top', size: 'h', value: top, range: [0.86, 0.94] });
       return out({ wall: true, mount: 'floor', clearance: { front: 1.0, back: 0, side: 0 } });
@@ -151,7 +171,7 @@
     if (s.kind === 'stock') {
       // shelving: uprights every 0.9 m, a base deck, six shelves, a back (a divider down the middle
       // when two-sided), and on each shelf rows of stock bottles to the shelf's front
-      const two = s.sided === 'two', nb = Math.max(1, Math.round(W / 0.9)), bw = W / nb, pt = 0.03, lv = 7;
+      const KC = [0xf4f2ec, 0x2f6db3, 0x3a3c40], LC = [0x9ac4dc, 0xe8c87a, 0xa8d0a8, 0xe0a0a0, 0xc8b8dc], two = s.sided === 'two', nb = Math.max(1, Math.round(W / 0.9)), bw = W / nb, pt = 0.03, lv = 7;
       const ym = two ? 0 : yb, bk = 0.012;
       for (let i = 0; i <= nb; i++) { const a = Math.min(x1 - pt, Math.max(x0, x0 + i * bw - pt / 2)); box('post.' + i, 'powder', a, a + pt, yf, yb, 0, H, N(0.003, 0), lin(0x9aa0a4)); }
       for (let i = 0; i < nb; i++) {
@@ -162,6 +182,7 @@
           for (let j = 1; j < lv; j++) {
             const z = 0.1 + (j * (H - 0.15)) / lv;
             box('shelf.' + i + '.' + sd + '.' + j, 'powder', a, b, ya, yz, z, z + 0.02, N(0.003, 0), lin(0xc8ccd0));
+            if (hi) { const e = sd ? yz : ya, g = sd ? 1 : -1; box('shelf.' + i + '.' + sd + '.' + j + '.strip', 'plastic', a + 0.002, b - 0.002, Math.min(e + g * 0.0036, e - g * 0.001), Math.max(e + g * 0.0036, e - g * 0.001), z + 0.001, z + 0.019, 0, lin(0xeceee8), SHARP); for (let u = a + 0.05, q = 0; u < b - 0.07; u += 0.11 + 0.05 * ((q * 7 + j) % 3), q++) box('shelf.' + i + '.' + sd + '.' + j + '.strip', 'paper', u, u + 0.045, Math.min(e + g * 0.0072, e + g * 0.003), Math.max(e + g * 0.0072, e + g * 0.003), z + 0.0025, z + 0.0175, 0, lin((q + j) % 5 ? 0xfaf8ee : 0xf0d050), SHARP); }
           }
           for (let j = 0; j < lv; j++) {
             const z = j ? 0.1 + (j * (H - 0.15)) / lv + 0.02 : 0.1, bh = Math.min(0.2, (H - 0.15) / lv - 0.08);
@@ -173,6 +194,7 @@
               const bw2 = 0.04 + R() * 0.035, bh2 = bh * (0.5 + R() * 0.45), q = R(), k = q < 0.55 ? amber[2 + Math.floor(R() * 2)] : q < 0.85 ? amber[Math.floor(R() * 2)] : amber[4 + Math.floor(R() * 2)];
               for (let c = 0, nn = 2 + Math.floor(R() * 4); c < nn && x + bw2 < b - 0.015; c++, g++) {
                 box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'plastic', x, x + bw2, ya + 0.03, yz - 0.02, z, z + bh2, hi && bw2 > 0.055 ? 0.004 : 0, k, bw2 > 0.055 ? undefined : { as: SHARP.as, plain: true });
+                { const h2 = bh2 - 0.014, kl = q < 0.85 ? lin(0xf4f2ea) : lin(0xf6f6f2); if (bw2 <= 0.055 && q < 0.85) box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'plastic', x + 0.004, x + bw2 - 0.004, ya + 0.034, ya + 0.03 + bw2, z + bh2 - 0.0005, z + bh2 + 0.013, 0, lin(q < 0.55 ? KC[g % 3] : 0xf4f2ec), { as: SHARP.as, plain: true }); box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'paper', x + 0.0015, x + bw2 - 0.0015, ya + 0.0262, ya + 0.031, z + h2 * 0.2, z + h2 * 0.72, 0, q < 0.55 ? lin(LC[Math.floor(q * 9)]) : kl, { as: SHARP.as, plain: true }); }
                 x += bw2 + 0.004;
               }
               x += 0.012;
@@ -273,6 +295,13 @@
       box('keypad', 'plastic', 0.0, 0.1, yf - 0.02, yf, H - 0.3, H - 0.16, N(0.003, 0), kDark);
       box('handle', 'chrome', -0.12, -0.02, yf - 0.05, yf, H * 0.5, H * 0.5 + 0.04, N(0.004, 0), lin(F.CHROME));
       for (const [i, z] of [[0, 0.2], [1, H - 0.3]]) box('hinge.' + i, 'iron', x0 + 0.04, x0 + 0.07, yf - 0.02, yf, z, z + 0.1, N(0.003, 0), kDark);
+      if (hi) { // (keys and a lamp on its pad, a bright round behind the lever, a sunk line round the door, bolts, what it is for, its log on a clip)
+        const kL = lin(0x4e5256), kP = lin(0xf4f0e4), wd = (n, t, x, z, h, y, k, w) => F.words(m, n, 'gloss', t, x, z, h, y - 0.0040, y + 0.0004, k, { wide: w });
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) box('keypad.key', 'plastic', 0.014 + c * 0.026, 0.034 + c * 0.026, yf - 0.0245, yf - 0.0196, H - 0.292 + r * 0.024, H - 0.275 + r * 0.024, 0.001, kW, SHARP); box('keypad.lamp', 'lamp', 0.014, 0.086, yf - 0.0236, yf - 0.0196, H - 0.186, H - 0.17, 0, lin(0x6ad07a), SHARP);
+        lathe('handle.round', 'chrome', [-0.07, yf + 0.001, H * 0.5 + 0.02], [0, -1, 0], [[0, 0.062], [0.008, 0.06], [0.012, 0.05]], 24, lin(F.CHROME)); F.rim((u, v, g, f) => box('door.line', 'powder', u, v, yf - 0.0036, yf + 0.0004, g, f, 0, kL, SHARP), x0 + 0.075, x1 - 0.075, 0.135, H - 0.075, 0.01);
+        for (const x of [x0 + 0.022, x1 - 0.022]) for (const z of [0.12, H * 0.5, H - 0.06]) lathe('body.bolt', 'chrome', [x, yf + 0.041, z], [0, -1, 0], [[0, 0.009], [0.004, 0.008], [0.006, 0.004]], 10, lin(F.CHROME));
+        box('door.plate', 'paper', -0.13, 0.13, yf - 0.0036, yf + 0.0004, 0.24, 0.36, 0, kP, SHARP); wd('door.word', 'CONTROLLED', 0, 0.31, 0.03, yf - 0.0036, lin(0xa82a22), 0.23); wd('door.word', 'SIGN THE LOG', 0, 0.262, 0.026, yf - 0.0036, kDark, 0.23); wd('door.word', 'NO 2', -0.09, H - 0.2, 0.045, yf, kP, 0.11);
+      }
       probes.push({ name: 'height', size: 'h', value: H, range: PK.safe.h });
       return out({ wall: true, mount: 'floor', clearance: { front: 0.8, back: 0, side: 0 } });
     }
@@ -282,12 +311,20 @@
       const kF = lin(0xe8e8e6);
       box('base', 'powder', x0, x1, yf, yb, 0, 0.04, N(0.004, 0), lin(0x5a5e62));
       box('seat.column', 'chrome', -0.05, 0.05, yf + 0.25, yf + 0.35, 0.04, 0.44, N(0.004, 0), lin(F.CHROME));
-      box('seat', 'vinyl', -0.24, 0.24, yf + 0.06, yf + 0.52, 0.44, 0.5, N(0.008, 0), lin(0x2a4a6a));
+      box('seat', 'vinyl', -0.24, 0.24, yf + 0.06, yf + 0.52, 0.44, 0.5, N(0.026, 0), lin(0x2a4a6a));
       box('tower', 'plastic', x0, x1, yb - 0.3, yb, 0.04, H, N(0.008, 0), kF);
       box('arm', 'plastic', x0, x0 + 0.16, yb - 0.75, yb - 0.3, 0.68, 0.78, N(0.008, 0), kF);
       box('arm.post', 'plastic', x0 + 0.04, x0 + 0.12, yb - 0.7, yb - 0.62, 0.04, 0.68, N(0.004, 0), kF);
-      box('cuff', 'fabric', x0 + 0.02, x0 + 0.14, yb - 0.62, yb - 0.38, 0.78, 0.86, N(0.01, 0), lin(0x2a2c30));
-      box('screen', 'screen', x0 + 0.2, x1 - 0.12, yb - 0.32, yb - 0.3, H - 0.5, H - 0.12, N(0.003, 0), kScr);
+      if (!hi) box('cuff', 'fabric', x0 + 0.02, x0 + 0.14, yb - 0.62, yb - 0.38, 0.78, 0.9, 0, lin(0x2a2c30));
+      box('screen', 'lamp', x0 + 0.2, x1 - 0.12, yb - 0.32, yb - 0.3, H - 0.5, H - 0.12, N(0.003, 0), kScr);
+      if (hi) { // (a sleeve for the arm with its dark mouth, a reading on the screen, what to do in three lines, a start button)
+        const kP = lin(0xf4f0e4), kR = lin(0xc8302a), kT = lin(0x2f7474), yt = yb - 0.3, ys = yb - 0.32, xm = (x0 + 0.2 + x1 - 0.12) / 2, sw = x1 - x0 - 0.32, wd = (n, mt, t, x, z, h, y, k, w) => F.words(m, n, mt, t, x, z, h, y - 0.0040, y + 0.0004, k, { wide: w });
+        lathe('cuff', 'fabric', [x0 + 0.08, yb - 0.62, 0.838], [0, 1, 0], [[0, 0.056], [0.008, 0.064], [0.232, 0.064], [0.24, 0.056]], 22, lin(0x3a5a7a)); lathe('cuff.mouth', 'fabric', [x0 + 0.08, yb - 0.618, 0.838], [0, -1, 0], [[0, 0.046], [0.0055, 0.045]], 20, lin(0x16181a)); for (const q of [0.06, 0.18]) lathe('cuff', 'fabric', [x0 + 0.08, yb - 0.62 + q, 0.838], [0, 1, 0], [[0, 0.0665], [0.014, 0.0665]], 22, lin(0x2a2c30));
+        box('tower.head', 'plastic', x0 + 0.03, x1 - 0.03, yt - 0.0045, yt + 0.0005, H - 0.1, H - 0.025, 0, kT, SHARP); wd('tower.word', 'gloss', 'BLOOD PRESSURE', 0, H - 0.082, 0.04, yt - 0.0045, kP, W - 0.14);
+        wd('screen.word', 'lamp', '118', xm - sw * 0.22, H - 0.28, 0.09, ys, lin(0x8af0a0), sw * 0.42); wd('screen.word', 'lamp', '76', xm + sw * 0.25, H - 0.28, 0.09, ys, lin(0x8ad0f0), sw * 0.4); wd('screen.word', 'lamp', 'UPPER', xm - sw * 0.22, H - 0.17, 0.022, ys, kP, sw * 0.4); wd('screen.word', 'lamp', 'LOWER', xm + sw * 0.25, H - 0.17, 0.022, ys, kP, sw * 0.4); box('screen.line', 'lamp', xm - sw * 0.44, xm + sw * 0.44, ys - 0.0036, ys + 0.0004, H - 0.325, H - 0.32, 0, kT, SHARP); wd('screen.word', 'lamp', 'PULSE 64', xm, H - 0.39, 0.036, ys, kP, sw * 0.8); wd('screen.word', 'lamp', 'THANK YOU', xm, H - 0.455, 0.026, ys, lin(0xf0d060), sw * 0.8);
+        lathe('button', 'gloss', [x1 - 0.14, yt + 0.001, H - 0.57], [0, -1, 0], [[0, 0.036], [0.006, 0.036], [0.008, 0.026], [0.02, 0.024], [0.023, 0.018]], 20, lin(0x2f9a4a)); wd('tower.word', 'gloss', 'START', x1 - 0.14, H - 0.65, 0.026, yt, kDark, 0.12); for (const [i, t] of ['1 SIT BACK', '2 ARM IN SLEEVE', '3 PRESS START'].entries()) wd('tower.word', 'gloss', t, x0 + 0.2 + (sw - 0.12) / 2, H - 0.56 - i * 0.045, 0.024, yt, i === 2 ? kR : kDark, sw - 0.14);
+        box('tower.seam', 'plastic', x0 + 0.01, x1 - 0.01, yt - 0.0036, yt + 0.0004, 0.6, 0.606, 0, lin(0xb8bab8), SHARP); for (let q = 0; q < 6; q++) box('tower.vent', 'plastic', -0.1, 0.1, yt - 0.0036, yt + 0.0004, 0.12 + q * 0.025, 0.13 + q * 0.025, 0, kDark, SHARP); box('arm.pad', 'vinyl', x0 + 0.012, x0 + 0.148, yb - 0.745, yb - 0.63, 0.7795, 0.794, 0.005, lin(0x2a4a6a));
+      }
       probes.push({ name: 'seat', size: 'h', value: 0.5, range: [0.44, 0.52] });
       return out({ mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.3 }, seats: [{ p: [0, yf + 0.29, 0.5], facing: [0, 1], h: 0.5 }] });
     }
