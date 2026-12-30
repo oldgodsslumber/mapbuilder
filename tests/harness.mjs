@@ -71,9 +71,11 @@ export async function boot(name, { fresh = true } = {}) {
     results.push(ok);
     console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail !== undefined ? '  -> ' + JSON.stringify(detail) : ''));
   };
-  const open = async () => {
+  // (the start screen a new map opens with is put away; open({ start: true }) leaves it)
+  const open = async (o) => {
     await page.goto(URL_, { waitUntil: 'load' });
     await page.waitForFunction(() => !document.getElementById('loading'), { timeout: 10000 });
+    if (!(o && o.start)) await page.evaluate(() => { if (MB.startScreen) MB.startScreen.close(); });
   };
   const shot = (file) => page.screenshot({ path: path.join(OUT, file) });
   // World coordinates -> page pixel position on the map canvas.

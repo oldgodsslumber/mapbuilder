@@ -206,8 +206,8 @@
     boxwood: ['Gen_Boxwood'], rhododendron: ['Gen_Rhododendron'], 'mountain-laurel': ['Gen_Laurel'],
     hydrangea: ['Gen_Hydrangea'], rose: ['Gen_Rose'], forsythia: ['Gen_Forsythia'],
     sagebrush: ['Gen_Sage'], creosote: ['Gen_Creosote'], palmetto: ['Gen_Palmetto'], palm: ['Gen_Palm'], 'fan-palm': ['Gen_Palm'], 'queen-palm': ['Gen_Palm'], 'coconut-palm': ['Gen_Palm'], cycad: ['Gen_Palm'], pandanus: ['Gen_Pandanus'], gajumaru: ['Gen_Gajumaru'],
-    hibiscus: ['Gen_Rhododendron'], bougainvillea: ['Gen_Rose'],
-    fern: ['Fern_1'], huckleberry: ['Bush_Common'], bramble: ['Bush_Common'],
+    hibiscus: ['Gen_Rhododendron'], bougainvillea: ['Gen_Bougainvillea'], willow: ['Gen_Willow'],
+    fern: ['Fern_1'], huckleberry: ['Gen_Huckleberry'], blueberry: ['Gen_Huckleberry'], bramble: ['Gen_Bramble'],
     mesquite: TWISTED, 'live-oak': TWISTED, 'palo-verde': ['CommonTree_3', 'CommonTree_4'],
     // San Francisco's street trees, each its own (REGION_PACK_GUIDE.md 8a): the pohutukawa's low
     // gnarled spread, the Brisbane box upright, the ficus a dense dome, the plane the broad common
@@ -243,9 +243,12 @@
   const BLOOM = { forsythia: [0.95, 0.62, 0.03], rhododendron: [0.75, 0.16, 0.36], 'mountain-laurel': [0.95, 0.62, 0.72], hibiscus: [0.78, 0.1, 0.12] };
   const GREEN_SPECIES = new Set(['rhododendron', 'mountain-laurel', 'hibiscus']); // species whose own colour is their leaves
   const FLOWERING = new Set(['hydrangea', 'rose', 'forsythia', 'rhododendron', 'mountain-laurel', 'hibiscus', 'bougainvillea']);
+  // (wild grass and wildflowers, and the flowers of a garden: js/meadow.js)
+  if (MB.meadow) { for (const s in MB.meadow.models) SPECIES[s] = MB.meadow.models[s]; for (const s in MB.meadow.color) { BLOOM[s] = MB.meadow.color[s]; FLOWERING.add(s); } }
   const pick = (list, t) => list[Math.floor(t.hv * 997) % list.length];
   function modelFor(t) {
     if (C.test.dead && t.kind !== 'shrub') return 'DeadTree_' + (1 + (Math.floor(t.hv * 991) % 5));
+    if (MB.treeClose.has(t.species)) { const k = MB.treeForms.pick(t.species, t.hv); return 'Tree_' + t.species + (k >= 0 ? '_' + 'abc'[k] : t.hv < 0.5 ? '_a' : '_b'); } // (grown on the middle level's own crown: tree-close.js)
     if (SPECIES[t.species]) return pick(SPECIES[t.species], t);
     if (C.test.twisted && t.kind === 'oak' && t.crown > 6.4) return pick(TWISTED, t);
     if (t.kind === 'shrub') return 'Bush_Common';
@@ -254,7 +257,7 @@
   }
   const LEAF_GREEN = [0.06, 0.16, 0.04];
   // Does the close level draw this tree itself? (view3d marks the middle copy to give way, aClose)
-  C.has = (species, kind) => !!SPECIES[species] || kind === 'shrub' || !!MODELS[kind];
+  C.has = (species, kind) => MB.treeClose.has(species) || !!SPECIES[species] || kind === 'shrub' || !!MODELS[kind];
 
   // ---- building the close set --------------------------------------------------------------------
   function clearGroup(g) {
@@ -278,7 +281,8 @@
     if (footR.has(id)) return footR.get(id);
     const m = meta(id);
     let r = 0;
-    if (m && !isGen(id)) for (const p of m.parts) {
+    if (m && isGen(id)) r = m.foot || 0;
+    else if (m) for (const p of m.parts) {
       if (p.foliage) continue;
       const pos = dec(p.pos, Int16Array), lim = m.h * 0.04;
       for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] * p.ps < lim) r = Math.max(r, Math.hypot(pos[i] * p.ps, pos[i + 2] * p.ps));
@@ -293,7 +297,8 @@
   function crownSkin(id) {
     if (skinV.has(id)) return skinV.get(id);
     const m = meta(id), pts = [];
-    if (m && !isGen(id)) for (const p of m.parts) {
+    if (m && isGen(id)) for (const p of m.built) { if (!p.foliage || p.mat === 'core') continue; const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) pts.push([a.getX(i), a.getY(i), a.getZ(i)]); }
+    else if (m) for (const p of m.parts) {
       if (!p.foliage) continue;
       const pos = dec(p.pos, Int16Array);
       for (let i = 0; i < pos.length; i += 3) pts.push([pos[i] * p.ps, pos[i + 1] * p.ps, pos[i + 2] * p.ps]);
@@ -346,15 +351,18 @@
     const m = id && meta(id);
     if (!m) return null;
     const cr = m.crown || [0, m.h, m.w / 2];
-    const sy = (t.trunkH + t.crownH) / cr[1];
-    let sx = Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
+    let sy = (t.trunkH + t.crownH) / cr[1], sink = 0;
+    const tree = MB.treeClose.has(t.species), spire = t.kind !== 'shrub' && MB.treeForms.of(t.species) === 'spire' && !isGen(id);
+    // (a fir's boughs start where they should: the pack's bare lower trunk goes into the ground)
+    if (spire && cr[0] * sy > t.trunkH) (sy = t.crownH / (cr[1] - cr[0])), (sink = cr[0] * sy - t.trunkH);
+    let sx = tree ? t.crownW / m.w : t.kind === 'shrub' ? Math.min(sy * 1.8, Math.max(sy * 0.6, t.crownW / 2 / cr[2])) : spire ? t.crownW / 2 / cr[2] : Math.min(sy * 1.4, Math.max(sy * 0.7, t.crownW / 2 / cr[2]));
     // a street tree in its pit (t.pit, the pit's side): the trunk's flare stays inside the earth,
     // a hand's width clear of the paving round it (narrowing the whole tree if it must)
     if (t.pit > 0) { const fr = trunkFoot(id); if (fr > 0) sx = Math.min(sx, (t.pit / 2 - 0.08) / fr); }
     const flowering = t.kind === 'shrub' && FLOWERING.has(t.species), bloom = BLOOM[t.species];
     const leaves = flowering && !GREEN_SPECIES.has(t.species) ? LEAF_GREEN : t.leaf;
-    return { id, x: t.x, y: t.y, z: t.z - 0.05, rot: t.rot, sx, sy,
-      colour: (part) => (part.mat === 'core' ? leaves.map((v) => v * 0.95)
+    return { id, x: t.x, y: t.y, z: t.z - 0.05 - sink, rot: t.rot, sx, sy,
+      colour: (part) => (part.mat === 'heads' ? MB.meadow.heads[t.species] || leaves : part.mat === 'core' ? leaves.map((v) => v * (tree ? 0.5 : 0.95)) : part.mat === 'dead' ? [0.3, 0.2, 0.1] : part.mat === 'cactus' ? leaves.map((v) => v * 1.15) : part.mat === 'spines' ? [0.75, 0.68, 0.5]
         : !part.foliage ? (t.bark ? t.bark.map((v) => v * 1.25) : [1, 1, 1])
         : part.mat === 'Flowers' && flowering ? bloom || t.leaf.map((v) => v * 1.6) : leaves) };
   }
@@ -400,14 +408,15 @@
       if (r < 0.72) return nolaPlant(f.x, f.y, f.z - 0.06, 0.8 + hpick(f.x, f.y, 4) * 0.4, 0.9, f.rot, [0.05, 0.16, 0.035], [['Gen_ElephantEar', 1]], 2);
     }
     // (which of the two by where it stands, so an edit elsewhere never swaps it)
-    const id = Math.abs(Math.sin(f.x * 12.9898 + f.y * 78.233) * 43758.5) % 1 < 0.5 ? 'Flower_3_Single' : 'Flower_4_Single', m = kit.models[id], s = (f.h + 0.1) / m.h;
-    return { id, x: f.x, y: f.y, z: f.z - 0.02, rot: f.rot, sx: s * 0.9, sy: s, colour: (part) => (part.mat === 'Flowers' ? f.color.map((v) => v * 1.5) : STEM) };
+    const kd = MB.meadow.flower(f.color, f.x, f.y), id = 'Gen_Bed_' + kd, s = ((f.h + 0.1) * MB.meadow.GARDEN[kd][0]) / meta(id).h;
+    return { id, x: f.x, y: f.y, z: f.z - 0.02, rot: f.rot, sx: s, sy: s, colour: (part) => (part.mat === 'Flowers' ? f.color.map((v) => v * 1.25) : part.mat === 'eye' ? (kd === 'sunflower' ? [0.06, 0.025, 0.01] : [0.75, 0.42, 0.02]) : STEM) };
   }
   // every plant the close level draws within R of a point
   function gather(x, y, R) {
     const items = [], bloom = [];
     for (const t of H.treesNear(x, y, R)) { const it = treeItem(t); if (it) { items.push(it); blossomFor(t, it, bloom); } }
     items.bloom = bloom;
+    if (R < 1000 && MB.meadow) { const wild = MB.meadow.near(H, x, y, R); for (const t of wild.plants) { const it = treeItem(t); if (it) items.push(it); } for (const f of wild.floor) items.push({ id: f.id, x: f.x, y: f.y, z: f.z, rot: f.rot, sx: f.s, sy: f.s, colour: () => f.k }); }
     const gd = H.gardenNear(x, y, R);
     gd.bushes.forEach((b) => items.push(bushItem(b)));
     if (H.hedgesNear) H.hedgesNear(x, y, R).forEach((e) => items.push(hedgeItem(e)));
@@ -469,8 +478,9 @@
     const uBase = { value: 0 };
     const mat = new THREE.ShaderMaterial({
       uniforms: { uBase },
-      vertexShader: `varying float vH;
+      vertexShader: `varying float vH; attribute vec3 sp; varying float vPat;
         void main() {
+          vPat = sp.z;
           vec4 wp = vec4(position, 1.0);
           #ifdef USE_INSTANCING
             wp = instanceMatrix * wp;
@@ -479,9 +489,10 @@
           vH = wp.y;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
-      fragmentShader: 'uniform float uBase; uniform float uPaved; varying float vH; void main(){ gl_FragColor = vec4(vH - uBase, 1.0, uPaved, 1.0); }',
+      fragmentShader: 'uniform float uBase; uniform float uPaved; varying float vH; varying float vPat; void main(){ if (uPaved > 0.5 && vPat > 18.9 && vPat < 20.99) discard; gl_FragColor = vec4(vH - uBase, 1.0, uPaved, 1.0); }',
       side: THREE.DoubleSide,
     });
+    // (painted grass, patterns 19 and 20, grows its tufts like any other)
     // paving (roads, drives, walks, lot surfaces) lies right on the ground, so it is marked as
     // covered whatever its height (blue); everything else by how far it stands up (red)
     const paved = mat.clone();
@@ -535,48 +546,47 @@
     const h = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453;
     return h - Math.floor(h);
   };
-  const LAWN = [0.07, 0.125, 0.028]; // the ground's own grass colour (view3d GROUND), linear
+  // Every tuft a square of ground could grow, kept until the ground or the map changes (only the squares newly come upon are
+  // worked out as the camera moves)
+  const LAWN_SQ = 8, lawn = new Map();
+  let lawnVer = null, grassSeen = null, grassAt = 0;
+  function lawnSquare(si, sj) {
+    const out = [], sea = H.sea(), land = MB.terrain.exists();
+    for (let i = si * LAWN_SQ; i < (si + 1) * LAWN_SQ; i++) for (let j = sj * LAWN_SQ; j < (sj + 1) * LAWN_SQ; j++) {
+      const x0 = i + hash(i, j, 1), y0 = j + hash(i, j, 2);
+      for (let k = 0; k < 5; k++) {
+        const keep = hash(i, j, 20 + k) + k;
+        if (keep > 4.2) continue;
+        const x = k ? i + hash(i, j, 30 + k) : x0, y = k ? j + hash(i, j, 40 + k) : y0, g = H.meshGroundAt(x, y), above = g - sea;
+        if (land && (above < 1.7 || above > 140)) continue; // (a flat map has no sea to be above)
+        const tint = MB.meadow.lawnAt(x, y);
+        if (!tint || Math.hypot(H.meshGroundAt(x + 1, y) - g, H.meshGroundAt(x, y + 1) - g) > 0.5) continue;
+        const r = hash(i, j, 50 + k);
+        // clover in patches (a slow wave over the lawn), a little taller grass here and there
+        const patch = Math.sin(x * 0.31 + Math.sin(y * 0.23) * 2) * Math.sin(y * 0.27 + Math.sin(x * 0.19) * 2);
+        out.push({ x0, y0, x, y, g, r, keep, clover: patch > 0.55 && r < 0.5, s: 0.8 + 0.4 * hash(x, y, 7), high: hash(y, x, 8), b: 0.85 + 0.35 * hash(x, y, 11), k: tint });
+      }
+    }
+    return out;
+  }
   function buildGrass(c) {
     clearGroup(grassGroup);
     const R = Math.min(C.grassR, c.r);
     if (R < 4) return;
     drawMask(c, R + 2);
     mask.uFade.value.set(c.x, -c.y, R);
-    const sea = H.sea(), picks = new Map();
-    const i0 = Math.floor(c.x - R), i1 = Math.ceil(c.x + R), j0 = Math.floor(c.y - R), j1 = Math.ceil(c.y + R);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const x = i + hash(i, j, 1), y = j + hash(i, j, 2), d = Math.hypot(x - c.x, y - c.y);
-      if (d > R) continue;
-      // tries per square metre: four near the camera, thinning to under one at the edge
-      // (smaller tufts, so more of them)
-      const p = d < 10 ? 4.2 : 4.2 - ((d - 10) / (R - 10)) * 3.4;
-      for (let k = 0; k < 5; k++) {
-        if (hash(i, j, 20 + k) > p - k) continue;
-        const xx = k ? i + hash(i, j, 30 + k) : x, yy = k ? j + hash(i, j, 40 + k) : y;
-        const g = H.meshGroundAt(xx, yy), above = g - sea;
-        if (above < 1.7 || above > 140) continue;
-        const slope = Math.hypot(H.meshGroundAt(xx + 1, yy) - g, H.meshGroundAt(xx, yy + 1) - g);
-        if (slope > 0.5) continue;
-        const r = hash(i, j, 50 + k);
-        // clover in patches (a slow wave over the lawn), a little taller grass here and there
-        const patch = Math.sin(xx * 0.31 + Math.sin(yy * 0.23) * 2) * Math.sin(yy * 0.27 + Math.sin(xx * 0.19) * 2);
-        const id = d < 14 && patch > 0.55 && r < 0.5 ? 'Clover_1' : r < 0.03 ? 'Grass_Common_Tall' : 'Grass_Common_Short';
-        if (!picks.has(id)) picks.set(id, []);
-        picks.get(id).push([xx, yy, g, r]);
-      }
-    }
+    const picks = tufts(c, R);
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     for (const [id, pts] of picks) {
       for (const part of partsOf(id)) {
         const im = new THREE.InstancedMesh(part.geo, material(part, 'tint', 'grass'), pts.length);
-        pts.forEach(([x, y, g, r], n) => {
-          const s = 0.8 + 0.4 * hash(x, y, 7), wide = id === 'Clover_1' ? 1.0 : 1.1;
-          q.setFromAxisAngle(up, r * 40);
-          ps.set(x, g - 0.02, -y);
-          sc.set(s * wide, s * (id === 'Grass_Common_Short' ? 0.28 + 0.14 * hash(y, x, 8) : 0.45 + 0.2 * hash(y, x, 8)), s * wide);
+        pts.forEach((t, n) => {
+          const o = tuft(id, t);
+          q.setFromAxisAngle(up, t.r * 40);
+          ps.set(t.x, o.z, -t.y);
+          sc.set(o.s, o.h, o.s);
           im.setMatrixAt(n, mtx.compose(ps, q, sc));
-          const b = 0.85 + 0.35 * hash(x, y, 11);
-          im.setColorAt(n, col.setRGB(LAWN[0] * b, LAWN[1] * b, LAWN[2] * b));
+          im.setColorAt(n, col.setRGB(...o.col));
         });
         im.instanceMatrix.needsUpdate = true;
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -585,6 +595,28 @@
         grassGroup.add(im);
       }
     }
+  }
+  // one tuft: how wide and high, its foot and its color
+  const tuft = (id, t) => ({ s: t.s * (id === 'Clover_1' ? 1.0 : 1.1), h: t.s * (id === 'Grass_Common_Short' ? 0.28 + 0.14 * t.high : 0.45 + 0.2 * t.high), z: t.g - 0.02 + (t.k.up || 0), col: [t.k[0] * t.b, t.k[1] * t.b, t.k[2] * t.b] });
+  // where they stand: model id -> the lawn squares' tufts
+  function tufts(c, R) {
+    const picks = new Map(), ver = MB.meadow.version(H), S = LAWN_SQ;
+    if (ver !== lawnVer || lawn.size > 900) (lawnVer = ver), lawn.clear();
+    for (let i = Math.floor((c.x - R) / S); i <= Math.floor((c.x + R) / S); i++) for (let j = Math.floor((c.y - R) / S); j <= Math.floor((c.y + R) / S); j++) {
+      const key = i + ',' + j;
+      let l = lawn.get(key);
+      if (!l) lawn.set(key, (l = lawnSquare(i, j)));
+      for (const t of l) {
+        const d = Math.hypot(t.x0 - c.x, t.y0 - c.y);
+        // tries per square metre: four near the camera, thinning to under one at the edge
+        // (smaller tufts, so more of them)
+        if (d > R || t.keep > (d < 10 ? 4.2 : 4.2 - ((d - 10) / (R - 10)) * 3.4)) continue;
+        const id = d < 14 && t.clover ? 'Clover_1' : t.r < 0.03 ? 'Grass_Common_Tall' : 'Grass_Common_Short';
+        if (!picks.has(id)) picks.set(id, []);
+        picks.get(id).push(t);
+      }
+    }
+    return picks;
   }
 
   // ---- doors and windows (js/openings.js) ---------------------------------------------------------
@@ -824,7 +856,7 @@
 
   // ---- each frame --------------------------------------------------------------------------------
   function ensure() {
-    if (H) return true;
+    if (treeGroup) return true;
     if (!MB.view3d.ready || !MB.view3d.closeHost) return false;
     H = MB.view3d.closeHost();
     THREE = H.THREE;
@@ -832,7 +864,7 @@
     treeGroup.name = 'close-trees';
     H.groups.trees.add(treeGroup);
     grassGroup = new THREE.Group();
-    grassGroup.name = 'close-grass';
+    grassGroup.name = 'close-grass'; C.test.grass = grassGroup;
     H.scene.add(grassGroup);
     openGroup = new THREE.Group();
     openGroup.name = 'close-openings';
@@ -843,7 +875,7 @@
     structGroup = new THREE.Group();
     structGroup.name = 'close-structures';
     H.scene.add(structGroup);
-    mask = makeMask();
+    if (!mask) mask = makeMask();
     return true;
   }
   function tick() {
@@ -869,9 +901,11 @@
       buildLive(c);
       buildStructures(c);
       H.U3.uClose.value.set(c.x, -c.y, c.r > 4 ? c.r : 0);
-    }
+    } else if (MB.meadow && c.r > 4) MB.meadow.ahead(H, c.x, c.y, c.r + MARGIN * 2 + 2);
     updateCells(c);
-    if (!lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
+    // (painted, built on or moved to another region while standing still: laid again once that has settled)
+    const now = MB.meadow.version(H); if (now !== grassSeen) (grassSeen = now), (grassAt = performance.now());
+    if ((now !== lawnVer && performance.now() - grassAt > 250) || !lastGrass || Math.hypot(c.x - lastGrass.x, c.y - lastGrass.y) > 4 || Math.abs(Math.min(C.grassR, c.r) - Math.min(C.grassR, lastGrass.r)) > 3) {
       lastGrass = c;
       buildGrass(c);
     }
@@ -891,7 +925,7 @@
     if (C.on) {
       await loadKit();
       C.refresh();
-    } else if (H) {
+    } else if (treeGroup) {
       clearGroup(treeGroup);
       clearGroup(grassGroup);
       dropCells();
@@ -922,6 +956,27 @@
       radius: C.radius,
       band: BAND,
     };
+  };
+  // the model a tree becomes up close, its size and its materials (tests/tree-check.mjs)
+  C.treeItem = (rec) => { const it = treeItem(rec); return it && { ...it, parts: partsOf(it.id).map((p) => ({ geo: p.geo, kind: kindOf(p), mat: p.mat, material: material(p, kindOf(p)) })) }; };
+  // The lawn's tufts round a spot {x, y, gz (its ground)}, R metres of them, for an export: the cookbook's
+  // items and models (what stands on the ground looked up in the same picture the tufts' shader has)
+  C.lawn = async function (host, c, R) {
+    H = host;
+    THREE = host.THREE;
+    await loadKit();
+    if (!mask) mask = makeMask();
+    drawMask(c, R + 2);
+    const S = mask.rt.width, px = new Uint16Array(S * S * 4), half = THREE.DataUtils.fromHalfFloat, G = R + 2, items = [];
+    H.renderer.readRenderTargetPixels(mask.rt, 0, 0, S, S, px);
+    const covered = (x, y, z) => { const i = (Math.max(0, Math.min(S - 1, Math.floor(((y - c.y) / (2 * G) + 0.5) * S))) * S + Math.max(0, Math.min(S - 1, Math.floor(((x - c.x) / (2 * G) + 0.5) * S)))) * 4; return half(px[i + 1]) > 0.5 && (half(px[i + 2]) > 0.5 || half(px[i]) + c.gz > z + 0.012); };
+    for (const [id, pts] of tufts(c, R)) for (const t of pts) {
+        const { x, y } = t, o = tuft(id, t);
+      if ([[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].some(([a, b]) => covered(x + a, y + b, o.z))) continue;
+      const t1 = Math.max(0, Math.min(1, (Math.hypot(x - c.x, y - c.y) / R - 0.7) / 0.3)), k = 1 - t1 * t1 * (3 - 2 * t1);
+      if (k > 0.15) items.push({ id, x, y, z: o.z, rot: t.r * 40, sx: o.s * k, sy: o.h * k, sz: o.s * k, colours: partsOf(id).map(() => o.col) });
+    }
+    return { items, models: Object.fromEntries([...new Set(items.map((i) => i.id))].map((id) => [id, C.cookbookModel(id)])) };
   };
   C.cookbookModel = (id) => partsOf(id).map((p) => ({ geo: p.geo, tex: p.tex || null, ntex: p.ntex || null, kind: kindOf(p), mat: p.mat || null }));
   C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass && !cellsPending && !!cellsAt && cellsSettled);

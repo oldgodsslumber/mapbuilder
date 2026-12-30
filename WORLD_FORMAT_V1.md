@@ -653,6 +653,8 @@ Single trees, one record each: `{ x, y, z, species, scale, source, ref, tile }`.
 - `source` is `placed` (by hand), `street`, `yard`, `area` or `undergrowth`. The last two
   appear only when the export lists forest trees one by one.
 - `ref` is the road, building or forest area the tree belongs to.
+- `tall`, when present, multiplies the tree's height once more after `scale` (its width stays): trees in a forest grow taller
+  than the same tree on a street.
 - The list is sorted by tile ([section 10](#10-tilesjson-streaming)).
 
 ### forestAreas[]
@@ -663,12 +665,14 @@ Forests, parks and lawns as areas for an engine's own foliage scatter:
 species: [{ v: name, w: weight }], biome, undergrowth, shrubsPer100m2, shrubSpecies,
 editorTreeCount, treesListed }`.
 
-`species` is a weighted mix. `editorTreeCount` is how many trees the editor draws there, so a
+`species` is a weighted mix. In a `forest` each entry also has `scale` (the usual size of that tree there) and `tall` (times its
+height again). `editorTreeCount` is how many trees the editor draws there, so a
 reader can match the density.
 
 ### greenery[]
 
-`{ id, kind, polygon, holes?, layout? }` with `kind` one of `park`, `lawn`, `forest`, `farmland`. This is
+`{ id, kind, polygon, holes?, layout? }` with `kind` one of `park`, `lawn`, `forest`, `meadow`, `farmland`. (A `meadow` is wild grass and flowers with no trees: its `wood` is the kind
+of meadow, `meadow`, `tall`, `dry`, `dunes`, `marsh` or `lily`, its `woodFrom` the part of the world it is from, if not the one it lies in.) This is
 the ground cover itself; its trees are the forest area of the same `greenery` id. A park's `layout`
 (optional) is `common`, `garden`, `cemetery`, `fieldhouse` or `tombs`, written as laid out (a Chicago pack's park takes `fieldhouse` when none was chosen; `open` and none mean no layout): the editor lays it out from the outline (js/parks.js
 `MB.parks.layout`). `common`: an iron fence with gates, gravel paths from the gates to a plaza with a
@@ -683,7 +687,7 @@ also has `pin: [x, y]`.
 
 ### surfaces[]
 
-Painted ground (paving, gravel, docks, boardwalks, parking lots):
+Painted ground (paving, grass, sand, rock, gravel, docks, boardwalks, parking lots):
 
 `{ id, kind, polygon, holes?, resolved: { kind, name, group, pattern, color, raisedAboveWater,
 patternAngleDeg, parking? } }`.
@@ -691,6 +695,10 @@ patternAngleDeg, parking? } }`.
 - `raisedAboveWater` > 0 means a deck on piles at that height above the water.
 - A parking surface has `parking: { spaces, stallAngleDeg, stalls: [[x, y, deg]],
   lines: [[x1, y1, x2, y2]] }`.
+- `pattern` is the look: paving `concrete`, `asphalt`, `cobble`, `brick`, `flag`, `plank`; loose ground
+  `gravel`, `sand`, `beach`, `dirt`, `mud`, `mulch`, `flowers`, `grass`, `worn` (grass worn to bare earth), `rock`,
+  `pebbles`, `forest` (fallen leaves), `cracked` (dried mud), `snow`. Loose ground meets the ground
+  round it in a ragged edge, up to about 2.5 m of it; the polygon stays the exact outline.
 
 ### sports[]
 

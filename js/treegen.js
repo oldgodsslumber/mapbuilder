@@ -117,6 +117,12 @@
     // bougainvillea (a magenta mass)
     { id: 'hibiscus', name: 'Bush · hibiscus', color: '#3f7238', crown: 1.4, shrub: true },
     { id: 'bougainvillea', name: 'Bush · bougainvillea', color: '#b8407a', crown: 1.8, shrub: true },
+    // big trees and desert plants of the American woods (js/woods.js): the coast redwood, the loblolly of the South, the saguaro
+    // of the Sonoran desert, the Joshua tree of the Mojave
+    { id: 'redwood', name: 'Coast redwood', color: '#2f5f3f', crown: 6.4 },
+    { id: 'loblolly-pine', name: 'Loblolly pine', color: '#4a7a48', crown: 4 },
+    { id: 'saguaro', name: 'Saguaro', color: '#6a8a52', crown: 3 },
+    { id: 'joshua-tree', name: 'Joshua tree', color: '#7f9560', crown: 4 },
     // rural Japan: a tea bush, clipped in a rounded row (and the tea fields of phase 2)
     { id: 'tea-bush', name: 'Bush · tea', color: '#3f6a34', crown: 1.4, shrub: true },
     // farm crops (furniture.js farmyard), planted in rows; never part of 'Mixed species'
@@ -127,11 +133,12 @@
 
   // Default fill per greenery kind: trees per 100 m² at density 1 is 2.5.
   // Clearings start at 0 (an even fill); the area's Clearings slider opens gaps on purpose.
-  const FILL = { forest: { density: 0.85, clearings: 0 }, 'pine-belt': { density: 1, clearings: 0, species: 'japanese-black-pine', grow: 2 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
+  const FILL = { meadow: { density: 0, clearings: 0 }, forest: { density: 0.85, clearings: 0 }, 'pine-belt': { density: 1, clearings: 0, species: 'japanese-black-pine', grow: 2 }, park: { density: 0.18, clearings: 0 }, lawn: { density: 0.03, clearings: 0 } };
   const MAX_PER_100 = 2.5;
+  const fillOf = (kind, wood) => (kind === 'forest' && wood && MB.woods ? { density: MB.woods.USUAL, clearings: 0 } : FILL[kind]); // (a wood has its own density: its slider starts in the middle)
   // Undergrowth: bushes and ferns under the trees, in thickets with open floor between. 0..1 per
   // area (treeArea.undergrowth); an area that has never had it set takes its kind's usual amount.
-  const UNDER = { forest: 0.5, 'pine-belt': 0.08, park: 0.06, lawn: 0 }, UNDER_CELL = 3, UNDER_PER_100 = 3;
+  const UNDER = { meadow: 0.5, forest: 0.5, 'pine-belt': 0.08, park: 0.06, lawn: 0 }, UNDER_CELL = 3, UNDER_PER_100 = 3;
   TG.undergrowth = (g, ta) => (ta && ta.undergrowth != null ? ta.undergrowth : UNDER[g.kind] || 0);
   TG.UNDER_PER_100 = UNDER_PER_100;
   // Which bushes: the biome's own list if it has one, else what suits its trees.
@@ -465,6 +472,10 @@
         const p = f.world(q.u, q.v), o = orch && orch.rect, fruit = o && q.u > o[0] && q.u < o[2] && q.v > o[1] && q.v < o[3], t = tree(p[0], p[1], fruit ? 'apple' : q.row ? row : speciesFor(r.biome, rng), rng, 'lot', lot.id, i);
         t.scale = 1; const R1 = MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius(t) : Tr.species(t.species).crown / 2; t.scale = Math.floor(U.clamp(q.r / R1, 0.45, 1.5) * 100) / 100; out.push(t);
       });
+    } else if (lot && r.industry) {
+      // (a warehouse's or a trucking place's: in the strips its plan leaves in planting, js/industry-3d.js)
+      const f = B.frontFrame(lot), rng = U.mulberry32(B.hash('yard|' + b.seed + '|' + b.lot)), row = speciesFor(r.biome, rng);
+      MB.industry3d.trees(b).forEach((q, i) => { const p = f.world(q.u, q.v), t = tree(p[0], p[1], row, rng, 'lot', lot.id, i); t.scale = 1; const R1 = MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius(t) : Tr.species(t.species).crown / 2; t.scale = Math.floor(U.clamp(q.r / R1, 0.3, 1.2) * 100) / 100; if (R1 * t.scale < q.r + 0.04) out.push(t); });
     } else if (lot) {
       const dsg = b.designId ? D.list('designs').find((x) => x.id === b.designId) : null; // (a design may keep fewer: a gassho house's, room for its kura)
       const [n0, n1] = (dsg && dsg.yardTrees) || type.yardTrees || [0, 0];
@@ -662,9 +673,10 @@
     }
     return out;
   }
-  function offProperty(g, trees) {
-    const box = MB.areas.box(g), CELL = 40;
-    const blocks = [];
+  TG.offProperty = offProperty;
+  TG.property = (g) => property(g).map((b) => b.shape); // (the lots, roads, paths, pitches and paving in a shape's reach)
+  function property(g) {
+    const box = MB.areas.box(g), blocks = [];
     for (const l of D.list('lots')) {
       let lb = lotBoxes.get(l.polygon);
       if (!lb) lotBoxes.set(l.polygon, (lb = G.bbox(l.polygon)));
@@ -696,6 +708,10 @@
       const o = RBm.shape(rb).outer + 0.5, rbox = [rb.x - o, rb.y - o, rb.x + o, rb.y + o];
       if (G.boxOverlap(rbox, box)) blocks.push({ shape: { polygon: P.circle(rb.x, rb.y, o, 24) }, box: rbox });
     }
+    return blocks;
+  }
+  function offProperty(g, trees) {
+    const box = MB.areas.box(g), CELL = 40, blocks = property(g);
     if (!blocks.length) return trees;
     const grid = new Map();
     for (const bl of blocks) {
@@ -749,9 +765,31 @@
 
   const areaCache = new Map(); // greenery id -> {polygon, version, raw, blockVersion, trees}
   D.on('load', () => areaCache.clear());
+  // Trees standing close together in a forest grow taller than the same tree on a street, up to near three quarters of the real
+  // one's height; more of it goes up than out, and they stand further apart, so as much of the sky is covered as before.
+  //   TG.stand(species, grow)   { scale, tall, keep }: times its size, times its height again, and how many of them there are
+  // (grow: how big this wood's trees are, 1 the usual; saplings stay saplings. A tree already that tall is left as it is.)
+  const stands = new Map();
+  TG.stand = (species, grow = 1) => {
+    const key = species + '|' + grow; let s = stands.get(key);
+    if (s) return s;
+    const real = MB.treeForms && MB.treeForms.REAL[species], V3 = MB.view3d;
+    if (!V3 || !V3.treeSize) return { scale: 1, tall: 1, keep: 1 };
+    let k = 1;
+    if (real && !Tr.species(species).shrub) { const z = V3.treeSize({ x: 0, y: 0, species, scale: 1.05 }, 0.5, 0.5); k = U.clamp((0.75 * real[0] * Math.min(1, grow)) / ((z.trunkH + z.crownH) * grow), 1, 3); }
+    const scale = Math.pow(k, 0.4), r = (v) => Math.round(v * 1000) / 1000;
+    stands.set(key, (s = { scale: r(scale), tall: r(k / scale), keep: r(1 / (scale * scale)) }));
+    return s;
+  };
+  const grown = (t, grow, rng) => {
+    const s = TG.stand(t.species, grow);
+    t.scale = Math.round(t.scale * grow * s.scale * 100) / 100;
+    if (s.tall > 1) t.tall = Math.round(s.tall * 100) / 100;
+    return rng() <= s.keep;
+  };
   TG.forArea = function (g) {
     const ta = TG.areaOf(g.id);
-    const def = FILL[g.kind];
+    const def = g.wood ? fillOf(g.kind, g.wood) : FILL[g.kind];
     if (!ta && !def) return [];
     let c = areaCache.get(g.id);
     if (c && c.polygon === g.polygon && c.version === version && c.kind === g.kind && c.layout === (MB.parks ? MB.parks.kindOf(g) : g.layout || null)) {
@@ -766,9 +804,10 @@
     const density = ta ? ta.density : def.density, clearings = ta && ta.clearings != null ? ta.clearings : def ? def.clearings : 0;
     const seed = ta ? ta.seed : B.hash(g.id) % 100000;
     const out = [];
+    const wild = g.kind === 'forest' && g.wood && MB.woods ? MB.woods : null, packAt = wild && wild.packsIn(G.bbox(g.polygon)); // (js/woods.js: each tree of the wood where it stands)
     const parkL = MB.parks && g.kind === 'park' ? MB.parks.layout(g) : null; // (its paths, plaza, pond, fieldhouse: parks.js)
     if (density > 0.001) {
-      const cell = Math.sqrt(100 / (density * MAX_PER_100));
+      const cell = Math.sqrt(100 / ((wild ? 1 : density) * MAX_PER_100));
       const box = G.bbox(g.polygon), shape = { polygon: g.polygon, holes: g.holes || [] };
       const c0 = Math.floor(box[0] / cell), r0 = Math.floor(box[1] / cell);
       const cols = Math.ceil(box[2] / cell) - c0, rows = Math.ceil(box[3] / cell) - r0;
@@ -784,35 +823,42 @@
             if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
             if (!P.inShape(shape, x, y) || wet(x, y)) continue;
             if (parkL && MB.parks.clearOf(parkL, x, y)) continue; // (a park's paths, plaza and pond: parks.js)
-            out.push(tree(x, y, speciesFor(biome, rng, (ta && ta.species) || (def && def.species)), rng, 'area', g.id, index)); // (a pine belt plants black pines whatever the pack)
-            if (def && def.grow) out[out.length - 1].scale = Math.round(out[out.length - 1].scale * def.grow * 100) / 100; // (grown tall in a belt, not a garden's clipped size)
+            if (wild) {
+              const w = wild.at(g, packAt(x, y)); if (rng() > (w.density * density) / wild.USUAL) continue;
+              const t = tree(x, y, (ta && ta.species) || B.pick(rng, w.trees), rng, 'area', g.id, index); if (grown(t, w.grow, rng)) out.push(t); continue;
+            }
+            const t = tree(x, y, speciesFor(biome, rng, (ta && ta.species) || (def && def.species)), rng, 'area', g.id, index);
+            if (g.kind !== 'forest' || grown(t, 1, rng)) out.push(t); // (a pine belt plants black pines whatever the pack)
+            if (def && def.grow) t.scale = Math.round(t.scale * def.grow * 100) / 100; // (grown tall in a belt, not a garden's clipped size)
           }
         }
       }
     }
     // the undergrowth, on a finer grid of its own; noise gathers it into thickets
     const under = TG.undergrowth(g, ta), low = [];
-    if (under > 0.001) {
+    if (g.kind === 'meadow') low.push(...MB.meadow.fill(g, under, (x, y, species, rng, index) => tree(x, y, species, rng, 'under', g.id, index)));
+    else if (under > 0.001) {
       const box = G.bbox(g.polygon), shape = { polygon: g.polygon, holes: g.holes || [] }, cell = UNDER_CELL;
       const c0 = Math.floor(box[0] / cell), r0 = Math.floor(box[1] / cell);
       const cols = Math.ceil(box[2] / cell) - c0, rows = Math.ceil(box[3] / cell) - r0;
       const centroid = P.centroid(g.polygon), mix = TG.shrubMix(B.biome(B.biomeAt(centroid[0], centroid[1])));
       const clearScale = 28 + clearings * 40;
       // a cell holds a bush with chance top * (noise squared * 3.6): thick in places, bare in others
-      const top = Math.min(1, (under * UNDER_PER_100 * cell * cell) / 100);
+      let top = Math.min(1, (under * UNDER_PER_100 * cell * cell) / 100);
       if (cols * rows < 1500000) {
         for (let cy = 0; cy < rows; cy++) {
           for (let cx = 0; cx < cols; cx++) {
             const rng = U.mulberry32(B.hash(seed + '|u|' + (c0 + cx) + '|' + (r0 + cy)));
             const roll = rng();
-            if (roll > top * 3.6) continue;
+            if (!wild && roll > top * 3.6) continue;
             const x = (c0 + cx + 0.1 + rng() * 0.8) * cell, y = (r0 + cy + 0.1 + rng() * 0.8) * cell;
+            const w = wild && wild.at(g, packAt(x, y)); if (w) top = Math.min(1, (((under * w.shrubs) / UNDER.forest) * UNDER_PER_100 * cell * cell) / 100);
             const n = noise(x / 13, y / 13, seed + 17);
             if (roll > top * 3.6 * n * n) continue;
             if (clearings > 0 && noise(x / clearScale, y / clearScale, seed) < clearings * 0.55) continue;
             if (!P.inShape(shape, x, y) || wet(x, y)) continue;
             if (parkL && MB.parks.clearOf(parkL, x, y)) continue;
-            const t = tree(x, y, B.pick(rng, mix), rng, 'under', g.id, cy * cols + cx);
+            const t = tree(x, y, B.pick(rng, w ? w.under : mix), rng, 'under', g.id, cy * cols + cx);
             t.scale = Math.round((0.7 + rng() * 0.7) * 100) / 100;
             low.push(t);
           }
@@ -835,11 +881,11 @@
     // an area changed from one kind to another takes the new kind's usual tree cover, unless it was set by hand
     for (const op of live) {
       if (op.path !== 'greenery' || op.t !== 'upd' || !op.before || op.before.kind == null) continue;
-      const g = D.get('greenery', op.id), ta = have.get(op.id), was = FILL[op.before.kind], now = g && FILL[g.kind];
+      const g = D.get('greenery', op.id), ta = have.get(op.id), was = fillOf(op.before.kind, op.before.wood || (g && g.wood)), now = g && fillOf(g.kind, g.wood);
       if (ta && was && now && ta.density === was.density) D.update(AREAS, ta.id, { density: now.density, clearings: ta.clearings === was.clearings ? now.clearings : ta.clearings });
     }
     for (const g of D.list('greenery')) {
-      const def = FILL[g.kind];
+      const def = fillOf(g.kind, g.wood);
       if (def && !have.has(g.id)) D.add(AREAS, { id: 'ta-' + g.id, greenery: g.id, density: def.density, clearings: def.clearings, seed: B.hash(g.id) % 100000, species: null });
       if (!def && have.has(g.id)) D.remove(AREAS, have.get(g.id).id);
       have.delete(g.id);
@@ -895,15 +941,16 @@
       return ui.field(label, inp);
     };
     return [
+      ...((g.kind === 'forest' || g.kind === 'meadow') && MB.woods ? MB.woods.inspect(g) : []),
       ui.title('Tree fill'),
       slider('density', 'Density'),
       slider('clearings', 'Clearings'),
       slider('undergrowth', 'Undergrowth'),
-      ui.field('Species', ui.select(ta.species || '', [['', 'From the regional pack'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => upd({ species: v || null }))),
+      ui.field('Species', ui.select(ta.species || '', [['', g.wood ? 'What grows there' : 'From the regional pack'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => upd({ species: v || null }))),
       ui.readout('Trees', String(TG.forArea(g).filter((t) => t.src.source !== 'under').length)),
       ui.readout('Bushes', String(TG.forArea(g).filter((t) => t.src.source === 'under').length)),
       ui.actions([h('button', { class: 'btn', onclick: () => D.transact('Reroll trees', () => { D.update(AREAS, ta.id, { seed: Math.floor(Math.random() * 100000) }); TG.clearRemovals('area', g.id); TG.clearRemovals('under', g.id); }) }, 'Reroll trees')]),
-      ui.note('Undergrowth is the bushes and ferns under the trees. Which ones grow comes from the regional pack.'),
+      ui.note('Undergrowth is the bushes and ferns under the trees. Which ones grow comes from the region.'),
     ];
   };
 
@@ -959,7 +1006,7 @@
         D.begin('Move tree');
         const t = this.picked;
         takeOut(t);
-        this.picked = { x: t.x, y: t.y, species: t.species, scale: t.scale };
+        this.picked = Object.assign({ x: t.x, y: t.y, species: t.species, scale: t.scale }, t.tall ? { tall: t.tall } : {}); // (a forest's tree keeps its height: TG.stand)
         D.addItems(Tr.TREES, [this.picked]);
       }
       D.removeItems(Tr.TREES, [this.picked]);

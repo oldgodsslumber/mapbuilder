@@ -10,7 +10,7 @@
   const JP = /^(tky|rj|oki)-/, MAIN = /^(tky|rj)-/, OKI = /^oki-/, US = { test: (p) => !JP.test(p) };
   // where a style belongs; one not named here is found everywhere
   const WHERE = {
-    picket: US, privacy: US, 'split-rail': US, ranch: US, 'stone-wall': US, 'hedge-wild': US, 'buck-and-rail': /^(jh-|rural-farmland)/,
+    picket: US, privacy: US, 'split-rail': US, ranch: US, 'stone-wall': US, 'hedge-wild': US, 'farm-wire': US, 'buck-and-rail': /^(jh-|rural-farmland)/,
     'base-fence': OKI, 'aluminium-fence': JP, 'aluminium-fence-bronze': JP, 'bamboo-fence': JP,
     'block-wall': /^(la|sd|lv|hnl|oki)-|^desert/, 'oven-wall': /^nola-/, floodwall: /^(nola-|southern-gulf)/,
     'block-wall-low': JP, 'stone-terrace': /^rj-/, 'kuroita-bei': /^rj-/, 'temple-wall': MAIN,

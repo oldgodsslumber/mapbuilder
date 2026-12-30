@@ -11,6 +11,7 @@
     MB.ui.refresh();
     if (!localStorage.getItem('mb.view')) MB.view.fit();
     MB.view.request();
+    MB.startScreen.boot();
     document.getElementById('loading').remove();
     const mode3d = localStorage.getItem('mb.view3d');
     if (mode3d && mode3d !== 'off') MB.view3d.setMode(mode3d);

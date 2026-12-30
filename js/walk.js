@@ -56,6 +56,12 @@
   // room's own floors, treads and ladder rungs
   let extra = null, carves = [], pits = [];
   W.setRoom = (tris, cv, pt) => { extra = tris && tris.length ? indexOf(tris) : null; carves = cv || []; pits = pt || []; };
+  // an elevator's car (js/elevators.js): its own triangles, there whatever room comes and goes round it, and the floor of each,
+  // which holds you while the rooms of the floor it came to are still being built: { cx, cy, ux, uy, hu, hd, z }
+  let car = null, decks = [];
+  W.setCar = (tris, floors) => { car = tris ? indexOf(tris) : null; decks = floors || []; };
+  W.lift = (dz) => { me.z += dz; };
+  const deckAt = (x, y, z) => { for (const c of decks) { const dx = x - c.cx, dy = y - c.cy; if (Math.abs(z - c.z) < 1.6 && Math.abs(dx * c.ux + dy * c.uy) < c.hu && Math.abs(-dx * c.uy + dy * c.ux) < c.hd) return c.z; } return null; };
   const inPit = (x, y) => {
     for (const c of pits) {
       const dx = x - c.cx, dy = y - c.cy;
@@ -63,7 +69,7 @@
     }
     return false;
   };
-  const idxs = () => (extra ? (index ? [index, extra] : [extra]) : index ? [index] : []);
+  const idxs = () => (car ? [index, extra, car].filter(Boolean) : extra ? (index ? [index, extra] : [extra]) : index ? [index] : []);
   const inCarve = (x, y, h) => {
     for (const c of carves) {
       if (h < c.z0 || h > c.z1) continue;
@@ -128,11 +134,11 @@
   W.be = (p) => { if (W.state === 'off' || !p) return false; setPerson(p); mesh.visible = isWalking(); if (isWalking()) mesh.castShadow = true; return true; };
   W.look = (yaw, pitch) => { view.yaw = yaw; if (pitch != null) view.pitch = pitch; view.lookedAt = performance.now() + 1e9; };
   // stand somewhere else at once (tests and the console; not while riding)
-  W.goTo = (x, y, heading, z, hover) => { // (z: which floor of a building; hover: at that height, its floor there yet or not)
+  W.goTo = (x, y, heading, z, hover, step) => { // (z: which floor of a building; hover: at that height, its floor there yet or not; step: a step along, what is walked on kept as walking keeps it)
     if (!isWalking() || (MB.ride && MB.ride.riding())) return false;
     me.x = x; me.y = y; me.vx = me.vy = me.vz = 0;
     if (heading != null) me.heading = heading;
-    buildIndex(x, y);
+    if (!step || !index || Math.hypot(x - index.cx, y - index.cy) > 12) buildIndex(x, y);
     me.z = hover ? z : z != null ? groundAt(x, y, z + 0.3, 0.5) : groundAt(x, y, Math.max(me.z, host.meshGroundAt(x, y)) + 1, 2);
     return true;
   };
@@ -272,6 +278,7 @@
   // (stepping off into a room of a drawn building that is not built yet: its floor holds you already, or a busy machine
   // dropped you through to the floor below)
   function groundAt(x, y, z, step) {
+    if (decks.length) { const f = deckAt(x, y, z); if (f != null) return f; }
     const g = groundNow(x, y, z, step), IL = MB.interiorsLive;
     if (z - g > 0.6 && IL && IL.floorDue) { const f = IL.floorDue(x, y, z); if (f != null) return Math.max(g, f); }
     return g;
@@ -403,6 +410,7 @@
     for (const t of list) {
       if (t.x < x0 || t.x > x1 || t.y < y0 || t.y > y1) continue;
       const sp = Tr && Tr.species ? Tr.species(t.species) : null;
+      if (sp && sp.meadow) continue; // (you walk through grass)
       const r = (sp && sp.shrub ? 0.35 : 0.2) * (t.scale || 1);
       const id = trees.length / 3;
       trees.push(t.x, t.y, r);
@@ -486,7 +494,7 @@
   const pushScratch = [];
   function pushOut(x, y, r, hs) {
     let hit = false;
-    if (!index && !extra) return [x, y, false];
+    if (!index && !extra && !car) return [x, y, false];
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
       for (const ix of idxs()) {
@@ -811,6 +819,7 @@
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
+    if (MB.elevators && MB.elevators.key(k)) return; // (in an elevator, its panel up)
     // the first Esc frees the mouse (the browser does that); only a later one stops
     if (k === 'escape') { if (!locked && performance.now() - unlockedAt > 400) W.stop(); return; }
     // (the interior designer, js/interiors-live.js: G starts and stops it in a room; its keys first)
@@ -852,6 +861,7 @@
   }, true);
   document.addEventListener('pointerup', (e) => { if (e.button === 2) strafe = false; }, true);
   W.wheel = function (e) {
+    if (MB.elevators && MB.elevators.wheel(e.deltaY)) return;
     if (set.view === 'first') {
       if (e.deltaY > 0) { set.view = 'third'; set.arm = 2; }
     } else {

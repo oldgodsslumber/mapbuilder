@@ -1,6 +1,5 @@
 // Regional packs filed by region: every pack picker groups the packs under their US region
-// (New England, Mid-Atlantic, ... Hawaii) with <optgroup>s; the regional pack brush shows a region
-// menu and only that region's packs as chips; the Style Library lists packs and auto-zone presets
+// (New England, Mid-Atlantic, ... Hawaii) with <optgroup>s; the Style Library lists packs and auto-zone presets
 // under folding region headers; a pack's own place (biome.place) refiles it; a duplicate files
 // where its source does; a pack nobody filed sits under 'Your own packs'.
 import { boot } from './harness.mjs';
@@ -27,42 +26,14 @@ await W(() => MB.tools.set('biome'));
 await sleep(300);
 const brush = await W(() => {
   const sel = [...document.querySelectorAll('#inspector select')].find((s) => s.querySelector('optgroup'));
-  const bar = document.getElementById('subbar');
-  const pick = bar.querySelector('select.group-pick');
   return {
     optgroups: sel ? [...sel.querySelectorAll('optgroup')].map((g) => g.label) : [],
     options: sel ? sel.querySelectorAll('option').length : 0,
-    regionMenu: pick ? [...pick.options].map((o) => o.value) : null,
-    open: pick && pick.value,
-    lands: [...bar.querySelectorAll('.chip')].filter((c) => c.title.startsWith('Areas in ')).map((c) => c.textContent),
-    chips: [...bar.querySelectorAll('.chip')].filter((c) => c.querySelector('.swatch')).map((c) => c.textContent),
   };
 });
 check('the base pack menu has one optgroup per region and every pack', brush.optgroups.length === want.length && brush.options === all, brush);
-check('the brush bar offers the countries, the country\'s regions and only that region\'s packs', brush.lands.join() === 'United States,Japan' && brush.regionMenu && brush.regionMenu.length === 9 && brush.chips.length > 0 && brush.chips.length <= 7, brush);
 
-// choosing Hawaii in the bar takes up a Honolulu pack and shows the two Honolulu chips
-await W(() => {
-  const pick = document.querySelector('#subbar select.group-pick');
-  pick.value = 'United States · Hawaii';
-  pick.dispatchEvent(new Event('change'));
-});
-await sleep(300);
-const hi = await W(() => ({
-  kind: MB.tools.opts.biomeKind,
-  open: document.querySelector('#subbar select.group-pick').value,
-  chips: [...document.querySelectorAll('#subbar .chip')].filter((c) => c.querySelector('.swatch')).map((c) => c.textContent),
-}));
-check('picking a region switches the brush to its first pack', hi.kind === 'hnl-waikiki' && hi.open === 'United States · Hawaii' && hi.chips.length === 2 && hi.chips.every((c) => c.startsWith('Honolulu')), hi);
-await shot('pack-menus-brush.png');
-const jp = await W(() => {
-  [...document.querySelectorAll('#subbar .chip')].find((c) => c.textContent === 'Japan').click();
-  const pick = document.querySelector('#subbar select.group-pick');
-  return { shown: [...pick.options].map((o) => o.textContent), kind: MB.tools.opts.biomeKind };
-});
-check('choosing a country shows its regions and takes up one of its packs', jp.shown.join() === 'Nationwide,Kanto,Okinawa' && !!jp.kind, jp);
-await shot('pack-menus-japan.png');
-
+// (the brush's own menu of pictures: region-menu.mjs)
 // the Style Library: folding region headers; only the selected pack's region open
 await W(() => MB.library.open('biomes', 'chi-loop'));
 await sleep(300);

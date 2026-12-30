@@ -1853,6 +1853,19 @@ ceiling (h, set to the room's height). The panel tops sit at 1.95 m. `meta.clear
 
 The material `perforated` (staggered 4.8 mm holes) is the return grille's face.
 
+### Warehouse and parcel work (`js/furnish-ware.js`, family `warefix`)
+
+What a warehouse, a cold store or a parcel depot works with that no other family has. Racks, shelves, pallets, roll
+cages, cartons, pallet jacks, lockers, desks and mail boxes stay where they were (`rack`, `stock`, `utility`, `lockers`,
+`office`, `dispatchdesk`, `boxwall`); lift trucks and trucks are never modeled.
+
+- `dockdoor` (a sectional truck door shut in its tracks, seen from inside), `leveler` (the dock plate), `lane` (a place
+  painted on the floor), `belt`, `rollers`, `chute` (the sorting line, a length each, set end to end), `charger`,
+  `wrapper`, `mesh` (wire wall), `unitdoor` (a storage unit's door), `evaporator` (mount wall), `compressor`, `colddoor`,
+  `strips` (walked through), `hamper`, `lettercase`, `camerawall` (mount wall).
+- Four looks: depotblue, safetyorange, millgreen, bargered. A place keeps one (`js/industry-inside.js`).
+- No words: a plate or a label is a bar or two. Budgets: 1,200 (lane) to 26,000 (lettercase).
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -2073,6 +2086,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 27 | Exit signs | Done: US and Japan, wall or hung (629 specs); placed over every way out |
 | 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
 | 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
+| 31 | Warehouse and parcel work | Done: warefix (17 kinds, 4 looks) |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)

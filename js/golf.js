@@ -22,7 +22,7 @@
   // its kind's pattern and colour. Stripes run along the longest side (surfaces.js S.angle).
   Gf.surfaces = () => D.list(Gf.PATH).filter((a) => a.polygon && a.polygon.length > 2).map((a) => {
     const k = Gf.kind(a);
-    return { polygon: a.polygon, holes: a.holes, _type: { pat: k.pat, color: k.color } };
+    return { polygon: a.polygon, holes: a.holes, _type: { pat: k.pat, color: k.color, lift: { fairway: 0.008, tee: 0.016, green: 0.016, bunker: 0.024 }[k.id] || 0 } }; // (one laid over another shows the finer cut)
   });
   // Where a green's flag stands: in its middle (pulled inside a bent green), one per green.
   Gf.pin = function (a) {

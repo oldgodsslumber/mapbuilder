@@ -63,6 +63,7 @@
     V.worldSpace(ctx);
     const bySpecies = new Map();
     for (const t of trees) {
+      if (z < 2.5 && Tr.species(t.species).meadow) continue; // (a meadow's grass: its painted ground says it from far off)
       if (!bySpecies.has(t.species)) bySpecies.set(t.species, []);
       bySpecies.get(t.species).push(t);
     }
@@ -110,6 +111,8 @@
     },
   });
   Tr.extraDraw = [];
+  // the list to pick a tree from: what grows where the map is, then the rest of the world
+  Tr.options = () => { const near = MB.woods.speciesHere(MB.buildings.biomeAt(V.cam.x, V.cam.y)), all = Tr.SPECIES.map((s) => [s.id, s.name]); return [['mixed', 'This region\'s trees'], { group: 'From here', options: all.filter((s) => near.has(s[0])) }, { group: 'From other places', options: all.filter((s) => !near.has(s[0])) }]; };
 
   T.defOpts({ treeSpecies: 'mixed', treeDensity: 1.2, treeErase: false, brushRadius: 20 });
   T.register({
@@ -134,8 +137,7 @@
       D.addItems(TREES, added);
     },
     make(x, y) {
-      const tall = Tr.SPECIES.filter((s) => !s.shrub && !s.crop);
-      const sp = T.opts.treeSpecies === 'mixed' ? tall[Math.floor(Math.random() * tall.length)].id : T.opts.treeSpecies;
+      const sp = T.opts.treeSpecies === 'mixed' ? MB.woods.scatter(x, y, Math.random) : T.opts.treeSpecies; // (what grows wild there: js/woods.js)
       return { x: U.r2(x), y: U.r2(y), species: sp, scale: Math.round((0.8 + Math.random() * 0.5) * 100) / 100 };
     },
     onDown(ev) {
@@ -187,7 +189,7 @@
     subbar() {
       const ui = MB.ui;
       return [
-        ui.group(ui.select(T.opts.treeSpecies, [['mixed', 'Mixed species'], ...Tr.SPECIES.map((s) => [s.id, s.name])], (v) => ((T.opts.treeSpecies = v), T.saveOpts()))),
+        ui.group(ui.select(T.opts.treeSpecies, Tr.options(), (v) => ((T.opts.treeSpecies = v), T.saveOpts()))),
         ui.optSlider('Size', 'brushRadius', 2, 200, 1, (v) => v * 2 + ' m'),
         ui.optSlider('Density', 'treeDensity', 0.2, 4, 0.1, (v) => v.toFixed(1) + ' / 100 m²'),
         ui.group(ui.chip('Erase', T.opts.treeErase, 'Erase trees instead (or hold Shift)', () => ((T.opts.treeErase = !T.opts.treeErase), T.saveOpts()))),

@@ -78,7 +78,7 @@
         const t = (a + 0.45) / 1.25, half = (0.07 + 0.17 * smooth((t - 0.12) / 0.35)) * Math.sqrt(Math.max(0, 1 - smooth((t - 0.72) / 0.28)));
         return Math.max(main, (half - Math.abs(b)) * 5);
       } },
-    { id: 'bay', name: 'Bay / harbour', sea: true, tip: 'A sheltered inlet into the coast', defaults: { genWater: 0.3, genRivers: 1, genLakes: 0, genPeak: 35 },
+    { id: 'bay', name: 'Bay / harbor', sea: true, tip: 'A sheltered inlet into the coast', defaults: { genWater: 0.3, genRivers: 1, genLakes: 0, genPeak: 35 },
       shape: (a, b) => -(a - 0.3) * 1.2 - 1.6 * Math.exp(-(((a - 0.15) / 0.42) ** 2) - (b / 0.26) ** 2) },
     { id: 'inland', name: 'Inland hills', sea: false, tip: 'Rolling ground, no sea', defaults: { genWater: 0, genRivers: 1, genLakes: 1, genPeak: 45 },
       shape: () => 0.4 },
@@ -111,7 +111,7 @@
     return Math.round((cards.reduce((s, c) => s + (c.elevation.heightScale || c.scale || 1), 0) / cards.length) * 100) / 100;
   };
   LG.stampedCards = () => D.list(Ref.CARDS).filter((c) => c.elevation);
-  LG.place = () => T.opts.genPlace || (LG.stampedCards().length ? 'around' : 'whole');
+  LG.place = () => T.opts.genPlace || 'area';
   // Which way the sea lies from the stamped cards: the side their wet edges face most.
   LG.cardSeaSide = function () {
     if (!Tn.exists()) return null;
@@ -674,47 +674,71 @@
   function previewKey(o) {
     return JSON.stringify([o, Tn.exists() ? Tn.version : -1, Tn.exists() ? Tn.extent() : 0]);
   }
-  LG.preview = function (cv) {
-    const o = LG.opts(), key = previewKey(o);
-    const ext = Tn.extent(), step = (ext[2] - ext[0]) / (PN - 1);
-    if (pv.key !== key) {
-      const base = new Float32Array(PN * PN);
-      for (let j = 0; j < PN; j++) for (let i = 0; i < PN; i++) base[j * PN + i] = Tn.heightAt(ext[0] + i * step, ext[1] + j * step);
-      const ok = o.place !== 'area' || (o.area && o.area.length >= 3);
-      const res = ok ? build(o, { n: PN, x0: ext[0], y0: ext[1], step }, base) : { Z: base, W: new Float32Array(PN * PN), lakes: [], rivers: [], sea: Tn.seaLevel(), lakeCell: new Uint8Array(PN * PN) };
-      const img = new ImageData(PN, PN), col = [0, 0, 0], Z = res.Z;
-      for (let j = 0; j < PN; j++) for (let i = 0; i < PN; i++) {
-        const c = j * PN + i, z = Z[c];
-        Tn.color(z - res.sea, col);
-        // light from the north-west so hills read
-        const zx = Z[Math.min(PN - 1, i + 1) + j * PN] - Z[Math.max(0, i - 1) + j * PN], zy = Z[i + Math.min(PN - 1, j + 1) * PN] - Z[i + Math.max(0, j - 1) * PN];
-        const shade = z < res.sea ? 1 : U.clamp(1 + (-zx + zy) / (step * 2) * 0.9, 0.55, 1.35);
-        let [rr, gg, bb] = col.map((v) => v * shade);
-        if (res.lakeCell && res.lakeCell[c]) [rr, gg, bb] = [90, 154, 192];
-        if (res.W[c] < 0.5) [rr, gg, bb] = [rr * 0.6 + 20, gg * 0.6 + 20, bb * 0.6 + 20]; // ground that stays as it is
-        const o4 = ((PN - 1 - j) * PN + i) * 4;
-        img.data[o4] = rr;
-        img.data[o4 + 1] = gg;
-        img.data[o4 + 2] = bb;
-        img.data[o4 + 3] = 255;
-      }
-      pv = { key, img, res };
+  // a run as a picture: the ground colored by height and lit from the north-west, sea, lakes and rivers
+  function shaded(res, n, step) {
+    const img = new ImageData(n, n), col = [0, 0, 0], Z = res.Z;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const c = j * n + i, z = Z[c];
+      Tn.color(z - res.sea, col);
+      const zx = Z[Math.min(n - 1, i + 1) + j * n] - Z[Math.max(0, i - 1) + j * n], zy = Z[i + Math.min(n - 1, j + 1) * n] - Z[i + Math.max(0, j - 1) * n];
+      const shade = z < res.sea ? 1 : U.clamp(1 + (-zx + zy) / (step * 2) * 0.9, 0.55, 1.35);
+      let [rr, gg, bb] = col.map((v) => v * shade);
+      if (res.lakeCell && res.lakeCell[c]) [rr, gg, bb] = [90, 154, 192];
+      if (res.W[c] < 0.5) [rr, gg, bb] = [rr * 0.6 + 20, gg * 0.6 + 20, bb * 0.6 + 20]; // ground that stays as it is
+      const o4 = ((n - 1 - j) * n + i) * 4;
+      img.data[o4] = rr;
+      img.data[o4 + 1] = gg;
+      img.data[o4 + 2] = bb;
+      img.data[o4 + 3] = 255;
     }
+    return img;
+  }
+  function show(cv, img, res, n) {
     const ctx = cv.getContext('2d');
-    cv.width = cv.height = PN;
-    ctx.putImageData(pv.img, 0, 0);
+    cv.width = cv.height = n;
+    ctx.putImageData(img, 0, 0);
     ctx.strokeStyle = '#5aa8d8';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = (1.6 * n) / PN;
     ctx.lineJoin = 'round';
-    for (const rv of pv.res.rivers) {
+    for (const rv of res.rivers) {
       ctx.beginPath();
       rv.cells.forEach((c, i) => {
-        const x = c % PN, y = PN - 1 - (c - x) / PN;
+        const x = c % n, y = n - 1 - (c - x) / n;
         if (i) ctx.lineTo(x + 0.5, y + 0.5);
         else ctx.moveTo(x + 0.5, y + 0.5);
       });
       ctx.stroke();
     }
+    return ctx;
+  }
+  // a preset as it comes, over a whole new map (js/start-screen.js); a picture of any such run; a small one of each preset
+  LG.fresh = (id) => {
+    const p = presetOf(id), d = p.defaults;
+    return { preset: p.id, seed: 1234, hills: 0.5, peak: d.genPeak, water: d.genWater, side: 'east', ragged: 0.5, rivers: d.genRivers, lakes: d.genLakes, riverWidth: 12, weather: 0.4, place: 'whole', area: null, scale: 1, follow: false };
+  };
+  LG.sketch = (cv, o, n) => {
+    const step = 2048 / (n - 1), res = build(o, { n, x0: -1024, y0: -1024, step }, new Float32Array(n * n));
+    show(cv, shaded(res, n, step), res, n);
+  };
+  const thumbs = new Map();
+  LG.thumb = (id) => {
+    if (!thumbs.has(id)) { const cv = document.createElement('canvas'); LG.sketch(cv, LG.fresh(id), 96); thumbs.set(id, cv.toDataURL()); }
+    return h('img', { src: thumbs.get(id), alt: '', draggable: false });
+  };
+  LG.preview = function (cv) {
+    const o = LG.opts(), key = previewKey(o);
+    // (close up on the area, when there is one)
+    const a = o.place === 'area' && o.area && G.bbox(o.area), half = a && Math.max(a[2] - a[0], a[3] - a[1]) * 0.6, mx = a && (a[0] + a[2]) / 2, my = a && (a[1] + a[3]) / 2;
+    const ext = a ? [mx - half, my - half, mx + half, my + half] : Tn.extent(), step = (ext[2] - ext[0]) / (PN - 1);
+    if (pv.key !== key) {
+      const base = new Float32Array(PN * PN);
+      for (let j = 0; j < PN; j++) for (let i = 0; i < PN; i++) base[j * PN + i] = Tn.heightAt(ext[0] + i * step, ext[1] + j * step);
+      const ok = o.place !== 'area' || (o.area && o.area.length >= 3);
+      const res = ok ? build(o, { n: PN, x0: ext[0], y0: ext[1], step }, base) : { Z: base, W: new Float32Array(PN * PN), lakes: [], rivers: [], sea: Tn.seaLevel(), lakeCell: new Uint8Array(PN * PN) };
+      const img = shaded(res, PN, step);
+      pv = { key, img, res };
+    }
+    const ctx = show(cv, pv.img, pv.res, PN);
     // the stamped cards and the drawn area, outlined
     const toPx = (p) => [((p[0] - ext[0]) / (ext[2] - ext[0])) * PN, PN - ((p[1] - ext[1]) / (ext[3] - ext[1])) * PN];
     ctx.lineWidth = 1;
@@ -756,20 +780,31 @@
   }
 
   const genTool = {
-    id: 'generate', name: 'Generate land', short: 'Generate', key: 'q', cursor: 'default', group: 'land',
+    id: 'generate', name: 'Random land in an area', short: 'Random area', key: 'q', cursor: 'default', group: 'land',
     icon: '<path d="M3 18l5-7 4 5 3-4 6 6zM16 4l.8 1.7L18.5 6.5l-1.7.8L16 9l-.8-1.7-1.7-.8 1.7-.8z"/>',
-    hint: 'Pick a preset, try seeds until the preview looks right, then press Generate. One Undo takes it all back.',
+    hint: 'Drag a box on the map, pick a kind of land, then press Make the land. One Undo takes it all back.',
     activate() {
+      T.opts.genPlace = 'area'; // (the whole map is the start screen's: js/start-screen.js)
       this.cursorHint();
     },
     cursorHint() {
-      V.canvas.style.cursor = LG.place() === 'area' && LG.drawing ? 'crosshair' : 'default';
+      V.canvas.style.cursor = LG.place() === 'area' ? 'crosshair' : 'default';
     },
     deactivate() {
       LG.drawing = null;
+      this.box = null;
+    },
+    onUp() {
+      const b = this.box; this.box = null;
+      if (!b) return;
+      const [x0, y0, x1, y1] = [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])];
+      if (x1 - x0 < 60 || y1 - y0 < 60) { if (V.cam.zoom * Math.max(x1 - x0, y1 - y0) > 8) MB.ui.toast('That box is too small: make it at least 60 m each way.'); return; }
+      LG.area = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => p.map(U.r2));
+      MB.bus.emit('sel');
+      schedulePreview();
     },
     onDown(ev) {
-      if (!LG.drawing) return;
+      if (!LG.drawing) { if (LG.place() === 'area') this.box = [ev.x, ev.y, ev.x, ev.y]; return; }
       const pts = LG.drawing.pts;
       if (pts.length >= 3) {
         const [fx, fy] = V.w2s(pts[0][0], pts[0][1]);
@@ -780,6 +815,7 @@
     },
     onMove(ev) {
       if (LG.drawing) LG.drawing.hover = [ev.x, ev.y];
+      else if (this.box) (this.box[2] = ev.x), (this.box[3] = ev.y), V.request();
     },
     onDbl() {
       if (LG.drawing) this.finishArea();
@@ -794,6 +830,7 @@
       schedulePreview();
     },
     onCancel() {
+      this.box = null;
       if (LG.drawing) {
         LG.drawing = null;
         this.cursorHint();
@@ -809,7 +846,7 @@
       return true;
     },
     draw(ctx) {
-      const ring = LG.drawing ? (LG.drawing.hover && V.mouse.inside ? [...LG.drawing.pts, LG.drawing.hover] : LG.drawing.pts) : LG.place() === 'area' ? LG.area : null;
+      const ring = LG.drawing ? (LG.drawing.hover && V.mouse.inside ? [...LG.drawing.pts, LG.drawing.hover] : LG.drawing.pts) : this.box ? [[this.box[0], this.box[1]], [this.box[2], this.box[1]], [this.box[2], this.box[3]], [this.box[0], this.box[3]]] : LG.place() === 'area' ? LG.area : null;
       if (!ring || !ring.length) return;
       ctx.beginPath();
       ring.forEach((p, i) => {
@@ -841,19 +878,19 @@
       const cv = h('canvas', { id: 'gen-preview', class: 'gen-preview', width: PN, height: PN });
       const ext = Tn.extent();
       setTimeout(() => LG.preview(cv), 0);
-      const presets = h('div', { class: 'gen-presets' }, PRESETS.map((p) => ui.chip(p.name, o.genPreset === p.id, p.tip, () => {
+      const presets = h('div', { class: 'land-cards small' }, PRESETS.map((p) => h('button', { class: 'land-card' + (o.genPreset === p.id ? ' on' : ''), title: p.tip, dataset: { preset: p.id }, onclick: () => {
         Object.assign(T.opts, p.defaults, { genPreset: p.id });
         T.saveOpts();
-      })));
+      } }, LG.thumb(p.id), h('b', null, p.name))));
       const seed = ui.num(o.genSeed, { min: 0, max: 999999, step: 1 }, (v) => v != null && setOpt('genSeed', Math.round(v)));
-      const placeSel = ui.select(place, [['whole', 'Whole map (replaces everything)'], ['around', stamped ? 'Around my imported hills' : 'Around imported hills (none yet)'], ['area', 'In an area I draw']], (v) => {
+      const placeSel = ui.select(place, [['area', 'In the area I draw'], ...(stamped ? [['around', 'Around my imported hills']] : []), ['whole', 'Whole map (replaces everything)']], (v) => {
         LG.drawing = null;
         setOpt('genPlace', v);
       });
       const areaRow = place === 'area'
         ? LG.drawing
           ? [ui.note('Click the corners of the area on the map. Click the first corner again, double-click or press Enter to finish. Esc cancels.')]
-          : [ui.note(LG.area ? 'The new land fades in toward the edge of the area.' : 'No area yet.'), ui.actions([h('button', { class: 'btn', onclick: () => { LG.drawing = { pts: [], hover: null }; genTool.cursorHint(); MB.bus.emit('sel'); } }, LG.area ? 'Redraw the area' : 'Draw the area')])]
+          : [ui.note(LG.area ? 'The new land fades in toward the edge of the box. Drag again for another one.' : 'Drag a box on the map where the new land should go.')]
         : [];
       const placeNote = place === 'whole' ? (stamped ? 'Whole map replaces imported hills as well. Pick "Around my imported hills" to keep it.' : 'Replaces all the ground on the map.') : place === 'around' ? (stamped ? 'Imported hills stay as they are; the new land blends into their edges. Ground you sculpted outside the cards is replaced.' : 'Stamp a card first, or the whole map is used.') : '';
       const size = Tn.exists() ? Math.round(ext[2] - ext[0]) : 2048;
@@ -862,23 +899,17 @@
       const gen = h('button', { class: 'btn primary', onclick: () => {
         try {
           const r = LG.generate();
-          ui.toast(`Land generated${r.rivers ? ` · ${r.rivers} river${r.rivers > 1 ? 's' : ''}` : ''}${r.lakes ? ` · ${r.lakes} lake${r.lakes > 1 ? 's' : ''}` : ''}. Undo takes it back.`);
+          ui.toast(`Land made${r.rivers ? ` · ${r.rivers} river${r.rivers > 1 ? 's' : ''}` : ''}${r.lakes ? ` · ${r.lakes} lake${r.lakes > 1 ? 's' : ''}` : ''}. Undo takes it back.`);
           schedulePreview();
         } catch (e) {
           ui.toast(e.message, 'warn');
         }
-      } }, 'Generate');
-      return [
-        ui.title('Generate land'),
-        presets,
-        cv,
-        ui.note(`Preview of the whole terrain, ${U.fmtLen(size)} across. ${stamped ? 'White outlines are imported hills; greyed ground stays as it is.' : ''}`),
-        ui.field('Seed', h('span', { style: { display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'flex-end' } }, seed,
-          h('button', { class: 'btn', title: 'Try another seed', onclick: () => setOpt('genSeed', Math.floor(Math.random() * 999999)) }, '🎲'))),
+      } }, 'Make the land');
+      const more = h('details', { class: 'advanced', id: 'land-more', open: !!T.opts.genMore }, h('summary', null, 'More settings'), ...[
         ui.field('Where', placeSel),
         placeNote ? ui.note(placeNote) : null,
         place === 'around' && stamped ? h('label', { class: 'check', title: 'Near the imported hills the new land carries on their coastline and hills; further out the preset takes over' }, h('input', { type: 'checkbox', checked: o.genFollow !== false, onchange: (e) => setOpt('genFollow', e.target.checked) }), 'Carry on the cards\' coastline and hills') : null,
-        ...areaRow,
+        place === 'area' && !LG.drawing ? ui.actions([h('button', { class: 'btn', title: 'Click its corners, instead of a box', onclick: () => { LG.drawing = { pts: [], hover: null }; genTool.cursorHint(); MB.bus.emit('sel'); } }, 'Draw another shape')]) : null,
         slider('Hilliness', 'genHills', 0, 1, 0.05, (v) => Math.round(v * 100) + '%', 'How bumpy the land is'),
         slider('Highest point', 'genPeak', 5, 400, 5, (v) => v + ' m', 'The top of the highest hill, in real metres (before the height scale)'),
         pre.sea || o.genWater > 0 ? slider('Water', 'genWater', 0, 0.85, 0.05, (v) => Math.round(v * 100) + '%', 'How much of the area is sea') : null,
@@ -890,8 +921,17 @@
         slider('Weathering', 'genWeather', 0, 1, 0.05, (v) => Math.round(v * 100) + '%', 'Wears steep slopes down, as rain and frost would'),
         ui.field('Height scale', ui.num(scaleNow, { min: 0.05, max: 5, step: 0.05, title: 'Heights are multiplied by this so a compressed map does not get cliffs. Starts at the scale your imported hills use.' }, (v) => setOpt('genScale', v || null))),
         ui.field('Terrain covers', ui.select(String(size), sizes.map((s) => [String(s), `${U.fmtLen(s)} × ${U.fmtLen(s)}`]), (v) => { Tn.resize(+v); schedulePreview(); })),
-        ui.actions([gen]),
-        ui.note('Rivers and lakes come out as ordinary water you can select, reshape or delete. Generate again with another seed to replace the land; Undo takes back a whole run.'),
+        ui.field('Seed', seed),
+      ].filter(Boolean));
+      more.addEventListener('toggle', () => { T.opts.genMore = more.open; });
+      return [
+        ui.title('Random land in an area'),
+        ...areaRow,
+        presets,
+        cv,
+        place !== 'area' || LG.area ? ui.actions([h('button', { class: 'btn', title: 'Another land of this kind', onclick: () => setOpt('genSeed', Math.floor(Math.random() * 999999)) }, 'Shuffle'), gen]) : null,
+        more,
+        ui.note('Rivers and lakes come out as ordinary water you can select, reshape or delete. Undo takes back a whole run.'),
       ];
     },
   };

@@ -105,7 +105,7 @@ check('hay barn: hay field and round bales', L['farm-hay'].props.bale >= 4 && L[
 check('crops stay inside their lot and out of the building', KINDS.every((k) => L[k].outside === 0 && L[k].inBuilding === 0), KINDS.map((k) => [L[k].outside, L[k].inBuilding]));
 check('farms have a sign, fences and cars', KINDS.every((k) => L[k].props.farmsign === 1 && L[k].fences >= 1));
 check('farms are split into fields by dirt lanes', KINDS.every((k) => L[k].blocks.length >= 3 && L[k].fields.track >= 1), KINDS.map((k) => L[k].blocks));
-check('farmhouse on every farm; a barn where the stand is not one', KINDS.every((k) => L[k].secs.some((x) => x.startsWith('farmhouse:')) && (['farm-hay', 'farm-christmas-trees'].includes(k) || L[k].secs.some((x) => x.startsWith('barn:')))), KINDS.map((k) => L[k].secs));
+check('farmhouse on every farm; a barn where the stand is not one', KINDS.every((k) => L[k].secs.some((x) => x.startsWith('farmhouse:')) && (k === 'farm-hay' || (['farm-christmas-trees', 'farm-nursery'].includes(k) && L[k].secs.some((x) => x.startsWith('shed:') || x.startsWith('potting:'))) || L[k].secs.some((x) => x.startsWith('barn:')))), KINDS.map((k) => L[k].secs));
 check('farmstead inside its lot, clear of the stand', KINDS.every((k) => L[k].secOut === 0 && L[k].secHit === 0), KINDS.map((k) => [L[k].secOut, L[k].secHit]));
 check('barns are painted from their own colours', ['farm-christmas-trees', 'farm-hay'].every((k) => ['#8a2f26', '#7a2a22', '#a0392c', '#ece8dc', '#8a8378'].includes(L[k].wall)), [L['farm-christmas-trees'].wall, L['farm-hay'].wall]);
 

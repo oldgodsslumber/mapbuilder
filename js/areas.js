@@ -26,13 +26,15 @@
       box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
     }
     if (!box) return;
+    // (areas of a kind that differ in something else, as two kinds of forest do, stay two)
+    const fresh = erase ? null : def.make(value), alike = (a) => a[field] === value && (!def.same || def.same(a, fresh));
     const minArea = def.minArea || 2; // square metres below which a scrap is dropped
     const touched = D.list(path).filter((a) => G.boxOverlap(A.box(a), box));
     const write = (a, s) => D.update(path, a.id, { polygon: P.round(s.polygon), holes: s.holes.length ? s.holes.map(P.round) : undefined });
     const create = (s, proto) => D.add(path, Object.assign(proto ? U.clone(proto) : def.make(value), { id: D.uid(def.idPrefix, path), polygon: P.round(s.polygon), holes: s.holes.length ? s.holes.map(P.round) : undefined }));
     // Carve the stroke out of everything it should not overlap.
     for (const a of touched) {
-      if (!erase && a[field] === value) continue;
+      if (!erase && alike(a)) continue;
       const left = P.diff([shapeOf(a)], strokes, minArea);
       if (!left.length) D.remove(path, a.id);
       else {
@@ -42,7 +44,7 @@
     }
     if (erase) return;
     // Merge the stroke with same-kind areas it touches; reuse their ids where possible.
-    const same = touched.filter((a) => a[field] === value);
+    const same = touched.filter(alike);
     const merged = P.union([...same.map(shapeOf), ...strokes], minArea);
     const free = new Set(same);
     for (const s of merged) {
@@ -137,7 +139,7 @@
         const area = objs.reduce((s, o) => s + P.shapeArea(shapeOf(o)), 0);
         return [
           ui.title(objs.length === 1 ? kindOf(objs[0][def.field]).name : objs.length + ' areas'),
-          ui.field(def.fieldLabel || 'Kind', ui.select(vals.size === 1 ? [...vals][0] : '', [...(vals.size === 1 ? [] : [['', 'Mixed']]), ...def.kinds().map((k) => [k.id, k.name])], (v) => v && D.transact('Change area', () => objs.forEach((o) => D.update(def.path, o.id, { [def.field]: v }))))),
+          ui.field(def.fieldLabel || 'Kind', ui.select(vals.size === 1 ? [...vals][0] : '', [...(vals.size === 1 ? [] : [['', 'Mixed']]), ...def.kinds().map((k) => [k.id, k.name])], (v) => v && D.transact('Change area', () => objs.forEach((o) => D.update(def.path, o.id, Object.assign({ [def.field]: v }, def.patch && o[def.field] !== v ? def.patch(v) : {})))))),
           ui.readout('Area', area >= 10000 ? (area / 10000).toFixed(2) + ' ha' : Math.round(area) + ' m²'),
           ...(def.inspectExtra ? def.inspectExtra(objs) : []),
           ui.actions([ui.deleteBtn()]),
@@ -227,30 +229,12 @@
         const kindChip = (k) => ui.chip([ui.swatch(k.color), k.name], curKind().id === k.id && !T.opts[ok + 'Erase'], (k.group ? k.group + ' · ' : '') + k.name, () => ((T.opts[ok + 'Kind'] = k.id), (T.opts[ok + 'Erase'] = false), T.saveOpts()));
         const kindChips = () => {
           const kinds = def.kinds(), groups = [...new Set(kinds.map((k) => k.group || ''))];
-          // a long grouped list (def.groupPick: the regional packs) shows one group at a time, the
-          // group of the kind in hand; choosing another group from the menu takes up its first kind
-          if (def.groupPick && groups.length > 1) {
-            const open = curKind().group || '';
-            const pick = (g) => {
-              const first = kinds.find((k) => (k.group || '') === g);
-              if (first) T.opts[ok + 'Kind'] = first.id;
-              T.opts[ok + 'Erase'] = false;
-              T.saveOpts();
-            };
-            // ("Country · Area" groups: the country first, then its areas)
-            const landOf = (g) => (g.includes(' · ') ? g.split(' · ')[0] : ''), lands = [...new Set(groups.map(landOf))], land = landOf(open), here = groups.filter((g) => landOf(g) === land);
-            const areaOf = (g) => (g.slice(land ? land.length + 3 : 0)) || 'Other';
-            return [
-              lands.length > 1 ? ui.group(lands.map((l) => ui.chip(l || 'Your own', l === land, l ? 'Areas in ' + l : 'Packs of your own', () => l !== land && pick(groups.find((g) => landOf(g) === l))))) : null,
-              ui.group(ui.select(open, here.map((g) => [g, areaOf(g)]), pick, { title: def.groupLabel || 'Group', class: 'group-pick' }), kinds.filter((k) => (k.group || '') === open).map(kindChip)),
-            ];
-          }
           // kinds that name a group get a block of chips each, so a long list wraps tidily
           return groups.map((g) => ui.group(kinds.filter((k) => (k.group || '') === g).map(kindChip)));
         };
         return [
-          ...kindChips(),
-          ui.group(ui.optChip('Brush', ok + 'Mode', 'brush', 'Paint with a round brush'), ui.optChip('Polygon', ok + 'Mode', 'polygon', 'Click out a polygon'), ui.chip('Erase', T.opts[ok + 'Erase'], 'Erase instead of paint (or hold Shift)', () => ((T.opts[ok + 'Erase'] = !T.opts[ok + 'Erase']), T.saveOpts()))),
+          ...(def.chips ? def.chips() : kindChips()),
+          ui.group(ui.optChip('Brush', ok + 'Mode', 'brush', 'Paint with a round brush'), ui.optChip('Outline', ok + 'Mode', 'polygon', 'Click out a polygon'), ui.chip('Erase', T.opts[ok + 'Erase'], 'Erase instead of paint (or hold Shift)', () => ((T.opts[ok + 'Erase'] = !T.opts[ok + 'Erase']), T.saveOpts()))),
           T.opts[ok + 'Mode'] === 'brush' ? ui.optSlider('Size', 'brushRadius', def.tool.brushMin || 2, 200, 1, (v) => v * 2 + ' m') : null,
           ...(def.tool.subbarExtra ? def.tool.subbarExtra() : []),
         ];
@@ -292,6 +276,8 @@
           ctx.strokeStyle = erase ? V.COLORS.danger : '#fff';
           ctx.lineWidth = 1.5;
           ctx.stroke();
+          const tag = !erase && def.tag && def.tag(this.cur[0], this.cur[1]); // (what is about to be painted, under the brush)
+          if (tag) { const y = Math.min(sy + r * V.cam.zoom + 18, ctx.canvas.clientHeight - 14); ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(tag, sx, y); ctx.fillStyle = '#fff'; ctx.fillText(tag, sx, y); ctx.textAlign = 'start'; }
         }
       },
     });
@@ -303,6 +289,7 @@
     { id: 'park', name: 'Park', color: '#3f7248' },
     { id: 'lawn', name: 'Lawn', color: '#5f8a45' },
     { id: 'forest', name: 'Forest', color: '#2a4d35' },
+    { id: 'meadow', name: 'Meadow', color: '#7d8f45' }, // (wild grass and flowers: js/meadow.js)
     { id: 'farmland', name: 'Farmland', color: '#8a8046' },
     { id: 'pine-belt', name: 'Pine belt (seaside black pines)', color: '#2f5a3a' }, // (treegen.js: dense pruned black pines, little under them)
   ];

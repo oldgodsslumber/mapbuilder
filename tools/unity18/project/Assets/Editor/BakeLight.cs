@@ -40,7 +40,8 @@ public class BakeLight {
 
   // metres a texel, and the longest side a triangle may have before it needs them
   static void Fine(string layer, float away, out float ts, out float side) {
-    if (layer == "room") { ts = 0.06f; side = 0.5f; } else if (layer != "view") { ts = 0.11f; side = 0.8f; } else if (away < 120) { ts = 0.4f; side = 3f; } else { ts = 1.5f; side = 9f; }
+    // (coarser the farther from the marker, where people stand)
+    if (layer == "room") { ts = away < 14 ? 0.06f : away < 30 ? 0.1f : 0.16f; side = ts * 8; } else if (layer != "view") { ts = away < 20 ? 0.11f : away < 45 ? 0.2f : 0.32f; side = ts * 7; } else if (away < 120) { ts = 0.4f; side = 3f; } else { ts = 1.5f; side = 9f; }
   }
 
   public bool Run(List<Item> items, Sun sun, string shader, Action<string> say) {
@@ -351,13 +352,13 @@ public class BakeLight {
       float on = sun.sun.maxColorComponent > 0.001f ? 1 : 0;
       cs.SetVector("SunE", new Vector4(sun.sun.r, sun.sun.g, sun.sun.b, on)); cs.SetVector("SunAt", sun.at);
       cs.SetVector("Zenith", sun.zenith); cs.SetVector("Horizon", sun.horizon); cs.SetVector("Floor", new Vector4(sun.floor.r, sun.floor.g, sun.floor.b, sun.inside));
-      const float BUDGET = 150; float spent = 0; bool fewer = false; const int LOT = 49152, STEP = 8; long all = (long)rooms.Count * 384 + (long)near.Count * 128 + (long)off.Count * 64, did = 0; int told = -10; var wait = new Vector4[1];
+      const float BUDGET = 90; float spent = 0; bool fewer = false; const int LOT = 49152, STEP = 8; long all = (long)rooms.Count * 384 + (long)near.Count * 128 + (long)off.Count * 64, did = 0; int told = -10; var wait = new Vector4[1];
       // what is drawn from both sides may face either way: where its front is inside something and its back isn't, turn it
-      var wrong = new bool[spots.Length];
+      var wrong = new bool[spots.Length]; var indoor = new bool[spots.Length]; foreach (int i in rooms) indoor[i] = true;
       for (int side = 0; side < 2; side++) {
-        var next = new List<int>(); cs.SetInt("Bounces", 1);
+        var next = new List<int>(); cs.SetInt("Bounces", 1); cs.SetFloat("Tight", 0.35f);
         for (int a = 0; a < both.Count; a += LOT) {
-          int n = Math.Min(LOT, both.Count - a); var S = new Spot[n]; for (int i = 0; i < n; i++) { S[i] = spots[both[a + i]]; if (side == 1) { S[i].n = -S[i].n; } }
+          int n = Math.Min(LOT, both.Count - a); var S = new Spot[n]; for (int i = 0; i < n; i++) { S[i] = spots[both[a + i]]; if (side == 1) S[i].n = -S[i].n; S[i].n.w = indoor[both[a + i]] ? 2 : 0; } // (n.w 2: a room's, for Tight)
           bs = new ComputeBuffer(n, 32); bs.SetData(S); bo = new ComputeBuffer(n, 16); bo.SetData(new Vector4[n]); bi = new ComputeBuffer(n, 4); var I = new float[n]; bi.SetData(I);
           cs.SetBuffer(kn, "Shut_", bi); cs.SetBuffer(kn, "Spots", bs); cs.SetBuffer(kn, "Out", bo); cs.SetInt("From", 0); cs.SetInt("Count", n); cs.SetInt("SN", 16); cs.SetInt("S0", 0);
           cs.Dispatch(kn, (n + 63) / 64, 1, 1); bi.GetData(I); bs.Release(); bo.Release(); bi.Release(); bs = bo = bi = null;
@@ -365,7 +366,7 @@ public class BakeLight {
         }
         both = next;
       }
-      settle(wrong); cs.SetInt("Bounces", 4);
+      settle(wrong); cs.SetInt("Bounces", 4); cs.SetFloat("Tight", 0);
       int turned = 0; for (int i = 0; i < spots.Length; i++) if (wrong[i]) { turned++; spots[i].n = new Vector4(-spots[i].n.x, -spots[i].n.y, -spots[i].n.z, 0); }
       if (turned > 0) say("Light: " + turned + " spots faced the wrong way");
       foreach (var lot in new[] { rooms, near, off }) {
