@@ -272,6 +272,7 @@
   }
   const unitGeos = {};
   const unitGeo = (name) => unitGeos[name] || (unitGeos[name] = (() => {
+    if (!UNIT_SHAPES[name]) return MB.yardModels.geometry(THREE, name); // (garden furniture: js/yard-models.js)
     const g = new Geo();
     UNIT_SHAPES[name](g);
     const b = g.build();
@@ -14646,7 +14647,7 @@
   // Their placements are sorted into PROP_CELL squares; within PROP_NEAR of the camera a square
   // draws the close-range shapes (UNIT_SHAPES pumpkin, pot, shrub), further off the plain boxes
   // (propDetail, as buildingLod and treeDetail do for buildings and trees).
-  const PROP_CELL = 24, PROP_NEAR = 60, CAR_NEAR = 160; // (parked cars: a full car near, a box car beyond)
+  const PROP_CELL = 24, PROP_NEAR = 60, CAR_NEAR = 160, YARD_NEAR = 48, LEAF_NEAR = 36; // (parked cars: a full car near, a box car beyond)
   let yardLod = null; // while buildYards runs: (x, z in three space) -> { near: Geo, far: Geo }
   const propCells = new Set(); // { near: [meshes], far: [meshes], x, y, z, close }
   function lodSink(range) {
@@ -14688,6 +14689,7 @@
       for (const m of [...near, ...far]) {
         m.userData.kind = kind;
         m.userData.lodAt = [rec.x, rec.z];
+        if (kind === 'plants') m.customDepthMaterial = mats.plantDepth, m.castShadow = true;
         m.userData.lodRange = rec.range; // (the engine package passes it on: where the two swap)
         grp.add(m);
       }
@@ -14698,6 +14700,7 @@
     const all = { recs: some, meshes: placedMeshes(mergeInst([...sink.cells.values()].map((c) => c.far.inst)), mat) };
     for (const m of all.meshes) {
       Object.assign(m.userData, { lod: 'far', lodAll: true, kind });
+      if (kind === 'plants') m.customDepthMaterial = mats.plantDepth, m.castShadow = true;
       grp.add(m);
     }
     for (const r of some) {
@@ -14929,7 +14932,7 @@
   function buildGardens() {
     const Gd = MB.garden;
     if (!Gd) return;
-    const flatParts = [], solidParts = [], plantParts = [];
+    const flatParts = [], solidParts = [], plantParts = [], things = lodSink(YARD_NEAR), shrubs = lodSink(LEAF_NEAR), YM = MB.yardModels;
     gardenRecs = { bushes: [], flowers: [] };
     const mulch = col(0x4a3828), stem = col(0x3f6b32), pot = col(0x9c5a3c), soil = col(0x3a2c22), steel = col(0x2a2b2d), grillK = col(0x1f2022);
     for (const b of tileList('buildings')) {
@@ -14940,7 +14943,7 @@
       if (had && had.gs !== gs) had = null;
       if (!had) {
         V3.stats.gardensDrawn = (V3.stats.gardensDrawn || 0) + 1; // (for tests)
-        const flat = new Geo(), solid = new Geo(), plant = new Geo(); // plants: bumped into, never stood on (walk.js)
+        const flat = new Geo(), plant = new Geo(), near = [], leafy = []; let solid = new Geo(); // plants: bumped into, never stood on (walk.js)
         plant.anc = []; // round shrubs and bed flowers give way to the close level's own (js/closeup.js)
         solid.inst = {}; // boxes and shrubs: one unit shape each, placed (TILES_AND_INSTANCING_PLAN.md)
         plant.inst = {};
@@ -15012,7 +15015,9 @@
           recs.bushes.push({ x: c[0], y: c[1], z: z0, r, h, color: k, cone: !!cone, nola, sage: ballSage && !cone }); // a cone stays, under the close level's skin
           if (plant.inst) {
             // the unit ball or cone (UNIT_SHAPES), sized and set in place
-            if (cone) plant.place('cone', [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], k);
+            if (cone && YM) leafy.push({ x: c[0], z: -c[1], shape: 'shrub-cone', plain: 'cone', near: [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], far: [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], k });
+            else if (cone) plant.place('cone', [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], k);
+            else if (YM) { const sp = (c[0] * 7.3 + c[1] * 3.1) % (Math.PI * 2), x = Math.cos(sp) * r, y = Math.sin(sp) * r; leafy.push({ x: c[0], z: -c[1], shape: 'shrub-' + (Math.abs(Math.floor(c[0] * 3 + c[1] * 5)) % 2), near: [x, 0, y, c[0], 0, h, 0, z0, -y, 0, x, -c[1]], far: [r, 0, 0, c[0], 0, h, 0, z0, 0, 0, r, -c[1]], k }); } // (leaves near by, the ball further off)
             else plant.place('ball', [r, 0, 0, c[0], 0, h, 0, z0, 0, 0, r, -c[1]], k);
             plant.anchor = null;
             return;
@@ -15100,6 +15105,8 @@
           // on a porch: its floor, just under the house's (yard.js extras deckTop)
           const fixed = p.porch != null ? floorOf(b) - 0.05 : dk ? dk.top : null;
           const base = fixed != null ? fixed : gz(p.u, p.v) + (paved ? 0.06 : 0), legLow = fixed != null ? 0 : -0.1;
+          // (what is modeled whole for near by, js/yard-models.js: what is drawn here stands in for it further off)
+          const model = YM && YM.of(p), whole = solid; if (model) { solid = new Geo(); solid.inst = {}; }
           const fr = p.fur ? col(hex(p.fur.frame)) : steel, seat = p.fur ? col(hex(p.fur.seat)) : steel;
           const P = (pu, pv, z) => { const q = at(pu, pv); return w3(q[0], q[1], base + z); };
           // (REGION_PACK_GUIDE.md 7: round legs, 8-sided; slats with gaps, not slabs)
@@ -15218,7 +15225,7 @@
           } else if (p.t === 'planter') {
             const c = at(p.u, p.v), z0 = fixed != null ? fixed : Math.min(base, lowAt(p.u, p.v, 0.24));
             cyl(solid, c[0], c[1], z0 - (fixed != null ? 0 : 0.05), z0 + 0.42, 0.24, 8, pot, soil);
-            ball(p.u, p.v, 0.26, 0.42, col(hex(p.color)), false, z0 + 0.3);
+            if (model) solid.place('ball', [0.26, 0, 0, c[0], 0, 0.42, 0, z0 + 0.3, 0, 0, 0.26, -c[1]], col(hex(p.color))); else ball(p.u, p.v, 0.26, 0.42, col(hex(p.color)), false, z0 + 0.3);
           } else if (p.t === 'firepit') {
             // a ring of stone blocks round a bed of ash, two logs laid crossways in it, glowing
             const c = at(p.u, p.v), n = 12, stone = col(0x8d8a84);
@@ -15609,17 +15616,30 @@
             for (const sd of [-1, 1]) put(solid, p.u + sd * 0.64, p.v, 0.22, 0.27, 0.86, 0.89, steelK, null, base);
             for (const [lu, lv] of [[-0.36, -0.24], [0.36, -0.24], [-0.36, 0.24], [0.36, 0.24]]) put(solid, p.u + lu, p.v + lv, 0.035, 0.035, legLow, 0.12, dark, null, base);
           }
+          if (model) {
+            const c = at(p.u, p.v), fv = YM.face(p), e = at(p.u + fv[0], p.v + fv[1]), l = Math.hypot(e[0] - c[0], e[1] - c[1]) || 1, x = (e[0] - c[0]) / l, y = (e[1] - c[1]) / l;
+            near.push({ x: c[0], z: -c[1], far: { pos: solid.pos, col: solid.col, inst: solid.inst }, put: model.map(([shape, k, s = [1, 1, 1]]) => [shape, [x * s[0], 0, y * s[1], c[0], 0, s[2], 0, base, -y * s[0], 0, x * s[1], -c[1]], col(hex(k))]) });
+            solid = whole;
+          }
         }
-        had = { gs, flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col, inst: solid.inst }, plant: { pos: plant.pos, col: plant.col, anc: plant.anc, inst: plant.inst }, recs };
+        had = { gs, flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col, inst: solid.inst }, plant: { pos: plant.pos, col: plant.col, anc: plant.anc, inst: plant.inst }, near, leafy, recs };
         gardenCache.set(g, had);
       }
       flatParts.push(had.flat);
       solidParts.push(had.solid);
       plantParts.push(had.plant);
+      for (const t of had.leafy) { const c = shrubs(t.x, t.z); for (const [g2, shape, m] of [[c.near, t.shape, t.near], [c.far, t.plain || 'ball', t.far]]) { if (!g2.anc) g2.anc = []; g2.anchor = t.plain ? null : [t.x, t.z]; g2.place(shape, m, t.k); g2.anchor = null; } }
+      for (const t of had.near) {
+        const c = things(t.x, t.z); for (const [shape, m, k] of t.put) c.near.place(shape, m, k);
+        for (const [shape, L] of Object.entries(t.far.inst)) for (let i = 0; i < L.k.length / 3; i++) c.far.place(shape, L.m.slice(i * 12, i * 12 + 12), L.k.slice(i * 3, i * 3 + 3));
+        for (let i = 0; i < t.far.pos.length; i += 9) c.far.tri(t.far.pos.slice(i, i + 3), t.far.pos.slice(i + 3, i + 6), t.far.pos.slice(i + 6, i + 9), t.far.col.slice(i, i + 3));
+      }
       gardenRecs.bushes.push(...had.recs.bushes);
       gardenRecs.flowers.push(...had.recs.flowers);
     }
     gardenGen++;
+    lodMeshes(things, mats.flat, groups.furniture, 'paving');
+    lodMeshes(shrubs, mats.plant, groups.furniture, 'plants');
     for (const [parts, mat, flat, kind] of [[flatParts, mats.paved, true, 'paving'], [solidParts, mats.flat, false, 'paving'], [plantParts, mats.plant, false, 'plants']]) {
       for (const im of placedMeshes(mergeInst(parts.map((p) => p.inst)), mat)) {
         im.userData.kind = kind;
@@ -18688,7 +18708,7 @@
     hedgeGen++;
     const Fe = MB.fences;
     if (!Fe) return;
-    const geo = new Geo(), mesh = new Geo(), bloomGeo = new Geo(), wgeo = new Geo(false, true); // (wgeo: walls, textured)
+    const geo = new Geo(), mesh = new Geo(), bloomGeo = new Geo(), wgeo = new Geo(false, true), leafy = lodSink(LEAF_NEAR); // (wgeo: walls, textured; leafy: leaves over a hedge near by)
     bloomGeo.anc = []; // a flowering hedge's blooms give way to the close level's flowers (js/closeup.js)
     geo.inst = {}; // pickets, posts, rails: placements of one unit box (TILES_AND_INSTANCING_PLAN.md)
     const steel = col(0x8f949a), stand = objectStander(), beamBar = beam, grainRow = rowV('wood-grain'), postRow = rowV('wood-post'), boardRow = rowV('board-and-batten');
@@ -18814,6 +18834,10 @@
             if (t.kind === 'hedge') {
               slab(geo, A, B, nx, ny, w, w * 0.72, 0, ha, 0, hb, kk, shadeRgb(kk, 1.12), true);
               hedgeRecs.push({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, z: Math.min(A.z, B.z), ang, len: bay, w, h: Math.max(ha, hb) + Math.abs(A.z - B.z), color: kk, bloom: t.bloom ? col(t.bloom) : null });
+              if (MB.yardModels && !lowDetail) { // (over the plain hedge, which stays under it)
+                const low = h < 1.35, name = low ? 'hedge-low' : 'hedge-tall', [L0, W0, H0] = MB.yardModels.HEDGE[name], sx = (B.x - A.x) / L0, sy = (B.y - A.y) / L0, mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, wy = w / W0, c = leafy(mx, -my).near;
+                if (!c.anc) c.anc = []; c.anchor = [mx, -my]; c.place(name, [sx, 0, -nx * wy, mx, (B.z + hb - A.z - ha) / L0, (ha + hb) / 2 / H0, 0, (A.z + B.z) / 2, -sy, 0, ny * wy, -my], kk); c.anchor = null;
+              }
               if (t.bloom) {
                 const bl = col(t.bloom);
                 for (let m = 0; m < 4; m++) {
@@ -18976,6 +19000,7 @@
     }
     if (geo.count) groups.fences.add(new THREE.Mesh(geo.build(), mats.flat));
     if (wgeo.count) groups.fences.add(new THREE.Mesh(wgeo.build(), mats.building));
+    lodMeshes(leafy, mats.plant, groups.fences, 'plants');
     for (const im of placedMeshes(geo.inst, mats.flat)) groups.fences.add(im);
     if (bloomGeo.count) {
       const m = new THREE.Mesh(bloomGeo.build(), mats.plant);
