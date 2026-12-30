@@ -83,7 +83,7 @@ if (!PART || PART === 'grounds') {
 // (behind: the staff's halls, the money, the cellar; the guest floors)
 if (!PART || PART === 'rooms') {
   await jump(15.3, 27, 0); await leg('along the staff hall to their landing', [[2.9, 27], [1, 27], [1, 20.7], [9.1, 20.8]], 0); await leg('and by the pantry into the café', [[1, 20.7], [1, 12.1], [6, 12.1], [6, 8]], 0);
-  await jump(38, 27, 0); await leg('through the two doors into the count room, and to its carts', [[43.4, 27], [43.6, 27.6], [47, 27.6], [47, 31], [43.7, 31]], 0); await jump(38, 27, 0); await leg('into the cage and the vault', [[41.2, 27], [41.2, 24.6], [44, 24.6], [49, 24.6]], 0);
+  await jump(38, 27, 0); await leg('through the two doors into the count room, and to its carts', [[43.4, 27], [43.6, 27.6], [47, 27.6], [47, 31], [43.7, 31]], 0); await jump(38, 27, 0); await leg('into the cage and the vault', [[41.2, 27], [41.2, 25.3], [42.05, 24.4], [42.05, 22.8], [45.3, 22.8], [45.5, 24.6], [49, 24.6]], 0);
   await jump(47, 20.7, -4); await leg('from the elevators in the cellar into The Last Drop', [[41, 20.7], [32, 20.7], [32, 16]], -4); await leg('to the ride, through it and out by the gift shop', [[32, 20.7], [36.8, 20.7], [36.8, 24.1], [31, 24.1], [31, 28.4], [36, 28.4], [39, 28], [39, 25]], -4); await leg('and by the servants\' passage to the front stair', [[36.8, 24], [36.8, 20.7], [23, 20.7], [23, 7], [54.6, 7]], -4);
   await jump(16.6, 20.5, 17.8); await leg('into a guest room', [[16.6, 17.6], [15.4, 14]], 17.8); await jump(39.4, 20.5, 17.8); await leg('and the suite', [[39.4, 17.6], [39.6, 12.7], [44, 12.7], [48.2, 12.7], [48.2, 16]], 17.8); await jump(11.2, 20.5, 34.8); await leg('and a penthouse', [[11.2, 24], [11.2, 25], [15.4, 25]], 34.8);
 }

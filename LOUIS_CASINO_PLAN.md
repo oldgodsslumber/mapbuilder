@@ -251,7 +251,7 @@ Neither changes the outside, and the casino floor keeps its size.
 
 ## The smaller Louis'
 
-The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stages A to D.**
+The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stages A to E.**
 
 The building is not scaled down. Doors, furniture, ceilings, stairs, elevators and walkways stay life-size, and there is less of everything.
 
@@ -342,7 +342,7 @@ Rooms are laid by hand in the plan's own meters, so none of the old layouts can 
 | B (built) | Empty rooms on every floor, cellar and tower too; the walk test |
 | C (built) | Hall of Mirrors, casino floor, King's Chamber, salon, hotel desk, lounge, elevator halls, restrooms |
 | D (built) | The Little Peasant, Let Them Eat, Rien, the Queen's Theater, their kitchens |
-| E | Money rooms and staff rooms, with whiter, brighter light than the full size had |
+| E (built) | Money rooms and staff rooms, with whiter, brighter light than the full size had |
 | F | The Last Drop, the Royal Getaway, the cellar |
 | G | Guest floor, penthouses, roof |
 
@@ -397,6 +397,14 @@ The Little Peasant, Let Them Eat, Rien, Après Moi, and the kitchens, pantries, 
 - **The theater** has five rows of steps, an arch over a stage 0.9 m up, and steps to the stage from the house and from behind.
 - **Kitchens** are lit by flat panels in one cool white.
 - **A lamp may have a set length** (`w` in a lamp of `js/inside-plan.js`); it then lies along a narrow room. Rooms that do not ask for it are lit as before.
+
+### Stage E, as built
+
+The cashiers' cage, vault, count room, security, staff dining, lockers, loading dock, staff halls, office, luggage, linen, laundry, camera room, wardrobe and cleaning rooms.
+
+- **Light:** long white batten lamps in one cool white, spaced along each room. The full size's dim corners are gone.
+- **No dressing rooms** apart from the wardrobe, which has its own mirrors; the smaller theater has no room for them.
+- **The security office** sits between the vault and the staff hall, so money never crosses a guest room.
 
 ## New furniture
 
