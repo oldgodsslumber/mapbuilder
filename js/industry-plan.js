@@ -1,10 +1,10 @@
-/* A warehouse or a trucking place on its lot in the app: the plan js/ware-carve.js or js/truck-carve.js lays out for the
- * lot it stands on, both in one form. Only one made since (b.industryPlan, js/buildings.js B.create) has it, kept in
+/* A warehouse, a trucking place, or a repair or trade shop or a material yard on its lot in the app: the plan
+ * js/ware-carve.js, js/truck-carve.js or js/trade-carve.js lays out for the lot it stands on, all in one form. Only one made since (b.industryPlan, js/buildings.js B.create) has it, kept in
  * b.resolved.industry with all its rooms, so what stands on a saved map keeps its building, its yard and its floors.
  *   industryPlan.takes(type)            a type laid out this way (OFF: the ones that wait)
  *   industryPlan.make(b, lot, type, o)  { fp, industry } for js/buildings.js, or null. o.floors: a count set by hand
  *   industryPlan.of(b)                  the plan, or null for a building without one:
- *     { family: 'ware' | 'truck', kind, way, truck, jp, lift, building: rect, room: [u0, u1, depth],
+ *     { family: 'ware' | 'truck' | 'trade', kind, way, truck, jp, lift, building: rect, room: [u0, u1, depth],
  *       shell: [{ rect, from, to }]     the walled parts, by floor (a deck for trucks under the floors above is left out)
  *       floors: [{ from, to, h, rect,
  *         rooms:  [{ id, kind, label, rect, open, along, goods }]  open: floor you walk straight on to from the next open one
@@ -12,16 +12,19 @@
  *         doors:  [{ at, face, w, kind, leads: [id, id | 'out'] }]   kind: front, staff, steel, bay, room, lift, stair, cold
  *         stairs: [rect], lifts: [rect] }],
  *       lot: [{ kind, rect, n, along }], gates: [{ u, v, w, cars, house }], fences: [rect], stands: [rect] }
+ * A trade place has more: yard (which kind of yard, or null), lot areas of kind 'plot' ({ how, label, face: the side its
+ * things are reached from }), fence: [{ a, b }] in place of the rings, marks: [{ kind: 'scale', rect }], and d.h, how high a
+ * bay door is. Its rooms are not drawn yet (js/industry-live.js leaves the family out).
  * All in the lot's frame (B.frontFrame: u along the street, v back from it), meters. lift: how far the floor stands over
  * the court (a dock's height); a dock's level is how high its sill stands over the ground outside, flush with the floor
  * inside; ramp: a ramp outside runs up to it (a door lift trucks drive through). face: the way a door looks, from the
  * room leads[0] out of it. spot: where the truck stands. h: from this floor to the next.
  */
 (function (g) {
-  const MB = (g.MB = g.MB || {}), P = (MB.industryPlan = {}), W = MB.wareRules, T = MB.truckRules, memo = new Map(), r2 = (v) => Math.round(v * 100) / 100;
+  const MB = (g.MB = g.MB || {}), P = (MB.industryPlan = {}), W = MB.wareRules, T = MB.truckRules, Q = MB.tradeRules, memo = new Map(), r2 = (v) => Math.round(v * 100) / 100;
   const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
   P.OFF = new Set();
-  P.family = (id) => (W.TYPES[id] ? 'ware' : T.TYPES[id] ? 'truck' : null);
+  P.family = (id) => (W.TYPES[id] ? 'ware' : T.TYPES[id] ? 'truck' : Q && Q.TYPES[id] ? 'trade' : null);
   P.takes = (type) => !!(type && !P.OFF.has(type.id) && P.family(type.id));
   P.of = (b) => (b && b.industryPlan && b.resolved && b.resolved.industry) || null;
 
@@ -82,6 +85,35 @@
     const lot = p.lot.map((a) => { const q = { kind: a.kind, rect: L(a.rect) }; if (a.n) q.n = a.n; if (/stalls|row/.test(a.kind)) q.along = a.down ? 'v' : a.along || 'u'; if (a.label) q.label = a.label; return q; });
     return { family: 'truck', kind, way: p.way, truck: p.truck, lift, building: B, shell, floors, lot, gates: p.gates.map((q) => ({ u: r2(o.lo + q.u), v: r2(q.v), w: r2(q.w), cars: !!q.cars })), fences: p.fences.map(L), stands: floors[0].docks.filter((d) => !holds(B, mid(d.spot), -0.1)).map((d) => d.spot), n: top };
   }
+  // ---- a repair or trade shop, or a material yard: its floor is drawn from its big doors in, turned here to lie on the lot
+  const BAYDOOR = (k, q, jp) => (q.boats ? 4.7 : q.cars === 'big' ? 4.3 : q.cars === 'row' ? 2.15 : jp ? 2.7 : q.cars ? 3.05 : 3.4);
+  const LANES = /^(court|lane)$/;
+  function trade(b, type, o) {
+    const w = o.hi - o.lo, t = Q.TYPES[type.id], p = MB.tradeCarve.carve({ W: w, D: o.deep, type: type.id }, { seed: b.seed }); if (!p || p.problems.length) return null; const K = Q.KINDS[t.kind];
+    const L = (r) => [r2(o.lo + r[0]), r2(r[1]), r2(o.lo + r[2]), r2(r[3])], X = (q) => [r2(o.lo + q[0]), r2(q[1])], B = L(p.building), I = p.inside, n = 1 + I.ups.length;
+    const room = (a) => { const q = { kind: a.kind, label: a.label, rect: L(MB.tradeCarve.toLot(p, a.rect)), open: !a.closed && a.kind !== 'stair' }; if (/^(bay|truck way)$/.test(a.kind)) q.cars = true; return q; };
+    const inner = (rooms, doors) => { for (const a of rooms) if (!a.open) { const l = rooms.filter((q) => q !== a && q.open).map((q) => [q, shared(a.rect, q.rect)]).filter((q) => q[1]).sort((x, y) => (y[1].len >= 1.14) - (x[1].len >= 1.14) || (y[0].kind === 'aisle') - (x[0].kind === 'aisle') || y[1].len - x[1].len); if (!l.length) continue; const k = doorKind(a), s = l[0][1]; doors.push({ at: s.at.map(r2), face: s.face, w: Math.min(doorW[k], r2(s.len - 0.3)), kind: k, leads: [a.id, l[0][0].id] }); } };
+    const rooms = ids(I.areas.map(room)), doors = p.doors.map((d) => { const at = X(d.at), face = d.out.map((q) => Math.round(q) || 0), a = behind(rooms, at, face) || rooms[0], q = { at, face, w: d.w, kind: d.kind, leads: [a.id, 'out'] }; if (d.kind === 'bay') q.h = BAYDOOR(t.kind, K, o.jp); return q; }); if (K.cars !== 'row') inner(rooms, doors);
+    const floors = [Object.assign({ from: 1, to: 1, h: o.h, rect: B, rooms, docks: [], doors }, core(rooms))]; I.ups.forEach((u, i) => { const up = ids(u.map(room)), ds = []; inner(up, ds); floors.push(Object.assign({ from: i + 2, to: i + 2, h: o.h, rect: B, rooms: up, docks: [], doors: ds }, core(up))); });
+    const NAME = { planting: 'green', drive: 'lane', yard: 'plot', shed: 'plot', rack: 'plot', stack: 'plot', bins: 'plot', pad: 'plot', shedroom: 'plot' }; let lot = p.lot.map((a) => { const q = { kind: NAME[a.kind] || a.kind, rect: L(a.rect) }; if (q.kind === 'plot') (q.how = a.kind), (q.label = a.label); else if (a.kind === 'stalls') (q.n = a.n), (q.along = a.along || 'u'), (q.label = a.label); return q; });
+    // (a way along the wall, between the shop and what stands behind it)
+    lot = lot.flatMap((a) => { if (a.kind !== 'plot' || a.how !== 'yard') return [a]; const r = a.rect, s = shared(B, r); if (!s) return [a]; const k = s.face[1] ? 1 : 0, D = r[k + 2] - r[k], g = Math.min(1.2, D - 1.25), q = r.slice(), m = r.slice(); if (D < 2.15) return [{ kind: 'back yard', rect: r }]; if (s.face[k] > 0) (q[k] = r2(r[k] + g)), (m[k + 2] = q[k]); else (q[k + 2] = r2(r[k + 2] - g)), (m[k] = q[k + 2]); return [Object.assign(a, { rect: q }), { kind: 'walk', rect: m }]; });
+    // which side of a plot its things are reached from: the lane's, a way's, the shop's
+    for (const a of lot) if (a.kind === 'plot') { const l = lot.filter((q) => q !== a && /^(court|lane|walk|side way)$/.test(q.kind)).map((q) => [LANES.test(q.kind) ? 2 : 1, shared(a.rect, q.rect)]).filter((q) => q[1]).sort((x, y) => y[0] - x[0] || y[1].len - x[1].len), f = l.length ? l[0][1].face : [0, -1]; a.face = f[1] ? (f[1] > 0 ? 'back' : 'front') : f[0] > 0 ? 'right' : 'left'; }
+    // the way in: past the shop, or as wide as the doors on the street want it
+    const bays = doors.filter((d) => d.kind === 'bay' && d.face[1] < 0), g = [r2(o.lo + p.gate.a), r2(o.lo + p.gate.b)], gate = p.way !== 'wall' ? g : B[1] > 4 && bays.length ? [Math.max(g[0], r2(Math.min(...bays.map((d) => d.at[0] - d.w / 2)) - 0.5)), Math.min(g[1], r2(Math.max(...bays.map((d) => d.at[0] + d.w / 2)) + 0.5))] : null, gates = gate ? [{ u: r2((gate[0] + gate[1]) / 2), v: 0, w: r2(gate[1] - gate[0]), cars: true }] : [];
+    for (const a of lot) if (p.way === 'wall' && a.kind === 'lane') gates.push({ u: r2(mid(a.rect)[0]), v: 0, w: r2(wide(a.rect)), cars: true });
+    return { family: 'trade', kind: t.kind, yard: p.yard, way: p.way, truck: p.truck, lift: 0, building: B, shell: [{ rect: B, from: 1, to: n }], floors, lot, gates, fences: [], fence: fenced(lot, B, [r2(o.lo), r2(o.hi), r2(o.deep)]), marks: p.marks.map((a) => ({ kind: a.kind, rect: L(a.rect) })), stands: [], up: n > 1 ? t.up : null, n };
+  }
+  // the fence round a yard: along the lot's own edges where the yard is, and before what stands in it on the street's side
+  function fenced(lot, B, [lo, hi, dp]) {
+    const E = 0.07, yard = (a) => /^(plot|back yard)$/.test(a.kind), kept = lot.some((a) => yard(a)), out = []; if (!kept) return out; const v0 = Math.min(...lot.filter(yard).map((a) => a.rect[1]));
+    const run = (l, mk) => { l.sort((x, y) => x[0] - y[0]); let c = null; const put = () => c && c[1] - c[0] > 1 && out.push(mk(c)); for (const s of l) { if (c && s[0] < c[1] + 0.1) c[1] = Math.max(c[1], s[1]); else { put(); c = s.slice(); } } put(); }, back = (a) => a.kind !== 'green' && a.rect[3] > v0 + 0.1;
+    for (const [k, e, u] of [[0, lo, lo + E], [2, hi, hi - E]]) run(lot.filter((a) => back(a) && Math.abs(a.rect[k] - e) < 0.06).map((a) => [Math.max(v0, a.rect[1]), a.rect[3]]), (c) => ({ a: [r2(u), r2(c[0])], b: [r2(u), r2(c[1])] }));
+    run(lot.filter((a) => back(a) && Math.abs(a.rect[3] - dp) < 0.06).map((a) => [a.rect[0], a.rect[2]]), (c) => ({ a: [r2(c[0]), r2(dp - E)], b: [r2(c[1]), r2(dp - E)] }));
+    for (const a of lot) if (yard(a) && a.face !== 'front' && (a.rect[1] < 0.1 || lot.some((q) => /^(green|walk)$/.test(q.kind) && Math.abs(q.rect[3] - a.rect[1]) < 0.06 && q.rect[0] < a.rect[2] - 0.5 && q.rect[2] > a.rect[0] + 0.5 && q.rect[1] < B[1] + 0.1))) out.push({ a: [a.rect[0], r2(a.rect[1] + E)], b: [a.rect[2], r2(a.rect[1] + E)] });
+    return out;
+  }
   // what is left of a floor without its truck deck, its round ramp and its lane: rects as large as they come
   function rest(f) {
     const open = f.rooms.filter((a) => a.kind === 'truck deck' || a.kind === 'rampwell' || (a.kind === 'truck way' && f.rooms.some((q) => q.kind === 'truck deck'))).map((a) => a.rect); let l = [f.rect];
@@ -99,11 +131,11 @@
     return got && { fp: Object.assign({}, got.fp, { frame: f }), industry: JSON.parse(JSON.stringify(got.industry)) };
     function work() {
       const room = MB.lotPlan.roomOf(lot.polygon.map(f.local), f.len); if (!room) return null;
-      const [lo, hi, dp] = room, fam = P.family(type.id), jp = /^(oki|tk|rj)/.test(B.biomeIdOf(b, lot) || ''), kind = fam === 'ware' ? W.TYPES[type.id].kind : T.kindOf(type.id, jp), one = fam === 'ware' ? !(W.TYPES[type.id].floors || W.KINDS[kind].floors) : !!T.YARDS[kind];
+      const [lo, hi, dp] = room, fam = P.family(type.id), jp = /^(oki|tk|rj)/.test(B.biomeIdOf(b, lot) || ''), kind = fam === 'ware' ? W.TYPES[type.id].kind : fam === 'trade' ? Q.TYPES[type.id].kind : T.kindOf(type.id, jp), one = fam === 'trade' ? !(set.floors > 1 && Q.TYPES[type.id].floors) : fam === 'ware' ? !(W.TYPES[type.id].floors || W.KINDS[kind].floors) : !!T.YARDS[kind];
       if (set.floors && one && set.floors !== 1) return null; // (floors put on by hand: an ordinary building again)
       const [f0, f1] = type.floors || [1, 1], x = B.rng(b.seed, 'floors')(), floors = set.floors || (type.tallShare != null && f1 > f0 ? (x < type.tallShare ? f1 : f0) : f0 + Math.floor(x * (f1 - f0 + 1)));
-      const hr = one && HIGH[kind], h = Math.round((hr ? hr[0] + B.rng(b.seed, 'industry-high')() * (hr[1] - hr[0]) : Math.max(4.4, type.floorHeight || 4.4)) * 10) / 10;
-      const p = (fam === 'ware' ? ware : truck)(b, type, { lo, hi, deep: dp, floors, h, jp, water, alley: true }); if (!p) return null;
+      const hr = one && fam !== 'trade' && HIGH[kind], h = Math.round((fam === 'trade' ? Math.max(3, type.floorHeight || 4) : hr ? hr[0] + B.rng(b.seed, 'industry-high')() * (hr[1] - hr[0]) : Math.max(4.4, type.floorHeight || 4.4)) * 10) / 10;
+      const p = (fam === 'ware' ? ware : fam === 'trade' ? trade : truck)(b, type, { lo, hi, deep: dp, floors, h, jp, water, alley: true }); if (!p) return null;
       // (a dock whose truck would stand in the street: loaded from the curb)
       for (const q of p.floors[0].docks) if (q.spot && q.spot[1] < -0.15) q.curb = true;
       const s = p.building, poly = [[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]].map((q) => f.world(q[0], q[1])).map((q) => [r2(q[0]), r2(q[1])]), w = wide(s), d = deep(s), n = p.n; delete p.n;

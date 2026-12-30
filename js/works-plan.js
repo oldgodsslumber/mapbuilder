@@ -8,7 +8,8 @@
  */
 (function (g) {
   const MB = (g.MB = g.MB || {}), WP = (MB.worksPlan = {}), Q = MB.worksRules, r2 = (v) => Math.round(v * 100) / 100;
-  WP.def = (type) => (type && type.works && (MB.venueDefs || {})[type.works]) || null;
+  // (the shops js/trade-rules.js WORKS names have one too: tire shops, builders, a sign shop, a boat works)
+  WP.def = (type) => { const w = type && (type.works || (MB.tradeRules && (MB.tradeRules.WORKS[type.id] || {}).venue)); return (w && (MB.venueDefs || {})[w]) || null; };
   WP.takes = (type) => { const d = WP.def(type); return !!(d && d.outside); };
 
   // The building's front, bw wide outside, its office at the left end or the right ('lo' | 'hi'): the same sums the

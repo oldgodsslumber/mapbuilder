@@ -354,8 +354,8 @@
     const fp = b.resolved && b.resolved.footprint, lot = D.get('lots', b.lot);
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
     const { len, u, v, local, world, ext } = B.frontFrame(lot);
-    if (len < 8) return null;
     if (b.resolved.industry) return planned(b, lot, world, local, len);
+    if (len < 8) return null;
     const be = ext(fp), le = ext(lot.polygon);
     const depth = be.v0; // the court: from the lot line to the building's front wall
     if (depth < 9 || be.u1 - be.u0 < (B.BOATS.includes(B.character(B.type(b.buildingType))) || B.FARMS.includes(B.character(B.type(b.buildingType))) ? 5 : 10)) return null;

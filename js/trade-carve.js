@@ -111,7 +111,8 @@
     } return out;
   };
   // every closed room on the open floor, and all the open floor one place. from: the areas you come in by
-  const joined = (l, from) => { const seen = new Set(from), q = [...from]; for (let i = 0; i < q.length; i++) for (const b of l) if (!seen.has(b) && share(q[i].rect, b.rect) >= 0.85 && !(q[i].closed && b.closed) && !(q[i].closed && !from.includes(q[i]))) { seen.add(b); q.push(b); } return l.filter((b) => !seen.has(b)); };
+  // (a room with a door wants 1.15 m of wall for it; nothing opens off the stairs but a hall or open floor)
+  const shut = (a) => a.closed || a.kind === 'stair', joined = (l, from) => { const seen = new Set(from), q = [...from]; for (let i = 0; i < q.length; i++) for (const b of l) if (!seen.has(b) && share(q[i].rect, b.rect) >= (shut(q[i]) || shut(b) ? 1.15 : 0.85) && !(shut(q[i]) && shut(b)) && !(q[i].closed && !from.includes(q[i]))) { seen.add(b); q.push(b); } return l.filter((b) => !seen.has(b)); };
 
   // ---- the lot ---------------------------------------------------------------------------------------------------
   const lay = (o, T, way, rnd) => {

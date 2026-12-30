@@ -326,7 +326,7 @@
     return rectPlace(y, { id: 'pad:' + b.id, kind: 'pad', owner: b.id }, drivable, y.stalls, entries);
   }
   function yardPlace(b, y) {
-    if (y.industry) return rectPlace(y, { id: 'yard:' + b.id, kind: 'yard', owner: b.id }, y.paved.filter((q) => !/^(walk|siding|rail dock|bins|carts|side way|fuel|wash)$/.test(q.kind)), y.stalls, y.gates.map((q) => frontEntry(y, (q.u0 + q.u1) / 2, y.world((q.u0 + q.u1) / 2, 1), { width: U.r2(q.u1 - q.u0) })), y.outer.map((d) => ({ at: y.world(d.at[0] + d.face[0], d.at[1] + d.face[1]), kind: 'dock' })));
+    if (y.industry) return rectPlace(y, { id: 'yard:' + b.id, kind: 'yard', owner: b.id }, y.paved.filter((q) => !/^(walk|siding|rail dock|bins|carts|side way|fuel|wash|plot)$/.test(q.kind)), y.stalls, y.gates.map((q) => frontEntry(y, (q.u0 + q.u1) / 2, y.world((q.u0 + q.u1) / 2, 1), { width: U.r2(q.u1 - q.u0) })), y.outer.map((d) => ({ at: y.world(d.at[0] + d.face[0], d.at[1] + d.face[1]), kind: 'dock' })));
     const gu = (y.gate.u0 + y.gate.u1) / 2;
     const entries = [frontEntry(y, gu, y.world(gu, 1), { width: U.r2(y.gate.u1 - y.gate.u0) })];
     const drivable = [y.court].concat(y.lane ? [y.lane] : [], y.paved || []).filter(Boolean);

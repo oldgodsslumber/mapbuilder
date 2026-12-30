@@ -1,6 +1,6 @@
 /* Repair and trade shops, and material yards: what each kind of place has, its sizes, and which building types are
  * which (js/trade-carve.js lays them out; tests/trade-plans.mjs checks them; TRADES_PLAN.md has the sources).
- * Nothing uses these yet. Meters. Sizes marked * are looked up; the rest are ours.
+ * The app lays its lots out by them through js/industry-plan.js; the yards' things: js/trade-yard.js. Meters. Sizes marked * are looked up; the rest are ours.
  *   tradeRules.TYPES[type id]  { kind, w, d: the building's front and depth, lots: [[W, D]] its packs' lots, ways, floors, up, jp }
  *   tradeRules.WORKS[type id]  the ones the works system (js/works-carve.js) can lay out: { venue, minLot, lots }
  */
@@ -82,7 +82,7 @@
   t('machine garage', [11, 24], [10, 18], [[20, 30], [24, 40]], { ways: { court: 1, side: 1, yard: 1 }, yard: 'road' })('dcf-maintenance-yard');
   // wider lots
   t('body shop', [13, 24], [13, 20], [[30, 42], [30, 46]], { ways: { yard: 1, side: 1, court: 1 }, yard: 'cars' })('laf-auto-body');
-  t('tire shop', [12, 26], [10, 15], [[36, 44], [30, 50], [36, 50]], { ways: { yard: 1 }, yard: 'cars' })('smw-tire-and-auto dsw-tire-shop');
+  t('tire shop', [12, 26], [10, 15], [[36, 44], [30, 50], [36, 50], [60, 80]], { ways: { yard: 1 }, yard: 'cars' })('smw-tire-and-auto dsw-tire-shop');
   t('builders\' shop', [12, 26], [11, 18], [[30, 42], [30, 50], [60, 42]], { ways: { yard: 1 }, yard: 'trade' })('smw-pole-building pnw-pole-building dsw-steel-building sgf-metal-building');
   t('metal shop', [12, 26], [11, 20], [[30, 42], [30, 50]], { ways: { yard: 1 }, yard: 'trade' })('smw-block-shop dsw-block-shop');
   t('sign shop', [10, 28], [10, 22], [[25, 40], [40, 42], [40, 60]], { ways: { yard: 2, side: 1, court: 1 }, yard: 'trade' })('lvs-sign-shop');
@@ -90,7 +90,9 @@
   t('boat shed', [10, 26], [11, 22], [[15, 30], [25, 40], [40, 42], [40, 50]], { ways: { yard: 2, court: 1 }, yard: 'boats' })('sdb-boat-shed');
   t('machine garage', [14, 34], [12, 20], [[40, 50], [60, 80], [60, 120]], { ways: { yard: 1 }, yard: 'equipment' })('rfl-implement-dealer rfl-quonset-shop');
   t('metal shop', [11, 20], [10, 18], [[20, 40], [30, 45]], { ways: { yard: 2, side: 1, court: 1 }, yard: 'trade' })('jht-metal-shop');
-  t('machine garage', [14, 34], [11, 20], [[30, 45], [40, 60], [50, 70]], { ways: { yard: 1 }, yard: 'road' })('jht-road-shop jtv-maintenance jtv-snowcat-barn');
+  t('machine garage', [14, 34], [11, 20], [[30, 45], [40, 60], [50, 70]], { ways: { yard: 1 }, yard: 'road' })('jht-road-shop jtv-snowcat-barn');
+  t('machine garage', [11, 30], [10, 20], [[20, 40], [30, 45], [40, 60]], { ways: { yard: 1, side: 1, court: 1 }, yard: 'road' })('jtv-maintenance');
+  t('metal shop', [10, 24], [10, 20], [[22, 34], [20, 30], [30, 42]], { ways: { court: 1, side: 1, yard: 1 }, yard: 'trade' })('workshop');
   // Japan and Okinawa
   const J = (o) => Object.assign({ jp: true }, o);
   t('repair garage', [6.2, 8], [9, 12.5], [[8, 14], [8, 15]], J({ floors: [1, 2], up: 'home' }))('tkr-garage');

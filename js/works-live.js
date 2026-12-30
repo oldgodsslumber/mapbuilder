@@ -18,12 +18,13 @@
   D.on('change', () => { list = null; });
 
   const restOf = (b) => !!(b.resolved && b.resolved.shore && b.resolved.shore.rest); // (a rest area's or a truck stop's grounds: js/rest-plan.js)
-  const works = () => list || (list = ((D.world && D.world.buildings) || []).filter((b) => b.resolved && (b.resolved.lot && (b.resolved.lot.works || b.resolved.lot.fuel) || restOf(b))));
+  const trade = (b) => !!(b.resolved && b.resolved.industry && MB.tradeYard && MB.tradeYard.has(b)); // (a repair or trade shop's yard, a material yard: js/trade-yard.js)
+  const works = () => list || (list = ((D.world && D.world.buildings) || []).filter((b) => b.resolved && (b.resolved.lot && (b.resolved.lot.works || b.resolved.lot.fuel) || restOf(b) || trade(b))));
   // (a gas station's forecourt the same way: js/fuel-plan.js)
-  const outside = (b) => { if (restOf(b)) return MB.furniture.pad(b); const L = b.resolved && b.resolved.lot, y = L && (L.works ? MB.furniture.yard(b) : L.fuel ? MB.furniture.pad(b) : null); return y && y.plan ? y : null; };
-  const laid = (b) => (restOf(b) ? b.resolved.shore : b.resolved.lot);
-  WL.has = (b) => restOf(b) || !!(b.resolved && b.resolved.lot && (b.resolved.lot.works || b.resolved.lot.fuel));
-  const keyOf = (b) => { const s = JSON.stringify([b.seed | 0, restOf(b) ? b.resolved.shore : b.resolved.lot]); let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length.toString(36); };
+  const outside = (b) => { if (restOf(b)) return MB.furniture.pad(b); if (trade(b)) return MB.furniture.yard(b); const L = b.resolved && b.resolved.lot, y = L && (L.works ? MB.furniture.yard(b) : L.fuel ? MB.furniture.pad(b) : null); return y && y.plan ? y : null; };
+  const laid = (b) => (restOf(b) ? b.resolved.shore : b.resolved.lot || b.resolved.industry);
+  WL.has = (b) => restOf(b) || trade(b) || !!(b.resolved && b.resolved.lot && (b.resolved.lot.works || b.resolved.lot.fuel));
+  const keyOf = (b) => { const s = JSON.stringify([b.seed | 0, laid(b)]); let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length.toString(36); };
   const wipe = (g) => { if (!g) return; if (g.parent) g.parent.remove(g); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); };
   function drop(y) { y.gone = true; wipe(y.near); wipe(y.far); y.near = y.far = null; }
 
@@ -34,7 +35,7 @@
       try { const rec = await MB.media.get(had.r); if (rec) return { cv: had.cv, l: JSON.parse(new TextDecoder().decode(await new Response(new Blob([rec.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())) }; } catch (e) { console.warn('the saved yard of', b.id, e); }
     }
     if (!(await MB.interiorsLive.load())) return null;
-    const l = restOf(b) ? MB.restPlan.pieces(b) : b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
+    const l = restOf(b) ? MB.restPlan.pieces(b) : trade(b) ? MB.tradeYard.pieces(b) : b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
     if (D.get('buildings', b.id) === b && keyOf(b) === k) { b.yardBaked = { k, cv: MB.catalogs.now, r }; if (!poke) poke = setTimeout(() => { poke = 0; D.poke('bake'); }, 1500); }
     return { cv: MB.catalogs.now, l };
   }
