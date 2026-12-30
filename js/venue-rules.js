@@ -3578,7 +3578,7 @@
       R.MOODSETS.underworks = under({});
       R.MOODSETS.underrange = under({ lights: 2.0 });
       R.MOODSETS.underschool = BOTH(Object.fromEntries(school({ lights: 2.1, floor: ['polished-concrete', 'sealed-concrete'] })));
-      R.MOODSETS.underold = under({ under: 'brick', lights: 1.5 });
+      R.MOODSETS.underold = under({ under: 'brick', lights: 1.5, tint: [0x6b655a, 0x5c574e, 0x746a5a] }); // (old worn concrete, never bright)
     }
     // </basement moods>
     // <hospital moods>
