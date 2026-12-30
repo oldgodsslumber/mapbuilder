@@ -14,6 +14,7 @@
     jp4: { label: '4-ton trucks', L: 8.4, court: 18, free: 9, lane: 5.6, door: 3.5, stall: [3, 8.4], half: 1.5 },
     jp2: { label: '2-ton trucks', L: 6.2, court: 12.6, free: 6, lane: 5, door: 3.3, stall: [2.8, 6.2], half: 1.3 },
   };
+  const K = MB.docks; if (K) { Q.TRUCKS.semi.door = Q.TRUCKS.straight.door = K.PITCH; Q.DOCK = K.DOOR; Q.SILL = K.SILL; } // (one row of doors for every place: js/dock-rules.js. Its trucks are cut to about 60%; the ones here are true size, for lots that hold them)
   Q.EDGE = 2;                        // inside the lot line: a hedge or a fence, and a way past on foot
   Q.CAR = { stall: [2.7, 5.4], aisle: 6.5 }; Q.CARJP = { stall: [2.5, 5], aisle: 6 };
   Q.WALK = 1.6; Q.HOUSE = [3, 4];    // (a walk along a wall; a gatehouse)
@@ -31,17 +32,17 @@
     freight: { label: 'Freight, by city', open: true }, travel: { label: 'Forklift way', open: true }, long: { label: 'Long and heavy', open: true }, unload: { label: 'Unloading', open: true }, sorting: { label: 'Sorting floor', open: true }, platform: { label: 'Dock platform', open: true }, storage: { label: 'Storage', open: true }, cages: { label: 'Roll cages', open: true },
     'truck bay': { label: 'Truck bay', open: true, trucks: true }, 'truck way': { label: 'Truck way', open: true, trucks: true }, 'truck deck': { label: 'Truck deck', open: true, trucks: true }, berths: { label: 'Berths', open: true, trucks: true },
     charging: { label: 'Forklift charging' }, 'locked cage': { label: 'Locked cage' }, dispatch: { label: 'Dispatch' }, drivers: { label: "Drivers' room" }, office: { label: 'Office' }, lobby: { label: 'Lobby' }, counter: { label: 'Counter' }, break: { label: 'Break room' }, lockers: { label: 'Lockers' }, restrooms: { label: 'Restrooms' }, repair: { label: 'Repairs' }, supplies: { label: 'Boxes and tape' },
-    guard: { label: 'Guard' }, waste: { label: 'Waste sorting' }, plant: { label: 'Machine room' }, linen: { label: 'Linen' }, boxesroom: { label: 'Mail boxes' }, canteen: { label: 'Canteen' }, shop: { label: 'Small shop' }, meeting: { label: 'Meeting room' }, training: { label: 'Training room' }, control: { label: 'Control room' }, hall: { label: 'Hall', open: true }, stairs: { label: 'Stairs', core: true }, lift: { label: 'Goods lift', core: true }, chute: { label: 'Chute', core: true }, rampwell: { label: 'Ramp', core: true, trucks: true },
+    guard: { label: 'Guard' }, waste: { label: 'Waste sorting' }, plant: { label: 'Machine room' }, linen: { label: 'Linen' }, boxesroom: { label: 'Mail boxes' }, canteen: { label: 'Cafeteria' }, shop: { label: 'Small shop' }, meeting: { label: 'Meeting room' }, training: { label: 'Training room' }, control: { label: 'Control room' }, hall: { label: 'Hall', open: true }, stairs: { label: 'Stairs', core: true }, lift: { label: 'Freight elevator', core: true }, chute: { label: 'Chute', core: true }, rampwell: { label: 'Ramp', core: true, trucks: true },
   };
 
   // The places on a yard of their own. truck: what they are laid out for (the first that fits); s, t: the building
   // along its docks and back from them; docks: the least; cars: [least, most]; row: what stands across the court;
   // ways: how the lot goes together: [name, weight].
   Q.YARDS = {
-    dc: { label: 'Distribution center', in: 'dc', truck: ['semi'], s: [44, 206], t: [24, 84], docks: 9, cars: [16, 90], row: ['trailer row'], extra: ['fuel'], house: true, ways: [['docks behind', 3], ['docks in front', 1.4], ['docks at the side', 2], ['docks both sides', 2]] },
+    dc: { label: 'Distribution center', in: 'dc', truck: ['semi'], s: [44, 206], t: [24, 84], docks: 9, cars: [16, 90], row: ['trailer row'], extra: ['fuel'], house: true, ways: [['docks behind', 3], ['docks in front', 1.6], ['docks both sides', 2]] },
     'dc jp': { label: 'Distribution center (Japan)', in: 'dc', jp: true, truck: ['jp10', 'jp4'], s: [26, 122], t: [12, 46], docks: 5, cars: [5, 26], row: ['truck row'], extra: ['carts'], house: true, ways: [['docks in front', 3], ['docks at the side', 2], ['docks behind', 1.6]] },
     logistics: { label: 'Logistics shed (Japan)', in: 'dc', jp: true, truck: ['jp10', 'jp4'], s: [20, 58], t: [10, 36], docks: 4, cars: [3, 9], row: ['truck row'], extra: ['carts'], ways: [['docks in front', 3], ['docks at the side', 1.6]] },
-    terminal: { label: 'Truck terminal', in: 'terminal', truck: ['semi', 'straight'], s: [24, 70], t: [9, 24], docks: 5, cars: [5, 16], row: ['trailer row', 'truck row'], extra: ['fuel'], house: true, ways: [['docks in front', 2.4], ['docks at the side', 2.4], ['docks both sides', 1.6], ['docks behind', 1.4]] },
+    terminal: { label: 'Truck terminal', in: 'terminal', truck: ['semi', 'straight'], s: [24, 126], t: [9, 31], docks: 5, cars: [5, 26], row: ['trailer row', 'truck row'], extra: ['fuel'], house: true, ways: [['docks in front', 2.4], ['docks at the side', 2.4], ['docks both sides', 1.6], ['docks behind', 1.4]] },
     parcel: { label: 'Delivery depot', in: 'parcel', truck: ['straight'], s: [20, 94], t: [9, 30], docks: 4, cars: [6, 20], row: ['van row'], extra: ['fuel'], ways: [['docks behind', 2], ['docks at the side', 2.6], ['docks in front', 1.4]] },
   };
   // Those with no yard to speak of: they stand on the street and trucks back in off it, or off the alley
@@ -51,7 +52,7 @@
     'back street': { label: 'Back-street depot (Japan)', jp: true, truck: 'jp2', ways: [['truck bay in front', 3], ['carts in front', 1.5]] },
     service: { label: 'Loading building (Japan)', jp: true, truck: 'jp4', ways: [['two bays', 3], ['one bay and a shop', 1.4]] },
     mail: { label: 'Mail terminal (Japan)', jp: true, truck: 'jp4', ways: [['yard behind, under the floors above', 3], ['yard at the side, under the floors above', 2]] },
-    ramp: { label: 'Multi-story logistics center (Japan)', jp: true, truck: 'jp10', ways: [['round ramp', 3], ['goods lifts', 1.2]] },
+    ramp: { label: 'Multi-story logistics center (Japan)', jp: true, truck: 'jp10', ways: [['round ramp', 3], ['freight elevators', 1.2]] },
   };
   // which of them a type of building is
   Q.TYPES = {
