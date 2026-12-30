@@ -42,7 +42,7 @@
 
   // ---- a warehouse: its floor is drawn in its docks' own frame, turned here to lie on the lot
   function ware(b, type, o) {
-    const w = o.hi - o.lo, t = W.TYPES[type.id], K = W.KINDS[t.kind], tall = !!(t.floors || K.floors), dry = K.through === 'quay' && !o.water;
+    const w = o.hi - o.lo, t = W.TYPES[type.id], K = W.KINDS[t.kind], tall = !!(t.floors || K.floors), dry = /^(wharf|pier)$/.test(t.kind) && !o.water;
     const p = MB.wareCarve.carve({ W: w, D: o.deep, type: type.id, water: o.water, dry }, { seed: b.seed }); if (!p || p.problems.length) return null;
     const L = (r) => [r2(o.lo + r[0]), r2(r[1]), r2(o.lo + r[2]), r2(r[3])], X = (q) => [r2(o.lo + q[0]), r2(q[1])], lift = p.inside && !['wall', 'pier'].includes(p.way) ? MB.docks.SILL : 0, box = p.building, I = p.inside;
     const F = p.flipped ? (r) => [w - r[2], r[1], w - r[0], r[3]] : (r) => r, B0 = F(box), side = I && I.side, to = (x, y) => { const q = side === 'back' ? [B0[0] + x, B0[3] - y] : side === 'right' ? [B0[2] - y, B0[1] + x] : [B0[0] + x, B0[1] + y]; return p.flipped ? [w - q[0], q[1]] : q; };
@@ -104,6 +104,8 @@
       const [f0, f1] = type.floors || [1, 1], x = B.rng(b.seed, 'floors')(), floors = set.floors || (type.tallShare != null && f1 > f0 ? (x < type.tallShare ? f1 : f0) : f0 + Math.floor(x * (f1 - f0 + 1)));
       const hr = one && HIGH[kind], h = Math.round((hr ? hr[0] + B.rng(b.seed, 'industry-high')() * (hr[1] - hr[0]) : Math.max(4.4, type.floorHeight || 4.4)) * 10) / 10;
       const p = (fam === 'ware' ? ware : truck)(b, type, { lo, hi, deep: dp, floors, h, jp, water, alley: true }); if (!p) return null;
+      // (a dock whose truck would stand in the street: loaded from the curb)
+      for (const q of p.floors[0].docks) if (q.spot && q.spot[1] < -0.15) q.curb = true;
       const s = p.building, poly = [[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]].map((q) => f.world(q[0], q[1])).map((q) => [r2(q[0]), r2(q[1])]), w = wide(s), d = deep(s), n = p.n; delete p.n;
       return { fp: { polygon: poly, area: w * d, w, d, ext: { u0: s[0], u1: s[2], v0: s[1], v1: s[3] }, irregular: false }, industry: Object.assign(p, { jp, high: p.floors[0].h, storeys: n, room: [r2(lo), r2(hi), r2(dp)] }) };
     }
