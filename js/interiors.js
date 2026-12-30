@@ -60,9 +60,11 @@
         // (never red seats at green tables, or the other way about: the second bought is cream, or black)
         const hue = (c) => { const [r, g, b] = [16, 8, 0].map((k) => (c >> k) & 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo; return d < 0.3 * hi ? '' : hi === r && g - b < 0.35 * d ? 'red' : hi === g && b - r < 0.35 * d ? 'green' : ''; }, xmas = (p, q) => p != null && q != null && hue(p) && hue(q) && hue(p) !== hue(q);
         if (fid === 'table' && s.top === 'laminate' && m.top == null && xmas(s.colors.top, m.cover)) m.top = 0xe8dcc0;
-        if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && m.cover == null && xmas(s.colors.cover, m.top)) m.cover = 0x2a2a2c;
+        if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && m.cover == null && (xmas(s.colors.cover, m.top) || xmas(s.colors.cover, m.steel))) m.cover = 0x2a2a2c;
         if (fid === 'table' && s.top === 'laminate' && s.colors.top != null) s.colors.top = m.top != null ? m.top : (m.top = s.colors.top);
         if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && s.colors.cover != null) s.colors.cover = m.cover != null ? m.cover : (m.cover = s.colors.cover);
+        // (a chair's painted steel counts too, seat and back often the same: black where it would clash)
+        if (fid === 'chair' && s.frame === 'powder' && s.colors.metal != null) { if (xmas(s.colors.metal, m.cover) || xmas(s.colors.metal, m.top)) s.colors.metal = 0x2e2f31; m.steel = s.colors.metal; }
       }
       // (a shop's vinyl tile is one quiet color; a checkerboard is a rare shop's own)
       if (fid === 'floor' && s.pattern === 'vct' && !(fix && fix.colorway) && !/^(diner|konbini)$/.test(style || '') && s.seed % 7) s.colorway = 'defgh'[s.seed % 5];

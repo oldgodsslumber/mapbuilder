@@ -212,6 +212,9 @@
     // an object's piece, one for each area (key: a further one in the same area): its style the mood's,
     // another than the last area's where there is one
     const made = {};
+    // (the place's seat colors, soft seats' first and the chairs' second: never red with green)
+    const redGreen = (c) => { const [r, g, b] = [16, 8, 0].map((k) => (c >> k) & 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); return d < 0.3 * hi ? 0 : hi === r && g - b < 0.35 * d ? 1 : hi === g && b - r < 0.7 * d ? 2 : 0; };
+    const coversOf = () => { if (!S.covers) { const c = S.shuffle(S.mood.cover), h = redGreen(c[0]); if (h && c[1] != null && redGreen(c[1]) === 3 - h) { const o = c.slice(2).find((q) => redGreen(q) !== 3 - h); c[1] = o != null ? o : 0x2a2a2c; } S.covers = c; } return S.covers; };
     S.make = (obj, area, fix, dims, key = '') => {
       const id = obj + '|' + (area && !area.room ? area.id : '') + '|' + key + '|' + JSON.stringify(fix || null);
       if (!made[id]) {
@@ -235,11 +238,11 @@
       }
       // (its seats in the place's own shades: one for the soft seats, one for the stools and chairs)
       if (S.mood.cover && made[id].colors && made[id].colors.cover != null && !(S.housed = S.housed || new Set()).has(id)) {
-        const c = (S.covers = S.covers || S.shuffle(S.mood.cover)), v = obj === 'bar stool' || obj === 'chair' ? c[1 % c.length] : c[0];
+        const c = coversOf(), v = obj === 'bar stool' || obj === 'chair' ? c[1 % c.length] : c[0];
         made[id] = Object.assign({}, made[id], { colors: Object.assign({}, made[id].colors, { cover: v }) }); S.housed.add(id);
       }
       // (what is ordered at and carried back to: the place's own color, as its seats)
-      if (S.mood.cover && (obj === 'order counter' || obj === 'tray return') && made[id].colors && !(S.branded = S.branded || new Set()).has(id)) { const c = (S.covers = S.covers || S.shuffle(S.mood.cover))[0]; made[id] = Object.assign({}, made[id], { colors: Object.assign({}, made[id].colors, { lam: c }) }); S.branded.add(id); }
+      if (S.mood.cover && (obj === 'order counter' || obj === 'tray return') && made[id].colors && !(S.branded = S.branded || new Set()).has(id)) { const c = coversOf()[0]; made[id] = Object.assign({}, made[id], { colors: Object.assign({}, made[id].colors, { lam: c }) }); S.branded.add(id); }
       return dims ? size(made[id], dims) : made[id];
     };
     return S;
@@ -856,11 +859,14 @@
   // a counter with room behind it for the staff, the public before it; rail: what stands on the wall
   // behind (a coat check's), or null
   // (the ways before it don't hold it: they are routed again round it)
-  const desk = (S, area, rail) => { const ways = S.ways; S.ways = []; if (desk1(S, area, rail)) return true; S.ways = ways; return false; };
+  const desk = (S, area, rail) => { const ways = S.ways; S.ways = []; if (desk1(S, area, rail, ways)) return true; S.ways = ways; return false; };
   // (a shop's: in its cases' own wood or paint, a wood top)
   const tillOf = (S, area, length, obj = 'checkout counter') => { caseOf(S, 'wall'); const M = S.caseModel, painted = M.finish === 'painted', q = S.make(obj, area, painted ? { body: ['laminate'], front: ['fluted', 'plain'], top: ['butcher-block'], rightEnd: ['finished'] } : { body: ['wood'], front: ['panelled'], top: ['granite', 'butcher-block'], rightEnd: ['finished'] }, { length, depth: 0.66 }); return Object.assign({}, q, { species: SPECIES[S.wood] || 'oak', colors: Object.assign({}, q.colors, { wood: F.STAIN[S.wood], lam: shopPaint(S) }) }); };
-  const desk1 = (S, area, rail) => {
-    const { plan, L } = S, door = plan.doors[0], at = (g, u) => { const p = S.at(g, u, 1); return Math.hypot(p[0] - door.x, p[1] - 0.5); }, layout = (area.layout = V.layoutsOf(S, area)[0]);
+  const desk1 = (S, area, rail, was) => {
+    const { plan, L } = S, solids = () => L.pieces.filter((p) => !p.zone && !p.flat && p.z0 < 1.5).flatMap((p) => rectsOf(p)); let open = null;
+    // (a wide way lost before the desk came, to what stands there already, is not the desk's doing: then it only has to be walked up to)
+    const lostBefore = () => { if (open == null) { const own = L.pieces.filter((p) => p.area === area.id && (p.role === 'coat rail' || p.must)); const s = L.pieces.filter((p) => !own.includes(p) && !p.zone && !p.flat && p.z0 < 1.5).flatMap((p) => rectsOf(p)); open = !!C.ways(Object.assign({}, plan), s.concat(plan.staff.slice(0, -1)), plan.mouths.slice(0, -1)); } return !open; };
+    const door = plan.doors[0], at = (g, u) => { const p = S.at(g, u, 1); return Math.hypot(p[0] - door.x, p[1] - 0.5); }, layout = (area.layout = V.layoutsOf(S, area)[0]);
     const what = area.kind === 'checkout' ? 'checkout counter' : area.kind === 'reception' ? 'front desk' : 'reception counter';
     const size0 = rail ? 1.8 : Math.min(3.4, 1.3 + (S.W * S.D) / 90), walls = S.walls(area, false).filter((g) => g.len > 1.25), facing = /facing/.test(layout), rank = (g) => (facing ? (g.side === 's' ? 0 : 1) : g.side === 's' ? 1 : 0) + (g.side === 'n' ? 3 : 0);
     walls.sort((a, b) => rank(a) - rank(b) || b.len - a.len);
@@ -885,7 +891,7 @@
           S.aim('behind the counter', t[0][0], t[0][1], c, 0.35); S.aim('the counter', t[1][0], t[1][1], c, 0.35);
           if (!reached(S, t)) return false;
           // (a way kept to its open end, round it)
-          const solid = L.pieces.filter((p) => !p.zone && !p.flat && p.z0 < 1.5).flatMap((p) => rectsOf(p)), ways = C.ways(Object.assign({}, plan), solid.concat(plan.staff), plan.mouths);
+          const ways = C.ways(Object.assign({}, plan), solids().concat(plan.staff), plan.mouths) || (lostBefore() ? was : null);
           if (!ways) return false;
           S.ways = ways;
           return true;
