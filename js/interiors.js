@@ -8286,11 +8286,23 @@
       for (const [w, d, lk] of [[1.2, 0.7, look], [0.9, 0.5, ['farm']]]) kinds.push(made([{ spec: L.roll('shoptable', null, { look: lk, goods }, { w, d }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
       count.retail = 1;
     }
+    // (a storefront office's open floor: a round table and its clients' chairs, four or two)
+    if (!zi && plan.room.recipe === 'office' && /^(realtor|tax)$/.test(plan.room.venue || '') && !L.pieces.some((q) => q.role === 'meeting table')) {
+      const c0 = L.pieces.find((q) => q.role === 'client chair'), n0 = L.n; L.n += 7300;
+      const tb = c0 && L.roll('table', 'dining', { shape: ['round'], height: ['dining'] }, { W: 1, D: 1 }); L.n = n0;
+      if (c0) for (const four of [true, false]) {
+        const r = 0.5 + depthOf(L, c0.spec) / 2 + 0.02, cl = [{ spec: tb, x: 0, y: 0, a: 0, z: 0, role: 'meeting table' }];
+        for (const [x, y, a] of [[0, -r, Math.PI], [0, r, 0], ...(four ? [[-r, 0, Math.PI / 2], [r, 0, -Math.PI / 2]] : [])]) cl.push({ spec: c0.spec, x, y, a, z: 0, role: 'client chair' });
+        kinds.push(made(cl, [], 'meet'));
+      }
+      count.meet = 1;
+    }
     // (a storefront office's, between its rows of desks: a potted plant or two, no wider than the way past allows)
     if (!zi && plan.room.recipe === 'office' && /^(realtor|tax)$/.test(plan.room.venue || '')) {
-      const pl = L.roll('plant', 'urban', { kind: ['snake', 'rubber', 'fiddle'], mount: ['floor'], pot: ['concrete', 'fiberglass'] }, { w: 0.5, d: 0.5, h: 1.3 });
-      kinds.push(made([{ spec: pl, x: 0, y: 0, a: 0, z: 0, role: 'planter' }], [], 'planter'));
-      count.planter = 2;
+      const pl = L.roll('plant', 'urban', { kind: ['snake'], mount: ['floor'], pot: ['concrete', 'fiberglass'] }, { w: 0.44, d: 0.44, h: 1.0 });
+      // (a row of them set close, a low hedge down the way through; never one pot alone out on the floor)
+      for (const k of [4, 3, 2]) kinds.push(made([...Array(k).keys()].map((i) => ({ spec: pl, x: 0, y: (i - (k - 1) / 2) * 0.46, a: 0, z: 0, role: 'planter' })), [], 'planter'));
+      count.planter = 1;
     }
     // (a stock room's: shelving back to back down its middle, the room's own wall racks' kind)
     if (zi && kinds.every((k) => k.key !== 'center')) {
