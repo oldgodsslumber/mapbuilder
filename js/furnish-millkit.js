@@ -152,6 +152,8 @@
     // (done last, so a side the machine has dressed itself is left alone)
     const later = []; c.last = () => { for (const l of later) c.dress(...l); later.length = 0; };
     c.B = (n, mat, x0, x1, y0, y1, z0, z1, k, r) => {
+      // (one longer than any plate is made: several, end to end)
+      { const ws = [x1 - x0, y1 - y0], a = ws[0] > ws[1] ? 0 : 1, L = ws[a], o = [ws[1 - a], z1 - z0].sort((p, q) => q - p)[0]; if (hi && L > 8 && L < o * 7) { const q = Math.ceil(L / 7); for (let i = 0; i < q; i++) { const p = (i * L) / q + (i ? 0.002 : 0), e = ((i + 1) * L) / q; c.B(n, mat, a ? x0 : x0 + p, a ? x1 : x0 + e, a ? y0 + p : y0, a ? y0 + e : y1, z0, z1, k, r); } return; } }
       if (c.lite && r) { const e = [x1 - x0, y1 - y0, z1 - z0], big = Math.max(...e); if (big > 1.5) r = Math.max(r, Math.min(big / 180, Math.min(...e) * 0.12)); if (c.lite > 1 && big > 1.5 && big < Math.min(...e) * 150) { c.box(n, mat, x0, x1, y0, y1, z0, z1, 0, k, PLAIN); return; } } // (a long edge rounded very finely is cut into many short pieces)
       B(n, mat, x0, x1, y0, y1, z0, z1, k, r); if (!hi || !/^(powder|stainless|gloss|concrete|plastic|galvanized)$/.test(mat)) return;
       const w = x1 - x0, d = y1 - y0, h = z1 - z0, on = (d > 0.6 && h > 0.6 && w > 0.12 ? 'lr' : '') + (w > 0.6 && h > 0.6 && d > 0.12 ? 'k' : '') + (w > 0.55 && d > 0.55 && c.H < 1.6 ? 't' : ''), use = [...on].filter((s) => !(c.skip || '').includes(s)).join(''); if (use) later.push([n, mat, x0, x1, y0, y1, z0, z1, k, use, { r: r || 0, flat: true, auto: true, plain: mat === 'concrete' }]);
