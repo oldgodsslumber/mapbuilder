@@ -1,6 +1,6 @@
 # Repair and trade shops, and material yards: floor plans
 
-The second and third industry families of INDUSTRY_PLAN.md. Their outsides are built in 3D; their insides are not.
+The second and third industry families of INDUSTRY_PLAN.md. Their outsides are built in 3D, and their ground floors can be walked into.
 
 ## In the app
 
@@ -66,9 +66,16 @@ Everything else (rooms, benches, bins, racks, machine bays, home rooms) is our o
 - Parking garages: nyt-garage, bbr-parking-garage, sfd-parking-garage.
 - rjr-precast, okv-pottery, rjs-rice-shed, rjs-tea-factory, hnw-hotel-laundry, sfr-bakery: closer to factories and food plants.
 
-## Rooms still to come
+## The rooms
 
-The plans already place every area below. No room is furnished from them yet: places that use the warehouse inside keep it, the works types have the works' inside, and the rest have none.
+Every area below is furnished on the ground floor (`js/trades-inside.js`, on the walls, doors and lamps of `js/industry-inside.js`). A type that got a works on its lot has the works' inside instead.
+
+- Each area has a list: what it is for, one for so many square meters, and what goes along its walls. One model of a thing for the whole place, what is on it varies.
+- Lift bays get one model of lift that fits every bay, and most have a car on it. Body, prep and second-car bays have a car on its wheels, or an engine out on a stand. Machine bays have a tractor, a forklift, a pickup, a van or a box truck.
+- Garages let by the month have a car, a workshop or things in storage.
+- New machines are the `tradefix` family (`js/furnish-tradeshops.js`).
+- **Upstairs is closed.** The plans' stair rooms are 2 to 2.8 m wide and 2.8 to 3.5 m deep; the stairs need 2.8 x 4.9 m for a 3.2 m floor and 2.8 x 6.1 m for a 4.6 m floor. The stair room is a store room until the plans make it larger.
+- `node tests/trades-inside.mjs` lays out every type in Node. `tests/industry-inside.mjs` has some of them in the browser.
 
 | Kind | Types | Rooms | Work areas |
 |---|---|---|---|

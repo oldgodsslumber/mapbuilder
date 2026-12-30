@@ -1,4 +1,4 @@
-// A warehouse or a trucking place walked into on the map: every floor of its plan (js/industry-plan.js), furnished by
+// A warehouse, a trucking place or a repair or trade shop walked into on the map: every floor of its plan (js/industry-plan.js), furnished by
 // js/industry-inside.js and shown as the floors of a building whose inside was drawn are (js/inside-live.js, whose L.of
 // and L.has answer for these as well).
 //
@@ -9,10 +9,10 @@
 //   IV.all()      every one of them laid out (a test, an export)
 // Loads after js/inside-live.js and before js/interiors-live.js.
 (function () {
-  const MB = window.MB, D = MB.doc, LL = MB.insideLive, IV = (MB.industryLive = {}), WAIT = 2500, KEEP = 3, UNIT = 'in', NAMES = { ware: 'Warehouse', truck: 'Truck terminal' };
+  const MB = window.MB, D = MB.doc, LL = MB.insideLive, IV = (MB.industryLive = {}), WAIT = 2500, KEEP = 3, UNIT = 'in', NAMES = { ware: 'Warehouse', truck: 'Truck terminal', trade: 'Workshop' };
   IV.enabled = true; IV.OFF = new Set(); // (kinds left with the inside they had: 'family:kind')
   const failed = new Set(), bad = new Set(), loaded = new Map(), loading = new Set();
-  const indOf = (b) => { const ind = IV.enabled && LL.enabled && b && !b.designId && MB.industryPlan ? MB.industryPlan.of(b) : null; return ind && ind.family !== 'trade' && !IV.OFF.has(ind.family + ':' + ind.kind) ? ind : null; };
+  const indOf = (b) => { const ind = IV.enabled && LL.enabled && b && !b.designId && MB.industryPlan ? MB.industryPlan.of(b) : null; return ind && !IV.OFF.has(ind.family + ':' + ind.kind) ? ind : null; };
   // (what it is laid out as: its plan and its seed)
   const keys = new WeakMap(), hash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
   const keyOf = (b, ind) => { let k = keys.get(ind); if (!k) { const { family, kind, building, floors } = ind, t = JSON.stringify([family, kind, building, floors]); keys.set(ind, (k = hash(t) + t.length.toString(36))); } return 'in:' + (b.seed | 0) + ':' + k; };

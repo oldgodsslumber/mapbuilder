@@ -1,14 +1,15 @@
-// The insides of the warehouses and trucking places (js/industry-inside.js, js/industry-live.js): every kind on lots of
+// The insides of the warehouses, trucking places and trade shops (js/industry-inside.js, js/industry-live.js): every kind on lots of
 // its size, over several seeds: every room furnished and reached on foot, nothing in the way of a door, the same twice;
 // then some of them standing on the map: laid out once and saved, their doors where the building has them, walked into.
 //   node tests/industry-inside.mjs [kind,kind..]     SEEDS=6 for more of each
 import { boot } from './harness.mjs';
 const only = process.argv[2] ? process.argv[2].split(',') : null, SEEDS = +(process.env.SEEDS || 3), t = await boot('industry-inside'), { page, open, check, done } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
-await W(() => MB.interiorsLive.load()); await page.addScriptTag({ url: 'js/industry-inside.js' });
+await W(() => MB.interiorsLive.load()); await page.addScriptTag({ url: 'js/trades-inside.js' }); await page.addScriptTag({ url: 'js/industry-inside.js' });
 // [type, lots]: each in a region that has it (a Japanese one lays it out the Japanese way)
 const L = [['warehouse', [[90, 80], [60, 55]]], ['nyo-wholesale', [[35, 42], [20, 40]]], ['cne-cold-storage', [[60, 55], [40, 45]]], ['btd-rail-warehouse', [[60, 55], [45, 50]]], ['nyc-warehouse', [[50, 45], [30, 40]]], ['nsg-wharf-shed', [[60, 45]]], ['sfd-pier-shed', [[70, 60]]], ['smw-self-storage', [[70, 80]]], ['nyc-self-storage', [[50, 45], [35, 42]]],
-  ['distribution-center', [[160, 120]]], ['chb-truck-terminal', [[110, 70]]], ['chl-loading-dock', [[17, 32], [13, 30]]], ['ne-delivery-depot', [[90, 62], [60, 58]]], ['rjr-logistics', [[58, 58]]], ['tkr-depot', [[16, 22], [13, 19]]], ['tkm-service', [[14, 19]]], ['tkm-mail-terminal', [[60, 43]]], ['tkb-logistics', [[120, 57]]], ['tke-depot', [[9, 15]]]];
+  ['distribution-center', [[160, 120]]], ['chb-truck-terminal', [[110, 70]]], ['chl-loading-dock', [[17, 32], [13, 30]]], ['ne-delivery-depot', [[90, 62], [60, 58]]], ['rjr-logistics', [[58, 58]]], ['tkr-depot', [[16, 22], [13, 19]]], ['tkm-service', [[14, 19]]], ['tkm-mail-terminal', [[60, 43]]], ['tkb-logistics', [[120, 57]]], ['tke-depot', [[9, 15]]],
+  ['nyc-garage', [[12, 30]]], ['laf-auto-body', [[30, 42]]], ['chb-garage-row', [[15, 38]]], ['nsg-canal-workshop', [[12, 30]]], ['sgf-boat-works', [[30, 50]]], ['okn-printworks', [[16, 24]]], ['nfq-cooperage', [[10, 26]]], ['rfl-implement-dealer', [[60, 80]]], ['jht-lumber-yard', [[30, 50]]]];
 const home = (id) => W((id) => ((MB.buildings.type(id).fills || []).find((f) => f.biome) || {}).biome || 'suburban-midwest', id);
 const build = (type, biome, lots, n) => W(([type, biome, lots, n]) => {
   const D = MB.doc, B = MB.buildings, w = D.newWorld('in'), ids = []; w.meta.baseBiome = biome; D.load(w); let x = 0; const row = []; for (let i = 0; i < n; i++) for (const [a, d] of lots) { row.push([x, a, d]); x += a + 20; }
@@ -29,7 +30,7 @@ for (const [type, lots] of L) {
   check(`${type}: every room furnished and reached on foot, the same twice`, r.floors > 0 && !Object.keys(r.bad).length, Object.keys(r.bad).length || !r.floors ? r : `${r.floors} floors, ${r.pieces} things: ${r.kinds.join(', ')}`);
 }
 // on the map
-for (const [type, lots] of [['warehouse', [[90, 80]]], ['distribution-center', [[160, 120]]], ['ne-delivery-depot', [[90, 62]]], ['nyc-warehouse', [[50, 45]]]]) {
+for (const [type, lots] of [['warehouse', [[90, 80]]], ['distribution-center', [[160, 120]]], ['ne-delivery-depot', [[90, 62]]], ['nyc-warehouse', [[50, 45]]], ['laf-auto-body', [[30, 42]]], ['nyc-garage', [[12, 30]]]]) {
   if (only && !only.some((o) => type.includes(o))) continue; await build(type, 'suburban-midwest', lots, 1); await W(() => MB.view3d.setMode('full')); for (let i = 0; i < 200; i++) { await sleep(200); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
   const r = await W(async () => { const b = MB.doc.get('buildings', window.IDS[0]), IV = MB.industryLive, wait = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((q) => setTimeout(q, 100)); }; await IV.all(); const n = (b.baked || []).filter((e) => e.unit === 'in').length, ref = n && b.baked.find((e) => e.unit === 'in').r; await IV.all(); await wait(() => { const o = MB.insideLive.of(b); return !o || !o.wait; }); const o = MB.insideLive.of(b); if (!o) return { n, takes: IV.takes(b) };
     const wins = MB.view3d.buildingWins(b.id), g = o.rooms[0], at = MB.insideLive.at(b, g.unit, wins); return { n, again: b.baked.filter((e) => e.unit === 'in' && e.r === ref).length, rooms: o.rooms.length, ways: at.exits.length, missing: MB.roomBake.missing().length, exit: at.exits[0], z: g.frame.z, frame: g.frame, W: g.g.W, D: g.g.D }; });
