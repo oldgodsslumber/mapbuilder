@@ -43,7 +43,7 @@
   const tones = (s) => PAINT[s.tone].map(lin), seeded = (s, r) => ({ seed: Math.floor(r() * 1e9) });
 
   F.family({
-    id: 'arcadecab', name: 'Arcade cabinets', kind: 'arcade', budget: { l0: 5200, l1: 420 },
+    id: 'arcadecab', name: 'Arcade cabinets', kind: 'arcade', budget: { l0: 13000, l1: 420 },
     slots: { kind: ['upright', 'wide', 'table'], look: ['classic', 'slant', 'curvy', 'square'], tone: TONES, art: ARTS },
     dims: { w: (s) => ({ upright: [0.64, 0.7], wide: [0.98, 1.1], table: [0.84, 0.9] })[s.kind], d: (s) => ({ upright: [0.78, 0.84], wide: [0.86, 0.94], table: [0.56, 0.62] })[s.kind], h: (s) => ({ upright: [1.72, 1.86], wide: [1.78, 1.9], table: [0.7, 0.76] })[s.kind] },
     rules: () => [], styles: { arcadebar: { kind: ['upright', 'wide', 'table'], look: ['classic', 'slant', 'curvy', 'square'], tone: TONES, art: ARTS } }, palette: seeded, details: () => ['side', 'panel', 'screen'],
@@ -67,6 +67,22 @@
       const z1 = zd - 0.008, z2 = zd + 0.05, ys = yd + 0.01, yb = ym + 0.02; PX('panel', 'plastic', [[ys, zd - 0.018], [yb, zd - 0.018], [yb, z2], [ys, z1]], xa, xb, k1);
       const zAt = (y) => z1 + ((z2 - z1) * (y - ys)) / (yb - ys), pl = wide ? 4 : L === 'square' || L === 'classic' ? 2 : 1;
       if (hi) for (let p = 0; p < pl; p++) { const w = (xb - xa) / pl, x = xa + (p + 0.5) * w, kp = [k2, kL, lin(0xe84a4a), lin(0x4ac8f0)][p], sx = pl > 1 ? x - w * 0.22 : x - w * 0.24, y = (ys + yb) / 2 - 0.02; rod('panel.stick', 'chrome', [sx, y, zAt(y) - 0.004], [sx, y, zAt(y) + 0.055], 0.005, lin(STEEL), { n: 6 }); Q.ball('panel.ball', 'gloss', sx, y, zAt(y) + 0.066, 0.0165, kp, 10); for (let i = 0; i < (pl > 2 ? 2 : 3); i++) lathe('panel.button', 'gloss', [x + w * (pl > 1 ? 0.08 : 0.06) + i * 0.042, y + (i % 2 ? 0.02 : -0.012), zAt(y + (i % 2 ? 0.02 : -0.012)) - 0.002], Z, [[0, 0.015], [0.009, 0.0135]], 10, i === 1 ? kL : kp); }
+      if (hi) {
+        // (what is printed on the deck: a band front and back, a patch under each stick, rings round the buttons, a start button each)
+        const dv = K.unit([0, yb - ys, z2 - z1]), dl = Math.hypot(yb - ys, z2 - z1), fd = { o: [0, (ys + yb) / 2 - dv[2] * 0.0009, (z1 + z2) / 2 + dv[1] * 0.0009], u: X, v: dv, w: [0, -dv[2], dv[1]] }, fe = out(fd, 0.0009), wa = (xb - xa) / 2, kI = dim(k1, 0.42);
+        I.rects('panel.art', 'gloss', k2, [[-wa + 0.012, wa - 0.012, -dl / 2 + 0.012, -dl / 2 + 0.02], [-wa + 0.012, wa - 0.012, dl / 2 - 0.062, dl / 2 - 0.056]], fd);
+        for (let p = 0; p < pl; p++) {
+          const w = (xb - xa) / pl, x = xa + (p + 0.5) * w, sx = x - w * (pl > 1 ? 0.22 : 0.24), sv = -0.02 / dv[1], bx = x + w * (pl > 1 ? 0.08 : 0.06), nb = pl > 2 ? 2 : 3;
+          I.disc('panel.art', 'gloss', kI, sx, sv, 0.036, fd, 18); I.disc('panel.dust', 'gloss', lin(DARK), sx, sv, 0.018, fe, 14);
+          for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) I.quads('panel.arrow', 'gloss', k2, [[[sx + a * 0.031, sv + b * 0.031], [sx + a * 0.022 - b * 0.006, sv + b * 0.022 + a * 0.006], [sx + a * 0.022, sv + b * 0.022], [sx + a * 0.022 + b * 0.006, sv + b * 0.022 - a * 0.006]]], fe);
+          I.rects('panel.art', 'gloss', kI, [[bx - 0.03, bx + (nb - 1) * 0.042 + 0.03, sv - 0.04, sv + 0.048]], fd);
+          for (let i = 0; i < nb; i++) { const y = (ys + yb) / 2 - 0.02 + (i % 2 ? 0.02 : -0.012); m.as('panel.collar', 'plastic', () => torus(m, [bx + i * 0.042, y, zAt(y) + 0.0008], fd.w, 0.0165, 0.0026, 12, 5, lin(0xf0f0ec)), { joint: true }); }
+          const yS = yb - 0.03; lathe('panel.start', 'lamp', [x, yS, zAt(yS) - 0.002], Z, [[0, 0.0105], [0.007, 0.0095]], 10, lin(0xf4f0dc)); I.rects('panel.card', 'paper', lin(0xf0ecdc), [[x + 0.02, x + 0.075, dl / 2 - 0.045, dl / 2 - 0.014]], fd); I.rects('panel.ink', 'paper', lin(DARK), [0, 1, 2].map((i) => [x + 0.025, x + 0.07 - i * 0.009, dl / 2 - 0.023 - i * 0.008, dl / 2 - 0.02 - i * 0.008]), fe);
+        }
+        // (the molding pressed into the front edge of both sides, foot to roof)
+        const rise = [[low[0]].concat(low.slice(3).reverse()), [mid[0], mid[4], mid[3]], L === 'curvy' ? [top[0], top[6], top[5], top[4]] : L === 'slant' ? [top[0], top[4], top[3]] : [top[0], top[3]]];
+        for (const [g, x] of [[0, x0 + st / 2], [1, x1 - st / 2]]) rise.forEach((l, q) => { for (let i = 0; i + 1 < l.length; i++) { const v = K.unit([0, l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]]), e = Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]); m.as(`trim.${g}.${q}`, 'plastic', () => F.slab(m, { o: [x, l[i][0], l[i][1]], u: X, v, w: [0, -v[2], v[1]] }, [[-st / 2 + 0.002, i || q ? 0 : 0.002], [st / 2 - 0.002, i || q ? 0 : 0.002], [st / 2 - 0.002, e], [-st / 2 + 0.002, e]], -0.003, 0.0022, 0, k2, { nE: 1, nT: 1 }), { joint: true, sharp: true }); } });
+      }
       // (the picture, leaning back in its bezel)
       const d = [0, yq - ym, zt - zd - 0.13], len = Math.hypot(d[1], d[2]), v = [0, d[1] / len, d[2] / len], w = [0, -v[2], v[1]], f = { o: [0, (ym + yq) / 2 + w[1] * 0.0009, (zd + 0.13 + zt) / 2 + w[2] * 0.0009], u: X, v, w }, sw = Math.min(W - 0.12, len * (wide ? 1.5 : 1.02)), sh = Math.min(len * 0.86, sw * 0.98);
       I.rects('screen', 'screen', hi ? kS : dim(kL, 0.5), [[-sw / 2, sw / 2, -sh / 2, sh / 2]], f); if (hi) { I.rects('bezel', 'gloss', k2, [[-sw / 2 - 0.014, -sw / 2 - 0.004, -sh / 2 - 0.01, sh / 2 + 0.01], [sw / 2 + 0.004, sw / 2 + 0.014, -sh / 2 - 0.01, sh / 2 + 0.01]], f); show(I, 'screen', SC, sw * 0.94, sh * 0.94, R, f); }
@@ -77,6 +93,15 @@
         const f1 = out(ft, 0.0009), f2 = out(ft, 0.0018); I.rects('marquee.art', 'gloss', k1, [[-mw / 2 + 0.01, mw / 2 - 0.01, -mh * 0.36, -mh * 0.2], [-mw / 2 + 0.01, mw / 2 - 0.01, mh * 0.2, mh * 0.36]], f1); I.rects('marquee.art', 'gloss', kB, bits(s.art === 'ship' ? 'ship' : 'bug', 0, 0, mh / 12).concat(bits('ship', -mw * 0.32, 0, mh / 16), bits('ship', mw * 0.32, 0, mh / 16)), f2);
         // (the coin door, the kick plate)
         const q = low.slice(-1)[0], v3 = K.unit([0, q[0] - y0 - foot, q[1]]), t = 0.4 / v3[2], fc = { o: [0, y0 + foot + 0.014 + v3[1] * t, 0.4], u: X, v: v3, w: [0, -v3[2], v3[1]] }; m.as('coin', 'powder', () => F.slab(m, fc, [[-0.13, -0.14], [0.13, -0.14], [0.13, 0.14], [-0.13, 0.14]], -0.004, 0.012, 0.003, lin(0x2c2c30), { nE: 1, nT: 1 }), { joint: true, sharp: true }); I.rects('coin.slot', 'lamp', lin(0xe04a2a), [[-0.079, -0.031, 0, 0.07], [0.031, 0.079, 0, 0.07]], out(fc, 0.0129)); for (const x of [-0.055, 0.055]) lathe('coin.lock', 'chrome', at(out(fc, 0.0115), x, -0.07), fc.w, [[0, 0.011], [0.004, 0.01]], 8, lin(STEEL));
+        const cw = (xb - xa) / 2, pt = (z) => (z - 0.4) / v3[2], ze = q[1] - 0.03, f0 = out(fc, 0.0009), slabC = (n, mat, a, b, c0, c1, d0, d1, k, bv = 0.0012) => m.as(n, mat, () => F.slab(m, fc, [[a, c0], [b, c0], [b, c1], [a, c1]], d0, d1, bv, k, { nE: 1, nT: 1 }), { joint: true, sharp: true });
+        // (a slot over each lit reject, a cup where coins come back, a price under glass, hinges down one side, a frame round the door)
+        for (const e of [-0.055, 0.055]) { slabC('coin.plate', 'stainless', e - 0.036, e + 0.036, 0.082, 0.122, 0.0105, 0.0146, lin(STEEL)); I.rects('coin.slit', 'rubber', lin(0x08080a), [[e - 0.002, e + 0.002, 0.089, 0.115]], out(fc, 0.0155)); slabC('coin.cup', 'chrome', e - 0.026, e + 0.026, -0.052, -0.012, 0.0105, 0.0162, dim(lin(STEEL), 0.8)); I.rects('coin.well', 'rubber', lin(0x08080a), [[e - 0.019, e + 0.019, -0.046, -0.02]], out(fc, 0.0171)); }
+        I.rects('coin.card', 'paper', lin(0xf0ecdc), [[-0.09, 0.09, -0.125, -0.09]], out(fc, 0.0129)); I.rects('coin.ink', 'paper', lin(0xb82e28), [[-0.08, -0.02, -0.118, -0.097]], out(fc, 0.0138)); I.rects('coin.ink', 'paper', lin(DARK), [[-0.01, 0.08, -0.104, -0.1], [-0.01, 0.06, -0.115, -0.111]], out(fc, 0.0138));
+        for (const [a, b, c0, c1] of [[-0.143, -0.1285, -0.153, 0.153], [0.1285, 0.143, -0.153, 0.153], [-0.129, 0.129, 0.1385, 0.153], [-0.129, 0.129, -0.153, -0.1385]]) slabC('coin.frame', 'stainless', a, b, c0, c1, -0.003, a > -0.129 && b < 0.1295 ? 0.0082 : 0.009, dim(lin(STEEL), 0.7), 0); for (const z of [-0.09, 0.09]) rod('coin.hinge', 'chrome', at(out(fc, 0.012), -0.131, z - 0.02), at(out(fc, 0.012), -0.131, z + 0.02), 0.0045, lin(STEEL), { n: 6 });
+        // (a kick plate where shoes go; its front painted to go with its sides)
+        slabC('kick', 'treadplate', -cw + 0.012, cw - 0.012, pt(0.022), pt(0.115), -0.003, 0.0026, dim(lin(STEEL), 0.75)); for (const e of [-1, 1]) for (const z of [0.036, 0.1]) lathe('kick.screw', 'chrome', at(out(fc, 0.002), e * (cw - 0.026), pt(z)), fc.w, [[0, 0.005], [0.0036, 0.004]], 6, lin(STEEL));
+        const c0 = pt(0.13), c1 = pt(ze); if (L === 'slant' || L === 'square') for (const [e, k, t9] of [[0, k1, 0.09], [0.1, k2, 0.035], [0.145, k1, 0.018]]) I.quads('front.art', 'gloss', k, [[[-cw + 0.006, c0 + e], [cw - 0.006, c1 - 0.2 + e], [cw - 0.006, c1 - 0.2 + e + t9], [-cw + 0.006, c0 + e + t9]]], f0);
+        else for (const e of [-1, 1]) I.rects('front.art', 'gloss', k1, [e < 0 ? [-cw + 0.03, -cw + 0.066, c0, c1] : [cw - 0.066, cw - 0.03, c0, c1]], f0), I.rects('front.art', 'gloss', k2, [e < 0 ? [-cw + 0.074, -cw + 0.086, c0, c1] : [cw - 0.086, cw - 0.074, c0, c1]], f0);
         // (down both sides: its picture)
         const aw = ye - yq - 0.05, ah = zt - 0.22, cy = (yq + ye) / 2; for (const e of [-1, 1]) picture(I, 'side.art.' + (e + 1), s.art, aw, ah, k1, k2, { o: [e < 0 ? x0 : x1, cy, 0.13 + ah / 2], u: [0, e, 0], v: Z, w: [e, 0, 0] });
       }
