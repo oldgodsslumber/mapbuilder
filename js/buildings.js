@@ -2021,6 +2021,8 @@
     const US_TRADE = { bar: 43, pub: 43, jazz: 43, juice: 50, cafe: 50, bakery: 50, restaurant: 7, diner: 11, grocer: 9, market: 24, barber: 30, laundry: 32, salon: 30, nails: 31, cleaners: 32, liquor: 33, phones: 34, books: 35, takeout: 36, tax: 37, cards: 38, mattress: 39, gallery: 40, icecream: 42, pizza: 12 };
     const tid = type.id || '';
     const usRoom = (h, trade) => {
+      if ((r.features || []).includes('louis-tower')) return 60; // (a hotel room, however tall its window)
+      if ((r.features || []).includes('louis-palace')) return 61; // (its halls)
       const ground = h < fh * 0.95;
       if (trade === 'seafood') return ground ? (chr === 'shack' ? 46 : 41) : 0;
       if (trade && US_TRADE[trade]) return ground ? US_TRADE[trade] : 0;
@@ -2216,7 +2218,7 @@
       if (lp) { fp = lp.fp; if (!Array.isArray(ov.offset) || !(ov.offset[0] || ov.offset[1])) r.lot = lp.lot; }
     }
     if (b.farmPlan && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const fm = MB.farmPlan.of(b, lot, type); if (fm) { fp = fm.fp; r.farm = fm.farm; } } // (the whole farm laid out: js/farm-plan.js)
-    if (b.industryPlan && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const ip = MB.industryPlan.make(b, lot, type, { floors: has('floors') ? ov.floors : 0 }); if (ip) { fp = ip.fp; r.lot = null; r.industry = ip.industry; } } // (a warehouse or trucking place, its yard and its floors: js/industry-plan.js)
+    if (b.industryPlan && !(r.lot && r.lot.works) && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const ip = MB.industryPlan.make(b, lot, type, { floors: has('floors') ? ov.floors : 0 }); if (ip) { fp = ip.fp; r.lot = null; r.industry = ip.industry; } } // (a warehouse, a trucking place, a repair or trade shop, its yard and its floors: js/industry-plan.js)
     if (fp && b.homeGarage) fp = MB.homePlan.addGarage(fp, b.homeGarage, lot);
     // moved by hand on its lot (dragged in Select): [east, north] metres from where it would stand
     const off = Array.isArray(ov.offset) ? ov.offset : null;
@@ -3445,8 +3447,8 @@
     if (face) [fx, fy] = face;
     // the lot: the outline plus 2 m round it, its setback in front (the building is set back by it
     // on its lot), and the room a design asks for beside and behind it for its yard (yardRoom:
-    // [side, rear] metres; a gassho house's kura and fire pond)
-    const m = 2, yr = Array.isArray(design.yardRoom) ? design.yardRoom : [0, 0], side = Math.max(m, yr[0] || 0), rear = Math.max(m, yr[1] || 0), front = Math.max(m, design.setback || 0);
+    // [side, rear, front] metres; a gassho house's kura and fire pond)
+    const m = 2, yr = Array.isArray(design.yardRoom) ? design.yardRoom : [0, 0], side = Math.max(m, yr[0] || 0), rear = Math.max(m, yr[1] || 0), front = Math.max(m, design.setback || 0, yr[2] || 0);
     const hw = (u1 - u0) / 2 + side, hd = (v1 - v0 + front + rear) / 2;
     const tw = [-fy, fx], vw = [-fx, -fy];
     if (head) {

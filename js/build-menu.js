@@ -27,7 +27,8 @@
   const stock = () => { const ids = new Set(); for (const f of [MB.defaults.civicDesigns, MB.defaults.landmarkDesigns]) for (const d of f ? f() : []) ids.add(d.id); return ids; };
   let ready = null; const isReady = (id) => (ready || (ready = stock())).has(id);
   const landmark = (d) => isReady(d.id) && !MB.defaults.civicDesigns().some((c) => c.id === d.id);
-  const homeOf = (d) => HOME[d.id.split('-')[1]] || /./;
+  const ALSO = { 'd-lv-jazz-casino': /^(lv|nola)-/ }; // (at home in more than one place)
+  const homeOf = (d) => ALSO[d.id] || HOME[d.id.split('-')[1]] || /./;
   const SIZE = ['low', 'medium', 'high', 'estate'];
   const useOf = (t) => { const f = (t.fills || [])[0]; return f && KINDS.some((k) => k.id === f.use) ? f.use : null; };
   M.of = function (k, pack) {

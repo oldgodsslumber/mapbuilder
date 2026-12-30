@@ -1,14 +1,15 @@
-// The insides of the warehouses and trucking places (js/industry-inside.js, js/industry-live.js): every kind on lots of
+// The insides of the warehouses, trucking places and trade shops (js/industry-inside.js, js/industry-live.js): every kind on lots of
 // its size, over several seeds: every room furnished and reached on foot, nothing in the way of a door, the same twice;
 // then some of them standing on the map: laid out once and saved, their doors where the building has them, walked into.
 //   node tests/industry-inside.mjs [kind,kind..]     SEEDS=6 for more of each
 import { boot } from './harness.mjs';
 const only = process.argv[2] ? process.argv[2].split(',') : null, SEEDS = +(process.env.SEEDS || 3), t = await boot('industry-inside'), { page, open, check, done } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
-await W(() => MB.interiorsLive.load()); await page.addScriptTag({ url: 'js/industry-inside.js' });
+await W(() => MB.interiorsLive.load()); await page.addScriptTag({ url: 'js/trades-inside.js' }); await page.addScriptTag({ url: 'js/industry-inside.js' });
 // [type, lots]: each in a region that has it (a Japanese one lays it out the Japanese way)
 const L = [['warehouse', [[90, 80], [60, 55]]], ['nyo-wholesale', [[35, 42], [20, 40]]], ['cne-cold-storage', [[60, 55], [40, 45]]], ['btd-rail-warehouse', [[60, 55], [45, 50]]], ['nyc-warehouse', [[50, 45], [30, 40]]], ['nsg-wharf-shed', [[60, 45]]], ['sfd-pier-shed', [[70, 60]]], ['smw-self-storage', [[70, 80]]], ['nyc-self-storage', [[50, 45], [35, 42]]],
-  ['distribution-center', [[160, 120]]], ['chb-truck-terminal', [[110, 70]]], ['chl-loading-dock', [[17, 32], [13, 30]]], ['ne-delivery-depot', [[90, 62], [60, 58]]], ['rjr-logistics', [[58, 58]]], ['tkr-depot', [[16, 22], [13, 19]]], ['tkm-service', [[14, 19]]], ['tkm-mail-terminal', [[60, 43]]], ['tkb-logistics', [[120, 57]]], ['tke-depot', [[9, 15]]]];
+  ['distribution-center', [[160, 120]]], ['chb-truck-terminal', [[110, 70]]], ['chl-loading-dock', [[17, 32], [13, 30]]], ['ne-delivery-depot', [[90, 62], [60, 58]]], ['rjr-logistics', [[58, 58]]], ['tkr-depot', [[16, 22], [13, 19]]], ['tkm-service', [[14, 19]]], ['tkm-mail-terminal', [[60, 43]]], ['tkb-logistics', [[120, 57]]], ['tke-depot', [[9, 15]]],
+  ['nyc-garage', [[12, 30]]], ['laf-auto-body', [[30, 42]]], ['chb-garage-row', [[15, 38]]], ['nsg-canal-workshop', [[12, 30]]], ['sgf-boat-works', [[30, 42]]], ['okn-printworks', [[16, 24]]], ['nfq-cooperage', [[10, 26]]], ['rfl-implement-dealer', [[60, 80]]], ['jht-lumber-yard', [[30, 50]]]];
 const home = (id) => W((id) => ((MB.buildings.type(id).fills || []).find((f) => f.biome) || {}).biome || 'suburban-midwest', id);
 const build = (type, biome, lots, n) => W(([type, biome, lots, n]) => {
   const D = MB.doc, B = MB.buildings, w = D.newWorld('in'), ids = []; w.meta.baseBiome = biome; D.load(w); let x = 0; const row = []; for (let i = 0; i < n; i++) for (const [a, d] of lots) { row.push([x, a, d]); x += a + 20; }
@@ -29,7 +30,7 @@ for (const [type, lots] of L) {
   check(`${type}: every room furnished and reached on foot, the same twice`, r.floors > 0 && !Object.keys(r.bad).length, Object.keys(r.bad).length || !r.floors ? r : `${r.floors} floors, ${r.pieces} things: ${r.kinds.join(', ')}`);
 }
 // on the map
-for (const [type, lots] of [['warehouse', [[90, 80]]], ['distribution-center', [[160, 120]]], ['ne-delivery-depot', [[90, 62]]], ['nyc-warehouse', [[50, 45]]]]) {
+for (const [type, lots] of [['warehouse', [[90, 80]]], ['distribution-center', [[160, 120]]], ['ne-delivery-depot', [[90, 62]]], ['nyc-warehouse', [[50, 45]]], ['laf-auto-body', [[30, 42]]], ['nyc-garage', [[12, 30]]]]) {
   if (only && !only.some((o) => type.includes(o))) continue; await build(type, 'suburban-midwest', lots, 1); await W(() => MB.view3d.setMode('full')); for (let i = 0; i < 200; i++) { await sleep(200); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
   const r = await W(async () => { const b = MB.doc.get('buildings', window.IDS[0]), IV = MB.industryLive, wait = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((q) => setTimeout(q, 100)); }; await IV.all(); const n = (b.baked || []).filter((e) => e.unit === 'in').length, ref = n && b.baked.find((e) => e.unit === 'in').r; await IV.all(); await wait(() => { const o = MB.insideLive.of(b); return !o || !o.wait; }); const o = MB.insideLive.of(b); if (!o) return { n, takes: IV.takes(b) };
     const wins = MB.view3d.buildingWins(b.id), g = o.rooms[0], at = MB.insideLive.at(b, g.unit, wins); return { n, again: b.baked.filter((e) => e.unit === 'in' && e.r === ref).length, rooms: o.rooms.length, ways: at.exits.length, missing: MB.roomBake.missing().length, exit: at.exits[0], z: g.frame.z, frame: g.frame, W: g.g.W, D: g.g.D }; });
@@ -41,9 +42,16 @@ for (const [type, lots] of [['warehouse', [[90, 80]]], ['distribution-center', [
     const to = async (q) => { const t0 = performance.now(); key('keydown'); try { while (performance.now() - t0 < 7000 && off(q) > 0.3) { const m = MB.walk.where(); MB.walk.look(Math.atan2(q[0] - m.x, q[1] - m.y), -0.1); await new Promise((r) => requestAnimationFrame(r)); } } finally { key('keyup'); } now.push([+off(q).toFixed(2), +(MB.walk.where().z - o.z0).toFixed(2)]); };
     // (its steps run along the wall, one way or the other)
     let from = 0; for (const s of [1, -1, 1, -1]) { const foot = at(0.75, s * (d.w / 2 + 3.6)); MB.walk.goTo(foot[0], foot[1], 0); for (let i = 0; i < 80; i++) { await wait(250); if (MB.interiorsLive.rooms().some((q) => q.lod === 0)) break; } await wait(2000); from = MB.walk.where().z; await to(at(0.62)); await to(z); await wait(300); if (off(z) < 0.7) break; }
-    const m = MB.walk.where(); return { door: d.wall, from: +(from - o.z0).toFixed(2), off: +Math.hypot(m.x - z[0], m.y - z[1]).toFixed(2), z: +(m.z - o.z0).toFixed(2), lifts: (MB.elevators.of(b) || []).map((e) => [e.floors.length, e.works]), floors: o.rooms.length, now };
+    const m = MB.walk.where(); return { door: d.wall, from: +(from - o.z0).toFixed(2), off: +Math.hypot(m.x - z[0], m.y - z[1]).toFixed(2), z: +(m.z - o.z0).toFixed(2), lifts: (MB.elevators.of(b) || []).map((e) => [e.floors.length, e.works]), floors: o.rooms.length, shop: (MB.industryPlan.of(b) || {}).family === 'trade', now };
   });
-  check(`${type}: walked in at its ${w.door} door`, w.off < 0.7 && Math.abs(w.z) < 0.12, w); if (w.floors > 1) check(`${type}: an elevator that works to every floor`, w.lifts.some((q) => q[1] && q[0] === w.floors), w.lifts);
+  check(`${type}: walked in at its ${w.door} door`, w.off < 0.7 && Math.abs(w.z) < 0.12, w); if (w.floors > 1 && !w.shop) check(`${type}: an elevator that works to every floor`, w.lifts.some((q) => q[1] && q[0] === w.floors), w.lifts);
+  // up its stairs on foot: from the landing behind the ground floor's door, up one flight, round, up the other
+  if (w.floors > 1 && w.shop) { const u = await W(async () => {
+    const b = MB.doc.get('buildings', window.IDS[0]), g = MB.insideLive.of(b).rooms[0], q = MB.roomFlat.unflat(g.g.plan).pieces.find((p) => p.family === 'shaft'), e = q && (g.g.leaves || []).slice().sort((p, r) => Math.hypot(p.x - q.x, p.y - q.y) - Math.hypot(r.x - q.x, r.y - q.y))[0]; if (!e) return { off: 99, stair: !!q, leaves: (g.g.leaves || []).length }; const fh = q.z1, side = Math.abs(e.n[0]) > 0.5, wd = [q.rect[2] - q.rect[0], q.rect[3] - q.rect[1]], w = side ? wd[1] : wd[0], d = side ? wd[0] : wd[1], C = MB.stairShape.climb('stairwell', w, d, fh), z0 = MB.walk.where().z, at = (x, y) => { const l = x - w / 2, k = y - d / 2, Y = [-e.n[0], -e.n[1]]; return MB.interiors.toMap(g.frame, q.x + Y[1] * l + Y[0] * k, q.y - Y[0] * l + Y[1] * k, 0); }, key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyW', key: 'w', bubbles: true })), off = (p) => { const m = MB.walk.where(); return Math.hypot(m.x - p[0], m.y - p[1]); };
+    const [f1, f2] = C.flights.map((f) => f.r), x1 = (f1[0] + f1[2]) / 2, x2 = (f2[0] + f2[2]) / 2, way = [at(x1, f1[3] + 0.6), at(x2, f1[3] + 0.6), at(x2, 0.75)], s0 = at(x1, 0.75), zs = []; MB.walk.goTo(s0[0], s0[1], 0, g.frame.z); await new Promise((r) => setTimeout(r, 1500));
+    for (const p of way) { const t0 = performance.now(); key('keydown'); try { while (performance.now() - t0 < 9000 && off(p) > 0.25) { const m = MB.walk.where(); MB.walk.look(Math.atan2(p[0] - m.x, p[1] - m.y), 0); await new Promise((r) => requestAnimationFrame(r)); } } finally { key('keyup'); } zs.push(+(MB.walk.where().z - g.frame.z).toFixed(2)); }
+    return { off: +off(way[2]).toFixed(2), up: zs, fh, z0 };
+  }); check(`${type}: walked up its stairs`, u.off < 0.5 && Math.abs(u.up[2] - u.fh) < 0.15, u); }
   await W(() => { const e = [...document.querySelectorAll('button')].find((q) => q.textContent.trim() === 'Stop walking'); if (e) e.click(); }); await sleep(400);
 }
 await done();

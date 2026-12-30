@@ -261,8 +261,8 @@
         legs(pts, zt - t + 0.004);
         // the undershelf on the legs, 0.25 up
         box('shelf', 'stainless', x0 + ins - 0.019, x1 - ins + 0.019, yf + ins + 0.001, yb - ins + 0.019, 0.24, 0.26, N(0.003, 0), kSd);
-        // a cutting board on the top, sometimes
-        const cut = R() < 0.6; if (!hi && cut) box('top.board', 'food', x0 + 0.17, x0 + 0.33, yf + 0.2, yf + 0.38, zt, zt + 0.07, 0, lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]), SHARP);
+        // a cutting board on the top, sometimes (s.bare: never, whoever asked sets things on it)
+        const cut = R() < 0.6 && !s.bare; if (!hi && cut) box('top.board', 'food', x0 + 0.17, x0 + 0.33, yf + 0.2, yf + 0.38, zt, zt + 0.07, 0, lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]), SHARP);
         if (hi && cut) box('top.board', 'plastic', x0 + 0.1, x0 + 0.1 + Math.min(0.6, W - 0.2), yf + 0.1, yf + 0.5, zt, zt + 0.015, 0.003, kWhite), hi && ((bx) => { // (what is being cut, the knife beside it, the board's juice groove)
           const y = yf + 0.3, z = zt + 0.0146, dk = (n, mt, a, b, c, d, e, k, r = 0) => box(n, mt, a, b, c, d, z, z + e, r, k, r ? undefined : SHARP); F.rim((a, b, c, d) => box('board.groove', 'plastic', a, b, c, d, z, z + 0.0032, 0, lin(0xc4c2b8), SHARP), x0 + 0.118, bx - 0.018, yf + 0.118, yf + 0.482, 0.007);
           const kV = lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]); for (let i = 0; i < 7; i++) lathe('board.food', 'food', [x0 + 0.19 + i * 0.021, y + 0.06 + (i % 2) * 0.004, z + 0.026], [1, 0.12, 0], [[0, 0.024], [0.0045, 0.0262], [0.009, 0.024]], 14, kV); lathe('board.food', 'food', [x0 + 0.2, y - 0.07, z], [0, 0, 1], [[0, 0.012], [0.012, 0.03], [0.034, 0.033], [0.054, 0.02], [0.058, 0.005]], 16, kV);

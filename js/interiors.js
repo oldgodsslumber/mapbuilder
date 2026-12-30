@@ -9628,7 +9628,7 @@
   // shader's lamps take up to 64: I.roomLights).
   // (the fixtures that throw their light down: a shaded pendant, a panel or a strip on the ceiling)
   const DOWN_FORMS = { pendant: /^(dome|cone|bell|tin|drum|rattan)$/ }, DOWN_KINDS = { troffer: [1.4, 0.02], batten: [1.35, 0.12], linear: [1.3, 0.12], fan: [1.2, 0.1] };
-  const LAMPS = new Set(['light', 'partylight', 'litfloor', 'ceilinglamp', 'floorlamp', 'tablelamp', 'walllamp']);
+  const LAMPS = new Set(['light', 'partylight', 'litfloor', 'ceilinglamp', 'floorlamp', 'tablelamp', 'walllamp', 'royalfix', 'feastfix', 'bourbonfix']);
   I.planLights = (plan, opt = {}) => {
     const raw = [];
     const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -9863,8 +9863,8 @@
     // a door's casing on a wall face: two uprights and a head, 7 cm wide. at2(u): the face's point at u; o as foot's
     const casing = (at2, u0, u1, lo2, hi2, top, o, back) => {
       if (!joined || top + 0.07 > H - 0.02) return;
-      const m = at2((u0 + u1) / 2), a = areas && areaAt(plan, m[0] + o[0] * 0.15, m[1] + o[1] * 0.15); if (a && a.finish && a.finish.trim) return;
-      const d = back ? 0.012 : 0.02, key = 'paint:' + hex6(back ? joined.back : joined.door), A = at2(u0), B = at2(u1), phi = Math.atan2(B[1] - A[1], B[0] - A[0]);
+      const m = at2((u0 + u1) / 2), a = areas && areaAt(plan, m[0] + o[0] * 0.15, m[1] + o[1] * 0.15); const own = a && a.finish && a.finish.trim; if (own && (plan.type !== 'bare' || own.base == null)) return;
+      const d = back ? 0.012 : 0.02, key = 'paint:' + hex6(own ? own.base : back ? joined.back : joined.door), A = at2(u0), B = at2(u1), phi = Math.atan2(B[1] - A[1], B[0] - A[0]);
       const b = (p, q, z0, z1) => { if (q - p < 0.02) return; const c = at2((p + q) / 2); box(parts, key, [c[0] + (o[0] * d) / 2, (z0 + z1) / 2, -(c[1] + (o[1] * d) / 2)], [q - p, z1 - z0, d], phi); };
       b(Math.max(lo2, u0 - 0.07), u0, 0, top + 0.07); b(u1, Math.min(hi2, u1 + 0.07), 0, top + 0.07); b(u0, u1, top, top + 0.07);
     };
@@ -9919,6 +9919,7 @@
       }
     };
     for (const w of plan.windows || []) {
+      if (w.open) continue; // (open to the next room, over a rail: js/inside.js N.askBare)
       if (w.overhead) { bigDoor(w.a, w.b, w.head, w.look); continue; }
       const A = at(w.wall, w.a), B = at(w.wall, w.b);
       // (a big box's windows filmed over with its graphics, as a grocery's are: no seeing out, so the
@@ -10014,6 +10015,9 @@
           box(lp, 'door', [m, 0.525, 0], [d.w - 0.02, 1.05, 0.04]); box(lp, 'door', [m, 1.965, 0], [d.w - 0.02, 0.23, 0.04]);
           for (const e of [-1, 1]) box(lp, 'door', [m + e * (gw / 2 + sw / 2), 1.45, 0], [sw, 0.8, 0.04]);
           quadV(lp, 'glass', x0, 0, x1, 0, 1.05, 1.85);
+        } else if (d.look === 'gilt') { // (a palace's: cream, two panels in gilt moldings each side)
+          box(lp, 'paint:e9dfc8', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
+          for (const [z0, z1] of [[0.2, 0.86], [1.16, 1.94]]) for (const v of [-1, 1]) { const P = (u0, u1, a0, a1) => box(lp, 'paint:c6a24e', [(s * (u0 + u1)) / 2, (a0 + a1) / 2, v * 0.023], [u1 - u0, a1 - a0, 0.007]), l = 0.14, h = d.w - 0.16; P(l, h, z0, z0 + 0.018); P(l, h, z1 - 0.018, z1); P(l, l + 0.018, z0 + 0.018, z1 - 0.018); P(h - 0.018, h, z0 + 0.018, z1 - 0.018); }
         } else box(lp, leaf, [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
         if (d.look !== 'bookcase') hardware(lp, s * (d.w - 0.09), -s, false);
         // (in a wall running front to back the leaf lies along y: turned a quarter, so it opens the other way round)
@@ -10056,6 +10060,8 @@
       if (d.open === 'slide') { const c = at(d.wall, d.x); box(parts, 'frame', [c[0], top + 0.02, -c[1] - 0.12], [0.18, 0.05, 0.06]); }
       if (plan.transom && plan.transom.z1 - top > 0.15) { const A = at(d.wall, a), B = at(d.wall, b); quadV(parts, 'glass', A[0], A[1], B[0], B[1], top + 0.05, plan.transom.z1); bar(parts, 'frame', d.wall, a, b, plan.transom.z1 - 0.05, plan.transom.z1); }
     }
+    // (what is built in, js/inside.js N.askBare: columns, steps, rails)
+    for (const b of plan.blocks || []) { if (b.ghost) continue; const [x0, y0, x1, y1] = b.rect, key = b.mat || 'paint:' + hex6(b.color), n0 = parts[key] ? parts[key].pos.length : 0; box(parts, key, [(x0 + x1) / 2, (b.z0 + b.z1) / 2, -(y0 + y1) / 2], [x1 - x0, b.z1 - b.z0, y1 - y0]); if (b.rise) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.rise * (-p[i + 2] - y0)) / (y1 - y0); if (b.riseX) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.riseX * (p[i] - x0)) / (x1 - x0); } // (rise: a handrail's slope, up along the room; riseX: across it)
     // the walls between rooms: both faces, cut round their doors (a header over each), the gaps'
     // jambs and soffits; a free end capped; a wall off the floor (z0) its underside
     const IN_TOP = 2.1;
@@ -10166,6 +10172,7 @@
     // (the stair and the floors over a shop: warm white lamps, pale walls, js/upstairs.js)
     // (a drawn building's halls: dark paneling still reads, js/inside-live.js)
     restroom: { gain: 1.8, bounce: 0.3, wall: 0.5, spill: 1, up: 1, tint: [0xfff8ee, 0.5] }, // (a room of its own: few lamps, close walls)
+    'bare-room': { gain: 1.3, bounce: 0.22, wall: 0.2, spill: 1, up: 1, tint: [0xfffaf2, 0.6] }, // (walls and lamps alone, js/inside-plan.js P.bare)
     'club-hall': { gain: 1.5, bounce: 0.16, wall: 1.6, spill: 1, up: 1 },
     // (a works: a tall shed under plain white lamps)
     works: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f7fb, 0.8] },
@@ -10269,7 +10276,7 @@
     door: { color: 0x5a4a3a, rough: 0.6 }, steeldoor: { color: 0x7a7e84, rough: 0.5 },
     vaultsteel: { color: 0xc4c8cc, rough: 0.3, metal: 0.8 }, vaultplate: { color: 0x8a8e92, rough: 0.45, metal: 0.5 }, brass: { color: 0xc9a14a, rough: 0.25, metal: 0.9 }, iron: { color: 0x2a2c30, rough: 0.5, metal: 0.6 }, pull: { color: 0xd8dadc, rough: 0.2, metal: 0.9 }, dark: { color: 0x101012, unlit: true, double: true },
     deck: { color: 0xeceeef, rough: 0.8, double: true }, film: { color: 0xe4e8ea, opacity: 0.96, rough: 0.5, double: true }, joist: { color: 0xdfe1e3, rough: 0.6, metal: 0.2 },
-    panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, tile: { color: 0xe4e8e6, rough: 0.3 },
+    panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, bulb: { color: 0xffd890, glow: 0xffc468, glowStrength: 1.3 }, tile: { color: 0xe4e8e6, rough: 0.3 },
     backwall: { color: 0xe8e5dc, rough: 0.85, double: true },
     accent: { rough: 0.85, double: true },
     // (a cellar's: poured or block foundation walls, the floor's underside over it)
@@ -10456,13 +10463,18 @@
     for (const q of bows) for (const r of q.runs) { if (r.deep > 0.004) { const [a, b, c, e] = r.quad.map((p) => [p[0], p[1], 0]); tri(a, b, c); tri(a, c, e); } if (r.len > 0.02) quadV(r.A, r.B, 0, H); }
     for (const wall in WL) {
       const len = WL[wall][2], gaps = plan.doors.filter((d, i) => d.wall === wall && (d.wall === 'front' || (d.wall === 'back' && d.out) || d.kind === 'opening')).map((d) => [d.x - d.w / 2, d.x + d.w / 2, d.top || 2.2]).concat(bows.filter((q) => q.wall === wall).map((q) => [q.a, q.b, H]));
+      // (past: ways through it that are not at the floor, the head of a stair; js/inside.js N.askBare)
+      const past = (plan.windows || []).filter((w) => w.pass && w.wall === wall), run = !past.length ? (a, b, z0) => quadV(at(wall, a), at(wall, b), z0, H) : (a, b, z0) => {
+        const us = [...new Set([a, b, ...past.flatMap((w) => [w.a, w.b])])].filter((v) => v >= a && v <= b).sort((p, q) => p - q);
+        for (let i = 0; i < us.length - 1; i++) { const m = (us[i] + us[i + 1]) / 2, w = past.find((q) => m > q.a && m < q.b), A = at(wall, us[i]), B = at(wall, us[i + 1]); if (!w) quadV(A, B, z0, H); else { if (w.sill > z0) quadV(A, B, z0, w.sill); if (w.head < H) quadV(A, B, Math.max(z0, w.head), H); } }
+      };
       let u = 0;
-      for (const [a, b, top] of gaps.sort((p, q) => p[0] - q[0])) { if (a > u) quadV(at(wall, u), at(wall, a), 0, H); quadV(at(wall, a), at(wall, b), top, H); u = b; }
-      if (u < len) quadV(at(wall, u), at(wall, len), 0, H);
+      for (const [a, b, top] of gaps.sort((p, q) => p[0] - q[0])) { if (a > u) run(u, a, 0); run(a, b, top); u = b; }
+      if (u < len) run(u, len, 0);
     }
     plan.doors.forEach((d, i) => {
       if (open[i] || d.fixed) {
-        if (o.leaves && d.wall === 'inner') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
+        if (o.leaves && d.wall === 'inner' && d.kind !== 'opening') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
         return;
       }
       if (d.kind === 'opening') return;
@@ -10483,6 +10495,10 @@
       // (the ends, a wall's ends being where a walker could slip round it)
       quadV(P2(lo, 0), P2(lo, 1), z0, H); quadV(P2(hi, 0), P2(hi, 1), z0, H);
     });
+    for (const b of plan.blocks || []) {
+      if (b.soft) continue; const [x0, y0, x1, y1] = b.rect, c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; for (let k = 0; k < 4; k++) quadV(c[k], c[(k + 1) % 4], b.z0, b.z1);
+      tri([x0, y0, b.z1], [x1, y0, b.z1], [x1, y1, b.z1]); tri([x0, y0, b.z1], [x1, y1, b.z1], [x0, y1, b.z1]);
+    }
     // (the cellar: its floor walked on, its walls)
     const cl = plan.cellar;
     if (cl) {

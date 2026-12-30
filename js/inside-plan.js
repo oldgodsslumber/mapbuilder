@@ -128,5 +128,60 @@
     MB.interiors.pieceKeys(out.pieces); let json = null; try { json = MB.roomFlat.json(out); } catch (e) { json = null; }
     return thin(out, { notes: [], json });
   };
+  // What is built in, in one line of the design's: a rail over its rect (kit 'rail': two bars on balusters), a stair up its
+  // rect toward the back in n risers of one height, a landing half way, a rail down its open side (kit 'steps': open 1 the
+  // right, -1 the left), or along it, open to walk under from its landing up, a rail down both sides (kit 'flight', of `mat`, a runner on it: carpet [its edge, itself]; up 1
+  // to the right, -1 to the left)
+  const DOTS = Object.fromEntries('A:14,17,17,31,17,17,17 B:30,17,17,30,17,17,30 C:14,17,16,16,16,17,14 D:30,17,17,17,17,17,30 E:31,16,16,30,16,16,31 F:31,16,16,30,16,16,16 G:14,17,16,23,17,17,14 H:17,17,17,31,17,17,17 I:14,4,4,4,4,4,14 J:7,2,2,2,2,18,12 K:17,18,20,24,20,18,17 L:16,16,16,16,16,16,31 M:17,27,21,21,17,17,17 N:17,25,21,19,17,17,17 O:14,17,17,17,17,17,14 P:30,17,17,30,16,16,16 R:30,17,17,30,20,18,17 S:15,16,16,14,1,1,30 T:31,4,4,4,4,4,4 U:17,17,17,17,17,17,14 V:17,17,17,17,17,10,4 W:17,17,17,21,21,27,17 Y:17,17,10,4,4,4,4 Z:31,1,2,4,8,16,31'.split(' ').map((q) => { const [c, l] = q.split(':'); return [c, l.split(',').map(Number)]; }));
+  const IRON = 0x2c2a28, KITS = {
+    rail: ({ rect: [x0, y0, x1, y1], z0, z1, color }) => {
+      const flat = x1 - x0 > y1 - y0, [a, b] = flat ? [x0, x1] : [y0, y1], m = flat ? (y0 + y1) / 2 : (x0 + x1) / 2, R = (p, q, h) => (flat ? [p, m - h, q, m + h] : [m - h, p, m + h, q]), n = Math.max(1, Math.round((b - a) / 0.16));
+      return [{ rect: [x0, y0, x1, y1], z0, z1: z1 + 0.03, ghost: true }, { rect: [x0, y0, x1, y1], z0: z1 - 0.08, z1, color, soft: true }, { rect: R(a, b, 0.018), z0: z0 + 0.08, z1: z0 + 0.12, color: IRON, soft: true }, ...Array.from({ length: n + 1 }, (_, i) => a + ((b - a - 0.02) * i) / n + 0.01).map((u) => ({ rect: R(u - 0.01, u + 0.01, 0.01), z0, z1: z1 - 0.075, color: IRON, soft: true }))];
+    },
+    steps: ({ rect: [x0, y0, x1, y1], z0, z1, color, n, open, rail }) => {
+      const T = 0.28, half = (n - 1) / 2, flat = y1 - y0 - 2 * half * T, h = (z1 - z0) / n, out = [], e = open > 0 ? x1 - 0.05 : x0 + 0.05;
+      // (the handrail runs with the flight, level along the landing)
+      const a = y0 + half * T, b = a + flat, mid = z0 + (half + 1) * h, hand = (y) => 0.93 + (y < a ? mid - ((a - y) / T) * h : y > b ? mid + ((y - b) / T) * h : mid);
+      for (const [u, v] of [[y0, a], [a, b], [b, y1]]) out.push({ rect: [e - 0.03, u, e + 0.03, v], z0: hand(u), z1: hand(u) + 0.06, rise: hand(v) - hand(u), color: rail, soft: true });
+      const step = (u, v, k) => { const z = z0 + k * h; out.push({ rect: [x0, u, x1, v], z0, z1: z, color }, { rect: [e - 0.04, u, e + 0.04, v], z0: z, z1: z + 0.95, ghost: true }); for (let q = u + T / 4; q < v; q += T / 2) out.push({ rect: [e - 0.01, q - 0.01, e + 0.01, q + 0.01], z0: z, z1: hand(q) + 0.02, color: IRON, soft: true }); };
+      for (let i = 0; i < half; i++) step(y0 + i * T, y0 + (i + 1) * T, i + 1); step(y0 + half * T, y0 + half * T + flat, half + 1); for (let i = 0; i < half; i++) step(y1 - (half - i) * T, y1 - (half - i - 1) * T, half + 2 + i); return out;
+    },
+    // (a sign of bulbs on a wall: its board over the rect, the words along it as read by one who looks 's' | 'n' | 'e' | 'w')
+    bulbs: ({ rect: [x0, y0, x1, y1], z0, z1, color, text, look }) => {
+      const flat = look === 'n' || look === 's', L = flat ? x1 - x0 : y1 - y0, n = [...text].length * 6 - 1, p = Math.min((L - 0.24) / n, (z1 - z0 - 0.2) / 7), a = (L - n * p) / 2, zt = (z0 + z1) / 2 + p * 3.5, r = p * 0.36, out = [{ rect: [x0, y0, x1, y1], z0, z1, color, soft: true }];
+      const at = (u0, u1, d) => { const [u, v] = look === 'n' ? [x0 + u0, x0 + u1] : look === 's' ? [x1 - u1, x1 - u0] : look === 'w' ? [y0 + u0, y0 + u1] : [y1 - u1, y1 - u0]; return flat ? (look === 'n' ? [u, y0 - d, v, y0] : [u, y1, v, y1 + d]) : look === 'w' ? [x1, u, x1 + d, v] : [x0 - d, u, x0, v]; };
+      for (const z of [z0, z1 - 0.03]) out.push({ rect: at(0, L, 0.03), z0: z, z1: z + 0.03, color: 0xc99a3c, soft: true }); for (const u of [0, L - 0.03]) out.push({ rect: at(u, u + 0.03, 0.03), z0, z1, color: 0xc99a3c, soft: true });
+      [...text].forEach((c, i) => (DOTS[c] || []).forEach((bits, row) => { for (let k = 0; k < 5; k++) if (bits & (16 >> k)) { const u = a + (i * 6 + k + 0.5) * p, z = zt - (row + 0.5) * p; out.push({ rect: at(u - r, u + r, 0.02), z0: z - r, z1: z + r, mat: 'bulb', soft: true }); } })); return out;
+    },
+    flight: ({ rect: [x0, y0, x1, y1], z0, z1, color, mat, carpet, bars = IRON, n, up, rail }) => {
+      const T = 0.28, half = (n - 1) / 2, L = x1 - x0, h = (z1 - z0) / n, a = half * T, b = L - half * T, mid = z0 + (half + 1) * h, out = [], X = (u, v) => (up > 0 ? [x0 + u, x0 + v] : [x1 - v, x1 - u]);
+      const hand = (s) => 0.93 + (s < a ? mid - ((a - s) / T) * h : s > b ? mid + ((s - b) / T) * h : mid), lean = (u, v, zu, zv) => (up > 0 ? { z: zu, riseX: zv - zu } : { z: zv, riseX: zu - zv }), sides = [y0 + 0.05, y1 - 0.05];
+      for (const e of sides) for (const [u, v] of [[0, a], [a, b], [b, L]]) { const q = X(u, v), l = lean(u, v, hand(u), hand(v)); out.push({ rect: [q[0], e - 0.03, q[1], e + 0.03], z0: l.z, z1: l.z + 0.06, riseX: l.riseX, color: rail, soft: true }); }
+      const step = (u, v, k, low) => { const z = z0 + k * h, q = X(u, v); out.push({ rect: [q[0], y0, q[1], y1], z0: low, z1: z, color, mat }); if (carpet) for (const [mt, w, d] of [[carpet[0], 0.42, 0.006], [carpet[1], 0.36, 0.01]]) { const m = (y0 + y1) / 2, o = up > 0 ? [-d, 0] : [0, d]; out.push({ rect: [q[0] + o[0], m - w, q[1] + o[1], m + w], z0: z - h, z1: z + d, color, mat: mt, soft: true }); } for (const e of sides) { out.push({ rect: [q[0], e - 0.04, q[1], e + 0.04], z0: z, z1: z + 0.95, ghost: true }); for (let s = u + T / 4; s < v; s += T / 2) { const c = X(s, s)[0]; out.push({ rect: [c - 0.01, e - 0.01, c + 0.01, e + 0.01], z0: z, z1: hand(s) + 0.02, color: bars, soft: true }); } } };
+      for (let i = 0; i < half; i++) step(i * T, (i + 1) * T, i + 1, z0); step(a, b, half + 1, mid - 0.26); for (let i = 0; i < half; i++) step(b + i * T, b + (i + 1) * T, half + 2 + i, mid + i * h - 0.02);
+      { const q = X(b, L), l = lean(b, L, mid - 0.26, z1 - h - 0.02); out.push({ rect: [q[0], y0, q[1], y1], z0: l.z, z1: l.z + 0.26, riseX: l.riseX, color, mat, soft: true }); } return out; // (its underside, one slope)
+    },
+  };
+  // A room of walls, doors and lamps alone (js/inside.js N.askBare)
+  P.bare = (q) => {
+    const { W, D, H } = q, r2 = (v) => Math.round(v * 100) / 100, I = MB.interiors, paint = (f) => (typeof f.wall === 'number' ? '#' + f.wall.toString(16).padStart(6, '0') : f.wall || '#e6e0d4');
+    const fin = (r) => Object.assign({ wall: 0xe6e0d4, ceiling: 0xf2efe8, floorMat: 'floor.sealed-concrete.0' }, q.finish, r.finish), walls = q.walls.map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1 }));
+    const plan = { type: 'bare', venue: 'bare', seed: q.seed || 1, room: { W, D, H, region: 'us', recipe: 'shop', place: 'bare-room', seed: q.seed || 1, look: 'urban', slim: true }, doors: [], windows: q.windows, walls, ways: [], keep: [], targets: [], pieces: [], staff: false, wall: paint(fin(q.rooms[0])), accent: null, sets: [], lacks: [], problems: [], seats: 0, wrong: [], blocks: q.blocks.flatMap((b) => (b.kit ? KITS[b.kit](b) : [b])),
+      rooms: q.rooms.map((r) => ({ kind: 'bare', rect: r.rect, floorMat: fin(r).floorMat })), areas: q.rooms.map((r, i) => ({ id: 'a' + i, kind: 'bare', rect: r.rect, room: i, finish: fin(r) })) };
+    for (const d of q.doors) {
+      if (d.wall !== 'inner') { plan.doors.push({ wall: d.wall, x: d.x, w: d.w, leaves: 1, open: 'none', kind: 'opening', glass: false, ...(d.top ? { top: Math.min(d.top, H) } : {}) }); continue; }
+      const [x, y] = d.at, wi = walls.findIndex((w) => x > w.x0 - 0.1 && x < w.x1 + 0.1 && y > w.y0 - 0.1 && y < w.y1 + 0.1); if (wi < 0) { plan.wrong.push('a door in no wall'); continue; } const w = walls[wi], up = w.x1 - w.x0 < w.y1 - w.y0;
+      plan.doors.push({ wall: 'inner', wi, kind: d.hang ? 'staff' : 'opening', x: up ? y : x, w: d.w, swing: d.swing || 1, ...(d.hang && d.hang.fine ? { look: 'gilt' } : {}), at: up ? [r2((w.x0 + w.x1) / 2), y] : [x, r2((w.y0 + w.y1) / 2)], ...(d.top ? { top: d.top } : {}) });
+    }
+    // (lamps in rows, one for every `every` meters each way; a tall room's hung down on rods)
+    q.rooms.forEach((r, i) => {
+      const L = Object.assign({ kind: 'batten', form: 'tubes', every: 5 }, q.lamp, r.lamp); if (!L.kind) return; const [x0, y0, x1, y1] = r.rect, w = x1 - x0, d = y1 - y0, nx = Math.max(1, Math.round(w / L.every)), ny = Math.max(1, Math.round(d / L.every));
+      let spec = null; for (let k = 0; k < 12 && !spec; k++) { const s = F.roll('light', (q.seed || 1) * 31 + k, { kind: [L.kind], form: [L.form], finish: [L.finish || 'white'], temp: [L.temp || 'soft'], glow: [L.glow || 'white'], ...(L.kind === 'chandelier' ? { w: [0.95, 1], h: [0.9, 1] } : L.w ? { w: L.w } : {}) }); if (s && good(s)) spec = s; } if (!spec) { plan.wrong.push('no lamp: ' + L.kind); return; }
+      const f = I.Layout({ W: 10, D: 10, H: 3 }).fp(spec), h = f.mx[2] - (f.mn[2] || 0), top = L.z || H, a = L.turn || (L.w && spec.w > w - 0.4 && d > w) ? Math.PI / 2 : 0; // (one of a set length, `w`, lies along a narrow room)
+      for (let u = 0; u < nx; u++) for (let v = 0; v < ny; v++) { const x = r2(x0 + (w * (u + 0.5)) / nx), y = r2(y0 + (d * (v + 0.5)) / ny), z = r2(top - f.mx[2]), e = Math.max(f.mx[0], f.mx[1]); if ((q.stood || []).some((s) => x > s[0] - e && x < s[2] + e && y > s[1] - e && y < s[3] + e)) continue; plan.pieces.push({ zone: i, family: 'light', spec, x, y, z, a, rect: [x - e, y - e, x + e, y + e].map(r2), z0: r2(top - h), z1: top, role: 'light', on: null, seats: [], surfaces: [], hung: true }); if (L.z) plan.blocks.push({ rect: [x - 0.012, y - 0.012, x + 0.012, y + 0.012], z0: top - 0.02, z1: H, color: 0x8a7a50, soft: true }); }
+    });
+    if (q.fit) (q.fit.set === 'jazz' ? MB.jazzFit : MB.louisFit).place(q.fit, plan); // (furnished by hand)
+    I.pieceKeys(plan.pieces); let json = null; try { json = MB.roomFlat.json(plan); } catch (e) { json = null; } return thin(plan, { notes: plan.wrong.slice(), json });
+  };
   P.run = (q) => (q === 'meta' ? P.meta() : q.op ? P[q.op](q) : q.hall ? P.hall(q) : P.plan(q));
 })(typeof self !== 'undefined' ? self : globalThis);

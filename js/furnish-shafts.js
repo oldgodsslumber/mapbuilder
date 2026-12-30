@@ -29,7 +29,7 @@
 
   function build(s, lod, m) {
     const c = ctx(s, lod, m), { hi, N, Q } = c, L = LOOK[s.look], FH = s.h, up = s.span !== 'top', from = s.span !== 'bottom', el = s.kind === 'lift' || s.kind === 'service', cars = el ? s.cars : 1;
-    const [W, D] = S.shaftSize(s.kind, FH, cars), C = S.climb(s.kind, W, D, FH), wd = s.species, kW = lin(s.colors.wood), pm = L.paint == null ? wd : 'gloss', kP = L.paint == null ? dim(kW, 0.9) : lin(L.paint), kWall = lin(s.colors.wall != null ? s.colors.wall : L.wall), [mm, mh] = s.kind === 'service' ? ['stainless', 0xb8bcc0] : L.metal, mk = lin(mh), steel = lin(0x9aa0a4), dark = lin(0x26282b), against = String(s.against).split('+'), collide = [];
+    const [W, D] = s.long ? [S.shaftSize(s.kind, FH, cars)[0], s.long] : S.shaftSize(s.kind, FH, cars), C = S.climb(s.kind, W, D, FH, s), wd = s.species, kW = lin(s.colors.wood), pm = L.paint == null ? wd : 'gloss', kP = L.paint == null ? dim(kW, 0.9) : lin(L.paint), kWall = lin(s.colors.wall != null ? s.colors.wall : L.wall), [mm, mh] = s.kind === 'service' ? ['stainless', 0xb8bcc0] : L.metal, mk = lin(mh), steel = lin(0x9aa0a4), dark = lin(0x26282b), against = String(s.against).split('+'), collide = [];
     const cl = (a, b, u, v, z0, z1) => collide.push({ min: [a - W / 2 - 0.012, u - D / 2 - 0.012, z0], max: [b - W / 2 + 0.012, v - D / 2 + 0.012, z1] });
     // everything below in its own meters: u along the front from its left end, v back from it
     const box = (n, mat, a, b, u, v, z0, z1, k, o = {}) => { c.box(n, mat, a - W / 2, b - W / 2, u - D / 2, v - D / 2, z0, z1, hi && o.r ? o.r : 0, k, hi && o.r ? (o.wall ? { as: { joint: true, wall: true } } : J) : o.wall ? WL : SJ); if (!o.nc || s.kind === 'stairwell' || el) cl(a, b, u, v, z0, z1); };
@@ -123,13 +123,15 @@
       if (up) flight('flight', C.flights[0], { rails: ['lo', 'hi'], runner: true });
       if (from) hole(up ? { n: [[0, W]], s: [[0, W]] } : { n: [[0, W]] });
     } else if (s.kind === 'stairwell') {
-      const dh = 2.1, d = [W / 2 - 0.48, W / 2 + 0.48], [a, b] = C.flights, [low, high] = C.pads; shell('wall', [d], dh); casing('casing', d[0], d[1], dh, pm, L.paint == null ? kP : lin(0xf4f1e8));
+      const dh = 2.1, d = [W / 2 - 0.48, W / 2 + 0.48], [a, b, a2, b2] = C.flights, [low, high, mid, high2] = C.pads; shell('wall', [d], dh); casing('casing', d[0], d[1], dh, pm, L.paint == null ? kP : lin(0xf4f1e8));
       // its door: a steel one, closed, a narrow light of wired glass, a lever each side, a closer
       const kD = lin(0x6f7a78), y0 = 0.045, y1 = 0.09, g0 = d[1] - 0.29, g1 = d[1] - 0.17, a0 = d[0] + 0.0175, a1 = d[1] - 0.0175, e = 0.0175; if (s.leaf !== false) { box('door.a', 'gloss', a0, g0, y0, y1, 0.008, dh - e, kD, { wall: true }); box('door.b', 'gloss', g1, a1, y0, y1, 0.008, dh - e, kD, { wall: true }); box('door.c', 'gloss', g0, g1, y0, y1, 0.008, 1.0, kD, { wall: true }); box('door.d', 'gloss', g0, g1, y0, y1, 1.75, dh - e, kD, { wall: true }); box('door.light', 'glass', g0 - 0.0005, g1 + 0.0005, 0.063, 0.071, 0.9995, 1.7505, lin(0xcfe0dc), { wall: true }); }
       for (const f of hi && s.leaf !== false ? [0, 1] : []) { const v = f ? y1 : y0, t = f ? 1 : -1; cl(d[1] - 0.21, d[1] - 0.04, Math.min(v, v + t * 0.06), Math.max(v, v + t * 0.06), 0.98, 1.06); lathe(`lever.rose.${f}`, mm, [d[1] - 0.075, v - t * 0.0004, 1.02], [0, t, 0], [[0, 0.026], [0.01, 0.024]], 14, mk); rod(`lever.neck.${f}`, mm, [d[1] - 0.075, v + t * 0.008, 1.02], [d[1] - 0.075, v + t * 0.05, 1.02], 0.009, mk, 8); rod(`lever.${f}`, mm, [d[1] - 0.066, v + t * 0.05, 1.02], [d[1] - 0.2, v + t * 0.05, 1.02], 0.009, mk, 8); }
       if (hi && s.leaf !== false) { box('closer', 'aluminum', d[0] + 0.1, d[0] + 0.36, y1 - 0.0005, y1 + 0.05, 1.98, 2.05, steel, { wall: true, nc: true }); }
       if (from) pad('floor', low.r, 0, { wall: true });
-      if (up) { flight('flight', Object.assign({ lands: true }, a), { rails: ['lo'], walls: ['hi'] }); flight('back', b, { rails: ['hi'], walls: ['lo'] }); pad('landing', high.r, high.z, { wall: true }); }
+      if (up) { flight('flight', Object.assign({ lands: true }, a), { rails: ['lo'], walls: ['hi'] }); flight('back', mid ? Object.assign({ lands: true }, b) : b, { rails: ['hi'], walls: ['lo'] }); pad('landing', high.r, high.z, { wall: true });
+        // (two turns to a tall floor: the landing between them, over the door)
+        if (mid) { pad('mid', mid.r, mid.z, { wall: true }); flight('flight2', Object.assign({ lands: true }, a2), { rails: ['lo'], walls: ['hi'] }); flight('back2', b2, { rails: ['hi'], walls: ['lo'] }); pad('landing2', high2.r, high2.z, { wall: true }); } }
       else level('guard', [a.r[0] + 0.02, low.r[3] - 0.05], [a.r[2] - 0.02, low.r[3] - 0.05], 0, GUARD, [1, 0], true);
       if (hi) { const u = W / 2; box('lamp.back', 'powder', u - 0.3, u + 0.3, D - SW - 0.05, D - SW + 0.0005, 2.6 > zTop - 0.2 ? zTop - 0.4 : 2.6, (2.6 > zTop - 0.2 ? zTop - 0.4 : 2.6) + 0.12, steel, { wall: true, nc: true }); const z = 2.6 > zTop - 0.2 ? zTop - 0.4 : 2.6; box('lamp', 'lamp', u - 0.28, u + 0.28, D - SW - 0.09, D - SW - 0.0495, z + 0.01, z + 0.11, lin(0xfff4dc), { wall: true, nc: true }); }
     } else {
@@ -182,15 +184,15 @@
 
   // the piece for a floor of one: its spec (js/inside-3d.js)
   // (leaf false: a stairwell's doorway without its door, which js/inside-live.js hangs to open)
-  F.shaftSpec = ({ kind, h, cars = 1, span, look, against = '', seed = 1, wall = null, species, leaf = true }) => { const el = kind === 'lift' || kind === 'service', [w, d] = S.shaftSize(kind, h, el ? cars : 1), l = { baronial: ['wood', 'walnut'], federal: ['painted', 'oak'], lodge: ['wood', 'oak'], crest: ['wood', 'walnut'], mahogany: ['wood', 'cherry'], navy: ['painted', 'oak'], shingle: ['painted', 'pine'], teak: ['wood', 'oak'] }[look] || ['wood', 'oak'], s = F.roll('shaft', seed, { kind: [kind], span: [span], look: [look], cars: [el ? cars : 1], species: [species || l[1]], finish: [l[0]], against: ['none'] }); return Object.assign(s, { kind, span, look, cars: el ? cars : 1, against: against || 'none', species: species || l[1], h, w, d }, leaf ? {} : { leaf: false }, wall != null ? { colors: Object.assign({}, s.colors, { wall }) } : {}); };
-  const el = (s) => s.kind === 'lift' || s.kind === 'service', size = (s) => S.shaftSize(s.kind, s.h || 3.6, el(s) ? s.cars : 1), UPB = { grand: 90000, straight: 40000, stairwell: 40000, lift: 10500, service: 10500 };
+  F.shaftSpec = ({ kind, h, cars = 1, span, look, against = '', seed = 1, wall = null, species, leaf = true, long = 0, split = false }) => { const el = kind === 'lift' || kind === 'service', [w, d0] = S.shaftSize(kind, h, el ? cars : 1), d = long || d0, l = { baronial: ['wood', 'walnut'], federal: ['painted', 'oak'], lodge: ['wood', 'oak'], crest: ['wood', 'walnut'], mahogany: ['wood', 'cherry'], navy: ['painted', 'oak'], shingle: ['painted', 'pine'], teak: ['wood', 'oak'] }[look] || ['wood', 'oak'], s = F.roll('shaft', seed, { kind: [kind], span: [span], look: [look], cars: [el ? cars : 1], species: [species || l[1]], finish: [l[0]], against: ['none'] }); return Object.assign(s, { kind, span, look, cars: el ? cars : 1, against: against || 'none', species: species || l[1], h, w, d }, long ? { long } : {}, split ? { split: 1 } : {}, leaf ? {} : { leaf: false }, wall != null ? { colors: Object.assign({}, s.colors, { wall }) } : {}); };
+  const el = (s) => s.kind === 'lift' || s.kind === 'service', size = (s) => { const v = S.shaftSize(s.kind, s.h || 3.6, el(s) ? s.cars : 1); return s.long ? [v[0], s.long] : v; }, UPB = { grand: 90000, straight: 40000, stairwell: 40000, lift: 10500, service: 10500 };
   F.family({
     id: 'shaft', name: 'Stairs and elevators, floor to floor', kind: 'fixture',
     // (what tests/furniture-check.mjs builds of it: one of each kind at each floor, by turns in every look and floor height)
     sweep: () => KINDS.flatMap((kind, i) => ['bottom', 'middle', 'top'].map((span, j) => F.shaftSpec({ kind, span, h: [3.6, 3, 4.2][(i + j) % 3], look: Object.keys(LOOK)[(i * 3 + j) % 8], cars: kind === 'lift' ? 1 + j : 1, against: ['', 'left', 'right', 'back', 'left+back'][(i * 3 + j) % 5], seed: 1 + i * 3 + j }))),
-    budget: (s) => ({ l0: UPB[s.kind] * (el(s) ? s.cars : 1), l1: (UPB[s.kind] / 4) * (el(s) ? s.cars : 1) }),
+    budget: (s) => { const n = el(s) ? s.cars : s.split ? 2 : 1; return { l0: UPB[s.kind] * n, l1: (UPB[s.kind] / 4) * n }; },
     slots: { kind: KINDS, span: ['bottom', 'middle', 'top'], look: Object.keys(LOOK), cars: [1, 2, 3], against: ['none', 'left', 'right', 'back', 'left+back', 'right+back'], finish: ['wood', 'painted'], species: Object.keys(SPECIES) },
-    dims: { h: [3.0, 5.0], w: (s) => { const v = size(s)[0]; return [v, v]; }, d: (s) => { const v = size(s)[1]; return [v, v]; } },
+    dims: { h: (s) => [3.0, s.long || el(s) ? 6 : 5.0], w: (s) => { const v = size(s)[0]; return [v, v]; }, d: (s) => { const v = size(s)[1]; return [v, v]; } },
     rules: (s) => (s.cars > 1 && s.kind && !el(s) ? ['only elevators come in pairs'] : []), styles: { club: { look: Object.keys(LOOK) } }, palette,
     details: (s) => (el(s) ? (s.span === 'bottom' ? ['wall', 'hall.door', 'car.floor', 'guide', 'pit', 'call'] : ['wall', 'hall.door', 'guide', 'call']) : s.span === 'top' ? ['guard'] : ['flight.tread', 'flight.rail']), build,
   });
