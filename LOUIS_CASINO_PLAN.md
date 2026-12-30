@@ -251,7 +251,7 @@ Neither changes the outside, and the casino floor keeps its size.
 
 ## The smaller Louis'
 
-The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stages A to F.**
+The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **All of it is built: stages A to G.**
 
 The building is not scaled down. Doors, furniture, ceilings, stairs, elevators and walkways stay life-size, and there is less of everything.
 
@@ -344,7 +344,7 @@ Rooms are laid by hand in the plan's own meters, so none of the old layouts can 
 | D (built) | The Little Peasant, Let Them Eat, Rien, the Queen's Theater, their kitchens |
 | E (built) | Money rooms and staff rooms, with whiter, brighter light than the full size had |
 | F (built) | The Last Drop, the Royal Getaway, the cellar |
-| G | Guest floor, penthouses, roof |
+| G (built) | Guest floor, penthouses, roof |
 
 No room is left for later this time: every room in the plan belongs to a stage. What was noted for stage 8 (bare restrooms, dim staff rooms, the empty wall in the carts room, the high cost of drawing The Little Peasant) goes into C, D and E.
 
@@ -361,7 +361,7 @@ The outside at the new size, its lot, garden and night lights. Different from th
 - **The big machines stand on the tower's roof**, inside the slate. The low roof behind the tower is only 6 m deep, and guest rooms look out on it, so it has one low air handler and the kitchens' fans.
 - **Side windows** are 4.6 to 5.3 m apart, not 6.4, seven to a side. On the right, those by the staff stair, the restrooms, the money rooms and the theater are blind, as before.
 - **One garden bed each side** of the court, where the full size had four.
-- **Inside** there are only the bare Hall of Mirrors, its passage and the casino floor with its columns and beams. `louis-rooms` still asks for the full-size furniture, and fails until stages C to G rewrite it.
+- **Inside** there are only the bare Hall of Mirrors, its passage and the casino floor with its columns and beams. Stages C to G furnish them.
 
 ### Stage B, as built
 
@@ -415,6 +415,17 @@ The Last Drop, the vaulted passage, the Royal Getaway with its boarding room and
 - **The way out** is past the guard's hut and the big coin, through the gift shop.
 - **Sizes changed from the plan:** the boarding canopy is 4.4 x 2.4 m on four masts, not eight posts.
 - **In the Hall of Mirrors** the two benches beside the stairs are gone: they left 0.4 m to get round to the first step.
+
+### Stage G, as built
+
+The guest floor (once, shown on 7 levels), the penthouses, housekeeping and the two stair heads on the roof. No new furniture.
+
+- **A guest room** has a bed with a canopy, a desk under a mirror, a wardrobe by the door and a bath with a tub. The six at the front are deeper and have two chairs at the window.
+- **The suite** is a sitting room, a dressing room and a bedroom in the space round the elevators.
+- **A penthouse** has a bedroom, a bath with a tub and a walk-in shower, a salon and a table for eight. There is no balcony: the tower's front stays as it was approved.
+- **The top floor's guests** share a small salon with a bar and a card table. A butlers' pantry, plates and silver are opposite.
+- **Corridors** have pictures, mirrors and wall lights between the doors, under a row of small ceiling lamps.
+- **Doors between guest rooms and halls**, and the palace's own downstairs, are cream with gilt moldings and a lever. They had a push bar like the staff's doors.
 
 ## New furniture
 
