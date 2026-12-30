@@ -22,8 +22,11 @@
   const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   C.rng = rng;
   const areaOf = (r) => (r[2] - r[0]) * (r[3] - r[1]);
-  const shuffled = (l, rnd) => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const shuffled = (l, rnd) => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
   const typeOf = (c) => R.AREAS[c.type];
+  // (every kind of open floor: listed once, not for every room of every try)
+  const rankOf = new WeakMap(), rankIn = (l, k) => { let m = rankOf.get(l); if (!m) { m = new Map(); for (let i = l.length - 1; i >= 0; i--) m.set(l[i], i); rankOf.set(l, m); } const i = m.get(k); return i === undefined ? -1 : i; }; // (l.indexOf(k), the list read once)
+  let openList = null; const openKinds = () => openList || (openList = Object.keys(R.AREAS).filter((k) => !R.AREAS[k].walled && k !== 'entry'));
 
   // ---- step 4: the pieces, each with the floor it wants ----------------------------------------------
   // [{type, id, lo, hi, want, short, walled, must}]
@@ -69,11 +72,14 @@
     if (items.length === 1) return [Object.assign({}, items[0], { rect })];
     // (where the kitchen and its counter set the plan: the best shaped of a few ways to cut it)
     if (space.shaped) {
+      // (plain loops, as below: tried thousands of times a place)
+      const sum = (q) => { let s = 0; for (let i = 0; i < q.length; i++) s += q[i].want; return s; };
+      const least = (q, o) => { let v = q.length === 1 && q[0].walled ? o / 3.4 : 0; for (let i = 0; i < q.length; i++) { const p = q[i], n = (p.part ? 0.9 : p.short || 0) + (p.walled ? T + 0.03 : 0); if (n > v) v = n; } return v; };
       const w = rect[2] - rect[0], d = rect[3] - rect[1], thin = (u, v, q) => { const s = Math.min(u, v), r = Math.max(u, v) / s; return q.length === 1 ? Math.max(0, r - 2.4) * 2 + (s < (q[0].short || 0) + (q[0].walled ? T : 0) ? 4 : 0) : Math.max(0, r - 3); };
       let best = null;
       for (let i = 0; i < 5; i++) {
-        const l = shuffled(items, rnd), k = 1 + Math.floor(rnd() * (l.length - 1)), a = l.slice(0, k), b = l.slice(k), sum = (q) => q.reduce((s, p) => s + p.want, 0), t0 = (sum(a) / (sum(a) + sum(b))) * (0.9 + 0.2 * rnd()), least = (q, o) => Math.max(q.length === 1 && q[0].walled ? o / 3.4 : 0, ...q.map((p) => (p.part ? 0.9 : p.short || 0) + (p.walled ? T + 0.03 : 0)));
-        for (const byX of [true, false]) { const n = byX ? w : d, o = byX ? d : w, t = Math.max(least(a, o) / n, Math.min(1 - least(b, o) / n, t0)), v = (byX ? thin(w * t, d, a) + thin(w * (1 - t), d, b) : thin(w, d * t, a) + thin(w, d * (1 - t), b)) + rnd() * 0.8; if (!best || v < best.v) best = { v, a, b, t, byX }; }
+        const l = shuffled(items, rnd), k = 1 + Math.floor(rnd() * (l.length - 1)), a = l.slice(0, k), b = l.slice(k), sA = sum(a), t0 = (sA / (sA + sum(b))) * (0.9 + 0.2 * rnd()), aX = least(a, d), bX = least(b, d), aY = least(a, w), bY = least(b, w);
+        for (let z = 0; z < 2; z++) { const byX = !z, n = byX ? w : d, t = Math.max((byX ? aX : aY) / n, Math.min(1 - (byX ? bX : bY) / n, t0)), v = (byX ? thin(w * t, d, a) + thin(w * (1 - t), d, b) : thin(w, d * t, a) + thin(w, d * (1 - t), b)) + rnd() * 0.8; if (!best || v < best.v) best = { v, a, b, t, byX }; }
       }
       const { a, b, t, byX } = best, u = byX ? snap(rect[0] + w * t) : snap(rect[1] + d * t), at = !items.some((p) => p.walled) ? u : byX ? beside(space, 'x', u, rect[1] < 0.01, rect[3] > space.D - 0.01) : beside(space, 'y', u, rect[0] < 0.01, rect[2] > space.W - 0.01);
       if (at == null || (byX ? at < rect[0] + 0.5 || at > rect[2] - 0.5 : at < rect[1] + 0.5 || at > rect[3] - 0.5)) return null;
@@ -107,7 +113,7 @@
     };
     let bins = share();
     // (the closest to what each holds of a few)
-    if (space.shaped) { const off = (q) => Math.max(...q.map((b) => Math.abs(Math.log(b.sum / b.m)))); for (let i = 0, o = off(bins); i < 6; i++) { const q = share(), v = off(q); if (v < o) { bins = q; o = v; } } }
+    if (space.shaped) { const off = (q) => { let v = -Infinity; for (let i = 0; i < q.length; i++) { const o = Math.abs(Math.log(q[i].sum / q[i].m)); if (o > v) v = o; } return v; }; for (let i = 0, o = off(bins); i < 6; i++) { const q = share(), v = off(q); if (v < o) { bins = q; o = v; } } }
     const out = [];
     for (const b of bins) { const c = how(b.r, b.l, rnd, space); if (!c) return null; out.push(...c); }
     return out;
@@ -146,7 +152,7 @@
   const studios = (rect, items, space, rnd) => {
     const reg = R.REGIONS[space.region], hall = items.find((p) => p.type === 'hall'), wings = items.find((p) => typeOf(p).wings), big = shuffled(items.filter((p) => typeOf(p).big), rnd), few = shuffled(items.filter((p) => !typeOf(p).big && p !== hall && p !== wings), rnd), [x0, y0, x1, y1] = rect, H = y1 - y0, out = [];
     if (!hall || !few.length) return null;
-    const show = big.some((p) => p.type === 'black box'), rank = (p) => ({ restroom: 0, 'changing room': 1, ...(show ? { office: 1, utility: 2, 'props and costumes': 3, 'dressing room': 3, 'scene shop': 4 } : {}) }[p.type] ?? 2); few.sort((a, b) => rank(a) - rank(b)); if (rnd() < 0.25 && !show) few.reverse(); if (show) big.sort((a, b) => (b.type === 'black box') - (a.type === 'black box')); // (a theater: the audience's rooms by the lobby, the actors' at the far end)
+    const SHOW = /^(black box|movie auditorium|stage auditorium)$/, show = big.some((p) => SHOW.test(p.type)), rank = (p) => ({ restroom: 0, 'changing room': 1, ...(show ? { office: 1, utility: 2, 'props and costumes': 3, 'dressing room': 3, 'projection room': 3, 'scene shop': 4 } : {}) }[p.type] ?? 2); few.sort((a, b) => rank(a) - rank(b)); if (rnd() < 0.25 && !show) few.reverse(); if (show) big.sort((a, b) => SHOW.test(b.type) - SHOW.test(a.type)); // (a theater: the audience's rooms by the lobby, the actors' at the far end)
     const own = (p) => p.type === 'restroom' || p.type === 'utility', sum = few.reduce((s, p) => s + p.want, 0), right = rnd() < 0.5, w = hall.width + T;
     let m = Math.max(Math.max(...few.map((p) => p.short)) + T + 0.05, Math.min(show ? 4.9 : 3.1, sum / H * (show ? 1.06 : 1))) + 0.3 * rnd();
     // (now and then the hall ends at the back door, where there is room for it)
@@ -740,7 +746,8 @@
   // where two cells touch: {side: 'x' (a line x = at) or 'y', at, a, b (along it), low: the cell on its
   // low side}, or null
   const touch = (p, q) => {
-    const A = p.rect, B = q.rect, on = (u, v) => Math.abs(u - v) < 0.002;
+    const A = p.rect, B = q.rect; if (A[2] < B[0] - 0.01 || B[2] < A[0] - 0.01 || A[3] < B[1] - 0.01 || B[3] < A[1] - 0.01) return null; // (nowhere near: most pairs)
+    const on = (u, v) => Math.abs(u - v) < 0.002;
     if (on(A[2], B[0]) || on(B[2], A[0])) { const a = Math.max(A[1], B[1]), b = Math.min(A[3], B[3]); return b - a > 0.02 ? { side: 'x', at: on(A[2], B[0]) ? A[2] : A[0], a, b, low: on(A[2], B[0]) ? p : q } : null; }
     if (on(A[3], B[1]) || on(B[3], A[1])) { const a = Math.max(A[0], B[0]), b = Math.min(A[2], B[2]); return b - a > 0.02 ? { side: 'y', at: on(A[3], B[1]) ? A[3] : A[1], a, b, low: on(A[3], B[1]) ? p : q } : null; }
     return null;
@@ -793,11 +800,11 @@
     const links = [];
     for (const c of tiles.filter((q) => q.walled)) {
       const A = typeOf(c), wide = c.type === 'hall' ? 0 : A.opening ? A.opening[space.region] : reg.door[c.type === 'restroom' ? 1 : 0], room = Math.max(A.frame || 0, wide + 0.24);
-      const next = A.next || Object.keys(R.AREAS).filter((k) => !R.AREAS[k].walled && k !== 'entry');
+      const next = A.next || openKinds();
       let best = null;
       for (const { t, o } of around(c)) {
         if (c.off && o.type !== c.off && cells.some((q) => q.type === c.off)) continue;
-        const O = typeOf(o), k = next.indexOf(o.type);
+        const O = typeOf(o), k = rankIn(next, o.type);
         if (k < 0 || (A.apart || []).includes(o.type) || (O.apart || []).includes(c.type) || (A.who === 'public' && O.who === 'staff' && !((O.works || O.bay) && c.type === 'restroom'))) continue; // (the crew's restroom is off their floor)
         if (c.type === 'hall') { if (t.b - t.a > Math.min(c.rect[2] - c.rect[0], c.rect[3] - c.rect[1]) + 0.02 || t.b - t.a < reg.hall[0]) continue; } else if (t.b - t.a < room + T) continue;
         if (space.def && space.def.last === o.type && ['restroom', 'storage', 'office', 'utility', 'break room'].includes(c.type)) continue; // (nobody goes behind that counter for these)
@@ -995,7 +1002,7 @@
       if (tiles.some((q) => q !== c && !seen.has(q)) || (space.backAt != null && c.rect[3] > D - 0.01 && space.backAt > c.rect[0] && space.backAt < c.rect[2])) return `${c.id}: walked across to get by`;
     }
     // (studios: who comes in goes from the desk to the hall)
-    if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => ['hall,reception', 'box office,hall', 'hall,theater lobby'].includes([t.p.type, t.q.type].sort().join()) && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
+    if (tiles.some((c) => typeOf(c).big) && !touches.some((t) => ['hall,reception', 'box office,hall', 'hall,theater lobby', 'hall,movie lobby'].includes([t.p.type, t.q.type].sort().join()) && t.b - t.a >= 0.95)) return 'the hall is not off the reception';
     if (B.suites && tiles.reduce((s, c) => s + (typeOf(c).rooms ? areaOf(c.net) : 0), 0) < W * D * R.ROOMSHARE * (space.few ? 0.65 : 1)) return 'too little of the floor in rooms';
     for (const t of touches) if (t.p.type === t.q.type && typeOf(t.p).open && !t.p.part && !t.q.part) return 'two dance floors side by side';
     // the way out at the back: past 50 people down the hall, never through a kitchen or a storeroom;
@@ -1089,6 +1096,8 @@
     return Object.assign(B.plan, { ways, plan: 'drawn', drawn: true, dropped: [], notes: note ? [note] : [] });
   };
   C.why = {}; // (the rules that turned divisions down, counted: for tests; C.fresh: of the last pieces tried only)
+  // (a fault with its figures out, each worked out once)
+  const plains = new Map(), plain = (why) => { let k = plains.get(why); if (k === undefined) { if (plains.size > 5000) plains.clear(); plains.set(why, (k = why.replace(/[\d.]+/g, '#'))); } return k; };
   C.carve = (def, space0, opt = {}) => {
     const seed = (opt.seed || 1) >>> 0, rnd = rng(seed * 7919 + 17), space = Object.assign({ windows: [] }, space0, { def }), reg = R.REGIONS[space.region], people = R.people(space.W * space.D, space.region, def);
     let pieces = C.pieces(def, space, rnd), lies = pieces.filter((p) => p.lies);
@@ -1119,7 +1128,7 @@
         if (!B.fail) B.fail = broken(space, B, all);
         if (lies.length && !B.fail) { const l = C.lay(space, B, lies, rnd); if (l) B.plan.areas.push(...l); else B.fail = 'no wall for what stands on another area'; }
         const why = B.fail;
-        if (why) { const k = why.replace(/[\d.]+/g, '#'); C.why[k] = (C.why[k] || 0) + 1; if (alone >= 0) { alone = only === null || only === k ? alone + 1 : -1; only = k; if (alone > 1500 && !good.length) break; } continue; } // (one same rule against every one so far: it can't be kept here)
+        if (why) { const k = plain(why); C.why[k] = (C.why[k] || 0) + 1; if (alone >= 0) { alone = only === null || only === k ? alone + 1 : -1; only = k; if (alone > 1500 && !good.length) break; } continue; } // (one same rule against every one so far: it can't be kept here)
         good.push({ B, plan: dv.plan, v: worth(space, B, all) });
       }
       good.sort((a, b) => a.v - b.v);

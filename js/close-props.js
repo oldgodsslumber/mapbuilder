@@ -1797,7 +1797,7 @@
   // a line of text painted on a face: centred at c, reading along `right`, `up` the letters' up,
   // `out` the face's normal; cap height h (shrunk to fit maxW); bars `wt` of the height thick
   function paintText(m, c, right, up, out, text, h, k, maxW = 1e9, wt = 0.15) {
-    const adv = (ch) => (ch === ' ' ? 0.5 : ch === 'I' || ch === '1' || ch === "'" || ch === '.' ? 0.5 : 0.82);
+    const kana = MB.meshkit.kana, adv = (ch) => (kana(ch) ? kana(ch).w + 0.08 : ch === ' ' ? 0.5 : ch === 'I' || ch === '1' || ch === "'" || ch === '.' ? 0.5 : 0.82);
     let w = 0;
     for (const ch of text) w += adv(ch);
     w -= 0.22;
@@ -1805,6 +1805,15 @@
     const t = h * wt, base = add(c, up, -h / 2);
     let x = (-w * h) / 2;
     for (const ch of text) {
+      // (a Japanese letter: its strokes as bars that run a little past each joint, no round joins)
+      const jp = kana(ch);
+      if (jp) {
+        for (const [S, q] of [[jp.st, 0.055], [jp.ring || [], 0.026]]) for (const st of S) for (let i = 0; i + 1 < st.length; i++) {
+          const P = (a) => add(add(base, right, x + a[0] * h), up, a[1] * h), pa = P(st[i]), d = sub(P(st[i + 1]), pa), l = Math.hypot(d[0], d[1], d[2]), a9 = d.map((v) => v / l);
+          rbox(m, add(add(pa, d, 0.5), out, 0.002), a9, l / 2 + q * h * 0.7, unit(cross(out, a9)), q * h, out, 0.002, 0, k);
+        }
+        x += adv(ch) * h; continue;
+      }
       const nar = adv(ch) === 0.5 && ch !== ' ', dx = nar ? -0.14 * h : 0;
       for (const st of FONT[ch] || []) for (let i = 0; i + 1 < st.length; i++) {
         const a = st[i], b = st[i + 1];
@@ -2103,6 +2112,8 @@
   // a hotel's sign along the front of its roof (view3d.js): its name in channel letters on the lit face
   function roofsign(m, o) {
     const F = frame([o.x, o.y, o.z], o.t, o.n).use(m), lh = Math.min(0.72, (o.w - 0.4) / (o.name.length * 0.82));
+    // (a Japanese name: letters cut from sheet, no tubes)
+    if (MB.meshkit.kana(o.name[0])) { paintText(m, F.P(0, 0.24, 0), cross(F.N.map((v) => -v), UP), UP, F.N, o.name, Math.min(0.8, lh * 1.1), shade(o.ink, 0.8), o.w - 0.4); return; }
     neonWord(m, F, o.name, 0, -lh / 2, lh, 0.24, F.N, shade(o.ink, 0.8), 0.05);
   }
   // a corner store's window signs (view3d shop bays 'winsign'): a neon word hung inside the glass on

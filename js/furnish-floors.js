@@ -96,7 +96,7 @@
   // paint, relief, finish, tint }. A colorway: [face, face2 (checker / accents), grout].
   const PATTERNS = {
     tile: { size: 1.2, tiles: 4, cell: grid(4), g: 2.6, b: 3, ways: [[0xf0eee8, null, 0xb8b4aa], [0xe8dcc0, null, 0x9a8a70], [0xa8c0a8, null, 0xe8e6e0], [0x2a2a2c, null, 0x6a6a6a]], finish: { rough: 0.22, env: 0.45, normal: 0.5 } },
-    checker: { size: 1.2, tiles: 4, cell: grid(4), g: 2, b: 2, ways: [[0x1c1c1e, 0xf2f0ea, 0x8a8a86], [0xb02a28, 0xf2f0ea, 0x9a9690], [0x2a4a8a, 0xf2f0ea, 0x9a9690], [0x2f6a3c, 0xece4cc, 0x9a9690]], finish: { rough: 0.2, env: 0.5, normal: 0.45 } },
+    checker: { size: 1.2, tiles: 4, cell: grid(4), g: 2, b: 2, ways: [[0x1c1c1e, 0xf2f0ea, 0x8a8a86], [0x8f3d36, 0xe9e4d8, 0x9a9690], [0x4a6078, 0xe9e6de, 0x9a9690], [0x557360, 0xe8e2d0, 0x9a9690]], finish: { rough: 0.2, env: 0.5, normal: 0.45 } },
     hex: { size: 1.2, tiles: 12, cell: hexes(12, 14, 1), g: 2.4, b: 2, ways: [[0xf2f0ea, null, 0xaaa69e], [0xf2f0ea, 0x1c1c1e, 0x9a968e], [0xb8654a, null, 0x8a8278]], finish: { rough: 0.25, env: 0.4, normal: 0.5 } },
     penny: { size: 1.2, tiles: 48, cell: hexes(48, 56, 0.9), g: 0, b: 1.5, ways: [[0xf2f0ea, null, 0x9a968e], [0xf2f0ea, 0x1c1c1e, 0x8a867e], [0x3a6aa8, 0xf2f0ea, 0xc8c4bc]], finish: { rough: 0.25, env: 0.4, normal: 0.6 } },
     quarry: { size: 1.2, tiles: 6, cell: grid(6), g: 7, b: 5, ways: [[0xa84a30, null, 0x8a847a], [0xc89a68, null, 0x8a847a]], finish: { rough: 0.7, env: 0.1, normal: 0.7 } },
@@ -104,7 +104,7 @@
     terrazzo: { size: 1.2, tiles: 1, cell: grid(1), g: 3, b: 0.5, ways: [[0xddd8cc, null, 0xb8923a], [0xb8b6b2, null, 0xb8923a], [0xd8c8b0, null, 0x9a9a9a]], finish: { rough: 0.15, env: 0.55, normal: 0.2 } },
     'wood-strip': { size: 1.2, tiles: 12, cell: planks(12, 3), g: 1.2, b: 1.5, tint: true, finish: { rough: 0.42, env: 0.3, normal: 0.45 } },
     parquet: { size: 1.2, tiles: 4, cell: basket(4, 4), g: 1, b: 1, tint: true, finish: { rough: 0.4, env: 0.3, normal: 0.45 } },
-    vct: { size: 1.2, tiles: 4, cell: grid(4), g: 1, b: 0.6, ways: [[0x1e1e20, 0xeeeae0, 0x6a6a66], [0xa82a28, 0xeeeae0, 0x6a6a66], [0x2f5a3a, 0xe8dcc0, 0x6a6a66], [0xd8d2c4, null, 0x8a8680], [0xc6c8c6, null, 0x8c8e8c], [0xbcb19c, null, 0x857c6c], [0xacb8ab, null, 0x7c877c], [0x36363b, null, 0x26262a]], finish: { rough: 0.32, env: 0.3, normal: 0.25 } },
+    vct: { size: 1.2, tiles: 4, cell: grid(4), g: 1, b: 0.6, ways: [[0x1e1e20, 0xeeeae0, 0x6a6a66], [0x8c4038, 0xe8e4d8, 0x6a6a66], [0x557060, 0xe6dfcc, 0x6a6a66], [0xd8d2c4, null, 0x8a8680], [0xc6c8c6, null, 0x8c8e8c], [0xbcb19c, null, 0x857c6c], [0xacb8ab, null, 0x7c877c], [0x36363b, null, 0x26262a]], finish: { rough: 0.32, env: 0.3, normal: 0.25 } },
     'sheet-vinyl': { size: 1.0, px: 512, tiles: 1, tint: true, finish: { rough: 0.38, env: 0.25, normal: 0.15 } },
     carpet: { size: 0.5, px: 512, tiles: 1, tint: true, finish: { rough: 1, env: 0, normal: 0.13 } },
     'carpet-tile': { size: 1.0, px: 1024, tiles: 2, cell: grid(2), g: 0.8, b: 0.3, tint: true, finish: { rough: 1, env: 0, normal: 0.2 } },
@@ -152,7 +152,7 @@
       }, pt.g, grout),
       'sheet-vinyl': (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) { const f = P.noise(x, y, 96, 96); P.set(x, y, clamp(0.8 + (P.fbm(x, y, 4, 4, 4) - 0.5) * 0.1 + (f > 0.82 ? -0.1 : f < 0.12 ? 0.08 : 0))); } },
       carpet: (P) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, clamp(0.78 + (P.noise(x, y, 170, 170) - 0.5) * 0.22 + (P.fbm(x, y, 6, 6, 3) - 0.5) * 0.08)); },
-      'carpet-tile': (P) => paintField(P, pt.cell, (c, x, y) => { const s = (c.i + c.j) % 2 ? P.noise(x, y, 40, 300) : P.noise(x, y, 300, 40); return clamp(0.78 + (s - 0.5) * 0.18 + (P.noise(x, y, 170, 170) - 0.5) * 0.12 + (hash(c.key, 4) - 0.5) * 0.03); }, pt.g, [0.62, 0.62, 0.62]),
+      'carpet-tile': (P) => paintField(P, pt.cell, (c, x, y) => { const s = (c.i + c.j) % 2 ? P.noise(x, y, 40, 300) : P.noise(x, y, 300, 40); const f = c.i + c.j & 1 ? P.noise(x, y, 26, 210) : P.noise(x, y, 210, 26); return clamp(0.78 + (s - 0.5) * 0.24 + (f > 0.72 ? 0.1 : f < 0.24 ? -0.12 : 0) + (P.noise(x, y, 170, 170) - 0.5) * 0.12 + (hash(c.key, 4) - 0.5) * 0.07); }, pt.g, [0.62, 0.62, 0.62]),
       'carpet-loud': (P) => {
         // per repeat cell: a diamond outline, a ring inside it, a dot in each corner; pile noise over all
         for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) {
@@ -221,12 +221,29 @@
   const boardsUp = (n) => (x, y, px) => { const s = px / n, i = Math.floor(x / s), f = x - i * s; return { key: ((i % n) + n) % n, d: Math.min(f, s - f), u: f / s, along: 'y' }; };
   const courses = (n, m) => (x, y, px) => { const h = px / n, w = px / m, j = Math.floor(y / h), u = (x + (j & 1 ? w / 2 : 0)) % px, i = Math.floor(u / w), a = u - i * w, b = y - j * h; return { key: j * 31 + i, d: Math.min(a, w - a, b, h - b) }; };
   const boardsAcross = (n) => (x, y, px) => { const s = px / n, i = Math.floor(y / s), f = y - i * s; return { key: ((i % n) + n) % n, d: Math.min(f, s - f), v: f / s, along: 'x' }; };
+  // (rough blocks in courses, no two alike: rows of the heights given, each cut in n or so of its own widths; the tile wraps)
+  const rough = (rows, n) => { const sum = rows.reduce((a, b) => a + b, 0), cut = rows.map((_, j) => { const w = Array.from({ length: n - (j % 3 === 1 ? 1 : 0) }, (_, i) => 0.62 + 0.76 * hash(j * 37 + i, 9)), t = w.reduce((a, b) => a + b, 0); let u = 0; return w.map((v) => [u, (u += v / t)]); }); return (x, y, px) => { let v = ((y / px) % 1) * sum, j = 0; while (j < rows.length - 1 && v > rows[j]) v -= rows[j++]; const u = (((x / px + hash(j, 7)) % 1) + 1) % 1, i = Math.max(0, cut[j].findIndex(([, b]) => u <= b)), [a, b] = cut[j][i], s = px / sum; return { key: j * 31 + i, d: Math.min((u - a) * px, (b - u) * px, v * s, (rows[j] - v) * s) }; }; };
+  const block = (o) => ({ size: o.size, px: 1024, cell: o.cell, ways: o.ways, finish: { rough: 0.92, env: 0.03, normal: 1 },
+    paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px), n = P.noise(x, y, 26, 26), f = P.fbm(x, y, 20, 20, 4) - 0.5, e = q.d + (n - 0.5) * o.gap * 1.6; if (e < o.gap) return w[1].map((v) => v * (0.75 + n * 0.4)); const h = hash(q.key, 4), edge = 0.72 + 0.28 * clamp((e - o.gap) / 14); return mixK(w[0], w[2], h).map((v) => clamp(v * edge * (0.82 + hash(q.key, 6) * 0.34 + f * 0.7))); }),
+    relief: (P, c) => each(P, (x, y) => { const q = c(x, y, P.px), n = P.noise(x, y, 26, 26), e = q.d + (n - 0.5) * o.gap * 1.6; return e < o.gap ? 0.16 + n * 0.05 : 0.3 + o.dome * (1 - Math.pow(1 - clamp((e - o.gap) / 26), 2)) + (P.fbm(x, y, 20, 20, 4) - 0.5) * 0.3; }) });
   const each = (P, f) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, f(x, y)); };
   const FINE = {
     'marble-check': { size: 1.6, cell: diagonal(2), ways: [[0xf1eee8, 0x9a9a9e, 0x202124, 0xc8c6c2], [0xf0e6d2, 0xb89a70, 0x5a3a28, 0xb08a64], [0xf1eee8, 0x9a9a9e, 0x6f8494, 0xd4dce2], [0xf1eee8, 0xa0a09c, 0x2c4c42, 0x9cc0ae], [0xf1eee8, 0x9a9a9e, 0x22344e, 0x9fb2c8]], finish: { rough: 0.1, env: 0.65, normal: 0.25 },
       paint: (P, w, c) => paintField(P, c, (q, x, y) => ((q.i + q.j) & 1 ? stoneAt(P, w[2], w[3], q.key, x, y, 0.6) : stoneAt(P, w[0], w[1], q.key, x, y, 0.8)), 1.6, [0.45, 0.44, 0.42]), relief: (P, c) => reliefField(P, c, 1.6, 1.5) },
     'marble-cabochon': { size: 1.2, cell: grid(2), ways: [[0xf1eee8, 0x9a9a9e, 0x202124, 0xb0b0b0], [0xefe4d0, 0xb89a70, 0x6a2c22, 0xc08a70], [0xeeece6, 0x9aa4aa, 0x22344e, 0x9fb2c8], [0xf0ebe0, 0xb8a888, 0x2c4c42, 0x9cc0ae]], finish: { rough: 0.1, env: 0.65, normal: 0.25 },
       paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px), s = P.px / 2, r = P.px * 0.075, du = Math.min(q.u, 1 - q.u) * s, dv = Math.min(q.v, 1 - q.v) * s, e = r - du - dv; if (Math.abs(e) < 1.4) return [0.42, 0.41, 0.4]; return e > 0 ? stoneAt(P, w[2], w[3], 7, x, y, 0.5) : q.d < 0.8 ? [0.45, 0.44, 0.42] : stoneAt(P, w[0], w[1], q.key, x, y, 0.8); }), relief: (P, c) => reliefField(P, c, 1.6, 1.5) },
+    // a palace's carpet: a lattice of gilt leaves, a lily in every field and a rose where the lines cross (ground, lines, flowers, a darker ground)
+    'carpet-royal': { size: 1.8, cell: grid(2), ways: [[0x7a1226, 0xd2a44c, 0xe8c9a0, 0x5c0c1c], [0x2c4f94, 0xd2a44c, 0xe6dcc4, 0x213f7c], [0x2c6a56, 0xd2a44c, 0xe8dcc0, 0x225645], [0xd9c7a2, 0xa67c34, 0x8a3a44, 0xc9b48a]], finish: { rough: 1, env: 0, normal: 0.13 },
+      paint: (P, w, c) => each(P, (x, y) => {
+        const q = c(x, y, P.px), a = q.u - 0.5, b = q.v - 0.5, m = Math.abs(a) + Math.abs(b), t = (a - b) * Math.PI * 10, t2 = (a + b) * Math.PI * 10, e = Math.min(Math.abs(Math.abs(a + b) - 0.5), Math.abs(Math.abs(a - b) - 0.5)), wave = Math.abs(Math.sin(Math.abs(Math.abs(a + b) - 0.5) < Math.abs(Math.abs(a - b) - 0.5) ? t : t2));
+        // (each square of the repeat holds a whole field in its middle and a quarter of one at each corner)
+        const mid = m < 0.5, u = mid ? a : a - Math.sign(a) * 0.5, v = mid ? b : b - Math.sign(b) * 0.5, r = Math.hypot(u, v), g = Math.atan2(v, u); let k = mid ? w[0] : w[3];
+        if (e < 0.012 || (e > 0.018 && e < 0.018 + 0.034 * wave)) k = w[1];
+        const ru = Math.min(Math.hypot(Math.abs(a) - 0.5, b), Math.hypot(a, Math.abs(b) - 0.5)), rg = Math.atan2(Math.abs(b) > Math.abs(a) ? Math.abs(b) - 0.5 : b, Math.abs(b) > Math.abs(a) ? a : Math.abs(a) - 0.5); if (ru < 0.075 + 0.014 * Math.cos(rg * 6)) k = w[1]; if (ru < 0.055 + 0.012 * Math.cos(rg * 6)) k = w[2]; if (ru < 0.02) k = w[1];
+        const pet = (g0, l, wd) => { const d = u * Math.cos(g0) + v * Math.sin(g0), s = Math.abs(-u * Math.sin(g0) + v * Math.cos(g0)); return d > 0 && d < l && s < wd * Math.sin(Math.PI * Math.pow(d / l, 0.75)); };
+        if (mid) { for (let i = 0; i < 4; i++) if (pet((i * Math.PI) / 2, 0.3, 0.05)) k = w[1]; for (let i = 0; i < 4; i++) if (pet((i * Math.PI) / 2, 0.2, 0.022)) k = w[2]; for (let i = 0; i < 4; i++) if (pet(Math.PI / 4 + (i * Math.PI) / 2, 0.17, 0.045)) k = w[2]; if (r < 0.05) k = w[1]; if (r < 0.028) k = w[2]; }
+        else { if (Math.abs(r - 0.17) < 0.009 || (r > 0.185 && r < 0.185 + 0.03 * Math.abs(Math.sin(g * 8)))) k = w[1]; for (let i = 0; i < 8; i++) if (pet((i * Math.PI) / 4, 0.14, 0.026)) k = i % 2 ? w[1] : w[2]; if (r < 0.03) k = w[1]; }
+        return k.map((n) => clamp(n * (0.86 + (P.noise(x, y, 340, 340) - 0.5) * 0.24 + (P.fbm(x, y, 6, 6, 3) - 0.5) * 0.08 + 0.12))); }), relief: (P) => each(P, (x, y) => P.noise(x, y, 340, 340)) },
     'marble-slab': { size: 2.4, cell: grid(2), ways: [[0xf4f1ea, 0xb8924e, 0], [0xf1f0ee, 0x74787e, 0], [0x24443a, 0xb8d0c0, 0], [0x22324a, 0xb4c2d2, 0], [0x3a241c, 0xd8b898, 0]], finish: { rough: 0.08, env: 0.7, normal: 0.2 },
       paint: (P, w, c) => paintField(P, c, (q, x, y) => stoneAt(P, w[0], w[1], q.key, x, y, 1.1), 1, [0.4, 0.39, 0.37]), relief: (P, c) => reliefField(P, c, 1, 1.5) },
     travertine: { size: 1.8, cell: grid(3), ways: [[0xe2d2b4, 0xb89a70, 0], [0xcdb48e, 0x94703f, 0]], finish: { rough: 0.3, env: 0.35, normal: 0.35 },
@@ -250,6 +267,13 @@
     'wall-chart': { size: 2.4, px: 1024, cell: boardsUp(1), ways: [[0xf0e8d2, 0xdcc48c, 0x5a7284], [0xe4ecec, 0xd8cfa8, 0x3e5a78]], finish: { rough: 0.8, env: 0.05, normal: 0.05 },
       paint: (P, w) => each(P, (x, y) => { const h = P.fbm(x, y, 3, 3, 6), line = (q, t) => clamp(1 - Math.abs(h - q) / t), land = h > 0.6; let k = land ? w[1] : h > 0.555 ? mixK(w[0], [0.36, 0.56, 0.66], 0.5) : h > 0.51 ? mixK(w[0], [0.36, 0.56, 0.66], 0.24) : w[0], l = Math.max(line(0.6, 0.004), 0.7 * line(0.555, 0.0025), 0.6 * line(0.51, 0.0025), 0.45 * line(0.46, 0.0025), 0.4 * line(0.4, 0.0025));
         if (!land) { const a = ((x + y) / P.px) % 1, b = (((x - y) / P.px) % 1 + 1) % 1, u = (x / P.px) * 2 % 1, v = (y / P.px) * 2 % 1; if (Math.min(a, 1 - a) < 0.0011 || Math.min(b, 1 - b) < 0.0011 || Math.min(u, 1 - u) < 0.0016 || Math.min(v, 1 - v) < 0.0016) l = Math.max(l, 0.32); } return mixK(k, w[2], l * 0.8); }), relief: (P) => each(P, () => 0.5) },
+    // (a cellar's: rough stone for its walls, big worn slabs underfoot)
+    'wall-rubble': block({ size: 1.8, cell: rough([0.17, 0.12, 0.15, 0.11, 0.16, 0.13, 0.1, 0.14], 6), gap: 5, dome: 0.4, ways: [[0xc2b190, 0x8a7a62, 0xa08c70], [0xa8a49a, 0x6e6a62, 0x86827a]] }),
+    flagstone: block({ size: 2.4, cell: rough([0.62, 0.48, 0.7, 0.55], 4), gap: 4, dome: 0.16, ways: [[0x9c8e78, 0x5c5142, 0x7c705e], [0x8c8a84, 0x4c4a46, 0x6c6a66]] }),
+    // (a palace's bedrooms: a striped paper, a small four-petaled flower down every other stripe, a gilt thread at each edge)
+    'wall-royal': { size: 0.72, px: 512, ways: [[0x9fb6cf, 0xb4c7da, 0xf1e6c6, 0xc2a058], [0x841f31, 0x92303f, 0xe6c98e, 0xc99a48]], finish: { rough: 0.85, env: 0.05, normal: 0.05 },
+      paint: (P, w) => each(P, (x, y) => { const u = (x / P.px) * 4, i = Math.floor(u), a = u - i - 0.5, wide = i % 2 === 0, v = (y / P.px) * 4 + (i === 2 ? 0.5 : 0), b = v - Math.floor(v) - 0.5, r = Math.hypot(a, b), t = Math.atan2(b, a), e = 0.5 - Math.abs(a); let k = wide ? w[0] : w[1];
+        if (e < 0.022) k = w[3]; else if (wide) { if (r < 0.05 + 0.13 * Math.abs(Math.cos(t * 2))) k = w[2]; if (r < 0.045) k = w[3]; const d = Math.abs(a) + Math.abs(Math.abs(b) - 0.5) * 0.7; if (d < 0.05) k = w[3]; } const n = 0.97 + (P.noise(x, y, 200, 200) - 0.5) * 0.06; return k.map((q) => clamp(q * n)); }), relief: (P) => each(P, () => 0.5) },
   };
   F.FINE = FINE;
   for (const id in FINE) {
@@ -261,7 +285,7 @@
   // (the trims run there), the door at its front (-y). Raised: a platform over the back half (the
   // zashiki of an izakaya), its edge a wood step nosing, the lower floor sealed concrete (the doma).
   const PX = 1.2, PY = 1.0;
-  const TINT = { 'wood-strip': 'wood', parquet: 'wood', 'sheet-vinyl': [0x9a8a70, 0x6a7a8a, 0xb8a888, 0x7a6a5a, 0x5a6a5a], carpet: [0x5a2a2a, 0x2a3a5a, 0x4a4a4a, 0x6a5a40, 0x2a4a3a], 'carpet-tile': [0x4a4a50, 0x3a4250, 0x5a5048, 0x3a4a40], 'polished-concrete': [0x9a9894, 0x8a8682, 0xa8a49c], 'sealed-concrete': [0x6a6864, 0x7a746a, 0x5a5a58] };
+  const TINT = { 'wood-strip': 'wood', parquet: 'wood', 'sheet-vinyl': [0x9a8a70, 0x6a7a8a, 0xb8a888, 0x7a6a5a, 0x5a6a5a], carpet: [0x8e4c48, 0x50688f, 0x85868a, 0x9c8a6a, 0x587a6a], 'carpet-tile': [0x85878d, 0x66768e, 0x968a7a, 0x6c7e70], 'polished-concrete': [0x9a9894, 0x8a8682, 0xa8a49c], 'sealed-concrete': [0x6a6864, 0x7a746a, 0x5a5a58] };
   const THICK = { tile: 0.012, checker: 0.012, hex: 0.01, penny: 0.008, quarry: 0.015, marble: 0.015, terrazzo: 0.012, 'wood-strip': 0.015, parquet: 0.015, vct: 0.004, 'sheet-vinyl': 0.003, carpet: 0.01, 'carpet-loud': 0.01, 'carpet-tile': 0.008, 'polished-concrete': 0.004, 'sealed-concrete': 0.004, tatami: 0.05 };
   const TILEY = ['tile', 'checker', 'hex', 'penny', 'quarry', 'marble', 'vct', 'terrazzo'];
   const SCALED = ['tile', 'checker', 'hex', 'penny', 'quarry', 'marble', 'vct', 'carpet-tile', 'wood-strip', 'parquet'];
@@ -288,7 +312,7 @@
       const out = [], def = (k) => s[k] !== undefined, pt = PATTERNS[s.pattern];
       if (def('colorway')) {
         const n = pt.ways ? pt.ways.length : 1;
-        if ('abcd'.indexOf(s.colorway) >= n) out.push(`${s.pattern} has ${n} colorways`);
+        if ('abcdefgh'.indexOf(s.colorway) >= n) out.push(`${s.pattern} has ${n} colorways`);
       }
       if (def('scale') && !SCALED.includes(s.pattern) && s.scale !== 'medium') out.push('this floor has one scale');
       if (def('border')) {
@@ -345,7 +369,7 @@
 
   function buildFloor(s, lod, m) {
     const hi = lod === 0, pt = PATTERNS[s.pattern], th = THICK[s.pattern];
-    const way = 'abcd'.indexOf(s.colorway), mat = `floor.${s.pattern}.${pt.ways ? way : 0}`;
+    const way = 'abcdefgh'.indexOf(s.colorway), mat = `floor.${s.pattern}.${pt.ways ? way : 0}`;
     let k = lin(s.colors.floor);
     const kWood = lin(s.colors.wood), kMetal = lin(s.colors.metal);
     const uvScale = SCALED.includes(s.pattern) ? { small: 1.5, medium: 1, large: 0.67 }[s.scale] : 1;

@@ -21,8 +21,12 @@ const APP = path.resolve(here, '..');
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Float32Array, Int16Array, Uint16Array, Uint8Array };
 ctx.globalThis = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-garments.js', 'js/furnish-softgoods.js', 'js/furnish-prints.js', 'js/furnish-pictures.js', 'js/furnish-foliage.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-party.js', 'js/furnish-antiques.js', 'js/furnish-books.js', 'js/furnish-agency.js', 'js/furnish-curios.js', 'js/furnish-shopfit.js', 'js/furnish-boutique.js', 'js/furnish-gallery.js', 'js/furnish-chandlery.js', 'js/furnish-jeweler.js', 'js/furnish-candy.js', 'js/furnish-florist.js', 'js/furnish-toys.js', 'js/furnish-provisions.js', 'js/furnish-barber.js', 'js/furnish-mercantile.js', 'js/furnish-townshops.js', 'js/furnish-drugstore.js', 'js/furnish-studios.js', 'js/furnish-sweets.js', 'js/furnish-ink.js', 'js/furnish-washpets.js', 'js/furnish-bikes.js', 'js/furnish-workshop.js', 'js/furnish-works.js', 'js/furnish-signworks.js', 'js/furnish-buildstone.js', 'js/furnish-machines.js', 'js/furnish-boatshop.js', 'js/furnish-boatstore.js', 'js/furnish-worksyard.js', 'js/furnish-arcadebar.js', 'js/furnish-tabletop.js', 'js/furnish-artclass.js', 'js/furnish-pottery.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js', 'js/furnish-homebeds.js', 'js/furnish-homebedroom.js', 'js/furnish-homesofas.js', 'js/furnish-hometables.js', 'js/furnish-homemedia.js', 'js/furnish-homeliving.js', 'js/furnish-homecabinets.js', 'js/furnish-homeappliances.js', 'js/furnish-homecounter.js', 'js/furnish-homedining.js', 'js/furnish-homewindows.js', 'js/furnish-homeheat.js', 'js/furnish-homelamps.js', 'js/furnish-homewalls.js', 'js/furnish-homestudy.js', 'js/furnish-yardtrades.js', 'js/furnish-stagehall.js', 'js/furnish-cards.js', 'js/furnish-nailbar.js', 'js/furnish-artstore.js', 'js/furnish-spa.js', 'js/furnish-popcorn.js', 'js/furnish-yoga.js', 'js/furnish-clubhouse.js', 'js/furnish-golf.js', 'js/furnish-yacht.js', 'js/furnish-school.js', 'js/furnish-museum.js', 'js/furnish-whaling.js', 'js/furnish-jazz.js', 'js/furnish-photo.js', 'js/furnish-phones.js', 'js/furnish-rehab.js', 'js/furnish-blackbox.js', 'js/furnish-comics.js', 'js/furnish-surplus.js', 'js/furnish-magic.js', 'js/furnish-costume.js', 'js/furnish-joke.js', 'js/furnish-retro.js', 'js/furnish-sports.js', 'js/furnish-sportsgear.js', 'js/furnish-painter.js', 'js/furnish-police.js', 'js/furnish-townhall.js', 'js/furnish-squad.js', 'js/furnish-custody.js', 'js/furnish-basement.js', 'js/furnish-maker.js', 'js/furnish-firehouse.js', 'js/furnish-gas.js', 'js/furnish-rest.js', 'js/furnish-ward.js', 'js/furnish-scan.js', 'js/furnish-oldward.js', 'js/furnish-cafeteria.js', 'js/furnish-navy.js', 'js/furnish-bunker.js', 'js/furnish-sailor.js', 'js/furnish-dock.js', 'js/furnish-ware.js', 'js/furnish-tradeshops.js', 'js/stair-shape.js', 'js/furnish-shafts.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['js/interior-kinds.js', 'js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', 'js/furnish-garments.js', 'js/furnish-softgoods.js', 'js/furnish-prints.js', 'js/furnish-pictures.js', 'js/furnish-foliage.js', 'js/furnish-counters.js', 'js/furnish-shelving.js', 'js/furnish-coolers.js', 'js/furnish-equipment.js', 'js/furnish-display.js', 'js/furnish-booths.js', 'js/furnish-bars.js', 'js/furnish-alcohol.js', 'js/furnish-vending.js', 'js/furnish-dressing.js', 'js/furnish-decor.js', 'js/furnish-lounge.js', 'js/furnish-salon.js', 'js/furnish-frames.js', 'js/furnish-lockers.js', 'js/furnish-arcade.js', 'js/furnish-games.js', 'js/furnish-sets.js', 'js/furnish-sets2.js', 'js/furnish-backroom.js', 'js/furnish-restroom.js', 'js/furnish-kitchen.js', 'js/furnish-office.js', 'js/furnish-utility.js', 'js/furnish-services.js', 'js/furnish-trades.js', 'js/furnish-pharmacy.js', 'js/furnish-signs.js', 'js/furnish-screens.js', 'js/furnish-stations.js', 'js/furnish-stairs.js', 'js/furnish-fixtures.js', 'js/furnish-apparel.js', 'js/furnish-beds.js', 'js/furnish-home.js', 'js/furnish-gearwall.js', 'js/furnish-lights.js', 'js/furnish-plants.js', 'js/furnish-wallkit.js', 'js/furnish-floorkit.js', 'js/furnish-platform.js', 'js/furnish-party.js', 'js/furnish-antiques.js', 'js/furnish-books.js', 'js/furnish-agency.js', 'js/furnish-curios.js', 'js/furnish-shopfit.js', 'js/furnish-boutique.js', 'js/furnish-gallery.js', 'js/furnish-chandlery.js', 'js/furnish-jeweler.js', 'js/furnish-candy.js', 'js/furnish-florist.js', 'js/furnish-toys.js', 'js/furnish-provisions.js', 'js/furnish-barber.js', 'js/furnish-mercantile.js', 'js/furnish-townshops.js', 'js/furnish-drugstore.js', 'js/furnish-studios.js', 'js/furnish-sweets.js', 'js/furnish-ink.js', 'js/furnish-washpets.js', 'js/furnish-bikes.js', 'js/furnish-workshop.js', 'js/furnish-works.js', 'js/furnish-signworks.js', 'js/furnish-buildstone.js', 'js/furnish-machines.js', 'js/furnish-boatshop.js', 'js/furnish-boatstore.js', 'js/furnish-worksyard.js', 'js/furnish-arcadebar.js', 'js/furnish-tabletop.js', 'js/furnish-artclass.js', 'js/furnish-pottery.js', 'js/furnish-homekit.js', 'js/furnish-homebath.js', 'js/furnish-homebeds.js', 'js/furnish-homebedroom.js', 'js/furnish-homesofas.js', 'js/furnish-hometables.js', 'js/furnish-homemedia.js', 'js/furnish-homeliving.js', 'js/furnish-homecabinets.js', 'js/furnish-homeappliances.js', 'js/furnish-homecounter.js', 'js/furnish-homedining.js', 'js/furnish-homewindows.js', 'js/furnish-homeheat.js', 'js/furnish-homelamps.js', 'js/furnish-homewalls.js', 'js/furnish-homestudy.js', 'js/furnish-yardtrades.js', 'js/furnish-stagehall.js', 'js/furnish-cards.js', 'js/furnish-nailbar.js', 'js/furnish-artstore.js', 'js/furnish-spa.js', 'js/furnish-popcorn.js', 'js/furnish-yoga.js', 'js/furnish-clubhouse.js', 'js/furnish-golf.js', 'js/furnish-yacht.js', 'js/furnish-school.js', 'js/furnish-museum.js', 'js/furnish-whaling.js', 'js/furnish-jazz.js', 'js/furnish-photo.js', 'js/furnish-phones.js', 'js/furnish-rehab.js', 'js/furnish-blackbox.js', 'js/furnish-cinema.js', 'js/furnish-comics.js', 'js/furnish-surplus.js', 'js/furnish-magic.js', 'js/furnish-costume.js', 'js/furnish-joke.js', 'js/furnish-retro.js', 'js/furnish-sports.js', 'js/furnish-sportsgear.js', 'js/furnish-painter.js', 'js/furnish-police.js', 'js/furnish-townhall.js', 'js/furnish-squad.js', 'js/furnish-custody.js', 'js/furnish-basement.js', 'js/furnish-maker.js', 'js/furnish-firehouse.js', 'js/furnish-gas.js', 'js/furnish-rest.js', 'js/furnish-ward.js', 'js/furnish-scan.js', 'js/furnish-oldward.js', 'js/furnish-cafeteria.js', 'js/furnish-navy.js', 'js/furnish-bunker.js', 'js/furnish-sailor.js', 'js/furnish-dock.js', 'js/furnish-ware.js', 'js/furnish-tradeshops.js', 'js/stair-shape.js', 'js/furnish-shafts.js', 'js/furnish-casino.js', 'js/furnish-royal.js', 'js/furnish-feast.js', 'js/furnish-backstairs.js', 'js/furnish-revolt.js', 'js/furnish-getaway.js', 'js/furnish-bourbon.js', 'js/furnish-jptrades.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 const MB = ctx.MB, F = MB.furnish, LIB = MB.furnishMaterials.lib;
+// (two files that give their family one name: the later silently takes the place of the earlier)
+{ const twice = F.list.filter((id, i) => F.list.indexOf(id) !== i); if (twice.length) { console.log('FAIL two families of one name: ' + twice.join(', ')); process.exit(1); } }
+// (--jp: every piece as it stands in Japan, its signs in Japanese)
+const rollAt = (...a) => Object.assign(F.roll(...a), process.argv.includes('--jp') ? { jp: 1 } : {});
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -226,6 +230,36 @@ function coplanarOverlap(t, u) {
   return true;
 }
 
+// the pieces (triangles joined by corners, one part and one material): the closed ones whose volume is negative, and
+// those where faces disagree which side is out along many of their edges (a few may: cloth folded on itself, a knot)
+function facing(T) {
+  const id = new Map(), par = [], find = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  const K3 = T.map((t) => t.P.map((p) => {
+    const q = t.part + '|' + t.mat + '|' + p.map((x) => Math.round(x * 1e4)).join();
+    let a = id.get(q);
+    if (a === undefined) { a = par.length; par.push(a); id.set(q, a); }
+    return a;
+  }));
+  for (const k of K3) { par[find(k[0])] = find(k[1]); par[find(k[1])] = find(k[2]); }
+  const C = new Map();
+  T.forEach((t, i) => {
+    const k = K3[i], r = find(k[0]);
+    let e = C.get(r);
+    if (!e) C.set(r, (e = { part: t.part, mat: t.mat, V: 0, o: t.P[0], E: new Map() }));
+    const [a, b, d] = t.P.map((p) => p.map((x, j) => x - e.o[j]));
+    e.V += (a[0] * (b[1] * d[2] - b[2] * d[1]) - a[1] * (b[0] * d[2] - b[2] * d[0]) + a[2] * (b[0] * d[1] - b[1] * d[0])) / 6;
+    for (let j = 0; j < 3; j++) { const p = k[j], q = k[(j + 1) % 3], h = p < q ? p + '_' + q : q + '_' + p; let g = e.E.get(h); if (!g) e.E.set(h, (g = { s: 0, f: [] })); g.s += p < q ? 1 : -1; g.f.push(t.fn); }
+  });
+  const inOut = [], mixed = [];
+  for (const e of C.values()) {
+    const G = [...e.E.values()];
+    if (e.V < -1e-6 && G.every((g) => g.f.length % 2 === 0)) inOut.push(e.part);
+    const bad = G.filter((g) => g.f.length === 2 && g.s !== 0 && dot(g.f[0], g.f[1]) < 0.5).length;
+    if (bad >= 12 && bad >= G.length * (/cloth|fabric|felt|leather|vinyl/.test(e.mat) ? 0.15 : 0.04)) mixed.push(e.part);
+  }
+  return { inOut, mixed };
+}
+
 function check(spec, def, B0, B1) {
   const fails = [];
   const fail = (code, msg) => fails.push(code + ' ' + msg);
@@ -255,6 +289,13 @@ function check(spec, def, B0, B1) {
       const open = [...E.values()].filter((c) => c % 2).length; // (four: two closed things of one part brushing edges, as clothes on a rail do)
       if (open) fail('F3', `${tag}: part ${p.name} is not closed (${open} edges used other than twice)`);
     }
+    // F2, whole pieces: a closed piece whose triangles all face inward shows its far wall instead of its near one
+    // (its normals agree with its winding, so the corner test above cannot see it)
+    const { inOut, mixed } = facing(T);
+    if (inOut.length) fail('F2', `${tag}: ${inOut.length} pieces inside out (parts ${[...new Set(inOut)].slice(0, 4).join(', ')})`);
+    // and one with a wall or an end turned the wrong way (the inside of a pot, a lid's top): two faces that meet
+    // at an angle must run along their edge opposite ways
+    if (mixed.length) fail('F2', `${tag}: ${mixed.length} pieces with some faces turned the wrong way (parts ${[...new Set(mixed)].slice(0, 4).join(', ')})`);
     // F4
     const allV = T.flatMap((t) => t.P), box = bboxOf(allV);
     // (a floor is a surface laid on the room's floor, not a standing piece: no F4 or F5)
@@ -421,12 +462,12 @@ function specsFor(fid) {
   // (a family of big things: its own list, every kind of it once)
   if (def.sweep) { def.sweep(F).forEach((s) => out.push([[s.kind, s.span, s.look, s.h].join(), s])); return out; }
   for (const slot in def.slots) for (const o of def.slots[slot]) for (const seed of [1, 2]) {
-    const s = F.roll(fid, seed * 7919 + o.length, { [slot]: [o] });
+    const s = rollAt(fid, seed * 7919 + o.length, { [slot]: [o] });
     if (s[slot] === o) out.push([`${slot}=${o}`, s]);
     else out.push([`${slot}=${o} (could not be rolled)`, null]);
   }
   const styles = [null, ...Object.keys(def.styles || {})];
-  for (let i = 0; i < ROLLS; i++) if (!only || only.includes(String(i))) out.push([`roll ${i}`, F.roll(fid, 1000 + i, styles[i % styles.length])]);
+  for (let i = 0; i < ROLLS; i++) if (!only || only.includes(String(i))) out.push([`roll ${i}`, rollAt(fid, 1000 + i, styles[i % styles.length])]);
   if (only) { const l = out.filter(([k]) => k.startsWith('roll ')); for (const [k, v] of l) console.log(k, JSON.stringify(v)); return l; }
   return part ? out.filter((_, i) => i % part[1] === part[0] - 1) : out;
 }
@@ -446,7 +487,7 @@ for (const fid of fams) {
   for (const k in def.slots) seen[k] = new Set();
   const styles = [null, ...Object.keys(def.styles || {})];
   for (let i = 0; i < 2000; i++) {
-    const s = F.roll(fid, 50000 + i, i % 3 === 0 ? null : styles[i % styles.length]);
+    const s = rollAt(fid, 50000 + i, i % 3 === 0 ? null : styles[i % styles.length]);
     const p = F.problems(s);
     if (p.length) note('F17', `roll ${50000 + i}`, 'breaks ' + p.join('; '));
     for (const k in def.slots) seen[k].add(s[k]);

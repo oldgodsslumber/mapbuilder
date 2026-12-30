@@ -62,7 +62,7 @@
 
   F.family({
     id: 'station', name: 'Service stations', kind: 'station',
-    budget: (s) => ({ l0: { server: 8000, condiment: 14000, coffee: 18000, water: 8000, host: 3000, pos: 600, drinkbar: 18000, salsa: 12000, steam: 20000, trayreturn: 6000, bus: 9000, buscart: 9000 }[s.kind], l1: { server: 800, condiment: 1000, coffee: 1800, water: 800, host: 400, pos: 100, drinkbar: 1800, salsa: 1200, steam: 1800, trayreturn: 600, bus: 900, buscart: 900 }[s.kind] }),
+    budget: (s) => ({ l0: { server: 8000, condiment: 14000, coffee: 18000, water: 8000, host: 6500, pos: 600, drinkbar: 18000, salsa: 12000, steam: 20000, trayreturn: 6000, bus: 9000, buscart: 9000 }[s.kind], l1: { server: 800, condiment: 1000, coffee: 1800, water: 800, host: 400, pos: 100, drinkbar: 1800, salsa: 1200, steam: 1800, trayreturn: 600, bus: 900, buscart: 900 }[s.kind] }),
     bad: [{ kind: 'pos', finish: 'wood' }, { kind: 'pos', hutch: 'shelf' }, { kind: 'host', top: 'stainless' }, { kind: 'host', finish: 'stainless' }, { finish: 'stainless', top: 'wood' }, { finish: 'stainless', top: 'laminate' }],
     slots: {
       kind: Object.keys(KIND),
@@ -152,7 +152,7 @@
         case 'trayreturn': return [...cab.filter((q) => q !== 'door' && q !== 'pull'), 'trash.door', 'trash.door.flap', 'tray'];
         case 'bus': return [...cab.filter((q) => q !== 'door'), 'shelf', 'tub', 'trash.door', 'trash.door.flap', 'bus.tub', 'bus.tub.0.plate', 'bus.tub.1.water', 'bus.tub.1.cutlery'];
         case 'buscart': return ['shelf', 'post', 'caster', 'handle', 'handle.grip', 'tub', 'tub.0.plate', 'plate'];
-        case 'host': return ['base', 'body', 'top', 'top.lip', 'screen', 'screen.face', 'book', 'shelf', 'menu', 'slot'];
+        case 'host': return ['base', 'body', 'frame', 'field', 'crown', 'plate', 'top', 'top.lip', 'screen', 'screen.face', 'book', 'shelf', 'menu', 'slot'];
         default: return ['base', 'stand', 'stand.hinge', 'screen', 'screen.face', 'reader'];
       }
     },
@@ -259,9 +259,9 @@
 
     // ---- materials of the station ------------------------------------------------------------------
     const wMat = woodOf(s.style);
-    const fin = { wood: [wMat, lin(s.colors.wood)], laminate: ['gloss', lin(s.colors.lam)], stainless: ['stainless', kS], black: ['powder', lin(0x222224)] }[s.finish];
+    const fin = { wood: [wMat, lin(s.colors.wood)], laminate: ['gloss', lin(s.colors.lam === 0x1e1e20 ? 0x3c3e44 : s.colors.lam)], stainless: ['stainless', kS], black: ['powder', lin(0x3a3b40)] }[s.finish];
     const [bMat, kB] = fin;
-    const topSpec = { wood: [wMat, lin(s.colors.wood), 0.035, 0.005], laminate: ['gloss', lin(s.colors.topLam), 0.03, 0.002], stone: [s.colors.stone, lin(0xffffff), 0.03, 0.004], stainless: ['stainless', kS, 0.025, 0.003] }[s.top];
+    const topSpec = { wood: [wMat, lin(s.colors.wood), 0.035, 0.005], laminate: ['gloss', lin(s.kind === 'host' && s.finish === 'wood' ? 0x3c3e44 : s.colors.topLam), 0.03, 0.002], stone: [s.colors.stone, lin(0xffffff), 0.03, 0.004], stainless: ['stainless', kS, 0.025, 0.003] }[s.top];
     const [tMat, kT, topT, tR] = topSpec;
     const grain = (axis, fn) => (s.finish === 'wood' ? K.wood(m, axis, fn) : fn());
 
@@ -340,8 +340,39 @@
       side('body.side.0', bx0, bx0 + pt, by0, by1);
       side('body.side.1', bx1 - pt, bx1, by0, by1);
       grain([0, 0, 1], () => box('body.front', bMat, bx0 + pt, bx1 - pt, by0, by0 + pt, zb, zBot(by0 + pt), 0.003, kB));
-      // a raised panel on the front, a floor and a shelf inside the open back
-      if (hi) grain([0, 0, 1], () => box('body.panel', bMat, bx0 + 0.07, bx1 - 0.07, by0 - 0.008, by0, zb + 0.1, zBot(by0) - 0.1, 0.003, kB));
+      // its face to the guests: a deep frieze with a small plate on it, corner posts and a foot rail
+      // standing proud, and between them raised panels, reeds or lapped boards; the sides framed to match
+      const ql = 0.014, sw0 = 0.05, zf = zBot(by0), fz = zf - 0.15, look = (s.colors.seed | 0) % 3;
+      const up = (n, xa, xb, za, zb2, y = by0 - ql) => grain([0, 0, 1], () => box(n, bMat, xa, xb, y, by0, za, zb2, 0.003, kB)), across = (n, xa, xb, za, zb2, y = by0 - ql) => grain([1, 0, 0], () => box(n, bMat, xa, xb, y, by0, za, zb2, 0.003, kB));
+      if (hi) {
+        const fa = bx0 + sw0, fb = bx1 - sw0, z0 = zb + 0.08, z1 = fz - 0.006;
+        up('frame.post.0', bx0 - ql, fa, zb, zf); up('frame.post.1', fb, bx1 + ql, zb, zf);
+        across('frame.frieze', fa, fb, fz, zf); across('frame.foot', fa, fb, zb, zb + 0.074);
+        if (look === 0) {
+          const n = fb - fa > 0.44 ? 2 : 1, pw = (fb - fa - 0.03 * (n - 1)) / n;
+          if (n > 1) up('frame.mullion', (fa + fb) / 2 - 0.015, (fa + fb) / 2 + 0.015, zb + 0.074, fz);
+          for (let i = 0; i < n; i++) { const c = fa + pw / 2 + i * (pw + 0.03); m.as('field.' + i, bMat, () => grain([0, 0, 1], () => F.slab(m, { o: [c, by0, (z0 + z1) / 2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, F.densify([[-pw / 2 + 0.01, -(z1 - z0) / 2 + 0.004], [pw / 2 - 0.01, -(z1 - z0) / 2 + 0.004], [pw / 2 - 0.01, (z1 - z0) / 2 - 0.004], [-pw / 2 + 0.01, (z1 - z0) / 2 - 0.004]], 0.25), 0, 0.011, 0.004, kB, { nE: 1, nT: 1, inset: 0.03 })), { joint: true }); }
+        } else if (look === 1) {
+          const n = Math.floor((fb - fa) / 0.03), st = (fb - fa) / n;
+          for (let i = 0; i < n; i++) up('field.' + i, fa + st * i + 0.004, fa + st * (i + 1) - 0.004, z0 - 0.004, z1 + 0.004, by0 - 0.009);
+        } else {
+          const n = Math.round((z1 - z0) / 0.09), st = (z1 - z0) / n;
+          for (let i = 0; i < n; i++) across('field.' + i, fa + 0.001, fb - 0.001, z0 + st * i + 0.002, z0 + st * (i + 1) - 0.002, by0 - 0.007);
+        }
+        grain([1, 0, 0], () => box('crown', bMat, bx0 - ql - 0.003, bx1 + ql + 0.003, by0 - ql - 0.004, by0 - 0.004, zf - 0.022, zf + 0.001, 0.003, kB));
+        for (const j of [0, 1]) {
+          const xa = j ? bx1 : bx0 - ql, xb = xa + ql, post = (n, ya, yb2, lo, top) => grain([0, 0, 1], () => T.prism('frame.side.' + j + '.' + n, bMat, [[ya, lo], [yb2, lo], [yb2, top(yb2)], [ya, top(ya)]], xa, xb, 0, kB, { axis: 'x' }));
+          post('a', by0, by0 + sw0, zb, zBot); post('b', by1 - sw0, by1, zb, zBot);
+          post('foot', by0 + sw0, by1 - sw0, zb, () => zb + 0.074);
+          grain([0, 1, 0], () => T.prism('frame.side.' + j + '.head', bMat, [[by0 + sw0, zBot(by0 + sw0) - 0.07], [by1 - sw0, zBot(by1 - sw0) - 0.07], [by1 - sw0, zBot(by1 - sw0)], [by0 + sw0, zBot(by0 + sw0)]], xa, xb, 0, kB, { axis: 'x' }));
+        }
+        // the plate: brass or white on black
+        const brass = (s.colors.seed | 0) % 2, eats = ['diner', 'pub', 'sportsbar', 'restaurant'].includes(s.style), says = eats && (s.colors.seed | 0) % 5 < 4 ? ['PLEASE WAIT', 'TO BE SEATED'] : ['WELCOME'];
+        const pw = Math.min(0.32, fb - fa - 0.04), ph = 0.086, zc = fz + 0.064, yp = by0 - ql - 0.0035, kInk = brass ? lin(0x2c2418) : lin(0xf4efe2);
+        box('plate', brass ? 'brass' : 'plastic', -pw / 2, pw / 2, yp, by0 - ql, zc - ph / 2, zc + ph / 2, 0, brass ? lin(0xf0d088) : lin(0x34353a), SH);
+        says.forEach((w, i) => F.flatWords(m, 'plate.words.' + i, 'gloss', w, { o: [0, yp, zc + (says.length > 1 ? 0.019 - i * 0.038 : 0)], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, says.length > 1 ? 0.025 : 0.04, kInk, { mid: 1, wide: pw - 0.03 }));
+      }
+      // a floor and a shelf inside the open back
       grain([1, 0, 0], () => box('shelf.0', bMat, bx0 + pt, bx1 - pt, by0 + pt, by1, zb, zb + 0.02, 0.002, kB));
       const zm = Math.min(0.55, zBot(by1) - 0.38);
       grain([1, 0, 0], () => box('shelf.1', bMat, bx0 + pt, bx1 - pt, by0 + pt, by1, zm, zm + 0.02, 0.002, kB));
@@ -354,6 +385,7 @@
       const ty = yf + D * 0.5;
       ob('screen', 'plastic', on(x0 + W * 0.3, ty, 0.005), [1, 0, 0], Math.min(0.12, W * 0.22), v, 0.085, wN, 0.005, 0.003, kDark);
       if (hi) ob('screen.face', 'screen', on(x0 + W * 0.3, ty, 0.009), [1, 0, 0], Math.min(0.12, W * 0.22) - 0.01, v, 0.075, wN, 0.0018, 0, lin(0x3a5a7a), { sharp: true });
+      if (hi) rod('pen', 'plastic', on(-0.07, yb - 0.026, 0.0045), on(0.07, yb - 0.026, 0.0045), 0.0045, lin(0x2a3a6a), { n: 6 });
       const bkx = x1 - Math.min(0.16, W * 0.26) - 0.03;
       ob('book', 'leather', on(bkx, ty, 0.011), [1, 0, 0], Math.min(0.16, W * 0.26) * 0.75, v, 0.11, wN, 0.011, 0.003, lin(s.colors.accent));
       if (hi) ob('book.pages', 'paper', on(bkx + 0.004, ty, 0.011), [1, 0, 0], Math.min(0.16, W * 0.26) * 0.75, v, 0.105, wN, 0.008, 0, kPaper, { sharp: true });

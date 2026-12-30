@@ -248,6 +248,15 @@
           hb('handle.0', -0.05, zd + 0.25, zd + 0.85); hb('handle.1', 0.05, zd + 0.25, zd + 0.85);
           pull('handle.2', [x0 + 0.12, dy0 - 0.04, zd - 0.12], [x1 - 0.12, dy0 - 0.04, zd - 0.12], [0, 0.04, 0], 0.01, 0.008, s.appliance === 'stainless' ? lin(0xd8dadc) : kA, s.appliance === 'stainless' ? 'stainless' : 'gloss');
         }
+        if (hi) { // (the seal's dark line behind the doors, hinge caps, a badge; an ice dispenser in a side-by-side; notes and magnets where a magnet holds)
+          const put = (n, mt, a, b, c, d, t, k) => box(n, mt, a, b, dy0 - t, dy0 + (/trim/.test(n) ? 0.0015 : /screen/.test(n) ? 0.0025 : 0.0005), c, d, 0, k, SHARP), kH = lin(0xb8bcc0), seed = Math.abs(Math.round(W * 7919 + H * 104729 + D * 1299709)), q = F.rng(seed), top = s.fridge === 'top';
+          box('seal', 'rubber', x0 + 0.012, x1 - 0.012, dy1 - 0.008, dy1 + 0.0065, zB + 0.012, H - 0.012, 0, kDark, SHARP);
+          for (const g of top ? [-1] : [-1, 1]) box('hinge', 'plastic', g * (W / 2 - 0.06) - 0.03, g * (W / 2 - 0.06) + 0.03, dy0 + 0.012, dy1 + 0.05, H - 0.0045, H + 0.008, 0.003, aMat === 'stainless' ? kDark : kA.map((v) => v * 0.85));
+          for (let i = 0; i < 5; i++) box('body.grille', 'plastic', x0 + 0.06, x1 - 0.06, yf + 0.007, yf + 0.0105, 0.004 + i * 0.005, 0.0065 + i * 0.005, 0, lin(0x4a4c50), SHARP);
+          const bz = top ? H - 0.045 : H - 0.06; put('badge', 'chrome', x0 + 0.05, x0 + 0.13, bz - 0.008, bz + 0.008, 0.003, kH);
+          if (s.fridge === 'side') { const a = x0 + 0.06, b = -W * 0.08 - 0.08, c = H * 0.5, d = c + 0.32; if (b - a > 0.1) { put('dispenser', 'gloss', a, b, c, d, 0.004, kDark); put('dispenser', 'plastic', a + 0.012, b - 0.012, c + 0.016, d - 0.09, 0.0055, lin(0x0e0e10)); F.rim((u, v, e, f) => put('dispenser.trim', 'chrome', u, v, e, f, 0.008, kH), a - 0.004, b + 0.004, c - 0.004, d + 0.004, 0.008); put('dispenser.screen', 'screen', a + 0.02, b - 0.02, d - 0.07, d - 0.03, 0.0065, lin(0x1a4a6a)); box('dispenser.lever', 'plastic', (a + b) / 2 - 0.015, (a + b) / 2 + 0.015, dy0 - 0.018, dy0 - 0.005, c + 0.12, c + 0.17, 0.004, lin(0x8a8e92)); box('dispenser.tray', 'plastic', a + 0.016, b - 0.016, dy0 - 0.028, dy0 - 0.005, c + 0.014, c + 0.024, 0.002, lin(0x4a4c50)); } }
+          else if (aMat !== 'stainless') { const n = 2 + Math.floor(q() * 4), zf = top ? H - 0.52 : 1.0; for (let i = 0; i < n; i++) { const w = 0.07 + q() * 0.07, h = 0.08 + q() * 0.08, x = x0 + 0.08 + (i / n) * (W - 0.28) + q() * 0.02, z = (top ? zf - 0.12 : 1.35) - q() * 0.22, kP = lin([0xf4f0e4, 0xf6e27a, 0xf0b8c0, 0xbcd8ec, 0xf8f8f4][(q() * 5) | 0]), t = 0.0032; put('note', 'paper', x, x + w, z - h, z, t, kP); if (i % 2) put('note', 'paper', x + 0.01, x + w - 0.01, z - h * 0.62, z - 0.018, t + 0.0032, lin([0x5a8ab0, 0x6a9a5a, 0xc87a4a, 0x8a6aa0][(q() * 4) | 0])); else for (let j = 0; j < 3; j++) put('note', 'paper', x + 0.012, x + w - 0.014 - j * 0.008, z - 0.034 - j * 0.014, z - 0.031 - j * 0.014, t + 0.0032, lin(0x3a4a6a)); T.lathe('magnet', 'gloss', [x + w / 2, dy0 - t + 0.0005, z - 0.008], [0, -1, 0], [[0, 0.011], [0.006, 0.01], [0.008, 0.006]], 12, lin([0xc83a2a, 0x2a6aa8, 0x3a9a4a, 0x2a2a2c, 0xe8a82a][(q() * 5) | 0])); } }
+        }
         clr = { front: 1.0, back: 0, side: 0 };
         break;
       }
@@ -324,7 +333,7 @@
 
   F.family({
     id: 'homegoods', name: 'Home case goods', kind: 'storage',
-    budget: (s) => ({ l0: 4000, l1: 400 }),
+    budget: (s) => ({ l0: 6000, l1: 400 }),
     slots: {
       kind: Object.keys(HG),
       wood: ['oak', 'walnut', 'white', 'black'],
@@ -351,7 +360,25 @@
     const painted = s.wood === 'white' || s.wood === 'black', mat = painted ? 'gloss' : s.wood === 'walnut' ? 'walnut' : 'oak', kW = lin(s.colors.wood), kM = lin(0x2a2a2c);
     let floor = false, clr = { front: 0.6, back: 0, side: 0 };
     // a case on legs (or a plinth): its box, doors across its front with small knobs
+    // (four ways, by the piece: framed doors; reeded ones; a row of drawers over the doors; woven cane in a frame, on turned legs)
     const caseGoods = (zL, nDoors, legs) => {
+      if (hi) {
+        const way = (Math.round(W * 1000) + Math.round(D * 1000)) % 4, kD = kW.map((v) => v * 0.8), kBr = lin(0xc9a14a), zt = H - 0.026, y0 = yf + 0.026, dz = way === 2 ? Math.min(0.13, (zt - zL) * 0.32) : 0;
+        box('case.top', mat, x0, x1, yf, yb, zt, H, 0.005, kW); box('case', mat, x0 + 0.01, x1 - 0.01, y0, yb - 0.004, zL, zt + 0.0005, 0.003, kW);
+        const gw = (W - 0.02 - 0.005 * (nDoors + 1)) / nDoors, put = (n, mt, a, b, c, d, t, k) => box(n, mt, a, b, yf + 0.008 - t, yf + (/bead|cane/.test(n) ? 0.0095 : 0.0085), c, d, 0, k, SHARP);
+        const kn = (n, x, z) => T.lathe(n, 'brass', [x, yf + 0.0105, z], [0, -1, 0], [[0, 0.009], [0.004, 0.006], [0.014, 0.006], [0.018, 0.0115], [0.026, 0.0115], [0.029, 0.006]], 12, kBr);
+        for (let i = 0; i < nDoors; i++) {
+          const a = x0 + 0.015 + i * (gw + 0.005), b = a + gw, z0 = zL + 0.01, z1 = zt - 0.008 - (dz ? dz + 0.005 : 0), nm = 'door.' + i;
+          box(nm, mat, a, b, yf + 0.008, y0 + 0.0005, z0, z1, 0.002, kW); if (dz) { box('drawer.' + i, mat, a, b, yf + 0.008, y0 + 0.0005, z1 + 0.005, zt - 0.008, 0.002, kW); kn('drawer.' + i + '.pull', (a + b) / 2, z1 + dz / 2); }
+          if (way === 1) { const n = Math.max(6, Math.round(gw / 0.026)), w = (gw - 0.012) / n; for (let j = 0; j < n; j++) put(nm + '.reed', mat, a + 0.006 + j * w + w * 0.16, a + 0.006 + (j + 1) * w - w * 0.16, z0 + 0.006, z1 - 0.006, 0.006, kW); }
+          else { F.rim((u, v, c, d) => put(nm + '.frame', mat, u, v, c, d, 0.007, kW), a + 0.001, b - 0.001, z0 + 0.001, z1 - 0.001, 0.045); if (way === 3) { put(nm + '.cane', 'rattan', a + 0.044, b - 0.044, z0 + 0.044, z1 - 0.044, 0.003, lin(0xd8b888)); } else F.rim((u, v, c, d) => put(nm + '.bead', mat, u, v, c, d, 0.004, kD), a + 0.0455, b - 0.0455, z0 + 0.0455, z1 - 0.0455, 0.006); }
+          kn(nm + '.pull', i % 2 ? a + 0.024 : b - 0.024, zL + (z1 - zL) * 0.62);
+        }
+        const kL = painted ? kM : kW, lm = mat === 'gloss' ? 'powder' : mat;
+        if (legs) { for (const [x, y, i] of T.corners(x0 + 0.05, x1 - 0.05, yf + 0.07, yb - 0.05)) way === 3 ? T.lathe('leg.' + i, lm, [x, y, 0], [0, 0, 1], [[0, 0.011], [zL * 0.85, 0.02], [zL + 0.0005, 0.024]], 12, kL) : box('leg.' + i, lm, x - 0.018, x + 0.018, y - 0.018, y + 0.018, 0, zL + 0.0005, 0.004, kL); if (way !== 3) for (const y of [yf + 0.07, yb - 0.05]) box('leg.rail', lm, x0 + 0.06, x1 - 0.06, y - 0.009, y + 0.009, zL - 0.03, zL + 0.0005, 0.002, kL); }
+        else box('leg', mat, x0 + 0.04, x1 - 0.04, yf + 0.06, yb - 0.04, 0, zL, 0, kM, SHARP);
+        return;
+      }
       box('case', mat, x0, x1, yf + 0.02, yb, zL, H, N(0.004, 0), kW);
       const gw = (W - 0.006 * (nDoors + 1)) / nDoors;
       for (let i = 0; i < nDoors; i++) {

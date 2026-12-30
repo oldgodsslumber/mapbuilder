@@ -101,6 +101,7 @@
     // a lit or plain header: a sign box across the front
     function header(x0, x1, yf, z0, z1) {
       if (s.header === 'lit') box('header', 'screen', x0, x1, yf - 0.012, yf, z0 + 0.02, z1 - 0.02, 0, lin(s.colors.header), sharp);
+      if (hi && s.header === 'lit') F.headSay(m, s.goods, s.colors.stock, x0, x1, z0 + 0.02, z1 - 0.02, yf - 0.012, -1, s.colors.header, 'screen');
     }
     // shelves in a bay from bx0 to bx1, front at yF, back at yB, from zLow to zTop: n levels, stocked
     function bayShelves(tag, bx0, bx1, yF, yB, zLow, zTop, nl, lit, from = 0) {

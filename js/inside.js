@@ -13,6 +13,9 @@
 //   { id, floor, hall: true, rect, seed }  a gallery hall: what the places are entered from.
 //   { id, floor, to, shaft, name, rect, face, cars?, seed }  stairs or an elevator (N.SHAFTS): one thing, the same
 //       rect on every floor from `floor` to `to`. face: the side its doors, or its first step, are on.
+//       long: a stairwell through floors of several heights (design.ownHeights): how deep its shaft is on all of them.
+//   { id, floor, bare: { .. }, rect, name, repeat? }  a room with walls and doors and nothing in it yet: N.askBare.
+//       repeat: the same room on that many floors, one over the other, worked out and saved once.
 // face: the side it is entered from, 's' | 'n' | 'e' | 'w', and at: how far along that side (0-1), when the
 // user chose them; else worked out from the halls, the building's own doors and the places round it.
 (function (g) {
@@ -33,6 +36,7 @@
   N.STYLES['truck-stop'] = N.STYLES['service-plaza'] = [['gasred', 'Red and yellow'], ['gasblue', 'Blue and red'], ['gasgreen', 'Green and gold'], ['gasorange', 'Orange and navy']];
   N.STYLES['civic-hospital'] = [['lagoon', 'White and teal'], ['maplewood', 'Maple and green'], ['sunup', 'Cream and orange'], ['regent', 'Oak and navy']];
   N.STYLES['civic-navy-base'] = [['bluegold', 'Navy and gold'], ['steel', 'Ship gray'], ['ranger', 'Sea green and brass'], ['burgundy', 'Signal red']];
+  N.STYLES['landmark-old-casino'] = [['mahogany', 'Mahogany and brass']];
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
@@ -48,7 +52,7 @@
   const inPoly = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   N.inPolys = (polys, x, y) => polys.some((p) => inPoly(p, x, y));
   // is z on that floor? (stairs and elevators: on every one they reach)
-  const onF = (N.on = (z, floor) => (z.shaft ? floor >= z.floor && floor <= z.to : z.floor === floor));
+  const onF = (N.on = (z, floor) => (z.shaft ? floor >= z.floor && floor <= z.to : z.repeat ? floor >= z.floor && floor < z.floor + z.repeat : z.floor === floor));
   // what takes floor of its own: not a stair standing open in a room or a hall
   const solid = (z) => !z.shaft || !N.SHAFTS[z.shaft].open;
   N.at = (list, floor, x, y) => (list || []).slice().sort((a, b) => !!a.shaft - !!b.shaft).filter((z) => onF(z, floor) && x > z.rect[0] && x < z.rect[2] && y > z.rect[1] && y < z.rect[3]).pop() || null;
@@ -219,7 +223,27 @@
 
   // The same for a hall. entries: the ways in of the places round it, [{ to, x, y, w }] (N.entry, as the builder
   // left them). Where it runs into another hall or a lobby it is open; stairs and elevators beside it have a door on it.
+  // A room with walls and doors and nothing in it yet (z.bare), all of it as drawn, in the design's meters:
+  //   finish: { wall, ceiling, floorMat, floor, .. } (js/interiors.js areaAt's), lamp: { kind, form, every, h?, z?, gain? }
+  //   rooms: [{ rect, finish?, lamp? }] where walls part it, walls: [[x0, y0, x1, y1]] those walls
+  //   doors: [{ x, y, w, top?, hang?: { steel?, color? } }] its ways through, on a side of it or in one of its walls (a leaf
+  //     hung there: hang); the building's own doors on it come by themselves
+  //   views: [{ x, y, w, sill, head, pass? }] open to the next room over a rail, or past the head of a stair (pass)
+  //   fit: { id, at, tone? } what stands in it, laid by hand (js/louis-fit.js)
+  //   blocks: [{ rect, z0, z1, color | mat, soft?, ghost? }] what is built in: columns, steps, rails (soft: nothing to walk
+  //     into; ghost: only that, nothing drawn; kit: a rail or a stair, js/inside-plan.js KITS)
+  N.askBare = (z, list, polys, ways, more) => {
+    const f = N.frame(z, 's', polys), { W, D } = f, B = z.bare, H = r2((z.tall || 1) * (more.H + 0.3) - 0.3), side = { s: 'front', n: 'back', w: 'left', e: 'right' }, doors = [], windows = [], box = (r) => f.toBox(r);
+    const on = (o, tol = 0.35) => SIDES.map((s) => { const e = edge(z.rect, s), m = e.x ? o.x : o.y; return { s, d: Math.abs((e.x ? o.y : o.x) - e.c), at: e.x ? f.to(m, 0)[0] : f.to(0, m)[1], on: m > e.a && m < e.b }; }).filter((q) => q.on && q.d < tol).sort((p, q) => p.d - q.d)[0], lim = (s) => (s === 's' || s === 'n' ? W : D);
+    for (const d of B.doors || []) { const q = on(d); doors.push(q ? { wall: side[q.s], x: r2(q.at), w: Math.min(d.w, r2(2 * Math.min(q.at, lim(q.s) - q.at))), ...(d.top ? { top: d.top } : {}), ...(d.hang ? { hang: d.hang } : {}) } : { wall: 'inner', at: f.to(d.x, d.y).map(r2), w: d.w, ...(d.top ? { top: d.top } : {}), ...(d.swing ? { swing: d.swing } : {}), ...(d.hang ? { hang: d.hang } : {}) }); }
+    for (const d of B.views || []) { const q = on(d); if (q) windows.push({ wall: side[q.s], a: r2(q.at - d.w / 2), b: r2(q.at + d.w / 2), sill: d.sill, head: Math.min(H, d.head), open: true, ...(d.pass ? { pass: true } : {}) }); }
+    const glaze = (o, up) => { for (const s of SIDES) { const m = onSide(z.rect, s, o); if (m == null) continue; const at = s === 's' || s === 'n' ? f.to(m, 0)[0] : f.to(0, m)[1]; if (o.kind === 'door' && !up) doors.push({ wall: side[s], x: r2(at), w: r2(o.w), top: r2(Math.min(o.head, H)), hang: { out: true, ...(o.steel ? { steel: true } : {}), ...(o.w > 2.4 && o.head > 2.6 && o.color ? { roll: true, color: o.color } : {}) } }); else if (o.kind !== 'door') { const a = Math.max(0.05, at - o.w / 2), b = Math.min(lim(s) - 0.05, at + o.w / 2); if (b - a > 0.3) windows.push({ wall: side[s], a: r2(a), b: r2(b), sill: r2(o.sill + up), head: r2(Math.min(H, o.head + up)) }); } } };
+    for (const o of ways) glaze(o, 0); for (let k = 1, z9 = 0, up = ways.above && ways.above(); k < (z.tall || 1) && up; k++, up = up.ways.above && up.ways.above()) { z9 += up.fh; for (const o of up.ways) glaze(o, z9); } // (z9: the floors under it, this one as high as the next)
+    const rooms = (B.rooms || [{ rect: z.rect }]).map((q) => ({ ...q, rect: box(q.rect).map((v, i) => r2(Math.max(0, Math.min(i % 2 ? D : W, v)))) }));
+    return { q: { op: 'bare', seed: z.seed | 0, W, D, H, doors, windows, rooms, walls: (B.walls || []).map(box), blocks: (B.blocks || []).map((b) => ({ ...b, rect: box(b.rect) })), finish: B.finish || {}, lamp: B.lamp || null, ...(B.fit ? { fit: Object.assign({}, B.fit, { at: ((c) => [B.fit.at[0] - c[0], B.fit.at[1] - c[1]].map((v) => Math.round(v * 1000) / 1000))(box(z.rect)) }) } : {}), stood: list.filter((q) => q.shaft && solid(q) && onF(q, z.floor) && over(q.rect, z.rect)).map((q) => box(q.rect)) }, entry: { s: 's', x: z.rect[0], y: z.rect[1], w: 0 }, frame: f };
+  };
   N.askHall = (z, list, polys, ways, entries, more) => {
+    if (z.bare) return N.askBare(z, list, polys, ways, more);
     if (z.floor < 0) more = Object.assign({}, more, { of: z.of || 'cellar' }); // (of: 'tunnel', a way through to a bunker)
     const f = N.frame(z, 's', polys), W = f.W, D = f.D, doors = [], windows = [], side = { s: 'front', n: 'back', w: 'left', e: 'right' };
     const add = (s, m, w, open) => { const [u, v] = s === 's' || s === 'n' ? f.to(m, z.rect[1]) : f.to(z.rect[0], m), lim = s === 's' || s === 'n' ? W : D, x = s === 's' || s === 'n' ? u : v; w = Math.min(w, lim - 0.1); if (w > 0.5) doors.push({ wall: side[s], x: r2(Math.max(w / 2 + 0.05, Math.min(lim - w / 2 - 0.05, x))), w: r2(w), ...(open ? { open: true } : {}) }); };
@@ -344,6 +368,8 @@
   };
   // their sizes and parts: js/stair-shape.js, which js/furnish-shafts.js draws them by
   const { steps, shaftSize, climb } = MB.stairShape; Object.assign(N, { steps, shaftSize, climb });
+  // (a stairwell as deep as it is told on every floor: two turns to a floor where one would not fit in that)
+  N.splits = (z, fh) => !!z.long && shaftSize(z.shaft, fh)[1] > z.long + 0.02;
   // its own meters to the design's
   N.shaftFrame = (z) => { const r = z.rect, f = { s: (u, v) => [r[0] + u, r[1] + v], n: (u, v) => [r[2] - u, r[3] - v], e: (u, v) => [r[2] - v, r[1] + u], w: (u, v) => [r[0] + v, r[3] - u] }[z.face], flat = z.face === 's' || z.face === 'n'; return { W: flat ? wide(r) : deep(r), D: flat ? deep(r) : wide(r), back: f, box: (b) => { const p = f(b[0], b[1]), q = f(b[2], b[3]); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; }, turn: { s: 0, e: 90, n: 180, w: 270 }[z.face] }; };
   // Where you step off it on a floor: { x, y, on: the zone there or null, out: outside the building }. A straight
@@ -411,12 +437,14 @@
   N.holds = (e, p, frame) => { if (!e.from || !p || !p.pieces) return false; const q = p.pieces.find((k) => k.key === e.key); if (!q || q.role !== e.role) return false; const [x, y] = frame.back(q.x, q.y); return Math.hypot(x - e.from[0], y - e.from[1]) < 0.6; };
   // the room height a design's places are built to, and from floor to floor
   N.heights = (d, fh) => ({ H: Math.max(2.6, Math.min(4.2, (d && d.floorHeight ? d.floorHeight : 3.5) - 0.3)), fh: Math.max(2.4, Math.min(8, fh || 3.5)) });
+  // (one floor of a design with heights of its own, js/designer.js levels)
+  N.level = (l) => ({ H: r2(l.fh - 0.3), fh: l.fh, z: l.z });
   // Floors are counted from the ground, 0; the basement is -1, as big as the floor over it and kept beside the list of
   // outlines (P[-1]), so a building's floors stay what P.length says.
   N.floorName = (k) => (k < 0 ? 'Basement' : 'Floor ' + (k + 1)); N.low = (list) => ((list || []).some((z) => z.floor < 0) ? -1 : 0);
   const FL = (k) => (k < 0 ? 'the basement' : 'floor ' + (k + 1));
   // has it the size its steps need at this floor height?
-  N.sized = (z, fh) => { const f = N.shaftFrame(z), [w, d] = N.shaftSize(z.shaft, fh, z.cars); return f.W > w - 0.06 && f.W < w + 0.5 && Math.abs(f.D - d) < 0.06; };
+  N.sized = (z, fh) => { if (z.long) return true; const f = N.shaftFrame(z), [w, d] = N.shaftSize(z.shaft, fh, z.cars); return f.W > w - 0.06 && f.W < w + 0.5 && Math.abs(f.D - d) < 0.06; };
   // what is amiss with stairs or an elevator: advice, in words
   N.shaftNotes = (z, list, P, fh) => {
     const out = []; if (z.to === z.floor) return [P.length < 2 && !P[-1] ? 'It goes nowhere: this building has one floor.' : 'It goes nowhere yet: choose the floor it runs up to.'];

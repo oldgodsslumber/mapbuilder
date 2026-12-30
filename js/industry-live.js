@@ -34,7 +34,7 @@
   // ---- laid out and saved --------------------------------------------------------------------
   let worker = null, waiting = null;
   const ask = (q) => new Promise((ok, no) => {
-    if (!worker) { worker = new Worker('js/furnish-worker.js?v=540'); worker.onmessage = (e) => { const w = waiting; waiting = null; if (w) e.data.json ? w.ok(e.data.json) : w.no(new Error(e.data.error || 'nothing came back')); }; worker.onerror = (e) => { const w = waiting; waiting = null; worker.terminate(); worker = null; if (w) w.no(new Error(e.message || 'the worker stopped')); }; }
+    if (!worker) { worker = new Worker('js/furnish-worker.js?v=542'); worker.onmessage = (e) => { const w = waiting; waiting = null; if (w) e.data.json ? w.ok(e.data.json) : w.no(new Error(e.data.error || 'nothing came back')); }; worker.onerror = (e) => { const w = waiting; waiting = null; worker.terminate(); worker = null; if (w) w.no(new Error(e.message || 'the worker stopped')); }; }
     waiting = { ok, no }; worker.postMessage({ industry: q, id: 1 });
   });
   async function bake(b) {

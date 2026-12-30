@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 129;
+  const VERSION = 131;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -300,14 +300,32 @@
       }
       w.designs.push(m);
     },
-    // 128 -> 129: the town's utilities and the container yard: seven types, for the packs a map has. Nothing else of its
+    // 130 -> 131: the town's utilities and the container yard: seven types, for the packs a map has. Nothing else of its
     // library changes, and what stands on it stays
-    128(w) {
+    130(w) {
       const lib = w.styleLibrary; if (!lib || !Array.isArray(lib.buildingTypes) || !Array.isArray(lib.biomes)) return;
       for (const t of MB.defaults.styleLibrary().buildingTypes) {
         if (!/^utl-/.test(t.id) || lib.buildingTypes.some((x) => x.id === t.id)) continue;
         const fills = (t.fills || []).filter((f) => lib.biomes.some((b) => b.id === f.biome)); if (fills.length) lib.buildingTypes.push(Object.assign({}, t, { fills }));
       }
+    },
+    // 129 -> 130: Jazz Age, an old downtown casino: its type and its design (placed by hand, never by zoning)
+    129(w) {
+      const m = everyMapLandmarks().find((x) => x.id === 'd-lv-jazz-casino'), lib = w.styleLibrary;
+      w.designs = w.designs || [];
+      if (m && !w.designs.some((x) => x.id === m.id)) w.designs.push(m);
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'landmark-old-casino');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+    },
+    // 128 -> 129: Louis', a palace casino: its type and its design (placed by hand, never by zoning)
+    128(w) {
+      const m = everyMapLandmarks().find((x) => x.id === 'd-lv-louis-casino'), lib = w.styleLibrary;
+      w.designs = w.designs || [];
+      if (m && !w.designs.some((x) => x.id === m.id)) w.designs.push(m);
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'landmark-casino');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
     },
     // 126 -> 127: town halls with rooms in three sizes, designs of their own (placed by hand, never by zoning)
     126(w) {

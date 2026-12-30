@@ -111,8 +111,12 @@
         lathe('base.plate', 'powder', [0, 0, zt - 0.0205], [0, 0, 1], [[0, 0.19], [0.021, 0.19]], N(20, 8), lin(0x222428));
       } else if (s.look === 'legs') {
         top([[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]].flatMap(([x, y], i, l) => { const q = l[(i + 1) % 4], k = Math.max(1, N(Math.ceil(Math.hypot(q[0] - x, q[1] - y) / 0.5), 1)); return Array.from({ length: k }, (_, j) => [x + ((q[0] - x) * j) / k, y + ((q[1] - y) * j) / k]); }));
+        // (the line let into it, the flap over the sockets, a tray of cables slung under, feet to level it)
+        inlay(F.densify([[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]], 0.4)); flap();
         const L = 0.07, e = 0.05;
-        for (const [x, y, i] of T.corners(-W / 2 + e, W / 2 - e - L, -D / 2 + e, D / 2 - e - L)) box('leg.' + i, mb, x, x + L, y, y + L, 0, zt + 0.001, N(0.004, 0), kb, wb);
+        if (hi) { const SHP = { as: { sharp: true, joint: true } }, tw = Math.min(0.5, W * 0.22), kt = lin(0x2a2c30); box('tray', 'powder', -tw, tw, -0.07, 0.07, zt - 0.1, zt - 0.094, 0, kt, SHP); for (const g of [-1, 1]) { box('tray', 'powder', -tw, tw, Math.min(g * 0.0695, g * 0.075), Math.max(g * 0.0695, g * 0.075), zt - 0.1, zt - 0.06, 0, kt, SHP); box('tray', 'powder', g * tw * 0.8 - 0.012, g * tw * 0.8 + 0.012, -0.06, 0.06, zt - 0.0945, zt + 0.0006, 0, kt, SHP); }
+          for (const [x, y, i] of T.corners(-W / 2 + e, W / 2 - e - L, -D / 2 + e, D / 2 - e - L)) { box('leg.' + i, 'chrome', x - 0.0022, x + L + 0.0022, y - 0.0022, y + L + 0.0022, 0.012, 0.062, 0, lin(0xb8bcc0), SHP); box('leg.' + i, 'rubber', x + 0.008, x + L - 0.008, y + 0.008, y + L - 0.008, 0, 0.0125, 0, lin(0x1c1c1e), SHP); } }
+        for (const [x, y, i] of T.corners(-W / 2 + e, W / 2 - e - L, -D / 2 + e, D / 2 - e - L)) box('leg.' + i, mb, x, x + L, y, y + L, N(0.0085, 0), zt + 0.001, N(0.004, 0), kb, wb);
         for (const [i, y] of [[0, -D / 2 + e + 0.014], [1, D / 2 - e - 0.034]]) box('apron.' + i, mb, -W / 2 + e + L - 0.001, W / 2 - e - L + 0.001, y, y + 0.02, zt - 0.09, zt + 0.001, 0, kb, s.base === 'wood' ? AL : {});
         for (const [i, x] of [[2, -W / 2 + e + 0.014], [3, W / 2 - e - 0.034]]) box('apron.' + i, mb, x, x + 0.02, -D / 2 + e + L - 0.001, D / 2 - e - L + 0.001, zt - 0.09, zt + 0.001, 0, kb, s.base === 'wood' ? FR : {});
       } else {

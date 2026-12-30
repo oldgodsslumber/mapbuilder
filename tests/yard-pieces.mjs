@@ -1,5 +1,6 @@
 // Do the things that stand outdoors at factories, utilities, docks and trades hold up to someone walking round them?
 //   node tests/yard-pieces.mjs [piece ...] [--shard k/n] [--json] [--rank]      Node only; six shares run side by side without --shard
+// This is for what is seen from further off. Near by, a yard's pieces are furniture (js/furnish-*.js) and pass its checks.
 // The same marks as tests/plain-check.mjs (furniture, seen from a meter), measured from 2 meters: what lies further off, up a
 // tank or across a basin, counts as small as it looks from there. Open water (js/yard-kit.js WATER) is left out of the blank
 // mark, as its surface moves; rims, walls, walkways and all that stands in it count. Every kind is built as plans really have it, its middle
@@ -13,7 +14,7 @@ const N = 6, run = (a) => new Promise((ok) => execFile(process.execPath, [me, ..
 const JS = path.join(here, '..', 'js'), SRC = fs.readdirSync(JS).filter((f) => /^(factory|utility|industry|trade|dock|ware)-|^(furniture|defaults)\.js/.test(f)).sort(), KEEP = path.join(here, 'out', 'yard-props.json'), print = createHash('md5').update(SRC.map((f) => fs.readFileSync(path.join(JS, f), 'utf8')).join('')).digest('hex');
 if (flag('--collect')) {
   const { app, street } = await import('./app-node.mjs'), { MB } = await app(), T0 = MB.doc.newWorld('w').styleLibrary.buildingTypes, [k, n] = val('--collect').split('/').map(Number);
-  for (const id of [...new Set(Object.keys(MB.factoryRules.TYPES).concat(Object.keys(MB.utilityRules.TYPES)))].filter((_, i) => i % n === k)) { const T = T0.find((q) => q.id === id); if (T) for (const [b] of street(MB, id, T.fills[0], 4)) for (const o of (MB.furniture.yard(b) || {}).props || []) if (MB.trade3d.has(o.t)) console.log(JSON.stringify(Object.assign({}, o, { u: 0, v: 0 }))); }
+  for (const id of [...new Set(['tradeRules', 'factoryRules', 'utilityRules'].flatMap((r) => Object.keys((MB[r] || {}).TYPES || {})))].filter((_, i) => i % n === k)) { const T = T0.find((q) => q.id === id); if (T) for (const [b] of street(MB, id, T.fills[0], 4)) for (const o of (MB.furniture.yard(b) || {}).props || []) if (MB.trade3d.has(o.t)) console.log(JSON.stringify(Object.assign({}, o, { u: 0, v: 0 }))); }
   process.exit(0);
 }
 let have = fs.existsSync(KEEP) ? JSON.parse(fs.readFileSync(KEEP, 'utf8')) : {};

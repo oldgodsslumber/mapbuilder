@@ -53,6 +53,27 @@
       const st = Object.assign({}, typeof style === 'string' ? def.styles[style] || {} : style || {}, fix || {});
       const s = F.roll(fid, hash(room.seed, ++L.n), st);
       if (typeof style === 'string') s.style = style;
+      if (isJP(room)) s.jp = 1; // (signs in Japanese)
+      // (a restaurant buys its tables and its seats in one color: a booth's as the floor's)
+      if (/^(restaurant|diner)$/.test(room.recipe) && s.colors) {
+        const m = L.match || (L.match = {});
+        // (never red seats at green tables, or the other way about: the second bought is cream, or black)
+        const hue = (c) => { const [r, g, b] = [16, 8, 0].map((k) => (c >> k) & 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo; return d < 0.3 * hi ? '' : hi === r && g - b < 0.35 * d ? 'red' : hi === g && b - r < 0.35 * d ? 'green' : ''; }, xmas = (p, q) => p != null && q != null && hue(p) && hue(q) && hue(p) !== hue(q);
+        if (fid === 'table' && s.top === 'laminate' && m.top == null && xmas(s.colors.top, m.cover)) m.top = 0xe8dcc0;
+        if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && m.cover == null && (xmas(s.colors.cover, m.top) || xmas(s.colors.cover, m.steel))) m.cover = 0x2a2a2c;
+        if (fid === 'table' && s.top === 'laminate' && s.colors.top != null) s.colors.top = m.top != null ? m.top : (m.top = s.colors.top);
+        if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && s.colors.cover != null) s.colors.cover = m.cover != null ? m.cover : (m.cover = s.colors.cover);
+        // (a chair's painted steel counts too, seat and back often the same: black where it would clash)
+        if (fid === 'chair' && s.frame === 'powder' && s.colors.metal != null) { if (xmas(s.colors.metal, m.cover) || xmas(s.colors.metal, m.top)) s.colors.metal = 0x2e2f31; m.steel = s.colors.metal; }
+      }
+      // (a shop's vinyl tile is one quiet color; a checkerboard is a rare shop's own)
+      if (fid === 'floor' && s.pattern === 'vct' && !(fix && fix.colorway) && !/^(diner|konbini)$/.test(style || '') && s.seed % 7) s.colorway = 'defgh'[s.seed % 5];
+      // (a menu board says what this place sells)
+      if (fid === 'walldecor' && s.kind === 'menuboard') s.menu = F.menuFor(L.sells || ((I.venueId(room.recipe, room.venue) || room.venue || '') + ' ' + room.recipe), isJP(room));
+      if (fid === 'counter' && s.goods === 'pastry' && /donuts/.test(F.menuFor(L.sells || room.venue || ''))) s.food = 'donuts';
+      if (fid === 'counter' && s.goods === 'boxed' && room.recipe === 'hall') s.food = 'candy';
+      // (a shop's counter says so: js/furnish-counters.js)
+      if (fid === 'counter' && /^(store|konbini)$/.test(style) && /^(shop|countershop|konbini)$/.test(room.recipe)) s.pay = ['PLEASE PAY HERE', 'CHECKOUT', 'PAY HERE'][(room.seed >>> 0) % 3];
       // (the room's own palette, L.paint: one wood, stone and metal for every fixture in it, whatever
       // each family would roll alone: INTERIORS_GUIDE.md 1.7h)
       // (a black or lacquered piece keeps its own: the room's wood is for its wood)
@@ -382,10 +403,7 @@
     const cfp = L.fp(ct), cW = cfp.mx[0] - cfp.mn[0];
     const cX0 = kitchenAt === 'right' ? W - 0.05 - 0.95 - nC * cW : 0.05 + 0.95, cY = blFront - 0.95 - cfp.mx[1];
     const cps = [];
-    for (let i = 0; i < nC; i++) {
-      const sp = Object.assign({}, ct, i > 0 ? { leftEnd: 'wall' } : {}, i < nC - 1 ? { rightEnd: 'wall' } : {});
-      cps.push(L.put(sp, cX0 + cW * (i + 0.5) + i * 0.002, cY, 0, 0, { role: 'counter', group: 'counter' }));
-    }
+    cps.push(...butted(L, ct, nC, cX0, cY, 'counter', kitchenAt === 'right'));
     const counter = { rect: [cps[0].rect[0], cps[0].rect[1], cps[nC - 1].rect[2], cps[0].rect[3]], z1: cps[0].z1 };
     // (behind the counter is the staff's: nothing of the customers' stood there)
     out.staff = [[counter.rect[0] - 0.3, counter.rect[1], counter.rect[2] + 0.3, D]];
@@ -408,6 +426,7 @@
     const tbf = L.fp(tb), tW = tbf.mx[0] - tbf.mn[0], tL = tbf.mx[1] - tbf.mn[1], ov = 0.03;
     const unit = 2 * bD + tW - 2 * ov; // (bench, table, bench)
     let k = 0;
+    const booths = [], aOf = (b, g) => Math.atan2(g * b.u[0], -g * b.u[1]);
     // s0..s1 along the wall; at(s, t): the room point s along it and t in from it; u, n: along and in
     const boothRun = (s0, s1, at, u, n) => {
       const cnt = Math.floor((s1 - s0 + 0.02) / (unit + 0.02));
@@ -418,6 +437,7 @@
         L.put(bo, ...at(c - unit / 2 + bD / 2, tb0), aF, 0, { role: 'booth', group: grp, atWindow: true });
         L.put(bo, ...at(c + unit / 2 - bD / 2, tb0), aB, 0, { role: 'booth', group: grp, atWindow: true });
         const t = L.put(tb, ...at(c, 0.05 + tL / 2), aT, 0, { role: 'booth table', group: grp });
+        booths.push({ c, at, u, t, grp });
         out.targets.push({ what: 'a booth', p: at(c, 0.05 + bLen + 0.3), r: 0.35 });
         L.put(L.roll('dressing', 'diner', null), ...at(c, 0.25), R() * Math.PI * 2, t.z1, { role: 'caddy', on: t, group: grp });
       }
@@ -455,6 +475,16 @@
       }
       L.put(L.roll('dressing', 'diner', null), x, y, R() * Math.PI * 2, t.z1, { role: 'caddy', on: t, group: grp });
     }
+    // (too shallow for those between the window booths and the stools: one row of tables, a chair at each side)
+    if (!sideX && nx * ny <= 0 && y1 - y0 >= tfp.mx[1] - tfp.mn[1]) {
+      const n0 = L.n, lo = 0.35, hi = W - 0.35, n = Math.floor((hi - lo + 0.8) / (set + 0.8)), d = (tfp.mx[0] - tfp.mn[0]) / 2 + 0.05 + cfp2.mx[1] - 0.12; L.n += 7300;
+      for (let i = 0; i < n; i++) {
+        const x = lo + ((hi - lo) * (i + 0.5)) / n, y = (y0 + y1) / 2, grp = 'rowtable' + i; if (!frontBooths && Math.abs(x - door.x) < set / 2 + door.w / 2 + 0.3 && y < 2) continue;
+        const t = L.put(mt, x, y, 0, 0, { role: 'table', group: grp }); for (const g of [-1, 1]) out.targets.push(...seatTargets(L.put(mc, x + g * d, y, (-g * Math.PI) / 2, 0, { role: 'chair', group: grp }), 'a chair'));
+        L.put(L.roll('dressing', 'diner', null), x, y, R() * Math.PI * 2, t.z1, { role: 'caddy', on: t, group: grp });
+      }
+      L.n = n0;
+    }
     // the register at the end nearer the front door, its keys to the staff
     const rg = L.roll('equipment', 'diner', { kind: ['register'] }), rgf = L.fp(rg), rgW = rgf.mx[0] - rgf.mn[0];
     const rgX = door.x < (counter.rect[0] + counter.rect[2]) / 2 ? counter.rect[0] + 0.12 + rgW / 2 : counter.rect[2] - 0.12 - rgW / 2;
@@ -464,6 +494,24 @@
       const cd = L.roll('dressing', 'diner', null), x = (counter.rect[0] + counter.rect[2]) / 2 + (i - (nS - 1) / 2) * pitch;
       if (Math.abs(x - rgX) < rgW / 2 + 0.25) continue;
       L.put(cd, x, (counter.rect[1] + counter.rect[3]) / 2, 0, counter.z1, { role: 'caddy', on: counterAt(x) });
+    }
+    // between the caddies, some places laid or just eaten at, each its own plate, and a pie under its dome;
+    // coffee on the back line (from their own seed: nothing else of the room rolls differently)
+    {
+      const xr = F.rng(((room.seed | 0) + 91) >>> 0), dish = () => L.roll('dressing', 'dinerplate', { kind: ['setting'] }), yS = counter.rect[1] + 0.03, n0 = L.n;
+      L.n += 5000;
+      let dome = false;
+      for (let i = 1; i < nS; i += 2) {
+        const x = (counter.rect[0] + counter.rect[2]) / 2 + (i - (nS - 1) / 2) * pitch; if (Math.abs(x - rgX) < rgW / 2 + 0.26) continue;
+        const roll = xr(), on = counterAt(x); if (x - 0.24 < on.rect[0] || x + 0.24 > on.rect[2]) continue;
+        if (!dome && roll > 0.5) { dome = true; const cs = L.roll('dressing', 'bakery', { kind: ['cakestand'], stand: ['dome'] }, { w: 0.28 }), cf = L.fp(cs); L.put(cs, x, counter.rect[3] - 0.04 - cf.mx[1], 0, counter.z1, { role: 'pie dome', on }); }
+        else if (roll < 0.62) { const ds = dish(), f = L.fp(ds); L.put(ds, x, yS - f.mn[1], 0, counter.z1, { role: 'place setting', on }); }
+      }
+      // (a booth's: at its aisle end, turned to its bench, on one side or both)
+      for (const b of booths) { const q = xr(); if (q > 0.6 || tL < 0.9) continue; for (const [g, a] of q < 0.22 ? [[-1, aOf(b, -1)], [1, aOf(b, 1)]] : [[q < 0.41 ? -1 : 1, aOf(b, q < 0.41 ? -1 : 1)]]) { const ds = dish(), f = L.fp(ds); if (tW < 0.62) continue; L.put(ds, ...b.at(b.c + g * (tW / 2 - 0.02 - f.mx[1]), 0.05 + tL - 0.05 - f.mx[0]), a, b.t.z1, { role: 'place setting', on: b.t, group: b.grp }); } }
+      const cb = L.roll('office', null, { kind: ['coffee'] }), cf = L.fp(cb), cw = cf.mx[0] - cf.mn[0], cx = blX + (kitchenAt === 'right' ? -1 : 1) * ((gfp.mx[0] - gfp.mn[0]) / 2 + 0.14 + cw / 2);
+      if (cx - cw / 2 > back.rect[0] + 0.04 && cx + cw / 2 < back.rect[2] - 0.04) L.put(cb, cx, (back.rect[1] + back.rect[3]) / 2 - (cf.mx[1] + cf.mn[1]) / 2, 0, topH, { role: 'coffee brewer', on: back });
+      L.n = n0;
     }
     // the menu board over the back line, signs on the side walls, lights from the ceiling
     const mb = L.roll('walldecor', 'diner', { kind: ['menuboard'] }, { w: Math.min(1.9, blLen - 0.3) });
@@ -962,7 +1010,7 @@
       if (nC) out.targets.push({ what: 'the freezers', p: [X(1.2 + 2 * cD + 0.9), yL + tD + 1.8 + cW], r: 0.4 });
       // the middle: low tables (folded apparel, books) across the front, the rack rows behind
       const cu0 = ZA + RT, cu1 = W - 0.05 - rD - RT;
-      const tA = L.roll('apparel', null, { kind: ['table'], goods: ['folded'], demo: ['none'], finish: ['wood', 'black'] }, { w: 1.8, d: 1.0, h: 0.76 }), tB = L.roll('apparel', null, { kind: ['table'], goods: ['gifts'], demo: ['none'], finish: ['wood', 'black'] }, { w: 1.8, d: 1.0, h: 0.76 });
+      const tA = L.roll('apparel', null, { kind: ['table'], goods: ['folded'], demo: ['none'], finish: ['wood', 'black'] }, { w: 1.8, d: 1.0, h: 0.76 }), tB = L.roll('shoptable', null, { look: ['farm'], goods: ['housewares', 'playthings', 'towels', 'seasonal'] }, { w: 1.8, d: 1.0, h: 0.76 });
       const af = L.fp(tA), aW = af.mx[0] - af.mn[0], aD = af.mx[1] - af.mn[1];
       let yT = yC0 + 0.3;
       for (let j = 0; j < 2; j++, yT += aD + 1.2) for (let u = cu0 + 0.3, i = 0; u + aW <= cu1; u += aW + 1.2, i++) L.put((i + j) % 2 ? tB : tA, X(u + aW / 2), yT + aD / 2, 0, 0, { role: 'pallet table' });
@@ -1411,6 +1459,8 @@
       if (!onCounter(sp, 'siphon')) front.push([eq('siphon', { w: 0.6 }), 'siphon']);
     }
     if (V.front === 'cakestand' || (V.cakestand && R() < V.cakestand)) onCounter(L.roll('dressing', kind === 'bakery' ? 'bakery' : 'tearoom', { kind: ['cakestand'] }), 'cake stand');
+    // (a bakery's long counter: cakes under glass and in tiers along it)
+    if (kind === 'bakery') for (const st of ['dome', 'tiered']) onCounter(L.roll('dressing', 'bakery', { kind: ['cakestand'], stand: [st] }), 'cake stand');
     // the back line's machines, by the kind, from its far end
     const BACK = {
       espresso: [['espresso', 'espresso'], ['grinder', 'grinder'], ['grinder', 'grinder']],
@@ -1422,6 +1472,14 @@
       none: [],
     }[V.back === 'icecream' ? (jpRoom || ['tropical', 'gulf'].includes(I.lookOfRoom(room)) ? 'shaved' : 'none') : V.back || 'espresso'];
     lineUp(back, [...front, ...BACK.map(([k, role]) => [eq(k), role]), ...(V.back === 'tea' ? [[L.roll('dressing', 'tearoom', { kind: ['cakestand'], stand: ['dome'] }), 'cake stand'], [L.roll('dressing', 'tearoom', { kind: ['cakestand'], stand: ['tiered'] }), 'cake stand']] : [])], !side && kitchenAt !== 'right');
+    // (an old coffee house's cups on their shelf against the wall, in the longest stretch its machines leave)
+    if (V.back === 'cups') {
+      const on = L.pieces.filter((q) => q.on === back || q.on === back.id).map(alongOf), [a0, a1] = alongOf(back), n0 = L.n; let u = a0 + 0.08, best = [0, 0];
+      for (const [p, q] of [...on.sort((p, q) => p[0] - q[0]), [a1 - 0.08, a1]]) { if (p - 0.1 - u > best[1] - best[0]) best = [u, p - 0.1]; u = Math.max(u, q + 0.1); }
+      L.n += 7600;
+      if (best[1] - best[0] >= 0.85) { const cs = L.roll('tradefix', 'kissaten', { species: ['walnut', 'cherry'] }, { w: Math.min(1.9, best[1] - best[0]) }), f = L.fp(cs), m = (best[0] + best[1]) / 2; if (side) L.put(cs, sw.at(0.03 + f.mx[1]), m, sw.a, back.z1, { role: 'cup shelf', on: back }); else L.put(cs, m, D - 0.03 - f.mx[1], 0, back.z1, { role: 'cup shelf', on: back }); }
+      L.n = n0;
+    }
     // behind the counter, on along the wall past the back line: a donut shop's racks of donuts, a
     // bakery's bread shelves and racks, an ice cream parlor's soft-serve machine
     const BEHIND = { donuts: [['panrack', 'donut rack', 6]], bread: [['shelf', 'bread shelves', 2], ['panrack', 'bread rack', 2]], icecream: jpRoom ? [] : [['soft-serve', 'soft-serve', 1]] }[V.behind] || [];
@@ -1429,7 +1487,7 @@
       let [b0, b1] = run.behind;
       const fromLo = side || kitchenAt === 'right';
       for (const [k, role, max] of BEHIND) for (let i = 0; i < max; i++) {
-        const spec = k === 'panrack' ? L.roll('kitchen', 'bakery', { kind: ['panrack'] }) : k === 'shelf' ? L.roll('shelving', null, { kind: ['wall'], frame: ['wood'], back: ['solid'], goods: ['bread'], strip: ['none'], topper: ['none'] }, { bays: Math.min(2, Math.floor((b1 - b0 - 0.05) / 0.95)) + 0.5, height: Math.min(2.0, H - 0.4), depth: 0.4 }) : eq(k);
+        const spec = k === 'panrack' ? Object.assign(L.roll('kitchen', 'bakery', { kind: ['panrack'] }), { food: V.behind === 'donuts' ? 'donuts' : 'bread' }) : k === 'shelf' ? L.roll('shelving', null, { kind: ['wall'], frame: ['wood'], back: ['solid'], goods: ['bread'], strip: ['none'], topper: ['none'] }, { bays: Math.min(2, Math.floor((b1 - b0 - 0.05) / 0.95)) + 0.5, height: Math.min(2.0, H - 0.4), depth: 0.4 }) : eq(k);
         const f = L.fp(spec), w = f.mx[0] - f.mn[0];
         if (b1 - b0 < w + 0.02) break;
         const u = fromLo ? b0 + w / 2 : b1 - w / 2;
@@ -1469,6 +1527,8 @@
       if (side && Math.min(...runP.map((p) => p.rect[1])) < 2.2) { if (sw.inX < 0) hi = Math.min(hi, cFront - 0.9); else lo = Math.max(lo, cFront + 0.9); }
       const y = frontLedge(L, room, lo, hi, out, 'cafe');
       if (y == null && scheme === 'window') return { misfit: true };
+      // (a donut shop's window ledge that leaves its tables no floor: the plain layout instead)
+      if (y != null && kind === 'donuts' && scheme === 'window' && W >= 6 && zy1 - y < 1.3) return { misfit: true };
       if (y != null) zy0 = y;
     }
     // the far wall (away from the door; from the kitchen in the side scheme): a coffee shop's wall
@@ -1552,8 +1612,10 @@
         }
       }
     } else if (V.mid === 'displays') {
-      const ds = L.roll('shelving', null, jpRoom ? { kind: ['platform'], frame: ['wood'], goods: ['bread'] } : { kind: ['stepped'], frame: ['wood'], goods: ['bread'] }, { bays: 2.5, depth: 0.8 }), df = L.fp(ds), dW = df.mx[0] - df.mn[0], dD = df.mx[1] - df.mn[1];
-      const cx = (zx0 + zx1) / 2, cy = zy0 + 0.25 + 0.9 + dD / 2 + (zy1 - zy0 > 6 ? 0.6 : 0);
+      // (America's a table of loaves, a front all round it: a stepped shelf turned its blank back on half the room)
+      const ds = jpRoom ? L.roll('shelving', null, { kind: ['platform'], frame: ['wood'], goods: ['bread'] }, { bays: 2.5, depth: 0.8 }) : L.roll('shoptable', 'rustic', { look: ['farm', 'tier', 'crates'], goods: ['bread'], finish: ['wood'] }, { w: 1.6, d: 0.85 }), df = L.fp(ds), dW = df.mx[0] - df.mn[0], dD = df.mx[1] - df.mn[1];
+      // (to the side away from the door in a wide room, the tables beside it)
+      const cx = zx1 - zx0 >= dW + 1.8 + setW ? (door.x < W / 2 ? zx1 - 0.92 - dW / 2 : zx0 + 0.92 + dW / 2) : (zx0 + zx1) / 2, cy = zy0 + 0.25 + 0.9 + dD / 2 + (zy1 - zy0 > 6 ? 0.6 : 0);
       const blk = [cx - dW / 2, cy - dD / 2, cx + dW / 2, cy + dD / 2];
       if (zx1 - zx0 >= dW + 1.8 && cy + dD / 2 + 0.9 <= zy1 && !inWay(blk)) {
         L.put(ds, cx, cy, 0, 0, { role: 'bread display' });
@@ -1571,12 +1633,14 @@
     }
     // (a kind's four-tops, a tea room's, where they seat nearly as many as two-tops would)
     const M = 0.15, cells = (sd) => zones.reduce((n, Z) => n + Math.max(0, Math.floor((Z[2] - Z[0] + AI - 2 * M) / (setW + AI))) * Math.max(0, Math.floor((Z[3] - Z[1] + AI - 2 * M) / (sd + AI))), 0);
-    const sd2 = Math.max(tw, cf2.mx[0] - cf2.mn[0]), four = !!T.four && 4 * cells(setW) >= 2 * cells(sd2), setD = four ? setW : sd2;
+    const sd2 = Math.max(tw, cf2.mx[0] - cf2.mn[0]), four = !!T.four && cells(setW) > 0 && 4 * cells(setW) >= 2 * cells(sd2), setD = four ? setW : sd2;
     const SIDES = four ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];
     let nT = 0;
     zones.forEach(([gx0, gy0, gx1, gy1], zi) => {
       // (a zone too narrow for a set across it takes its sets turned, the chairs fore and aft)
-      const turn = !four && gx1 - gx0 - 2 * M < setW && gy1 - gy0 - 2 * M >= setW, sW = turn ? setD : setW, sD = turn ? setW : setD;
+      // (a donut shop's shallow floor before its case: turned too where more go in that way)
+      const many = (a, b) => Math.max(0, Math.floor((gx1 - gx0 + AI - 2 * M) / (a + AI))) * Math.max(0, Math.floor((gy1 - gy0 + AI - 2 * M) / (b + AI)));
+      const turn = !four && gy1 - gy0 - 2 * M >= setW && (gx1 - gx0 - 2 * M < setW || (kind === 'donuts' && many(setD, setW) > many(setW, setD))), sW = turn ? setD : setW, sD = turn ? setW : setD;
       const sides = turn ? [[0, -1, Math.PI], [0, 1, 0]] : SIDES;
       const px = sW + AI, py = sD + AI, nx = Math.floor((gx1 - gx0 + AI - 2 * M) / px), ny = Math.floor((gy1 - gy0 + AI - 2 * M) / py);
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -1594,17 +1658,32 @@
         if (keep.some((k) => r[0] < k[2] + 0.9 && r[2] > k[0] - 0.9 && r[1] < k[3] + 0.9 && r[3] > k[1] - 0.9)) continue;
         // (beside the counter: clear of the sets already on the floor before it)
         if (zi && L.pieces.some((q) => !q.on && q.z0 < 1.2 && r[0] < q.rect[2] + AI && r[2] > q.rect[0] - AI && r[1] < q.rect[3] + AI && r[3] > q.rect[1] - AI)) continue;
-        const grp = 'table' + zi + ':' + i + '.' + j, t = L.put(tb, x, y, 0, 0, { role: 'table', group: grp });
+        const grp = 'table' + zi + ':' + i + '.' + j, t = L.put(tb, x, y, 0, 0, { role: 'table', group: grp, atWindow: true });
         nT++;
         for (const [dx, dy, a] of sides) { const c = chair(), dd = T.mismatch ? dOf(c) : d; out.targets.push(...seatTargets(L.put(c, x + dx * dd, y + dy * dd, a, 0, { role: 'chair', group: grp }), 'a chair')); }
         dress(t, grp);
       }
     });
+    // (a floor the grid left bare, a counter and a window ledge taking its depth: two-tops along the side walls, the
+    // chairs fore and aft, clear of the way in and of everything standing)
+    if (nT < 2 && T.max !== 0 && L.pieces.filter((q) => q.role === 'booth').length <= (kind === 'kissaten' ? 4 : 0) && !L.pieces.some((q) => q.role === 'banquette' || q.role === 'communal table')) {
+      const cd = Math.max(tw, cf2.mx[0] - cf2.mn[0]), len = setW - 0.1, end = Math.min(D - 0.3, ...L.pieces.filter((q) => q.role === 'counter').map((q) => (side ? D - 0.9 : q.rect[1] - 0.95)));
+      for (const right of [door.x < W / 2, door.x >= W / 2]) for (let y = 0.35, got = 0; y + len <= end && got < 3 && nT < 6; ) {
+        const x = right ? W - 0.08 - cd / 2 : 0.08 + cd / 2, r = [x - cd / 2 - (right ? 0.75 : 0), y - 0.25, x + cd / 2 + (right ? 0 : 0.75), y + len + 0.25];
+        // (the set itself off the door's way; the aisle beside it may be the way in)
+        if ((x + cd / 2 > door.x - door.w / 2 - 0.15 && x - cd / 2 < door.x + door.w / 2 + 0.15 && r[1] < 1.5) || L.pieces.some((q) => !q.on && !q.flat && q.z0 < 1.5 && q.rect[0] < r[2] && q.rect[2] > r[0] && q.rect[1] < r[3] && q.rect[3] > r[1])) { y += 0.1; continue; }
+        const grp = 'walltable' + (right ? 'R' : 'L') + got, yc = y + len / 2, t = L.put(tb, x, yc, 0, 0, { role: 'table', group: grp }); nT++; got++;
+        for (const [dy, a] of [[-1, Math.PI], [1, 0]]) { const c = chair(), dd = T.mismatch ? dOf(c) : d; out.targets.push(...seatTargets(L.put(c, x, yc + dy * dd, a, 0, { role: 'chair', group: grp }), 'a chair')); }
+        dress(t, grp); y += len + 0.35;
+      }
+    }
     // the menu board over the back line on its wall
     const mb = L.roll('walldecor', 'cafe', { kind: ['menuboard'] }, { w: Math.min(1.9, mbAt ? mbAt.w : 1) }), mfp = L.fp(mb);
     if (mbAt && H - 0.15 - (mfp.mx[2] - mfp.mn[2]) > bl.topH + 0.55) {
-      const z = Math.min(H - 0.15 - mfp.mx[2], 1.75), n = [Math.sin(mbAt.a), -Math.cos(mbAt.a)];
-      L.put(mb, mbAt.x + n[0] * mfp.mx[1], mbAt.y + n[1] * mfp.mx[1], mbAt.a, z, { role: 'menu board' });
+      const n = [Math.sin(mbAt.a), -Math.cos(mbAt.a)], bx = mbAt.x + n[0] * mfp.mx[1], by = mbAt.y + n[1] * mfp.mx[1], br = rectOf(mfp.mn, mfp.mx, bx, by, mbAt.a), top = H - 0.15 - mfp.mx[2]; let z = Math.min(top, 1.75);
+      // (over a cup shelf on the back line; no board where the ceiling leaves it no wall)
+      for (const q of L.pieces) if (q.role === 'cup shelf' && q.rect[0] < br[2] + 0.02 && q.rect[2] > br[0] - 0.02 && q.rect[1] < br[3] && q.rect[3] > br[1] && q.z1 + 0.04 > z + mfp.mn[2]) z = q.z1 + 0.04 - mfp.mn[2];
+      if (z <= top + 1e-6) L.put(mb, bx, by, mbAt.a, z, { role: 'menu board' });
     }
     // the kind's pendants down the serving run (its one accent light; none where the room's own
     // light is the look, a donut shop's battens, a tea room's chandeliers)
@@ -1835,7 +1914,7 @@
         const got = [];
         if (openPlan || W - OD < 6.5 || ye - ys < OW) return got;
         const gF = L.roll('partition', 'bank', { kind: ['glasswall'] }, { w: OW - 1.0 - 0.004, h: gh }), gd = L.fp(gF).mx[1] - L.fp(gF).mn[1];
-        const sl = (OD - 0.05 - gd - 0.01) / 2, gS = L.roll('partition', 'bank', { kind: ['glasswall'] }, { w: sl - 0.004, h: gh });
+        const sl = (OD - 0.05 - gd - 0.01) / 2, gS = Object.assign({}, gF, { w: sl - 0.004 }); L.n++; // (one glass, one paint)
         let wallAt = null;
         for (let ya = ys; got.length < 3 && ya + OW <= ye + 1e-6; ) {
           const yb = ya + OW, ym = (ya + yb) / 2, grp = 'office' + tag + got.length, n0 = L.pieces.length;
@@ -1919,22 +1998,43 @@
     const ck = L.roll('walldecor', null, { kind: ['clock'] }), kf = L.fp(ck);
     const ckX = tc;
     if (H - 0.2 - kf.mx[2] >= 2.2) L.put(ck, ckX, D - kf.mx[1], 0, Math.min(H - 0.2 - kf.mx[2], 2.4), { role: 'clock' });
+    // (the bank's own signs, one color a branch: its rates beside the clock, its loans in frames on the bare walls)
+    const nS = L.n; L.n += 5000; const bs0 = L.roll('banksign', 'lobby', { kind: ['rates'] }); L.n = nS; let ads = bs0.colors.seed % 5, nB = 0;
+    const bankSign = (kind) => { const n0 = L.n; L.n += 6000 + 7 * nB++; const s = L.roll('banksign', 'lobby', { kind: [kind], ad: [ads++ % 5] }); L.n = n0; s.colors = Object.assign({}, bs0.colors, { seed: s.colors.seed }); return s; };
+    if (tW >= 3 && H >= 2.9) { const f = L.fp(bs0), z = Math.min(H - 0.3 - f.mx[2], 2.05); L.put(bs0, tc + (vL ? -1.15 : 1.15), D - 0.002 - f.mx[1], 0, z, { role: 'wall sign' }); }
     // the doors: the vault (bankBack lays it out), the office's door past the teller partition (the
     // staff's, kept locked in a real branch); with no back zone a staff door on the back wall
     if (vd) {
       out.vault = { side: vSide, w: vw, x: +vx.toFixed(3), door: vd };
       out.doors = [{ x: vL ? out.tellers.end + 0.65 : out.tellers.end - 0.65, w: 0.9, wall: 'back', kind: 'office' }];
     } else out.doors = [{ x: vL ? 0.65 : W - 0.65, w: 0.9, wall: 'back', kind: 'office' }];
+    // the middle of a big hall: where the floor stands open, places to wait on a rug: armchairs two and two over a low
+    // table, else a pair of them side on; 1.05 m clear all round, the way in from the door kept (their own numbers, so
+    // nothing else here rolls differently)
+    {
+      const n0 = L.n; L.n += 9000; const F = MB.furnish, r2 = F.rng(hash(room.seed, 9001)), ch = arm(), f = L.fp(ch), cW = f.mx[0] - f.mn[0], cD = f.mx[1] - f.mn[1], ct = L.roll('table', null, { shape: ['square'], height: ['coffee'] }, { W: 0.62 }), tf = L.fp(ct), tW2 = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
+      const gw = Math.max(tW2, 2 * cW + 0.16), gd = tD + 0.92 + 2 * cD, most = W * hallY1 > 110 ? 2 : 1, keep = [[door.x - 1.1, 0, door.x + 1.1, 2.6], ...(out.staff || [])];
+      const open = (r, m) => !keep.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]) && L.pieces.every((q) => q.on || q.flat || q.z0 > 1.5 || q.rect[0] > r[2] + m || q.rect[2] < r[0] - m || q.rect[1] > r[3] + m || q.rect[3] < r[1] - m);
+      for (let k = 0; k < most; k++) {
+        let best = null; for (const t of [0, 1]) { const w = t ? gd : gw, d = t ? gw : gd; for (let x = 1.7 + w / 2; x <= W - 1.7 - w / 2; x += 0.25) for (let y = 1.7 + d / 2; y <= teller.rect[1] - 1.5 - d / 2; y += 0.25) { const r = [x - w / 2, y - d / 2, x + w / 2, y + d / 2]; if (!open(r, 1.05)) continue; let m = 1.05; while (m < 3 && open(r, m + 0.2)) m += 0.2; const v = m - 0.12 * Math.hypot(x - W / 2, y - hallY1 / 2) + 0.05 * r2(); if (!best || v > best.v) best = { v, x, y, t }; } }
+        if (!best) break; const { x, y, t } = best, a0 = t ? Math.PI / 2 : 0, c = Math.cos(a0), s = Math.sin(a0), at = (u, v) => [x + u * c - v * s, y + u * s + v * c], group = 'middle' + k;
+        L.put(L.roll('homegoods', 'home', { kind: ['rug'] }, { w: +Math.min(3, gw + 0.5).toFixed(2), d: +Math.min(2, tD + 1.3).toFixed(2) }), x, y, a0, 0, { role: 'rug', group }); L.put(ct, x, y, a0, 0, { role: 'coffee table', group });
+        for (const sd of [-1, 1]) for (const dx of [-1, 1]) { const p = L.put(ch, ...at(dx * (cW / 2 + 0.08), sd * (tD / 2 + 0.46 + cD / 2)), a0 + (sd > 0 ? 0 : Math.PI), 0, { role: 'armchair', group }); out.targets.push(...seatTargets(p, 'a chair')); }
+      }
+      L.n = n0;
+    }
     // the bare walls: the waiting sofa and armchairs, brochure stands, plants in tubs; then framed
     // prints and a clock
     out.fill = {
       floor: [
         { make: one(L, 'lounge', 'lobby', { kind: ['sofa'] }), role: 'sofa', seat: true, max: 1 },
         { make: varied(L, 'fixture', 'lobby', { kind: ['brochure'] }), role: 'brochures', max: 2 },
+        { make: () => bankSign('stand'), role: 'sign stand', max: 1 },
         { make: arm, role: 'armchair', seat: true, max: 4, repeat: true },
         { make: varied(L, 'fixture', 'plant', { form: ['tree'] }), role: 'plant', max: 4 },
       ],
-      decor: { fix: { kind: ['frame', 'clock'] } },
+      // (three of its own posters for each framed print)
+      decor: { fix: { kind: ['frame', 'clock'] }, make: (i) => (i % 4 === 3 ? null : bankSign('poster')) },
     };
     out.floor = L.roll('floor', 'store', { pattern: classic ? ['marble', 'terrazzo'] : ['terrazzo', 'polished-concrete', 'carpet-tile'], level: ['flush'] });
     out.wall = classic ? [0xf2ece0, 0xe8e0cc, 0xd8d0bc][Math.floor(R() * 3)] : [0xf4f4f0, 0xe4e6e8, 0xdcd8d0][Math.floor(R() * 3)];
@@ -1945,19 +2045,46 @@
   // a side wall's frame for the recipes below: which wall (x 0 or W), the way into the room from it
   // (inX), the turn a that puts a piece's back to that wall (its front into the room), and the x a
   // piece stands at against it (back: its footprint's back, fp.mx[1]; gap off the wall)
+  // what stands on a front desk (their own numbers, so nothing else in the room rolls differently): a computer,
+  // two on a long one, papers beside them, a cup of pens on the ledge. c: the desk as put
+  const deskThings = (L, c) => {
+    const n0 = L.n; L.n += 7000;
+    const f = L.fp(c.spec), len = f.mx[0] - f.mn[0], dep = f.mx[1] - f.mn[1], cs = Math.cos(c.a), sn = Math.sin(c.a), rec = c.spec.family === 'reception', z = rec ? MB.furnish.RECEPTION_TOP + 0.002 : c.z1;
+    const on = (kind, u, v, zz = z) => L.put(L.roll('homeoffice', 'modern', { kind: [kind], body: ['black'] }), c.x + cs * u - sn * v, c.y + sn * u + cs * v, c.a + Math.PI, zz, { role: 'on the desk', on: c });
+    const v = rec ? 0.09 : 0, two = len >= 2.2;
+    for (const u of two ? [-0.3, 0.22] : [-0.12]) on('laptop', len * u, v);
+    on('papers', len * (two ? -0.04 : 0.28), rec ? 0.17 : 0.02);
+    on('pencils', len * (two ? 0.42 : 0.4), rec ? -dep / 2 + 0.16 : 0.1, rec ? c.spec.height + 0.002 : z);
+    L.n = n0;
+    return c;
+  };
   const sideWall = (W, right) => { const wx = right ? W : 0, inX = right ? -1 : 1; return { wx, inX, a: Math.atan2(inX, 0), at: (back, gap = 0.02) => wx + inX * (gap + back) }; };
   const depthOf = (L, spec) => { const f = L.fp(spec); return f.mx[1] - f.mn[1]; };
   // makers for fillRoom's lists: one piece rolled afresh each time; the same piece every time (a
   // row of matching washers); a run of wall shelving fitted to the wall left (whole bays of about
   // 0.95 m, up to four, one look all through the room)
   const one = (L, fid, style, fix, dims) => () => L.roll(fid, style, fix, dims);
+  // n lengths of one counter end to end from x0, their joined ends plain and touching (a joined end
+  // has no overhang, so each is stood by its own width); right: kept to the run's right end instead
+  const butted = (L, ct, n, x0, y, role, right) => {
+    const full = L.fp(ct), sps = [];
+    for (let i = 0; i < n; i++) sps.push(Object.assign({}, ct, i > 0 ? { leftEnd: 'wall' } : {}, i < n - 1 ? { rightEnd: 'wall' } : {}));
+    const wd = (sp) => L.fp(sp).mx[0] - L.fp(sp).mn[0] + 0.002;
+    let x = right ? x0 + n * (full.mx[0] - full.mn[0] + 0.002) - sps.reduce((a, sp) => a + wd(sp), 0) : x0;
+    return sps.map((sp) => { const p = L.put(sp, x - L.fp(sp).mn[0], y, 0, 0, { role, group: 'counter' }); x += wd(sp); return p; });
+  };
   // (one bench a place: the first rolled, wherever else one stands)
   const bench = (L, style, fix) => () => L.bench0 || (L.bench0 = L.roll('lounge', style, fix));
   const same = (L, fid, style, fix, dims) => { let s0 = null; return () => s0 || (s0 = L.roll(fid, style, fix, dims)); };
   // the same piece every time, each copy with its own stock (colors.stock: what its shelves, racks
   // and pockets hold; the families draw it before their own seed): INTERIORS_GUIDE.md 1.7d
   const varied = (L, fid, style, fix, dims) => { let s0 = null, i = 0; return () => { s0 = s0 || L.roll(fid, style, fix, dims); return stocked(L, s0, ++i); }; };
-  const stocked = (L, s0, i) => Object.assign({}, s0, { colors: Object.assign({}, s0.colors, { stock: hash(L.room.seed ^ 0x51ed, i * 7919 + (s0.colors.seed | 0)) % 1000000000 }) });
+  const stocked = (L, s0, i) => {
+    const stock = hash(L.room.seed ^ 0x51ed, i * 7919 + (s0.colors.seed | 0)) % 1000000000, s = Object.assign({}, s0, { colors: Object.assign({}, s0.colors, { stock }) });
+    // (an office's desks: a computer on nearly every one, papers only on about one in eight)
+    if (s.family === 'office' && s.kind === 'desk' && s.gear !== 'none') s.gear = stock % 8 ? 'monitor' : 'papers';
+    return s;
+  };
   I.stocked = stocked;
   // (one shelving model a room, each run its own goods: stocked)
   const shelfRun = (L, style, fix) => {
@@ -2391,9 +2518,11 @@
       const dining = kind === 'dining';
       const tb = dining ? L.roll('table', 'dining', { shape: ['square'] }, { W: 0.8 }) : L.roll('table', 'bar', { height: ['bar'], shape: ['square', 'round'] });
       const ch = dining ? L.roll('chair', 'dining', Object.assign({ kind: ['side-chair'] }, jpBar ? {} : { species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech'] })) : stool;
-      const tf = L.fp(tb), cf2 = L.fp(ch), tw = tf.mx[0] - tf.mn[0], d = tw / 2 + cf2.mx[1] - (dining ? 0.12 : 0.06), four = tw >= 0.6;
-      const setW = 2 * (d + cf2.mx[1]) + 0.1, setD = four ? setW : Math.max(tw, cf2.mx[0] - cf2.mn[0]);
-      const SIDES = four ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];
+      const tf = L.fp(tb), cf2 = L.fp(ch), tw = tf.mx[0] - tf.mn[0], d = tw / 2 + cf2.mx[1] - (dining ? 0.12 : 0.06), full = 2 * (d + cf2.mx[1]) + 0.1, cw2 = Math.max(tw, cf2.mx[0] - cf2.mn[0]);
+      // (a floor too narrow for four round a table: tables for two down it, a seat before and behind)
+      const slim = gx1 - gx0 < full + 0.5 && gx1 - gx0 >= cw2 + 0.5, four = tw >= 0.6 && !slim;
+      const setW = slim ? cw2 : full, setD = four || slim ? full : cw2;
+      const SIDES = slim ? [[0, -1, Math.PI], [0, 1, 0]] : four ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];
       grid(setW, setD, dining ? 0.95 : 0.85, (x, y, k) => {
         const grp = 'table' + k;
         L.put(tb, x, y, 0, 0, { role: 'table', group: grp });
@@ -3101,10 +3230,7 @@
       const ct0 = L.rolled('counter', cStyle, { shape: ['straight'], front: ['plain', 'panelled', 'tile'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: cl, depth: 0.65 });
       const cf = L.fp(ct0), cW = cf.mx[0] - cf.mn[0], cy = lineFront - (line.length ? 0.95 : 0.9) - cf.mx[1];
       const segs = [];
-      for (let i = 0; i < nC; i++) {
-        const sp = Object.assign({}, ct0, i > 0 ? { leftEnd: 'wall' } : {}, i < nC - 1 ? { rightEnd: 'wall' } : {});
-        segs.push(L.put(sp, x0 + cW * (i + 0.5) + i * 0.002, cy, 0, 0, { role, group: 'counter' }));
-      }
+      segs.push(...butted(L, ct0, nC, x0, cy, role));
       const cr = [segs[0].rect[0], segs[0].rect[1], segs[nC - 1].rect[2], segs[0].rect[3]], top = topOf(segs[0]);
       const segAt = (x, hw = 0) => segs.find((q) => x - hw >= q.rect[0] + 0.02 && x + hw <= q.rect[2] - 0.02);
       // (and the staff's way in round its kitchen end, kept clear)
@@ -3129,6 +3255,18 @@
         if (vid === 'pizzeria') {
           const sv = L.rolled('equipment', 'pizzeria', { kind: ['slice-warmer'] }), svw = widthOf(L, sv), sx = nearLo ? rx + rw / 2 + 0.2 + svw / 2 : rx - rw / 2 - 0.2 - svw / 2, ss = segAt(sx, svw / 2);
           if (ss) putAt(sv, sx, (cr[1] + cr[3]) / 2, 0, top, { role: 'slice warmer', on: ss });
+        }
+        // (orders packed and waiting along the rest of it, a menu card between: from their own numbers, so
+        // nothing else of the room rolls differently)
+        if (vid === 'takeout' || vid === 'fastfood' || vid === 'pizzeria' || vid === 'platelunch') {
+          const n0 = L.n; L.n += 6000; const sgn = nearLo ? 1 : -1, taken = L.pieces.filter((p) => segs.includes(p.on)).map((p) => [p.rect[0] - 0.12, p.rect[2] + 0.12]), free = (x, w) => !taken.some(([a, b]) => x + w / 2 > a && x - w / 2 < b);
+          const max = vid === 'fastfood' ? 2 : 3; let put = 0, tries = 0;
+          for (let u = rw + 0.55; u < cr[2] - cr[0] - 0.2 && put < max && tries < 24; tries++) {
+            const g = put % 2 === 1 ? L.roll('dressing', 'family', { kind: ['menu'] }) : L.roll('dressing', 'togo', { kind: ['togo'], set: [vid === 'pizzeria' ? 'pizzeria' : 'us'] }), gw = widthOf(L, g), x = (nearLo ? cr[0] : cr[2]) + sgn * (u + gw / 2), sg = segAt(x, gw / 2);
+            if (!sg || !free(x, gw)) { u += 0.15; continue; }
+            putAt(g, x, (cr[1] + cr[3]) / 2, 0, top, { role: put % 2 ? 'menu card' : 'packed orders', on: sg }); put++; u += gw + 0.4;
+          }
+          L.n = n0;
         }
       }
       // the shokudo's stools along its front, a caddy at every other one
@@ -3858,6 +3996,16 @@
         L.put(hd, (t.rect[0] + t.rect[2]) / 2, (t.rect[1] + t.rect[3]) / 2, 0, H - hd.h, { role: 'grill hood', group: t.group });
       }
     }
+    // (most of them in use: plates of beef, sauce and a beer at the end across from the caddy)
+    if (vid === 'yakiniku') {
+      const xr = F.rng(((room.seed | 0) + 173) >>> 0), n0 = L.n; L.n += 7400;
+      for (const t of L.pieces.filter((q) => q.spec.family === 'table' && q.spec.top === 'grill')) {
+        if (xr() > 0.65) continue;
+        const ex = t.rect[2] - t.rect[0], ey = t.rect[3] - t.rect[1]; if (Math.max(ex, ey) < 1.05 || Math.min(ex, ey) < 0.6) continue;
+        const sp = L.roll('tradefix', 'yakiniku', { kind: ['meat'] }), e = 0.02 + sp.w / 2; putAt(sp, ex >= ey ? t.rect[0] + e : (t.rect[0] + t.rect[2]) / 2, ex >= ey ? (t.rect[1] + t.rect[3]) / 2 : t.rect[1] + e, ex >= ey ? 0 : Math.PI / 2, topOf(t), { role: 'plates of beef', on: t, group: t.group });
+      }
+      L.n = n0;
+    }
 
     // ---- the doors, the restrooms, what fills the walls --------------------------------------------
     out.doors = [{ x: kx, w: 0.9, wall: 'back', kind: 'kitchen' }];
@@ -3939,7 +4087,8 @@
       takeout: { style: 'diner', fix: { kind: ['menuboard', 'frame'] }, make: narrow('diner', ['menuboard', 'frame']) },
       fastfood: { style: 'diner', fix: { kind: ['clock', 'menuboard'] }, make: narrow('diner', ['frame', 'menuboard']) },
       soba: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (i) => (i % 3 === 1 ? tags(0) : narrow('izakaya', ['frame', 'menuboard'])(i)) },
-      yakiniku: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: jp ? tags : null },
+      // (the chart of beef cuts first, then the menu on its tags and frames)
+      yakiniku: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (() => { let n = 0; return (i) => (n++ === 0 ? L.roll('tradefix', 'yakiniku', { kind: ['cuts'] }) : jp && n % 3 === 2 ? tags(0) : narrow('izakaya', ['frame', 'menuboard'])(i)); })() },
       gyudon: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: narrow('izakaya', ['menuboard', 'frame']) },
       ramen: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (i) => (i % 3 === 1 ? tags(0) : narrow('izakaya', ['frame', 'menuboard'])(i)) },
       kaiten: { style: 'izakaya', fix: { kind: ['frame', 'menuboard'] }, make: narrow('izakaya', ['frame', 'menuboard']) },
@@ -3948,6 +4097,39 @@
     out.fill = { floor: FLOOR[vid], decor: DECOR[vid] };
     out.floor = L.roll('floor', 'restaurant', V.floorFix || null);
     out.wall = V.walls[Math.floor(R() * V.walls.length)];
+    // the tables laid: a dinner place at every seat of a dressed-up dining room, or, where people eat all
+    // day, plates of food at some of the tables. Rolled on their own, so nothing else in the room moves
+    const laid = ['steakhouse', 'bistro', 'italian'].includes(vid), eats = !jp && ['family', 'seafood', 'platelunch', 'buffet'].includes(vid);
+    if (laid || eats) {
+      const xr = F.rng(((room.seed | 0) + 137) >>> 0), n0 = L.n; L.n += 7000;
+      const set = laid ? [L.roll('dressing', 'cover', { kind: ['cover'] })] : [0, 1, 2].map(() => L.roll('dressing', 'dinerplate', { kind: ['setting'] }));
+      for (const t of L.pieces.filter((p) => (p.role === 'table' || p.role === 'booth table') && p.group && !p.on)) {
+        if (eats && xr() > 0.5) continue;
+        const f = L.fp(t.spec), C = Math.cos(t.a), S = Math.sin(t.a), tc = [(t.rect[0] + t.rect[2]) / 2, (t.rect[1] + t.rect[3]) / 2], half = [(f.mx[0] - f.mn[0]) / 2, (f.mx[1] - f.mn[1]) / 2], round = t.spec.shape === 'round', top = topOf(t); let moved = false;
+        const own = (x, y) => [x * C + y * S, -x * S + y * C], lay = (lx, ly, ex, ey) => { // (at (lx, ly) on the table, the guest toward (ex, ey), both in the table's own directions)
+          const x = tc[0] + lx * C - ly * S, y = tc[1] + lx * S + ly * C, dx = ex * C - ey * S, dy = ex * S + ey * C, sp = set[Math.floor(xr() * set.length)], g = L.fp(sp), h = [(g.mx[0] - g.mn[0]) / 2, (g.mx[1] - g.mn[1]) / 2], w = Math.abs(dy) * h[0] + Math.abs(dx) * h[1], d = Math.abs(dx) * h[0] + Math.abs(dy) * h[1], r = [x - w, y - d, x + w, y + d];
+          const hit = L.pieces.filter((q) => q.on === t && pieceRects(q).some((e) => rectHit(e, r, 0.004))), c = hit[0];
+          // (a small table with one guest at it: its caddy pushed over to the far side)
+          if (hit.length === 1 && eats && c.role === 'caddy' && !moved) {
+            const b = (Math.abs(dx) * (c.rect[2] - c.rect[0]) + Math.abs(dy) * (c.rect[3] - c.rect[1])) / 2, e = lx * ex + ly * ey - h[1] - b - 0.015, go = [tc[0] + dx * e - (c.rect[0] + c.rect[2]) / 2, tc[1] + dy * e - (c.rect[1] + c.rect[3]) / 2];
+            if (e - b < -(Math.abs(ex) * half[0] + Math.abs(ey) * half[1]) + 0.04) return;
+            moved = true; const n = L.put(c.spec, c.x + go[0], c.y + go[1], c.a, c.z, { role: c.role, on: t, group: c.group }); L.pieces.pop(); L.pieces[L.pieces.indexOf(c)] = n;
+          } else if (hit.length) return;
+          putAt(sp, x, y, Math.atan2(dx, -dy), top, { role: laid ? 'place setting' : 'plate', on: t, group: t.group });
+        };
+        const dep = Math.max(...set.map((q) => L.fp(q).mx[1] - L.fp(q).mn[1])), wid = Math.max(...set.map((q) => L.fp(q).mx[0] - L.fp(q).mn[0]));
+        for (const c of L.pieces.filter((p) => ['chair', 'stool', 'booth', 'banquette'].includes(p.role) && p.group === t.group)) {
+          if (eats && xr() > 0.8) continue; const one = c.role === 'chair' || c.role === 'stool';
+          const [lx, ly] = own((c.rect[0] + c.rect[2]) / 2 - tc[0], (c.rect[1] + c.rect[3]) / 2 - tc[1]);
+          if (round) { const l = Math.hypot(lx, ly) || 1, r = Math.min(half[0] - 0.05, Math.sqrt(Math.max(0, half[0] ** 2 - (wid / 2) ** 2)) - 0.008) - dep / 2; lay((lx / l) * r, (ly / l) * r, lx / l, ly / l); continue; }
+          // (the table's side the seat is at; a long seat's places side by side along it)
+          const ax = Math.abs(lx) / half[0] > Math.abs(ly) / half[1] ? 0 : 1, sg = Math.sign(ax ? ly : lx), o = half[1 - ax], n = one ? 1 : Math.max(1, Math.floor((2 * o) / Math.max(0.55, wid + 0.08))), e = half[ax] - dep / 2 - 0.02, lim = Math.max(0, o - wid / 2 - 0.02);
+          if (e < dep / 2 - 0.02) continue;
+          for (let i = 0; i < n; i++) { const q = Math.max(-lim, Math.min(lim, one ? (ax ? lx : ly) : -o + ((i + 0.5) * 2 * o) / n)); if (ax) lay(q, sg * e, 0, sg); else lay(sg * e, q, sg, 0); }
+        }
+      }
+      L.n = n0;
+    }
     return out;
   };
 
@@ -3968,10 +4150,7 @@
     // (a shallow lobby: 1.8-2.6 m of customers' floor before the counter; the depth goes to the work behind it)
     const cy = Math.max(1.8, Math.min(D - 2.6, 0.35 * D, 2.6)) - cf.mn[1];
     const cX0 = passRight ? 0.3 : W - 0.3 - nC * cW - (nC - 1) * 0.002, cps = [];
-    for (let i = 0; i < nC; i++) {
-      const sp = Object.assign({}, ct, i > 0 ? { leftEnd: 'wall' } : {}, i < nC - 1 ? { rightEnd: 'wall' } : {});
-      cps.push(L.put(sp, cX0 + cW * (i + 0.5) + i * 0.002, cy, 0, 0, { role: 'counter', group: 'counter' }));
-    }
+    cps.push(...butted(L, ct, nC, cX0, cy, 'counter', !passRight));
     const counter = { rect: [cps[0].rect[0], cps[0].rect[1], cps[nC - 1].rect[2], cps[0].rect[3]], y: cps[0].y };
     const cx = (counter.rect[0] + counter.rect[2]) / 2;
     // (the staff's floor: all behind the counter, wall to wall, the way round theirs too)
@@ -4020,7 +4199,7 @@
       if (tgP) { L.pieces.splice(L.pieces.indexOf(tgP), 1); out.targets = out.targets.filter((q) => q.what !== 'the tag station'); }
       out.targets.push({ what: 'the conveyor', p: [cvX, conv.rect[1] - 0.45], r: 0.35 });
       // the folding table between the counter and the conveyor, when there is room for it
-      const ft = L.roll('laundry', 'cleaners', { kind: ['folding'] }), ff = L.fp(ft);
+      const ft = Object.assign(L.roll('laundry', 'cleaners', { kind: ['folding'] }), { work: 'press' }), ff = L.fp(ft);
       const gap = conv.rect[1] - counter.rect[3], ftD = ff.mx[1] - ff.mn[1];
       // (a piece kept only when it and an aisle round it overlap nothing but the counter and conveyor)
       const clear = (p) => !L.pieces.some((q) => q !== p && !q.on && !q.flat && !q.zone && Math.min(p.rect[2], q.rect[2] + 0.9) - Math.max(p.rect[0], q.rect[0] - 0.9) > 0 && Math.min(p.rect[3], q.rect[3] + 0.9) - Math.max(p.rect[1], q.rect[1] - 0.9) > 0 && q.role !== 'counter' && q.role !== 'conveyor');
@@ -4038,8 +4217,24 @@
         }
         // (the folding table, kept clear of the pressing line and the island by an aisle)
         if (front - counter.rect[3] >= ftD + 1.9) {
-          const p = L.put(ft, cx, (front + counter.rect[3]) / 2, 0, 0, { role: 'folding table' });
-          if (!clear(p)) L.pieces.pop();
+          // (a wide floor takes a rack of finished orders beside the table an aisle off, a narrower
+          // one a cart at its end: no bare floor either side of a lone table)
+          const y = (front + counter.rect[3]) / 2, tw = ff.mx[0] - ff.mn[0], span = W - 2 * 1.6, sg = (room.seed >>> 3) & 1 ? 1 : -1;
+          const keep = (sp, x, role) => { const p = L.put(sp, x, y, 0, 0, { role }); if (clear(p)) return p; L.pieces.pop(); return null; };
+          const rw = Math.min(3.2, span - tw - 0.95);
+          if (rw >= 1.0) {
+            const all = tw + 0.95 + rw, x0 = W / 2 - sg * all / 2;
+            keep(ft, x0 + sg * tw / 2, 'folding table');
+            keep(L.roll('pressing', 'cleaners', { kind: ['orders'] }, { w: rw - 0.04, d: rackD, h: Math.min(2.0, H - 0.35) }), x0 + sg * (tw + 0.95 + rw / 2), 'order rack');
+          } else {
+            const t = keep(ft, cx, 'folding table'), ca = L.roll('laundry', 'cleaners', { kind: ['cart'] }), cw = L.fp(ca).mx[0] - L.fp(ca).mn[0];
+            if (t) {
+              L.pieces.splice(L.pieces.indexOf(t), 1);
+              const c = keep(ca, cx + sg * (tw + cw + 0.12) / 2, 'laundry cart');
+              L.pieces.push(t);
+              if (c && c.rect[0] < t.rect[2] && c.rect[2] > t.rect[0]) L.pieces.splice(L.pieces.indexOf(c), 1);
+            }
+          }
         }
       };
     }
@@ -4104,7 +4299,7 @@
       }
     }
     // (the laundromat style pins its machines' coin boxes: a table or a cart has none)
-    const ft = L.roll('laundry', 'laundromat', { kind: ['folding'], coin: ['no'] }), ff = L.fp(ft), fl = ff.mx[0] - ff.mn[0], fd = ff.mx[1] - ff.mn[1];
+    const ft = Object.assign(L.roll('laundry', 'laundromat', { kind: ['folding'], coin: ['no'] }), { work: 'wash' }), ff = L.fp(ft), fl = ff.mx[0] - ff.mn[0], fd = ff.mx[1] - ff.mn[1];
     const sideD = Math.max(depthOf(L, washer), depthOf(L, dryer)) + 0.02;
     const cart = L.roll('laundry', 'island', { kind: ['cart'] }), cf = L.fp(cart), cW = cf.mx[0] - cf.mn[0], cD = cf.mx[1] - cf.mn[1];
     let ym = y0 + 0.6, nMach = L.pieces.filter((p) => p.role === 'washer' || p.role === 'dryer').length;
@@ -4138,7 +4333,7 @@
     // the folding tables down the middle, an aisle (0.95 m) either side of them
     if (W - 2 * sideD - 2 * 0.95 >= fd + 0.9 + 0.05) {
       const n = Math.floor((y1 - 0.6 - ym) / (fl + 0.6));
-      for (let i = 0; i < n; i++) L.put(ft, W / 2, ym + fl / 2 + i * (fl + 0.6), Math.PI / 2, 0, { role: 'folding table' });
+      for (let i = 0; i < n; i++) L.put(Object.assign({}, ft, { colors: Object.assign({}, ft.colors, { seed: (ft.colors.seed + i * 7919) % 1e9 }) }), W / 2, ym + fl / 2 + i * (fl + 0.6), Math.PI / 2, 0, { role: 'folding table' });
       if (n) out.targets.push({ what: 'a folding table', p: [W / 2 - fd / 2 - 0.45, ym + fl / 2], r: 0.35 });
     }
     // the carts (about one for every seven machines): parked in a row across the middle's far end,
@@ -4157,8 +4352,27 @@
         if (spans.length) { yC = Math.max(yC, D - 0.08 - cD / 2); xC = (spans[0][0] + spans[0][1]) / 2; parked = true; }
       }
       if (mid.length && yC + cD / 2 <= (parked ? D - 0.05 : y1 - 0.1) && row <= W - 2 * sideD - 2 * 1.0) {
-        for (let i = 0; i < k; i++) L.put(cart, xC - row / 2 + cW / 2 + i * (cW + 0.1), yC, 0, 0, { role: 'cart', group: 'carts' });
+        // (each with a wash of its own, one of them empty)
+        const none = Math.floor(cart.colors.seed / 7) % (k + 1);
+        for (let i = 0; i < k; i++) L.put(Object.assign({}, cart, { load: i === none ? 'none' : 'some', colors: Object.assign({}, cart.colors, { seed: (cart.colors.seed + i * 7919) % 1e9 }) }), xC - row / 2 + cW / 2 + i * (cW + 0.1), yC, 0, 0, { role: 'cart', group: 'carts' });
       }
+    }
+    // over the machines, on the walls: what each side is for, big; how it is done and what it costs; one look a place
+    {
+      const n0 = L.n; L.n += 5000; const look = ['letters', 'band', 'lit'][Math.floor(L.roll('laundrysign', 'coin', { kind: ['word'] }).colors.seed / 13) % 3]; let k0 = null;
+      const sign = (fix, w) => { const s = L.roll('laundrysign', 'coin', Object.assign({ look: [look] }, fix), w ? { w } : undefined); if (k0) s.colors = Object.assign({}, k0, { seed: s.colors.seed }); else k0 = s.colors; return s; };
+      const hang = (s, wall, at, top) => {
+        const f = L.fp(s), h = f.mx[2] - f.mn[2], z = Math.min(H - 0.25 - h, Math.max(1.55, top + 0.22)); if (z < top + 0.06) return;
+        const w = wall === 'back' ? null : sideWall(W, wall === 'right'), p = w ? L.put(s, w.at(f.mx[1], 0.002), at, w.a, z, { role: 'wall sign' }) : L.put(s, at, D - 0.002 - f.mx[1], 0, z, { role: 'wall sign' });
+        if (L.pieces.some((q) => q !== p && Math.min(p.rect[2], q.rect[2]) - Math.max(p.rect[0], q.rect[0]) > 0 && Math.min(p.rect[3], q.rect[3]) - Math.max(p.rect[1], q.rect[1]) > 0 && Math.min(p.z1, q.z1) - Math.max(p.z0, q.z0) > 0)) L.pieces.pop();
+      };
+      for (const [role, right, say, kinds] of [['washer', door.x < W / 2, 'WASH', ['steps']], ['dryer', door.x >= W / 2, 'DRY', ['prices']]]) {
+        const row = L.pieces.filter((p) => p.role === role && p.group !== 'island' && (right ? p.rect[2] > W - 0.3 : p.rect[0] < 0.3)); if (!row.length) continue;
+        const a = Math.min(...row.map((p) => p.rect[1])), b = Math.max(...row.map((p) => p.rect[3])), top = Math.max(...row.map((p) => p.z1)), wall = right ? 'right' : 'left', len = b - a;
+        if (len < 1.5) continue; const two = len >= 5.2; hang(sign({ kind: ['word'], say: [say] }, Math.min(3.2, Math.max(1.2, len * 0.32))), wall, a + len * (two ? 0.68 : 0.5), top); if (two) hang(sign({ kind: kinds }), wall, a + len * 0.24, top);
+      }
+      if (W >= 6) hang(sign({ kind: ['word'], say: [k0 && k0.seed % 2 ? 'LAUNDRY' : 'FOLD'] }, Math.min(2.8, W * 0.3)), 'back', W / 2, 1.95);
+      L.n = n0;
     }
     // by the door: the detergent machine; at the window, a row of chairs facing in
     // (the detergent machine against the washers' wall, between the front and the first washer)
@@ -4241,24 +4455,29 @@
     const tryPut = (spec, x, y, a, opts) => { const p = L.put(spec, x, y, a, 0, opts); if (clash(p)) { L.pieces.pop(); return null; } return p; };
     const seat = (p) => { if (p && p.seats && p.seats.length) out.targets.push(...seatTargets(p, 'a chair')); return p; };
     const yE = D - 0.05 - (room.hasBack ? 1.0 : 0.3);
-    let fill = [];
+    let fill = [], pins = null;
     if (kind === 'chapel') {
       // the chancel: the altar table across the middle 1.2 m off the far wall, the lectern to the
       // door's side, two chairs behind the altar
-      const al = L.roll('table', null, { shape: ['rectangle'], height: ['dining'], top: ['tablecloth'] }, { W: 1.6, D: 0.8 }), af = L.fp(al);
+      const al = L.roll('hospfix', 'hospital', { kind: ['altar'] }, { w: 1.55 }), af = L.fp(al), wood = { finish: [al.finish], species: [al.species], look: [al.look] };
       // (a small chapel: the altar close to the wall, its chairs at its ends, the floor left to the pews)
       const small = W < 6 || D < 9;
-      const alt = L.put(al, W / 2, yE - (small ? 0.35 : 1.0) - af.mx[1], Math.PI, 0, { role: 'altar' });
+      const alt = L.put(al, W / 2, yE - (small ? 0.35 : 1.0) - af.mx[1], 0, 0, { role: 'altar' });
+      // (the colored glass over it, lit from behind, where the ceiling leaves room)
+      const cg = L.roll('hospfix', 'hospital', { kind: ['window'] }), cgf = L.fp(cg);
+      const cz = Math.min(1.5, (room.H || 2.7) - 0.12 - cgf.mx[2]);
+      if (cz >= 0.95) L.put(cg, W / 2, D - 0.005 - cgf.mx[1], 0, +cz.toFixed(3), { role: 'colored glass window' });
       out.targets.push({ what: 'the altar', p: [W / 2, alt.rect[1] - 0.6], r: 0.4 });
-      const lc = L.roll('station', null, { kind: ['host'], finish: ['wood'] });
+      const lc = L.roll('banquet', 'club', { kind: ['podium'], finish: ['wood'], species: [al.species] });
       tryPut(lc, X(Math.max(0.9, W / 2 - 2.0)), alt.rect[1] - (small ? 0.4 : 1.3), 0, { role: 'lectern' });
       const ch = L.roll('chair', null, { kind: ['side-chair'], frame: ['wood'], height: ['low'], back: ['ladder', 'solid', 'upholstered'] });
+      ch.colors = Object.assign({}, ch.colors, { wood: al.colors.wood, cover: 0x7d6c5a }); // (of the altar's wood)
       for (const k of [-1, 1]) seat(tryPut(ch, W / 2 + k * (small ? 1.2 : 0.5), small ? alt.y : alt.rect[3] + 0.5, 0, { role: 'chair' }));
       // the pews: benches in two banks (each up to 1.8 m long; two end to end in a wide room), the
       // center aisle 1.5 m, side aisles 0.9 m, from 2.0 m in to 2.4 m short of the altar; a small chapel's
       // pews run to the walls from a 1.2 m aisle, and start and stop closer)
-      const cA = W < 6 ? 0.6 : 0.75, bank = (W - 2 * cA - 2 * (W < 6 ? 0.08 : small ? 0.6 : 0.9)) / 2, n = Math.max(1, Math.ceil(bank / (small ? 2.4 : 1.8) - 1e-9)), pl = Math.min(1.8, bank / n - 0.02);
-      const pw = L.roll('lounge', null, { kind: ['bench'], back: ['slat', 'solid'], finish: ['natural', 'walnut', 'honey'] }, { w: Math.max(1.2, pl), d: 0.5 }), pD = depthOf(L, pw), pW = L.fp(pw).mx[0] - L.fp(pw).mn[0];
+      const cA = W < 6 ? 0.6 : 0.75, bank = (W - 2 * cA - 2 * (W < 6 ? 0.08 : small ? 0.6 : 0.9)) / 2, n = Math.max(1, Math.ceil(bank / 2.6 - 1e-9)), pl = Math.min(2.6, bank / n - 0.02);
+      const pw = pl >= 1.4 ? L.roll('hospfix', 'hospital', Object.assign({ kind: ['pew'] }, wood), { w: pl }) : L.roll('lounge', null, { kind: ['bench'], back: ['slat', 'solid'], finish: ['natural', 'walnut', 'honey'] }, { w: Math.max(1.2, pl), d: 0.5 }), pD = depthOf(L, pw), pW = L.fp(pw).mx[0] - L.fp(pw).mn[0];
       if (bank >= 1.2) for (let y = (small ? 1.3 : 2.0) + pD / 2; y + pD / 2 <= alt.rect[1] - (small ? 1.1 : 2.4); y += 0.95) {
         for (const side of [-1, 1]) for (let k = 0; k < n; k++) {
           const x = W / 2 + side * (cA + pW / 2 + k * (pW + 0.02)), p = tryPut(pw, x, y, Math.PI, { role: 'pew' });
@@ -4268,25 +4487,33 @@
       }
       fill = [{ make: one(L, 'fixture', 'plant', null), role: 'plant', max: 2 }];
     } else if (kind === 'classroom') {
-      // the board and the teacher's desk at the far end, the tables in rows facing them
-      const bd = L.roll('office', 'office', { kind: ['board'] }, { w: 1.2, h: 0.9 }), bdf = L.fp(bd);
-      L.put(bd, W / 2, yE + (room.hasBack ? 0.95 : 0.25) - bdf.mx[1], 0, 1.0, { role: 'board' });
-      const dk = L.roll('office', 'office', { kind: ['desk'], gear: ['papers', 'monitor'] }, { w: 1.4, d: 0.7 }), df = L.fp(dk);
-      const desk = L.put(dk, X(Math.max(1.2, W / 2 - 1.6)), yE - 0.9 - df.mx[1], Math.PI, 0, { role: "teacher's desk" });
+      // the whiteboard and the teacher's desk at the far end, the pupils' desks in rows facing them (js/furnish-school.js:
+      // one look a room, the desks one make)
+      const bw = Math.min(4.6, W - 2.8), bd = bw >= 1.8 ? L.roll('schoolfix', 'school', { kind: ['board'] }, { w: bw }) : L.roll('office', 'office', { kind: ['board'] }, { w: 1.2, h: 0.9 }), bdf = L.fp(bd);
+      L.put(bd, W / 2, D - 0.005 - bdf.mx[1], 0, 0.92, { role: 'board' });
+      const dk = L.roll('schoolfix', 'school', { kind: ['teacher'] }), look = { look: [dk.look], finish: [dk.finish], species: [dk.species] }, df = L.fp(dk);
+      if (bd.family === 'schoolfix') bd.look = dk.look;
+      // (the teacher's desk to one side by the board, the rows coming up beside it)
+      const desk = L.put(dk, X(W - 0.75 - df.mx[0]), yE - 0.75 - df.mx[1], 0, 0, { role: "teacher's desk" });
       const tc = L.roll('office', 'office', { kind: ['taskchair'] });
       seat(tryPut(tc, desk.x, desk.rect[3] + 0.05 + depthOf(L, tc) / 2, 0, { role: 'desk chair' }));
-      const tb = L.roll('table', null, { shape: ['rectangle'], height: ['dining'], top: ['laminate'] }, { W: 1.2, D: 0.76 }), tD = depthOf(L, tb);
-      const sc = L.roll('chair', null, { kind: ['side-chair'], height: ['low'], frame: ['powder', 'chrome'], seat: ['flat-wood', 'padded-square'], back: ['solid', 'low'] }), sD = depthOf(L, sc);
-      const px = 1.2 + 0.8, py = tD + 0.05 + sD + 0.6, yTop = desk.rect[1] - (D < 7 ? 0.9 : 1.6), yF = D < 7 ? 1.1 : 1.6;
-      const nx = Math.floor((W - 1.6 + 0.8) / px), ny = Math.floor((yTop - yF + 0.6) / py);
+      const pd = L.roll('schoolfix', 'school', Object.assign({ kind: ['pupil'] }, look)), pD = depthOf(L, pd), pf = L.fp(pd), pW = pf.mx[0] - pf.mn[0];
+      // (an aisle of 0.62 m down each side of a column, up to 0.95 where the room is wider)
+      const yTop = yE - (D < 7 ? 0.7 : 1.0), yF = 1.15, nx = Math.max(1, Math.min(6, Math.floor((W - 1.6 + 0.62) / (pW + 0.62)))), ny = Math.max(1, Math.min(6, Math.floor((yTop - yF + 0.35) / (pD + 0.35))));
+      const px = pW + (nx > 1 ? Math.min(0.95, (W - 1.6 - nx * pW) / (nx - 1)) : 0.62), py = pD + (ny > 1 ? Math.min(0.7, (yTop - yF - ny * pD) / (ny - 1)) : 0.35);
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const x = (W - nx * px + 0.8) / 2 + px * i + 0.6, y = yTop - py * j - tD / 2;
-        if (!tryPut(tb, x, y, 0, { role: 'table' })) continue;
-        for (const k of [-0.3, 0.3]) seat(tryPut(sc, x + k, y - tD / 2 - 0.05 - sD / 2, Math.PI, { role: 'chair' }));
+        const x = W / 2 + px * (i - (nx - 1) / 2), y = yTop - py * j - pD / 2;
+        if (x + pW / 2 > desk.rect[0] - 0.65 && x - pW / 2 < desk.rect[2] + 0.65 && y + pD / 2 > desk.rect[1] - 0.75) continue;
+        if (y - pD / 2 < 0.9 || (Math.abs(x - door.x) < pW / 2 + 0.55 && y - pD / 2 < 1.7)) continue; // (the way in from the door)
+        if (tryPut(pd, x, y, Math.PI, { role: "pupil's desk" })) out.targets.push({ what: 'a chair', p: [x, y - pD / 4], r: 0.75 });
       }
+      // (their pinboards on the walls, no two of one width; the flag; the computers and books along the sides)
+      let np = 0;
+      pins = (i) => (i % 2 === 0 && np < 3 ? L.roll('schoolfix', 'school', { kind: ['pins'], look: [dk.look] }, { w: [1.8, 1.3, 1.55][np++] }) : null);
       fill = [
         { make: shelfRun(L, 'bookstore', { goods: ['books'] }), role: 'bookcase', max: 2 },
-        { make: (len) => (len - 0.03 >= 0.95 ? L.roll('rack', null, { kind: ['boltless'], goods: ['boxes', 'crates'], finish: ['white', 'gray'] }, { w: Math.min(1.83, len - 0.03), h: 1.52 }) : null), role: 'cubbies', max: 2, step: 0.2 },
+        { make: (len) => (len - 0.03 >= 1.5 ? L.roll('schoolfix', 'school', Object.assign({ kind: ['comp'] }, look), { w: Math.min(3.0, len - 0.03) }) : null), role: 'computers', max: 1, step: 0.2 },
+        { make: one(L, 'schoolfix', 'school', { kind: ['flag'] }), role: 'flag', max: 1 },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1 },
       ];
     } else {
@@ -4312,8 +4539,8 @@
         { make: one(L, 'stock', null, { kind: ['handtruck'] }), role: 'hand truck', max: 1 },
       ];
     }
-    out.fill = { reach: 0.3, minRun: 0.3, minLeft: 0.28, slide: true, floor: fill, decor: { fix: { kind: kind === 'warehouse' ? ['clock'] : ['frame', 'clock'] } } };
-    out.floor = L.roll('floor', 'store', { pattern: kind === 'warehouse' ? ['sealed-concrete', 'polished-concrete'] : kind === 'chapel' ? ['carpet', 'wood-strip'] : ['vct', 'sheet-vinyl', 'carpet-tile'], level: ['flush'] });
+    out.fill = { reach: 0.3, minRun: 0.3, minLeft: 0.28, slide: true, floor: fill, decor: { fix: { kind: kind === 'warehouse' ? ['clock'] : ['frame', 'clock'] }, ...(pins ? { make: pins } : {}) } };
+    out.floor = L.roll('floor', 'store', { pattern: kind === 'warehouse' ? ['sealed-concrete', 'polished-concrete'] : kind === 'chapel' ? ['carpet', 'wood-strip'] : ['vct', 'sheet-vinyl', 'carpet-tile'], level: ['flush'], ...(kind === 'classroom' ? { colorway: ['d'] } : {}) }); // (a classroom's plain, no checkers)
     out.wall = (kind === 'warehouse' ? [0xd8d8d4, 0xe0dcd4, 0xc8ccd0] : kind === 'chapel' ? [0xf2ede2, 0xf6f4ee, 0xe8e0d0] : [0xf0ece0, 0xe4ecf0, 0xf0f0ea])[Math.floor(R() * 3)];
     out.doors = [{ x: X(0.65), w: 0.9, wall: 'back', kind: 'staff' }];
     if (room.hasBack) out.restroom = { x: X(W - 0.6), side: sd > 0 ? 'right' : 'left' };
@@ -4503,7 +4730,7 @@
   };
 
   RECIPES.hall = (L, room, R) => {
-    const { W, D } = room, door = room.doors[0], out = { targets: [], staff: [] }, kind = I.venueOf(room) || 'lobby';
+    const { W, D } = room, door = room.doors[0], out = { targets: [], staff: [] }, kind = { playhouse: 'theatre' }[I.venueOf(room)] || I.venueOf(room) || 'lobby';
     const sd = door.x < W / 2 ? 1 : -1, X = (u) => (sd > 0 ? u : W - u);
     const clash = (p) => L.pieces.some((q) => q !== p && !q.on && !q.flat && Math.min(p.rect[2], q.rect[2]) - Math.max(p.rect[0], q.rect[0]) > 0.01 && Math.min(p.rect[3], q.rect[3]) - Math.max(p.rect[1], q.rect[1]) > 0.01);
     const tryPut = (spec, x, y, a, opts) => { const p = L.put(spec, x, y, a, 0, opts); if (clash(p)) { L.pieces.pop(); return null; } return p; };
@@ -4511,21 +4738,24 @@
     const yE = D - 0.05 - (room.hasBack ? 1.0 : 0.3);
     // a counter across the back (the front desk, the concession stand), the staff behind it, clear
     // of the staff door's and the restroom's ends
-    const backCounter = (len, role, fix) => {
-      const ct = L.roll('counter', 'store', Object.assign({ shape: ['straight'], base: ['toe-kick'], leftEnd: ['finished'], rightEnd: ['finished'] }, fix), { length: len }), cf = L.fp(ct);
+    let lob = null; // (a lobby's armchair)
+    const backCounter = (len, role, fix, own) => {
+      const ct = own || L.roll('counter', 'store', Object.assign({ shape: ['straight'], base: ['toe-kick'], leftEnd: ['finished'], rightEnd: ['finished'] }, fix), { length: len }), cf = L.fp(ct);
       const c = L.put(ct, W / 2, yE - 0.9 - cf.mx[1], 0, 0, { role });
       out.staff.push([c.rect[0], c.rect[3], c.rect[2], D]);
       out.targets.push({ what: 'the ' + role, p: [W / 2, c.rect[1] - 0.45], r: 0.35 });
       return c;
     };
     if (kind === 'lobby') {
-      const desk = backCounter(Math.max(1.6, Math.min(3.6, W - 3.0)), 'front desk', { front: ['panelled', 'plain'], top: ['marble', 'granite'] });
-      const e = L.roll('equipment', 'cafe', { kind: ['register'] });
-      L.put(e, W / 2 - 0.5, (desk.rect[1] + desk.rect[3]) / 2, Math.PI, desk.z1, { role: 'register', on: desk });
+      const desk = backCounter(Math.max(1.6, Math.min(2.8, W - 3.0)), 'front desk', null, L.roll('reception', ['colonial', 'modern', 'modern', 'plain'][(room.seed | 0) % 4], null, { length: Math.max(1.6, Math.min(2.8, W - 3.0)), depth: 0.78 }));
+      deskThings(L, desk);
       // the seating groups: a sofa (its back to the desk), the coffee table, two club chairs facing it
       const so = L.roll('lounge', null, { kind: ['sofa'] }), sf = L.fp(so), sW = sf.mx[0] - sf.mn[0], sD = sf.mx[1] - sf.mn[1];
-      const cl = L.roll('lounge', null, { kind: ['club'], cover: [so.cover] }), cD = depthOf(L, cl), cW = L.fp(cl).mx[0] - L.fp(cl).mn[0];
+      const cl = L.roll('lounge', null, { kind: ['club'], cover: [so.cover], legs: [so.legs] }), cD = depthOf(L, cl), cW = L.fp(cl).mx[0] - L.fp(cl).mn[0];
       const ct = L.roll('table', null, { shape: ['rectangle'], height: ['coffee'], top: ['wood', 'marble', 'glass'] }), tD = depthOf(L, ct);
+      // (one cloth all over the lobby: the armchairs the sofa's, or a shade of their own beside it)
+      cl.colors = Object.assign({}, cl.colors, { cover: so.colors.cover, wood: so.colors.wood });
+      lob = cl;
       const gW = Math.max(sW, 2 * cW + 0.2), gD = sD + 0.4 + tD + 0.45 + cD, px = gW + 1.2, py = gD + 1.2;
       const nx = Math.floor((W - 2.0 + 1.2) / px), ny = Math.floor((desk.rect[1] - 1.5 - 2.0 + 1.2) / py); // (at least 1 m clear of the side walls: a way round each group)
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -4536,7 +4766,8 @@
         if (!s) continue;
         const lEnd = s.rect[0] >= W - s.rect[2]; // (the end with the more room beside it)
         out.targets.push({ what: 'the sofa', p: [lEnd ? s.rect[0] - 0.45 : s.rect[2] + 0.45, (s.rect[1] + s.rect[3]) / 2], r: 0.45 });
-        tryPut(ct, gx, s.rect[1] - 0.4 - tD / 2, 0, { role: 'coffee table', group: 'g' + i + j });
+        const low = tryPut(ct, gx, s.rect[1] - 0.4 - tD / 2, 0, { role: 'coffee table', group: 'g' + i + j });
+        if (low) { const n0 = L.n; L.n += 7100; L.put(L.roll('floorkit', null, { kind: ['vase'] }), gx + 0.12, low.y, 0, low.z1, { role: 'vase', on: low }); L.n = n0; }
         // (the group on a rug, under the coffee table and the seats' front legs)
         L.put(L.roll('homegoods', 'home', { kind: ['rug'] }, { w: Math.min(2.7, gW + 0.2), d: 1.8 }), gx, s.rect[1] - 0.4 - tD / 2, 0, 0, { role: 'rug', group: 'g' + i + j });
         for (const k of [-1, 1]) {
@@ -4545,19 +4776,52 @@
           if (c && c.seats) out.targets.push(...seatTargets(c, 'a chair').map((t) => Object.assign(t, { r: Math.max(t.r, cW / 2 + 0.45) })));
         }
       }
+      // (a lobby not deep enough for a sofa's group: armchairs in twos facing across a low table, turned
+      // sideways, 0.95 m of walk round them and the way from the door to the desk left open)
+      if (!L.pieces.some((p) => p.role === 'sofa')) {
+        const n0 = L.n; L.n += 7300;
+        const gx2 = tD / 2 + 0.42 + cD, gy2 = Math.max(cW + 0.06, (L.fp(ct).mx[0] - L.fp(ct).mn[0]) / 2), y1 = desk.rect[1] - 1.4;
+        for (const side of door.x < W / 2 ? [1, -1] : [-1, 1]) {
+          let best = null;
+          for (let x = gx2 + 0.95; x + gx2 <= W - 0.95; x += 0.1) for (let y = 1.7 + gy2; y + gy2 <= y1; y += 0.1) {
+            if ((x - door.x) * side < gx2 + door.w / 2 + 0.25) continue;
+            if (L.pieces.some((q) => !q.on && !q.flat && q.z0 < 1.5 && q.rect[0] < x + gx2 + 0.95 && q.rect[2] > x - gx2 - 0.95 && q.rect[1] < y + gy2 + 0.95 && q.rect[3] > y - gy2 - 0.95)) continue;
+            const v = Math.abs(y - (1.7 + y1) / 2) + Math.abs(x - (side > 0 ? W * 0.72 : W * 0.28)) * 0.6; if (!best || v < best.v) best = { x, y, v };
+          }
+          if (!best) continue;
+          const g = 'pair' + side, low = L.put(ct, best.x, best.y, Math.PI / 2, 0, { role: 'coffee table', group: g });
+          L.put(L.roll('homegoods', 'home', { kind: ['rug'] }, { w: 2.7, d: 1.8 }), best.x, best.y, 0, 0, { role: 'rug', group: g });
+          L.put(L.roll('floorkit', null, { kind: ['vase'] }), best.x, best.y + 0.12, 0, low.z1, { role: 'vase', on: low });
+          for (const e of [-1, 1]) for (const k of [-1, 1]) { const c = L.put(cl, best.x + e * (tD / 2 + 0.42 + cD / 2), best.y + k * (cW / 2 + 0.03), -e * Math.PI / 2, 0, { role: 'club chair', group: g }); if (c.seats) out.targets.push(...seatTargets(c, 'a chair').map((t) => Object.assign(t, { r: Math.max(t.r, cW / 2 + 0.45) }))); }
+        }
+        L.n = n0;
+      }
+      // on the open floor between the door and the desk, a round table with its flowers, a walk of 1.2 m left round it
+      {
+        const n0 = L.n; L.n += 7200;
+        const cn = L.roll('clubfix', 'club', { kind: ['center'] }), f = L.fp(cn), hw = Math.max(f.mx[0], f.mx[1]), m = hw + 1.1;
+        let best = null;
+        for (let x = hw + 1.4; x <= W - hw - 1.4; x += 0.2) for (let y = 2.2 + hw; y <= desk.rect[1] - 1.6 - hw; y += 0.2) {
+          if (L.pieces.some((q) => !q.on && !q.flat && q.z0 < 1.5 && q.rect[0] < x + m && q.rect[2] > x - m && q.rect[1] < y + m && q.rect[3] > y - m)) continue;
+          const v = Math.abs(x - door.x) + 0.5 * Math.abs(y - desk.rect[1] / 2); if (!best || v < best.v) best = { x, y, v };
+        }
+        if (best) L.put(cn, best.x, best.y, 0, 0, { role: 'center table' });
+        L.n = n0;
+      }
     } else if (kind === 'banquet') {
       // the band stand at the back middle; the buffet down the far wall; the rounds in the rest
       const st = L.roll('stage', 'neworleans', { kind: ['jazz'] }), stf = L.fp(st);
       let yT = yE;
       if (W >= 9 && D >= 10) { const p = tryPut(st, W / 2, yE - stf.mx[1], 0, { role: 'band stand' }); if (p) yT = p.rect[1] - 1.0; }
-      const bf = L.roll('table', null, { shape: ['rectangle'], height: ['dining'], top: ['tablecloth'] }, { W: 1.8, D: 0.76 }), bfW = L.fp(bf).mx[0] - L.fp(bf).mn[0], bfD = depthOf(L, bf);
+      const bf = L.roll('banquet', 'club', { kind: ['buffet'] }, { w: 2.2 }), one1 = { look: [bf.look], finish: [bf.finish], species: [bf.species] }, bfW = L.fp(bf).mx[0] - L.fp(bf).mn[0], bfD = depthOf(L, bf);
       const swF = sideWall(W, sd > 0);
       let nb = 0;
-      for (let y = 2.4; y + bfW <= yT && nb < 4; y += bfW + 0.02) { if (tryPut(bf, swF.at(bfD / 2, 0.3), y + bfW / 2, swF.a, { role: 'buffet table' })) nb++; }
+      for (let y = 2.4; y + bfW <= yT && nb < 2; y += bfW + 0.02) { if (tryPut(bf, swF.at(bfD / 2, 0.3), y + bfW / 2, swF.a, { role: 'buffet table' })) nb++; }
       if (nb) out.targets.push({ what: 'the buffet', p: [swF.wx + swF.inX * (0.3 + bfD + 0.5), 2.4 + bfW / 2], r: 0.35 });
-      const rt = L.roll('table', null, { shape: ['round'], height: ['dining'], top: ['tablecloth'] }, { W: 1.2 }), rW = 1.2;
-      const ch = L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'ladder'], frame: ['chrome', 'powder', 'wood'] }), chD = depthOf(L, ch);
-      const rr = rW / 2 + 0.05 + chD / 2, foot = 2 * (rr + chD / 2), G = 0.65, pitch = foot + G; // (about 3 m between centers)
+      // (each round laid for eight, flowers in the middle, the hall's gilt or wood chairs tucked in: js/furnish-clubhouse.js)
+      const rW = Math.min(W, D) < 7 ? 1.5 : 1.6, rt = L.roll('banquet', 'club', Object.assign({ kind: ['table'] }, one1), { w: rW, d: rW }), nS = 8;
+      const ch = L.roll('banquet', 'club', Object.assign({ kind: ['chair'] }, one1)), chD = depthOf(L, ch);
+      const rr = rW / 2 + chD / 2, foot = 2 * (rr + chD / 2), G = 0.65, pitch = foot + G; // (about 3 m between centers)
       // (measured from the buffet's wall: across the room past the buffet and its aisle)
       // (too small for the buffet and a round table both: the tables have it)
       if (nb && (W - 0.8 - (0.8 + 0.3 + bfD + 1.2) < foot || yT - 2.2 < foot)) {
@@ -4569,31 +4833,59 @@
       const nx = Math.floor((xb - xa + G) / pitch), ny = Math.floor((yT - ya + G) / pitch);
       // (the floor left over widens the ways between the tables, up to 0.6 m more each)
       const wider = (len, n) => pitch + (n > 1 ? Math.max(0, Math.min(0.6, (len - (n * pitch - G)) / (n - 1))) : 0), px = wider(xb - xa, nx), py = wider(yT - ya, ny);
+      // (a deep floor before a band stand: the tables toward the front, a dance floor laid between, more
+      // tables wherever a round and its walk still go)
+      const stand = L.pieces.find((p) => p.role === 'band stand'), slack = yT - ya - ((ny - 1) * py + foot), spots = [];
+      const q0 = stand && nx > 0 && ny > 0 && slack >= 2.4 ? [4.5, 3.6, 2.7].find((q) => q <= slack + 0.3 && q <= W - 4.5) : 0;
+      if (q0) L.put(L.roll('banquet', 'club', { kind: ['floor'] }, { w: q0, d: q0 }), W / 2, stand.rect[1] - 0.25 - q0 / 2, 0, 0.001, { role: 'dance floor', flat: true });
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const u = xa + (xb - xa - ((nx - 1) * px + foot)) / 2 + px * i + foot / 2, cy = ya + (yT - ya - ((ny - 1) * py + foot)) / 2 + py * j + foot / 2;
-        const xx = swF.wx === 0 ? u : W - u;
-        const grp = 'round' + j + '-' + i;
+        const u = xa + (xb - xa - ((nx - 1) * px + foot)) / 2 + px * i + foot / 2, cy = ya + (q0 ? 0 : slack / 2) + py * j + foot / 2;
+        spots.push([swF.wx === 0 ? u : W - u, cy, 'round' + j + '-' + i]);
+      }
+      if (stand) {
+        const h = foot / 2, on = q0 ? [W / 2 - q0 / 2, stand.rect[1] - 0.25 - q0, W / 2 + q0 / 2, stand.rect[1]] : null, off = (x, y, r, m) => r[0] >= x + h + m || r[2] <= x - h - m || r[1] >= y + h + m || r[3] <= y - h - m;
+        for (let y = ya + h; y + h <= yE - 1.3; y += 0.2) for (let u = 0.6 + h; u + h <= W - 0.6; u += 0.2) {
+          const x = swF.wx === 0 ? W - u : u;
+          if (spots.some(([a, b]) => Math.hypot(a - x, b - y) < foot + 0.55) || (on && !off(x, y, on, 0.1)) || L.pieces.some((q) => !q.on && !q.flat && q.z0 < 1.5 && !off(x, y, q.rect, 0.75))) continue;
+          spots.push([x, y, 'more' + spots.length]);
+        }
+      }
+      for (const [xx, cy, grp] of spots) {
         if (!tryPut(rt, xx, cy, 0, { role: 'table', group: grp })) continue;
-        // (all six round it: a turned chair's box laps the round table's corner, the pieces don't)
-        for (let k = 0; k < 6; k++) {
-          const th = (Math.PI * 2 * k) / 6 + Math.PI / 6;
+        // (all eight round it: a turned chair's box laps the round table's corner, the pieces don't)
+        for (let k = 0; k < nS; k++) {
+          const th = (Math.PI * 2 * k) / nS + Math.PI / nS;
           // (none between a table and the wall it stands by)
           if (slim && Math.cos(th) * swF.inX < -0.1) continue;
           const c = L.put(ch, xx + rr * Math.cos(th), cy + rr * Math.sin(th), th - Math.PI / 2, 0, { role: 'chair', group: grp });
           if (L.pieces.some((q) => q !== c && q.group !== grp && !q.on && !q.flat && Math.min(c.rect[2], q.rect[2]) - Math.max(c.rect[0], q.rect[0]) > 0.01 && Math.min(c.rect[3], q.rect[3]) - Math.max(c.rect[1], q.rect[1]) > 0.01)) L.pieces.pop();
           // (its turned box stands wider than it does: reached from a little farther)
-          else if (c.seats && c.seats.length) out.targets.push(...seatTargets(c, 'a chair').map((q) => Object.assign(q, { r: 0.95 })));
+          else out.targets.push({ what: 'a chair', p: [c.x, c.y], r: 0.95 });
         }
       }
     } else {
       // the concession stand across the back, its popcorn machine and register; the box office
       // by the door on the far side
-      const cs = backCounter(Math.max(1.6, Math.min(3.6, W - 3.0)), 'concession stand', { front: ['plain', 'tile'], top: ['laminate', 'stainless'] });
+      const cs = backCounter(Math.max(1.6, Math.min(3.6, W - 3.0)), 'concession stand', { front: ['case'], goods: ['boxed'], body: ['laminate'], back: ['shelves'], top: ['laminate', 'stainless'] });
       const pc = L.roll('equipment', 'snackbar', { kind: ['popcorn'] }), rg = L.roll('equipment', 'snackbar', { kind: ['register'] });
       L.put(pc, cs.rect[0] + 0.45, (cs.rect[1] + cs.rect[3]) / 2, Math.PI, cs.z1, { role: 'popcorn machine', on: cs });
       L.put(rg, cs.rect[2] - 0.45, (cs.rect[1] + cs.rect[3]) / 2, Math.PI, cs.z1, { role: 'register', on: cs });
+      {
+        // on a long one the hot case between them; behind it the soda fountain on the back wall, its
+        // cups by it, and the menu board over it
+        const n0 = L.n; L.n += 6000;
+        const hs2 = L.roll('equipment', 'snackbar', { kind: ['hot-snack'] }), hf = L.fp(hs2), hw = hf.mx[0] - hf.mn[0], pf = L.fp(pc), gap = cs.rect[2] - 0.45 - 0.25 - (cs.rect[0] + 0.45 + (pf.mx[0] - pf.mn[0]) / 2);
+        if (gap > hw + 0.5) L.put(hs2, cs.rect[0] + 0.45 + (pf.mx[0] - pf.mn[0]) / 2 + 0.12 + hw / 2, (cs.rect[1] + cs.rect[3]) / 2, Math.PI, cs.z1, { role: 'hot case', on: cs });
+        const db = L.roll('station', 'drinkbar', null, { w: Math.min(2.4, cs.rect[2] - cs.rect[0] - 0.2), d: 0.62 }), df = L.fp(db);
+        let top = 1.2;
+        if (D - 0.03 - (df.mx[1] - df.mn[1]) - cs.rect[3] >= 1.0 && df.mx[0] - df.mn[0] <= W - 2.8) { const p = tryPut(db, W / 2, D - 0.03 - df.mx[1], 0, { role: 'soda fountain' }); if (p) top = p.z1; }
+        const mb = L.roll('walldecor', null, { kind: ['menuboard'], board: ['lit', 'letter'] }, { w: Math.min(2.2, W - 2.8), h: 0.9 }), mf = L.fp(mb), H = room.H || 2.7;
+        const z = Math.min(H - 0.2 - mf.mx[2], Math.max(1.75, top + 0.12)) - mf.mn[2];
+        if (z + mf.mn[2] >= top + 0.03) L.put(mb, W / 2, D - 0.005 - mf.mx[1], 0, z, { role: 'menu board' });
+        L.n = n0;
+      }
       if (W >= 6) {
-        const bo = L.roll('counter', 'store', { shape: ['straight'], base: ['toe-kick'], front: ['panelled', 'plain'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: 1.4 }), bof = L.fp(bo), bl = bof.mx[0] - bof.mn[0];
+        const bo = L.roll('counter', 'store', { shape: ['straight'], base: ['toe-kick'], front: ['panelled', 'plain'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: 1.4 }); bo.pay = 'TICKETS'; const bof = L.fp(bo), bl = bof.mx[0] - bof.mn[0];
         const b = L.put(bo, X(W - 0.3 - bl / 2), 1.4 - bof.mn[1], 0, 0, { role: 'box office' });
         out.staff.push([b.rect[0], b.rect[3], b.rect[2], b.rect[3] + 0.8]);
         out.targets.push({ what: 'the box office', p: [(b.rect[0] + b.rect[2]) / 2, b.rect[1] - 0.45], r: 0.35 });
@@ -4612,11 +4904,12 @@
       reach: 0.3, minRun: 0.3, minLeft: 0.28, slide: true,
       floor: [
         ...(kind === 'theatre' ? [{ make: one(L, 'vending', null, { kind: ['drinks', 'snacks'] }), role: 'vending machine', max: 2 }] : []),
-        ...(kind === 'lobby' ? [{ make: same(L, 'lounge', null, { kind: ['club'] }), role: 'club chair', seat: true, max: 6 }] : []),
-        ...(kind !== 'banquet' ? [{ make: bench(L, null, { kind: ['bench'], back: ['none', 'slat'], cover: ['fabric', 'leather'] }), role: 'bench', seat: true, max: 3 }] : []),
+        ...(kind === 'lobby' ? [{ make: () => lob, role: 'club chair', seat: true, max: 4 }, { make: one(L, 'clubfix', 'club', { kind: ['console'] }), role: 'console', max: 2 }] : []),
+        ...(kind === 'theatre' ? [{ make: bench(L, null, { kind: ['bench'], back: ['none', 'slat'], cover: ['fabric', 'leather'] }), role: 'bench', seat: true, max: 3 }] : []),
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: kind === 'lobby' ? 4 : 2 },
       ],
-      decor: { fix: { kind: ['frame', 'clock'] } },
+      // (a theatre's walls: its film posters in their cases, no two alike)
+      decor: { fix: { kind: ['frame', 'clock'] }, make: kind === 'theatre' ? (() => { let k = 0; const a = Math.floor(F.rng(room.seed + 71)() * F.FILMS.length); return () => { if (k >= F.FILMS.length) return null; const s = L.roll('walldecor', null, { kind: ['frame'] }, { w: 0.62, h: 0.9, d: 0.05 }); s.film = (a + k++) % F.FILMS.length; return s; }; })() : undefined },
     };
     out.floor = L.roll('floor', 'store', { pattern: kind === 'lobby' ? ['marble', 'terrazzo', 'carpet', 'wood-strip'] : ['carpet', 'carpet-tile'], level: ['flush'] });
     out.wall = (kind === 'theatre' ? [0x4a1e22, 0x2a2230, 0xe8dcc8] : kind === 'banquet' ? [0xf0e8d8, 0xe8e0d4, 0xdcd4c4] : [0xe8dcc8, 0xf0ebe2, 0xd8ccb8])[Math.floor(R() * 3)];
@@ -4745,15 +5038,20 @@
     // (a task chair rolls out to its sitter: reached from a little farther)
     const seat = (p) => { if (p && p.seats && p.seats.length) out.targets.push(...seatTargets(p, 'a chair').map((q) => (p.role === 'desk chair' ? Object.assign(q, { r: 0.95 }) : q))); return p; };
     const jp = kind === 'jp', storefront = kind === 'realtor' || kind === 'tax';
+    // (an office's own colors for its visitors' chairs, not a diner's; what is on a table people meet at)
+    const dyed = (c) => { const [r, g, b] = [16, 8, 0].map((k) => (c >> k) & 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); return d > 0.3 * hi && !(hi === r && g - b >= 0.2 * d); }; // (painted, not a color wood comes in)
+    const calm = (c) => { const h = hash(room.seed | 0, 0xca1f), q = Object.assign({}, c.colors); if (q.cover != null) q.cover = [0x3c4250, 0x5a6472, 0x6a6c70, 0x3f5a58, 0x6a3038, 0x8a7a62][h % 6]; if (q.metal != null) q.metal = [0x34363a, 0x8a8e92, 0xd8dadc][(h >>> 5) % 3]; if (q.wood != null && dyed(q.wood)) q.wood = [0x34363a, 0x4a3626, 0x8a6a48][(h >>> 9) % 3]; return Object.assign({}, c, { colors: q }); };
+    const dressed = (t, a) => { if (!t) return t; const n0 = L.n; L.n += 5000 + L.pieces.length; const s = L.roll('meetset', 'office', { places: [t.spec.W >= 2.05 ? 'three' : 'two'] }); L.n = n0; L.put(s, t.x, t.y, a, t.z1 - 0.0005, { role: 'on the desk', on: t, group: t.group }); return t; };
     const dk = L.roll('office', 'office', { kind: ['desk'], desk: jp ? ['steel'] : ['laminate', 'steel'], gear: ['monitor', 'papers'] }, { w: jp ? 1.2 : storefront ? 1.5 : 1.4, d: jp ? 0.7 : 0.75 });
     const df = L.fp(dk), dW = df.mx[0] - df.mn[0], dD = df.mx[1] - df.mn[1];
-    const tc = L.roll('office', 'office', { kind: ['taskchair'] }), tD = depthOf(L, tc);
+    const tc0 = L.roll('office', 'office', { kind: ['taskchair'] }), tc = storefront ? Object.assign({}, tc0, { colors: Object.assign({}, tc0.colors, { cover: [0x2a2a2c, 0x3c4250, 0x5a6472, 0x4a4038][(hash(room.seed | 0, 0xca1f) >>> 13) % 4] }) }) : tc0, tD = depthOf(L, tc);
     // the front desk (a Japanese office's reception counter) on the far side, facing the door
     let yS = 1.6, fz = null; // (fz: the front desk's zone, its chair's aisle behind it)
-    const ct = W >= 4.5 ? L.roll('counter', 'store', { shape: ['straight'], base: ['toe-kick'], front: ['plain', 'panelled'], leftEnd: ['finished'], rightEnd: ['finished'], back: ['drawers', 'cupboards'] }, { length: W >= 7 ? 1.8 : 1.4 }) : null;
+    const ct = W >= 4.5 ? L.roll('reception', jp ? 'modern' : ['colonial', 'modern', 'plain'][(room.seed | 0) % 3], null, { length: W >= 7 ? 1.8 : 1.4, depth: 0.75 }) : null;
     const frontDesk = () => {
       const cf = L.fp(ct), cl = cf.mx[0] - cf.mn[0];
       const desk = L.put(ct, X(W - 0.4 - cl / 2), 1.3 - cf.mn[1], 0, 0, { role: 'front desk' });
+      deskThings(L, desk);
       seat(tryPut(tc, X(W - 0.4 - cl / 2), desk.rect[3] + 0.1 + tD / 2, 0, { role: 'desk chair' }));
       out.targets.push({ what: 'the front desk', p: [(desk.rect[0] + desk.rect[2]) / 2, desk.rect[1] - 0.45], r: 0.35 });
       yS = desk.rect[3] + 0.1 + tD + 0.9;
@@ -4764,7 +5062,7 @@
     const yE = D - 0.05 - (room.hasBack ? 1.0 : 0.5);
     let di = 0;
     const filer0 = varied(L, 'office', 'office', { kind: ['filer'], drawers: jp ? ['four', 'lateral3'] : ['lateral2', 'lateral3', 'four'] });
-    const cc = storefront ? L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'solid'] }) : null, cD = cc ? depthOf(L, cc) : 0;
+    const cc = storefront ? calm(L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'solid'] })) : null, cD = cc ? depthOf(L, cc) : 0;
     const inn = [], iwalls = [], idoors = [], irooms = [];
     // islands down the room's depth: desks in facing pairs (back to back), a chair outside each; an
     // aisle 1.0 m (1.2 behind two chairs) between islands, 0.9 m off the walls for the filing
@@ -4782,14 +5080,16 @@
         return got;
       }
       const colW = 2 * dD + 2 * (0.1 + tD), px = colW + 1.2, nx = Math.max(1, Math.floor((W - 2 * 0.9 + 1.2) / px)), chD = chief ? depthOf(L, chief) : 0;
-      const yEnd = yEnd0 - (chief ? chD + 0.1 + tD + 1.0 : 0), n = Math.floor((yEnd - yS) / dW);
+      const yEnd = yEnd0 - (chief ? chD + 0.1 + tD + 1.0 : 0), cxOf = (i) => (W - nx * px + 1.2) / 2 + px * i + colW / 2;
+      // (an island clear of the front desk starts nearer the front, a way in left before it)
+      const y0Of = (i) => (fz && (cxOf(i) + colW / 2 + 0.3 < fz[0] + 0.9 || cxOf(i) - colW / 2 - 0.3 > fz[2] - 0.9) ? Math.min(yS, Math.abs(cxOf(i) - door.x) < colW / 2 + door.w / 2 + 0.2 ? 2.2 : 1.5) : yS);
       // (a meeting table in part of one island's place, at its front or its back, when two rows of its desks are
       // left; else, with another island standing, in all of it)
-      const mt = meet0 && meet0.at ? meet0 : null, nM = Math.ceil((2.0 + 0.9) / dW), part = n - nM >= 2, mi = mt && n > 0 && (part || (nx > 1 && yEnd0 - yS >= 2.6)) ? mt.i % nx : -1;
+      const mt = meet0 && meet0.at ? meet0 : null, nM = Math.ceil((2.0 + 0.9) / dW);
       let got = 0;
       for (let i = 0; i < nx; i++) {
-        const cx = (W - nx * px + 1.2) / 2 + px * i + colW / 2;
-        if (n < 1) break;
+        const cx = cxOf(i), yS = y0Of(i), n = Math.floor((yEnd - yS) / dW), part = n - nM >= 2, mi = mt && n > 0 && (part || (nx > 1 && yEnd0 - yS >= 2.6)) ? mt.i % nx : -1;
+        if (n < 1) continue;
         if (i === mi && !part) { mt.put(cx, (yS + yEnd0) / 2, yEnd0 - yS >= 3.4); continue; }
         const k0 = i === mi && mt.at === 'front' ? nM : 0, k1 = i === mi && mt.at === 'back' ? n - nM : n;
         if (i === mi) mt.put(cx, k0 ? yS + 1.0 : yEnd0 - 1.0);
@@ -4812,11 +5112,11 @@
     if (!storefront) {
       const chief = jp ? L.roll('office', 'office', { kind: ['desk'], desk: ['steel'], pedestals: ['two'], gear: ['papers', 'monitor'] }, { w: 1.6, d: 0.8 }) : null;
       // (about six in ten keep a table to meet at, near the door for visitors or at the back)
-      const hm = hash(room.seed | 0, 0x3ee7), mTs = same(L, 'table', 'dining', { shape: ['rectangle'] }, { W: 1.8, D: 0.9 }), mC = L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'solid'] }), mD = depthOf(L, mC);
+      const hm = hash(room.seed | 0, 0x3ee7), mTs = same(L, 'table', 'dining', { shape: ['rectangle'] }, { W: 1.8, D: 0.9 }), mC = calm(L.roll('chair', null, { kind: ['side-chair'], height: ['low'], seat: ['padded-square'], cover: ['fabric', 'vinyl'], back: ['upholstered', 'solid'] })), mD = depthOf(L, mC);
       const meet = {
         at: ['front', 'back', null, 'back', null][(hm >>> 8) % 5], i: (hm >> 4) & 3,
         put(x, y, long) {
-          const mT = Object.assign(mTs(), long ? { W: 2.4 } : {}), m = tryPut(mT, x, y, Math.PI / 2, { role: 'meeting table', group: 'meet' });
+          const mT = Object.assign(mTs(), long ? { W: 2.4 } : {}), m = dressed(tryPut(mT, x, y, Math.PI / 2, { role: 'meeting table', group: 'meet' }), Math.PI / 2);
           if (m) for (const s2 of [-1, 1]) for (const q of long ? [-0.75, 0, 0.75] : [-0.45, 0.45]) seat(tryPut(mC, x + s2 * (depthOf(L, mT) / 2 + mD / 2 + 0.02), y + q, -s2 * Math.PI / 2, { role: 'meeting chair', group: 'meet' }));
         },
       };
@@ -4838,7 +5138,7 @@
       const rowD = cD + 0.05 + dD + 0.05 + tD;
       // a table with three chairs a long side, at (x, y); along: its length down the room
       const meeting = (x, y, along, group) => {
-        const tb = meetT(), tw = depthOf(L, tb), t = tryPut(tb, x, y, along ? Math.PI / 2 : 0, { role: 'meeting table', group }), got = t ? [t] : [];
+        const tb = meetT(), tw = depthOf(L, tb), t = dressed(tryPut(tb, x, y, along ? Math.PI / 2 : 0, { role: 'meeting table', group }), along ? Math.PI / 2 : 0), got = t ? [t] : [];
         if (t) for (const s2 of [-1, 1]) for (const q of [-0.7, 0, 0.7]) {
           const o = s2 * (tw / 2 + cD / 2 + 0.02), c = tryPut(cc, x + (along ? o : q), y + (along ? q : o), along ? -s2 * Math.PI / 2 : s2 > 0 ? 0 : Math.PI, { role: 'client chair', group });
           if (c) got.push(seat(c));
@@ -5058,6 +5358,11 @@
     };
     if (irooms.length) out.inset = { walls: iwalls, doors: idoors, rooms: irooms, pieces: inn };
     out.floor = L.roll('floor', 'store', { pattern: jp ? ['carpet-tile'] : storefront ? ['carpet-tile', 'carpet', 'wood-strip'] : ['carpet-tile', 'polished-concrete', 'carpet'], level: ['flush'] });
+    // (a storefront office's middle: a rug down a wood floor; its planters, fillOpen)
+    if (storefront && W >= 6 && out.floor.pattern === 'wood-strip' && !L.pieces.some((p) => /meeting/.test(p.role || ''))) {
+      const rg = L.roll('homegoods', 'home', { kind: ['rug'] }, { w: 2.7, d: 1.6 }), p = L.put(rg, W / 2, (yS + D - 1.2) / 2, Math.PI / 2, 0, { role: 'rug' });
+      if (L.pieces.some((q) => q !== p && !q.on && !q.flat && Math.min(p.rect[2], q.rect[2]) - Math.max(p.rect[0], q.rect[0]) > 0.05 && Math.min(p.rect[3], q.rect[3]) - Math.max(p.rect[1], q.rect[1]) > 0.05)) L.pieces.splice(L.pieces.indexOf(p), 1);
+    }
     out.wall = (jp ? [0xf4f4f0, 0xeeeeea, 0xe8ecee] : [0xf2f0ec, 0xe8e4dc, 0xe4e8ea])[Math.floor(R() * 3)];
     out.doors = [{ x: X(0.65), w: 0.9, wall: 'back', kind: 'staff' }];
     if (room.hasBack) out.restroom = { x: X(W - 0.6), side: sd > 0 ? 'right' : 'left' };
@@ -5241,50 +5546,75 @@
       decor: { fix: { kind: ['frame', 'clock'] } },
     };
     out.floor = L.roll('floor', 'store', { pattern: kind === 'barber' ? ['checker', 'wood-strip', 'sealed-concrete'] : kind === 'nails' ? ['tile', 'sheet-vinyl', 'polished-concrete'] : ['polished-concrete', 'wood-strip', 'tile', 'sheet-vinyl'], level: ['flush'] });
+    if (kind === 'barber' && out.floor.pattern === 'checker') out.floor.colorway = 'a'; // (black and white, the old barbershop's)
     out.wall = (kind === 'barber' ? [0xe8e4dc, 0x2e3436, 0x4a3a30, 0xd8d0c0] : kind === 'nails' ? [0xf8eef0, 0xf2f0ec, 0xe8eef4, 0xf6ece0] : [0xf2f0ec, 0xe4e0d8, 0x2a2c2e, 0xe8e0e4])[Math.floor(R() * 4)];
     out.doors = [{ x: X(0.65), w: 0.9, wall: 'back', kind: 'staff' }];
     if (room.hasBack) out.restroom = { x: X(W - 0.6), side: sd > 0 ? 'right' : 'left' };
     return out;
   };
 
+  // a small family shop of a Japanese shopping street (I.VENUES.countershop: crackers, tofu, rice, sweets, crafts, miso,
+  // tea, lacquer), its fixtures js/furnish-jptrades.js: a glass case to sell over, what the shop is known for on the
+  // customers' floor, and the work done in sight behind the case. across: the case across the room, the work at the back;
+  // side: the case down the far wall, the work behind it from the front window in
+  const JP_TRADE = {
+    // floor: along the customers' walls, turn about; work: behind the case, the first of them the one that is always there; isle: out on the floor
+    sembei: { floor: [['steps'], ['shelf']], work: ['grill', 'shelf'], isle: true },
+    tofu: { floor: [['steps'], ['shelf', 'miso']], work: ['tank', 'kettle', 'shelf'], isle: false },
+    rice: { floor: [['bins'], ['sacks'], ['shelf']], work: ['mill', 'sacks', 'shelf'], isle: true },
+    sweets: { floor: [['steps'], ['shelf', 'tea']], work: ['steam', 'shelf'], isle: true },
+    crafts: { floor: [['shelf'], ['steps']], work: ['bench', 'shelf'], isle: true },
+    miso: { floor: [['vats'], ['shelf']], work: ['steps', 'shelf'], isle: false },
+    tea: { floor: [['shelf'], ['steps']], work: ['roaster', 'shelf'], isle: true },
+    lacquer: { floor: [['steps'], ['shelf']], work: ['bench', 'shelf'], isle: true },
+  };
   RECIPES.countershop = (L, room, R) => {
-    const { W, D } = room, door = room.doors[0], out = { targets: [] };
+    const { W, D } = room, door = room.doors[0], out = { targets: [] }, trade = I.venueOf(room) || 'sweets', T = JP_TRADE[trade];
     const sd = door.x < W / 2 ? 1 : -1, X = (u) => (sd > 0 ? u : W - u);
-    const yC = Math.max(2.2, Math.min(D * 0.45, D - 2.3)), cLen = Math.max(1.2, Math.min(4.8, W - 0.05 - 0.95));
-    const ct = L.roll('counter', 'bakery', { shape: ['straight'], front: ['case'], goods: ['boxed'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: cLen }), cf = L.fp(ct), cl = cf.mx[0] - cf.mn[0], cd = cf.mx[1] - cf.mn[1];
-    const counter = L.put(ct, X(0.05 + cl / 2), yC - cf.mn[1], 0, 0, { role: 'counter' });
-    // (a wide shop: a second length of case butted on, the staff's pass (0.95 m) at the far end)
-    const l2 = Math.min(3.6, W - 0.05 - cl - 0.95);
-    if (l2 >= 1.2) {
-      const c2 = Object.assign({}, ct, { length: l2 }), f2 = L.fp(c2), w2 = f2.mx[0] - f2.mn[0];
-      L.put(c2, X(0.05 + cl + w2 / 2), yC - f2.mn[1], 0, 0, { role: 'counter' });
+    const look = R() < 0.55 ? 'cedar' : 'smoke', wood = look === 'cedar' ? ['pine', 'maple', 'oak'][Math.floor(R() * 3)] : ['walnut', 'cherry'][Math.floor(R() * 2)];
+    const piece = (kind, w, goods = trade === 'tofu' && kind === 'shelf' ? 'miso' : trade) => L.roll('tradefix', 'street', { kind: [kind], goods: [goods], look: [look], finish: ['wood'], species: [wood] }, w ? { w } : {});
+    const ROLE = { shelf: 'trade shelf', steps: 'trade stand', bins: 'rice bins', sacks: 'rice sacks', vats: 'miso vats' }, wide = (s) => { const f = L.fp(s); return f.mx[0] - f.mn[0]; };
+    // (the case in lengths of up to 1.9 m side by side, one model, each its own things in it)
+    const len0 = (n) => { const q = Math.ceil(n / 1.9 - 1e-9); return [q, Math.min(1.9, n / q)]; };
+    const side = W >= 5.5 && D >= 6 && R() < 0.5, cw = side ? Math.min(4.2, D - 0.28 - 1.5) : W - 0.05 - 0.95, [n, cl] = len0(Math.max(0.95, side ? cw : Math.min(cw, 5.6))), c0 = piece('case', cl), cf = L.fp(c0), w1 = cf.mx[0] - cf.mn[0], cd = cf.mx[1] - cf.mn[1], cases = [], uE = room.hasBack ? W - 1.3 : W - 0.05; // (uE: the way to the restroom left clear)
+    const need = Math.max(0.42, ...T.work.map((k) => ({ shelf: 0.44, steps: 0.8, grill: 0.7, tank: 0.62, kettle: 0.76, mill: 0.8, sacks: 0.8, steam: 0.66, bench: 0.66, roaster: 0.8 })[k]));
+    const till = () => L.roll('equipment', 'konbini', { kind: ['register'] });
+    let staff, yFloor = D, xFloor = W; // (the customers' floor: how deep it is, and how wide)
+    if (side) {
+      // down the far wall: the staff's strip 0.9 m wide between the case and the work
+      const a = -sd * Math.PI / 2, uB = W - 0.03 - need - 0.92, y0 = 0.28; // (uB: the case's back)
+      for (let i = 0; i < n; i++) cases.push(L.put(i ? stocked(L, c0, i) : c0, X(uB - cf.mx[1]), y0 + (i + 0.5) * w1, a, 0, { role: 'counter' }));
+      const e = till(), ef = L.fp(e), last = cases[cases.length - 1]; L.put(e, last.x, last.rect[3] - 0.12 - (ef.mx[0] - ef.mn[0]) / 2, a + Math.PI, last.z1, { role: 'register', on: last });
+      let v = 0.28; const ends = D - 1.3; for (let i = 0; v < ends && i < 6; i++) { const k = T.work[Math.min(i, T.work.length - 1)], left = ends - v; if (left < 0.92) break; let s = piece(k, Math.min(1.7, left)); if (wide(s) > left) { s = piece('shelf', left); if (wide(s) > left) break; } const w = wide(s), f = L.fp(s); L.put(s, X(W - 0.03 - f.mx[1]), v + w / 2, a, 0, { role: ROLE[k] && s.kind === k ? ROLE[k] : s.kind === 'shelf' ? 'trade shelf' : 'trade work' }); v += w + 0.04; }
+      const uF = uB - cd; xFloor = uF; staff = sd > 0 ? [X(uF), 0, W, D] : [0, 0, X(uF), D];
+      out.targets.push({ what: 'the counter', p: [X(uF - 0.45), y0 + w1 / 2], r: 0.35 }, { what: 'behind the counter', p: [X(uB + 0.46), y0 + w1 / 2], r: 0.3 });
+    } else {
+      const yC = Math.max(2.1, Math.min(D * (T.isle ? 0.52 : 0.46), D - cd - 0.92 - need - 0.04));
+      for (let i = 0; i < n; i++) cases.push(L.put(i ? stocked(L, c0, i) : c0, X(0.05 + (i + 0.5) * w1), yC - cf.mn[1], 0, 0, { role: 'counter' }));
+      const c1 = cases[cases.length - 1], e = till(), ef = L.fp(e), ew = ef.mx[0] - ef.mn[0]; L.put(e, X(0.05 + n * w1 - 0.14 - ew / 2), (c1.rect[1] + c1.rect[3]) / 2, Math.PI, c1.z1, { role: 'register', on: c1 });
+      // (the work along the back wall, clear of the staff's door)
+      const room2 = D - c1.rect[3]; let u = 1.15; for (let i = 0; u < uE && i < 6; i++) { const k = T.work[Math.min(i, T.work.length - 1)], left = uE - u; if (left < 0.92) break; let s = piece(k, Math.min(1.7, left)); if (wide(s) > left || depthOf(L, s) + 0.88 > room2) { s = piece('shelf', left); if (wide(s) > left || depthOf(L, s) + 0.85 > room2) break; } const w = wide(s), f = L.fp(s); L.put(s, X(u + w / 2), D - 0.03 - f.mx[1], 0, 0, { role: ROLE[k] && s.kind === k ? ROLE[k] : s.kind === 'shelf' ? 'trade shelf' : 'trade work' }); u += w + 0.04; }
+      yFloor = yC; staff = [0, c1.rect[1], W, D];
+      out.targets.push({ what: 'the counter', p: [X(0.05 + w1 / 2), c1.rect[1] - 0.45], r: 0.35 }, { what: 'behind the counter', p: [X(0.05 + w1 / 2), c1.rect[3] + 0.45], r: 0.3 });
     }
-    const e = L.roll('equipment', 'konbini', { kind: ['register'] }), ef = L.fp(e), ew = ef.mx[0] - ef.mn[0];
-    L.put(e, X(cl - 0.3 - ew / 2), (counter.rect[1] + counter.rect[3]) / 2, Math.PI, counter.z1, { role: 'register', on: counter });
-    out.staff = [[0, counter.rect[1], W, D]];
-    out.targets.push({ what: 'the counter', p: [X(cl / 2), counter.rect[1] - 0.45], r: 0.35 }, { what: 'behind the counter', p: [X(cl / 2), counter.rect[3] + 0.45], r: 0.3 });
-    // behind: the stock's shelves on the back wall (clear of the staff door), the work table on the
-    // side wall away from the door when it fits
-    const bk0 = L.roll('shelving', 'drugstore', { kind: ['wall'], goods: ['packaged'], module: ['90'] }, { depth: 0.4 }), bkD = depthOf(L, bk0);
-    const nb = Math.min(4, Math.floor((W - 1.15 - 0.05) / 0.95));
-    if (nb >= 1 && D - counter.rect[3] >= bkD + 0.9) {
-      const sh = Object.assign({}, bk0, { bays: nb + 0.5 }), f = L.fp(sh), wd = f.mx[0] - f.mn[0];
-      L.put(sh, X(1.15 + wd / 2), D - 0.05 - f.mx[1], 0, 0, { role: 'stock shelves' });
+    out.staff = [staff];
+    // out on the floor: a table to walk round, two in a long shop, where 0.9 m is left all about it
+    if (T.isle) {
+      const s0 = piece('island', side ? 1.3 : Math.min(1.6, xFloor - 3.2)), f = L.fp(s0), iw = f.mx[0] - f.mn[0], id = f.mx[1] - f.mn[1], a = side ? Math.PI / 2 : 0, [pu, pv] = side ? [id, iw] : [iw, id], u = side ? (0.45 + xFloor - 0.05) / 2 : Math.max((xFloor + 0.45) / 2, sd > 0 ? door.x + door.w / 2 + 0.1 + pu / 2 : W - door.x + door.w / 2 + 0.1 + pu / 2);
+      const vEnd = side ? D - 0.5 - 0.95 : yFloor - 0.95; let v = side ? 1.5 : 1.15; for (let i = 0; i < 2 && u + pu / 2 + 0.92 <= xFloor + (side ? 0 : 0.0) && u - pu / 2 >= 1.35 && v + pv <= vEnd + 1e-6; i++) { L.put(i ? stocked(L, s0, i) : s0, X(u), v + pv / 2, a, 0, { role: 'trade table' }); v += pv + 1.0; }
     }
-    const wt = L.roll('kitchen', null, { kind: ['worktable'], splash: ['none'] }, { w: 1.2, d: 0.7 }), wf = L.fp(wt), sw = sideWall(W, sd > 0);
-    const wy = (counter.rect[3] + D - bkD) / 2;
-    if (D - bkD - counter.rect[3] >= 1.2 + 1.8) L.put(wt, sw.at(wf.mx[1], 0.05), wy, sw.a, 0, { role: 'work table' });
-    // the customers' floor: boxed goods on the walls, a bench by the door
+    // the customers' walls: what the shop is known for, turn about, a bench to wait on, a plant by the door
+    let turn = Math.floor(R() * T.floor.length); const run = (len) => { const [k, g] = T.floor[turn++ % T.floor.length]; const lo = k === 'vats' ? 1.0 : k === 'sacks' ? 0.8 : 0.9; if (len < lo + 0.01) return len >= 0.91 ? piece('shelf', Math.min(1.9, len)) : null; const m = Math.ceil(len / 1.9 - 1e-9); return piece(k, Math.max(lo, Math.min(1.9, len / m - 0.05)), g || trade); };
     out.fill = {
       reach: 0.3, minRun: 0.3, minLeft: 0.28, skipStaff: true, slide: true,
       floor: [
-        { make: shelfRun(L, 'drugstore', { module: ['90'], goods: ['packaged'], frame: ['wood', 'white'], strip: ['none'] }), role: 'wall shelves', repeat: true },
+        { make: run, role: 'trade stand', repeat: true },
         { make: bench(L, null, { kind: ['bench'], back: ['slat'], finish: ['natural'], cover: ['fabric'] }), role: 'bench', seat: true, max: 1 },
         { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1, near: 'door' },
       ],
       decor: { fix: { kind: ['frame', 'clock'] } },
     };
-    out.floor = L.roll('floor', 'store', { pattern: ['wood-strip', 'tile', 'sealed-concrete'], level: ['flush'] });
+    out.floor = L.roll('floor', 'store', { pattern: trade === 'tofu' ? ['tile'] : ['wood-strip'], level: ['flush'] });
     out.wall = [0xf0ebe0, 0xe8e0d0, 0xf4f0e8, 0xd8ccb4][Math.floor(R() * 4)];
     out.doors = [{ x: X(0.6), w: 0.9, wall: 'back', kind: 'staff' }];
     if (room.hasBack) out.restroom = { x: X(W - 0.6), side: sd > 0 ? 'right' : 'left' };
@@ -5549,7 +5879,14 @@
       L.antique = (k) => pool[k] || (pool[k] = k === 'tower' ? L.roll('display', 'antiques', { kind: ['tower'] }) : k === 'club' ? L.roll('lounge', null, { kind: ['club'], legs: ['taper', 'bun', 'skirt'] }) : k === 'table' ? L.roll('table', 'restaurant', { shape: ['round', 'square'], top: ['wood'] }, { W: 0.9 }) : k === 'jewelry' ? L.roll('display', 'antiques', { kind: ['jewelry'] }) : k === 'dtable' ? L.roll('table', 'dining', { shape: ['rectangle'] }, { W: 1.2 }) : k === 'chair' ? L.roll('chair', 'dining', { kind: ['side-chair'] }) : k === 'endtable' ? L.roll('homegoods', 'home', { kind: ['endtable'] }) : L.roll('casegoods', k === 'wrapped' ? null : 'antiques', { kind: [k] }));
     }
     if (books) L.book = bookShop(L, R, room.H || 3.3);
-    const grid = apparel || kind === 'gifts' || market || phones || gallery || antiques || beds || books;
+    // (a general store: boards and crates of everything from flour to boots, barrels and tables down the floor; a variety
+    // store: an aisle to each thing it sells. A shop's own goods, turn about, never one rack of groceries all round)
+    const general = kind === 'general', variety = kind === 'variety', turnOf = (list) => { let i = Math.floor(R() * list.length); return () => list[i++ % list.length]; };
+    const wood0 = { finish: ['wood'], species: [['oak', 'pine', 'walnut'][Math.floor(R() * 3)]] }, wLook = ['plank', 'crates', 'plank'][Math.floor(R() * 3)], tLook = ['crates', 'barrel', 'farm', 'trestle'][Math.floor(R() * 4)];
+    const rustic = (next) => (len) => { if (len < 0.75) return null; const n = Math.ceil(len / 2.2 - 1e-9); return L.roll('shopwall', 'rustic', Object.assign({ look: [wLook], goods: [next()] }, wood0), { w: Math.max(0.7, len / n - 0.05), d: 0.42, h: 2.1 }); };
+    const goodsTable = (goods) => L.roll('shoptable', 'rustic', Object.assign({ look: [tLook], goods: [goods] }, wood0), { w: 1.4, d: 0.8, h: 0.78 });
+    const VAR = turnOf(['toys', 'housewares', 'paper', 'linens', 'hardware', 'cleaning', 'electronics']);
+    const grid = general || apparel || kind === 'gifts' || market || phones || gallery || antiques || beds || books;
     const lStyle = kind === 'sakaya' ? 'sakaya' : 'liquorstore', lMix = kind === 'sakaya' ? ['sake'] : ['liquor'];
     // (the shop's stands all of one make: the first's size and paint, each its own goods)
     let std0 = null;
@@ -5563,7 +5900,9 @@
     const ct = L.roll('counter', 'store', Object.assign({ shape: ['straight'], leftEnd: ['finished'], rightEnd: ['finished'] }, antiques || books ? { body: ['wood'], front: ['panelled'], top: ['granite'] } : {}), { length: antiques ? 1.5 : Math.max(1.4, Math.min(2.4, (D - 2.4) * 0.4)) });
     const cf = L.fp(ct), cLen = cf.mx[0] - cf.mn[0], cDeep = cf.mx[1] - cf.mn[1];
     // (a clothing shop's: a wall bay of folded goods)
-    const back = narrow || kind === 'gallery' ? null : kind === 'books' ? L.book.shelf('wall', Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5) : kind === 'antiques' ? L.roll('shelving', 'antiques', { kind: ['wall'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 }) : drink ? L.roll('liquor', lStyle, { kind: ['wall'], mix: lMix }, { w: Math.max(0.9, Math.min(2.4, cLen)), d: 0.35 }) : apparel ? L.roll('apparel', aStyle, { kind: ['wall'], goods: ['folded'] }, { w: Math.max(0.9, Math.min(2.4, cLen)), d: 0.5 }) : L.roll('shelving', 'drugstore', { kind: ['wall'], goods: ['sundries', 'packaged'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 });
+    // (a mattress store's shelves hold bedding, a phone shop's its cases and chargers: never groceries)
+    const OWN = beds ? ['linens'] : phones ? ['electronics'] : null;
+    const back = narrow || kind === 'gallery' ? null : kind === 'books' ? L.book.shelf('wall', Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5) : kind === 'antiques' ? L.roll('shelving', 'antiques', { kind: ['wall'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 }) : drink ? L.roll('liquor', lStyle, { kind: ['wall'], mix: lMix }, { w: Math.max(0.9, Math.min(2.4, cLen)), d: 0.35 }) : apparel ? L.roll('apparel', aStyle, { kind: ['wall'], goods: ['folded'] }, { w: Math.max(0.9, Math.min(2.4, cLen)), d: 0.5 }) : general ? rustic(turnOf(['jars', 'pantry']))(Math.min(2.2, cLen)) : L.roll('shelving', 'drugstore', { kind: ['wall'], goods: OWN || ['sundries', 'packaged'] }, { bays: Math.max(1, Math.min(3, Math.floor(cLen / 0.95))) + 0.5, depth: 0.4 });
     const bkDeep = back ? depthOf(L, back) : 0, cy = 1.4 + cLen / 2, ce = 0.05 + bkDeep + 0.9; // (ce: the counter's back, from its wall)
     const counter = L.put(ct, X(ce + cf.mx[1]), cy, inward, 0, { role: 'counter' });
     if (back) L.put(back, X(0.05 + L.fp(back).mx[1]), cy, inward, 0, { role: 'back shelves' });
@@ -5833,7 +6172,7 @@
       // store's of bottles, cases of beer or sake stacked at their ends)
       const st = kind === 'general' || kind === 'marine' || grocery ? 'grocery' : drink ? 'liquor' : books ? 'bookstore' : cards ? null : 'drugstore';
       const mod = Object.assign({ module: ['90'] }, cards ? { goods: ['gifts', 'sundries'], frame: ['white', 'wood'], strip: ['none'] } : {});
-      const ec = books ? L.roll('shelving', 'bookstore', { kind: ['island'], module: ['90'] }, { bays: 1.5, depth: 0.4 }) : drink ? L.roll('liquor', lStyle, { kind: ['crates'], mix: kind === 'sakaya' ? ['sake'] : ['beer'] }, { w: 0.9, d: 0.45 }) : L.roll('shelving', st, { kind: ['endcap'], ...mod }, { depth: 0.4 }), ef = L.fp(ec), eD = ef.mx[1] - ef.mn[1], eW = ef.mx[0] - ef.mn[0];
+      const ec = books ? L.roll('shelving', 'bookstore', { kind: ['island'], module: ['90'] }, { bays: 1.5, depth: 0.4 }) : drink ? L.roll('liquor', lStyle, { kind: ['crates'], mix: kind === 'sakaya' ? ['sake'] : ['beer'] }, { w: 0.9, d: 0.45 }) : L.roll('shelving', st, { kind: ['endcap'], ...mod }, { depth: 0.4 }), _ = variety && Object.assign(ec, { goods: 'toys' }), ef = L.fp(ec), eD = ef.mx[1] - ef.mn[1], eW = ef.mx[0] - ef.mn[0];
       const isl0 = L.roll('shelving', st, { kind: ['island'], ...mod }, { depth: 0.4 }), iD = depthOf(L, isl0), AI = books ? 1.0 : 0.9;
       const pitch = Math.max(iD, eW) + AI, nI = Math.floor((span + AI) / pitch), runLen = y1 - y0 - 2 * eD;
       // (a wide, shallow floor, its depth taken by the counter behind: the gondolas run across it
@@ -5843,7 +6182,7 @@
         const parts = span > 6 ? 2 : 1, len = (span - (parts - 1) * 1.1) / parts, bays = Math.min(6, Math.floor(len / 0.95));
         if (bays >= 1) for (let j = 0; j < nR; j++) for (let i = 0; i < parts; i++) {
           const y = (y0 + y1) / 2 + (j - (nR - 1) / 2) * (iD + AI);
-          L.put(stocked(L, Object.assign({}, isl0, { bays: bays + 0.5 }), 70 + j * 4 + i), X(u0 + len / 2 + i * (len + 1.1)), y, 0, 0, { role: 'gondola', group: 'row' + j + i });
+          L.put(stocked(L, Object.assign({}, isl0, { bays: bays + 0.5, say: j }), 70 + j * 4 + i), X(u0 + len / 2 + i * (len + 1.1)), y, 0, 0, { role: 'gondola', group: 'row' + j + i });
           if (!i && !j) out.targets.push({ what: 'a gondola aisle', p: [X(u0 + len / 2), y - iD / 2 - 0.45], r: 0.3 });
         }
       }
@@ -5871,7 +6210,7 @@
         }
         const runLenC = y1c - y0 - 2 * eD;
         const nb = Math.min(8, Math.floor(runLenC / 0.95)), parts = nb > 4 ? [Math.ceil(nb / 2), Math.floor(nb / 2)] : [nb];
-        const gs = parts.map((b) => Object.assign(L.roll('shelving', st, { kind: ['island'], ...mod }, { bays: b + 0.5, depth: 0.4 }), { colors: isl0.colors, frame: isl0.frame, strip: isl0.strip, goods: isl0.goods }));
+        const gs = parts.map((b) => Object.assign(L.roll('shelving', st, { kind: ['island'], ...mod }, { bays: b + 0.5, depth: 0.4 }), { colors: isl0.colors, frame: isl0.frame, strip: isl0.strip, goods: variety ? VAR() : isl0.goods, say: i })); // (say: each aisle its own sign)
         const lens = gs.map((g) => widthOf(L, g)), gl = lens.reduce((a, b) => a + b, 0), ym = (y0 + y1c) / 2, grp = 'island' + i;
         let yy = ym - gl / 2;
         gs.forEach((g, k) => { L.put(g, xx, yy + lens[k] / 2, Math.PI / 2, 0, { role: 'gondola', group: grp }); yy += lens[k]; });
@@ -5882,27 +6221,30 @@
     } else {
       // apparel: a display table of folded goods first, past the decompression zone; then racks (round
       // and four-way in turn) on a grid, 0.9 m aisles; a gift shop: tables and stepped displays
-      const tb = L.roll('apparel', apparel ? aStyle : 'gifts', { kind: ['table'], goods: apparel ? ['folded'] : ['gifts'], demo: [phones ? 'phones' : 'none'] }, { w: phones ? (W < 7 ? 1.2 : 1.6) : 1.4, d: phones ? (W < 7 ? 0.75 : 0.9) : 0.8 }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
+      const giftsy = kind === 'gifts'; // (its tables each their own line of things: candles, toys, vases, local wares)
+      const tb = giftsy ? goodsTable('gifts') : L.roll('apparel', apparel ? aStyle : 'gifts', { kind: ['table'], goods: apparel ? ['folded'] : ['gifts'], demo: [phones ? 'phones' : 'none'] }, { w: phones ? (W < 7 ? 1.2 : 1.6) : 1.4, d: phones ? (W < 7 ? 0.75 : 0.9) : 0.8 }), tf = L.fp(tb), tW = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
       let yA = y0;
-      if (!market && !gallery && !beds && !antiques && !books && span >= tW && y1 - y0 >= tD + 1.0) {
+      if (!market && !gallery && !beds && !antiques && !books && !general && kind !== 'outfitter' && span >= tW && y1 - y0 >= tD + 1.0) {
         L.put(tb, X(u0 + span / 2), y0 + tD / 2 + 0.2, 0, 0, { role: 'display table' });
         out.targets.push({ what: 'the display table', p: [X(u0 + span / 2), y0 + 0.2 + tD + 0.45], r: 0.35 });
         yA = y0 + 0.2 + tD + 0.9;
       }
-            const make = (i) => (market ? stand(Math.max(1.4, Math.min(1.8, u1 - u0 - 0.05))) : beds ? L.roll('bed', 'showroom', { size: [['queen', 'full', 'king', 'twin'][i % 4]] }) : phones ? tb : gallery || antiques || books ? L.roll('display', 'gallery', { kind: ['plinth'] }) : kind === 'gifts'
+            const make = (i) => (market ? stand(Math.max(1.4, Math.min(1.8, u1 - u0 - 0.05))) : beds ? L.roll('bed', 'showroom', { size: [['queen', 'full', 'king', 'twin'][i % 4]] }) : phones ? tb : gallery ? (i % 2 ? L.roll('sculpture', 'gallery', null) : L.roll('display', 'gallery', { kind: ['plinth'] })) : antiques || books ? L.roll('display', 'gallery', { kind: ['plinth'] }) : kind === 'gifts'
         ? (i % 2 ? L.roll('shelving', 'giftshop', { kind: ['stepped'] }, { bays: 1.5 }) : tb)
         : L.roll('apparel', aStyle, { kind: [i % 2 ? 'fourway' : 'round'] }, i % 2 ? { w: 1.3, d: 1.3 } : { w: 1.45 }));
-      const s0 = make(0), s1 = make(1), sx = Math.max(widthOf(L, s0), widthOf(L, s1)), sy = Math.max(depthOf(L, s0), depthOf(L, s1)), AI = gallery ? 1.8 : (phones && W >= 7) || beds ? 1.1 : 0.9, AX = beds ? 0.6 : AI, px = sx + AX, py = sy + AI;
+      const works = gallery ? turnOf(['vessel', 'ring', 'heron', 'stones', 'twist', 'sail', 'knot', 'fluke']) : null; // (no two of a gallery's sculptures alike)
+      const cellGoods = turnOf(general ? ['sweets', 'folded', 'hardware', 'toys', 'jars', 'candles', 'seasonal', 'housewares'] : giftsy ? ['candles', 'local', 'toys', 'vases', 'wrap', 'plush', 'teas', 'seasonal'] : ['boots', 'gear', 'fishing', 'folded']);
+      const s0 = general ? goodsTable('jars') : make(0), s1 = general ? s0 : make(1), sx = Math.max(widthOf(L, s0), widthOf(L, s1)), sy = Math.max(depthOf(L, s0), depthOf(L, s1)), AI = gallery ? 1.8 : (phones && W >= 7) || beds ? 1.1 : 0.9, AX = beds ? 0.6 : AI, px = sx + AX, py = sy + AI;
       // (the grid across the whole floor past the cash wrap's queue: the counter's wall's stock, an
       // aisle off it, beyond the counter's far end)
       const uL = market ? u0 : WALL_D + 0.9, yQ = cy + cLen / 2 + 0.3 + 1.2, spanL = u1 - uL;
-      const nx = Math.floor((spanL + AX) / px), ny = antiques || books ? 0 : Math.floor((y1 - yA + AI) / py);
+      const nx = Math.floor((spanL + AX) / px), ny = antiques || books || kind === 'outfitter' ? 0 : Math.floor((y1 - yA + AI) / py);
       let k = 0;
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const sp = beds ? make(i + j) : (i + j) % 2 ? s1 : s0, ua = uL + (spanL - (nx * px - AX)) / 2 + px * i + sx / 2, y = yA + (y1 - yA - (ny * py - AI)) / 2 + py * j + sy / 2;
+        const sp = beds ? make(i + j) : gallery ? ((i + j) % 2 ? L.roll('sculpture', 'gallery', { look: [works()] }) : make(0)) : general || (giftsy && (i + j) % 2 === 0) ? goodsTable(cellGoods()) : (i + j) % 2 ? s1 : s0, ua = uL + (spanL - (nx * px - AX)) / 2 + px * i + sx / 2, y = yA + (y1 - yA - (ny * py - AI)) / 2 + py * j + sy / 2;
         if (ua - sx / 2 < u0 - 1e-6 && y - sy / 2 < yQ) continue;
         const role = beds ? 'mattress' : phones ? 'demo table' : gallery ? 'plinth' : null;
-        const pp = L.put(sp, X(ua), y, 0, 0, { role: role || (market ? (kind === 'grocer' ? 'produce stand' : 'fish case') : kind === 'gifts' ? (sp === tb ? 'display table' : 'stepped display') : sp.kind === 'round' ? 'round rack' : 'four-way rack') });
+        const pp = L.put(sp, X(ua), y, 0, 0, { role: role || (market ? (kind === 'grocer' ? 'produce stand' : 'fish case') : general ? 'display table' : giftsy ? (sp.family === 'shoptable' ? 'display table' : 'stepped display') : sp.kind === 'round' ? 'round rack' : 'four-way rack') });
         if (pp.seats && pp.seats.length) out.targets.push(...seatTargets(pp, 'a chair'));
         // (a mattress store dresses every other bed on a rug, a bedroom's look on the sales floor)
         if (beds && (i + j) % 2 === 0) {
@@ -5924,6 +6266,29 @@
         }
         if (!L.pieces.some((q) => q.role === 'mattress')) break;
       }
+      // (an outfitter: a tent pitched on the floor first, then racks, boots and gear on tables; a general store: barrels and
+      // tables where its rows left room. Each wherever 0.85 m is left all round, off the way in and the queue)
+      // (a greengrocer: bread, jars, flowers and sweets on tables between its stands)
+      if (kind === 'outfitter' || general || kind === 'grocer') {
+        const gro = kind === 'grocer', jpG = gro && isJP(room), table = (goods, look = tLook) => () => [L.roll('shoptable', 'rustic', Object.assign({ look: [look], goods: [goods] }, wood0), look === 'barrel' ? { w: 0.9, d: 0.7, h: 0.78 } : { w: 1.4, d: 0.8, h: 0.78 }), 'display table'], n0 = L.n; if (gro) L.n += 7900;
+        const small = () => L.roll('shoptable', 'rustic', Object.assign({ look: ['barrel'], goods: [cellGoods()] }, wood0), { w: 0.9, d: 0.7, h: 0.78 }), g = () => [goodsTable(cellGoods()), 'display table'];
+        const list = gro ? (jpG ? [table('jars', 'crates'), table('bouquets', 'barrel')] : [table('bread'), table('jars', 'crates'), table('bouquets', 'barrel'), table('sweets', 'barrel'), table('jars')]) : general ? [g, () => [small(), 'display table'], () => [small(), 'display table']] : [() => [L.roll('surplusfix', 'surplus', { kind: ['tent'] }), 'tent'], g, () => [make(0), 'round rack'], g, () => [make(1), 'four-way rack'], g, () => [make(0), 'round rack'], g];
+        const lo = gro ? 1.55 : WALL_D + (general ? 0.85 : 0.8), qx = [Math.min(X(0), X(u0)), Math.max(X(0), X(u0))];
+        const pitch = (all) => { for (const mk of all) {
+          const [sp, role] = mk(), f = L.fp(sp), w = f.mx[0] - f.mn[0], d = f.mx[1] - f.mn[1]; let got = null;
+          for (let y = (general ? y0 : 1.5) + d / 2; y + d / 2 <= y1 + 0.05 && !got; y += 0.1) for (let u = W - lo - w / 2; u - w / 2 >= lo && !got; u -= 0.1) {
+            const x = X(u), r = [x - w / 2 - 0.85, y - d / 2 - 0.85, x + w / 2 + 0.85, y + d / 2 + 0.85];
+            if (L.pieces.some((q) => !q.on && !q.flat && q.z0 < 1.5 && q.rect[0] < r[2] - 1e-6 && q.rect[2] > r[0] + 1e-6 && q.rect[1] < r[3] - 1e-6 && q.rect[3] > r[1] + 1e-6)) continue;
+            if ((x - w / 2 < qx[1] && x + w / 2 > qx[0] && y - d / 2 < yQ - 0.6) || (Math.abs(x - door.x) < w / 2 + door.w / 2 + 0.1 && y - d / 2 < 2.0)) continue;
+            got = L.put(sp, x - (f.mn[0] + f.mx[0]) / 2, y - (f.mn[1] + f.mx[1]) / 2, 0, 0, { role });
+          }
+        } };
+        pitch(list);
+        if (gro) L.n = n0;
+        // (a floor the tent has all to itself: the tent out, clothes and gear on tables instead)
+        const tent = kind === 'outfitter' && !L.pieces.some((p) => /^(display table|round rack|four-way rack)$/.test(p.role || '')) && L.pieces.findIndex((p) => p.role === 'tent');
+        if (tent !== false && tent >= 0) { L.pieces.splice(tent, 1); pitch(list.slice(1)); }
+      }
       if (antiques) antiqueRows(L, R, out, { X, u0, u1, uL, y0, y1, yQ, sd });
       if (books) bookFloor(L, R, out, { X, u0, u1, uL, y0, y1, yQ, sd, W });
       // (a phone shop shows its phones on two tables at least: more where the grid left floor free,
@@ -5941,7 +6306,7 @@
       }
     }
     // the walls: every metre of the customers' side carries stock (INTERIORS_GUIDE.md 4)
-    const shelves = books ? (len) => { const b = Math.min(4, Math.floor((len - 0.05) / 0.95)); return b < 1 ? null : L.book.shelf('wall', b + 0.5); } : antiques ? shelfRun(L, 'antiques', { kind: ['wall'] }) : shelfRun(L, kind === 'general' || kind === 'marine' || grocery ? 'grocery' : 'drugstore', { module: ['90'], ...(apparel || kind === 'gifts' || cards ? { frame: ['wood', 'black'], strip: ['none'], back: ['solid', 'slatwall'] } : {}), goods: kind === 'gifts' ? ['gifts', 'packaged'] : kind === 'pharmacy' ? ['sundries', 'packaged'] : kind === 'general' || grocery ? ['packaged', 'cans', 'snacks'] : ['packaged', 'sundries', 'snacks'] });
+    const shelves = books ? (len) => { const b = Math.min(4, Math.floor((len - 0.05) / 0.95)); return b < 1 ? null : L.book.shelf('wall', b + 0.5); } : general ? rustic(turnOf(['pantry', 'hardware', 'boots', 'jars', 'housewares', 'gear', 'household', 'candles', 'seasonal'])) : variety ? ((run) => (len) => { const s = run(len); return s && Object.assign(s, { goods: VAR() }); })(shelfRun(L, 'drugstore', { module: ['90'], goods: ['toys'] })) : antiques ? shelfRun(L, 'antiques', { kind: ['wall'] }) : shelfRun(L, kind === 'general' || kind === 'marine' || grocery ? 'grocery' : 'drugstore', { module: ['90'], ...(apparel || kind === 'gifts' || cards ? { frame: ['wood', 'black'], strip: ['none'], back: ['solid', 'slatwall'] } : {}), goods: OWN ? OWN : kind === 'gifts' ? ['gifts', 'packaged'] : kind === 'pharmacy' ? ['sundries', 'packaged'] : kind === 'general' || grocery ? ['packaged', 'cans', 'snacks'] : ['packaged', 'sundries', 'snacks'] });
     const bay = (goods) => (len) => (len - 0.03 >= 0.9 ? L.roll('apparel', aStyle, { kind: ['wall'], goods }, { w: Math.min(2.4, len - 0.03) }) : null);
     const lWall = (mix, k = 'wall', hi = 2.4) => (len) => (len - 0.03 >= 0.9 ? L.roll('liquor', kind === 'sakaya' ? 'sakaya' : mix[0] === 'wine' ? 'wineshop' : 'liquorstore', { kind: [k], mix }, { w: Math.min(hi, len - 0.03) }) : null);
     const floor = books
@@ -5963,9 +6328,9 @@
       : drink
       ? [{ make: lWall(lMix), role: 'bottle shelves', repeat: true, step: 0.2 }, ...(kind === 'liquor' ? [{ make: lWall(['wine'], 'rack', 1.8), role: 'wine rack', max: 3, step: 0.2 }] : [])]
       : market
-        ? [{ make: (len) => (len - 0.03 >= 1.4 ? stand(Math.min(2.4, len - 0.03)) : null), role: kind === 'grocer' ? 'produce stand' : 'fish case', repeat: true, step: 0.2 }, { make: same(L, 'cooler', 'konbini', { kind: ['upright'], goods: ['drinks'] }, { units: 1.5 }), role: 'drinks cooler', max: 1 }]
+        ? [...(kind === 'grocer' && isJP(room) ? ['sacks', 'vats'].map((k) => ({ make: (len) => (len >= 1.25 ? L.roll('tradefix', 'street', { kind: [k], goods: [k === 'vats' ? 'miso' : 'rice'], look: ['cedar'], species: ['pine'] }, { w: 1.1 }) : null), role: k === 'vats' ? 'miso vats' : 'rice sacks', max: 1, step: 0.2 })) : []), ...(kind === 'grocer' ? [{ make: (len) => (len - 0.03 >= 1.4 && !L.pieces.some((p) => p.role === 'produce stand') ? stand(Math.min(2.4, len - 0.03)) : null), role: 'produce stand', max: 1, step: 0.2 }, { make: rustic(turnOf(isJP(room) ? ['pantry', 'jars'] : ['pantry', 'jars', 'bread'])), role: 'wall shelves', max: 2, step: 0.2 }] : []), { make: (len) => (len - 0.03 >= 1.4 ? stand(Math.min(2.4, len - 0.03)) : null), role: kind === 'grocer' ? 'produce stand' : 'fish case', repeat: true, step: 0.2 }, { make: same(L, 'cooler', 'konbini', { kind: ['upright'], goods: ['drinks'] }, { units: 1.5 }), role: 'drinks cooler', max: 1 }]
       : apparel
-      ? [{ make: bay(['clothes', 'folded']), role: 'wall bay', repeat: true, step: 0.2 }, ...(kind === 'outfitter' ? [{ make: shelves, role: 'gear shelves', max: 2 }] : []), { make: one(L, 'apparel', aStyle, { kind: ['mirror'] }), role: 'mirror', max: 1 }]
+      ? [...(kind === 'outfitter' ? [{ make: one(L, 'surplusfix', 'surplus', { kind: ['packs'] }), role: 'wall of packs', max: 1 }] : []), { make: kind === 'outfitter' ? ((cl, gear) => { let n = 0; return (len) => (n++ % 2 ? gear(len) || cl(len) : cl(len) || gear(len)); })(bay(['clothes', 'folded']), rustic(turnOf(['boots', 'gear', 'fishing', 'lures']))) : bay(['clothes', 'folded']), role: 'wall bay', repeat: true, step: 0.2 }, { make: one(L, 'apparel', aStyle, { kind: ['mirror'] }), role: 'mirror', max: 1 }]
       : kind === 'gifts'
         ? [{ make: shelves, role: 'wall shelves', repeat: true, max: 6 }, { make: bay(['folded']), role: 'wall bay', max: 2, step: 0.2 }]
         : [...(grocery ? [{ make: (len) => (len - 0.03 >= 1.2 ? stand(Math.min(2.4, len - 0.03)) : null), role: 'produce stand', max: 2, step: 0.2 }] : []), { make: shelves, role: 'wall shelves', repeat: true }, ...(grocery ? [] : kind !== 'pharmacy' ? [{ make: same(L, 'cooler', 'konbini', { kind: ['upright'], goods: ['drinks'] }, { units: 2.5 }), role: 'drinks cooler', max: 1 }] : [])];
@@ -5984,13 +6349,13 @@
             ]
           : []),
         ...floor,
-        { make: rackRun(L, 'store', { frame: ['white', 'black'], goods: ['sundries', 'candy'] }, 'filler', { depth: 0.32, height: 1.35 }), role: 'filler shelf', repeat: true, step: 0.1 },
-        { make: one(L, 'fixture', 'plant', null), role: 'plant', max: 1, near: 'door' },
+        ...(OWN || gallery || antiques ? [] : [{ make: rackRun(L, 'store', { frame: ['white', 'black'], goods: books ? ['magazines'] : ['sundries', 'candy'] }, 'filler', { depth: 0.32, height: 1.35 }), role: 'filler shelf', repeat: true, step: 0.1 }]),
+        { make: one(L, 'fixture', 'plant', null), role: 'plant', max: OWN ? 2 : 1, near: 'door' },
       ],
-      decor: antiques ? { fix: { kind: ['frame', 'frame', 'clock', 'wheel', 'head'] }, make: (() => { const left = ['clocks', 'mirrors', 'platerail', 'figurehead'].filter((k) => k !== 'figurehead' || R() < 0.4); return () => { const k = left.shift(); return !k ? null : k === 'figurehead' ? L.roll('curio', 'antiques', { kind: [k] }) : stocked(L, L.roll('antwall', 'antiques', { kind: [k] }), 970); }; })() } : { fix: { kind: gallery ? ['frame'] : ['frame', 'clock'] } },
+      decor: antiques ? { fix: { kind: ['frame', 'frame', 'clock', 'wheel', 'head'] }, make: (() => { const left = ['clocks', 'mirrors', 'platerail', 'figurehead'].filter((k) => k !== 'figurehead' || R() < 0.4); return () => { const k = left.shift(); return !k ? null : k === 'figurehead' ? L.roll('curio', 'antiques', { kind: [k] }) : stocked(L, L.roll('antwall', 'antiques', { kind: [k] }), 970); }; })() } : gallery ? { only: true, fix: { kind: ['frame'] }, make: ((hung) => () => L.roll('homeart', 'modern', { kind: [hung()], hang: ['one'], frame: ['gilt', 'black', 'white', 'natural'] }, { w: 1.4, h: 1.0 }))(turnOf(['landscape', 'abstract', 'sea', 'portrait', 'still', 'lines', 'abstract', 'botanical'])) } : { fix: { kind: ['frame', 'clock'] } },
     };
     if (gallery || antiques || beds || books) out.fill.floor.splice(out.fill.floor.findIndex((f) => f.role === 'filler shelf'), 1);
-    out.floor = market ? L.roll('floor', 'store', { pattern: ['polished-concrete', 'sheet-vinyl', 'tile'], level: ['flush'] }) : L.roll('floor', 'store', antiques ? { pattern: ['wood-strip'], level: ['flush'] } : beds ? { pattern: ['wood-strip', 'polished-concrete', 'carpet'], level: ['flush'] } : apparel || ['gifts', 'sakaya', 'books', 'gallery'].includes(kind) ? { pattern: ['wood-strip', 'polished-concrete', 'carpet-tile'], level: ['flush'] } : { pattern: ['sheet-vinyl', 'polished-concrete', 'tile'], level: ['flush'] });
+    out.floor = market ? L.roll('floor', 'store', { pattern: ['polished-concrete', 'sheet-vinyl', 'tile'], level: ['flush'] }) : L.roll('floor', 'store', antiques || general ? { pattern: ['wood-strip'], level: ['flush'] } : beds ? { pattern: ['wood-strip', 'polished-concrete', 'carpet'], level: ['flush'] } : apparel || ['gifts', 'sakaya', 'books', 'gallery'].includes(kind) ? { pattern: ['wood-strip', 'polished-concrete', 'carpet-tile'], level: ['flush'] } : { pattern: ['sheet-vinyl', 'polished-concrete', 'tile'], level: ['flush'] });
     out.wall = [0xf4f4f0, 0xeee8dc, 0xe8ecee, 0xf0ebe2][Math.floor(R() * 4)];
     if (kind === 'gallery') out.wall = 0xf8f8f6;
     if (books) out.wall = [0xe8dcc0, 0x8a4a42, 0x5a7a62, 0xf0e8d4, 0xd8c8a0][Math.floor(R() * 5)]; // (the shopfront's oxblood, bottle green, cream, old gold)
@@ -6032,6 +6397,7 @@
     bank: [0x7a9ccc, 0x8ab8a0, 0xd8bc80, 0xa8b4c0, 0xe0d4b8],
     hall: [0x5a1a1e, 0x1e2a4a, 0x3a2a24, 0xc8a870],
     home: [0x8a9a7e, 0x5a6a7a, 0xc8b8a0, 0x9a7a6a, 0x3a4a5a],
+    countershop: [0x7a8468, 0xb09a78, 0x8a6a50, 0x6a7478, 0xc0a890],
   };
   const ACCENT_ODDS = { konbini: 0, gaming: 0, civic: 0.2, laundromat: 0.35, cleaners: 0.35, countershop: 0.3, izakaya: 0.3, home: 0.35, bank: 0.5, office: 0.5, hall: 0.5 };
   I.rollAccent = (r) => {
@@ -6596,6 +6962,10 @@
       for (const p of got) if (!free([p.rect[0], p.rect[3], p.rect[2], p.rect[3] + 0.9], p) || !free(p.rect, p)) L.pieces.splice(L.pieces.indexOf(p), 1);
     }
     const bagged = bagger.length > 0;
+    // (a side wall's run beside a bagger that leaves no 0.75 m between them starts that far past its
+    // front: the way in goes round the bagger's corner)
+    const past = (wall, deep) => bagger.reduce((s, p) => ((wall === 'w' ? p.rect[0] - Z[0] : Z[2] - p.rect[2]) - deep < 0.75 ? Math.max(s, p.rect[3] + 0.8 - Z[1]) : s), sd[wall]);
+    sd[dry] = past(dry, 0.95); sd[c.coldWall] = past(c.coldWall, 0.5);
     runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [wireRack(L, ['boxes'], 1.2, 'storeroom'), L.roll('stock', 'stockroom', { kind: ['bin'] })]);
     const dryRun = runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), bagged ? L.roll('laundry', 'cleaners', { kind: ['folding'] }) : L.roll('pressing', st, { kind: ['bagger'] }), L.roll('utility', 'utility', { kind: ['broomrack'] })], [], { space: 0.06 });
     // (a side run that would stand in the bagger's way: the bagger kept, that piece taken out)
@@ -6608,14 +6978,25 @@
     const hasMop = () => L.pieces.some((p) => mine(p) && p.spec && p.spec.kind === 'mopsink');
     if (c.closet === false && !hasMop()) {
       const ms = L.roll('restroom', 'staff', { kind: ['mopsink'] });
-      for (const pass of [0, 1]) {
-        if (pass) { const bin = L.pieces.find((p) => mine(p) && p.spec && p.spec.kind === 'bin'); if (bin) L.pieces.splice(L.pieces.indexOf(bin), 1); else break; }
+      // (a tight room: 0.1 m of the pressing line's aisle first, then the bin)
+      for (const pass of [0, 1, 2]) {
+        if (pass > 1) { const bin = L.pieces.find((p) => mine(p) && p.spec && p.spec.kind === 'bin'); if (bin) L.pieces.splice(L.pieces.indexOf(bin), 1); else break; }
         for (const w of [dry, c.coldWall, 'n', 's']) {
-          const ns = w === 'n' || w === 's', got = runAlong(L, Z, w, ns ? 0.3 : sd[w], ns ? len - 0.3 : endOf(c, w, dep, deepS), [ms], w === 'n' ? c.avoidN.map(([a, b]) => [a - 0.3, b + 0.3]) : w === 's' ? c.avoidS : [], { role: 'mop sink' });
+          const ns = w === 'n' || w === 's', got = runAlong(L, Z, w, ns ? 0.3 : sd[w], ns ? len - 0.3 : endOf(c, w, dep, deepS) + (pass ? 0.1 : 0), [ms], w === 'n' ? c.avoidN.map(([a, b]) => [a - 0.3, b + 0.3]) : w === 's' ? c.avoidS : [], { role: 'mop sink' });
           for (const p of got) if (!free(p.rect, p)) L.pieces.splice(L.pieces.indexOf(p), 1);
           if (hasMop()) break;
         }
         if (hasMop()) break;
+      }
+    }
+    // (a mop sink at the bagger's corner, no 0.75 m between them: the bagger slid along to the far corner)
+    const ms0 = L.pieces.find((p) => mine(p) && p.spec && p.spec.kind === 'mopsink'), bg = bagger.find((p) => L.pieces.includes(p));
+    if (ms0 && bg && ms0.rect[1] - bg.rect[3] < 0.75) {
+      const west = ms0.rect[0] < bg.rect[0], tight = west ? bg.rect[0] - ms0.rect[2] < 0.75 : ms0.rect[0] - bg.rect[2] < 0.75;
+      const w = bg.rect[2] - bg.rect[0], x0 = west ? Z[2] - 0.05 - w : Z[0] + 0.05, r = [x0, bg.rect[1], x0 + w, bg.rect[3]];
+      if (tight && free([r[0], r[1], r[2], r[3] + 0.75], bg) && !c.avoidN.some(([a, b]) => r[0] - Z[0] < b + 0.3 && r[2] - Z[0] > a - 0.3)) {
+        L.pieces.splice(L.pieces.indexOf(bg), 1);
+        bagger.splice(0, bagger.length, onWall(L, Z, 'n', x0 - Z[0], bs, { role: 'bagger' }));
       }
     }
     aim(t, [...bagger.filter((p) => L.pieces.includes(p)), ...dryRun.filter((p) => p.role === 'bagger')], 'the bagger');
@@ -6773,8 +7154,8 @@
     const wSide = c.innerX - Z[0] < len / 2 ? 'e' : 'w', oSide = wSide === 'e' ? 'w' : 'e';
     void cl;
     if (len >= 2.0 + 0.5 + 0.5) runAlong(L, Z, wSide, s0, dep - deepS - 0.05, [dp(Math.min(2.4, dep - deepS - s0 - 0.1))], [], { space: 0.01 });
-    const shW = Math.max(0.9, Math.min(1.2, dep - deepS - 0.05 - s0 - 0.9 - 0.1));
-    const side = runAlong(L, Z, oSide, s0, dep - deepS - 0.05, [L.roll('vault', st, { kind: ['shelf'] }, { w: shW, d: 0.45, h: Math.min(2.1, c.H - 0.3) }), L.roll('vault', st, { kind: ['table'] }, { w: 0.9, d: 0.6 })], [], { space: 0.05 });
+    const shW = Math.max(0.9, Math.min(1.2, dep - deepS - 0.05 - s0 - 0.9 - 0.1)), past = Math.max(0.05, 1.166 - s0 - shW); // (the box table past the day gate's leaf, js/interiors.js I.problems)
+    const side = runAlong(L, Z, oSide, s0, dep - deepS - (past > 0.05 ? -0.045 : 0.05), [L.roll('vault', st, { kind: ['shelf'] }, { w: shW, d: 0.45, h: Math.min(2.1, c.H - 0.3) }), L.roll('vault', st, { kind: ['table'] }, { w: 0.9, d: 0.6 })], [], { space: past });
     aim(t, side, 'the vault shelving');
     return { targets: t, floor: floorOf(L, ['sealed-concrete', 'terrazzo']) };
   };
@@ -6925,7 +7306,7 @@
     let rr = null;
     if (restOK) { L.zone = 4; rr = BACK.restroom(L, restRect, zone(restRect, rDoor, null)); }
     L.zone = 0;
-    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
+    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcdefgh'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const rooms = [{ id: 'office', kind: 'office', rect: offRect, floorMat: fmOf(m.floor) }, { id: 'workroom', kind: 'office', rect: strip, floorMat: fmOf(m.floor) }, { id: 'vault', kind: 'vault', rect: vRect, floorMat: fmOf(vv.floor) }];
     if (rr) rooms.push({ id: 'restroom', kind: 'restroom', rect: restRect, floorMat: fmOf(rr.floor), tile: true });
     if (chase) rooms.push({ id: 'chase', kind: 'chase', rect: chase, floorMat: null });
@@ -7131,7 +7512,7 @@
   const hallRooms = (L, r, bz, extra, R, o = {}) => {
     const { W, D } = r, y0 = bz.y0, rs = extra.restroom, main = (extra.doors || [])[0], T = WALL_T;
     const mainKind = r.recipe === 'bar' && r.food ? 'kitchen' : { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', shop: 'stock', countershop: 'stock', salon: 'stock', office: 'stock', gaming: 'stock', hall: 'stock', civic: 'stock', home: 'stock', bar: 'cellar', cleaners: 'pressing', izakaya: 'cellar', restaurant: 'kitchen' }[r.recipe];
-    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
+    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcdefgh'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const clampX = (x, Z, h) => Math.max(Z[0] + h + 0.08, Math.min(Z[2] - h - 0.08, x));
     const sz = restSize(r), load = (W * bz.Df) / (OCC[r.recipe] || 5.6), canOut = mainKind === 'kitchen' || mainKind === 'stock';
     let left = rs.side === 'left';
@@ -7338,7 +7719,7 @@
     if (!rs || !main) return null;
     let left = rs.side === 'left';
     const mainKind = { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', shop: 'stock', countershop: 'stock', salon: 'stock', office: 'stock', gaming: 'stock', hall: 'stock', civic: 'stock', home: 'stock', bar: 'cellar', cleaners: 'pressing', izakaya: 'cellar', restaurant: 'kitchen' }[r.recipe];
-    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
+    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcdefgh'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const clampX = (x, Z, h) => Math.max(Z[0] + h + 0.08, Math.min(Z[2] - h - 0.08, x));
     const zone = (Z, door, back) => ({ avoidN: [[door.x - Z[0] - door.w / 2 - 0.1, door.x - Z[0] + door.w / 2 + 0.1]], avoidS: back ? [[back.x - Z[0] - back.w / 2 - 0.15, back.x - Z[0] + back.w / 2 + 0.15]] : [], innerX: door.x, backX: back ? back.x : Z[0], R, H, coldWall: left ? 'e' : 'w', style: r.recipe, coolers: extra.coolers, jp: isJP(r) });
     // (no customers' restroom: the back room the zone's whole width)
@@ -7598,7 +7979,17 @@
     // (a shop's loose fillers, the plant, the bins, the gumball machine: by the door or the register)
     const shop = SHOP_NEAR[recipe] || null;
     const nearSpot = (p, near) => I.nearSpot(plan, p, near);
-    fill.floor = (fill.floor || []).map((c) => (c.role === 'plant' ? Object.assign({}, c, { make: () => L.roll('plant', look, { mount: ['floor'] }) }, shop && !c.near ? { near: shop } : {}) : c));
+    // (three plants tried in turn, each kept till it finds its place: a new one built at every step
+    // along a wall took most of the time a room took)
+    const pots = [];
+    let potN = 0;
+    const plantOf = () => {
+      const i = potN++ % 3;
+      if (pots[i] && !L.pieces.some((q) => q.spec === pots[i])) L.n++;
+      else pots[i] = L.roll('plant', look, { mount: ['floor'] });
+      return pots[i];
+    };
+    fill.floor = (fill.floor || []).map((c) => (c.role === 'plant' ? Object.assign({}, c, { make: plantOf }, shop && !c.near ? { near: shop } : {}) : c));
     const EXTRA = { coatrack: ['bar', 'cafe', 'diner', 'bank', 'restaurant'], woodstove: ['bar', 'cafe', 'diner', 'restaurant'], kerosene: ['bar', 'cafe', 'diner', 'cleaners', 'laundromat', 'konbini', 'izakaya', 'restaurant'], barrel: ['bar', 'cafe'], crates: ['bar', 'cafe', 'izakaya'], icechest: ['bar', 'diner'], gumball: ['diner', 'laundromat', 'konbini'], watercooler: ['bank', 'laundromat', 'cleaners'], floorfan: ['bar', 'izakaya', 'cafe', 'diner', 'cleaners', 'laundromat'], tanuki: ['bar', 'diner', 'cafe', 'izakaya', 'restaurant'], easel: ['cafe', 'bar', 'bank', 'restaurant'], highchair: ['diner', 'cafe', 'restaurant'], trashcan: ['cafe', 'diner', 'laundromat', 'konbini'] };
     const extra = lookKinds('floorkit').filter((k) => EXTRA[k] && EXTRA[k].includes(recipe));
     for (let i = extra.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [extra[i], extra[j]] = [extra[j], extra[i]]; }
@@ -7776,7 +8167,9 @@
       }
     }
     if (!fill.decor) { if (fill.sconce && fill.sconce.last) sconces(1.8); return; }
-    const wk = lookKinds('wallkit').filter((k) => k !== 'noren');
+    // (a hall hangs pictures and its region's own pieces, never a row of mirrors or an office's calendar, pinboard or coat hooks)
+    // (only: nothing but its own on the walls, a gallery's paintings)
+    const wk = fill.decor.only ? [] : lookKinds('wallkit').filter((k) => k !== 'noren' && !(recipe === 'hall' && ['mirror', 'calendar', 'board', 'hooks', 'pennants', 'plates', 'shelf', 'ac'].includes(k)));
     let nDecor = 0;
     for (const run of I.bareWalls(plan).filter((r) => r.len >= 0.9 && WALLS.includes(r.wall))) {
       const n = Math.max(1, Math.floor(run.len / 1.6));
@@ -7787,7 +8180,14 @@
         // no longer leaving a wall bare)
         const kit = wk.length && (fill.decor.alt ? nDecor++ % 2 === 1 : (i + nDecor++) % 2 === 1);
         const own = !kit && fill.decor.make ? fill.decor.make(i + nDecor) : null;
-        const spec = own || (kit ? L.roll('wallkit', look, { kind: wk }) : L.roll('walldecor', fill.decor.style || null, fill.decor.fix || { kind: ['frame', 'clock'] })), f = L.fp(spec), wd = f.mx[0] - f.mn[0];
+        let spec = own || (kit ? L.roll('wallkit', look, { kind: wk }) : L.roll('walldecor', fill.decor.style || null, fill.decor.fix || { kind: ['frame', 'clock'] }));
+        // (one clock a room: another one rolled is something else of the trade's, or nothing)
+        if (spec.kind === 'clock' && L.pieces.some((q) => q.family === 'walldecor' && q.spec.kind === 'clock')) {
+          const fx = fill.decor.fix || {}, rest = (fx.kind || ['frame', 'clock']).filter((k) => k !== 'clock');
+          if (!rest.length) continue;
+          const n0 = L.n; L.n += 5000 + n0; spec = L.roll('walldecor', fill.decor.style || null, Object.assign({}, fx, { kind: rest })); L.n = n0;
+        }
+        const f = L.fp(spec), wd = f.mx[0] - f.mn[0];
         if (wd > run.len / n - 0.2) continue;
         // (its middle at 1.7 m; anything deeper than a frame, a mounted head or a TV, kept over the
         // walkers' heads: its underside at 1.55 m or more; under the ceiling's 20 cm; a kamidana and an
@@ -7801,7 +8201,8 @@
     }
     // (alt decor: a run still bare for 2.2 m or more, its slots' kit pieces hung high or refused, a
     // frame in its middle; twice, for the longest)
-    if (fill.decor.alt) for (let pass = 0; pass < 2; pass++) for (const run of I.bareWalls(plan).filter((r) => r.len >= 2.2 && WALLS.includes(r.wall))) {
+    // (any other room's: over 2.4 m)
+    for (let pass = 0, n0 = L.n; pass < 2; pass++, fill.decor.alt || (L.n = n0)) for (const run of I.bareWalls(plan).filter((r) => r.len >= (fill.decor.alt ? 2.2 : 2.4) && WALLS.includes(r.wall))) {
       const spec = L.roll('walldecor', fill.decor.style || null, { kind: ['frame'] }, { w: Math.min(1.2, run.len - 0.8) }), f = L.fp(spec), wd = f.mx[0] - f.mn[0], h = f.mx[2] - f.mn[2];
       const z0 = Math.min(H - 0.2 - h, Math.max(1.2, 1.7 - h / 2));
       if (z0 >= 1.0) tryPut(spec, run.wall, run.a + run.len / 2 - wd / 2, 0, 'wall decor', 0, z0 - f.mn[2]);
@@ -7884,9 +8285,29 @@
       }
     }
     // (a trade with no island of its own on the floor: a salon's product table)
-    if (!zi && plan.room.recipe === 'salon' && kinds.every((k) => k.cl.length && k.key !== 'retail')) {
-      kinds.push(made([{ spec: L.roll('apparel', 'gifts', { kind: ['table'], goods: ['gifts'] }, { w: 1.2, d: 0.7 }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
+    if (!zi && plan.room.recipe === 'salon' && kinds.every((k) => k.key !== 'retail')) {
+      // (its shampoos, a barber's tonics; a smaller one where the front desk comes close)
+      const goods = [plan.room.venue === 'barber' ? 'grooming' : 'beauty'], look = [['tier'], ['round'], ['farm']][(plan.room.seed >>> 0) % 3];
+      for (const [w, d, lk] of [[1.2, 0.7, look], [0.9, 0.5, ['farm']]]) kinds.push(made([{ spec: L.roll('shoptable', null, { look: lk, goods }, { w, d }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
       count.retail = 1;
+    }
+    // (a storefront office's open floor: a round table and its clients' chairs, four or two)
+    if (!zi && plan.room.recipe === 'office' && /^(realtor|tax)$/.test(plan.room.venue || '') && !L.pieces.some((q) => q.role === 'meeting table')) {
+      const c0 = L.pieces.find((q) => q.role === 'client chair'), n0 = L.n; L.n += 7300;
+      const tb = c0 && L.roll('table', 'dining', { shape: ['round'], height: ['dining'] }, { W: 1, D: 1 }); L.n = n0;
+      if (c0) for (const four of [true, false]) {
+        const r = 0.5 + depthOf(L, c0.spec) / 2 + 0.02, cl = [{ spec: tb, x: 0, y: 0, a: 0, z: 0, role: 'meeting table' }];
+        for (const [x, y, a] of [[0, -r, Math.PI], [0, r, 0], ...(four ? [[-r, 0, Math.PI / 2], [r, 0, -Math.PI / 2]] : [])]) cl.push({ spec: c0.spec, x, y, a, z: 0, role: 'client chair' });
+        kinds.push(made(cl, [], 'meet'));
+      }
+      count.meet = 1;
+    }
+    // (a storefront office's, between its rows of desks: a potted plant or two, no wider than the way past allows)
+    if (!zi && plan.room.recipe === 'office' && /^(realtor|tax)$/.test(plan.room.venue || '')) {
+      const pl = L.roll('plant', 'urban', { kind: ['snake'], mount: ['floor'], pot: ['concrete', 'fiberglass'] }, { w: 0.44, d: 0.44, h: 1.0 });
+      // (a row of them set close, a low hedge down the way through; never one pot alone out on the floor)
+      for (const k of [4, 3, 2]) kinds.push(made([...Array(k).keys()].map((i) => ({ spec: pl, x: 0, y: (i - (k - 1) / 2) * 0.46, a: 0, z: 0, role: 'planter' })), [], 'planter'));
+      count.planter = 1;
     }
     // (a stock room's: shelving back to back down its middle, the room's own wall racks' kind)
     if (zi && kinds.every((k) => k.key !== 'center')) {
@@ -7914,7 +8335,7 @@
       for (const r of blocked) mark(r);
       for (const q of L.pieces) {
         if (!low(q)) continue;
-        if (q.zone === zi && SERVES.test(q.role || '')) mark([q.rect[0] - 1.6, q.rect[1] - 1.6, q.rect[2] + 1.6, q.rect[3] + 1.6]);
+        if (q.zone === zi && SERVES.test(q.role || '')) mark([q.rect[0] - 1.6, q.rect[1] - 1.6, q.rect[2] + 1.6, q.rect[3] + (plan.room.recipe === 'salon' ? 0.9 : 1.6)]); // (behind a salon's desk is its styling floor, not a queue)
         else for (const r of pieceRects(q)) mark(r);
       }
       return occ;
@@ -8007,6 +8428,8 @@
     const jp = JP_LOOKS.includes(look), has = (...l) => l.includes(look);
     switch (recipe) {
       case 'konbini': return { kind: 'batten', forms: ['wrap'], step: 2.2 };
+      // (a family shop: paper lamps or plain globes over the floor, no office tubes)
+      case 'countershop': return { kind: 'pendant', forms: has('jp-old', 'jp-snow', 'onsen') ? ['paper'] : has('okinawa') ? ['rattan', 'globe'] : ['paper', 'globe', 'dome'], step: 2.1 };
       // (an izakaya's room lit by its ceiling, the red and white chochin the recipe's own, over the counter)
       case 'izakaya': return has('okinawa') ? { kind: 'lantern', forms: ['ryukyu'], step: 2.8 } : has('jp-old', 'jp-snow', 'onsen') ? { kind: 'pendant', forms: ['paper'], step: 2.6 } : { kind: 'downlight', step: 2.2 };
       case 'bank': return has('colonial', 'vintage', 'gulf', 'lodge', 'southwest', 'vegas', 'socal', 'tropical', 'nautical') ? { kind: 'downlight', step: 2.0, feature: has('lodge') ? ['chandelier', ['antler']] : has('southwest') ? ['chandelier', ['wagon']] : has('colonial', 'vintage', 'gulf', 'vegas') ? ['chandelier', ['arms']] : null } : { kind: 'troffer', step: 2.4 };
@@ -8060,7 +8483,7 @@
     const zOver = (a, b) => !(a.z1 <= b.z0 + 0.005 || b.z1 <= a.z0 + 0.005);
     const hit = (r, q) => Math.min(r[2], q[2]) - Math.max(r[0], q[0]) > 0.01 && Math.min(r[3], q[3]) - Math.max(r[1], q[1]) > 0.01;
     // (a big box's lights cool white, as a supermarket's are)
-    const roll = (kind, forms, dims) => L.roll('light', look, Object.assign(F.lightFix(kind, look, forms), plan.room.recipe === 'bigbox' ? { temp: ['cool', 'neutral'] } : {}), dims);
+    const roll = (kind, forms, dims) => L.roll('light', look, Object.assign(F.lightFix(kind, look, forms), plan.room.recipe === 'bigbox' ? { temp: ['cool', 'neutral'] } : plan.room.recipe === 'countershop' || plan.room.recipe === 'hall' ? { glow: ['cream', 'white'], temp: ['warm', 'soft'] } : {}), dims); // (a family shop's paper lamps: never red over the goods)
     // a ceiling light of this kind at (x, y) in rect Z, turned a; null when it can't hang there
     const hang = (spec, Z, x, y, a = 0, role = 'light') => {
       const f = L.fp(spec);
@@ -8103,7 +8526,7 @@
     // (one family for a bar's general light, its pendants over the bar the one accent: a cocktail
     // lounge's, a counter bar's and a snack bar's downlights, in any look; a tachinomi's bare tube
     // battens, its lanterns only over the counter; a beer hall's chandeliers)
-    const vk = plan.room.recipe === 'bar' && plan.room.venue;
+    const vk = plan.room.recipe === 'bar' && plan.room.venue, sk = plan.room.recipe === 'shop' && !JP_LOOKS.includes(look) && I.venueOf(plan.room);
     // (a cafe's kind its own: an espresso bar's track, a donut shop's battens, a tea room's
     // chandeliers, a kissaten's warm pendants, a chain's downlights; I.VENUES.cafe light)
     const vc = plan.room.recipe === 'cafe' && plan.room.venue && I.VENUES.cafe[plan.room.venue], hasL = (...l) => l.includes(look), jpL = JP_LOOKS.includes(look);
@@ -8119,7 +8542,10 @@
     // (a big box: linear strips hung under the deck in rows, BIGBOX_PLAN.md)
     // (an antiques shop: warm pendants and a chandelier over the middle, VENUE_FIXTURES_PLAN.md 3; no troffers)
     const ant = plan.room.recipe === 'shop' && (plan.room.venue === 'antiques' || plan.room.venue === 'books') && !jpL ? { kind: 'pendant', forms: ['schoolhouse', 'bell', 'tin', 'dome'], step: 2.4, feature: ['chandelier', ['arms']] } : null;
-    const g = ant || (plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look));
+    // (a hall is where people dress up: a hotel lobby's chandelier over its recessed lights, a banquet hall's
+    // chandeliers, a theatre lobby's globes; no office panels)
+    const hk = plan.room.recipe === 'hall' ? { playhouse: 'theatre' }[I.venueOf(plan.room)] || I.venueOf(plan.room) || 'lobby' : null, HALL = { lobby: { kind: 'downlight', step: 2.4, feature: jpL ? undefined : ['chandelier', hasL('lodge') ? ['antler'] : hasL('southwest', 'farm') ? ['wagon'] : ['arms']] }, banquet: jpL ? { kind: 'downlight', step: 2.2 } : { kind: 'chandelier', forms: hasL('lodge') ? ['antler'] : hasL('southwest', 'farm') ? ['wagon'] : ['arms'], step: 3.4 }, theatre: { kind: 'pendant', forms: ['globe', 'schoolhouse', 'drum'], step: 2.8 } };
+    const g = ant || (hk && HALL[hk] ? HALL[hk] : plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : sk === 'general' || (sk === 'grocer' && !isJP(plan.room)) ? { kind: 'pendant', forms: ['tin', 'schoolhouse', 'bell'], step: 2.4 } : sk === 'outfitter' ? { kind: 'pendant', forms: ['cone', 'cage', 'dome'], step: 2.4 } : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look));
     // (a feature fixture first, over the middle of the floor: a lobby's chandelier)
     if (g.feature && Z[2] - Z[0] > 4 && Z[3] - Z[1] > 4) {
       const sp = specFor(g.feature[0], g.feature[1]);
@@ -8157,9 +8583,9 @@
       if (L.pieces.some((q) => q !== p && q.on === t && hit(p.rect, q.rect) && zOver(p, q))) L.pieces.pop();
     }
     // sconces on the bare walls before the decor (fillRoom hangs them)
-    const SCONCE = { bar: true, diner: ['gulf', 'colonial', 'vintage', 'lodge', 'nautical', 'southwest', 'tropical', 'jp-old', 'onsen', 'jp-snow'], cafe: ['colonial', 'vintage', 'lodge', 'gulf', 'nautical', 'jp-old', 'onsen'], bank: ['colonial', 'vintage', 'gulf', 'lodge', 'nautical'], restaurant: ['steakhouse', 'bistro', 'italian'].includes(plan.room.venue) ? true : null }[plan.room.recipe];
+    const SCONCE = { bar: true, hall: true, diner: ['gulf', 'colonial', 'vintage', 'lodge', 'nautical', 'southwest', 'tropical', 'jp-old', 'onsen', 'jp-snow'], cafe: ['colonial', 'vintage', 'lodge', 'gulf', 'nautical', 'jp-old', 'onsen'], bank: ['colonial', 'vintage', 'gulf', 'lodge', 'nautical'], restaurant: ['steakhouse', 'bistro', 'italian'].includes(plan.room.venue) ? true : null }[plan.room.recipe];
     // (a cafe's sconces only where they are its one accent: no pendants over its counter)
-    if (fill && (plan.room.recipe === 'cafe' ? !!(vc && vc.sconce) : SCONCE === true || (SCONCE && SCONCE.includes(look)))) fill.sconce = { make: () => roll('sconce'), every: 2.6, last: plan.room.recipe === 'bar' || plan.room.recipe === 'restaurant' };
+    if (fill && (plan.room.recipe === 'cafe' ? !!(vc && vc.sconce) : SCONCE === true || (SCONCE && SCONCE.includes(look)))) fill.sconce = { make: () => roll('sconce'), every: 2.6, last: plan.room.recipe === 'bar' || plan.room.recipe === 'restaurant' || plan.room.recipe === 'hall' };
   };
 
   // ---- layout schemes --------------------------------------------------------------------------
@@ -8223,7 +8649,7 @@
     const zc = { avoidN: [[wc.door.x - wc.rect[0] - wc.door.w / 2 - 0.1, wc.door.x - wc.rect[0] + wc.door.w / 2 + 0.1]], avoidS: [], innerX: wc.door.x, backX: wc.rect[0], R, H: r.H, coldWall: c.wc === 'left' ? 'e' : 'w', style: r.recipe, jp: wcSize(r).jp };
     const rr = BACK.restroom(L, wc.rect, zc);
     L.zone = 0;
-    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
+    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcdefgh'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     wc.rooms = [{ id: 'restroom', kind: 'restroom', rect: wc.rect, floorMat: fmOf(rr.floor), tile: true }];
     wc.doors = [wc.door];
     wc.targets = [...(rr.targets || []), { what: 'the restroom door', p: [wc.door.x, wc.rect[1] - T - 0.45], r: 0.3 }];
@@ -8613,10 +9039,11 @@
       got.splits = reuse;
       for (const u of sv.units) {
         if (u.kind === 'split' && reuse > 0) { reuse--; continue; }
-        if (u.kind === 'cassette') { const cs = svc({ kind: ['cassette'] }, { w: 0.84 }); if (ceil(cs, u.x, u.y, 'air conditioner', SVC_WIDE, 0) || ceilFar(cs, u.x, u.y, 'air conditioner')) { got.cassettes++; continue; } if (!place) { got.missed.push('cassette'); continue; } } // (no room in the ceiling: one on a wall, and the other way about)
+        if (u.kind === 'cassette') { const cs = svc({ kind: ['cassette'] }, { w: 0.84 }); if (ceil(cs, u.x, u.y, 'air conditioner', SVC_WIDE, 0) || ceilFar(cs, u.x, u.y, 'air conditioner')) { got.cassettes++; continue; } } // (no room in the ceiling: one on a wall, and the other way about)
         const ac = L.roll('wallkit', 'jp-urban', { kind: ['ac'] }), f = L.fp(ac), h = f.mx[2] - f.mn[2];
         const p = onWallNear(ac, 0, u.wall === 'left' ? 0 : W, u.y, H - 0.15 - h, 'air conditioner', { walls: [u.wall === 'left' ? 'w' : 'e', 's', 'w', 'e'] });
-        if (p) got.splits++; else if (place && u.kind === 'split' && ceilFar(svc({ kind: ['cassette'] }, { w: 0.84 }), u.x, u.y, 'air conditioner')) got.cassettes++; else got.missed.push(u.kind);
+        const inCeil = (cs) => ceilFar(cs, u.x, u.y, 'air conditioner') || (!place && [0.5, 0.35, 0.65].some((v) => ceil(cs, W / 2, rooms[0].rect[3] * v, 'air conditioner', SVC_WIDE, 0))); // (no wall for it: over the middle of the room)
+        if (p) got.splits++; else if (u.kind === 'split' && inCeil(svc({ kind: ['cassette'] }, { w: 0.84 }))) got.cassettes++; else got.missed.push(u.kind);
       }
     }
     // the restrooms' exhaust fans
@@ -8710,7 +9137,7 @@
       const pb = L.roll('panelbank', jp ? 'jp' : backZ.length && W * r.D >= 100 ? 'us' : 'small', null, { h: H }), pb1 = L.roll('panelbank', 'small', { disconnect: ['none'] }, { h: H });
       for (const [zi, spec] of [...order.map((zi) => [zi, pb]), ...order.map((zi) => [zi, pb1])]) {
         const Z = rooms[zi].rect, pbx = spec;
-        panel = keeps(onWallNear(pbx, zi, Math.max(Z[0], Math.min(Z[2], sv.service.x)), Math.max(Z[1], Math.min(Z[3], sv.service.y)), 0, 'electrical panel', { base: true, front: 0.9, width: 0.76, tries: 200, evict: (q) => q.role === 'wall decor' || q.family === 'walldecor', reach0: reach ? (x, y) => reach(x, y, 0.3) : null }));
+        panel = keeps(onWallNear(pbx, zi, Math.max(Z[0], Math.min(Z[2], sv.service.x)), Math.max(Z[1], Math.min(Z[3], sv.service.y)), 0, 'electrical panel', { base: true, front: 0.9, width: 0.76, tries: 200, evict: (q) => (q.role === 'wall decor' || q.family === 'walldecor') && !keptAc.includes(q), reach0: reach ? (x, y) => reach(x, y, 0.3) : null }));
         if (panel) break;
       }
     }
@@ -8841,6 +9268,40 @@
   // worked out): carved, furnished and checked by js/venue-furnish.js, then its services put in as any
   // room's. room.near: the cards of the places round it (js/venue-check.js K.card), to be unlike. null: it
   // can't be built there without breaking a rule.
+  // a lay-in ceiling over a room lit by troffers (plan.grid: where its bars start, room x and y; js/furnish.js
+  // F.wearShader draws them every 0.6 m): the troffers and the vents 0.6 m across slid a hand or two so their
+  // edges lie on the bars, wherever that hits nothing else up there. None in a tall shed or a big box
+  const layIn = (plan) => {
+    const { H, recipe } = plan.room, G = 0.6, up = plan.pieces.filter((p) => p.rect && !p.on && p.z1 > H - 0.35);
+    const lay = up.filter((p) => p.z1 > H - 0.02 && ((p.family === 'light' && p.spec.kind === 'troffer') || (p.family !== 'light' && /^(diffuser|return)$/.test(p.spec.kind || '') && [p.rect[2] - p.rect[0], p.rect[3] - p.rect[1]].every((s) => Math.abs(s / G - Math.round(s / G)) < 0.08))));
+    const first = lay.find((p) => p.family === 'light');
+    if (!first || H > 4.3 || recipe === 'bigbox' || recipe === 'home') return;
+    // (a troffer comes in two sizes, one tile or two: each made the nearer one, one where two won't go)
+    const near = (q, r) => { const m = lay.includes(q) ? 0.45 : -0.001; return q.rect[0] < r[2] + m && q.rect[2] > r[0] - m && q.rect[1] < r[3] + m && q.rect[3] > r[1] - m; }; // (a tile between any two of them)
+    const sized = new Map(), size = (p, w) => {
+      const k = JSON.stringify(p.spec) + w; if (!sized.has(k)) sized.set(k, Object.assign({}, p.spec, { w, d: G }));
+      const c = [(p.rect[0] + p.rect[2]) / 2, (p.rect[1] + p.rect[3]) / 2], turned = Math.abs(Math.sin(p.a)) > 0.5, hw = (turned ? G : w) / 2, hd = (turned ? w : G) / 2;
+      return { spec: sized.get(k), rect: [c[0] - hw, c[1] - hd, c[0] + hw, c[1] + hd] };
+    };
+    for (const p of lay) if (p.family === 'light' && Math.abs(Math.sin(2 * p.a)) < 0.01) {
+      const hit = (r) => up.some((q) => q !== p && near(q, r));
+      let q = size(p, p.spec.w < 0.9 ? G : 2 * G); if (hit(q.rect)) q = size(p, G); Object.assign(p, q);
+    }
+    const g = [first.rect[0], first.rect[1]].map((v, k) => { const s = first.rect[k + 2] - v, m = v + (s - G * Math.round(s / G)) / 2; return m - G * Math.floor(m / G); });
+    for (const p of lay) {
+      const w = p.rect[2] - p.rect[0], d = p.rect[3] - p.rect[1], mv = [p.rect[0] + w / 2, p.rect[1] + d / 2].map((c, k) => { const s = G * Math.round((k ? d : w) / G), a = c - s / 2 - g[k]; return G * Math.round(a / G) - a; });
+      if (Math.abs(mv[0]) + Math.abs(mv[1]) < 1e-4) continue;
+      const Z = plan.rooms[p.zone || 0].rect, area = p.area && (plan.areas || []).find((a) => a.id === p.area), A = area ? area.rect : Z;
+      const ok = (r, gap) => r[0] > A[0] + 0.02 && r[1] > A[1] + 0.02 && r[2] < A[2] - 0.02 && r[3] < A[3] - 0.02 && !(plan.walls || []).some((q) => q.x0 < r[2] && q.x1 > r[0] && q.y0 < r[3] && q.y1 > r[1]) && !up.some((q) => q !== p && (gap || !lay.includes(q)) && near(q, r)) && (gap || !lay.some((q) => q !== p && q.rect[0] < r[2] - 0.001 && q.rect[2] > r[0] + 0.001 && q.rect[1] < r[3] - 0.001 && q.rect[3] > r[1] + 0.001));
+      // (the nearest crossing first, else the ones either side of it)
+      const n = (k) => [mv[k], mv[k] + (mv[k] > 0 ? -G : G)], t = [];
+      for (const x of n(0)) for (const y of n(1)) t.push([Math.hypot(x, y), x, y]);
+      t.sort((a, b) => a[0] - b[0]); const by = (gap) => t.find(([, x, y]) => ok([p.rect[0] + x, p.rect[1] + y, p.rect[2] + x, p.rect[3] + y], gap)), to = by(true) || by(false);
+      if (to) { p.x += to[1]; p.y += to[2]; p.rect = [p.rect[0] + to[1], p.rect[1] + to[2], p.rect[2] + to[1], p.rect[3] + to[2]]; }
+    }
+    plan.grid = g.map((v) => +v.toFixed(4));
+  };
+  I.layIn = layIn;
   const placeRoom = (room, r, id) => {
     const V = MB.venueFurnish, def = (MB.venueDefs || {})[id], region = r.region === 'jp' ? 'jp' : 'us', d0 = r.doors[0];
     if (!V || !def) return null;
@@ -8858,6 +9319,7 @@
     const wk = out.pieces.find((p) => p.role === 'walk-in');
     q.services = Object.assign({}, r.services, { hoods, walkin: wk ? Object.assign(mid(wk), { w: +(wk.rect[2] - wk.rect[0]).toFixed(3), d: +(wk.rect[3] - wk.rect[1]).toFixed(3) }) : null, heater: Object.assign({}, r.services.heater, { fuel: hoods.length ? 'gas' : 'electric' }) });
     out.services = services(L, out);
+    layIn(out);
     if (out.services.heater) q.services.heater = Object.assign({}, out.services.heater, { fuel: q.services.heater.fuel });
     out.card = MB.venueCheck.card(out, def);
     I.editRoom(L, out, room.edits);
@@ -8975,7 +9437,7 @@
     // (an antiques shop's back room: a piece waiting its turn never stands through another)
     if (L.antique) for (const q of L.pieces.filter((o) => o.zone && o.family === 'casegoods')) if (L.pieces.some((o) => o !== q && o.zone === q.zone && !o.on && !o.flat && Math.min(o.rect[2], q.rect[2]) - Math.max(o.rect[0], q.rect[0]) > 0.01 && Math.min(o.rect[3], q.rect[3]) - Math.max(o.rect[1], q.rect[1]) > 0.01 && o.z0 < q.z1)) L.pieces.splice(L.pieces.indexOf(q), 1);
     const ex2 = extra;
-    const lib = MB.furnishMaterials.lib, fm = ex2.floor ? `floor.${ex2.floor.pattern}.${Math.max(0, 'abcd'.indexOf(ex2.floor.colorway))}` : null;
+    const lib = MB.furnishMaterials.lib, fm = ex2.floor ? `floor.${ex2.floor.pattern}.${Math.max(0, 'abcdefgh'.indexOf(ex2.floor.colorway))}` : null;
     const floorMat = fm && lib[fm] ? fm : fm ? `floor.${ex2.floor.pattern}.0` : null;
     const rooms = [{ id: 'front', kind: 'front', rect: [0, 0, r.W, back ? bz.Df : r.D], floorMat }, ...(back ? back.rooms : wc ? wc.rooms : [])];
     const doors = back ? [...r.doors, ...back.doors] : [...r.doors, ...(wc ? wc.doors : []), ...(ex2.doors || []).filter((d) => !wc || d.wall !== 'back' || d.x + d.w / 2 < wc.rect[0] - 0.1 || d.x - d.w / 2 > wc.rect[2] + 0.1)];
@@ -9041,14 +9503,57 @@
     if (ok && cands.length > 1 && !ok(out)) return I.plan(Object.assign({}, room, { _skip: [...skip, pc.scheme + '|' + pc.wc], _wc: room._wc || pc.wc }));
     // (a storefront office with a fault, or without what it cannot do without: one wish fewer)
     if (r.recipe === 'office' && /^(realtor|tax)$/.test(I.venueOf(r)) && (room._drop || 0) < 6 && (I.tierLacks(out).length || I.problems(out).length)) return I.plan(Object.assign({}, room, { _drop: (room._drop || 0) + 1 }));
+    if (HOUSE[r.recipe]) drinks(L, out, r);
     // (the building's services, once the room is final)
     out.services = services(L, out);
+    layIn(out);
     // (the room's pieces named, and the hand edits made over them: I.editRoom)
     I.editRoom(L, out, room.edits);
     // (the cellar under the back room the way down is in)
     const cel = cellarOf(L, out, r);
     if (cel) out.cellar = cel;
     return out;
+  };
+
+  // ---- what the guests are drinking ----------------------------------------------------------------
+  // A glass before some of a bar's seats, a cup before some of a cafe's: whatever top the seat faces, the drink
+  // a hand's width in from its edge and to the right. By the kind of place (the first is the commonest); four
+  // or five models a room, repeated. Rolled on their own: nothing else of the room moves
+  const HOUSE = {
+    bar: { dive: ['pint', 'tumbler', 'pint'], pub: ['pint', 'pint', 'tumbler'], tavern: ['pint', 'tumbler', 'pint'], sports: ['pint', 'pint', 'stein'], lounge: ['cocktail', 'tumbler', 'cocktail'], cocktail: ['cocktail', 'tumbler', 'cocktail'], beerhall: ['stein', 'stein', 'pint'], taproom: ['pint'], snack: ['tumbler', 'cocktail'], counter: ['stein', 'tumbler'], tachinomi: ['stein', 'stein', 'tumbler'], any: ['pint', 'tumbler', 'cocktail'] },
+    izakaya: { any: ['stein', 'stein', 'tumbler'] },
+    cafe: { icecream: [], any: ['coffee'] },
+  };
+  const drinks = (L, out, r) => {
+    const set = HOUSE[r.recipe], vid = I.venueOf(r), list = set[vid] || set.any; if (!list.length) return;
+    const xr = F.rng(((r.seed | 0) + 211) >>> 0), n0 = L.n, share = r.recipe === 'cafe' ? 0.4 : 0.5, made = []; L.n += 8200;
+    for (let i = 0; i < (r.recipe === 'cafe' ? 4 : 5); i++) made.push(L.roll('tradefix', 'drinks', { kind: [list[i % list.length]] }));
+    const nuts = r.recipe === 'bar' ? L.roll('tradefix', 'drinks', { kind: ['nuts'] }) : null, tops = L.pieces.filter((p) => !p.zone && p.surfaces && p.surfaces.length && !p.on);
+    for (const s of L.pieces.filter((p) => !p.zone && p.seats && p.seats.length)) for (const q of s.seats) {
+      const go = xr() < share, pick2 = Math.floor(xr() * made.length), bowl = xr() < 0.14, spin = xr(); if (!go) continue;
+      let [fx, fy] = q.facing; const spot = (sp, side, deep) => {
+        const f = L.fp(sp), rad = Math.max(f.mx[0] - f.mn[0], f.mx[1] - f.mn[1]) / 2;
+        for (const t of tops) for (const e of t.surfaces) {
+          if (!e.rect || e.z < q.p[2] - 0.05 || e.z > q.p[2] + 0.5) continue;
+          let t0 = -1; for (let u = 0.15; u <= 0.85; u += 0.03) { const x = q.p[0] + fx * u, y = q.p[1] + fy * u; if (x > e.rect[0] && x < e.rect[2] && y > e.rect[1] && y < e.rect[3]) { t0 = u; break; } }
+          if (t0 < 0) continue;
+          for (const [a, b] of [[side, deep], [-side, deep], [side * 0.5, deep + 0.1], [0, deep]]) {
+            const x = q.p[0] + fx * (t0 + b) - fy * a, y = q.p[1] + fy * (t0 + b) + fx * a, box = [x - rad, y - rad, x + rad, y + rad];
+            if (box[0] < e.rect[0] + 0.005 || box[2] > e.rect[2] - 0.005 || box[1] < e.rect[1] + 0.005 || box[3] > e.rect[3] - 0.005) continue;
+            if (L.pieces.some((p) => p !== t && !p.flat && p.z1 > e.z + 0.002 && p.z0 < e.z + 0.17 && pieceRects(p).some((o) => o[0] < box[2] + 0.012 && o[2] > box[0] - 0.012 && o[1] < box[3] + 0.012 && o[3] > box[1] - 0.012))) continue;
+            return [t, e.z, x, y];
+          }
+        }
+        return null;
+      };
+      const set1 = (sp, at, role) => { const f = L.fp(sp), a = spin * Math.PI * 2, c = toRoom([(f.mn[0] + f.mx[0]) / 2, (f.mn[1] + f.mx[1]) / 2], 0, 0, a); L.put(sp, at[2] - c[0], at[3] - c[1], a, at[1], { role, on: at[0], group: at[0].group }); };
+      let at = spot(made[pick2], 0.12, 0.13);
+      // (a bench with no back is sat on either way)
+      if (!at && s.spec.kind === 'bench') { fx = -fx; fy = -fy; at = spot(made[pick2], 0.12, 0.13); }
+      if (!at) continue; set1(made[pick2], at, r.recipe === 'cafe' ? 'cup of coffee' : 'drink');
+      if (bowl && nuts) { const b = spot(nuts, -0.1, 0.2); if (b) set1(nuts, b, 'bowl of nuts'); }
+    }
+    L.n = n0;
   };
 
   // ---- edits by hand (the interior designer, js/interiors-live.js) --------------------------------
@@ -9123,7 +9628,7 @@
   // shader's lamps take up to 64: I.roomLights).
   // (the fixtures that throw their light down: a shaded pendant, a panel or a strip on the ceiling)
   const DOWN_FORMS = { pendant: /^(dome|cone|bell|tin|drum|rattan)$/ }, DOWN_KINDS = { troffer: [1.4, 0.02], batten: [1.35, 0.12], linear: [1.3, 0.12], fan: [1.2, 0.1] };
-  const LAMPS = new Set(['light', 'partylight', 'litfloor', 'ceilinglamp', 'floorlamp', 'tablelamp', 'walllamp']);
+  const LAMPS = new Set(['light', 'partylight', 'litfloor', 'ceilinglamp', 'floorlamp', 'tablelamp', 'walllamp', 'royalfix', 'feastfix', 'bourbonfix']);
   I.planLights = (plan, opt = {}) => {
     const raw = [];
     const rgb = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -9139,7 +9644,7 @@
       for (const l of fl) {
         const q = toRoom(l.p, p.x, p.y, p.a), c = rgb(l.color);
         const o = { at: [q[0], p.z + l.p[2], -q[1]], warm: c[2] < 0.85 * c[0], color: l.color, power: l.power, range: l.range, zone: p.zone || 0 };
-        if (l.spot) { const d = l.spot.dir, ca = Math.cos(p.a), sa = Math.sin(p.a); o.spot = { dir: [ca * d[0] - sa * d[1], d[2], -(sa * d[0] + ca * d[1])], angle: l.spot.angle, pen: 0.15 }; }
+        if (l.spot) { const d = l.spot.dir, ca = Math.cos(p.a), sa = Math.sin(p.a); o.spot = { dir: [ca * d[0] - sa * d[1], d[2], -(sa * d[0] + ca * d[1])], angle: l.spot.angle, pen: l.spot.pen || 0.15 }; if (l.spot.spill) o.spot.spill = l.spot.spill; }
         else if (DOWN_KINDS[p.spec.kind]) o.spot = { dir: [0, -1, 0], angle: DOWN_KINDS[p.spec.kind][0], spill: DOWN_KINDS[p.spec.kind][1], pen: 0.5 };
         else if (DOWN_FORMS[p.spec.kind] && DOWN_FORMS[p.spec.kind].test(p.spec.form)) o.spot = { dir: [0, -1, 0], angle: 0.55, spill: 0.08, pen: 0.3 };
         raw.push(o);
@@ -9358,8 +9863,8 @@
     // a door's casing on a wall face: two uprights and a head, 7 cm wide. at2(u): the face's point at u; o as foot's
     const casing = (at2, u0, u1, lo2, hi2, top, o, back) => {
       if (!joined || top + 0.07 > H - 0.02) return;
-      const m = at2((u0 + u1) / 2), a = areas && areaAt(plan, m[0] + o[0] * 0.15, m[1] + o[1] * 0.15); if (a && a.finish && a.finish.trim) return;
-      const d = back ? 0.012 : 0.02, key = 'paint:' + hex6(back ? joined.back : joined.door), A = at2(u0), B = at2(u1), phi = Math.atan2(B[1] - A[1], B[0] - A[0]);
+      const m = at2((u0 + u1) / 2), a = areas && areaAt(plan, m[0] + o[0] * 0.15, m[1] + o[1] * 0.15); const own = a && a.finish && a.finish.trim; if (own && (plan.type !== 'bare' || own.base == null)) return;
+      const d = back ? 0.012 : 0.02, key = 'paint:' + hex6(own ? own.base : back ? joined.back : joined.door), A = at2(u0), B = at2(u1), phi = Math.atan2(B[1] - A[1], B[0] - A[0]);
       const b = (p, q, z0, z1) => { if (q - p < 0.02) return; const c = at2((p + q) / 2); box(parts, key, [c[0] + (o[0] * d) / 2, (z0 + z1) / 2, -(c[1] + (o[1] * d) / 2)], [q - p, z1 - z0, d], phi); };
       b(Math.max(lo2, u0 - 0.07), u0, 0, top + 0.07); b(u1, Math.min(hi2, u1 + 0.07), 0, top + 0.07); b(u0, u1, top, top + 0.07);
     };
@@ -9414,6 +9919,7 @@
       }
     };
     for (const w of plan.windows || []) {
+      if (w.open) continue; // (open to the next room, over a rail: js/inside.js N.askBare)
       if (w.overhead) { bigDoor(w.a, w.b, w.head, w.look); continue; }
       const A = at(w.wall, w.a), B = at(w.wall, w.b);
       // (a big box's windows filmed over with its graphics, as a grocery's are: no seeing out, so the
@@ -9509,6 +10015,9 @@
           box(lp, 'door', [m, 0.525, 0], [d.w - 0.02, 1.05, 0.04]); box(lp, 'door', [m, 1.965, 0], [d.w - 0.02, 0.23, 0.04]);
           for (const e of [-1, 1]) box(lp, 'door', [m + e * (gw / 2 + sw / 2), 1.45, 0], [sw, 0.8, 0.04]);
           quadV(lp, 'glass', x0, 0, x1, 0, 1.05, 1.85);
+        } else if (d.look === 'gilt') { // (a palace's: cream, two panels in gilt moldings each side)
+          box(lp, 'paint:e9dfc8', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
+          for (const [z0, z1] of [[0.2, 0.86], [1.16, 1.94]]) for (const v of [-1, 1]) { const P = (u0, u1, a0, a1) => box(lp, 'paint:c6a24e', [(s * (u0 + u1)) / 2, (a0 + a1) / 2, v * 0.023], [u1 - u0, a1 - a0, 0.007]), l = 0.14, h = d.w - 0.16; P(l, h, z0, z0 + 0.018); P(l, h, z1 - 0.018, z1); P(l, l + 0.018, z0 + 0.018, z1 - 0.018); P(h - 0.018, h, z0 + 0.018, z1 - 0.018); }
         } else box(lp, leaf, [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
         if (d.look !== 'bookcase') hardware(lp, s * (d.w - 0.09), -s, false);
         // (in a wall running front to back the leaf lies along y: turned a quarter, so it opens the other way round)
@@ -9551,6 +10060,8 @@
       if (d.open === 'slide') { const c = at(d.wall, d.x); box(parts, 'frame', [c[0], top + 0.02, -c[1] - 0.12], [0.18, 0.05, 0.06]); }
       if (plan.transom && plan.transom.z1 - top > 0.15) { const A = at(d.wall, a), B = at(d.wall, b); quadV(parts, 'glass', A[0], A[1], B[0], B[1], top + 0.05, plan.transom.z1); bar(parts, 'frame', d.wall, a, b, plan.transom.z1 - 0.05, plan.transom.z1); }
     }
+    // (what is built in, js/inside.js N.askBare: columns, steps, rails)
+    for (const b of plan.blocks || []) { if (b.ghost) continue; const [x0, y0, x1, y1] = b.rect, key = b.mat || 'paint:' + hex6(b.color), n0 = parts[key] ? parts[key].pos.length : 0; box(parts, key, [(x0 + x1) / 2, (b.z0 + b.z1) / 2, -(y0 + y1) / 2], [x1 - x0, b.z1 - b.z0, y1 - y0]); if (b.rise) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.rise * (-p[i + 2] - y0)) / (y1 - y0); if (b.riseX) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.riseX * (p[i] - x0)) / (x1 - x0); } // (rise: a handrail's slope, up along the room; riseX: across it)
     // the walls between rooms: both faces, cut round their doors (a header over each), the gaps'
     // jambs and soffits; a free end capped; a wall off the floor (z0) its underside
     const IN_TOP = 2.1;
@@ -9650,7 +10161,8 @@
   // thing; a diner bright and warm; a konbini brightest). tint: [color, share] the lamps' color
   // drawn toward, whatever the look's lamps: a konbini's cool fluorescent white)
   I.LIGHT_LEVELS = {
-    bar: { gain: 0.8, bounce: 0.04, wall: 3.5, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.1, spill: 1, up: 1 },
+    // (a bar of a few cans on black walls lifted till its seats read, still the dimmest of them)
+    bar: { even: 0.36, lift: 1, gain: 0.8, bounce: 0.04, wall: 3.5, spill: 0.35, up: 0.1 }, diner: { gain: 1.1, bounce: 0.2, wall: 0.1, spill: 1, up: 1 },
     konbini: { gain: 1.25, bounce: 0.2, wall: 0.1, spill: 1, up: 1, tint: [0xeef4ff, 0.85] }, cafe: { even: 0.4, lift: 1, gain: 1.1, bounce: 0.13, wall: 0.4, spill: 0.7, up: 0.7, tint: [0xfff4e4, 0.4] },
     bank: { even: 0.62, gain: 1.1, bounce: 0.25, wall: 0.1, spill: 1, up: 1 }, laundromat: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf2f6ff, 0.6] },
     cleaners: { gain: 1.15, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f6fa, 0.4] },
@@ -9660,6 +10172,7 @@
     // (the stair and the floors over a shop: warm white lamps, pale walls, js/upstairs.js)
     // (a drawn building's halls: dark paneling still reads, js/inside-live.js)
     restroom: { gain: 1.8, bounce: 0.3, wall: 0.5, spill: 1, up: 1, tint: [0xfff8ee, 0.5] }, // (a room of its own: few lamps, close walls)
+    'bare-room': { gain: 1.3, bounce: 0.22, wall: 0.2, spill: 1, up: 1, tint: [0xfffaf2, 0.6] }, // (walls and lamps alone, js/inside-plan.js P.bare)
     'club-hall': { gain: 1.5, bounce: 0.16, wall: 1.6, spill: 1, up: 1 },
     // (a works: a tall shed under plain white lamps)
     works: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f7fb, 0.8] },
@@ -9763,7 +10276,7 @@
     door: { color: 0x5a4a3a, rough: 0.6 }, steeldoor: { color: 0x7a7e84, rough: 0.5 },
     vaultsteel: { color: 0xc4c8cc, rough: 0.3, metal: 0.8 }, vaultplate: { color: 0x8a8e92, rough: 0.45, metal: 0.5 }, brass: { color: 0xc9a14a, rough: 0.25, metal: 0.9 }, iron: { color: 0x2a2c30, rough: 0.5, metal: 0.6 }, pull: { color: 0xd8dadc, rough: 0.2, metal: 0.9 }, dark: { color: 0x101012, unlit: true, double: true },
     deck: { color: 0xeceeef, rough: 0.8, double: true }, film: { color: 0xe4e8ea, opacity: 0.96, rough: 0.5, double: true }, joist: { color: 0xdfe1e3, rough: 0.6, metal: 0.2 },
-    panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, tile: { color: 0xe4e8e6, rough: 0.3 },
+    panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, bulb: { color: 0xffd890, glow: 0xffc468, glowStrength: 1.3 }, tile: { color: 0xe4e8e6, rough: 0.3 },
     backwall: { color: 0xe8e5dc, rough: 0.85, double: true },
     accent: { rough: 0.85, double: true },
     // (a cellar's: poured or block foundation walls, the floor's underside over it)
@@ -9803,8 +10316,8 @@
       const own = plan.mats && plan.mats[key], m = own || (paint && I.SHELL_MATS[paint[1] === 'ceil' ? 'ceiling' : 'wall']) || I.SHELL_MATS[key === 'ceiling' && plan.room && plan.room.recipe === 'bigbox' ? 'deck' : key] || WORKS_MATS[key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
       const ownFrame = (key === 'frame' || key === 'leaf') && plan.room && Array.isArray(plan.room[key]) && plan.room[key];
       // (a set's shell materials are used again by its next room, in that one's colors)
-      const kept = o.set && o.set.shell, name = own ? 'own:' + key : paint ? paint[1] + ':' + Object.keys(mats).filter((k) => k.startsWith(paint[1] + ':')).length : ownFrame ? key + (plan.room.slim ? ':slim' : ':own') : m === I.SHELL_MATS.deck ? 'deck' : key;
-      const made = (sm) => { if (kept) { if (kept.has(name)) { const q = kept.get(name); q.color.copy(sm.color); sm = q; } else kept.set(name, sm); } return (mats[key] = sm); };
+      const kept = o.set && o.set.shell, name = own ? 'own:' + key : paint ? paint[1] + ':' + Object.keys(mats).filter((k) => k.startsWith(paint[1] + ':')).length : ownFrame ? key + (plan.room.slim ? ':slim' : ':own') : m === I.SHELL_MATS.deck ? 'deck' : key === 'ceiling' && plan.grid ? 'ceiling:grid' : key;
+      const made = (sm) => { if (kept) { if (kept.has(name)) { const q = kept.get(name); q.color.copy(sm.color); if (q.userData.grid && sm.userData.grid) q.userData.grid.value.copy(sm.userData.grid.value); sm = q; } else kept.set(name, sm); } return (mats[key] = sm); };
       if (m.unlit) return made(new THREE.MeshBasicMaterial({ color: m.color, side }));
       if (ownFrame) {
         const fc = new THREE.Color().setRGB(ownFrame[0], ownFrame[1], ownFrame[2]), sm = new THREE.MeshStandardMaterial({ color: fc, roughness: key === 'leaf' ? 0.6 : 0.4, metalness: key === 'leaf' ? 0 : 0.25 });
@@ -9812,7 +10325,9 @@
         sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: false, set: o.set });
         return made(sm);
       }
-      const col = own ? (own.rgb ? new THREE.Color().setRGB(...own.rgb) : new THREE.Color(own.color)) : paint ? new THREE.Color(paint[2]) : key === 'wall' ? new THREE.Color(plan.wall).convertSRGBToLinear() : key === 'accent' ? new THREE.Color(plan.accent ? plan.accent.color : plan.wall).convertSRGBToLinear() : new THREE.Color(m.color);
+      // (a deep paint turned twice came out black, a hole for a wall: the darker it is, the nearer to its color as named)
+      const deep = (c) => { const a = new THREE.Color(c), l = 0.3 * a.r + 0.59 * a.g + 0.11 * a.b, t = Math.max(0, Math.min(1, (0.2 - l) / 0.14)); return a.clone().convertSRGBToLinear().lerp(a, t * t * (3 - 2 * t)); };
+      const col = own ? (own.rgb ? new THREE.Color().setRGB(...own.rgb) : new THREE.Color(own.color)) : paint ? new THREE.Color(paint[2]) : key === 'wall' ? deep(plan.wall) : key === 'accent' ? deep(plan.accent ? plan.accent.color : plan.wall) : new THREE.Color(m.color);
       const sm = new THREE.MeshStandardMaterial({ color: col, roughness: m.rough ?? 0.8, metalness: m.metal || 0, side, transparent: m.opacity != null, opacity: m.opacity ?? 1, depthWrite: m.opacity == null, emissive: m.glow || 0, emissiveIntensity: m.glowStrength || 0 });
       // (lit by the room's lamps in the shader, as the pieces are: js/furnish.js F.roomLightShader)
       const isWall = (own && own.wall) || (paint && paint[1] === 'paint') || key === 'wall' || key === 'backwall' || key === 'tile' || key === 'accent';
@@ -9821,6 +10336,7 @@
       if ((m.metal || 0) > 0.2) { sm.envMap = F.envMap(THREE, o.renderer); sm.envMapIntensity = 0.7; }
       // (paint's stipple and scuffs on what is painted: js/furnish.js F.wearShader)
       const worn = key === 'tile' ? { smudge: 0.2, scuff: 0.1 } : isWall || /^cellar/.test(key) ? { paint: 1, scuff: 0.3, smudge: 0.12 } : key === 'ceiling' || (paint && paint[1] === 'ceil') ? { paint: 1 } : {};
+      if (key === 'ceiling' && plan.grid && m !== I.SHELL_MATS.deck) { sm.userData.grid = { value: new THREE.Vector3(plan.grid[0], plan.grid[1], 1) }; worn.grid = sm.userData.grid; }
       sm.onBeforeCompile = (s2) => { F.roomLightShader(THREE, s2, { wall: isWall, shell: isWall || key === 'ceiling' || (paint && paint[1] === 'ceil'), set: o.set }); F.wearShader(THREE, s2, worn); };
       return made(sm);
     };
@@ -9861,7 +10377,7 @@
     if (o.lights !== false) F.setRoomLights(THREE, grp.userData.roomLights, null, grp.userData.roomLevel);
     // (the glow round those that hang where you see them: not the cans and panels in the ceiling)
     if (F.glows && plan.room && !plan.up) {
-      const hung = plan.pieces.filter((p) => /pendant|chandelier|lamp|sconce|light/.test(p.family) && !p.flat), seen = grp.userData.roomLights.filter((l) => l.at[1] < plan.room.H - 0.3 && hung.some((p) => Math.hypot(p.x - l.at[0], -p.y - l.at[2]) < 0.45));
+      const hung = plan.pieces.filter((p) => /pendant|chandelier|lamp|sconce|light/.test(p.family) && !p.flat && !/^(troffer|batten|linear|downlight|track)$/.test(p.spec.kind)), seen = grp.userData.roomLights.filter((l) => l.at[1] < plan.room.H - 0.3 && hung.some((p) => Math.hypot(p.x - l.at[0], -p.y - l.at[2]) < 0.45));
       const gl = seen.length ? F.glows(THREE, seen) : null; if (gl) grp.add(gl);
     }
     // (and the light worked out for it, js/room-light.js: here for the same review sheets, in the game by the workers)
@@ -9947,13 +10463,18 @@
     for (const q of bows) for (const r of q.runs) { if (r.deep > 0.004) { const [a, b, c, e] = r.quad.map((p) => [p[0], p[1], 0]); tri(a, b, c); tri(a, c, e); } if (r.len > 0.02) quadV(r.A, r.B, 0, H); }
     for (const wall in WL) {
       const len = WL[wall][2], gaps = plan.doors.filter((d, i) => d.wall === wall && (d.wall === 'front' || (d.wall === 'back' && d.out) || d.kind === 'opening')).map((d) => [d.x - d.w / 2, d.x + d.w / 2, d.top || 2.2]).concat(bows.filter((q) => q.wall === wall).map((q) => [q.a, q.b, H]));
+      // (past: ways through it that are not at the floor, the head of a stair; js/inside.js N.askBare)
+      const past = (plan.windows || []).filter((w) => w.pass && w.wall === wall), run = !past.length ? (a, b, z0) => quadV(at(wall, a), at(wall, b), z0, H) : (a, b, z0) => {
+        const us = [...new Set([a, b, ...past.flatMap((w) => [w.a, w.b])])].filter((v) => v >= a && v <= b).sort((p, q) => p - q);
+        for (let i = 0; i < us.length - 1; i++) { const m = (us[i] + us[i + 1]) / 2, w = past.find((q) => m > q.a && m < q.b), A = at(wall, us[i]), B = at(wall, us[i + 1]); if (!w) quadV(A, B, z0, H); else { if (w.sill > z0) quadV(A, B, z0, w.sill); if (w.head < H) quadV(A, B, Math.max(z0, w.head), H); } }
+      };
       let u = 0;
-      for (const [a, b, top] of gaps.sort((p, q) => p[0] - q[0])) { if (a > u) quadV(at(wall, u), at(wall, a), 0, H); quadV(at(wall, a), at(wall, b), top, H); u = b; }
-      if (u < len) quadV(at(wall, u), at(wall, len), 0, H);
+      for (const [a, b, top] of gaps.sort((p, q) => p[0] - q[0])) { if (a > u) run(u, a, 0); run(a, b, top); u = b; }
+      if (u < len) run(u, len, 0);
     }
     plan.doors.forEach((d, i) => {
       if (open[i] || d.fixed) {
-        if (o.leaves && d.wall === 'inner') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
+        if (o.leaves && d.wall === 'inner' && d.kind !== 'opening') { const yc = d.at[1], lf = d.leaf, a = lf ? (lf.hinge === 'end' ? lf.b : lf.a) : d.hinge === 'end' ? d.x + d.w / 2 : d.x - d.w / 2, lw = lf ? lf.b - lf.a : d.w - 0.02, xc = d.at[0]; if (sideways(plan, d)) quadV([xc, a], [xc + (d.swing || 1) * lw, a], 0, 2.1); else quadV([a, yc], [a, yc + (d.swing || 1) * lw], 0, 2.1); }
         return;
       }
       if (d.kind === 'opening') return;
@@ -9974,6 +10495,10 @@
       // (the ends, a wall's ends being where a walker could slip round it)
       quadV(P2(lo, 0), P2(lo, 1), z0, H); quadV(P2(hi, 0), P2(hi, 1), z0, H);
     });
+    for (const b of plan.blocks || []) {
+      if (b.soft) continue; const [x0, y0, x1, y1] = b.rect, c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; for (let k = 0; k < 4; k++) quadV(c[k], c[(k + 1) % 4], b.z0, b.z1);
+      tri([x0, y0, b.z1], [x1, y0, b.z1], [x1, y1, b.z1]); tri([x0, y0, b.z1], [x1, y1, b.z1], [x0, y1, b.z1]);
+    }
     // (the cellar: its floor walked on, its walls)
     const cl = plan.cellar;
     if (cl) {

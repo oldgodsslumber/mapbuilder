@@ -36,21 +36,12 @@
         box(n, 'gloss', cx - 0.026, cx + 0.026, y0 + 0.006, y0 + 0.009, zb - 0.0005, zb + 0.04, 0, lin(0x2a2c30), SJ); box(n, 'paper', cx - 0.018, cx + 0.018, y0 + 0.0051, y0 + 0.0075, zb + 0.014, zb + 0.02, 0, lin(0xf6f2e6), SJ);
       }
     };
-    // trays of pastry, one kind to a tray: croissants, iced rings, eclairs, tarts, cookies, buns
+    // trays of pastry, one kind to a tray (F.pastryTray)
     const pastries = (n, x0, x1, y0, y1, z) => {
-      const nt = Math.max(2, Math.round((x1 - x0) / 0.32)), w = (x1 - x0) / nt, d = y1 - y0, j0 = Math.floor(R() * 6), bake = () => lin(pick([0xc8843a, 0xb87430, 0xd89a4a], R)), ice = () => lin(pick([0x4a2618, 0xf0a8b8, 0xf6f0e4, 0x6a3a20], R));
+      const nt = Math.max(2, Math.round((x1 - x0) / 0.32)), w = (x1 - x0) / nt, j0 = Math.floor(R() * 9), fr = { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] };
       for (let i = 0; i < nt; i++) {
-        const a = x0 + i * w + 0.007, b = a + w - 0.014, kind = (i + j0) % 6, zz = z + 0.0085, kb = bake(), ki = ice(), dark = i % 2; box(n, dark ? 'gloss' : 'maple', a, b, y0, y1, z - 0.0006, z + 0.009, 0, lin(dark ? 0x2a2c30 : 0xc8a070), SJ); if (!hi) { box(n, 'felt', a + 0.015, b - 0.015, y0 + 0.015, y1 - 0.015, zz, zz + 0.038, 0, kb, SJ); continue; }
-        const px = [0.098, 0.082, 0.062, 0.076, 0.074, 0.08][kind], py = [0.088, 0.082, 0.135, 0.076, 0.074, 0.08][kind], nx = Math.max(1, Math.floor((b - a - 0.01) / px)), ny = Math.max(1, Math.floor((d - 0.008) / py)), sx = (b - a) / nx, sy = d / ny;
-        for (let p = 0; p < nx; p++) for (let q = 0; q < ny; q++) {
-          const u = a + (p + 0.5) * sx, v = y0 + (q + 0.5) * sy, k = kb.map((c) => c * (0.92 + 0.05 * ((p * 3 + q) % 4)));
-          if (kind === 0) for (let g = -2; g <= 2; g++) { const t = -PI / 2 + g * 0.6, r = [0.021, 0.017, 0.0095][Math.abs(g)]; lathe(n, 'felt', [u + Math.cos(t) * 0.036, v + 0.026 + Math.sin(t) * 0.036, zz], K.unit([Math.sin(t) * 0.02, -Math.cos(t) * 0.02, 1]), [[0, r * 0.7], [r * 0.6, r], [r * 1.3, r * 0.86], [r * 1.9, r * 0.3]], 8, k); }
-          else if (kind === 1) { m.as(n, 'felt', () => torus(m, [u, v, zz + 0.0125], Z, 0.0235, 0.0128, 14, 7, k), JT); m.as(n, 'gloss', () => torus(m, [u, v, zz + 0.0176], Z, 0.0235, 0.0108, 14, 6, ki), JT); }
-          else if (kind === 2) { box(n, 'felt', u - 0.019, u + 0.019, v - 0.055, v + 0.055, zz, zz + 0.026, 0.009, k, { as: { joint: true } }); box(n, 'gloss', u - 0.0165, u + 0.0165, v - 0.051, v + 0.051, zz + 0.0225, zz + 0.0305, 0.0035, ki, { as: { joint: true } }); }
-          else if (kind === 3) { lathe(n, 'felt', [u, v, zz], Z, [[0, 0.024], [0.018, 0.033]], 12, k); lathe(n, 'gloss', [u, v, zz + 0.0175], Z, [[0, 0.029], [0.005, 0.024]], 12, lin([0xc0283a, 0xe8b030, 0x4a2a5a, 0xf0dc80][(i + q) % 4])); }
-          else if (kind === 4) { lathe(n, 'felt', [u, v, zz], Z, [[0, 0.031], [0.006, 0.0325], [0.012, 0.025]], 11, k); for (const [e, f] of [[-0.012, 0.006], [0.011, 0.011], [0.004, -0.014]]) lathe(n, 'gloss', [u + e, v + f, zz + 0.0105], Z, [[0, 0.0045], [0.0032, 0.003]], 6, lin(0x3a1e12)); }
-          else { lathe(n, 'felt', [u, v, zz], Z, [[0, 0.03], [0.014, 0.035], [0.03, 0.024], [0.037, 0.008]], 12, k); m.as(n, 'gloss', () => torus(m, [u, v, zz + 0.0305], Z, 0.0135, 0.0045, 12, 5, lin(0xf6f0e4)), JT); }
-        }
+        const a = x0 + i * w + 0.007, b = a + w - 0.014, dark = i % 2, kb = lin(pick([0xc8843a, 0xb87430, 0xd89a4a], R)); box(n, dark ? 'gloss' : 'maple', a, b, y0, y1, z - 0.0006, z + 0.009, 0, lin(dark ? 0x2a2c30 : 0xc8a070), SJ); if (!hi) { box(n, 'food', a + 0.015, b - 0.015, y0 + 0.015, y1 - 0.015, z + 0.0085, z + 0.0465, 0, kb, SJ); continue; }
+        F.pastryTray(m, n, fr, a, b, y0, y1, z + 0.009, i + j0, R);
       }
     };
     // trays of chocolates, or fudge in blocks

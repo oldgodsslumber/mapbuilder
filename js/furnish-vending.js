@@ -13,7 +13,7 @@
   const F = MB.furnish, K = MB.meshkit;
   const { lin } = K;
   const pick = F.pick;
-  const BRAND = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x2a2c30, 0xe8742a, 0x6ab0d8, 0xb83a6a];
+  const BRAND = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x44484f, 0xe8742a, 0x6ab0d8, 0xb83a6a];
   const DRINK = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0xf0eee8, 0x3a8a4a, 0x2a2c30, 0xe8742a, 0x8a5ad8, 0x6ab0d8, 0xb83a6a];
   const SNACK = [0xe8c030, 0xc83a32, 0x2a5ab0, 0x3a8a4a, 0xe8742a, 0x8a4a2a, 0xf0eee8, 0x6a2a8a];
   const BANK = [0x1e3a6a, 0x2a6a4a, 0xb82a26, 0x3a3a3c, 0x0a5a8a, 0x8a1a3a];
@@ -32,7 +32,7 @@
   };
   F.family({
     id: 'vending', name: 'Vending machines', kind: 'vending',
-    budget: (s) => ({ l0: ({ drinks: 14000, snacks: 16000, coffee: 6000, capsule: 14000, ice: 9000, ticket: 9000, change: 2500, detergent: 5000, cigarette: 7000 })[s.kind] + (s.bin === 'yes' ? 1200 : 0), l1: 400 + (s.kind === 'capsule' ? 300 : 0) + (s.bin === 'yes' ? 100 : 0) }),
+    budget: (s) => ({ l0: ({ drinks: 14000, snacks: 16800, coffee: 6000, capsule: 14000, ice: 9000, ticket: 9800, change: 2500, detergent: 5700, cigarette: 7000 })[s.kind] + (s.bin === 'yes' ? 1200 : 0), l1: 400 + (s.kind === 'capsule' ? 300 : 0) + (s.bin === 'yes' ? 100 : 0) }),
     slots: {
       kind: Object.keys(VK),
       lit: ['yes', 'no'],
@@ -72,7 +72,7 @@
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), R = F.rng(s.colors.seed | 0), { rod, tslab } = T;
     // (L1: the outline and the big faces only; the small fittings drop out)
-    const KEEP = /^(body(\.(r|lo|hi|cap|sign|panel|lower|unit\.\d+\.\d+))?|plinth|display|window|pay|pay\.cup|cup|cup\.grate|drop|drop\.\d+\.\d+|dome\.\d+\.\d+|crank\.\d+\.\d+|screen|button|slot|bin|bin\.lid)$/;
+    const KEEP = /^(body(\.(r|lo|hi|cap|sign|panel|lower|unit\.\d+\.\d+))?|plinth|display|window|pay|pay\.cup|cup|cup\.grate|drop|drop\.\d+\.\d+|dome\.\d+\.\d+(\.card)?|crank\.\d+\.\d+|screen|button|slot|bin|bin\.lid)$/;
     const box = (name, ...a) => { if (hi || KEEP.test(name)) T.box(name, ...a); };
     const lathe = (name, ...a) => { if (hi || KEEP.test(name)) T.lathe(name, ...a); };
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
@@ -117,6 +117,11 @@
       box('drop.mouth', 'iron', xa + 0.025, xb - 0.025, fr - 0.02, fr - 0.016, z0 + 0.025, z1 - 0.025, 0, kDark, sharp);
       if (hi) tslab('drop.flap', 'plastic', xa + 0.03, xb - 0.03, [0, fr - 0.024, z0 + 0.03], [0, fr - 0.032, z1 - 0.03], 0.006, lin(0x4a4e54));
     }
+    // (flat print on the front: a panel, a slanted band, a word)
+    const DEC = { solid: false, sharp: true, joint: true }, FL = (x, y, z) => ({ o: [x, y, z], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }), sd9 = Math.abs(s.colors.seed | 0);
+    const dq = (name, mat, a, b, e, f, y, k, sl = 0) => { if (hi) m.as(name, mat, () => m.quad([a, y, e], [b, y, e], [b + sl, y, f], [a + sl, y, f], [0, -1, 0], k), DEC); };
+    const say = (name, text, x, z, h, y, k, wide) => { if (hi) F.flatWords(m, name, 'gloss', text, FL(x, y, z), h, k, { mid: 1, wide, d: 0 }); };
+    const lumB = kPale[0] + kPale[1] + kPale[2], kAcc = lumB > 1.4 ? lin([0x1f5fa8, 0xc0322a, 0x2a7a4a][sd9 % 3]) : lin(0xf4f2ea), kAcc2 = lumB > 1.4 ? lin([0x7ab8e0, 0xf0b040, 0xa8cc60][sd9 % 3]) : lin(0xf0c040);
     const probes = [];
     if (s.kind === 'drinks' || s.kind === 'cigarette') {
       // a lit display of dummy products in rows, a button under each, over a printed panel and the drop
@@ -136,6 +141,8 @@
           else if (hi) {
             if (R() < 0.55) lathe('display.can.' + r + '.' + j, 'aluminum', [u, fr + 0.06, zs + 0.012], [0, 0, 1], [[0, 0.026], [0.008, 0.031], [0.11, 0.031], [0.12, 0.026]], 10, k);
             else lathe('display.bottle.' + r + '.' + j, 'plastic', [u, fr + 0.06, zs + 0.012], [0, 0, 1], [[0, 0.028], [0.006, 0.033], [0.11, 0.033], [0.135, 0.022], [0.15, 0.012], [0.17, 0.012]], 10, k);
+            const kL = k[0] + k[1] + k[2] > 1.3 ? lin([0xc0322a, 0x1f5fa8, 0x2a7a4a][(j + r) % 3]) : lin((j + r) % 3 ? 0xf6f3e8 : 0xf2cc48), c9 = [u, fr + 0.06];
+            F.wrapLabel(m, 'display.label', 'plastic', c9, 0.0345, zs + 0.045, zs + 0.088, -1.25, 1.25, kL, 5); F.wrapLabel(m, 'display.label', 'plastic', c9, 0.0353, zs + 0.058, zs + 0.075, -0.5, 0.5, k, 2);
           }
           // its button (a knob to pull on the cigarette machine) on the shelf's front
           if (cig) lathe('knob.' + r + '.' + j, 'chrome', [u, fr - 0.004, zs + 0.13], [0, -1, 0], [[0, 0.01], [0.018, 0.01], [0.026, 0.016], [0.032, 0.012]], N(10, 6), kSteel);
@@ -145,6 +152,13 @@
       }
       // the printed panel under the display; the money column; the drop
       box('body.panel', 'powder', x0 + 0.04, xm0 - 0.02, fr - 0.01, fr, 0.5, z0 - 0.04, 0.004, kPale);
+      { // (the header's name, the panel's bands and words)
+        const a = x0 + 0.04, b = xm0 - 0.02, e = 0.5, f = z0 - 0.04, y = fr - 0.0114, w = b - a, h = f - e, sl = h * 0.35, t = w * 0.09;
+        say('body.sign.text', cig ? 'TOBACCO' : ['ICE COLD DRINKS', 'COLD DRINKS', 'REFRESH'][sd9 % 3], 0, (z1 + H) / 2, (H - z1 - 0.08) * 0.62, fr - 0.0114, lit ? (lumB > 1.4 ? kAcc : lin(0x24406a)) : kAcc, W * 0.7);
+        dq('body.panel.print', 'gloss', a + w * 0.7, a + w * 0.7 + t * 1.6, e + 0.004, f - 0.004, y, kAcc, sl * 0.3); dq('body.panel.print', 'gloss', a + w * 0.7 - t * 0.9, a + w * 0.7 - t * 0.25, e + 0.004, f - 0.004, y, kAcc2, sl * 0.3);
+        if (cig) say('body.panel.text', 'ID NEEDED', a + w * 0.33, e + h * 0.5, 0.05, y, kAcc, w * 0.5);
+        else { say('body.panel.text', 'COLD', a + w * 0.33, e + h * 0.66, h * 0.24, y, kAcc, w * 0.5); say('body.panel.text', 'ALL DAY', a + w * 0.33, e + h * 0.32, h * 0.14, y, kAcc, w * 0.5); }
+      }
       pay(xm, z1 - 0.05);
       cup(xm, 0.72);
       drop(x0 + 0.06, xm0 - 0.04, pl + 0.12, 0.45);
@@ -165,10 +179,16 @@
           // the coil: a helix of wire along the row (L0); the bag at its front; the price tag on the shelf's edge
           if (hi) m.as('coil.' + r + '.' + j, 'chrome', () => { const pts = []; const len = yb - 0.1 - (fr + 0.08), turns = 7; for (let q = 0; q <= turns * 8; q++) { const t = (q / 8) * Math.PI * 2; pts.push([u + Math.cos(t) * 0.04, fr + 0.08 + (len * q) / (turns * 8), cz + Math.sin(t) * 0.04]); } K.sweepPath(m, pts, K.circle(0.0025, 4), kSteel, [0, 0, 1], { smooth: true }); }, { joint: true, solid: false });
           box('coil.bag.' + r + '.' + j, 'foil', u - cw * 0.38, u + cw * 0.38, fr + 0.025, fr + 0.075, zs + 0.01, zs + Math.min(rh - 0.03, 0.17), 0.004, k);
+          if (hi) { // (the bag's print: a band and its name over a round picture, a price on the tag)
+            const h9 = Math.min(rh - 0.03, 0.17) - 0.01, bw = cw * 0.76, y = fr + 0.0236, zb = zs + 0.01, q = r * 3 + j * 5, pale = k[0] + k[1] + k[2] > 1.3, k1 = lin(pale ? [0xc0322a, 0x2a5ab0, 0x2a7a4a][q % 3] : [0xf6f0dc, 0xf4cc40, 0xf0a030][q % 3]), k2 = lin(pale ? 0xf6f0dc : 0x3a2418), rr = Math.min(bw, h9) * 0.26, zc = zb + h9 * 0.34;
+            dq('coil.print', 'gloss', u - bw * 0.44, u + bw * 0.44, zb + h9 * 0.62, zb + h9 * 0.86, y, k1); say('coil.print', ['CHIPS', 'NUTS', 'PUFFS', 'TWISTS', 'CHEWS', 'MINTS', 'BITES'][q % 7], u, zb + h9 * 0.74, h9 * 0.16, y - 0.0014, k2, bw * 0.76);
+            m.as('coil.print', 'gloss', () => { const c = Array.from({ length: 8 }, (_, i) => [u + rr * Math.cos(((i + 0.5) * Math.PI) / 4), y, zc + rr * Math.sin(((i + 0.5) * Math.PI) / 4)]); m.quad(c[0], c[1], c[2], c[3], [0, -1, 0], k1); m.quad(c[0], c[3], c[4], c[7], [0, -1, 0], k1); m.quad(c[4], c[5], c[6], c[7], [0, -1, 0], k1); }, DEC);
+          }
           box('coil.tag.' + r + '.' + j, 'plastic', u - 0.02, u + 0.02, fr + 0.004, fr + 0.01, zs - 0.012, zs + 0.004, 0, kWhite, sharp);
         }
       }
       box('body.panel', 'powder', x0 + 0.04, xm0 - 0.02, fr - 0.01, fr, pl + 0.5, z0 - 0.04, 0.004, kPale);
+      { const a = x0 + 0.04, b = xm0 - 0.02, y = fr - 0.0114; if (z0 - 0.04 - pl - 0.5 > 0.03) say('body.panel.text', 'SNACKS', (a + b) / 2, (pl + 0.5 + z0 - 0.04) / 2, (z0 - 0.54 - pl) * 0.7, y, kAcc, (b - a) * 0.7); }
       pay(xm, z1 - 0.1);
       // the keypad: a grid of square keys
       const kz = z1 - 0.55;
@@ -186,11 +206,16 @@
           const xc = (xa + xb) / 2, km = lin(0x7a4420), ks = lin(0xe0d2bc), f9 = { o: [xc, fr - 0.01, 1.2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] };
           m.as('body.panel.mug', 'plastic', () => F.slab(m, f9, [[-0.06, 0], [0.06, 0], [0.078, 0.02], [0.082, 0.13], [-0.082, 0.13], [-0.078, 0.02]], -0.0005, 0.0045, 0, km), { sharp: true });
           m.as('body.panel.mug', 'plastic', () => K.sweepPath(m, [[0.079, 0.105], [0.115, 0.1], [0.122, 0.065], [0.108, 0.038], [0.077, 0.035]].map(([a, b]) => [xc + a, fr - 0.0125, 1.2 + b]), K.circle(0.007, 6), km, [0, 1, 0]), { joint: true });
-          for (const e of [-1, 0, 1]) m.as('body.panel.steam', 'plastic', () => K.sweepPath(m, [0, 1, 2, 3, 4].map((q) => [xc + e * 0.045 + (q % 2 ? 0.01 : -0.01), fr - 0.0105, 1.345 + q * 0.022]), K.circle(0.005, 6), ks, [0, 1, 0]), { joint: true });
+          for (const e of [-1, 0, 1]) m.as('body.panel.steam', 'plastic', () => K.sweepPath(m, Array.from({ length: 11 }, (_, q) => [xc + e * 0.045 + Math.sin(q * 0.75) * 0.009, fr - 0.0105, 1.345 + q * 0.009]), K.circle(0.0045, 5), ks, [0, 1, 0], { smooth: true }), { joint: true });
+          // (a warm disc behind the cup, its cream band, the saucer; bands across the lower panel)
+          m.as('body.panel.sun', 'gloss', () => { const r = Math.min(0.17, (xb - xa) / 2 - 0.012), c = Array.from({ length: 24 }, (_, i) => [xc + r * Math.cos((i * Math.PI) / 12), fr - 0.0106, 1.305 + r * 0.86 * Math.sin((i * Math.PI) / 12)]); for (let i = 1; i < 23; i++) m.tri(c[0], c[i], c[i + 1], [0, -1, 0], lin(lit ? 0xeab868 : 0x8a5a34)); }, DEC);
+          dq('body.panel.band', 'gloss', xc - 0.0805, xc + 0.0805, 1.262, 1.29, fr - 0.0152, lin(0xf2e6cc)); box('body.panel.saucer', 'plastic', xc - 0.115, xc + 0.115, fr - 0.0145, fr - 0.0096, 1.186, 1.1985, 0, km, sharp);
+          dq('body.lower.band', 'gloss', x0 + 0.05, xm0 - 0.03, 0.36, 0.4, fr - 0.0114, lin(0xc88a4a)); dq('body.lower.band', 'gloss', x0 + 0.05, xm0 - 0.03, 0.335, 0.348, fr - 0.0114, ks);
           F.words(m, 'body.panel.word', 'gloss', 'COFFEE', xc, 1.09, 0.07, fr - 0.0136, fr - 0.0096, lit ? lin(0x7a4420) : ks, { wide: xb - xa - 0.08 });
           F.words(m, 'body.lower.word', 'gloss', 'HOT AND FRESH', xc, 0.44, 0.05, fr - 0.0136, fr - 0.0096, ks, { wide: xb - xa - 0.06 });
         }
         for (let i = 0; i < 6; i++) box('button.' + i, 'plastic', xa + 0.03 + (i % 3) * ((xb - xa - 0.06) / 3), xa + 0.03 + (i % 3) * ((xb - xa - 0.06) / 3) + (xb - xa - 0.06) / 3 - 0.012, fr - 0.018, fr - 0.01, 1.48 + Math.floor(i / 3) * 0.06, 1.52 + Math.floor(i / 3) * 0.06, 0.002, lin(pick([0x6a3a1a, 0xc8a050, 0xe8e2d4, 0x2a2a2a], R)));
+        for (let i = 0; i < 6; i++) { const bw = (xb - xa - 0.06) / 3, a = xa + 0.03 + (i % 3) * bw, e = 1.48 + Math.floor(i / 3) * 0.06; dq('button.plate', 'gloss', a + 0.004, a + bw - 0.016, e + 0.007, e + 0.033, fr - 0.0194, lin(0xf6f0e0)); say('button.text', ['LATTE', 'MOCHA', 'BLACK', 'COCOA', 'WHITE', 'TEA'][i], a + (bw - 0.012) / 2, e + 0.02, 0.016, fr - 0.0206, lin(0x3a2418), bw - 0.04); }
       }
       // the cup station: a recess (dark mouth), a grate, a cup in it
       box('cup', 'stainless', xa + 0.08, xb - 0.08, fr - 0.016, fr, 0.62, 0.98, 0.008, kSteel);
@@ -218,11 +243,19 @@
         if (hi) {
           const nc = Math.floor((wb - wa - 0.004) / 0.052);
           for (let q = 0; q < nc; q++) {
-            const cx = wa + 0.028 + q * 0.052, nl = 1 + Math.floor(R() * Math.min(4, (zw1 - zw0 - 0.01) / 0.05));
+            const cx = wa + 0.028 + q * 0.052, nl = Math.min(2 + Math.floor(R() * 2), Math.floor((zw1 - zw0 - 0.01) / 0.05));
             for (let l = 0; l < nl; l++) lathe('dome' + nm + '.cap.' + q + '.' + l, 'plastic', [cx, fr + 0.05, zw0 + l * 0.05], [0, 0, 1], [[0, 0.004], [0.006, 0.02], [0.025, 0.025], [0.044, 0.02], [0.05, 0.004]], 8, lin(pick(SNACK, R)));
           }
         } else box('dome' + nm + '.caps', 'plastic', wa, wb, fr + 0.02, fr + 0.08, zw0, zw0 + 0.06, 0, lin(pick(SNACK, R)), sharp);
-        box('dome' + nm + '.card', 'paper', b - 0.11, b - 0.03, fr + 0.004, fr + 0.008, zw1 - 0.12, zw1 - 0.02, 0, lin(pick([0xf0eee8, 0xe8c030, 0xc83a32], R)), sharp);
+        { // the card in the window: the set's name, its toys in a row, what one turn costs
+          const kc = lin(pick([0xf0eee8, 0xe8c030, 0xc83a32], R)), Q = sd9 + r * 7 + i * 3, ze = zw1 - 0.006, zf = zw0 + (zw1 - zw0) * 0.46, ca = wa + 0.004, cb = wb - 0.004, cw9 = cb - ca, ch = ze - zf, y = fr - 0.0066, kd = kc[1] > 0.4 ? lin(0x2a3a6a) : lin(0xf8f4e4), xc = (ca + cb) / 2;
+          box('dome' + nm + '.card', 'paper', ca, cb, fr - 0.0052, fr + 0.0052, zf, ze, 0, kc, sharp);
+          if (hi) {
+            dq('card.print', 'gloss', ca + 0.004, cb - 0.004, ze - ch * 0.32, ze - 0.004, y, kd); say('card.print', ['MINI CATS', 'TINY FOOD', 'ROBOTS', 'SEA PALS', 'DINO EGGS', 'LUCKY FROG', 'SPACE DOG', 'RING SET'][Q % 8], xc, ze - ch * 0.165, ch * 0.2, y - 0.0012, kc, cw9 * 0.84);
+            for (const e of [-1, 0, 1]) F.motif(m, 'card.toy', 'gloss', { o: [xc + e * cw9 * 0.3, fr - 0.0052, zf + ch * 0.36], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, [0, 1, 2, 5][(Q + e + 1) % 4], Math.min(ch * 0.2, cw9 * 0.12), lin([0xe85a8a, 0x3a9ad8, 0x4aa85a, 0xf08a2a][(Q + e + 1) % 4]), lin(0xf8e070));
+            say('unit.price', ['200', '300', '400'][Q % 3], (a + b) / 2 - 0.09, z + rowH * 0.13, 0.03, fr - 0.0012, kU[0] + kU[1] + kU[2] > 1.3 ? lin(0x2a2c30) : lin(0xf6f3e8), 0.06);
+          }
+        }
         lathe('crank' + nm, 'chrome', [(a + b) / 2 + 0.05, fr, z + rowH * 0.28], [0, -1, 0], [[0, 0.04], [0.012, 0.04], [0.02, 0.03]], N(14, 6), kSteel);
         if (hi) box('crank' + nm + '.grip', 'plastic', (a + b) / 2 + 0.05 - 0.035, (a + b) / 2 + 0.05 + 0.035, fr - 0.035, fr - 0.02, z + rowH * 0.28 - 0.01, z + rowH * 0.28 + 0.01, 0.004, kDark);
         box('pay.coin' + nm, 'stainless', (a + b) / 2 - 0.08, (a + b) / 2 - 0.04, fr - 0.012, fr, z + rowH * 0.24, z + rowH * 0.32, 0.003, kSteel);
@@ -240,7 +273,7 @@
         for (const g of [-1, 1]) for (const [u, z, e] of [[0.34, 0.09, 0.05], [0.41, 0.16, 0.036]]) box('body.sign.cube', 'gloss', g * W * u - e / 2, g * W * u + e / 2, fr - 0.014, fr - 0.0096, zd1 + z - e / 2, zd1 + z + e / 2, 0, lin(0x7ac0e8), sharp);
         const nb = 3, bw = (wb - wa - 0.02) / nb, bh = (ze - za) * 0.27; for (let j = 0; j < 3; j++) for (let i = 0; i < nb; i++) { const a = wa + 0.012 + i * bw, z = za + 0.008 + j * (bh + 0.006), kb = lin([0xa8d4ee, 0xc4e2f2, 0x94c6e6][(i + j) % 3]); box('drop.bag', 'plastic', a, a + bw - 0.006, fw - 0.0042, fw + 0.0004, z, z + bh, 0, kb, sharp); F.words(m, 'drop.bag.text', 'gloss', 'ICE', a + bw / 2 - 0.003, z + bh * 0.36, Math.min(0.05, bh * 0.4), fw - 0.0084, fw - 0.0038, kI, { wide: bw * 0.6 }); }
         F.rim((u, v, e, f) => box('drop.rim', 'chrome', u, v, fw - 0.008, fw + 0.0052, e, f, 0, kSteel, sharp), wa - 0.022, wb + 0.022, za - 0.022, ze + 0.022, 0.0216); for (const z of [zd0 + 0.1, zd1 - 0.2]) box('drop.hinge', 'chrome', xa - 0.012, xa + 0.02, fr - 0.046, fr - 0.0396, z, z + 0.09, 0, kSteel, sharp);
-        F.words(m, 'drop.text', 'gloss', 'BAG OF ICE', 0.06, zd0 + 0.34, 0.06, fr - 0.0442, fr - 0.0396, lin(0xf4f8fa), { wide: W * 0.5 });
+        F.words(m, 'drop.text', 'gloss', 'BAG OF ICE', 0.06, zd0 + 0.34, 0.06, fr - 0.0442, fr - 0.0396, kPale[0] + kPale[1] + kPale[2] > 1.2 ? kI : lin(0xf4f8fa), { wide: W * 0.5 });
       }
       if (hi) rod('drop.handle', 'chrome', [xb - 0.06, fr - 0.06, zd0 + 0.5], [xb - 0.06, fr - 0.06, zd0 + 0.9], 0.012, kSteel, { n: 8 });
       if (hi) for (const z of [zd0 + 0.52, zd0 + 0.88]) box('drop.handle.post', 'chrome', xb - 0.07, xb - 0.05, fr - 0.06, fr - 0.04, z - 0.01, z + 0.01, 0.002, kSteel);
@@ -254,6 +287,11 @@
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const a = xa + c * bw + 0.004, b = xa + (c + 1) * bw - 0.004, zz0 = z0 + r * bh + 0.004, zz1 = z0 + (r + 1) * bh - 0.004;
         if (hi || (r === 0 && c === 0)) box('button.' + r + '.' + c, litMat, a, b, fr - 0.016, fr - 0.01, zz0, zz1, hi ? 0.002 : 0, lin(pick([0xfff4e0, 0xf0e0c0, 0xe8f0f8, 0xf8d8c8], R)), sharp);
+        if (hi) { // (what it buys: the best rows a bowl and its price, the rest a name on a colored band; one or two sold out)
+          const y = fr - 0.0157, q = r * cols + c, mk = (p, u, e, f, k, l = 1) => box('button.mark', 'gloss', p, u, y - 0.0024 * l, y - 0.0024 * (l - 1) + 0.0006, e, f, 0, k, sharp), w = b - a, h = zz1 - zz0, kI = lin(0x3a3230), kF = lin([0xb8542a, 0xe0b04a, 0x8a4a2a, 0xd8d0a8, 0xc83a2a, 0x6a8a3a][(q * 5) % 6]);
+          if (r > rows - 3) { const cx = a + w * 0.32, cz = (zz0 + zz1) / 2, r9 = Math.min(w * 0.24, h * 0.34); lathe('button.bowl', 'gloss', [cx, y + 0.0004, cz], [0, -1, 0], [[0, r9], [0.0032, r9 * 0.97]], 12, lin([0x2a4a7a, 0xa8302a, 0x2a2c30][(q * 7) % 3])); lathe('button.food', 'gloss', [cx, y - 0.0024, cz], [0, -1, 0], [[0, r9 * 0.78], [0.0032, r9 * 0.74]], 12, kF); F.words(m, 'button.price', 'gloss', String(380 + ((q * 7) % 12) * 50), a + w * 0.77, zz0 + h * 0.18, h * 0.24, y - 0.003, y + 0.0004, lin(0xb02a20), { wide: w * 0.36 }); mk(a + w * 0.62, b - 0.006, zz1 - h * 0.34, zz1 - h * 0.26, kI); mk(a + w * 0.62, b - w * 0.2, zz1 - h * 0.5, zz1 - h * 0.42, kI); }
+          else { mk(a + 0.004, a + 0.013, zz0 + 0.005, zz1 - 0.005, kF); mk(a + 0.02, b - 0.008 - ((q * 5) % 3) * w * 0.1, zz1 - h * 0.42, zz1 - h * 0.28, kI); mk(b - w * 0.42, b - 0.008, zz0 + h * 0.2, zz0 + h * 0.34, lin(0xb02a20)); if (q % 11 === 4) mk(a + 0.016, b - 0.004, (zz0 + zz1) / 2 - 0.008, (zz0 + zz1) / 2 + 0.008, lin(0xd8241a), 2); }
+        }
       }
       if (!hi) box('button', litMat, xa, xb, fr - 0.016, fr - 0.01, z0 + bh, z1, 0, lin(0xf0e8d8), sharp);
       box('screen', 'screen', xa, xa + 0.2, fr - 0.02, fr - 0.006, z0 - 0.14, z0 - 0.04, 0.003, lin(0x2a4a6a));
@@ -272,6 +310,14 @@
       box('pay.coin', 'iron', -0.004, 0.004, fr - 0.016, fr - 0.012, H - 0.56, H - 0.52, 0, kDark, sharp);
       if (s.pay === 'card') box('pay.card', 'plastic', -0.05, 0.05, fr - 0.02, fr - 0.012, H - 0.7, H - 0.62, 0.004, lin(0x3a3c40));
       cup(0, 0.36, 'cup');
+      if (hi) { // (CHANGE across the top, the notes it takes, a lit bezel round the slot, its lock)
+        const y = fr - 0.012, kA = lin([0xc83a2a, 0x1f5fa8, 0x2a7a4a][Math.abs(s.colors.seed | 0) % 3]), P = (n, mt, a, b, l, e, f, k) => box(n, mt, a, b, y - 0.003 * l, y - 0.003 * (l - 1) + 0.0006, e, f, 0, k, sharp), w = W / 2 - 0.05;
+        P('face', 'gloss', -w, w, 1, H - 0.205, H - 0.105, kA); F.words(m, 'face.text', 'gloss', 'CHANGE', 0, H - 0.155, 0.062, y - 0.0064, y - 0.0026, kWhite, { wide: 2 * w - 0.04, mid: 1 });
+        F.rim((a, b, e, f) => box('slot.rim', 'lamp', a, b, y - 0.0065, y + 0.0006, e, f, 0, lin(0x5ae07a), sharp), -0.072, 0.072, H - 0.462, H - 0.388, 0.0095); P('face', 'gloss', -w, w, 1, 0.52, 0.605, kA.map((v) => v * 0.85));
+        [1, 5, 10, 20].forEach((v, i) => { const x = (i - 1.5) * (w / 2.05), q = w / 4.7; P('note', 'paper', x - q, x + q, 2, 0.538, 0.588, lin(0xa8c89a)); F.words(m, 'note.text', 'paper', String(v), x, 0.563, 0.03, y - 0.0092, y - 0.0054, lin(0x24502e), { wide: q * 1.3, mid: 1 }); });
+        lathe('lock', 'chrome', [w - 0.03, y, H - 0.54], [0, -1, 0], [[0, 0.013], [0.008, 0.013], [0.011, 0.01]], 14, kSteel); for (const [i, k] of [[0, 0x5ae07a], [1, 0xe04a3a]]) box('lamp', 'lamp', -w + 0.012 + i * 0.026, -w + 0.026 + i * 0.026, y - 0.003, y + 0.0006, H - 0.267, H - 0.253, 0, lin(k), sharp);
+        F.words(m, 'cup.text', 'gloss', 'COINS', 0, 0.445, 0.03, fr - 0.0036, fr + 0.0006, kB[0] + kB[1] + kB[2] > 1.2 ? lin(0x24262a) : kWhite, { mid: 1 });
+      }
     } else {
       // detergent: a small window of boxes, a button a product, the drop
       const xa = x0 + 0.04, xb = x1 - 0.04, z0 = H - 0.5, z1 = H - 0.1;
@@ -282,6 +328,14 @@
       for (let i = 0; i < n; i++) {
         box('window.box.' + i, 'carton', xa + i * cw + 0.01, xa + (i + 1) * cw - 0.01, fr + 0.02, fr + 0.06, z0, z0 + 0.2, 0, lin(pick(SNACK, R)), sharp);
         box('button.' + i, 'plastic', xa + i * cw + 0.02, xa + (i + 1) * cw - 0.02, fr - 0.016, fr, z0 - 0.09, z0 - 0.05, 0.003, lin(0xe8e4dc));
+      }
+      if (hi) { // (a pale back and a second shelf in the window, names on the boxes, a price on each button, SOAP over it and suds on the front)
+        const SN = ['SUDS', 'BRITE', 'SOFT', 'FRESH'], Q = Math.abs(s.colors.seed | 0), zs = z0 + 0.225; box('window.back', 'plastic', xa, xb, fr + 0.093, fr + 0.1005, z0, z1, 0, kWhite, sharp); box('window.shelf', 'plastic', xa + 0.0012, xb - 0.0012, fr + 0.012, fr + 0.0935, zs - 0.012, zs, 0, lin(0xc8ccd0), sharp);
+        for (let i = 0; i < n; i++) { const a = xa + i * cw + 0.01, b = a + cw - 0.02, y = fr + 0.0202, x = (a + b) / 2, t = SN[(i + Q) % 4]; lathe('window.badge', 'gloss', [x, y, z0 + 0.125], [0, -1, 0], [[0, (b - a) * 0.42], [0.003, (b - a) * 0.41]], 16, lin(0xfaf6e8)); F.words(m, 'window.text', 'gloss', t, x, z0 + 0.125, 0.03, y - 0.0062, y - 0.0026, lin(0xb02a30), { wide: (b - a) * 0.72, mid: 1 }); box('window.band', 'gloss', a + 0.0005, b - 0.0005, y - 0.003, y + 0.0006, z0 + 0.025, z0 + 0.05, 0, lin(0xf0cc3a), sharp);
+          lathe('window.jug', 'plastic', [x, fr + 0.05, zs - 0.0005], [0, 0, 1], [[0, 0.03], [0.004, 0.034], [0.075, 0.034], [0.1, 0.014], [0.11, 0.014]], 14, lin([0x2f7fc8, 0xe8742a, 0x8a5ab8, 0x3aa86a][(i + (Q >> 2)) % 4])); lathe('window.jug.cap', 'plastic', [x, fr + 0.05, zs + 0.109], [0, 0, 1], [[0, 0.017], [0.022, 0.016]], 12, kWhite); box('window.jug.label', 'paper', x - 0.02, x + 0.02, fr + 0.0142, fr + 0.03, zs + 0.02, zs + 0.06, 0, kWhite, sharp);
+          F.words(m, 'button.text', 'gloss', String(i + 1), x, z0 - 0.07, 0.022, fr - 0.0192, fr - 0.0156, lin(0x24262a), { mid: 1 }); }
+        const kT = kB[0] + kB[1] + kB[2] > 1.2 ? lin(0x1f4a8a) : kWhite; F.words(m, 'body.text', 'gloss', 'SOAP', 0, H - 0.06, 0.05, fr - 0.0036, fr + 0.0006, kT, { mid: 1 });
+        const pa = xa, pb = xb - 0.17, za = pl + 0.45, ze = z0 - 0.13; box('front', 'gloss', pa, pb, fr - 0.003, fr + 0.0006, za, ze, 0, lin(0x2f7fc8), sharp); F.words(m, 'front.text', 'gloss', 'WASH DAY', (pa + pb) / 2, ze - 0.05, 0.05, fr - 0.0066, fr - 0.0026, kWhite, { wide: pb - pa - 0.04, mid: 1 }); [[0.2, 0.2, 0.034], [0.5, 0.3, 0.046], [0.78, 0.18, 0.03], [0.32, 0.5, 0.02], [0.72, 0.52, 0.024]].forEach(([u, v, q], i) => { const x = pa + (pb - pa) * u, z = za + (ze - 0.09 - za) * v, r9 = Math.min(q, (ze - 0.09 - za) * v - 0.002); if (r9 < 0.008) return; lathe('front.suds', 'gloss', [x, fr - 0.0026, z], [0, -1, 0], [[0, r9], [0.0034, r9 * 0.98]], 16, lin([0xe8f4fc, 0xc4e2f6][i % 2])); lathe('front.shine', 'gloss', [x - r9 * 0.3, fr - 0.0056, z + r9 * 0.3], [0, -1, 0], [[0, r9 * 0.24], [0.003, r9 * 0.23]], 8, lin(0xffffff)); });
       }
       pay(xb - 0.07, z0 - 0.12);
       drop(xa, xb - 0.16, pl + 0.15, pl + 0.42);
@@ -321,7 +375,7 @@
       konbini: { kind: ['atm-lobby', 'copier', 'terminal'] },
       photo: { kind: ['photo', 'copier'] },
     },
-    palette(s, r) { return { bank: pick(BANK, r), body: pick([0xe8e6e0, 0xd8dadc, 0x3a3c40, 0xf2f0ea], r) }; },
+    palette(s, r) { return { bank: pick(BANK, r), body: pick([0xe8e6e0, 0xd8dadc, 0x5c6068, 0xf2f0ea], r) }; },
     details(s) {
       const atm = /^atm/.test(s.kind);
       return atm ? ['fascia', 'screen', 'hood', 'keypad', 'shield', 'card', 'cash', 'receipt', 'camera', 'band', s.kind !== 'atm-wall' && 'plinth', s.kind === 'atm-drive' && 'island', s.kind === 'atm-drive' && 'bollard']
@@ -415,6 +469,19 @@
       tslab('panel.screen', 'screen', x0 + 0.1, x0 + 0.32, [0, yf + 0.025, zt + 0.0], [0, yf - 0.06, zt - 0.03], 0.034, lin(0x2a5a8a), { sharp: true });
       box('tray.exit', 'powder', x1, x1 + 0.2, -0.15, 0.15, 0.55, 0.57, 0.004, kBody);
       box('tray.exit.post', 'powder', x1, x1 + 0.02, -0.12, 0.12, 0.45, 0.55, 0.003, kBody);
+      if (hi) {
+        // (up close: the front cover with its latch, sizes and levels on the paper drawers, keys and a
+        // green start on the panel, originals in the feeder, copies in the tray, vents, a jam label)
+        const kIn = kBody.map((v) => v * 0.55), kInk = lin(0x3a4048), kNm = kBody[0] < 0.3 ? kWhite : kInk, Pn = (f) => [0, yf + 0.04 - 0.12 * f, zt + 0.02 - 0.05 * f], key = (a, b, f0, f1, k, t = 0.036, mt = 'plastic', nm = 'panel.key') => tslab(nm, mt, a, b, Pn(f0), Pn(f1), t, k, { sharp: true });
+        box('cover', 'powder', x0 + 0.02, x1 - 0.02, yf + 0.006, yf + 0.0205, 0.49, 0.86, 0.004, kBody.map((v) => Math.min(1, v * 1.04))); box('cover.latch', 'plastic', x1 - 0.17, x1 - 0.06, yf + 0.0025, yf + 0.0065, 0.815, 0.837, 0.0015, kIn); F.words(m, 'cover.text', 'gloss', ['COPYWELL', 'DUPLEX 400', 'PAGEMATE'][Math.round(W * 1000) % 3], x0 + 0.13, 0.826, 0.02, yf + 0.0025, yf + 0.0065, kNm, { wide: 0.17, mid: 1 });
+        for (let i = 0; i < 3; i++) { const z = 0.09 + i * 0.13 + 0.058; box('tray.card', 'paper', x0 + 0.05, x0 + 0.1, yf - 0.0025, yf + 0.0005, z - 0.02, z + 0.02, 0, kWhite, sharp); F.words(m, 'tray.text', 'paper', ['A3', 'B4', 'A4'][i], x0 + 0.075, z, 0.022, yf - 0.0055, yf - 0.002, kInk, { mid: 1 }); box('tray.level', 'plastic', x1 - 0.062, x1 - 0.052, yf - 0.0025, yf + 0.0005, z - 0.025, z + 0.025, 0, kDark, sharp); box('tray.level', 'plastic', x1 - 0.0605, x1 - 0.0535, yf - 0.0052, yf - 0.002, z - 0.023, z - 0.012 + i * 0.012, 0, lin(0xe8a03a), sharp); }
+        const kx = x0 + 0.37; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) key(kx + c * 0.026, kx + c * 0.026 + 0.02, 0.14 + r * 0.2, 0.14 + r * 0.2 + 0.14, lin(0xc8ccd0)); key(kx + 0.095, kx + 0.13, 0.5, 0.86, lin(0x3aa84a)); key(kx + 0.095, kx + 0.13, 0.16, 0.36, lin(0xc83a2a));
+        for (let i = 0; i < 4; i++) key(x0 + 0.112 + i * 0.05, x0 + 0.152 + i * 0.05, 0.24, 0.42, lin([0xe8eef4, 0x7ab0e0, 0xe8eef4, 0xf0c050][i]), 0.0388, 'screen', 'panel.view'); key(x0 + 0.112, x0 + 0.262, 0.52, 0.56, lin(0xc0d8ec), 0.0388, 'screen', 'panel.view'); key(x0 + 0.112, x0 + 0.222, 0.64, 0.68, lin(0xc0d8ec), 0.0388, 'screen', 'panel.view');
+        // (the feeder's bed: a raised rim, originals between its guides)
+        const a = x0 + 0.1, b = x1 - 0.16, c = yf + 0.15, d = yb - 0.12, zf = zt + 0.16; box('feeder.head', 'powder', x1 - 0.14, x1 - 0.07, yf + 0.11, yb - 0.09, zf - 0.001, zf + 0.0175, 0.006, kBody); box('feeder.paper', 'paper', a + 0.01, b + 0.024, c + 0.012, d - 0.012, zf - 0.0005, zf + 0.007, 0, kWhite, sharp); for (const [e, g] of [[c, c + 0.008], [d - 0.008, d]]) box('feeder.guide', 'plastic', a + 0.03, b, e, g, zf - 0.0005, zf + 0.0135, 0, kIn, sharp); for (let i = 0; i < 9; i++) box('feeder.line', 'paper', a + 0.04 + i * 0.026, a + 0.0435 + i * 0.026, c + 0.03, d - 0.03 - ((i * 5) % 3) * 0.03, zf + 0.0062, zf + 0.0098, 0, lin(0x8a8e98), sharp);
+        for (let i = 0; i < 3; i++) box('copies.' + i, 'paper', x1 + 0.006 + i * 0.004, x1 + 0.176 + i * 0.004, -0.115 + (i % 2) * 0.008, 0.11 + (i % 2) * 0.008, 0.5695 + i * 0.004, 0.574 + i * 0.004, 0, lin([0xf4f2ea, 0xe8ecf2, 0xf8f6f0][i]), sharp); for (let i = 0; i < 7; i++) box('copies.line', 'paper', x1 + 0.035 + i * 0.018, x1 + 0.0385 + i * 0.018, -0.09, 0.085 - ((i * 7) % 3) * 0.02, 0.5812, 0.5848, 0, lin(0x8a8e98), sharp);
+        for (let i = 0; i < 9; i++) box('vent', 'plastic', x0 - 0.0018, x0 + 0.0016, yb - 0.3, yb - 0.06, 0.62 + i * 0.022, 0.63 + i * 0.022, 0, kIn, sharp);
+      }
       if (s.coinbox === 'yes') {
         // the coin box on a post beside it (left)
         const cx = x0 - 0.18;
@@ -436,6 +503,18 @@
       box('screen', 'screen', x0 + 0.05, x1 - 0.05, yf + 0.04, yf + 0.05, H - 0.27, H - 0.07, 0, lin(0x2a5a8a), sharp);
       box('body.cap', 'powder', x0 + 0.01, x1 - 0.01, yf + 0.06, yb - 0.02, H - 0.05, H, 0.008, lin(s.kind === 'photo' ? 0x2f5fa8 : 0xc83a32));
       box('slot', 'iron', -0.1, 0.1, yf + 0.05, yf + 0.06, H - 0.42, H - 0.39, 0.002, kDark);
+      if (hi) {
+        // (its front dressed: what it is on the head's sides, a colored panel with its steps, a slip
+        // in the slot; prints on show, or a card pad)
+        const y0 = yf + 0.06, ph = s.kind === 'photo', kA = lin(ph ? 0x2f5fa8 : 0xc83a32), zt = ph ? H - 0.68 : H - 0.6, zb = zt - 0.34, a = -pw / 2 + 0.02, b = pw / 2 - 0.02, P = (n, mt, p, q, l, e, f, k) => box(n, mt, p, q, y0 - 0.0028 * l - 0.0004, y0 - 0.0028 * (l - 1) + 0.0004, e, f, 0, k, sharp);
+        P('front', 'gloss', a, b, 1, zb, zt, kA.map((v) => v * 0.9)); F.words(m, 'front.text', 'gloss', ph ? 'PHOTOS' : 'TICKETS', 0, zt - 0.035, 0.04, y0 - 0.0062, y0 - 0.0024, kWhite, { wide: b - a - 0.03, mid: 1 });
+        for (let i = 0; i < 3; i++) { const z = zt - 0.115 - i * 0.075; if (z - 0.03 < zb) break; lathe('front.step', 'gloss', [a + 0.035, y0 - 0.0024, z], [0, -1, 0], [[0, 0.018], [0.0034, 0.0175]], 18, kWhite); F.words(m, 'front.num', 'gloss', String(i + 1), a + 0.035, z, 0.02, y0 - 0.0092, y0 - 0.0054, kA, { mid: 1 }); for (const [q, w] of [[0.007, 1], [-0.007, 0.65]]) P('front.line', 'gloss', a + 0.065, a + 0.065 + (b - a - 0.085) * w, 2, z + q - 0.0024, z + q + 0.0024, kWhite); }
+        for (const g of [-1, 1]) box('head.band', 'gloss', g > 0 ? x1 - 0.0115 : x0 + 0.0085, g > 0 ? x1 - 0.0085 : x0 + 0.0115, yf + 0.08, yb - 0.05, H - 0.21, H - 0.14, 0, kA, sharp);
+        F.rim((p, q, e, f) => box('rim', 'plastic', p, q, yf + 0.0365, yf + 0.0505, e, f, 0, kDark, sharp), x0 + 0.043, x1 - 0.043, H - 0.277, H - 0.063, 0.0075);
+        box('slot.lamp', 'lamp', 0.11, 0.122, yf + 0.0555, yf + 0.0605, H - 0.41, H - 0.4, 0, lin(0x5ae07a), sharp);
+        if (ph) { const zz = H - 0.54; [[-0.095, 0xd87a4a], [-0.03, 0x4a8ab8], [0.035, 0x6aa05a]].forEach(([x, k], i) => { box('print.' + i, 'paper', x, x + 0.06, yf - 0.05 + i * 0.006, yf + 0.04, zz - 0.0005, zz + 0.0035, 0, kWhite, sharp); box('print.pic', 'paper', x + 0.005, x + 0.055, yf - 0.045 + i * 0.006, yf + 0.035, zz + 0.0028, zz + 0.0062, 0, lin(k), sharp); }); }
+        else { box('slip', 'paper', -0.04, 0.04, yf + 0.02, yf + 0.052, H - 0.4075, H - 0.4035, 0, kWhite, sharp); box('pad', 'plastic', 0.03, 0.115, y0 - 0.022, y0 + 0.001, H - 0.56, H - 0.45, 0.005, kDark); box('pad.view', 'screen', 0.04, 0.105, y0 - 0.0252, y0 - 0.0215, H - 0.482, H - 0.46, 0, lin(0x9ad0b0), sharp); for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) box('pad.key', 'plastic', 0.0415 + c * 0.0225, 0.0575 + c * 0.0225, y0 - 0.0252, y0 - 0.0215, H - 0.5 - r * 0.0155, H - 0.489 - r * 0.0155, 0, lin(r === 3 ? [0xc83a2a, 0xe8c83a, 0x3aa84a][c] : 0xc8ccd0), sharp); }
+      }
       if (s.kind === 'photo') {
         box('tray', 'plastic', -0.12, 0.12, yf - 0.06, yf + 0.06, H - 0.56, H - 0.54, 0.003, kDark);
         box('tray.side.0', 'plastic', -0.12, -0.11, yf - 0.06, yf + 0.06, H - 0.54, H - 0.5, 0.002, kDark);

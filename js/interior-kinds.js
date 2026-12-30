@@ -63,8 +63,12 @@
   I.LOOKS = Object.keys(LOOK_PACKS);
   // a regional pack's look (a pack of one's own: the country's everyday one)
   I.lookOf = (packId, region) => LOOK_OF[packId] || (region === 'jp' ? 'jp-urban' : 'suburban');
+  // Does this building stand in Japan? And its pieces, told so (their signs are in Japanese then: js/furnish-prints.js):
+  // a room of js/interiors.js says it of its own; a flat, the rooms of a civic building's design and a yard are told here.
+  I.inJapan = (b) => { const B = MB.buildings; try { const r = (b && b.resolved) || {}, p = r.footprint && r.footprint[0]; return !!B.leftHandPack(B.biome(r.biome || (p && B.biomeAt(p[0], p[1])))); } catch (e) { return false; } };
+  I.saidIn = (pieces, jp) => (jp ? pieces.map((p) => (p.spec && !p.spec.jp ? Object.assign({}, p, { spec: Object.assign({}, p.spec, { jp: 1 }) }) : p)) : pieces);
   const JP_LOOKS = ['jp-urban', 'jp-old', 'okinawa', 'jp-snow', 'onsen'];
-  I.lookOfRoom = (room) => (room.look && LOOK_PACKS[room.look] ? room.look : JP_LOOKS.includes(room.look) ? room.look : room.region === 'jp' || room.recipe === 'konbini' ? 'jp-urban' : 'suburban');
+  I.lookOfRoom = (room) => (room.look && LOOK_PACKS[room.look] ? room.look : JP_LOOKS.includes(room.look) ? room.look : room.region === 'jp' || (!room.region && room.recipe === 'konbini') ? 'jp-urban' : 'suburban');
 
   // ---- venue kinds ----------------------------------------------------------------------------------
   // A trade's sub-kinds (RECIPE_REWORK.md "Venue kinds", INTERIORS_GUIDE.md 2): a bar is a dive, a
@@ -119,7 +123,7 @@
       coffee: { label: 'Coffee shop', back: 'espresso', ctFix: { front: ['case', 'panelled', 'fluted', 'tile'] }, cakestand: 0.35, wall: 'banquette', tables: { table: 'cafe', chair: 'cafe' }, armchairs: 2, fill: ['condiment', 'armchairs', 'beans', 'cooler', 'plant'], floorFix: { pattern: ['wood-strip', 'hex', 'tile', 'penny'] }, perSeat: 3.8, walls: [0xf2ece0, 0xe4dccc, 0xd8e0d8, 0x3a3a38, 0xe8d8c0] },
       espresso: { label: 'Espresso bar', back: 'grinders', front: 'espresso', ctFix: { front: ['plain', 'fluted', 'tile'], top: ['marble', 'granite'], body: ['wood'] }, counterMax: 4.4, ledge: true, mid: 'communal', tables: { table: 'cafe', chair: 'cafe', max: 3 }, fill: ['condiment', 'beans', 'ledge', 'plant'], floorFix: { pattern: ['polished-concrete', 'sealed-concrete', 'wood-strip'], species: ['maple', 'oak'] }, light: 'track', lampFix: { shade: ['cone', 'dome'], finish: ['black', 'white'] }, perSeat: 5.4, schemes: ['window', 'side', 'counter'], walls: [0xf4f4f0, 0xeceae4, 0xe0e2e0, 0x2a2a2c] },
       donuts: { label: 'Coffee and donuts', back: 'short', blMax: 1.9, behind: 'donuts', ctFix: { front: ['case'], body: ['laminate'], top: ['laminate', 'granite'] }, tables: { table: 'fastfood', tfix: { shape: ['square'] }, chair: 'fastfood', cfix: { kind: ['side-chair'] } }, coolers: 2, fill: ['condiment', 'cooler', 'beans', 'plant'], floorFix: { pattern: ['quarry', 'vct', 'checker'] }, light: 'bright', accent: false, perSeat: 4.6, walls: [0xf4ead8, 0xf8f0e0, 0xf0e4d0, 0xe8eef0] },
-      bakery: { label: 'Bakery cafe', back: 'short', blMax: 1.9, behind: 'bread', ctFix: { front: ['case'], top: ['granite', 'marble', 'stainless'], back: ['shelves', 'drawers'] }, counterMax: 4.0, cakestand: 0.6, mid: 'displays', tables: { table: 'bistro', chair: 'cafe', max: 3 }, fill: ['bread', 'displays', 'cooler', 'plant'], floorFix: { pattern: ['hex', 'tile', 'checker', 'wood-strip'] }, light: 'bakery', lampFix: { shade: ['globe', 'dome'] }, perSeat: 7.5, walls: [0xf6f0e4, 0xeee4d2, 0xe8e0d0, 0xdcd4c4] },
+      bakery: { label: 'Bakery cafe', back: 'short', blMax: 1.9, behind: 'bread', ctFix: { front: ['case'], top: ['granite', 'marble', 'stainless'], back: ['shelves', 'drawers'] }, counterMax: 4.0, cakestand: 0.6, mid: 'displays', tables: { table: 'bistro', chair: 'cafe', max: 6 }, fill: ['bread', 'displays', 'cooler', 'plant'], floorFix: { pattern: ['hex', 'tile', 'checker', 'wood-strip'] }, light: 'bakery', lampFix: { shade: ['globe', 'dome'] }, perSeat: 7.5, walls: [0xf6f0e4, 0xeee4d2, 0xe8e0d0, 0xdcd4c4] },
       tearoom: { label: 'Tea room', back: 'tea', front: 'cakestand', blFix: { back: ['shelves'] }, ctFix: { body: ['wood'], front: ['panelled', 'fluted'], top: ['marble'] }, tables: { table: 'restaurant', tfix: { shape: ['square', 'round'], top: ['tablecloth'] }, tdims: { W: 0.8 }, chair: 'dining', four: true, mismatch: true, stand: true }, wall: 'banquette', schemes: ['counter', 'side'], fill: ['hutch', 'beans', 'plant'], floorFix: { pattern: ['wood-strip', 'parquet', 'carpet'], species: ['oak', 'cherry'] }, light: 'chandelier', accent: false, sconce: true, perSeat: 4.6, walls: [0xf0dce0, 0xdce8dc, 0xdce4ee, 0xf2ead8, 0xe8dcc8] },
       kissaten: { label: 'Kissaten (old coffee house)', back: 'cups', front: 'siphon', counterSeats: true, blFix: { body: ['wood'], back: ['shelves'], species: ['walnut', 'cherry'] }, ctFix: { body: ['wood'], front: ['panelled', 'plain'], top: ['butcher-block'], species: ['walnut', 'cherry'] }, wall: 'booths', tables: { table: 'cafe', tfix: { shape: ['square', 'round'], top: ['wood', 'marble'], base: ['pedestal-x', 'pedestal-disc'] }, chair: 'dining', cfix: { kind: ['side-chair'], seat: ['padded-square'], back: ['upholstered', 'spindle'] } }, fill: ['magazines', 'beans', 'plant'], floorFix: { pattern: ['wood-strip', 'parquet', 'carpet'], species: ['walnut', 'cherry'] }, light: 'kissaten', lampFix: { shade: ['dome', 'globe'], finish: ['brass'] }, dim: 0.75, maxArea: 100, perSeat: 3.8, schemes: ['counter', 'side'], walls: [0x4a3424, 0x5a4030, 0x3a2a22, 0x6a5040] },
       chain: { label: 'Chain cafe', back: 'espresso', ctFix: { front: ['case', 'plain'], body: ['laminate', 'wood'] }, counterMax: 5.0, wall: 'banquette', mid: 'communal', tables: { table: 'cafe', chair: 'cafe' }, armchairs: 3, fill: ['condiment', 'armchairs', 'beans', 'cooler', 'plant'], floorFix: { pattern: ['wood-strip', 'polished-concrete', 'tile'] }, light: 'chain', lampFix: { shade: ['cone', 'dome'] }, minArea: 40, perSeat: 3.8, walls: [0x3a4a3e, 0x5a4a3a, 0xe8e0d0, 0xd8d0c0, 0x2e3436] },
@@ -153,7 +157,7 @@
       takeout: { label: 'Takeout counter', sit: false, back: 'order', side: null, far: null, front: null, floor: null, minArea: 10, perSeat: 2.0, floorFix: { pattern: ['quarry', 'vct', 'tile'] }, walls: [0xf0ece0, 0xe8d8b8, 0xf4f0e8, 0xd8e4e0, 0xe8e0c8] },
       fastfood: { label: 'Fast-food restaurant', sit: false, back: 'order', side: 'booths', far: 'booths', front: 'booths', floor: 'four', minArea: 30, perSeat: 1.4, floorFix: { pattern: ['quarry', 'tile', 'vct'] }, walls: [0xe8e4dc, 0xc8302a, 0xe8b020, 0x3a3a3c] },
       soba: { label: 'Soba and udon shop', sit: false, back: 'counter', side: null, far: 'zashiki', front: 'sample', floor: 'rect', minArea: 20, perSeat: 1.4, floorFix: { pattern: ['sealed-concrete', 'quarry', 'wood-strip'], species: ['hinoki', 'pine'] }, walls: [0xe8dcc0, 0xd8c8a0, 0xc8b898, 0x5a4a3a] },
-      yakiniku: { label: 'Yakiniku (tabletop grill)', sit: true, back: 'pass', side: null, far: 'booths', front: null, floor: 'grill', minArea: 30, perSeat: 1.6, dim: 0.9, floorFix: { pattern: ['sealed-concrete', 'tile', 'wood-strip'], species: ['walnut', 'oak'] }, walls: [0x3a2e28, 0x2a2624, 0xe8dcc8, 0x5a3a2a] },
+      yakiniku: { label: 'Yakiniku (tabletop grill)', sit: true, back: 'pass', side: null, far: 'booths', front: null, floor: 'grill', minArea: 30, perSeat: 1.6, dim: 0.9, floorFix: { pattern: ['sealed-concrete', 'tile', 'wood-strip'], species: ['walnut', 'oak'] }, walls: [0x3a2e28, 0x2a2624, 0x6a4a36, 0x5a3a2a] },
       // (a ramen shop, room 19: the counter before the open line, its stools, a few tables in a
       // bigger one; the ticket machine by the door, water self-service; INTERIORS_GUIDE.md 3)
       ramen: { label: 'Ramen shop', sit: false, back: 'counter', side: null, far: null, front: null, floor: 'rect', minArea: 12, perSeat: 1.1, floorFix: { pattern: ['sealed-concrete', 'quarry', 'tile'], species: ['pine', 'oak'] }, walls: [0xf0e8d8, 0xe8dcc0, 0x3a3028, 0xd8c8a8, 0x8a2a22] },
@@ -179,7 +183,7 @@
     platelunch: { classic: {}, twos: { floor: 'two' }, booths: { far: 'booths' } },
     fastfood: { classic: {}, twos: { far: null, floor: 'two' }, high: { side: null, front: null, floor: 'high' } },
     soba: { classic: {}, tables: { far: null }, plain: { front: null, floor: 'rect' } },
-    yakiniku: { classic: {}, open: { far: null }, zashiki: { far: 'zashiki' } },
+    yakiniku: { classic: { side: 'booths' }, onewall: {}, open: { far: null }, zashiki: { far: 'zashiki' } },
     ramen: { classic: {}, counter: { floor: null }, twos: { floor: 'two' } },
     gyudon: { classic: {}, straight: { u: false, floor: 'rect' } },
     kaiten: { classic: {}, booths: { far: 'booths' } },
@@ -237,7 +241,7 @@
   I.VENUES.hall = {
     lobby: { label: 'Hotel lobby', minArea: 40 },
     banquet: { label: 'Banquet hall', minArea: 60 },
-    theatre: { label: 'Theatre lobby', minArea: 30 },
+    theatre: { label: 'Theatre lobby', minArea: 30 }, playhouse: { label: 'Playhouse lobby', minArea: 30 },
   };
   // gaming halls (rooms 26, 47; INTERIORS_GUIDE.md 4, "Pachinko and casinos"): 26 Japan's pachinko
   // parlor, 47 a casino (js/interiors.js RECIPES.gaming)
@@ -271,7 +275,7 @@
     'office:jp': { must: ['desk', 'desk chair', 'filing cabinet'], expected: [{ any: ['front desk'], from: 60, wide: 6, deep: 10 }], roomy: [{ role: "chief's desk", from: 50 }] },
     // the shops: a counter to pay at, and the goods the shop is named for
     'shop:variety': { must: ['counter', ['wall shelves', 'filler shelf', 'gondola']], expected: [{ any: ['gondola'], from: 60, wide: 6 }] },
-    'shop:general': { must: ['counter', ['wall shelves', 'filler shelf', 'gondola']], expected: [{ any: ['gondola'], from: 60, wide: 6 }] },
+    'shop:general': { must: ['counter', ['wall shelves', 'filler shelf', 'display table']], expected: [{ any: ['display table'], from: 60, wide: 6 }] },
     'shop:pharmacy': { must: ['counter', ['wall shelves', 'filler shelf']], expected: [{ any: ['gondola'], from: 60, wide: 6, deep: 9 }], roomy: [{ role: 'pharmacy counter', from: 54 }] },
     'shop:boutique': { must: ['counter', 'wall bay'], expected: [{ any: ['fitting room'], from: 45, wide: 6, deep: 7 }, { any: ['display table', 'four-way rack', 'round rack'], from: 45, wide: 6, deep: 9 }] },
     'shop:outfitter': { must: ['counter', 'wall bay'], expected: [{ any: ['fitting room'], from: 45, wide: 6, deep: 7 }, { any: ['display table', 'four-way rack', 'round rack'], from: 45, wide: 6, deep: 9 }] },
@@ -288,17 +292,18 @@
     'shop:marine': { must: ['counter', ['rope rack', 'parts board', 'rod rack']] },
     'shop:mattress': { must: ['counter', 'mattress'], expected: [{ any: ['pillow shelves'], from: 60, wide: 6 }] },
     'shop:grocery': { must: ['counter', 'produce stand', ['wall shelves', 'filler shelf', 'gondola', 'coolers']], expected: [{ any: ['gondola'], from: 60, wide: 7, deep: 14 }] },
-    countershop: { must: ['counter', 'stock shelves'] },
+    countershop: { must: ['counter', ['trade stand', 'trade shelf', 'rice bins', 'miso vats', 'trade work']], expected: [{ any: ['trade work', 'trade shelf'], from: 40, wide: 4.5, deep: 7 }, { any: ['trade stand'], from: 40, wide: 4.5, deep: 7 }] },
     'salon:hair': { must: ['station', 'styling chair'], expected: [{ any: ['shampoo unit'], from: 45, wide: 5 }, { any: ['front desk'], from: 60, wide: 6 }] },
     'salon:barber': { must: ['station', 'barber chair'], expected: [{ any: ['chair', 'bench'], from: 45, wide: 5 }] },
     'salon:nails': { must: [['manicure table', 'pedicure chair']], expected: [{ any: ['manicure table'], from: 45, wide: 6 }] },
     cleaners: { must: ['counter', 'conveyor'], expected: [{ any: ['tag station'], from: 45, wide: 5 }] },
     laundromat: { must: ['washer', 'dryer'], expected: [{ any: ['folding table', 'washer island'], from: 45, wide: 6, deep: 7 }, { any: ['chair'], from: 45, wide: 7 }] },
     'civic:chapel': { must: ['altar', 'pew'] },
-    'civic:classroom': { must: ['board', "teacher's desk", 'table'] },
+    'civic:classroom': { must: ['board', "teacher's desk", ["pupil's desk", 'table']] },
     'civic:warehouse': { must: ['shipping desk', 'shelving'] },
     'hall:lobby': { must: ['front desk', ['club chair', 'sofa', 'bench']], roomy: [{ role: 'sofa', from: 65 }] },
     'hall:banquet': { must: ['table', 'chair'], roomy: [{ role: 'band stand', from: 80 }] },
+    'hall:playhouse': { must: ['concession stand', 'popcorn machine'], expected: [{ any: ['box office'], from: 60, wide: 6 }] },
     'hall:theatre': { must: ['concession stand', 'popcorn machine'], expected: [{ any: ['box office'], from: 60, wide: 6 }] },
     'gaming:pachinko': { must: ['pachinko island', 'chair', 'prize counter'] },
     'gaming:casino': { must: ['cage', 'slot bank', 'stool'], expected: [{ any: ['blackjack table', 'roulette table'], from: 120, wide: 9, deep: 9 }] },
@@ -313,10 +318,14 @@
   // the odds of each kind by the room's regional look (I.lookOfRoom; weights, 0 = never there).
   // A room with no look takes its country's everyday one (us: suburban, jp: jp-urban).
   I.VENUES.laundromat = { coin: { label: 'Coin laundry' } };
-  const VENUE_COLS = { laundromat: ['coin'], bank: ['branch'], bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'], salon: ['hair', 'barber'], office: ['open'], gaming: ['pachinko'], hall: ['lobby'], civic: ['chapel'], bigbox: ['supermarket', 'discount', 'electronics', 'homecenter', 'club'] };
+  // (the family shops of a Japanese shopping street, RECIPES.countershop: each trade a shop of its own)
+  I.VENUES.countershop = { sembei: { label: 'Rice cracker shop' }, tofu: { label: 'Tofu shop' }, rice: { label: 'Rice shop' }, sweets: { label: 'Japanese sweet shop' }, crafts: { label: 'Folk craft shop' }, miso: { label: 'Miso shop' }, tea: { label: 'Tea shop' }, lacquer: { label: 'Lacquerware shop' } };
+  const VENUE_COLS = { laundromat: ['coin'], countershop: ['sembei', 'tofu', 'rice', 'sweets', 'crafts', 'miso', 'tea', 'lacquer'], bank: ['branch'], bar: ['dive', 'pub', 'tavern', 'sports', 'lounge', 'beerhall', 'taproom', 'snack', 'counter', 'tachinomi'], cafe: ['coffee', 'espresso', 'donuts', 'bakery', 'tearoom', 'kissaten', 'chain', 'icecream'], restaurant: ['family', 'pizzeria', 'steakhouse', 'seafood', 'mexican', 'bistro', 'shokudo', 'sushi', 'italian', 'buffet', 'bbq', 'platelunch', 'fastfood', 'soba', 'yakiniku', 'gyudon', 'kaiten'], shop: ['variety', 'general', 'pharmacy', 'boutique', 'outfitter', 'gifts'], salon: ['hair', 'barber'], office: ['open'], gaming: ['pachinko'], hall: ['lobby'], civic: ['chapel'], bigbox: ['supermarket', 'discount', 'electronics', 'homecenter', 'club'] };
   const VENUE_ODDS = {
     //                   hair barber
     office: { suburban: [1], 'jp-urban': [1] },
+    //                       sembei tofu rice sweets crafts miso tea lacquer
+    countershop: { suburban: [1, 1, 1, 1, 1, 1, 1, 1], 'jp-urban': [20, 20, 18, 18, 4, 6, 12, 2], 'jp-old': [16, 10, 8, 20, 16, 8, 14, 8], okinawa: [10, 14, 10, 24, 26, 6, 10, 0], 'jp-snow': [12, 10, 12, 16, 16, 16, 10, 8], onsen: [18, 6, 4, 26, 22, 6, 10, 8] },
     //              supermarket discount electronics homecenter club (only on the biggest boxes)
     bigbox: { suburban: [44, 24, 11, 13, 8], urban: [56, 22, 18, 2, 2], southwest: [42, 28, 9, 13, 8], gulf: [44, 28, 8, 13, 7], farm: [38, 25, 4, 28, 5], lodge: [42, 23, 6, 24, 5], vegas: [44, 22, 14, 8, 12], 'jp-urban': [1, 0, 0, 0, 0] },
     gaming: { suburban: [1], 'jp-urban': [1] },
@@ -432,7 +441,7 @@
   // the trade's others at its own odds.
   // (a works on its lot, js/works-plan.js: a building type's own `works` names its place)
   I.VENUES.works = {}; VENUE_COLS.works = []; VENUE_ODDS.works = { suburban: [], 'jp-urban': [] };
-  const darkIn = (d) => (d.areas || []).some((a) => ['singing room', 'dance floor', 'black box'].includes(a.type));
+  const darkIn = (d) => (d.areas || []).some((a) => ['singing room', 'dance floor', 'black box', 'movie auditorium', 'stage auditorium'].includes(a.type));
   I.PLACES = [];
   for (const [id, d] of Object.entries(MB.venueDefs || {})) {
     const [rec, was] = String(d.replaces || 'bar').split('/');
@@ -568,10 +577,11 @@
       return (r.venue && I.venueId('shop', r.venue)) || byUse || (t && I.VENUES.shop[t] ? t : null) || (chr === 'pharmacy' ? 'pharmacy' : null);
     }
     if (recipe === 'civic') return (r.venue && I.venueId('civic', r.venue)) || { 3: 'warehouse', 4: 'classroom', 5: 'chapel' }[use] || null;
-    if (recipe === 'hall') return (r.venue && I.venueId('hall', r.venue)) || { 45: 'banquet', 48: 'theatre', 49: 'lobby' }[use] || null;
+    if (recipe === 'hall') return (r.venue && I.venueId('hall', r.venue)) || { 45: 'banquet', 48: /opera|playhouse|theat(re|er)-block/.test((b && b.buildingType) || '') ? 'playhouse' : 'theatre', 49: 'lobby' }[use] || null;
     if (recipe === 'gaming') return (r.venue && I.venueId('gaming', r.venue)) || { 26: 'pachinko', 47: 'casino' }[use] || null;
     if (recipe === 'office') return (r.venue && I.venueId('office', r.venue)) || { 16: 'realtor', 37: 'tax', 28: 'jp' }[use] || (/realt/.test(r.trade || '') ? 'realtor' : r.trade === 'tax' ? 'tax' : null);
     if (recipe === 'salon') return (r.venue && I.venueId('salon', r.venue)) || (use === 31 || /nail/.test(r.trade || '') ? 'nails' : /barber/.test(r.trade || '') ? 'barber' : null);
+    if (recipe === 'countershop') return I.venueId('countershop', r.venue) || I.venueId('countershop', r.trade);
     const tradeKind = recipe === 'restaurant' && r.trade ? I.venueId('restaurant', String(r.trade).split('/').pop()) : null;
     const venue = r.venue || (r.shops && r.shops[0] && r.shops[0].venue) || { pub: 'pub', jazz: 'lounge' }[r.trade] || tradeKind || (recipe === 'restaurant' ? K.typeVenue(b, use) || K.CODE_VENUE[use] : null) || (recipe === 'cafe' && (r.trade === 'icecream' || use === 42) ? 'icecream' : recipe === 'cafe' && r.trade === 'bakery' ? 'bakery' : null) || (use === 10 ? 'donuts' : null);
     return (venue && I.venueId(recipe, venue)) || null;

@@ -7,6 +7,7 @@
 // `petcrates`: to wait in, or cats to adopt. Looks: steel, wire, shell, wood.
 // `groomtable`: Looks: hydraulic, folding, electric, cabinet. `dogtub`: Looks: steel, ramp, tiled, shell.
 // `petdryer`: Looks: stand, box.
+// `laundrysign`: on the wall over the machines. Kinds: word, steps, prices.
 // Front toward -y, back at +y (against the wall). Loads after js/furnish-ink.js.
 (function () {
   const G = typeof window !== 'undefined' ? window : globalThis;
@@ -16,6 +17,53 @@
   const WOODY = { finish: ['wood', 'painted'], species: Object.keys(SPECIES) }, WALL = { wall: true, clearance: { front: 0.8, back: 0, side: 0 } };
   const dim = (k, v) => k.map((q) => Math.min(1, q * v)), seeded = (s, r) => ({ seed: Math.floor(r() * 1e9) });
   const LAUNDRY = [0x2a3a5a, 0xc85a4a, 0xe8e2d4, 0x6a8a70, 0xd8b060, 0x8aa8c0, 0x5a4a6a];
+
+  // ---- on the laundry's walls, over the machines ------------------------------------------------------------------
+  // word: what a wall is for, big. Looks: letters (cut, between two stripes), band (a painted board with suds), lit (a
+  // light box). steps: how it is done, in four cards. prices: what each machine takes
+  F.family({
+    id: 'laundrysign', name: 'Laundry wall signs', kind: 'walldecor', budget: { l0: 9000, l1: 300 },
+    slots: { kind: ['word', 'steps', 'prices'], look: ['letters', 'band', 'lit'], say: ['WASH', 'DRY', 'FOLD', 'LAUNDRY'] },
+    dims: { w: (s) => ({ word: [1.2, 3.2], steps: [1.6, 2.2], prices: [0.8, 1.05] }[s.kind]), d: (s) => (s.look === 'lit' ? [0.08, 0.1] : [0.03, 0.04]), h: (s) => (s.kind === 'word' ? [0.36, 0.56] : [0.5, 0.6]) },
+    rules: () => [], styles: { coin: { kind: ['word', 'steps', 'prices'] } },
+    palette: (s, r) => ({ seed: Math.floor(r() * 1e9), main: pick([0x1f5fa0, 0x14807c, 0xc8402e, 0xd87a1e, 0x3a4a78], r), pale: pick([0xe8f0f4, 0xf6f2e4, 0xe2efe8], r) }), details: () => ['sign'],
+    build(s, lod, m) {
+      const c = ctx(s, lod, m), { hi, N, R, box, lathe, x0, x1, y0, y1, W, H } = c, L = s.look, kM = lin(s.colors.main), kP = lin(s.colors.pale), kI = dim(kM, 0.62), kW = lin(WHITE), yf = y0 + 0.008;
+      const disc = (x, z, r, y, k, q = 20) => lathe('sign', 'gloss', [x, y + 0.0004, z], FW, [[0, r], [0.0022, r], [0.003, r * (r < 0.05 ? 0.84 : 0.96)]], q, k);
+      const ring = (x, z, r, y, k) => { disc(x, z, r, y, k, 22); disc(x, z, r * 0.8, y - 0.003, kP, 20); };
+      if (!hi) { box('sign', 'gloss', x0, x1, L === 'letters' && s.kind === 'word' ? y1 - 0.02 : yf, y1, 0, H, 0, L === 'letters' ? kM : s.kind === 'word' ? kM : kP, SJ); return done(WALL); }
+      if (s.kind === 'word' && L === 'letters') {
+        for (const [a, b] of [[0, 0.03], [0.042, 0.054], [H - 0.03, H]]) for (let i = 0, n = Math.ceil(W / 0.5); i < n; i++) box('sign', 'gloss', x0 + (i * W) / n, x0 + ((i + 1) * W) / n, y1 - 0.012, y1, a, b, 0, a === 0.042 ? kI : kM, SJ);
+        F.words(m, 'sign', 'gloss', s.say, 0, (0.054 + H - 0.03) / 2, H - 0.15, y0 + 0.004, y1, kM, { mid: true, wide: W - 0.12 });
+      } else {
+        const lit = L === 'lit', f = 0.022; box('sign', lit ? 'powder' : 'gloss', x0, x1, yf, y1, 0, H, 0.004, lit ? lin(0x3a3d42) : s.kind === 'word' ? kM : kP); let y = yf;
+        if (lit) { box('sign', 'screen', x0 + f, x1 - f, yf - 0.004, yf + 0.005, f, H - f, 0, s.kind === 'word' ? dim(kP, 0.92) : kP, SJ); y = yf - 0.004; }
+        const kT = lit ? kM : kW;
+        if (s.kind === 'word') {
+          const w = F.words(m, 'sign', 'gloss', s.say, 0, H / 2, H - 0.17, y - 0.004, y + 0.0005, kT, { mid: true, wide: W - 0.5 }).w;
+          // (suds, bigger toward the ends)
+          for (const g of [-1, 1]) { const a = w / 2 + 0.09, b = W / 2 - 0.05; let q = 0; for (let x = a + 0.03; x < b - 0.03 && q < 7; q++) { const r = 0.018 + 0.03 * R(), z = 0.07 + r + (H - 0.14 - 2 * r) * ((q * 0.62 + 0.2) % 1); if (x + r > b) break; disc(g * (x + r * 0.5), z, r, y, q % 3 === 1 ? dim(kT, 0.8) : kT, 14); x += r * 1.7 + 0.03; } }
+        } else if (s.kind === 'prices') {
+          box('sign', 'gloss', x0 + f, x1 - f, y - 0.002, y + 0.0005, H - 0.13, H - f, 0, kM, SJ); F.words(m, 'sign', 'gloss', 'PRICES', 0, H - 0.076, 0.06, y - 0.005, y - 0.0015, kW, { mid: true, wide: W - 0.2 });
+          const add = Math.floor(R() * 4), P = [['SMALL WASH', 2.75, 400], ['LARGE WASH', 4.5, 700], ['BIG LOAD', 7.25, 1000], ['DRY 8 MIN', 0.25, 100]], st = (H - 0.17) / P.length;
+          P.forEach(([t, usd, yen], i) => { const z = H - 0.145 - (i + 0.5) * st, n = F.JP ? yen + (i < 3 ? 100 * (add % 3) : 0) + '円' : (usd + (i < 3 ? add * 0.25 : 0)).toFixed(2); F.flatWords(m, 'sign', 'gloss', t, { o: [x0 + 0.05 + W * 0.27, y, z], u: X, v: Z, w: FW }, 0.038, kI, { mid: true, wide: W * 0.5 }); F.flatWords(m, 'sign', 'gloss', n, { o: [x1 - 0.05 - W * 0.12, y, z], u: X, v: Z, w: FW }, 0.05, kM, { mid: true, wide: W * 0.24 }); if (i) for (let q = 0; q < 3; q++) box('sign', 'gloss', x0 + 0.05 + (q * (W - 0.1)) / 3, x0 + 0.05 + ((q + 1) * (W - 0.1)) / 3, y - 0.0015, y + 0.0005, z + st / 2 - 0.002, z + st / 2 + 0.002, 0, dim(kP, 0.78), SJ); });
+        } else {
+          // (load it, soap, pay, press start: a card each, its number, its picture, its word)
+          const w = (W - 2 * f - 0.05) / 4, T = ['LOAD', 'SOAP', 'PAY', 'START'];
+          T.forEach((t, i) => {
+            const a = x0 + f + 0.01 + i * (w + 0.01), xm = a + w / 2, yc = y - 0.002, zc = H * 0.54, r = Math.min(w * 0.3, H * 0.2); box('sign', 'gloss', a, a + w, yc, y + 0.0005, f + 0.01, H - f - 0.01, 0, i % 2 ? dim(kP, 0.9) : dim(kP, 0.97), SJ);
+            disc(a + 0.055, H - f - 0.058, 0.034, yc, kM); F.flatWords(m, 'sign', 'gloss', String(i + 1), { o: [a + 0.055, yc - 0.003, H - f - 0.058], u: X, v: Z, w: FW }, 0.036, kW, { mid: true }); F.flatWords(m, 'sign', 'gloss', t, { o: [xm, yc, f + 0.055], u: X, v: Z, w: FW }, 0.05, kI, { mid: true, wide: w - 0.05 });
+            const bit = (p, q, e, g, k, l = 1) => box('sign', 'gloss', xm + p * r, xm + q * r, yc - 0.0016 * l, yc + 0.0005, zc + e * r, zc + g * r, 0, k, SJ);
+            if (i === 0) { bit(-0.95, 0.95, -1, 1, kM); ring(xm, zc - r * 0.12, r * 0.66, yc - 0.0014, kW); bit(-0.75, 0, 0.72, 0.88, kW, 2); }
+            else if (i === 1) { bit(-0.55, 0.55, -1, 0.5, kM); bit(-0.25, 0.25, 0.45, 0.72, kI, 1.6); bit(-0.38, 0.38, 0.7, 0.98, kI, 1.2); disc(xm, zc - r * 0.3, r * 0.34, yc - 0.0014, kW); }
+            else if (i === 2) { ring(xm - r * 0.25, zc + r * 0.1, r * 0.7, yc, kM); disc(xm + r * 0.55, zc - r * 0.42, r * 0.44, yc - 0.004, kI); }
+            else { disc(xm, zc, r * 0.95, yc, lin(0x2f9a58), 26); m.as('sign', 'gloss', () => { const P = [[-0.3, -0.5], [0.55, 0], [-0.3, 0.5]].map(([p, q]) => [xm + p * r, yc - 0.0042, zc + q * r]); m.tri(P[0], P[1], P[2], FW, kW); }, { solid: false, joint: true, sharp: true }); }
+          });
+        }
+      }
+      return done(WALL);
+    },
+  });
 
   // ---- washers and dryers -----------------------------------------------------------------------------------------
   F.family({
@@ -49,9 +97,9 @@
     dims: { w: () => [1.3, 2.6], d: () => [0.76, 1.0], h: () => [0.88, 0.94] },
     rules: () => [], styles: { coin: { look: ['laminate', 'steel', 'butcher', 'bins'] } }, palette, details: () => ['top', 'leg', 'goods'],
     build(s, lod, m) {
-      const c = ctx(s, lod, m), { hi, N, R, Q, box, rod, x0, x1, y0, y1, W, H, bm, kB, kW, up, al } = c, L = s.look, kS = lin(0xb8bdc1), kC = lin(pick([0x2a8a8a, 0x2560a0, 0xe07a26, 0x7ab0c8], R));
-      if (L === 'laminate') { box('top', 'gloss', x0, x1, y0 + 0.003, y1, H - 0.045, H, N(0.012, 0), lin(0xf0f0ea), JR); if (hi) box('top.edge', 'plastic', x0 + 0.013, x1 - 0.013, y0, y0 + 0.004, H - 0.032, H - 0.013, 0, kC, SJ); box('leg.case', 'gloss', x0 + 0.25, x1 - 0.25, y0 + 0.16, y1 - 0.16, 0.08, H - 0.0445, 0, kC, SJ); box('leg.kick', 'powder', x0 + 0.3, x1 - 0.3, y0 + 0.2, y1 - 0.2, 0, 0.0805, 0, lin(DARK), SJ); }
-      else if (L === 'steel') { box('top', 'stainless', x0, x1, y0, y1, H - 0.04, H, N(0.005, 0), kS); for (const x of [x0 + 0.06, x1 - 0.06]) for (const y of [y0 + 0.07, y1 - 0.07]) rod('leg', 'stainless', [x, y, 0], [x, y, H - 0.0395], 0.022, kS, { n: N(12, 4) }); box('leg.shelf', 'stainless', x0 + 0.04, x1 - 0.04, y0 + 0.05, y1 - 0.05, 0.24, 0.265, 0, kS, SJ); }
+      const c = ctx(s, lod, m), { hi, N, R, Q, box, rod, lathe, x0, x1, y0, y1, W, H, bm, kB, kW, up, al } = c, L = s.look, kS = lin(0xb8bdc1), kC = lin(pick([0x2a8a8a, 0x2560a0, 0xe07a26, 0x7ab0c8], R));
+      if (L === 'laminate') { box('top', 'gloss', x0, x1, y0 + 0.003, y1, H - 0.045, H, N(0.012, 0), lin(0xf0f0ea), JR); if (hi) box('top.edge', 'plastic', x0 + 0.013, x1 - 0.013, y0, y0 + 0.004, H - 0.032, H - 0.013, 0, kC, SJ); box('leg.case', 'gloss', x0 + 0.25, x1 - 0.25, y0 + 0.16, y1 - 0.16, 0.08, H - 0.0445, 0, kC, SJ); box('leg.kick', 'powder', x0 + 0.3, x1 - 0.3, y0 + 0.2, y1 - 0.2, 0, 0.0805, 0, lin(DARK), SJ); if (hi) { /* (doors both sides, a word for the last person, a power point on each end; the top's trim) */ const a = x0 + 0.25, b = x1 - 0.25, kF = kC.map((v) => v * 0.62), z1 = H - 0.075, n = Math.max(2, Math.round((b - a) / 0.5)), p = (b - a - 0.04) / n; for (const e of [-1, 1]) { const y = e < 0 ? y0 + 0.16 : y1 - 0.16, put = (nm, mt, u, v, f, g, d, k, d0 = -0.0006) => box(nm, mt, u, v, e < 0 ? y - d : y + d0, e < 0 ? y - d0 : y + d, f, g, 0, k, SJ); put('leg.plate', 'stainless', a + 0.004, b - 0.004, 0.084, 0.17, 0.0045, kS); for (let i = 0; i < n; i++) { const u = a + 0.02 + i * p + 0.005, v = a + 0.02 + (i + 1) * p - 0.005; F.rim((q, r, f, g) => put('leg.door', 'gloss', q, r, f, g, 0.0062, kF), u, v, 0.185, z1, 0.03); const h = i % 2 ? u + 0.01 : v - 0.022; put('leg.pull', 'chrome', h, h + 0.012, z1 - 0.22, z1 - 0.08, 0.02, kS, 0.0052); } F.words(m, 'leg.word', 'gloss', 'PLEASE FOLD AND GO', (a + b) / 2, H - 0.036, 0.018, e < 0 ? y0 - 0.0036 : y1 - 0.0004, e < 0 ? y0 + 0.0004 : y1 + 0.0036, lin(0x2a2c30), { back: e > 0, wide: (b - a) * 0.6 }); } for (const e of [-1, 1]) { const x = e < 0 ? a : b, side = (nm, mt, u, v, f, g, d, k, d0 = -0.0006) => box(nm, mt, e < 0 ? x - d : x + d0, e < 0 ? x - d0 : x + d, u, v, f, g, 0, k, SJ); F.rim((q, r, f, g) => side('leg.end', 'gloss', q, r, f, g, 0.0055, kF), y0 + 0.18, y1 - 0.18, 0.11, z1, 0.03); side('leg.outlet', 'plastic', -0.038, 0.038, 0.42, 0.54, 0.006, lin(0xe8e6e0)); for (const z of [0.455, 0.505]) side('leg.outlet', 'plastic', -0.012, 0.012, z - 0.012, z + 0.012, 0.0095, lin(0x3a3c42), 0.0052); } for (const y of [y0 + 0.05, y1 - 0.054]) box('top.line', 'plastic', x0 + 0.03, x1 - 0.03, y, y + 0.004, H - 0.003, H + 0.0006, 0, kC, SJ); for (let i = 1; i < 3; i++) box('top.line', 'plastic', x0 + (W * i) / 3 - 0.002, x0 + (W * i) / 3 + 0.002, y0 + 0.0545, y1 - 0.0545, H - 0.003, H + 0.0006, 0, kC, SJ); } }
+      else if (L === 'steel') { box('top', 'stainless', x0, x1, y0, y1, H - 0.04, H, N(0.005, 0), kS); for (const x of [x0 + 0.06, x1 - 0.06]) for (const y of [y0 + 0.07, y1 - 0.07]) rod('leg', 'stainless', [x, y, 0], [x, y, H - 0.0395], 0.022, kS, { n: N(12, 4) }); box('leg.shelf', 'stainless', x0 + 0.04, x1 - 0.04, y0 + 0.05, y1 - 0.05, 0.24, 0.265, 0, kS, SJ); if (hi) { /* (a raised lip all round, the sheets' welded seams, a rail to hang things, feet that level, collars where the shelf is clamped) */ const kD2 = kS.map((v) => v * 0.6), n = Math.max(2, Math.round(W / 0.6)); F.rim((a, b, c, d) => box('top.lip', 'stainless', a, b, c, d, H - 0.003, H + 0.0022, 0, kD2, SJ), x0 + 0.012, x1 - 0.012, y0 + 0.012, y1 - 0.012, 0.007); for (let i = 1; i < n; i++) { const x = x0 + (W * i) / n; box('top.seam', 'stainless', x - 0.0025, x + 0.0025, y0 + 0.0195, y1 - 0.0195, H - 0.003, H + 0.0006, 0, kD2, SJ); } for (const x of [x0 + 0.06, x1 - 0.06]) for (const y of [y0 + 0.07, y1 - 0.07]) { lathe('leg', 'chrome', [x, y, 0.226], [0, 0, 1], [[0, 0.029], [0.0145, 0.029]], 14, kS); lathe('leg', 'rubber', [x, y, 0], [0, 0, 1], [[0, 0.03], [0.012, 0.03], [0.024, 0.0235]], 14, lin(DARK)); } for (const y of [y0 + 0.07, y1 - 0.07]) rod('leg.rail', 'chrome', [x0 + 0.075, y, H - 0.13], [x1 - 0.075, y, H - 0.13], 0.008, kS, { n: 8 }); } }
       else if (L === 'butcher') { const n = N(5, 1), w = (y1 - y0) / n; for (let i = 0; i < n; i++) box('top', s.species, x0, x1, y0 + i * w + (i ? 0.0006 : 0), y0 + (i + 1) * w - (i < n - 1 ? 0.0006 : 0), H - 0.05, H, 0, dim(kW, 0.94 + 0.05 * (i % 3)), Object.assign({}, SJ, AL)); for (const x of [x0 + 0.04, x1 - 0.12]) for (const y of [y0 + 0.04, y1 - 0.12]) box('leg', bm, x, x + 0.08, y, y + 0.08, 0, H - 0.0495, 0, kB, up); box('leg.rail', bm, x0 + 0.1195, x1 - 0.1195, y0 + 0.06, y0 + 0.085, H - 0.15, H - 0.0495, 0, kB, al); box('leg.rail', bm, x0 + 0.1195, x1 - 0.1195, y1 - 0.085, y1 - 0.06, H - 0.15, H - 0.0495, 0, kB, al); box('leg.shelf', bm, x0 + 0.05, x1 - 0.05, y0 + 0.1195, y1 - 0.1195, 0.2, 0.23, 0, kB, al); }
       else { box('top', s.species, x0, x1, y0, y1, H - 0.035, H, N(0.005, 0), kW, AL); const n = Math.max(2, Math.round(W / 0.65)), w = (W - 0.06) / n; for (let i = 0; i <= n; i++) { const x = x0 + 0.03 + i * w; box('leg.side', bm, x - 0.012, x + 0.012, y0 + 0.05, y1 - 0.05, 0.08, H - 0.0345, 0, kB, up); } box('leg.shelf', bm, x0 + 0.018, x1 - 0.018, y0 + 0.05, y1 - 0.05, 0.05, 0.0805, 0, kB, al); box('leg.mid', bm, x0 + 0.0415, x1 - 0.0415, -0.01, 0.01, 0.0793, H - 0.0338, 0, dim(kB, 0.9), al); box('leg.kick', 'powder', x0 + 0.05, x1 - 0.05, y0 + 0.1, y1 - 0.1, 0, 0.0505, 0, lin(DARK), SJ); for (let i = 0; i < n; i++) for (const e of [-1, 1]) if (R() < 0.75) { const x = x0 + 0.03 + (i + 0.5) * w; box('basket.' + i, 'plastic', x - 0.2, x + 0.2, e < 0 ? y0 + 0.07 : 0.03, e < 0 ? -0.03 : y1 - 0.07, 0.08, 0.34, N(0.02, 0), lin(pick([0xf0f0ea, 0x7ab0c8, 0xd88a9a], R)), JR); } }
       // (what has been folded, what is still to do)

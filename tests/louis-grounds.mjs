@@ -1,0 +1,23 @@
+// The grounds of Louis' (js/louis-carve.js) on lots of many sizes and shapes: all of it on the lot, nothing on top of anything
+// else, nothing standing in a drive or before the doors, every car able to back out, a smaller garden where there is less room.
+import fs from 'node:fs'; import vm from 'node:vm';
+const w = { MB: {} }; w.window = w; for (const f of ['lot-rules', 'louis-carve']) vm.runInNewContext(fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), w); const C = w.MB.louisCarve;
+let bad = 0; const check = (n, ok, x) => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : '  -> ' + JSON.stringify(x))); };
+const inP = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; }, over = (a, b, e = 0.05) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
+const B = [[0, 1.5, 16, 35.5], [16, 0, 40, 35.5], [40, 1.5, 56, 35.5]], tally = { all: 0, none: 0, round: 0, cars: 0, dock: 0, garden: 0 }, wrong = [], sizes = {};
+for (const wide of [60, 64, 68, 72, 76, 86, 100]) for (const deep of [54, 58, 64, 72, 80, 86, 100]) for (const skew of [0, 6]) for (const way of skew ? [1, -1] : [1]) for (const tilt of [0, 3]) {
+  const lot = [[0, 0], [wide, tilt], [wide - (way < 0 ? skew : 0), deep], [way > 0 ? skew : 0, deep]], o = { lot, building: B, door: [28, -0.5], street: [[[-60, -5 - (tilt * 60) / wide], [wide + 60, -5 + (tilt * (wide + 60)) / wide]]], half: 4.7 }, at = C.spot(o); tally.all++;
+  if (!at) { tally.none++; if (!skew && !tilt && deep > 54) wrong.push([[wide, deep], 'no place on the lot']); continue; }
+  const mv = (r) => [r[0] + at[0], r[1] + at[1], r[2] + at[0], r[3] + at[1]], g = C.carve({ ...o, building: B.map(mv), door: [28 + at[0], at[1] - 0.5] }), say = (why, x) => wrong.push([[wide, deep, skew * way, tilt], why, x]), of = (k) => g.areas.filter((a) => a.kind === k), n = (r) => r.map((v) => +v.toFixed(2));
+  if (g.round) tally.round++; if (g.stalls.length) tally.cars++; if (of('loading').length) tally.dock++; if (of('parterre').length) tally.garden++; if (!skew && !tilt) sizes[wide + 'x' + deep] = [g.round, g.stalls.length, of('parterre').length, of('loading').length];
+  for (const a of g.areas) { if (a.rect.some((v) => !Number.isFinite(v)) || a.rect[2] <= a.rect[0] || a.rect[3] <= a.rect[1]) say('not a rectangle', a); if (!/driveway|path/.test(a.kind)) for (const [i, j] of [[0, 1], [2, 1], [2, 3], [0, 3]]) if (!inP(lot, a.rect[i] + (i ? -0.02 : 0.02), a.rect[j] + (j > 1 ? -0.02 : 0.02))) say('off the lot', a); if (a.kind !== 'building') for (const b of of('building')) if (over(a.rect, b.rect)) say('on the building', a); }
+  // (what may lie on what: the fountain in the court, the orange trees on the paving by the columns)
+  const all = g.areas.filter((a) => a.kind !== 'building'); all.forEach((a, i) => all.slice(i + 1).forEach((b) => { const k = [a.kind, b.kind].sort().join('+'); if (/^(court\+fountain|front walk\+orange tub|parking\+planter|dumpsters\+parking)$/.test(k)) return; if (over(a.rect, b.rect)) say('two things in one place: ' + k, [n(a.rect), n(b.rect)]); }));
+  g.stalls.forEach((s, i) => { g.stalls.slice(i + 1).forEach((q) => { if (over(s.rect, q.rect)) say('two stalls in one', [s, q]); }); for (const a of all) if (!/parking/.test(a.kind) && over(s.rect, a.rect)) say('a stall on ' + a.kind, s); const v = (s.rect[1] + s.rect[3]) / 2 - s.face[1] * -0, u = (s.rect[0] + s.rect[2]) / 2, back = s.face[0] ? [[u + 4, v], [u - 4, v]] : [[u, v - 4]]; if (!back.some(([x, y]) => of('aisle').some((a) => x > a.rect[0] && x < a.rect[2] && y > a.rect[1] && y < a.rect[3]))) say('no aisle to back into', s); });
+  for (const s of g.stalls) for (const b of of('building')) if (over(s.rect, b.rect)) say('a stall in the building', s);
+  if (!of('driveway').length || of('path').length !== 2) say('no way in from the street', g.problems); if (of('aisle').length && !of('dumpsters').length && of('loading').length) say('no bins', 0);
+}
+console.log(JSON.stringify(tally)); console.log(JSON.stringify(sizes));
+check('the grounds are sound on every lot', !wrong.length, [wrong.length, wrong.slice(0, 8)]);
+const F = sizes['86x86']; check('the full garden on the lot it is made for', F && F[0] === 5 && F[1] >= 34 && F[2] >= 2 && F[3] === 1, F); check('a tight lot still has its court and a smaller garden', sizes['64x58'] && !sizes['64x58'][0] && sizes['64x58'][2] >= 2, sizes['64x58']);
+console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);

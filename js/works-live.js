@@ -47,7 +47,7 @@
       try { const rec = await MB.media.get(had.r); if (rec) return { cv: had.cv, l: walls(JSON.parse(new TextDecoder().decode(await new Response(new Blob([rec.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))) }; } catch (e) { console.warn('the saved yard of', b.id, e); }
     }
     if (!(await MB.interiorsLive.load())) return null;
-    const l = restOf(b) ? MB.restPlan.pieces(b) : trade(b) ? MB.tradeYard.pieces(b) : b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
+    const l = MB.interiorKinds.saidIn(restOf(b) ? MB.restPlan.pieces(b) : trade(b) ? MB.tradeYard.pieces(b) : b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), MB.interiorKinds.inJapan(b)), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
     if (D.get('buildings', b.id) === b && keyOf(b) === k) { b.yardBaked = { k, cv: MB.catalogs.now, r }; if (!poke) poke = setTimeout(() => { poke = 0; D.poke('bake'); }, 1500); }
     return { cv: MB.catalogs.now, l };
   }

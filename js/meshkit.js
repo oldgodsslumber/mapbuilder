@@ -129,7 +129,8 @@
   // A body of revolution about the axis from c along ax: prof = [[s, r], ...] (s along the axis);
   // smooth normals round it; capped at the first and last ring if they have a radius (caps: [start,
   // end]). a0..a1: only part of the way round (a hood). UVs: round the shape (meters at the radius)
-  // and along it.
+  // and along it. The outside is on the left of the outline as it runs up the axis, so where it comes back down
+  // inside (a pot, a bowl, a cup) the wall there faces in; an outline given from the top down is turned round.
   function revolve(m, c, ax, prof, n, k, caps = [true, true], a0 = 0, a1 = Math.PI * 2) {
     ax = unit(ax);
     const [u, v] = basis(ax), full = a1 - a0 > 6.28;
@@ -140,18 +141,22 @@
     // (the lean of each length's face, and at each step between two the light runs across if they turn less than 50
     // degrees: the longer length has the say, so a small bevel rounds an edge and a wall stays straight)
     const lean = [], at = [[], []];
-    for (let j = 0; j + 1 < prof.length; j++) { const ds = prof[j + 1][0] - prof[j][0], dr = prof[j + 1][1] - prof[j][1], l = Math.hypot(ds, dr); lean.push(l < 1e-9 ? null : [ds / l, -dr / l, l]); }
-    for (let j = 0; j < lean.length; j++) for (const e of [0, 1]) { const a = lean[j], b = lean[e ? j + 1 : j - 1]; if (!a || !b || a[0] < -1e-9 || b[0] < -1e-9 || a[0] * b[0] + a[1] * b[1] < 0.642) continue; const x = a[0] * a[2] + b[0] * b[2], y = a[1] * a[2] + b[1] * b[2], q = Math.hypot(x, y); if (q > 1e-9) at[e][j] = [x / q, y / q]; }
+    let vol = 0;
+    for (let j = 0; j + 1 < prof.length; j++) { const [s0, r0] = prof[j], [s1, r1] = prof[j + 1]; vol += (s1 - s0) * (r0 * r0 + r0 * r1 + r1 * r1); }
+    const out = vol < -1e-12 ? -1 : 1;
+    for (let j = 0; j + 1 < prof.length; j++) { const ds = prof[j + 1][0] - prof[j][0], dr = prof[j + 1][1] - prof[j][1], l = Math.hypot(ds, dr); lean.push(l < 1e-9 ? null : [(out * ds) / l, (-out * dr) / l, l]); }
+    for (let j = 0; j < lean.length; j++) for (const e of [0, 1]) { const a = lean[j], b = lean[e ? j + 1 : j - 1]; if (!a || !b || a[0] * b[0] + a[1] * b[1] < 0.642) continue; const x = a[0] * a[2] + b[0] * b[2], y = a[1] * a[2] + b[1] * b[2], q = Math.hypot(x, y); if (q > 1e-9) at[e][j] = [x / q, y / q]; }
     let sAcc = 0;
     for (let j = 0; j + 1 < prof.length; j++) {
       const [sa, ra] = prof[j], [sb, rb] = prof[j + 1];
       const seg = Math.hypot(sb - sa, rb - ra), s0 = sAcc;
       sAcc += seg;
       if (ra < 1e-4 && rb < 1e-4) continue;
-      const sl = (ra - rb) / Math.max(1e-5, Math.hypot(sb - sa, ra - rb));
+      if (!lean[j]) continue;
+      const [lr, la] = lean[j];
       for (let i = 0; i < n; i++) {
         const t0 = a0 + ((a1 - a0) * i) / n, t1 = a0 + ((a1 - a0) * (i + 1)) / n;
-        const n0 = unit(add(rad(t0), ax.map((x) => x * sl))), n1 = unit(add(rad(t1), ax.map((x) => x * sl))), nm = unit(add(n0, n1)), nv = (e, t, d) => (at[e][j] ? add(rad(t).map((x) => x * at[e][j][0]), ax.map((x) => x * at[e][j][1])) : d);
+        const n0 = add(rad(t0).map((x) => x * lr), ax.map((x) => x * la)), n1 = add(rad(t1).map((x) => x * lr), ax.map((x) => x * la)), nm = unit(add(n0, n1)), nv = (e, t, d) => (at[e][j] ? add(rad(t).map((x) => x * at[e][j][0]), ax.map((x) => x * at[e][j][1])) : d);
         const na = nv(0, t0, n0), nb = nv(0, t1, n1), nc = nv(1, t1, n1), nd = nv(1, t0, n0);
         const A = ring(sa, ra, t0), B = ring(sa, ra, t1), C = ring(sb, rb, t1), D = ring(sb, rb, t0);
         const UA = [t0 * rm, s0], UB = [t1 * rm, s0], UC = [t1 * rm, s0 + seg], UD = [t0 * rm, s0 + seg];
@@ -162,7 +167,7 @@
     if (!full) return;
     const cap = (s, r, dir, fan) => {
       if (r < 1e-4) return;
-      const o = add(c, ax, s), nn = ax.map((x) => x * dir);
+      const o = add(c, ax, s), nn = ax.map((x) => x * dir * out);
       if (fan && n <= 12 && full) { // (caps: 'fan', for goods by the dozen: from its first corner, two triangles fewer than round a middle)
         const at = (i) => { const t = a0 + ((a1 - a0) * i) / n; return [ring(s, r, t), [Math.cos(t) * r, Math.sin(t) * r]]; }, [p0, u0] = at(0), kk = m.full ? k : shade(k, dir > 0 ? 1.05 : 0.85);
         for (let i = 1; i + 1 < n; i++) { const [p1, u1] = at(i), [p2, u2] = at(i + 1); m.triUV(p0, p1, p2, nn, kk, null, null, null, u0, u1, u2); }
@@ -228,6 +233,52 @@
       m.quad(b[i], b[j], f[j], f[i], out, m.full ? k : shade(k, 0.9));
     }
   }
+  // How to fill a flat outline ([[x, y], ...] counter-clockwise): { mid } a point that sees every side, for a fan
+  // round it (the average of the corners when that does); { tris } corner triples, when a hollow in the outline
+  // leaves no such point. (A fan round a point that does not see a side spills over the edge there.)
+  function capOf(pts) {
+    const L = pts.length, ar = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const mid = [pts.reduce((a, p) => a + p[0], 0) / L, pts.reduce((a, p) => a + p[1], 0) / L];
+    let size = 0;
+    for (const p of pts) size = Math.max(size, Math.abs(p[0] - mid[0]), Math.abs(p[1] - mid[1]));
+    const eps = size * size * 1e-6, sees = (c) => pts.every((p, i) => ar(c, p, pts[(i + 1) % L]) > -eps);
+    if (sees(mid)) return { mid };
+    // what every side looks in on: a box round the outline cut by each side in turn
+    let ker = [[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, y]) => [mid[0] + x * size, mid[1] + y * size]);
+    for (let i = 0; i < L && ker.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % L], cut = [];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9) continue;
+      ker.forEach((p, j) => {
+        const q = ker[(j + 1) % ker.length], dp = ar(a, b, p), dq = ar(a, b, q);
+        if (dp >= 0) cut.push(p);
+        if (dp >= 0 !== dq >= 0) { const t = dp / (dp - dq); cut.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+      });
+      ker = cut;
+    }
+    if (ker.length > 2) {
+      const c = [ker.reduce((a, p) => a + p[0], 0) / ker.length, ker.reduce((a, p) => a + p[1], 0) / ker.length];
+      // (one squeezed against a side would leave slivers)
+      if (pts.every((p, i) => { const q = pts[(i + 1) % L], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return l < 1e-9 || ar(c, p, q) / l > size * 0.03; })) return { mid: c };
+    }
+    // cut off a corner at a time, the best shaped first
+    const idx = pts.map((_, i) => i), tris = [], same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-9;
+    while (idx.length > 3) {
+      let best = -1, score = 0;
+      for (let i = 0; i < idx.length; i++) {
+        const a = pts[idx[(i + idx.length - 1) % idx.length]], b = pts[idx[i]], c = pts[idx[(i + 1) % idx.length]], q = ar(a, b, c);
+        if (q <= eps * 1e-3) continue;
+        const l2 = Math.max((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, (c[0] - b[0]) ** 2 + (c[1] - b[1]) ** 2, (a[0] - c[0]) ** 2 + (a[1] - c[1]) ** 2);
+        if (q / l2 <= score) continue;
+        if (idx.some((j) => { const p = pts[j]; return !same(p, a) && !same(p, b) && !same(p, c) && ar(a, b, p) >= 0 && ar(b, c, p) >= 0 && ar(c, a, p) >= 0; })) continue;
+        score = q / l2; best = i;
+      }
+      if (best < 0) return { mid }; // (an outline that crosses itself: the fan, as ever)
+      tris.push([idx[(best + idx.length - 1) % idx.length], idx[best], idx[(best + 1) % idx.length]]);
+      idx.splice(best, 1);
+    }
+    tris.push(idx);
+    return { tris };
+  }
   // A closed profile swept along a path of points (a bent tube frame, a curved back rail, piping):
   // prof = [[x, y], ...] counter-clockwise, x along `side` (kept square to the path and carried
   // along it without twist), y along the path tangent x side. Options: closed (the path is a loop:
@@ -284,9 +335,12 @@
       }
       along += seg;
     }
-    const cx = prof.reduce((a, q) => a + q[0], 0) / L, cy = prof.reduce((a, q) => a + q[1], 0) / L;
+    if (!caps[0] && !caps[1]) return;
+    const fill = capOf(prof);
     const cap = (i, dir) => {
-      const o2 = P(i, [cx, cy]), nn = scl(T[i], dir);
+      const nn = scl(T[i], dir);
+      if (fill.tris) { for (const t of fill.tris) m.tri(P(i, prof[t[0]]), P(i, prof[t[1]]), P(i, prof[t[2]]), nn, k); return; }
+      const o2 = P(i, fill.mid);
       for (let j = 0; j < L; j++) m.tri(o2, P(i, prof[j]), P(i, prof[(j + 1) % L]), nn, k);
     };
     if (caps[0]) cap(0, -1);
@@ -319,5 +373,21 @@
     return { T, N, P, box, use(m) { m0 = m; return this; } };
   }
 
-  MB.meshkit = { Mesh, lin, shade, hash, add, sub, scl, cross, dot, unit, UP, wood, rbox, basis, revolve, tube, disc, ring, torus, sidesFor, prism, sweepPath, circle, rrect, arcPath, frame, boxUV };
+  // Japanese letters as strokes, for signs indoors and out (js/furnish-prints.js, close-props.js paintText, close-city.js):
+  // katakana and a few simple characters, each on a grid 9 wide and high ("08 88 55": x y pairs). kana(ch) gives
+  // { w, st: [[[x, y], ...], ...] } in a box 1 high, or null; the voiced and the small ones are made from the plain ones.
+  const kana = (() => {
+    const J = {}, G = {}; for (const e of 'ア=08 88 55;46 43 20|イ=89 45 03;50 56|ウ=49 47;14 17 87 85 30|エ=18 78;48 41;01 81|オ=06 86;59 50 40;55 11|カ=06 86 81 60;39 35 10|キ=06 87;03 84;38 50|ク=39 05;37 87 84 20|ケ=29 04;17 87;57 54 20|コ=08 78 70;01 71|サ=06 86;28 23;68 64 30|シ=18 37;05 24;10 52 87|ス=18 78 64 00;44 80|セ=05 87 74;39 31 40 80|ソ=08 16;88 84 20|タ=39 05;37 87 84 20;35 63|チ=28 79;04 84;58 54 10|ツ=08 16;38 46;88 84 20|テ=18 78;05 85;45 43 10|ト=29 20;26 73|ナ=06 86;49 45 10|ニ=17 77;01 81|ヌ=18 78 64 00;35 72|ネ=49 47;17 77 04;45 40;54 83|ノ=79 64 00|ハ=38 01;58 81|ヒ=18 11 20 80;14 75|フ=08 88 84 20|ヘ=03 36 81|ホ=06 86;49 40 30;24 11;64 71|マ=08 88 43;25 61|ミ=18 77;15 74;12 80|ム=49 11 72;64 80|メ=69 54 00;16 71|モ=18 78;05 85;38 31 40 80|ヤ=06 87 64;29 40|ユ=17 67 61;01 81|ヨ=18 78 70;14 74;10 70|ラ=18 78;05 85 82 20|リ=18 13;78 74 30|ル=38 34 00;58 50 84|レ=18 10 84|ロ=08 88 80 00 08|ワ=04 08 88 84 20|ヲ=08 88 84 20;05 85|ン=08 26;10 52 87|ー=04 84|日=18 78 70 10 18;14 74|本=07 87;49 40;46 01;46 81;22 62|入=28 48 44 80;44 00|口=17 77 71 11 17|出=49 40;18 15 75 78;04 00 80 84|円=10 18 78 70;48 44;14 74|止=49 40;45 75;16 10;00 80|火=49 45 00;45 80;07 14;87 74|水=49 40 30;07 37 02;87 54;54 80|氷=49 40 30;06 36 02;87 54;54 80;18 27|品=28 68 65 25 28;04 34 30 00 04;54 84 80 50 54|用=18 14 00;18 78 70;15 75;12 72;48 40|立=49 47;07 87;25 32;65 52;00 80|弁=49 26 66;58 75;04 84;34 20;64 60|当=49 46;18 27;78 67;05 75 70 00;02 72'.split('|')) J[e[0]] = e.slice(2);
+    const st = (c, f) => J[c].split(';').map((p) => p.split(' ').map((a) => f(+a[0] / 9, +a[1] / 9))), low = (x, y) => [0.05 + x * 0.76, 0.04 + y * 0.82], W = 0.94;
+    for (const k in J) G[k] = { w: W, st: st(k, (x, y) => [0.05 + x * (W - 0.1), 0.05 + y * 0.9]) };
+    [...'ガギグゲゴザジズゼゾダヂヅデドバビブベボ'].forEach((c, i) => { G[c] = { w: W + 0.06, st: [...st('カキクケコサシスセソタチツテトハヒフヘホ'[i], low), [[0.75, 1.0], [0.82, 0.87]], [[0.9, 1.04], [0.97, 0.91]]] }; });
+    const ring = [Array.from({ length: 7 }, (_, i) => [0.89 + 0.08 * Math.cos((i * Math.PI) / 3), 0.92 + 0.08 * Math.sin((i * Math.PI) / 3)])];
+    [...'パピプペポ'].forEach((c, i) => { G[c] = { w: W + 0.06, st: st('ハヒフヘホ'[i], low), ring }; });
+    [...'ッャュョァィゥェォ'].forEach((c, i) => { G[c] = { w: 0.72, st: st('ツヤユヨアイウエオ'[i], (x, y) => [0.05 + x * 0.62, 0.05 + y * 0.6]) }; });
+    // (written down a sign the long mark stands upright)
+    G['|'] = { w: W, st: [[[0.47, 0.92], [0.47, 0.08]]] };
+    return (ch) => G[ch] || null;
+  })();
+
+  MB.meshkit = { kana, Mesh, lin, shade, hash, add, sub, scl, cross, dot, unit, UP, wood, rbox, basis, revolve, tube, disc, ring, torus, sidesFor, prism, sweepPath, capOf, circle, rrect, arcPath, frame, boxUV };
 })();

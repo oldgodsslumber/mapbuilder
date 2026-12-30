@@ -14,8 +14,14 @@
   // a family of these: KIT kind -> sizes, det kind -> named parts, draw kind -> how it is built; own: more slots
   const famIn = (style, id, name, looks, KIT, det, draw, own = {}) => F.family({
     id, name, kind: 'display', budget: (s) => ({ l0: KIT[s.kind].l0, l1: KIT[s.kind].l1 }), slots: Object.assign({ kind: Object.keys(KIT), look: looks }, own, { finish: ['wood', 'painted'], species: Object.keys(SPECIES) }),
-    dims: { w: (s) => KIT[s.kind].w, d: (s) => KIT[s.kind].d, h: (s) => KIT[s.kind].h }, rules: () => [], styles: { [style]: Object.assign({ kind: Object.keys(KIT), look: looks, finish: ['wood'] }, own) }, palette, details: (s) => det[s.kind], build: (s, lod, m) => draw[s.kind](kitOf(start(s, lod, m)), s, m),
+    dims: { w: (s) => KIT[s.kind].w, d: (s) => KIT[s.kind].d, h: (s) => KIT[s.kind].h }, rules: () => [], styles: { [style]: Object.assign({ kind: Object.keys(KIT), look: looks, finish: ['wood'] }, own) }, palette, details: (s) => det[s.kind], build: (s, lod, m) => { const c = kitOf(start(s, lod, m)); c.title = (TITLE[id] || {})[s.kind]; return draw[s.kind](c, s, m); },
   });
+  // what a wall case's header says, by family and kind
+  const TITLE = {
+    sportfix: { shoes: 'SHOES', skates: 'SKATES', skiboots: 'SKI BOOTS', sticks: 'HOCKEY', skis: 'SKIS', boards: 'SNOWBOARDS', bats: 'BATS', rods: 'FISHING', hireskis: 'SKI RENTAL', hireboots: 'BOOT RENTAL', icehelms: 'HELMETS', snowhelms: 'HELMETS', bathelms: 'BATTING HELMETS', pads: 'PADS', football: 'FOOTBALL', soccer: 'SOCCER', mitts: 'MITTS', balls: 'BALLS', goggles: 'GOGGLES', hats: 'HATS', trophies: 'TROPHIES', snowshoes: 'SNOWSHOES', jerseywall: 'JERSEYS', coatwall: 'JACKETS', field: 'FIELD', goalie: 'GOALIE' },
+    comicfix: { new: 'NEW THIS WEEK', novels: 'GRAPHIC NOVELS', manga: 'MANGA', figures: 'TOYS', pull: 'PULL BOXES' }, gamefix: { carts: 'GAMES', shirts: 'SHIRTS', drawers: 'PARTS' },
+    costumefix: { wall: 'COSTUMES', wigs: 'WIGS', masks: 'MASKS', makeup: 'MAKEUP', propwall: 'PROPS' }, magicfix: { decks: 'CARDS', books: 'BOOKS', juggling: 'JUGGLING' }, phonefix: { cases: 'CASES', internet: 'INTERNET' }, surplusfix: { packs: 'PACKS', helmets: 'HELMETS' },
+  };
   const kitOf = (c) => {
     const { V, C, B, Rd, hi } = c, b = V.build, woody = b === 'wood' || b === 'steel', M = woody ? c.bm : 'gloss', k = woody ? c.kB : lin(V.body), r = F.rng(c.seed + 5), pm = 'powder';
     // a table over x0..x1, y0..y1, its top zt high
@@ -34,6 +40,11 @@
       if (b === 'wood' || b === 'black') { const t = b === 'wood' ? 0.03 : 0.018, cr = b === 'wood' ? 0.05 : 0.03; a = x0 + t + 0.004; e = x1 - t - 0.004; for (const x of [x0 + 0.004, x1 - t - 0.004]) B(n + '.side', M, x, x + t, y0 + 0.012, y1, 0, top - cr + 0.0005, k, 0.003); B(n, M, a - 0.0005, e + 0.0005, yb, y1 - 0.001, 0.01, top - cr + 0.0005, dim(k, 0.84)); B(n + '.crown', M, x0, x1, y0, y1 - 0.0005, top - cr, top, k, 0.006); B(n + '.foot', M, a - 0.0005, e + 0.0005, y0 + 0.03, yb + 0.0005, 0, zb, dim(k, 0.7)); if (hi && b === 'black') B(n + '.light', 'lamp', a + 0.02, e - 0.02, y0 + 0.03, y0 + 0.05, top - cr - 0.008, top - cr + 0.0005, C.glow); }
       else if (b === 'white') { B(n, M, x0, x1, yb, y1, 0, top - 0.1195, k); B(n + '.crown', 'gloss', x0, x1, y1 - 0.09, y1, top - 0.12, top, C.a, 0.006); B(n + '.foot', M, x0 + 0.004, x1 - 0.004, y0, yb + 0.0005, 0.03, zb, k, 0.004); B(n + '.kick', pm, x0 + 0.03, x1 - 0.03, y0 + 0.04, yb + 0.0005, 0, 0.0305, C.base); a += 0.012; e -= 0.012; }
       else { for (const x of [x0, x1 - 0.034]) for (const y of [y0, y1 - 0.034]) B(n + '.post', pm, x, x + 0.034, y, y + 0.034, 0, top, C.iron); a = x0 + 0.0335; e = x1 - 0.0335; yb = y1 - 0.024; const nb = hi ? Math.round((top - 0.12) / 0.19) : 1; for (let i = 0; i < nb; i++) B(n, M, a, e, yb + (i % 2) * 0.002, y1 - 0.004, 0.06 + (i * (top - 0.1)) / nb, 0.06 + ((i + 1) * (top - 0.1)) / nb - (nb > 1 ? 0.004 : 0), dim(k, [1, 0.86, 0.94][i % 3])); B(n + '.foot', M, a, e, y0 + 0.004, yb + 0.0005, zb - 0.026, zb, dim(k, 0.9)); if (hi) for (const y of [y0 + 0.002, y1 - 0.032]) B(n + '.post', pm, a - 0.0005, e + 0.0005, y, y + 0.03, top - 0.032, top - 0.002, C.iron); }
+      if (hi && c.title && top === c.H) {
+        // (its header says what is in it: on the board, or on the thin top rail)
+        const [h, z, y] = b === 'white' ? [0.056, top - 0.088, y1 - 0.09] : b === 'wood' ? [0.026, top - 0.038, y0] : b === 'black' ? [0.0185, top - 0.0245, y0] : [0.0185, top - 0.0265, y0 + 0.002];
+        F.words(c.m, n + '.word', 'gloss', c.title, 0, z, h, y - 0.0034, y + 0.0004, b === 'white' ? C.white : lin(0xf2ead8), { wide: (e - a) * 0.86 });
+      }
       return [a, e, yb];
     };
     // a shelf in it, its top at z, its front at y
@@ -41,7 +52,15 @@
     const strew = (l, i) => l[((i * 7 + c.seed) % l.length + l.length) % l.length];
     // a flat thing leaning back, its foot at (x, y, z): w wide, h long, t thick; dir -1 faces -y, 1 faces +y; it leans `lean`
     const tilt = (n, mat, x, y, z, w, h, t, dir, lean, kk, up = 0, along = 0) => { const u = [-dir, 0, 0], v = [0, -dir * Math.sin(lean), Math.cos(lean)], o = [0, dir * Math.cos(lean), Math.sin(lean)], m0 = K.add([x, y, z], K.add(K.scl(v, along + h / 2), K.scl(o, up + t / 2))); c.Q.poly(n, mat, m0, u, v, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], t, kk); };
-    return Object.assign(c, { table, unit, shelf, tilt, strew, rnd: r, M, k, pm, woody, bld: b });
+    // cartons stowed on a low shelf (its top at z): taped shut, a label on each long face, some two high under `top`
+    const stowed = (n, x0, x1, y0, y1, z, top) => {
+      if (!hi) return; const q = Math.max(1, Math.floor((x1 - x0) / 0.36)), w = (x1 - x0) / q;
+      for (let i = 0; i < q; i++) { const s = (i * 7 + c.seed) % 5; if (s === 4 && q > 1) continue; let a = z - 0.0004; for (let j = 0; j < (s % 2 ? 2 : 1); j++) { const h = 0.15 + 0.03 * ((s + j * 2) % 3), e = 0.012 + 0.012 * ((s + j) % 3), kk = lin([0xb98f5c, 0xc79c66, 0xa98050][(i + j) % 3]), xa = x0 + i * w + e, xb = x0 + (i + 1) * w - e, ya = y0 + e, ye = y1 - e, xm = (xa + xb) / 2; if (a + h > top) break;
+        B(n, 'paper', xa, xb, ya, ye, a, a + h, kk); const kt = dim(kk, 1.25); B(n + '.tape', 'gloss', xm - 0.022, xm + 0.022, ya - 0.003, ye + 0.003, a + h - 0.0005, a + h + 0.003, kt); for (const y of [ya - 0.003, ye - 0.0005]) B(n + '.tape', 'gloss', xm - 0.022, xm + 0.022, y, y + 0.0035, a + h - 0.05, a + h - 0.0002, kt);
+        for (const g of [-1, 1]) { const y = g < 0 ? ya : ye; c.mark(n + '.tag', y, [[xa + 0.03, xa + 0.11, a + 0.035, a + 0.085]], C.white, 1, g > 0); c.mark(n + '.tag', y, [[xa + 0.04, xa + 0.1, a + 0.055, a + 0.065]], C.ink, 2, g > 0); }
+        a += h + 0.0028; } }
+    };
+    return Object.assign(c, { stowed, table, unit, shelf, tilt, strew, rnd: r, M, k, pm, woody, bld: b });
   };
   const glowOf = (l) => { for (const k of l) LK[k].glow = LK[k].glow || 0xffe2b0; };
   F.fitKit = { looksOf, famIn, kitOf, glowOf, kind, dim, lin, X, Y, Z, NY, PI, SJ, done };

@@ -16,8 +16,8 @@
   const IL = (MB.interiorsLive = {});
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
   // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
-  const MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
-  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'room-light', 'furnish-garments', 'furnish-softgoods', 'furnish-prints', 'furnish-pictures', 'furnish-foliage', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-comics', 'furnish-surplus', 'furnish-magic', 'furnish-costume', 'furnish-joke', 'furnish-retro', 'furnish-sports', 'furnish-sportsgear', 'furnish-painter', 'furnish-police', 'furnish-townhall', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'furnish-gas', 'furnish-rest', 'furnish-ward', 'furnish-scan', 'furnish-oldward', 'furnish-cafeteria', 'furnish-navy', 'furnish-bunker', 'furnish-sailor', 'furnish-dock', 'furnish-ware', 'furnish-tradeshops', 'stair-shape', 'furnish-shafts', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
+  const CELL_FAR = 20, MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
+  const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'room-light', 'furnish-garments', 'furnish-softgoods', 'furnish-prints', 'furnish-pictures', 'furnish-foliage', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-cinema', 'furnish-comics', 'furnish-surplus', 'furnish-magic', 'furnish-costume', 'furnish-joke', 'furnish-retro', 'furnish-sports', 'furnish-sportsgear', 'furnish-painter', 'furnish-police', 'furnish-townhall', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'furnish-gas', 'furnish-rest', 'furnish-ward', 'furnish-scan', 'furnish-oldward', 'furnish-cafeteria', 'furnish-navy', 'furnish-bunker', 'furnish-sailor', 'furnish-dock', 'furnish-ware', 'furnish-tradeshops', 'stair-shape', 'furnish-shafts', 'furnish-casino', 'furnish-royal', 'furnish-feast', 'furnish-backstairs', 'furnish-revolt', 'furnish-getaway', 'furnish-bourbon', 'furnish-jptrades', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'flat-rooms'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
   let loading = null, cur = null, gen = 0, timer = 0, raf = 0, lastT = 0;
@@ -30,7 +30,7 @@
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'js/' + n + '.js?v=540';
+        s.src = 'js/' + n + '.js?v=542';
         s.onload = res;
         s.onerror = () => rej(new Error('could not load ' + n));
         document.head.append(s);
@@ -130,7 +130,9 @@
       // (its inside drawn in the Building Designer: each hall and place of it a room, js/inside-live.js)
       const laid = laidOf(b);
       // (being read or worked out: the rooms of it standing stay)
-      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(FULL_OUT + 0.5, a * 0.3)) : Math.min(a, c) }); } continue; }
+      // (seen: from a big room open to others over rails and through wide ways, those, the far ones too: the zone's sees; before any behind a closed door)
+      const here = laid && !laid.wait && inside ? laid.rooms.find((r) => r.g.sees && LL.holds(r, me.x, me.y, me.z, r.fh)) : null, seen = here ? here.g.sees : [];
+      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE || seen.includes(r.g.id)) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: seen.includes(r.g.id) ? Math.min(a, c, 6) : LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(FULL_OUT + 0.5, a * 0.3)) : Math.min(a, c) }); } continue; }
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k)) && !worksDoor(b)) continue;
       const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });
@@ -235,8 +237,10 @@
   // the floor you are on is shown, and the next one while you are on the stair between them: a floor
   // and a ceiling always stand between you and the rest.
   // One flat's pieces as one mesh a material, a step at a time (built: prepare's).
-  function* merged(THREE, C, list, built, set, lod = 0) {
-    const F = C.F, host = MB.view3d.walkHost(), G = list.map((p) => { const b = built.get(JSON.stringify(p.spec)); return b.groups ? b : (F.shaded || F.grouped)(p.spec, lod, b); }), n = new Map();
+  // (few: far off, all of a mesh's kind in one: metal, shiny, dull. Each draw costs the same however small, and a hall has hundreds)
+  const FEW = (id) => (/^(brass|chrome|stainless|mirror|treadplate)$/.test(id) ? 'brass' : /^(gloss|china|marble|plastic|leather)$/.test(id) ? 'gloss' : /^(lamp|glass|print\.|screen)/.test(id) ? id : 'powder');
+  function* merged(THREE, C, list, built, set, lod = 0, few = false) {
+    const F = C.F, host = MB.view3d.walkHost(), G = list.map((p) => { const b = built.get(JSON.stringify(p.spec)), g = b.groups ? b : (F.shaded || F.grouped)(p.spec, lod, b); return few ? Object.assign({}, g, { groups: g.groups.map(([a, c, id]) => [a, c, FEW(id)]) }) : g; }), n = new Map();
     for (const g of G) for (const [, c, id] of g.groups) n.set(id, (n.get(id) || 0) + c);
     const out = new Map();
     for (const [id, c] of n) out.set(id, { o: 0, pos: new Float32Array(c * 9), nrm: new Int16Array(c * 9), col: new Uint16Array(c * 9), uv: new Float32Array(c * 6) });
@@ -360,7 +364,7 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=540' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=542' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null;
@@ -421,6 +425,7 @@
     const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0, whole: still }), front = lod > 0 && !still;
     // (the layout saved when the building was placed, js/room-bake.js)
     const plan = laid ? Object.assign(at.plan, { cv: laidOf(b).cv }) : up ? MB.upstairs.plan(b, at, MB.roomBake ? await MB.roomBake.flats(b, at) : MB.flats.plan(MB.upstairs.shell(b, at))) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
+    if (up && plan.pieces) plan.pieces = MB.interiorKinds.saidIn(plan.pieces, MB.interiorKinds.inJapan(b));
     // (the furniture catalog that made it: the shapes, the materials, the walls)
     const C = await MB.catalogs.get(plan.cv);
     if (!C) return null;
@@ -456,6 +461,8 @@
       at.carves.push({ cx: m[0], cy: m[1], ux: fr.u[0], uy: fr.u[1], hu: d.w / 2 - 0.03, hd: (at.backY - plan.room.D) / 2 + 0.6, z0: fr.z - 0.6, z1: fr.z + top });
     }
     const built = await prepare(plan, C, lod, keyOf(b.id, unit), pt);
+    // (a great room full of things, js/louis-fit.js: each 11 m of its floor has a simple form too, shown from CELL_FAR on)
+    const twice = laid && !lod && !still && plan.venue === 'bare' && plan.pieces.length > 12 ? await prepare(plan, C, 1, keyOf(b.id, unit), { whole: true }) : null; // (every piece of it, those behind its own walls too)
     // (the pieces' reflections: made once, in a frame of its own)
     if (!C.envDone) { C.F.envMap(host.THREE, host.renderer); C.envDone = true; await nextFrame(); }
     if (gone()) return null;
@@ -464,10 +471,15 @@
     // (a drawn building's rooms: many of them near at once, their pieces drawn together, one mesh a material for every
     // 9 m of floor. Nothing in them is taken out by hand while it is walked)
     const parts = function* () {
-      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front, bare: true }), by = new Map(), EL = still ? null : MB.elevators;
-      const pieces = EL ? EL.split(C, b, C.I.piecesFor(plan, front), built, lod) : C.I.piecesFor(plan, front); // (the elevators that work: js/elevators.js)
-      for (const p of pieces) { const k = Math.floor(p.x / 9) + ',' + Math.floor(p.y / 9); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
-      for (const l of by.values()) g.add(yield* merged(host.THREE, C, l, built, set, lod)); if (EL) EL.hang(C, host.THREE, g, pieces, set, lod); return g;
+      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front, bare: true }), by = new Map(), cell = !twice ? 9 : Math.max(plan.room.W, plan.room.D) > 18.5 ? 11 : 99; // (a small one all in one: fewer draws)
+      const EL = still ? null : MB.elevators, pieces = EL ? EL.split(C, b, C.I.piecesFor(plan, front), built, lod) : C.I.piecesFor(plan, front); // (the elevators that work: js/elevators.js)
+      if (EL && twice) EL.split(C, b, C.I.piecesFor(plan, front), twice, 1); // (their far form without the doors that move, too)
+      for (const p of pieces) { const k = Math.floor(p.x / cell) + ',' + Math.floor(p.y / cell) + (twice && p.spec.kind === 'chandelier' ? ' lamps' : ''); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+      for (const [k, l] of by) {
+        const full = yield* merged(host.THREE, C, l, built, set, lod); if (!twice) { g.add(full); continue; }
+        const far = yield* merged(host.THREE, C, l, twice, set, 1, true), two = new host.THREE.LOD(), at = [l.reduce((s, p) => s + p.x, 0) / l.length, 1.6, -l.reduce((s, p) => s + p.y, 0) / l.length]; two.position.set(...at); for (const q of [full, far]) q.position.set(-at[0], -at[1], -at[2]); two.addLevel(full, 0); two.addLevel(far, CELL_FAR + (/lamps/.test(k) ? 14 : 0), 0.08); g.add(two);
+      }
+      if (EL) EL.hang(C, host.THREE, g, pieces, set, lod); return g;
     };
     const it = laid ? parts() : C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front });
     const slow = [];
@@ -658,7 +670,7 @@
   function trisOf(room) {
     const I = MB.interiors, fr = room.at.frame, t0 = room.plan.up ? MB.upstairs.solids(room.plan, room.open) : room.C.I.solids(MB.elevators ? MB.elevators.plan(room) : room.plan, room.open, { leaves: true });
     const st = isLaid(room) ? LL.shut(room) : []; if (MB.elevators) MB.elevators.walls(room, st);
-    for (const s of room.plan.stands || []) { const [x0, y0, x1, y1] = s.rect, c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; if (!s.z) c.forEach(([x, y], i) => { const [p, q] = c[(i + 1) % 4]; st.push(x, y, 0, p, q, 0, p, q, 2, x, y, 0, p, q, 2, x, y, 2); }); } // (a car, a truck: walked round)
+    for (const s of room.plan.stands || []) { const [x0, y0, x1, y1] = s.rect, c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; if (!(s.z > 0.5)) c.forEach(([x, y], i) => { const [p, q] = c[(i + 1) % 4]; st.push(x, y, 0, p, q, 0, p, q, 2, x, y, 0, p, q, 2, x, y, 2); }); } // (a car, a truck, on a lift let down too: walked round)
     for (const [x0, y0, x1, y1, z] of room.at.stepTops || []) st.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
     const t = st.length ? [...t0, ...st] : t0, out = new Float32Array(t.length);
     for (let i = 0; i < t.length; i += 3) {

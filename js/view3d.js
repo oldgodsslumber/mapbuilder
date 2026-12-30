@@ -3931,7 +3931,7 @@
   const STORE_SILL = 0.55;
   const WINDOWS = {
     'double-hung-6over6': [1.0, 1.5, 3.0], 'double-hung-2over2': [1.0, 1.6, 3.0], 'double-hung-1over1': [1.0, 1.5, 3.0], casement: [0.9, 1.3, 2.8], picture: [1.9, 1.4, 3.6],
-    bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6], 'french-door': [1.2, 2.5, 2.8],
+    bay: [1.7, 1.6, 4.2], storefront: [2.6, 2.3, 3.4], 'curtain-wall': [2.9, 2.9, 3.0], ribbon: [2.9, 1.2, 3.0], arched: [1.0, 1.9, 3.2], 'industrial-grid': [2.4, 2.0, 4.0], chicago: [2.6, 1.8, 3.5], 'small-punched': [0.8, 0.9, 2.6], 'french-door': [1.2, 2.5, 2.8], palace: [1.7, 2.6, 4.2],
     // Japan's aluminium sliding window: wide and low, two leaves
     'sliding-sash': [1.65, 1.15, 3.2],
     // a traditional Japanese house's: a close wooden lattice (koshi), a shoji-like grid of small lights
@@ -3948,7 +3948,7 @@
   // a pair of French doors (floor to fanlight, a panel at the foot) [lights across, lights up, 3].
   // A Japanese sliding window [1, 1, 4]: two leaves meeting at a stile up the middle, no rail across.
   // A lattice window [9, 1, 0]: close upright bars; a shoji-like window [4, 2, 0]: a grid of small lights.
-  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0], jalousie: [1, 4, 0], mushiko: [11, 1, 0] };
+  const PANES = { 'double-hung-6over6': [3, 2, 0], 'double-hung-2over2': [2, 1, 0], chicago: [1, 1, 2], 'french-door': [4, 4, 3], palace: [2, 4, 3], 'sliding-sash': [1, 1, 4], 'jp-lattice': [9, 1, 0], 'jp-shoji': [4, 2, 0], jalousie: [1, 4, 0], mushiko: [11, 1, 0] };
   // Businesses whose way in is a pair of glass doors, not a house's front door.
   const TRADE_DOORS = ['shop', 'shack', 'strip', 'gas', 'fastfood', 'donut', 'convenience', 'pharmacy', 'bigbox', 'restaurant', 'bank', 'bankhall', 'hotel', 'office'];
   // Businesses with big windows onto the street on the ground floor.
@@ -5682,6 +5682,7 @@
     };
     const roofOver = (pt, x, y) => {
       const rr = pt.r;
+      if (/^(louis|jazz)-/.test((rr.features || [])[0] || '')) return pt.top - 0.1; // (Louis': its tower's lowest windows and its doors open on the roof below)
       if (!rr.roof || B.flatRoof(rr.roof)) return pt.top + 0.4; // a parapet or coping
       const half = Math.max(1, (rr.roofSpan || 6) / 2), rise = half * 2 * 0.4 + 0.3;
       if (rr.ridge) return pt.top + rise * Math.max(0, 1 - segDist(x, y, rr.ridge[0], rr.ridge[1]) / half) + 0.2;
@@ -6863,6 +6864,8 @@
   const podiums = new Map(); // building id -> its podium cut {z, inner, outer} (V3.podiums: tests)
   V3.podiums = () => [...podiums.entries()].filter(([id]) => D.get('buildings', id)).map(([id, s]) => Object.assign({ id }, s));
   const TOKYO_STRUCT = new Set(['lattice-tower', 'torii', 'temple-gate', 'ishigaki', 'gusuku-wall', 'arch-gate', 'lighthouse', 'ferris-wheel', 'yubatake', 'fire-ladder', 'stone-steps', 'stone-lantern', 'komainu', 'tetrapods', 'porch', 'signal-mast']); // (the Tokyo, Okinawa and rural Japan landmarks' structures)
+  // (a face that glows after dusk, its own color by day: a letter of a sign, a side of a lantern's glass)
+  const litFace = (wins) => (x, y, z, w, h, n, k) => wins.push({ x, y, z, w, h, nx: n[0], ny: n[1], k: col(k), frame: col(k), fg: 0, solid: true, role: 3 });
   function addBuilding(geo, wins, b, zBase) {
     // an estate house of a main part and lower wings (buildings.js r.massing): the main part is
     // built as the building, each wing as a section of it on the ground
@@ -6898,10 +6901,11 @@
     if (r.sections && !b._sec) {
       // (a detached garage, buildings.js r.massing, stands on its own patch of ground, no foundation)
       // (its porches first: the downspouts from the roofs above end on them)
-      for (const s of r.sections.some((q) => q.structure === 'porch') ? r.sections.slice().sort((p, q) => (q.structure === 'porch') - (p.structure === 'porch')) : r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _solid: [r.structure ? null : r.footprint, ...r.sections.map((q) => (q.structure ? null : q.footprint))], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, r.shops && !s.shops && !rowFits(r, s) ? { shops: null, stair: null } : null, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
+      for (const s of r.sections.some((q) => q.structure === 'porch') ? r.sections.slice().sort((p, q) => (q.structure === 'porch') - (p.structure === 'porch')) : r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _of: b.designId, _all: r.sections, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _solid: [r.structure ? null : r.footprint, ...r.sections.map((q) => (q.structure ? null : q.footprint))], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, r.shops && !s.shops && !rowFits(r, s) ? { shops: null, stair: null } : null, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (a waterfront lot's drive, pier, ramp, racks and mast: js/shore-3d.js)
-    if (r.shore && !b._sec) (r.shore.campus ? MB.campus3d : MB.shore3d).draw({ geo, w3, beam, prism, col, shade: shadeRgb, ground: meshGroundAt, mast: (q, z, h) => mastGeo(geo, q, z, h) }, b, lowDetail);
+    if (r.shore && (r.shore.palace || r.shore.jazz) && !b._sec) LP.dirty = true; // (its lanterns' light)
+    if (r.shore && !b._sec) (r.shore.campus ? MB.campus3d : MB.shore3d).draw({ geo, w3, beam, prism, col, shade: shadeRgb, ground: meshGroundAt, mast: (q, z, h) => mastGeo(geo, q, z, h), lit: litFace(wins) }, b, lowDetail);
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
     if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout' || TOKYO_STRUCT.has(r.structure)) {
       // made bigger or smaller on the map (buildings.js r.scale): built at its design size, then
@@ -7129,9 +7133,10 @@
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
       // (what stands on this roof: where a stairwell comes up inside it, the roof is open under it)
-      const upon = b._sec ? [] : (r.sections || []).filter((s) => !s.structure && s.z > 0 && Math.abs(s.z - r.floors * fh) < 0.1 && s.footprint.length >= 3 && s.footprint.every((q) => G.pointInPoly(roofPoly, q[0], q[1]))), dz = upon.length && b.designId ? D.get('designs', b.designId) : null;
+      const knit = !b._sec && r.features.includes('jazz-casino'); // (its upper houses stand wall to wall: the roof is what is left between them)
+      const mine = b._sec && b._of ? D.get('designs', b._of) : null, base = b._sec ? b._lift || 0 : 0, upon = b._sec && !(mine && mine.ownHeights) ? [] : ((b._sec ? b._all : r.sections) || []).filter((s) => !s.structure && s.z > 0 && Math.abs(s.z - base - r.floors * fh) < 0.1 && s.footprint.length >= 3 && (knit || s.footprint.every((q) => G.pointInPoly(roofPoly, q[0], q[1])))), dz = upon.length ? mine || (b.designId ? D.get('designs', b.designId) : null) : null; // (a tower's too, in a design whose floors have their own heights)
       const open = dz && (dz.inside || []).some((q) => q.shaft && q.to >= r.floors) ? upon.map((s) => s.footprint) : [];
-      cap(geo, roofPoly, top + 0.12, roofCol, open);
+      if (knit) for (const s of P.diff([{ polygon: roofPoly, holes: [] }], open.map((h) => ({ polygon: h, holes: [] })))) cap(geo, ccw(s.polygon), top + 0.12, roofCol, s.holes); else cap(geo, roofPoly, top + 0.12, roofCol, open);
       if (!lowDetail && !b._sec && SOFT_PARAPET_RE.test(type.id)) adobeCoping(geo, roofPoly, top + lip, lip, wallCol);
       else if (!lowDetail && !b._sec && type.id === TERRITORIAL) territorialCoping(geo, roofPoly, top + lip, lip, wallCol);
       else if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse && !type.cornice); // (type.cornice: a city row house's heavy cornice)
@@ -7335,6 +7340,10 @@
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; peak = Math.max(peak || 0, MB.townhall3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, peak: peak || top, trim, wall: wallCol, roof: roofCol, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f))); }
     }
+    // (Louis' columns, its slate and its name, js/louis-3d.js)
+    if (r.features.some((f) => /^louis-(palace|tower)$/.test(f))) peak = Math.max(peak || 0, MB.louis3d.draw({ geo, w3, col, shade: shadeRgb, slate: (pts, k) => slopeFace(geo, pts, k, rowV('slate')), lit: litFace(wins) }, { poly: fp, dir: r.frontDir, z0, top, trim, wall: wallCol, roof: roofCol, low: lowDetail, rules: rules || r.facades }, (f) => r.features.includes(f)));
+    // (Jazz Age's galleries, its marquee and its signs, js/jazz-3d.js)
+    if (r.features.includes('jazz-casino') && !b._sec) peak = Math.max(peak || 0, MB.jazz3d.draw({ geo, w3, col, shade: shadeRgb, slate: (pts, k) => slopeFace(geo, pts, k, rowV('slate')), lit: litFace(wins) }, { poly: fp, dir: r.frontDir, z0, top, trim, wall: wallCol, low: lowDetail, seed: b.seed }));
     // (a fire station's sign, its engines' doors and its tower, js/fire-3d.js)
     if (r.features.some((f) => /^(fire-front|engine-front|hose-tower)$/.test(f))) {
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
@@ -7398,7 +7407,7 @@
             const cb = along(x, 0.1);
             geo.box(cb[0], z0 + 0.25, -cb[1], PILASTER / 2 + 0.04, 0.25, 0.1, ang, shadeRgb(trim, 0.85)); // its base
           }
-          const lettered = !lowDetail && !B.leftHandPack(B.biome(r.biome)); // (the close level letters an American board: js/close-props.js 'shopname')
+          const lettered = !lowDetail, inJapan = B.leftHandPack(B.biome(r.biome)); // (the close level letters the board: js/close-props.js 'shopname')
           for (const u of bays) {
             const [boardC, letterC, awnC] = B.tradeSign(b, u.trade, u.k);
             const mid = (u.x0 + u.x1) / 2, hw = (u.x1 - u.x0) / 2, zb = (z0 + top + zt) / 2 + 0.02, hb = (zt - z0 - top) / 2 - 0.02;
@@ -7406,7 +7415,7 @@
             geo.box(c[0], zb, -c[1], hw, hb, 0.06, ang, col(boardC));
             c = along(mid, 0.075);
             (lettered ? foldGeo(geo, c[0], c[1]) : geo).box(c[0], zb, -c[1], hw * 0.55, Math.min(0.07, hb * 0.35), 0.06, ang, col(letterC));
-            if (lettered) { const f = along(mid, 0.121); cityRec({ k: 'shopname', x: f[0], y: f[1], z: zb, t: [tx, ty], n: [nx, ny], w: hw * 2, h: hb * 2, letter: col(letterC), name: B.shopName(b, u.trade, u.k) }); }
+            if (lettered) { const f = along(mid, 0.121); cityRec({ k: 'shopname', x: f[0], y: f[1], z: zb, t: [tx, ty], n: [nx, ny], w: hw * 2, h: hb * 2, lh: inJapan ? Math.min(0.5, hb * 1.25) : undefined, letter: col(letterC), name: B.signName(b, u.trade, u.k) }); }
             c = along(mid, 0.05);
             if (r.spans) { for (const [p, q] of u.bays ? [] : [[u.g0, u.g1], [u.g2, u.g3]]) if (q - p > 0.7) { c = along((p + q) / 2, 0.05); geo.box(c[0], z0 + 0.25, -c[1], (q - p) / 2, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); } continue; } // (never across its doors)
             geo.box(c[0], z0 + 0.25, -c[1], hw, 0.25, 0.05, ang, shadeRgb(trim, 0.9)); // the stall riser under the glass
@@ -7450,7 +7459,7 @@
             }
             if (awned) {
               const d = 1.15, zA = z0 + top + 0.02, a0 = u.x0 + 0.05, a1 = u.x1 - 0.05;
-              shopAwning(geo, along(a0, 0.1), along(a1, 0.1), along(a0, d), along(a1, d), zA, zA - 0.62, 0.24, col(awnC), lettered ? B.shopName(b, u.trade, u.k) : null);
+              shopAwning(geo, along(a0, 0.1), along(a1, 0.1), along(a0, d), along(a1, d), zA, zA - 0.62, 0.24, col(awnC), lettered && !inJapan ? B.shopName(b, u.trade, u.k) : null);
             }
           }
         }
@@ -7464,7 +7473,7 @@
           const iron = col(0x1c1d1f), ph = 0.33, pw = 0.42, zc = za - 0.09 - ph;
           // (near the camera the close level draws the whole sign: js/close-props.js 'blade')
           const cb = at(0.72), geo2 = foldGeo(geo, cb[0], cb[1]);
-          if (!lowDetail) { const w0 = at(0); cityRec({ k: 'blade', x: cb[0], y: cb[1], wx: w0[0], wy: w0[1], z: za, t: [tx * sg, ty * sg], n: [nx, ny], board: col(boardC), letter: col(letterC), s: b.seed | 0, name: B.leftHandPack(B.biome(r.biome)) ? null : B.shopName(b, sgn.trade, sgn.k) }); }
+          if (!lowDetail) { const w0 = at(0); cityRec({ k: 'blade', x: cb[0], y: cb[1], wx: w0[0], wy: w0[1], z: za, t: [tx * sg, ty * sg], n: [nx, ny], board: col(boardC), letter: col(letterC), s: b.seed | 0, name: B.signName(b, sgn.trade, sgn.k) }); }
           let c = at(0.64);
           geo2.box(c[0], za, -c[1], 0.022, 0.022, 0.64, ang, iron); // the arm
           c = at(0.42);
@@ -7539,7 +7548,7 @@
           wins.push({ x: sx + nx * 0.12, y: sy + ny * 0.12, z: zr + 1.9, w: sw2 * 2 - 0.7, h: 1.0, nx, ny, k: col(0xf4f2ea), frame: col(B.brand(b)), solid: true, role: 3 });
           // (its name in channel letters, close-props.js 'roofsign': a downtown casino's own, the one on its blade)
           const casinoName = type.id === 'lvs-downtown-casino' ? CASINO_FRONT_NAMES[Math.floor(B.rng(b.seed, 'marquee')() * CASINO_FRONT_NAMES.length)] : null;
-          cityRec({ k: 'roofsign', x: sx, y: sy, z: zr + 1.9, w: sw2 * 2 - 0.9, t: [tx, ty], n: [nx, ny], name: casinoName || 'HOTEL', ink: col(B.brand(b)) });
+          cityRec({ k: 'roofsign', x: sx, y: sy, z: zr + 1.9, w: sw2 * 2 - 0.9, t: [tx, ty], n: [nx, ny], name: casinoName || (B.leftHandPack(B.biome(r.biome)) ? (/hotel/.test(b.buildingType || '') ? 'ホテル' : B.jpTenants(b, 1, 'roof')[0]) : 'HOTEL'), ink: col(B.brand(b)) });
         }
         const gc = F('pump-canopy') && !(r.lot && r.lot.fuel) ? gasCanopy(b, r, fp, type) : null;
         if (gc) {
@@ -7886,7 +7895,7 @@
           for (let f = 0; f < part.floors; f++) {
             const wh = Math.min(sideSpec[1], fh - (sideSpec === WINDOWS.storefront ? STORE_SILL + 0.35 : 0.5)), ww = Math.min(sideSpec[0], gap - 0.35);
             if (ww < 0.4) continue;
-            const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + STORE_SILL : sideSpec === WINDOWS['french-door'] ? wh / 2 + 0.04 : fh * 0.55);
+            const zc = part.base + f * fh + (sideSpec === WINDOWS.storefront ? wh / 2 + STORE_SILL : sideSpec === WINDOWS['french-door'] || sideSpec === WINDOWS.palace ? wh / 2 + 0.04 : fh * 0.55);
             for (let k = 0; k < bays; k++) {
               if (f === 0 && lower && doorBay >= 0 && (k === doorBay || Math.abs(gap * (k + 0.5) - doorAt) < (doorW + ww) / 2 + 0.25)) continue; // a wide door takes its neighbours' place
               at(gap * (k + 0.5), zc, ww, wh, sideGlass, null, false, undefined, panesFor(sideSpec, (rule && rule.windowStyle) || wstyle));
@@ -12327,7 +12336,7 @@
       F.box(uT, dm, z2 + 0.06, 0.1, 0.06, hd + 0.06, steel); // a cap
       const a0 = F.at(uT, out0), a1 = F.at(uT, out1);
       signBoards.set(b.id, { a: a0, b: a1, z0: z1, z1: z2 }); // (V3.signBoards: tests check them against poles)
-      cityRec({ k: 'kanban', x: (a0[0] + a1[0]) / 2, y: (a0[1] + a1[1]) / 2, a: a0, b: a1, z0: z1, z1: z2, panels: n, faces, t: [F.tx, F.ty], n: [F.nx, F.ny], wall: F.at(uT, 0), h: z2 - z1 });
+      cityRec({ k: 'kanban', x: (a0[0] + a1[0]) / 2, y: (a0[1] + a1[1]) / 2, a: a0, b: a1, z0: z1, z1: z2, panels: n, faces, names: B.jpTenants(b, n), t: [F.tx, F.ty], n: [F.nx, F.ny], wall: F.at(uT, 0), h: z2 - z1 });
     }
     // a big video screen high on the front (feature 'screen'): at the end of the front nearer the
     // street's junction (the corner a scramble crossing is on), else the end the board is not at;
@@ -12358,6 +12367,7 @@
       }
     }
     if (feats.includes('floor-signs')) {
+      const who = B.jpTenants(b, nF, 'floors');
       for (let f = 1; f < nF; f++) {
         const zc = z0 + fh * f + fh * 0.8;
         if (zc + 0.3 > zTop) break;
@@ -12370,7 +12380,7 @@
         if (scr && zc + 0.4 > scr.z0 && zc - 0.4 < scr.z1 && u + w / 2 > scr.u0 && u - w / 2 < scr.u1) continue; // (not over the screen)
         F.box(u, 0.06, zc, w / 2, 0.36, 0.06, steel);
         face(u, 0.09, zc, w - 0.1, 0.62, F.nx, F.ny, kk, kk === 0xf4f2ea ? 0xd8302a : 0xf4f2ea);
-        { const c = F.at(u, 0.12); cityRec({ k: 'floorsign', x: c[0], y: c[1], z: zc, w, t: [F.tx, F.ty], n: [F.nx, F.ny], h: 0.36, face: col(kk) }); }
+        { const c = F.at(u, 0.12); cityRec({ k: 'floorsign', x: c[0], y: c[1], z: zc, w, t: [F.tx, F.ty], n: [F.nx, F.ny], h: 0.36, face: col(kk), name: who[f] }); }
       }
     }
     if (feats.includes('big-fascia')) {
@@ -12378,6 +12388,8 @@
       if (zt - zb > 1) {
         F.box(F.len / 2, 0.15, (zb + zt) / 2, F.len / 2 - 0.1, (zt - zb) / 2 + 0.12, 0.15, col(0xf0c020));
         face(F.len / 2, 0.27, (zb + zt) / 2, F.len - 0.6, zt - zb - 0.15, F.nx, F.ny, kk, 0xf0d020);
+        // (its name across it, as big as the front takes)
+        { const c = F.at(F.len / 2, 0.4); cityRec({ k: 'shopname', x: c[0], y: c[1], z: (zb + zt) / 2, t: [F.tx, F.ty], n: [F.nx, F.ny], w: F.len - 1.4, h: zt - zb, lh: Math.min(2.2, (zt - zb) * 0.6), letter: col(0xfff6d8), name: B.signName(b, r.trade, null) }); }
       }
     }
   }
@@ -16221,13 +16233,13 @@
         geo.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), kk);
       }
       // the entrance: a gabled porch out of the dome's side toward the lane
-      const sd = o.door || 1, hw = Math.min(1.7, r * 0.36), eh = Math.min(3.6, h * 0.7), dep = Math.min(2.2, r * 0.4), d0 = r - 0.6, E = (du, dv, z) => { const p = y.world(o.u + sd * du, o.v + dv); return w3(p[0], p[1], z); };
-      const em = y.world(o.u + sd * (d0 + dep / 2), o.v);
-      geo.box(em[0], g + eh / 2, -em[1], dep / 2, eh / 2, hw, angV, wall);
+      const sd = o.door || 1, hw = Math.min(1.7, r * 0.36), eh = Math.min(3.6, h * 0.7), dep = Math.min(2.2, r * 0.4), d0 = r - 0.6, nv = !o.door && o.nose && o.nose[1] ? o.nose[1] : 0, sn = !o.door && o.nose && o.nose[0] ? o.nose[0] : sd, W = (du, dv) => (nv ? y.world(o.u + dv, o.v + nv * du) : y.world(o.u + sn * du, o.v + dv)), E = (du, dv, z) => { const p = W(du, dv); return w3(p[0], p[1], z); }, slab = (at, z, hd, hz, hs, k2) => geo.box(at[0], z, -at[1], nv ? hs : hd, hz, nv ? hd : hs, angV, k2); // (nose: the way it looks, out to the front or the back too)
+      const em = W(d0 + dep / 2, 0);
+      slab(em, g + eh / 2, dep / 2, eh / 2, hw, wall);
       const fz = g + eh, rz = fz + hw * 0.6, fu = d0 + dep + 0.15;
       for (const s2 of [-1, 1]) { const a = E(d0, s2 * (hw + 0.2), fz), b2 = E(fu, s2 * (hw + 0.2), fz), cq = E(fu, 0, rz), dq = E(d0, 0, rz); geo.quad(a, b2, cq, dq, dome); geo.quad(dq, cq, b2, a, dome); }
       { const a = E(fu - 0.12, -hw, fz), b2 = E(fu - 0.12, hw, fz), t = E(fu - 0.12, 0, rz - 0.05); geo.tri(a, b2, t, wall); geo.tri(t, b2, a, wall); }
-      { const dp = y.world(o.u + sd * (d0 + dep + 0.01), o.v); geo.box(dp[0], g + eh * 0.42, -dp[1], 0.02, eh * 0.42, hw - 0.35, angV, col(0x2a2826)); } // the doorway
+      slab(W(d0 + dep + 0.01, 0), g + eh * 0.42, 0.02, eh * 0.42, hw - 0.35, col(0x2a2826)); // the doorway
       return;
     }
     if (o.t === 'tank') {
@@ -20797,6 +20809,10 @@
           float night = smoothstep(0.34, 0.05, uSun.y);
           // what is behind the glass (the number the window carries; without one, big panes are offices)
           float use = floor(vWi.z + 0.0005), bv = fract(vWi.z) * 10.0;
+          // a palace casino's: 60 a hotel room, however tall its window: curtains, a warm lamp; 61 its halls: the
+          // tall windows warm and lit all night, the small ones at the back offices
+          float pal = step(59.5, use), hall = step(60.5, use) * big;
+          if (pal > 0.5) { use = hall > 0.5 ? 7.0 : use > 60.5 ? 2.0 : 8.0; if (hall < 0.5) big = 0.0; tint = 0.0; }
           // a Japanese pack's rooms (roomUse): 18-27 shops and places to eat (trades 21-30 below), 28 an office
           float jpT = use > 17.5 && use < 29.5 ? use - 17.0 : 0.0, jpo = step(10.5, jpT);
           if (jpT > 0.5) use = jpo > 0.5 ? 2.0 : 1.0;
@@ -21825,7 +21841,9 @@
             float bx = abs(fract((p.x / S.x + 0.5) * max(vWp.x, 1.0) + 0.5) - 0.5) * S.x / max(vWp.x, 1.0);
             float by = abs(fract((p.y - pb) / (tf - pb) * max(vWp.y, 1.0) + 0.5) - 0.5) * (tf - pb) / max(vWp.y, 1.0);
             float mid = step(pb, p.y) * step(p.y, tf);
-            rail = max(max(step(abs(p.x), max(0.045, px * 0.6)), step(abs(p.y - tf), max(0.04, px * 0.6))), max(step(p.y, pb), mid * max(step(bx, mb), step(by, mb))));
+            // (a palace's bars, narrower than a pixel far off, let that much light by)
+            float thin = pal > 0.5 ? clamp(0.036 / max(px, 1e-4), 0.12, 1.0) : 1.0;
+            rail = max(max(step(abs(p.x), max(0.045, px * 0.6)), step(abs(p.y - tf), max(0.04, px * 0.6))) * thin, max(step(p.y, pb) * (pal > 0.5 ? smoothstep(0.16, 0.05, px) : 1.0), mid * max(step(bx, mb), step(by, mb)) * thin));
           }
           // ... or a shop window's transom: a bar across near the top, small lights above it,
           // and the big glass below split into vWp.x lights
@@ -21860,6 +21878,7 @@
           // strength it was set for, as the night's exposure opens up)
           float roomK = mix(1.0, 0.4 + 0.6 * h5, night) * uGlowK;
           warm = mix(warm, warm * vec3(1.0, 0.84, 0.64), 0.6 * night); // (lamplight is warm against the night)
+          if (pal > 0.5) { inside = mix(inside, hall > 0.5 ? vec3(1.0, 0.74, 0.32) * (1.6 + 0.35 * smoothstep(-0.5, 0.5, vWuv.y)) : vec3(0.80, 0.74, 0.64), (hall > 0.5 ? 0.7 : 0.55) * night); roomK = mix(roomK, max(roomK, 0.8 * uGlowK), night); } // (pale walls, more than one lamp)
           totalEmissiveRadiance += (inside * warm * lamp * roomK * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
         } else if (vWi.x > 2.95) {
           // a lit sign face (role 3): its own colour by day, glowing after dusk; a sign as big as a
@@ -21867,7 +21886,8 @@
           float dusk = smoothstep(0.34, 0.05, uSun.y);
           vec2 sq = abs(vWuv);
           float bigK = clamp(4.0 / max(vWs.x * vWs.y, 1e-3), 0.3, 1.0) * (1.0 - 0.35 * smoothstep(0.25, 0.5, max(sq.x, sq.y)));
-          totalEmissiveRadiance += diffuseColor.rgb * mix(0.12, 0.8 * bigK * uGlowK, dusk);
+          float bulb = dusk * (1.0 - smoothstep(0.18, 0.3, min(vWs.x, vWs.y))); // (a bulb or a length of neon, known by how thin it is, burns brighter than a painted board)
+          totalEmissiveRadiance += diffuseColor.rgb * mix(0.12, 0.8 * bigK * uGlowK, dusk) * (1.0 + 0.8 * bulb);
         } else if (vWi.x > 2.1) {
           // a solid door, painted by kind: panels, a pair with a seam, a sectional garage door, a roll-up shutter
           vec2 S = vWs, p = vWuv * S;
@@ -22785,6 +22805,13 @@
       const q = b.resolved && b.resolved.footprint && b.resolved.footprint[0]; if (!q || q[0] < x0 - 260 || q[0] > x1 + 260 || -q[1] < z0 - 260 || -q[1] > z1 + 260) continue;
       const y = Fu.yard(b); if (y && y.industry) for (const L of MB.industry3d.lamps(y)) { const p = y.world(L.u, L.v); out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: L.H, k: L.k, e: L.e, dock: L.dock, top: L.top }); }
     }
+    // (the lanterns of a palace's court, its drive and its parking, the lamp over its dock)
+    for (const b of D.list('buildings')) {
+      const sh = b.resolved && b.resolved.shore; if (!sh || !(sh.palace || sh.jazz)) continue; const wo = MB.shorePlan.world(sh);
+      if (sh.jazz) { for (const [u, v, H, e, k, wash] of MB.jazz3d.lamps(sh)) { const p = wo(u, v); if (p[0] > x0 - 40 && p[0] < x1 + 40 && -p[1] > z0 - 40 && -p[1] < z1 + 40) out.push(Object.assign({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k, e }, wash ? { wash } : {})); } continue; }
+      for (const [u, v, H, e] of MB.louis3d.lamps(sh)) { const p = wo(u, v); if (p[0] > x0 - 40 && p[0] < x1 + 40 && -p[1] > z0 - 40 && -p[1] < z1 + 40) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k: [1, 0.8, 0.52], e }); }
+      for (const [u, v, H, e, wash] of MB.louis3d.washes(sh)) { const p = wo(u, v); if (p[0] > x0 - 5 && p[0] < x1 + 5 && -p[1] > z0 - 5 && -p[1] < z1 + 5) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k: [1, 0.72, 0.4], e, wash }); }
+    }
     return out;
   }
   V3.lampSpots = lampSpots;
@@ -22803,7 +22830,7 @@
     for (const L of lampSpots(x0, z0, x0 + S, z0 + S)) {
       // irradiance under a lamp at height H, r away: E0 (H^2 / (r^2 + H^2))^1.5; a low lamp a smaller,
       // brighter pool than a tall one
-      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = H * 2.2, top = L.g + (L.top || H); // (top: how far up walls take its light, where a yard's lamps agree on one height)
+      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = L.wash || H * 2.2, top = L.g + (L.top || H); // (top: how far up walls take its light, where a yard's lamps agree on one height; wash: a light set in the ground at a wall's foot, this wide: it shows on the wall, up to H)
       const i0 = Math.max(0, Math.floor((L.x - R - x0) / px)), i1 = Math.min(N - 1, Math.ceil((L.x + R - x0) / px));
       const j0 = Math.max(0, Math.floor((L.z - R - z0) / px)), j1 = Math.min(N - 1, Math.ceil((L.z + R - z0) / px));
       for (let j = j0; j <= j1; j++) {
@@ -22811,7 +22838,7 @@
         for (let i = i0; i <= i1; i++) {
           const dx = x0 + (i + 0.5) * px - L.x, r2 = dx * dx + dz * dz;
           if (r2 > R * R) continue;
-          const q = H2 / (r2 + H2), f = E0 * q * q * q * (1 - r2 / (R * R)), o = (j * N + i) * 4; // (a little tighter than a bare bulb's fall-off: the head's reflector throws it down)
+          const q = H2 / (r2 + H2), f = L.wash ? L.e * (1 - r2 / (R * R)) : E0 * q * q * q * (1 - r2 / (R * R)), o = (j * N + i) * 4; // (a little tighter than a bare bulb's fall-off: the head's reflector throws it down)
           data[o] += f * L.k[0];
           data[o + 1] += f * L.k[1];
           data[o + 2] += f * L.k[2];

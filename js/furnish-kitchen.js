@@ -46,7 +46,7 @@
   F.family({
     id: 'kitchen', name: 'Kitchen kit', kind: 'equipment',
     budget: (s) => ({
-      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 12000, prepfridge: 9000, dishmachine: 5000, walkin: 12000, icemaker: 6000, mixer: 8000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 3000, charbroiler: 9000, pass: 4000, dishtable: 7000, overshelf: 8000, rackdolly: 9000 }[s.kind],
+      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 12000, prepfridge: 9000, dishmachine: 7000, walkin: 12000, icemaker: 6000, mixer: 11000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 4500, charbroiler: 9000, pass: 4000, dishtable: 9000, overshelf: 8000, rackdolly: 9000 }[s.kind],
       l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300, charbroiler: 800, pass: 600, dishtable: 900, overshelf: 900, rackdolly: 400 }[s.kind],
     }),
     slots: { kind: Object.keys(KK), splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'], base: ['stand', 'chef-base', 'floor'], side: ['soiled', 'clean'], flow: ['ltr', 'rtl'], shelves: ['single', 'double'] },
@@ -105,6 +105,112 @@
     build: (s, lod, m) => buildKitchen(s, lod, m),
   });
 
+  // cooked food seen from above (up close): a low round heap in a pan, middle c [x, y], r wide, on z, h high in the
+  // middle, its facets in the dish's colors ks; and an open pan or pot turned as one closed skin
+  const kIron = lin(0x3a3c40);
+  F.panfood = (m, name, c, r, z, h, ks, R) => {
+    const n = 10, P = (i, f, zz) => [c[0] + r * f * Math.cos((i * 2 * Math.PI) / n), c[1] + r * f * Math.sin((i * 2 * Math.PI) / n), zz], z1 = Array.from({ length: n }, () => z + h * (0.5 + R() * 0.5)), k = (hex = ks[0], q = 0.8 + R() * 0.3) => lin(hex).map((v) => Math.min(1, v * q)), UP = [0, 0, 1];
+    m.as(name, 'food', () => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.tri([c[0], c[1], z + h], P(i, 0.55, z1[i]), P(j, 0.55, z1[j]), UP, k()); m.tri(P(i, 0.55, z1[i]), P(i, 1, z), P(j, 0.55, z1[j]), UP, k()); m.tri(P(j, 0.55, z1[j]), P(i, 1, z), P(j, 1, z), UP, k()); }
+      if (r > 0.05) for (let q = 0; q < 20; q++) { // (chopped bits of the dish's other colors, each tipped its own way)
+        const d = Math.sqrt(R()) * 0.8, t = R() * 6.28, x = c[0] + r * d * Math.cos(t), y = c[1] + r * d * Math.sin(t), zz = z + h * (d < 0.55 ? 1 : (1 - d) / 0.45) + 0.0018, e = 0.007 + R() * 0.006, w = e * (0.35 + R() * 0.5), a = R() * 6.28, C = Math.cos(a), S = Math.sin(a), g = (u, v, l) => [x + u * C - v * S, y + u * S + v * C, zz + l];
+        m.quad(g(-e, -w, 0), g(e, -w, 0.003), g(e, w, 0.004), g(-e, w, 0.001), UP, k(ks[1 + (q % (ks.length - 1))]));
+      } }, { solid: false, sharp: true, joint: true });
+  };
+  // ---- baked and fried food up close, drawn on a frame fr { o, u, v, w } (u along the case, v away from the guest,
+  // w up): smooth low shapes whose crust darkens toward the edge. F.heap: rings [r, h, color] round c, closed at the top
+  // (o: n sides, wob how uneven, sx sy stretch, tilt raised at the back); F.log: a bar along points [a, b, h] with radii
+  const K = MB.meshkit;
+  // a smooth triangle wound a, b, c outward on a right-handed frame (g -1: a left-handed one), its corner normals kept on the outer side
+  const hand = (fr) => (K.dot(K.cross(fr.u, fr.v), fr.w) < 0 ? -1 : 1);
+  const face = (m, g, a, b, c, ka, na, nb, nc, kb, kc) => { const f = K.unit(K.cross(K.sub(b, a), K.sub(c, a)).map((v) => v * g)), q = (n) => (K.dot(n, f) > 0.06 ? n : f); m.tri(a, b, c, f, ka, q(na), q(nb), q(nc), kb, kc); };
+  F.heap = (m, name, mat, fr, c, prof, R, o = {}) => {
+    const g9 = hand(fr), n = o.n || 9, sx = o.sx || 1, sy = o.sy || 1, wob = o.wob || 0, t0 = o.turn === undefined ? R() * 6.28 : o.turn, S = Math.sin(o.tilt || 0), C = Math.cos(o.tilt || 0);
+    const at = (a, b, h) => { const q = c[1] + b * C - h * S, z = c[2] + b * S + h * C; return fr.o.map((v, i) => v + fr.u[i] * (c[0] + a) + fr.v[i] * q + fr.w[i] * z); }, dir = (a, b, h) => K.unit(fr.u.map((v, i) => v * a + fr.v[i] * (b * C - h * S) + fr.w[i] * (b * S + h * C)));
+    const J = Array.from({ length: n }, (_, i) => (o.square ? 0.94 / Math.pow(Math.pow(Math.abs(Math.cos(t0 + (i * 2 * Math.PI) / n)), 4) + Math.pow(Math.abs(Math.sin(t0 + (i * 2 * Math.PI) / n)), 4), 0.25) : 1) + (R() - 0.5) * 2 * wob), H = Array.from({ length: n }, () => 1 + (R() - 0.5) * wob), Q = o.spin || 0;
+    const co = Array.from({ length: n }, (_, i) => t0 + (i * 2 * Math.PI) / n), p = (j, i) => { const [r, h] = prof[j]; return at(Math.cos(co[i] + Q) * r * J[i] * sx, Math.sin(co[i] + Q) * r * J[i] * sy, h * (j ? H[i] : 1)); };
+    const nr = (j, i) => { const a = prof[Math.max(0, j - 1)], b = prof[Math.min(prof.length - 1, j + 1)], dr = a[0] - b[0], dh = b[1] - a[1], l = Math.hypot(dr, dh) || 1; return dir((Math.cos(co[i] + Q) * dh) / l / sx, (Math.sin(co[i] + Q) * dh) / l / sy, dr / l + 0.001); }, last = prof.length - 1;
+    const kk = (j, i) => prof[j][2].map((v) => Math.min(1, v * (1 + (((i * 7 + j * 3) % 5) - 2) * (o.mottle === undefined ? 0.035 : o.mottle))));
+    m.as(name, mat, () => {
+      for (let j = 0; j < last; j++) for (let i = 0; i < n; i++) { const e = (i + 1) % n, A = nr(j, i), B = nr(j, e), D = nr(j + 1, i), E = nr(j + 1, e); face(m, g9, p(j, i), p(j, e), p(j + 1, e), kk(j, i), A, B, E, kk(j, e), kk(j + 1, e)); face(m, g9, p(j, i), p(j + 1, e), p(j + 1, i), kk(j, i), A, E, D, kk(j + 1, e), kk(j + 1, i)); }
+      const up = dir(0, 0, 1), top = at(0, 0, prof[last][1] * (o.dip || 1)); for (let i = 0; i < n; i++) { const e = (i + 1) % n; face(m, g9, p(last, i), p(last, e), top, kk(last, i), nr(last, i), nr(last, e), up, kk(last, e), prof[last][2]); }
+    }, { solid: false, joint: true });
+    return at;
+  };
+  F.log = (m, name, mat, fr, pts, rad, ks, n = 8, o = {}) => {
+    const g9 = hand(fr), N = pts.length, W = (p) => fr.o.map((v, i) => v + fr.u[i] * p[0] + fr.v[i] * p[1] + fr.w[i] * p[2]), D = (p) => K.unit(fr.u.map((v, i) => v * p[0] + fr.v[i] * p[1] + fr.w[i] * p[2])), sq = o.flat || 1;
+    const dirs = pts.map((_, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N - 1, i + 1)], x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; });
+    const P = (i, q) => { const t = ((q + 0.5) / n) * 2 * Math.PI, [x, y] = dirs[i], s = Math.cos(t) * rad[i], h = Math.sin(t) * rad[i] * sq; return [pts[i][0] - y * s, pts[i][1] + x * s, pts[i][2] + h]; }, NR = (i, q) => { const t = ((q + 0.5) / n) * 2 * Math.PI, [x, y] = dirs[i], g = ((rad[Math.max(0, i - 1)] - rad[Math.min(N - 1, i + 1)]) / (rad[i] * 6)) || 0; return D([-y * Math.cos(t) + x * g, x * Math.cos(t) + y * g, Math.sin(t)]); };
+    const k = (i, q) => ks[i % ks.length].map((v) => v * (Math.sin(((q + 0.5) / n) * 2 * Math.PI) > 0.3 ? 1 : 0.86));
+    m.as(name, mat, () => {
+      for (let i = 0; i + 1 < N; i++) for (let q = 0; q < n; q++) { if (o.lie && Math.sin(((q + 1) / n) * 2 * Math.PI) < -0.9) continue; const e = (q + 1) % n, A = NR(i, q), B = NR(i, e), C = NR(i + 1, e), E = NR(i + 1, q), a = W(P(i, q)), b = W(P(i, e)), c = W(P(i + 1, e)), d = W(P(i + 1, q)); face(m, g9, a, b, c, k(i, q), A, B, C, k(i, e), k(i + 1, e)); face(m, g9, a, c, d, k(i, q), A, C, E, k(i + 1, e), k(i + 1, q)); }
+      for (const [i, g] of [[0, -1], [N - 1, 1]]) { const f = D([dirs[i][0] * g, dirs[i][1] * g, 0]), c = W([pts[i][0] + dirs[i][0] * g * rad[i] * 0.5, pts[i][1] + dirs[i][1] * g * rad[i] * 0.5, pts[i][2]]); for (let q = 0; q < n; q++) m.tri(W(P(i, q)), W(P(i, (q + 1) % n)), c, f, k(i, q)); }
+    }, { solid: false, joint: true });
+  };
+  // small bits lying on top of a heap: at(a, b, h) its frame, [a, b, h, size, long, turn] each; o.up: chunks standing up
+  const bits = (m, name, mat, at, L, ks, up) => m.as(name, mat, () => L.forEach(([a, b, h, e, w, t], i) => {
+    const C = Math.cos(t), S = Math.sin(t), g = (u, v, l) => at(a + u * C - v * S, b + u * S + v * C, h + l), k = ks[i % ks.length], c = [g(-e, -w, 0), g(e, -w, 0), g(e, w, 0), g(-e, w, 0)], o = at(0, 0, 0), z = K.unit(at(0, 0, 1).map((v, j) => v - o[j]));
+    if (!up) { m.quad(...c, z, k); return; } const p = g(0, 0, up); for (let q = 0; q < 4; q++) { const x = c[q], y = c[(q + 1) % 4], mid = [0, 1, 2].map((j) => (x[j] + y[j]) / 2 - (c[0][j] + c[2][j]) / 2); m.tri(x, y, p, K.unit([0, 1, 2].map((j) => mid[j] + z[j] * e)), k); }
+  }), { solid: false, sharp: true, joint: true });
+
+  const COOKIES = [
+    { name: 'CHOC CHIP', k: 0xd49a56, edge: 0xa8652e, chip: [0x3c2014, 0x4a281a] }, { name: 'DOUBLE CHOC', k: 0x5c3422, edge: 0x3e2216, chip: [0xf0e2c4, 0x2e1810] },
+    { name: 'SUGAR', k: 0xeac88c, edge: 0xc8924e, ice: [0xf2a4bc, 0xa8d4e8, 0xf6eedc, 0xf4dc84] }, { name: 'JAM', k: 0xe2b26c, edge: 0xb87838, jam: [0xb01c30, 0xd87a1c, 0x6a2458] },
+    { name: 'OATMEAL', k: 0xb98248, edge: 0x8c5a2c, chip: [0x4a2030, 0xe0c090, 0x7a4a26] }, { name: 'GINGER', k: 0xb06a34, edge: 0x7e4622, crack: 1 }, { name: 'CANDY', k: 0xdca860, edge: 0xb0702f, chip: [0xd0302c, 0x2f72c4, 0xeec02c, 0x3a9a48, 0xe87a24] },
+  ];
+  const mul = (k, f) => k.map((v) => Math.min(1, v * f));
+  F.cookie = (m, name, fr, c, r, kind, R, o = {}) => {
+    const q = COOKIES[kind % COOKIES.length], j = 0.92 + R() * 0.16, k = mul(lin(q.k), j), e = mul(lin(q.edge), j), h = 0.013, t = o.tilt || 0, ob = { n: 9, wob: 0.045, tilt: t };
+    const at = F.heap(m, name, 'food', fr, [c[0], c[1], c[2] + r * Math.sin(t)], [[r * 0.93, 0, mul(e, 0.8)], [r, 0.005, e], [r * 0.84, h * 0.86, mul(k, 0.93)], [r * 0.45, h, mul(k, 1.06)]], R, ob), spot = (n, f0, f1) => Array.from({ length: n }, (_, i) => { const a = i * 2.4 + R() * 0.9, d = r * (f0 + (f1 - f0) * Math.sqrt((i + 0.4) / n)); return [Math.cos(a) * d, Math.sin(a) * d]; });
+    if (q.chip) bits(m, name, 'food', at, spot(5, 0.08, 0.74).map(([a, b]) => [a, b, h * 0.9, r * (0.11 + R() * 0.05), r * (0.09 + R() * 0.05), R() * 3]), q.chip.map(lin), 0.0052);
+    if (q.ice) { const ki = lin(q.ice[(o.tone || 0) % 4]); F.heap(m, name, 'gloss', fr, [c[0], c[1], c[2] + r * Math.sin(t)], [[r * 0.83, h * 0.86, ki], [r * 0.74, h + 0.003, ki]], R, { n: 9, wob: 0.03, tilt: t, mottle: 0 }); bits(m, name, 'gloss', at, spot(8, 0.1, 0.66).map(([a, b]) => [a, b, h + 0.0042, 0.0034, 0.0014, R() * 3]), [0xd8304a, 0x3a86d0, 0xf0c030, 0x48a858, 0xffffff].map(lin)); }
+    if (q.jam) { const kj = lin(q.jam[(o.tone || 0) % 3]); F.heap(m, name, 'gloss', fr, [c[0], c[1], c[2] + r * Math.sin(t)], [[r * 0.46, h * 0.95, mul(kj, 0.8)], [r * 0.3, h + 0.0035, kj]], R, { n: 8, wob: 0.06, tilt: t, mottle: 0 }); }
+    if (q.crack) bits(m, name, 'food', at, [0, 1, 2, 3, 4].map((i) => { const a = i * 1.26 + R() * 0.5, d = r * (0.28 + 0.24 * (i % 2)); return [Math.cos(a) * d, Math.sin(a) * d, h * 1.03, r * 0.26, 0.0012 + R() * 0.0008, a + 1.2 + R()]; }), [lin(0x5c3018), lin(0xe8d0a8)]);
+  };
+  // one piece of pastry on a tray: kind, k its crust, ki its icing
+  const PASTRY = { cookie: [0.082, 0.06], croissant: [0.116, 0.094], donut: [0.092, 0.092], eclair: [0.058, 0.13], tart: [0.082, 0.082], roll: [0.09, 0.09], muffin: [0.082, 0.082] };
+  const PNAMES = { croissant: ['CROISSANT', 'BUTTER'], donut: ['DONUTS', 'GLAZED'], eclair: ['ECLAIRS'], tart: ['TARTS', 'FRUIT TART'], roll: ['CINNAMON', 'ROLLS'], muffin: ['MUFFINS'] };
+  F.pastry = (m, name, kind, fr, c, R, o = {}) => {
+    const [x, y, z] = c, j = 0.92 + R() * 0.16, k = mul(o.k, j), dk = mul(k, 0.68), lt = mul(k, 1.22), ki = o.ki, turn = (R() - 0.5) * 0.35;
+    if (kind === 'cookie') return F.cookie(m, name, fr, c, 0.0385, o.flavor, R, o);
+    if (kind === 'croissant') { const pts = [], rad = [], ks = []; for (let i = -3; i <= 3; i++) for (const [e, g] of Math.abs(i) === 3 ? [[0, 1]] : [[0, 1], [0.92, 0.8]]) { const t = (i + e) / 3, a = t * 1.05 + turn, r = Math.max(0.0065, 0.0205 * (1 - 0.62 * t * t)) * g; pts.push([x + Math.sin(a) * 0.047, y + 0.018 - Math.cos(a) * 0.04 + 0.012, z + r * 0.78]); rad.push(r); ks.push(g === 1 ? dk : lt); } F.log(m, name, 'food', fr, pts, rad, ks, 7, { flat: 0.88, lie: 1 }); }
+    else if (kind === 'donut') { const g9 = hand(fr), n = 10, q = 8, rr = 0.0245, tr = 0.0135, T = (i, g) => { const a = (i / n) * 6.2832, b = (g / q) * 6.2832; return { p: [x + Math.cos(a) * (rr + tr * Math.cos(b)), y + Math.sin(a) * (rr + tr * Math.cos(b)), z + 0.0128 + tr * 0.95 * Math.sin(b)], n: [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)] }; }, W = (p) => fr.o.map((v, i) => v + fr.u[i] * p[0] + fr.v[i] * p[1] + fr.w[i] * p[2]), D = (p) => K.unit(fr.u.map((v, i) => v * p[0] + fr.v[i] * p[1] + fr.w[i] * p[2]));
+      for (const [mat, g0, g1, kk] of [['food', 4, 9, k], ['gloss', 1, 4, ki]]) m.as(name, mat, () => { for (let i = 0; i < n; i++) for (let g = g0; g < g1; g++) { if (g === 5 || g === 6) continue; const A = T(i, g), B = T(i + 1, g), C = T(i + 1, g + 1), E = T(i, g + 1), c1 = mat === 'food' && (g === 4 || g === 8) ? lt : kk; face(m, g9, W(A.p), W(B.p), W(C.p), c1, D(A.n), D(B.n), D(C.n), c1, c1); face(m, g9, W(A.p), W(C.p), W(E.p), c1, D(A.n), D(C.n), D(E.n), c1, c1); } }, { solid: false, joint: true });
+      if (o.tone % 3 !== 1) bits(m, name, 'gloss', (a, b, h) => W([x + a, y + b, z + h]), Array.from({ length: 9 }, (_, i) => { const a = i * 0.7 + R() * 0.3, d = 0.0245 + (R() - 0.5) * 0.007; return [Math.cos(a) * d, Math.sin(a) * d, 0.0268, 0.0034, 0.0013, R() * 3]; }), (o.tone % 3 ? [0xf6eee0] : [0xd8304a, 0x3a86d0, 0xf0c030, 0xffffff, 0x48a858]).map(lin)); }
+    else if (kind === 'eclair') { const L = [-0.05, -0.044, 0.044, 0.05]; F.log(m, name, 'food', fr, L.map((v) => [x, y + v, z + 0.013]), [0.011, 0.0185, 0.0185, 0.011], [k], 8, { flat: 0.78, lie: 1 }); F.log(m, name, 'gloss', fr, L.map((v) => [x, y + v * 0.93, z + 0.0225]), [0.0085, 0.0145, 0.0145, 0.0085], [ki], 7, { flat: 0.6, lie: 1 }); bits(m, name, 'gloss', (a, b, h) => fr.o.map((v, i) => v + fr.u[i] * (x + a) + fr.v[i] * (y + b) + fr.w[i] * (z + h)), Array.from({ length: 6 }, (_, i) => [0, -0.036 + i * 0.0144, 0.0316, 0.0075, 0.0011, i % 2 ? 0.6 : -0.6]), [lin(o.tone % 2 ? 0xf8f0e0 : 0xe8b45a)]); }
+    else if (kind === 'tart') { F.heap(m, name, 'food', fr, c, [[0.024, 0, dk], [0.034, 0.018, k], [0.0315, 0.0195, lt], [0.028, 0.0155, k]], R, { n: 10, wob: 0.02 }); const f = [0xb8202e, 0xe8a824, 0x3a2458, 0xf2dc88][o.tone % 4], kf = lin(f); F.heap(m, name, 'gloss', fr, c, [[0.0285, 0.0152, mul(kf, 0.75)], [0.024, 0.018, mul(kf, 0.9)]], R, { n: 10, mottle: 0 }); if (o.tone % 4 === 3) F.heap(m, name, 'food', fr, [x, y, z + 0.0165], [[0.012, 0, lin(0xfaf4e6)], [0.009, 0.007, lin(0xfaf4e6)], [0.003, 0.013, lin(0xfaf4e6)]], R, { n: 7 }); else for (let i = 0; i < 4; i++) { const a = i * 1.57 + turn, d = i === 3 ? 0 : 0.014; F.heap(m, name, 'gloss', fr, [x + Math.cos(i * 2.09 + turn) * d, y + Math.sin(i * 2.09 + turn) * d, z + 0.0165], [[0.0088, 0, kf], [0.0068, 0.0065, mul(kf, 1.2)]], R, { n: 6 }); } }
+    else if (kind === 'roll') { F.heap(m, name, 'food', fr, c, [[0.034, 0, dk], [0.0375, 0.011, k], [0.0345, 0.024, dk], [0.026, 0.0285, k]], R, { n: 10, wob: 0.03 }); const W = (a, b, h) => fr.o.map((v, i) => v + fr.u[i] * (x + a) + fr.v[i] * (y + b) + fr.w[i] * (z + h)), sp = (mat, r0, r1, w, h, kk) => m.as(name, mat, () => { const n = 17, p = (i, s) => { const t = i / n, a = turn * 6 + t * 13, r = r0 + (r1 - r0) * t + s * w; return W(Math.cos(a) * r, Math.sin(a) * r, h - 0.0042 * Math.max(0, (r - 0.024) / 0.01)); }; for (let i = 0; i < n; i++) m.quad(p(i, -1), p(i, 1), p(i + 1, 1), p(i + 1, -1), fr.w, kk); }, { solid: false, sharp: true, joint: true }); sp('food', 0.004, 0.03, 0.0017, 0.0302, lin(0x5c2c14)); if (o.tone % 3) sp('gloss', 0.007, 0.0265, 0.0021, 0.0306, lin(0xfaf4e8)); }
+    else { const kc = lin([0xf0e6d0, 0x6a4a34, 0xe8d8e0][o.tone % 3]); F.heap(m, name, 'paper', fr, c, [[0.0225, 0, mul(kc, 0.75)], [0.0295, 0.028, kc]], R, { n: 12, mottle: 0.16 }); const at = F.heap(m, name, 'food', fr, [x, y, z + 0.0275], [[0.0295, 0, dk], [0.0355, 0.0065, k], [0.029, 0.0175, lt], [0.0145, 0.0235, k]], R, { n: 10, wob: 0.05 }); bits(m, name, 'food', at, Array.from({ length: 6 }, (_, i) => { const a = i * 2.4, d = 0.008 + 0.0024 * i; return [Math.cos(a) * d, Math.sin(a) * d, 0.0225 - d * 0.24, 0.0038, 0.0034, a]; }), [lin([0x3c2014, 0x2c2a5c, 0xc02838][o.tone % 3])], 0.0044); }
+  };
+  // a tray of one kind of pastry on fr, a0..a1 by b0..b1 (its floor at height z): sheet, rows of the kind, and a name card on
+  // the guest's side. i which tray in the case: the kinds go round so that no two beside each other match
+  const TRAY = ['cookie', 'croissant', 'donut', 'cookie', 'tart', 'eclair', 'cookie', 'roll', 'muffin'], CRUST = [0xc9823a, 0xd6954a, 0xb8722e], ICES = [0x4a2618, 0xf2a6ba, 0xf8f0e2, 0xe8b45a];
+  F.pastryTray = (m, name, fr, a0, a1, b0, b1, z, i, R, o = {}) => {
+    const T9 = o.food === 'donuts' ? ['donut', 'donut', 'cookie', 'donut', 'donut', 'roll', 'donut', 'muffin', 'donut'] : TRAY; let kind = T9[((i % 9) + 9) % 9]; if (o.top && o.top < 0.06 && kind === 'muffin') kind = 'cookie'; if (o.top && o.top < 0.045 && kind !== 'eclair' && kind !== 'tart') kind = 'cookie';
+    const at = (a, b, h) => fr.o.map((v, q) => v + fr.u[q] * a + fr.v[q] * b + fr.w[q] * h), flavor = (i * 5 + Math.floor(R() * 2)) % COOKIES.length, tone = Math.floor(R() * 12), bk = b0 + 0.028, w = a1 - a0, d = b1 - bk;
+    m.as(name + '.sheet', 'paper', () => m.quad(at(a0 + 0.008, bk - 0.004, z + 0.0009), at(a1 - 0.008, bk - 0.004, z + 0.0009), at(a1 - 0.008, b1 - 0.005, z + 0.0009), at(a0 + 0.008, b1 - 0.005, z + 0.0009), fr.w, lin([0xf2e8d2, 0xe0c8a0, 0xf6f4ee][tone % 3])), { solid: false, sharp: true, joint: true });
+    const [pa, pb] = PASTRY[kind], na = Math.max(1, Math.floor((w - 0.012) / pa)), nb = Math.max(1, Math.floor((d - (kind === 'cookie' ? 0.03 : 0.006)) / pb)), k = lin(CRUST[tone % 3]), ki = lin(ICES[tone % 4]), sa = (w - 0.012) / na, sb = kind === 'cookie' ? Math.min(0.066, (d - 0.03) / nb) : (d - 0.006) / nb, gone = Math.floor(R() * na);
+    for (let p = 0; p < na; p++) for (let q = 0; q < nb; q++) { if (p === gone && q === 0 && nb > 2 && tone % 2) continue; // (one sold)
+      const c = [a0 + 0.006 + (p + 0.5) * sa + (R() - 0.5) * 0.003, bk + (kind === 'cookie' ? 0.039 + q * sb : 0.003 + (q + 0.5) * sb), z + 0.0008]; F.pastry(m, name, kind, fr, c, R, { k, ki, flavor, tone, tilt: kind === 'cookie' ? 0.24 : 0 }); }
+    // (the card stands at the glass: a little tent, its name on the guest's side)
+    const words = kind === 'cookie' ? COOKIES[flavor].name : PNAMES[kind][tone % PNAMES[kind].length], cw = Math.min(0.045, w / 2 - 0.012), ca = (a0 + a1) / 2, cb = b0 + 0.008, ch = 0.03;
+    m.as(name + '.card', 'paper', () => { const p = (a, b, h) => at(ca + a, cb + b, z + h), k9 = lin(0xfaf6ea), n = K.unit(fr.v.map((v, q) => -v + fr.w[q] * 0.3)), n2 = K.unit(fr.v.map((v, q) => v + fr.w[q] * 0.3)); m.quad(p(-cw, 0, 0), p(cw, 0, 0), p(cw, 0.009, ch), p(-cw, 0.009, ch), n, k9); m.quad(p(-cw, 0.018, 0), p(cw, 0.018, 0), p(cw, 0.009, ch), p(-cw, 0.009, ch), n2, k9); }, { solid: false, sharp: true, joint: true });
+    const v = K.unit(fr.w.map((x, q) => x * ch + fr.v[q] * 0.009)), n = K.unit(fr.v.map((x, q) => -x * ch + fr.w[q] * 0.009));
+    F.flatWords(m, name + '.words', 'gloss', words, { o: at(ca, cb + 0.0045, z + ch / 2), u: fr.u.map((x) => x * hand(fr)), v, w: n }, 0.0125, lin(0x4a2010), { mid: 1, wide: 2 * cw - 0.01 });
+  };
+  // hot snacks: [name, price, pitch along, pitch back, draw]
+  const crumb = (m, name, at, R, r, h, n = 7) => bits(m, name, 'food', at, Array.from({ length: n }, (_, i) => { const a = i * 2.4 + R(), d = r * Math.sqrt((i + 0.5) / n) * 0.72; return [Math.cos(a) * d, Math.sin(a) * d, h, 0.002 + R() * 0.0012, 0.0014 + R() * 0.0008, R() * 3]; }), [lin(0xe8a844), lin(0xb87024), lin(0xdc963a)]);
+  const stick = (m, name, fr, x, y0, y1, z) => F.log(m, name, 'maple', fr, [[x, y0, z], [x, y1, z]], [0.0026, 0.0026], [lin(0xe2c48e)], 5);
+  F.SNACKS = [
+    ['FRIED CHICKEN', '2.40', 0.052, 0.05, (m, n, fr, c, R) => { const j = 0.88 + R() * 0.26, k = mul(lin(0xc97a26), j), at = F.heap(m, n, 'food', fr, c, [[0.018, 0, mul(k, 0.55)], [0.0245, 0.009, mul(k, 0.85)], [0.021, 0.021, mul(k, 1.15)], [0.01, 0.029, k]], R, { n: 9, wob: 0.17, sx: 1, sy: 0.86, mottle: 0.12 }); crumb(m, n, at, R, 0.014, 0.0275, 4); }],
+    ['CROQUETTE', '1.20', 0.066, 0.052, (m, n, fr, c, R) => { const k = mul(lin(0xcc8630), 0.9 + R() * 0.2), at = F.heap(m, n, 'food', fr, c, [[0.021, 0, mul(k, 0.6)], [0.0245, 0.007, mul(k, 0.9)], [0.0225, 0.0165, k], [0.014, 0.0195, mul(k, 1.12)]], R, { n: 12, wob: 0.03, sx: 1.22, sy: 0.9, turn: 0, mottle: 0.08 }); crumb(m, n, at, R, 0.021, 0.0202, 8); }],
+    ['CORN DOG', '1.80', 0.046, 0.15, (m, n, fr, c, R) => { const k = mul(lin(0xd08a34), 0.9 + R() * 0.2), y = c[1], r = 0.0165; F.log(m, n, 'food', fr, [-0.026, -0.018, 0.03, 0.046, 0.053].map((v) => [c[0], y + v, c[2] + r * 0.9]), [0.009, r * 0.95, r, r * 0.86, r * 0.45], [mul(k, 0.8), k, mul(k, 1.08), k, mul(k, 0.75)], 8, { lie: 1 }); stick(m, n + '.stick', fr, c[0], y - 0.066, y - 0.02, c[2] + r * 0.82); }],
+    ['SAUSAGE', '1.50', 0.036, 0.15, (m, n, fr, c, R) => { const k = mul(lin(0xa84424), 0.9 + R() * 0.2), r = 0.0118, b = (R() - 0.5) * 0.004, L = [-0.052, -0.046, -0.02, 0.02, 0.046, 0.052]; F.log(m, n, 'gloss', fr, L.map((v) => [c[0] + b * (1 - (v / 0.05) ** 2), c[1] + 0.006 + v, c[2] + r * 0.9]), [0.006, r * 0.93, r, r, r * 0.93, 0.006], [mul(k, 0.7), k, mul(k, 1.12), mul(k, 1.12), k, mul(k, 0.7)], 8, { lie: 1 }); bits(m, n, 'food', (a, d, h) => fr.o.map((v, i) => v + fr.u[i] * (c[0] + a) + fr.v[i] * (c[1] + 0.006 + d) + fr.w[i] * (c[2] + h)), [0, 1, 2, 3].map((i) => [0, -0.03 + i * 0.02, r * 1.83 + 0.0006, 0.0052, 0.0011, 0.5]), [lin(0x4a1c10)]); }],
+    ['YAKITORI', '1.60', 0.04, 0.15, (m, n, fr, c, R) => { const y = c[1], z = c[2]; stick(m, n + '.stick', fr, c[0], y - 0.068, y + 0.056, z + 0.011); for (let i = 0; i < 4; i++) { const g = i % 2 && R() < 0.75, k = mul(lin(g ? 0x8aa84a : 0xa45a26), 0.85 + R() * 0.3); F.heap(m, n, g ? 'food' : 'gloss', fr, [c[0], y - 0.026 + i * 0.0225, z], [[0.0125, 0, mul(k, 0.6)], [0.0148, 0.008, k], [0.0115, 0.019, mul(k, 1.15)]], R, { n: 7, wob: 0.12, sy: 0.72, mottle: 0.1 }); } }],
+    ['HASH BROWN', '1.10', 0.062, 0.098, (m, n, fr, c, R) => { const k = mul(lin(0xdc9c3e), 0.9 + R() * 0.18), at = F.heap(m, n, 'food', fr, c, [[0.025, 0, mul(k, 0.65)], [0.0275, 0.005, mul(k, 0.92)], [0.0255, 0.0125, k], [0.018, 0.0145, mul(k, 1.08)]], R, { n: 12, wob: 0.025, sy: 1.6, turn: 0, mottle: 0.12, square: 1 }); crumb(m, n, at, R, 0.026, 0.0152, 9); }],
+  ];
+  F.openPan = (lathe, name, mat, c, r0, r1, h, k, n = 20) => lathe(name, mat, c, [0, 0, 1], [[0, r0], [h, r1], [h + 0.0002, r1 - 0.004], [0.006, r0 - 0.003]], n, k);
+  const MEALS = [[0x6a3a22, 0x8a5230, 0xb07a48], [0xd8b050, 0x6a9a3a, 0xc8502a], [0xb07a3a, 0xc83a2a, 0x5a9a3a, 0xe8dcc0], [0xb04a22, 0xd8a050, 0x6a9a3a], [0x4a8034, 0x8ab84a, 0xc8a878]];
+
   function buildKitchen(s, lod, m) {
     const hi = lod === 0, N = (a, b) => (hi ? a : b);
     const T = F.kitTools(m, hi), { box, lathe, rod, corners, knob } = T, R = F.rng(s.colors.seed | 0);
@@ -155,8 +261,15 @@
         legs(pts, zt - t + 0.004);
         // the undershelf on the legs, 0.25 up
         box('shelf', 'stainless', x0 + ins - 0.019, x1 - ins + 0.019, yf + ins + 0.001, yb - ins + 0.019, 0.24, 0.26, N(0.003, 0), kSd);
-        // a cutting board on the top, sometimes
-        if (hi && R() < 0.6) box('top.board', 'plastic', x0 + 0.1, x0 + 0.1 + Math.min(0.6, W - 0.2), yf + 0.1, yf + 0.5, zt, zt + 0.015, 0.003, kWhite);
+        // a cutting board on the top, sometimes (s.bare: never, whoever asked sets things on it)
+        const cut = R() < 0.6 && !s.bare; if (!hi && cut) box('top.board', 'food', x0 + 0.17, x0 + 0.33, yf + 0.2, yf + 0.38, zt, zt + 0.07, 0, lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]), SHARP);
+        if (hi && cut) box('top.board', 'plastic', x0 + 0.1, x0 + 0.1 + Math.min(0.6, W - 0.2), yf + 0.1, yf + 0.5, zt, zt + 0.015, 0.003, kWhite), hi && ((bx) => { // (what is being cut, the knife beside it, the board's juice groove)
+          const y = yf + 0.3, z = zt + 0.0146, dk = (n, mt, a, b, c, d, e, k, r = 0) => box(n, mt, a, b, c, d, z, z + e, r, k, r ? undefined : SHARP); F.rim((a, b, c, d) => box('board.groove', 'plastic', a, b, c, d, z, z + 0.0032, 0, lin(0xc4c2b8), SHARP), x0 + 0.118, bx - 0.018, yf + 0.118, yf + 0.482, 0.007);
+          const kV = lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]); for (let i = 0; i < 7; i++) lathe('board.food', 'food', [x0 + 0.19 + i * 0.021, y + 0.06 + (i % 2) * 0.004, z + 0.026], [1, 0.12, 0], [[0, 0.024], [0.0045, 0.0262], [0.009, 0.024]], 14, kV); lathe('board.food', 'food', [x0 + 0.2, y - 0.07, z], [0, 0, 1], [[0, 0.012], [0.012, 0.03], [0.034, 0.033], [0.054, 0.02], [0.058, 0.005]], 16, kV);
+          const kx = Math.min(bx - 0.1, x0 + 0.44); box('board.knife', 'stainless', kx - 0.022, kx + 0.022, y - 0.1, y + 0.1, z + 0.0011, z + 0.0046, 0, kS, SHARP); box('board.knife.grip', 'plastic', kx - 0.013, kx + 0.013, y - 0.175, y - 0.098, z + 0.0014, z + 0.019, 0.006, kDark);
+        })(x0 + 0.1 + Math.min(0.6, W - 0.2));
+        // (the undershelf: pans, tubs and bowls)
+        if (hi && W >= 0.75) buildLine(s, lod, m, { T, R, legs, legPts, kS, kSd, kDark, kWhite, N, hi, stock: ['under', x0 + ins + 0.03, x1 - ins - 0.03, yf + ins + 0.05, yb - ins - 0.03, 0.26, 0.34] });
         probes.push({ name: 'top height', x: x1 - 0.05, y: 0, range: [0.86, 0.91] });
         break;
       }
@@ -185,7 +298,27 @@
           for (const sx of [-1, 1]) knob('faucet.' + i + '.handle.' + (sx > 0 ? 1 : 0), x + sx * 0.07, yb - 0.02, rim + 0.15, kS, 0.02);
         }
         legs(legPts(x0 + 0.06, x1 - 0.06, yf + 0.06, yb - 0.08), rim - 0.04 + 0.004);
-        probes.push({ name: 'rim', x: x0 + db / 2, y: 0, range: [0.88, 0.92] });
+        { // what stands on the drainboards: dirty pans and the soap at the wash end, a pot and bowls drying upside down at the other
+          const la = x0 + 0.03, lb = x0 + db, ra = x1 - db, rb = x1 - 0.03, kP = lin(0x9ea2a6), kDk = lin(0x4a4c50), lw = lb - la, yo = (yf + yb) / 2 - 0.02, rp = Math.min(0.15, lw * 0.3), sh = H - 0.022 - rim;
+          const pot = (name, x, y, r, h, mat, k) => lathe(name, mat, [x, y, rim], [0, 0, 1], [[0, r + 0.006], [0.006, r + 0.006], [0.007, r], [h - 0.012, r * 0.985], [h, r * 0.93]], N(20, 8), k);
+          pot('ware.pot', ra + (rb - ra) * 0.4, yo + 0.12, rp, Math.min(0.19, sh), 'stainless', kP);
+          lathe('ware.bowl', 'stainless', [ra + (rb - ra) * 0.62, yo - 0.16, rim], [0, 0, 1], [[0, rp * 0.92], [0.05, rp * 0.78], [0.085, rp * 0.45], [0.09, rp * 0.3]], N(18, 8), kP);
+          for (let q = 0; q < 3; q++) if (hi || !q) box('ware.tray.' + q, 'aluminum', la + 0.02 + q * 0.004, lb - 0.02 - q * 0.003, yo - 0.02 + q * 0.003, yo + 0.19 - q * 0.002, rim + q * 0.0165, rim + (hi ? q * 0.0165 + 0.016 : 0.049), N(0.004, 0), q % 2 ? kDk : kP);
+          if (hi) {
+            const zc = rim + 0.0494, kSp = lin(0xe8c840), xs = la + lw * 0.3, ys2 = yf + 0.12;
+            lathe('ware.pan', 'iron', [la + lw * 0.5, yo + 0.085, zc], [0, 0, 1], [[0, 0.075], [0.03, 0.098], [0.0302, 0.09], [0.006, 0.07]], 18, kDk); rod('ware.pan.handle', 'iron', [la + lw * 0.5, yo - 0.005, zc + 0.022], [la + lw * 0.56, yo - 0.15, zc + 0.034], 0.007, kDk, { n: 6 });
+            box('ware.sponge', 'plastic', xs - 0.05, xs + 0.05, ys2 - 0.032, ys2 + 0.032, rim, rim + 0.024, 0.004, kSp); box('ware.sponge', 'fabric', xs - 0.05, xs + 0.05, ys2 - 0.032, ys2 + 0.032, rim + 0.0236, rim + 0.032, 0, lin(0x3a7a4a), SHARP);
+            if (lw > 0.27) { const bx = lb - 0.07, by = yf + 0.12, hb = Math.min(0.17, sh); lathe('ware.soap', 'plastic', [bx, by, rim], [0, 0, 1], [[0, 0.03], [0.006, 0.034], [hb * 0.66, 0.034], [hb * 0.8, 0.014], [hb * 0.82, 0.017], [hb, 0.015]], 12, lin(0x3a8ac0)); F.wrapLabel(m, 'ware.soap.label', 'paper', [bx, by], 0.0354, rim + hb * 0.14, rim + hb * 0.56, -1.1, 1.1, lin(0xf4f2ea), 5); F.wrapLabel(m, 'ware.soap.label', 'paper', [bx, by], 0.0366, rim + hb * 0.3, rim + hb * 0.44, -0.8, 0.8, lin(0xc83a2a), 4); }
+            // the drainboards' grooves, suds on the wash water, the drains, a sign over each bowl
+            const DEC = { solid: false, sharp: true, joint: true }, flat = (name, mat, pts, k) => m.as(name, mat, () => { for (let i = 1; i + 1 < pts.length; i++) m.tri(pts[0], pts[i], pts[i + 1], [0, 0, 1], k); }, DEC), kG = kS.map((v) => v * 0.45);
+            for (const [a, b] of [[la + 0.03, lb - 0.02], [ra + 0.02, rb - 0.03]]) for (let q = 0; q < 6; q++) { const y = yf + 0.05 + q * ((D - 0.14) / 5); flat('drainboard.groove', 'stainless', [[a, y, rim + 0.001], [b, y, rim + 0.001], [b, y + 0.005, rim + 0.001], [a, y + 0.005, rim + 0.001]], kG); }
+            const a0 = x0 + db, zw = rim - 0.14; for (let q = 0; q < 9; q++) { const r = 0.035 + ((q * 7) % 5) * 0.009, x = a0 + 0.06 + ((q * 0.37) % 1) * (bw - 0.12), y = bd0 + 0.06 + ((q * 0.61) % 1) * (bd1 - bd0 - 0.12); lathe('bowl.0.suds', 'plastic', [x, y, zw - 0.002], [0, 0, 1], [[0, r], [0.012, r * 0.8], [0.02, r * 0.35]], 9, lin(0xf2f6f8), { as: { solid: false, joint: true } }); }
+            box('bowl.2.water', 'gloss', a0 + 2 * bw + 0.0085, x1 - db - 0.0085, bd0 + 0.0085, bd1 - 0.0085, bz + 0.004, rim - 0.17, 0, lin(0x86a4b4), SHARP);
+            lathe('bowl.1.drain', 'chrome', [a0 + bw * 1.5, (bd0 + bd1) / 2, bz + 0.0036], [0, 0, 1], [[0, 0.045], [0.004, 0.042], [0.0042, 0.03], [0.001, 0.028]], 14, kS);
+            ['WASH', 'RINSE', 'SANITIZE'].forEach((t, i) => { const x = a0 + bw * (i + 0.5), w = Math.min(0.2, bw - 0.21), y = yb - 0.02, e = rim + 0.075, f = Math.min(H - 0.03, e + 0.075), fr9 = { o: [x, y - 0.0044, (e + f) / 2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }; if (w < 0.07) return; box('splash.sign', 'plastic', x - w / 2, x + w / 2, y - 0.0044, y + 0.0006, e, f, 0, lin([0xc0322a, 0x1f5fa8, 0x2a7a4a][i]), SHARP); F.flatWords(m, 'splash.sign.text', 'gloss', t, fr9, 0.04, lin(0xf6f4ec), { mid: 1, wide: w * 0.84 }); });
+          }
+        }
+        probes.push({ name: 'rim', x: x0 + db / 2, y: yf + 0.03, range: [0.88, 0.92] });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.1 } };
         break;
       }
@@ -202,6 +335,12 @@
         box('towels', 'stainless', -0.14, 0.14, yb - 0.1, yb, tz, tz + 0.37, N(0.01, 0), kS, WALL);
         if (hi) box('towels.slot', 'plastic', -0.1, 0.1, yb - 0.103, yb - 0.09, tz + 0.015, tz + 0.035, 0, kDark, SHARP);
         box('soap', 'plastic', x1 + 0.04, x1 + 0.16, yb - 0.1, yb, rim + 0.3, rim + 0.5, N(0.012, 0), kWhite, WALL);
+        if (hi) { // (the next towel hanging, the window and key of its case; the soap's window and push bar; the sign everyone has to read)
+          for (const [q, z] of [[0, 0], [1, 0.035]]) box('towels.sheet', 'paper', -0.088 + q * 0.004, 0.088 - q * 0.004, yb - 0.1068 + q * 0.0032, yb - 0.1012 + q * 0.0032, tz - 0.06 + z, tz + 0.026, 0, lin(q ? 0xd8c8a4 : 0xe6d8b6), { as: { sharp: true, joint: true } });
+          box('towels.window', 'plastic', 0.03, 0.09, yb - 0.1028, yb - 0.0995, tz + 0.1, tz + 0.26, 0, lin(0x3a4048), SHARP); box('towels.roll', 'paper', 0.034, 0.086, yb - 0.1052, yb - 0.1022, tz + 0.104, tz + 0.19, 0, lin(0xe6d8b6), SHARP); lathe('towels.key', 'chrome', [0, yb - 0.0995, tz + 0.325], [0, -1, 0], [[0, 0.009], [0.004, 0.009], [0.0055, 0.006]], 12, kS);
+          const sx = x1 + 0.1, sz = rim + 0.3, ys = yb - 0.1; box('soap.bar', 'plastic', sx - 0.046, sx + 0.046, ys - 0.016, ys + 0.004, sz + 0.012, sz + 0.055, 0.005, lin(0x5a6068)); box('soap.window', 'gloss', sx - 0.011, sx + 0.011, ys - 0.0028, ys + 0.0006, sz + 0.08, sz + 0.165, 0, lin(0xe89ab0), SHARP); lathe('soap.spout', 'plastic', [sx, ys + 0.02, sz + 0.002], [0, 0, -1], [[0, 0.011], [0.014, 0.008]], 10, kDark);
+          const a = -0.128, b = -0.03, ye = yb - 0.1, zc = tz + 0.14; box('sign', 'gloss', a, b, ye - 0.0028, ye + 0.0006, zc, zc + 0.15, 0, kWhite, SHARP); box('sign.head', 'gloss', a + 0.003, b - 0.003, ye - 0.0056, ye - 0.0022, zc + 0.098, zc + 0.147, 0, lin(0x1f5fa8), SHARP); F.words(m, 'sign.text', 'gloss', 'WASH', (a + b) / 2, zc + 0.1225, 0.026, ye - 0.0086, ye - 0.0052, kWhite, { wide: 0.08, mid: 1 }); F.words(m, 'sign.text', 'gloss', 'HANDS', (a + b) / 2, zc + 0.074, 0.024, ye - 0.0058, ye - 0.0024, lin(0x1f5fa8), { wide: 0.08, mid: 1 }); for (let q = 0; q < 4; q++) box('sign.line', 'gloss', a + 0.01, b - 0.01 - (q % 2) * 0.02, ye - 0.0058, ye - 0.0024, zc + 0.012 + q * 0.012, zc + 0.0153 + q * 0.012, 0, lin(0x6a7078), SHARP);
+        }
         probes.push({ name: 'rim', size: 'h', value: H, range: [0.84, 0.88] });
         meta = { wall: true, mount: 'wall', clearance: { front: 0.6, back: 0, side: 0 } };
         break;
@@ -225,14 +364,29 @@
         const gy0 = yf + 0.04, gy1 = yb - 0.12;
         for (let i = 0; i < nb; i++) {
           const a = x0 + i * bpw + 0.01, b = a + bpw - 0.02;
-          for (const [cy, j] of [[gy0 + (gy1 - gy0) * 0.27, 0], [gy0 + (gy1 - gy0) * 0.73, 1]]) lathe('burner.' + i + '.' + j, 'iron', [(a + b) / 2, cy, zt - 0.03], [0, 0, 1], [[0, 0.06], [0.015, 0.055], [0.025, 0.035]], N(14, 6), kDark);
+          for (const [cy, j] of [[gy0 + (gy1 - gy0) * 0.27, 0], [gy0 + (gy1 - gy0) * 0.73, 1]]) lathe('burner.' + i + '.' + j, 'iron', [(a + b) / 2, cy, zt - 0.03], [0, 0, 1], [[0, 0.06], [0.015, 0.055], [0.025, 0.035]], N(14, 6), kIron);
           // the grate: a frame of iron bars and three bars across (L1: one slab)
-          if (!hi) { box('grate.' + i, 'iron', a, b, gy0, gy1, zt - 0.005, zt, 0, kDark, SHARP); continue; }
-          box('grate.' + i, 'iron', a, b, gy0, gy0 + 0.015, zt - 0.03, zt, 0.002, kDark);
-          box('grate.' + i, 'iron', a, b, gy1 - 0.015, gy1, zt - 0.03, zt, 0.002, kDark);
-          box('grate.' + i, 'iron', a, a + 0.015, gy0 + 0.015, gy1 - 0.015, zt - 0.03, zt - 0.001, 0.002, kDark);
-          box('grate.' + i, 'iron', b - 0.015, b, gy0 + 0.015, gy1 - 0.015, zt - 0.03, zt - 0.001, 0.002, kDark);
-          for (const f of [0.35, 0.65]) { const x = a + (b - a) * f; box('grate.' + i, 'iron', x - 0.006, x + 0.006, gy0 + 0.015, gy1 - 0.015, zt - 0.012, zt - 0.002, 0, kDark, SHARP); }
+          if (!hi) { box('grate.' + i, 'iron', a, b, gy0, gy1, zt - 0.005, zt, 0, kIron, SHARP); continue; }
+          box('grate.' + i, 'iron', a, b, gy0, gy0 + 0.015, zt - 0.03, zt, 0.002, kIron);
+          box('grate.' + i, 'iron', a, b, gy1 - 0.015, gy1, zt - 0.03, zt, 0.002, kIron);
+          box('grate.' + i, 'iron', a, a + 0.015, gy0 + 0.015, gy1 - 0.015, zt - 0.03, zt - 0.001, 0.002, kIron);
+          box('grate.' + i, 'iron', b - 0.015, b, gy0 + 0.015, gy1 - 0.015, zt - 0.03, zt - 0.001, 0.002, kIron);
+          for (const f of [0.35, 0.65]) { const x = a + (b - a) * f; box('grate.' + i, 'iron', x - 0.006, x + 0.006, gy0 + 0.015, gy1 - 0.015, zt - 0.012, zt - 0.002, 0, kIron, SHARP); }
+        }
+        if (hi) { // scorched trays under the grates, a mark over each knob, the oven's window and plate, a towel on its bar, pans on the fire
+          const DEC = { solid: false, sharp: true, joint: true }, fl = (nm, mt, a, b, e, f, y, k) => m.as(nm, mt, () => m.quad([a, y, e], [b, y, e], [b, y, f], [a, y, f], [0, -1, 0], k), DEC), up = (nm, mt, a, b, c, d, z, k) => m.as(nm, mt, () => m.quad([a, c, z], [b, c, z], [b, d, z], [a, d, z], [0, 0, 1], k), DEC);
+          const kSc = lin(0x55504a), kW = lin(0xece9e0), nk = nb * 2 + nO;
+          for (let i = 0; i < nb; i++) { const a = x0 + i * bpw + 0.026, b = a + bpw - 0.052; up('top.tray', 'iron', a, b, gy0 + 0.016, gy1 - 0.016, zt - 0.0286, kSc); }
+          for (let i = 0; i < nk; i++) { const x = x0 + (W * (i + 0.5)) / nk, ov = i >= nb * 2; fl('knob.mark', 'gloss', x - 0.002, x + 0.002, zt - 0.079, zt - 0.068, yf - 0.0014, kW); if (ov) fl('knob.mark', 'gloss', x - 0.012, x + 0.012, zt - 0.132, zt - 0.126, yf - 0.0014, lin(0xc83a2a)); }
+          for (let i = 0; i < nO; i++) { const a = x0 + i * ow + 0.02, b = a + ow - 0.04, w = b - a, e = zl + 0.18, f = zt - 0.27, y = yf + 0.035; if (f - e > 0.12) { box('door.window', 'gloss', a + w * 0.22, b - w * 0.22, y - 0.003, y + 0.0006, e, f, 0, lin(0x2c2824), SHARP); F.rim((u, v, c, d) => box('door.window.frame', 'chrome', u, v, y - 0.0075, y + 0.0006, c, d, 0, kS, SHARP), a + w * 0.22 - 0.018, b - w * 0.22 + 0.018, e - 0.018, f + 0.018, 0.0176); }
+            fl('door.kick.vent', 'iron', a + 0.08, b - 0.08, zl + 0.03, zl + 0.036, yf + 0.0486, kIron); fl('door.kick.vent', 'iron', a + 0.08, b - 0.08, zl + 0.046, zl + 0.052, yf + 0.0486, kIron); }
+          { const tx = x0 + 0.02 + ow * 0.62, tw = Math.min(0.13, ow * 0.2), y = yf - 0.0335, zb9 = zt - 0.208, kT = lin([0xe6e2d6, 0x8ab0c8, 0xd8b0a0][Math.floor(R() * 3)]); // (a towel folded over the oven's bar)
+            box('towel', 'fabric', tx - tw / 2, tx + tw / 2, y - 0.004, y + 0.0015, zb9 - 0.27, zb9 + 0.0004, 0, kT, SHARP); box('towel', 'fabric', tx - tw / 2, tx + tw / 2, y - 0.004, yf - 0.006, zb9, zb9 + 0.0055, 0, kT, SHARP); box('towel', 'fabric', tx - tw / 2, tx + tw / 2, yf - 0.0085, yf - 0.004, zb9 - 0.2, zb9 + 0.0004, 0, kT, SHARP); for (const z of [0.05, 0.065, 0.09]) fl('towel.stripe', 'fabric', tx - tw / 2 + 0.001, tx + tw / 2 - 0.001, zb9 - 0.27 + z, zb9 - 0.27 + z + (z > 0.08 ? 0.004 : 0.008), y - 0.0054, lin(0xb03a30)); }
+          const at = (i, j) => [x0 + (i + 0.5) * bpw, gy0 + (gy1 - gy0) * (j ? 0.73 : 0.27)], rm = Math.min(0.135, bpw / 2 - 0.012), kPan = lin(0x9a9ea2), i0 = Math.floor(R() * nb), M = Math.floor(R() * 5), zp = zt - 0.0006;
+          { const [x, y] = at(i0, 1), h = 0.15; F.openPan(lathe, 'pot', 'stainless', [x, y, zp], rm - 0.012, rm - 0.012, h, kPan, 22); F.panfood(m, 'pot.food', [x, y], rm - 0.017, zp + h * 0.72, 0.012, MEALS[(M + 3) % 5], R); for (const g of [-1, 1]) box('pot.ear', 'stainless', x + (g < 0 ? -rm - 0.012 : rm - 0.0135), x + (g < 0 ? -rm + 0.0135 : rm + 0.012), y - 0.03, y + 0.03, zp + h - 0.045, zp + h - 0.032, 0.003, kPan, { as: { joint: true } });
+            rod('pot.ladle', 'stainless', [x + rm * 0.2, y - rm * 0.1, zp + h * 0.72], [x + rm * 0.62, y - rm * 0.5, zp + h + 0.13], 0.005, kS, { n: 6 }); }
+          { const i = (i0 + 1 + Math.floor(R() * (nb - 1))) % nb, [x, y] = at(i, 0), r = rm - 0.004; F.openPan(lathe, 'skillet', 'iron', [x, y, zp], r * 0.78, r, 0.042, lin(0x4a4c50), 22); F.panfood(m, 'skillet.food', [x, y], r * 0.78, zp + 0.0068, 0.016, MEALS[M], R); rod('skillet.handle', 'iron', [x + (i * 2 < nb - 1 ? 1 : -1) * r * 0.93, y, zp + 0.034], [x + (i * 2 < nb - 1 ? 1 : -1) * (r + 0.15), y - 0.035, zp + 0.052], 0.009, lin(0x4a4c50), { n: 7 }); }
+          if (nb > 2) { const i = [0, 1, 2, 3, 4].find((q) => q < nb && q !== i0), [x, y] = at(i, 1), r = rm * 0.76, h = 0.105; lathe('saucepan', 'stainless', [x, y, zp], [0, 0, 1], [[0, r], [h, r], [h + 0.001, r + 0.006], [h + 0.006, r + 0.006], [h + 0.018, r * 0.5], [h + 0.02, 0.012], [h + 0.028, 0.009], [h + 0.034, 0.018], [h + 0.044, 0.015]], 20, kPan); rod('saucepan.handle', 'stainless', [x + r * 0.67, y - r * 0.67, zp + h - 0.02], [x + r * 0.6 + 0.09, y - r * 0.6 - 0.1, zp + h], 0.007, kPan, { n: 6 }); }
         }
         // backguard to H with the overshelf
         box('backguard', 'stainless', x0, x1, yb - 0.1, yb, zt - 0.06, H - 0.3, N(0.004, 0), kS, WALL);
@@ -284,7 +438,30 @@
         const np = Math.max(4, Math.floor((W - 0.06) / 0.17)), pw = (W - 0.06) / np;
         for (let i = 0; i < np; i++) {
           const a = x0 + 0.03 + i * pw;
-          if (hi) box('pan.' + i, 'food', a + 0.004, a + pw - 0.004, ry0 + 0.03, yb - 0.06, H - 0.07, H - 0.06 + 0.004, 0, lin(pick(FOOD, R)), SHARP);
+          if (hi && s.lid !== 'open') box('pan.' + i, 'food', a + 0.004, a + pw - 0.004, ry0 + 0.03, yb - 0.06, H - 0.07, H - 0.06 + 0.004, 0, lin(pick(FOOD, R)), SHARP);
+        }
+        if (hi && s.lid === 'open') {
+          // two rows of steel pans, each heaped with its own thing: diced, sliced in rounds, or shredded
+          const DEC = { solid: false, sharp: true, joint: true }, zt = H - 0.06, UP = [0, 0, 1], kR = kS.map((v) => v * 1.05), kGap = lin(0x3a3d40), g0 = ry0 + 0.028, g1 = yb - 0.062, pd = (g1 - g0) / 2, q4 = (name, mat, a, b, c, d, z, k) => m.as(name, mat, () => m.quad([a, c, z], [b, c, z], [b, d, z], [a, d, z], UP, k), DEC);
+          const FILL = [[0xc83a2a, 1], [0x6aa03a, 2], [0xe8c84a, 2], [0xf0e6d0, 0], [0x3f7a30, 1], [0xd8906a, 0], [0x8a4a6a, 2], [0x2a2620, 1], [0xe07a2a, 2], [0xf4f0e4, 2], [0xa8c060, 1], [0xb85a44, 0]], f0 = Math.floor(R() * 12);
+          for (let i = 0; i < np; i++) for (let j = 0; j < 2; j++) {
+            const nm = 'pan.' + i, a = x0 + 0.03 + i * pw + 0.004, b = a + pw - 0.008, c = g0 + j * pd + 0.003, d = c + pd - 0.006, [hex, cut] = FILL[(f0 + i * 5 + j * 7) % 12], k = lin(hex), t = 0.009, ia = a + t, ib = b - t, ic = c + t, id = d - t, sh = (f) => k.map((v) => Math.min(1, v * f));
+            q4(nm + '.gap', 'iron', ia, ib, ic, id, zt + 0.0012, kGap); for (const [p, q, e, f] of [[a, b, c, ic], [a, b, id, d], [a, ia, ic, id], [ib, b, ic, id]]) q4(nm + '.lip', 'stainless', p, q, e, f, zt + 0.0024, kR);
+            // (the heap: a low sheet of bumps, higher in its middle)
+            const n = 4, w = (ib - ia - 0.004) / n, l = (id - ic - 0.004) / n, h = Array.from({ length: (n + 1) ** 2 }, (_, e) => { const u = e % (n + 1), v = Math.floor(e / (n + 1)), edge = !u || !v || u === n || v === n; return zt + (edge ? 0.0016 : 0.007 + R() * 0.008); }), P = (u, v) => [ia + 0.002 + u * w, ic + 0.002 + v * l, h[v * (n + 1) + u]];
+            m.as(nm, 'food', () => { for (let u = 0; u < n; u++) for (let v = 0; v < n; v++) m.quad(P(u, v), P(u + 1, v), P(u + 1, v + 1), P(u, v + 1), UP, sh(0.72 + R() * 0.45)); }, DEC);
+            for (let q = 0; q < (cut === 0 ? 0 : 5); q++) { const x = ia + 0.022 + R() * (ib - ia - 0.044), y = ic + 0.022 + R() * (id - ic - 0.044), gu = (x - ia - 0.002) / w, gv = (y - ic - 0.002) / l, u0 = Math.min(n - 1, Math.floor(gu)), v0 = Math.min(n - 1, Math.floor(gv)), fu = gu - u0, fv = gv - v0, hh = (e, f) => P(u0 + e, v0 + f)[2], z = (hh(0, 0) * (1 - fu) + hh(1, 0) * fu) * (1 - fv) + (hh(0, 1) * (1 - fu) + hh(1, 1) * fu) * fv + 0.0019 + q * 0.0004, an = R() * 3, kq = sh(0.8 + R() * 0.5);
+              if (cut === 1) { const r = 0.017, C = Array.from({ length: 8 }, (_, e) => [x + r * Math.cos(an + (e * Math.PI) / 4), y + r * Math.sin(an + (e * Math.PI) / 4), z + 0.003 * Math.cos((e * Math.PI) / 4)]); m.as(nm, 'food', () => { m.quad(C[0], C[1], C[2], C[3], UP, kq); m.quad(C[0], C[3], C[4], C[7], UP, kq); m.quad(C[4], C[5], C[6], C[7], UP, kq); }, DEC); }
+              else { const u = [Math.cos(an) * 0.02, Math.sin(an) * 0.02], v = [-Math.sin(an) * 0.0032, Math.cos(an) * 0.0032]; m.as(nm, 'food', () => m.quad([x - u[0] - v[0], y - u[1] - v[1], z], [x + u[0] - v[0], y + u[1] - v[1], z + 0.006], [x + u[0] + v[0], y + u[1] + v[1], z + 0.006], [x - u[0] + v[0], y - u[1] + v[1], z], UP, kq), DEC); } }
+          }
+        }
+        if (hi) { // on the board: a sandwich half made, the knife, squeeze bottles; a thermometer and a day label on the doors
+          const z = zb + 0.013, ym = (yf + 0.02 + ry0) / 2, sg = R() < 0.5 ? -1 : 1, xs = sg * W * 0.16, kB = lin(0xd8a860), kC = lin(0xf0dcae), hb = Math.min(0.17, H - 0.07 - z);
+          for (const e of [-1, 1]) { const x = xs + e * 0.075, y = ym - 0.02; box('order.bread', 'food', x - 0.058, x + 0.058, y - 0.055, y + 0.055, z, z + 0.014, 0.004, kB); m.as('order.bread.crumb', 'food', () => m.quad([x - 0.049, y - 0.046, z + 0.0152], [x + 0.049, y - 0.046, z + 0.0152], [x + 0.049, y + 0.046, z + 0.0152], [x - 0.049, y + 0.046, z + 0.0152], [0, 0, 1], kC), { solid: false, sharp: true, joint: true }); }
+          { const x = xs + 0.075, y = ym - 0.02; lathe('order.lettuce', 'food', [x, y, z + 0.0136], [0, 0, 1], [[0, 0.045], [0.004, 0.056], [0.009, 0.03]], 9, lin(0x6aa840)); for (const [dx, dy] of [[-0.02, -0.014], [0.021, 0.016]]) lathe('order.tomato', 'food', [x + dx, y + dy, z + 0.0206], [0, 0, 1], [[0, 0.02], [0.0055, 0.02]], 10, lin(0xc83a2a)); }
+          { const x = xs - (sg > 0 ? 0.31 : -0.25), y = ym - 0.03; box('knife', 'chrome', x - 0.09, x + 0.05, y, y + 0.03, z, z + 0.0034, 0, kS, SHARP); box('knife.handle', 'plastic', x + 0.048, x + 0.15, y + 0.004, y + 0.026, z, z + 0.018, 0.004, lin(0x2c2e32)); }
+          [0xc83a2a, 0xe8b830, 0xf0ead8].forEach((c, q) => lathe('bottle.' + q, 'plastic', [sg * (W / 2 - 0.09 - q * 0.075), ry0 - 0.05, z], [0, 0, 1], [[0, 0.026], [0.004, 0.029], [hb * 0.7, 0.029], [hb * 0.76, 0.024], [hb * 0.78, 0.012], [hb, 0.004]], 12, lin(c)));
+          { const a = x0 + dw * 0.5, y = yf + 0.005, e = zb - 0.28, mk = (p, q, u, v, k, l = 1) => m.as('door.label', 'paper', () => { const g = y - 0.0014 * l; m.quad([p, g, u], [q, g, u], [q, g, v], [p, g, v], [0, -1, 0], k); }, { solid: false, sharp: true, joint: true }), day = Math.floor(R() * 5); mk(a - 0.06, a + 0.06, e, e + 0.08, lin(0xf2f0e6)); mk(a - 0.06, a + 0.06, e + 0.05, e + 0.08, lin([0x2a5ab0, 0xc0322a, 0x2a7a4a, 0xc87a1a, 0x5a3a8a][day]), 2); F.flatWords(m, 'door.label.text', 'paper', ['MON', 'TUE', 'WED', 'THU', 'FRI'][day], { o: [a, y - 0.0028, e + 0.065], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, 0.02, lin(0xf6f4ec), { mid: 1 }); for (const [q, w9] of [[0.036, 0.09], [0.024, 0.075], [0.012, 0.05]]) mk(a - 0.05, a - 0.05 + w9, e + q - 0.0018, e + q + 0.0018, lin(0x5a5e66), 2); }
         }
         if (s.lid === 'open') {
           // the lid swung up and back against its stop
@@ -305,6 +482,18 @@
         for (const sx of [-1, 1]) rod('hood.handle.arm', 'chrome', [sx * (W / 2 + 0.03), yf - 0.034, zh - 0.05], [sx * (W / 2 + 0.008), yf + 0.1, zh - 0.12], 0.012, kS, { n: N(8, 4) });
         box('panel', 'plastic', x0 + 0.08, x1 - 0.08, yf + 0.008, yf + 0.025, zl + 0.5, zl + 0.62, N(0.003, 0), kDark);
         box('motor', 'stainless', x0 + 0.08, x1 - 0.08, yf + 0.15, yb - 0.05, zh, H, N(0.004, 0), kSd);
+        if (hi) {
+          // (the panel's readouts, keys and lamp; the wash and rinse dials; the hood's window and seam, the rails it slides on; the door below, the drain, the soap lines)
+          const F9 = [0, -1, 0], yp = yf + 0.008, zp = zl + 0.56, kH = lin(0xb8bcc0), put = (n, mat, a, b, c, d, y, k, t = 0.004) => box(n, mat, a, b, y - t, y + 0.0005, c, d, 0, k, SHARP);
+          put('panel.screen', 'screen', x0 + 0.11, x0 + 0.23, zp - 0.025, zp + 0.03, yp, lin(0x143a4a)); for (let i = 0; i < 3; i++) put('panel.digit', 'lamp', x0 + 0.128 + i * 0.03, x0 + 0.146 + i * 0.03, zp - 0.012, zp + 0.018, yp - 0.0035, lin(0x8ae0ff), 0.003);
+          [0x3a9a4a, 0xc8ccd0, 0xb8322a].forEach((c, i) => lathe('panel.key', 'gloss', [x0 + 0.275 + i * 0.045, yp + 0.0005, zp], F9, [[0, 0.016], [0.006, 0.015], [0.009, 0.01]], 14, lin(c)));
+          for (const g of [0, 1]) { const x = x1 - 0.18 + g * 0.065; lathe('dial', 'chrome', [x, yp + 0.0005, zp], F9, [[0, 0.028], [0.007, 0.028], [0.009, 0.024]], 18, kH); lathe('dial.face', 'paper', [x, yp - 0.008, zp], F9, [[0, 0.0225], [0.003, 0.022]], 16, lin(0xf4f2ea)); box('dial.hand', 'plastic', x - 0.0015, x + 0.0015, yp - 0.0145, yp - 0.0105, zp - 0.004, zp + 0.016, 0, lin(0xb8322a), SHARP); }
+          box('hood.lip', 'stainless', x0 - 0.016, x1 + 0.016, yf - 0.006, yf + 0.016, zb + 0.004, zb + 0.03, 0.004, kSd); F.rim((a, b, c, d) => put('hood.seam', 'stainless', a, b, c, d, yf, kH, 0.005), x0 + 0.05, x1 - 0.05, zb + 0.09, zh - 0.1, 0.014);
+          for (const g of [-1, 1]) { box('rail', 'stainless', g * (W / 2 - 0.05) - 0.018, g * (W / 2 - 0.05) + 0.018, yb - 0.049, yb - 0.012, zh - 0.004, H - 0.02, 0.004, kH); rod('rail.spring', 'chrome', [g * (W / 2 - 0.05), yb - 0.07, zh - 0.003], [g * (W / 2 - 0.05), yb - 0.07, H - 0.04], 0.009, kH, { n: 8 }); }
+          for (let i = 0; i < 6; i++) box('motor.slot', 'iron', x0 + 0.13, x1 - 0.13, yf + 0.1465, yf + 0.1505, zh + 0.035 + i * 0.015, zh + 0.041 + i * 0.015, 0, kDark, SHARP);
+          const yd = yf + 0.02, z0 = zl + 0.05, z1 = zl + 0.46; F.rim((a, b, c, d) => put('door', 'stainless', a, b, c, d, yd, kH), x0 + 0.05, x1 - 0.05, z0, z1, 0.012); box('door.pull', 'chrome', -0.07, 0.07, yd - 0.018, yd + 0.0005, z1 - 0.055, z1 - 0.04, 0.003, kH); put('plate', 'paper', x1 - 0.17, x1 - 0.08, z0 + 0.04, z0 + 0.1, yd, lin(0xf0f0ea), 0.003); put('plate', 'paper', x1 - 0.168, x1 - 0.082, z0 + 0.083, z0 + 0.098, yd, lin(0x2a5aa8), 0.0045);
+          for (const [i, c] of [[0, 0x3a6ab0], [1, 0xb8322a]]) rod('hose', 'rubber', [x0 + 0.1 + i * 0.05, yb - 0.09, zl + 0.004], [x0 + 0.1 + i * 0.05, yb - 0.09, 0.0], 0.008, lin(c), { n: 8 }); rod('drain', 'chrome', [0, yb - 0.16, zl + 0.004], [0, yb - 0.16, 0], 0.022, kH, { n: 12 });
+        }
         probes.push({ name: 'height', size: 'h', value: H, range: [1.5, 1.7] });
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.6 } };
         break;
@@ -442,6 +631,10 @@
         T.barPull('bin.door.handle', [x0 + 0.12, yf - 0.03, zh - 0.1], [x1 - 0.12, yf - 0.03, zh - 0.1], [0, 0.032, 0], 0.011, 0.008, kS);
         box('head', 'stainless', x0, x1, yf + 0.01, yb, zh, H, N(0.006, 0), kS);
         box('head.grille', 'plastic', x0 + 0.03, x1 - 0.03, yf, yf + 0.01, zh + 0.05, H - 0.05, N(0.003, 0), lin(0x5a5e62));
+        if (hi) { // (its name, a lamp, the scoop in its holder on the side, the lower panel's seam and screws)
+          box('bin.plate', 'gloss', -0.09, 0.09, yf + 0.0168, yf + 0.0206, zh - 0.475, zh - 0.425, 0, lin(0x1f5fa8), SHARP); F.words(m, 'bin.text', 'gloss', ['GLACIER', 'COLD SNAP', 'ICECAP'][Math.round(H * 100) % 3], 0, zh - 0.45, 0.026, yf + 0.0138, yf + 0.0172, kWhite, { wide: 0.15, mid: 1 }); F.rim((a, b, c, d) => box('bin.seam', 'stainless', a, b, yf + 0.0168, yf + 0.0206, c, d, 0, kSd, SHARP), x0 + 0.03, x1 - 0.03, zl + 0.04, zh - 0.51, 0.006);
+          for (const [i, k] of [[0, 0x5ae07a], [1, 0xe8a03a]]) box('head.lamp', 'lamp', x1 - 0.06 - i * 0.022, x1 - 0.048 - i * 0.022, yf + 0.0068, yf + 0.0106, zh + 0.022, zh + 0.034, 0, lin(k), SHARP);
+        }
         if (hi) for (let z = zh + 0.08; z < H - 0.08; z += 0.035) box('head.grille.slot', 'plastic', x0 + 0.06, x1 - 0.06, yf - 0.003, yf, z, z + 0.015, 0, kDark, SHARP);
         return { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, probes };
       }
@@ -454,6 +647,16 @@
         box('column', 'powder', -cw, cw, yc, yb - 0.02, 0.1, zh, N(0.02, 0), kM);
         box('head', 'powder', -hw, hw, Math.min(cy - rb, yf + 0.12), yb - 0.02, zh, H, N(0.03, 0), kM);
         knob('switch', hw, yb - 0.15, zh + 0.15, kDark, 0.022, [1, 0, 0]);
+        if (hi) {
+          // (the head's seam and its motor cover, a timer and a stop on its face, the gear lever, the wheel that lifts the bowl, feet)
+          const yh = Math.min(cy - rb, yf + 0.12), kH = lin(0xc8ccd0), F9 = [0, -1, 0], kD9 = kM.map((v) => v * 0.7), zq = zh + 0.15;
+          box('head', 'chrome', -hw - 0.003, hw + 0.003, yh + 0.035, yb - 0.055, zh + 0.055, zh + 0.067, 0.002, kH); box('head.plate', 'plastic', -hw * 0.62, hw * 0.62, yh - 0.004, yh + 0.0005, zq - 0.045, zq + 0.045, 0, kDark, SHARP);
+          lathe('head.timer', 'chrome', [-hw * 0.34, yh - 0.0035, zq], F9, [[0, 0.034], [0.004, 0.034], [0.006, 0.026], [0.02, 0.022], [0.023, 0.016]], 18, kH); box('head.timer', 'plastic', -hw * 0.34 - 0.0025, -hw * 0.34 + 0.0025, yh - 0.0295, yh - 0.026, zq + 0.002, zq + 0.02, 0, kDark, SHARP);
+          lathe('head.start', 'gloss', [hw * 0.12, yh - 0.0035, zq], F9, [[0, 0.015], [0.007, 0.014], [0.009, 0.009]], 14, lin(0x3a9a4a)); lathe('head.stop', 'gloss', [hw * 0.42, yh - 0.0035, zq], F9, [[0, 0.012], [0.012, 0.012], [0.013, 0.024], [0.02, 0.023], [0.024, 0.014]], 16, lin(0xb8241e));
+          const gy = (yc + yb) / 2 - 0.05; lathe('lever', 'chrome', [hw - 0.0005, gy, zh + 0.2], [1, 0, 0], [[0, 0.026], [0.008, 0.024], [0.01, 0.014]], 16, kH); rod('lever', 'chrome', [hw + 0.006, gy, zh + 0.2], [hw + 0.02, gy - 0.05, zh + 0.25], 0.006, kH, { n: 8 }); lathe('lever.ball', 'gloss', [hw + 0.018, gy - 0.044, zh + 0.244], K.unit([0.014, -0.05, 0.05]), [[0, 0.008], [0.008, 0.015], [0.018, 0.016], [0.027, 0.009]], 14, kDark);
+          const wx = cw + 0.032, wy = (yc + yb - 0.02) / 2, wz = Math.max(0.3, zb0 + 0.02); lathe('wheel.hub', 'chrome', [cw - 0.0005, wy, wz], [1, 0, 0], [[0, 0.024], [0.01, 0.024], [0.012, 0.014], [0.038, 0.014], [0.041, 0.009]], 14, kH); m.as('wheel', 'powder', () => K.torus(m, [wx, wy, wz], [1, 0, 0], 0.074, 0.0065, 26, 8, kD9), { joint: true }); for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4; rod('wheel.spoke', 'powder', [wx, wy + Math.cos(a) * 0.01, wz + Math.sin(a) * 0.01], [wx, wy + Math.cos(a) * 0.073, wz + Math.sin(a) * 0.073], 0.0045, kD9, { n: 6 }); }
+          for (const g of [-1, 1]) box('column.cover', 'powder', g * cw - 0.0035, g * cw + 0.0035, yc + 0.03, yb - 0.05, 0.14, 0.26, 0.0015, kD9); for (const g of [-1, 1]) for (const y of [yf + 0.05, yb - 0.05]) lathe('base.bolt', 'chrome', [g * (W / 2 - 0.045), y, 0.0996], [0, 0, 1], [[0, 0.015], [0.003, 0.015], [0.004, 0.01], [0.012, 0.01]], 6, kH);
+        }
         if (hi) vessel('bowl', 'stainless', [0, cy, zb0], [[0, rb * 0.55], [hb * 0.25, rb * 0.95], [hb * 0.4, rb], [hb, rb]], 0.005, 24, kS);
         else lathe('bowl', 'stainless', [0, cy, zb0], [0, 0, 1], [[0, rb + 0.021], [hb + 0.036, rb + 0.021]], 12, kS);
         // the yoke: a bar across the column's front, arms forward to the bowl's sides
@@ -480,16 +683,24 @@
           // (the pot's center snapped to the millimeter, so no ring vertex sits on the checker's rounding edge)
           const cx = Math.round((x0 + cw * (i + 0.5)) * 1000) / 1000, a = cx - cw / 2 + 0.02, b = cx + cw / 2 - 0.02, ga = yf + 0.03, gb = yb - 0.03;
           knob('knob.' + i, cx, yf, zt - 0.12, kDark, 0.022);
-          if (hi) lathe('burner.' + i, 'iron', [cx, 0, zt - 0.03], [0, 0, 1], [[0, 0.11], [0.008, 0.1], [0.014, 0.06]], N(16, 6), kDark);
+          if (hi) lathe('burner.' + i, 'iron', [cx, 0, zt - 0.03], [0, 0, 1], [[0, 0.11], [0.008, 0.1], [0.014, 0.06]], N(16, 6), kIron);
           if (hi) {
-            box('grate.' + i, 'iron', a, b, ga, ga + 0.018, zt - 0.03, zt, 0.002, kDark);
-            box('grate.' + i, 'iron', a, b, gb - 0.018, gb, zt - 0.03, zt, 0.002, kDark);
-            box('grate.' + i, 'iron', a, a + 0.018, ga + 0.018, gb - 0.018, zt - 0.03, zt - 0.001, 0.002, kDark);
-            box('grate.' + i, 'iron', b - 0.018, b, ga + 0.018, gb - 0.018, zt - 0.03, zt - 0.001, 0.002, kDark);
-            for (const f of [0.33, 0.67]) { const x = a + (b - a) * f; box('grate.' + i, 'iron', x - 0.008, x + 0.008, ga + 0.018, gb - 0.018, zt - 0.012, zt, 0, kDark, SHARP); }
-          } else box('grate.' + i, 'iron', a, b, ga, gb, zt - 0.03, zt, 0, kDark, SHARP); // (the burner hides under it at L1)
+            box('grate.' + i, 'iron', a, b, ga, ga + 0.018, zt - 0.03, zt, 0.002, kIron);
+            box('grate.' + i, 'iron', a, b, gb - 0.018, gb, zt - 0.03, zt, 0.002, kIron);
+            box('grate.' + i, 'iron', a, a + 0.018, ga + 0.018, gb - 0.018, zt - 0.03, zt - 0.001, 0.002, kIron);
+            box('grate.' + i, 'iron', b - 0.018, b, ga + 0.018, gb - 0.018, zt - 0.03, zt - 0.001, 0.002, kIron);
+            for (const f of [0.33, 0.67]) { const x = a + (b - a) * f; box('grate.' + i, 'iron', x - 0.008, x + 0.008, ga + 0.018, gb - 0.018, zt - 0.012, zt, 0, kIron, SHARP); }
+          } else box('grate.' + i, 'iron', a, b, ga, gb, zt - 0.03, zt, 0, kIron, SHARP); // (the burner hides under it at L1)
           vessel('pot.' + i, 'stainless', [cx, 0, zt], [[0, rp - 0.012], [0.012, rp], [ph, rp]], 0.004, N(28, 12), kS);
           if (hi) lathe('broth.' + i, 'gloss', [cx, 0, zt + 0.005], [0, 0, 1], [[0, rp - 0.017], [0.012, rp - 0.005], [ph - 0.06, rp - 0.005]], 24, lin(pick([0xc8a060, 0x8a5a2a, 0xe8dcc0], R)));
+          if (hi) { // onions, scallions and fat on the broth, a ladle in it; the knob's plate, the panel under it
+            const DEC = { solid: false, sharp: true, joint: true }, fl = (nm, mt, a, b, e, f, y, k) => m.as(nm, mt, () => m.quad([a, y, e], [b, y, e], [b, y, f], [a, y, f], [0, -1, 0], k), DEC), up = (nm, mt, a, b, c, d, z, k) => m.as(nm, mt, () => m.quad([a, c, z], [b, c, z], [b, d, z], [a, d, z], [0, 0, 1], k), DEC);
+            const zb9 = zt + 0.005 + ph - 0.06, rb = rp - 0.03, disc = (x, y, r, k, l) => m.as('broth.top', 'food', () => { const C = Array.from({ length: 8 }, (_, e) => [x + r * Math.cos(((e + 0.5) * Math.PI) / 4), y + r * Math.sin(((e + 0.5) * Math.PI) / 4), zb9 + 0.0012 + l * 0.0003]); m.quad(C[0], C[1], C[2], C[3], [0, 0, 1], k); m.quad(C[0], C[3], C[4], C[7], [0, 0, 1], k); m.quad(C[4], C[5], C[6], C[7], [0, 0, 1], k); }, DEC);
+            for (let q = 0; q < 13; q++) { const t = R() * 6.28, d = Math.sqrt(R()) * (rb - 0.03), x = cx + d * Math.cos(t), y = d * Math.sin(t); if (q < 4) { disc(x, y, 0.024 + R() * 0.012, lin(0xf0e2b8), q * 2); disc(x, y, 0.012, lin(0xd8c088), q * 2 + 1); } else disc(x, y, 0.006 + R() * 0.006, lin([0x5a9a3a, 0x8ac050, 0xe8b050][q % 3]), 8 + q); }
+            rod('ladle.' + i, 'stainless', [cx + rp * 0.2, rp * 0.15, zb9 - 0.011], [cx + rp - 0.012, rp * 0.3, zt + ph + 0.004], 0.006, kS, { n: 7 }); // (it leans on the rim, its hook over the edge)
+            const w9 = Math.min(0.15, cw / 2 - 0.05), e9 = 0.19, f9 = zt - 0.19; if (f9 - e9 > 0.06) { F.rim((u, v, c, d) => fl('frame.panel', 'iron', u, v, c, d, yf - 0.0014, lin(0x6a6e72)), cx - w9, cx + w9, e9, f9, 0.003); for (let q = 0; q < 4 && e9 + 0.034 + q * 0.016 < f9 - 0.01; q++) fl('frame.vent', 'iron', cx - w9 * 0.6, cx + w9 * 0.6, e9 + 0.02 + q * 0.016, e9 + 0.027 + q * 0.016, yf - 0.0014, kIron); }
+            for (let q = 0; q < 5; q++) { const t = Math.PI * (0.15 + q * 0.175), x = cx + Math.cos(t) * 0.032, z = zt - 0.12 + Math.sin(t) * 0.032; fl('knob.mark', 'gloss', x - 0.0022, x + 0.0022, z - 0.0022, z + 0.0022, yf - 0.0014, q === 4 ? lin(0xc83a2a) : lin(0x2c2e32)); }
+          }
           for (const sx of [-1, 1]) box('pot.' + i + '.handle.' + (sx > 0 ? 1 : 0), 'stainless', sx < 0 ? cx - rp - 0.025 : cx + rp - 0.004, sx < 0 ? cx - rp + 0.004 : cx + rp + 0.025, -0.04, 0.04, zt + ph - 0.08, zt + ph - 0.055, N(0.004, 0), kS, { as: { joint: true } });
         }
         return { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0.1 }, probes };
@@ -513,10 +724,15 @@
           for (let j = 0; j < 3; j++) knob('oven.' + i + '.knob.' + j, x1 - pw / 2 - 0.005, yf + 0.03, z1 - 0.14 - j * 0.15, lin(0xd8dadc), 0.022);
           for (const [a, b, q] of [[x0 + 0.02, mid - 0.003, 0], [mid + 0.003, dx1, 1]]) {
             box('oven.' + i + '.door.' + q, 'stainless', a, b, yf, yf + 0.04, z0 + 0.06, z1 - 0.06, N(0.005, 0), kS);
-            box('oven.' + i + '.window.' + q, 'glass', a + 0.05, b - 0.05, yf - 0.002, yf + 0.001, z0 + 0.16, z1 - 0.16, 0, lin(0x2a2420), PANE);
+            { // (a dark glass with the racks and the lamp's glow behind it, held in a steel frame)
+              const wa = a + 0.05, wb = b - 0.05, w0 = z0 + 0.15, w1 = z1 - 0.15, y9 = (n, mat, u, v, c, d, t, k) => box(n, mat, u, v, yf - t, yf + (n === nm ? 0.002 : 0.0005), c, d, 0, k, SHARP), nm = 'oven.' + i + '.window.' + q;
+              y9(nm, 'gloss', wa, wb, w0, w1, 0.003, lin(0x1c1512)); y9(nm, 'gloss', wa + 0.014, wb - 0.014, w0 + 0.014, w0 + 0.12, 0.0045, lin(0x4a2a14)); for (let r = 0; r < 4; r++) y9(nm, 'chrome', wa + 0.014, wb - 0.014, w0 + 0.055 + r * 0.075, w0 + 0.0585 + r * 0.075, 0.006, lin(0x8a8078)); F.rim((u, v, c, d) => y9('oven.' + i + '.frame.' + q, 'stainless', u, v, c, d, 0.008, kSd), wa - 0.012, wb + 0.012, w0 - 0.012, w1 + 0.012, 0.014);
+              for (const zz of [z0 + 0.1, z1 - 0.1]) lathe('oven.' + i + '.hinge.' + q, 'chrome', [q ? b - 0.012 : a + 0.012, yf - 0.006, zz - 0.03], [0, 0, 1], [[0, 0.008], [0.06, 0.008]], 10, kS);
+            }
             const hx = q ? a + 0.03 : b - 0.03;
             T.barPull('oven.' + i + '.handle.' + q, [hx, yf - 0.03, z0 + 0.2], [hx, yf - 0.03, z1 - 0.2], [0, 0.032, 0], 0.011, 0.008, kS);
           }
+          { const px = x1 - pw / 2 - 0.005, yp = yf + 0.03, zt = z1 - 0.075; box('oven.' + i + '.clock', 'screen', px - 0.06, px + 0.06, yp - 0.004, yp + 0.0005, zt - 0.014, zt + 0.018, 0, lin(0x3a1010), SHARP); for (let g = 0; g < 4; g++) box('oven.' + i + '.digit', 'lamp', px - 0.043 + g * 0.024, px - 0.029 + g * 0.024, yp - 0.007, yp - 0.0035, zt - 0.007, zt + 0.011, 0, lin(0xff6a4a), SHARP); for (let j = 0; j < 3; j++) for (let g = 0; g < 7; g++) { const e = Math.PI * (1.25 - g * 0.25); box('oven.' + i + '.mark', 'gloss', px + Math.cos(e) * 0.037 - 0.002, px + Math.cos(e) * 0.037 + 0.002, yp - 0.003, yp + 0.0005, z1 - 0.14 - j * 0.15 + Math.sin(e) * 0.037 - 0.002, z1 - 0.14 - j * 0.15 + Math.sin(e) * 0.037 + 0.002, 0, lin(0xe8e8e4), SHARP); } for (const [g, c] of [[-1, 0x5ad07a], [1, 0xe8a03a]]) lathe('oven.' + i + '.lamp', 'lamp', [px + g * 0.03, yp + 0.0005, z0 + 0.085], [0, -1, 0], [[0, 0.007], [0.005, 0.006]], 10, lin(c)); }
           if (hi && i === nO - 1) box('oven.' + i + '.vent', 'stainless', x0 + 0.1, x0 + 0.25, yb - 0.2, yb - 0.08, z1, z1 + 0.015, N(0.004, 0), kSd);
         }
         return { mount: 'floor', clearance: { front: 1.0, back: 0, side: 0.1 }, probes };
@@ -539,21 +755,26 @@
           box('runner', 'aluminum', x1 - u - 0.015, x1 - u, yf + u, yb - u, zb + u, H - u, 0, kA, SHARP);
           return { mount: 'floor', clearance: { front: 0.7, back: 0, side: 0 }, probes };
         }
-        const FOODS = [[0xe8d8b0, 'ball'], [0xc88a4a, 'roll'], [0xd8a060, 'donut']];
+        // (what the bakers wheel out: a kind or two of bread on most of its pans, or donuts, s.food)
+        const FOODS = s.food === 'donuts' ? ['donut', 'donut'] : s.food === 'bread' ? F.pick([['loaf', 'roll'], ['baguette', 'croissant'], ['loaf', 'baguette'], ['roll', 'croissant']], R) : F.pick([['dough', 'roll'], ['dough', 'loaf'], ['donut', 'roll'], ['dough', 'croissant']], R), full = s.food ? 0.95 : 0.75, fr = { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] };
+        const GLAZE = [0xf2dcb4, 0x4a2618, 0xf2a6ba, 0xf8f0e2];
+        const onPan = (nm, f, pa, pb, ya, y1, z) => {
+          const j = 0.9 + R() * 0.2, k = (hex, q = 1) => lin(hex).map((v) => Math.min(1, v * q * j)), grid = (nx, ny, fn) => { const sx = (pb - pa - 0.03) / nx, sy = (y1 - ya - 0.03) / ny; for (let i = 0; i < nx; i++) for (let q = 0; q < ny; q++) fn(pa + 0.015 + sx * (i + 0.5), ya + 0.015 + sy * (q + 0.5), sx, sy); };
+          if (f === 'loaf') grid(3, 2, (x, y, sx, sy) => { const l = sy * 0.42, r = Math.min(0.056, sx * 0.44); F.log(m, nm, 'food', fr, [-1, -0.86, -0.3, 0.3, 0.86, 1].map((t) => [x, y + t * l, z + r * 0.6]), [r * 0.55, r * 0.92, r, r, r * 0.92, r * 0.55], [k(0xa8642c), k(0xbf7c38), k(0xcc8c46), k(0xcc8c46), k(0xbf7c38), k(0xa8642c)], 8, { flat: 0.7, lie: 1 }); m.as(nm, 'food', () => { for (const t of [-0.5, 0, 0.5]) m.quad([x - r * 0.5, y + t * l - 0.008, z + r * 1.26], [x + r * 0.5, y + t * l + 0.006, z + r * 1.26], [x + r * 0.5, y + t * l + 0.017, z + r * 1.26], [x - r * 0.5, y + t * l + 0.003, z + r * 1.26], [0, 0, 1], k(0xecd0a0)); }, { solid: false, sharp: true, joint: true }); });
+          else if (f === 'baguette') grid(5, 1, (x, y, sx, sy) => { const l = sy * 0.47, r = Math.min(0.034, sx * 0.4); F.log(m, nm, 'food', fr, [-1, -0.9, 0, 0.9, 1].map((t) => [x, y + t * l, z + r * 0.7]), [r * 0.4, r * 0.85, r, r * 0.85, r * 0.4], [k(0xa05c26), k(0xc48038), k(0xd09448), k(0xc48038), k(0xa05c26)], 8, { flat: 0.8, lie: 1 }); m.as(nm, 'food', () => { for (let t = -2; t <= 2; t++) m.quad([x - r * 0.45, y + t * l * 0.34 - 0.02, z + r * 1.465], [x - r * 0.15, y + t * l * 0.34 - 0.024, z + r * 1.465], [x + r * 0.45, y + t * l * 0.34 + 0.02, z + r * 1.465], [x + r * 0.15, y + t * l * 0.34 + 0.024, z + r * 1.465], [0, 0, 1], k(0xf0d8a8)); }, { solid: false, sharp: true, joint: true }); });
+          else if (f === 'croissant') grid(3, 5, (x, y) => F.pastry(m, nm, 'croissant', fr, [x, y - 0.006, z], R, { k: lin(0xc9823a) }));
+          else if (f === 'donut') { const ki = lin(F.pick(GLAZE, R)); grid(4, 6, (x, y, sx, sy) => { const r = Math.min(sx, sy) * 0.43; F.heap(m, nm, 'food', fr, [x, y, z], [[r * 0.9, 0, k(0xb0702f)], [r, r * 0.3, k(0xd6964a)], [r * 0.62, r * 0.66, ki], [r * 0.26, r * 0.42, k(0x8a5424)]], R, { n: 9, wob: 0.02, dip: 0.3 }); }); }
+          else { const raw = f === 'dough', c0 = raw ? 0xe4d2a8 : 0xa8642c, c1 = raw ? 0xeedfba : 0xc8863e, c2 = raw ? 0xf4e8c8 : 0xd89c54; grid(4, 5, (x, y, sx, sy) => { const r = Math.min(sx, sy) * 0.42; F.heap(m, nm, 'food', fr, [x, y, z], [[r * 0.88, 0, k(c0)], [r, r * 0.28, k(c1)], [r * 0.72, r * 0.68, k(c2)], [r * 0.3, r * 0.86, k(c2)]], R, { n: 9, wob: 0.04 }); }); }
+        };
         let id = 0, fed = 0;
         for (let zr = zb + u + 0.06; zr + 0.06 < H - u; zr += 0.076) {
           for (const [a, b] of [[x0 + u, x0 + u + 0.015], [x1 - u - 0.015, x1 - u]]) box('runner.' + id, 'aluminum', a, b, yf + 0.004, yb - 0.004, zr, zr + 0.012, 0, kA, SHARP);
-          if (R() < 0.55) {
+          if (R() < full) {
             const z = zr + 0.012, pa = x0 + u + 0.002, pb = x1 - u - 0.002, ya = yf + u + 0.005, ybb = yb - u - 0.005;
             T.openBox('pan.' + id, 'aluminum', pa, pb, ya, ybb, z, z + 0.025, kA, { t: 0.0035, floorT: 0.0035, over: true });
-            if (R() < 0.45 && fed < 4 && z + 0.07 < H - u) {
+            if (R() < (s.food ? 0.95 : 0.6) && fed < 10 && id % 2 === (s.colors.seed & 1) && z + 0.07 < H - u) {
               fed++;
-              const [hex, f] = pick(FOODS, R), nx = 4, ny = 6, sx = (pb - pa - 0.04) / nx, sy = (ybb - ya - 0.04) / ny, zf = z + 0.0035;
-              for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-                const fx = pa + 0.02 + sx * (i + 0.5), fy = ya + 0.02 + sy * (j + 0.5), rr = Math.min(sx, sy) * 0.38;
-                if (f === 'donut') m.as('pan.' + id + '.food', 'food', () => K.torus(m, [fx, fy, zf + rr * 0.32], [0, 0, 1], rr * 0.66, rr * 0.32, 12, 8, lin(hex)), { joint: true });
-                else lathe('pan.' + id + '.food', 'food', [fx, fy, zf], [0, 0, 1], f === 'ball' ? [[0, rr * 0.85], [rr * 0.35, rr], [rr * 0.75, rr * 0.6], [rr * 0.85, 0.004]] : [[0, rr * 0.9], [rr * 0.4, rr], [rr * 0.9, rr * 0.55], [rr * 1.0, 0.004]], 8, lin(hex));
-              }
+              onPan('pan.' + id + '.food', FOODS[fed % 2], pa, pb, ya, ybb, z + 0.0034);
             }
           }
           id++;
@@ -576,10 +797,17 @@
         const zw = zd + 0.006, ringH = 0.07, ri = wAt(zd + ringH - zw);
         for (let i = 0; i < n; i++) {
           const cx = Math.round((x0 + cw * (i + 0.5)) * 1000) / 1000; // (snapped: see the stock pot)
-          m.as('ring.' + i, 'iron', () => K.revolve(m, [cx, cy, zd], [0, 0, 1], [[0, ri + 0.05], [ringH, ri + 0.05], [ringH, ri], [0, ri - (hi ? 0 : 0)], [0, ri + 0.05]], N(24, 12), kDark, [false, false]), { joint: true });
-          if (hi) vessel('wok.' + i, 'iron', [cx, cy, zw], wprof, 0.003, 28, lin(0x2a2a2c));
-          else lathe('wok.' + i, 'iron', [cx, cy, zd + ringH], [0, 0, 1], [[0, wr], [zw + wr * 0.42 - zd - ringH, wr]], 12, lin(0x2a2a2c));
+          m.as('ring.' + i, 'iron', () => K.revolve(m, [cx, cy, zd], [0, 0, 1], [[0, ri + 0.05], [ringH, ri + 0.05], [ringH, ri], [0, ri - (hi ? 0 : 0)], [0, ri + 0.05]], N(24, 12), kIron, [false, false]), { joint: true });
+          if (hi) vessel('wok.' + i, 'iron', [cx, cy, zw], wprof, 0.003, 28, lin(0x46484c));
+          else lathe('wok.' + i, 'iron', [cx, cy, zd + ringH], [0, 0, 1], [[0, wr], [zw + wr * 0.42 - zd - ringH, wr]], 12, lin(0x46484c));
           rod('wok.' + i + '.handle', 'oak', [cx - wr * 0.64, cy - wr * 0.64, zw + wr * 0.42 - 0.01], [cx - wr * 0.7 - 0.13, cy - wr * 0.7 - 0.13, zw + wr * 0.42 + 0.05], 0.014, lin(0x8a5a2a), { n: N(10, 4) });
+          if (hi) { // a dish in the wok with its ladle, sauce tins by the splash, the fire door's outline and the burner's marks on the front
+            const DEC = { solid: false, sharp: true, joint: true }, fl = (nm, mt, a, b, e, f, y, k) => m.as(nm, mt, () => m.quad([a, y, e], [b, y, e], [b, y, f], [a, y, f], [0, -1, 0], k), DEC), up = (nm, mt, a, b, c, d, z, k) => m.as(nm, mt, () => m.quad([a, c, z], [b, c, z], [b, d, z], [a, d, z], [0, 0, 1], k), DEC);
+            const zf = zw + wr * 0.12, rf = wr * 0.6 - 0.006, kA = lin(0xb8bcc0); F.panfood(m, 'wok.' + i + '.food', [cx, cy], rf, zf, 0.03, MEALS[(i * 2 + Math.abs(s.colors.seed | 0)) % 5], R);
+            rod('ladle.' + i, 'stainless', [cx + wr * 0.1, cy, zf + 0.022], [cx + wr * 0.86, cy - wr * 0.62, zw + wr * 0.42 + 0.075], 0.006, kS, { n: 7 });
+            const yt = yb - 0.12 - 0.05, rt = 0.036; if (cw / 2 > 0.3) [-1, 0].forEach((g, q) => { const x = cx - cw / 2 + 0.055 + q * 0.085; if (Math.hypot(x - cx, yt - cy) < ri + 0.05 + rt + 0.004) return; F.openPan(lathe, 'tin.' + i + '.' + q, 'stainless', [x, yt, zd], rt - 0.004, rt, 0.05, kA, 14); F.panfood(m, 'tin.' + i + '.' + q + '.sauce', [x, yt], rt - 0.0045, zd + 0.036, 0.002, [[0x5a2418, 0x6a2e1c], [0xb83a20, 0xc84a28], [0xe8dcc0, 0xf4ecd8]][(q + i) % 3], R); });
+            const w9 = Math.min(0.24, cw / 2 - 0.08), y = yf + 0.0786; F.rim((u, v, c, d) => fl('body.panel', 'iron', u, v, c, d, y, lin(0x64686c)), cx - w9, cx + w9, 0.2, 0.66, 0.0032); for (let q = 0; q < 5; q++) fl('body.vent', 'iron', cx - w9 * 0.6, cx + w9 * 0.6, 0.25 + q * 0.022, 0.259 + q * 0.022, y, kIron); fl('lever.mark', 'gloss', cx - 0.06, cx + 0.06, 0.6, 0.63, y, lin(0xc8a030)); F.flatWords(m, 'lever.mark', 'gloss', 'FIRE', { o: [cx, y - 0.0014, 0.615], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, 0.02, lin(0x24262a), { mid: 1, d: 0 });
+          }
           // the faucet: out of the splash, over the wok
           const fz = H - 0.12;
           rod('faucet.' + i, 'chrome', [cx + wr * 0.6, yb - 0.12, fz], [cx + wr * 0.6, cy + 0.05, fz], 0.012, lin(F.CHROME), { n: N(10, 4) });
@@ -593,7 +821,16 @@
         // flat lid behind it, the casters, a label on the front
         const zb = 0.07, kB = lin(0xf2f0ea);
         for (const [x, y, i] of corners(x0 + 0.05, x1 - 0.05, yf + 0.06, yb - 0.06)) caster('caster.' + i, x, y, zb + 0.002);
-        T.prism('body', 'plastic', [[yf, zb], [yb, zb], [yb, H - 0.02], [yf + 0.22, H - 0.02], [yf, H - 0.12]], x0, x1, 0.008, kB, { axis: 'x', step: 0.2 });
+        if (!hi) T.prism('body', 'plastic', [[yf, zb], [yb, zb], [yb, H - 0.02], [yf + 0.22, H - 0.02], [yf, H - 0.12]], x0, x1, 0.008, kB, { axis: 'x', step: 0.2 });
+        else { // (hollow under the clear lid: what it holds heaped inside, a scoop in it; ribs along the sides, a grip, hinges)
+          const g9 = R(), [word, kF] = g9 < 0.34 ? ['FLOUR', 0xf0e8d8] : g9 < 0.6 ? ['SUGAR', 0xfaf8f4] : g9 < 0.8 ? ['RICE', 0xeae2cc] : ['OATS', 0xc8a878], zi = (y) => H - 0.19 + (y - yf) * (0.1 / 0.22);
+          T.prism('body', 'plastic', [[yf, zb], [yb, zb], [yb, H - 0.02], [yf + 0.22, H - 0.02], [yf + 0.216, zi(yf + 0.216)], [yf + 0.012, zi(yf + 0.012)], [yf + 0.01, H - 0.116], [yf, H - 0.12]], x0 + 0.01, x1 - 0.01, 0, kB, { axis: 'x', step: 0.2 });
+          for (const g of [-1, 1]) { const a = g < 0 ? x0 : x1 - 0.011; T.prism('body', 'plastic', [[yf, zb], [yb, zb], [yb, H - 0.02], [yf + 0.22, H - 0.02], [yf, H - 0.12]], a, a + 0.011, 0.003, kB, { axis: 'x', step: 0.2 }); for (const z of [0.2, 0.34, 0.48]) { const e = g * W / 2; box('body.rib', 'plastic', Math.min(e - g * 0.001, e + g * 0.004), Math.max(e - g * 0.001, e + g * 0.004), yf + 0.05, yb - 0.05, z, z + 0.022, 0.0015, kB); } }
+          T.prism('fill', 'food', [[yf + 0.0115, zi(yf + 0.0115) - 0.004], [yf + 0.216, zi(yf + 0.216) - 0.004], ...[[0.216, 0.02], [0.18, 0.034], [0.14, 0.024], [0.09, 0.036], [0.05, 0.02], [0.0115, 0.026]].map(([y, h]) => [yf + y, zi(yf + y) + h])], x0 + 0.0105, x1 - 0.0105, 0, lin(kF), { axis: 'x', step: 0.2 });
+          const p = [-0.03 + R() * 0.05, yf + 0.1, zi(yf + 0.1) + 0.05], u = K.unit([0.35, 0.8, 0.45]); lathe('scoop', 'stainless', p, u, [[0, 0.027], [0.075, 0.027], [0.08, 0.02], [0.078, 0.002], [0.072, 0.002], [0.072, 0.024], [0, 0.024], [0, 0.027]], 14, kS, { caps: [false, false] }); rod('scoop', 'stainless', [0, 1, 2].map((c) => p[c] + u[c] * 0.077), [0, 1, 2].map((c) => p[c] + u[c] * 0.125), 0.007, kS, { n: 8 });
+          for (const g of [-1, 1]) box('lid.hinge', 'plastic', g * 0.09 - 0.02, g * 0.09 + 0.02, yf + 0.212, yf + 0.235, H - 0.012, H + 0.0035, 0.003, kDark); box('body.grip', 'plastic', -0.07, 0.07, yf - 0.014, yf + 0.0005, H - 0.17, H - 0.145, 0.005, kDark);
+          F.words(m, 'label.text', 'gloss', word, 0, 0.36, 0.045, yf - 0.006, yf - 0.003, kDark, { wide: 0.17 });
+        }
         T.prism('lid', 'glass', [[yf, H - 0.12], [yf + 0.22, H - 0.02], [yf + 0.22, H - 0.011], [yf, H - 0.111]], x0 + 0.01, x1 - 0.01, 0, lin(0xd8e4e8), { axis: 'x', as: { sharp: true, solid: false } });
         box('lid.back', 'plastic', x0 + 0.005, x1 - 0.005, yf + 0.22, yb - 0.005, H - 0.02, H, N(0.005, 0), kB);
         box('label', 'paper', -0.1, 0.1, yf - 0.003, yf, 0.3, 0.42, 0, lin(pick([0xe8e0c8, 0xc8d8e8, 0xe8d0c8], R)), SHARP);
@@ -623,6 +860,7 @@
       if (ar < 0) pts.reverse();
       T.prism(name, 'stainless', pts, x - 0.004, x + 0.004, 0, kS, { axis: 'x', as: o });
     };
+    if (c.stock) return stockShelf(...c.stock); // (just a shelf's stock, for a table's undershelf)
     switch (s.kind) {
       case 'charbroiler': {
         // the base (an open stand, a refrigerated chef base, or the floor model's cabinet), then the
@@ -662,7 +900,7 @@
         const zg = zu + 0.25, zb = zg - 0.09, yp = yf + 0.07, ybk = yb - 0.06, sw = 0.025, nk = Math.max(2, Math.round(W / 0.3));
         box('body', 'stainless', x0, x1, yp, yb, zu, zb, N(0.004, 0), kS);
         box('panel', 'stainless', x0, x1, yf, yp, zu, zb, N(0.004, 0), kSd);
-        for (let i = 0; i < nk; i++) knob('knob.' + i, x0 + (W * (i + 0.5)) / nk, yf, (zu + zb) / 2, kDark, 0.02);
+        for (let i = 0; i < nk; i++) { const x = x0 + (W * (i + 0.5)) / nk, z = (zu + zb) / 2; knob('knob.' + i, x, yf, z, kDark, 0.02); if (hi) for (let q = 0; q < 5; q++) { const t = Math.PI * (0.1 + q * 0.2), a = x + Math.cos(t) * 0.031, e = z + Math.sin(t) * 0.031, v = yf - 0.0014; m.as('knob.mark', 'gloss', () => m.quad([a - 0.0024, v, e - 0.0024], [a + 0.0024, v, e - 0.0024], [a + 0.0024, v, e + 0.0024], [a - 0.0024, v, e + 0.0024], [0, -1, 0], q === 4 ? lin(0xc83a2a) : lin(0x2c2e32)), { solid: false, sharp: true, joint: true }); } }
         T.openBox('trough', 'stainless', x0 + 0.002, x1 - 0.002, yf, yp, zb, zb + 0.045, kSd, { t: 0.004 });
         for (const [a, b, j] of [[x0, x0 + sw, 0], [x1 - sw, x1, 1]]) box('body.side.' + j, 'stainless', a, b, yp, ybk, zb, zg + 0.03, N(0.003, 0), kS);
         box('backguard', 'stainless', x0, x1, ybk, yb, zb, H, N(0.004, 0), kS);
@@ -681,12 +919,17 @@
         if (hi) {
           for (let i = 0; i < nbar; i++) { const x = gx0 + sp * (i + 0.5); box('grate', 'iron', x - 0.007, x + 0.007, ga, gb, zg - 0.022, zg, 0.002, kDark); }
           // burgers on the grates, sometimes
-          if (R() < 0.6) {
+          if (R() < 0.85) {
             const cols = Math.floor((gx1 - gx0 - 0.04) / 0.13), rows = Math.floor((gb - ga - 0.04) / 0.13);
             for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
               if (R() < 0.55) continue;
               const fx = gx0 + 0.02 + 0.13 * (i + 0.5), fy = ga + 0.02 + 0.13 * (j + 0.5);
-              lathe('food.' + i + '.' + j, 'food', [fx, fy, zg], [0, 0, 1], [[0, 0.05], [0.006, 0.055], [0.014, 0.05], [0.016, 0.02]], 14, lin(0x5a3220));
+              // (by the column: burgers, some with cheese; steaks; corn; sausages; peppers. The meat scorched by the bars)
+              const nm = 'food.' + i + '.' + j, what = (i * 3 + Math.abs(s.colors.seed | 0)) % 5, L = (n, pr, c, k, z = zg) => lathe(n, 'food', [fx, fy, z], [0, 0, 1], pr, c, lin(k)), bars = (r) => { for (const e of [-0.026, 0, 0.026]) { const l = Math.sqrt(Math.max(0, r * r - e * e)) * 0.92; m.as(nm + '.bar', 'food', () => m.quad([fx + e - 0.004, fy - l, zg + 0.0174], [fx + e + 0.004, fy - l, zg + 0.0174], [fx + e + 0.004, fy + l, zg + 0.0174], [fx + e - 0.004, fy + l, zg + 0.0174], [0, 0, 1], lin(0x24140c)), { solid: false, sharp: true, joint: true }); } };
+              if (what < 2) { L(nm, [[0, 0.05], [0.006, 0.055], [0.014, 0.05], [0.016, 0.044]], 14, [0x6a3a24, 0x7a4630, 0x54301e][(i + j) % 3]); if (j % 2) lathe(nm + '.cheese', 'food', [fx, fy, zg + 0.0156], [0, 0, 1], [[0, 0.05], [0.0036, 0.048]], 4, lin(0xf0b030)); else bars(0.044); }
+              else if (what === 2) { T.prism(nm, 'food', [[-0.052, -0.02], [-0.03, -0.048], [0.02, -0.044], [0.05, -0.012], [0.044, 0.03], [0.01, 0.046], [-0.038, 0.036]].map(([a, b]) => [fx + a, fy + b]), zg, zg + 0.016, 0.003, lin(j % 2 ? 0x7a3a26 : 0x6a3020)); bars(0.036); }
+              else if (what === 3) for (const e of [-0.022, 0.022]) lathe(nm, 'food', [fx + e, fy - 0.055, zg + 0.0138], [0, 1, 0], [[0, 0.008], [0.012, 0.0155], [0.095, 0.0155], [0.108, 0.008]], 9, lin(e < 0 ? 0xe8b830 : 0xd89a28));
+              else for (const e of [-0.03, 0, 0.03]) lathe(nm, 'food', [fx + e, fy - 0.05, zg + 0.0102], [0, 1, 0], [[0, 0.005], [0.008, 0.0115], [0.09, 0.0115], [0.1, 0.005]], 8, lin([0x8a3a20, 0x9a4a28, 0x7a3018][Math.round((e + 0.03) / 0.03)]));
             }
           }
         } else box('grate', 'iron', gx0, gx1, ga, gb, zg - 0.022, zg, 0, kDark, SHARP);
@@ -729,6 +972,7 @@
         if (hi) for (let i = 0; i < nt; i++) {
           const x = cx0 + 0.08 + ((cx1 - cx0 - 0.24) * (i + R() * 0.4)) / nt;
           box('rail.ticket.' + i, 'paper', x, x + 0.075, ry - 0.0035 - (i % 2) * 0.0008, ry - 0.0025 - (i % 2) * 0.0008, zh - 0.11 - R() * 0.04, zh + 0.03 - (i % 2) * 0.003, 0, lin(0xf4f0e4), tk);
+          { const y = ry - 0.0035 - (i % 2) * 0.0008, z = zh - 0.012, ln = (a, b, e, f, k) => box('rail.print', 'paper', x + a, x + b, y - 0.0026, y + 0.0004, e, f, 0, lin(k), tk); F.words(m, 'rail.print', 'paper', String(11 + ((i * 17 + Math.round(W * 100)) % 80)), x + 0.0375, z - 0.008, 0.016, y - 0.0026, y + 0.0004, lin(0x2a2c30), { mid: 1 }); for (let q = 0; q < 5; q++) ln(0.007, 0.065 - ((q * 3 + i) % 4) * 0.009, z - 0.0295 - q * 0.0125, z - 0.0265 - q * 0.0125, q === 2 && i % 2 ? 0xb83028 : 0x6a6e78); }
         }
         // plates up under the lamp, sometimes
         if (hi) for (const px of [-W / 4, W / 4]) {
@@ -755,6 +999,20 @@
         const X = (u) => sg * (u - W / 2);
         const bu = (name, mat, u0, u1, y0, y1, z0, z1, r, k, o) => box(name, mat, Math.min(X(u0), X(u1)), Math.max(X(u0), X(u1)), y0, y1, z0, z1, r, k, o);
         const zt = 0.86, t = 0.04, ys = yb - 0.02, zsp = soiled ? zt + 0.2 : H;
+        // a dish rack w x w at x, y (its near left corner) on z: slots through its sides, cups or plates in it
+        const RK9 = [0x4a6a94, 0x7a828a, 0x8a4a3a, 0x4a7a5a], kR9 = lin(RK9[Math.floor(R() * 4)]), kW9 = lin(0xece9e0), kG9 = lin(0xd4e2e4), DEC = { solid: false, sharp: true, joint: true };
+        const drack = (name, x, y, z, what, w = 0.48) => {
+          T.openBox(name, 'plastic', x, x + w, y, y + w, z, z + 0.1, kR9, { t: 0.006, floorT: 0.008 });
+          const xm = x + w / 2, ym = y + w / 2, pt = 0.11;
+          if (hi) { const kS9 = kR9.map((v) => v * 0.28); m.as(name + '.slot', 'plastic', () => { for (let i = 0; i < 6; i++) for (const [e, f] of [[0.018, 0.042], [0.054, 0.078]]) { const a = 0.03 + (i * (w - 0.05)) / 6, b = a + 0.05, g = 0.0014; m.quad([x + a, y - g, z + e], [x + b, y - g, z + e], [x + b, y - g, z + f], [x + a, y - g, z + f], [0, -1, 0], kS9); for (const s9 of [-1, 1]) { const q = s9 < 0 ? x - g : x + w + g, p = s9 < 0 ? [b, a] : [a, b]; m.quad([q, y + p[0], z + e], [q, y + p[1], z + e], [q, y + p[1], z + f], [q, y + p[0], z + f], [s9, 0, 0], kS9); } } }, DEC); }
+          if (!what) return;
+          if (!hi) { box(name + '.ware', 'china', x + 0.012, x + w - 0.012, y + 0.012, y + w - 0.012, z + 0.0085, z + 0.118, 0, what === 'cups' ? kG9 : kW9); return; }
+          if (what === 'cups') { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) lathe(name + '.cup', 'glass', [xm + (i - 1.5) * pt, ym + (j - 1.5) * pt, z + 0.0078], [0, 0, 1], [[0, 0.036], [0.1, 0.029], [0.11, 0.026]], 8, kG9, { as: { solid: false } }); }
+          else for (let i = 0; i < 2; i++) for (let j = 0; j < 7; j++) lathe(name + '.plate', 'china', [xm + (i - 0.5) * 0.23, y + 0.05 + j * 0.06, z + 0.0078 + 0.0605], [0, 1, 0], [[0, 0.036], [0.01, 0.062]], 12, kW9, { as: { solid: false } });
+        };
+        // a stack of clean plates, each edge a line
+        const stack = (name, x, y, z, r, n) => { if (!hi) { lathe(name, 'china', [x, y, z], [0, 0, 1], [[0, r * 0.66], [n * 0.011, r]], 8, kW9); return; } const p = [[0, r * 0.62]]; for (let i = 0; i < n; i++) p.push([i * 0.011 + 0.008, r], [i * 0.011 + 0.011, r * 0.95]); lathe(name, 'china', [x, y, z], [0, 0, 1], p, 14, kW9); };
+        const xl = (u, w) => Math.min(X(u), X(u + w)); // (a thing w wide, from u on: its left edge)
         // the top (round the sink on a soiled table), the raised rim on the front and the outer end,
         // the splash with its top fold
         const ua = W - 0.7, ub = W - 0.2, by0 = yf + 0.1, by1 = ys - 0.08;
@@ -800,12 +1058,27 @@
           bu('rack.shelf', 'stainless', ru0, ru1, yb - rd, yb, zr - 0.03, zr, N(0.004, 0), kS);
           bu('rack.shelf.lip', 'stainless', ru0, ru1, yb - rd, yb - rd + 0.02, zr, zr + 0.03, N(0.003, 0), kS);
           for (const [u, j] of [[ru0 + 0.05, 0], [ru1 - 0.05, 1]]) rod('rack.post.' + j, 'stainless', [X(u), ys - 0.04, zt], [X(u), ys - 0.04, zr - 0.03], 0.016, kS, { n: N(10, 5) });
-          const kRk = lin(0x5a6068);
           for (let i = 0; i < nr; i++) {
             const u0 = ru0 + 0.01 + i * 0.52, ux = Math.min(X(u0), X(u0 + 0.5));
-            T.openBox('rack.' + i, 'plastic', ux, ux + 0.5, yb - rd + 0.02 + 0.005, yb - 0.005, zr, zr + 0.1, kRk, { t: 0.006 });
-            if (R() < 0.5) T.openBox('rack.' + i + '.ext', 'plastic', ux + 0.004, ux + 0.496, yb - rd + 0.029, yb - 0.009, zr + 0.1, zr + 0.16, kRk, { t: 0.006 });
+            drack('rack.' + i, ux + 0.01, yb - 0.49, zr, R() < 0.6 ? 'cups' : '');
           }
+          // what came back from the room: a bus tub of cups and plates on the outer end, a scraped stack by
+          // it, a gray bin for the silver; spare racks under
+          const kT9 = lin(0x4a4e54), tw = 0.52, tx = xl(0.06, tw), ty = yf + 0.08;
+          T.openBox('tub', 'plastic', tx, tx + tw, ty, ty + 0.38, zt, zt + 0.15, kT9, { t: 0.006, floorT: 0.008 });
+          if (hi) {
+            for (const [dx, dy, r, n] of [[0.12, 0.12, 0.085, 7], [0.14, 0.28, 0.07, 5]]) stack('tub.plates', tx + dx, ty + dy, zt + 0.0078, r, n);
+            for (const [dx, dy, tl] of [[0.28, 0.09, 0], [0.29, 0.2, 0], [0.28, 0.31, 0], [0.38, 0.13, 0], [0.4, 0.26, 0]]) lathe('tub.cup', 'china', [tx + dx, ty + dy, zt + 0.0078], [0, 0, 1], [[0, 0.028], [0.09, 0.038], [0.0902, 0.033], [0.05, 0.03]], 10, lin(dy > 0.25 ? 0x8a4a3a : 0xe8e4d8));
+            for (const [a, b] of [[0.03, 0.07], [0.3, 0.09]]) rod('tub.spoon', 'chrome', [tx + 0.44, ty + a, zt + 0.0118], [tx + tw - 0.0098, ty + b, zt + 0.146], 0.004, kS, { n: 5 });
+          }
+          if (ua > 0.06 + tw + 0.24) stack('scraped', X(0.06 + tw + 0.13), yf + 0.22, zt, 0.1, 8);
+        } else {
+          // out of the machine: a rack of clean cups at its end, stacks of plates cooling along the back
+          const w9 = 0.48; if (W >= 0.6) drack('rack.out', xl(W - w9 - 0.02, w9), ys - w9 - 0.05, zt, 'cups');
+          for (let u = W - w9 - 0.16, i = 0; u > 0.16 && i < 4; u -= 0.27, i++) { stack('plates.' + i, X(u), ys - 0.16, zt, 0.12, [11, 7, 9, 5][i]); if (i % 2 === 0) stack('plates.f' + i, X(u), yf + 0.17, zt, 0.08, [8, 6][i >> 1]); }
+        }
+        { // (spare racks on the undershelf, one on another)
+          const n = Math.max(1, Math.floor((W - 0.3) / 0.62)); for (let i = 0; i < n; i++) { const xc = (i - (n - 1) / 2) * 0.62 + (nl > 2 && n % 2 ? 0.27 : 0), k9 = 1 + Math.floor(R() * 3); for (let q = 0; q < k9; q++) drack('spare.' + i + '.' + q, xc - 0.24, (yf + ys) / 2 - 0.24, 0.26 + q * 0.1005, ''); }
         }
         return { mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 }, machine: { end: sg > 0 ? '+x' : '-x', x: sg * W / 2, z: zt }, probes };
       }

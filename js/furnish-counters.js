@@ -17,7 +17,7 @@
   F.family({
     id: 'counter', name: 'Counters', kind: 'counter',
     // per meter of run: 3,000 triangles at L0, 300 at L1 (FURNITURE_GUIDE.md 5: 6,000 / 600 per 2 m)
-    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round(3000 * run + 1500), l1: Math.round(300 * run + 150) }; },
+    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round((s.front !== 'case' ? 3000 : s.goods === 'pastry' ? 17000 : s.goods === 'boxed' ? (s.food === 'candy' ? 8000 : 4500) : 3000) * run + 1500), l1: Math.round(300 * run + 150) }; },
     bad: [{ front: 'fluted', body: 'stainless' }, { front: 'panelled', body: 'laminate' }, { top: 'butcher-block', body: 'stainless' }, { back: 'fridge', length: 1.2 }, { rightEnd: 'hatch', shape: 'L', length: 1.2 }],
     late: ['goods'],
     slots: {
@@ -101,11 +101,14 @@
     build: (s, lod, m) => buildCounter(s, lod, m),
   });
 
+  // a snack stand's boxed candy: its two words, the box, its panel, the lettering
+  const CANDY = [['CHOCO', 'DOTS', 0x7a3420, 0xf2c84a, 0x4a1c10], ['SOUR', 'STIX', 0x3c9a4a, 0xf4f0d8, 0x1e6a34], ['BERRY', 'BITES', 0xb82a50, 0xfbe4ea, 0x9a1c40], ['MINT', 'DROPS', 0x2a7a8a, 0xeaf6f2, 0x1c5a68], ['TAFFY', 'TWISTS', 0xe88a2a, 0xfdf2d6, 0xa8481a], ['FIZZ', 'BUTTONS', 0x5a3c9a, 0xf0e24a, 0x46288a], ['NUT', 'CLUSTERS', 0xd8b050, 0x5a2c1a, 0xf8e8b8], ['CHERRY', 'CHEWS', 0xc8281e, 0xfdf6ea, 0xb01e18], ['JELLY', 'STARS', 0x2a5ab8, 0xf8d838, 0x1e3e8a]];
+
   function buildCounter(s, lod, m) {
     const hi = lod === 0;
     const D = s.depth, H = s.topH, topT = s.top === 'butcher-block' ? 0.04 : s.top === 'stainless' ? 0.03 : s.top === 'laminate' ? 0.032 : 0.03;
     const under = H - topT, kH = 0.1, kick = 0.075, ov = s.base === 'foot-rail' ? 0.05 : 0.03;
-    const kWood = lin(s.colors.wood), kLam = lin(s.colors.lam), kSteel = lin(0xd8dadc), kKick = lin(s.colors.kick);
+    const kWood = lin(s.colors.wood), kLam = lin(s.colors.lam === 0x1e1e20 ? 0x3c3e44 : s.colors.lam), kSteel = lin(0xd8dadc), kKick = lin(s.colors.kick);
     const bodyMat = s.body === 'wood' ? s.species : s.body === 'laminate' ? 'gloss' : 'stainless';
     const kBody = s.body === 'wood' ? kWood : s.body === 'laminate' ? kLam : kSteel;
     const topMat = s.top === 'butcher-block' ? s.species : s.top === 'laminate' ? 'gloss' : s.top;
@@ -148,7 +151,11 @@
       cub(o.pre + 'carcass', bodyMat, a0 + (o.leftFinished ? 0.019 : 0.001), aBody - (o.rightFinished && !o.hatch ? 0.019 : 0.001), frontB + 0.019, staffB, kH, isCase ? caseLow : under + 0.002, 0, kBody, { as: { sharp: true } });
       // the customer front panel (below the case, or full height)
       const fTop = isCase ? caseLow : under;
-      const frontMat = s.front === 'tile' ? `floor.tile.${s.colors.tile}` : bodyMat, kFront = s.front === 'tile' ? lin(0xffffff) : kBody;
+      const c9 = s.colors, h9 = ((c9.lam | 0) * 3 + (c9.topLam | 0) * 5 + (c9.wood | 0) * 7 + (c9.kick | 0) + (c9.tile | 0) * 11) >>> 0;
+      const LK = { wood: ['boards', 'battens', 'joints', 'boards'], laminate: ['twotone', 'bumper', 'joints', 'battens', 'twotone', 'boards'], stainless: ['joints', 'bumper'] }[s.body] || ['joints'], look = s.front === 'plain' ? LK[h9 % LK.length] : null;
+      // (how far the panels stand out, for what is screwed onto them; the joints between them dark)
+      const open = hi && look && look !== 'battens', faceD = open ? 0.0075 : 0;
+      const frontMat = s.front === 'tile' ? `floor.tile.${s.colors.tile}` : bodyMat, kFront = s.front === 'tile' ? lin(0xffffff) : open ? kBody.map((v) => v * 0.3) : kBody;
       const t0 = m.count;
       cub(o.pre + 'front', frontMat, a0 + (o.leftFinished ? 0.02 : 0), aBody - (o.rightFinished && !o.hatch ? 0.02 : 0), frontB, frontB + 0.02, kH, fTop, 0.002, kFront, wood([0, 0, 1]));
       if (s.front === 'tile') for (let i = t0 * 6; i < m.uv.length; i++) m.uv[i] *= 3; // (subway-sized: 0.1 m tiles)
@@ -164,6 +171,36 @@
         // half-round flutes standing on the front panel, between a plinth band and a frieze
         const n = Math.floor((aBody - a0 - 0.04) / 0.028), st = (aBody - a0) / n;
         m.as(o.pre + 'flute', bodyMat, () => wood([0, 0, 1]).grain ? K.wood(m, [0, 0, 1], () => { for (let i = 0; i < n; i++) tube(m, P(a0 + st * (i + 0.5), frontB + 0.004, kH + 0.04), P(a0 + st * (i + 0.5), frontB + 0.004, under - 0.05), 0.011, 8, kBody); }) : (() => { for (let i = 0; i < n; i++) tube(m, P(a0 + st * (i + 0.5), frontB + 0.004, kH + 0.04), P(a0 + st * (i + 0.5), frontB + 0.004, under - 0.05), 0.011, 8, kBody); })(), { joint: true });
+      }
+      if (s.front === 'plain') {
+        // a flat front is still built of something: lapped boards, battens, two-tone panels with a metal edge,
+        // panels with open joints, or panels behind bumper rails (by the counter's colors: a shop's all match)
+        const f0 = a0 + 0.002, f1 = aBody - 0.002, z0 = kH + 0.002, z1 = under - 0.004, pv = 0.009, lum = kBody[0] * 0.3 + kBody[1] * 0.59 + kBody[2] * 0.11;
+        const kAlu = lin(0xc4c8cc), kTwo = s.body === 'laminate' ? (lum > 0.42 ? lin([0x3a4a5c, 0x6a4a34, 0x3e5a4a, 0x7a2e2c][(h9 >>> 3) % 4]) : lin([0xf0ece2, 0xe4dccb, 0xdfe5e6][(h9 >>> 3) % 3])) : kBody;
+        const put = (n, x0, x1, za, zb, d, mat = bodyMat, k = kBody, dir = [0, 0, 1], r = 0.002) => cub(o.pre + 'face.' + n, mat, x0, x1, frontB - d, frontB + (mat === bodyMat || n === 'edge' ? 0.003 : -0.004), za, zb, r, k, mat === bodyMat ? wood(dir) : {});
+        const each = (za, zb, d, k, n0) => { for (let i = 0; i < bays; i++) { const x0 = Math.max(f0, a0 + i * bw + 0.004), x1 = Math.min(f1, a0 + (i + 1) * bw - 0.004), hw = (x1 - x0) / 2, hh = (zb - za) / 2; m.as(o.pre + 'face.' + n0 + i, bodyMat, () => { const go = () => F.slab(m, { o: P((x0 + x1) / 2, frontB, (za + zb) / 2), u: fr.u, v: fr.w, w: scl(fr.v, -1) }, F.densify([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]], 0.16), -0.003, d, 0, k, { nE: 1, nT: 1 }); if (wood([0, 0, 1]).grain) K.wood(m, [0, 0, 1], go); else go(); }, { joint: true, sharp: true }); } };
+        if (look === 'twotone') {
+          const zs = z1 - 0.24;
+          if (hi) { each(z0, zs - 0.008, pv, kBody, 'panel.'); each(zs + 0.008, z1, pv, kTwo, 'band.'); put('edge', f0, f1, zs - 0.006, zs + 0.006, pv + 0.003, 'aluminum', kAlu); } else put('band', f0, f1, zs, z1, pv, bodyMat, kTwo);
+        } else if (hi && look === 'joints') each(z0, z1, pv, kBody, 'panel.');
+        else if (hi && look === 'bumper') {
+          each(z0, z1, pv, kBody, 'panel.');
+          for (const [j, z] of [[0, 0.2], [1, 0.56]]) { put('rail.' + j, f0, f1, z, z + 0.05, 0.013, 'aluminum', kAlu); cub(o.pre + 'face.bumper.' + j, 'rubber', f0 + 0.002, f1 - 0.002, frontB - 0.024, frontB - 0.012, z + 0.009, z + 0.041, 0.004, lin(0x3a3c40)); }
+        } else if (hi && look === 'boards') {
+          const n = Math.max(4, Math.round((z1 - z0) / 0.12)), st = (z1 - z0) / n;
+          for (let i = 0; i < n; i++) put('board.' + i, f0, f1, z0 + st * i + 0.003, z0 + st * (i + 1) - 0.003, pv, bodyMat, kBody, [1, 0, 0], 0);
+        } else if (hi) {
+          const n = Math.max(3, Math.round((f1 - f0) / 0.15)), st = (f1 - f0 - 0.03) / n;
+          for (let i = 0; i <= n; i++) put('batten.' + i, f0 + st * i, f0 + st * i + 0.03, z0 + 0.07, z1 - 0.07, 0.012);
+          put('foot', f0, f1, z0, z0 + 0.068, 0.014, bodyMat, kBody, [1, 0, 0]); put('head', f0, f1, z1 - 0.068, z1, 0.014, bodyMat, kBody, [1, 0, 0]);
+        }
+      }
+      // where to pay (spec.pay, the words): a plate on the first stretch of the front
+      if (hi && s.pay && !o.pre && o.leftFinished && !(isCase && s.base === 'foot-rail') && (s.front === 'plain' || s.front === 'panelled' || isCase)) {
+        const out = scl(fr.v, -1), u9 = MB.meshkit.cross(fr.w, out), c = Math.min(a0 + (aBody - a0) / 2, a0 + 1.2), hw = Math.min(0.26, (aBody - a0) * 0.4), zc = isCase ? (kH + caseLow) / 2 : under - 0.125, b1 = frontB - 0.026;
+        cub('pay', 'aluminum', c - hw, c + hw, b1, frontB + (s.front === 'plain' && open ? -0.006 : 0.004), zc - 0.056, zc + 0.056, 0, lin(0xc4c8cc), { as: { sharp: true } });
+        cub('pay.face', 'plastic', c - hw + 0.006, c + hw - 0.006, b1 - 0.003, b1, zc - 0.05, zc + 0.05, 0, lin(0x2c3a4a), { as: { sharp: true } });
+        F.flatWords(m, 'pay.words', 'gloss', s.pay, { o: P(c, b1 - 0.003, zc), u: u9, v: fr.w, w: out }, 0.05, lin(0xfaf6ea), { mid: 1, wide: hw * 2 - 0.06 });
       }
       if (hi && s.front === 'panelled') {
         // stiles and rails standing 15 mm proud, raised panels in each bay
@@ -206,7 +243,7 @@
           const sh0 = (caseLow + under) / 2 + 0.024, lv = [[caseLow + 0.012, Math.min(0.11, sh0 - 0.03 - caseLow - 0.012)], [sh0, Math.min(0.1, under - 0.03 - sh0)]];
           const v0 = gB + glassT + 0.03, v1 = rB - 0.03, pastry = s.goods === 'pastry';
           const PAL = pastry ? [0xc88a48, 0xd9a35c, 0xb8743a, 0xe6c088, 0x8a5430, 0xf0d8a8] : [0xc83c32, 0x3c6cb4, 0xe8c048, 0x4c9a5a, 0xf2f0ea, 0x8a4c9a, 0xe07a30];
-          let n = 0;
+          let n = 0; const trayR = F.rng((s.colors.kick | 0) + (s.colors.lam | 0) * 7 + (s.colors.topLam | 0) * 13 + (s.colors.wood | 0) * 3 + Math.round(len * 1000) + (o.pre ? 77 : 0)), tray0 = Math.floor(trayR() * 9);
           for (let i = 0; i < bays; i++) {
             const ga0 = Math.max(cA0, a0 + i * bw) + 0.03, ga1 = Math.min(cA1, a0 + (i + 1) * bw) - 0.03;
             if (ga1 - ga0 < 0.12) continue;
@@ -214,26 +251,39 @@
               if (hMax < 0.04) return;
               if (!hi) { cub(o.pre + 'case.goods.' + n++, pastry ? 'food' : 'carton', ga0, ga1, v0, v1, z, z + hMax * 0.6, 0, lin(PAL[(i + li) % PAL.length])); return; }
               if (pastry) {
-                // trays (half a metre or so each, side by side), two or three rows of pastries on each
-                const k = lin(PAL[(i * 2 + li) % PAL.length]), rows = v1 - v0 > 0.4 ? 3 : 2, pv = (v1 - v0) / rows, ph = Math.min(hMax - 0.01, 0.035 + 0.012 * ((i + li) % 3));
-                const nt = Math.max(1, Math.ceil((ga1 - ga0) / 0.5)), tw = (ga1 - ga0 - 0.01 * (nt - 1)) / nt;
+                // trays side by side, one kind of pastry on each, the kinds going round
+                const nt = Math.max(1, Math.round((ga1 - ga0) / 0.34)), tw = (ga1 - ga0 - 0.01 * (nt - 1)) / nt;
                 for (let q = 0; q < nt; q++) {
                   const ta0 = ga0 + q * (tw + 0.01), ta1 = ta0 + tw;
                   cub(o.pre + 'case.goods.tray.' + n++, 'stainless', ta0, ta1, v0, v1, z, z + 0.006, 0, kSteel);
-                  const cols = Math.max(1, Math.floor(tw / 0.11)), pa = tw / cols;
-                  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-                    const ca = ta0 + (c + 0.5) * pa, cv = v0 + (r + 0.5) * pv, hw = Math.min(pa, pv) * 0.38;
-                    cub(o.pre + 'case.goods.' + n++, 'food', ca - hw, ca + hw, cv - hw, cv + hw, z + 0.006, z + 0.006 + ph, Math.min(hw, ph) * 0.45, k);
-                  }
+                  F.pastryTray(m, o.pre + 'case.goods', { o: P(0, 0, 0), u: fr.u, v: fr.v, w: fr.w }, ta0, ta1, v0, v1, z + 0.006, i * 2 + q + li * 4 + tray0, trayR, { top: hMax, food: s.food });
                 }
               } else {
-                // boxes stood in a row at the glass, a second row behind
-                for (const [bv0, bv1] of [[v0, v0 + 0.09], [v0 + 0.14, Math.min(v1, v0 + 0.24)]]) {
+                // boxes stood in a row at the glass, a second row behind, each with its printed face
+                const out = scl(fr.v, -1), rt = MB.meshkit.cross(fr.w, out), sg = rt[0] * fr.u[0] + rt[1] * fr.u[1] + rt[2] * fr.u[2] < 0 ? -1 : 1;
+                const face = (nm, a, b, v, c, d, off, k) => m.as(o.pre + nm, 'paper', () => { const q = [P(sg > 0 ? a : b, v - off, c), P(sg > 0 ? b : a, v - off, c), P(sg > 0 ? b : a, v - off, d), P(sg > 0 ? a : b, v - off, d)]; m.quad(q[0], q[1], q[2], q[3], out, k); }, { solid: false, sharp: true, joint: true });
+                if (s.food === 'candy') {
+                  // theatre candy: three boxes of a kind side by side, rows of the same behind them
+                  const bw2 = 0.074, st = bw2 + 0.007, nb = Math.floor((ga1 - ga0 + 0.007) / st), x00 = ga0 + (ga1 - ga0 - nb * st + 0.007) / 2, bh = Math.min(0.135, (li ? under - sh0 : sh0 - 0.03 - caseLow) - 0.035);
+                  for (let q = 0; q < nb; q++) {
+                    const [w1, w2, c1, c2, ci] = CANDY[(tray0 + li * 3 + Math.floor((i * nb + q) / 3)) % CANDY.length], a = x00 + q * st, b = a + bw2, zt = z + bh;
+                    for (let e = 0; e < 7; e++) { const bv = v0 + e * 0.08; if (bv + 0.024 < v1) cub(o.pre + 'case.goods.' + n++, 'carton', a, b, bv, bv + 0.024, z, zt, 0, lin(c1), { as: { sharp: true } }); }
+                    face('case.goods.panel', a + 0.004, b - 0.004, v0, z + bh * 0.42, z + bh * 0.82, 0.0008, lin(c2));
+                    face('case.goods.foot', a, b, v0, z + bh * 0.1, z + bh * 0.16, 0.0008, lin(c2));
+                    [w1, w2].forEach((w, j) => w && F.flatWords(m, o.pre + 'case.goods.words', 'paper', w, { o: P((a + b) / 2, v0 - 0.0008, z + bh * (w2 ? 0.72 - j * 0.19 : 0.62)), u: rt, v: fr.w, w: out }, bh * 0.15, lin(ci), { mid: 1, wide: bw2 - 0.014, d: 0.0008 }));
+                    // (what is in it, spilled across the foot of the box)
+                    for (let e = 0; e < 3; e++) { const xc = a + bw2 * (0.24 + 0.26 * e), h = 0.007, zc = z + bh * (0.29 + 0.03 * (e % 2)); face('case.goods.sweet', xc - h, xc + h, v0, zc - h, zc + h, 0.0008, lin([c2, ci, 0xf6f0e0][(e + q) % 3])); }
+                  }
+                  return;
+                }
+                for (const [bv0, bv1] of [[v0, v0 + 0.09], [v0 + 0.14, Math.min(v1, v0 + 0.24)], [v0 + 0.29, Math.min(v1, v0 + 0.39)]]) {
+                    if (bv1 - bv0 < 0.05) continue;
                   let a = ga0, q = i * 3 + li;
                   while (true) {
                     const w = 0.06 + 0.025 * (q % 3), h = Math.min(hMax - 0.005, 0.05 + 0.02 * ((q * 5) % 4));
                     if (a + w > ga1) break;
-                    cub(o.pre + 'case.goods.' + n++, 'carton', a, a + w, bv0, bv1, z, z + h, 0.002, lin(PAL[q % PAL.length]));
+                    cub(o.pre + 'case.goods.' + n++, 'carton', a, a + w, bv0, bv1, z, z + h, 0, lin(PAL[q % PAL.length]), { as: { sharp: true } });
+                    if (bv0 === v0) { face('case.goods.label', a + 0.006, a + w - 0.006, bv0, z + h * 0.45, z + h * 0.86, 0.0008, lin(q % 2 ? 0xf6f2e6 : 0x2c3038)); face('case.goods.stripe', a, a + w, bv0, z + h * 0.16, z + h * 0.28, 0.0008, lin(PAL[(q + 3) % PAL.length])); face('case.goods.print', a + 0.012, a + w - 0.018, bv0, z + h * 0.6, z + h * 0.7, 0.0014, lin(q % 2 ? 0x3a3f4a : 0xf0e6c8)); }
                     a += w + 0.012; q++;
                   }
                 }
@@ -253,6 +303,18 @@
             cub(o.pre + 'shelf.bottom', bodyMat, sa0, sa1, staffB - 0.002, back, kH, kH + 0.018, 0.002, kBody, wood([1, 0, 0]));
             cub(o.pre + 'shelf.0', bodyMat, sa0, sa1, staffB - 0.002, back - 0.01, (kH + sTop) / 2 - 0.009, (kH + sTop) / 2 + 0.009, 0.002, kBody, wood([1, 0, 0]));
             if (hi) for (let i = 1; i < sBays; i++) cub(o.pre + 'shelf.divider.' + i, bodyMat, sa0 + i * sbw - 0.009, sa0 + i * sbw + 0.009, staffB, back - 0.005, kH + 0.017, sTop + 0.001, 0.002, kBody, wood([0, 0, 1]));
+            // (what the staff keep in them: cartons, sleeves of bags, a stack of paper, no two cubbies alike)
+            if (hi) {
+              const SR = F.rng((s.colors.kick | 0) + (s.colors.lam | 0) * 7 + (s.colors.topLam | 0) * 3 + Math.round(sl * 1000) + (o.pre ? 31 : 0)), zm = (kH + sTop) / 2, lv2 = [[kH + 0.018, zm - 0.009], [zm + 0.009, sTop]];
+              for (let i = 0; i < sBays; i++) lv2.forEach(([za, zb], j) => {
+                let a = sa0 + i * sbw + 0.03, q = 0; const end = sa0 + (i + 1) * sbw - 0.03, room9 = zb - za - 0.03;
+                while (room9 > 0.05 && a + 0.1 < end) {
+                  const w = Math.min(end - a, 0.12 + SR() * 0.17), h = Math.min(room9, 0.07 + SR() * 0.14), d = 0.17 + SR() * 0.07, b1 = back - 0.03 - SR() * 0.02, t = Math.floor(SR() * 5);
+                  cub(o.pre + 'stock.' + i + '.' + j + '.' + q++, t < 3 ? 'carton' : 'paper', a, a + w, b1 - d, b1, za, za + h, 0, lin([0xb8925e, 0xa9834f, 0xe8e4da, 0xf4f2ec, 0xc9a87a][t]), { as: { sharp: true } });
+                  a += w + 0.012 + SR() * 0.05;
+                }
+              });
+            }
           } else if (s.back === 'fridge') {
             // a stainless sTopcounter fridge (two doors, 1.2 m) at the run's far end, cupboards before it
             const fa1 = sa1, fa0 = Math.max(sa0, fa1 - 1.2);
@@ -337,8 +399,8 @@
           const a = ra0 + 0.08 + ((ra1 - ra0 - 0.16) * i) / (nbr - 1);
           // the bracket: from a plate on the front, down and out to the rail
           const ff = s.front === 'panelled' && hi ? frontB - 0.008 : s.front === 'fluted' && hi ? frontB - 0.005 : frontB, pz = rc + 0.08;
-          m.as(o.pre + 'rail.bracket', rMat, () => tube(m, P(a, ff - 0.004, pz), P(a, rb + 0.01, rc + 0.012), 0.009, hi ? 8 : 4, kR), { joint: true });
-          if (hi) m.as(o.pre + 'rail.bracket', rMat, () => rbox(m, P(a, ff - 0.003, pz), fr.u, 0.025, fr.v, 0.003, fr.w, 0.035, 0.002, kR), { joint: true });
+          m.as(o.pre + 'rail.bracket', rMat, () => tube(m, P(a, ff - faceD - 0.004, pz), P(a, rb + 0.01, rc + 0.012), 0.009, hi ? 8 : 4, kR), { joint: true });
+          if (hi) m.as(o.pre + 'rail.bracket', rMat, () => rbox(m, P(a, ff - faceD - 0.003, pz), fr.u, 0.025, fr.v, 0.003, fr.w, 0.035, 0.002, kR), { joint: true });
         }
       }
       // collision: the run's own box measured from its corners (the L's legs each their own, so the
