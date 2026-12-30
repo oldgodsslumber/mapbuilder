@@ -13,7 +13,8 @@
  *         stairs: [rect], lifts: [rect] }],
  *       lot: [{ kind, rect, n, along }], gates: [{ u, v, w, cars, house }], fences: [rect], stands: [rect] }
  * All in the lot's frame (B.frontFrame: u along the street, v back from it), meters. lift: how far the floor stands over
- * the court (a dock's height); a dock's level is that, or 0 for a door at the ground. face: the way a door looks, from the
+ * the court (a dock's height); a dock's level is how high its sill stands over the ground outside, flush with the floor
+ * inside; ramp: a ramp outside runs up to it (a door lift trucks drive through). face: the way a door looks, from the
  * room leads[0] out of it. spot: where the truck stands. h: from this floor to the next.
  */
 (function (g) {
@@ -51,7 +52,7 @@
     if (!I) { const at = X(p.doors[0].at), rooms = ids([{ kind: 'counter', label: 'Rental counter', rect: B, open: false }]); floors.push({ from: 1, to: 1, h: 3.4, rect: B, rooms, docks: [], doors: [{ at, face: outOf(B, at), w: 1, kind: 'front', leads: [rooms[0].id, 'out'] }], stairs: [], lifts: [] }); }
     else {
       const rooms = ids(I.areas.map(room)), docks = [], doors = [], N = { near: [0, -1], far: [0, 1], left: [-1, 0], right: [1, 0] }; let j = 0;
-      for (const d of I.doors) { const at = X(to(d.x, d.y)), face = way(N[d.side]), a = behind(rooms, at, face), id = a ? a.id : rooms[0].id; if (d.kind === 'dock' || d.kind === 'drive-in') docks.push({ at, face, w: d.w, use: d.kind === 'dock' ? 'both' : 'drive-in', level: d.kind === 'dock' ? lift : 0, spot: L(p.stands[j++]) }); else if (d.kind === 'cargo') docks.push({ at, face, w: d.w, use: K.through === 'quay' && o.water ? 'quay' : p.way === 'pier' ? 'quay' : 'rail', level: 0 }); else doors.push({ at, face, w: d.w, kind: d.kind, leads: [id, 'out'] }); }
+      for (const d of I.doors) { const at = X(to(d.x, d.y)), face = way(N[d.side]), a = behind(rooms, at, face), id = a ? a.id : rooms[0].id; if (d.kind === 'dock' || d.kind === 'drive-in') docks.push(Object.assign({ at, face, w: d.w, use: d.kind === 'dock' ? 'both' : 'drive-in', level: lift, spot: L(p.stands[j++]) }, d.kind !== 'dock' && lift ? { ramp: true } : {})); else if (d.kind === 'cargo') docks.push({ at, face, w: d.w, use: K.through === 'quay' && o.water ? 'quay' : p.way === 'pier' ? 'quay' : 'rail', level: 0 }); else doors.push({ at, face, w: d.w, kind: d.kind, leads: [id, 'out'] }); }
       if (p.trucksIn) for (const s of p.stands) { const r = L(s), a = rooms.find((q) => q.trucks && holds(q.rect, mid(r))); if (a) docks.push({ at: [mid(r)[0], a.kind === 'bay' ? a.rect[3] : r[3]].map(r2), face: [0, -1], w: 2.6, use: 'bay', level: 0, spot: r }); }
       inner(rooms, doors); floors.push(Object.assign({ from: 1, to: 1, h: o.h, rect: B, rooms, docks, doors }, core(rooms)));
       if (n > 1) { const up = ids(I.up.map(room)), ds = []; inner(up, ds); floors.push(Object.assign({ from: 2, to: n, h: o.h, rect: B, rooms: up, docks: [], doors: ds }, core(up))); }
@@ -73,7 +74,7 @@
       for (const a of rooms) if (/^(lift|stairs)$/.test(a.kind) && !doors.some((d) => d.leads[0] === a.id && d.leads[1] !== 'out')) { const s = rooms.filter((q) => q.open).map((q) => [q, shared(a.rect, q.rect)]).filter((q) => q[1]).sort((x, y) => !!x[0].trucks - !!y[0].trucks || y[1].len - x[1].len)[0], k = doorKind(a); if (s) doors.push({ at: s[1].at.map(r2), face: s[1].face, w: Math.min(doorW[k], r2(s[1].len - 0.3)), kind: k, leads: [a.id, s[0].id] }); }
       // (a truck bay's own door in the street wall)
       for (const a of rooms) if (a.trucks && /^truck (bay|way)$/.test(a.kind)) for (const face of [[0, -1], [0, 1]]) { const v = face[1] < 0 ? 1 : 3; if (Math.abs(a.rect[v] - rect[v]) > 0.05 || (a.kind === 'truck bay' && f.docks.some((d) => holds(a.rect, d.at) && d.face[1] !== face[1])) ) continue; doors.push({ at: [r2(mid(a.rect)[0]), a.rect[v]], face, w: Math.min(3.4, r2(wide(a.rect) - 0.5)), kind: 'bay', leads: [a.id, 'out'] }); }
-      const docks = f.docks.map((d) => ({ at: X(d.at), face: d.face.map((q) => q || 0), w: T.DOCK, use: d.use, level: d.use === 'ramp door' ? 0 : lift, spot: L(d.spot) })); for (const [i, d] of f.docks.entries()) { if (d.beside) docks[i].beside = true; if (d.curb) docks[i].curb = true; }
+      const docks = f.docks.map((d) => ({ at: X(d.at), face: d.face.map((q) => q || 0), w: T.DOCK, use: d.use, level: lift, spot: L(d.spot) })); for (const [i, d] of f.docks.entries()) { if (d.use === 'ramp door' && lift) docks[i].ramp = true; if (d.beside) docks[i].beside = true; if (d.curb) docks[i].curb = true; }
       return Object.assign({ from: f.from || 1, to: f.to || 1, h: o.h, rect, rooms, docks, doors }, core(rooms));
     });
     const deck = (f) => f.rooms.filter((a) => a.kind === 'truck deck' || a.kind === 'rampwell'), shell = [];
