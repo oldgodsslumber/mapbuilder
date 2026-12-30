@@ -110,15 +110,16 @@ const stor = await W(() => {
   for (const b of MB.doc.list('buildings')) if (b.buildingType === 'rjr-self-storage') {
     o.sites++;
     const y = MB.furniture.yard(b), cs = y ? y.props.filter((p) => p.t === 'container') : [];
-    if (cs.length) o.rows++;
-    o.boxes += cs.length;
-    const lot = MB.doc.get('lots', b.lot), fp = b.resolved.footprint;
+    const lot = MB.doc.get('lots', b.lot), fp = b.resolved.footprint, plan = MB.industryPlan.of(b), rows = plan ? plan.lot.filter((a) => a.kind === 'unit row') : []; // (laid out by its plan: rows of units, js/industry-plan.js)
+    if (cs.length || rows.length) o.rows++;
+    o.boxes += cs.length + rows.reduce((s, a) => s + (a.n || 0), 0);
+    for (const a of rows) { const r = a.rect; for (const [u, v] of [[r[0] + 0.05, r[1] + 0.05], [r[2] - 0.05, r[1] + 0.05], [r[2] - 0.05, r[3] - 0.05], [r[0] + 0.05, r[3] - 0.05]]) { const p = y.world(u, v); if (!MB.geom.pointInPoly(lot.polygon, p[0], p[1]) || MB.geom.pointInPoly(fp, p[0], p[1])) { o.bad++; break; } } }
     for (const c of cs) for (const [du, dv] of [[-3.03, -1.22], [3.03, -1.22], [3.03, 1.22], [-3.03, 1.22]]) { const p = y.world(c.u + du, c.v + dv); if (!MB.geom.pointInPoly(lot.polygon, p[0], p[1]) || MB.geom.pointInPoly(fp, p[0], p[1])) { o.bad++; break; } }
   }
   return o;
 });
 console.log('storage', JSON.stringify(stor));
-check('the self-storage keeps rows of rental containers behind its sheds, inside the lot', stor.sites === 0 || (stor.rows >= stor.sites * 0.5 && stor.bad === 0), stor);
+check('the self-storage keeps rows of rental units behind its office, inside the lot', stor.sites === 0 || (stor.rows >= stor.sites * 0.5 && stor.bad === 0), stor);
 const clash = await clashAudit(page);
 console.log('clash', JSON.stringify(clash));
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));

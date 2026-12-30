@@ -475,7 +475,7 @@
     } else if (lot && r.industry) {
       // (a warehouse's or a trucking place's: in the strips its plan leaves in planting, js/industry-3d.js)
       const f = B.frontFrame(lot), rng = U.mulberry32(B.hash('yard|' + b.seed + '|' + b.lot)), row = speciesFor(r.biome, rng);
-      MB.industry3d.trees(b).forEach((q, i) => { const p = f.world(q.u, q.v), t = tree(p[0], p[1], row, rng, 'lot', lot.id, i); t.scale = 1; const R1 = MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius(t) : Tr.species(t.species).crown / 2; t.scale = Math.floor(U.clamp(q.r / R1, 0.3, 1.2) * 100) / 100; if (R1 * t.scale < q.r + 0.4) out.push(t); });
+      MB.industry3d.trees(b).forEach((q, i) => { const p = f.world(q.u, q.v), t = tree(p[0], p[1], row, rng, 'lot', lot.id, i); t.scale = 1; const R1 = MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius(t) : Tr.species(t.species).crown / 2; t.scale = Math.floor(U.clamp(q.r / R1, 0.3, 1.2) * 100) / 100; if (R1 * t.scale < q.r + 0.04) out.push(t); });
     } else if (lot) {
       const dsg = b.designId ? D.list('designs').find((x) => x.id === b.designId) : null; // (a design may keep fewer: a gassho house's, room for its kura)
       const [n0, n1] = (dsg && dsg.yardTrees) || type.yardTrees || [0, 0];
