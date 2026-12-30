@@ -131,6 +131,7 @@
   // What is built in, in one line of the design's: a rail over its rect (kit 'rail': two bars on balusters), a stair up its
   // rect toward the back in n risers of one height, a landing half way, a rail down its open side (kit 'steps': open 1 the
   // right, -1 the left)
+  const DOTS = Object.fromEntries('A:14,17,17,31,17,17,17 B:30,17,17,30,17,17,30 C:14,17,16,16,16,17,14 D:30,17,17,17,17,17,30 E:31,16,16,30,16,16,31 F:31,16,16,30,16,16,16 G:14,17,16,23,17,17,14 H:17,17,17,31,17,17,17 I:14,4,4,4,4,4,14 J:7,2,2,2,2,18,12 K:17,18,20,24,20,18,17 L:16,16,16,16,16,16,31 M:17,27,21,21,17,17,17 N:17,25,21,19,17,17,17 O:14,17,17,17,17,17,14 P:30,17,17,30,16,16,16 R:30,17,17,30,20,18,17 S:15,16,16,14,1,1,30 T:31,4,4,4,4,4,4 U:17,17,17,17,17,17,14 V:17,17,17,17,17,10,4 W:17,17,17,21,21,27,17 Y:17,17,10,4,4,4,4 Z:31,1,2,4,8,16,31'.split(' ').map((q) => { const [c, l] = q.split(':'); return [c, l.split(',').map(Number)]; }));
   const IRON = 0x2c2a28, KITS = {
     rail: ({ rect: [x0, y0, x1, y1], z0, z1, color }) => {
       const flat = x1 - x0 > y1 - y0, [a, b] = flat ? [x0, x1] : [y0, y1], m = flat ? (y0 + y1) / 2 : (x0 + x1) / 2, R = (p, q, h) => (flat ? [p, m - h, q, m + h] : [m - h, p, m + h, q]), n = Math.max(1, Math.round((b - a) / 0.16));
@@ -143,6 +144,13 @@
       for (const [u, v] of [[y0, a], [a, b], [b, y1]]) out.push({ rect: [e - 0.03, u, e + 0.03, v], z0: hand(u), z1: hand(u) + 0.06, rise: hand(v) - hand(u), color: rail, soft: true });
       const step = (u, v, k) => { const z = z0 + k * h; out.push({ rect: [x0, u, x1, v], z0, z1: z, color }, { rect: [e - 0.04, u, e + 0.04, v], z0: z, z1: z + 0.95, ghost: true }); for (let q = u + T / 4; q < v; q += T / 2) out.push({ rect: [e - 0.01, q - 0.01, e + 0.01, q + 0.01], z0: z, z1: hand(q) + 0.02, color: IRON, soft: true }); };
       for (let i = 0; i < half; i++) step(y0 + i * T, y0 + (i + 1) * T, i + 1); step(y0 + half * T, y0 + half * T + flat, half + 1); for (let i = 0; i < half; i++) step(y1 - (half - i) * T, y1 - (half - i - 1) * T, half + 2 + i); return out;
+    },
+    // (a sign of bulbs on a wall: its board over the rect, the words along it as read by one who looks 's' | 'n' | 'e' | 'w')
+    bulbs: ({ rect: [x0, y0, x1, y1], z0, z1, color, text, look }) => {
+      const flat = look === 'n' || look === 's', L = flat ? x1 - x0 : y1 - y0, n = [...text].length * 6 - 1, p = Math.min((L - 0.24) / n, (z1 - z0 - 0.2) / 7), a = (L - n * p) / 2, zt = (z0 + z1) / 2 + p * 3.5, r = p * 0.36, out = [{ rect: [x0, y0, x1, y1], z0, z1, color, soft: true }];
+      const at = (u0, u1, d) => { const [u, v] = look === 'n' ? [x0 + u0, x0 + u1] : look === 's' ? [x1 - u1, x1 - u0] : look === 'w' ? [y0 + u0, y0 + u1] : [y1 - u1, y1 - u0]; return flat ? (look === 'n' ? [u, y0 - d, v, y0] : [u, y1, v, y1 + d]) : look === 'w' ? [x1, u, x1 + d, v] : [x0 - d, u, x0, v]; };
+      for (const z of [z0, z1 - 0.03]) out.push({ rect: at(0, L, 0.03), z0: z, z1: z + 0.03, color: 0xc99a3c, soft: true }); for (const u of [0, L - 0.03]) out.push({ rect: at(u, u + 0.03, 0.03), z0, z1, color: 0xc99a3c, soft: true });
+      [...text].forEach((c, i) => (DOTS[c] || []).forEach((bits, row) => { for (let k = 0; k < 5; k++) if (bits & (16 >> k)) { const u = a + (i * 6 + k + 0.5) * p, z = zt - (row + 0.5) * p; out.push({ rect: at(u - r, u + r, 0.02), z0: z - r, z1: z + r, mat: 'bulb', soft: true }); } })); return out;
     },
   };
   // A room of walls, doors and lamps alone (js/inside.js N.askBare)

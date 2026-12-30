@@ -1,7 +1,7 @@
 /* Jazz Age: an old downtown casino on the sidewalk, 1920s jazz and Bourbon Street (JAZZ_AGE_CASINO_PLAN.md). Three houses
  * knocked together, a courtyard between them, a plain hotel annex added behind much later. One design
  * (js/landmark-designs.js lists it), its own type (landmark-old-casino, js/defaults.js), its grounds js/jazz-carve.js,
- * what it wears js/jazz-3d.js. The outside so far: no rooms laid out yet.
+ * what it wears js/jazz-3d.js. Its rooms: js/jazz-rooms.js.
  *   MB.jazz.design(base)   the design
  *   MB.jazz.PLAN           the measures both the design and its ornament go by, in the plan's own meters: across from the
  *                          left end, back from the front wall
@@ -32,15 +32,15 @@
     const ends = (x) => [steel(x), ...Array.from({ length: P.FLOORS - 1 }, (_, k) => w(x, (k + 1) * FH + 1.7, 1.1, 1.5))];
     const head = (hid, name, [a, b, c, e]) => ({ id: hid, name, on: 'annex', footprint: rect([a - 0.17, b - 2, c + 0.17, e + 0.17]), floors: 1, floorHeight: 2.9, roof: 'flat', ...pale, features: [], facadeRules: [{ side: 0, openings: [steel((c - a + 0.34) / 2)] }, ...blank(1, 2, 3)] });
     return Object.assign({}, base, {
-      id: 'd-lv-jazz-casino', name: 'Jazz Age, an old downtown casino', buildingType: 'landmark-old-casino', frontSide: 0, floors: 1, floorHeight: P.G, roof: 'flat', parking: false, grounds: 'jazz', yardRoom: [11, 17, 3.4], ...stucco, windowStyle: 'french-door', features: ['jazz-casino'], ownHeights: true, cellarHeight: P.CELLAR,
+      id: 'd-lv-jazz-casino', name: 'Jazz Age, an old downtown casino', buildingType: 'landmark-old-casino', frontSide: 0, floors: 1, floorHeight: P.G, roof: 'flat', parking: false, grounds: 'jazz', yardRoom: [11, 17, 3.4], ...stucco, windowStyle: 'french-door', features: ['jazz-casino'], ownHeights: true, cellarHeight: P.CELLAR, inside: Jz.rooms(P),
       footprint: poly([[0, 0], [P.W, 0], [P.W, C[1]], [C[0], C[1]], [C[0], C[3]], [P.W, C[3]], [P.W, P.D], [0, P.D]]),
       facadeRules: [
         { side: 0, openings: [...P.DOORS.map((x) => d('double-glass', x, 2.2, 2.5)), ...P.CASES.map((x) => w(x, 1.6, 1.9, 1.7)), d('double-wood', P.CLUB, 1.7, 2.7, '#5a1f1c'), ...P.FRENCH.map(french), d('double-wood', P.GATEWAY, 2.5, 3.1, GREEN), d('double-glass', P.OYSTER.door, 1.8, 2.5), ...P.OYSTER.windows.map((x) => w(x, 1.7, 2.2, 2))] },
         { side: 1, openings: [3.5, 8.5, 13.5].map((y) => w(y, 1.7, 1.6, 2)) }, // (the oyster bar, to the side)
-        { side: 2, openings: [d('double-glass', C[2] - 54.2, 1.8, 2.5), d('double-wood', C[2] - P.GATEWAY, 2.4, 2.9, GREEN), french(C[2] - 57.4), french(C[2] - 51)] }, // (the courtyard: its three walls)
+        { side: 2, openings: [d('double-glass', C[2] - 54.2, 1.8, 2.5), d('double-wood', C[2] - P.GATEWAY, 2.4, 2.9, GREEN), french(C[2] - 57.4)] }, // (the courtyard: its three walls)
         { side: 3, openings: [d('double-glass', 6, 2, 2.5), french(2.6), french(9.4)] },
         { side: 4, openings: [d('double-glass', 7.5, 1.8, 2.5), french(3.4), french(11.6)] },
-        { side: 5, openings: [d('double-glass', 4.6, 1.8, 2.5), w(9, 1.7, 1.6, 2), steel(12.8)] }, // (the hotel's own door, by the parking)
+        { side: 5, openings: [d('double-glass', 4.6, 1.8, 2.5), w(7.3, 1.7, 1.6, 2), steel(12.8)] }, // (the hotel's own door, by the parking)
         { side: 6, openings: [d('rollup', P.W - P.BACK.dock, 3.6, 3.2), ...P.BACK.ways.map((x) => steel(P.W - x)), ...[...P.BACK.kitchen, ...P.BACK.lockers, ...P.BACK.bags].map((x) => w(P.W - x, 2.75, 1.4, 0.8))] },
         { side: 7, openings: [steel(P.D - P.SIDE.way), ...P.SIDE.club.map((y) => french(P.D - y)), ...P.SIDE.coins.map((y) => w(P.D - y, 2.3, 2, 1.1)), ...P.SIDE.kitchen.map((y) => w(P.D - y, 2.75, 1.4, 0.8))] },
       ],

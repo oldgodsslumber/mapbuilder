@@ -36,6 +36,7 @@
   N.STYLES['truck-stop'] = N.STYLES['service-plaza'] = [['gasred', 'Red and yellow'], ['gasblue', 'Blue and red'], ['gasgreen', 'Green and gold'], ['gasorange', 'Orange and navy']];
   N.STYLES['civic-hospital'] = [['lagoon', 'White and teal'], ['maplewood', 'Maple and green'], ['sunup', 'Cream and orange'], ['regent', 'Oak and navy']];
   N.STYLES['civic-navy-base'] = [['bluegold', 'Navy and gold'], ['steel', 'Ship gray'], ['ranger', 'Sea green and brass'], ['burgundy', 'Signal red']];
+  N.STYLES['landmark-old-casino'] = [['mahogany', 'Mahogany and brass']];
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };

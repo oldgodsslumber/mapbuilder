@@ -9766,7 +9766,7 @@
     door: { color: 0x5a4a3a, rough: 0.6 }, steeldoor: { color: 0x7a7e84, rough: 0.5 },
     vaultsteel: { color: 0xc4c8cc, rough: 0.3, metal: 0.8 }, vaultplate: { color: 0x8a8e92, rough: 0.45, metal: 0.5 }, brass: { color: 0xc9a14a, rough: 0.25, metal: 0.9 }, iron: { color: 0x2a2c30, rough: 0.5, metal: 0.6 }, pull: { color: 0xd8dadc, rough: 0.2, metal: 0.9 }, dark: { color: 0x101012, unlit: true, double: true },
     deck: { color: 0xeceeef, rough: 0.8, double: true }, film: { color: 0xe4e8ea, opacity: 0.96, rough: 0.5, double: true }, joist: { color: 0xdfe1e3, rough: 0.6, metal: 0.2 },
-    panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, tile: { color: 0xe4e8e6, rough: 0.3 },
+    panel: { color: 0xffffff, glow: 0xfffaf0, glowStrength: 1.4 }, bulb: { color: 0xffd890, glow: 0xffc468, glowStrength: 1.3 }, tile: { color: 0xe4e8e6, rough: 0.3 },
     backwall: { color: 0xe8e5dc, rough: 0.85, double: true },
     accent: { rough: 0.85, double: true },
     // (a cellar's: poured or block foundation walls, the floor's underside over it)

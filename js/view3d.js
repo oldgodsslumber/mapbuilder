@@ -7120,9 +7120,10 @@
       const lip = r.roof === 'parapet' ? 1.1 : 0.45; // a parapet roof hides behind a taller wall
       walls(geo, roofPoly, top, top + lip, shadeRgb(wallCol, 0.92));
       // (what stands on this roof: where a stairwell comes up inside it, the roof is open under it)
-      const mine = b._sec && b._of ? D.get('designs', b._of) : null, base = b._sec ? b._lift || 0 : 0, upon = b._sec && !(mine && mine.ownHeights) ? [] : ((b._sec ? b._all : r.sections) || []).filter((s) => !s.structure && s.z > 0 && Math.abs(s.z - base - r.floors * fh) < 0.1 && s.footprint.length >= 3 && s.footprint.every((q) => G.pointInPoly(roofPoly, q[0], q[1]))), dz = upon.length ? mine || (b.designId ? D.get('designs', b.designId) : null) : null; // (a tower's too, in a design whose floors have their own heights)
+      const knit = !b._sec && r.features.includes('jazz-casino'); // (its upper houses stand wall to wall: the roof is what is left between them)
+      const mine = b._sec && b._of ? D.get('designs', b._of) : null, base = b._sec ? b._lift || 0 : 0, upon = b._sec && !(mine && mine.ownHeights) ? [] : ((b._sec ? b._all : r.sections) || []).filter((s) => !s.structure && s.z > 0 && Math.abs(s.z - base - r.floors * fh) < 0.1 && s.footprint.length >= 3 && (knit || s.footprint.every((q) => G.pointInPoly(roofPoly, q[0], q[1])))), dz = upon.length ? mine || (b.designId ? D.get('designs', b.designId) : null) : null; // (a tower's too, in a design whose floors have their own heights)
       const open = dz && (dz.inside || []).some((q) => q.shaft && q.to >= r.floors) ? upon.map((s) => s.footprint) : [];
-      cap(geo, roofPoly, top + 0.12, roofCol, open);
+      if (knit) for (const s of P.diff([{ polygon: roofPoly, holes: [] }], open.map((h) => ({ polygon: h, holes: [] })))) cap(geo, ccw(s.polygon), top + 0.12, roofCol, s.holes); else cap(geo, roofPoly, top + 0.12, roofCol, open);
       if (!lowDetail && !b._sec && SOFT_PARAPET_RE.test(type.id)) adobeCoping(geo, roofPoly, top + lip, lip, wallCol);
       else if (!lowDetail && !b._sec && type.id === TERRITORIAL) territorialCoping(geo, roofPoly, top + lip, lip, wallCol);
       else if (!lowDetail) cornice(geo, roofPoly, top + lip, wc, fk, trim, r.wallMaterial, wallCol, isHouse && !type.cornice); // (type.cornice: a city row house's heavy cornice)
