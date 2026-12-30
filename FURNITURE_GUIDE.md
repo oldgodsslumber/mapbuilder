@@ -1991,7 +1991,7 @@ Family `getawayfix`: a carriage ride through a painted forest, and its gift shop
 - **Along it:** `flats` (painted scenery; slot `scene`: `forest`, `village`, `fields`, `palace`), `barrier`, `hut`, `coin`.
 - **The shop:** `giftwall` and `gifttable` (slot `goods`: `crowns`, `fans`, `carriages`, `globes`), `gifttill`, `fanwall`.
 
-### Trade shop machines (`js/furnish-tradeshops.js`, family `tradefix`)
+### Trade shop machines (`js/furnish-tradeshops.js`, family `craftfix`)
 
 What the repair and trade shops work with that no other family has. Lifts, tire machines, lathes, drills, saws, benches,
 tool chests and racks stay where they were (`carlift`, `garagemachine`, `metalmachine`, `woodmachine`, `tradebench`,

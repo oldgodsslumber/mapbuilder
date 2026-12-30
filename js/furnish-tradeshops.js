@@ -1,4 +1,4 @@
-// What the repair and trade shops work with that no other place has, one family, `tradefix`: mill (a milling machine, or a
+// What the repair and trade shops work with that no other place has, one family, `craftfix`: mill (a milling machine, or a
 // machining center in its case), press (a punch press or a hydraulic one), brake (a press brake or a shear for sheet steel),
 // tanks (a plating line), offset (a printing press), cutter (a paper cutter), folder (a folding machine), cask (a barrel
 // being raised, or over its fire), shapestand (a surfboard on its stands), boards (a rack of surfboards), nets (nets hung on
@@ -34,7 +34,7 @@
   };
   const BOARD = [0xf4f1e6, 0xf2e6c8, 0x9ad0dc, 0xf0b8a0, 0xf6e08a, 0xd8e8e0].map(lin), STRIPE = [0x2f7f98, 0xd4552e, 0xe0a828, 0x2e4a66, 0x3f8a5a, 0xb83a4a].map(lin), FOAM = [0xf6f5ef, 0xeef0ee].map(lin);
 
-  famIn('trade', 'tradefix', 'Trade shops', LOOKS, {
+  famIn('trade', 'craftfix', 'Trade shops', LOOKS, {
     mill: kind([1.4, 1.75], [1.35, 1.6], [2.05, 2.25], 15000, 1200), press: kind([0.95, 1.3], [0.95, 1.25], [2.05, 2.45], 14000, 1200), brake: kind([2.0, 3.0], [1.3, 1.5], [1.95, 2.2], 13000, 1200), tanks: kind([2.2, 4.0], [1.0, 1.2], [2.0, 2.3], 24000, 2200),
     offset: kind([2.4, 3.6], [1.2, 1.4], [1.6, 1.85], 22000, 1800), cutter: kind([1.6, 1.95], [1.6, 1.9], [1.5, 1.65], 13000, 1200), folder: kind([2.2, 3.0], [0.8, 0.95], [1.2, 1.4], 19000, 1500), cask: kind([1.18, 1.36], [1.18, 1.3], [1.0, 1.2], 20000, 1600),
     shapestand: kind([1.9, 2.5], [0.62, 0.72], [1.0, 1.12], 12000, 1000), boards: kind([1.5, 2.4], [0.7, 0.85], [2.2, 2.5], 30000, 2400), nets: kind([1.8, 3.4], [0.6, 0.8], [1.95, 2.25], 30000, 2400), traps: kind([1.3, 2.4], [0.72, 0.9], [1.2, 2.1], 34000, 2400),
