@@ -9553,7 +9553,7 @@
       if (plan.transom && plan.transom.z1 - top > 0.15) { const A = at(d.wall, a), B = at(d.wall, b); quadV(parts, 'glass', A[0], A[1], B[0], B[1], top + 0.05, plan.transom.z1); bar(parts, 'frame', d.wall, a, b, plan.transom.z1 - 0.05, plan.transom.z1); }
     }
     // (what is built in, js/inside.js N.askBare: columns, steps, rails)
-    for (const b of plan.blocks || []) { if (b.ghost) continue; const [x0, y0, x1, y1] = b.rect, key = b.mat || 'paint:' + hex6(b.color), n0 = parts[key] ? parts[key].pos.length : 0; box(parts, key, [(x0 + x1) / 2, (b.z0 + b.z1) / 2, -(y0 + y1) / 2], [x1 - x0, b.z1 - b.z0, y1 - y0]); if (b.rise) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.rise * (-p[i + 2] - y0)) / (y1 - y0); } // (rise: a handrail's slope, up along the room)
+    for (const b of plan.blocks || []) { if (b.ghost) continue; const [x0, y0, x1, y1] = b.rect, key = b.mat || 'paint:' + hex6(b.color), n0 = parts[key] ? parts[key].pos.length : 0; box(parts, key, [(x0 + x1) / 2, (b.z0 + b.z1) / 2, -(y0 + y1) / 2], [x1 - x0, b.z1 - b.z0, y1 - y0]); if (b.rise) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.rise * (-p[i + 2] - y0)) / (y1 - y0); if (b.riseX) for (let p = parts[key].pos, i = n0; i < p.length; i += 3) p[i + 1] += (b.riseX * (p[i] - x0)) / (x1 - x0); } // (rise: a handrail's slope, up along the room; riseX: across it)
     // the walls between rooms: both faces, cut round their doors (a header over each), the gaps'
     // jambs and soffits; a free end capped; a wall off the floor (z0) its underside
     const IN_TOP = 2.1;

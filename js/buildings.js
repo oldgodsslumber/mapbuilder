@@ -1999,6 +1999,7 @@
     const US_TRADE = { bar: 43, pub: 43, jazz: 43, juice: 50, cafe: 50, bakery: 50, restaurant: 7, diner: 11, grocer: 9, market: 24, barber: 30, laundry: 32, salon: 30, nails: 31, cleaners: 32, liquor: 33, phones: 34, books: 35, takeout: 36, tax: 37, cards: 38, mattress: 39, gallery: 40, icecream: 42, pizza: 12 };
     const tid = type.id || '';
     const usRoom = (h, trade) => {
+      if ((r.features || []).includes('louis-tower')) return 60; // (a hotel room, however tall its window)
       const ground = h < fh * 0.95;
       if (trade === 'seafood') return ground ? (chr === 'shack' ? 46 : 41) : 0;
       if (trade && US_TRADE[trade]) return ground ? US_TRADE[trade] : 0;

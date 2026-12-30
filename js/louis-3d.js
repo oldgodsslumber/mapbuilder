@@ -70,7 +70,7 @@
         for (const [q, up] of P.BLIND[i] || []) { const x = turn(q), k = col(0x8fa0a8); if (up) { shutters(F[i], x, 1.7, 6.45, 9.45); jambs(F[i], x, 1.7, 6.45, 9.45, true); head(F[i], x, 1.7, 9.45, nth(x)); } else { shutters(F[i], x, P.WIDE, 0.7, S); jambs(F[i], x, P.WIDE, 0.7, S, true); arch(F[i], x, P.WIDE, S, k); } }
       }
       // ---- the base, the course between the floors, the frieze under the roof with its small blocks
-      F.forEach((q, i) => { const o = i === 1 || i === 3 ? 0 : 0.1, gaps = (((f.rules || [])[i] || {}).openings || []).filter((p) => p.kind === 'door').map((p) => [p.x - p.w / 2 - 0.26, p.x + p.w / 2 + 0.26]).sort((a, b) => a[0] - b[0]); let s = -o; for (const [a, b] of [...gaps, [q.len + o, 0]]) { if (a > s) q.box(s, a, 0, 0.13, -0.1, 0.5, stone); s = b; } q.box(-o, q.len + o, 0, 0.16, 5.25, 5.6, trim); q.box(-o, q.len + o, 0, 0.1, 10.05, 10.55, trim); if (!low && i !== 1 && i !== 3 && i !== 6) for (let s = 0.4; s < q.len - 0.2; s += 0.62) q.box(s - 0.13, s + 0.13, 0.1, 0.24, 10.55, 10.78, trim); });
+      F.forEach((q, i) => { const o = i === 1 || i === 3 || i === 4 ? 0 : 0.1, e = i === 1 || i === 3 || i === 0 ? 0 : 0.1, gaps = (((f.rules || [])[i] || {}).openings || []).filter((p) => p.kind === 'door').map((p) => [p.x - p.w / 2 - 0.26, p.x + p.w / 2 + 0.26]).sort((a, b) => a[0] - b[0]); let s = -o; for (const [a, b] of [...gaps, [q.len + e, 0]]) { if (a > s) q.box(s, a, 0, 0.13, -0.1, 0.5, stone); s = b; } q.box(-o, q.len + e, 0, 0.16, 5.25, 5.6, trim); q.box(-o, q.len + e, 0, 0.1, 10.05, 10.55, trim); if (!low && i !== 1 && i !== 3 && i !== 6) for (let s = 0.4; s < q.len - 0.2; s += 0.62) q.box(s - 0.13, s + 0.13, 0.1, 0.24, 10.55, 10.78, trim); });
       // ---- flat pillars in pairs between the windows
       const pair = (q, s, edge) => { for (const g of edge ? [edge * 0.42, edge * 1.12] : [-0.36, 0.36]) { const x = s + g; q.box(x - 0.27, x + 0.27, 0, 0.17, 0.5, 5.25, trim); q.box(x - 0.27, x + 0.27, 0, 0.17, 5.6, 9.75, trim); if (!low) { q.box(x - 0.34, x + 0.34, 0, 0.24, 0.5, 0.78, trim); q.box(x - 0.36, x + 0.36, 0, 0.27, 9.68, 10.05, trim); q.box(x - 0.31, x + 0.31, 0.17, 0.25, 9.42, 9.68, gold); q.box(x - 0.33, x + 0.33, 0, 0.23, 4.95, 5.25, trim); } } };
       for (const i of [0, 4]) { for (const s of bays(P.WINGS[0])) pair(F[i], s); pair(F[i], 0, 1); pair(F[i], wide, -1); } for (const i of [5, 7]) { for (const y of bays(i === 7 ? P.SIDES.left : P.SIDES.right)) pair(F[i], i === 7 ? P.D - y : y); pair(F[i], 0, 1); pair(F[i], P.D, -1); }
@@ -123,8 +123,8 @@
       // (the letters stand on a stone ledge in front of it)
       F[0].box(a - 0.2, c + 0.2, -0.5, 0.35, HL - 0.1, HL + 0.55, trim); if (!low) { for (let s = a + 0.5; s < c; s += 1.6) F[0].box(s - 0.05, s + 0.05, -0.3, -0.2, HL + 0.5, HL + 1, col(0x34383c)); F[0].box(a + 1, c - 1, -0.28, -0.22, HL + 0.93, HL + 1, col(0x34383c)); } name(F[0], m, HL + 1, 3.7, -0.2, 0.45);
       for (const s of [a - 0.3, c + 0.3]) { const q = F[0].pt(s, -0.2); F[0].box(s - 0.5, s + 0.5, -0.7, 0.3, HL, HL + 1.5, trim); turned(q[0], q[1], [[0.34, HL + 1.5], [0.14, HL + 1.8], [0.5, HL + 2.4], [0.55, HL + 2.8], [0.4, HL + 3], [0.52, HL + 3.12], [0.05, HL + 3.6]], gold, 12); }
-      // ---- the machinery, out of sight inside the slate, behind the stairs' heads; the elevators' machine room
-      for (const x of [3, 34.2]) { machine(x, 9, 10.9, 2.6, 2.2); box(x + 1, x + 8, 13.5, 14, H + 0.7, H + 1.4, shade(steel, 0.92)); }
+      // ---- the machinery, out of sight inside the slate, beside the stairs' heads and clear of their doors; the elevators' machine room
+      for (const [x, w] of [[6.6, 5.4], [33.9, 3.4]]) { machine(x, w, 4.6, 2.6, 2.2); box(x + 0.8, x + w - 0.8, 7.2, 7.7, H + 0.7, H + 1.4, shade(steel, 0.92)); }
       { const [x0, y, , y2] = P.CORES[0].lifts; box(x0 - T.x + 0.2, x0 - T.x + 2.9, y - T.y - 0.3, y2 - T.y + 0.1, H, H + 3, wall); }
     }
     return high;

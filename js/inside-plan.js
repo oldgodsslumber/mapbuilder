@@ -130,7 +130,8 @@
   };
   // What is built in, in one line of the design's: a rail over its rect (kit 'rail': two bars on balusters), a stair up its
   // rect toward the back in n risers of one height, a landing half way, a rail down its open side (kit 'steps': open 1 the
-  // right, -1 the left)
+  // right, -1 the left), or along it, open to walk under from its landing up, a rail down both sides (kit 'flight': up 1
+  // to the right, -1 to the left)
   const IRON = 0x2c2a28, KITS = {
     rail: ({ rect: [x0, y0, x1, y1], z0, z1, color }) => {
       const flat = x1 - x0 > y1 - y0, [a, b] = flat ? [x0, x1] : [y0, y1], m = flat ? (y0 + y1) / 2 : (x0 + x1) / 2, R = (p, q, h) => (flat ? [p, m - h, q, m + h] : [m - h, p, m + h, q]), n = Math.max(1, Math.round((b - a) / 0.16));
@@ -143,6 +144,14 @@
       for (const [u, v] of [[y0, a], [a, b], [b, y1]]) out.push({ rect: [e - 0.03, u, e + 0.03, v], z0: hand(u), z1: hand(u) + 0.06, rise: hand(v) - hand(u), color: rail, soft: true });
       const step = (u, v, k) => { const z = z0 + k * h; out.push({ rect: [x0, u, x1, v], z0, z1: z, color }, { rect: [e - 0.04, u, e + 0.04, v], z0: z, z1: z + 0.95, ghost: true }); for (let q = u + T / 4; q < v; q += T / 2) out.push({ rect: [e - 0.01, q - 0.01, e + 0.01, q + 0.01], z0: z, z1: hand(q) + 0.02, color: IRON, soft: true }); };
       for (let i = 0; i < half; i++) step(y0 + i * T, y0 + (i + 1) * T, i + 1); step(y0 + half * T, y0 + half * T + flat, half + 1); for (let i = 0; i < half; i++) step(y1 - (half - i) * T, y1 - (half - i - 1) * T, half + 2 + i); return out;
+    },
+    flight: ({ rect: [x0, y0, x1, y1], z0, z1, color, n, up, rail }) => {
+      const T = 0.28, half = (n - 1) / 2, L = x1 - x0, h = (z1 - z0) / n, a = half * T, b = L - half * T, mid = z0 + (half + 1) * h, out = [], X = (u, v) => (up > 0 ? [x0 + u, x0 + v] : [x1 - v, x1 - u]);
+      const hand = (s) => 0.93 + (s < a ? mid - ((a - s) / T) * h : s > b ? mid + ((s - b) / T) * h : mid), lean = (u, v, zu, zv) => (up > 0 ? { z: zu, riseX: zv - zu } : { z: zv, riseX: zu - zv }), sides = [y0 + 0.05, y1 - 0.05];
+      for (const e of sides) for (const [u, v] of [[0, a], [a, b], [b, L]]) { const q = X(u, v), l = lean(u, v, hand(u), hand(v)); out.push({ rect: [q[0], e - 0.03, q[1], e + 0.03], z0: l.z, z1: l.z + 0.06, riseX: l.riseX, color: rail, soft: true }); }
+      const step = (u, v, k, low) => { const z = z0 + k * h, q = X(u, v); out.push({ rect: [q[0], y0, q[1], y1], z0: low, z1: z, color }); for (const e of sides) { out.push({ rect: [q[0], e - 0.04, q[1], e + 0.04], z0: z, z1: z + 0.95, ghost: true }); for (let s = u + T / 4; s < v; s += T / 2) { const c = X(s, s)[0]; out.push({ rect: [c - 0.01, e - 0.01, c + 0.01, e + 0.01], z0: z, z1: hand(s) + 0.02, color: IRON, soft: true }); } } };
+      for (let i = 0; i < half; i++) step(i * T, (i + 1) * T, i + 1, z0); step(a, b, half + 1, mid - 0.26); for (let i = 0; i < half; i++) step(b + i * T, b + (i + 1) * T, half + 2 + i, mid + i * h - 0.02);
+      { const q = X(b, L), l = lean(b, L, mid - 0.26, z1 - h - 0.02); out.push({ rect: [q[0], y0, q[1], y1], z0: l.z, z1: l.z + 0.26, riseX: l.riseX, color, soft: true }); } return out; // (its underside, one slope)
     },
   };
   // A room of walls, doors and lamps alone (js/inside.js N.askBare)

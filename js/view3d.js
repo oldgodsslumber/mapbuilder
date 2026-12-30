@@ -20549,6 +20549,7 @@
           float night = smoothstep(0.34, 0.05, uSun.y);
           // what is behind the glass (the number the window carries; without one, big panes are offices)
           float use = floor(vWi.z + 0.0005), bv = fract(vWi.z) * 10.0;
+          if (use > 59.5) { use = 8.0; big = 0.0; tint = 0.0; } // a hotel room, however tall its window: curtains, a warm lamp
           // a Japanese pack's rooms (roomUse): 18-27 shops and places to eat (trades 21-30 below), 28 an office
           float jpT = use > 17.5 && use < 29.5 ? use - 17.0 : 0.0, jpo = step(10.5, jpT);
           if (jpT > 0.5) use = jpo > 0.5 ? 2.0 : 1.0;

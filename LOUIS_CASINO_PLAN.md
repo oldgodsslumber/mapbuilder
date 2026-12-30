@@ -251,7 +251,7 @@ Neither changes the outside, and the casino floor keeps its size.
 
 ## The smaller Louis'
 
-The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stage A.**
+The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stages A and B.**
 
 The building is not scaled down. Doors, furniture, ceilings, stairs, elevators and walkways stay life-size, and there is less of everything.
 
@@ -293,7 +293,7 @@ Everything the user named fits.
 
 ### Getting about
 
-- **Staff** have one hall down the left side and along the back, on both floors. Checked by script: every staff room can be reached from the dock without a public room, but for the luggage room, which porters reach past the hotel desk, and the tower, where housekeeping uses the guests' corridor from the service lift, as in the full size.
+- **Staff** have one hall down the left side and along the back, on both floors. Checked by script: every staff room can be reached from the dock without a public room, but for the tower, where housekeeping uses the guests' corridor from the service lift, as in the full size.
 - **A third stair**, for staff, from the cellar to the second floor at the front right. It serves Rien's pantry, the office and the salon's bar pantry. A servants' passage in the cellar leads to it.
 - **Guests:** the front doors, the Hall of Mirrors, the passage under the balcony, the casino. The elevators can be reached past the hotel desk without crossing the casino.
 - **The grand stair** has two flights that rise toward the middle. People walk between and under them.
@@ -315,9 +315,9 @@ One layout, repeated on 7 floors: 17 rooms of one type, 4.2 m wide, and one suit
 In meters: across from the left end, then back from the wings' front. Doors and furniture blocks are in the picture, `small-plans.png`.
 
 - **Ground floor:** Staff stairs 7.7, 13.8 to 10.5, 19.6; Service lift 5.1, 16.55 to 7.7, 19.6; Two elevators 45.37, 17.52 to 51.1, 19.6; Guest stairs 42.57, 13.8 to 45.37, 19.6; Hall of Mirrors two floors high 16, -1.5 to 40, 7.7; Passage under the balcony 16, 7.7 to 40, 10.5; Casino floor, two floors high 12, 10.5 to 40, 26; The Little Peasant 0, 0 to 16, 10.5; Café pantry 2, 10.5 to 12, 13.8; Staff hall 0, 10.5 to 2, 28; Food store 2, 13.8 to 5.1, 19.6; Glass and silver 5.1, 13.8 to 7.7, 16.55; Cleaning 10.5, 13.8 to 12, 19.6; Staff landing 2, 19.6 to 12, 21.8; King's Chamber 2, 21.8 to 12, 26; Staff hall 2, 26 to 42, 28; Kitchen 0, 28 to 12, 34; Loading dock 12, 28 to 18.6, 34; Way out 18.6, 28 to 21, 34; Staff dining and lockers 21, 28 to 33, 34; Security 33, 28 to 39.6, 34; Way out 39.6, 28 to 42, 34; Locked way in 42, 26 to 45.4, 28.8; Carts 42, 28.8 to 45.4, 34; Count room 45.4, 26 to 56, 34; Cage 40, 21.8 to 47, 26; Vault 47, 21.8 to 56, 26; Elevator hall 40, 19.6 to 56, 21.8; Way to elevators 40, 13.8 to 42.57, 19.6; Luggage 45.37, 13.8 to 51.1, 17.52; Women 51.1, 13.8 to 53.55, 19.6; Men 53.55, 13.8 to 56, 19.6; Lounge 40, 0 to 46, 5.8; Rien 46, 0 to 56, 5.8; Hotel desk 40, 5.8 to 49, 13.8; Rien's pantry 49, 5.8 to 56, 8; Office 49, 8 to 53.2, 13.8; Staff stairs 53.2, 8 to 56, 13.8.
-- **Second floor:** Staff stairs 7.7, 13.8 to 10.5, 19.6; Service lift 5.1, 16.55 to 7.7, 19.6; Two elevators 45.37, 17.52 to 51.1, 19.6; Guest stairs 42.57, 13.8 to 45.37, 19.6; Hall of Mirrors, open below 16, -1.5 to 40, 7.7; Balcony 16, 7.7 to 40, 10.5; Casino floor, open below 12, 10.5 to 40, 26; Let Them Eat 0, 0 to 16, 10.5; Banquet kitchen 2, 10.5 to 12, 13.8; Dishwashing 2, 13.8 to 5.1, 19.6; Cold store 5.1, 13.8 to 7.7, 16.55; Cleaning 10.5, 13.8 to 12, 19.6; Staff hall 0, 10.5 to 2, 28; Staff landing 2, 19.6 to 12, 21.8; Linen and uniforms 2, 21.8 to 12, 26; Staff hall 2, 26 to 40, 28; Laundry 0, 28 to 10, 34; Camera room 10, 28 to 18.6, 34; Wardrobe and dressing 18.6, 28 to 28.4, 34; Backstage 28.4, 28 to 40, 34; Queen's Theater 40, 21.8 to 56, 34; Elevator hall 40, 19.6 to 56, 21.8; Way to elevators 40, 13.8 to 42.57, 19.6; Cloakroom 45.37, 13.8 to 51.1, 17.52; Women 51.1, 13.8 to 53.55, 19.6; Men 53.55, 13.8 to 56, 19.6; Salon: bar and card tables 40, 0 to 56, 8; Foyer 40, 8 to 48, 13.8; Bar pantry 48, 8 to 53.2, 13.8; Staff stairs 53.2, 8 to 56, 13.8.
-- **Cellar:** Staff stairs 7.7, 13.8 to 10.5, 19.6; Service lift 5.1, 16.55 to 7.7, 19.6; Two elevators 45.37, 17.52 to 51.1, 19.6; Guest stairs 42.57, 13.8 to 45.37, 19.6; The Last Drop 24, 9.6 to 40, 19.6; Vaulted passage 24, 19.6 to 40, 21.8; Elevator hall 40, 19.6 to 56, 21.8; Women 51.1, 13.8 to 53.55, 19.6; Men 53.55, 13.8 to 56, 19.6; Royal Getaway ride 22, 21.8 to 33.5, 30.6; Boarding 33.5, 21.8 to 40, 26.4; Gift shop 33.5, 26.4 to 40, 30.6; Servants’ passage 22, 7.6 to 53.2, 9.6; Servants’ passage 22, 9.6 to 24, 19.6; Staff hall 2, 19.6 to 24, 21.8; Kegs, wine and ice 12, 13.8 to 22, 19.6; Lift machines 5.1, 13.8 to 7.7, 16.55; Cleaning 10.5, 13.8 to 12, 19.6; Power 2, 13.8 to 5.1, 19.6; Heating, cooling, water 2, 21.8 to 12, 28; Workshop and store 12, 21.8 to 22, 28; Staff stairs 53.2, 8 to 56, 13.8.
-- **Tower:** 4.9, 11.6 to 51.1, 28; corridor 19.6 to 21.4; every room 4.2 m wide from 4.9 on, 8 m deep at the front and 6.6 m at the back.
+- **Second floor:** Staff stairs 7.7, 13.8 to 10.5, 19.6; Service lift 5.1, 16.55 to 7.7, 19.6; Two elevators 45.37, 17.52 to 51.1, 19.6; Guest stairs 42.57, 13.8 to 45.37, 19.6; Hall of Mirrors, open below 16, -1.5 to 40, 7.7; Balcony 16, 7.7 to 40, 10.5; Casino floor, open below 12, 10.5 to 40, 26; Let Them Eat 0, 0 to 16, 10.5; Banquet kitchen 2, 10.5 to 12, 13.8; Dishwashing 2, 13.8 to 5.1, 19.6; Cold store 5.1, 13.8 to 7.7, 16.55; Cleaning 10.5, 13.8 to 12, 19.6; Staff hall 0, 10.5 to 2, 28; Staff landing 2, 19.6 to 12, 21.8; Linen and uniforms 2, 21.8 to 12, 26; Staff hall 2, 26 to 40, 28; Laundry 0, 28 to 10, 34; Camera room 10, 28 to 18.6, 34; Wardrobe and dressing 18.6, 28 to 28.4, 34; Backstage 28.4, 28 to 40, 34; Queen's Theater 40, 21.8 to 56, 34; Elevator hall 40, 19.6 to 56, 21.8; Way to elevators 40, 13.8 to 42.57, 19.6; Cloakroom 45.37, 13.8 to 51.1, 17.52; Women 51.1, 13.8 to 53.55, 19.6; Men 53.55, 13.8 to 56, 19.6; Salon: bar and card tables 40, 0 to 56, 5.8; Salon, sofas 40, 5.8 to 49, 8; Pantry landing 49, 5.8 to 56, 8; Foyer 40, 8 to 48, 13.8; Bar pantry 48, 8 to 53.2, 13.8; Staff stairs 53.2, 8 to 56, 13.8.
+- **Cellar:** Staff stairs 7.7, 13.8 to 10.5, 19.6; Service lift 5.1, 16.55 to 7.7, 19.6; Two elevators 45.37, 17.52 to 51.1, 19.6; Guest stairs 42.57, 13.8 to 45.37, 19.6; The Last Drop 24, 8 to 40, 19.6; Vaulted passage 24, 19.6 to 40, 21.8; Elevator hall 40, 19.6 to 56, 21.8; Women 51.1, 13.8 to 53.55, 19.6; Men 53.55, 13.8 to 56, 19.6; Royal Getaway ride 22, 21.8 to 33.5, 30.6; Boarding 33.5, 21.8 to 40, 26.4; Gift shop 33.5, 26.4 to 40, 30.6; Servants’ passage 22, 6 to 56, 8; Servants’ passage 22, 8 to 24, 19.6; Staff hall 2, 19.6 to 24, 21.8; Kegs, wine and ice 12, 13.8 to 22, 19.6; Lift machines 5.1, 13.8 to 7.7, 16.55; Cleaning 10.5, 13.8 to 12, 19.6; Power 2, 13.8 to 5.1, 19.6; Heating, cooling, water 2, 21.8 to 12, 28; Workshop and store 12, 21.8 to 22, 28; Staff stairs 53.2, 8 to 56, 13.8.
+- **Tower:** 4.9, 11.6 to 51.1, 28; corridor 19.6 to 21.4; every room 4.2 m wide from 4.9 on, 8 m deep at the front and 6.6 m at the back. Suite: sitting room 38.5, 11.6 to 42.57, 19.6; dressing room 42.57, 11.6 to 51.1, 13.8; bedroom 45.37, 13.8 to 51.1, 17.52. Housekeeping: 10.5, 13.8 to 13.3, 19.6; linen 4.9, 11.6 to 13.3, 13.8; carts 4.9, 13.8 to 7.7, 16.55.
 
 ### What carries over
 
@@ -339,7 +339,7 @@ Rooms are laid by hand in the plan's own meters, so none of the old layouts can 
 | Stage | Built |
 |---|---|
 | A (built) | Outside at the new size, its lot and gardens, night lights |
-| B | Empty rooms on every floor, cellar and tower too; the walk test |
+| B (built) | Empty rooms on every floor, cellar and tower too; the walk test |
 | C | Hall of Mirrors, casino floor, King's Chamber, salon, hotel desk, lounge, elevator halls, restrooms |
 | D | The Little Peasant, Let Them Eat, Rien, the Queen's Theater, their kitchens |
 | E | Money rooms and staff rooms, with whiter, brighter light than the full size had |
@@ -361,7 +361,23 @@ The outside at the new size, its lot, garden and night lights. Different from th
 - **The big machines stand on the tower's roof**, inside the slate. The low roof behind the tower is only 6 m deep, and guest rooms look out on it, so it has one low air handler and the kitchens' fans.
 - **Side windows** are 4.6 to 5.3 m apart, not 6.4, seven to a side. On the right, those by the staff stair, the restrooms, the money rooms and the theater are blind, as before.
 - **One garden bed each side** of the court, where the full size had four.
-- **Inside** there are only the bare Hall of Mirrors, its passage and the casino floor with its columns and beams. `louis-walk`, `louis-rooms` and `louis-keep` still ask for the full-size rooms, and fail until stage B, C to G and B rewrite them.
+- **Inside** there are only the bare Hall of Mirrors, its passage and the casino floor with its columns and beams. `louis-rooms` still asks for the full-size furniture, and fails until stages C to G rewrite it.
+
+### Stage B, as built
+
+All 97 rooms are in `js/louis-rooms.js`: walls, doors, floors, lamps. The guest floor is worked out once and shown on 7 levels, so 150 can be walked. `louis-walk` and `louis-keep` check them. Different from the plans:
+
+- **The slot rows on the casino's right moved**, so that each column stands at the end of a row or free: the double row is at 16.5 back, in line with the middle column, and the single row is along the right wall. The players' desk went to the back wall, beside the cage. Every way across the floor is 1.8 m or more, stools counted; the middle one, up to the round bar, is nearly 3 m. Checked by script before the walls were set; stage C lays the tables to it.
+- **The salon is L-shaped.** The front staff stair opens toward the front on every floor, so it needed a landing (7 x 2.2 m) where the salon's back right corner was. The bar moved up by a meter; it loses one stool.
+- **The servants' passage in the cellar** runs in front of that stair, not beside it. The Last Drop reaches up to it, 1.6 m deeper than drawn: the app digs a cellar out as eight boxes at most, and the strip between the two was left as ground one could not walk through. `louis-walk` checks that now.
+- **The suite and the housekeeping rooms** are parted further back from the front, where no wall ends on a window.
+- **The luggage room** has a second door, to the office, so porters need not cross the hotel desk.
+- **The grand stair** is a new built-in piece, a flight along a wall that is open to walk under (kit `flight`, js/inside-plan.js). Each half has 31 steps of 17.7 cm and a landing half way; two columns carry the landing in the middle.
+- **Staff rooms** are lit by one cool white light, hung at 3.6 m under the 5.5 m ceilings, and evenly. Kitchens have flat panels.
+- **At night** about two thirds of the guest windows glow, by the same seeded roll in the window shader that lights every home and small hotel. The tall windows had been taken for offices, dim and gray. The tower's windows carry a number of their own (60, `B.roomUser`), used by no other building. No light was added.
+- **The machines on the tower's roof** stood a meter in front of the doors out of the stair heads, and one could not cross the roof. They are smaller now and stand beside the heads.
+- **Kitchens' cold stores and the theater's tiers and stage** are walls and steps inside a room; they come with its furniture, in stage D.
+- **Frame times outside, full size against this one**, measured in turn, twice, at 1920 x 1080 with no frame limit, going round the front at 120 and 60 m: by day 4.2 to 4.8 ms against 2.9 to 3.7, by night 4.5 to 4.9 against 2.8 to 3.4. 416,000 triangles against 877,000. The rooms were still empty in this one, and partly furnished in the full-size one.
 
 ## New furniture
 
