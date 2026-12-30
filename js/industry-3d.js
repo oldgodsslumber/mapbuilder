@@ -242,7 +242,7 @@
     // what must stay free: before the docks, up the steps, through the gates
     const inside = (q) => p.shell.some((s) => s.from <= 1 && holds(s.rect, q, -0.02)), outer = p.floors[0].docks.filter((d) => !inside([d.at[0] + d.face[0] * 0.4, d.at[1] + d.face[1] * 0.4])); out.outer = outer;
     for (const s of I.steps(p)) busy.push([s.rect[0] - 0.9, s.rect[1] - 0.9, s.rect[2] + 0.9, s.rect[3] + 0.9]); for (const d of p.floors[0].doors) if (d.leads[1] === 'out') busy.push([d.at[0] - 1.4, d.at[1] - 1.4, d.at[0] + 1.4, d.at[1] + 1.4]);
-    if (FAC(p)) { out.fac = F3().style(b); const el = b.resolved.elevator; if (el && el.at) out.towers = { at: el.at, r: el.bins[0].r, top: el.top - p.lift }; for (const a of p.lot) if (a.kind === 'plot') busy.push(a.rect); const e = F3().escape(p); if (e) busy.push(e.rect); }
+    if (FAC(p)) { out.fac = F3().style(b); const el = b.resolved.elevator; if (el && el.at) out.towers = { at: el.at, r: el.bins[0].r, top: el.top - p.lift }; for (const a of p.lot) if (a.kind === 'plot') busy.push(a.rect); else if (a.m && a.fit) for (const q of a.fit) busy.push(q); const e = F3().escape(p); if (e) busy.push(e.rect); }
     for (const q of p.gates) busy.push([q.u - q.w / 2 - 0.4, -1, q.u + q.w / 2 + 0.4, bl[1] > 12 ? 12 : 6]);
     for (const d of outer) if (d.spot) busy.push([d.spot[0] - 0.3, d.spot[1] - 0.3, d.spot[2] + 0.3, d.spot[3] + 0.3]); else busy.push([d.at[0] - 2 + Math.min(0, d.face[0] * 4), d.at[1] - 2 + Math.min(0, d.face[1] * 4), d.at[0] + 2 + Math.max(0, d.face[0] * 4), d.at[1] + 2 + Math.max(0, d.face[1] * 4)]);
     for (const d of outer) if (d.use === 'big') busy.push(before(d, d.w / 2 + 0.5, 12)); // (a finished piece is brought out here)

@@ -1,4 +1,4 @@
-/* Lays out power and utilities, depots and docks on their lots (the rules: js/utility-rules.js). Plans only: not in index.html.
+/* Lays out power and utilities, depots and docks on their lots (the rules: js/utility-rules.js). js/industry-plan.js utility() puts them in the app's form.
  *   utilityCarve.carve({ W, D, type }, { seed }) -> { shape, W, D, building: rect, lot: [area], floors: [{ from, to, areas }], doors, problems: [] }
  *     an area: { kind, label, rect, fit: [rect], round, way, room, cold, green, places: [rect] } fit: what stands there; places: where a vehicle
  *     may stand, always empty; pits: under a repair lane; all of it in the lot's frame (u along the street, v back from it), meters
@@ -12,13 +12,7 @@
   const mixed = (l, rnd) => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const over = (a, b, e = 0.03) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
   const touch = (a, b) => { const e = 0.05, x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return Math.abs(a[2] - b[0]) < e || Math.abs(a[0] - b[2]) < e ? Math.max(0, y) : Math.abs(a[3] - b[1]) < e || Math.abs(a[1] - b[3]) < e ? Math.max(0, x) : 0; };
-  const fit = (r, m, jp) => (mach(m).most ? few(r, mach(m)) : MB.factoryCarve.fit(r, m, { jp }));
-  // the machines there are only a few of: as large as they come, no more than its row in MACHINES says, a way beside each row, spread over the room
-  const few = (r, M) => {
-    let best = null; const e = 0.5, w = wide(r) - 2 * e, d = deep(r) - 2 * e;
-    for (const t of [false, true]) { const len = t ? d : w, dep = t ? w : d; if (len < M.w[0] - 0.4 || dep < M.d[0] - 0.4) continue; for (let n = 1; n <= M.most; n++) for (let k = 1; n * k <= M.most; k++) { let mw = Math.min(M.w[1], (len - (n - 1) * M.gap) / n), md = Math.min(M.d[1], k > 1 ? (dep - (k - 1) * M.way) / k : dep - (dep > M.d[0] + M.way ? M.way : 0)); if (M.round) mw = md = Math.min(mw, md); if (mw < M.w[0] - 0.4 || md < M.d[0] - 0.4) continue; const cover = n * k * mw * md; if (!best || cover > best.cover * 1.03) best = { cover, t, n, k, mw, md, len, dep }; } }
-    if (!best) return []; const b = best, out = [], sx = (b.len - b.n * b.mw) / b.n, sy = (b.dep - b.k * b.md) / b.k; for (let j = 0; j < b.k; j++) for (let i = 0; i < b.n; i++) { const x = e + i * (b.mw + sx) + sx / 2, y = e + (b.k > 1 || M.mid ? j * (b.md + sy) + sy / 2 : 0); out.push((b.t ? [r[0] + y, r[1] + x, r[0] + y + b.md, r[1] + x + b.mw] : [r[0] + x, r[1] + y, r[0] + x + b.mw, r[1] + y + b.md]).map(r2)); } return out;
-  };
+  const fit = (r, m, jp) => MB.factoryCarve.fit(r, m, { jp });
   const mach = (m) => F.MACHINES[m] || {};
   // an area with a machine in it
   const stocked = (a, m, jp) => { a.m = m; const l = fit(a.rect, m, jp); if (mach(m).empty) { a.places = l; a.fit = []; } else a.fit = l; if (mach(m).round) { a.round = true; a.fit = a.fit.map((r) => { const d = Math.min(wide(r), deep(r)), x = (r[0] + r[2]) / 2, y = (r[1] + r[3]) / 2; return [x - d / 2, y - d / 2, x + d / 2, y + d / 2].map(r2); }); } return a; };
@@ -37,12 +31,12 @@
 
   // ---------------------------------------------------------------- works: the factories' plan, in this form
   L.works = (o, T, rnd, opt, i) => {
-    Q.install(); const p = MB.factoryCarve.carve({ W: o.W, D: o.D, type: o.type }, { seed: (opt.seed | 0) + i * 1000 }); Q.remove(); if (!p) return null;
-    const f = Object.assign({}, F.FLOWS[T.flow], T.names), W = o.W, to = (r) => { const a = p.to(r[0], r[1]), b = p.to(r[2], r[3]), u = [a[0], b[0]].map((x) => (p.flipped ? W - x : x)); return [Math.min(...u), Math.min(a[1], b[1]), Math.max(...u), Math.max(a[1], b[1])].map(r2); }, AR = MB.wareRules.AREAS;
-    const name = (a) => (a.kind !== 'dock floor' ? a.label : a.back && f.behind ? f.behind : a.goes === 'in' ? f.in : a.goes === 'out' ? f.out : f.in === f.out ? f.in : `${f.in}, ${f.out[0].toLowerCase()}${f.out.slice(1)}`);
+    const p = MB.factoryCarve.carve({ W: o.W, D: o.D, type: o.type }, { seed: (opt.seed | 0) + i * 1000 }); if (!p) return null;
+    const W = o.W, to = (r) => { const a = p.to(r[0], r[1]), b = p.to(r[2], r[3]), u = [a[0], b[0]].map((x) => (p.flipped ? W - x : x)); return [Math.min(...u), Math.min(a[1], b[1]), Math.max(...u), Math.max(a[1], b[1])].map(r2); }, AR = MB.wareRules.AREAS;
+    const name = (a) => MB.factoryCarve.nameOf(a, T);
     const floors = p.inside.floors.map((q) => ({ from: q.from, to: q.to, areas: q.areas.map((a) => { const c = { kind: a.kind === 'step' ? 'step' : a.kind, label: name(a), rect: to(a.rect), fit: (a.fit || []).map(to), m: a.m, way: a.kind === 'aisle' || a.kind === 'dock floor', cold: a.cold }; if (a.m && mach(a.m).most) stocked(c, a.m, T.jp); if (a.kind === 'supplies') c.label = 'Supplies'; return c; }) }));
     const lot = p.lot.map((a) => ({ kind: a.kind, label: a.label || (AR[a.kind] || {}).label || a.kind, rect: a.rect, fit: a.m && mach(a.m).most ? fit(a.rect, a.m) : a.fit || [], m: a.m, n: a.n, along: a.along, round: a.m && mach(a.m).round, green: (AR[a.kind] || {}).green, way: (AR[a.kind] || {}).drive || (AR[a.kind] || {}).foot }));
-    return { building: p.building, lot, floors, trucks: p.stands.filter((r) => r[1] >= 0), doors: p.doors.map((d) => ({ at: d.at, out: d.out, w: d.w, kind: d.kind === 'front' || d.kind === 'steel' ? d.kind : 'big' })), problems: p.problems.filter((s) => !(T.flow === 'substation' && s === 'no break room')).map((s) => 'works: ' + s) };
+    return { building: p.building, lot, floors, trucks: p.stands.filter((r) => r[1] >= 0), doors: p.doors.map((d) => ({ at: d.at, out: d.out, w: d.w, kind: d.kind === 'front' || d.kind === 'steel' ? d.kind : 'big' })), problems: p.problems.map((s) => 'works: ' + s) };
   };
 
   // ---------------------------------------------------------------- barns

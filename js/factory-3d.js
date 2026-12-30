@@ -42,6 +42,7 @@
     },
     dragonkiln: (a, p, S) => ({ t: 'f-kiln', h: 3.6, look: S.kiln, color: '#a5573c', lie: true }),
   };
+  F3.SHOW = SHOW; // (js/utility-3d.js adds its own machines)
   const FACE = { front: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] };
   // a large plot has larger basins, not more of them; skips and cooling towers in the number a plant has, next to each other
   const MOST = { silos: 8, skips: 5, condenser: 8, generators: 6, bigtanks: 9, heaps: 16 };
@@ -51,12 +52,12 @@
   };
   F3.props = (b, p) => {
     const out = [], S = F3.style(b); p.lot.forEach((a, i) => {
-      if (a.kind !== 'plot' || !SHOW[a.m]) return; const rnd = MB.buildings.rng(b.seed | 0, 'plant' + i + a.m);
+      if (!SHOW[a.m] || !a.fit || !a.fit.length) return; const rnd = MB.buildings.rng(b.seed | 0, 'plant' + i + a.m), mine = MB.buildings.rng(b.seed | 0, 'place' + a.m), own = { look: Math.floor(mine() * 4), r: mine() }; // (own: the same for all of one kind at a place)
       fewer(a, rnd, p, S).forEach((r, j) => {
-        const o = SHOW[a.m](a, p, S, rnd); if (/skips|heaps/.test(a.m) && rnd() < 0.08 && a.fit.length > 1) return; let n = FACE[a.face] || [0, -1]; const k = n[1] ? 1 : 0, along = r[k + 2] - r[k], across = r[3 - k] - r[1 - k];
-        if ((o.long && across > along * 1.05) || (o.lie && along > across * 1.05)) { const c = mid(r), q = mid(a.rect); n = k ? [c[0] < q[0] ? 1 : -1, 0] : [0, c[1] < q[1] ? 1 : -1]; } const v = !!n[1], len = v ? deep(r) : wide(r), w = v ? wide(r) : deep(r); delete o.long; delete o.lie;
+        const o = SHOW[a.m](a, p, S, rnd, own); if (!o) return; if (/skips|heaps/.test(a.m) && rnd() < 0.08 && a.fit.length > 1) return; let n = FACE[a.face] || [0, -1]; const k = n[1] ? 1 : 0, along = r[k + 2] - r[k], across = r[3 - k] - r[1 - k];
+        if ((o.long && across > along * 1.05) || (o.lie && along > across * 1.05)) { const c = mid(r), q = mid(a.rect); const f = FACE[a.face]; n = o.out && f && !!f[1] !== !!k ? f.slice() : k ? [c[0] < q[0] ? 1 : -1, 0] : [0, c[1] < q[1] ? 1 : -1]; } if (o.water) n = [0, 1]; const v = !!n[1], len = v ? deep(r) : wide(r), w = v ? wide(r) : deep(r); delete o.long; delete o.lie; delete o.out; delete o.water;
         const parts = o.t === 'emptypallets' || o.t === 'f-cast' ? Math.max(1, Math.floor((w + 0.2) / 1.5)) : 1; // (a stack to each pallet's width)
-        for (let q = 0; q < parts; q++) { const e = v ? wide(r) : deep(r), c = mid(r); c[v ? 0 : 1] += (e * (q + 0.5)) / parts - e / 2; if (parts > 1 && rnd() < 0.12) continue; const h = parts > 1 ? r2(o.h * (0.6 + 0.4 * rnd())) : o.h; out.push(Object.assign({}, o, { h, u: r2(c[0]), v: r2(c[1]), w: r2(Math.min(w / parts - (parts > 1 ? 0.2 : 0), o.t === 'skip' ? 2 : 99)), len: r2(Math.min(len, o.t === 'emptypallets' ? 1.15 : 99)), along: v, nose: n.map((x) => x || 0), seed: Math.floor(rnd() * 1e6), plot: i, n: j })); }
+        for (let q = 0; q < parts; q++) { const e = v ? wide(r) : deep(r), c = mid(r); c[v ? 0 : 1] += (e * (q + 0.5)) / parts - e / 2; if (parts > 1 && rnd() < 0.12) continue; const h = parts > 1 ? r2(o.h * (0.6 + 0.4 * rnd())) : o.h; out.push(Object.assign({}, o, { h, u: r2(c[0]), v: r2(c[1]), w: r2(Math.min(w / parts - (parts > 1 ? 0.2 : 0), o.t === 'skip' && !o.broad ? 2 : 99)), len: r2(Math.min(len, o.t === 'emptypallets' ? 1.15 : 99)), along: v, nose: n.map((x) => x || 0), seed: Math.floor(rnd() * 1e6), plot: i, n: j })); }
       });
     }); return out;
   };
@@ -120,6 +121,7 @@
     for (let i = 0; i < n; i++) X.skin(X.N, at(p[0], i, r), at(e[0], i, r), at(e[0], i + 1, r), at(p[0], i + 1, r), k, [m, p[1], p[2]]);
     for (const [s, d] of [[p[0], 1], [e[0], -1]]) { const z = s + d * Math.min(0.4, r * 2.4); for (let i = 0; i < n; i++) { X.skin(X.N, at(s, i, q), at(s, i, r), at(s, i + 1, r), at(s, i + 1, q), rim, [m, p[1], p[2]]); X.skin(X.N, at(s, i, q), at(z, i, q), at(z, i + 1, q), at(s, i + 1, q), bore, at(s, i + 0.5, r * 4)); } for (let i = 1; i < n - 1; i += 2) X.skin(X.N, at(z, 0, q), at(z, i, q), at(z, i + 1, q), at(z, (i + 2) % n, q), X.C.black, [m, p[1], p[2]]); }
   };
+  F3.kit = { conc, ladder, ring, rail, fan, pipe }; // (js/utility-3d.js builds with the same parts)
   // what a pallet carries, near the camera only, over the plain load js/view3d.js draws (wrapped or in cartons, by the same rule):
   // cartons with their seams and tape, strapped or with corner boards; film with the boxes showing under it and its own bands
   NEW['f-load'] = (X) => {
@@ -179,7 +181,7 @@
     return out;
   };
   F3.yard = (K, B, p, y, C) => {
-    const { col, shade, solid } = K, S = y.fac; if (!S) return; const top = C.z0 + p.storeys * p.high, st = C.steel, pk = col(S.pipe), P = (u, v, z) => B.P(u, v, z);
+    const { col, shade, solid } = K, S = y.fac; if (!S) return; if (MB.utility3d) MB.utility3d.yard(K, B, p, y, C); const top = C.z0 + p.storeys * p.high, st = C.steel, pk = col(S.pipe), P = (u, v, z) => B.P(u, v, z);
     const bar = (G, a, b, r, k, n = 6) => { const d = [0, 1, 2].map((i) => b[i] - a[i]), l = Math.hypot(...d) || 1, t = d.map((v) => v / l), up = Math.abs(t[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], cr = (x, z) => [x[1] * z[2] - x[2] * z[1], x[2] * z[0] - x[0] * z[2], x[0] * z[1] - x[1] * z[0]], e1 = cr(t, up), l1 = Math.hypot(...e1), a1 = e1.map((v) => v / l1), a2 = cr(t, a1), c = [0, 1, 2].map((i) => (a[i] + b[i]) / 2), at = (e, i) => { const w = ((i + 0.5) / n) * Math.PI * 2; return P(...e.map((v, j) => v + (a1[j] * Math.cos(w) + a2[j] * Math.sin(w)) * r)); }; for (let i = 0; i < n; i++) B.skin(G, at(a, i), at(b, i), at(b, i + 1), at(a, i + 1), k, P(...c)); };
     for (const q of F3.links(p, y, top - C.z0)) {
       const N = C.lod(...q.edge).near, x = q.k ? 0 : 1, zg = C.at(...q.edge), z = C.z0 + q.z, a = q.a, b = q.b, c = (s, o) => { const w = [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]; w[1 - x] += o; return w; }, L = Math.abs(b[x] - a[x]) || 1, eE = Math.abs(q.edge[x] - a[x]) / L, zo = q.low ? zg : C.at(q.o.u, q.o.v) + q.o.h;

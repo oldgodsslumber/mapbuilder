@@ -1,6 +1,6 @@
 # Power and utilities, depots and docks: floor and lot plans
 
-Families 5 and 6 of INDUSTRY_PLAN.md, the last two. Plans only so far (2026-12-30): nothing is in the app, the two files below are not in index.html, and no building changes. New or re-zoned buildings only, when it does go in.
+Families 5 and 6 of INDUSTRY_PLAN.md, the last two. In the app since 2026-12-30 (js/industry-plan.js takes the plans, js/utility-3d.js draws the outsides); the rooms are still empty of the machines listed below. New or re-zoned buildings only: a building placed before keeps what it was.
 
 - `js/utility-rules.js`: the types, their rooms, machines and sizes. To change a place, change its row.
 - `js/utility-carve.js`: lays out the lot and every floor. The same seed gives the same plan.
@@ -43,7 +43,7 @@ Vehicles, trains and boats are not drawn. Their places are marked and stay empty
 | Fish dock | cne-fish-pier | Coastal New England | 10-15 x 10-14 | 1 | 36x50 |
 | Fish dock | sgf-shrimp-dock | Gulf | 12-18 x 10-14 | 1 | 31x50 |
 
-**Seven new types (approved 2026-12-30).** No pack has them yet; they keep their `x-` ids until they are added with their outsides.
+**Seven new types (approved 2026-12-30).** Several packs share each of them (`utl-` ids, js/defaults.js).
 
 | Type | Smallest lot | Where |
 |---|---|---|

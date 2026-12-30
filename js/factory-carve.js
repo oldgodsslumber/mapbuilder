@@ -18,10 +18,21 @@
   const touch = (a, b) => { const e = 0.04, x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return Math.abs(a[2] - b[0]) < e || Math.abs(a[0] - b[2]) < e ? Math.max(0, y) : Math.abs(a[3] - b[1]) < e || Math.abs(a[1] - b[3]) < e ? Math.max(0, x) : 0; };
   const isWay = (a) => a.kind === 'aisle' || a.kind === 'dock floor', DOCK = ['dock', 'drive-in', 'bay', 'big'];
 
+  // what a floor by the doors is called: a flow (or a type: names) has its own words for goods in and goods out
+  L.nameOf = (a, T) => {
+    const f = Object.assign({}, Q.FLOWS[T.flow], T.names); if (a.kind !== 'dock floor' || !f.in) return a.label; if (a.back && f.behind) return f.behind;
+    return a.goes === 'in' ? f.in : a.goes === 'out' ? f.out : f.in === f.out ? f.in : `${f.in}, ${f.out[0].toLowerCase()}${f.out.slice(1)}`;
+  };
   // ---------------------------------------------------------------- the machines in a room
+  // the machines there are only a few of: as large as they come, no more than its row in MACHINES says, a way beside each row, spread over the room
+  const few = (r, M) => {
+    let best = null; const e = 0.5, w = wide(r) - 2 * e, d = deep(r) - 2 * e;
+    for (const t of [false, true]) { const len = t ? d : w, dep = t ? w : d; if (len < M.w[0] - 0.4 || dep < M.d[0] - 0.4) continue; for (let n = 1; n <= M.most; n++) for (let k = 1; n * k <= M.most; k++) { let mw = Math.min(M.w[1], (len - (n - 1) * M.gap) / n), md = Math.min(M.d[1], k > 1 ? (dep - (k - 1) * M.way) / k : dep - (dep > M.d[0] + M.way ? M.way : 0)); if (M.round) mw = md = Math.min(mw, md); if (mw < M.w[0] - 0.4 || md < M.d[0] - 0.4) continue; const cover = n * k * mw * md; if (!best || cover > best.cover * 1.03) best = { cover, t, n, k, mw, md, len, dep }; } }
+    if (!best) return []; const b = best, out = [], sx = (b.len - b.n * b.mw) / b.n, sy = (b.dep - b.k * b.md) / b.k; for (let j = 0; j < b.k; j++) for (let i = 0; i < b.n; i++) { const x = e + i * (b.mw + sx) + sx / 2, y = e + (b.k > 1 || M.mid ? j * (b.md + sy) + sy / 2 : 0); out.push((b.t ? [r[0] + y, r[1] + x, r[0] + y + b.md, r[1] + x + b.mw] : [r[0] + x, r[1] + y, r[0] + x + b.mw, r[1] + y + b.md]).map(r2)); } return out;
+  };
   // rows of one machine, with a way beside each: whichever way round fills the room better
   L.fit = (r, name, o = {}) => {
-    const M = Q.MACHINES[name]; if (!M) return []; const w = wide(r), d = deep(r);
+    const M = Q.MACHINES[name]; if (!M) return []; if (M.most) return few(r, M); const w = wide(r), d = deep(r);
     if (M.stock) return MB.wareCarve.fit({ kind: M.stock, rect: r, along: w > d ? 'x' : 'y', jp: o.jp, hand: Math.min(w, d) < 7 || o.hand }).map((q) => q.r);
     let best = null; const e = 0.45; // (the least from a machine to the wall behind it)
     for (const turned of [false, true]) {
@@ -198,7 +209,7 @@
       if (I.levels > 1) { const key = (L0, k) => L0.filter((a) => a.kind === k).map((a) => a.rect.join()).sort().join('|'); for (const k of ['stair', 'lift', 'restrooms']) if (key(l, k) !== key(I.areas, k)) say(`${name}: ${k} not over the one below`); if (!key(l, 'lift')) say(`${name}: no lift`); if (l.filter((a) => a.kind === 'stair').length < (I.w * I.d > Q.TWO ? 2 : 1)) say(`${name}: too few stairs`); }
     }
     for (const k of Q.LINES[T.line]) if (!done.includes(k)) say(`no ${k}`); const n = sum(I.floors, (F) => F.to - F.from + 1); if (n !== I.levels) say(`${n} floors laid out of ${I.levels}`);
-    if (!I.floors.some((F) => F.areas.some((a) => a.kind === 'break'))) say('no break room');
+    if (!Q.FLOWS[T.flow].unstaffed && (!I.floors.some((F) => F.areas.some((a) => a.kind === 'break')))) say('no break room');
     for (const d of I.doors) { const e = 0.3, q = d.side === 'near' ? [d.x, e] : d.side === 'far' ? [d.x, I.d - e] : d.side === 'left' ? [e, d.y] : [I.w - e, d.y], a = I.areas.find((k) => q[0] >= k.rect[0] - 0.01 && q[0] <= k.rect[2] + 0.01 && q[1] >= k.rect[1] - 0.01 && q[1] <= k.rect[3] + 0.01); if (!a || !(d.kind === 'front' ? a.kind === 'office' : isWay(a))) say(`${d.kind} door opens in ${a ? a.label : 'nothing'}`); }
     for (const d of p.doors) { const q = [d.at[0] + d.out[0] * 0.5, d.at[1] + d.out[1] * 0.5]; if (q[1] < 0) continue; const a = p.lot.find((k) => q[0] >= k.rect[0] - 0.01 && q[0] <= k.rect[2] + 0.01 && q[1] >= k.rect[1] - 0.01 && q[1] <= k.rect[3] + 0.01); if (!a || ['bins', 'stalls', 'planting', 'siding', 'plot'].includes(a.kind)) say(`${d.kind} door opens on ${a ? a.label || a.kind : 'nothing'}`); else if (['big', 'dock', 'drive-in'].includes(d.kind) && !(A.AREAS[a.kind] || {}).drive) say(`${d.kind} door opens on the ${a.kind}`); if (d.kind === 'big' && p.stands.some((r) => Math.abs((r[0] + r[2]) / 2 - d.at[0]) < d.w / 2 && Math.abs(r[3] - d.at[1]) < 0.5)) say('a truck stands in front of the big door'); }
     if (!I.doors.some((d) => DOCK.includes(d.kind))) say('no truck door'); if (I.doors.filter((d) => ['front', 'steel'].includes(d.kind)).length < 2) say('fewer than two ways out'); return out;
