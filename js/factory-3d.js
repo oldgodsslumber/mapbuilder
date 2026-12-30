@@ -50,7 +50,9 @@
     let l = a.fit; const big = a.m === 'pond' ? 13 : a.m === 'silos' && p.kind === 'bulk' ? (S.silo === 1 ? 0 : 6.4 + S.rise * 2.4) : 0; if (big && l.length > 3) { const R = [0, 1, 2, 3].map((i) => Math[i < 2 ? 'min' : 'max'](...l.map((r) => r[i]))), k = wide(R) >= deep(R) ? 0 : 1, s = Math.min(R[3 - k] - R[1 - k], big), n = Math.max(1, Math.min(a.m === 'pond' ? 4 : 5, Math.floor((R[k + 2] - R[k] + 0.6) / (s + 0.6)))), c = (R[1 - k] + R[3 - k]) / 2; return Array.from({ length: n }, (_, i) => { const x = R[k] + i * (s + 0.6), q = [c - s / 2, c + s / 2]; return k ? [q[0], x, q[1], x + s] : [x, q[0], x + s, q[1]]; }); }
     const m = MOST[a.m]; if (!m || l.length <= m) return l; const o = l[rnd() < 0.5 ? 0 : l.length - 1], c = mid(o), n = Math.max(3, Math.round(m * (0.6 + 0.4 * rnd()))); return l.map((r, i) => ({ r, i, d: Math.hypot(mid(r)[0] - c[0], mid(r)[1] - c[1]) })).sort((x, y) => x.d - y.d || x.i - y.i).slice(0, n).map((q) => q.r);
   };
-  F3.props = (b, p) => {
+  // (all: what stands on its plots; props: those the lot draws itself, the rest being furniture, js/out-pieces.js)
+  F3.props = (b, p) => { const l = F3.all(b, p); return MB.outPieces ? l.filter((o) => !MB.outPieces.takes(o)) : l; };
+  F3.all = (b, p) => {
     const out = [], S = F3.style(b); p.lot.forEach((a, i) => {
       if (!SHOW[a.m] || !a.fit || !a.fit.length) return; const rnd = MB.buildings.rng(b.seed | 0, 'plant' + i + a.m), mine = MB.buildings.rng(b.seed | 0, 'place' + a.m), own = { look: Math.floor(mine() * 4), r: mine() }; // (own: the same for all of one kind at a place)
       fewer(a, rnd, p, S).forEach((r, j) => {
@@ -171,7 +173,7 @@
   F3.links = (p, y, top) => {
     const out = [], bl = p.building, zg = -p.lift; if (p.kind === 'machine' || p.kind === 'hall') void 0;
     p.lot.forEach((a, i) => {
-      if (a.kind !== 'plot' || !PIPED[a.m]) return; const r = a.rect, l = y.props.filter((o) => o.plot === i); let best = null;
+      if (a.kind !== 'plot' || !PIPED[a.m]) return; const r = a.rect, l = (y.stands || y.props).filter((o) => o.plot === i); let best = null;
       for (const k of [0, 1]) { const o = 1 - k, side = r[o] >= bl[o + 2] - 0.05 ? 1 : r[o + 2] <= bl[o] + 0.05 ? -1 : 0; if (!side) continue; const wall = side > 0 ? bl[o + 2] : bl[o], edge = side > 0 ? r[o] : r[o + 2], face = k ? [side, 0] : [0, side], g = Math.abs(edge - wall); if (g > 30) continue;
         const outs = p.floors[0].docks.concat(p.floors[0].doors.filter((d) => d.leads[1] === 'out')).filter((d) => d.face[0] === face[0] && d.face[1] === face[1]);
         const T = a.m === 'silos' && y.towers; for (const q of l) { const c = k ? q.v : q.u, low = q.t === 'f-cooler', end = (k ? q.u : q.v) - (low ? side * ((!!k === !!q.along ? q.w : q.len) / 2 + 0.1) : 0); // (into a cooling tower low at its side, not through its fan)
@@ -197,7 +199,7 @@
       box(N, -0.02 / L, 0.12 / L, -0.75, 0.75, z - 0.15, z + 0.75, shade(st, 0.9));
     }
     // a walk along the tops of a row of silos; a curb round a plot of tanks, posts before a generator's
-    p.lot.forEach((a, i) => { if (a.kind !== 'plot') return; const l = y.props.filter((o) => o.plot === i), r = a.rect, N = C.lod(...mid(r)).near;
+    p.lot.forEach((a, i) => { if (a.kind !== 'plot') return; const l = (y.stands || y.props).filter((o) => o.plot === i), r = a.rect, N = C.lod(...mid(r)).near;
       if (a.m === 'silos') for (let j = 0; j < l.length; j++) for (const o of l.slice(j + 1)) { const e = l[j], du = Math.abs(e.u - o.u), dv = Math.abs(e.v - o.v); if (Math.min(du, dv) > 0.1 || Math.max(du, dv) > 5.6 || l.some((q) => q !== e && q !== o && holds([Math.min(e.u, o.u), Math.min(e.v, o.v), Math.max(e.u, o.u), Math.max(e.v, o.v)], [q.u, q.v], 0.1))) continue; const cone = o.t === 'f-bin' ? (o.look === 1 ? 0.3 : Math.min(o.w, o.len) * 0.27 + 0.35) : Math.min(o.w, o.len) * 0.18 + 0.3, z = C.at(o.u, o.v) + Math.min(e.h, o.h) + cone, along = du > dv, k = shade(st, 0.95), w = 0.38, q = along ? [Math.min(e.u, o.u), e.v - w, Math.max(e.u, o.u), e.v + w] : [e.u - w, Math.min(e.v, o.v), e.u + w, Math.max(e.v, o.v)]; B.box(solid, q[0], q[2], q[1], q[3], z, z + 0.08, k); for (const h of [0.55, 1.05]) for (const s of [0, 1]) along ? B.box(N, q[0], q[2], s ? q[3] - 0.03 : q[1], s ? q[3] : q[1] + 0.03, z + h, z + h + 0.03, C.yellow) : B.box(N, s ? q[2] - 0.03 : q[0], s ? q[2] : q[0] + 0.03, q[1], q[3], z + h, z + h + 0.03, C.yellow); const m = 4; for (let t = 0; t <= m; t++) for (const s of [0, 1]) { const c = along ? [q[0] + ((q[2] - q[0]) * t) / m, s ? q[3] - 0.015 : q[1] + 0.015] : [s ? q[2] - 0.015 : q[0] + 0.015, q[1] + ((q[3] - q[1]) * t) / m]; B.box(N, c[0] - 0.02, c[0] + 0.02, c[1] - 0.02, c[1] + 0.02, z, z + 1.08, C.yellow); } }
       if (a.m === 'bigtanks' && l.length) { const e = 0.14, t = 0.14, z = C.at(...mid(r)), k = col(0xa9a69d), q = [r[0] + e, r[1] + e, r[2] - e, r[3] - e]; for (const b of [[q[0], q[1], q[2], q[1] + t], [q[0], q[3] - t, q[2], q[3]], [q[0], q[1], q[0] + t, q[3]], [q[2] - t, q[1], q[2], q[3]]]) B.box(solid, b[0], b[2], b[1], b[3], z - 0.1, z + 0.32, k); }
       if (/bigtanks|generators/.test(a.m)) { const n = FACE[a.face] || [0, -1], k = n[1] ? 0 : 1, at = n[1 - k] > 0 ? r[3 - k] - 0.08 : r[1 - k] + 0.08, m = Math.max(2, Math.round((r[k + 2] - r[k]) / 2.6)); for (let j = 0; j <= m; j++) { const s = r[k] + 0.25 + ((r[k + 2] - r[k] - 0.5) * j) / m, c = k ? [at, s] : [s, at], z = C.at(...c); if (S.gen % 2) B.box(N, c[0] - 0.07, c[0] + 0.07, c[1] - 0.07, c[1] + 0.07, z - 0.1, z + 1, C.yellow); } } });

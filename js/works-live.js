@@ -18,7 +18,8 @@
   D.on('change', () => { list = null; });
 
   const restOf = (b) => !!(b.resolved && b.resolved.shore && b.resolved.shore.rest); // (a rest area's or a truck stop's grounds: js/rest-plan.js)
-  const trade = (b) => !!(b.resolved && b.resolved.industry && MB.tradeYard && MB.tradeYard.has(b)); // (a repair or trade shop's yard, a material yard: js/trade-yard.js)
+  const OP = MB.outPieces, kept = new WeakMap(), plant = (b) => { const I = OP && b.resolved && b.resolved.industry; if (!I) return null; let k = kept.get(I); if (!k) kept.set(I, (k = OP.has(b) ? { reach: OP.reach(b) } : { reach: 0 })); return k.reach ? k : null; }; // (a factory's, a utility's, a dock's grounds: js/out-pieces.js)
+  const trade = (b) => !!(b.resolved && b.resolved.industry && ((MB.tradeYard && MB.tradeYard.has(b)) || plant(b))); // (a repair or trade shop's yard, a material yard: js/trade-yard.js)
   const works = () => list || (list = ((D.world && D.world.buildings) || []).filter((b) => b.resolved && (b.resolved.lot && (b.resolved.lot.works || b.resolved.lot.fuel) || restOf(b) || trade(b))));
   // (a gas station's forecourt the same way: js/fuel-plan.js)
   const outside = (b) => { if (restOf(b)) return MB.furniture.pad(b); if (trade(b)) return MB.furniture.yard(b); const L = b.resolved && b.resolved.lot, y = L && (L.works ? MB.furniture.yard(b) : L.fuel ? MB.furniture.pad(b) : null); return y && y.plan ? y : null; };
@@ -47,7 +48,7 @@
       try { const rec = await MB.media.get(had.r); if (rec) return { cv: had.cv, l: walls(JSON.parse(new TextDecoder().decode(await new Response(new Blob([rec.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))) }; } catch (e) { console.warn('the saved yard of', b.id, e); }
     }
     if (!(await MB.interiorsLive.load())) return null;
-    const l = MB.interiorKinds.saidIn(restOf(b) ? MB.restPlan.pieces(b) : trade(b) ? MB.tradeYard.pieces(b) : b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), MB.interiorKinds.inJapan(b)), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
+    const l = MB.interiorKinds.saidIn(restOf(b) ? MB.restPlan.pieces(b) : plant(b) ? OP.pieces(b) : trade(b) ? MB.tradeYard.pieces(b) : b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), MB.interiorKinds.inJapan(b)), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
     if (D.get('buildings', b.id) === b && keyOf(b) === k) { b.yardBaked = { k, cv: MB.catalogs.now, r }; if (!poke) poke = setTimeout(() => { poke = 0; D.poke('bake'); }, 1500); }
     return { cv: MB.catalogs.now, l };
   }
@@ -149,7 +150,7 @@
       last = now;
       const want = new Set();
       for (const b of l) {
-        const p = (laid(b).doorAt || b.resolved.footprint[0]), d = Math.hypot(p[0] - cam.x, -p[1] - cam.z, cam.y - 0); if (d > FAR) continue;
+        const p = (laid(b).doorAt || b.resolved.footprint[0]), d = Math.hypot(p[0] - cam.x, -p[1] - cam.z, cam.y - 0); if (d > FAR && !(plant(b) && d < plant(b).reach)) continue;
         want.add(b.id); let y = yards.get(b.id);
         if (y && y.lot !== laid(b)) { drop(y); yards.delete(b.id); y = null; }
         if (!y) { const frame = outside(b); if (!frame) { want.delete(b.id); continue; } y = { b, lot: laid(b), at: p, frame }; yards.set(b.id, y); ready(y).catch((e) => console.warn('the yard of', b.id, e)); }

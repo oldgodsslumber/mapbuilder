@@ -412,7 +412,7 @@
   U3.yard = (K, B, p, y, C) => {
     const { col, shade, solid } = K, line = K.line, sheet = K.sheet, at = C.at, st = C.steel, white = col(0xdcdad0), rst = col(0x5d5a58), wood = col(0x7a6248);
     const mark = (r, k, v = 0.083, w = 0.09) => { sheet(r[0], r[2], r[1], r[1] + w, k, v); sheet(r[0], r[2], r[3] - w, r[3], k, v); sheet(r[0], r[0] + w, r[1], r[3], k, v); sheet(r[2] - w, r[2], r[1], r[3], k, v); };
-    p.lot.forEach((a, i) => { const r = a.rect, l = y.props.filter((o) => o.plot === i);
+    p.lot.forEach((a, i) => { const r = a.rect, l = (y.stands || y.props).filter((o) => o.plot === i);
       if (a.lines) { // (a street track: two rails flush with the ground, a groove beside each)
         const u = a.rail !== 'v', g0 = 0.72; for (const c of a.lines) for (const e of [-g0, g0]) { const q = c + e, z = 0.086; if (u) { sheet(r[0], r[2], q - 0.04, q + 0.04, rst, z); sheet(r[0], r[2], q - 0.09 * Math.sign(e) - 0.02, q - 0.09 * Math.sign(e) + 0.02, C.black, z); } else { sheet(q - 0.04, q + 0.04, r[1], r[3], rst, z); sheet(q - 0.09 * Math.sign(e) - 0.02, q - 0.09 * Math.sign(e) + 0.02, r[1], r[3], C.black, z); } } }
       if (a.places) for (const q of a.places) { if (a.as === 'boats') { mark(q, white); const v = deep(q) > wide(q), c = mid(q), L = v ? deep(q) : wide(q); for (const t of [0.22, 0.5, 0.78]) { const s = (v ? q[1] : q[0]) + L * t, w = Math.min(0.75, (v ? wide(q) : deep(q)) * 0.28), b = v ? [c[0] - w, s - 0.15, c[0] + w, s + 0.15] : [s - 0.15, c[1] - w, s + 0.15, c[1] + w], z = at((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); B.box(solid, b[0], b[2], b[1], b[3], z, z + 0.32, wood); } } // (blocks for a keel; the boat's place is empty)
