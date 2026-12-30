@@ -49,13 +49,14 @@
   Object.assign(Q.AREAS, {
     'open yard': { label: 'Open yard', least: [5, 5], area: 32, line: 0.9, must: 'kept clear: nothing planted or put in it' },
     'front yard': { label: 'Front yard', least: [3, 3], area: 14 },
+    fountain: { label: 'Fountain', sizes: [[2.3, 2.3]], fall: 0.4, house: 0.7, line: 0.7, round: true, must: 'in the middle of its court' },
     trampoline: { label: 'Trampoline', sizes: [[5, 5], [4.2, 4.2]], fall: 0.5, house: 2.5, line: 1.5, round: true, must: 'in sight of the house, clear all round' },
     // (its wall is 4 ft high and its ladder comes away: a fence of its own is not asked for *)
     roundpool: { label: 'Above-ground pool', sizes: [[8.4, 8.4], [7.2, 7.2], [5.6, 5.6]], fall: 0.4, house: 3, line: 2, round: true, walk: true },
     hottub: { label: 'Hot tub', sizes: [[2.6, 2.6]], fall: 0.35, house: 0.4, line: 1.2, walk: true, must: 'a few steps from the back door' },
     hoop: { label: 'Basketball hoop', sizes: [[1, 1]], fall: 0.4, house: 0.1, line: 0.3, front: true, must: 'at the edge of the driveway' },
   });
-  Q.ORDER = ['dining', 'tennis', 'pool', 'poolhouse', 'roundpool', 'hoop', 'hottub', 'boat', 'overlook', 'play', 'trampoline', 'open yard', 'orchard', 'flowers', 'vegetables', 'greenhouse', 'firepit', 'gazebo', 'shed', 'sitting', 'kayaks', 'bins', 'clothesline', 'compost', 'woodpile'];
+  Q.ORDER = ['dining', 'tennis', 'pool', 'poolhouse', 'roundpool', 'hoop', 'hottub', 'boat', 'overlook', 'play', 'trampoline', 'fountain', 'open yard', 'orchard', 'flowers', 'vegetables', 'greenhouse', 'firepit', 'gazebo', 'shed', 'sitting', 'kayaks', 'bins', 'clothesline', 'compost', 'woodpile'];
 
   // Who lives there. must, may (odds); lawn: the open grass wanted, in m2; hedge: how often a line is planted rather
   // than fenced or left open; trim: how much is planted along the house and the patio.
@@ -181,6 +182,11 @@
   // (old lanes, 3 to 5 m behind the house: a court with a table or a few pots in it, and little else)
   Q.YARDS.lane = Object.assign({}, Q.YARDS.city, { add: { dining: { all: 0.7 }, vegetables: { gardener: 0.4, all: 0 }, flowers: { formal: 0.5, all: 0 }, sitting: { all: 0.6 }, bins: { all: 0 }, hottub: { all: 0 }, shed: { all: 0 } }, drop: [...Q.YARDS.city.drop, 'bins', 'shed', 'hottub', 'vegetables', 'flowers'], trim: 0.8, screen: 0.5, paved: 0.95,
     small: { 'open yard': { least: [1.7, 1.7], area: 4, line: 0.35 }, 'front yard': { least: [1.6, 1.6], area: 4 } }, sizes: { dining: [[3.2, 2.8], [2.8, 2.5], [2.5, 2.3]], sitting: [[2.4, 2.2], [2.1, 1.6], [1.6, 2.1]] }, near: { sitting: 0.3 } }); // (near: how close to the house and the walls a thing may stand)
+  // (the French Quarter: a courtyard behind the house or in its angle, flagged or bricked from wall to wall, a fountain,
+  // iron furniture and big ferns; courtyard: what is in the house's own angle counts as behind it)
+  Q.YARDS.quarter = Object.assign({}, Q.YARDS.city, { courtyard: true, crown: 2.1, add: { dining: { all: 0.7 }, fountain: { formal: 0.9, entertainer: 0.6, all: 0.35 }, sitting: { all: 0.55, formal: 0.8 }, flowers: { all: 0 }, vegetables: { all: 0 }, bins: { all: 0.25 }, hottub: { all: 0 }, shed: { all: 0.05 } }, drop: [...Q.YARDS.city.drop, 'vegetables', 'flowers', 'hottub'], trim: 1.2, screen: 0.95, paved: 1, fences: [['brick-wall', 1]], street: [['open', 1]],
+    small: { 'open yard': { least: [1.8, 1.8], area: 4.5, line: 0.6 }, 'front yard': { least: [1.6, 1.6], area: 4 } }, near: { sitting: 0.4 }, sizes: Object.assign({}, Q.YARDS.city.sizes, { sitting: [[3, 2.8], [2.6, 2.4], [2.1, 1.6], [1.6, 2.1]] }), mat: { patio: [['flag', 6], ['brick', 5]], path: [['flag', 1]] },
+    plants: { house: [['fern', 4], ['ti', 3], ['azalea', 2]], border: [['ginger', 5], ['fern', 4], ['ti', 3], ['azalea', 3], ['bougainvillea', 2]] } });
   // how often each lives in each kind of house: [gardener, entertainer, family, boater, formal, plain], and how often a
   // garage stands out back where none is built on: [one car, two cars]
   Q.WHO = ['gardener', 'entertainer', 'family', 'boater', 'formal', 'plain'];
@@ -223,6 +229,7 @@
   add('city', [...each(['cnu-italianate-row', 'colonial-row', 'dcr-bay-front-row', 'dcr-porch-front-row', 'dcr-romanesque-row', 'dcr-second-empire-row', 'dcd-leftover-row', 'dcf-modernist-townhouse', 'dcf-infill-townhouse', 'nyc-brownstone-row', 'nyc-italianate-row', 'nyc-neo-grec-row', 'nyo-brick-row', 'nyo-tudor-row', 'nyo-garage-row', 'bbr-back-bay-row', 'bbr-back-bay-flat-row', 'bbr-south-end-bowfront', 'bbr-greek-revival-row', 'bbr-south-end-flat', 'chl-brick-row', 'chl-new-townhouse-row'], row),
     ...each(['nyc-mansion-row', 'bbr-limestone-townhouse', 'bbr-back-bay-mansion', 'dcr-romanesque-mansion', 'dcr-beaux-arts-mansion', 'dcr-georgian-revival-house', 'dcd-beaux-arts-townhouse', 'dcd-federal-mansion', 'chl-georgian-town-mansion', 'chl-gold-coast-mansion'], town), ...each(['dcd-alley-row', 'dcf-alley-cottage', 'dcr-federal-row', 'nyc-carriage-house'], lane)]);
   add('lane', each(['bdt-federal-lane-house', 'bdt-early-wood-house', 'bbr-beacon-hill-row', 'bdt-federal-square-row'], lane));
+  add('quarter', each(['nfq-creole-cottage', 'nfq-two-bay-cottage', 'nfq-creole-townhouse', 'nfq-double-gallery-townhouse', 'nfq-greek-townhouse', 'nfq-american-townhouse', 'nfq-courtyard-mansion'], [2, 4, 0.5, 0, 4, 3]));
   add('westrow', [...each(['sfr-italianate-row', 'sfr-stick-row', 'sfr-queen-anne-row', 'sfr-sunset-stucco', 'sfr-marina-stucco', 'sfr-edwardian-flats', 'sdd-row-townhome'], row), ...each(['sfr-edwardian-villa', 'sfr-queen-anne-mansion'], town)]);
   add('mountain', each(['jtv-townhomes', 'jtv-cabin-condos'], [2, 5, 2, 0.5, 0, 4])); add('desert', each(['dsw-sonoran-row'], [3, 5, 1.5, 0, 1.5, 3])); add('capital', each(['dcf-embassy-house', 'dcf-official-residence'], [1, 4, 1.5, 0, 7, 0])); add('colonial', [['northeast-colonial-mansion', [2, 4, 2, 0, 7, 0.5], [0, 0.25]]]);
   // An estate's people have more, and better: these besides (odds), and never what is in `not`. A staff keeps it: more
