@@ -539,7 +539,8 @@ if (q.get('sheet')) {
   const only = q.get('only');
   // (fix: slots pinned for every row, as JSON: --fix '{"kind":["open"]}')
   const fix = q.get('fix') ? JSON.parse(q.get('fix')) : {};
-  const cell = 330, views = ['straight', 'oblique', 'raking', 'close'];
+  // (long: a machine many times longer than high: the whole of it filling a wide frame, then its near end close up)
+  const long = q.get('long') === '1', cell = 330, cw = long ? 800 : cell, views = long ? ['whole', 'end'] : ['straight', 'oblique', 'raking', 'close'];
   let specs = [];
   if (only) {
     // one slot's every option: node furniture-sheet.mjs chair back
@@ -550,13 +551,13 @@ if (q.get('sheet')) {
   } else for (let i = 0; i < n; i++) specs.push(F.roll(fid, seed0 + i, Object.keys(fix).length ? Object.assign({}, style ? F.families[fid].styles[style] : {}, fix) : style));
   const out = document.createElement('canvas');
   out.id = 'sheet';
-  out.width = cell * views.length;
+  out.width = cw * views.length;
   out.height = cell * specs.length;
   view.append(out);
   renderer.setPixelRatio(1);
-  renderer.setSize(cell, cell);
+  renderer.setSize(cw, cell);
   renderer.domElement.style.display = 'none';
-  camera.aspect = 1; camera.updateProjectionMatrix();
+  camera.aspect = cw / cell; camera.updateProjectionMatrix();
   const g = out.getContext('2d');
   specs.forEach((s, row) => {
     const mesh = show(s, lod);
@@ -571,12 +572,24 @@ if (q.get('sheet')) {
       // (a piece hung overhead, as a hood, is seen from below in its raking view: its underside is what shows)
       if (v === 'raking' && wallHung) { yaw = 0.5; pitch = -0.45; dist = Math.min(R * 0.9, (mid.y - 0.3) / Math.sin(0.45)); setSun(40); }
       if (v === 'close') { yaw = -0.4; pitch = 0.55; dist = R * 0.9; target.set(mid.x + size.x * 0.25, box.max.y - size.y * 0.45, mid.z - size.z * 0.1); setSun(40); }
+      if (long) {
+        // (as near as keeps the wanted box inside the frame)
+        const end = v === 'end', b = box.clone(); if (end) b.max.x = Math.min(b.max.x, b.min.x + Math.max(size.y * 1.5, size.x * 0.36));
+        yaw = end ? -0.62 : -0.38; pitch = end ? 0.3 : 0.24; b.getCenter(target); setSun(48);
+        for (dist = 1; dist < 60; dist *= 1.03) {
+          place(); camera.updateMatrixWorld();
+          let ok = true; for (let i = 0; i < 8 && ok; i++) { const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(camera); ok = Math.abs(p.x) < 0.97 && p.y < 0.88 && p.y > -0.97 && p.z < 1; }
+          if (ok) break;
+        }
+        if (end) dist *= 0.6;
+        floor.scale.setScalar(6);
+      }
       place();
       renderer.render(scene, camera);
-      g.drawImage(renderer.domElement, col * cell, row * cell);
+      g.drawImage(renderer.domElement, col * cw, row * cell);
     });
     g.fillStyle = 'rgba(0,0,0,0.55)';
-    g.fillRect(0, row * cell, cell * 4, 18);
+    g.fillRect(0, row * cell, out.width, 18);
     g.fillStyle = '#fff';
     g.font = '12px system-ui';
     const slots = Object.keys(F.families[fid].slots).map((k) => k + ':' + s[k]).join(' ');

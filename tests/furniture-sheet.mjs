@@ -4,6 +4,7 @@
 //   node furniture-sheet.mjs chair              six rolls
 //   node furniture-sheet.mjs chair back         every option of one slot
 //   node furniture-sheet.mjs chair --style diner --n 4 --seed 9 --lod 1
+//   node furniture-sheet.mjs foodline look --long --fix '{"kind":["oven"]}' --tag oven   (long machines: whole + near end)
 //   node furniture-sheet.mjs sign face --style jp --fix '{"kind":["open"]}' --tag open   (pin slots)
 // Run by hand (it is in run.mjs's list but only checks the page renders without errors).
 import path from 'node:path';
@@ -18,6 +19,7 @@ const style = opt('style', ''), n = opt('n', '6'), seed = opt('seed', '1'), lod 
 const { page, check, done } = await boot('furniture-sheet' + (process.env.MB_TEST_PORT ? '-' + process.env.MB_TEST_PORT : ''));
 const qs = new URLSearchParams({ sheet: fam, n, seed, lod });
 if (style) qs.set('style', style);
+if (args.includes('--long')) qs.set('long', '1');
 if (only) qs.set('only', only);
 const from = opt('from', ''), to = opt('to', '');
 if (from) qs.set('from', from);

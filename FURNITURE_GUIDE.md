@@ -1894,6 +1894,8 @@ its parts. Sizes come from `MACHINES` in `js/factory-rules.js`. Work runs from l
 - A floor holds many, so the far form stays under 2,600 triangles for a 13 m machine and near 300 for a washer.
 - The checker sorts parts by name: parts that sink into each other share one.
 
+- A long machine needs at least two real layouts among its four looks (another feed end, hood, number of modules, way of working), not four colors of one shape. Look at it with `node furniture-sheet.mjs <family> look --long --fix '{"kind":["oven"]}' --tag oven`: the whole machine in a wide frame, then its near end.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
