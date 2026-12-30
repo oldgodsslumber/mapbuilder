@@ -849,8 +849,12 @@ sit behind or at one end.
   - [L2] Wikipedia: Izakaya (from sakaya, the sake shop).
   - [L3] japantimes.co.jp 2010/08/14 (yaoya on local shopping streets); spoon-tamago.com Vegeo Vegeco (a yaoya fitted out traditionally).
 
-**Counter shop (Japan, room 22; 2026-12-20; RECIPES.countershop)**
-- The small family shop on a shopping street that sells over a glass case: rice crackers, tofu, rice, sweets, tea, crafts. The customer stands on a short strip of floor before the case, and the stock and the work are behind it. Code: a case counter across the room (a second length butted on in a wide shop; a 0.95 m staff pass at the end) with boxed goods in the case and a register on it; stock shelves on the back wall; a work table on the side wall when there is room; wall shelves of boxed goods, a bench and a plant on the customers' side. Display cases are stocked in every recipe (counter `goods`: pastries on trays in a cafe or bakery case, boxed stock in a shop's).
+**Counter shop (Japan, room 22; 2026-12-29; RECIPES.countershop, js/furnish-jptrades.js)**
+- The small family shop on a shopping street that sells over a glass case and makes what it sells in sight. Eight trades, each a kind of its own (I.VENUES.countershop, named by the building's trade): rice crackers, tofu, rice, sweets, folk crafts, miso, tea, lacquerware. Never boxed groceries.
+- Two layouts: the case across the room with the work at the back, or (5.5 m wide and 6 m deep at least) down the far wall with the work from the front window in, so the grill or the roaster is seen from the street. The staff's strip 0.9 m.
+- Customers' floor: what the trade is known for along the walls, turn about (cracker trays in three steps with glass jars on top, rice in open bins and sacks on a pallet, miso in cedar vats, tea in big canisters over small drawers), and a table to walk round where 0.9 m is left about it.
+- Work behind the case: crackers a charcoal grill with its pot of soy sauce; tofu a tank of water, a kettle of soy milk and the molds; rice a polisher; sweets steaming boxes and a board of buns; tea a drum roaster; crafts and lacquer a painter's bench. One of each, then shelves.
+- Light: paper lamps or plain globes, cream or white (never a red glow over the goods), no office tubes.
 
 **Salons: hair, barber, nails (rooms 30, 31; researched 2026-12-20; RECIPES.salon)**
 - Hair salon: 35–50 sq ft (3.3–4.6 sq m) a styling chair with its walkway; 5–6 ft (1.5–1.8 m) between stations, 5 ft clear before one; main aisles 4 ft (1.2 m), secondary 3 ft (0.9 m). The shampoo bowls are grouped on one plumbing wall, usually at the back. The front desk and the waiting seats are by the door, with retail shelves of product. Code: stations (mirror and counter) down both side walls at 1.6 m with the chair before each; the shampoo units side by side on the back wall between the rows; a back-to-back island of stations down the middle when the room is wide enough (0.9 m aisles). [S1]

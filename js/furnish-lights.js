@@ -104,11 +104,12 @@
   F.LIGHT_LOOKS = Object.keys(STYLES).filter((k) => k !== 'base');
   F.LIGHT_FORMS = FORMS;
   // the fixed slots for a light of this kind in this look: the kind, and the look's forms of it (a
-  // roll then needs no retries; forms: a narrower list to keep to, if the look has any of them)
+  // roll then needs no retries; forms: a narrower list to keep to)
   F.lightFix = (kind, look, forms) => {
     const st = STYLES[look] || {}, all = FORMS[kind];
     let f = st.form ? all.filter((x) => st.form.includes(x)) : all;
-    if (forms) { const g = f.filter((x) => forms.includes(x)); if (g.length) f = g; }
+    // (a look with none of the forms asked for: the place's own come first, a dive bar's cages in a suburb too)
+    if (forms) { const g = f.filter((x) => forms.includes(x)); f = g.length ? g : all.filter((x) => forms.includes(x)); }
     f = f.length ? f : all;
     // (what the look's lists can't hold: a banker's lamp is green, a flame or a filament warm)
     const out = { kind: [kind], form: f };
