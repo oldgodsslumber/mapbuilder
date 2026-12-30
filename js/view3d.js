@@ -19492,6 +19492,7 @@
     // (and repainting the packs: a pack can have street lamps of its own, furniture.js polesOn)
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain|^biomeRegions$|^meta$/.test(path)) (dirty.poles = true), lampsChanged();
     if (/^zones/.test(path)) lampsChanged(); // (a street's pack picks its lamps)
+    if (/^buildings/.test(path)) LP.dirty = true; // (a truck court's lights)
     if (/^styleLibrary\.|^terrain/.test(path)) paveEpoch++;
   }
   D.on('op', (op) => {
@@ -22745,6 +22746,12 @@
         const x = p.x + nx * reach, y = p.y + ny * reach;
         out.push({ x, z: -y, g: meshGroundAt(p.x, p.y), H, k, e });
       }
+    }
+    // (a truck court's lights on their poles, and a small one over each dock: js/industry-3d.js)
+    if (MB.industry3d) for (const b of D.list('buildings')) {
+      if (!b.industryPlan) continue;
+      const q = b.resolved && b.resolved.footprint && b.resolved.footprint[0]; if (!q || q[0] < x0 - 260 || q[0] > x1 + 260 || -q[1] < z0 - 260 || -q[1] > z1 + 260) continue;
+      const y = Fu.yard(b); if (y && y.industry) for (const L of MB.industry3d.lamps(y)) { const p = y.world(L.u, L.v); out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: L.H, k: L.k, e: L.e, dock: L.dock }); }
     }
     return out;
   }
