@@ -464,9 +464,10 @@
     // (a drawn building's rooms: many of them near at once, their pieces drawn together, one mesh a material for every
     // 9 m of floor. Nothing in them is taken out by hand while it is walked)
     const parts = function* () {
-      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front, bare: true }), by = new Map();
-      for (const p of C.I.piecesFor(plan, front)) { const k = Math.floor(p.x / 9) + ',' + Math.floor(p.y / 9); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
-      for (const l of by.values()) g.add(yield* merged(host.THREE, C, l, built, set, lod)); return g;
+      const g = yield* C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front, bare: true }), by = new Map(), EL = still ? null : MB.elevators;
+      const pieces = EL ? EL.split(C, b, C.I.piecesFor(plan, front), built, lod) : C.I.piecesFor(plan, front); // (the elevators that work: js/elevators.js)
+      for (const p of pieces) { const k = Math.floor(p.x / 9) + ',' + Math.floor(p.y / 9); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+      for (const l of by.values()) g.add(yield* merged(host.THREE, C, l, built, set, lod)); if (EL) EL.hang(C, host.THREE, g, pieces, set, lod); return g;
     };
     const it = laid ? parts() : C.I.threeSteps(host.THREE, plan, { renderer: host.renderer, lights: false, built, lod, set, front });
     const slow = [];
@@ -655,8 +656,8 @@
   // the walker's collision: the room's own, the city's wall carved at the front door (and a back door
   // to the outside, with its sill and steps)
   function trisOf(room) {
-    const I = MB.interiors, fr = room.at.frame, t0 = room.plan.up ? MB.upstairs.solids(room.plan, room.open) : room.C.I.solids(room.plan, room.open, { leaves: true });
-    const st = isLaid(room) ? LL.shut(room) : [];
+    const I = MB.interiors, fr = room.at.frame, t0 = room.plan.up ? MB.upstairs.solids(room.plan, room.open) : room.C.I.solids(MB.elevators ? MB.elevators.plan(room) : room.plan, room.open, { leaves: true });
+    const st = isLaid(room) ? LL.shut(room) : []; if (MB.elevators) MB.elevators.walls(room, st);
     for (const s of room.plan.stands || []) { const [x0, y0, x1, y1] = s.rect, c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; if (!s.z) c.forEach(([x, y], i) => { const [p, q] = c[(i + 1) % 4]; st.push(x, y, 0, p, q, 0, p, q, 2, x, y, 0, p, q, 2, x, y, 2); }); } // (a car, a truck: walked round)
     for (const [x0, y0, x1, y1, z] of room.at.stepTops || []) st.push(x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z);
     const t = st.length ? [...t0, ...st] : t0, out = new Float32Array(t.length);
@@ -699,6 +700,7 @@
 
   function teardown() {
     gen++;
+    if (MB.elevators) MB.elevators.reset();
     if (cur) enter(null);
     if (!standing.size) return;
     const all = [...standing.values()];
@@ -733,11 +735,14 @@
   function doorHere(me) {
     let best = null; for (const room of mates(cur)) { if (room !== cur && Math.abs(me.z - room.at.frame.z) > 1.5) continue; const i = nearestDoor(room, me.x, me.y); if (i < 0) continue; const p = doorAt(room, room.plan.doors[i]), d = Math.hypot(p[0] - me.x, p[1] - me.y); if (!best || d < best.d) best = { room, i, d }; } return best;
   }
+  // (or the elevator, nearer than any door)
+  const liftHere = (me) => { const d = MB.elevators ? MB.elevators.near() : null; if (d == null) return false; const q = d > 0 ? doorHere(me) : null; return !q || d <= q.d; };
   // a door within reach (E is the door's then, not the scooter's)
-  IL.doorNear = () => { if (!cur || MB.walk.state !== 'walking') return false; return !!doorHere(MB.walk.where()); };
+  IL.doorNear = () => { if (!cur || MB.walk.state !== 'walking') return false; return liftHere(MB.walk.where()) || !!doorHere(MB.walk.where()); };
   // E: open or shut the nearest door (a glass door held as you leave it)
   IL.use = () => {
     if (!cur || MB.walk.state !== 'walking') return false;
+    if (liftHere(MB.walk.where())) return MB.elevators.use();
     const q = doorHere(MB.walk.where());
     if (!q) return false;
     const { room, i } = q; room.hold[i] = !(room.hold[i] != null ? room.hold[i] : room.open[i]);
@@ -749,6 +754,7 @@
   IL.prompt = () => {
     if (!cur || MB.walk.state !== 'walking') return '';
     if (DZ.on) return designHint();
+    if (liftHere(MB.walk.where())) return MB.elevators.prompt();
     const at = doorHere(MB.walk.where());
     // (no door at hand: the place's name for a moment as you step in)
     if (!at) return cur.named && performance.now() - cur.named < 3000 ? (isLaid(cur) ? cur.at.laid.name : IL.nameOf(cur.plan.room)) : '';
@@ -1105,6 +1111,7 @@
     if (gen === mine) setTimeout(check, 0);
   }
   IL.check = check;
+  IL.inner = { standing, cur: () => cur, solids, takeSet, giveSet }; // (js/elevators.js)
   IL.stop = () => teardown();
   timer = setInterval(check, 400);
   if (timer && timer.unref) timer.unref(); // (in Node, the cookbook export: never what keeps it running)
