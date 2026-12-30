@@ -1,0 +1,21 @@
+// The rules that keep the disk from filling up (lib-room.mjs, tools/tidy.mjs): what goes, what stays, when nothing starts.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { boot, OUT } from './harness.mjs';
+import { sweep, needRoom, freeGB, profileOf } from './lib-room.mjs';
+import { folders } from '../tools/tidy.mjs';
+const t = await boot('disk-room'), { check, open } = t, dir = path.join(OUT, 'disk-room-' + process.pid), at = (n) => path.join(dir, n), dead = spawnSync(process.execPath, ['-e', '0']).pid;
+const put = (n, days = 0) => { fs.mkdirSync(path.dirname(at(n)), { recursive: true }); fs.writeFileSync(at(n), 'x'); const d = new Date(Date.now() - days * 864e5); fs.utimesSync(at(n), d, d); }, there = (n) => fs.existsSync(at(n));
+await open();
+check('a running test has its browser profile', fs.existsSync(profileOf(OUT, 'disk-room')));
+put('old.png', 8); put('new.png', 6); put('shots/old.jpg', 9); put('keep/old.png', 90); put('test-times.json', 90); put(`profile-gone-p${dead}/a`); put(`profile-mine-p${process.pid}/a`); put('profile-before/a');
+const n = sweep(dir);
+check('pictures a week old go, in folders too', !there('old.png') && !there('shots/old.jpg') && n.pictures === 2, n);
+check('newer ones, what is in keep and other files stay', there('new.png') && there('keep/old.png') && there('test-times.json'));
+check('the profile of a test that is over goes; of one running, or perhaps running, stays', !there(`profile-gone-p${dead}`) && there(`profile-mine-p${process.pid}`) && there('profile-before'));
+let said = ''; try { needRoom(dir, 20, () => 5); } catch (e) { said = e.message; } check('too little room: it stops and says so', /5\.0 GB free/.test(said), said);
+said = ''; try { needRoom(dir, 20, () => 50); } catch (e) { said = e.message; } check('enough room: it goes on', !said); check('the free room is read', freeGB(OUT) > 0);
+const w = folders(); check('the main folder is never one to take away', w.length > 0 && !w[0].finished, w[0]);
+fs.rmSync(dir, { recursive: true, force: true });
+await t.done();
