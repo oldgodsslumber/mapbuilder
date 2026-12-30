@@ -157,7 +157,7 @@
       takeout: { label: 'Takeout counter', sit: false, back: 'order', side: null, far: null, front: null, floor: null, minArea: 10, perSeat: 2.0, floorFix: { pattern: ['quarry', 'vct', 'tile'] }, walls: [0xf0ece0, 0xe8d8b8, 0xf4f0e8, 0xd8e4e0, 0xe8e0c8] },
       fastfood: { label: 'Fast-food restaurant', sit: false, back: 'order', side: 'booths', far: 'booths', front: 'booths', floor: 'four', minArea: 30, perSeat: 1.4, floorFix: { pattern: ['quarry', 'tile', 'vct'] }, walls: [0xe8e4dc, 0xc8302a, 0xe8b020, 0x3a3a3c] },
       soba: { label: 'Soba and udon shop', sit: false, back: 'counter', side: null, far: 'zashiki', front: 'sample', floor: 'rect', minArea: 20, perSeat: 1.4, floorFix: { pattern: ['sealed-concrete', 'quarry', 'wood-strip'], species: ['hinoki', 'pine'] }, walls: [0xe8dcc0, 0xd8c8a0, 0xc8b898, 0x5a4a3a] },
-      yakiniku: { label: 'Yakiniku (tabletop grill)', sit: true, back: 'pass', side: null, far: 'booths', front: null, floor: 'grill', minArea: 30, perSeat: 1.6, dim: 0.9, floorFix: { pattern: ['sealed-concrete', 'tile', 'wood-strip'], species: ['walnut', 'oak'] }, walls: [0x3a2e28, 0x2a2624, 0xe8dcc8, 0x5a3a2a] },
+      yakiniku: { label: 'Yakiniku (tabletop grill)', sit: true, back: 'pass', side: null, far: 'booths', front: null, floor: 'grill', minArea: 30, perSeat: 1.6, dim: 0.9, floorFix: { pattern: ['sealed-concrete', 'tile', 'wood-strip'], species: ['walnut', 'oak'] }, walls: [0x3a2e28, 0x2a2624, 0x6a4a36, 0x5a3a2a] },
       // (a ramen shop, room 19: the counter before the open line, its stools, a few tables in a
       // bigger one; the ticket machine by the door, water self-service; INTERIORS_GUIDE.md 3)
       ramen: { label: 'Ramen shop', sit: false, back: 'counter', side: null, far: null, front: null, floor: 'rect', minArea: 12, perSeat: 1.1, floorFix: { pattern: ['sealed-concrete', 'quarry', 'tile'], species: ['pine', 'oak'] }, walls: [0xf0e8d8, 0xe8dcc0, 0x3a3028, 0xd8c8a8, 0x8a2a22] },
@@ -183,7 +183,7 @@
     platelunch: { classic: {}, twos: { floor: 'two' }, booths: { far: 'booths' } },
     fastfood: { classic: {}, twos: { far: null, floor: 'two' }, high: { side: null, front: null, floor: 'high' } },
     soba: { classic: {}, tables: { far: null }, plain: { front: null, floor: 'rect' } },
-    yakiniku: { classic: {}, open: { far: null }, zashiki: { far: 'zashiki' } },
+    yakiniku: { classic: { side: 'booths' }, onewall: {}, open: { far: null }, zashiki: { far: 'zashiki' } },
     ramen: { classic: {}, counter: { floor: null }, twos: { floor: 'two' } },
     gyudon: { classic: {}, straight: { u: false, floor: 'rect' } },
     kaiten: { classic: {}, booths: { far: 'booths' } },

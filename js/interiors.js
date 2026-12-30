@@ -3975,6 +3975,16 @@
         L.put(hd, (t.rect[0] + t.rect[2]) / 2, (t.rect[1] + t.rect[3]) / 2, 0, H - hd.h, { role: 'grill hood', group: t.group });
       }
     }
+    // (most of them in use: plates of beef, sauce and a beer at the end across from the caddy)
+    if (vid === 'yakiniku') {
+      const xr = F.rng(((room.seed | 0) + 173) >>> 0), n0 = L.n; L.n += 7400;
+      for (const t of L.pieces.filter((q) => q.spec.family === 'table' && q.spec.top === 'grill')) {
+        if (xr() > 0.65) continue;
+        const ex = t.rect[2] - t.rect[0], ey = t.rect[3] - t.rect[1]; if (Math.max(ex, ey) < 1.05 || Math.min(ex, ey) < 0.6) continue;
+        const sp = L.roll('tradefix', 'yakiniku', { kind: ['meat'] }), e = 0.02 + sp.w / 2; putAt(sp, ex >= ey ? t.rect[0] + e : (t.rect[0] + t.rect[2]) / 2, ex >= ey ? (t.rect[1] + t.rect[3]) / 2 : t.rect[1] + e, ex >= ey ? 0 : Math.PI / 2, topOf(t), { role: 'plates of beef', on: t, group: t.group });
+      }
+      L.n = n0;
+    }
 
     // ---- the doors, the restrooms, what fills the walls --------------------------------------------
     out.doors = [{ x: kx, w: 0.9, wall: 'back', kind: 'kitchen' }];
@@ -4056,7 +4066,8 @@
       takeout: { style: 'diner', fix: { kind: ['menuboard', 'frame'] }, make: narrow('diner', ['menuboard', 'frame']) },
       fastfood: { style: 'diner', fix: { kind: ['clock', 'menuboard'] }, make: narrow('diner', ['frame', 'menuboard']) },
       soba: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (i) => (i % 3 === 1 ? tags(0) : narrow('izakaya', ['frame', 'menuboard'])(i)) },
-      yakiniku: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: jp ? tags : null },
+      // (the chart of beef cuts first, then the menu on its tags and frames)
+      yakiniku: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (() => { let n = 0; return (i) => (n++ === 0 ? L.roll('tradefix', 'yakiniku', { kind: ['cuts'] }) : jp && n % 3 === 2 ? tags(0) : narrow('izakaya', ['frame', 'menuboard'])(i)); })() },
       gyudon: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: narrow('izakaya', ['menuboard', 'frame']) },
       ramen: { style: 'izakaya', fix: { kind: ['menuboard', 'frame'] }, make: (i) => (i % 3 === 1 ? tags(0) : narrow('izakaya', ['frame', 'menuboard'])(i)) },
       kaiten: { style: 'izakaya', fix: { kind: ['frame', 'menuboard'] }, make: narrow('izakaya', ['frame', 'menuboard']) },
@@ -6178,10 +6189,12 @@
       }
       // (an outfitter: a tent pitched on the floor first, then racks, boots and gear on tables; a general store: barrels and
       // tables where its rows left room. Each wherever 0.85 m is left all round, off the way in and the queue)
-      if (kind === 'outfitter' || general) {
+      // (a greengrocer: bread, jars, flowers and sweets on tables between its stands)
+      if (kind === 'outfitter' || general || kind === 'grocer') {
+        const gro = kind === 'grocer', jpG = gro && isJP(room), table = (goods, look = tLook) => () => [L.roll('shoptable', 'rustic', Object.assign({ look: [look], goods: [goods] }, wood0), look === 'barrel' ? { w: 0.9, d: 0.7, h: 0.78 } : { w: 1.4, d: 0.8, h: 0.78 }), 'display table'], n0 = L.n; if (gro) L.n += 7900;
         const small = () => L.roll('shoptable', 'rustic', Object.assign({ look: ['barrel'], goods: [cellGoods()] }, wood0), { w: 0.9, d: 0.7, h: 0.78 }), g = () => [goodsTable(cellGoods()), 'display table'];
-        const list = general ? [g, () => [small(), 'display table'], () => [small(), 'display table']] : [() => [L.roll('surplusfix', 'surplus', { kind: ['tent'] }), 'tent'], g, () => [make(0), 'round rack'], g, () => [make(1), 'four-way rack'], g, () => [make(0), 'round rack'], g];
-        const lo = WALL_D + (general ? 0.85 : 0.8), qx = [Math.min(X(0), X(u0)), Math.max(X(0), X(u0))];
+        const list = gro ? (jpG ? [table('jars', 'crates'), table('bouquets', 'barrel')] : [table('bread'), table('jars', 'crates'), table('bouquets', 'barrel'), table('sweets', 'barrel'), table('jars')]) : general ? [g, () => [small(), 'display table'], () => [small(), 'display table']] : [() => [L.roll('surplusfix', 'surplus', { kind: ['tent'] }), 'tent'], g, () => [make(0), 'round rack'], g, () => [make(1), 'four-way rack'], g, () => [make(0), 'round rack'], g];
+        const lo = gro ? 1.55 : WALL_D + (general ? 0.85 : 0.8), qx = [Math.min(X(0), X(u0)), Math.max(X(0), X(u0))];
         for (const mk of list) {
           const [sp, role] = mk(), f = L.fp(sp), w = f.mx[0] - f.mn[0], d = f.mx[1] - f.mn[1]; let got = null;
           for (let y = (general ? y0 : 1.5) + d / 2; y + d / 2 <= y1 + 0.05 && !got; y += 0.1) for (let u = W - lo - w / 2; u - w / 2 >= lo && !got; u -= 0.1) {
@@ -6191,6 +6204,7 @@
             got = L.put(sp, x - (f.mn[0] + f.mx[0]) / 2, y - (f.mn[1] + f.mx[1]) / 2, 0, 0, { role });
           }
         }
+        if (gro) L.n = n0;
       }
       if (antiques) antiqueRows(L, R, out, { X, u0, u1, uL, y0, y1, yQ, sd });
       if (books) bookFloor(L, R, out, { X, u0, u1, uL, y0, y1, yQ, sd, W });
@@ -6231,7 +6245,7 @@
       : drink
       ? [{ make: lWall(lMix), role: 'bottle shelves', repeat: true, step: 0.2 }, ...(kind === 'liquor' ? [{ make: lWall(['wine'], 'rack', 1.8), role: 'wine rack', max: 3, step: 0.2 }] : [])]
       : market
-        ? [{ make: (len) => (len - 0.03 >= 1.4 ? stand(Math.min(2.4, len - 0.03)) : null), role: kind === 'grocer' ? 'produce stand' : 'fish case', repeat: true, step: 0.2 }, { make: same(L, 'cooler', 'konbini', { kind: ['upright'], goods: ['drinks'] }, { units: 1.5 }), role: 'drinks cooler', max: 1 }]
+        ? [...(kind === 'grocer' && isJP(room) ? ['sacks', 'vats'].map((k) => ({ make: (len) => (len >= 1.25 ? L.roll('tradefix', 'street', { kind: [k], goods: [k === 'vats' ? 'miso' : 'rice'], look: ['cedar'], species: ['pine'] }, { w: 1.1 }) : null), role: k === 'vats' ? 'miso vats' : 'rice sacks', max: 1, step: 0.2 })) : []), ...(kind === 'grocer' ? [{ make: rustic(turnOf(isJP(room) ? ['pantry', 'jars'] : ['pantry', 'jars', 'bread'])), role: 'wall shelves', max: 2, step: 0.2 }] : []), { make: (len) => (len - 0.03 >= 1.4 ? stand(Math.min(2.4, len - 0.03)) : null), role: kind === 'grocer' ? 'produce stand' : 'fish case', repeat: true, step: 0.2 }, { make: same(L, 'cooler', 'konbini', { kind: ['upright'], goods: ['drinks'] }, { units: 1.5 }), role: 'drinks cooler', max: 1 }]
       : apparel
       ? [...(kind === 'outfitter' ? [{ make: one(L, 'surplusfix', 'surplus', { kind: ['packs'] }), role: 'wall of packs', max: 1 }] : []), { make: kind === 'outfitter' ? ((cl, gear) => { let n = 0; return (len) => (n++ % 2 ? gear(len) || cl(len) : cl(len) || gear(len)); })(bay(['clothes', 'folded']), rustic(turnOf(['boots', 'gear', 'fishing', 'lures']))) : bay(['clothes', 'folded']), role: 'wall bay', repeat: true, step: 0.2 }, { make: one(L, 'apparel', aStyle, { kind: ['mirror'] }), role: 'mirror', max: 1 }]
       : kind === 'gifts'
@@ -8398,7 +8412,7 @@
     // (a big box: linear strips hung under the deck in rows, BIGBOX_PLAN.md)
     // (an antiques shop: warm pendants and a chandelier over the middle, VENUE_FIXTURES_PLAN.md 3; no troffers)
     const ant = plan.room.recipe === 'shop' && (plan.room.venue === 'antiques' || plan.room.venue === 'books') && !jpL ? { kind: 'pendant', forms: ['schoolhouse', 'bell', 'tin', 'dome'], step: 2.4, feature: ['chandelier', ['arms']] } : null;
-    const g = ant || (plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : sk === 'general' ? { kind: 'pendant', forms: ['tin', 'schoolhouse', 'bell'], step: 2.4 } : sk === 'outfitter' ? { kind: 'pendant', forms: ['cone', 'cage', 'dome'], step: 2.4 } : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look));
+    const g = ant || (plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : sk === 'general' || (sk === 'grocer' && !isJP(plan.room)) ? { kind: 'pendant', forms: ['tin', 'schoolhouse', 'bell'], step: 2.4 } : sk === 'outfitter' ? { kind: 'pendant', forms: ['cone', 'cage', 'dome'], step: 2.4 } : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look));
     // (a feature fixture first, over the middle of the floor: a lobby's chandelier)
     if (g.feature && Z[2] - Z[0] > 4 && Z[3] - Z[1] > 4) {
       const sp = specFor(g.feature[0], g.feature[1]);
@@ -9320,6 +9334,7 @@
     if (ok && cands.length > 1 && !ok(out)) return I.plan(Object.assign({}, room, { _skip: [...skip, pc.scheme + '|' + pc.wc], _wc: room._wc || pc.wc }));
     // (a storefront office with a fault, or without what it cannot do without: one wish fewer)
     if (r.recipe === 'office' && /^(realtor|tax)$/.test(I.venueOf(r)) && (room._drop || 0) < 6 && (I.tierLacks(out).length || I.problems(out).length)) return I.plan(Object.assign({}, room, { _drop: (room._drop || 0) + 1 }));
+    if (HOUSE[r.recipe]) drinks(L, out, r);
     // (the building's services, once the room is final)
     out.services = services(L, out);
     // (the room's pieces named, and the hand edits made over them: I.editRoom)
@@ -9328,6 +9343,47 @@
     const cel = cellarOf(L, out, r);
     if (cel) out.cellar = cel;
     return out;
+  };
+
+  // ---- what the guests are drinking ----------------------------------------------------------------
+  // A glass before some of a bar's seats, a cup before some of a cafe's: whatever top the seat faces, the drink
+  // a hand's width in from its edge and to the right. By the kind of place (the first is the commonest); four
+  // or five models a room, repeated. Rolled on their own: nothing else of the room moves
+  const HOUSE = {
+    bar: { dive: ['pint', 'tumbler', 'pint'], pub: ['pint', 'pint', 'tumbler'], tavern: ['pint', 'tumbler', 'pint'], sports: ['pint', 'pint', 'stein'], lounge: ['cocktail', 'tumbler', 'cocktail'], cocktail: ['cocktail', 'tumbler', 'cocktail'], beerhall: ['stein', 'stein', 'pint'], taproom: ['pint'], snack: ['tumbler', 'cocktail'], counter: ['stein', 'tumbler'], tachinomi: ['stein', 'stein', 'tumbler'], any: ['pint', 'tumbler', 'cocktail'] },
+    izakaya: { any: ['stein', 'stein', 'tumbler'] },
+    cafe: { icecream: [], any: ['coffee'] },
+  };
+  const drinks = (L, out, r) => {
+    const set = HOUSE[r.recipe], vid = I.venueOf(r), list = set[vid] || set.any; if (!list.length) return;
+    const xr = F.rng(((r.seed | 0) + 211) >>> 0), n0 = L.n, share = r.recipe === 'cafe' ? 0.4 : 0.5, made = []; L.n += 8200;
+    for (let i = 0; i < (r.recipe === 'cafe' ? 4 : 5); i++) made.push(L.roll('tradefix', 'drinks', { kind: [list[i % list.length]] }));
+    const nuts = r.recipe === 'bar' ? L.roll('tradefix', 'drinks', { kind: ['nuts'] }) : null, tops = L.pieces.filter((p) => !p.zone && p.surfaces && p.surfaces.length && !p.on);
+    for (const s of L.pieces.filter((p) => !p.zone && p.seats && p.seats.length)) for (const q of s.seats) {
+      const go = xr() < share, pick2 = Math.floor(xr() * made.length), bowl = xr() < 0.14, spin = xr(); if (!go) continue;
+      let [fx, fy] = q.facing; const spot = (sp, side, deep) => {
+        const f = L.fp(sp), rad = Math.max(f.mx[0] - f.mn[0], f.mx[1] - f.mn[1]) / 2;
+        for (const t of tops) for (const e of t.surfaces) {
+          if (!e.rect || e.z < q.p[2] - 0.05 || e.z > q.p[2] + 0.5) continue;
+          let t0 = -1; for (let u = 0.15; u <= 0.85; u += 0.03) { const x = q.p[0] + fx * u, y = q.p[1] + fy * u; if (x > e.rect[0] && x < e.rect[2] && y > e.rect[1] && y < e.rect[3]) { t0 = u; break; } }
+          if (t0 < 0) continue;
+          for (const [a, b] of [[side, deep], [-side, deep], [side * 0.5, deep + 0.1], [0, deep]]) {
+            const x = q.p[0] + fx * (t0 + b) - fy * a, y = q.p[1] + fy * (t0 + b) + fx * a, box = [x - rad, y - rad, x + rad, y + rad];
+            if (box[0] < e.rect[0] + 0.005 || box[2] > e.rect[2] - 0.005 || box[1] < e.rect[1] + 0.005 || box[3] > e.rect[3] - 0.005) continue;
+            if (L.pieces.some((p) => p !== t && !p.flat && p.z1 > e.z + 0.002 && p.z0 < e.z + 0.17 && pieceRects(p).some((o) => o[0] < box[2] + 0.012 && o[2] > box[0] - 0.012 && o[1] < box[3] + 0.012 && o[3] > box[1] - 0.012))) continue;
+            return [t, e.z, x, y];
+          }
+        }
+        return null;
+      };
+      const set1 = (sp, at, role) => { const f = L.fp(sp), a = spin * Math.PI * 2, c = toRoom([(f.mn[0] + f.mx[0]) / 2, (f.mn[1] + f.mx[1]) / 2], 0, 0, a); L.put(sp, at[2] - c[0], at[3] - c[1], a, at[1], { role, on: at[0], group: at[0].group }); };
+      let at = spot(made[pick2], 0.12, 0.13);
+      // (a bench with no back is sat on either way)
+      if (!at && s.spec.kind === 'bench') { fx = -fx; fy = -fy; at = spot(made[pick2], 0.12, 0.13); }
+      if (!at) continue; set1(made[pick2], at, r.recipe === 'cafe' ? 'cup of coffee' : 'drink');
+      if (bowl && nuts) { const b = spot(nuts, -0.1, 0.2); if (b) set1(nuts, b, 'bowl of nuts'); }
+    }
+    L.n = n0;
   };
 
   // ---- edits by hand (the interior designer, js/interiors-live.js) --------------------------------

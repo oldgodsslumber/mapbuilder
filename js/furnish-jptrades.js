@@ -92,13 +92,20 @@
     case: kind([0.9, 1.9], [0.55, 0.62], [0.94, 1.0], 90000, 1500), steps: kind([0.9, 1.9], [0.66, 0.8], [0.98, 1.15], 90000, 1500), shelf: kind([0.9, 1.9], [0.38, 0.44], [1.75, 2.05], 95000, 1600), island: kind([1.0, 1.6], [0.8, 0.96], [0.95, 1.0], 90000, 1500),
     bins: kind([0.9, 1.9], [0.52, 0.6], [0.9, 1.0], 16000, 1300), sacks: kind([0.8, 1.2], [0.62, 0.8], [0.62, 0.95], 16000, 900), mill: kind([0.58, 0.68], [0.7, 0.8], [1.45, 1.65], 9000, 700), vats: kind([1.0, 1.9], [0.56, 0.64], [0.98, 1.1], 16000, 1300),
     tank: kind([0.95, 1.5], [0.56, 0.62], [1.0, 1.1], 12000, 800), kettle: kind([1.2, 1.5], [0.68, 0.76], [1.1, 1.25], 14000, 1000), grill: kind([1.05, 1.5], [0.6, 0.7], [1.0, 1.08], 26000, 900), roaster: kind([0.95, 1.15], [0.72, 0.8], [1.2, 1.35], 12000, 900),
-    cups: kind([0.8, 1.9], [0.22, 0.26], [0.62, 0.7], 60000, 900), steam: kind([0.95, 1.3], [0.56, 0.66], [1.25, 1.45], 28000, 900), bench: kind([1.05, 1.5], [0.56, 0.66], [1.0, 1.12], 40000, 1100),
+    pint: kind([0.094, 0.1], [0.094, 0.1], [0.146, 0.158], 1600, 200), stein: kind([0.136, 0.144], [0.1, 0.106], [0.13, 0.142], 2000, 240), cocktail: kind([0.104, 0.112], [0.104, 0.112], [0.158, 0.172], 1800, 240), tumbler: kind([0.094, 0.1], [0.094, 0.1], [0.086, 0.096], 1500, 220), coffee: kind([0.136, 0.144], [0.136, 0.144], [0.07, 0.078], 2000, 240), nuts: kind([0.13, 0.14], [0.13, 0.14], [0.058, 0.066], 2400, 200),
+    meat: kind([0.22, 0.24], [0.52, 0.56], [0.135, 0.145], 9000, 300), cuts: kind([0.94, 1.08], [0.024, 0.03], [0.72, 0.78], 9000, 300), cups: kind([0.8, 1.9], [0.22, 0.26], [0.62, 0.7], 60000, 900), steam: kind([0.95, 1.3], [0.56, 0.66], [1.25, 1.45], 28000, 900), bench: kind([1.05, 1.5], [0.56, 0.66], [1.0, 1.12], 40000, 1100),
   };
   const DET = {
     case: ['base', 'post', 'glass', 'shelf', 'tray', 'goods'], steps: ['stand', 'tray', 'goods', 'cloth'], shelf: ['side', 'back', 'shelf', 'goods', 'sign'], island: ['table', 'tray', 'goods'], bins: ['bin', 'grain', 'scoop'], sacks: ['pallet', 'sack'], mill: ['body', 'hopper', 'spout', 'bag'], vats: ['floor', 'vat', 'hoop', 'paste', 'paddle'],
-    tank: ['tank', 'water', 'goods', 'tap'], kettle: ['table', 'kettle', 'lid', 'mold'], grill: ['table', 'brick', 'coal', 'net', 'goods', 'pot'], roaster: ['stand', 'drum', 'hopper', 'pan', 'leaf'], cups: ['side', 'back', 'shelf', 'cup', 'saucer', 'jar'], steam: ['table', 'stove', 'box', 'board', 'goods'], bench: ['table', 'rack', 'goods', 'pot', 'brush'],
+    tank: ['tank', 'water', 'goods', 'tap'], kettle: ['table', 'kettle', 'lid', 'mold'], grill: ['table', 'brick', 'coal', 'net', 'goods', 'pot'], roaster: ['stand', 'drum', 'hopper', 'pan', 'leaf'], pint: ['coaster', 'glass', 'beer', 'beer.foam'], stein: ['coaster', 'glass', 'beer', 'beer.foam'], cocktail: ['coaster', 'glass', 'drink', 'olive'], tumbler: ['coaster', 'glass', 'drink', 'ice'], coffee: ['saucer', 'cup', 'coffee'], nuts: ['bowl', 'nuts'], meat: ['plate', 'meat', 'dish', 'tongs', 'mug', 'beer'], cuts: ['board', 'frame', 'cow'], cups: ['side', 'back', 'shelf', 'cup', 'saucer', 'jar'], steam: ['table', 'stove', 'box', 'board', 'goods'], bench: ['table', 'rack', 'goods', 'pot', 'brush'],
   };
   const legs = (c, n, mat, x0, x1, y0, y1, z, t, k) => { for (const x of [x0, x1 - t]) for (const y of [y0, y1 - t]) c.B(n, mat, x, x + t, y, y + t, 0, z, k); };
+  // a glass on its card: hollow, so what is in it is seen
+  const BEER = [0xe0a030, 0xc87820, 0x3a1c10, 0xe8b848].map(lin), CARD = [0x7a2a26, 0x24405f, 0x2f5a40, 0xd8c8a0].map(lin);
+  // (from afar no card under it, the glass on the table)
+  const coaster = (c, x) => c.hi && c.Lt('coaster', 'paper', [x, 0, 0], Z, [[0, 0.0465], [0.004, 0.0465]], CARD[(c.seed >> 2) % 4], 16);
+  const vessel = (c, x, prof) => c.Lt('glass', 'glass', [x, 0, c.hi ? 0.0034 : 0], Z, prof, lin(0xe4eef0), 16, { as: { joint: true, solid: false } });
+  const DRINKS = ['pint', 'stein', 'cocktail', 'tumbler', 'coffee', 'nuts'];
   const draw = {
     case(c, s) {
       const { x0, x1, y0, y1, W, H, C, B, hi, sp } = c, zb = 0.34, zt = H - 0.03, p = 0.032, wd = C.wood, dk = dim(wd, 0.82), n = Math.max(2, Math.round((W - 0.08) / 0.44)), zm = zb + (zt - zb) * 0.52;
@@ -119,7 +126,7 @@
       slats(c, x0 + 0.02, x1 - 0.02, y0 + 0.0124, 0.05, zz[0] - 0.05, c.look === 'cedar' ? dk : wd); cloth(c, s.goods, 0, y0 - 0.0 + 0.0, Math.min(1.0, W * 0.7), 0.1, zz[0] - 0.05);
       const pw = (W - 0.03) / n;
       for (let i = 0; i < 3; i++) for (let q = 0; q < n; q++) {
-        const a = x0 + 0.015 + q * pw + 0.007, b = a + pw - 0.014, e = y0 + i * st + 0.03, f = y0 + (i + 1) * st - 0.004, id = i * 2 + q + (c.seed % 7), z = zz[i];
+        const a = x0 + 0.015 + q * pw + 0.007, b = a + pw - 0.014, e = y0 + i * st + 0.03, f = Math.min(y0 + (i + 1) * st - 0.004, y1 - 0.021), id = i * 2 + q + (c.seed % 7), z = zz[i];
         if (s.goods === 'sembei' && i === 2 && c.hi) { // (glass jars of them along the top, tin lids)
           const m = Math.max(1, Math.floor((b - a) / 0.19)), w = (b - a) / m, r = Math.min(0.085, w / 2 - 0.004, (f - e) / 2), h = tall - 0.03; for (let j = 0; j < m; j++) { const x = a + (j + 0.5) * w, y = (e + f) / 2, k = CRACK[(id + j) % 4]; for (let v = 0; v < 3 && 0.0056 + v * 0.03 + 0.012 < h * 0.72; v++) for (let t = 0; t < 4; t++) { const g = t * PI / 2 + v * 0.7; c.Lt('goods', 'gloss', [x + Math.cos(g) * r * 0.42, y + Math.sin(g) * r * 0.42, z + 0.0056 + v * 0.03], Z, [[0, Math.min(0.03, r * 0.5)], [0.008, Math.min(0.031, r * 0.5)]], dim(k, 0.9 + 0.1 * (t % 2)), 10); } c.Lt('glass.jar', 'glass', [x, y, z - 0.0004], Z, [[0, r * 0.8], [0.012, r], [h * 0.72, r], [h * 0.84, r * 0.7]], lin(0xdcebee), 18, { as: { joint: true, solid: false } }); c.Lt('lid', 'aluminum', [x, y, z + h * 0.84 - 0.0008], Z, [[0, r * 0.76], [0.022, r * 0.76], [0.026, r * 0.6]], steel, 18); }
           continue;
@@ -234,6 +241,43 @@
       const px = (dx + ex) / 2, pr = (y1 - y0 - 0.43) / 2 - 0.004, py = y0 + pr + 0.001; c.Lt('pan', 'aluminum', [px, py, 0.46], Z, [[0, pr * 0.9], [0.01, pr * 0.92], [0.05, pr]], steel, 26); c.Lt('leaf', 'felt', [px, py, 0.5096], Z, [[0, pr * 0.95], [0.012, pr * 0.7], [0.026, pr * 0.1]], lin(0x6a4424), 22); for (let i = 0; i < 3; i++) { const t = (i * 2 * PI) / 3 + 0.5; c.Rd('pan.leg', 'iron', [px + Math.cos(t) * pr * 0.75, py + Math.sin(t) * pr * 0.75, 0.0], [px + Math.cos(t) * pr * 0.6, py + Math.sin(t) * pr * 0.6, 0.4604], 0.01, C.iron, 6); }
       return c.wall(0.75);
     },
+    // (one guest's drink, set down before the seat on its coaster: js/interiors.js puts them out)
+    pint(c) { const { H } = c, k = BEER[c.seed % 4]; coaster(c, 0); vessel(c, 0, [[0, 0.03], [0.01, 0.031], [H - 0.004, 0.041]]); c.Lt('beer', 'gloss', [0, 0, c.hi ? 0.0046 : 0.0012], Z, [[0, 0.0275], [H - (c.hi ? 0.036 : 0.0325), 0.0355]], k, 14); c.Lt('beer.foam', 'felt', [0, 0, H - 0.0318], Z, [[0, 0.0357], [0.018, 0.0368], [0.022, 0.03]], white, 14); return done({ clearance: { front: 0, back: 0, side: 0 } }); },
+    stein(c) { const { H, W } = c, k = BEER[c.seed % 4], x = -W / 2 + 0.047, r = 0.044, o = { as: { joint: true, solid: false } }; coaster(c, x); vessel(c, x, [[0, r], [0.012, r], [0.02, r * 0.95], [H - 0.004, r * 0.97]]); c.Lt('beer', 'gloss', [x, 0, 0.0136], Z, [[0, r * 0.88], [H - 0.044, r * 0.9]], k, 14); c.Lt('beer.foam', 'felt', [x, 0, H - 0.0308], Z, [[0, r * 0.9], [0.024, r * 0.92], [0.0308, r * 0.7]], white, 14); void o;
+      const e = x + r * 0.9, g = W / 2 - 0.0066, gl = lin(0xdcebee); for (const [a, b] of [[[e, 0, H * 0.8], [g, 0, H * 0.74]], [[g, 0, H * 0.75], [g, 0, H * 0.33]], [[g, 0, H * 0.34], [e, 0, H * 0.26]]].slice(c.hi ? 0 : 1, c.hi ? 3 : 2)) c.Rd('glass', 'glass', a, b, 0.0062, gl, 6); return done({ clearance: { front: 0, back: 0, side: 0 } }); },
+    cocktail(c) { const { H, W } = c, r = W / 2 - 0.001, k = [lin(0xe8e4c4), lin(0xd8503a), lin(0xe8a03a), lin(0xd87a9a)][c.seed % 4], zc = H * 0.5; coaster(c, 0); vessel(c, 0, [[0, 0.034], [0.004, 0.032], [0.008, 0.006], [zc - 0.004, 0.0046], [zc, 0.008], [H - 0.004, r]]); c.Lt(c.hi ? 'drink' : 'glass', 'gloss', [0, 0, zc + (c.hi ? 0.0042 : 0.0006)], Z, [[0, 0.0078], [(H - zc) * 0.62 + 0.0028, r * 0.68], [(H - zc) * 0.62 + 0.0048, r * (c.hi ? 0.68 : 0.76)]], k, 14); if (c.hi) { const zo = zc + (H - zc) * 0.62 + 0.006; c.Rd('olive', 'pine', [-0.02, 0.004, zo - 0.004], [r * 0.8, 0.004, zo + 0.022], 0.0017, bamboo, 5); c.ball('olive', 'gloss', -0.006, 0.004, zo + 0.002, 0.0085, c.seed % 2 ? leaf : red, 8); } return done({ clearance: { front: 0, back: 0, side: 0 } }); },
+    tumbler(c) { const { H } = c, r = 0.04; coaster(c, 0); vessel(c, 0, [[0, r * 0.92], [0.012, r * 0.95], [H - 0.004, r]]); c.Lt('drink', 'gloss', [0, 0, c.hi ? 0.0046 : 0.0012], Z, [[0, r * 0.84], [H * 0.42 + 0.009, r * 0.87]], [lin(0xb8702a), lin(0x8a4a1c), lin(0xd0a050)][c.seed % 3], 14); if (c.hi) for (const [x, y, h] of [[-0.012, -0.008, 0.02], [0.012, 0.01, 0.026]]) c.B('ice', 'gloss', x - 0.011, x + 0.011, y - 0.011, y + 0.011, H * 0.42 + 0.004, H * 0.42 + 0.004 + h, lin(0xe8f2f4), 0.002); return done({ clearance: { front: 0, back: 0, side: 0 } }); },
+    coffee(c) { const { H, W } = c, k = [white, lin(0x2f4a5a), lin(0xc87a50), lin(0x3a3836), lin(0x7a9a86)][c.seed % 5], r = 0.039, h = H - 0.0115; c.Lt('saucer', 'china', [0, 0, 0], Z, [[0, 0.04], [0.005, 0.046], [0.013, W / 2 - 0.0005]], k, 20); c.Lt('cup', 'china', [0, 0, 0.0115], Z, [[0, r * 0.62], [0.006, r * 0.66], [h * 0.45, r * 0.9], [h - 0.0035, r], [h, r * 0.99]], k, 20); c.Lt('coffee', 'gloss', [0, 0, H - 0.0022], Z, [[0, r * 0.88], [0.0034, r * 0.88]], [lin(0x3a2014), lin(0xc09468)][(c.seed >> 3) % 2], 16); if (c.hi) { const e = r * 0.86, g = r + 0.021; c.Rd('cup', 'china', [e, 0, H - 0.014], [g, 0, H - 0.018], 0.0042, k, 6); c.Rd('cup', 'china', [g, 0, H - 0.016], [g, 0, 0.034], 0.0042, k, 6); c.Rd('cup', 'china', [g, 0, 0.036], [r * 0.72, 0, 0.028], 0.0042, k, 6); } return done({ clearance: { front: 0, back: 0, side: 0 } }); },
+    nuts(c) { const { W } = c, r = W / 2 - 0.0005; c.Lt('bowl', 'walnut', [0, 0, 0], Z, [[0, r * 0.55], [0.006, r * 0.6], [0.03, r * 0.94], [0.044, r]], lin(0x6a4428), 20); c.Lt('nuts', 'felt', [0, 0, 0.0406], Z, [[0, r * 0.88], [0.006, r * 0.84], [0.013, r * 0.4]], lin(0xb88448), 14); if (c.hi) for (let i = 0; i < 14; i++) { const t = i * 2.4, q = r * 0.78 * Math.sqrt((i + 0.5) / 14); c.B('nuts', 'felt', Math.cos(t) * q - 0.007, Math.cos(t) * q + 0.007, Math.sin(t) * q - 0.0045, Math.sin(t) * q + 0.0045, 0.045 + (1 - q / r) * 0.008, 0.0525 + (1 - q / r) * 0.012, lin([0xc8944e, 0xa87038, 0xdcb478][i % 3]), 0.002); } return done({ clearance: { front: 0, back: 0, side: 0 } }); },
+    // (a grill table's food: two plates of sliced beef, a dish of sauce, the tongs, a beer. It stands on the table)
+    meat(c, s) {
+      const { x0, x1, y0, y1, H, hi } = c, r = Math.min(0.1, (x1 - x0) / 2 - 0.004), pk = [lin(0xa8322e), lin(0xc4504a), lin(0x8a2824)], fat = lin(0xf0d8cc), pl = c.look === 'smoke' ? lin(0x26231f) : lin(0xe8e2d4);
+      [y0 + r + 0.002, y1 - r - 0.002].forEach((y, p) => {
+        c.Lt('plate', 'china', [0, y, 0], Z, [[0, r * 0.55], [0.006, r * 0.62], [0.016, r]], pl, 24); const k = pk[(c.seed + p) % 3], z = 0.0154;
+        if (!hi) { c.B('meat', 'gloss', -r * 0.6, r * 0.6, y - 0.04, y + 0.04, z, z + 0.014, k); return; }
+        for (let i = 0; i < 5; i++) { const a = -r * 0.72 + i * r * 0.27, q = z + i * 0.0028; c.B('meat', 'gloss', a, a + 0.036, y - 0.042 + (i % 2) * 0.004, y + 0.04 + (i % 2) * 0.004, q, q + 0.0068, i % 2 ? k : dim(k, 1.12)); for (const [u, v, w] of [[0.006, -0.028, 0.012], [0.013, -0.008, 0.03]]) c.B('meat', 'gloss', a + u, a + u + 0.0032, y + v, y + w, q + 0.006, q + 0.0076, fat); }
+        c.B('meat.leaf', 'felt', -r * 0.5, r * 0.3, y + 0.046, y + 0.066, z - 0.0004, z + 0.012, leaf, 0.003);
+      });
+      c.Lt('dish', 'china', [-0.068, 0, 0], Z, [[0, 0.022], [0.006, 0.026], [0.02, 0.036]], white, 18); c.Lt('dish.sauce', 'gloss', [-0.068, 0, 0.0176], Z, [[0, 0.031], [0.0034, 0.031]], lin(0x3a1c12), 16);
+      if (hi) { for (const e of [-1, 1]) c.Rd('tongs', 'stainless', [-0.008 + e * 0.004, -0.05, 0.0042], [-0.008 + e * 0.012, 0.052, 0.0042], 0.0042, steel, 6); c.B('tongs', 'stainless', -0.0155, -0.0005, -0.056, -0.046, 0, 0.0085, steel); }
+      c.Lt('mug', 'glass', [0.066, 0, 0], Z, [[0, 0.036], [0.012, 0.038], [H, 0.04]], lin(0xe4eef0), 18, { as: { joint: true, solid: false } }); c.Lt('beer', 'gloss', [0.066, 0, 0.0116], Z, [[0, 0.0345], [H - 0.048, 0.036]], lin(0xe0a030), 16); c.Lt('beer.foam', 'felt', [0.066, 0, H - 0.0368], Z, [[0, 0.036], [0.03, 0.036], [0.036, 0.026]], white, 16);
+      return done({ clearance: { front: 0, back: 0, side: 0 } });
+    },
+    // (the chart of beef cuts a grill house hangs on its wall)
+    cuts(c, s) {
+      const { x0, x1, y0, y1, W, H, sp } = c, w9 = { as: { wall: true } }, f = 0.024, yb = y1 - 0.014, k = [lin(0xc8504a), lin(0xe09088), lin(0xa83a34), lin(0xd8786c), lin(0xb84840)], hide = lin(0x5a3a2c), wd = dim(c.C.wood, 0.75), u = Math.min(W - 0.15, (H - 0.2) / 0.7), P = (x, z) => [(x - 0.5) * u, 0.055 + (z - 0.12) * u];
+      c.box('board', 'paper', x0 + f - 0.001, x1 - f + 0.001, yb, y1, f - 0.001, H - f + 0.001, 0, lin(0xf0e6cc), w9);
+      for (const [a, b, z, q] of [[x0, x1, 0, f], [x0, x1, H - f, H], [x0, x0 + f, f - 0.0005, H - f + 0.0005], [x1 - f, x1, f - 0.0005, H - f + 0.0005]]) c.box('frame', sp, a, b, y0, y1, z, q, 0, wd, w9);
+      const T = (pts, q) => c.flat('cow', 'paper', yb, pts.map(([x, z]) => P(x, z)), q);
+      T([[0.02, 0.5], [0.06, 0.44], [0.145, 0.5], [0.165, 0.66], [0.09, 0.7]], hide); T([[0.115, 0.71], [0.15, 0.69], [0.175, 0.745]], hide);
+      for (const [a, b, d, e] of [[0.29, 0.34, 0.37, 0.295], [0.375, 0.415, 0.425, 0.38]]) T([[a, 0.12], [b, 0.12], [d, 0.315], [e, 0.315]], hide);
+      T([[0.76, 0.12], [0.8, 0.12], [0.815, 0.355], [0.765, 0.345]], hide); T([[0.84, 0.12], [0.88, 0.12], [0.9, 0.42], [0.835, 0.37]], hide); T([[0.932, 0.72], [0.95, 0.7], [0.965, 0.42], [0.945, 0.42]], hide);
+      const cut = [[[[0.155, 0.5], [0.27, 0.42], [0.27, 0.76], [0.175, 0.68]], 3], [[[0.28, 0.56], [0.42, 0.56], [0.42, 0.78], [0.28, 0.76]], 0, 'CHUCK'], [[[0.28, 0.34], [0.42, 0.325], [0.42, 0.55], [0.28, 0.55]], 1, 'BEEF ARM'], [[[0.43, 0.56], [0.58, 0.56], [0.58, 0.78], [0.43, 0.78]], 2, 'RIB LOIN'], [[[0.59, 0.56], [0.74, 0.56], [0.74, 0.79], [0.59, 0.78]], 3, 'SIRLOIN'], [[[0.43, 0.325], [0.74, 0.345], [0.74, 0.55], [0.43, 0.55]], 0, 'SHORT RIB'], [[[0.75, 0.355], [0.9, 0.44], [0.925, 0.72], [0.86, 0.785], [0.75, 0.79]], 4, 'BEEF ROUND']];
+      const say = (t, x, z, h, w, q) => c.hi && F.flatWords(c.m, 'word', 'paper', t, { o: [x, yb - 0.0014, z], u: X, v: Z, w: [0, -1, 0] }, h, q, { mid: 1, wide: w, d: 0.0012 });
+      for (const [pts, q, t] of cut) { T(pts, k[q]); if (t) { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), a = Math.min(...xs), b = Math.max(...xs), m = P((a + b) / 2, (Math.min(...zs) + Math.max(...zs)) / 2); say(t, m[0], m[1], 0.034, (b - a) * u * 0.76, white); } }
+      if (c.hi) F.flatWords(c.m, 'word', 'paper', 'TODAYS BEEF', { o: [0, yb, H - 0.072], u: X, v: Z, w: [0, -1, 0] }, 0.05, black, { mid: 1, wide: W * 0.7, d: 0.0012 });
+      return done({ wall: true, mount: 'wall', probes: [{ name: 'height', size: 'h', value: H, range: KIT.cuts.h }], clearance: { front: 0, back: 0, side: 0 } });
+    },
     // (an old coffee house's cups, no two neighbors alike, each on its saucer, on two shelves; jars of beans under them.
     // It stands on the back line)
     cups(c) {
@@ -271,7 +315,7 @@
   F.family({
     id: 'tradefix', name: 'Japanese shop fixtures', kind: 'display', budget: (s) => ({ l0: KIT[s.kind].l0, l1: KIT[s.kind].l1 }),
     slots: { kind: Object.keys(KIT), goods: GOODS, look: LOOKS, finish: ['wood'], species: Object.keys(SPECIES) },
-    dims: { w: (s) => KIT[s.kind].w, d: (s) => KIT[s.kind].d, h: (s) => KIT[s.kind].h }, rules: () => [], styles: { street: { kind: Object.keys(KIT).filter((k) => k !== 'cups'), goods: GOODS, look: LOOKS }, kissaten: { kind: ['cups'], goods: ['tea'], look: LOOKS } }, palette, details: (s) => DET[s.kind],
+    dims: { w: (s) => KIT[s.kind].w, d: (s) => KIT[s.kind].d, h: (s) => KIT[s.kind].h }, rules: () => [], styles: { street: { kind: Object.keys(KIT).filter((k) => !['cups', 'meat', 'cuts', ...DRINKS].includes(k)), goods: GOODS, look: LOOKS }, kissaten: { kind: ['cups'], goods: ['tea'], look: LOOKS }, yakiniku: { kind: ['meat', 'cuts'], goods: ['miso'], look: LOOKS }, drinks: { kind: DRINKS, goods: ['tea'], look: LOOKS } }, palette, details: (s) => DET[s.kind],
     build: (s, lod, m) => { const c = start(s, lod, m); c.s = s; c.sp = s.species; return draw[s.kind](c, s, m); },
   });
   F.JP_TRADES = GOODS;
