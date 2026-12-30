@@ -13,7 +13,9 @@
 
   // ---- shared tools ---------------------------------------------------------------------------------------------------------
   const frac = (v) => v - M.floor(v), h3 = (i, j, k) => frac(M.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453), sm = (a, b, v) => { const t = M.max(0, M.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  const noise = (x, y, z) => { const i = M.floor(x), j = M.floor(y), k = M.floor(z), u = sm(0, 1, x - i), v = sm(0, 1, y - j), w = sm(0, 1, z - k), L = (a, b, t) => a + (b - a) * t; return L(L(L(h3(i, j, k), h3(i + 1, j, k), u), L(h3(i, j + 1, k), h3(i + 1, j + 1, k), u), v), L(L(h3(i, j, k + 1), h3(i + 1, j, k + 1), u), L(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), u), v), w); };
+  // (its cells are asked for again and again: the eight corners of each are kept)
+  const cells = new Float64Array(8192 * 11).fill(NaN);
+  const noise = (x, y, z) => { const i = M.floor(x), j = M.floor(y), k = M.floor(z), q = ((M.imul(i | 0, 73856093) ^ M.imul(j | 0, 19349663) ^ M.imul(k | 0, 83492791)) & 8191) * 11, C = cells; if (C[q] !== i || C[q + 1] !== j || C[q + 2] !== k) { C[q] = i; C[q + 1] = j; C[q + 2] = k; for (let a = 0; a < 8; a++) C[q + 3 + a] = h3(i + (a & 1), j + ((a >> 1) & 1), k + (a >> 2)); } const s1 = (t) => t * t * (3 - 2 * t), u = s1(x - i), v = s1(y - j), w = s1(z - k), a0 = C[q + 3] + (C[q + 4] - C[q + 3]) * u, a1 = C[q + 5] + (C[q + 6] - C[q + 5]) * u, b0 = C[q + 7] + (C[q + 8] - C[q + 7]) * u, b1 = C[q + 9] + (C[q + 10] - C[q + 9]) * u, c0 = a0 + (a1 - a0) * v, c1 = b0 + (b1 - b0) * v; return c0 + (c1 - c0) * w; };
   const fbm = (p, f, s) => 0.6 * noise(p[0] * f + s, p[1] * f, p[2] * f) + 0.4 * noise(p[0] * f * 2.7, p[1] * f * 2.7 + s, p[2] * f * 2.7);
   // weather over the whole piece, corner by corner: rust that breaks out of paint, damp at concrete's foot, dust on rubber
   const AGE = {

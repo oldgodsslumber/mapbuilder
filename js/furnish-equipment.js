@@ -119,7 +119,8 @@
     // (o.sit: it stands on something or is buried in it, its underside never seen: none drawn)
     // (at L1 one cylinder at its widest, square when small: the far view needs the outline only)
     const lathe = (name, mat, c, ax, prof, n, k, o = {}) => m.as(name, mat, () => {
-      if (!hi) { const rm = Math.max(...prof.map((q) => q[1])); const S = prof.map((q) => q[0]), a = Math.min(...S), b = Math.max(...S), e = S[S.length - 1]; /* (a big open bowl stays open, what is in it shows) */ prof = rm >= 0.1 && S[0] === a && e < b - 0.02 ? [[a, rm], [b, rm], [b, rm - 0.012], [e, rm - 0.014]] : [[a, rm], [b, rm]]; n = rm < 0.03 ? 4 : rm < 0.1 ? 6 : Math.min(n, 12); }
+      if (!hi && o.whole) void 0; // (a thing as big as a house keeps its shape far off too)
+      else if (!hi) { const rm = Math.max(...prof.map((q) => q[1])); const S = prof.map((q) => q[0]), a = Math.min(...S), b = Math.max(...S), e = S[S.length - 1]; /* (a big open bowl stays open, what is in it shows) */ prof = rm >= 0.1 && S[0] === a && e < b - 0.02 ? [[a, rm], [b, rm], [b, rm - 0.012], [e, rm - 0.014]] : [[a, rm], [b, rm]]; n = rm < 0.03 ? 4 : rm < 0.1 ? 6 : Math.min(n, 12); }
       else if (o.sit) n = K.sidesFor(Math.max(...prof.map((q) => q[1])), n);
       // (the centre snapped just off the checker's 0.1 mm weld grid, so float noise round it never
       // splits one corner in two)
