@@ -1933,7 +1933,10 @@ What an old downtown casino has kept since the twenties, for Jazz Age. Two famil
 - **`bourbonfix`**, on the casino set's kit (`F.CASINO.kit`), always its `classic` theme: `levers` (a row of slot machines
   with levers, one to each 0.62 m), `roundbar` (4 to 4.6 m across, copper top, a tower of bottles, a lit canopy; the staff's
   way in is at the back; `F.BOURBON.stools` gives the places round it), `pigeon` (the hotel desk's wall of keys and letters),
-  `still` (a copper pot still and its barrel), `phone` (a wooden telephone booth, its door half folded).
+  `still` (a copper pot still and its barrel), `phone` (a wooden telephone booth, its door half folded), `shades` (glass
+  shades on a brass bar, lit, hung low over a table of games), `trough` (a copper trough to wash coins off the hands),
+  `buckets` (coin buckets on a stand), `oysters` (an oyster counter with a bed of ice and globe lamps), `barend` (a panel for
+  the open end of a bar).
 - **`billfix`**, on the museum's kit: `bills`, a row of framed pictures as wide as asked. Twelve pictures (four players, a
   house with an iron balcony, a cocktail, a hand of cards, a paddle steamer, a saxophone, piano keys, a dancer, a drum) in
   eight sets of colors, rolled from the piece's own seed.

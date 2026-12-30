@@ -169,11 +169,13 @@ Made (`js/furnish-bourbon.js`, furniture guide 6.44):
 - A wooden telephone booth.
 - Framed pictures of players and of the town, twelve of them, with no words.
 
-Still to make:
+- Glass shades on a brass bar, hung low over a table of games.
+- A copper trough to wash coins off the hands, with taps, soap and mirrors.
+- A stand of coin buckets.
+- An oyster counter with a bed of ice and globe lamps.
+- A paneled end for a bar, so that no steel box shows.
 
-- A change window and a hand-washing sink. (New, small.)
-- An oyster counter with an ice bed. (New.)
-- Everything else is there already. The casino tables, slots and cage came with this branch; nothing is needed from Louis' newer work.
+Everything else is there already. The casino tables, slots and cage came with this branch; nothing is needed from Louis' newer work.
 
 ### What stands in the rooms so far
 
@@ -187,6 +189,21 @@ Still to make:
 | The Laundry | A long bar, the band's stand, a bench along the back wall, poker and blackjack, barrels to stand at, the still, three old slot machines |
 | Back booth | A round booth, a card table, wine racks, a fireplace |
 | Cellar lobby, vaults, telephone room, tunnel | Leather chairs; racks and barrels; five booths and three desks; barrels and trunks |
+| The Bucket Brigade and its wash room | Lever machines in rows, stands of buckets, a counter for change; the copper troughs next door |
+| Old carriageway and Fresh Enough | Lever machines and benches at the gate; marble tables, a tank, the oyster counter, a bench along the wall |
+| Guest floors | One room, turned round for the next: bed, dresser, wardrobe, chair, pink bath. A corner suite at the end. The same floor four times |
+| Old hotel floors | An iron bed, a washstand, a wardrobe, the washroom down the hall. The same floor twice |
+| Penthouses | A parlor, a bedroom and a bath each: one for the piano, one for the bar, one for books, one for dancing; the owner's has a card room |
+| The Big Spender | Baccarat, roulette and blackjack on one long carpet, a bar, armchairs in the five tall windows |
+| The Shotgun Chapel and its rooms | Pews both sides of a narrow carpet, an altar, a piano; flowers and a desk in the office; dressing tables |
+| Kitchen, pantries, staff dining | A cooking line under two hoods, three benches with heat lamps, a dish corner, cold stores |
+| Cage, vault, count room, cash carts | Stools at the three windows, banks of chips, a counting table, safes, boxes, carts |
+| Security, surveillance | A wall of screens and a desk before it, radios, files, lockers |
+| Offices, wardrobe, slot workshop | Wooden desks with lamps, files, books; rails of costumes; machines waiting to be mended |
+| Cellar stores and plant | Wine, barrels, kegs, ice, old machines under sheets, oysters, linen, the real laundry, stacked tables, stage things, boilers, pumps, switchgear |
+| Staff halls and ways out | Shelves, lockers, benches and boards along the walls, always a clear way through |
+
+The rooms behind are packed by a small tool in the same file, `T.run`: it sets each piece against a wall at the first place clear of doors, windows and other pieces, with room to walk before it. `T.art` then hangs something where a wall is still bare.
 
 `js/jazz-fit.js` lays each room by hand, as `js/louis-fit.js` does. The two share no code yet, on purpose: both branches are still moving. `tests/lib-fit.mjs` holds the checks for a room laid by hand, and could serve both.
 
@@ -197,9 +214,7 @@ Still to make:
 | 1. The outside (**done**) | House, galleries, signs, courtyard, grounds, night lights | `jazz-grounds`, `jazz-place`, pictures |
 | 2. Empty rooms (**done**) | Every room with walls, doors, floors, lamps; stairs; basement; staff ways | `jazz-walk`, floor plans, walk pictures |
 | 3a. Casino floor, The Last Set, lobby, The Laundry (**done**) | Furnished by hand, with the new pieces | `jazz-rooms`, `jazz-walk`, the furniture checks, pictures |
-| 3b. The Bucket Brigade, Fresh Enough | The coin room and its sinks, the oyster bar | The same |
-| 3c. Upstairs | Guest floor, old hotel floor, penthouses, chapel, parlor | Repeated floors all one |
-| 3d. Back of house | Cage, count room, security, dock, kitchen, offices, the real laundry, cellar stores | The same, and secure doors |
+| 3b. Every other room (**done**) | The Bucket Brigade, Fresh Enough, guest floors, old hotel floors, penthouses, chapel, The Big Spender, all of the back of house and the cellar | The same; repeated floors all one |
 | 9. Finish | Night views, sound of the rooms, catalog card | Full suite, once, with the batch |
 
 ## Risks
