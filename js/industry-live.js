@@ -9,7 +9,7 @@
 //   IV.all()      every one of them laid out (a test, an export)
 // Loads after js/inside-live.js and before js/interiors-live.js.
 (function () {
-  const MB = window.MB, D = MB.doc, LL = MB.insideLive, IV = (MB.industryLive = {}), WAIT = 2500, KEEP = 3, UNIT = 'in', NAMES = { ware: 'Warehouse', truck: 'Truck terminal', trade: 'Workshop', factory: 'Factory' }, READY = new Set(['food', 'laundry', 'tanks', 'print', 'loft', 'machine', 'hall', 'bulk', 'clean']); // (READY: the factories whose rooms are done, as in js/factory-inside.js)
+  const MB = window.MB, D = MB.doc, LL = MB.insideLive, IV = (MB.industryLive = {}), WAIT = 2500, KEEP = 3, UNIT = 'in', NAMES = { ware: 'Warehouse', truck: 'Truck terminal', trade: 'Workshop', factory: 'Factory' }, READY = new Set(['food', 'laundry', 'tanks', 'print', 'loft', 'machine', 'hall', 'bulk', 'clean', 'power', 'heat', 'coalheat', 'substation', 'exchange', 'waste', 'transfer']); // (READY: the factories whose rooms are done, as in js/factory-inside.js)
   IV.enabled = true; IV.OFF = new Set(); // (kinds left with the inside they had: 'family:kind')
   const failed = new Set(), bad = new Set(), loaded = new Map(), loading = new Set();
   const indOf = (b) => { const ind = IV.enabled && LL.enabled && b && !b.designId && MB.industryPlan ? MB.industryPlan.of(b) : null; return ind && NAMES[ind.family] && (ind.family !== 'factory' || READY.has(ind.kind)) && !IV.OFF.has(ind.family + ':' + ind.kind) ? ind : null; };

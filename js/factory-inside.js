@@ -10,16 +10,19 @@
  */
 (function (g) {
   const MB = (g.MB = g.MB || {}), FI = (MB.factoryInside = {}), PI = Math.PI;
-  const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], area = (r) => wide(r) * deep(r), r3 = (v) => Math.round(v * 1000) / 1000;
-  FI.READY = new Set(['food', 'laundry', 'tanks', 'print', 'loft', 'machine', 'hall', 'bulk', 'clean']);
+  const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], area = (r) => wide(r) * deep(r), over = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], r3 = (v) => Math.round(v * 1000) / 1000;
+  FI.READY = new Set(['food', 'laundry', 'tanks', 'print', 'loft', 'machine', 'hall', 'bulk', 'clean', 'power', 'heat', 'coalheat', 'substation', 'exchange', 'waste', 'transfer']);
 
   // ---- the machines --------------------------------------------------------------------------------------------------
   const MACH = {}; for (const [fam, l] of Object.entries({ foodline: 'icebins fillet rails grinder prep kettles oven retort freezer canline packline palletizer stall lots icetank iceblocks', linenline: 'sorting washers tunnel dryers ironer',
     tankline: 'mill brewhouse tanks vats press stills steamer koji bottler washerline pasteur jars', printline: 'rolls webpress sheetpress plates binding bundler', handline: 'carding spinning looms reeling basins cutting sewing lasting pianos strings',
-    assyline: 'cnc weld assembly inspect stamping', hallgear: 'jig sections plasma forms batcher lathe veneer glue hotpress trim', bulkline: 'bins hammer mixer pellet roller sifter bagger crusher pans centrifuge dryer reactor column drums tearoll', cleanline: 'servers batteries airunits tools pumps testers' })) for (const k of l.split(' ')) MACH[k] = [fam, k];
+    assyline: 'cnc weld assembly inspect stamping', hallgear: 'jig sections plasma forms batcher lathe veneer glue hotpress trim', bulkline: 'bins hammer mixer pellet roller sifter bagger crusher pans centrifuge dryer reactor column drums tearoll', cleanline: 'servers batteries airunits tools pumps testers',
+    heatline: 'coalheap coalmill boilers oldboilers turbine ash fans bigpumps softener chillers icetanks heatex hottank', wireline: 'transformer switchgear relays cableracks frame switches operators', wasteline: 'bunker heapwall furnace gasclean sortbelt baler chute', depotline: 'filters dosing retorts winding trucksets bodywork sorttable' })) for (const k of l.split(' ')) MACH[k] = [fam, k];
+  MACH.condenser = ['heatline', 'towers'];
+  const DEEP = new Set(['boilers', 'oldboilers']); // (their front on the short side)
   // small things that make up one machine's place, in turn along it
   const SETS = { deckoven: ['deckoven', 'panrack'], dough: ['doughmixer', 'worktable'], packbench: ['packtable'], carts: ['cart', 'hamper', 'cart'], folding: ['foldtop'], bench: ['bench'], barstock: ['steel'], barrels: ['barrel'],
-    saw: ['shear', 'drill'], lathes: ['turner', 'mill', 'drill', 'mill', 'turner', 'grinder'], plating: ['bath'], paint: ['spray', 'partrack', 'spray'], curing: ['blocks', 'panels', 'blocks'], wood: ['planer', 'sawtable', 'bandsaw', 'jointer'], wheels: ['wheel'], kiln: ['kiln'], pressing: ['presser'] };
+    saw: ['shear', 'drill'], lathes: ['turner', 'mill', 'drill', 'mill', 'turner', 'grinder'], plating: ['bath'], paint: ['spray', 'partrack', 'spray'], curing: ['blocks', 'panels', 'blocks'], wood: ['planer', 'sawtable', 'bandsaw', 'jointer'], wheels: ['wheel'], kiln: ['kiln'], pressing: ['presser'], desks: ['desk'] };
   const T = {
     deckoven: ['kitchen', 'bakery', { kind: ['convection'] }], panrack: ['kitchen', 'bakery', { kind: ['panrack'] }], doughmixer: ['kitchen', 'bakery', { kind: ['mixer'] }], worktable: ['kitchen', 'bakery', { kind: ['worktable'] }], handsink: ['kitchen', 'diner', { kind: ['handsink'] }],
     packtable: ['foldtable', 'coin', { look: ['steel', 'laminate'], finish: ['painted'] }, { w: 1.9, d: 0.85 }], foldtop: ['foldtable', 'coin', { look: ['laminate', 'bins'], finish: ['painted'] }, { w: 2.2, d: 1.1 }], cart: ['utility', 'stockroom', { kind: ['cart'], cart: ['platform'] }], hamper: ['warefix', 'ware', { kind: ['hamper'] }], bench: ['jobbench', 'works', { look: ['steel', 'drawers'] }, { w: 1.86, d: 0.75 }],
@@ -29,18 +32,21 @@
     boiler: ['plantfix', 'museum', { kind: ['boiler'] }], heater: ['plantfix', 'museum', { kind: ['heater'] }], pumps: ['plantfix', 'museum', { kind: ['pumps'] }], airbox: ['plantfix', 'museum', { kind: ['airbox'] }], switch: ['plantfix', 'museum', { kind: ['switch'] }], pipes: ['plantfix', 'museum', { kind: ['pipes'] }], compressor: ['warefix', 'ware', { kind: ['compressor'] }], bottles: ['safetykit', 'shop', { kind: ['bottles'] }],
     fridge: ['kitchen', 'diner', { kind: ['reachin'] }], sink3: ['kitchen', 'diner', { kind: ['sink3'] }], cot: ['spafix', 'spa', { kind: ['massage'], look: ['heritage'] }], seat: ['sitbench', 'studio', { look: ['pad', 'slat'] }, { w: 1.5 }], kegs: ['cellar', 'bar', { kind: ['kegs'] }],
     shear: ['craftfix', 'trade', { kind: ['brake'] }], mill: ['craftfix', 'trade', { kind: ['mill'] }], turner: ['metalmachine', 'shop', { kind: ['lathe'] }], bath: ['craftfix', 'trade', { kind: ['tanks'] }], spray: ['spraybooth', 'works', {}, { w: 2.5, d: 1.3 }], partrack: ['craftfix', 'trade', { kind: ['panels'] }, { w: 1.6, d: 0.7 }], blocks: ['craftfix', 'trade', { kind: ['blocks'] }], panels: ['craftfix', 'trade', { kind: ['panels'] }],
-    planer: ['woodmachine', 'shop', { kind: ['planer'] }], bandsaw: ['woodmachine', 'shop', { kind: ['shipsaw'] }], jointer: ['woodmachine', 'shop', { kind: ['jointer'] }], sawtable: ['tablesaw', 'shop', {}], wheel: ['potgear', 'studio', { kind: ['wheel'] }], kiln: ['potgear', 'studio', { kind: ['kiln'] }], presser: ['pressing', 'shop', { kind: ['press'] }], barrel: ['winebarrel', 'cellar', { look: ['standing'] }],
+    planer: ['woodmachine', 'shop', { kind: ['planer'] }], bandsaw: ['woodmachine', 'shop', { kind: ['shipsaw'] }], jointer: ['woodmachine', 'shop', { kind: ['jointer'] }], sawtable: ['tablesaw', 'shop', {}], wheel: ['potgear', 'studio', { kind: ['wheel'] }], kiln: ['potgear', 'studio', { kind: ['kiln'] }], presser: ['pressing', 'shop', { kind: ['press'] }], barrel: ['winebarrel', 'cellar', { look: ['standing'] }], desk: ['office', 'office', { kind: ['desk'], gear: ['monitor', 'papers'] }, { w: 1.5, d: 0.75 }],
   };
   // what stands along the walls, by the work
   const ALONG = { food: ['handsink', 'totes', 'crates', 'shelf', 'bin', 'brooms', 'pallet', 'mopsink', 'cartons', 'panel', 'jack'], laundry: ['hamper', 'shelf', 'soap', 'cart', 'panel', 'hamper', 'brooms', 'cartons', 'bin', 'fan'],
     tanks: ['shelf', 'totes', 'pallet', 'panel', 'kegs', 'crates', 'mopsink', 'brooms', 'cartons', 'bin', 'jack'], bulk: ['pallet', 'shelf', 'panel', 'brooms', 'toolcab', 'bin', 'jack', 'totes', 'crates'], machine: ['toolcab', 'shelf', 'toolboard', 'bin', 'panel', 'pallet', 'brooms', 'cartons', 'jack', 'totes', 'trash'],
     hall: ['toolcab', 'steel', 'shelf', 'pallet', 'panel', 'bottles', 'toolboard', 'bin', 'brooms', 'jack', 'trash'], loft: ['shelf', 'cartons', 'fan', 'hamper', 'bin', 'brooms', 'crates', 'panel', 'totes', 'trash'], print: ['shelf', 'pallet', 'cartons', 'bin', 'panel', 'brooms', 'jack', 'trash', 'totes'], clean: ['shelf', 'totes', 'cartons', 'panel', 'cart', 'brooms'],
+    power: ['toolcab', 'panel', 'shelf', 'pipes', 'toolboard', 'bin', 'drums', 'brooms', 'steel', 'trash', 'eyewash'], heat: ['pipes', 'panel', 'toolcab', 'shelf', 'bin', 'drums', 'brooms', 'toolboard', 'trash'], substation: ['panel', 'toolcab', 'shelf', 'brooms', 'eyewash'], exchange: ['shelf', 'toolcab', 'cartons', 'filer', 'trash', 'brooms'],
+    waste: ['toolcab', 'panel', 'drums', 'shelf', 'bin', 'brooms', 'eyewash', 'steel'], transfer: ['brooms', 'bin', 'toolcab', 'panel', 'drums', 'jack', 'pallet', 'shelf'],
     other: ['shelf', 'pallet', 'panel', 'toolcab', 'bin', 'cartons', 'brooms', 'jack'] };
+  ALONG.coalheat = ALONG.heat;
   const ONCE = /^(brooms|panel|mopsink|jack|eyewash|fan|trash|fridge|sink3)$/, WET = new Set(['food', 'laundry', 'tanks']);
 
   FI.ask = (Q) => Object.assign({}, Q, { rooms: Q.rooms.map((a) => (a.kind === 'step' && !a.open ? Object.assign({}, a, { tall: true }) : a)) });
   // (the floors of its halls: tile or sealed where they are washed down)
-  FI.floors = (Q) => (WET.has(Q.kind) ? ['sealed-concrete', 'quarry', 'sealed-concrete'] : Q.kind === 'clean' ? ['vct', 'sheet-vinyl'] : Q.kind === 'loft' ? ['wood-strip', 'wood-strip', 'sealed-concrete'] : null);
+  FI.floors = (Q) => (WET.has(Q.kind) ? ['sealed-concrete', 'quarry', 'sealed-concrete'] : Q.kind === 'clean' ? ['vct', 'sheet-vinyl'] : Q.kind === 'loft' ? ['wood-strip', 'wood-strip', 'sealed-concrete'] : Q.kind === 'exchange' ? ['vct', 'sheet-vinyl', 'vct'] : ['power', 'heat', 'coalheat', 'substation', 'waste', 'transfer'].includes(Q.kind) ? ['sealed-concrete', 'polished-concrete', 'quarry'] : null);
 
   FI.kit = (k) => {
     const { L, R, H, Q, pickH, hall, inside, put, backTo, first, few, one, hung, size, keep, HALLS, ROOMS, edge, run, dress, board, WS } = k, F = MB.furnish;
@@ -52,8 +58,8 @@
 
     // ---- a room of machines --------------------------------------------------------------------------------------------
     // which way the machine in rect f looks: along its short side, to where there is more floor
-    const frontOf = (a, r, f) => {
-      const w = wide(f), d = deep(f), dirs = Math.abs(w - d) < 0.06 ? [[0, -1], [0, 1], [-1, 0], [1, 0]] : w > d ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]; let best = null, most = -99;
+    const frontOf = (a, r, f, deepOn) => {
+      const w = wide(f), d = deep(f), dirs = Math.abs(w - d) < 0.06 ? [[0, -1], [0, 1], [-1, 0], [1, 0]] : deepOn ? (w > d ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]]) : w > d ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]; let best = null, most = -99;
       for (const n of dirs) {
         const v = n[1] !== 0, past = (q) => (v ? (n[1] < 0 ? f[1] - q[3] : q[1] - f[3]) : n[0] < 0 ? f[0] - q[2] : q[0] - f[2]); let free = v ? (n[1] < 0 ? f[1] - r[1] : r[3] - f[3]) : n[0] < 0 ? f[0] - r[0] : r[2] - f[2];
         for (const q of a.fit) if (q !== f && (v ? q[0] < f[2] - 0.05 && q[2] > f[0] + 0.05 : q[1] < f[3] - 0.05 && q[3] > f[1] + 0.05) && past(q) > -0.05) free = Math.min(free, past(q));
@@ -80,7 +86,7 @@
     const step = (a) => {
       const r = inside(a), row = ((MB.factoryRules || {}).MACHINES || {})[a.m], stock = row && row.stock, was = L.pieces.length;
       if (stock || !(MACH[a.m] || SETS[a.m])) { if (a.cold) ROOMS.cold(r, a); else (HALLS[stock] || HALLS.floorstock)(Object.assign({}, a, { along: wide(r) > deep(r) ? 'u' : 'v' }), r); for (const p of L.pieces.slice(was)) p.main = a.id; return; }
-      const l = (a.fit || []).map((f) => [f, frontOf(a, r, f)]);
+      const l = (a.fit || []).map((f) => [f, frontOf(a, r, f, DEEP.has(a.m))]);
       for (const [f, fr] of l) if (MACH[a.m]) machine(a, f, fr); else set(a, f, fr);
       for (const [f, fr] of l) if (fr.free > 0.1) keep.push([before(f, fr.n, Math.min(0.7, fr.free - 0.02)), 1.95]); // (floor to work at it from)
     };
@@ -111,6 +117,8 @@
       lab: (r) => { line(r, ['worktable', 'worktable', 'sink3', 'fridge'], 'lab bench'); more(r, ['shelf', 'worktable', 'filer', 'eyewash'], 4, 0.3); },
       aid: (r) => { line(r, ['cot', 'handsink', 'filer', 'seat']); more(r, ['shelf', 'eyewash', 'trash'], 2, 0.6); },
       tasting: (r, a) => { ROOMS.break(r, a); more(r, ['barrel', 'kegs', 'barrel'], 3, 0.6); },
+      battery: (r) => { const s = few(2, 'batt', () => L.roll('cleanline', 'factory', { kind: ['batteries'], look: [look] }, { w: 2.4 })); for (const w of ['back', 'left', 'right', 'front']) run(r, w, () => s, { space: 0.15, role: 'battery', most: 2 }); if (!L.pieces.some((p) => p.role === 'battery' && over(p.rect, r))) line(r, ['switch', 'switch']); more(r, ['eyewash', 'panel', 'shelf'], 2, 0.4); },
+      meters: (r) => { line(r, ['switch', 'pipes', 'pumps', 'pipes']); more(r, ['panel', 'shelf', 'toolcab'], 2, 0.3); }, air: (r) => { line(r, ['compressor', 'compressor', 'airbox']); more(r, ['pipes', 'panel', 'shelf'], 2, 0.4); }, crane: (r, a) => ROOMS.guard(r, a), visitors: (r, a) => (ROOMS.training || ROOMS.break)(r, a),
       spares: (r, a) => ROOMS.supplies(r, a), plan: (r, a) => ROOMS.office(r, a),
     };
     return {
