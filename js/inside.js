@@ -227,7 +227,7 @@
     for (const e of entries) if (e.to === z.id) { const q = near(e.x, e.y); if (q) add(q.s, q.m, e.w); }
     for (const o of ways) for (const s of SIDES) { const m = onSide(z.rect, s, o); if (m == null) continue; if (o.kind === 'door') add(s, m, o.w); else { const e = edge(z.rect, s), a = Math.max(e.a + 0.2, m - o.w / 2) - e.a, b = Math.min(e.b - 0.2, m + o.w / 2) - e.a; if (b - a > 0.3) windows.push({ wall: side[s], a: r2(a), b: r2(b), sill: r2(o.sill), head: r2(o.head) }); } }
     for (const q of list) if (q.floor === z.floor && q.hall && q.id !== z.id) for (const s of SIDES) { const t = run(z.rect, s, q.rect, 0.3); if (t && t[1] - t[0] > 0.8) add(s, (t[0] + t[1]) / 2, t[1] - t[0], true); }
-    for (const q of list) if (q.shaft && onF(q, z.floor) && !over(q.rect, z.rect)) for (const g of N.landings(q, list, polys, z.floor)) { const n = g.on && g.on.id === z.id && near(g.x, g.y); if (n) add(n.s, n.m, 1.1); }
+    for (const q of list) if (q.shaft && onF(q, z.floor) && !over(q.rect, z.rect)) for (const g of N.landings(q, list, polys, z.floor)) { const n = g.on && g.on.id === z.id && near(g.x, g.y); for (const c of N.carDoors(q)) { const e = n && (c ? near(c[0], c[1]) : n); if (e) add(e.s, e.m, 1.1); } }
     // (a window with an elevator or a stairwell behind it: the building keeps it, the hall has wall there)
     for (const q of list) if (q.shaft && solid(q) && onF(q, z.floor) && over(q.rect, z.rect)) { const b = f.toBox(q.rect), by = { front: [b[1], b[0], b[2]], back: [D - b[3], b[0], b[2]], left: [b[0], b[1], b[3]], right: [W - b[2], b[1], b[3]] }; for (let i = windows.length - 1; i >= 0; i--) { const [gap, lo, hi] = by[windows[i].wall]; if (gap < 0.6 && Math.min(hi, windows[i].b) - Math.max(lo, windows[i].a) > 0.05) windows.splice(i, 1); } }
     // (two on one stretch of wall are one)
@@ -238,7 +238,7 @@
     return { q: Object.assign({ hall: true, seed: z.seed | 0, W, D, ...(keep.length ? { keep } : {}), doors: own, windows: windows.filter((w) => !own.some((d) => d.wall === w.wall && w.a < d.x + d.w / 2 + 0.1 && w.b > d.x - d.w / 2 - 0.1)) }, more), entry: { s: 's', x: z.rect[0], y: z.rect[1], w: 0 }, frame: f };
   };
   // the floor of a hall that stairs and elevators standing in it take, and the way onto them
-  N.stood = (z, list, polys) => list.filter((q) => q.shaft && solid(q) && onF(q, z.floor) && over(q.rect, z.rect)).flatMap((q) => { const g = N.landing(q, list, polys, z.floor); return [q.rect, [g.x - 0.7, g.y - 0.7, g.x + 0.7, g.y + 0.7]]; });
+  N.stood = (z, list, polys) => list.filter((q) => q.shaft && solid(q) && onF(q, z.floor) && over(q.rect, z.rect)).flatMap((q) => { const g = N.landing(q, list, polys, z.floor); return [q.rect, [g.x - 0.7, g.y - 0.7, g.x + 0.7, g.y + 0.7], ...N.carDoors(q).filter(Boolean).map(([x, y]) => [x - 0.7, y - 0.7, x + 0.7, y + 0.7])]; });
 
   // ---- single pieces ------------------------------------------------------------------------
   N.hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
@@ -352,6 +352,8 @@
     const f = N.shaftFrame(z), far = z.shaft === 'straight' && floor > z.floor && !foot, [x, y] = f.back(z.shaft === 'grand' && floor > z.floor ? 0.8 : f.W / 2, far ? f.D + 0.5 : -0.5);
     return { x, y, out: !N.inPolys(polys, x, y), on: N.at(list.filter((q) => !q.shaft), floor, x, y) };
   };
+  // before each door of elevators side by side; one alone (null): its landing
+  N.carDoors = (z) => { if (!(z.cars > 1)) return [null]; const f = N.shaftFrame(z); return climb(z.shaft, f.W, f.D, 3.6).cars.map((r) => f.back((r[0] + r[2]) / 2, -0.5)); };
   // (a straight stair going on up is met at both its ends: where it arrives, and where the next flight starts)
   N.landings = (z, list, polys, floor) => [false].concat(z.shaft === 'straight' && floor > z.floor && floor < z.to ? [true] : []).map((foot) => N.landing(z, list, polys, floor, foot));
   const greets = (z) => z.hall || /lobby|foyer/i.test(z.name + ' ' + z.place);

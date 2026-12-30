@@ -364,6 +364,14 @@ input[type="color"] { width: 38px; height: 30px; padding: 2px; background: var(-
 .walk-title { align-self: center; padding: 0 8px; font-weight: 600; color: #fff; }
 .walk-why { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); padding: 4px 10px; border-radius: 8px; background: rgba(29, 32, 36, 0.85); color: #fff; font-size: 13px; }
 .walk-prompt { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); padding: 6px 14px; border-radius: 10px; background: rgba(29, 32, 36, 0.85); color: #fff; font-size: 14px; font-weight: 600; pointer-events: none; }
+/* an elevator's floors, over the walk view (js/elevators.js) */
+.walk-lift { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); padding: 12px; border-radius: 12px; background: rgba(29, 32, 36, 0.88); color: #fff; width: 132px; text-align: center; }
+.walk-lift-now { font-size: 26px; font-weight: 700; line-height: 1.2; margin-bottom: 8px; }
+.walk-lift-floors { display: grid; gap: 6px; }
+.walk-lift-floors.many { grid-template-columns: 1fr 1fr; }
+.walk-lift-floors .chip { width: 100%; justify-content: center; text-align: center; font-size: 16px; font-weight: 600; padding: 8px 0; }
+.walk-lift-floors .chip.here { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
+.walk-lift-help { margin-top: 8px; font-size: 12px; line-height: 1.35; opacity: 0.8; }
 .walk-lock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 10px; background: rgba(29, 32, 36, 0.8); color: #fff; font-size: 14px; }
 .walk-dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 2px rgba(0, 0, 0, 0.9); }
 
