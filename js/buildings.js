@@ -2218,7 +2218,7 @@
       if (lp) { fp = lp.fp; if (!Array.isArray(ov.offset) || !(ov.offset[0] || ov.offset[1])) r.lot = lp.lot; }
     }
     if (b.farmPlan && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const fm = MB.farmPlan.of(b, lot, type); if (fm) { fp = fm.fp; r.farm = fm.farm; } } // (the whole farm laid out: js/farm-plan.js)
-    if (b.industryPlan && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const ip = MB.industryPlan.make(b, lot, type, { floors: has('floors') ? ov.floors : 0 }); if (ip) { fp = ip.fp; r.lot = null; r.industry = ip.industry; } } // (a warehouse or trucking place, its yard and its floors: js/industry-plan.js)
+    if (b.industryPlan && !(r.lot && r.lot.works) && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const ip = MB.industryPlan.make(b, lot, type, { floors: has('floors') ? ov.floors : 0 }); if (ip) { fp = ip.fp; r.lot = null; r.industry = ip.industry; } } // (a warehouse, a trucking place, a repair or trade shop, its yard and its floors: js/industry-plan.js)
     if (fp && b.homeGarage) fp = MB.homePlan.addGarage(fp, b.homeGarage, lot);
     // moved by hand on its lot (dragged in Select): [east, north] metres from where it would stand
     const off = Array.isArray(ov.offset) ? ov.offset : null;

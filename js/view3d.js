@@ -22984,6 +22984,7 @@
     scene.background.copy(U3.uHorizon.value);
     if (scene.fog) scene.fog.color.copy(U3.uHorizon.value);
   }
+  V3.lampPools = lampPools; V3.lampsOn = () => U3.uLampOn.value; // (js/works-live.js: a yard's own copies of the furniture's materials)
   V3.setHour = function (hr) {
     hr = +hr;
     look.hour = Number.isFinite(hr) ? ((hr % 24) + 24) % 24 : 12;
