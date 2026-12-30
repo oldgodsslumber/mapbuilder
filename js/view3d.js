@@ -7329,7 +7329,7 @@
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.police3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
     }
-    if (r.features.includes('industry') && !b._sec) MB.industry3d.building({ geo, wins, w3, col, shade: shadeRgb, cyl, walls, ramp: truckRamp, ground: meshGroundAt, zG, z0, fh, low: lowDetail, wall: wallCol, roof: roofCol, trim, row: rowV(r.wallMaterial), truck: (world, t, ang, z) => jpTruck(geo, { wall: { v: 0.5 }, world }, t, ang, () => z, col(0x232426)) }, b);
+    if (r.features.includes('industry') && !b._sec) MB.industry3d.building({ geo, wins, w3, col, shade: shadeRgb, cyl, walls, ramp: (g2, x, y, R, z0r, top, n, k, a0) => { truckRamp(g2, x, y, R, z0r, top, n, k, a0); rampsAt.set(b.id, { x, y, r: R, top: top - z0r }); }, ground: meshGroundAt, zG, z0, fh, low: lowDetail, wall: wallCol, roof: roofCol, trim, row: rowV(r.wallMaterial), truck: (world, t, ang, z) => jpTruck(geo, { wall: { v: 0.5 }, world }, t, ang, () => z, col(0x232426)) }, b);
     // (a town hall's porch, its clock and its flag, js/townhall-3d.js)
     if (r.features.some((f) => /^(town-front|town-clock)$/.test(f))) {
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];

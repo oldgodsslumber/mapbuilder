@@ -97,7 +97,9 @@ const koba = got.find((g) => g.zone === 'industrial/low').koba, close = koba.gap
 check('the machi-koba machine shops stand wall to wall on their lane (most gaps under 1.5 m)', koba.n >= 8 && close.length >= koba.gaps.length * 0.6, koba);
 const F = (f) => got.flatMap((g) => g.feats[f]);
 const logi = got.find((g) => g.zone === 'industrial/high').types.includes('tkb-logistics');
-check('the logistics centres carry a spiral truck ramp', logi && F('truck-ramp').length > 0 && F('truck-ramp').every((t) => t === 'tkb-logistics'), F('truck-ramp'));
+// (laid out by its plan, js/industry-plan.js: the round ramp on a wide lot, freight elevators on a narrow one)
+const ramps = await W(() => MB.doc.list('buildings').filter((b) => { const p = MB.industryPlan.of(b); return p && p.floors[0].rooms.some((a) => a.kind === 'rampwell'); }).map((b) => b.buildingType)), planned = await W(() => MB.doc.list('buildings').filter((b) => b.buildingType === 'tkb-logistics' && MB.industryPlan.of(b)).length);
+check('the logistics centres carry a spiral truck ramp', logi && planned > 0 && ramps.length > 0 && ramps.every((t) => t === 'tkb-logistics'), [planned, ramps.length]);
 // (an incinerator is a rare pick: when the street builds one it has its stack; the plating works always have theirs)
 const incs = got.flatMap((g) => g.types).filter((t) => t === 'tkb-incinerator').length;
 check('the sawtooth factories have their north-light roofs, the incinerators and plating works their stacks', F('roof-monitors').includes('tkb-sawtooth') && (incs === 0 || F('smokestack').includes('tkb-incinerator')) && F('smokestack').length > 0, { saw: F('roof-monitors'), stack: F('smokestack') });
@@ -109,11 +111,11 @@ await settle();
 await W(() => MB.view3d.setHour(14));
 await settle();
 const ramp = await W(() => {
-  const rs = MB.view3d.truckRamps(), want = MB.doc.list('buildings').filter((b) => b.resolved && b.resolved.features.includes('truck-ramp'));
+  const rs = MB.view3d.truckRamps(), want = MB.doc.list('buildings').filter((b) => b.resolved && (b.resolved.features.includes('truck-ramp') || (MB.industryPlan.of(b) && MB.industryPlan.of(b).floors[0].rooms.some((a) => a.kind === 'rampwell'))));
   const inside = (p, fp) => { let c = false; for (let i = 0, j = fp.length - 1; i < fp.length; j = i++) { const a = fp[i], b = fp[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   return { drawn: rs.length, want: want.length, out: rs.filter((r) => { const fp = MB.doc.get('buildings', r.id).resolved.footprint; return [0, 1, 2, 3].some((k) => !inside([r.x + Math.cos(k * Math.PI / 2) * (r.r - 0.3), r.y + Math.sin(k * Math.PI / 2) * (r.r - 0.3)], fp)); }).length, rs: rs.map((r) => ({ r: +r.r.toFixed(1), top: +r.top.toFixed(1) })) };
 });
-check('the 3D view builds every truck ramp, inside its building\'s footprint and up to the roof', ramp.want > 0 && ramp.drawn === ramp.want && !ramp.out && ramp.rs.every((r) => r.r >= 9 && r.top >= 23), ramp);
+check('the 3D view builds every truck ramp, inside its building\'s footprint and up to the top deck', ramp.want > 0 && ramp.drawn === ramp.want && !ramp.out && ramp.rs.every((r) => r.r >= 9 && r.top >= 16), ramp);
 // Japanese trucks at the docks: cab-over wing trucks and container chassis, never a 53 ft US rig
 const trucks = await W(() => {
   const out = { kinds: {}, plain: 0, long: 0 };
