@@ -126,9 +126,9 @@
     for (let i = 0, N = 300; i < N; i++) { const z = 1 - Math.sqrt(1 - (i + hash(i, 71)) / N), a = hash(i, 72) * PI * 2, r = (1 - z) * (0.9 + 0.09 * hash(i, 73)); leaf(m, [Math.cos(a) * r, Math.sin(a) * r, z * 0.985], unit([Math.cos(a), Math.sin(a), 0.35]), 0.12 + 0.07 * hash(i, 74), i + 900, z); }
   };
   // (over a length of clipped hedge: 1.2 long, a tall one 1 m through and 2.1 high, a low one 0.7 and 0.8; narrower at the top)
-  Y.HEDGE = { 'hedge-tall': [1.2, 1, 2.1, 340], 'hedge-low': [1.2, 0.7, 0.8, 170] };
+  Y.HEDGE = { 'hedge-tall': [1.2, 1, 2.1, 340], 'hedge-low': [1.2, 0.7, 0.8, 170], 'hedge-box': [0.9, 0.24, 0.37, 150, 0.065, 1] }; // (long, through, high, leaves, a leaf's size, how wide at the top)
   for (const name of Object.keys(Y.HEDGE)) G[name] = (m) => {
-    const [L, W, H, N] = Y.HEDGE[name], { unit } = K(), side = H * L, cap = W * 0.72 * L, all = side * 2 + cap, lean = (W * 0.14) / H; for (let i = 0; i < N; i++) { const q = ((i + 0.5) / N) * all, x = (hash(i, 81) - 0.5) * L, f = hash(i, 82), bump = 0.02 * hash(i, 83); if (q < side * 2) { const s = q < side ? 1 : -1, z = 0.03 + f * (H - 0.03); leaf(m, [x, s * (W / 2 - z * lean + bump), z], unit([0, s, lean + 0.1]), 0.12 + 0.07 * hash(i, 84), i, z / H - 0.3); } else leaf(m, [x, (f - 0.5) * W * 0.72, H + bump], [0, 0, 1], 0.12 + 0.07 * hash(i, 84), i, 0.9); }
+    const [L, W, H, N, l0 = 0.12, top = 0.72] = Y.HEDGE[name], { unit } = K(), side = H * L, cap = W * top * L, all = side * 2 + cap, lean = (W * (1 - top)) / 2 / H, big = (i) => l0 * (1 + 0.58 * hash(i, 84)); for (let i = 0; i < N; i++) { const q = ((i + 0.5) / N) * all, x = (hash(i, 81) - 0.5) * L, f = hash(i, 82), bump = 0.02 * hash(i, 83); if (q < side * 2) { const s = q < side ? 1 : -1, z = 0.03 + f * (H - 0.03); leaf(m, [x, s * (W / 2 - z * lean + bump), z], unit([0, s, lean + 0.1]), big(i), i, z / H - 0.3); } else leaf(m, [x, (f - 0.5) * W * top, H + bump], [0, 0, 1], big(i), i, 0.9); }
   };
   // a mound of leaves: folded blades leaning out from the middle
   function leaves(m, n, z, R, h, ks) {
@@ -146,6 +146,75 @@
     'rocker-seat': (m) => { for (let i = 0; i < 6; i++) box(m, 0.21 - i * 0.078, 0, 0.428 - 0.012 * Math.sin((i / 5) * PI), 0.036, 0.22, 0.011, 0.006); },
     'armchair-frame': (m) => { for (const s of [-0.27, 0.27]) { box(m, 0.2, s, 0.26, 0.026, 0.024, 0.28, 0.006); board(m, [-0.22, s, -0.02], [-0.42, s, 0.9], 0.05, 0.045, ONE, X, 0.006); board(m, [0.29, s * 1.06, 0.565], [-0.36, s * 1.06, 0.555], 0.105, 0.024, ONE, UP, 0.01); box(m, -0.01, s, 0.305, 0.23, 0.013, 0.035, 0.005); } box(m, 0.215, 0, 0.3, 0.013, 0.25, 0.04, 0.005); for (const [z, h] of [[0.9, 0.05], [0.42, 0.03]]) { const x = -0.225 - ((z - 0.02) / 0.92) * 0.2; board(m, [x, -0.25, z], [x, 0.25, z], h * 2, 0.022, ONE, [1, 0, 0.22], 0.007); } },
     'armchair-seat': (m) => { box(m, 0, 0, 0.375, 0.225, 0.24, 0.045, 0.03); for (let i = 0; i < 6; i++) { const y = -0.2 + i * 0.08; board(m, [-0.3, y, 0.43], [-0.4, y, 0.86], 0.058, 0.014, ONE, [1, 0, 0.22], 0.005); } K().rbox(m, [-0.24, 0, 0.6], K().unit([-0.22, 0, 1]), 0.17, S, 0.23, K().unit([1, 0, 0.22]), 0.04, 0.03, [0.95, 0.95, 0.95]); },
+  });
+
+  // ---- flowers: a stem and its leaves (1 high), and each kind's head at true size, its middle at the top of the stem
+  // a blade along pts, w[i] wide at each, lying across `side`
+  const blade = (m, pts, w, side, k = ONE) => { const { sub, cross, unit, add, shade } = K(); for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], n0 = unit(cross(sub(b, a), side)), n = n0[2] < 0 ? n0.map((v) => -v) : n0, c = shade(k, 0.8 + (0.25 * i) / pts.length), A = add(a, side, -w[i] / 2), B = add(a, side, w[i] / 2), C = add(b, side, w[i + 1] / 2), D = add(b, side, -w[i + 1] / 2); if (w[i + 1] < 0.002) m.tri(A, B, b, n, c); else m.quad(A, B, C, D, n, c); } };
+  const pol = (a, r, z) => [Math.cos(a) * r, Math.sin(a) * r, z], round = (a) => [-Math.sin(a), Math.cos(a), 0];
+  // a ring of n petals: from r0 out to r1, z0 to z1, widest (w) at the middle, that raised by b
+  const whorl = (m, n, r0, r1, z0, z1, w, b, k = ONE, turn = 0) => { for (let i = 0; i < n; i++) { const a = turn + (i / n) * PI * 2, c = i % 2 ? k : K().shade(k, 0.9); blade(m, [pol(a, r0, z0), pol(a, (r0 + r1) / 2, (z0 + z1) / 2 + b), pol(a, r1, z1)], [w * 0.45, w, 0.001], round(a), c); } };
+  Object.assign(G, {
+    'flower-stem': (m) => { tube(m, [0, 0, 0], [0.008, 0.004, 1], 0.0055, 4, [0.95, 0.95, 0.95]); for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.4, h = 0.45 + 0.2 * hash(i, 91), o = 0.07 + 0.05 * hash(i, 92); blade(m, [pol(a, 0.006, 0.02), pol(a, o * 0.45, h * 0.62), pol(a, o, h)], [0.014, 0.024, 0.001], round(a), [0.85 + 0.1 * (i % 3), 0.9 + 0.1 * (i % 3), 0.85]); } },
+    'flower-tulip': (m) => { whorl(m, 3, 0.012, 0.034, -0.025, 0.09, 0.066, 0, [0.88, 0.88, 0.88], 0.5); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2, r = i % 2 ? 0.045 : 0.041; blade(m, [pol(a, 0.01, -0.025), pol(a, r, 0.012), pol(a, r, 0.055), pol(a, 0.03, 0.095)], [0.018, 0.05, 0.048, 0.001], round(a), i % 2 ? ONE : [0.9, 0.9, 0.9]); } },
+    'flower-daisy': (m) => { whorl(m, 11, 0.012, 0.072, 0.004, 0.006, 0.03, 0.008); turned(m, [0, 0, 0], [[0, 0.022], [0.012, 0.018], [0.017, 0.006]], 7, lin(0xe2a92c), [false, true]); },
+    'flower-daffodil': (m) => { whorl(m, 6, 0.01, 0.07, 0.0, 0.012, 0.044, 0.006); turned(m, [0, 0, 0], [[0, 0.016], [0.03, 0.02], [0.046, 0.032]], 8, [1, 0.72, 0.5], [false, false]); },
+    'flower-lavender': (m) => { for (let i = 0; i < 24; i++) { const t = i / 23, a = i * 2.4, r = 0.016 * (1.25 - t); leaf(m, pol(a, r, -0.03 + 0.25 * t), K().unit(pol(a, 1, 0.5)), 0.042 - 0.014 * t, i, t); } },
+    'flower-iris': (m) => { for (let i = 0; i < 3; i++) { const a = (i / 3) * PI * 2; blade(m, [pol(a, 0.008, 0), pol(a, 0.034, 0.05), pol(a, 0.012, 0.112)], [0.016, 0.052, 0.012], round(a)); const b = a + PI / 3; blade(m, [pol(b, 0.008, 0.005), pol(b, 0.045, 0.02), pol(b, 0.075, -0.02), pol(b, 0.078, -0.05)], [0.016, 0.04, 0.052, 0.012], round(b), [0.82, 0.82, 0.86]); blade(m, [pol(b, 0.012, 0.012), pol(b, 0.045, 0.025)], [0.008, 0.012], round(b), lin(0xe8b830)); } },
+    'flower-sunflower': (m) => { const f = m.pos.length; whorl(m, 15, 0.06, 0.15, 0.0, 0.012, 0.05, 0.01); whorl(m, 13, 0.06, 0.135, -0.006, 0.0, 0.05, 0.006, [0.85, 0.85, 0.85], 0.2); turned(m, [0, 0, 0], [[-0.02, 0.04], [0, 0.07], [0.014, 0.062], [0.02, 0.03]], 12, lin(0x4a3018), [true, true]); const c = Math.cos(0.8), s = Math.sin(0.8); for (const L of [m.pos, m.nrm]) for (let i = f; i < L.length; i += 3) { const x = L[i], up = L[i + 1]; L[i] = x * c + up * s; L[i + 1] = up * c - x * s; } }, // (its face tipped to the sun)
+    // (the plain ones, for further off: a stem and leaves in three triangles, a head in a few: 1 across the half, 1 high)
+    'far-stem': (m) => { for (let i = 0; i < 3; i++) flatTri(m, pol(i * 2.094, 1, 0.03), pol((i + 1) * 2.094, 1, 0.03), [0, 0, 1], i ? ONE : [0.82, 0.82, 0.82]); },
+    'far-head3': (m) => farHead(m, 3), 'far-head4': (m) => farHead(m, 4),
+  });
+  function flatTri(m, a, b, c, k) { const { sub, cross, unit } = K(); m.tri(a, b, c, unit(cross(sub(b, a), sub(c, a))), k); }
+  function farHead(m, n) { for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2, b = a + (PI * 2) / n; flatTri(m, pol(a, 1, 0.35), pol(b, 1, 0.35), [0, 0, 1], i % 2 ? ONE : [0.9, 0.9, 0.9]); flatTri(m, pol(b, 1, 0.35), pol(a, 1, 0.35), [0, 0, -0.3], [0.72, 0.72, 0.72]); } }
+
+  // ---- what grows in the vegetable beds, a plant to a shape, in its own colors
+  const GR = [0x4a7a3b, 0x5d8a3e, 0x3d6e35, 0x6f9a4a].map((h) => () => lin(h)), grn = (i) => GR[i % 4]();
+  // (a leaf in a color of its own)
+  const leafK = (m, c, o, l, i, k) => { const f = m.col.length; leaf(m, c, o, l, i, 0.5); for (let j = f; j < m.col.length; j++) m.col[j] *= k[(j - f) % 3]; };
+  const fruit = (m, c, r, k, n = 8) => turned(m, c, [[-r * 0.92, r * 0.35], [-r * 0.5, r * 0.88], [0.05 * r, r], [r * 0.6, r * 0.78], [r * 0.86, r * 0.3]], n, k, [true, true]);
+  Object.assign(G, {
+    'crop-tomato': (m) => {
+      const wire = lin(0x9aa0a6), { unit } = K(); for (let i = 0; i < 4; i++) { const a = PI / 4 + (i * PI) / 2; tube(m, pol(a, 0.17, 0), pol(a, 0.22, 1.25), 0.004, 5, wire); } for (const [z, r] of [[0.4, 0.186], [0.8, 0.202], [1.2, 0.218]]) K().torus(m, [0, 0, z], UP, r, 0.004, 14, 4, wire);
+      for (let i = 0; i < 3; i++) rod(m, bend([[0, 0, 0], pol(i * 2.1, 0.07, 0.4), pol(i * 2.1 + 0.6, 0.09, 0.8 + i * 0.14)], 0.1, 3), 0.007, 5, grn(3));
+      for (let i = 0; i < 120; i++) { const z = 0.1 + 1.08 * hash(i, 101), a = i * 2.4, r = (0.09 + 0.16 * hash(i, 102)) * (1.12 - 0.45 * (z / 1.25)), o = unit(pol(a, 1, 0.55)); leafK(m, pol(a, r, z), o, 0.1 + 0.06 * hash(i, 103), i, grn(i)); }
+      for (let i = 0; i < 7; i++) { const a = i * 2.05 + 0.5; fruit(m, pol(a, 0.175, 0.28 + 0.1 * i), 0.034 + 0.008 * hash(i, 104), lin(i % 4 === 3 ? 0x8aa04a : 0xc8331f)); }
+    },
+    'crop-corn': (m) => {
+      tube(m, [0, 0, 0], [0.02, 0.01, 1.5], 0.014, 7, grn(3), 0.007); for (let i = 0; i < 9; i++) { const a = i * PI + hash(i, 111) * 0.8, z = 0.18 + i * 0.145, L = 0.5 - Math.abs(i - 4) * 0.03; blade(m, [pol(a, 0.012, z), pol(a, L * 0.3, z + 0.2), pol(a, L * 0.62, z + 0.24), pol(a, L * 0.88, z + 0.12), pol(a, L, z - 0.03)], [0.03, 0.055, 0.052, 0.032, 0.001], round(a), i % 2 ? grn(0) : grn(1)); }
+      for (let i = 0; i < 7; i++) blade(m, [[0.02, 0.01, 1.48], pol(i * 0.9, 0.05, 1.63), pol(i * 0.9, 0.1, 1.68)], [0.008, 0.012, 0.001], round(i * 0.9), lin(0xc9a860)); for (const [a, z] of [[0.7, 0.72], [3.6, 0.9]]) { tube(m, pol(a, 0.02, z), pol(a, 0.065, z + 0.17), 0.022, 7, grn(3), 0.012); for (let i = 0; i < 3; i++) blade(m, [pol(a, 0.065, z + 0.17), pol(a + i * 0.3 - 0.3, 0.09, z + 0.2), pol(a + i * 0.3 - 0.3, 0.1, z + 0.16)], [0.012, 0.01, 0.001], round(a), lin(0x7a4a28)); }
+    },
+    'crop-kale': (m) => { for (let i = 0; i < 15; i++) { const a = i * 2.4, t = i / 14, L = 0.26 - 0.1 * t, h = 0.14 + 0.24 * t, side = round(a), c = lin(i % 3 ? 0x4a6f5a : 0x5c8068); tube(m, pol(a, 0.01, 0.02), pol(a, L * 0.4, h * 0.7), 0.005, 4, lin(0x9fb890)); const n = 5, P = (j, s) => { const f = j / n, w = 0.075 * Math.sin(PI * Math.min(0.94, 0.16 + f * 0.8)) * (1 + (j % 2 ? 0.22 : -0.1)), q = pol(a, L * (0.35 + 0.65 * f), h * (0.62 + 0.75 * f - 0.42 * f * f) + (s ? (j % 2 ? 0.018 : -0.008) + w * 0.25 : 0)); return K().add(q, side, s * w); }; for (let j = 0; j < n; j++) for (const s of [-1, 1]) { flatTri(m, P(j, 0), P(j + 1, 0), P(j, s), K().shade(c, s > 0 ? 1 : 0.9)); flatTri(m, P(j + 1, 0), P(j + 1, s), P(j, s), K().shade(c, s > 0 ? 1.1 : 0.97)); } } },
+    'crop-lettuce': (m) => { for (let i = 0; i < 22; i++) { const a = i * 2.4, t = i / 21, L = 0.15 - 0.1 * t, h = 0.05 + 0.1 * t, s = round(a), k = 0.78 + 0.34 * t; blade(m, [pol(a, 0.012, 0.01), pol(a, L * 0.6, h * 0.75), pol(a, L, h + 0.012), pol(a, L * 1.04, h - 0.012 + 0.02 * hash(i, 121))], [0.03, 0.1 - 0.03 * t, 0.11 - 0.05 * t, 0.06], s, [k, k, k * 0.9]); } },
+    'crop-carrot': (m) => { const { unit } = K(); for (let i = 0; i < 8; i++) { const a = i * 2.4, o = 0.05 + 0.05 * hash(i, 131), h = 0.16 + 0.08 * hash(i, 132); blade(m, [pol(a, 0.006, 0), pol(a, o * 0.5, h * 0.7), pol(a, o, h)], [0.005, 0.005, 0.004], round(a), grn(3)); for (let j = 0; j < 5; j++) { const f = 0.45 + j * 0.13; leafK(m, pol(a + (j % 2 ? 0.25 : -0.25), o * f, h * Math.min(1, f + 0.1)), unit([Math.cos(a) * 0.4, Math.sin(a) * 0.4, 1]), 0.05, i * 5 + j, grn(3)); } } fruit(m, [0, 0, 0.004], 0.016, lin(0xd9772c), 6); },
+    'crop-squash': (m) => { for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.08 + 0.3 * Math.sqrt(hash(i, 141)), h = 0.16 + 0.16 * hash(i, 142), c = pol(a, r, h), R = 0.1 + 0.045 * hash(i, 143), n = 9; tube(m, pol(a, r * 0.3, 0), c, 0.007, 4, grn(3)); for (let j = 0; j < n; j++) { const P = (q) => { const t = (q / n) * PI * 2, f = R * (q % 3 === 0 ? 1.08 : 0.86); return [c[0] + Math.cos(t) * f, c[1] + Math.sin(t) * f, h + (q % 2 ? 0.022 : 0.034) - 0.12 * f * Math.cos(t - a)]; }; flatTri(m, c, P(j), P((j + 1) % n), K().shade(grn(i), j % 2 ? 1 : 0.9)); } } tube(m, [0.14, 0.05, 0.045], [0.31, 0.13, 0.05], 0.042, 9, lin(0xd89a2f), 0.028); fruit(m, [0.14, 0.05, 0.045], 0.043, lin(0xd89a2f)); fruit(m, [0.31, 0.13, 0.05], 0.028, lin(0xd89a2f)); for (const a of [2.2, 4.4]) whorl(m, 5, 0.01, 0.055, 0.17, 0.2, 0.045, 0, lin(0xeab02c), a); },
+    // (0.6 of a row of poles: 0.32 to each side at the foot, scaled)
+    'crop-bean': (m) => { const { unit } = K(), wood = lin(0x9c8468); for (const s of [-1, 1]) { tube(m, [s * 0.32, 0, -0.03], [-s * 0.05, 0, 1.8], 0.012, 6, wood); rod(m, [[s * 0.32, 0.03, 0], [s * 0.18, -0.03, 0.7], [s * 0.04, 0.025, 1.4]], 0.005, 4, grn(3)); for (let i = 0; i < 46; i++) { const t = (i + hash(i, 151)) / 46; leafK(m, [s * 0.32 * (1 - t) + (hash(i, 152) - 0.5) * 0.07, (hash(i, 153 + s) - 0.5) * 0.6 * (1 - t * 0.3), 0.06 + t * 1.55], unit([s, (hash(i, 154) - 0.5) * 0.8, 0.45]), 0.1 + 0.04 * hash(i, 155), i, grn(i)); } for (let i = 0; i < 5; i++) { const t = 0.2 + i * 0.15, x = s * (0.32 * (1 - t) + 0.045), y = (hash(i, 156 + s) - 0.5) * 0.45, z = 0.1 + t * 1.5; blade(m, [[x, y, z], [x + s * 0.01, y, z - 0.07], [x, y, z - 0.14]], [0.006, 0.011, 0.003], S, lin(0x7fae4a)); } } },
+  });
+
+  // ---- garden ornaments, turned from stone (the fountain's basins 1 across the half, scaled; its middle as it is)
+  Object.assign(G, {
+    urn: (m) => {
+      box(m, 0, 0, 0.02, 0.26, 0.26, 0.05, 0.012); box(m, 0, 0, 0.27, 0.2, 0.2, 0.22, 0.008); for (const a of [0, 1, 2, 3]) { const c = Math.cos((a * PI) / 2), s = Math.sin((a * PI) / 2); box(m, c * 0.2, s * 0.2, 0.27, c ? 0.006 : 0.14, s ? 0.006 : 0.14, 0.15, 0.004, [0.9, 0.9, 0.9]); } box(m, 0, 0, 0.485, 0.245, 0.245, 0.022, 0.01);
+      box(m, 0, 0, 0.525, 0.12, 0.12, 0.02, 0.006); turned(m, [0, 0, 0], [[0.54, 0.11], [0.56, 0.1], [0.585, 0.055], [0.615, 0.055], [0.625, 0.07], [0.635, 0.055], [0.66, 0.1], [0.7, 0.18], [0.75, 0.225], [0.8, 0.235], [0.85, 0.225], [0.89, 0.24], [0.915, 0.285], [0.94, 0.29], [0.95, 0.275], [0.93, 0.24]], 28, ONE, [false, false]);
+      for (let i = 0; i < 18; i++) { const a = (i / 18) * PI * 2; rod(m, [pol(a, 0.1, 0.655), pol(a, 0.185, 0.7), pol(a, 0.23, 0.75)], 0.012, 5, [0.96, 0.96, 0.96]); } K().disc(m, [0, 0, 0.925], UP, 0.245, 20, lin(0x3a2c22));
+    },
+    'urn-bloom': (m) => { const { unit } = K(); for (let i = 0; i < 17; i++) { const t = (i + 0.5) / 17, a = i * 2.4, l = Math.asin(1 - t * 0.95), c = [Math.cos(a) * Math.cos(l) * 0.29, Math.sin(a) * Math.cos(l) * 0.29, 1.02 + Math.sin(l) * 0.24]; petals(m, c, 0.05 + 0.015 * hash(i, 161), unit([c[0], c[1], c[2] - 1])); } },
+    sundial: (m) => {
+      turned(m, [0, 0, 0], [[-0.08, 0.3], [0.05, 0.3], [0.065, 0.285], [0.065, 0.22], [0.12, 0.22], [0.14, 0.2], [0.15, 0.13], [0.2, 0.1], [0.32, 0.13], [0.42, 0.115], [0.62, 0.07], [0.74, 0.065], [0.78, 0.09], [0.81, 0.08], [0.86, 0.15], [0.89, 0.22], [0.9, 0.24], [0.94, 0.24], [0.95, 0.23]], 28, ONE, [false, true]);
+      const br = lin(0x8a6a34); turned(m, [0, 0, 0], [[0.95, 0.17], [0.958, 0.17], [0.961, 0.165]], 28, br, [false, true]); for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; board(m, pol(a, 0.12, 0.963), pol(a, 0.155, 0.963), 0.009, 0.004, lin(0x4a3818), UP, 0.001); } for (const s of [-0.005, 0.005]) m.tri([-0.11, s, 0.96], [0.1, s, 0.96], [0.1, s, 1.12], [0, Math.sign(s), 0], br); board(m, [-0.11, 0, 0.96], [0.1, 0, 1.12], 0.011, 0.006, br, UP, 0.002); tube(m, [0.1, 0, 0.96], [0.1, 0, 1.12], 0.006, 6, br);
+    },
+    birdbath: (m) => {
+      turned(m, [0, 0, 0], [[-0.08, 0.2], [0.03, 0.2], [0.05, 0.185], [0.055, 0.14], [0.09, 0.11], [0.13, 0.07], [0.22, 0.062], [0.34, 0.085], [0.44, 0.07], [0.58, 0.052], [0.63, 0.07], [0.65, 0.06], [0.68, 0.1], [0.73, 0.22], [0.78, 0.3], [0.815, 0.325], [0.84, 0.325], [0.848, 0.31], [0.83, 0.285], [0.8, 0.24], [0.785, 0.14], [0.78, 0.02]], 30, ONE, [false, false]);
+      for (let i = 0; i < 20; i++) { const a = (i / 20) * PI * 2; rod(m, [pol(a, 0.1, 0.682), pol(a, 0.215, 0.726), pol(a, 0.3, 0.782)], 0.009, 4, [0.95, 0.95, 0.95]); } K().disc(m, [0, 0, 0.815], UP, 0.262, 26, lin(0x5f8fa8));
+    },
+    'fountain-basin': (m) => { turned(m, [0, 0, 0], [[-0.15, 1], [0.08, 1], [0.1, 0.985], [0.12, 0.95], [0.3, 0.95], [0.33, 0.97], [0.35, 1.01], [0.41, 1.02], [0.43, 1.0], [0.43, 0.87], [0.41, 0.85], [0.1, 0.85]], 40, ONE, [false, false]); K().disc(m, [0, 0, 0.31], UP, 0.855, 40, lin(0x4f8598)); for (const r of [0.34, 0.55, 0.74]) K().ring(m, [0, 0, 0.314], UP, r, 0.012, 32, lin(0x86b4c2)); },
+    'fountain-middle': (m) => {
+      const wt = lin(0x5f93a8), jet = lin(0xd8eaf0); turned(m, [0, 0, 0], [[0.1, 0.2], [0.34, 0.2], [0.37, 0.17], [0.4, 0.1], [0.5, 0.085], [0.6, 0.12], [0.7, 0.09], [0.76, 0.1], [0.8, 0.2], [0.87, 0.36], [0.92, 0.43], [0.96, 0.44], [0.97, 0.42], [0.95, 0.38], [0.92, 0.3]], 30, ONE, [false, false]); K().disc(m, [0, 0, 0.945], UP, 0.385, 28, wt);
+      turned(m, [0, 0, 0], [[0.94, 0.08], [1.0, 0.055], [1.12, 0.07], [1.2, 0.05], [1.24, 0.1], [1.29, 0.18], [1.32, 0.19], [1.325, 0.17], [1.31, 0.14]], 22, ONE, [false, false]); K().disc(m, [0, 0, 1.314], UP, 0.15, 20, wt); tube(m, [0, 0, 1.31], [0, 0, 1.62], 0.012, 7, jet, 0.005);
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; rod(m, [pol(a, 0.005, 1.6), pol(a, 0.05, 1.63), pol(a, 0.1, 1.52), pol(a, 0.125, 1.33)], 0.004, 4, jet); } for (let i = 0; i < 14; i++) { const a = (i / 14) * PI * 2; rod(m, [pol(a, 0.435, 0.965), pol(a, 0.475, 0.9), pol(a, 0.51, 0.65), pol(a, 0.525, 0.32)], 0.0045, 4, jet); }
+    },
   });
 
   const FUR = { frame: '#2a2b2d', seat: '#2a2b2d' };
@@ -170,6 +239,6 @@
   };
   // which way a piece faces, along (u, v): as it was turned, or for the ones set square to the house, their front
   Y.face = (p) => (p.ang != null ? [Math.cos(p.ang), Math.sin(p.ang)] : p.t === 'table' ? [1, 0] : p.t === 'umbrella' || p.t === 'planter' || p.t === 'sidetable' || p.t === 'firepit' ? [1, 0] : [0, -1]);
-  Y.SHAPES = Object.keys(G);
+  Y.SHAPES = Object.keys(G).filter((k) => !k.startsWith('far-'));
   Y.geometry = (THREE, shape) => { const m = new (K().Mesh)(); G[shape](m); const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', m.pos], ['normal', m.nrm], ['color', m.col]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), 3)); return g; };
 })();
