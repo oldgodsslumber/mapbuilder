@@ -149,9 +149,10 @@
       sAcc += seg;
       if (ra < 1e-4 && rb < 1e-4) continue;
       const sl = (ra - rb) / Math.max(1e-5, Math.hypot(sb - sa, ra - rb));
+      const way = m.bore && sb < sa - 1e-9 ? (sb - sa) / seg : 1; // (m.bore: a length that runs back is the inside of a hollow and looks inward)
       for (let i = 0; i < n; i++) {
         const t0 = a0 + ((a1 - a0) * i) / n, t1 = a0 + ((a1 - a0) * (i + 1)) / n;
-        const n0 = unit(add(rad(t0), ax.map((x) => x * sl))), n1 = unit(add(rad(t1), ax.map((x) => x * sl))), nm = unit(add(n0, n1)), nv = (e, t, d) => (at[e][j] ? add(rad(t).map((x) => x * at[e][j][0]), ax.map((x) => x * at[e][j][1])) : d);
+        const n0 = unit(add(rad(t0).map((x) => x * way), ax.map((x) => x * sl))), n1 = unit(add(rad(t1).map((x) => x * way), ax.map((x) => x * sl))), nm = unit(add(n0, n1)), nv = (e, t, d) => (at[e][j] ? add(rad(t).map((x) => x * at[e][j][0]), ax.map((x) => x * at[e][j][1])) : d);
         const na = nv(0, t0, n0), nb = nv(0, t1, n1), nc = nv(1, t1, n1), nd = nv(1, t0, n0);
         const A = ring(sa, ra, t0), B = ring(sa, ra, t1), C = ring(sb, rb, t1), D = ring(sb, rb, t0);
         const UA = [t0 * rm, s0], UB = [t1 * rm, s0], UC = [t1 * rm, s0 + seg], UD = [t0 * rm, s0 + seg];
