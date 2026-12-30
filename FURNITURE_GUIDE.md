@@ -1926,6 +1926,18 @@ the checker they are hollow.
 **Budgets (L0 / L1):** most kinds 3,000 to 20,000 / 160 to 1,050; `arch` 30,000 / 1,300, `flood` 26,000 / 1,400, `cottage`
 52,000 / 1,500; `feast`, `stalls`, `gowns`, `coppers`, `fence` and `waves` by width.
 
+### 6.44 Old casino set (js/furnish-bourbon.js)
+
+What an old downtown casino has kept since the twenties, for Jazz Age. Two families, no words on any of it.
+
+- **`bourbonfix`**, on the casino set's kit (`F.CASINO.kit`), always its `classic` theme: `levers` (a row of slot machines
+  with levers, one to each 0.62 m), `roundbar` (4 to 4.6 m across, copper top, a tower of bottles, a lit canopy; the staff's
+  way in is at the back; `F.BOURBON.stools` gives the places round it), `pigeon` (the hotel desk's wall of keys and letters),
+  `still` (a copper pot still and its barrel), `phone` (a wooden telephone booth, its door half folded).
+- **`billfix`**, on the museum's kit: `bills`, a row of framed pictures as wide as asked. Twelve pictures (four players, a
+  house with an iron balcony, a cocktail, a hand of cards, a paddle steamer, a saxophone, piano keys, a dancer, a drum) in
+  eight sets of colors, rolled from the piece's own seed.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -2141,6 +2153,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
 | 32 | Palace set | Done: section 6.42, 31 kinds, 4 tones; pass at 600 rolls |
 | 33 | Feast set | Done: section 6.43, 33 kinds, 4 tones; pass at 600 rolls |
+| 34 | Old casino set | Done: section 6.44, 6 kinds in 2 families; pass at 200 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)

@@ -1,12 +1,13 @@
 /* The rooms of Jazz Age (js/jazz-design.js, JAZZ_AGE_CASINO_PLAN.md): the cellar with the bar behind the laundry, the casino
  * and what opens off it, the old houses' upper floors, the annex with its hotel floors, the stairs and elevators through all
- * of it. So far walls, doors, floors and lamps (js/inside.js N.askBare); what stands in them comes later, room by room.
+ * of it. Walls, doors, floors and lamps here (js/inside.js N.askBare); what stands in them is js/jazz-fit.js, room by room (FIT).
  *   MB.jazz.rooms(P)   design.inside, in the design's meters. P: MB.jazz.PLAN. Everything below is in the plan's own.
  * who: 'public', 'guest' (behind a room key, or upstairs), 'staff', or 'secure' (the money: cage, vault, count room and the
  * way into it). A door is drawn once, D(floor's rooms a and b, x, y, ..), and given to both; its leaf hangs in b.
  */
 (function (g) {
   const MB = (g.MB = g.MB || {}), Jz = MB.jazz, r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
+  const FIT = 'casino club passage lobby lobby0 vaults quiet tunnel suds coats speak booths'.split(' ');
   // ---- the looks: low and warm, dark wood to the waist, old carpet, small amber lamps
   const WOOD = 0x6b4128, WALNUT = 0x7e5234, GOLD = 0xb98a3c, CREAM = 0xe6cfa2, SMOKE = 0xd8b98c, STEEL = 0x7c8280, OLIVE = 0x4f5a3c;
   const lamp = (kind, form, finish, glow, every, temp = 'warm') => ({ kind, form, finish, glow, temp, every }), batten = lamp('batten', 'wrap', 'white', 'white', 4.6, 'soft'), dish = (every) => lamp('pendant', 'dome', 'green', 'cream', every), cage = lamp('bulkhead', 'caged', 'black', 'cream', 3.6), can = lamp('downlight', 'baffle', 'black', 'cream', 2.6);
@@ -84,7 +85,7 @@
     const c = -1; Z('c-front', c, 'Front passage', [0, 9, 52, 11.1], 'cellar', 'staff'); Z('c-west', c, 'West passage', [0, 11.1, 2.2, 36], 'cellar', 'staff'); Z('c-hall', c, 'Cellar hall', [0, 36, 43.2, 38], 'cellar', 'staff', { sees: 'c-west' });
     Z('spirits', c, 'Liquor cellar', [0, 0, 12, 9], 'cellar', 'staff'); Z('kegs', c, 'Kegs', [12, 0, 20, 9], 'store', 'staff'); Z('ice', c, 'Ice room', [20, 0, 26, 9], 'store', 'staff'); Z('slots', c, 'Slot machine store', [26, 0, 45, 9], 'store', 'staff'); Z('shells', c, 'Oyster cellar', [45, 0, 60, 9], 'cellar', 'staff'); Z('dry', c, 'Dry store', [45, 11.1, 49, 17], 'store', 'staff', { lamp: every('store', 3.4) }); Z('cold', c, 'Cold store', [52, 9, 60, 17], 'store', 'staff');
     Z('c-land', c, 'Club landing', [2.2, 11.1, 11, 14.3], 'cellar', 'staff'); Z('linen', c, 'Clean linen', [2.2, 14.3, 11, 20], 'store', 'staff'); Z('laundry', c, 'Laundry', [2.2, 29, 17, 36], 'suds', 'staff');
-    Z('suds', c, 'Wash house', [2.2, 20, 11, 29], 'suds', 'public', { sees: 'coats' }); Z('coats', c, 'Coat room', [11, 14.3, 17, 24.6], 'secret', 'public', { sees: 'speak suds' }); Z('speak', c, 'The Laundry', [17, 14.3, 37, 29], 'secret', 'public', { sees: 'coats booths vaults' }); Z('booths', c, 'The back booth', [37, 14.3, 45, 22], 'secret', 'public', { lamp: every('secret', 3.6), sees: 'speak' }); Z('women0', c, 'Women’s restroom', [37, 22, 45, 25.5], 'wash', 'public'); Z('men0', c, 'Men’s restroom', [37, 25.5, 45, 29], 'wash', 'public');
+    Z('suds', c, 'Wash house', [2.2, 20, 11, 29], 'suds', 'public', { sees: 'coats' }); Z('coats', c, 'Coat room', [11, 14.3, 17, 24.6], 'secret', 'public', { sees: 'speak suds' }); Z('speak', c, 'The Laundry', [17, 14.3, 37, 29], 'secret', 'public', { sees: 'coats booths vaults women0 men0' }); Z('booths', c, 'The back booth', [37, 14.3, 45, 22], 'secret', 'public', { lamp: every('secret', 3.6), sees: 'speak' }); Z('women0', c, 'Women’s restroom', [37, 22, 45, 25.5], 'wash', 'public'); Z('men0', c, 'Men’s restroom', [37, 25.5, 45, 29], 'wash', 'public');
     Z('bar0', c, 'Back bar', [17, 11.1, 30, 14.3], 'cellar', 'staff'); Z('band0', c, 'Band’s dressing room', [30, 11.1, 38, 14.3], 'office', 'staff', { lamp: every('office', 3.4) }); Z('glass', c, 'Glass store', [38, 11.1, 45, 14.3], 'store', 'staff', { lamp: every('store', 3.4) });
     Z('vaults', c, 'Vaulted passage', [33, 29, 43.2, 31.4], 'secret', 'public', { sees: 'speak lobby0' }); Z('lobby0', c, 'Cellar lobby', [43.2, 29, 52, 38], 'secret', 'public', { sees: 'vaults tunnel' }); Z('quiet', c, 'Telephone room', [52, 29, 60, 35], 'secret', 'public'); Z('tunnel', c, 'The Mayor’s Door', [52, 35, 60, 38], 'tunnel', 'public', { sees: 'lobby0' });
     Z('tables', c, 'Table and chair store', [17, 29, 33, 36], 'store', 'staff'); Z('props', c, 'Party store', [33, 31.4, 43.2, 36], 'store', 'staff'); Z('shop', c, 'Workshop', [0, 38, 8.2, 44], 'store', 'staff'); Z('plant', c, 'Boilers and chillers', [14, 38, 30, 44], 'store', 'staff'); Z('power', c, 'Electrical room', [30, 38, 37, 44], 'store', 'staff'); Z('uniforms', c, 'Uniforms', [37, 38, 43.2, 44], 'store', 'staff');
@@ -147,6 +148,8 @@
     S('s-right', -1, 7, 'stairwell', 'Stairs', right, 's'); S('l-right', -1, top, 'lift', 'Elevators', L1, 's', { cars: 2 }); S('s-left', -1, 7, 'stairwell', 'Staff stairs', left, 's'); S('l-left', -1, top, 'service', 'Service elevator', C2.lifts, 's');
     S('s-club', -1, 0, 'stairwell', 'Club pantry stairs', [11, 11.3, 16.8, 14.1], 'w'); S('s-secret', -1, 0, 'stairwell', 'Stairs to the wash house', [11.1, 24.7, 16.9, 27.5], 'w'); S('s-oyster', -1, 0, 'stairwell', 'Oyster bar stairs', [49.1, 11.1, 51.9, 16.9], 's'); S('s-old1', 0, 2, 'stairwell', 'Old hotel stairs', [17.1, 8.6, 19.9, 14.4], 's'); S('s-old2', 0, 2, 'stairwell', 'Old hotel stairs, right', [42.1, 8.6, 44.9, 14.4], 's');
 
+    // (the rooms with something in them: js/jazz-fit.js)
+    for (const id of FIT) { const z = by.get(id); z.bare.fit = { set: 'jazz', id, at: z.rect.slice(0, 2) }; }
     // (into the design's meters)
     const pt = (d) => Object.assign({}, d, { x: r2(d.x + X), y: r2(d.y + Y) }), fine = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map(r3);
     return out.map((z) => { const o = Object.assign({}, z, { rect: to(z.rect) }); if (!z.bare) return o; const b = Object.assign({}, z.bare); for (const k of ['doors', 'views', 'walls', 'blocks']) if (!b[k].length) delete b[k]; if (b.doors) b.doors = b.doors.map(pt); if (b.views) b.views = b.views.map(pt); if (b.walls) b.walls = b.walls.map(fine); if (b.blocks) b.blocks = b.blocks.map((q) => Object.assign({}, q, { rect: fine(q.rect), z0: r3(q.z0), z1: r3(q.z1) })); if (b.rooms) b.rooms = b.rooms.map((q) => Object.assign({}, q, { rect: fine(q.rect) })); return Object.assign(o, { bare: b }); });

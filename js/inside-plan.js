@@ -171,7 +171,7 @@
       const f = I.Layout({ W: 10, D: 10, H: 3 }).fp(spec), h = f.mx[2] - (f.mn[2] || 0), top = L.z || H, a = L.turn ? Math.PI / 2 : 0;
       for (let u = 0; u < nx; u++) for (let v = 0; v < ny; v++) { const x = r2(x0 + (w * (u + 0.5)) / nx), y = r2(y0 + (d * (v + 0.5)) / ny), z = r2(top - f.mx[2]), e = Math.max(f.mx[0], f.mx[1]); if ((q.stood || []).some((s) => x > s[0] - e && x < s[2] + e && y > s[1] - e && y < s[3] + e)) continue; plan.pieces.push({ zone: i, family: 'light', spec, x, y, z, a, rect: [x - e, y - e, x + e, y + e].map(r2), z0: r2(top - h), z1: top, role: 'light', on: null, seats: [], surfaces: [], hung: true }); if (L.z) plan.blocks.push({ rect: [x - 0.012, y - 0.012, x + 0.012, y + 0.012], z0: top - 0.02, z1: H, color: 0x8a7a50, soft: true }); }
     });
-    if (q.fit) MB.louisFit.place(q.fit, plan); // (furnished by hand)
+    if (q.fit) (q.fit.set === 'jazz' ? MB.jazzFit : MB.louisFit).place(q.fit, plan); // (furnished by hand)
     I.pieceKeys(plan.pieces); let json = null; try { json = MB.roomFlat.json(plan); } catch (e) { json = null; } return thin(plan, { notes: plan.wrong.slice(), json });
   };
   P.run = (q) => (q === 'meta' ? P.meta() : q.op ? P[q.op](q) : q.hall ? P.hall(q) : P.plan(q));

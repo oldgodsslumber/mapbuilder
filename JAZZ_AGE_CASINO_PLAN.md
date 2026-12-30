@@ -1,6 +1,6 @@
 # Jazz Age: plan for an old downtown casino
 
-Status: stage 1, the outside, and stage 2, the empty rooms, are built (2026-12-29). Nothing stands in the rooms yet.
+Status: stage 1, the outside, and stage 2, the empty rooms, are built (2026-12-29). Stage 3, the furniture, is under way: the casino floor, The Last Set, the lobby and the whole of the bar behind the laundry are furnished. The rest of the rooms are still empty.
 
 **Approved by the user, 2026-12-29:** the joke and all ten names; a few lit signs inside, over the doors of the places only; the annex at six floors; listed under New Orleans as well as Las Vegas; the roof sign is always the trumpet. The roof sign has no dead letter, because it would read as a fault.
 
@@ -160,12 +160,35 @@ One guest floor is laid out once and shown four times. One old hotel floor is la
 
 ## Furniture to add
 
-- A slot machine with a lever, and a coin bucket. (New, small.)
+Made (`js/furnish-bourbon.js`, furniture guide 6.44):
+
+- A row of old slot machines with levers.
+- A round bar with a copper top, a tower of bottles and a lit canopy.
+- A wall of pigeonholes with the room keys in them.
+- A copper still.
+- A wooden telephone booth.
+- Framed pictures of players and of the town, twelve of them, with no words.
+
+Still to make:
+
 - A change window and a hand-washing sink. (New, small.)
 - An oyster counter with an ice bed. (New.)
-- A dryer front that is a door. (New.)
-- A brick vault and false rock for the speakeasy ceiling. (New.)
-- Everything else is there already.
+- Everything else is there already. The casino tables, slots and cage came with this branch; nothing is needed from Louis' newer work.
+
+### What stands in the rooms so far
+
+| Room | What is in it |
+|---|---|
+| Casino | Five aisles of slots from the five street doors, the round bar in the middle, two pits of three tables, dice, baccarat, poker, the big wheel, the old lever machines by the restrooms, a shoe shine |
+| The Last Set | The band on its stage, a floor to dance on, eleven small tables with lamps, a bar, a piano |
+| Passage and lobby | The desk with its wall of keys, two sofas on a carpet, armchairs by the window, a tall clock, trunks, a gramophone |
+| Wash house | Fourteen washers, stacked dryers beside the one that is a door, folding tables, carts |
+| Coat room | A long counter with coats behind it, a sofa, a gramophone |
+| The Laundry | A long bar, the band's stand, a bench along the back wall, poker and blackjack, barrels to stand at, the still, three old slot machines |
+| Back booth | A round booth, a card table, wine racks, a fireplace |
+| Cellar lobby, vaults, telephone room, tunnel | Leather chairs; racks and barrels; five booths and three desks; barrels and trunks |
+
+`js/jazz-fit.js` lays each room by hand, as `js/louis-fit.js` does. The two share no code yet, on purpose: both branches are still moving. `tests/lib-fit.mjs` holds the checks for a room laid by hand, and could serve both.
 
 ## Build order
 
@@ -173,12 +196,10 @@ One guest floor is laid out once and shown four times. One old hotel floor is la
 |---|---|---|
 | 1. The outside (**done**) | House, galleries, signs, courtyard, grounds, night lights | `jazz-grounds`, `jazz-place`, pictures |
 | 2. Empty rooms (**done**) | Every room with walls, doors, floors, lamps; stairs; basement; staff ways | `jazz-walk`, floor plans, walk pictures |
-| 3. Furniture | The five small additions | The furniture checks |
-| 4. Casino, coin room, lobby | Furnished by hand | Reach, clear ways, no bare walls |
-| 5. Club, oyster bar, courtyard bar, kitchen | | The same |
-| 6. Back of house | Cage, count room, security, dock, offices | The same, and secure doors |
-| 7. Basement | The Laundry, the real laundry, cellar, tunnel | The same |
-| 8. Upstairs | Guest floor, old hotel floor, penthouses, chapel, parlor | Repeated floors all one |
+| 3a. Casino floor, The Last Set, lobby, The Laundry (**done**) | Furnished by hand, with the new pieces | `jazz-rooms`, `jazz-walk`, the furniture checks, pictures |
+| 3b. The Bucket Brigade, Fresh Enough | The coin room and its sinks, the oyster bar | The same |
+| 3c. Upstairs | Guest floor, old hotel floor, penthouses, chapel, parlor | Repeated floors all one |
+| 3d. Back of house | Cage, count room, security, dock, kitchen, offices, the real laundry, cellar stores | The same, and secure doors |
 | 9. Finish | Night views, sound of the rooms, catalog card | Full suite, once, with the batch |
 
 ## Risks
@@ -187,6 +208,7 @@ One guest floor is laid out once and shown four times. One old hotel floor is la
 - **The map version.** This branch uses 130, Louis' branch 129, two other branches 128 and main 126. Whichever merges second must renumber its step. Maps saved on this branch between stages keep an older copy of the design, without its rooms; none of them is public.
 - **Louis' branch has moved on** since this one was made (d68ec9b): stage 7 is in, and a smaller palace, about 60 percent each way, is under way there. Both branches add script tags to `index.html` and lines to `tests/README.md`, and both change `lot-rules`. If Louis' smaller plan changes the shared tools for shafts or floor heights, run `jazz-walk` again after the merge.
 - **Shared files touched in stage 2,** each by a line or a few: `inside-plan` (a kit that draws a sign of bulbs from its words, so a saved map holds only the words), `interiors` (the bulbs' glowing material), `inside` (the look of this building's stairs), `view3d` (the roof between houses that stand wall to wall), `build-menu` (at home in two regions; the branch region-menu changes the same line).
+- **Shared files touched in stage 3,** each by a line: `inside-plan` (which building's furniture is asked for), `furnish-worker`, `interiors-live`, `furniture.html` and `tests/furniture-check` (the new files in their lists). `inside-plan` is where Louis' branch may differ: keep both names in it.
 - **Shared code later.** Louis' and Jazz Age each have their own helpers for sign letters, lamps and iron lace. They could become one file once both are merged. Nothing of Louis' was changed.
 - **The courtyard** lies inside the house's outline rectangle. Any new rule that treats that rectangle as solid must allow for it.
 
