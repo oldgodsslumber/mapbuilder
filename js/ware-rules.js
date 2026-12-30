@@ -29,7 +29,7 @@
   // The kinds. docks: the most truck doors. ways: how the lot lies, with odds: front (docks to the street), side (a court beside it), back (the court behind), wall
   // (from wall to wall: doors on the sidewalk or bays inside). stock: what fills the floor; the first is always there. may: rooms if there is length for them
   Q.KINDS = {
-    big:   { label: 'Large warehouse', ways: { front: 3, side: 3, back: 4 }, max: [110, 84], docks: 16, stock: ['racking', 'floorstock', 'shelves', 'returns'], may: ['charging', 'packing', 'cage', 'repair', 'lockers'] },
+    big:   { label: 'Large warehouse', ways: { front: 3, side: 3, back: 4 }, max: [190, 90], docks: 30, stock: ['racking', 'floorstock', 'shelves', 'returns'], may: ['charging', 'packing', 'cage', 'repair', 'lockers'] },
     small: { label: 'Small warehouse', ways: { front: 5, side: 3, back: 2 }, max: [60, 60], docks: 5, stock: ['racking', 'shelves', 'floorstock'], may: ['packing', 'charging', 'cage', 'repair'] },
     cold:  { label: 'Cold storage', ways: { front: 4, side: 3, back: 2 }, max: [90, 50], docks: 7, stock: ['freezer', 'cooler', 'cooler'], cold: true, must: ['engine'], may: ['charging', 'lockers', 'packing', 'repair'] },
     rail:  { label: 'Rail-side warehouse', ways: { front: 1 }, max: [110, 50], docks: 6, stock: ['floorstock', 'crates', 'racking'], through: 'rail', may: ['gear', 'cage', 'repair', 'records', 'lockers'] },

@@ -2204,6 +2204,7 @@
       if (lp) { fp = lp.fp; if (!Array.isArray(ov.offset) || !(ov.offset[0] || ov.offset[1])) r.lot = lp.lot; }
     }
     if (b.farmPlan && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const fm = MB.farmPlan.of(b, lot, type); if (fm) { fp = fm.fp; r.farm = fm.farm; } } // (the whole farm laid out: js/farm-plan.js)
+    if (b.industryPlan && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const ip = MB.industryPlan.make(b, lot, type, { floors: has('floors') ? ov.floors : 0 }); if (ip) { fp = ip.fp; r.lot = null; r.industry = ip.industry; } } // (a warehouse or trucking place, its yard and its floors: js/industry-plan.js)
     if (fp && b.homeGarage) fp = MB.homePlan.addGarage(fp, b.homeGarage, lot);
     // moved by hand on its lot (dragged in Select): [east, north] metres from where it would stand
     const off = Array.isArray(ov.offset) ? ov.offset : null;
@@ -2214,7 +2215,7 @@
     }
     // a corner lot's corner cut on the diagonal (type.cornerChamfer metres, Washington's flat-roofed
     // downtown boxes, the L'Enfant plan's corners): the footprint corner nearest the crossing
-    if (fp && !design && !custom && type.cornerChamfer > 0 && lot && (type.roofTypes || ['flat']).every((x) => B.flatRoof(x))) {
+    if (fp && !r.industry && !design && !custom && type.cornerChamfer > 0 && lot && (type.roofTypes || ['flat']).every((x) => B.flatRoof(x))) {
       const fd = [-fp.frame.v[0], -fp.frame.v[1]], cs = B.cornerSide(lot, fd);
       if (cs) {
         const pg = fp.polygon, n = pg.length;
@@ -2235,6 +2236,7 @@
     const fr0 = B.rng(seed, 'floors')();
     r.floors = has('floors') ? ov.floors : type.tallShare != null && f1 > f0 ? (fr0 < type.tallShare ? f1 : f0 + Math.floor((fr0 - type.tallShare) / (1 - type.tallShare) * (f1 - f0))) : f0 + Math.floor(fr0 * (f1 - f0 + 1));
     if (design) r.floorHeight = design.floorHeight || 3.5;
+    if (r.industry) (r.floors = r.industry.storeys), (r.floorHeight = r.industry.high); // (as high as its racks and its trucks want it)
     r.height = Math.round(r.floors * (r.floorHeight || type.floorHeight || 3.2) * 10) / 10;
     if (design && design.structure) structureOf(r, design);
     // Japan's road slant plane (type.slant.road, 1.25 or 1.5; TOKYO_PACKS_PLAN.md J5): nothing may
@@ -2243,7 +2245,7 @@
     // storey at a time (r.slant: [[floors below the step, inset in metres], ...]); past three steps,
     // or once a step would leave too shallow a building, the floors stop.
     r.slant = null;
-    if (!design && !custom && fp && type.slant && type.slant.road > 0 && !has('floors')) {
+    if (!design && !custom && !r.industry && fp && type.slant && type.slant.road > 0 && !has('floors')) {
       const fh = r.floorHeight || type.floorHeight || 3.2, k = type.slant.road;
       const d0 = B.frontRoadWidth(lot) + 2 * Math.max((type.setbacks || {}).front || 0, B.narrowRoadSetback(lot));
       const steps = [];
@@ -2287,7 +2289,7 @@
     // A podium tower (TOKYO_PACKS_PLAN.md J7, type.podium: metres): flush to the street up to the
     // podium height, rounded to whole floors, in its own stone and windows; the tower set back above
     // it (view3d builds the cut, r.podium: {floors, inset, all, wallMaterial, wallColor, windowStyle})
-    if (!design && type.podium > 0 && r.floors >= 10) {
+    if (!design && !r.industry && type.podium > 0 && r.floors >= 10) {
       const pf = Math.round(type.podium / (r.height / r.floors)), prng = B.rng(seed, 'podium');
       if (pf >= 2 && pf < r.floors - 1) {
         const pm = (type.podiumMaterials || [])[Math.floor(prng() * (type.podiumMaterials || []).length)] || r.wallMaterial;
@@ -2702,7 +2704,7 @@
   // ---- edits -------------------------------------------------------------------------------
 
   // what changes with a building's type: it becomes another place, its lot laid out as a new one's (js/lot-plan.js)
-  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.frontPlan && MB.frontPlan && MB.frontPlan.takes(B.type(ty)) ? { frontPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {}, ty !== b.buildingType && !b.farmPlan && farmLot(b.lot) && MB.farmPlan.takes(B.type(ty)) ? { farmPlan: 1 } : {});
+  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.frontPlan && MB.frontPlan && MB.frontPlan.takes(B.type(ty)) ? { frontPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {}, ty !== b.buildingType && !b.farmPlan && farmLot(b.lot) && MB.farmPlan.takes(B.type(ty)) ? { farmPlan: 1 } : {}, ty !== b.buildingType && !b.industryPlan && MB.industryPlan.takes(B.type(ty)) ? { industryPlan: 1 } : {});
   const farmLot = (id) => (D.get('lots', id) || {}).land === 'farm';
   B.create = function (lot, typeId, manual, designId, extra) {
     const seed = B.hash('lot:' + lot.id) % 1000000;
@@ -2712,6 +2714,7 @@
     if (extra) Object.assign(b, extra);
     if (!b.designId && MB.lotPlan.takes(B.type(b.buildingType))) b.lotPlan = 1; // (its lot laid out as areas, js/lot-plan.js: one made before keeps the lot it has)
     if (!b.designId && lot.land === 'farm' && MB.farmPlan.takes(B.type(b.buildingType))) b.farmPlan = 1; // (and a farm's: js/farm-plan.js)
+    if (!b.designId && MB.industryPlan.takes(B.type(b.buildingType))) b.industryPlan = 1; // (a warehouse's, a trucking place's: js/industry-plan.js)
     if (!b.designId && MB.homePlan.takes(B.type(b.buildingType))) b.homePlan = 1; // (its yard too: js/home-plan.js)
     if (!b.designId && MB.frontPlan && MB.frontPlan.takes(B.type(b.buildingType))) b.frontPlan = 1; // (a business's front: js/front-plan.js)
     b.resolved = B.resolve(b);
