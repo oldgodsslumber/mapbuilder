@@ -94,7 +94,7 @@
 
   // which houses get a garden: homes on their own lots (not apartment blocks, works or shops)
   // (and a business's front: js/front-plan.js)
-  Gd.applies = (b) => (!!(b && b.lot && MB.yard && MB.yard.isHome(b)) && !(b.yard && b.yard.garden === 'none')) || !!(MB.frontPlan && MB.frontPlan.applies(b));
+  Gd.applies = (b) => (!!(b && b.lot && MB.yard && MB.yard.isHome(b)) && !(b.yard && b.yard.garden === 'none')) || !!(b && b.lot && b.resolved && b.resolved.niwa) || !!(MB.frontPlan && MB.frontPlan.applies(b));
 
   const cache = new Map();
   Gd.stats = { made: 0, fenced: 0 }; // (gardens and garden fences worked out, for tests)

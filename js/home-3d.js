@@ -234,6 +234,7 @@
       });
     }
     if (p.front && H.more && H.more[p.k]) H.more[p.k](p, { T, box, post, bar, fbox, fr, K, shade, W, two, tri2, gz, rnd, m, w, d, r, lohi, col, solid, plant, WHITE, WOOD, DARK, STEEL }); // (a business's front: js/front-3d.js)
+    else if (p.flat && H.flats && H.flats[p.k]) H.flats[p.k](p, { T, box, post, bar, K, shade, W, two, tri2, gz, rnd, m, w, d, r, lohi, flat }); // (the shared ground of flats: js/flat-grounds.js)
     else if (D[p.k] && !p.front) D[p.k]();
   };
 })();

@@ -2220,7 +2220,7 @@
     // (a pack whose shop streets have arcades over the lots' fronts, Snow Country's gangi: with no
     // sidewalk the lamps stand at the road's edge, clear of the arcade: biome.shopLampKerb)
     const off = d.roadway / 2 + (post ? (d.sidewalk > 0 ? d.verge + 0.45 : shop && pack.shopLampKerb ? 0.15 : 0.9) : d.verge > 0 || seg.walk === 'wide' ? 0.55 : d.sidewalk > 0 ? Math.max(0.3, d.sidewalk - 0.4) : jp ? 0.3 : 1.3);
-    const cuts = F.cutsOn(seg.id), shows = fronts.get(seg.id) || [], paths2 = both ? [] : F.pathsOn(seg.id);
+    const cuts = F.cutsOn(seg.id), shows = fronts.get(seg.id) || [], paths2 = F.pathsOn(seg.id);
     const onGround = MB.levels && MB.levels.groundTest(seg); // none on bridges, in cuts or tunnels
     // nor on another road's asphalt (a ramp running in alongside a highway, say)
     const box = G.bbox(g.poly, off + 2);
@@ -2242,12 +2242,15 @@
       const side0 = -p0.ty * 0.34 + p0.tx * 0.94 >= 0 ? 1 : -1;
       const blocked = (q) => cuts.some((c) => (both || c.side === side0) && Math.abs(c.s - q) < 2.6) || shows.some((c) => (both ? n === 1 || c.side === (i % 2 ? -1 : 1) : c.side === side0) && Math.abs(c.s - q) < c.half) || (decks.length && (() => { const pq = G.polyAt(g.poly, g.cum, q); return underDeck(pq.x, pq.y) || underDeck(pq.x - pq.ty * off, pq.y + pq.tx * off) || underDeck(pq.x + pq.ty * off, pq.y - pq.tx * off); })());
       // (nor in a home's front walk, where there is anywhere else for it)
-      const inWalk = (q) => paths2.some((c) => c.side === side0 && Math.abs(c.s - q) < c.half);
+      const inWalk = (q) => paths2.some((c) => (both ? n === 1 || c.side === (i % 2 ? -1 : 1) : c.side === side0) && Math.abs(c.s - q) < c.half);
       let s = s0;
       for (let k = 1; k <= 26 && (blocked(s) || inWalk(s)); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.9, t0, g.len - t1);
-      if (blocked(s) || inWalk(s)) s = s0;
-      for (let k = 1; k <= 14 && blocked(s); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, t0, g.len - t1);
-      if (blocked(s) || (onGround && !onGround(s))) continue;
+      // (a lamp hemmed in: the driveways across the street are not in its way)
+      const own = (q) => cuts.some((c) => c.side === (i % 2 ? -1 : 1) && Math.abs(c.s - q) < 2) || shows.some((c) => c.side === (i % 2 ? -1 : 1) && Math.abs(c.s - q) < c.half);
+      let set = false; if (both && n > 1 && !decks.length && (blocked(s) || inWalk(s))) for (let k = 0; k <= 26 && !set; k++) { const q = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.9, t0, g.len - t1); if (!own(q) && !inWalk(q)) { s = q; set = true; } }
+      if (!set && (blocked(s) || inWalk(s))) s = s0;
+      for (let k = 1; k <= 14 && !set && blocked(s); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, t0, g.len - t1);
+      if ((!set && blocked(s)) || (onGround && !onGround(s))) continue;
       const p = G.polyAt(g.poly, g.cum, s);
       // one side of the street for the whole neighbourhood, whichever way a segment was drawn
       const pick = -p.ty * 0.34 + p.tx * 0.94 >= 0 ? 1 : -1;
