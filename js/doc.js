@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 128;
+  const VERSION = 130;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -299,6 +299,24 @@
         if (old.name === m.name) old.name = 'Hospital (large, no rooms)';
       }
       w.designs.push(m);
+    },
+    // 129 -> 130: Jazz Age, an old downtown casino: its type and its design (placed by hand, never by zoning)
+    129(w) {
+      const m = everyMapLandmarks().find((x) => x.id === 'd-lv-jazz-casino'), lib = w.styleLibrary;
+      w.designs = w.designs || [];
+      if (m && !w.designs.some((x) => x.id === m.id)) w.designs.push(m);
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'landmark-old-casino');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
+    },
+    // 128 -> 129: Louis', a palace casino: its type and its design (placed by hand, never by zoning)
+    128(w) {
+      const m = everyMapLandmarks().find((x) => x.id === 'd-lv-louis-casino'), lib = w.styleLibrary;
+      w.designs = w.designs || [];
+      if (m && !w.designs.some((x) => x.id === m.id)) w.designs.push(m);
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = legacyLibrary().buildingTypes.find((x) => x.id === 'landmark-casino');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
     },
     // 126 -> 127: town halls with rooms in three sizes, designs of their own (placed by hand, never by zoning)
     126(w) {

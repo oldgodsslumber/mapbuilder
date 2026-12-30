@@ -1866,6 +1866,94 @@ cages, cartons, pallet jacks, lockers, desks and mail boxes stay where they were
 - Four looks: depotblue, safetyorange, millgreen, bargered. A place keeps one (`js/industry-inside.js`).
 - No words: a plate or a label is a bar or two. Budgets: 1,200 (lane) to 26,000 (lettercase).
 
+### 6.41 Casino set (js/furnish-casino.js)
+
+Family `casinofix`, made for the big casinos (the printed tables and small slots of 6.22 stay as they are). Slots:
+`kind`, `theme` (royal, classic, deco, desert; also the four styles) and `base` for seats (swivel or fixed). A room
+gives every piece the same theme. Tables: the dealer stands at +y, the players at -y. Felt and screens carry shapes and
+numbers, never words.
+
+- **Tables:** `blackjack` (half moon, six places), `baccarat` (seven places round an oval), `roulette` (a wheel of 37
+  pockets and its layout), `craps` (a deep tub, two matching ends and a middle), `poker` (nine places, cups in a wooden
+  track), `wheel` (the big wheel, 48 pegs, its own small counter).
+- **Machines:** `slot`, `bank` (a row; over 2.15 m high it gets a lit sign), `island` (two rows back to back), `ring`
+  (six or seven round a column with a lit drum). Games change along a row; most neighbors come in pairs.
+- **Seats:** `chair` (seat 0.475) and `stool` (seat 0.63, for the machines).
+- **Pit and cage:** `podium`, `chipcab`, `lamp`, `cage` (bars, an arch and a tray per window), `chipbank`,
+  `counttable`, `dropcart`, `notes`, `players` (the club's desk), `kiosk`, `ropes`.
+- `F.CASINO.seats(spec)` gives where a table's players sit; `F.CASINO.THEMES` its colors.
+
+**Budgets (L0 / L1):** tables 26,000 to 34,000 / 420 to 620; slot 5,600 / 90 (a slot is about 3,500 / 76 as built);
+bank and island by width; seats 7,000 / 150.
+
+### 6.42 Palace set (js/furnish-royal.js)
+
+Family `royalfix`, the French eighteenth century: white and gilt frames, fluted legs, crests of shell and scroll. Slots:
+`kind`, `tone` (white, blue, crimson, green: its cloth and painted panels; also the four styles) and `art`, which only
+`panel` shows. A room gives every piece one tone. No words. `F.ROYAL` lists the kinds, tones and arts. It is built with the
+casino set's own kit (`F.CASINO.kit`) and loads after it.
+
+- **Seats:** `chair` (an oval back), `armchair`, `bench`, `sofa`, `throne`.
+- **Tables:** `console` (at a wall), `center` (round, an urn of flowers on it), `side`, `desk`.
+- **Standing:** `clock`, `urn` (on a plinth), `column`, `screen` (four leaves).
+- **Walls:** `panel` (base, low panel, rail, tall panels, cornice) and `pilaster` stand on the floor against the wall, `h`
+  the room's own height; panels set side by side at one height and depth run on as one. `art`: `plain`, `silk`, `medal`, `trophy`; keep
+  one along a wall. `mirror` and `sconce` hang (z = 0 is their lowest point).
+- **Ceilings:** `ceilpanel` (a painted sky, seen from below) and `chandelier`: six candles under 1.05 m wide, sixteen under
+  1.75, thirty-two over that. Its height follows its width. Chandeliers and sconces light their room (`royalfix` is in
+  js/interiors.js's `LAMPS`), one lamp to each piece.
+- **Doors and windows:** `overdoor` (one panel, 0.5 to 3.1 m high, over a door or under a window; as deep as `panel`) and
+  `drape` (two curtains and a valance; stands at a window's side of the room, `w` past the opening; `art: 'silk'` puts cloth behind it).
+- **Pictures:** `portrait`, one of four (the king, a lady, a rider, the gardens) by `colors.seed`; hangs, 1.1 to 2 m wide.
+- **Bars:** `bar` (runs join side by side at one width), `backbar` (against the wall behind it, 1.1 m clear between),
+  `roundbar` (4.8 m across, its stools about 0.3 m out) and `barstool` (seat 0.76 m).
+- **Hotel:** `keys`, the pigeonholes behind a hotel desk.
+- **Its carpet** is the floor material `floor.carpet-royal.0` to `.3` (crimson, blue, green, cream), not in the floor family's
+  own slots: nothing rolls it by chance.
+- **Bedroom and food:** `bed` (four posts, curtains), `cakes` (a glass counter, served from behind), `champagne` (a
+  tower of glasses), `buffet` (an island, food on both sides).
+
+`mirror` shows a painted room (windows, a floor running away, a chandelier), not a true reflection; it may be 1 to 2.4 m wide and up to 5 m high.
+
+**Budgets (L0 / L1):** seats 8,000 to 16,000 / 220 to 320; tables 7,000 to 22,000 / 220 to 420; a panel by width, about 5,600
+/ 180 per meter-wide piece and far less as built; chandelier 13,000, 28,000 or 52,000 / 560, 1,300 or 2,000; food by width.
+
+### 6.43 Feast set (js/furnish-feast.js)
+
+Family `feastfix`: what the guests of a palace eat, play and watch while the water comes up. It takes its `tone` from
+`royalfix`, uses that set's kit (`F.ROYAL.kit`) and loads after it. `level` (ankle, knee, waist) shows only on `flood`. No
+words: the joke is in the things.
+
+- **Great rooms:** `borne` (a round settee), `topiary`, `hightable`.
+- **Banquet:** `feast` (a long table laid; `F.FEAST.places` gives its seats), `cakepalace`, `fountain`, `relic`.
+- **Fine dining:** `tiny` (a table for two), `trolley`, `blank` (a picture of nothing), `niche`, `domerack`.
+- **Toy farm:** `cottage` (a counter, served from behind), `sheep`, `fence`, `mill`, `hay` (a seat), `pails`, `coop`,
+  `trough`, `tea`.
+- **Theater:** `arch`, `backcloth`, `waves`, `cloud` (hangs), `flood` (the tank and its boat), `loge`, `stalls` (a row of
+  seats), `foot` (footlights), `gauge`, `omen` (a feast painted at higher and higher water).
+- **Behind the scenes:** `prep` (work in hand; stands on a table), `coppers` (pans on a wall rail), `gowns`.
+
+Parts with things standing inside them (a tank, a dome, a cloth to the floor) are listed in its `ROUND` map, which tells
+the checker they are hollow.
+
+**Budgets (L0 / L1):** most kinds 3,000 to 20,000 / 160 to 1,050; `arch` 30,000 / 1,300, `flood` 26,000 / 1,400, `cottage`
+52,000 / 1,500; `feast`, `stalls`, `gowns`, `coppers`, `fence` and `waves` by width.
+
+### 6.44 Old casino set (js/furnish-bourbon.js)
+
+What an old downtown casino has kept since the twenties, for Jazz Age. Two families, no words on any of it.
+
+- **`bourbonfix`**, on the casino set's kit (`F.CASINO.kit`), always its `classic` theme: `levers` (a row of slot machines
+  with levers, one to each 0.62 m), `roundbar` (4 to 4.6 m across, copper top, a tower of bottles, a lit canopy; the staff's
+  way in is at the back; `F.BOURBON.stools` gives the places round it), `pigeon` (the hotel desk's wall of keys and letters),
+  `still` (a copper pot still and its barrel), `phone` (a wooden telephone booth, its door half folded), `shades` (glass
+  shades on a brass bar, lit, hung low over a table of games), `trough` (a copper trough to wash coins off the hands),
+  `buckets` (coin buckets on a stand), `oysters` (an oyster counter with a bed of ice and globe lamps), `barend` (a panel for
+  the open end of a bar).
+- **`billfix`**, on the museum's kit: `bills`, a row of framed pictures as wide as asked. Twelve pictures (four players, a
+  house with an iron balcony, a cocktail, a hand of cards, a paddle steamer, a saxophone, piano keys, a dancer, a drum) in
+  eight sets of colors, rolled from the piece's own seed.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -1912,6 +2000,8 @@ spec.
 | Cellar | keg box 0.9–1.85 × 0.68–0.74, top 0.91, tower to 1.38–1.52; keg walk-in 1.8–2.4 × 1.8–2.4 × 2.2–2.45, door 0.86 × 2.0 (w adds a 0.29 CO2 bay) |
 | Pressing | finishing form 0.56–0.7 × 0.6–0.75 × shirt 1.72–1.9 / jacket 1.78–1.95 / pants 1.5–1.68, cabinet 0.78; bagger 0.9–1.3 × 0.6–0.8 × 2.05–2.2 |
 | Laundry | dry-cleaning machine 1.6–2.2 × 1.2–1.6 × 1.9–2.2; cart 0.6–0.95 × 0.45–0.65 × 0.85–1.0 (with rack 1.6–1.85); bulkhead 1.4–7.2 × 2.2–2.5 × 1.4–1.65, plinth 0.2–0.3, chase 0.6–0.9 |
+| Casino (w × d × h) | blackjack 1.9–2.1 × 1.15–1.25 × 0.78–0.80; baccarat 2.7–3.1 × 1.35–1.5; roulette 2.6–2.9 × 1.3–1.45; craps 3.3–3.7 × 1.45–1.6 × 0.94–1.0; poker 2.4–2.6 × 1.15–1.25 × 0.76–0.78; big wheel 1.7–1.9 × 2.3–2.5 high; slot 0.62–0.66 × 0.74–0.80 × 1.82–1.92; ring 2.7–3.2 across; cage window 1.2 wide, counter 1.06 |
+| Palace (w × d × h) | chair 0.50–0.54 × 0.54–0.58 × 0.98–1.04, seat 0.47; sofa 1.5–2.1 × 0.74–0.82, seat 0.45; throne seat 0.52; console 0.86–0.92 high; center table top 0.77; clock 2.15–2.4; mirror 1.0–1.5 × 2.0–3.0; panel 0.6–4.8 wide, 2.6–5.4 high; chandelier 0.7–2.7 wide; bed 1.9–2.1 × 2.2–2.35 × 2.5–2.8; buffet 2.4–3.8 × 1.2–1.35 |
 | 2×2 lay-in diffuser, return grille | 0.59–0.61 square (return up to 1.22 long) |
 | Sprinkler head below the ceiling (pendent) | 0.05–0.08 |
 | Sprinkler spacing (light / ordinary hazard) | 4.6 max (app 4.2) / 4.6 at 12 m² (app 3.4) |
@@ -2087,6 +2177,11 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
 | 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
 | 31 | Warehouse and parcel work | Done: warefix (17 kinds, 4 looks) |
+
+| 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
+| 32 | Palace set | Done: section 6.42, 31 kinds, 4 tones; pass at 600 rolls |
+| 33 | Feast set | Done: section 6.43, 33 kinds, 4 tones; pass at 600 rolls |
+| 34 | Old casino set | Done: section 6.44, 6 kinds in 2 families; pass at 200 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)

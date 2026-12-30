@@ -13,9 +13,15 @@
     if (kind === 'stairwell') return [2 * SW + 2.5, 2 * SW + 2 * LAND + half].map(r2);
     const c = CAR[kind]; return [cars * c[0] + (cars + 1) * SW, c[1] + 2 * SW].map(r2);
   };
+  // (opt, for a stairwell through floors of several heights: long, how deep its shaft is on all of them, the landings
+  // at the back taking what is over; split, two turns to the floor, a landing over the door between them)
   // Its parts in its own meters, front at y = 0: flights { r, up: 1 | -1 (climbs away from the front or back to it),
   // n risers, z0, z1 }, pads { r, z } the landings, cars [r]. One floor's worth, from its floor to the next.
-  S.climb = (kind, W, D, fh) => {
+  S.climb = (kind, W, D, fh, opt = {}) => {
+    if (kind === 'stairwell' && opt.split) {
+      const h = fh / 2, u = S.climb(kind, W, D, h), up = (q) => Object.assign({}, q, { z0: q.z0 + h, z1: q.z1 + h }), [low, high] = u.pads;
+      return { W, D, flights: [...u.flights, ...u.flights.map(up)], pads: [low, high, { r: low.r, z: h }, { r: high.r, z: high.z + h }], cars: [] };
+    }
     const n = S.steps(fh), a = Math.ceil(n / 2), zm = (fh * a) / n, half = (a - 1) * TREAD, o = { W, D, flights: [], pads: [], cars: [] };
     if (kind === 'grand') { const m = D - half, c = W / 2, w = 1.0, s = (W - 2 * w - 0.1) / 2; o.flights.push({ r: [c - w, 0, c + w, half], up: 1, n: a, z0: 0, z1: zm }, { r: [0, 0, s, half], up: -1, n: n - a, z0: zm, z1: fh }, { r: [W - s, 0, W, half], up: -1, n: n - a, z0: zm, z1: fh }); o.pads.push({ r: [0, D - m, W, D], z: zm }); }
     else if (kind === 'straight') o.flights.push({ r: [0, 0, W, D], up: 1, n, z0: 0, z1: fh });
