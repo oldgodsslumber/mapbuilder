@@ -2504,9 +2504,11 @@
       const dining = kind === 'dining';
       const tb = dining ? L.roll('table', 'dining', { shape: ['square'] }, { W: 0.8 }) : L.roll('table', 'bar', { height: ['bar'], shape: ['square', 'round'] });
       const ch = dining ? L.roll('chair', 'dining', Object.assign({ kind: ['side-chair'] }, jpBar ? {} : { species: ['oak', 'walnut', 'maple', 'cherry', 'pine', 'beech'] })) : stool;
-      const tf = L.fp(tb), cf2 = L.fp(ch), tw = tf.mx[0] - tf.mn[0], d = tw / 2 + cf2.mx[1] - (dining ? 0.12 : 0.06), four = tw >= 0.6;
-      const setW = 2 * (d + cf2.mx[1]) + 0.1, setD = four ? setW : Math.max(tw, cf2.mx[0] - cf2.mn[0]);
-      const SIDES = four ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];
+      const tf = L.fp(tb), cf2 = L.fp(ch), tw = tf.mx[0] - tf.mn[0], d = tw / 2 + cf2.mx[1] - (dining ? 0.12 : 0.06), full = 2 * (d + cf2.mx[1]) + 0.1, cw2 = Math.max(tw, cf2.mx[0] - cf2.mn[0]);
+      // (a floor too narrow for four round a table: tables for two down it, a seat before and behind)
+      const slim = gx1 - gx0 < full + 0.5 && gx1 - gx0 >= cw2 + 0.5, four = tw >= 0.6 && !slim;
+      const setW = slim ? cw2 : full, setD = four || slim ? full : cw2;
+      const SIDES = slim ? [[0, -1, Math.PI], [0, 1, 0]] : four ? [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2], [0, -1, Math.PI], [0, 1, 0]] : [[-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];
       grid(setW, setD, dining ? 0.95 : 0.85, (x, y, k) => {
         const grp = 'table' + k;
         L.put(tb, x, y, 0, 0, { role: 'table', group: grp });
@@ -5490,6 +5492,7 @@
       decor: { fix: { kind: ['frame', 'clock'] } },
     };
     out.floor = L.roll('floor', 'store', { pattern: kind === 'barber' ? ['checker', 'wood-strip', 'sealed-concrete'] : kind === 'nails' ? ['tile', 'sheet-vinyl', 'polished-concrete'] : ['polished-concrete', 'wood-strip', 'tile', 'sheet-vinyl'], level: ['flush'] });
+    if (kind === 'barber' && out.floor.pattern === 'checker') out.floor.colorway = 'a'; // (black and white, the old barbershop's)
     out.wall = (kind === 'barber' ? [0xe8e4dc, 0x2e3436, 0x4a3a30, 0xd8d0c0] : kind === 'nails' ? [0xf8eef0, 0xf2f0ec, 0xe8eef4, 0xf6ece0] : [0xf2f0ec, 0xe4e0d8, 0x2a2c2e, 0xe8e0e4])[Math.floor(R() * 4)];
     out.doors = [{ x: X(0.65), w: 0.9, wall: 'back', kind: 'staff' }];
     if (room.hasBack) out.restroom = { x: X(W - 0.6), side: sd > 0 ? 'right' : 'left' };
@@ -8206,8 +8209,10 @@
       }
     }
     // (a trade with no island of its own on the floor: a salon's product table)
-    if (!zi && plan.room.recipe === 'salon' && kinds.every((k) => k.cl.length && k.key !== 'retail')) {
-      kinds.push(made([{ spec: L.roll('apparel', 'gifts', { kind: ['table'], goods: ['gifts'], demo: ['none'] }, { w: 1.2, d: 0.7 }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
+    if (!zi && plan.room.recipe === 'salon' && kinds.every((k) => k.key !== 'retail')) {
+      // (its shampoos, a barber's tonics; a smaller one where the front desk comes close)
+      const goods = [plan.room.venue === 'barber' ? 'grooming' : 'beauty'], look = [['tier'], ['round'], ['farm']][(plan.room.seed >>> 0) % 3];
+      for (const [w, d, lk] of [[1.2, 0.7, look], [0.9, 0.5, ['farm']]]) kinds.push(made([{ spec: L.roll('shoptable', null, { look: lk, goods }, { w, d }), x: 0, y: 0, a: 0, z: 0, role: 'display table' }], [], 'retail'));
       count.retail = 1;
     }
     // (a stock room's: shelving back to back down its middle, the room's own wall racks' kind)
@@ -8236,7 +8241,7 @@
       for (const r of blocked) mark(r);
       for (const q of L.pieces) {
         if (!low(q)) continue;
-        if (q.zone === zi && SERVES.test(q.role || '')) mark([q.rect[0] - 1.6, q.rect[1] - 1.6, q.rect[2] + 1.6, q.rect[3] + 1.6]);
+        if (q.zone === zi && SERVES.test(q.role || '')) mark([q.rect[0] - 1.6, q.rect[1] - 1.6, q.rect[2] + 1.6, q.rect[3] + (plan.room.recipe === 'salon' ? 0.9 : 1.6)]); // (behind a salon's desk is its styling floor, not a queue)
         else for (const r of pieceRects(q)) mark(r);
       }
       return occ;
