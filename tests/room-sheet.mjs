@@ -27,8 +27,11 @@ for (const k of ['hall', 'def', 'mood', 'wins', 'bays', 'cell', 'street']) if (o
 if (opt('views', '')) qs.set('views', opt('views', ''));
 if (opt('win', '')) qs.set('win', opt('win', '')); // (windows: wall:a:b[:drive[:lanes[:atm]]],...)
 if (args.includes('--dim')) qs.set('dim', '1');
+// (a room too small for its layout stops the page: said at once, not after the wait)
+const broke = new Promise((_, no) => page.on('pageerror', (e) => no(e)));
+broke.catch(() => {});
 await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });
-await page.waitForFunction(() => window.__sheetDone, { timeout: 180000 });
+await Promise.race([page.waitForFunction(() => window.__sheetDone, { timeout: 180000 }), broke]);
 const info = await page.evaluate(() => window.__sheetDone);
 const data = await page.evaluate(() => document.getElementById('sheet').toDataURL('image/png'));
 const file = opt('out', '') || path.join(OUT, `room-${recipe}${opt('venue', '') ? '-' + opt('venue', '') : ''}${opt('region', '') ? '-' + opt('region', '') : ''}${opt('scheme', '') ? '-' + opt('scheme', '') : ''}${opt('look', '') ? '-' + opt('look', '') : ''}${opt('back', '') ? '-back' + opt('back', '') : ''}${args.includes('--dim') ? '-dim' : ''}${opt('views', '') ? '-' + opt('tag', 'views') : ''}.png`);

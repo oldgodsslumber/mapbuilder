@@ -5011,14 +5011,16 @@
         return got;
       }
       const colW = 2 * dD + 2 * (0.1 + tD), px = colW + 1.2, nx = Math.max(1, Math.floor((W - 2 * 0.9 + 1.2) / px)), chD = chief ? depthOf(L, chief) : 0;
-      const yEnd = yEnd0 - (chief ? chD + 0.1 + tD + 1.0 : 0), n = Math.floor((yEnd - yS) / dW);
+      const yEnd = yEnd0 - (chief ? chD + 0.1 + tD + 1.0 : 0), cxOf = (i) => (W - nx * px + 1.2) / 2 + px * i + colW / 2;
+      // (an island clear of the front desk starts nearer the front, a way in left before it)
+      const y0Of = (i) => (fz && (cxOf(i) + colW / 2 + 0.3 < fz[0] + 0.9 || cxOf(i) - colW / 2 - 0.3 > fz[2] - 0.9) ? Math.min(yS, Math.abs(cxOf(i) - door.x) < colW / 2 + door.w / 2 + 0.2 ? 2.2 : 1.5) : yS);
       // (a meeting table in part of one island's place, at its front or its back, when two rows of its desks are
       // left; else, with another island standing, in all of it)
-      const mt = meet0 && meet0.at ? meet0 : null, nM = Math.ceil((2.0 + 0.9) / dW), part = n - nM >= 2, mi = mt && n > 0 && (part || (nx > 1 && yEnd0 - yS >= 2.6)) ? mt.i % nx : -1;
+      const mt = meet0 && meet0.at ? meet0 : null, nM = Math.ceil((2.0 + 0.9) / dW);
       let got = 0;
       for (let i = 0; i < nx; i++) {
-        const cx = (W - nx * px + 1.2) / 2 + px * i + colW / 2;
-        if (n < 1) break;
+        const cx = cxOf(i), yS = y0Of(i), n = Math.floor((yEnd - yS) / dW), part = n - nM >= 2, mi = mt && n > 0 && (part || (nx > 1 && yEnd0 - yS >= 2.6)) ? mt.i % nx : -1;
+        if (n < 1) continue;
         if (i === mi && !part) { mt.put(cx, (yS + yEnd0) / 2, yEnd0 - yS >= 3.4); continue; }
         const k0 = i === mi && mt.at === 'front' ? nM : 0, k1 = i === mi && mt.at === 'back' ? n - nM : n;
         if (i === mi) mt.put(cx, k0 ? yS + 1.0 : yEnd0 - 1.0);
@@ -7056,8 +7058,8 @@
     const wSide = c.innerX - Z[0] < len / 2 ? 'e' : 'w', oSide = wSide === 'e' ? 'w' : 'e';
     void cl;
     if (len >= 2.0 + 0.5 + 0.5) runAlong(L, Z, wSide, s0, dep - deepS - 0.05, [dp(Math.min(2.4, dep - deepS - s0 - 0.1))], [], { space: 0.01 });
-    const shW = Math.max(0.9, Math.min(1.2, dep - deepS - 0.05 - s0 - 0.9 - 0.1));
-    const side = runAlong(L, Z, oSide, s0, dep - deepS - 0.05, [L.roll('vault', st, { kind: ['shelf'] }, { w: shW, d: 0.45, h: Math.min(2.1, c.H - 0.3) }), L.roll('vault', st, { kind: ['table'] }, { w: 0.9, d: 0.6 })], [], { space: 0.05 });
+    const shW = Math.max(0.9, Math.min(1.2, dep - deepS - 0.05 - s0 - 0.9 - 0.1)), past = Math.max(0.05, 1.166 - s0 - shW); // (the box table past the day gate's leaf, js/interiors.js I.problems)
+    const side = runAlong(L, Z, oSide, s0, dep - deepS - (past > 0.05 ? -0.045 : 0.05), [L.roll('vault', st, { kind: ['shelf'] }, { w: shW, d: 0.45, h: Math.min(2.1, c.H - 0.3) }), L.roll('vault', st, { kind: ['table'] }, { w: 0.9, d: 0.6 })], [], { space: past });
     aim(t, side, 'the vault shelving');
     return { targets: t, floor: floorOf(L, ['sealed-concrete', 'terrazzo']) };
   };
@@ -7881,7 +7883,17 @@
     // (a shop's loose fillers, the plant, the bins, the gumball machine: by the door or the register)
     const shop = SHOP_NEAR[recipe] || null;
     const nearSpot = (p, near) => I.nearSpot(plan, p, near);
-    fill.floor = (fill.floor || []).map((c) => (c.role === 'plant' ? Object.assign({}, c, { make: () => L.roll('plant', look, { mount: ['floor'] }) }, shop && !c.near ? { near: shop } : {}) : c));
+    // (three plants tried in turn, each kept till it finds its place: a new one built at every step
+    // along a wall took most of the time a room took)
+    const pots = [];
+    let potN = 0;
+    const plantOf = () => {
+      const i = potN++ % 3;
+      if (pots[i] && !L.pieces.some((q) => q.spec === pots[i])) L.n++;
+      else pots[i] = L.roll('plant', look, { mount: ['floor'] });
+      return pots[i];
+    };
+    fill.floor = (fill.floor || []).map((c) => (c.role === 'plant' ? Object.assign({}, c, { make: plantOf }, shop && !c.near ? { near: shop } : {}) : c));
     const EXTRA = { coatrack: ['bar', 'cafe', 'diner', 'bank', 'restaurant'], woodstove: ['bar', 'cafe', 'diner', 'restaurant'], kerosene: ['bar', 'cafe', 'diner', 'cleaners', 'laundromat', 'konbini', 'izakaya', 'restaurant'], barrel: ['bar', 'cafe'], crates: ['bar', 'cafe', 'izakaya'], icechest: ['bar', 'diner'], gumball: ['diner', 'laundromat', 'konbini'], watercooler: ['bank', 'laundromat', 'cleaners'], floorfan: ['bar', 'izakaya', 'cafe', 'diner', 'cleaners', 'laundromat'], tanuki: ['bar', 'diner', 'cafe', 'izakaya', 'restaurant'], easel: ['cafe', 'bar', 'bank', 'restaurant'], highchair: ['diner', 'cafe', 'restaurant'], trashcan: ['cafe', 'diner', 'laundromat', 'konbini'] };
     const extra = lookKinds('floorkit').filter((k) => EXTRA[k] && EXTRA[k].includes(recipe));
     for (let i = extra.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [extra[i], extra[j]] = [extra[j], extra[i]]; }
