@@ -126,7 +126,7 @@
     for (let i = 0, N = 300; i < N; i++) { const z = 1 - Math.sqrt(1 - (i + hash(i, 71)) / N), a = hash(i, 72) * PI * 2, r = (1 - z) * (0.9 + 0.09 * hash(i, 73)); leaf(m, [Math.cos(a) * r, Math.sin(a) * r, z * 0.985], unit([Math.cos(a), Math.sin(a), 0.35]), 0.12 + 0.07 * hash(i, 74), i + 900, z); }
   };
   // (over a length of clipped hedge: 1.2 long, a tall one 1 m through and 2.1 high, a low one 0.7 and 0.8; narrower at the top)
-  Y.HEDGE = { 'hedge-tall': [1.2, 1, 2.1, 340], 'hedge-low': [1.2, 0.7, 0.8, 170], 'hedge-box': [0.9, 0.24, 0.37, 150, 0.065, 1] }; // (long, through, high, leaves, a leaf's size, how wide at the top)
+  Y.HEDGE = { 'hedge-tall': [1.2, 1, 2.1, 560, 0.16], 'hedge-low': [1.2, 0.7, 0.8, 170], 'hedge-box': [0.9, 0.24, 0.37, 150, 0.065, 1] }; // (long, through, high, leaves, a leaf's size, how wide at the top)
   for (const name of Object.keys(Y.HEDGE)) G[name] = (m) => {
     const [L, W, H, N, l0 = 0.12, top = 0.72] = Y.HEDGE[name], { unit } = K(), side = H * L, cap = W * top * L, all = side * 2 + cap, lean = (W * (1 - top)) / 2 / H, big = (i) => l0 * (1 + 0.58 * hash(i, 84)); for (let i = 0; i < N; i++) { const q = ((i + 0.5) / N) * all, x = (hash(i, 81) - 0.5) * L, f = hash(i, 82), bump = 0.02 * hash(i, 83); if (q < side * 2) { const s = q < side ? 1 : -1, z = 0.03 + f * (H - 0.03); leaf(m, [x, s * (W / 2 - z * lean + bump), z], unit([0, s, lean + 0.1]), big(i), i, z / H - 0.3); } else leaf(m, [x, (f - 0.5) * W * top, H + bump], [0, 0, 1], big(i), i, 0.9); }
   };

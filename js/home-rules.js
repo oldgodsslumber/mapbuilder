@@ -133,21 +133,21 @@
     socal: {
       add: { pool: { entertainer: 0.7, family: 0.5, formal: 0.5, all: 0.25 }, hottub: { entertainer: 0.35, all: 0.1 }, firepit: { entertainer: 0.6, all: 0.25 }, dining: { all: 0.9 }, shed: { all: 0.3 }, trampoline: { family: 0.2 }, hoop: { family: 0.3 }, sitting: { all: 0.35, formal: 0.8 }, clothesline: { all: 0.04 }, kayaks: { boater: 0.6 } },
       drop: ['woodpile'], lawn: 0.8, hedge: 0.6, trim: 1.1, screen: 0.3, street: [['open', 9], ['low hedge', 2], ['picket fence', 1.5], ['stone wall', 0.8]], fence: 0.95, fences: [['block-wall', 5], ['privacy', 6], ['wrought-iron', 0.7]],
-      sizes: { pool: [[11, 7], [9.5, 6.4], [8.2, 5.8]] }, mat: { patio: [['concrete', 4], ['flag', 4], ['brick', 3]], path: [['concrete', 4], ['flag', 3], ['gravel', 3]] },
+      small: { 'open yard': { least: [4, 4], area: 18, line: 0.6 }, 'front yard': { least: [2.4, 2.4], area: 8 } }, sizes: { pool: [[11, 7], [9.5, 6.4], [8.2, 5.8], [7, 5.2]] }, mat: { patio: [['concrete', 4], ['flag', 4], ['brick', 3]], path: [['concrete', 4], ['flag', 3], ['gravel', 3]] },
       plants: { house: [['lavender', 3], ['agave', 2], ['flax', 2], ['lantana', 3], ['bougainvillea', 2]], border: [['bougainvillea', 4], ['flax', 3], ['lavender', 3], ['agave', 2], ['lantana', 3]], front: [['agave', 2], ['flax', 2], ['lavender', 3], ['aeonium', 2]], thick: 0.5 },
     },
     // Hawaii: lava-rock walls, a hedge of hibiscus, ti and ferns by the house, a line for the wash
     island: {
       add: { dining: { all: 0.75 }, clothesline: { all: 0.35 }, kayaks: { boater: 1, all: 0.25 }, shed: { all: 0.45 }, vegetables: { all: 0.2 }, firepit: { entertainer: 0.3, all: 0.08 }, trampoline: { family: 0.2 }, hottub: { entertainer: 0.15 }, sitting: { all: 0.35 }, pool: { entertainer: 0.25, formal: 0.3, all: 0.06 } },
       drop: ['woodpile'], lawn: 1.2, hedge: 1.1, trim: 1.2, screen: 0.45, street: [['open', 7], ['stone wall', 5], ['low hedge', 2.5], ['chain link', 1]], fence: 0.65, fences: [['stone-wall', 5], ['block-wall', 3], ['chain-link', 3], ['privacy', 2]], hedges: 'hedge-hibiscus',
-      sizes: { pool: [[11, 7], [9.5, 6.4], [8.2, 5.8]] }, mat: { patio: [['concrete', 5], ['flag', 4]], path: [['concrete', 3], ['flag', 4], ['gravel', 2]] },
+      small: { 'open yard': { least: [4, 4], area: 18, line: 0.6 }, 'front yard': { least: [2.4, 2.4], area: 8 } }, sizes: { pool: [[11, 7], [9.5, 6.4], [8.2, 5.8]] }, mat: { patio: [['concrete', 5], ['flag', 4]], path: [['concrete', 3], ['flag', 4], ['gravel', 2]] },
       plants: { house: [['ti', 5], ['fern', 3], ['hibiscus', 3], ['ginger', 2]], border: [['hibiscus', 4], ['ti', 4], ['ginger', 3], ['fern', 2]] },
     },
     // the desert: gravel, not grass; block walls round the back; agave, cactus and boulders; a pool in the shade of a wall
     desert: {
       add: { pool: { entertainer: 0.75, family: 0.6, formal: 0.55, all: 0.3 }, firepit: { entertainer: 0.7, all: 0.35 }, dining: { all: 0.9 }, hottub: { entertainer: 0.3, all: 0.08 }, shed: { all: 0.25 }, sitting: { all: 0.4 }, hoop: { family: 0.3, all: 0.05 }, trampoline: { family: 0.2 }, clothesline: { all: 0.05 }, flowers: { all: 0 }, vegetables: { gardener: 1, all: 0.03 } },
       drop: ['woodpile', 'kayaks', 'compost'], lawn: 0.8, hedge: 0, trim: 1, screen: 0, street: [['open', 14], ['stone wall', 1], ['iron fence', 0.7]], fence: 1, fences: [['block-wall', 12], ['wrought-iron', 1]],
-      sizes: { pool: [[11, 7], [9.5, 6.4], [8.2, 5.8]] }, mat: { patio: [['concrete', 4], ['flag', 5]], path: [['flag', 4], ['dg', 4], ['concrete', 2]] }, sheds: [['board', '#c2a27c'], ['board', '#b08d6a'], ['board', '#d2bd9a']], soil: 'dg', dry: true,
+      small: { 'open yard': { least: [4, 4], area: 18, line: 0.6 }, 'front yard': { least: [2.4, 2.4], area: 8 } }, sizes: { pool: [[11, 7], [9.5, 6.4], [8.2, 5.8], [7, 5.2]] }, mat: { patio: [['concrete', 4], ['flag', 5]], path: [['flag', 4], ['dg', 4], ['concrete', 2]] }, sheds: [['board', '#c2a27c'], ['board', '#b08d6a'], ['board', '#d2bd9a']], soil: 'dg', dry: true,
       plants: { house: [['agave', 4], ['barrel', 3], ['lantana', 4], ['grass', 1.5]], border: [['prickly', 3], ['agave', 3], ['yucca', 3], ['ocotillo', 1.5], ['barrel', 2], ['lantana', 2], ['rock', 2]], front: [['agave', 3], ['barrel', 3], ['rock', 4], ['prickly', 2.5], ['yucca', 2], ['ocotillo', 1.2], ['saguaro', 0.8], ['lantana', 2]], thick: 2 },
     },
     // an old colonial town: the house at the street, board and picket fences, brick and flagstone, flowers and herbs behind
