@@ -2,7 +2,7 @@
 // kept, and neighbors not alike.   node tests/trade-plans.mjs [part of a type id] [how many, default 12]
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-for (const f of ['dock-rules', 'trade-rules', 'trade-carve']) await import(pathToFileURL(path.join(ROOT, 'js', f + '.js')).href);
+for (const f of ['stair-shape', 'dock-rules', 'trade-rules', 'trade-carve']) await import(pathToFileURL(path.join(ROOT, 'js', f + '.js')).href);
 const { tradeRules: Q, tradeCarve: L } = globalThis.MB, N = +process.argv[3] || 12; let bad = 0, plans = 0, slow = 0; const waste = [], least = [], kinds = new Set();
 for (const [id, T] of Object.entries(Q.TYPES)) {
   if (process.argv[2] && !id.includes(process.argv[2])) continue;

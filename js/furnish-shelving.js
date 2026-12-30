@@ -23,10 +23,16 @@
   // a package's printed band (wordless), and candy wrappers
   const LABEL = [0xf4f2ea, 0xf4f2ea, 0xf4f2ea, 0x1e1e20, 0xd02a2a, 0xf0d020];
   const CANDY = [0xd8342c, 0xf0c020, 0x2a6ad0, 0x8a3ab0, 0xe87a20, 0x2a9a4a, 0xf090b0, 0x5a3020, 0xf4f0e8, 0x20a0c0];
+  // (made-up candy bars)
+  const BARS = ['ZINGO', 'CHOMP', 'NUTSO', 'FIZZLE', 'MELLO', 'TWANG', 'CRUNK', 'GOOEY', 'SNIP', 'PUCKER', 'DUNKS'];
+  // (what a stack of frozen boxes says on its ends, dark on a light box)
+  const FROZEN_SAYS = ['PIZZA', 'PEAS', 'WAFFLES', 'FISH STICKS', 'POT PIE', 'DUMPLINGS', 'LASAGNA', 'FRIES'], FROZEN_INK = (h) => (((h >> 16) & 255) * 0.3 + ((h >> 8) & 255) * 0.59 + (h & 255) * 0.11 > 150 ? 0x24282c : 0xf8f6ee);
   // a grocery aisle's items (stock()): each (p: the shelf's product, R, the opening's height and
   // depth) -> {w, h, d (the front item), deep (the rows behind, to), r (rounding), band, mat, jar,
   // can, spray}; the product's two kinds alternate on a shelf (p.f decides which this facing is)
   const PAPER = [0xf4f4f0, 0xeef2f6, 0xf6eef0], PAPERBAND = [0x2a6ad0, 0x40a0d0, 0xd04a7a, 0x3a9a5a, 0xe0c030];
+  // (bedding and towels: undyed, soft colors)
+  const LINEN = [0xf2efe8, 0xe6dfd2, 0xc9d3da, 0x8fa3b0, 0xb9c4b0, 0xd9c3b4, 0x5c6b7c, 0xa8a29a, 0xf5f4f0, 0x9c8577];
   const JUG = [0xe87a20, 0x2a6ad0, 0x3a9a4a, 0x7a3ab0, 0xf0c020, 0x20a0c0];
   const PRINTED = ['cereal', 'pasta', 'baking', 'pet', 'cleaning', 'toys', 'electronics']; // (aisles whose boxes have a printed front)
   const GROCERY = {
@@ -52,7 +58,8 @@
     electronics: (p, R, hM, dA) => (p.f > 0.45 ? { w: 0.15 + p.h * 0.07, h: Math.min(hM, 0.2 + p.h * 0.08), d: 0.07, deep: dA - 0.01, band: 0x1e1e22, bandAt: 0.15, bandH: 0.55 } : { w: 0.1, h: Math.min(hM, 0.24), d: 0.035, deep: dA - 0.01, band: 0xe8e8ec, bandAt: 0.55, bandH: 0.35 }),
     // (a home center's hardware: small parts boxed and carded, an orange or gray printed panel)
     hardware: (p, R, hM, dA) => (p.f > 0.5 ? { w: 0.12 + p.h * 0.05, h: Math.min(hM, 0.16 + p.h * 0.06), d: 0.06, deep: dA - 0.01, band: [0xe0641e, 0xf0b020, 0x2a58a8][Math.floor(R() * 3)], bandAt: 0.2, bandH: 0.5 } : { w: 0.08, h: Math.min(hM, 0.14), d: 0.03, deep: dA - 0.01, band: 0x8a8e92, bandAt: 0.5, bandH: 0.4 }),
-    linens: (p, R, hM, dA) => ({ w: 0.3 + p.f * 0.06, h: Math.min(hM, 0.22 + p.h * 0.1), d: Math.min(dA - 0.01, 0.34), r: 0.03, mat: 'paper', band: PAPER[Math.floor(R() * PAPER.length)], bandAt: 0.5, bandH: 0.1, gap: 0.01 }),
+    // (sets folded and stacked with a paper band round them; pillows, fat in their clear bags, a card in front)
+    linens: (p, R, hM, dA) => (p.f > 0.74 ? { w: 0.4, h: Math.min(hM, 0.2 + p.h * 0.06), d: Math.min(dA - 0.01, 0.34), puff: true, gap: 0.012 } : { w: 0.29 + p.f * 0.05, h: Math.min(hM, 0.16 + p.h * 0.12), d: Math.min(dA - 0.01, 0.32), fold: true, gap: 0.018 }),
     pet: (p, R, hM, dA) => (p.f > 0.35 ? { w: 0.34, h: Math.min(hM, 0.42), d: 0.12, deep: dA - 0.01, mat: 'plastic', bandAt: 0.3, bandH: 0.35, gap: 0.012 } : { w: 0.085, h: Math.min(hM, 0.045 * 3), d: 0.085, deep: dA - 0.01 }),
   };
   const GONDOLA = ['wall', 'island', 'endcap'];
@@ -203,9 +210,11 @@
       const ys = (a, b) => [Math.min(yAt(a), yAt(b)), Math.max(yAt(a), yAt(b))];
       const liquor = o.liquor;
       // one or two products on a level, repeated in facings
-      const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
+      const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'linens' ? LINEN : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
       // (what is printed on each: a package front or a bag front of the shared sheet, js/furnish-pictures.js)
-      const FS = F.screens; for (const p of prods) { const q = Math.floor(p.f * 7919 + p.w * 48611), L = FS.AISLE[goods] || FS.AISLE.packaged; p.i = goods === 'snacks' ? q % 32 : L[q % L.length] + 16 * ((q >> 4) % 4); }
+      const FS = F.screens; for (const p of prods) { const q = Math.floor(p.f * 7919 + p.w * 48611), L = FS.AISLE[goods] || FS.AISLE.packaged; p.i = goods === 'snacks' ? q % 32 : L[q % L.length] + 16 * ((q >> 4) % 4); p.d = goods === 'drinks' && o.liquor ? 15 + ((q >> 3) % 5) : (q >> 3) % (goods === 'cans' ? 12 : 13); }
+      // (what is printed on a bottle or a can, and the color of its drink and cap)
+      const lab = (p) => FS.DRINKS[p.d], hexOf = (t) => lin(parseInt(t.slice(1), 16));
       let x = gx0 + 0.006, i = 0;
       while (i < 400) {
         const p = prods[i % 2 && R() < 0.6 ? 1 : 0], k = lin(goods === 'packaged' || goods === 'sundries' ? FS.packHex(p.i) : goods === 'snacks' ? FS.packHex(p.i % 32, 1) : PRINTED.includes(goods) || goods === 'canned' ? FS.packHex(p.i) : p.c);
@@ -221,7 +230,7 @@
             if (w > 0.03 && h > 0.05) FS.put(m, name, 'pack', p.i, xl + 0.0005, xl + w - 0.0005, z + 0.0005, z + h - 0.0005, yAt(0.004), sg, { fit: true }); void kl;
           });
           // (a second, deeper row behind a small sundry, so the shelf reads full)
-          if (goods === 'sundries' && dAv - d > 0.08) { const xx = x; put(xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, k, () => box(name, 'carton', xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, 0, k, { as: { sharp: true } })); }
+          if (goods === 'sundries' && dAv - d > 0.08 && dAv > 0.17) { const xx = x; put(xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, k, () => box(name, 'carton', xx, xx + w, ...ys(0.008 + d, dAv - 0.004), z, z + h * 0.9, 0, k, { as: { sharp: true } })); }
           x += w + 0.004;
         } else if (goods === 'curios') {
           // an antiques shop's shelf (VENUE_FIXTURES_PLAN.md 3): a jug, a box, a plate on edge, a brass
@@ -279,6 +288,14 @@
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
               m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.96], [it.h * 0.7, r], [it.h * 0.78, r * 0.45], [it.h - 0.05, r * 0.4]], 8, k, SAT), SITS);
               box(name, 'plastic', c[0] - 0.012, c[0] + 0.012, ...ys(0.0, 0.004 + 2 * r * 0.7), z + it.h - 0.05, z + it.h, 0.004, kl, S);
+            } else if (it.fold) {
+              const n = Math.max(2, Math.round(it.h / 0.058)), q = it.h / n, c = xx + it.w / 2;
+              for (let j = 0; j < n; j++) { const e = 0.003 * ((j + p.d) % 3), kj = j % 2 ? k : k.map((v) => v * 0.94); box(name, 'fabric', xx + e, xx + it.w - e, ...ys(0.006 + e, 0.004 + it.d), z + j * q + (j ? 0.0004 : 0), z + (j + 1) * q - 0.0014, Math.min(0.016, q * 0.34), kj, { as: { joint: true } }); }
+              box(name, 'paper', c - 0.045, c + 0.045, ...ys(0.0025, 0.0062), z + 0.004, z + it.h - 0.006, 0, lin(0xf6f3ea), S);
+              box(name, 'paper', c - 0.032, c + 0.032, ...ys(0.0015, 0.0026), z + it.h * 0.34, z + it.h * 0.66, 0, k.map((v) => v * 0.55), S);
+            } else if (it.puff) {
+              const kp = lin([0xf7f5ef, 0xf1f3f4, 0xf4efe4][p.d % 3]); box(name, 'fabric', xx, xx + it.w, ya, yb, z, z + it.h, it.h * 0.36, kp);
+              box(name, 'carton', xx + it.w * 0.3, xx + it.w * 0.7, ...ys(0.0015, 0.0045), z + it.h * 0.28, z + it.h * 0.72, 0, k.map((v) => v * 0.6), S);
             } else {
               const rr = it.r ? Math.min(it.r, it.h * 0.15, it.w * 0.15, it.d * 0.15) : 0;
               box(name, it.mat || 'carton', xx, xx + it.w, ya, yb, z, z + it.h, rr, k, rr ? undefined : S);
@@ -317,20 +334,29 @@
           // the register's candy, each product one of: an open display box of bars standing on end
           // (its lid flap up behind them), a row of slim gum packs two deep, a lidded tub of hard
           // candy, a little bin of wrapped pieces
-          if (!p.kind) p.kind = ['tray', 'gum', 'tub', 'bin'][Math.floor(R() * 4)];
-          const xx = x, kA = lin(pick(CANDY, R)), kB2 = lin(pick(CANDY, R)), S = { as: { sharp: true } };
+          // (each piece along the tray its own product: the flavors go round, so no two neighbors match)
+          p.kind = ['tray', 'tray', 'gum', 'tub', 'bin'][Math.floor(R() * 5)];
+          const fl = prods[0].d + i * 3, xx = x, S = { as: { sharp: true } }, ci = [2, 9, 8, 1, 11, 0, 7][fl % 7], kc = hexOf(FS.DRINKS[ci][0]), kA = kc, kB2 = hexOf(FS.DRINKS[ci][1]); // (ci: the fruit or the flash printed on it)
           if (p.kind === 'tray') {
-            const w = 0.1 + p.f * 0.06, d = Math.min(dAv - 0.01, 0.1), hb = Math.min(hMax - 0.005, 0.05 + p.h * 0.03), [ya, yb] = ys(0.004, 0.004 + d);
-            if (x + w > gx1 - 0.006 || hb < 0.035 || d < 0.05) break;
-            const nb = Math.max(2, Math.floor((w - 0.008) / 0.016)), bw = (w - 0.008) / nb;
-            put(xx, xx + w, ya, yb, z, z + Math.min(hMax, 0.09), k, () => {
-              box(name, 'carton', xx, xx + w, ya, yb, z, z + 0.012, 0, k, S);
-              // (the lid flap up at the back, the low lip at the front)
-              // (each set in from the base's edges a millimetre or two: no edge shared with it)
+            // (the bars face out in rows, the back row standing higher: a wrapper with its label and a
+            // crimped end; the lid stands up behind them with the bar's name on it)
+            const bw = 0.036, nb = 3 + (R() < 0.4 ? 1 : 0), w = nb * bw + 0.01, d = Math.min(dAv - 0.01, 0.1), [ya, yb] = ys(0.004, 0.004 + d);
+            if (x + w > gx1 - 0.006 || hMax < 0.08 || d < 0.05) break;
+            const hf = Math.min(hMax, 0.122), hb = Math.min(0.078, hf - 0.034), rows = d > 0.08 ? 3 : 2, step = 0.007;
+            put(xx, xx + w, ya, yb, z, z + hf, kA, () => {
+              box(name, 'carton', xx, xx + w, ya, yb, z, z + 0.012, 0, kA, S);
+              // (each set in from the base's edges a millimeter or two: no edge shared with it)
               const yF0 = sg < 0 ? ya + 0.001 : yb - 0.005, yB0 = sg < 0 ? yb - 0.005 : ya + 0.001;
-              box(name, 'carton', xx + 0.002, xx + w - 0.002, yF0, yF0 + 0.004, z + 0.012, z + 0.03, 0, k, S);
-              box(name, 'carton', xx + 0.002, xx + w - 0.002, yB0, yB0 + 0.004, z + 0.012, z + Math.min(hMax, 0.09), 0, k, S);
-              for (let q = 0; q < nb; q++) box(name, 'foil', xx + 0.004 + q * bw + 0.001, xx + 0.004 + (q + 1) * bw - 0.001, Math.min(ya, yb) + 0.006, Math.max(ya, yb) - 0.006, z + 0.012, z + hb, 0, q % 2 ? kB2 : kA, S);
+              box(name, 'carton', xx + 0.002, xx + w - 0.002, yF0, yF0 + 0.004, z + 0.012, z + 0.026, 0, kB2, S);
+              box(name, 'carton', xx + 0.002, xx + w - 0.002, yB0, yB0 + 0.004, z + 0.012, z + hf, 0, kA, S);
+              for (let j = 0; j < rows; j++) for (let q = 0; q < nb; q++) {
+                const xa = xx + 0.005 + q * bw + 0.0015, xb = xa + bw - 0.003, dj = 0.012 + j * ((d - 0.026) / rows), zt = z + hb - (rows - 1 - j) * step - (j === 0 && q === nb - 1 ? 0.004 : 0);
+                box(name, 'foil', xa, xb, ...ys(dj, dj + 0.011), z + 0.012, zt - 0.006, 0, kA, S);
+                box(name, 'foil', xa + 0.001, xb - 0.001, ...ys(dj + 0.0035, dj + 0.0075), zt - 0.006, zt, 0, kB2, S);
+                if (j === 0) FS.put(m, name, 'drink', ci, xa + 0.0005, xb - 0.0005, zt - 0.05, zt - 0.007, yAt(dj), sg, { fit: true });
+              }
+              const say = BARS[(fl * 5 + Math.floor(prods[0].w * 9973)) % BARS.length], yW = yAt(0.004 + d - 0.005);
+              F.flatWords(m, name, 'paper', say, { o: [xx + w / 2, yW, z + (hb + hf) / 2 + 0.001], u: [-sg, 0, 0], v: [0, 0, 1], w: [0, sg, 0] }, Math.min(0.022, (hf - hb) * 0.62), hexOf(FS.DRINKS[ci][2]), { mid: 1, wide: w - 0.02 });
             });
             x += w + 0.006;
           } else if (p.kind === 'gum') {
@@ -339,7 +365,7 @@
             for (let j = 0; j < rows; j++) for (let q = 0; q < n; q++) {
               const [ya, yb] = ys(0.004 + j * (d + 0.004), 0.004 + j * (d + 0.004) + d), a = xx + q * pw + 0.001;
               const hj = h - (rows - 1 - j) * 0.008; // (the back row a little taller, showing over the front)
-              put(a, a + pw - 0.002, ya, yb, z, z + hj, k, () => box(name, 'carton', a, a + pw - 0.002, ya, yb, z, z + hj, 0, q % 2 ? kA : kB2, S));
+              put(a, a + pw - 0.002, ya, yb, z, z + hj, k, () => { box(name, 'carton', a, a + pw - 0.002, ya, yb, z, z + hj, 0, q % 2 ? kA : kB2, S); FS.put(m, name, 'drink', q % 2 ? ci : [1, 2, 9, 4][ci % 4], a + 0.001, a + pw - 0.003, z + hj * 0.42, z + hj - 0.004, yAt(0.004 + j * (d + 0.004)), sg, { fit: true }); });
             }
             x += w + 0.008;
           } else if (p.kind === 'tub') {
@@ -347,7 +373,8 @@
             if (x + 2 * r + 0.006 > gx1 - 0.006 || r < 0.025 || h < 0.05) break;
             const c = [xx + r + 0.003, yAt(0.006 + r), z];
             put(xx, xx + 2 * r + 0.006, c[1] - r - 0.003, c[1] + r + 0.003, z, z + h, kA, () => {
-              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.014, r]], 10, kA, SAT), SITS);
+              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.014, r]], 10, kc, SAT), SITS);
+              FS.wrap(m, name, 'drink', ci, c, r * 0.985, z + 0.004, z + h - 0.018, [0, sg], 1.7, 3);
               m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z + h - 0.014], [0, 0, 1], [[0, r + 0.003], [0.014, r + 0.003]], 10, kB2), { joint: true });
             });
             x += 2 * r + 0.012;
@@ -355,12 +382,15 @@
             const w = 0.1 + p.f * 0.04, d = Math.min(dAv - 0.01, 0.12), h = Math.min(hMax - 0.02, 0.06 + p.h * 0.03), [ya, yb] = ys(0.004, 0.004 + d);
             if (x + w > gx1 - 0.006 || h < 0.04 || d < 0.06) break;
             // (the heap: a few wrapped pieces on top, each its own color; colors rolled at both levels)
-            const kq = [0, 1, 2, 3].map(() => lin(pick(CANDY, R)));
+            const kq = Array.from({ length: 9 }, () => lin(pick(CANDY, R)));
             put(xx, xx + w, ya, yb, z, z + h + 0.016, k, () => {
-              box(name, 'plastic', xx, xx + w, ya, yb, z, z + h, 0, k, S);
-              for (let q = 0; q < 4; q++) {
-                const cx = xx + 0.02 + ((w - 0.04) * ((q * 37) % 4)) / 3, cy = Math.min(ya, yb) + 0.02 + ((Math.abs(yb - ya) - 0.04) * ((q * 3) % 4)) / 3;
-                box(name, 'foil', cx - 0.012, cx + 0.012, cy - 0.008, cy + 0.008, z + h, z + h + 0.012 + (q % 2) * 0.004, 0, kq[q], S);
+              box(name, 'plastic', xx, xx + w, ya, yb, z, z + h, 0, kc, S);
+              FS.put(m, name, 'drink', ci, xx + w / 2 - h * 0.44, xx + w / 2 + h * 0.44, z + 0.002, z + h - 0.002, yAt(0.004), sg, { fit: true });
+              const hs = Math.min(h - 0.006, (d - 0.016) * 1.1) / 2; // (its sides are printed too)
+              for (const g of [-1, 1]) FS.side(m, name, 'drink', ci, (ya + yb) / 2 - hs * 0.8, (ya + yb) / 2 + hs * 0.8, z + h / 2 - hs, z + h / 2 + hs, g < 0 ? xx : xx + w, g, { fit: true });
+              for (let q = 0; q < 9; q++) {
+                const cx = xx + 0.02 + ((w - 0.04) * (q % 3)) / 2 + ((q * 5) % 3 - 1) * 0.003, cy = Math.min(ya, yb) + 0.018 + ((Math.abs(yb - ya) - 0.036) * Math.floor(q / 3)) / 2 + ((q * 7) % 4 - 1.5) * 0.003;
+                box(name, 'foil', cx - 0.013, cx + 0.013, cy - 0.01, cy + 0.01, z + h, z + h + 0.01 + ((q * 5) % 4) * 0.002, 0, kq[q], S);
               }
             });
             x += w + 0.006;
@@ -370,14 +400,20 @@
           const wine = goods === 'drinks' && liquor, big = !wine && goods === 'drinks' && hMax > 0.34 && p.f > 0.7;
           const r = goods === 'sundries' ? 0.024 : wine ? 0.038 : big ? 0.054 : 0.033, h = goods === 'sundries' ? Math.min(hMax, 0.15) : wine ? Math.min(hMax, 0.3) : big ? Math.min(hMax, 0.31) : Math.min(hMax, 0.21);
           if (x + 2 * r > gx1 - 0.006) break;
-          const prof = wine ? [[0, r * 0.94], [0.004, r], [h * 0.62, r], [h * 0.72, r * 0.55], [h * 0.76, r * 0.36], [h, r * 0.34]] : [[0, r * 0.9], [0.006, r], [h * 0.66, r], [h * 0.84, r * 0.45], [h, r * 0.42]];
-          const c = [x + r, yAt(0.006 + r), z];
-          put(x, x + 2 * r, c[1] - r, c[1] + r, z, z + h, k, () => m.as(name, wine ? 'glass' : 'plastic', () => revolve(m, c, [0, 0, 1], prof, 8, k, SAT), SITS));
+          const prof = wine ? [[0, r * 0.98], [h * 0.62, r], [h * 0.72, r * 0.55], [h * 0.76, r * 0.36], [h, r * 0.34]] : [[0, r * 0.97], [h * 0.66, r], [h * 0.84, r * 0.45], [h, r * 0.42]];
+          const c = [x + r, yAt(0.006 + r), z], sun = goods === 'sundries', kd = sun ? k : lin(lab(p)[3]), kc = sun ? lin(0xf4f4f0) : lin(lab(p)[4]);
+          put(x, x + 2 * r, c[1] - r, c[1] + r, z, z + h, kd, () => {
+            m.as(name, wine ? 'glass' : 'plastic', () => revolve(m, c, [0, 0, 1], prof, 8, kd, [false, false]), SITS);
+            // (its label round the front, its cap or the foil over a wine's neck)
+            FS.wrap(m, name, sun ? 'pack' : 'drink', sun ? p.i : p.d, c, r, z + h * (wine ? 0.16 : 0.13), z + h * (wine ? 0.5 : 0.62), [0, sg], 2.36, 3);
+            const rc = r * (wine ? 0.4 : 0.47), z1 = z + h, hc = wine ? h * 0.13 : 0.014;
+            m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z1 - hc], [0, 0, 1], [[0, rc], [hc + 0.0008, rc * 0.96]], 6, kc), { joint: true });
+          });
           x += 2 * r + 0.006;
         } else if (goods === 'cans') {
           const r = 0.033, h = 0.122, tiers = Math.max(1, Math.min(2, Math.floor((hMax + 0.001) / (h + 0.001))));
           if (x + 2 * r > gx1 - 0.006) break;
-          for (let t = 0; t < tiers; t++) { const c = [x + r, yAt(0.006 + r), z + t * h]; put(x, x + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'aluminum', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [h - 0.008, r], [h, r * 0.86]], 8, k, SAT), SITS)); }
+          for (let t = 0; t < tiers; t++) { const c = [x + r, yAt(0.006 + r), z + t * h]; const kf = hexOf(lab(p)[0]); put(x, x + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, kf, () => { m.as(name, 'aluminum', () => revolve(m, c, [0, 0, 1], [[0, r * 0.97], [h - 0.01, r], [h, r * 0.84]], 8, kf, SAT), SITS); FS.wrap(m, name, 'drink', p.d, c, r, c[2] + 0.009, c[2] + h - 0.011, [0, sg], 2.36, 3); }); }
           x += 2 * r + 0.004;
         } else if (goods === 'bread') {
           // loaves side by side across the shelf, a rounded crust each
@@ -423,14 +459,15 @@
         } else if (goods === 'dairy') {
           // gable-top cartons (the first product) and yogurt cups (the second)
           if (p === prods[0]) {
-            const w = 0.07, hb = Math.min(hMax - 0.045, p.h > 0.8 ? 0.19 : 0.12), rh = 0.03, xx = x;
+            const w = 0.07, hb = Math.min(hMax - 0.045, p.h > 0.8 ? 0.19 : 0.12), rh = 0.03, xx = x, km = hexOf(FS.DRINKS[13 + (p.d % 2)][1]);
             if (x + w > gx1 - 0.006 || hb < 0.06) break;
             for (let j = 0; j < Math.min(3, Math.floor((dAv - 0.006) / (w + 0.004))); j++) {
               const [ya, yb] = ys(0.004 + j * (w + 0.004), 0.004 + j * (w + 0.004) + w);
-              put(xx, xx + w, ya, yb, z, z + hb + rh + 0.012, k, () => m.as(name, 'carton', () => {
-                gable(xx, xx + w, ya, yb, z, z + hb, rh, k);
-                rbox(m, [xx + w / 2, (ya + yb) / 2, z + hb + rh + 0.004], [1, 0, 0], w / 2, [0, 1, 0], 0.0025, [0, 0, 1], 0.008, 0, k);
+              put(xx, xx + w, ya, yb, z, z + hb + rh + 0.012, km, () => m.as(name, 'carton', () => {
+                gable(xx, xx + w, ya, yb, z, z + hb, rh, km);
+                rbox(m, [xx + w / 2, (ya + yb) / 2, z + hb + rh + 0.004], [1, 0, 0], w / 2, [0, 1, 0], 0.0025, [0, 0, 1], 0.008, 0, km);
               }, { joint: true, sharp: true }));
+              if (hi && !j) FS.put(m, name, 'drink', 13 + (p.d % 2), xx + 0.0005, xx + w - 0.0005, z + 0.004, z + hb - 0.002, yAt(0.004), sg, { fit: true });
             }
             x += w + 0.004;
           } else {
@@ -439,26 +476,44 @@
             for (let j = 0; j < Math.min(2, Math.floor((dAv - 0.006) / (2 * r + 0.004))); j++) {
               const c = [xx + r, yAt(0.006 + r + j * (2 * r + 0.004)), z];
               put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, k, () => m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.8], [h - 0.005, r * 0.98], [h, r]], 8, k, SAT), SITS));
+              if (hi && !j) FS.wrap(m, name, 'drink', [9, 11, 8, 2, 1][p.d % 5], c, r * 0.95, z + 0.018, z + h - 0.01, [0, sg], 2.36, 3);
             }
             x += 2 * r + 0.004;
           }
         } else if (goods === 'frozen') {
-          // stacks of flat boxes (the first product) and pint tubs two high (the second)
-          if (p === prods[0]) {
-            const w = 0.16 + p.f * 0.06, d = Math.min(dAv - 0.01, 0.22), hh = 0.035 + p.w * 0.1, xx = x;
+          // boxes standing face out, stacks of flat boxes (both the first product, a few facings of
+          // each before the next) and pint tubs two high (the second), every one with its print
+          const fi = FROZEN[(p.i + Math.floor(i / 3) * 5) % FROZEN.length], kf = lin(FS.packHex(fi));
+          if (p === prods[0] && hMax > 0.2 && Math.floor(i / 3) % 2 === (p.f > 0.75 ? 0 : 1)) {
+            const w = 0.14 + p.w * 0.2, h = Math.min(hMax - 0.01, w * 1.36), dn = 0.045, nd = Math.max(1, Math.min(3, Math.floor((dAv - 0.008) / (dn + 0.003)))), xx = x;
+            if (x + w > gx1 - 0.006) break;
+            for (let j = 0; j < nd; j++) {
+              const [ya, yb] = ys(0.004 + j * (dn + 0.003), 0.004 + j * (dn + 0.003) + dn);
+              put(xx, xx + w, ya, yb, z, z + h, kf, () => {
+                box(name, 'carton', xx, xx + w, ya, yb, z, z + h, 0, kf, { as: { sharp: true } });
+                if (!j) FS.put(m, name, 'pack', fi, xx + 0.0005, xx + w - 0.0005, z + 0.0005, z + h - 0.0005, yAt(0.004), sg, { fit: true });
+              });
+            }
+            x += w + 0.006;
+          } else if (p === prods[0]) {
+            const k = kf, w = 0.16 + p.f * 0.06, d = Math.min(dAv - 0.01, 0.22), hh = 0.035 + p.w * 0.1, xx = x, say = FROZEN_SAYS[(p.i + Math.floor(i / 3)) % FROZEN_SAYS.length], ink = lin(FROZEN_INK(FS.packHex(fi)));
             if (x + w > gx1 - 0.006) break;
             const [ya, yb] = ys(0.004, 0.004 + d);
             for (let q = 0; q < 5 && (q + 1) * hh <= hMax; q++) {
               const ins = q * 0.003, z0 = z + q * hh;
-              put(xx, xx + w, ya, yb, z0, z0 + hh, k, () => box(name, 'carton', xx + ins, xx + w - ins, ya + ins, yb - ins, z0, z0 + hh, 0, k, { as: { sharp: true } }));
+              put(xx, xx + w, ya, yb, z0, z0 + hh, k, () => {
+                box(name, 'carton', xx + ins, xx + w - ins, ya + ins, yb - ins, z0, z0 + hh, 0, k, { as: { sharp: true } });
+                F.flatWords(m, name, 'paper', say, { o: [xx + w / 2, yAt(0.004 + ins), z0 + hh / 2], u: [-sg, 0, 0], v: [0, 0, 1], w: [0, sg, 0] }, hh * 0.5, ink, { mid: 1, wide: w - 0.03 });
+              });
             }
             x += w + 0.006;
           } else {
-            const r = 0.047, h = 0.1, xx = x, tiers = Math.max(1, Math.min(2, Math.floor(hMax / (h + 0.001))));
+            const ti = [9, 5, 6, 11, 4, 8][(p.i + Math.floor(i / 4)) % 6], kt = hexOf(FS.DRINKS[ti][0]), r = 0.047, h = 0.1, xx = x, tiers = Math.max(1, Math.min(2, Math.floor(hMax / (h + 0.001))));
             if (x + 2 * r > gx1 - 0.006) break;
             for (let j = 0; j < Math.min(2, Math.floor((dAv - 0.006) / (2 * r + 0.004))); j++) for (let t = 0; t < tiers; t++) {
               const c = [xx + r, yAt(0.006 + r + j * (2 * r + 0.004)), z + t * h];
-              put(xx, xx + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'carton', () => revolve(m, c, [0, 0, 1], [[0, r * 0.84], [h - 0.012, r * 0.97], [h - 0.012, r], [h, r]], 8, k, SAT), SITS));
+              put(xx, xx + 2 * r, c[1] - r, c[1] + r, c[2], c[2] + h, k, () => m.as(name, 'carton', () => revolve(m, c, [0, 0, 1], [[0, r * 0.84], [h - 0.012, r * 0.97], [h - 0.012, r], [h, r]], 8, kt, SAT), SITS));
+              if (hi && !j) FS.wrap(m, name, 'drink', ti, [c[0], c[1], c[2]], r * 0.965, c[2] + 0.006, c[2] + h - 0.016, [0, sg], 2.2, 4);
             }
             x += 2 * r + 0.004;
           }
@@ -536,6 +591,17 @@
     }
     return { stock, flat };
   }
+  // what a header sign over a run of goods says, by the goods: a pair of thin rules and the word between,
+  // said again along a long run. y: the sign's face, sg: the way out (-1 toward -y)
+  const SAYS = { packaged: ['GROCERY', 'PANTRY', 'DRY GOODS', 'EVERYDAY FOODS'], snacks: ['SNACKS', 'CHIPS AND SNACKS'], drinks: ['COLD DRINKS', 'DRINKS', 'BEVERAGES'], wine: ['WINE AND SPIRITS', 'FINE WINES', 'SPIRITS'], cans: ['COLD CANS', 'BEER AND SODA'], sundries: ['HEALTH AND BEAUTY', 'PERSONAL CARE', 'SOAP AND BATH', 'HAIR CARE', 'VITAMINS', 'FIRST AID', 'SKIN CARE'], books: ['BOOKS', 'NEW AND USED', 'STAFF PICKS'], games: ['GAMES'], magazines: ['MAGAZINES'], gifts: ['GIFTS'], bread: ['BAKERY'], dairy: ['DAIRY', 'MILK AND DAIRY'], frozen: ['FROZEN FOODS', 'FROZEN'], prepared: ['READY TO EAT', 'FRESH MEALS'], kegs: ['KEGS'], cleaning: ['CLEANING'], pet: ['PET FOOD'], toys: ['TOYS'], electronics: ['ELECTRONICS'], hardware: ['HARDWARE'], curios: ['CURIOS'], linens: ['BEDDING', 'SHEETS AND PILLOWS', 'BED AND BATH'], housewares: ['HOUSEWARES', 'KITCHEN'], paper: ['PAPER GOODS'], cereal: ['CEREAL'], canned: ['CANNED GOODS'], pasta: ['PASTA AND SAUCE'], baking: ['BAKING'] };
+  F.headSay = (m, goods, seed, x0, x1, z0, z1, y, sg, hex, mat = 'gloss') => {
+    const L = SAYS[goods]; if (!L) return;
+    const say = L[(seed >>> 0) % L.length], k = lin(((hex >> 16) & 255) * 0.3 + ((hex >> 8) & 255) * 0.59 + (hex & 255) * 0.11 > 165 ? 0x26282c : 0xfafaf4), h = z1 - z0, n = Math.max(1, Math.floor((x1 - x0) / 3.2)), w = (x1 - x0) / n, zc = (z0 + z1) / 2;
+    for (let i = 0; i < n; i++) {
+      const c = x0 + (i + 0.5) * w, t = F.flatWords(m, 'header.words', mat, say, { o: [c, y, zc], u: [-sg, 0, 0], v: [0, 0, 1], w: [0, sg, 0] }, h * 0.5, k, { mid: 1, wide: w * 0.8, d: 0.001 }), e = t.w / 2 + 0.06;
+      if (w / 2 - e > 0.16) m.as('header.words', mat, () => { for (const j of [-1, 1]) { const a9 = c + (j < 0 ? -w / 2 + 0.05 : e), b9 = c + (j < 0 ? -e : w / 2 - 0.05), nq = Math.ceil((b9 - a9) / 0.5); for (let g = 0; g < nq; g++) { const a = a9 + ((b9 - a9) * g) / nq, b = a9 + ((b9 - a9) * (g + 1)) / nq, yy = y + sg * 0.001, q = [[a, yy, zc - 0.005], [b, yy, zc - 0.005], [b, yy, zc + 0.005], [a, yy, zc + 0.005]]; const p = sg < 0 ? q : [q[1], q[0], q[3], q[2]]; m.quad(p[0], p[1], p[2], p[3], [0, sg, 0], k); } } }, { solid: false, joint: true, sharp: true });
+    }
+  };
   F.stocker = stocker;
 
   function buildShelving(s, lod, m) {
@@ -562,6 +628,7 @@
       const backMat = s.back === 'pegboard' ? 'pegboard' : s.back === 'slatwall' ? 'slatwall' : fMat, kBack = s.back === 'slatwall' ? lin(s.colors.back) : kF;
       for (let i = 0; i < n; i++) box('back.' + i, backMat, pc(i) + ph, pc(i + 1) - ph, ys - 0.006, ys + 0.006, 0, H, 0, kBack, Object.assign({ as: { sharp: true } }, s.back === 'solid' ? g([0, 0, 1]) : {}));
       if (s.topper === 'header') box('header', 'gloss', x0, x1, ys - 0.008, ys + 0.008, H, H + 0.2, 0.003, lin(s.colors.header));
+      if (hi && s.topper === 'header') for (const sg of s.kind === 'island' ? [-1, 1] : [-1]) F.headSay(m, ((g) => (g === 'drinks' && (wood || s.frame === 'black') ? 'wine' : g))((sg > 0 && s.goodsB) || s.goods), s.colors.stock + (s.say | 0) * 2 + (sg > 0 ? 1 : 0), x0, x1, H, H + 0.2, ys + sg * 0.008, sg, s.colors.header);
       if (s.ends === 'panel') for (const [a, b, j] of [[x0 - 0.018, x0, 0], [x1, x1 + 0.018, 1]]) box('end.' + j, fMat, a, b, -total / 2, total / 2, 0, H, 0.003, kF, g([0, 0, 1]));
       for (const sg of faces) {
         const yP = ys + (sg * sp) / 2, fy = (d) => yP + sg * d; // (d: out from the upright's face)
@@ -841,7 +908,10 @@
         B('tray.lip.b' + j, fMat, a0, a1, D / 2 - 0.006, D / 2, z, z + 0.045, 0, kF, { as: { sharp: true } });
         for (const [a, b] of [[x0, x0 + pr], [x1 - pr, x1]]) B('tray.rail.' + j, fMat, a, b, -D / 2 + pr, D / 2 - pr, z - 0.012, z, 0.002, kF);
         // (candy: every tray; sundries: every other one, candy between)
-        st.stock('goods.' + j, a0 + 0.004, a1 - 0.004, -D / 2 + 0.008, D / 2 - 0.008, z, Math.min(0.14, (j < nt - 1 ? pitch : H - z) - 0.03), -1, s.goods === 'candy' || j % 2 === 0 ? 'candy' : 'sundries');
+        // (the high trays are stocked from behind too, where the clerk looks over the counter at them)
+        const two = D >= 0.28 && z > 0.7, gh = Math.min(0.14, (j < nt - 1 ? pitch : H - z) - 0.03), gd = s.goods === 'candy' || j % 2 === 0 ? 'candy' : 'sundries';
+        st.stock('goods.' + j, a0 + 0.004, a1 - 0.004, -D / 2 + 0.008, two ? -0.002 : D / 2 - 0.008, z, gh, -1, gd);
+        if (two) st.stock('goods.back.' + j, a0 + 0.004, a1 - 0.004, D / 2 - 0.008, 0.002, z, gh, 1, gd);
         shelves.push({ rect: [a0 + 0.02, -D / 2 + 0.02, a1 - 0.02, D / 2 - 0.02], z });
       }
     }
@@ -865,7 +935,9 @@
       for (let j = 0; j < nRow; j++) {
         const zh = H - 0.06 - j * 0.2, Rr = F.rng(((s.colors.stock || 1) ^ (j * 4099 + 77)) >>> 0);
         for (let q = 0; q < nh; q++) {
-          const xc = a0 + hp * (q + 0.5), card = Rr() < 0.5, kc = lin(pick(CANDY, Rr)), kb = lin(pick(LABEL, Rr)), wI = Math.min(hp - 0.012, card ? 0.075 : 0.085), deep = Math.max(1, Math.min(3, Math.floor((hl - 0.03) / 0.03)));
+          // (what is printed on it: a bag's front, a card's flavor; the kinds go round, no two neighbors alike)
+          const FS = F.screens, dk9 = FS.DRINKS[[2, 9, 8, 1, 11, 0, 7][(q * 3 + j * 2 + (s.colors.stock >>> 3)) % 7]], hx = (t) => lin(parseInt(t.slice(1), 16)), bi = (q * 5 + j * 11 + (s.colors.stock >>> 2)) % 32;
+          const xc = a0 + hp * (q + 0.5), card = Rr() < 0.5, kc = card ? hx(dk9[0]) : lin(FS.packHex(bi, 1)), kb = card ? hx(dk9[1]) : lin(pick(LABEL, Rr)), wI = Math.min(hp - 0.012, card ? 0.075 : 0.085), deep = Math.max(1, Math.min(3, Math.floor((hl - 0.03) / 0.03)));
           B('hook.' + j + '.' + q, 'chrome', xc - 0.002, xc + 0.002, yB - hl, yB, zh - 0.002, zh + 0.002, 0, lin(F.CHROME), { as: { sharp: true } });
           // (each item's top edge on the prong's underside; L1 one block round them)
           const yI = (t) => yB - hl + 0.012 + t * 0.03, zt = zh - 0.002, hI = card ? 0.13 : 0.15;
@@ -874,10 +946,14 @@
             const yc = yI(t), nm = 'hook.' + j + '.' + q; // (one part with its prong: it hangs there)
             if (card) {
               box(nm, 'carton', xc - wI / 2, xc + wI / 2, yc - 0.0015, yc + 0.0015, zt - hI, zt, 0, kc, { as: { sharp: true } });
-              if (t === 0) box(nm, 'plastic', xc - wI / 2 + 0.012, xc + wI / 2 - 0.012, yc - 0.0165, yc - 0.0015, zt - hI + 0.015, zt - 0.035, 0.004, kb);
+              if (t === 0) {
+                box(nm, 'plastic', xc - wI / 2 + 0.01, xc + wI / 2 - 0.01, yc - 0.0165, yc - 0.0015, zt - hI + 0.01, zt - 0.074, 0.004, kb);
+                FS.put(m, nm, 'drink', FS.DRINKS.indexOf(dk9), xc - wI / 2 + 0.002, xc + wI / 2 - 0.002, zt - 0.07, zt - 0.01, yc - 0.0015, -1, { fit: true });
+              }
             } else {
               box(nm, 'carton', xc - wI / 2, xc + wI / 2, yc - 0.0015, yc + 0.0015, zt - 0.025, zt, 0, kb, { as: { sharp: true } });
               box(nm, 'foil', xc - wI / 2, xc + wI / 2, yc - 0.011, yc + 0.011, zt - hI, zt - 0.025, 0.006, kc);
+              if (t === 0) FS.put(m, nm, 'bag', bi, xc - wI / 2 + 0.006, xc + wI / 2 - 0.006, zt - hI + 0.006, zt - 0.031, yc - 0.011, -1, { fit: true });
             }
           }
         }

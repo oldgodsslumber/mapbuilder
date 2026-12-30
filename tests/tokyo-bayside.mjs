@@ -72,7 +72,7 @@ const got = await W((PACK) => {
       own: bs.every((b) => (B.type(b.buildingType).fills || []).some((f) => f.biome === PACK)),
       floors: bs.map((b) => b.resolved && b.resolved.floors).filter(Boolean),
       heights: bs.map((b) => b.resolved && b.resolved.height).filter(Boolean),
-      feats: Object.fromEntries(['truck-ramp', 'roof-monitors', 'smokestack'].map((f) => [f, bs.filter((b) => b.resolved && b.resolved.features.includes(f)).map((b) => b.buildingType)])),
+      feats: Object.fromEntries(['truck-ramp', 'roof-monitors', 'smokestack'].map((f) => [f, bs.filter((b) => { if (!b.resolved) return false; const p = MB.industryPlan.of(b), L = p && p.family === 'factory' && MB.factory3d.style(b); return b.resolved.features.includes(f) || (L && (f === 'roof-monitors' ? L.light === 'saw' : f === 'smokestack' && MB.factory3d.flues(p, L).some((q) => q.kind === 'stack'))); }).map((b) => b.buildingType)])), // (a planned factory has its own teeth and stacks: js/factory-3d.js)
       podiums: bs.filter((b) => b.buildingType === 'tkb-tower-mansion' && b.resolved).map((b) => b.resolved.podium && b.resolved.podium.floors),
       koba: (() => {
         // the machine shops along each side, in order: the gaps between neighbours' walls

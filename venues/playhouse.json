@@ -1,0 +1,104 @@
+{
+  "id": "playhouse",
+  "label": "Theater with a stage",
+  "replaces": "hall/playhouse",
+  "restroom": true,
+  "signs": [
+    "PLAYHOUSE",
+    "OPERA HOUSE",
+    "THE STAGE",
+    "REPERTORY"
+  ],
+  "research": [
+    {
+      "fact": "A 164-seat proscenium house has its last row 34 feet from the arch.",
+      "source": "https://musicdancetheatre.asu.edu/about/venues-facilities/lyceum-theatre"
+    },
+    {
+      "fact": "Its dressing rooms have mirrors, sinks and costume racks in each, close to the stage.",
+      "source": "https://www.binghamton.edu/anderson-center/watters.html"
+    }
+  ],
+  "size": {
+    "us": [
+      150,
+      360
+    ]
+  },
+  "areas": [
+    {
+      "type": "box office",
+      "must": true
+    },
+    {
+      "type": "movie lobby",
+      "must": true
+    },
+    {
+      "type": "snack bar",
+      "must": true
+    },
+    {
+      "type": "stage auditorium",
+      "must": true
+    },
+    {
+      "type": "backstage",
+      "must": true
+    },
+    {
+      "type": "dressing room",
+      "must": true
+    },
+    {
+      "type": "props and costumes",
+      "odds": 0.6,
+      "from": 190,
+      "sure": 260
+    }
+  ],
+  "must": [
+    "ticket counter",
+    "theater stage",
+    "theater seats",
+    "stage set",
+    "vanity"
+  ],
+  "style": {
+    "light": "dim",
+    "floor": [
+      "carpet",
+      "terrazzo"
+    ],
+    "wood": [
+      "walnut",
+      "honey",
+      "cherry"
+    ]
+  },
+  "moods": "cinema",
+  "where": {
+    "colonial": 1,
+    "nautical": 1,
+    "urban": 1,
+    "vintage": 1,
+    "suburban": 1,
+    "farm": 1,
+    "gulf": 1,
+    "lodge": 1,
+    "southwest": 1,
+    "vegas": 1,
+    "socal": 1,
+    "tropical": 1,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "extras": {
+    "theater window fliers": 1,
+    "potted plant": 0.6
+  },
+  "brisk": true
+}

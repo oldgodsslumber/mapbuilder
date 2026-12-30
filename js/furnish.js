@@ -89,7 +89,9 @@
   F.build = (spec, lod = 0, measure = false) => {
     const def = F.families[spec.family];
     const m = new Mesh({ full: true, measure });
+    F.JP = !!spec.jp; F.sized = null; // (its signs in Japanese: js/furnish-prints.js)
     const meta = def.build(spec, lod, m) || {};
+    F.JP = false;
     if (F.screens && !measure) F.screens.light(spec, m); // (a picture on every blank screen: js/furnish-pictures.js)
     if (F.soften && !measure && !lod) F.soften(spec, m); // (cushions swell, cloth ripples: js/furnish-softgoods.js)
     meta.details = def.details ? def.details(spec).filter(Boolean) : [];
@@ -126,13 +128,15 @@
   F.CHROME = 0xd8dadc;
 
   // ---- shapes for furniture ---------------------------------------------------------------------
-  // A slab: an outline (convex, counter-clockwise, [[u, v], ...] in the frame's u, v) thick from w0 to
+  // A slab: an outline (it may have hollows: K.capOf; counter-clockwise, [[u, v], ...] in the frame's u, v) thick from w0 to
   // w1 along the frame's w, every edge rounded by r (nE steps a quarter), the top face (at w1) shaped
   // by top(u, v) (a saddle's dish, a cushion's crown; 0 for flat), in rings toward the middle (nT).
   // fr: { o, u, v, w } (map vectors). Closed: one solid.
   function slab(m, fr, outline, w0, w1, r, k, o = {}) {
     const nE = o.nE || 3, nT = o.nT || 4, top = o.top || (() => 0);
     const L = outline.length;
+    // (an outline given clockwise would come out inside out: turned round here, so no caller can)
+    { let a2 = 0; for (let i = 0; i < L; i++) { const p = outline[i], q = outline[(i + 1) % L]; a2 += p[0] * q[1] - p[1] * q[0]; } if (a2 < 0) outline = outline.slice().reverse(); }
     r = Math.min(r, (w1 - w0) * 0.49);
     if (w1 - w0 - 2 * r < 0.003) r = (w1 - w0) / 2; // (a sliver of straight side between the arcs: make it a full round)
     // outward normals at the outline's corners
@@ -167,12 +171,20 @@
       }
     }
     // the top: rings of the inner outline shrinking to the middle, lifted by top()
-    const cu = inner.reduce((a, p) => a + p[0], 0) / L, cv = inner.reduce((a, p) => a + p[1], 0) / L;
+    const fillOf = K.capOf(inner), [cu, cv] = fillOf.mid || [0, 0];
     const eps = 0.004;
     const tp = (u, v) => {
       const h = top(u, v), hu = (top(u + eps, v) - top(u - eps, v)) / (2 * eps), hv = (top(u, v + eps) - top(u, v - eps)) / (2 * eps);
       return [P(u, v, w1 + h), Nv(-hu, -hv, 1)];
     };
+    if (fillOf.tris) {
+      for (const t of fillOf.tris) {
+        const [a, b, c] = t.map((i) => (r > 1e-9 ? R[R.length - 1][i] : tp(inner[i][0], inner[i][1])));
+        m.tri(a[0], b[0], c[0], Nv(0, 0, 1), k, a[1], b[1], c[1]);
+        m.tri(R[0][t[0]][0], R[0][t[2]][0], R[0][t[1]][0], Nv(0, 0, -1), k);
+      }
+      return;
+    }
     if (o.inset > 0) {
       // a long top filled without slivers: a band in from the edge by `inset` (at a rounded corner
       // of that radius the band's inner side closes to the corner's centre), then a fan over what is
@@ -183,7 +195,7 @@
       for (let i = 1; i < L; i++) if (Math.hypot(ins[i][0] - ins[i - 1][0], ins[i][1] - ins[i - 1][1]) < o.inset * 0.5) ins[i] = ins[i - 1];
       if (Math.hypot(ins[0][0] - ins[L - 1][0], ins[0][1] - ins[L - 1][1]) < o.inset * 0.5) ins[L - 1] = ins[0];
       const keep = ins.map((_, i) => i).filter((i) => Math.hypot(ins[i][0] - ins[(i + 1) % L][0], ins[i][1] - ins[(i + 1) % L][1]) > 1e-7);
-      const cu2 = keep.reduce((a, i) => a + ins[i][0], 0) / keep.length, cv2 = keep.reduce((a, i) => a + ins[i][1], 0) / keep.length;
+      const [cu2, cv2] = K.capOf(keep.map((i) => ins[i])).mid || [cu, cv];
       const fill = (outer, innerPts, mid2, up) => {
         const n = Nv(0, 0, up ? 1 : -1);
         const T3 = (a, b, c) => { if (Math.hypot(...cross(sub(b[0], a[0]), sub(c[0], a[0]))) < 2e-10) return; if (up) m.tri(a[0], b[0], c[0], n, k, a[1], b[1], c[1]); else m.tri(a[0], c[0], b[0], n, k); };
@@ -512,7 +524,7 @@
   };
   F.wearShader = (THREE, sh, o = {}) => {
     sh.uniforms.uGrain = { value: grain(THREE) }; sh.uniforms.uWearOn = F.wearOn;
-    sh.uniforms.uWear = { value: new THREE.Vector4(o.wear || 0, o.smudge || 0, o.scuff || 0, o.copy || 0) }; sh.uniforms.uPaint = { value: o.paint || 0 };
+    sh.uniforms.uWear = { value: new THREE.Vector4(o.wear || 0, o.smudge || 0, o.scuff || 0, o.copy || 0) }; sh.uniforms.uPaint = { value: o.paint || 0 }; sh.uniforms.uGrid = o.grid || { value: new THREE.Vector3() };
     sh.vertexShader = 'varying float vCopy;\n' + sh.vertexShader.replace('#include <begin_vertex>', [
       '#include <begin_vertex>',
       'vCopy = 0.0;',
@@ -523,7 +535,7 @@
       '  vCopy = fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.99, 78.23 ) ) ) * 437.5453 ) - 0.5;',
       '#endif',
     ].join('\n'));
-    sh.fragmentShader = 'varying float vCopy; uniform vec4 uWear; uniform float uPaint; uniform float uWearOn; uniform sampler2D uGrain;\nvec2 wrUv; vec3 wrG; float wrNear = 0.0;\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying float vCopy; uniform vec4 uWear; uniform float uPaint; uniform vec3 uGrid; uniform float uWearOn; uniform sampler2D uGrain;\nvec2 wrUv; vec3 wrG; float wrNear = 0.0;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', [
         '#include <color_fragment>',
         'wrG = vec3( 0.5, 0.5, 0.0 );',
@@ -542,6 +554,19 @@
         '    diffuseColor.rgb *= 1.0 + uPaint * wrNear * 0.09 * ( wrG.r - 0.5 );',
         '  }',
         '  diffuseColor.rgb *= 1.0 + vCopy * uWear.w;',
+        '}',
+        // (a lay-in ceiling: white bars 24 mm wide every 0.6 m, a shadow line at each tile's edge, the tiles
+        // pitted and a shade apart; uGrid: where the bars start, room x and y, and 1 for on)
+        'if ( uGrid.z > 0.5 ) {',
+        '  vec3 cgP = ( uRLInv * vec4( vRLWorld, 1.0 ) ).xyz;',
+        '  vec2 cgT = ( vec2( cgP.x, - cgP.z ) - uGrid.xy ) / 0.6, cgF = abs( fract( cgT - 0.5 ) - 0.5 ) * 0.6, cgW = max( fwidth( cgT ) * 0.6, vec2( 0.0004 ) ), cgI = floor( cgT );',
+        '  vec2 cgB = clamp( ( 0.012 + 0.5 * cgW - cgF ) / cgW, 0.0, 1.0 ) * min( vec2( 1.0 ), 0.024 / cgW ), cgE = clamp( ( 0.0175 + 0.5 * cgW - cgF ) / cgW, 0.0, 1.0 ) * min( vec2( 1.0 ), 0.035 / cgW );',
+        '  float cgBar = max( cgB.x, cgB.y ), cgEdge = max( cgE.x, cgE.y ), cgFar = 1.0 - smoothstep( 3.0, 9.0, length( vViewPosition ) );',
+        '  float cgPit = smoothstep( 0.6, 0.74, texture2D( uGrain, cgP.xz * 2.7 ).g ) * cgFar, cgOwn = fract( sin( dot( cgI, vec2( 12.99, 78.23 ) ) ) * 437.5453 ) - 0.5;',
+        '  diffuseColor.rgb *= 1.35;', // (it hangs in the light off the floor, not under a lamp of its own)
+        '  vec3 cgC = diffuseColor.rgb * ( 0.93 + 0.035 * cgOwn - 0.2 * cgPit );',
+        '  cgC = mix( cgC, diffuseColor.rgb * 0.62, cgEdge );',
+        '  diffuseColor.rgb = mix( cgC, diffuseColor.rgb, cgBar );',
         '}',
       ].join('\n'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp( roughnessFactor + wrNear * uWear.y * ( ( wrG.r - 0.46 ) + 0.5 * ( wrG.g - 0.5 ) - 0.25 * wrG.b ), 0.05, 1.0 );')

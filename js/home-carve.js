@@ -12,6 +12,16 @@
 (function (g) {
   const MB = (g.MB = g.MB || {}), Q = MB.homeRules, L = (MB.homeCarve = {}), ST = 0.5;
   const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  // a list in an order rolled by the comparison itself. Never Array.sort for that: a browser asks the comparison in
+  // another order once the code runs hot, and the same seed gave two layouts. (This asks as a cold one did, so what was
+  // rolled before stays; tests/steady-order.mjs)
+  const rolledOrder = (list, cmp) => {
+    const a = list.slice(), n = a.length; if (n < 2) return a; let run = 2; const down = cmp(a[1], a[0]) < 0;
+    for (; run < n; run++) { const o = cmp(a[run], a[run - 1]); if (down ? o >= 0 : o < 0) break; }
+    if (down) for (let i = 0, j = run - 1; i < j; i++, j--) [a[i], a[j]] = [a[j], a[i]];
+    for (let s = run; s < n; s++) { const p = a[s]; let lo = 0, hi = s; while (lo < hi) { const m = lo + ((hi - lo) >> 1); if (cmp(p, a[m]) < 0) hi = m; else lo = m + 1; } for (let i = s; i > lo; i--) a[i] = a[i - 1]; a[lo] = p; }
+    return a;
+  };
   const r2 = (v) => Math.round(v * 100) / 100, mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], m2 = (r) => (r[2] - r[0]) * (r[3] - r[1]);
   const over = (a, b, e = 0.02) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
   const gap = (a, b) => Math.hypot(Math.max(a[0] - b[2], b[0] - a[2], 0), Math.max(a[1] - b[3], b[1] - a[3], 0)), off = (r, p) => gap(r, [p[0], p[1], p[0], p[1]]);
@@ -46,7 +56,7 @@
 
   L.carve = (o, opt = {}) => {
     const rnd = rng((opt.seed | 0) * 7919 + 41), T = Q.HOUSES[o.type] || Q.HOUSES.default, G = ground(o); let n = 0; for (let k = 0; k < G.N; k++) if (!G.base[k]) n++;
-    const large = n * ST * ST > Q.LARGE, first = opt.who || pickBy(Q.WHO, T.who, rnd()), a = rnd() * (opt.garage ? T.garage.reduce((x, y) => x + y, 0) : 1), cars = o.garage || opt.cars === 0 || opt.drive === 'none' ? 0 : a < T.garage[0] ? 1 : a < T.garage[0] + T.garage[1] ? 2 : a < T.garage[0] + T.garage[1] + (T.garage[2] || 0) ? 3 : 0, est = T.estate ? Q.ESTATE : null, order = [first, ...Q.WHO.filter((w, i) => w !== first && w !== 'plain' && T.who[i]).sort(() => rnd() - 0.5), est ? first : 'plain'];
+    const large = n * ST * ST > Q.LARGE, first = opt.who || pickBy(Q.WHO, T.who, rnd()), a = rnd() * (opt.garage ? T.garage.reduce((x, y) => x + y, 0) : 1), cars = o.garage || opt.cars === 0 || opt.drive === 'none' ? 0 : a < T.garage[0] ? 1 : a < T.garage[0] + T.garage[1] ? 2 : a < T.garage[0] + T.garage[1] + (T.garage[2] || 0) ? 3 : 0, est = T.estate ? Q.ESTATE : null, order = [first, ...rolledOrder(Q.WHO.filter((w, i) => w !== first && w !== 'plain' && T.who[i]), () => rnd() - 0.5), est ? first : 'plain'];
     // (a yard that can't hold what its people must have goes to others)
     for (const [turn, who] of order.entries()) {
       let H = Object.assign({}, Q.HOUSEHOLDS[who]); if (est) H = Object.assign({}, H, { must: turn && turn === order.length - 1 ? [] : H.must.filter((k) => !est.not.includes(k)), /* (its own people after all, with what fits) */ may: Object.assign({}, H.may, est.may), trim: est.trim, hedge: Math.max(H.hedge, est.hedge), lawn: est.lawn, trees: est.trees, estate: est }); const S = Q.SHORE.odds, may = Object.assign({}, H.may, large && !est ? H.large : {}), odd = (k) => { const q = S[k]; return G.shore && q ? (est ? q.estate : q[who] ?? q.default) : 0; };

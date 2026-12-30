@@ -12,6 +12,8 @@ const args = process.argv.slice(2);
 const opt = (n, d) => (args.includes('--' + n) ? args[args.indexOf('--' + n) + 1] : d);
 const only = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
 const rolls = +opt('rolls', 120), verbose = args.includes('--verbose');
+// (--part 2/4: every fourth room from the second, the parts run side by side)
+const [PART, PARTS] = String(opt('part', '1/1')).split('/').map(Number);
 
 // the same scripts as the furniture checker, then the recipes
 const chk = fs.readFileSync(path.join(HERE, 'furniture-check.mjs'), 'utf8');
@@ -29,7 +31,7 @@ for (const recipe of Object.keys(I.RECIPES)) {
   let bad = 0, pieces = 0;
   // (a big box, ~800 pieces a room: 40 rolls, the rest's time)
   const nR = recipe === 'bigbox' ? Math.min(rolls, 40) : rolls;
-  for (let i = 0; i < nR; i++) {
+  for (let i = PART - 1; i < nR; i += PARTS) {
     const r = ctx.MB.furnish.rng(i * 7919 + 13);
     const W = +(5 + r() * 15).toFixed(2), D = +(6 + r() * 12).toFixed(2), H = +(3.0 + r() * 1.2).toFixed(2);
     const room = { recipe, seed: i + 1, W, D, H, door: { x: +(1.0 + r() * (W - 2.0)).toFixed(2), w: 1.0 } };
@@ -56,7 +58,7 @@ for (const recipe of Object.keys(I.RECIPES)) {
   }
   const ok = !seen.size;
   if (!ok) failed++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${recipe.padEnd(10)} ${nR} rooms, ${bad} with problems, ${(pieces / nR).toFixed(1)} pieces a room`);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${recipe.padEnd(10)} ${Math.ceil((nR - PART + 1) / PARTS)} rooms, ${bad} with problems, ${(pieces / Math.ceil((nR - PART + 1) / PARTS)).toFixed(1)} pieces a room`);
   for (const [k, v] of seen) console.log(`  x${v.n}  ${verbose ? v.eg + '  ' + JSON.stringify(v.room) : k}`);
 }
 // the walker (js/walk.js) is as wide as the rooms are checked for (I.grid): wider, it can't reach what passed here

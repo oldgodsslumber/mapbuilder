@@ -10,7 +10,7 @@
   const label = (k) => (st.meta && st.meta.areas[k] ? st.meta.areas[k].label : k), zoneOf = (id) => live().find((z) => z.id === id) || null;
   let polys = [], ways = [];
   // every floor's outlines, and a floor's height to the next
-  const all = () => { const d = K.shown(); return d ? Object.assign(Array.from({ length: K.topFloor(d) + 1 }, (_, k) => K.outlines(d, k)), { [-1]: K.outlines(d, -1) }) : []; }, FH = () => N.heights(null, K.fhOf(K.shown())).fh;
+  const all = () => { const d = K.shown(); return d ? Object.assign(Array.from({ length: K.topFloor(d) + 1 }, (_, k) => K.outlines(d, k)), { [-1]: K.outlines(d, -1) }) : []; }, FH = () => { const l = K.levels(K.shown()); return l && l[floor()] ? l[floor()].fh : N.heights(null, K.fhOf(K.shown())).fh; };
   const placeAreas = (p) => (st.meta && st.meta.places[p] ? st.meta.places[p].areas : []), once = (k) => (st.meta && st.meta.areas[k] ? st.meta.areas[k].building : null);
   // the people a place holds, near enough: what a second stair is asked for by
   const crowd = (z) => { const p = st.meta && st.meta.places[z.place], m2 = (z.rect[2] - z.rect[0]) * (z.rect[3] - z.rect[1]); return p && (p.kind === 'eat' || p.kind === 'bar' || /ballroom/.test(z.place)) ? m2 * 0.45 : m2 * 0.1; };
@@ -22,14 +22,14 @@
   const pool = [], waiting = [], got = new Map(), asked = new Set(); let nextId = 1;
   const job = (inside, done) => { waiting.push({ inside, done, id: nextId++ }); pump(); };
   const start = () => {
-    const w = { on: null, w: new Worker('js/furnish-worker.js?v=540') };
+    const w = { on: null, w: new Worker('js/furnish-worker.js?v=542') };
     w.w.onmessage = (e) => { const j = w.on; w.on = null; try { if (j) j.done(e.data.plan || { fail: 'something went wrong working it out', error: e.data.error }); } finally { pump(); } };
     w.w.onerror = () => { const j = w.on; w.on = null; try { if (j) j.done({ fail: 'something went wrong working it out' }); } finally { pump(); } };
     pool.push(w); return w;
   };
   const pump = () => { while (waiting.length) { let w = pool.find((q) => !q.on); if (!w && pool.length < 3) w = start(); if (!w) return; w.on = waiting.shift(); w.w.postMessage({ inside: w.on.inside, id: w.on.id }); } };
   In.busy = () => waiting.length + pool.filter((w) => w.on).length;
-  const H = () => N.heights(K.shown()).H;
+  const H = () => { const l = K.levels(K.shown()); return l && l[floor()] ? N.level(l[floor()]).H : N.heights(K.shown()).H; };
   const house = () => N.house(K.cur());
   // a zone's plan: { plan, entry, frame }, plan null while it is being worked out
   const planOf = (z) => {
@@ -103,7 +103,7 @@
     save([...made.list, n], 'Add ' + n.name.toLowerCase()); if (made.cut.length) ui.toast('Cut back to make room: ' + [...new Set(made.cut)].join(', ') + '.');
   };
   const drawShaft = (ctx, z, ghosted) => {
-    const f = N.shaftFrame(z), c = N.climb(z.shaft, f.W, f.D, FH()), s = K.view().s, open = N.SHAFTS[z.shaft].open, up = z.to > floor(), down = z.floor < floor(), poly = (pts, fill, line, w) => { ctx.beginPath(); pts.map((p) => K.toC(f.back(...p))).forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); if (fill) { ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); } if (line) { ctx.strokeStyle = line; ctx.lineWidth = w || 1; ctx.stroke(); } }, rc = (r) => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+    const f = N.shaftFrame(z), c = N.climb(z.shaft, f.W, f.D, FH(), { split: N.splits(z, FH()) }), s = K.view().s, open = N.SHAFTS[z.shaft].open, up = z.to > floor(), down = z.floor < floor(), poly = (pts, fill, line, w) => { ctx.beginPath(); pts.map((p) => K.toC(f.back(...p))).forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); if (fill) { ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); } if (line) { ctx.strokeStyle = line; ctx.lineWidth = w || 1; ctx.stroke(); } }, rc = (r) => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
     ctx.save(); if (ghosted) ctx.globalAlpha = 0.75; poly(rc([0, 0, f.W, f.D]), z.shaft === 'service' ? '#c9cdd2' : '#f7f4ee');
     for (const p of c.pads) poly(rc(p.r), '#e6dfd0'); for (const q of c.flights) { poly(rc(q.r), '#dccfb6'); const n = q.n - 1, d = (q.r[3] - q.r[1]) / n; if (d * s > 2.2) for (let i = 0; i <= n; i++) poly([[q.r[0], q.r[1] + i * d], [q.r[2], q.r[1] + i * d]], null, '#7c6f58', 0.8); }
     for (const r of c.cars) { poly(rc(r), z.shaft === 'service' ? '#9aa3ac' : '#b8c4d4', '#3a4048', 1); poly([[r[0], r[1]], [r[2], r[3]]], null, '#3a4048', 0.8); poly([[r[2], r[1]], [r[0], r[3]]], null, '#3a4048', 0.8); }
@@ -331,14 +331,14 @@
   const sync3d = async () => {
     if (!st.three || !st.host3d || st.drag) return; const me = await MB.inside3d.show(st.host3d); if (!me || !me.set || st.drag) return;
     // (one floor: what is under its open stairs shows through the hole. Every floor: as built, or lifted apart to see into each)
-    const at = floor(), P = all(), F = FH(), pick9 = st.host3d.querySelector('select'), low = N.low(live()), many = P.length - low > 1 && (st.view3d === 'apart' || st.view3d === 'whole'), xy = P.flat(2), box = [0, 1].map((i) => Math.min(...xy.map((p) => p[i]))).concat([0, 1].map((i) => Math.max(...xy.map((p) => p[i])))), gap = st.view3d === 'apart' ? F + Math.max(3, Math.min(22, (box[3] - box[1]) * 0.75)) : F, style = N.styleOf(K.cur()) || 'federal';
+    const at = floor(), P = all(), F = FH(), lv = K.levels(K.shown()), pick9 = st.host3d.querySelector('select'), low = N.low(live()), many = P.length - low > 1 && (st.view3d === 'apart' || st.view3d === 'whole'), xy = P.flat(2), box = [0, 1].map((i) => Math.min(...xy.map((p) => p[i]))).concat([0, 1].map((i) => Math.max(...xy.map((p) => p[i])))), gap = st.view3d === 'apart' ? F + Math.max(3, Math.min(22, (box[3] - box[1]) * 0.75)) : F, style = N.styleOf(K.cur()) || 'federal';
     const floors = many ? Array.from({ length: P.length - low }, (_, k) => k + low) : [...(at > low && here().length && shafts().some((z) => z.floor < at) ? [at - 1] : []), at], all9 = live();
     const zs = floors.flatMap((k) => onFloor(k, () => {
       const on = all9.filter((z) => N.on(z, k)), sh = on.filter((z) => z.shaft), under = !many && k < at ? sh.filter((z) => z.to > k && N.SHAFTS[z.shaft].open) : null;
       const rms = on.filter((z) => !z.shaft && (!under || under.some((q) => Math.min(q.rect[2], z.rect[2]) > Math.max(q.rect[0], z.rect[0]) && Math.min(q.rect[3], z.rect[3]) > Math.max(q.rect[1], z.rect[1])))).map((z) => { const a = planWith(z), p = a.plan; return { id: z.id, floor: k, hall: !!z.hall, rect: z.rect, key: (a.key || 'h') + (p ? '' : '?'), json: p && p.json ? p.json : null, frame: a.frame, wait: !p && !z.hall, cuts: N.holes(z, all9) }; });
-      return rms.concat(sh.map((z) => { const span = k === z.floor ? 'bottom' : k === z.to ? 'top' : 'middle', shaft = { kind: z.shaft, h: F, cars: z.cars || 1, span, look: N.shaftLook(style), against: N.against(z, all9, polys, k).join('+'), seed: 1 }; return { id: z.id + '@' + k, floor: k, shaft, turn: N.shaftFrame(z).turn, rect: z.rect, key: JSON.stringify(shaft) + z.face, json: null }; }));
+      return rms.concat(sh.map((z) => { const span = k === z.floor ? 'bottom' : k === z.to ? 'top' : 'middle', own = lv && lv[k], shaft = { kind: z.shaft, h: own ? own.fh : F, ...(z.long ? { long: z.long, split: N.splits(z, own ? own.fh : F) } : {}), cars: z.cars || 1, span, look: N.shaftLook(style), against: N.against(z, all9, polys, k).join('+'), seed: 1 }; return { id: z.id + '@' + k, floor: k, shaft, turn: N.shaftFrame(z).turn, rect: z.rect, key: JSON.stringify(shaft) + z.face, json: null }; }));
     }));
-    const old = new Map(me.zones.map((z) => [z.id, z])), levels = floors.map((k) => ({ floor: k, up: (k - (many ? 0 : at)) * gap, cut: k === floors[floors.length - 1] || st.view3d === 'apart' ? 2.1 : F })), sig = JSON.stringify([levels, zs.map((z) => [z.id, z.key, z.rect, z.cuts])]); if (pick9) pick9.style.display = P.length - low > 1 ? '' : 'none'; if (sig === me.sig) return; me.sig = sig;
+    const old = new Map(me.zones.map((z) => [z.id, z])), levels = floors.map((k) => ({ floor: k, up: lv ? lv[k].z - (many ? 0 : lv[at].z) + (k - (many ? 0 : at)) * (gap - F) : (k - (many ? 0 : at)) * gap, cut: k === floors[floors.length - 1] || st.view3d === 'apart' ? 2.1 : lv ? lv[k].fh : F })), sig = JSON.stringify([levels, zs.map((z) => [z.id, z.key, z.rect, z.cuts])]); if (pick9) pick9.style.display = P.length - low > 1 ? '' : 'none'; if (sig === me.sig) return; me.sig = sig;
     me.set(zs.map((z) => (z.wait && old.has(z.id) ? old.get(z.id) : z)), box, { levels, apart: st.view3d === 'apart' });
   };
   In.close = () => { if (MB.inside3d) MB.inside3d.close(); st.host3d = null; };

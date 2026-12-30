@@ -799,7 +799,7 @@
 
     // ---- helpers that draw ---------------------------------------------------------------------------
     function measure(list, dz) {
-      const sm = new K.Mesh();
+      const sm = new K.Mesh({ measure: true });
       for (const e of list) for (const it of e.items) drawPrim(sm, it, dz);
       const b = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
       for (let i = 0; i < sm.pos.length; i += 3) {

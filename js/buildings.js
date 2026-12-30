@@ -1954,6 +1954,17 @@
     for (let i = 1; i < 40 && (e.never || []).includes(name); i++) name = roll('~' + i);
     return name;
   };
+  // What a shop's board says as it is painted: in Japan the trade in Japanese (js/meshkit.js kana draws it), else its name.
+  const JP_WORDS = Object.fromEntries('general=日用品,ザッカ,ショップ|takeout=弁当,オニギリ,タコヤキ|salon=ヘアサロン,ビヨウ|cleaners=クリーニング|phones=ケータイ|books=本,コミック|sembei=センベイ|tofu=トウフ|sake=ジザケ|rice=オコメ|greengrocer=ヤサイ,クダモノ|liquor=サケ,ワイン|soba=ソバ,ウドン|ramen=ラーメン|izakaya=イザカヤ,ヤキトリ|gifts=オミヤゲ,ギフト|boutique=ブティック|fashion=ファッション,フク|gallery=ギャラリー|outfitter=アウトドア|icecream=アイス|seafood=サカナ|hardware=カナモノ|tax=ゼイム|cards=カード|sweets=ワガシ,スイーツ|cafe=カフェ,コーヒー|bar=バー,スナック|tattoo=タトゥー|surplus=フルギ|restaurant=レストラン,ショクドウ|eatery=ショクドウ,カフェ|diner=ショクドウ|pachinko=パチンコ|sento=セントウ|laundry=コインランドリー|pharmacy=クスリ|bakery=パン|antique=コットウ|nails=ネイル|pizza=ピザ|barber=リハツ|florist=ハナ|optician=メガネ|jazz=ジャズ|pub=パブ|juice=ジュース|bank=ギンコウ|realtor=フドウサン|market=イチバ|grocer=スーパー|jewelry=ホウセキ|shoes=クツ|bowling=ボウリング|deli=ソウザイ|inn=リョカン|electronics=デンキ|fish=サカナ|dried-fish=ヒモノ|juice=ジュース'.split('|').map((e) => { const [k, l] = e.split('='); return [k, l.split(',')]; }));
+  const JP_TYPES = [[/konbini/, 'コンビニ'], [/drugstore/, 'ドラッグストア'], [/roadside-store|coop-store/, 'スーパー'], [/dept-store/, 'デパート'], [/home-center/, 'ホームセンター'], [/batting/, 'バッティング'], [/machinery/, 'ノウキ'], [/hotel|guesthouse/, 'ホテル'], [/big-store/, 'デンキ']];
+  B.signName = (b, trade, k) => {
+    if (!B.leftHandPack(B.biome((b.resolved || {}).biome))) return B.shopName(b, trade, k);
+    // (a type that is one kind of store by itself says so)
+    const own = !k && JP_TYPES.find(([re]) => re.test(b.buildingType || '')), l = own ? [own[1]] : JP_WORDS[trade] || ['ショップ']; return l[Math.floor(B.rng(b.seed | 0, 'jp-word' + (k || ''))() * l.length)];
+  };
+  // (who is upstairs in a building of tenants: n of them, no two the same)
+  const JP_TENANTS = 'イザカヤ,カラオケ,バー,スナック,マッサージ,シカ,クリニック,マージャン,ネイル,ヨガ,マンガ,ヤキトリ,ラーメン,カレー,スシ,ジム,エステ,カフェ,ダーツ,ギョーザ'.split(',');
+  B.jpTenants = (b, n, salt) => { const rng = B.rng(b.seed | 0, 'jp-tenants' + (salt || '')), L = JP_TENANTS.slice(), out = []; while (out.length < n) out.push(L.length ? L.splice(Math.floor(rng() * L.length), 1)[0] : JP_TENANTS[out.length % JP_TENANTS.length]); return out; };
   B.tradeSign = (b, trade, k) => {
     if (/^farm-/.test(trade || '')) { const L = [['#2f5a3a', '#f2e8d0', '#2f5a3a'], ['#f2e8d0', '#7a2a22', '#7a2a22'], ['#7a2a22', '#f2efe6', '#7a2a22'], ['#5a3a26', '#f0c860', '#5a3a26']]; return L[Math.floor(B.rng(b.seed | 0, 'sign')() * L.length)]; }
     const gas = MB.fuelPlan && MB.fuelPlan.colors(b); if (gas) return [gas.a, gas.ink, gas.a]; // (a gas station's units: the company's own)
@@ -2016,6 +2027,8 @@
     const US_TRADE = { bar: 43, pub: 43, jazz: 43, juice: 50, cafe: 50, bakery: 50, restaurant: 7, diner: 11, grocer: 9, market: 24, barber: 30, laundry: 32, salon: 30, nails: 31, cleaners: 32, liquor: 33, phones: 34, books: 35, takeout: 36, tax: 37, cards: 38, mattress: 39, gallery: 40, icecream: 42, pizza: 12 };
     const tid = type.id || '';
     const usRoom = (h, trade) => {
+      if ((r.features || []).includes('louis-tower')) return 60; // (a hotel room, however tall its window)
+      if ((r.features || []).includes('louis-palace')) return 61; // (its halls)
       const ground = h < fh * 0.95;
       if (trade === 'seafood') return ground ? (chr === 'shack' ? 46 : 41) : 0;
       if (trade && US_TRADE[trade]) return ground ? US_TRADE[trade] : 0;
@@ -2037,7 +2050,8 @@
         if (/casino/.test(tid)) return ground ? 47 : 0;
         if (/chapel/.test(tid)) return 5;
         if (/museum/.test(tid)) return 40;
-        if (/movie|theat|opera|convention/.test(tid)) return ground ? 48 : 0;
+        if (/convention/.test(tid)) return ground ? 45 : 0; // (a great hall of tables, not a movie theater)
+        if (/movie|theat|opera/.test(tid)) return ground ? 48 : 0;
         return 0;
       }
       if (chr === 'hotel' && ground) return /casino|resort-tower/.test(tid) ? 47 : 49;
@@ -3438,8 +3452,8 @@
     if (face) [fx, fy] = face;
     // the lot: the outline plus 2 m round it, its setback in front (the building is set back by it
     // on its lot), and the room a design asks for beside and behind it for its yard (yardRoom:
-    // [side, rear] metres; a gassho house's kura and fire pond)
-    const m = 2, yr = Array.isArray(design.yardRoom) ? design.yardRoom : [0, 0], side = Math.max(m, yr[0] || 0), rear = Math.max(m, yr[1] || 0), front = Math.max(m, design.setback || 0);
+    // [side, rear, front] metres; a gassho house's kura and fire pond)
+    const m = 2, yr = Array.isArray(design.yardRoom) ? design.yardRoom : [0, 0], side = Math.max(m, yr[0] || 0), rear = Math.max(m, yr[1] || 0), front = Math.max(m, design.setback || 0, yr[2] || 0);
     const hw = (u1 - u0) / 2 + side, hd = (v1 - v0 + front + rear) / 2;
     const tw = [-fy, fx], vw = [-fx, -fy];
     if (head) {

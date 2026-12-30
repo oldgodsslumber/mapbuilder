@@ -16,7 +16,7 @@ for (const f of [...files, 'js/interior-kinds.js', 'js/interiors.js']) if (fs.ex
 const I = ctx.MB.interiors;
 
 // roles that may differ piece to piece (loose decor, plants, people's own things)
-const LOOSE = /plant|frame|art|picture|poster|decor|rug|lamp|light|sign|clock|head|neon|bin|trash|mat|vignette|stock|curio|signature|pendant|sconce|candle|book|dart|game|cushion|toilet|sink|restroom|locker|appliance|duct|pinball|glass|partition/i;
+const LOOSE = /plant|frame|art|picture|poster|decor|rug|lamp|light|sign|clock|head|neon|bin|trash|mat|vignette|stock|curio|signature|pendant|sconce|candle|book|dart|game|cushion|toilet|sink|restroom|locker|appliance|duct|pinball|glass|partition|^drink$|^cup of|^plate|^packed orders$/i; // (what is set down on a table is each its own: a pint, a tumbler, a full plate, a cleared one)
 // roles whose copies hold goods (their contents should differ copy to copy)
 const STOCKED = /brochure|(?<!check )desk(?! chair)|back ?bar|shel|case|cooler|display|rack|crate|taps|keep|liquor|hutch|dresser|cabinet/i;
 // families counted as the room's millwork (one species per room)
@@ -76,8 +76,8 @@ if (argv.includes('--every')) {
   }
 }
 let failed = 0;
-// (a run's length is not its model: a rail, a counter, a shelf run cut to its wall)
-const model = (s) => JSON.stringify(s, (k, v) => (k === 'seed' || k === 'stock' || k === 'handles' || k === 'w' || k === 'length' || k === 'bays' || k === 'W' || k === 'D' || k === 'shape' || k === 'leftEnd' || k === 'rightEnd' ? undefined : typeof v === 'number' ? +v.toFixed(2) : v));
+// (what lies on a desk, its gear, is not its model; nor a run's length: a rail, a counter, a shelf run cut to its wall)
+const model = (s) => JSON.stringify(s, (k, v) => (k === 'seed' || k === 'stock' || k === 'gear' || k === 'handles' || k === 'w' || k === 'length' || k === 'bays' || k === 'W' || k === 'D' || k === 'shape' || k === 'leftEnd' || k === 'rightEnd' ? undefined : typeof v === 'number' ? +v.toFixed(2) : v));
 const fmt = (x) => (typeof x === 'number' ? +x.toFixed(2) : x);
 for (const [key, V] of Object.entries(VENUES)) {
   if (want.length ? !want.some((w) => key === w || key.startsWith(w + ':')) : !all && !GATED[key]) continue;

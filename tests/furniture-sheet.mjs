@@ -20,6 +20,7 @@ const { page, check, done } = await boot('furniture-sheet' + (process.env.MB_TES
 const qs = new URLSearchParams({ sheet: fam, n, seed, lod });
 if (style) qs.set('style', style);
 if (args.includes('--long')) qs.set('long', '1');
+if (args.includes('--jp')) qs.set('jp', '1'); // (its signs in Japanese)
 if (only) qs.set('only', only);
 const from = opt('from', ''), to = opt('to', '');
 if (from) qs.set('from', from);

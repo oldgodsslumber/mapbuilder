@@ -39,7 +39,7 @@
 
   // (triangle budgets: about a quarter over the most any roll draws)
   const clampT = (t) => Math.max(0, Math.min(1, t));
-  const L0 = { mirror: 1200, shelf: 3600, hooks: 2800, board: 2100, pennants: 640, plates: 2800, calendar: 1300, kamidana: 1600, ristra: 6400, skull: 800, snowshoes: 1200, surfboard: 1400, masks: 7200, uchiwa: 1000, noren: 960, ac: 480 };
+  const L0 = { mirror: 1200, shelf: 3600, hooks: 2800, board: 4600, pennants: 640, plates: 2800, calendar: 1300, kamidana: 1600, ristra: 6400, skull: 800, snowshoes: 1200, surfboard: 1400, masks: 7200, uchiwa: 1000, noren: 960, ac: 480 };
   const L1 = { mirror: 180, shelf: 120, hooks: 200, board: 40, pennants: 40, plates: 40, calendar: 40, kamidana: 280, ristra: 60, skull: 120, snowshoes: 100, surfboard: 200, masks: 80, uchiwa: 80, noren: 120, ac: 40 };
 
   const ALL = Object.keys(WK);
@@ -288,6 +288,11 @@
             if (R() < 0.3) continue;
             const nw = cw * (0.6 + R() * 0.3), nh = ch * (0.6 + R() * 0.3), a = x0 + t + 0.005 + i * cw + (cw - nw - 0.01) * R(), z = t + 0.005 + j * ch + (ch - nh - 0.01) * R();
             box('note.' + i + '.' + j, 'paper', a, a + nw, py - 0.003, py + 0.001, z, z + nh, 0, lin(pick([0xf4f0e0, 0xf8e878, 0xa8d8f0, 0xf8c8d8, 0xe8f0c8], R)), sharp);
+            { // (a word or two in marker, or a few lines of small print)
+              const Q = (i * 7 + j * 3 + Math.abs(s.colors.seed | 0)) % 11, kI = lin([0x2a3a6a, 0xa83028, 0x2a2c30][Q % 3]), mk = (e, f, g, h, k = lin(0x7a7e88)) => box('note.text', 'paper', e, f, py - 0.0056, py - 0.0026, g, h, 0, k, sharp), zt = z + nh - 0.03;
+              if (Q % 3 === 1) { const T9 = [['MILK', 'EGGS'], ['CALL', 'MOM'], ['RENT', 'DUE'], ['GYM', '6 PM'], ['BAND', 'FRI'], ['PAY', 'GAS']][(Q >> 1) % 6]; T9.forEach((t, q) => { const h9 = Math.min(0.022, (nh - 0.045) / 2.7), zz = zt - h9 * (0.4 + q * 1.4); F.words(m, 'note.text', 'paper', t, a + nw / 2, zz - h9 / 2, h9, py - 0.0056, py - 0.0026, kI, { wide: nw - 0.018 }); }); }
+              else { const nl = Math.min(4, Math.max(1, Math.floor((nh - 0.04) / 0.011))); mk(a + 0.01, a + nw * 0.6, zt - 0.0024, zt + 0.0024, kI); for (let q = 1; q < nl; q++) mk(a + 0.01, a + nw - 0.01 - ((q * 5 + Q) % 3) * nw * 0.12, zt - q * 0.011 - 0.0014, zt - q * 0.011 + 0.0014); }
+            }
             lathe('note.' + i + '.' + j + '.pin', 'plastic', [a + nw / 2, py - 0.001, z + nh - 0.015], [0, -1, 0], [[0, 0.006], [0.008, 0.006], [0.01, 0.004]], 8, lin(pick([0xc83a32, 0x2f5fa8, 0xe3a91c, 0x3a8a4a], R)));
           }
         } else {

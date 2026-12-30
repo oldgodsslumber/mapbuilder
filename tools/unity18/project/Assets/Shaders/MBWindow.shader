@@ -80,6 +80,8 @@ float wh(float x) { return frac(sin(x * 91.345 + 3.17) * 47453.5453); }
           float big = max(step(2.3, max(S.x, S.y)), tint);
           float night = smoothstep(0.34, 0.05, uSun.y);
           float use = floor(vWi.z + 0.0005), bv = frac(vWi.z) * 10.0;
+          float pal = step(59.5, use), hall = step(60.5, use) * big;
+          if (pal > 0.5) { use = hall > 0.5 ? 7.0 : use > 60.5 ? 2.0 : 8.0; if (hall < 0.5) big = 0.0; tint = 0.0; }
           float jpT = use > 17.5 && use < 29.5 ? use - 17.0 : 0.0, jpo = step(10.5, jpT);
           if (jpT > 0.5) use = jpo > 0.5 ? 2.0 : 1.0;
           float usT = use > 29.5 && use < 50.5 ? use - 29.0 : 0.0;
@@ -973,7 +975,8 @@ float wh(float x) { return frac(sin(x * 91.345 + 3.17) * 47453.5453); }
             float bx = abs(frac((p.x / S.x + 0.5) * max(vWp.x, 1.0) + 0.5) - 0.5) * S.x / max(vWp.x, 1.0);
             float by = abs(frac((p.y - pb) / (tf - pb) * max(vWp.y, 1.0) + 0.5) - 0.5) * (tf - pb) / max(vWp.y, 1.0);
             float mid = step(pb, p.y) * step(p.y, tf);
-            rail = max(max(step(abs(p.x), max(0.045, px * 0.6)), step(abs(p.y - tf), max(0.04, px * 0.6))), max(step(p.y, pb), mid * max(step(bx, mb), step(by, mb))));
+            float thin = pal > 0.5 ? clamp(0.036 / max(px, 1e-4), 0.12, 1.0) : 1.0;
+            rail = max(max(step(abs(p.x), max(0.045, px * 0.6)), step(abs(p.y - tf), max(0.04, px * 0.6))) * thin, max(step(p.y, pb) * (pal > 0.5 ? smoothstep(0.16, 0.05, px) : 1.0), mid * max(step(bx, mb), step(by, mb)) * thin));
           }
           if (vWp.z > 0.5 && vWp.z < 1.5 && gdoor < 0.5) {
             float ty0 = S.y * 0.5 - min(0.6, S.y * 0.24), above = step(ty0, p.y);
@@ -1000,12 +1003,14 @@ float wh(float x) { return frac(sin(x * 91.345 + 3.17) * 47453.5453); }
           mbAlb = lerp(inside * lerp(0.62, 0.30, night) * (1.0 - refl), vWf, rail);
           float roomK = lerp(1.0, 0.4 + 0.6 * h5, night) * uGlowK;
           warm = lerp(warm, warm * float3(1.0, 0.84, 0.64), 0.6 * night);
+          if (pal > 0.5) { inside = lerp(inside, hall > 0.5 ? float3(1.0, 0.74, 0.32) * (1.6 + 0.35 * smoothstep(-0.5, 0.5, vWuv.y)) : float3(0.80, 0.74, 0.64), (hall > 0.5 ? 0.7 : 0.55) * night); roomK = lerp(roomK, max(roomK, 0.8 * uGlowK), night); }
           mbEmit += (inside * warm * lamp * roomK * (1.0 - refl * 0.6) + sky * refl * 0.72) * (1.0 - rail);
         } else if (vWi.x > 2.95) {
           float dusk = smoothstep(0.34, 0.05, uSun.y);
           float2 sq = abs(vWuv);
           float bigK = clamp(4.0 / max(vWs.x * vWs.y, 1e-3), 0.3, 1.0) * (1.0 - 0.35 * smoothstep(0.25, 0.5, max(sq.x, sq.y)));
-          mbEmit += mbAlb * lerp(0.12, 0.8 * bigK * uGlowK, dusk);
+          float bulb = dusk * (1.0 - smoothstep(0.18, 0.3, min(vWs.x, vWs.y)));
+          mbEmit += mbAlb * lerp(0.12, 0.8 * bigK * uGlowK, dusk) * (1.0 + 0.8 * bulb);
         } else if (vWi.x > 2.1) {
           float2 S = vWs, p = vWuv * S;
           float3 c = mbAlb;

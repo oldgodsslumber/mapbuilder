@@ -110,7 +110,13 @@
         else box('pan', 'plastic', -r - 0.05, r + 0.05, -r - 0.05, r + 0.05, 0, 0.006, 0, lin(0x8a8e92), SHARP);
         lathe('jacket', 'powder', [0, 0, 0.006], [0, 0, 1], [[0, r * 0.97], [0.03, r], [zt - 0.04, r], [zt - 0.006, r * 0.97]], N(28, 10), kJ);
         lathe('top', 'galvanized', [0, 0, zt], [0, 0, 1], [[0, r * 0.97], [0.012, r * 0.9], [0.02, r * 0.3], [0.024, 0.06]], N(28, 10), kG);
-        if (hi) m.as('jacket.label', 'paper', () => K.revolve(m, [0, 0, 0.006], [0, 0, 1], [[zt * 0.35, r + 0.0015], [zt * 0.6, r + 0.0015]], 12, kWhite, [false, false], -2.0, -1.2), { solid: false, sharp: true });
+        if (hi) { // (the yellow energy sheet, the maker's label and the hot-water warning, all wrapped on the jacket; foam sleeves on the pipes)
+          const c = [0, 0], za = 0.5, ze = Math.min(0.86, zt - 0.47), t = 0.1 / r, L = (l, a, b, e, f, k) => F.wrapLabel(m, 'jacket.label', 'paper', c, r + 0.0015 * l, e, f, a, b, k, 6), kY = lin(0xf0cc3a), kIn = lin(0x24262a);
+          L(1, -t * 0.62, t * 0.62, za, ze, kY); L(2, -t * 0.56, t * 0.56, ze - 0.05, ze - 0.008, kIn); F.wrapWords(m, 'jacket.text', 'gloss', 'ENERGY', c, r + 0.003, ze - 0.029, 0.024, kY, { wide: 0.095 }); F.wrapWords(m, 'jacket.text', 'gloss', gas ? '248' : '416', c, r + 0.0015, ze - 0.1, 0.045, kIn, { wide: 0.08 });
+          L(2, -t * 0.5, t * 0.5, ze - 0.155, ze - 0.145, kIn); L(3, t * 0.05, t * 0.12, ze - 0.165, ze - 0.135, lin(0xc83a2a)); for (let i = 0; ze - 0.18 - i * 0.014 > za + 0.012; i++) L(2, -t * 0.5, t * (0.5 - (i % 3) * 0.12), ze - 0.184 - i * 0.014, ze - 0.18 - i * 0.014, kIn);
+          L(1, -t * 1.75, -t * 0.85, za + 0.08, ze, kWhite); L(2, -t * 1.7, -t * 0.9, ze - 0.045, ze - 0.008, lin(0xc8401e)); F.wrapWords(m, 'jacket.text', 'gloss', 'HOT', c, r + 0.003, ze - 0.0265, 0.022, kWhite, { turn: -t * 1.3 }); for (let i = 0; ze - 0.062 - i * 0.014 > za + 0.09; i++) L(2, -t * 1.68, -t * (0.92 + (i % 3) * 0.12), ze - 0.066 - i * 0.014, ze - 0.062 - i * 0.014, lin(0x6a6e78));
+          for (const x of [-r * 0.5, r * 0.5]) lathe('pipe.sleeve', 'rubber', [x, 0.05, zt + (gas ? 0.22 : 0.07)], [0, 0, 1], [[0, 0.0135], [0.0008, 0.021], [H - zt - (gas ? 0.24 : 0.09), 0.021], [H - zt - (gas ? 0.2392 : 0.0892), 0.0135]], 12, lin(0x3a3c40), { as: { joint: true } });
+        }
         // the cold and hot pipes up from the top
         for (const [x, i] of [[-r * 0.5, 0], [r * 0.5, 1]]) {
           rod('pipe.' + i, 'brass', [x, 0.05, zt + 0.01], [x, 0.05, H], 0.012, kCu, { n: N(10, 4) });
@@ -150,6 +156,12 @@
           box('door.' + i, 'powder', a + 0.04, b - 0.04, yb - D - 0.008, yb - D, z0 + 0.08, zt - 0.08, N(0.003, 0), kP);
           box('door.' + i + '.latch', 'chrome', b - 0.08, b - 0.055, yb - D - 0.022, yb - D - 0.008, (z0 + zt) / 2 - 0.04, (z0 + zt) / 2 + 0.04, N(0.004, 0), kC);
           box('door.' + i + '.label', 'paper', a + 0.08, Math.min(b - 0.12, a + 0.08 + 0.14), yb - D - 0.0115, yb - D - 0.008, zt - 0.32, zt - 0.12, 0, kWhite, SHARP);
+          if (hi) { // (its circuits listed on the card, the danger sticker, hinges, a pull ring)
+            const y = yb - D - 0.0115, ca = a + 0.08, cb = Math.min(b - 0.12, a + 0.22), mk = (n, mt, p, q, e, f, k, l = 1) => box(n, mt, p, q, y - 0.0026 * l, y - 0.0026 * (l - 1) + 0.0006, e, f, 0, k, SHARP), kI = lin(0x4a4e58);
+            for (let q = 0; q < 10; q++) { const z = zt - 0.142 - q * 0.0175; for (const [p, w] of [[ca + 0.008, 0.4], [(ca + cb) / 2 + 0.006, 0.36]]) mk('door.text', 'paper', p, p + (cb - ca) * (w - ((q * 5 + i) % 3) * 0.07), z - 0.0015, z + 0.0015, kI); } mk('door.text', 'paper', (ca + cb) / 2 - 0.0014, (ca + cb) / 2 + 0.0014, zt - 0.312, zt - 0.128, kI);
+            const zs = (z0 + zt) / 2 - 0.13, yd = yb - D - 0.008, sa = a + 0.08, sb = Math.min(b - 0.1, sa + 0.17); box('door.sticker', 'gloss', sa, sb, yd - 0.0028, yd + 0.0005, zs - 0.05, zs + 0.05, 0, lin(0xf0b81a), SHARP); box('door.sticker.head', 'gloss', sa + 0.004, sb - 0.004, yd - 0.0054, yd - 0.0024, zs + 0.012, zs + 0.046, 0, lin(0xb8241a), SHARP); F.words(m, 'door.sticker.text', 'gloss', 'DANGER', (sa + sb) / 2, zs + 0.029, 0.022, yd - 0.0082, yd - 0.005, kWhite, { wide: sb - sa - 0.02, mid: 1 }); F.words(m, 'door.sticker.text', 'gloss', 'HIGH VOLTAGE', (sa + sb) / 2, zs - 0.008, 0.017, yd - 0.0056, yd - 0.0024, lin(0x1e1e20), { wide: sb - sa - 0.016, mid: 1 }); for (const q of [0, 1]) box('door.sticker.line', 'gloss', sa + 0.01, sb - 0.01 - q * 0.03, yd - 0.0056, yd - 0.0024, zs - 0.03 - q * 0.01, zs - 0.027 - q * 0.01, 0, lin(0x1e1e20), SHARP);
+            for (const z of [z0 + 0.16, zt - 0.18]) box('door.hinge', 'chrome', a + 0.0335, a + 0.0435, yb - D - 0.0115, yb - D + 0.0005, z - 0.03, z + 0.03, 0.001, kC);
+          }
           if (hi) for (const [x, z] of [[a + 0.02, z0 + 0.02], [b - 0.02, z0 + 0.02], [a + 0.02, zt - 0.02], [b - 0.02, zt - 0.02]]) lathe('box.' + i + '.screw', 'chrome', [x, yb - D, z], [0, -1, 0], [[0, 0.006], [0.004, 0.004]], 8, kC);
           const nc = Math.max(2, Math.floor(pw / 0.09));
           for (let c = 0; c < nc; c++) {
@@ -209,13 +221,18 @@
           rod('tool.' + i + '.handle', 'plastic', [x, yc, head], [x, yc, zTop], 0.012, kH, { n: N(10, 4) });
           if (tk === 'broom') {
             box('tool.' + i + '.head', 'plastic', x - 0.13, x + 0.13, yc - 0.03, yc + 0.03, head - 0.06, head, N(0.008, 0), lin(0xd8d0b8));
-            box('tool.' + i + '.bristle', 'plastic', x - 0.125, x + 0.125, yc - 0.025, yc + 0.025, head - 0.2, head - 0.06, N(0.004, 0), lin(0x3a3a3a));
+            if (!hi) box('tool.' + i + '.bristle', 'plastic', x - 0.125, x + 0.125, yc - 0.025, yc + 0.025, head - 0.2, head - 0.06, 0, lin(0x3a3a3a));
+            else for (let q = 0; q < 13; q++) for (const g of [-1, 1]) { // (tufts, flared, their tips uneven)
+              const u = q / 6 - 1, L = 0.068 + ((q * 7 + (g > 0 ? 3 : 0)) % 4) * 0.0016, e = [u * 0.16, g * 0.05, -1], el = Math.hypot(...e), dn = e.map((v) => v / el), ux = [Math.cos(u * 0.16), 0, Math.sin(u * 0.16)], uy = [dn[1] * ux[2] - dn[2] * ux[1], dn[2] * ux[0] - dn[0] * ux[2], dn[0] * ux[1] - dn[1] * ux[0]]; m.as('tool.' + i + '.bristle', 'plastic', () => rbox(m, [x + u * 0.114 + dn[0] * L, yc + g * 0.0125 + dn[1] * L, head - 0.057 + dn[2] * L], ux, 0.0078, uy, 0.0105, dn, L, 0, lin(q % 2 ? 0x4a4a48 : 0x3c3c3a)), { joint: true, sharp: true }); }
           } else if (tk === 'mop') {
             box('tool.' + i + '.head', 'plastic', x - 0.07, x + 0.07, yc - 0.03, yc + 0.03, head - 0.05, head, N(0.008, 0), lin(0x2a5aa8));
-            if (hi) lathe('tool.' + i + '.strands', 'fabric', [x, yc, head - 0.05], [0, 0, -1], [[0, 0.065], [0.15, 0.085], [0.3, 0.06]], 14, lin(0xd8d4c8));
-            else box('tool.' + i + '.strands', 'fabric', x - 0.085, x + 0.085, yc - 0.085, yc + 0.085, head - 0.35, head - 0.05, 0, lin(0xd8d4c8), SHARP);
+            if (hi) for (let q = 0; q < 30; q++) { // (yarn: each strand out over the clamp and hanging, no two the same length)
+              const t = q * 2.39996, f = Math.sqrt((q + 0.6) / 30), a = Math.cos(t) * f, b = Math.sin(t) * f, L = 0.25 + ((q * 13) % 7) * 0.011, w = Math.sin(q * 1.7) * 0.006;
+              m.as('tool.' + i + '.strands', 'fabric', () => K.sweepPath(m, [[0.8, 0.8, 0.044], [1, 1, 0.085], [1.12 + w * 9, 1.1, 0.05 + L * 0.5], [1.0 - w * 9, 1.0, 0.05 + L]].map(([p, g, z]) => [x + a * 0.062 * p, yc + b * 0.036 * g, head - z]), K.circle(0.0075, 5), lin([0xe0dccf, 0xd2cdbd, 0xc6c0ae][q % 3]), [1, 0, 0]), { joint: true }); }
+            else box('tool.' + i + '.strands', 'fabric', x - 0.08, x + 0.08, yc - 0.05, yc + 0.05, head - 0.35, head - 0.05, 0, lin(0xd8d4c8), SHARP);
           } else if (tk === 'dustpan') {
-            box('tool.' + i + '.head', 'plastic', x - 0.13, x + 0.13, yc - 0.035, yc - 0.008, head - 0.3, head, N(0.006, 0), lin(0x2e3032), { as: { joint: true } });
+            box('tool.' + i + '.head', 'plastic', x - 0.13, x + 0.13, yc - (hi ? 0.035 : 0.07), yc - 0.008, head - 0.3, head, N(0.006, 0), lin(0x2e3032), { as: { joint: true } });
+            if (hi) { for (const g of [-1, 1]) box('tool.' + i + '.side', 'plastic', x + g * 0.124 - 0.006, x + g * 0.124 + 0.006, yc - 0.08, yc - 0.0345, head - 0.28, head - 0.004, 0.003, lin(0x3a3d42), { as: { joint: true } }); box('tool.' + i + '.side', 'plastic', x - 0.118, x + 0.118, yc - 0.078, yc - 0.0345, head - 0.014, head - 0.003, 0.003, lin(0x3a3d42), { as: { joint: true } }); box('tool.' + i + '.lip', 'rubber', x - 0.127, x + 0.127, yc - 0.04, yc - 0.006, head - 0.312, head - 0.294, 0.002, kRub, { as: { joint: true } }); for (let q = 0; q < 5; q++) box('tool.' + i + '.rib', 'plastic', x - 0.08 + q * 0.04 - 0.002, x - 0.08 + q * 0.04 + 0.002, yc - 0.0385, yc - 0.0345, head - 0.26, head - 0.05, 0, lin(0x4a4e54), SHARP); }
           } else {
             box('tool.' + i + '.head', 'aluminum', x - 0.135, x + 0.135, yc - 0.025, yc + 0.025, head - 0.04, head, N(0.004, 0), kC);
             box('tool.' + i + '.blade', 'rubber', x - 0.135, x + 0.135, yc - 0.01, yc + 0.01, head - 0.1, head - 0.04, N(0.003, 0), kRub);
@@ -232,6 +249,12 @@
         box('bracket', 'powder', -0.04, 0.04, yb - 0.012, yb, zb + 0.08, zc + 0.02, N(0.004, 0), lin(0x2e3032), WALL);
         m.as('bracket.band', 'powder', () => K.revolve(m, [0, yc, zb + 0.2], [0, 0, 1], [[0, r + 0.004], [0.03, r + 0.004], [0.03, r - 0.002], [0, r - 0.002], [0, r + 0.004]], N(20, 8), lin(0x2e3032), [false, false]), { joint: true });
         lathe('cylinder', 'powder', [0, yc, zb], [0, 0, 1], [[0, r * 0.9], [0.015, r], [zc - zb - 0.06, r], [zc - zb - 0.01, r * 0.55], [zc - zb, 0.022]], N(20, 8), kRd);
+        if (hi) { // (its label wrapped round: what it is, how to use it; the inspector's tag on the neck)
+          const c = [0, yc], L = (l, a, b, e, f, k) => F.wrapLabel(m, 'label', 'paper', c, r + 0.0015 * l, zb + e, zb + f, a, b, k, 8), kI = lin(0x24262a), kY = lin(0xf0cc3a);
+          L(1, -1, 1, 0.04, 0.185, kWhite); L(1, -1, 1, 0.245, 0.35, kWhite); F.wrapWords(m, 'label.text', 'gloss', 'FIRE', c, r + 0.0015, zb + 0.32, 0.036, kRd, { wide: r * 1.7 }); F.wrapWords(m, 'label.text', 'gloss', 'EXTINGUISHER', c, r + 0.0015, zb + 0.282, 0.016, kI, { wide: r * 1.8 }); L(2, -0.95, 0.95, 0.25, 0.264, kRd);
+          for (let q = 0; q < 3; q++) { const t = -0.62 + q * 0.62; L(2, t - 0.25, t + 0.25, 0.115, 0.175, q % 2 ? lin(0xd8dce0) : kY); L(3, t - 0.06, t + 0.06, 0.122, 0.155, kRd); L(3, t - 0.17, t + 0.17, 0.158, 0.166, kI); } for (let q = 0; q < 4; q++) L(2, -0.88, 0.88 - (q % 3) * 0.24, 0.05 + q * 0.014, 0.0545 + q * 0.014, lin(0x6a6e78));
+          rod('tag.string', 'fabric', [0.018, yc - 0.008, zc + 0.004], [0.05, yc - r - 0.003, zc - 0.034], 0.0017, lin(0xd8d0b8), { n: 5 }); box('tag', 'paper', 0.026, 0.072, yc - r - 0.0055, yc - r - 0.0015, zc - 0.082, zc - 0.03, 0, kY, { as: { sharp: true, joint: true } }); for (let q = 0; q < 3; q++) box('tag.line', 'paper', 0.031, 0.067 - (q % 2) * 0.012, yc - r - 0.0082, yc - r - 0.005, zc - 0.075 + q * 0.012, zc - 0.072 + q * 0.012, 0, kI, SHARP);
+        }
         lathe('valve', 'chrome', [0, yc, zc - 0.002], [0, 0, 1], [[0, 0.024], [0.06, 0.022], [0.07, 0.016]], N(14, 6), kC);
         strut(m, hi, 'lever', 'chrome', [0, yc - 0.01, zc + 0.06], [0, yc - 0.12, zc + 0.08], [1, 0, 0], 0.025, 0.006, 0.002, kC);
         if (hi) strut(m, hi, 'lever.handle', 'chrome', [0, yc - 0.01, zc + 0.03], [0, yc - 0.12, zc + 0.02], [1, 0, 0], 0.025, 0.006, 0.002, kC);
@@ -338,6 +361,13 @@
         rod('gauge.pipe', 'brass', [0, cyS - r + 0.01, zt - 0.1], [0, cyS - r - 0.05, zt - 0.1], 0.008, kCu, { n: N(8, 4) });
         lathe('gauge', 'chrome', [0, cyS - r - 0.05, zt - 0.1], [0, -1, 0], [[0, 0.055], [0.03, 0.055], [0.035, 0.05]], N(20, 8), kC);
         if (hi) lathe('gauge.face', 'gloss', [0, cyS - r - 0.085, zt - 0.1], [0, -1, 0], [[0, 0.046], [0.0035, 0.046]], 20, kWhite);
+        if (hi) { // (the dial's marks, its red end and hand; steel straps on the jacket, the maker's plate, words on the panel)
+          const y = cyS - r - 0.0883, zg = zt - 0.1, U = (t) => [Math.sin(t), 0, Math.cos(t)], bar = (n, t, a, b, w, k, l = 0) => { const u = U(t), q = (a + b) / 2; m.as(n, 'gloss', () => rbox(m, [u[0] * q, y - 0.0012 - l, zg + u[2] * q], u, (b - a) / 2, [0, 1, 0], 0.0018, [-u[2], 0, u[0]], w, 0, k), { joint: true, sharp: true }); };
+          for (let q = 0; q <= 12; q++) bar('gauge.tick', -2.3 + (q * 4.6) / 12, q % 3 ? 0.035 : 0.03, 0.042, q % 3 ? 0.0014 : 0.002, lin(q > 9 ? 0xc8241a : 0x24262a)); bar('gauge.hand', 0.35, -0.01, 0.034, 0.002, lin(0xb8241a), 0.0035); lathe('gauge.hub', 'chrome', [0, y - 0.001, zg], [0, -1, 0], [[0, 0.006], [0.007, 0.005]], 12, kC); F.words(m, 'gauge.text', 'gloss', 'PSI', 0, zg - 0.024, 0.01, y - 0.003, y + 0.0004, lin(0x24262a), { mid: 1 });
+          for (const z of [zs + 0.27, gz1 + 0.035]) m.as('shell.strap', 'galvanized', () => K.revolve(m, [0, cyS, z], [0, 0, 1], [[0, r + 0.004], [0.028, r + 0.004], [0.028, r - 0.003], [0, r - 0.003], [0, r + 0.004]], 28, kG, [false, false]), { joint: true });
+          const zp = (zs + 0.3 + gz1 + 0.035) / 2, c = [0, cyS], t = 0.13 / r; F.wrapLabel(m, 'plate', 'brass', c, r + 0.002, zp - 0.06, zp + 0.06, -t, t, lin(0xc9a14a), 8); F.wrapWords(m, 'plate.text', 'gloss', ['NORTHFORGE', 'EMBERLINE', 'OLD KETTLE'][Math.round(H * 100) % 3], c, r + 0.002, zp + 0.024, 0.034, lin(0xf4ecd4), { wide: 0.21 }); F.wrapWords(m, 'plate.text', 'gloss', 'STEAM 15 PSI', c, r + 0.002, zp - 0.024, 0.022, lin(0xf4ecd4), { wide: 0.19 });
+          F.words(m, 'panel.text', 'gloss', 'STEAM', x0 + 0.07, zs + 0.425, 0.018, yf + 0.0066, yf + 0.0104, lin(0x24262a), { wide: 0.09, mid: 1 }); box('panel.view', 'screen', x0 + 0.03, x0 + 0.11, yf + 0.0066, yf + 0.0104, zs + 0.13, zs + 0.18, 0, lin(0x7ac08a), SHARP); for (let q = 0; q < 4; q++) box('panel.vent', 'iron', x0 + 0.03, x0 + 0.11, yf + 0.0066, yf + 0.0104, zs + 0.03 + q * 0.018, zs + 0.036 + q * 0.018, 0, kDark, SHARP);
+        }
         // the safety valve and the stack off the crown
         lathe('valve', 'brass', [r * 0.3, cyS, zt + 0.03], [0, 0, 1], [[0, 0.03], [0.07, 0.03], [0.07, 0.02], [0.13, 0.016]], N(12, 6), kBr);
         lathe('stack', 'galvanized', [-r * 0.2, cyS, zt + 0.03], [0, 0, 1], [[0, 0.07], [H - zt - 0.03, 0.07]], N(18, 8), kG);

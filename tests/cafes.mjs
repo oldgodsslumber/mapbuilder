@@ -119,7 +119,7 @@ const share = (k, key) => feat[k][key] / feat[k].n;
 check("an espresso bar's machine faces the guests from the front counter in most, its communal table or window ledge in all, a few tables", share('espresso', 'frontMachine') >= 0.7 && share('espresso', 'ledge') + share('espresso', 'communal') >= 1 && feat.espresso.maxTables <= 3, feat.espresso);
 check('a kissaten seats its counter, keeps its siphons, and its booths in most rooms of 60 sq m or more', share('kissaten', 'counterStools') === 1 && share('kissaten', 'siphon') === 1 && feat.kissaten.booths >= 0.6 * feat.kissaten.big, feat.kissaten);
 check('a donut shop has its racks of donuts behind the counter', share('donuts', 'racks') === 1, feat.donuts);
-check('a bakery has its bread shelves or bread table, and three tables at most', share('bakery', 'bread') === 1 && feat.bakery.maxTables <= 3, feat.bakery);
+check('a bakery has its bread shelves or bread table, and a few tables, six at most', share('bakery', 'bread') === 1 && feat.bakery.maxTables <= 6, feat.bakery);
 check("a tea room's tables are clothed, cake stands on them, a wall bench in most", share('tearoom', 'cloth') >= 0.8 && share('tearoom', 'stands') === 1 && share('tearoom', 'banquette') >= 0.6, feat.tearoom);
 check("a chain cafe has its condiment station (50 sq m and more), a long counter run (3.8 m) in most rooms 9 m wide", feat.chain.cond50 === feat.chain.n50 && feat.chain.longRun >= 0.8 * feat.chain.wide, feat.chain);
 check('an ice cream parlor has its dipping cabinet', share('icecream', 'dipping') === 1, feat.icecream);

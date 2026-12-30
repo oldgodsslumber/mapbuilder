@@ -88,6 +88,8 @@
       box('tag.base', 'powder', tx - 0.08, tx + 0.08, yf, yf + 0.08, 0, 0.012, 0, lin(0x1e1e20), SHARP);
       rod('tag.post', 'chrome', [tx, yf + 0.04, 0.012], [tx, yf + 0.04, H - 0.06], 0.008, lin(0xd8dadc), { n: N(8, 4) });
       box('tag', 'paper', tx - 0.12, tx + 0.12, yf + 0.03, yf + 0.04, H - 0.06, H + 0.12, 0, lin(0xf8f6f0), SHARP);
+      // (its size and price on it, both sides)
+      if (hi) { const pr = { twin: 299, full: 399, queen: 499, king: 699 }[s.size] + 100 * (Math.round(s.w * 1e3 + s.h * 1e3) % 5), say = F.JP ? pr * 100 + '円' : String(pr); for (const sg of [-1, 1]) for (const [t, z, h, k] of [[s.size.toUpperCase(), H + 0.083, 0.03, 0x2a3a5a], [say, H + 0.012, 0.066, 0xb8282a]]) F.flatWords(m, 'tag.words', 'paper', t, { o: [tx, yf + (sg < 0 ? 0.03 : 0.04), z], u: [-sg, 0, 0], v: [0, 0, 1], w: [0, sg, 0] }, h, lin(k), { mid: 1, wide: 0.2, d: 0.001 }); }
     } else {
       // the made bed: a headboard against the wall, side rails and a foot rail on the floor, the
       // mattress in them, the duvet over it (turned down short of the pillows, hanging at the sides

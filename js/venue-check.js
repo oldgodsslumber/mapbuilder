@@ -85,7 +85,7 @@
     // enough for its size
     // (but for the floor people dance on)
     const sat = plan.room.W * plan.room.D - plan.areas.filter((a) => R.AREAS[a.kind].open).reduce((n, a) => n + (a.rect[2] - a.rect[0]) * (a.rect[3] - a.rect[1]), 0);
-    if (plan.seats && !R.calls(def) && !R.gathers(def) && !waits(plan) && sat / plan.seats > (def.serves ? reg.m2served : def.areas.some((a) => a.must && /^(kitchen|sushi|horseshoe) counter$/.test(a.type)) ? R.M2COUNTER : reg.m2seat)) bad('seats', `${plan.seats} seats in ${Math.round(sat)} m2`);
+    if (plan.seats && !R.calls(def) && !R.gathers(def) && !R.housed(def) && !waits(plan) && sat / plan.seats > (def.serves ? reg.m2served : def.areas.some((a) => a.must && /^(kitchen|sushi|horseshoe) counter$/.test(a.type)) ? R.M2COUNTER : reg.m2seat)) bad('seats', `${plan.seats} seats in ${Math.round(sat)} m2`);
     return out;
   };
 })();

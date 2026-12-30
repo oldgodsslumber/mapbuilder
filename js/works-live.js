@@ -18,7 +18,8 @@
   D.on('change', () => { list = null; });
 
   const restOf = (b) => !!(b.resolved && b.resolved.shore && b.resolved.shore.rest); // (a rest area's or a truck stop's grounds: js/rest-plan.js)
-  const trade = (b) => !!(b.resolved && b.resolved.industry && MB.tradeYard && MB.tradeYard.has(b)); // (a repair or trade shop's yard, a material yard: js/trade-yard.js)
+  const OP = MB.outPieces, kept = new WeakMap(), plant = (b) => { const I = OP && b.resolved && b.resolved.industry; if (!I) return null; let k = kept.get(I); if (!k) kept.set(I, (k = OP.has(b) ? { reach: OP.reach(b) } : { reach: 0 })); return k.reach ? k : null; }; // (a factory's, a utility's, a dock's grounds: js/out-pieces.js)
+  const trade = (b) => !!(b.resolved && b.resolved.industry && ((MB.tradeYard && MB.tradeYard.has(b)) || plant(b))); // (a repair or trade shop's yard, a material yard: js/trade-yard.js)
   const works = () => list || (list = ((D.world && D.world.buildings) || []).filter((b) => b.resolved && (b.resolved.lot && (b.resolved.lot.works || b.resolved.lot.fuel) || restOf(b) || trade(b))));
   // (a gas station's forecourt the same way: js/fuel-plan.js)
   const outside = (b) => { if (restOf(b)) return MB.furniture.pad(b); if (trade(b)) return MB.furniture.yard(b); const L = b.resolved && b.resolved.lot, y = L && (L.works ? MB.furniture.yard(b) : L.fuel ? MB.furniture.pad(b) : null); return y && y.plan ? y : null; };
@@ -47,7 +48,7 @@
       try { const rec = await MB.media.get(had.r); if (rec) return { cv: had.cv, l: walls(JSON.parse(new TextDecoder().decode(await new Response(new Blob([rec.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))) }; } catch (e) { console.warn('the saved yard of', b.id, e); }
     }
     if (!(await MB.interiorsLive.load())) return null;
-    const l = restOf(b) ? MB.restPlan.pieces(b) : trade(b) ? MB.tradeYard.pieces(b) : b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
+    const l = MB.interiorKinds.saidIn(restOf(b) ? MB.restPlan.pieces(b) : plant(b) ? OP.pieces(b) : trade(b) ? MB.tradeYard.pieces(b) : b.resolved.lot.fuel ? MB.fuelPlan.pieces(b) : MB.worksPlan.pieces(b), MB.interiorKinds.inJapan(b)), r = await MB.media.put(await MB.roomBake.packed(JSON.stringify(l)), TYPE);
     if (D.get('buildings', b.id) === b && keyOf(b) === k) { b.yardBaked = { k, cv: MB.catalogs.now, r }; if (!poke) poke = setTimeout(() => { poke = 0; D.poke('bake'); }, 1500); }
     return { cv: MB.catalogs.now, l };
   }
@@ -106,10 +107,11 @@
   }
   const sky = () => { const k = V3.lampsOn ? V3.lampsOn() : 0; if (Math.abs(k - dim) < 0.004) return; dim = k; for (const s of sets.values()) { s.env.value = 1 - 0.85 * k; for (const m of s.mats.values()) m.envMapIntensity = m.userData.sky * (1 - 0.85 * k); } };
   // one yard's pieces at a level as one mesh a material: a generator, a piece a step
-  function* build(y, lod) {
+  // (its shapes, `made`, come from the workers, js/interiors-live.js: a large piece takes half a second to build)
+  function* build(y, lod, made) {
     const host = V3.walkHost(), THREE = host.THREE, F = y.C.F, bags = new Map(), Y = y.frame, one = y.cut && lod === 1;
     for (const p of y.pieces) {
-      const G = F.grouped(p.spec, lod), [o, a] = stand(Y, p), z = host.meshGroundAt(o[0], o[1]) + LIFT + (p.z || 0), c = Math.cos(a), s = Math.sin(a);
+      const G = (made && made.get(JSON.stringify(p.spec))) || F.grouped(p.spec, lod), [o, a] = stand(Y, p), z = host.meshGroundAt(o[0], o[1]) + LIFT + (p.z || 0), c = Math.cos(a), s = Math.sin(a);
       for (const [from, n, id] of G.groups) {
         if (one && ((y.C.FM.lib[id] || {}).finish || {}).glass) continue; const key = one ? '(far)' : id; let bag = bags.get(key); if (!bag) bags.set(key, (bag = { pos: [], nrm: [], col: [], uv: [] }));
         const P = new Float32Array(n * 9), N = new Float32Array(n * 9);
@@ -133,6 +135,12 @@
     }
     return grp;
   }
+  // a job begun: its shapes asked for; it is worked at once they are here (no more than a few waiting, the nearest first)
+  const ASK = 3; let asked = 0;
+  function begin(y, lod) {
+    const j = (y.job = { lod, it: null }), go = (made) => { asked--; if (y.job === j) { j.it = build(y, lod, made); V3.wake(); } }; asked++;
+    if (!MB.interiorsLive.make) return go(null); MB.interiorsLive.make(y.C, y.pieces.map((p) => p.spec), lod, !(y.cut && lod === 1)).then(go, () => go(null));
+  }
   async function ready(y) {
     const got = await pieces(y.b); if (!got || y.gone) return;
     y.C = await MB.catalogs.get(got.cv); y.pieces = got.l; if (trade(y.b)) y.parts = partsOf(y); V3.wake();
@@ -149,7 +157,7 @@
       last = now;
       const want = new Set();
       for (const b of l) {
-        const p = (laid(b).doorAt || b.resolved.footprint[0]), d = Math.hypot(p[0] - cam.x, -p[1] - cam.z, cam.y - 0); if (d > FAR) continue;
+        const p = (laid(b).doorAt || b.resolved.footprint[0]), d = Math.hypot(p[0] - cam.x, -p[1] - cam.z, cam.y - 0); if (d > FAR && !(plant(b) && d < plant(b).reach)) continue;
         want.add(b.id); let y = yards.get(b.id);
         if (y && y.lot !== laid(b)) { drop(y); yards.delete(b.id); y = null; }
         if (!y) { const frame = outside(b); if (!frame) { want.delete(b.id); continue; } y = { b, lot: laid(b), at: p, frame }; yards.set(b.id, y); ready(y).catch((e) => console.warn('the yard of', b.id, e)); }
@@ -166,8 +174,8 @@
       if (y.cut) y.since = close ? y.since || now : 0;
       if (y.near && !(y.cut ? y.d < 90 && kept++ < 12 : close)) { wipe(y.near); y.near = null; } else if (y.cut && y.near) y.near.visible = close;
       if (y.job && y.job.lod === 0 && !close) y.job = null;
-      if (!y.job && !y.far) y.job = { lod: 1, it: build(y, 1) }; else if (!y.job && close && !y.near && (!y.cut || now - y.since > 250)) y.job = { lod: 0, it: build(y, 0) };
-      if (y.job && !job) job = y;
+      if (asked < ASK) { if (!y.job && !y.far) begin(y, 1); else if (!y.job && close && !y.near && (!y.cut || now - y.since > 250)) begin(y, 0); }
+      if (y.job && y.job.it && !job) job = y;
       if (y.far) y.far.visible = !(y.near && y.near.visible);
     }
     if (!job) return;

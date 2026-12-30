@@ -104,11 +104,12 @@
   F.LIGHT_LOOKS = Object.keys(STYLES).filter((k) => k !== 'base');
   F.LIGHT_FORMS = FORMS;
   // the fixed slots for a light of this kind in this look: the kind, and the look's forms of it (a
-  // roll then needs no retries; forms: a narrower list to keep to, if the look has any of them)
+  // roll then needs no retries; forms: a narrower list to keep to)
   F.lightFix = (kind, look, forms) => {
     const st = STYLES[look] || {}, all = FORMS[kind];
     let f = st.form ? all.filter((x) => st.form.includes(x)) : all;
-    if (forms) { const g = f.filter((x) => forms.includes(x)); if (g.length) f = g; }
+    // (a look with none of the forms asked for: the place's own come first, a dive bar's cages in a suburb too)
+    if (forms) { const g = f.filter((x) => forms.includes(x)); f = g.length ? g : all.filter((x) => forms.includes(x)); }
     f = f.length ? f : all;
     // (what the look's lists can't hold: a banker's lamp is green, a flame or a filament warm)
     const out = { kind: [kind], form: f };
@@ -229,7 +230,8 @@
         if (hi) ring('trim', fMat, [0, 0, 0.006], r - 0.008, 0.006, kF, 24);
         else lathe('trim', fMat, [0, 0, 0], [0, 0, 1], [[0, r - 0.002], [0.012, r - 0.002]], 8, kF);
         lathe('lens', 'lamp', [0, 0, 0.006], [0, 0, 1], [[0, r - 0.022], [0.0065, r - 0.022]], N(20, 8), kG);
-        L([0, 0, -0.2], 2.6, 6, DOWN(0.7));
+        // (a wide flood fading all the way to its edge: a tight one drew hard arcs halfway down the walls, tied to no lamp)
+        L([0, 0, -0.2], 2.6, 6, Object.assign(DOWN(1.2), { pen: 1, spill: 0.03 }));
         break;
       }
       case 'batten': {

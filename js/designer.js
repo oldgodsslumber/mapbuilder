@@ -172,7 +172,15 @@
   const waysAt = (d, f) => Object.assign(partsAt(d, f).filter((p) => roomy(d, p)).flatMap((p) => p.footprint.flatMap((_, i) => {
     const fh = fhOf(d, p), z0 = (f - levelOf(d, p)) * fh;
     return sideOpenings(d, p, i).filter((o) => o.z > z0 && o.z < z0 + fh).map((o) => { const s = alongSide(p, i, o.x); const porch = o.kind === 'door' && f === 0 && partsOf(d).some((q) => q.structure === 'porch' && MB.poly.inShape({ polygon: q.footprint, holes: [] }, s.at[0] + s.n[0] * 0.4, s.at[1] + s.n[1] * 0.4)); return { x: s.at[0], y: s.at[1], n: s.n, w: o.w, ...(porch ? { porch } : {}), kind: o.kind, ...(o.door === 'metal' ? { steel: true } : {}), ...(o.kind === 'door' && o.h > 2.6 ? { color: o.color || B.doorType(o.door).color } : {}), sill: Math.max(0, o.z - o.h / 2 - z0), head: o.z + o.h / 2 - z0 }; });
-  })), { above: () => (f < topFloor(d) ? { fh: fhOf(d, d), ways: ways(d, f + 1) } : null) }); // (above: the floor over it, for a room of several floors)
+  })), { above: () => (f < topFloor(d) ? { fh: d.ownHeights ? levels(d)[f].fh : fhOf(d, d), ways: ways(d, f + 1) } : null) }); // (above: the floor over it, for a room of several floors)
+  // A design whose floors are not all one height (ownHeights: a palace's tall floors, a tower's low ones over them, a
+  // cellar's own in cellarHeight): where each floor stands and how high it is, by floor; null for the rest, every floor
+  // of theirs d.floorHeight. The parts on one floor all stand at one height.
+  const levels = (d) => {
+    if (!d || !d.ownHeights) return null; const out = {}, low = d.cellarHeight || fhOf(d, d); out[-1] = { z: -low, fh: low };
+    for (let k = 0; k <= topRoom(d); k++) { const p = partsAt(d, k).filter((q) => roomy(d, q))[0]; if (p) out[k] = { z: Math.round((B.sectionBase(d, p) + (k - levelOf(d, p)) * fhOf(d, p)) * 1000) / 1000, fh: fhOf(d, p) }; }
+    return out;
+  };
   function pick(d) {
     state.id = d.id;
     state.sec = '';
@@ -1548,7 +1556,7 @@
 
 
   Dz.state = state;
-  Dz.kit = { topFloor: topRoom, fhOf: (d) => fhOf(d, d), cur, shown, upd, render, drawCanvas, toC, toW, outlines, ways, view: () => state.view };
+  Dz.kit = { topFloor: topRoom, fhOf: (d) => fhOf(d, d), cur, shown, upd, render, drawCanvas, toC, toW, outlines, ways, levels, view: () => state.view };
 
   ui.topbarExtras.push(() => h('button', { class: 'btn', id: 'designer-btn', title: 'Design your own buildings: outline, sections, floors, roof, doors and windows', onclick: () => Dz.open() }, 'Building Designer'));
 })();

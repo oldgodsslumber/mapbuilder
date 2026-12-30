@@ -1,6 +1,7 @@
 // What screens show and what is printed on panels and packages: two sheets, each one picture shared by every place.
 // `print.screens` (lit): games, television and desk pictures, slot reels, tall posters, cabinet signs, pin boards.
 // `print.panels` (not lit): cabinet side art, framed pictures, fronts of packaged goods.
+// `print.drinks` (not lit, a small one): the labels of bottles, cans, milk cartons and wine.
 // Shapes and colors only: nothing here is written, nothing here is a real title or brand.
 // F.screens.lay(m, name, group, i, o, u, hw, v, hh) lays one on any face; put() on an upright one; on() on a slab.
 // Loads after js/furnish-prints.js, before any family that uses it.
@@ -12,7 +13,9 @@
     game: ['screens', 16, 8, 0, 256, 192], tv: ['screens', 16, 8, 384, 256, 144], reel: ['screens', 16, 16, 672, 128, 224], sign: ['screens', 16, 8, 896, 256, 80],
     pin: ['screens', 10, 10, 1056, 204, 204], tall: ['screens', 10, 10, 1260, 204, 340], app: ['screens', 16, 8, 1600, 256, 192],
     side: ['panels', 10, 10, 0, 204, 408], art: ['panels', 24, 8, 408, 256, 204], pack: ['panels', 64, 16, 1020, 128, 176], bag: ['panels', 32, 16, 1724, 128, 162],
+    drink: ['drinks', 20, 5, 0, 102, 128],
   };
+  const SIDE = { drinks: 512 }, sideOf = (sheet) => SIDE[sheet] || PX;
   const rng = (s) => { let a = (s * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
   // ---- the pictures ----------------------------------------------------------------------------------------------
@@ -131,22 +134,54 @@
       if (bag) { const g = c.createLinearGradient(0, 0, W, 0); [[0, 0.32], [0.16, 0], [0.8, 0], [1, 0.35]].forEach(([a, b]) => g.addColorStop(a, `rgba(0,0,0,${b})`)); c.fillStyle = g; c.fillRect(0, 0, W, H); for (const y of [0, H - 7]) for (let x = 0; x < W; x += 4) box(x, y, 2, 7, 'rgba(255,255,255,0.3)'); c.globalAlpha = 0.22; poly([[24, 0], [44, 0], [34, H], [20, H]], '#fff'); c.globalAlpha = 1; }
     }
   }
+  // ---- the drink labels: [field, second color, ink, what is in the bottle, its cap]. 0-12 soft drinks, waters, teas
+  // and beer; 13, 14 milk; 15-19 wine and spirits
+  const DRINKS = [['#c8201c', '#ffffff', '#ffffff', 0x34180e, 0xc8201c], ['#1f8a3c', '#f4e23a', '#ffffff', 0xb8dcb0, 0x1f8a3c], ['#f07a18', '#ffd23a', '#ffffff', 0xf08a28, 0xf4f4f0], ['#2a78c8', '#e8f4fc', '#ffffff', 0xd4e8f2, 0x2a78c8], ['#e8efd0', '#4a8a34', '#2f6a24', 0xa8b04a, 0x4a8a34], ['#f2e4c4', '#8a4a1a', '#5a2c10', 0x7a3a14, 0xf4f0e4], ['#3a2218', '#d8a860', '#f8ecd4', 0x4a2c1c, 0x1e1a18], ['#17181c', '#a8e020', '#ffffff', 0x24262c, 0xa8e020], ['#5a2a9a', '#e8b8f8', '#ffffff', 0x4a1c60, 0x5a2a9a], ['#d82a6a', '#fbd8e4', '#ffffff', 0xd84a72, 0xf4f4f0], ['#1a4aa8', '#ff6a1a', '#ffffff', 0x3a9ae0, 0xff6a1a], ['#f4c8a0', '#e8683a', '#8a2c14', 0xf0a070, 0xe8683a], ['#c89a2a', '#fbf4dc', '#5a1c14', 0x6a3a14, 0xd8b040], ['#ffffff', '#2a62b8', '#2a62b8', 0xf4f6f4, 0x2a62b8], ['#ffffff', '#c83a5a', '#c83a5a', 0xf6f2ee, 0xc83a5a], ['#f4ecd8', '#6a1a24', '#3a1a18', 0x1c301e, 0x6a1a24], ['#f8f4e6', '#2a4a34', '#26342a', 0x3a4a20, 0xc8a850], ['#1e1e22', '#c8a24a', '#f0e2b8', 0x24201e, 0xc8a24a], ['#e8dcc0', '#a85a24', '#4a2a14', 0x9a5418, 0x2a1c14], ['#f0f2f0', '#3a5a8a', '#24344a', 0xd4dedc, 0xc4c8cc]];
+  function drink(c, i, W, H) {
+    const [A, B, I] = DRINKS[i], m = W / 2, box = (x, y, w, h, k) => { c.fillStyle = k; c.fillRect(x, y, w, h); }, dot = (x, y, r, k) => { c.fillStyle = k; c.beginPath(); c.arc(x, y, r, 0, P2); c.fill(); }, oval = (x, y, a, b, k, t = 0) => { c.fillStyle = k; c.beginPath(); c.ellipse(x, y, a, b, t, 0, P2); c.fill(); };
+    const poly = (l, k) => { c.fillStyle = k; c.beginPath(); l.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); }, line = (l, k, w) => { c.strokeStyle = k; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); l.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+    // (a name in made-up letters: bars and bowls, nothing that can be read)
+    const mark = (y, h, k, n = 5) => { const w = h * 0.62, g = h * 0.2, x0 = m - (n * (w + g) - g) / 2; for (let j = 0; j < n; j++) { const x = x0 + j * (w + g), t = (i * 3 + j * 5) % 4; c.strokeStyle = k; c.lineWidth = h * 0.24; c.lineCap = c.lineJoin = 'round'; c.beginPath(); if (t === 0) c.arc(x + w / 2, y + h / 2, w * 0.42, 0, P2); else if (t === 1) { c.moveTo(x + w * 0.12, y + h * 0.9); c.lineTo(x + w * 0.12, y + h * 0.1); c.lineTo(x + w * 0.85, y + h * 0.1); c.moveTo(x + w * 0.12, y + h * 0.5); c.lineTo(x + w * 0.7, y + h * 0.5); } else if (t === 2) { c.moveTo(x, y + h * 0.9); c.lineTo(x + w / 2, y + h * 0.1); c.lineTo(x + w, y + h * 0.9); } else { c.moveTo(x + w * 0.12, y + h * 0.1); c.lineTo(x + w * 0.12, y + h * 0.9); c.lineTo(x + w * 0.85, y + h * 0.9); } c.stroke(); } };
+    const leaf = (x, y, s, t, k) => { c.save(); c.translate(x, y); c.rotate(t); c.fillStyle = k; c.beginPath(); c.moveTo(0, -s); c.quadraticCurveTo(s * 0.62, 0, 0, s); c.quadraticCurveTo(-s * 0.62, 0, 0, -s); c.fill(); c.restore(); }, fruit = (x, y, r, k, k2) => { dot(x, y, r, k); dot(x, y, r * 0.82, k2); for (let j = 0; j < 8; j++) { const a = (j * P2) / 8; line([[x, y], [x + Math.cos(a) * r * 0.74, y + Math.sin(a) * r * 0.74]], k, 2); } };
+    box(0, 0, W, H, A);
+    if (i >= 15) { // (wine and spirits: a border, a crest or a hill, lines of small print)
+      c.strokeStyle = B; c.lineWidth = 3; c.strokeRect(7, 7, W - 14, H - 14); c.lineWidth = 1; c.strokeRect(11, 11, W - 22, H - 22);
+      if (i === 16) { poly([[14, 58], [38, 30], [56, 46], [72, 26], [88, 58]], B); line([[14, 58], [88, 58]], I, 2); } else if (i === 18) { dot(m, 40, 20, B); dot(m, 40, 15, A); poly([[m, 26], [m + 11, 48], [m - 11, 48]], B); } else { poly([[m - 17, 20], [m + 17, 20], [m + 17, 42], [m, 60], [m - 17, 42]], B); line([[m - 8, 38], [m, 28], [m + 8, 38]], A, 3); }
+      mark(68, 15, I, 5); for (const [y, w] of [[92, 56], [99, 40], [107, 48]]) box(m - w / 2, y, w, 2, I);
+      return;
+    }
+    if (i === 13 || i === 14) { box(0, 82, W, 46, B); for (const [x, y, a, b] of [[16, 14, 15, 9], [84, 24, 13, 15], [30, 70, 14, 8]]) oval(x, y, a, b, i === 13 ? '#23262c' : '#f4a8b8'); mark(38, 15, I, 4); poly([[m - 13, 90], [m + 13, 90], [m + 10, 120], [m - 10, 120]], '#ffffff'); return; }
+    if (i === 0) { c.fillStyle = B; c.beginPath(); c.moveTo(0, 96); c.bezierCurveTo(30, 66, 66, 120, W, 82); c.lineTo(W, 96); c.bezierCurveTo(66, 132, 30, 80, 0, 110); c.fill(); }
+    else if (i === 1 || i === 2) { fruit(m + 14, 88, 24, B, i === 1 ? '#dff09a' : '#ffae3a'); leaf(m - 18, 84, 16, -0.7, i === 1 ? '#8ad04a' : '#3a8a3a'); }
+    else if (i === 3) { poly([[0, H], [0, 104], [26, 70], [44, 94], [66, 62], [W, 108], [W, H]], B); poly([[66, 62], [76, 77], [66, 82], [56, 77]], '#ffffff'); box(0, 116, W, 12, '#1a5a9a'); }
+    else if (i === 4 || i === 5) { leaf(m - 12, 88, 24, -0.5, B); leaf(m + 14, 86, 24, 0.6, i === 4 ? '#7ab04a' : '#b8743a'); line([[m, 114], [m, 92]], I, 3); }
+    else if (i === 6) { for (const [x, y, t] of [[34, 88, -0.5], [62, 84, 0.4], [50, 106, 0]]) { oval(x, y, 10, 15, B, t); line([[x - Math.sin(-t) * 9, y - 10], [x + Math.sin(-t) * 9, y + 10]], A, 2.5); } }
+    else if (i === 7) poly([[58, 56], [30, 94], [48, 94], [38, 124], [74, 82], [54, 82], [68, 56]], B);
+    else if (i === 8) { for (let r = 0; r < 4; r++) for (let j = 0; j < 4 - r; j++) dot(m - (3 - r) * 8 + j * 16, 74 + r * 13, 8, r % 2 ? B : '#c88ae8'); }
+    else if (i === 9) { for (const [x, y] of [[36, 86], [64, 80], [52, 104]]) { dot(x, y, 14, '#ff6a94'); dot(x - 4, y - 5, 4, B); } }
+    else if (i === 10) { for (let j = 0; j < 4; j++) poly([[0, 74 + j * 14], [W, 56 + j * 14], [W, 63 + j * 14], [0, 81 + j * 14]], j % 2 ? '#ffffff' : B); }
+    else if (i === 11) { dot(m, 90, 24, B); dot(m - 7, 83, 9, '#ffb088'); leaf(m + 12, 62, 14, 0.9, '#4a8a3a'); }
+    else { dot(m, 88, 28, I); dot(m, 88, 24, B); poly(Array.from({ length: 10 }, (_, j) => { const a = -PI / 2 + (j * PI) / 5, r = j % 2 ? 7 : 17; return [m + Math.cos(a) * r, 88 + Math.sin(a) * r]; }), A); }
+    mark(21, 21, I, 4); box(m - 26, 52, 52, 3, i === 12 ? I : B);
+  }
   // (the color of a package's field, for the box behind it: as in the drawing)
   const FIELD = [0xd8302a, 0x1a5ab0, 0x2a8a4a, 0xffb81e, 0xf4f0e4, 0x6a3a9a, 0xe8743a, 0x12a0a0, 0x22242a, 0xf4a8b8, 0xffffff, 0x8ac04a], packHex = (i, bag) => FIELD[(i * 5 + Math.floor(i / 12) * 7 + (bag ? 3 : 0)) % 12];
   const paint = (sheet) => () => {
-    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PX, PX) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PX, height: PX }) : null;
+    const PX = sideOf(sheet), cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PX, PX) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: PX, height: PX }) : null;
     if (!cv) return new Uint8ClampedArray(PX * PX * 4).fill(sheet === 'screens' ? 60 : 200);
     const c = cv.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#808080'; c.fillRect(0, 0, PX, PX);
-    for (const [g, [s, n, cols, y0, w, h]] of Object.entries(GR)) if (s === sheet) for (let i = 0; i < n; i++) { c.save(); c.beginPath(); c.rect((i % cols) * w, y0 + Math.floor(i / cols) * h, w, h); c.clip(); c.translate((i % cols) * w, y0 + Math.floor(i / cols) * h); draw(c, g, i, w, h); c.restore(); }
+    for (const [g, [s, n, cols, y0, w, h]] of Object.entries(GR)) if (s === sheet) for (let i = 0; i < n; i++) { c.save(); c.beginPath(); c.rect((i % cols) * w, y0 + Math.floor(i / cols) * h, w, h); c.clip(); c.translate((i % cols) * w, y0 + Math.floor(i / cols) * h); if (g === 'drink') drink(c, i, w, h); else draw(c, g, i, w, h); c.restore(); }
     return c.getImageData(0, 0, PX, PX).data;
   };
   const flat = { paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.8); }, relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); } };
   FM.lib['print.screens'] = { id: 'print.screens', group: 'glass', tint: true, size: 1, px: PX, npx: 4, draw: paint('screens'), finish: { rough: 0.16, metal: 0, env: 0.35, normal: 0, lit: 0.6 }, ...flat };
   FM.lib['print.panels'] = { id: 'print.panels', group: 'paper', tint: true, size: 1, px: PX, npx: 4, draw: paint('panels'), finish: { rough: 0.4, metal: 0, env: 0.25, normal: 0 }, ...flat };
 
+  FM.lib['print.drinks'] = { id: 'print.drinks', group: 'paper', tint: true, size: 1, px: 512, npx: 4, draw: paint('drinks'), finish: { rough: 0.4, metal: 0, env: 0.25, normal: 0 }, ...flat };
+
   // ---- laying them ----------------------------------------------------------------------------------------------
   const LIFT = 0.0009, X = [1, 0, 0], Z = [0, 0, 1], WHITE = [1, 1, 1];
-  const uv = (g, i) => { const [s, n, cols, y0, w, h] = GR[g]; i = ((i % n) + n) % n; return ['print.' + s, ((i % cols) * w + 1.5) / PX, (y0 + Math.floor(i / cols) * h + 1.5) / PX, (w - 3) / PX, (h - 3) / PX]; };
+  const uv = (g, i) => { const [s, n, cols, y0, w, h] = GR[g], PX = sideOf(s); i = ((i % n) + n) % n; return ['print.' + s, ((i % cols) * w + 1.5) / PX, (y0 + Math.floor(i / cols) * h + 1.5) / PX, (w - 3) / PX, (h - 3) / PX]; };
   // picture i of a group on a face: its middle o, half sizes along u (left to right as seen) and v (up); fit: keep its
   // shape and cut what does not fit; k: a tint
   function lay(m, name, g, i, o, u, hw, v, hh, { fit = false, k = WHITE, lift = LIFT, nx = 1, bend = null } = {}) {
@@ -191,9 +226,9 @@
     m.as(name, mat, () => { for (let j = 0; j < nx; j++) { const e = [j / nx, (j + 1) / nx], P = e.map((t) => { const a = a0 + span * t; return [Math.cos(a), Math.sin(a)]; }), V = (k, z) => [c[0] + P[k][0] * (r + 0.0008), c[1] + P[k][1] * (r + 0.0008), z], n = P.map(([a, b]) => [a, b, 0]), nm = K.unit(K.add(n[0], n[1])), U = (k, v) => [x0 + w * q * e[k], 1 - (y + (1 - v) * h)]; m.triUV(V(0, z0), V(1, z0), V(1, z1), nm, WHITE, n[0], n[1], n[1], U(0, 0), U(1, 0), U(1, 1)); m.triUV(V(0, z0), V(1, z1), V(0, z1), nm, WHITE, n[0], n[1], n[0], U(0, 0), U(1, 1), U(0, 1)); } }, { solid: false, joint: true, sharp: true });
   }
   F.screens = {
-    wrap,
+    wrap, DRINKS,
     // (the pictures of the packages that belong on an aisle)
-    AISLE: { cereal: [0, 3], pasta: [10], baking: [1, 6, 3, 11], pet: [9, 7], cleaning: [8], toys: [12, 13], electronics: [14, 15], canned: [2, 7, 0, 11], sundries: [8, 11, 5], packaged: [0, 1, 3, 4, 5, 6, 7, 10, 11] },
+    AISLE: { cereal: [0, 3], pasta: [10], baking: [1, 6, 3, 11], pet: [9, 7], cleaning: [8], toys: [12, 13], electronics: [14, 15], canned: [2, 7, 0, 11], sundries: [8, 11], packaged: [0, 1, 3, 4, 5, 6, 7, 10, 11] },
     GROUPS: GR, light, lay, packHex, count: (g) => GR[g][1],
     // on an upright face at y looking along y (sg -1: toward -y): x from a to b, z from c to d
     put: (m, name, g, i, a, b, c, d, y, sg = -1, o = {}) => lay(m, name, g, i, [(a + b) / 2, y, (c + d) / 2], sg < 0 ? X : [-1, 0, 0], Math.abs(b - a) / 2, Z, (d - c) / 2, o),

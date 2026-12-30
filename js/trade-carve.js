@@ -17,28 +17,30 @@
   const share = (a, b) => { const x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return Math.abs(x) < 0.05 ? y : Math.abs(y) < 0.05 ? x : 0; };
   // cut a length into parts near the sizes asked for, all of it used
   const cut = (len, parts) => { const s = sum(parts), l = parts.map((p) => (p * len) / s); return l; };
-  const between = (a, b, r) => a + (b - a) * r;
+  const between = (a, b, r) => a + (b - a) * r, LAND = 1.3;
 
   // ---- the floor -------------------------------------------------------------------------------------------------
   // K0: the kind; w along the wall with the big doors, d back from it. turned: people come in at the far
   // side from the big doors, so the counter is there. null if it does not fit
   const floor = (kind, w, d, T, floors, rnd, turned) => {
     const S = Q.KINDS[kind], out = [], doors = [], jp = !!T.jp, add = (k, label, rect, closed) => { out.push({ kind: k, label, rect: rect.map(r2), closed: !!closed }); return out[out.length - 1]; };
-    let sw = 0, stair = null, walk = null;
+    let sw = 0, stair = null, walk = null, end = null;
     if (S.cars === 'row') { const n = Math.floor(w / between(2.8, 3.5, rnd())), b = w / n; for (let i = 0; i < n; i++) { add('bay', 'Garage', [i * b, 0, (i + 1) * b, d], true); doors.push({ x: (i + 0.5) * b, w: 2.5, kind: 'bay' }); } return { areas: out, doors, stair, walk }; }
     // the rooms down the left side
     sw = jp || w < 9.5 ? between(2.1, 2.6, rnd()) : between(2.7, Math.min(4.3, w * 0.3), rnd());
+    // (a stair people can walk up: a shaft doubling back on itself, with a small open hall at its door, in a wide shop)
+    const big = floors > 1 && !jp && T.up !== 'home' && w >= 9.5 && MB.stairShape ? MB.stairShape.shaftSize('stairwell', T.fh || 4, 1) : null, way = big && d >= big[1] + 8.6; if (way) sw = Math.max(sw, big[0] + 0.32);
     const need = [], F = S.rooms.front; need.push({ label: F[0], kind: 'counter', d: between(F[1], F[2], rnd()), closed: true });
-    if (floors > 1) need.push({ label: 'Stairs', kind: 'stair', d: sw >= 2.6 ? 2.8 : 3.2 });
+    if (floors > 1) need.push({ label: 'Stairs', kind: 'stair', d: way ? big[1] + 0.32 + LAND : sw >= 2.6 ? 2.8 : 3.2 });
     need.push({ label: 'Restroom', kind: 'restrooms', d: between(1.4, 1.9, rnd()), closed: true });
     for (const [label, lo, hi] of mixed(S.rooms.more, rnd)) if (sum(need.map((q) => q.d)) + lo <= d) need.push({ label, kind: /Paint|Chemical|Oil|Compressor|Resin|resin|Ink|Dust/.test(label) ? 'cage' : /Office|office|Crew|Break/.test(label) ? 'office' : 'gear', d: between(lo, hi, rnd()), closed: true });
     let tot = sum(need.map((q) => q.d)); if (tot - 1.6 > d) return null;
     const inner = mixed(need.slice(1), rnd), order = turned ? [...inner, need[0]] : [need[0], ...inner], fixed = sum(order.filter((q) => /stair|restrooms/.test(q.kind)).map((q) => q.d)), flex = order.filter((q) => !/stair|restrooms/.test(q.kind)), k = (d - fixed) / sum(flex.map((q) => q.d));
-    let y = 0; for (const q of order) { const h = /stair|restrooms/.test(q.kind) ? q.d : q.d * k; const a = add(q.kind, q.label, [0, y, sw, y + h], q.closed); if (q.kind === 'stair') stair = a.rect; y += h; }
+    let y = 0; for (const q of order) { const h = /stair|restrooms/.test(q.kind) ? q.d : q.d * k; if (way && q.kind === 'stair') { const up = y + h / 2 < d / 2, m = up ? y + h - LAND : y + LAND; end = add('aisle', 'Stair hall', up ? [0, m, sw, y + h] : [0, y, sw, m]).rect; stair = add('stair', q.label, up ? [0, y, sw, m] : [0, m, sw, y + h]).rect; y += h; continue; } const a = add(q.kind, q.label, [0, y, sw, y + h], q.closed); if (q.kind === 'stair') stair = a.rect; y += h; }
     if (deep(out.filter((a) => a.kind === 'counter')[0].rect) < 1.9) return null; walk = sw / 2;
     const mw = w - sw;
-    if (S.cars) return cars(S, sw, mw, w, d, jp, rnd, add, doors) ? { areas: out, doors, stair, walk } : null;
-    return shop(S, kind, sw, mw, w, d, jp, rnd, add, doors) ? { areas: out, doors, stair, walk } : null;
+    if (S.cars) return cars(S, sw, mw, w, d, jp, rnd, add, doors) ? { areas: out, doors, stair, walk, end } : null;
+    return shop(S, kind, sw, mw, w, d, jp, rnd, add, doors) ? { areas: out, doors, stair, walk, end } : null;
   };
 
   const benches = (S, x0, x1, y0, y1, add, rnd, half) => { // a band at the back, shared out
@@ -93,9 +95,16 @@
   };
 
   // ---- the floors above ------------------------------------------------------------------------------------------
-  const above = (w, d, stair, how, floors, jp, rnd) => {
+  // rooms deeper than a room is: closed ones keep to the hall, what is behind them belongs to the open floor beside them
+  const deepRooms = (l, sw, h0, h1, d, OPEN, how) => {
+    for (const [y0, y1] of [[0, h0], [h1, d]]) { const row = l.filter((a) => a.rect[0] > sw - 0.03 && a.rect[1] > y0 - 0.03 && a.rect[3] < y1 + 0.03 && a.kind !== 'aisle').sort((a, b) => a.rect[0] - b.rect[0]), up = y0 === 0; if (!row.length) continue; const open = (a) => { a.closed = false; if (/office|break/.test(a.kind) || /^Small/.test(a.label)) [a.kind, a.label] = OPEN; };
+      for (const a of row) if (!a.closed) open(a); if (y1 - y0 < 7) continue; if (!row.some((a) => !a.closed)) open(row[0]);
+      const back = new Set(); for (let more = true; more; ) { more = false; row.forEach((a, i) => { if (!a.closed || back.has(a) || ![row[i - 1], row[i + 1]].some((b) => b && (!b.closed || back.has(b)))) return; back.add(a); more = true; const D = r2(Math.min(5.4, (y1 - y0) * 0.55)), r = a.rect, m = r2(up ? y1 - D : y0 + D); l.push({ kind: 'floorstock', label: how === 'studio' ? 'Materials' : 'Long-term store', rect: up ? [r[0], r[1], r[2], m] : [r[0], m, r[2], r[3]], closed: false }); a.rect = up ? [r[0], m, r[2], r[3]] : [r[0], r[1], r[2], m]; }); } }
+  };
+  // (end: the small hall at the stair's door, before or behind it)
+  const above = (w, d, stair, how, floors, jp, rnd, end) => {
     const out = []; for (let f = 1; f < floors; f++) {
-      const l = [], add = (kind, label, r, closed) => l.push({ kind, label, rect: r.map(r2), closed: !!closed }), H = Q.HALL, [, s0, sw, s1] = stair; add('stair', 'Stairs', stair);
+      const l = [], add = (kind, label, r, closed) => l.push({ kind, label, rect: r.map(r2), closed: !!closed }), H = end ? LAND : Q.HALL, sw = stair[2], s0 = end ? Math.min(stair[1], end[1]) : stair[1], s1 = end ? Math.max(stair[3], end[3]) : stair[3]; add('stair', 'Stairs', stair); if (end) add('aisle', 'Stair hall', end);
       const rooms = how === 'home' ? (f === 1 ? [['Living and kitchen', 'break', 0], ['Bedroom', 'office', 1], [jp ? 'Tatami room' : 'Second bedroom', 'office', 1]] : [['Bedroom', 'office', 1], [jp ? 'Tatami room' : 'Bedroom', 'office', 1], ['Study', 'office', 1]]) : how === 'studio' ? [['Studio', 'workroom', 0], ['Office', 'office', 1], ['Small studio', 'workroom', 1]] : [['Stock', 'floorstock', 0], ['Office', 'office', 1], ['Second workroom', 'workroom', 0], ['Break room', 'break', 1], ['Sorting and packing', 'repair', 0], ['Design office', 'office', 1], ['Meeting room', 'office', 1], ['Long-term store', 'floorstock', 0]];
       if (how === 'home' && w - sw - H > 6.8) rooms.splice(1, 9, ['Bedroom', 'office', 1], [jp ? 'Tatami room' : 'Family room', 'office', 1], ['Roof terrace', 'planting', 0], ['Second bedroom', 'office', 1], ['Laundry and drying', 'restrooms', 1], ['Study', 'office', 1]);
       const small = how === 'home' ? [['Bath', 'restrooms'], ['Toilet', 'restrooms'], ['Closet', 'gear']] : [['Restroom', 'restrooms'], ['Supplies', 'gear'], ['Records', 'gear']];
@@ -103,9 +112,11 @@
       const mw = w - sw - H;
       if (mw <= 6.8) { add('aisle', 'Hall', [sw, 0, sw + H, d]); if (!piece(0, s0)) return null; if (!piece(s1, d)) return null; const n = Math.max(1, Math.min(rooms.length, Math.round(d / between(3.4, 4.6, rnd())))), hs = cut(d, Array.from({ length: n }, (_, i) => (i ? 1 : 1.35) * between(0.9, 1.15, rnd()))); let y = 0; for (const h of hs) { const q = next(); add(q[1], q[0], [sw + H, y, w, y + h], q[2]); y += h; } } else {
         // a wide floor: the hall runs across from the stairs, rooms before and behind it
-        const row = (x0, x1, y0, y1) => { if (y1 - y0 < 0.05) return true; if (y1 - y0 < 2.3) return false; const n = Math.max(1, Math.round((x1 - x0) / between(4, 6.5, rnd()))); let x = x0; for (const q of cut(x1 - x0, Array.from({ length: n }, () => between(0.85, 1.2, rnd())))) { const m = next(); add(m[1], m[0], [x, y0, x + q, y1], m[2]); x += q; } return true; };
-        add('aisle', 'Hall', [sw, s0, w, s0 + H]); if (s0 > 0.05) { if (s0 < 2.3) return null; if (!row(sw, w, 0, s0)) return null; const h = s0 > 4 ? 2.2 : s0; if (h < s0) add('gear', how === 'home' ? 'Dressing room' : 'Records', [0, 0, sw, s0 - h], true); add('restrooms', how === 'home' ? 'Bath' : 'Restroom', [0, s0 - h, sw, s0], true); l.find((q) => Math.abs(q.rect[0] - sw) < 0.03 && q.rect[1] === 0).closed = false; }
-        if (d - s0 - H < 2.3 || !row(sw, w, s0 + H, d)) return null; if (d - s1 > 0.05) { if (d - s1 < 0.8) return null; add('gear', how === 'home' ? 'Closet' : 'Supplies', [0, s1, sw, d], true); l.filter((q) => Math.abs(q.rect[0] - sw) < 0.03 && Math.abs(q.rect[3] - r2(d)) < 0.03)[0].closed = false; }
+        const e0 = end ? end[1] : s0, row = (x0, x1, y0, y1) => { if (y1 - y0 < 0.05) return true; if (y1 - y0 < 2.3) return false; const n = Math.max(1, Math.round((x1 - x0) / between(4, 6.5, rnd()))); let x = x0; for (const q of cut(x1 - x0, Array.from({ length: n }, () => between(0.85, 1.2, rnd())))) { const m = next(); add(m[1], m[0], [x, y0, x + q, y1], m[2]); x += q; } return true; };
+        add('aisle', 'Hall', [sw, e0, w, e0 + H]); if (e0 > 0.05 && !row(sw, w, 0, e0)) return null; const beside = (y) => { l.find((q) => !/aisle|stair/.test(q.kind) && Math.abs(q.rect[0] - r2(sw)) < 0.03 && q.rect[1] < y && q.rect[3] > y).closed = false; }, OPEN = how === 'studio' ? ['workroom', 'Second studio'] : ['floorstock', 'Stock'];
+        if (end && s0 > 0.05) { if (s0 < 1.2) return null; if (end[1] > stair[1]) { add('gear', how === 'home' ? 'Dressing room' : 'Records', [0, 0, sw, s0], true); beside(s0 / 2); } else { const h = s0 > 4 ? 2.2 : s0; if (h < s0) { add('gear', how === 'home' ? 'Dressing room' : 'Records', [0, 0, sw, s0 - h], true); beside((s0 - h) / 2); } add('restrooms', how === 'home' ? 'Bath' : 'Restroom', [0, s0 - h, sw, s0], true); } } else if (s0 > 0.05) { if (s0 < 2.3) return null; const h = s0 > 4 ? 2.2 : s0; if (h < s0) add('gear', how === 'home' ? 'Dressing room' : 'Records', [0, 0, sw, s0 - h], true); add('restrooms', how === 'home' ? 'Bath' : 'Restroom', [0, s0 - h, sw, s0], true); l.find((q) => Math.abs(q.rect[0] - sw) < 0.03 && q.rect[1] === 0).closed = false; }
+        if (d - e0 - H < 2.3 || !row(sw, w, e0 + H, d)) return null; if (end && d - s1 > 0.05) { const L1 = d - s1; if (L1 < 1.2) return null; if (end[1] < stair[1]) { add('gear', how === 'home' ? 'Closet' : 'Supplies', [0, s1, sw, d], true); beside(d - L1 / 2); } else { const h = L1 > 4 ? 2.2 : L1; add('restrooms', how === 'home' ? 'Bath' : 'Restroom', [0, s1, sw, s1 + h], true); if (h < L1) { add('gear', how === 'home' ? 'Closet' : 'Supplies', [0, s1 + h, sw, d], true); beside(d - (L1 - h) / 2); } } }
+        if (end) deepRooms(l, sw, e0, e0 + H, d, OPEN, how); else if (d - s1 > 0.05) { if (d - s1 < 0.8) return null; add('gear', how === 'home' ? 'Closet' : 'Supplies', [0, s1, sw, d], true); l.filter((q) => Math.abs(q.rect[0] - sw) < 0.03 && Math.abs(q.rect[3] - r2(d)) < 0.03)[0].closed = false; }
       }
       out.push(l);
     } return out;
@@ -128,14 +139,14 @@
       if (front > 0.02) add(front > 4 ? 'court' : 'walk', front > 4 ? 'Forecourt' : 'Doorstep', [0, 0, bw, front]); const sideW = W - bw; if (sideW > 0.02) { add(sideW >= 2.6 ? 'drive' : 'side way', sideW >= 2.6 ? 'Way to the yard' : 'Side way', [bw, 0, W, D]); } behind([0, B[3], bw, D]); gate = { a: 0, b: bw };
     } else if (way === 'court') {
       const sy = W >= 14 && rnd() < 0.5 ? 1.1 : 0; let bw = Math.min(W - sy, w1); if (bw < w0) return null; if (W - bw < 0.9) bw = W; const rear = rnd() < 0.4 ? 0 : between(1, 3.5, rnd()), e = jp ? 0.6 : 1, least = e + turn + (jp ? 2.7 : 5.4); let bd = Math.min(d1, D - rear - least); if (bd < d0) return null; bd = Math.max(d0, bd - (rnd() < 0.5 ? rnd() * 3 : 0)); const fy = Math.min(D - rear - bd, 18); bd = Math.min(d1 + 1, D - rear - fy); B = [0, fy, bw, fy + bd]; if (W < 5.5 + 5.4) return null;
-      add('planting', 'Planting', [0, 0, 5.5, e]); const both = W >= 5.5 * 2 + (jp ? 5.6 : 6.4), gR = both ? W - 5.5 : W; if (both) { add('planting', 'Planting', [gR, 0, W, e]); stalls([gR, e, W, fy - turn], 'v'); add('court', 'Court', [gR, fy - turn, W, fy]); }
+      add('planting', 'Planting', [0, 0, 5.5, e]); const both = W >= 5.5 * 2 + (jp ? 5.6 : 6.4), gR = both ? W - 5.5 : W; if (both) { add('planting', 'Planting', [gR, 0, W, e]); if (S.boats && jp) add('yard', 'Boats on stands', [gR, e, W, fy - turn]); else stalls([gR, e, W, fy - turn], 'v'); add('court', 'Court', [gR, fy - turn, W, fy]); }
       stalls([0, e, 5.5, fy - turn], 'v'); add('court', 'Court', [0, fy - turn, 5.5, fy]); add('court', 'Court', [5.5, 0, gR, fy]); gate = { a: 5.5, b: gR }; if (gR - 5.5 > 13) return null;
       if (W - bw > 0.02) add(W - bw >= 2.6 ? 'drive' : 'side way', W - bw >= 2.6 ? 'Way to the yard' : 'Side way', [bw, fy, W, D]); behind([0, B[3], bw, D]);
     } else if (way === 'side') {
       side = 'right'; const e = rnd() < 0.5 ? 0 : between(0.8, 2.4, rnd()), rear = S.cars === 'row' ? pick({ 0: 1, 3: 1, 5.5: 1, 8: 1 }, rnd()) * 1 : rnd() < 0.5 ? 0 : between(1, 3, rnd()), nose = rnd() < 0.5 ? 5.5 : 2.4, tight = W - turn < d0 ? 0 : 1; if (!tight) return null; let bd = Math.min(d1, W - turn), c = W - bd; if (c - nose >= turn - 0.6 && rnd() < 0.8) c = W - bd; else if (W - turn - nose >= d0) { bd = Math.min(bd, W - turn - nose); c = W - bd; }
       const row = c - turn >= nose - 0.01 ? nose : c - turn >= 2.4 ? 2.4 : 0; if (c - row > 10) return null; let bl = Math.min(S.cars === 'row' ? w1 : w1 * 1.35, D - e - rear); if (bl < w0) return null; B = [0, e, bd, e + bl];
       if (e) add('planting', 'Planting', [0, 0, bd, e]); behind([0, B[3], bd, D], 'v'); const xe = W - row, end = D >= 24 && c - row >= 5.4 && rnd() < 0.6 && S.cars !== 'row' ? 5.5 : 0;
-      if (row) { add('planting', 'Planting', [xe, 0, W, 1]); if (row === 2.4) { const n = Math.floor((D - 1) / 6); add('stalls', 'Cars along the fence', [xe, 1, W, D], { n, along: 'v' }); } else stalls([xe, 1, W, D], 'v'); }
+      if (row) { add('planting', 'Planting', [xe, 0, W, 1]); if (row === 2.4) { const n = Math.floor((D - 1) / 6); add('stalls', 'Cars along the fence', [xe, 1, W, D], { n, along: 'v' }); } else if (S.boats && jp) { const m = r2(1 + (D - 1) * 0.6); add('yard', 'Boats on stands', [xe, 1, W, m]); stalls([xe, m, W, D], 'v'); } else stalls([xe, 1, W, D], 'v'); }
       if (end) stalls([bd, D - end, xe, D], 'u'); add('court', 'Court', [bd, 0, xe, D - end]); gate = { a: bd, b: xe }; if (end && B[3] > D - end + 2.2 && S.cars) return null;
     } else { // a yard
       const Y = Q.YARDS[T.yard]; if (D >= 58 && W >= 38) truck = 'rig'; const La = truck === 'rig' ? Q.LANE.rig : jp ? Q.LANE.jp : W < 19 ? Q.LANE.small : Q.LANE.box, e = W < 16 ? 0.6 : 1.2, cl = truck === 'rig' ? 5 : Q.ROW[0], ch = Q.ROW[1];
@@ -176,7 +187,7 @@
   const one = (o, T, id, rnd) => {
     const can = Object.fromEntries(Object.entries(T.ways).filter(([k]) => (k === 'yard' ? o.W >= 14 && o.D >= 24 : k === 'side' ? o.W >= 13 : true))); if (!Object.keys(can).length) return null; const way = pick(can, rnd()), q = lay(o, T, way, rnd); if (!q) return null; const B = q.B, w = q.side === 'right' ? deep(B) : wide(B), d = q.side === 'right' ? wide(B) : deep(B);
     const fl = T.floors ? T.floors[0] + Math.floor(rnd() * (T.floors[1] - T.floors[0] + 1)) : 1, f = floor(T.kind, w, d, T, fl, rnd, q.side === 'back'); if (!f) return null; if (fl > 1 && !f.stair) return null;
-    const flip = rnd() < 0.5, ups = fl > 1 ? above(w, d, f.stair, T.up, fl, T.jp, rnd) : []; if (!ups) return null;
+    const flip = rnd() < 0.5, ups = fl > 1 ? above(w, d, f.stair, T.up, fl, T.jp, rnd, f.end) : []; if (!ups) return null;
     const F = (r) => (flip ? [r2(o.W - r[2]), r[1], r2(o.W - r[0]), r[3]] : r), p = { kind: T.kind, yard: way === 'yard' ? T.yard : null, way, truck: q.truck, lot: q.lot.map((a) => Object.assign({}, a, { rect: F(a.rect) })), marks: q.marks.map((a) => Object.assign({}, a, { rect: F(a.rect) })), building: F(B), gate: flip ? { a: r2(o.W - q.gate.b), b: r2(o.W - q.gate.a) } : { a: r2(q.gate.a), b: r2(q.gate.b) }, inside: { w: r2(w), d: r2(d), side: q.side, areas: f.areas, ups }, flipped: flip, stands: [], doors: [] };
     const at = place(p.building, q.side, flip), n0 = at(0, 0), n1 = at(0, -1), out = [n1[0] - n0[0], n1[1] - n0[1]], door = (x, y, o2, kind, wd) => p.doors.push({ at: at(x, y).map(r2), out: o2, kind, w: r2(wd) });
     for (const b of f.doors) door(b.x, 0, out, 'bay', b.w); 
@@ -194,7 +205,7 @@
   };
 
   L.carve = (o, opt = {}) => {
-    const T = Q.TYPES[o.type]; if (!T) return null; const rnd = rng((opt.seed | 0) * 7919 + 131), size = T; let best = null, got = 0;
+    const T0 = Q.TYPES[o.type]; if (!T0) return null; const T = Object.assign({}, T0, { fh: o.fh }), rnd = rng((opt.seed | 0) * 7919 + 131), size = T; let best = null, got = 0;
     for (let n = 0; n < 1500 && got < 14; n++) { const p = one(o, size, o.type, rnd); if (!p || (best && p.problems.length > best.problems.length)) continue; if (!p.problems.length) got++; p.score = p.problems.length * 100 + p.waste * 60 + rnd() * 12 + (p.way === 'yard' ? (60 * sum(p.lot.filter((a) => a.kind === 'drive').map((a) => area(a.rect)))) / (o.W * o.D) : 0) + ((opt.near || []).includes(p.sig) ? 50 : 0); if (!best || p.score < best.score) best = p; }
     return best;
   };
