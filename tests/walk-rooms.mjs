@@ -37,19 +37,20 @@ await W(async () => {
   out.shops = doors.length;
 });
 const walk = (x0, x1, speed) => W(async ([a, b, v]) => {
-  const t0 = performance.now(); let prev = t0, before = new Map(); rec.ft = []; rec.want = [];
+  let prev = performance.now(), gone = 0, before = new Map(); rec.ft = []; rec.want = [];
+  // (a step no longer than a frame at 25 a second: on a busy machine the walk is slower, not in leaps)
   for (;;) {
     await new Promise((r) => requestAnimationFrame(r));
-    const now = performance.now(), x = a + ((now - t0) / 1000) * v * Math.sign(b - a), rs = rec.rooms();
+    const now = performance.now(); gone += Math.min(40, now - prev); const x = a + (gone / 1000) * v * Math.sign(b - a), rs = rec.rooms();
     rec.ft.push(now - prev); prev = now;
     if ((b - x) * Math.sign(b - a) < 0) break;
-    MB.walk.goTo(x, 0);
+    MB.walk.goTo(x, 0, null, null, false, true);
     const has = new Map(rs.map((r) => [r.id + '/' + (r.unit == null ? '' : r.unit), r.lod]));
     for (const d of doors) {
       const dist = Math.hypot(d.x - x, d.y), lod = has.get(d.key);
       if (lod != null && rec.seen[d.key] == null) rec.seen[d.key] = +dist.toFixed(1);
       if (before.has(d.key) && lod == null && dist < 25) rec.went.push([d.key, +dist.toFixed(1)]);
-      if (now - t0 > 15000 && dist < 11) rec.want.push(lod === 0 ? 2 : lod === 1 ? 1 : 0);
+      if (gone > 15000 && dist < 11) rec.want.push(lod === 0 ? 2 : lod === 1 ? 1 : 0);
     }
     before = has;
     rec.most = Math.max(rec.most, has.size); rec.tris = Math.max(rec.tris, MB.view3d.walkHost().renderer.info.render.triangles);

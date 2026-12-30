@@ -23621,7 +23621,22 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     }
     return out;
   };
+  // A group's materials made ready before it is shown, for the picture the scene is really drawn into
+  // (drawScene: at high quality one of its own, whose shaders are other ones than the screen's); waits
+  // ms at most, then it is made ready on sight, which holds the picture up.
+  function makeReady(grp, ms = 20000) {
+    if (!renderer.compileAsync) return Promise.resolve();
+    const was = renderer.getRenderTarget(), sz = renderer.getDrawingBufferSize(new THREE.Vector2());
+    let p;
+    try {
+      if (look.quality === 'high') { ensurePost(sz.x, sz.y); renderer.setRenderTarget(post.rt); } else renderer.setRenderTarget(null);
+      p = renderer.compileAsync(grp, camera, scene);
+    } catch (e) { p = null; }
+    renderer.setRenderTarget(was);
+    return Promise.race([Promise.resolve(p).catch(() => {}), new Promise((q) => setTimeout(q, ms))]);
+  }
   V3.walkHost = () => ({
+    makeReady,
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,
     // k 0 (outdoors) to 1 (inside a room)
     lightLevels: () => ({ hemi: hemi ? +hemi.intensity.toFixed(3) : null, sun: sun ? +sun.intensity.toFixed(3) : null, indoor: +indoorK.toFixed(3) }),

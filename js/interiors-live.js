@@ -286,7 +286,7 @@
       floor.add(r.value);
     }
     floor.position.copy(room.grp.position); floor.rotation.copy(room.grp.rotation);
-    if (renderer.compileAsync) try { await Promise.race([renderer.compileAsync(floor, camera, scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
+    await MB.view3d.walkHost().makeReady(floor);
     if (!alive(room)) { drop(floor); return; }
     floor.position.set(0, 0, 0); floor.rotation.set(0, 0, 0);
     // (sent to the graphics card a few meshes a frame, before you are up there: a floor all at once is a jolt)
@@ -513,8 +513,8 @@
     const light = lod || plan.up ? null : shadeRoom(C, plan, grp.userData.roomLights, keyOf(b.id, unit));
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
-    if (host.renderer.compileAsync && !still) {
-      try { await Promise.race([host.renderer.compileAsync(grp, host.camera, host.scene), new Promise((q) => setTimeout(q, 4000))]); } catch (e) { /* compiled on sight */ }
+    if (!still) {
+      await host.makeReady(grp); // (its painted room stays up meanwhile: a room shown before its shaders are ready freezes the picture)
       if (gone()) { drop(grp); giveSet(C, set); return null; }
     }
     // (its light waited for a moment only: a busy machine's comes on when it is worked out, the room there already)
