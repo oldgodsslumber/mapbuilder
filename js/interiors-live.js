@@ -379,6 +379,14 @@
     workers.set(C.cv, w);
     return w;
   };
+  // the same hands for what stands in the yards (js/works-live.js), after whatever the rooms are waiting for: specs built at
+  // lod, by their JSON, and the maps of their materials painted (paint); what could not be made is left out
+  IL.make = async (C, specs, lod, paint) => {
+    const out = new Map(), w = startWorker(C); if (!w) return out; const keys = [...new Set(specs.map((s) => JSON.stringify(s)))], ids = new Set();
+    const got = await Promise.all(keys.map((k) => w.ask('y' + lod + ':' + k, { build: k, lod, raw: 1 }, 'yard'))); keys.forEach((k, i) => { if (got[i]) { out.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
+    const need = paint ? [...ids].filter((id) => C.FM.lib[id] && !C.FM.has(id)) : []; if (need.length && startWorker(C)) await Promise.all(need.map((id) => startWorker(C).ask(id, { id }, 'yard')));
+    return out;
+  };
   // each spec's build at lod, by its JSON (F.grouped's from the worker, else F.build's), for the room's
   // meshes; the materials they use painted
   async function prepare(plan, C, lod, key, pt) {

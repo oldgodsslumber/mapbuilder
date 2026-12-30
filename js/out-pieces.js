@@ -15,6 +15,11 @@
   const BIN = { coal: 'coal', coke: 'coke', sand: 'sand', gravel: 'gravel' };
   OP.REAL = {
     heapbin: (o, b) => ({ family: 'tradebin', fix: { look: [at(['lego', 'poured', 'timber', 'jersey'], OP.same(b, 'heapbin', 4))], fill: [BIN[o.fill] || 'coal'], side: ['both'] } }),
+    // (a skip where the room is short, a roll-off container where it is long; ash goes out in closed ones, standing empty)
+    skip: (o, b) => { const long = o.len >= 3.9 && o.w >= 2, f = ['scrap', 'wood', 'paper', 'chips', 'trash', 'foam'].includes(o.fill) ? o.fill : 'empty'; return { family: 'skipbin', fix: { look: [long ? 'rolloff' : 'skip'], fill: [f], hue: [at(['yellow', 'green', 'blue', 'red', 'gray'], OP.same(b, 'skip', 5) + (o.seed % 4 ? 0 : 2))] } }; },
+    silo: (o, b) => { const w = Math.min(o.w, o.len); return { family: 'cementsilo', w, d: w, fix: { look: [at(['legs', 'ground', 'square', 'ribbed'], o.look)], hue: [at(['white', 'cream', 'gray', 'blue', 'green'], OP.same(b, 'silo', 5))], band: [at(['blue', 'red', 'green', 'orange'], OP.same(b, 'band', 4))] } }; },
+    firewood: (o, b) => ({ family: 'woodstack', fix: { look: [at(['posts', 'crates', 'round', 'heap'], o.look)], tree: [at(F() ? F().families.woodstack.slots.tree : ['pine'], OP.same(b, 'wood', 12))] } }),
+    emptypallets: (o, b) => ({ family: 'palletstack', fix: { look: [at(['neat', 'skewed', 'neat', 'leaning', 'painted'], o.seed)], wear: [at(['fair', 'worn', 'gray'], OP.same(b, 'pallets', 3))] } }),
   };
   OP.takes = (o) => !!OP.REAL[o.t];
   const raw = (b) => { const p = MB.industryPlan && MB.industryPlan.of(b); return FAM(p) && MB.factory3d ? MB.factory3d.all(b, p) : []; };

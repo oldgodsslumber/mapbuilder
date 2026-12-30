@@ -77,7 +77,7 @@ self.onmessage = (e) => {
   if (q.build != null) {
     try {
       whole();
-      const F = self.MB.furnish, G = (F.shaded || F.grouped)(JSON.parse(q.build), q.lod || 0);
+      const F = self.MB.furnish, G = ((!q.raw && F.shaded) || F.grouped)(JSON.parse(q.build), q.lod || 0); // (raw: as it is, for a yard)
       const mats = G.groups.map((g) => g[2]);
       self.postMessage({ build: q.build, pos: G.pos, nrm: G.nrm, col: G.col, uv: G.uv, groups: G.groups, meta: JSON.parse(JSON.stringify(G.meta)), tris: G.tris, mats }, [G.pos.buffer, G.nrm.buffer, G.col.buffer, G.uv.buffer]);
     } catch (err) {

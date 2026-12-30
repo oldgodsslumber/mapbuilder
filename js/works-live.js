@@ -107,10 +107,11 @@
   }
   const sky = () => { const k = V3.lampsOn ? V3.lampsOn() : 0; if (Math.abs(k - dim) < 0.004) return; dim = k; for (const s of sets.values()) { s.env.value = 1 - 0.85 * k; for (const m of s.mats.values()) m.envMapIntensity = m.userData.sky * (1 - 0.85 * k); } };
   // one yard's pieces at a level as one mesh a material: a generator, a piece a step
-  function* build(y, lod) {
+  // (its shapes, `made`, come from the workers, js/interiors-live.js: a large piece takes half a second to build)
+  function* build(y, lod, made) {
     const host = V3.walkHost(), THREE = host.THREE, F = y.C.F, bags = new Map(), Y = y.frame, one = y.cut && lod === 1;
     for (const p of y.pieces) {
-      const G = F.grouped(p.spec, lod), [o, a] = stand(Y, p), z = host.meshGroundAt(o[0], o[1]) + LIFT + (p.z || 0), c = Math.cos(a), s = Math.sin(a);
+      const G = (made && made.get(JSON.stringify(p.spec))) || F.grouped(p.spec, lod), [o, a] = stand(Y, p), z = host.meshGroundAt(o[0], o[1]) + LIFT + (p.z || 0), c = Math.cos(a), s = Math.sin(a);
       for (const [from, n, id] of G.groups) {
         if (one && ((y.C.FM.lib[id] || {}).finish || {}).glass) continue; const key = one ? '(far)' : id; let bag = bags.get(key); if (!bag) bags.set(key, (bag = { pos: [], nrm: [], col: [], uv: [] }));
         const P = new Float32Array(n * 9), N = new Float32Array(n * 9);
@@ -133,6 +134,12 @@
       yield;
     }
     return grp;
+  }
+  // a job begun: its shapes asked for; it is worked at once they are here (no more than a few waiting, the nearest first)
+  const ASK = 3; let asked = 0;
+  function begin(y, lod) {
+    const j = (y.job = { lod, it: null }), go = (made) => { asked--; if (y.job === j) { j.it = build(y, lod, made); V3.wake(); } }; asked++;
+    if (!MB.interiorsLive.make) return go(null); MB.interiorsLive.make(y.C, y.pieces.map((p) => p.spec), lod, !(y.cut && lod === 1)).then(go, () => go(null));
   }
   async function ready(y) {
     const got = await pieces(y.b); if (!got || y.gone) return;
@@ -167,8 +174,8 @@
       if (y.cut) y.since = close ? y.since || now : 0;
       if (y.near && !(y.cut ? y.d < 90 && kept++ < 12 : close)) { wipe(y.near); y.near = null; } else if (y.cut && y.near) y.near.visible = close;
       if (y.job && y.job.lod === 0 && !close) y.job = null;
-      if (!y.job && !y.far) y.job = { lod: 1, it: build(y, 1) }; else if (!y.job && close && !y.near && (!y.cut || now - y.since > 250)) y.job = { lod: 0, it: build(y, 0) };
-      if (y.job && !job) job = y;
+      if (asked < ASK) { if (!y.job && !y.far) begin(y, 1); else if (!y.job && close && !y.near && (!y.cut || now - y.since > 250)) begin(y, 0); }
+      if (y.job && y.job.it && !job) job = y;
       if (y.far) y.far.visible = !(y.near && y.near.visible);
     }
     if (!job) return;
