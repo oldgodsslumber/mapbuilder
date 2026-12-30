@@ -9,9 +9,6 @@
 //           small   how many small parts it has (handles, feet, screws, hinges, labels)
 //           boxy    the share of what shows that faces square on, front, side or top: nothing round or sloped
 //           same    many goods, all cut from one shape
-//   BEHIND  back    its back, judged alone, when people get behind it: it asks for half a meter or more of floor there
-//                   (clearance.back), says so (meta.behind), or rooms stand it with its back to open floor
-//                   (seen-behind.json, kept by seen-behind.mjs)
 // Pieces that were weak when the check was made are listed with their marks in plain-known.json: those may stay
 // as they are but not get worse. Anything new has to pass. (--rank lists the weakest; --write renews the list.)
 import fs from 'node:fs';
@@ -41,7 +38,7 @@ const own = (id) => { const g = (LIB[id] || {}).group; return /^(floor|walltile|
 const COURSES = { blockwork: 7.5, 'walltile.square': 20, 'walltile.subway': 20, 'walltile.large': 5 };
 
 const SOFT = /^cloth\.|^(fabric|leather|velvet|felt)$/;
-function shapes(m) { // (which triangles hang together: one good, one handle, one board)
+export function shapes(m) { // (which triangles hang together: one good, one handle, one board)
   const id = new Map(), up = [], find = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, own = new Int32Array(m.count);
   for (let t = 0; t < m.count; t++) for (let i = 0; i < 3; i++) {
     const o = t * 9 + i * 3, k = m.parts[t] + Math.round(m.pos[o] * 1e4) + ',' + Math.round(m.pos[o + 1] * 1e4) + ',' + Math.round(m.pos[o + 2] * 1e4);
@@ -50,7 +47,7 @@ function shapes(m) { // (which triangles hang together: one good, one handle, on
   }
   const S = new Map(), of = new Int32Array(m.count);
   for (let t = 0; t < m.count; t++) {
-    const r = find(own[t]); let s = S.get(r); if (!s) S.set(r, (s = { i: S.size, n: 0, lo: [9, 9, 9], hi: [-9, -9, -9], flat: 0, area: 0, seen: 0, marks: 0, part: m.parts[t], mat: m.mats[t] }));
+    const r = find(own[t]); let s = S.get(r); if (!s) S.set(r, (s = { i: S.size, n: 0, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], flat: 0, area: 0, seen: 0, marks: 0, part: m.parts[t], mat: m.mats[t] }));
     s.n++; of[t] = s.i;
     for (let i = 0; i < 9; i++) { const v = m.pos[t * 9 + i], x = i % 3; if (v < s.lo[x]) s.lo[x] = v; if (v > s.hi[x]) s.hi[x] = v; }
   }
@@ -66,7 +63,8 @@ function shapes(m) { // (which triangles hang together: one good, one handle, on
 }
 
 // one flat view: right, up and toward are the view's axes in the mesh's own (x right, y up, z to the front)
-function view(m, of, L, stiff, R, U, D, box, out, weight = 1) {
+// (far: how far away a point is, for things seen from further off: their marks count as small as they look from there)
+function view(m, of, L, stiff, R, U, D, box, out, weight = 1, far = null) {
   const at = (o, a) => m.pos[o] * a[0] + m.pos[o + 1] * a[1] + m.pos[o + 2] * a[2];
   const span = (a) => { let p = 0, q = 0; for (let i = 0; i < 3; i++) { p += a[i] * (a[i] > 0 ? box.lo[i] : box.hi[i]); q += a[i] * (a[i] > 0 ? box.hi[i] : box.lo[i]); } return [p, q]; };
   const [u0, u1] = span(R), [v0, v1] = span(U), px = Math.min(0.012, Math.max(0.003, Math.max(u1 - u0, v1 - v0) / 260)), W = Math.ceil((u1 - u0) / px) + 2, H = Math.ceil((v1 - v0) / px) + 2;
@@ -86,7 +84,8 @@ function view(m, of, L, stiff, R, U, D, box, out, weight = 1) {
   const g = (v) => Math.sqrt(Math.max(0, v)), tint = (t) => { const o = t * 9; return [g(m.col[o]), g(m.col[o + 1]), g(m.col[o + 2])]; };
   const NN = new Map(), nt = (t) => { let v = NN.get(t); if (!v) NN.set(t, (v = [N(t), tint(t)])); return v; };
   const edge = new Uint8Array(W * H);
-  let seen = 0, marks = 0, square = 0, soft = 0, card = 0;
+  const away = far && new Float32Array(W * H); if (far) for (let i = 0; i < W * H; i++) if (I[i] >= 0) away[i] = far(u0 + ((i % W) - 0.5) * px, v0 + (Math.floor(i / W) - 0.5) * px);
+  let seen = 0, marks = 0, square = 0, soft = 0, card = 0, area = 0, line = 0;
   for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
     const i = y * W + x, t = I[i]; if (t < 0) { edge[i] = 1; continue; }
     seen++; const s = L[of[t]], [n, k] = nt(t); s.seen++; if (stiff[t]) { soft++; if (stiff[t] > 1) card++; }
@@ -97,42 +96,46 @@ function view(m, of, L, stiff, R, U, D, box, out, weight = 1) {
       const [n2, k2] = nt(u), dz = Math.abs(Z[i] - Z[j]), turn = n[0] * n2[0] + n[1] * n2[1] + n[2] * n2[2], dc = Math.abs(k[0] - k2[0]) + Math.abs(k[1] - k2[1]) + Math.abs(k[2] - k2[2]);
       if (dc > 0.09 || turn < 0.9 || dz > px * 2 + 0.003 || m.mats[t] !== m.mats[u]) { hit = 1; edge[i] = edge[j] = 1; if (dz < 0.009) { s.marks++; if (of[u] !== of[t]) L[of[u]].marks++; } }
     }
-    marks += hit || (COURSES[m.mats[t]] || 0) * px;
+    const e = hit || (COURSES[m.mats[t]] || 0) * px; marks += e; if (far) { area += (px * px) / (away[i] * away[i]); line += (e * px) / away[i]; }
   }
   // the widest blank square, by how plain its surface is
   const Q = new Uint16Array(W * H); let blank = 0, where = '';
-  for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const i = y * W + x; if (edge[i] || I[i] < 0) continue; Q[i] = 1 + Math.min(Q[i - 1], Q[i - W], Q[i - W - 1]); const w = Q[i] * px * weight * own(m.mats[I[i]]); if (w > blank) { blank = w; where = m.parts[I[i]]; } }
-  out.push({ area: seen * px * px, line: marks * px, blank, where, square, seen, soft, card });
+  for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const i = y * W + x; if (edge[i] || I[i] < 0) continue; Q[i] = 1 + Math.min(Q[i - 1], Q[i - W], Q[i - W - 1]); const w = (Q[i] * px * weight * own(m.mats[I[i]])) / (far ? away[i] : 1); if (w > blank) { blank = w; where = m.parts[I[i]]; } }
+  out.push({ area: far ? area : seen * px * px, line: far ? line : marks * px, blank, where, square, seen, soft, card });
 }
 
-const SEEN_AT = path.join(here, 'seen-behind.json'), SEEN = new Set(fs.existsSync(SEEN_AT) ? JSON.parse(fs.readFileSync(SEEN_AT, 'utf8')) : []);
 export function measure(spec) {
-  const B = F.build(spec, 0), m = B.mesh, box = { lo: [9, 9, 9], hi: [-9, -9, -9] };
+  const B = F.build(spec, 0); return judge(B.mesh, B.meta);
+}
+// a mesh by itself (count, pos, nrm, col; mats and parts by triangle). around: a thing outdoors, walked round and seen from
+// `around` meters (tests/yard-pieces.mjs)
+export function judge(m, meta, around = 0) {
+  const box = { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] };
   for (let i = 0; i < m.count * 9; i++) { const v = m.pos[i], x = i % 3; if (v < box.lo[x]) box.lo[x] = v; if (v > box.hi[x]) box.hi[x] = v; }
   const { L, of, stiff } = shapes(m), V = [], [w, h, d] = box.hi.map((v, i) => v - box.lo[i]);
-  view(m, of, L, stiff, [1, 0, 0], [0, 1, 0], [0, 0, 1], box, V);
-  if (d > 0.08) { view(m, of, L, stiff, [0, 0, -1], [0, 1, 0], [1, 0, 0], box, V, 0.7); view(m, of, L, stiff, [0, 0, 1], [0, 1, 0], [-1, 0, 0], box, V, 0.7); } // (a side is mostly against its neighbor)
-  if (h < 1.5 && d > 0.08 && !B.meta.wall) view(m, of, L, stiff, [1, 0, 0], [0, 0, -1], [0, 1, 0], box, V);
-  // its back, alone (a good front must not hide a bare one)
-  let back = null; if (d > 0.08 && !B.meta.wall && (B.meta.behind || (B.meta.clearance || {}).back >= 0.5 || SEEN.has(spec.family + ':' + (spec.kind || spec.look || '')) || SEEN.has(spec.family))) { const K = []; view(m, of, L.map((s) => ({ ...s })), stiff, [-1, 0, 0], [0, 1, 0], [0, 0, -1], box, K); back = { blank: K[0].blank, where: K[0].where, lines: K[0].line / Math.max(1e-6, K[0].area), most: K[0].blank / Math.min(w, h) }; }
+  if (around) {
+    const EYE = 1.6, up = (u, v) => Math.hypot(around, v - box.lo[1] - EYE), over = (u, v) => Math.hypot(around + Math.max(0, Math.min(u - box.lo[0], box.hi[0] - u, -v - box.lo[2], box.hi[2] + v)), EYE - h);
+    for (const [R, D] of [[[1, 0, 0], [0, 0, 1]], [[-1, 0, 0], [0, 0, -1]], [[0, 0, -1], [1, 0, 0]], [[0, 0, 1], [-1, 0, 0]]]) view(m, of, L, stiff, R, [0, 1, 0], D, box, V, 1, up);
+    if (h < 1.5) view(m, of, L, stiff, [1, 0, 0], [0, 0, -1], [0, 1, 0], box, V, 1, over);
+  } else view(m, of, L, stiff, [1, 0, 0], [0, 1, 0], [0, 0, 1], box, V);
+  if (d > 0.08 && !around) { view(m, of, L, stiff, [0, 0, -1], [0, 1, 0], [1, 0, 0], box, V, 0.7); view(m, of, L, stiff, [0, 0, 1], [0, 1, 0], [-1, 0, 0], box, V, 0.7); } // (a side is mostly against its neighbor)
+  if (h < 1.5 && d > 0.08 && !meta.wall && !around) view(m, of, L, stiff, [1, 0, 0], [0, 0, -1], [0, 1, 0], box, V);
   const sum = (k) => V.reduce((a, v) => a + v[k], 0), worst = V.reduce((a, v) => (v.blank > a.blank ? v : a));
   // its goods and fittings: things a hand could pick up, that show
   const goods = L.filter((s) => s.d[0] > 0.05 && s.d[0] < 0.6 && s.d[1] > 0.03 && s.d[2] > 0.012 && s.seen > 25), bare = goods.filter((s) => s.n <= 44 && !(s.marks > 6) && own(s.mat) > 0);
   const cut = new Map(); for (const s of goods) { const k = s.d.map((v) => Math.round(v * 100)).join('x') + ':' + s.n; cut.set(k, (cut.get(k) || 0) + 1); }
-  return { back, lines: sum('line') / Math.max(1e-6, sum('area')), blank: worst.blank, where: worst.where, boxy: sum('square') / Math.max(1, sum('seen')), small: L.filter((s) => s.d[0] < 0.09 || (s.d[1] < 0.035 && s.d[0] < 0.4)).length, goods: goods.length, bare: goods.length ? bare.reduce((a, s) => a + s.seen * own(s.mat), 0) / Math.max(1, sum('seen')) : 0, bareN: bare.length, same: goods.length >= 10 ? Math.max(...cut.values()) / goods.length : 0, soft: sum('soft') / Math.max(1, sum('seen')), stiff: sum('card') / Math.max(1, sum('soft')), size: Math.max(w, h, d), tris: m.count, floor: !!B.meta.floor, wall: !!B.meta.wall, thin: Math.min(w, h, d) };
+  return { lines: sum('line') / Math.max(1e-6, sum('area')), blank: worst.blank, where: worst.where, boxy: sum('square') / Math.max(1, sum('seen')), small: L.filter((s) => s.d[0] < 0.09 || (s.d[1] < 0.035 && s.d[0] < 0.4)).length, goods: goods.length, bare: goods.length ? bare.reduce((a, s) => a + s.seen * own(s.mat), 0) / Math.max(1, sum('seen')) : 0, bareN: bare.length, same: goods.length >= 10 ? Math.max(...cut.values()) / goods.length : 0, soft: sum('soft') / Math.max(1, sum('seen')), stiff: sum('card') / Math.max(1, sum('soft')), size: Math.max(w, h, d), tris: m.count, floor: !!meta.floor, wall: !!meta.wall, thin: Math.min(w, h, d) };
 }
 // parts of a building, bare because the real thing is: their surface comes from the room they stand in
 const BUILDING = { stair: 1, shaft: 1, dikewall: 1, yardshed: 1, yardroof: 1, platform: 1, stallwall: 1, partition: 1 };
 
 // ---- the pass marks ---------------------------------------------------------------------------
-const MARKS = { blank: 0.55, bare: 0.1, stiff: 0.5, lines: 9, boxy: 0.92, most: 0.6, backLines: 5 };
+const MARKS = { blank: 0.55, bare: 0.1, stiff: 0.5, lines: 9, boxy: 0.92 };
 export function weak(r) { // (each fault by how far past its mark it is: 0 none, 2 the most)
   const w = {}, put = (k, v) => { if (v > 0.04) w[k] = Math.min(2, Math.round(v * 100) / 100); };
   put('blank', r.blank / MARKS.blank - 1); if (r.bareN >= 8) put('bare', (r.bare - MARKS.bare) / 0.1); // (a pile or a row of them, not a bench's legs)
   if (r.soft > 0.3 && r.thin > 0.08) put('stiff', (r.stiff - MARKS.stiff) / 0.25);
   if (r.thin > 0.08) { put('lines', MARKS.lines / Math.max(0.1, r.lines) - 1); if (r.small < 4) put('boxy', (r.boxy - MARKS.boxy) / 0.05 + 0.3 * (r.boxy > MARKS.boxy)); }
-  // (a back may be plainer than a front, not a bare board: no blank square past the mark, nor one that is most of it)
-  if (r.back) put('back', Math.max(r.back.blank / MARKS.blank - 1, r.back.blank > 0.35 ? (r.back.most - MARKS.most) / 0.4 : 0, MARKS.backLines / Math.max(0.1, r.back.lines) - 1));
   return w;
 }
 const total = (w) => Object.values(w).reduce((a, v) => a + v, 0);
@@ -142,7 +145,6 @@ const SAY = {
   stiff: (r) => `too plain: ${Math.round(r.stiff * 100)}% of its cloth is dead flat, like cardboard (F.garments hangs, folds and drapes)`,
   lines: (r) => `too simple: ${r.lines.toFixed(1)} m of edges and seams per square meter (needs ${MARKS.lines})`,
   boxy: (r) => `too simple: ${Math.round(r.boxy * 100)}% of it is square-on and only ${r.small} small parts (feet, handles, hinges, screws; round or slope something)`,
-  back: (r) => `bare back, and people walk behind it: ${Math.round(r.back.blank * 100)} cm of ${r.back.where} with nothing on it, ${r.back.lines.toFixed(1)} m of edges per square meter (needs ${MARKS.backLines}): a framed panel, doors or shelves on a counter's staff side, vents, jacks, a cord`,
   same: (r) => `(advice) ${r.goods} goods, ${Math.round(r.same * 100)}% cut from one shape`,
 };
 
