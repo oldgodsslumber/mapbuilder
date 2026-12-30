@@ -25,14 +25,15 @@
     s = { dock: n4(), door: any(rng, DOORS), front: n4(), strip: n4(), paint: any(rng, p.jp ? PAINT_JP : PAINT), unit: any(rng, UNITS), rows: n4(), hard: rng() < 0.62, booth: n4(), lamp: n4(), sky: n4(), band: rng() < 0.55, steps: n4(), dark: rng() < 0.35, shrub: n4(), mach: n4(), fence: n4(), wall: n4() };
     if (looks.size > 500) looks.clear(); looks.set(key, s); return s;
   };
-  const COLD = (p) => p.kind === 'cold', TRADE = (p) => p.family === 'trade';
+  const COLD = (p) => p.kind === 'cold', TRADE = (p) => p.family === 'trade', FAC = (p) => p.family === 'factory', F3 = () => MB.factory3d;
   I.finish = (r, seed) => {
     const p = r.industry, B = MB.buildings; if (!p) return; if (p.lift > 0) r.foundation = p.lift;
     r.features = (r.features || []).filter((f) => !['loading-doors', 'ac-units', 'roof-monitors', 'truck-ramp', 'penthouse', 'blade-sign', 'awnings', 'ridge-vent', 'fascia'].includes(f)).concat('industry');
     // (no house's shutters, and no house's sashes: factory windows, whatever the pack has)
     r.shutters = null; r.shutterColor = null;
     if (!p.up && /^(double-hung|casement|picture|bay$|french|jp-|jalousie|mushiko|storefront|arched)/.test(r.windowStyle || 'double-hung') || (r.windowStyle === 'small-punched' && r.wallMaterial === 'brick' && !COLD(p) && p.kind !== 'tower')) r.windowStyle = B.pick(B.rng(seed | 0, 'industry-windows'), /brick|stone|granite/.test(r.wallMaterial || '') ? [{ v: 'industrial-grid', w: 3 }, { v: 'chicago', w: 1 }] : [{ v: 'industrial-grid', w: 2 }, { v: 'ribbon', w: 2 }]);
-    if (!B.flatRoof(r.roof) && p.storeys === 1 && p.lift > 0 && !COLD(p)) r.features.push('ridge-vent');
+    if (FAC(p)) r.features = r.features.filter((f) => f !== 'smokestack'); // (its stack stands over its boiler room: js/factory-3d.js)
+    if (!B.flatRoof(r.roof) && p.storeys === 1 && (p.lift > 0 || p.big) && !COLD(p)) r.features.push('ridge-vent');
   };
   // (a roof over more than 34 m, or over a truck court, is flat)
   I.flat = (p) => Math.min(wide(p.building), deep(p.building)) > 34 || p.shell.some((s) => Math.abs(wide(s.rect) * deep(s.rect) - wide(p.building) * deep(p.building)) > 1);
@@ -51,7 +52,7 @@
   // ---- one wall ---------------------------------------------------------------------------------------------------------
   // A wall in the lot's frame: from `o` along `t`, facing `f`; what stands on it by how far along
   const wallOf = (o, t, f, len) => { const along = (q) => (q[0] - o[0]) * t[0] + (q[1] - o[1]) * t[1], off = (q) => Math.abs((q[0] - o[0]) * f[0] + (q[1] - o[1]) * f[1]); return { o, t, f, len, along, on: (d) => d.face[0] * f[0] + d.face[1] * f[1] > 0.9 && off(d.at) < 0.13 && along(d.at) > 0.2 && along(d.at) < len - 0.2, span: (r) => { const c = [[r[0], r[1]], [r[2], r[3]]].map(along), lo = Math.max(0, Math.min(...c)), hi = Math.min(len, Math.max(...c)), e = f[0] ? (f[0] > 0 ? r[2] : r[0]) : f[1] > 0 ? r[3] : r[1], w = f[0] ? o[0] : o[1]; return Math.abs(e - w) < 0.1 && hi - lo > 0.6 ? [lo, hi] : null; } }; };
-  const OFFICE = /office|dispatch|driver|break|counter|meeting|sample|guard|lunch|canteen|reception|show|shop|work|lobby|hall$/, WET = /restroom|locker|wash/;
+  const OFFICE = /^(lab|plan|training|records|tasting|aid|canteen|samples)$|office|dispatch|driver|break|counter|meeting|sample|guard|lunch|canteen|reception|show|shop|work|lobby|hall$/, WET = /restroom|locker|wash/;
   const floorAt = (p, k) => p.floors.find((f) => f.from <= k && f.to >= k);
   const dockH = (d, fh) => (d.use === 'big' ? d.h : /ramp|drive/.test(d.use) ? Math.min(3.4, fh - 0.7) : d.use === 'quay' ? Math.min(3.6, fh - 0.7) : d.use === 'rail' ? Math.min(3.1, fh - 0.7) : d.use === 'trash' ? 2.3 : Math.min(2.9, fh - 0.75));
   I.wall = (W) => {
@@ -78,6 +79,9 @@
         for (let i = 0; i < n; i++) { const u = (len * (i + 0.5)) / n, zc = base + k * fh + fh * 0.55; if (!free(u, 0.75, k)) continue; if (rooms.some((q) => u > q[0] && u < q[1])) { at(u, zc, 1.3, 1.6, glass); continue; } const c = [a[0] + tx * u + nx * 0.015, a[1] + ty * u + ny * 0.015]; W.geo.box(c[0], zc, -c[1], 0.7, 0.95, 0.02, ang, shade(wk, 0.87)); if (!W.low) W.geo.box(c[0] + nx * 0.03, zc - 1.02, -(c[1] + ny * 0.03), 0.8, 0.07, 0.07, ang, shade(trim, 0.95)); } }
       return true;
     }
+    if (FAC(p) && p.kind === 'clean' && !solo) { // (nothing to see and nothing to let in: glass only where people work)
+      for (let k = 0; k < part.floors; k++) { const fl = floorAt(p, from + k); if (fl) for (const q of fl.rooms) { const s = !q.open && OFFICE.test(q.kind) && w.span(q.rect); if (!s) continue; const n = Math.max(1, Math.floor((s[1] - s[0] - 0.5) / 2.4)); for (let i = 0; i < n; i++) { const u = s[0] + ((s[1] - s[0]) * (i + 0.5)) / n; if (free(u, 0.95, k)) at(u, base + k * fh + 1.75, 1.8, 1.4, glass, trim, false, undefined, [1, 0, 0]); } } } return true;
+    }
     if (!solo) return false;
     // a tall hall: windows at eye height where there are rooms, light high up along the stock
     const fl = p.floors[0];
@@ -85,9 +89,9 @@
       if (q.open) continue; const s = w.span(q.rect); if (!s) continue; const L = s[1] - s[0];
       if (OFFICE.test(q.kind)) { const pitch = [2.1, 2.6, 2.4, 2.4][S.front], n = Math.max(1, Math.floor((L - 0.5) / pitch)), ww = S.front === 0 ? Math.min(1.95, L / n - 0.12) : [0, 1.35, 1.6, 1.9][S.front], wh = [1.45, 1.5, 1.3, 2.3][S.front], zc = [1.75, 1.75, 1.65, 1.4][S.front]; for (let i = 0; i < n; i++) { const u = s[0] + (L * (i + 0.5)) / n; if (free(u, ww / 2, 0)) at(u, base + zc, ww, wh, glass, S.dark ? col(0x2b2d30) : trim, false, undefined, S.front === 1 ? [2, 1, 0] : [1, 0, 0]); if (S.front === 2 && fh > 6.4) at(u, base + 4.55, ww, 1.2, glass, S.dark ? col(0x2b2d30) : trim, false, undefined, [1, 0, 0]); } }
       else if (WET.test(q.kind)) { const u = (s[0] + s[1]) / 2; if (free(u, 0.5, 0)) at(u, base + 2.35, 0.95, 0.45, glass, trim); }
-      else if (/charg|plant|machine/.test(q.kind)) { const u = (s[0] + s[1]) / 2; if (free(u, 0.8, 0)) at(u, base + 3.1, 1.5, 0.9, col(0x7c8084), col(0x5d6064), true, 2.75); }
+      else if (/charg|plant|machine|^(boiler|power|cooling)$/.test(q.kind)) { const u = (s[0] + s[1]) / 2; if (free(u, 0.8, 0)) at(u, base + 3.1, 1.5, 0.9, col(0x7c8084), col(0x5d6064), true, 2.75); }
     }
-    if (cold) return true;
+    if (cold || (FAC(p) && (p.kind === 'clean' || p.line === 'elevator' || /silo/.test(b.buildingType)))) return true;
     const fd = fl.doors.find((d) => d.kind === 'front'); if (fd && w.on(fd) && H < 7) { took.push([w.along(fd.at), 2.2, 0, 4.9]); if (S.front !== 1) for (const q of fl.rooms) { const s = !q.open && OFFICE.test(q.kind) && w.span(q.rect); if (s) took.push([(s[0] + s[1]) / 2, (s[1] - s[0]) / 2, 0, S.front === 3 ? 4.6 : 4.1]); } } // (nor behind the office's painted band)
     const above = (u, hw, zb) => !took.some((q) => Math.abs(q[0] - u) < q[1] + hw + 0.1 && base + q[3] + 0.12 > zb); // (clear of the doors under them)
     const street = w.f[1] < -0.5, look = S.strip === 3 ? (street ? 0 : 1) : S.strip === 2 && !/metal|panel|steel/.test(r.wallMaterial || '') ? 1 : S.strip, zt = base + H - 1.45, n = Math.floor((len - 1.2) / [3.9, 6.2, 7.4][look]);
@@ -146,7 +150,8 @@
       for (let i = 0; i <= n; i++) { let x = -L / 2 + (L * i) / n; x = Math.max(-L / 2 + 0.2, Math.min(L / 2 - 0.2, x)); if (busy.some((d) => Math.abs(d[0] - x) < d[1])) continue; if (S.wall === 0 || i % 2) w.box(geo, x - 0.02, x + 0.02, 0, 0.012, z0, top - 0.05, shade(wk, 0.72)); else if (S.wall === 1) w.box(geo, x - 0.2, x + 0.2, 0, 0.09, zG, top - 0.05, shade(wk, 0.93)); else { w.box(geo, x - 0.06, x + 0.06, 0.01, 0.13, zG + 0.15, top - 0.5, shade(wk, 0.82)); w.box(geo, x - 0.17, x + 0.17, 0.01, 0.24, top - 0.55, top - 0.2, shade(wk, 0.82)); } }
     }
     if (TRADE(p)) MB.trade3d.building(Object.assign({ world: f.world }, K), B, p, S, top);
-    roof(K, b, p, f, S, B, top);
+    const own = FAC(p) ? F3().roof(Object.assign({ world: f.world }, K), B, p, b, top) : null; if (own) F3().building(Object.assign({ world: f.world }, K), B, p, b, top);
+    roof(K, b, p, f, S, B, top, own);
     decks(K, p, f, S, B, top);
     rows(K, b, p, f, S, B);
     // a rail siding: the platform along the wall at the floor's height, a roof over it on posts
@@ -158,8 +163,8 @@
   };
 
   // skylights over the stock, the machines over the rooms they serve
-  function roof(K, b, p, f, S, B, top) {
-    const { geo, col, shade, low } = K; if (!MB.buildings.flatRoof(b.resolved.roof)) return; const z = top + 0.12, fl = floorAt(p, p.storeys), box = p.shell.filter((s) => s.to >= p.storeys).map((s) => s.rect), rooms = fl.rooms.filter((a) => !a.open && !a.trucks).map((a) => a.rect), taken = [], rng = MB.buildings.rng(b.seed | 0, 'industry-roof'), cold = COLD(p), curb = col(0x9a9c9a), white = col(0xd9dcda), metal = col([0xb4b7b4, 0xa3a9ad, 0xc3c1b8, 0x9da39e][S.mach]);
+  function roof(K, b, p, f, S, B, top, own) {
+    const { geo, col, shade, low } = K; if (!MB.buildings.flatRoof(b.resolved.roof)) return; const z = top + 0.12, fl = floorAt(p, p.storeys), box = p.shell.filter((s) => s.to >= p.storeys).map((s) => s.rect), rooms = fl.rooms.filter((a) => !a.open && !a.trucks && !(own && /^(stair|lift)$/.test(a.kind))).map((a) => a.rect), taken = own ? own.taken : [], rng = MB.buildings.rng(b.seed | 0, 'industry-roof'), cold = COLD(p), curb = col(0x9a9c9a), white = col(0xd9dcda), metal = col([0xb4b7b4, 0xa3a9ad, 0xc3c1b8, 0x9da39e][S.mach]);
     const inside = (r, e) => box.some((q) => r[0] > q[0] + e && r[2] < q[2] - e && r[1] > q[1] + e && r[3] < q[3] - e), fits = (r, e = 1.1) => inside(r, e) && !taken.some((q) => over(q, r, -0.5));
     const unit = (u, v, wu, wv, h, fans) => { const r = [u - wu / 2, v - wv / 2, u + wu / 2, v + wv / 2]; if (!fits(r)) return false; taken.push(r); B.box(geo, r[0] + 0.08, r[2] - 0.08, r[1] + 0.08, r[3] - 0.08, z, z + 0.3, curb); B.box(geo, r[0], r[2], r[1], r[3], z + 0.3, z + 0.3 + h, metal); if (low) return true; B.box(geo, r[0] - 0.015, r[2] + 0.015, r[1] + wv * 0.12, r[3] - wv * 0.12, z + 0.45, z + 0.3 + h * 0.8, shade(metal, 0.6)); B.box(geo, r[0] - 0.05, r[2] + 0.05, r[1] - 0.05, r[3] + 0.05, z + 0.3 + h, z + 0.36 + h, shade(metal, 1.06)); for (let i = 0; i < fans; i++) { const q = f.world(wu > wv ? r[0] + (wu * (i + 0.5)) / fans : u, wu > wv ? v : r[1] + (wv * (i + 0.5)) / fans); K.cyl(geo, q[0], q[1], z + 0.36 + h, z + 0.56 + h, Math.min(wu, wv) * 0.38, 12, shade(metal, 0.8), col(0x34373a)); } return true; };
     if (cold) { // its condensers in a row, the pipes from them run to where the cold rooms are
@@ -167,7 +172,7 @@
       if (!low && got) for (const o of [0, 0.35]) { const d = e + 1.6 + o; if (long) B.box(geo, q[0] + 3, q[2] - 3, q[3] - d - 0.08, q[3] - d + 0.08, z + 0.25, z + 0.42, white); else B.box(geo, q[2] - d - 0.08, q[2] - d + 0.08, q[1] + 3, q[3] - 3, z + 0.25, z + 0.42, white); }
     }
     let m = 0; for (const r of rooms) { const c = mid(r); if (m > 9 || wide(r) * deep(r) < 9) continue; if ((m + (S.mach % 2)) % 2 === 0 || rooms.length < 4) unit(c[0], c[1], 2.3, 1.45, 1.05, 1); m++; }
-    if (cold) return;
+    if (cold || (own && !own.sky)) return;
     // (four kinds of skylight: domes in rows, long strips, pairs with a smoke hatch, sawtooth lights)
     const list = []; for (const q of box) { const w = wide(q), d = deep(q), look = S.sky, pu = look === 1 ? 14 : look === 3 ? 10 : 8, pv = look === 1 ? 7.5 : look === 3 ? 9 : 9.5, nu = Math.max(1, Math.floor((w - 3) / pu)), nv = Math.max(1, Math.floor((d - 3) / pv)); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const u = q[0] + 1.5 + ((w - 3) * (i + 0.5)) / nu, v = q[1] + 1.5 + ((d - 3) * (j + 0.5)) / nv, s = look === 1 ? [5.2, 0.65] : look === 3 ? [3, 1.1] : [0.65, 1.25], r = [u - s[0], v - s[1], u + s[0], v + s[1]]; if (rooms.some((a) => over(a, r)) || !fits(r, 0.9)) continue; list.push(r); } }
     const every = Math.ceil(list.length / 140), lens = col(0xdfe6e6); list.forEach((r, i) => { if (i % every) return; taken.push(r); if (low) { B.box(geo, r[0], r[2], r[1], r[3], z, z + 0.4, lens); return; }
@@ -237,6 +242,7 @@
     // what must stay free: before the docks, up the steps, through the gates
     const inside = (q) => p.shell.some((s) => s.from <= 1 && holds(s.rect, q, -0.02)), outer = p.floors[0].docks.filter((d) => !inside([d.at[0] + d.face[0] * 0.4, d.at[1] + d.face[1] * 0.4])); out.outer = outer;
     for (const s of I.steps(p)) busy.push([s.rect[0] - 0.9, s.rect[1] - 0.9, s.rect[2] + 0.9, s.rect[3] + 0.9]); for (const d of p.floors[0].doors) if (d.leads[1] === 'out') busy.push([d.at[0] - 1.4, d.at[1] - 1.4, d.at[0] + 1.4, d.at[1] + 1.4]);
+    if (FAC(p)) { out.fac = F3().style(b); for (const a of p.lot) if (a.kind === 'plot') busy.push(a.rect); const e = F3().escape(p); if (e) busy.push(e.rect); }
     for (const q of p.gates) busy.push([q.u - q.w / 2 - 0.4, -1, q.u + q.w / 2 + 0.4, bl[1] > 12 ? 12 : 6]);
     for (const d of outer) if (d.spot) busy.push([d.spot[0] - 0.3, d.spot[1] - 0.3, d.spot[2] + 0.3, d.spot[3] + 0.3]); else busy.push([d.at[0] - 2 + Math.min(0, d.face[0] * 4), d.at[1] - 2 + Math.min(0, d.face[1] * 4), d.at[0] + 2 + Math.max(0, d.face[0] * 4), d.at[1] + 2 + Math.max(0, d.face[1] * 4)]);
     for (const d of outer) if (d.use === 'big') busy.push(before(d, d.w / 2 + 0.5, 12)); // (a finished piece is brought out here)
@@ -271,14 +277,15 @@
     const pallet = (u, v, al) => stand({ t: 'pallets', u, v, along: al, len: 1.2, w: 1, h: r2(0.45 + rng() * 1.25), color: '#a08050' }, al ? 1 : 1.2, al ? 1.2 : 1); let left = p.lift > 0 ? 9 : TRADE(p) ? 0 : 5;
     const faces = [...new Set(outer.map((d) => d.face.join()))].map((s) => s.split(',').map(Number)); for (const f of faces.concat([[0, 1], [1, 0], [-1, 0]])) for (let s = 1 + rng(), L = f[1] ? wide(bl) : deep(bl); s < L - 1 && left > 0; s += 1.45) { if (rng() < 0.45) continue; const o = 0.75, u = f[1] ? bl[0] + s : f[0] > 0 ? bl[2] + o : bl[0] - o, v = f[1] ? (f[1] > 0 ? bl[3] + o : bl[1] - o) : bl[1] + s; if (pallet(u, v, !!f[0])) left--; }
     if (TRADE(p)) for (const o of MB.tradeYard.props(b, p)) prop(o); // (what each plot of its yard is for: js/trade-yard.js)
+    if (FAC(p)) for (const o of F3().props(b, p)) prop(o);
     for (const q of out.paved) if (q.kind === 'back yard' || q.kind === 'yard') for (let i = 0; i < 5; i++) pallet(q.u0 + 1 + rng() * Math.max(0, q.u1 - q.u0 - 2), q.v1 - 0.9, false);
     // the transformer that feeds it, a propane cage for the lift trucks
     const spots = TRADE(p) ? [] : out.paved.filter((q) => /court|yard|side way|apron/.test(q.kind)).concat(out.greens); let tr = false, cage = false; for (const q of spots) for (const [u, v] of [[q.u0 + 1.3, q.v1 - 1.2], [q.u1 - 1.3, q.v1 - 1.2], [q.u0 + 1.3, q.v0 + 1.2], [q.u1 - 1.3, q.v0 + 1.2]]) { if (q.u1 - q.u0 < 2.6 || q.v1 - q.v0 < 2.4 || v < 3) continue; if (!tr) tr = stand({ t: 'transformer', u, v, along: false, len: 1.8, w: 1.6, h: 1.6, color: '#4f6a52' }, 2.2, 2, true); }
     if (!jp && p.lift > 0) for (let s = 2, L = wide(bl); s < L - 2 && !cage; s += 1.5) for (const v of [bl[3] + 0.75, bl[1] - 0.75]) if (!cage) cage = stand({ t: 'gascage', u: bl[2] - s, v, along: false, len: 1.8, w: 0.9, h: 1.7, color: '#8b9094' }, 2, 1.2);
     // light: poles at the edge of the court
     const pv = (u, v) => out.paved.some((q) => u > q.u0 && u < q.u1 && v > q.v0 && v < q.v1) || holds(bl, [u, v]);
-    for (const a of p.lot) if (/^(court|car aisle|trailer row|lane|forecourt)$/.test(a.kind) && ((wide(a.rect) > 9 && deep(a.rect) > 9) || (TRADE(p) && a.kind === 'lane' && Math.min(wide(a.rect), deep(a.rect)) > 4.5 && Math.max(wide(a.rect), deep(a.rect)) > 12))) { const r = a.rect, l = [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]]; if (wide(r) > 50) l.push([mid(r)[0], r[1]], [mid(r)[0], r[3]]); if (deep(r) > 50) l.push([r[0], mid(r)[1]], [r[2], mid(r)[1]]);
-      for (const q of l) { const su = q[0] === r[0] ? 1 : q[0] === r[2] ? -1 : 0, sv = q[1] === r[1] ? 1 : q[1] === r[3] ? -1 : 0, u = q[0] + su * 0.45, v = q[1] + sv * 0.45; if (TRADE(p) && a.kind === 'lane' && v < 6) continue; if ((!su || pv(q[0] - su * 0.4, v)) && (!sv || pv(u, q[1] - sv * 0.4))) continue; if (out.lights.length > 9 || (out.lights.length && p.room[1] - u < 1.2) || !clear([u - 0.4, v - 0.4, u + 0.4, v + 0.4]) || out.lights.some((o) => Math.hypot(o.u - u, o.v - v) < 21)) continue; const c = mid(r); out.lights.push({ u: r2(u), v: r2(v), to: [Math.sign(c[0] - u), Math.sign(c[1] - v)] }); static_.push([u - 0.4, v - 0.4, u + 0.4, v + 0.4]); } }
+    for (const a of p.lot) if (/^(court|car aisle|trailer row|lane|forecourt)$/.test(a.kind) && ((wide(a.rect) > 9 && deep(a.rect) > 9) || ((TRADE(p) || FAC(p)) && a.kind === 'lane' && Math.min(wide(a.rect), deep(a.rect)) > 4.5 && Math.max(wide(a.rect), deep(a.rect)) > 12))) { const r = a.rect, l = [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]]; if (wide(r) > 50) l.push([mid(r)[0], r[1]], [mid(r)[0], r[3]]); if (deep(r) > 50) l.push([r[0], mid(r)[1]], [r[2], mid(r)[1]]);
+      for (const q of l) { const su = q[0] === r[0] ? 1 : q[0] === r[2] ? -1 : 0, sv = q[1] === r[1] ? 1 : q[1] === r[3] ? -1 : 0, u = q[0] + su * 0.45, v = q[1] + sv * 0.45; if ((TRADE(p) || FAC(p)) && a.kind === 'lane' && v < 6) continue; if ((!su || pv(q[0] - su * 0.4, v)) && (!sv || pv(u, q[1] - sv * 0.4))) continue; if (out.lights.length > 9 || (out.lights.length && p.room[1] - u < 1.2) || !clear([u - 0.4, v - 0.4, u + 0.4, v + 0.4]) || out.lights.some((o) => Math.hypot(o.u - u, o.v - v) < 21)) continue; const c = mid(r); out.lights.push({ u: r2(u), v: r2(v), to: [Math.sign(c[0] - u), Math.sign(c[1] - v)] }); static_.push([u - 0.4, v - 0.4, u + 0.4, v + 0.4]); } }
     // a gatehouse and its barriers
     const gh = p.lot.find((a) => a.kind === 'gatehouse'); if (gh && main) { const c = mid(gh.rect); prop({ t: 'gatehouse', u: c[0], v: c[1], along: true, len: Math.min(3.4, deep(gh.rect) - 0.3), w: Math.min(2.4, wide(gh.rect) - 0.3), h: 2.9, color: S.paint, gate: [main.u - main.w / 2, main.u + main.w / 2] }); }
     // planting: a row of one kind of shrub in the strips by the street, clear of the gates and the light
@@ -335,6 +342,7 @@
     for (const q of y.ramps) ramp(B, q, { solid, z0, zG, at, conc, yellow, steel });
     for (const m of p.marks || []) MB.trade3d.mark(K, B, m, S, { at, lod, steel, yellow, black, white, conc });
     for (const o of y.props) thing(K, y, S, B, o, { at, lod, steel, yellow, black, white });
+    if (FAC(p)) F3().yard(K, B, p, y, { at, lod, steel, yellow, black, white, z0 });
     for (const a of p.lot) if (a.kind === 'siding') siding(K, y, B, a, at, lod); else if (a.kind === 'quay' || a.kind === 'apron') quay(K, p, B, a, at, lod, y);
     // lights on their poles: one head, two, a flat panel, or a hooded floodlight
     for (const l of y.lights) { const z = at(l.u, l.v), h = [9.5, 8.6, 10, 9][S.lamp], k = S.lamp === 1 ? col(0x4a4d50) : steel, n = S.lamp === 1 ? 2 : 1, s = l.to, L = lod(l.u, l.v); B.box(solid, l.u - 0.09, l.u + 0.09, l.v - 0.09, l.v + 0.09, z, z + h, k); B.box(L.near, l.u - 0.28, l.u + 0.28, l.v - 0.28, l.v + 0.28, z - 0.2, z + 0.75, shade(conc, 0.95)); for (let i = 0; i < n; i++) { const du = (i ? -s[0] : s[0]) * 0.55, dv = (i ? -s[1] : s[1]) * 0.55, u = l.u + du, v = l.v + dv, z1 = z + h, hw = S.lamp === 2 ? 0.42 : 0.3; B.box(solid, Math.min(l.u, u), Math.max(l.u, u) + 0.02, Math.min(l.v, v), Math.max(l.v, v) + 0.02, z1 - 0.07, z1 - 0.02, k); B.box(solid, u - hw, u + hw, v - 0.24, v + 0.24, z1 - 0.06, z1 + (S.lamp === 3 ? 0.18 : 0.06), S.lamp === 1 ? k : col(0xcfd2d6)); B.box(lamps, u - hw + 0.06, u + hw - 0.06, v - 0.18, v + 0.18, z1 - 0.075, z1 - 0.062, [1, 1, 1]); } }
@@ -344,9 +352,9 @@
   // the light they throw on the ground at night (js/view3d.js lampSpots): the poles' heads, and the lamp over each dock
   I.lamps = (y) => y.lights.map((l) => ({ u: l.u + l.to[0] * 2.5, v: l.v + l.to[1] * 2.5, H: [9.5, 8.6, 10, 9][y.look.lamp], k: [0.95, 0.97, 1], e: TRADE(y.industry) ? 1 : 1.5 })).concat(y.outer.filter((d) => !/rail|quay|trash/.test(d.use)).map((d) => ({ u: d.at[0] + d.face[0] * 1.1, v: d.at[1] + d.face[1] * 1.1, H: 3.2, k: [1, 0.93, 0.78], e: 0.55, dock: true }))).concat(I.doorLamps(y.industry).map((d) => ({ u: d.at[0] + d.face[0] * 1.1, v: d.at[1] + d.face[1] * 1.1, H: 3.4, k: [1, 0.93, 0.78], e: 0.55, dock: true }))).concat(I.floods(y.industry).map((d) => ({ u: d.at[0] + d.face[0] * 3.4, v: d.at[1] + d.face[1] * 3.4, H: d.h, k: [0.95, 0.97, 1], e: 0.75 })));
   // (a trade's yard: floodlights up on the shop's walls that look on it, one to about 15 m)
-  I.floods = (p) => { if (!TRADE(p) || !p.yard) return []; const b = p.building, h = Math.min(5.6, p.high ? p.high - 0.5 : 5), out = []; for (const [face, x0, x1, at] of [[[0, 1], b[0], b[2], b[3]], [[-1, 0], b[1], b[3], b[0]], [[1, 0], b[1], b[3], b[2]]]) { const k = face[1] ? 0 : 1, n = Math.max(1, Math.round((x1 - x0) / 15)), pt = (s, o) => (k ? [at + face[0] * o, s] : [s, at + face[1] * o]); for (let i = 0; i < n; i++) { const s = x0 + ((x1 - x0) * (i + 0.5)) / n; if (p.lot.some((a) => /^(lane|court|plot|walk|back yard)$/.test(a.kind) && holds(a.rect, pt(s, 1.6)))) out.push({ at: pt(s, 0), face, h: r2(h) }); } } return out; };
+  I.floods = (p) => { if (!(TRADE(p) && p.yard) && !(FAC(p) && !p.city)) return []; const b = p.building, h = Math.min(5.6, p.high ? p.high - 0.5 : 5), out = []; for (const [face, x0, x1, at] of [[[0, 1], b[0], b[2], b[3]], [[-1, 0], b[1], b[3], b[0]], [[1, 0], b[1], b[3], b[2]]]) { const k = face[1] ? 0 : 1, n = Math.max(1, Math.round((x1 - x0) / 15)), pt = (s, o) => (k ? [at + face[0] * o, s] : [s, at + face[1] * o]); for (let i = 0; i < n; i++) { const s = x0 + ((x1 - x0) * (i + 0.5)) / n; if (p.lot.some((a) => /^(lane|court|plot|walk|back yard)$/.test(a.kind) && holds(a.rect, pt(s, 1.6)))) out.push({ at: pt(s, 0), face, h: r2(h) }); } } return out; };
   // (a trade shop's: one over the first of its big doors on each side, one by the counter's)
-  I.doorLamps = (p) => { if (!TRADE(p)) return []; const l = p.floors[0].doors.filter((d) => d.leads[1] === 'out' && d.kind !== 'steel'), seen = new Set(); return l.filter((d, i) => { const k = d.kind + d.face.join(), n = l.slice(0, i).filter((q) => q.kind + q.face.join() === k).length; if (seen.has(k) && n % 2) return false; seen.add(k); return true; }); };
+  I.doorLamps = (p) => { if (FAC(p)) return p.floors[0].doors.filter((d) => d.leads[1] === 'out'); if (!TRADE(p)) return []; const l = p.floors[0].doors.filter((d) => d.leads[1] === 'out' && d.kind !== 'steel'), seen = new Set(); return l.filter((d, i) => { const k = d.kind + d.face.join(), n = l.slice(0, i).filter((q) => q.kind + q.face.join() === k).length; if (seen.has(k) && n % 2) return false; seen.add(k); return true; }); };
   // a dock from outside: the seal or shelter round its door, bumpers, the leveler's lip, its lights, posts either side
   function dock(K, y, p, S, B, d, C) {
     const { col, shade } = K, L = C.lod(d.at[0] + d.face[0], d.at[1] + d.face[1]), N = L.near, Q = B.beside(d.at, d.face), hw = (/ramp|drive/.test(d.use) ? 3 : d.w) / 2, fh = p.high, h = dockH(d, fh), z = C.z0, both = (f) => f(K.solid), rub = C.black, grey = col(0x3a3c3f), up = p.lift > 0 && !/ramp|drive|rail|quay/.test(d.use);
@@ -373,7 +381,7 @@
   // what stands about: the yard's own vehicles turned the way they stand, and the things only these places have
   function thing(K, y, S, B, o, C) {
     const { col, shade } = K, n = o.nose || (o.along ? [0, 1] : [1, 0]), z = C.at(o.u, o.v), k = col(o.color), q = [o.u - (n[0] * o.len) / 2, o.v - (n[1] * o.len) / 2], Q = B.beside(q, n), tyre = col(0x232426), dark = col(0x2a2c2e);
-    if (TRADE(y.industry) && MB.trade3d.thing(K, y, S, B, o, C, { n, z, k, Q })) return;
+    if ((TRADE(y.industry) || MB.trade3d.has(o.t)) && MB.trade3d.thing(K, y, S, B, o, C, { n, z, k, Q })) return;
     if (o.nose && /^(car|van|box-truck|jptruck)$/.test(o.t)) {
       // (its own frame: the front of it along +v)
       const s = [n[1], -n[0]], c = o.t === 'jptruck' ? q : [o.u, o.v], world = o.t === 'jptruck' ? (u, v) => y.world(c[0] + s[0] * u - n[0] * v, c[1] + s[1] * u - n[1] * v) : (u, v) => y.world(c[0] + s[0] * u + n[0] * v, c[1] + s[1] * u + n[1] * v), a = world(0, 0), e = world(0, 1), ang = Math.atan2(-(e[0] - a[0]), -(e[1] - a[1]));

@@ -9,7 +9,7 @@
 (function (g) {
   const MB = (g.MB = g.MB || {}), T3 = (MB.trade3d = {}), hash = (v) => { const s = Math.sin(v * 12.9898) * 43758.5453; return s - Math.floor(s); };
   const FILL = { coal: 0x1d1d20, 'coal fine': 0x2b2b2d, coke: 0x3c3d40, leaves: 0x75683a, 'cane trash': 0xa8985a, bark: 0x5a4131, offcuts: 0xb09468, sand: 0xc8b184, gravel: 0x8e8a82, salt: 0xe6e4de, scrap: 0x70635a, wood: 0xa8875a, paper: 0xcfc8b8, chips: 0xa4a8ac, trash: 0x2c2e31, foam: 0xe9e8e2 };
-  const STD = /^(car|van|box-truck|pickup|digger|yardtractor|forklift|boat|dinghy-rack|netrack)$/, NEW = {};
+  const STD = /^(car|van|box-truck|pickup|digger|yardtractor|forklift|boat|dinghy-rack|netrack)$/, NEW = (T3.NEW = {}); T3.has = (t) => !!NEW[t]; // (js/factory-3d.js adds its own kinds)
 
   T3.thing = (K, y, S, B, o, C, q) => {
     if (STD.test(o.t)) { // (the kinds every yard of the app has: in a frame of their own, their front along +v)
