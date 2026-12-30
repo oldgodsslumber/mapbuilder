@@ -5,7 +5,7 @@
 import { boot } from './harness.mjs';
 const only = process.argv[2] ? process.argv[2].split(',') : null, SEEDS = +(process.env.SEEDS || 3), t = await boot('industry-inside'), { page, open, check, done } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
-await W(() => MB.interiorsLive.load()); await page.addScriptTag({ url: 'js/trades-inside.js' }); await page.addScriptTag({ url: 'js/industry-inside.js' });
+await W(() => MB.interiorsLive.load()); await page.addScriptTag({ url: 'js/trades-inside.js' }); await page.addScriptTag({ url: 'js/factory-inside.js' }); await page.addScriptTag({ url: 'js/industry-inside.js' });
 // [type, lots]: each in a region that has it (a Japanese one lays it out the Japanese way)
 const L = [['warehouse', [[90, 80], [60, 55]]], ['nyo-wholesale', [[35, 42], [20, 40]]], ['cne-cold-storage', [[60, 55], [40, 45]]], ['btd-rail-warehouse', [[60, 55], [45, 50]]], ['nyc-warehouse', [[50, 45], [30, 40]]], ['nsg-wharf-shed', [[60, 45]]], ['sfd-pier-shed', [[70, 60]]], ['smw-self-storage', [[70, 80]]], ['nyc-self-storage', [[50, 45], [35, 42]]],
   ['distribution-center', [[160, 120]]], ['chb-truck-terminal', [[110, 70]]], ['chl-loading-dock', [[17, 32], [13, 30]]], ['ne-delivery-depot', [[90, 62], [60, 58]]], ['rjr-logistics', [[58, 58]]], ['tkr-depot', [[16, 22], [13, 19]]], ['tkm-service', [[14, 19]]], ['tkm-mail-terminal', [[60, 43]]], ['tkb-logistics', [[120, 57]]], ['tke-depot', [[9, 15]]],

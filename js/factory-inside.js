@@ -1,0 +1,115 @@
+/* What the factories and food plants (js/industry-plan.js, family 'factory') have on their floors. js/industry-inside.js
+ * lays out their floors as it does a warehouse's, its walls, doors, lamps and ways to walk, and asks here what stands in
+ * each room. No browser in it.
+ *   FI.READY        the flows whose rooms are done: only those are walked into (js/industry-live.js has the same list)
+ *   FI.ask(Q)       the floor's rooms, those with machines as high as the floor
+ *   FI.kit(K)       { hall(), room(r, a), mend(l) } the furnishing of one floor, K: the helpers of planOnce
+ *   FI.lacking(plan, Q)  the rooms without what they are for
+ * A room of kind 'step' has its machines' places from the plan (a.fit): MACH says which piece of the catalog stands there,
+ * made to that size, its front to the way before it; SETS has the places taken by several small things side by side.
+ */
+(function (g) {
+  const MB = (g.MB = g.MB || {}), FI = (MB.factoryInside = {}), PI = Math.PI;
+  const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], area = (r) => wide(r) * deep(r), r3 = (v) => Math.round(v * 1000) / 1000;
+  FI.READY = new Set(['food', 'laundry']);
+
+  // ---- the machines --------------------------------------------------------------------------------------------------
+  const MACH = {}; for (const [fam, l] of Object.entries({ foodline: 'icebins fillet rails grinder prep kettles oven retort freezer canline packline palletizer stall lots icetank iceblocks', linenline: 'sorting washers tunnel dryers ironer' })) for (const k of l.split(' ')) MACH[k] = [fam, k];
+  // small things that make up one machine's place, in turn along it
+  const SETS = { deckoven: ['deckoven', 'panrack'], dough: ['doughmixer', 'worktable'], packbench: ['packtable'], carts: ['cart', 'hamper', 'cart'], folding: ['foldtop'], bench: ['bench'], barstock: ['steel'] };
+  const T = {
+    deckoven: ['kitchen', 'bakery', { kind: ['convection'] }], panrack: ['kitchen', 'bakery', { kind: ['panrack'] }], doughmixer: ['kitchen', 'bakery', { kind: ['mixer'] }], worktable: ['kitchen', 'bakery', { kind: ['worktable'] }], handsink: ['kitchen', 'diner', { kind: ['handsink'] }],
+    packtable: ['foldtable', 'coin', { look: ['steel', 'laminate'], finish: ['painted'] }, { w: 1.9, d: 0.85 }], foldtop: ['foldtable', 'coin', { look: ['laminate', 'bins'], finish: ['painted'] }, { w: 2.2, d: 1.1 }], cart: ['utility', 'stockroom', { kind: ['cart'], cart: ['platform'] }], hamper: ['warefix', 'ware', { kind: ['hamper'] }], bench: ['jobbench', 'works', { look: ['steel', 'drawers'] }],
+    shelf: ['rack', 'stockroom', { kind: ['boltless'], goods: ['boxes', 'mixed', 'crates', 'cans'], finish: ['gray'] }, { w: 1.22, h: 2.13 }], totes: ['stock', 'stockroom', { kind: ['totes'], load: ['full'] }], cartons: ['stock', 'stockroom', { kind: ['cartons'], load: ['full'] }], crates: ['stock', 'stockroom', { kind: ['crates'], load: ['full'] }], bin: ['stock', 'stockroom', { kind: ['bin'] }], pallet: ['stock', 'stockroom', { kind: ['pallet'], load: ['full', 'part'] }, { h: 1.3 }],
+    jack: ['utility', 'stockroom', { kind: ['palletjack'] }], brooms: ['utility', 'stockroom', { kind: ['broomrack'] }], panel: ['utility', 'stockroom', { kind: ['panel'] }], trash: ['floorkit', 'floor', { kind: ['trashcan'] }], fan: ['floorkit', 'floor', { kind: ['floorfan'] }], eyewash: ['safetykit', 'shop', { kind: ['eyewash'] }], mopsink: ['restroom', 'staff', { kind: ['mopsink'] }], drums: ['oildrums', 'shop', { look: ['row', 'pallet'] }], soap: ['oildrums', 'shop', { look: ['totes'] }],
+    steel: ['yardrack', 'works', { load: ['steel'] }, { w: 3, d: 0.9 }], filer: ['office', 'office', { kind: ['filer'], drawers: ['four', 'lateral3'] }], toolcab: ['toolchest', 'shop', { kind: ['cabinet'] }], toolboard: ['hangboard', 'shop', { goods: ['tools'] }], repair: ['repairbench', 'antiques', {}], lathe: ['metalmachine', 'shop', { kind: ['lathe'] }], drill: ['metalmachine', 'shop', { kind: ['drill'] }], grinder: ['metalmachine', 'shop', { kind: ['grinder'] }], welding: ['tradebench', 'shop', { kind: ['welding'] }],
+    boiler: ['plantfix', 'museum', { kind: ['boiler'] }], heater: ['plantfix', 'museum', { kind: ['heater'] }], pumps: ['plantfix', 'museum', { kind: ['pumps'] }], airbox: ['plantfix', 'museum', { kind: ['airbox'] }], switch: ['plantfix', 'museum', { kind: ['switch'] }], pipes: ['plantfix', 'museum', { kind: ['pipes'] }], compressor: ['warefix', 'ware', { kind: ['compressor'] }], bottles: ['safetykit', 'shop', { kind: ['bottles'] }],
+    fridge: ['kitchen', 'diner', { kind: ['reachin'] }], sink3: ['kitchen', 'diner', { kind: ['sink3'] }], cot: ['spafix', 'spa', { kind: ['massage'], look: ['heritage'] }], seat: ['sitbench', 'studio', { look: ['pad', 'slat'] }, { w: 1.5 }], kegs: ['cellar', 'bar', { kind: ['kegs'] }], barrel: ['winebarrel', 'cellar', { look: ['standing'] }],
+  };
+  // what stands along the walls, by the work
+  const ALONG = { food: ['handsink', 'totes', 'crates', 'shelf', 'bin', 'brooms', 'pallet', 'mopsink', 'cartons', 'panel', 'jack'], laundry: ['hamper', 'shelf', 'soap', 'cart', 'panel', 'hamper', 'brooms', 'cartons', 'bin', 'fan'], other: ['shelf', 'pallet', 'panel', 'toolcab', 'bin', 'cartons', 'brooms', 'jack'] };
+  const ONCE = /^(brooms|panel|mopsink|jack|eyewash|fan|trash|fridge|sink3)$/, WET = new Set(['food', 'laundry', 'tanks']);
+
+  FI.ask = (Q) => Object.assign({}, Q, { rooms: Q.rooms.map((a) => (a.kind === 'step' && !a.open ? Object.assign({}, a, { tall: true }) : a)) });
+  // (the floors of its halls: tile or sealed where they are washed down)
+  FI.floors = (Q) => (WET.has(Q.kind) ? ['sealed-concrete', 'quarry', 'sealed-concrete'] : null);
+
+  FI.kit = (k) => {
+    const { L, R, H, Q, pickH, hall, inside, put, backTo, first, few, one, hung, size, keep, HALLS, ROOMS, edge, run, dress, board, WS } = k, F = MB.furnish;
+    const look = pickH(Q.kind === 'food' ? ['facsteel', 'facwhite', 'facsteel', 'facwhite', 'facblue', 'facgreen'] : ['facsteel', 'facgreen', 'facblue', 'facwhite']);
+    // one of a small thing: its model the same all over the place, what is on it not
+    const thing = (name) => few(3, 'f.' + name, (i) => { const [fam, style, fix, dims] = T[name], f = F.families[fam], st = f.styles[style] ? style : Object.keys(f.styles)[0], base = one('f0.' + name, () => L.roll(fam, st, fix, dims)); if (!i) return base; const same = {}; for (const s of ['look', 'finish', 'species', 'tone', 'drawers']) if (f.slots[s] && base[s] !== undefined) same[s] = [base[s]]; return L.roll(fam, st, Object.assign({}, fix, same), dims); });
+    // one model of a machine as well
+    const model = (m, w, d) => { const [fam, kind] = MACH[m], roll = (h) => L.roll(fam, 'factory', { kind: [kind], look: [look] }, Object.assign({ w: r3(w), d: r3(d) }, h ? { h } : {})); return few(4, 'm.' + m + r3(w) + 'x' + r3(d), () => { const s = roll(); return size(s)[2] < H - 0.05 ? s : roll(r3(H - 0.12)); }); };
+
+    // ---- a room of machines --------------------------------------------------------------------------------------------
+    // which way the machine in rect f looks: along its short side, to where there is more floor
+    const frontOf = (a, r, f) => {
+      const w = wide(f), d = deep(f), dirs = Math.abs(w - d) < 0.06 ? [[0, -1], [0, 1], [-1, 0], [1, 0]] : w > d ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]; let best = null, most = -99;
+      for (const n of dirs) {
+        const v = n[1] !== 0, past = (q) => (v ? (n[1] < 0 ? f[1] - q[3] : q[1] - f[3]) : n[0] < 0 ? f[0] - q[2] : q[0] - f[2]); let free = v ? (n[1] < 0 ? f[1] - r[1] : r[3] - f[3]) : n[0] < 0 ? f[0] - r[0] : r[2] - f[2];
+        for (const q of a.fit) if (q !== f && (v ? q[0] < f[2] - 0.05 && q[2] > f[0] + 0.05 : q[1] < f[3] - 0.05 && q[3] > f[1] + 0.05) && past(q) > -0.05) free = Math.min(free, past(q));
+        if (free > most + 0.01) { most = free; best = n; }
+      }
+      return { n: best, free: most, a: best[1] < 0 ? 0 : best[1] > 0 ? PI : best[0] > 0 ? PI / 2 : -PI / 2 };
+    };
+    const before = (f, n, m) => (n[1] < 0 ? [f[0], f[1] - m, f[2], f[1]] : n[1] > 0 ? [f[0], f[3], f[2], f[3] + m] : n[0] < 0 ? [f[0] - m, f[1], f[0], f[3]] : [f[2], f[1], f[2] + m, f[3]]);
+    const machine = (a, f, fr) => {
+      const along = fr.n[1] !== 0, w = along ? wide(f) : deep(f), d = along ? deep(f) : wide(f), c = mid(f);
+      // (a door or a post in its way: a shorter one, moved off it)
+      for (const cut of [0, 0.4, 0.8, 1.4, 2.2, 3.2]) { if (cut && w - cut < Math.max(1.1, w * 0.45)) break; const s = model(a.m, w - cut, d); for (const e of cut ? [-1, 1] : [0]) { const p = put(s, c[0] + (along ? (e * cut) / 2 : 0), c[1] + (along ? 0 : (e * cut) / 2), fr.a, 0, { role: 'machine' }); if (p) { p.main = a.id; return p; } } }
+      return null;
+    };
+    const set = (a, f, fr) => {
+      const names = SETS[a.m], n = fr.n, along = n[1] !== 0, hi = along ? f[2] : f[3]; let u = along ? f[0] : f[1], i = Math.floor(R() * names.length), miss = 0, got = 0;
+      while (miss < names.length && u < hi) {
+        const s = thing(names[i++ % names.length]), [sw, sd] = size(s); if (u + sw > hi + (got ? 0.03 : 0.5)) { miss++; continue; }
+        const m = u + sw / 2, back = n[1] < 0 ? f[3] - sd / 2 : n[1] > 0 ? f[1] + sd / 2 : n[0] < 0 ? f[2] - sd / 2 : f[0] + sd / 2, p = put(s, along ? m : back, along ? back : m, fr.a, 0, { role: a.m === 'packbench' ? 'packing table' : 'machine' });
+        if (p) { p.main = a.id; got++; miss = 0; u += sw + 0.08; } else { miss++; u += 0.15; }
+      }
+      return got;
+    };
+    const step = (a) => {
+      const r = inside(a), row = ((MB.factoryRules || {}).MACHINES || {})[a.m], stock = row && row.stock, was = L.pieces.length;
+      if (stock || !(MACH[a.m] || SETS[a.m])) { if (a.cold) ROOMS.cold(r, a); else (HALLS[stock] || HALLS.floorstock)(Object.assign({}, a, { along: wide(r) > deep(r) ? 'u' : 'v' }), r); for (const p of L.pieces.slice(was)) p.main = a.id; return; }
+      const l = (a.fit || []).map((f) => [f, frontOf(a, r, f)]);
+      for (const [f, fr] of l) if (MACH[a.m]) machine(a, f, fr); else set(a, f, fr);
+      for (const [f, fr] of l) if (fr.free > 0.1) keep.push([before(f, fr.n, Math.min(0.7, fr.free - 0.02)), 1.95]); // (floor to work at it from)
+    };
+    // along its walls: what the work needs, fire extinguishers
+    const skirt = (a, list, o = {}) => {
+      const r = inside(a), sides = a.open ? edge(a, { sides: true }) : WS, fire = one('fire', () => L.roll('utility', 'stockroom', { kind: ['extinguisher'] })), once = new Set(); let i = Math.floor(R() * list.length);
+      for (const w of sides) {
+        const A = w === 'front' || w === 'back', lo = A ? r[0] : r[1], hi = A ? r[2] : r[3]; for (let u = lo + 1.6; u < hi - 0.5; u += 16) backTo(fire, r, w, u, { z: L.fp(fire).mount === 'wall' ? Math.max(0, 0.95 - L.fp(fire).mn[2]) : 0, role: 'extinguisher', walled: true });
+        run(r, w, () => { for (let j = 0; j < list.length; j++) { const name = list[i++ % list.length]; if (ONCE.test(name)) { if (once.has(name)) continue; once.add(name); } return thing(name); } return null; }, { space: o.space || 0.5, role: 'along the wall', most: o.most || 9, walled: true });
+      }
+    };
+    const ALL = ALONG[Q.kind] || ALONG.other;
+
+    // ---- the other rooms -----------------------------------------------------------------------------------------------
+    const line = (r, names, role) => { const ws = wide(r) >= deep(r) ? ['back', 'front', 'right', 'left'] : ['right', 'left', 'back', 'front']; for (const name of names) first(r, ws, thing(name), { role: role || name }); };
+    const more = (r, names, most, space) => dress(r, names.map((n) => () => thing(n)), { most, space });
+    const OTHER = {
+      boiler: (r) => { line(r, area(r) > 26 ? ['boiler', 'boiler', 'heater', 'compressor', 'pumps'] : ['boiler', 'heater', 'compressor', 'pumps']); more(r, ['pipes', 'panel', 'toolcab', 'shelf'], 3, 0.3); },
+      cooling: (r) => { line(r, ['compressor', 'compressor', 'pumps', 'airbox']); more(r, ['pipes', 'panel', 'bottles', 'shelf'], 3, 0.4); },
+      power: (r) => { line(r, ['switch', 'switch', 'panel']); more(r, ['panel', 'switch', 'shelf'], 3, 0.4); },
+      shop: (r) => { line(r, ['repair', 'lathe', 'toolcab', 'drill', 'welding']); more(r, ['toolboard', 'shelf', 'grinder', 'toolcab', 'trash'], 4, 0.3); },
+      lab: (r) => { line(r, ['worktable', 'worktable', 'sink3', 'fridge'], 'lab bench'); more(r, ['shelf', 'worktable', 'filer', 'eyewash'], 4, 0.3); },
+      aid: (r) => { line(r, ['cot', 'handsink', 'filer', 'seat']); more(r, ['shelf', 'eyewash', 'trash'], 2, 0.6); },
+      tasting: (r, a) => { ROOMS.break(r, a); more(r, ['barrel', 'kegs', 'barrel'], 3, 0.6); },
+      spares: (r, a) => ROOMS.supplies(r, a), plan: (r, a) => ROOMS.office(r, a),
+    };
+    return {
+      stands: [],
+      hall() {
+        for (const a of hall) if (a.kind === 'step') step(a); else if (/dock floor/.test(a.kind)) HALLS.staging(a, inside(a));
+        for (const a of hall) skirt(a, ALL, a.kind === 'step' ? {} : { space: 1.4, most: 7 });
+      },
+      room(r, a) { if (a.kind === 'step') { step(a); if (!a.cold) skirt(a, ALL); return true; } const f = OTHER[a.kind]; if (!f) return false; f(r, a); hung(r, board(), 1.05, { role: 'board' }); return true; },
+      mend(l) { for (const a of l) { L.zone = k.zoneOf(a); step(a); } L.zone = 0; },
+    };
+  };
+
+  FI.lacking = (plan, Q) => Q.rooms.filter((a) => a.kind === 'step' && !plan.pieces.some((p) => p.main === a.id));
+  FI.short = (plan, Q) => FI.lacking(plan, Q).length;
+})(typeof window !== 'undefined' ? window : globalThis);
