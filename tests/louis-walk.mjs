@@ -1,7 +1,7 @@
 // Louis' (js/louis-design.js, js/louis-rooms.js) inside: each floor at its own height; every room, stair and elevator reached
 // from the front doors; staff everywhere without crossing a public room; the count room by its two doors alone; no wall
 // ending on a window; the hotel's floors all one; and on foot up both back stairs from the cellar to the roof, up the two
-// stairs of the hall, and into the count room. PART=plan: the plans alone, PART=grounds: the grounds and the ground floor, PART=stairs: the back stairs, PART=rooms: on foot through the places to eat and the theater. SHOTS=1: pictures too. SLOPE=0.04: on ground that rises that much toward the back.
+// stairs of the hall, and into the count room. PART=plan: the plans alone, PART=grounds: the grounds and the ground floor, PART=stairs: the back stairs, PART=rooms: on foot through the places to eat and the theater, PART=staff: and through the staff's rooms. SHOTS=1: pictures too. SLOPE=0.04: on ground that rises that much toward the back.
 import { boot } from './harness.mjs';
 const t = await boot('louis-walk' + (process.env.TAG || '')), { page, open, shot, check } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms)); page.setDefaultTimeout(0);
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready && MB.insideLive);
@@ -20,7 +20,7 @@ const R = await W(() => {
     for (const w of p.windows || []) { if (w.open) continue; out.windows.push(id); const lim = w.wall === 'front' || w.wall === 'back' ? W : D; if (w.a < 0.06 || w.b > lim - 0.06) out.cut.push([r.unit, w.wall, w.a, w.b, 'side']); for (const v of p.walls || []) { const [touch, a, b] = { front: [v.y0 < 0.15, v.x0, v.x1], back: [v.y1 > D - 0.15, v.x0, v.x1], left: [v.x0 < 0.15, v.y0, v.y1], right: [v.x1 > W - 0.15, v.y0, v.y1] }[w.wall]; if (touch && Math.min(b, w.b) - Math.max(a, w.a) > 0.01) out.cut.push([r.unit, w.wall, w.a, w.b, 'inner']); } }
     // (solid: walls less their doors, what is built in under 1.9 m, the shafts and pieces standing in it; 0.25 m kept from each)
     const nx = Math.ceil(W / G), ny = Math.ceil(D / G), g = new Int32Array(nx * ny), inner = p.doors.filter((d) => d.wall === 'inner'), pad = 0.24, hard = []; for (const v of p.walls || []) hard.push([v.x0, v.y0, v.x1, v.y1]); for (const b of p.blocks || []) if (!b.soft && b.z0 < 1.9 && b.z1 > 0.35 && !(id === 'theater' && b.z0 < 0.01 && b.z1 < 1.9)) hard.push(b.rect); // (the theater's tiers and stage are walked on: louis-rooms.mjs goes up their steps)
-    for (const q of p.pieces) if (q.rect && !q.flat && q.z0 < 1.9 && q.z1 > 0.1) hard.push(q.rect);
+    for (const q of p.pieces) if (q.rect && !q.flat && q.z0 < 1.9 && q.z1 > 0.1) { if (q.role === 'archway') hard.push([q.rect[0], q.rect[1], q.rect[0] + 0.1, q.rect[3]], [q.rect[2] - 0.1, q.rect[1], q.rect[2], q.rect[3]]); else hard.push(q.rect); } // (one walks through that)
     for (const s of zones.values()) if (s.shaft && r.floor >= s.floor && r.floor <= s.to) { const c = [[s.rect[0], s.rect[1]], [s.rect[2], s.rect[3]]].map((q) => { const m = o.X.to(q[0], q[1]), e = [m[0] - r.frame.o[0], m[1] - r.frame.o[1]]; return [r.frame.u, r.frame.n].map((v) => e[0] * v[0] + e[1] * v[1]); }); hard.push([Math.min(c[0][0], c[1][0]), Math.min(c[0][1], c[1][1]), Math.max(c[0][0], c[1][0]), Math.max(c[0][1], c[1][1])]); }
     const free = (x, y) => { if (x < pad || y < pad || x > W - pad || y > D - pad) return false; for (const d of inner) { const v = p.walls[d.wi], up = v.x1 - v.x0 < v.y1 - v.y0, a = up ? y : x, b = up ? x : y, lo = up ? v.x0 : v.y0, hi = up ? v.x1 : v.y1; if (Math.abs(a - d.x) < Math.max(0.12, d.w / 2 - 0.2) && b > lo - 0.4 && b < hi + 0.4) return true; } return !hard.some((q) => x > q[0] - pad && x < q[2] + pad && y > q[1] - pad && y < q[3] + pad); };
     for (let i = 0; i < nx * ny; i++) g[i] = free(((i % nx) + 0.5) * G, (Math.floor(i / nx) + 0.5) * G) ? -1 : 0;
@@ -78,13 +78,13 @@ const way = (id, a, b) => W(([id, a, b]) => {
   const see = (m, n) => { const d = Math.hypot(n[0] - m[0], n[1] - m[1]); for (let t = 0; t <= d; t += 0.08) if (!free(m[0] + ((n[0] - m[0]) * t) / (d || 1), m[1] + ((n[1] - m[1]) * t) / (d || 1))) return false; return true; }, w = [L[0]]; for (let i = 0; i < L.length - 1;) { let j = L.length - 1; while (j > i + 1 && !see(L[i], L[j])) j--; w.push(L[j]); i = j; } return w.map((q) => out(...q));
 }, [id, a, b]);
 const cross = async (name, id, a, b, z, after = []) => { const w = await way(id, a, b); if (!w) return check(name, false, 'no way on the plan'); return leg(name, [...w, ...after], z); };
-if (PART !== 'stairs' && PART !== 'rooms') {
+if (PART !== 'stairs' && PART !== 'rooms' && PART !== 'staff') {
   await W(() => { const o = MB.insideLive.of(MB.doc.get('buildings', window.SC)), a = o.X.to(0, -84); MB.walk.goTo(a[0], a[1], 0); }); await sleep(1500);
   await out9('in at the gates and round the fountain', [[46, -48], [46, -36], [34, -30], [34, -10], [46, -4]]); await out9('by the side walk to the garden doors', [[60, -5.5], [93.5, -5.5], [93.5, 29.1], [89, 29.1]]);
   await out9('through the parking to the back', [[93.5, 29.1], [103.5, 27.3], [103.5, 63.5], [40, 63.5]]); await out9('and in at the dock', [[21.5, 63.5], [21.5, 57.6], [21.5, 50]]);
 }
 // (in at the front, up a stair of the hall, round the balcony)
-if (PART !== 'stairs' && PART !== 'rooms') { await jump(46, -7, 0.2); await leg('in at the front doors', [[46, -3], [46, 1.5]], 0); await leg('through the arcade onto the casino floor, round the flowers', [[43.7, 3.4], [43.7, 9.2], [46, 12], [46, 16], [46, 20.4], [47.9, 21.4], [47.9, 24]], 0);
+if (PART !== 'stairs' && PART !== 'rooms' && PART !== 'staff') { await jump(46, -7, 0.2); await leg('in at the front doors', [[46, -3], [46, 1.5]], 0); await leg('through the arcade onto the casino floor, round the flowers', [[43.7, 3.4], [43.7, 9.2], [46, 12], [46, 16], [46, 20.4], [47.9, 21.4], [47.9, 24]], 0);
 await leg('up the hall\'s stairs to the balcony', [[47.9, 21.2], [46, 20], [46, 12], [43.7, 9.2], [43.4, 2.7], [36, 2.7], [33.1, 3.6], [33.1, 15.8]], 5.5); await leg('round to the elevators upstairs', [[46, 16.6], [61, 16], [79.7, 16.4], [79.7, 20], [87, 20.1], [88, 29.1], [79.4, 29.1]], 5.5); await leg('along the gallery', [[79.4, 43.5], [70, 43.4], [16, 43.4]], 5.5);
 // (down the other)
 await jump(58.8, 16, 5.5); await leg('and down the other', [[58.8, 3.6], [52, 3]], 0); }
@@ -99,18 +99,29 @@ if (PART === 'rooms' || !PART) {
   await jump(71.5, 15.4, 5.5); await leg('into Apres Moi and up to the last row', [[72.1, 13.2], [72.1, 7.05], [66, 7.05], [62.4, 7.05]], 7.12); await leg('down again and up on the stage by the front steps', [[72.1, 7.05], [72.1, 13.2], [74.6, 13.2]], 6.4);
   await jump(82.4, 4, 5.5); await leg('and up on it from behind', [[80.4, 4], [80.4, 0.75], [78, 0.75]], 6.4);
 }
+// (behind the scenes: from the staff's hall into each room and across it)
+if (PART === 'staff' || !PART) {
+  await jump(80.4, 43.2, 0); await leg('from the staff hall into the cage', [[80.4, 41]], 0); await cross('past its windows to the vault', 'cage', [80.4, 41], [83.3, 36], 0, [[84.7, 36]]); await cross('and in at the open gate', 'vault', [84.7, 36], [87.3, 36], 0);
+  await jump(71.6, 43.2, 0); await leg('through the arch into the count room', [[71.6, 47.4], [74, 47.4]], 0); await cross('between its tables to the carts', 'count', [74, 47.4], [74, 53], 0, [[72.4, 53]]); await cross('and all the way along it', 'count', [74, 53], [91, 49], 0);
+  await jump(62, 43.2, 0); await leg('into security', [[62, 45.2]], 0); await cross('round the desks to the small room', 'security', [62, 45.2], [62.2, 52.6], 0); await W(() => MB.walk.look(Math.PI / 2, -0.08)); await sleep(500); await page.keyboard.press('KeyE'); await sleep(1200); await leg('its door opened, and in', [[63.7, 52.6]], 0);
+  await jump(35, 43.2, 0); await leg('into the locker room', [[35, 45.2]], 0); await cross('past the lockers to the showers', 'lockers', [35, 45.2], [33.6, 54], 0); await jump(48.5, 43.2, 0); await leg('into the staff dining room', [[48.5, 45.2]], 0); await cross('between its tables to the far corner', 'dining', [48.5, 45.2], [41.6, 52.8], 0);
+  await jump(81.5, 6, 0); await leg('from the pantry into the bell desk\'s room', [[81.5, 7.8]], 0); await cross('along it to the luggage', 'bell', [81.5, 7.8], [88, 7.6], 0, [[88, 6]]); await cross('round its racks', 'luggage', [88, 6], [86, 1.2], 0); await jump(5, 29, 0); await leg('into the store', [[5, 31.4]], 0);
+  await jump(6.6, 46, 5.5); await leg('upstairs into the wardrobe', [[6.6, 47.6]], 5.5); await cross('between its rails', 'wardrobe', [6.6, 47.6], [11.9, 55.2], 5.5); await jump(49.2, 46, 5.5); await leg('into the camera room', [[49.2, 47.8]], 5.5); await cross('between its desks to the pictures', 'cameras', [49.2, 47.8], [49.2, 55.2], 5.5);
+  for (const [id, x, name] of [['slots', 20, 'the slot workshop'], ['dress1', 29.7, 'a dressing room'], ['dress2', 36.4, 'the other'], ['offices', 65, 'the offices'], ['meeting', 78, 'the meeting room'], ['records', 88.1, 'the records']]) { await jump(x, 46, 5.5); await cross('into ' + name, id, [x, 47.7], [x, 55], 5.5); }
+  await jump(1.2, 39, 5.5); await cross('to the manager\'s desk', 'manager', [2.9, 39], [9.6, 39], 5.5); await jump(87, 46, 5.5); await cross('into the directors\' room and out by its other door', 'execs', [87, 44.4], [82, 41], 5.5, [[80.6, 41]]);
+}
 // a back stair, floor by floor: the first flight on the right hand going in, the next back on the left; two turns to a
 // palace floor
 const Z = [-4, 0, 5.5, ...Array.from({ length: 15 }, (_, i) => +(11 + 3.4 * i).toFixed(2))], stair = async (name, cx, fy, s, right) => {
   const F = [cx, fy - s * 0.6], hand = right * 0.66, deep = fy + s * 5.05, mouth = fy + s * 0.8, turn = [[cx + hand, mouth], [cx + hand, deep], [cx - hand, deep], [cx - hand, mouth]]; await jump(F[0], F[1], -4); let ok = true;
   for (let i = 0; i < Z.length - 1 && ok; i++) { const two = Z[i + 1] - Z[i] > 5; ok = await leg(`${name}: up to ${i === Z.length - 2 ? 'the roof' : 'level ' + i}`, [[cx, mouth], ...turn, ...(two ? turn : []), [cx, mouth], F], Z[i + 1]); } return ok;
 };
-if (PART !== 'grounds' && PART !== 'rooms') {
+if (PART !== 'grounds' && PART !== 'rooms' && PART !== 'staff') {
   if (await stair('the stairs', 78.9, 28, -1, -1)) { await leg('out on the roof', [[78.9, 29.4], [78.9, 31.5]], 58.7); await leg('across it to the staff\'s stair', [[78.9, 33], [40, 34.5], [16, 27], [12.5, 26.8]], 58.7); await leg('in at their door', [[12.5, 29.2]], 58.6); }
 await stair('the staff\'s stairs', 12.5, 30.2, 1, 1);
 }
 // (and out at both ends of the first hotel floor, onto the palace's roof)
-if (PART !== 'rooms') {
+if (PART !== 'rooms' && PART !== 'staff') {
 await jump(12, 29.1, 11); await leg('out on the low roof', [[7, 29.1], [4, 29.1]], 11.1); await jump(84, 29.1, 11); await leg('and at the other end', [[85, 29.1], [88.5, 29.1]], 11.1);
 await jump(40, 43.2, 0); await leg('along the staff hall into the count room', [[71.6, 43.2], [71.6, 47.4], [76, 47.4]], 0);
 }

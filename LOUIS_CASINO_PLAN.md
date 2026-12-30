@@ -178,6 +178,27 @@ Differences from the plan:
 - **The water does not move.** Its level is fixed when the casino is placed.
 - **The Hall of Mirrors** has its tall mirrors now, with painted reflections, on every pier and beside the stairs, and seats round two carpets.
 
+### Behind the scenes, as built (stage 7)
+
+`js/louis-fit.js` lays 33 more rooms, with a small new set, `backfix` (js/furnish-backstairs.js). `tests/louis-rooms.mjs` checks them; `PART=staff` of `tests/louis-walk.mjs` walks through them.
+
+- **Cage:** four windows with gilt bars, a till and a note counter at each, chip cabinets, a supervisor's desk under the camera pictures.
+- **Vault:** behind the cage, by one door; a steel fence across it with an open gap for a gate, safe-deposit boxes, shelves, two counting tables.
+- **Count room:** eight clear tables with two seats each and a camera over every one. The way in is through the metal detector, with lockers on both sides of it so nobody walks around. The carts have a room of their own, reached only from the count room.
+- **Surveillance** (upstairs): ten banks of camera pictures on one wall, six double desks in two rows, the recorders beside them.
+- **Security:** a counter, three desks, the radio, a console, and a small interview room with a mirror, walled off in the corner.
+- **Staff side, ground floor:** dining room (15 tables, food along the front wall), lockers and showers, loading dock, dry store, two staff ways out, the long hall. A row of servants' bells hangs in each hall.
+- **Upstairs:** wardrobe with its mending and pressing, slot workshop, two dressing rooms, offices, meeting room, records, linen, and two offices in full palace style for the people who run it.
+- **Bell desk, luggage store and the store behind the theater stair:** racks of trunks and hat boxes, brass carts.
+
+Differences from the plan:
+
+- **The count room's two doors** do not lock: the app has no locks between rooms. The rule that is tested is that there is no other way in.
+- **The gate of the vault** is a gap, not a leaf that swings.
+- **Laundry and plant room** are in the cellar, stage 8. The public restrooms, the upstairs elevator lobby, its quiet room and the upper garden landing are in no stage yet and still have only their lamps and fittings.
+
+Changed from stage 6: more tables and one green runner in The Little Peasant; a second carpet and a rope for the buffet line in Let Them Eat; five pictures in the theater's foyer that show the feast with the water higher in each; paler painted curtains in the mirrors, which read as black windows by day.
+
 ### Where Rien and the Royal Getaway go
 
 Neither changes the outside, and the casino floor keeps its size.
@@ -291,7 +312,7 @@ Each stage ends with pictures for you and a commit on this branch. No full suite
 | 4 (built) | Palace set; the lights outside at night | same |
 | 5 (built) | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |
 | 6 (built) | The Little Peasant, Let Them Eat, Rien, Après Moi, kitchens | walk test, no empty floor |
-| 7 | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |
+| 7 (built) | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |
 | 8 | The Last Drop, the Royal Getaway and the cellar | same |
 | 9 | The repeated guest floor, penthouses, roof | same; every floor reached by the stairs and identical; frame rate and file size with 14 floors against one; save, reopen, identical |
 

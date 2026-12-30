@@ -28,8 +28,9 @@
   };
 
   // rooms furnished so far, and the color each wears
-  const FIT = { casino: 'blue', mirrors: 'blue', arcade: 'white', kings: 'crimson', cards: 'green', salon: 'blue', desk: 'white', lounge: 'green', lobby: 'blue', garden: 'green', phones: 'crimson', pass: 'white', lifts: 'white', balcony: 'white', gallery: 'blue', side2: 'white', cafe: 'green', pantry: 'white', rien: 'white', rpantry: 'white', kitchen: 'white', banquet: 'crimson', bkitchen: 'white', theater: 'blue', foyer: 'blue', stage: 'blue' };
-  const OWN = ['gallery', 'balcony', 'side2', 'pantry', 'rpantry', 'kitchen', 'bkitchen', 'stage']; // (these keep the lamps they had)
+  const FIT = { casino: 'blue', mirrors: 'blue', arcade: 'white', kings: 'crimson', cards: 'green', salon: 'blue', desk: 'white', lounge: 'green', lobby: 'blue', garden: 'green', phones: 'crimson', pass: 'white', lifts: 'white', balcony: 'white', gallery: 'blue', side2: 'white', cafe: 'green', pantry: 'white', rien: 'white', rpantry: 'white', kitchen: 'white', banquet: 'crimson', bkitchen: 'white', theater: 'blue', foyer: 'blue', stage: 'blue',
+    cage: 'white', vault: 'white', trap: 'white', carts: 'white', count: 'white', security: 'white', lockers: 'white', dining: 'white', dock: 'white', exit1: 'white', exit2: 'white', hall: 'white', back: 'white', strip: 'white', store: 'white', luggage: 'white', bags: 'white', back2: 'white', strip2: 'white', linen2: 'white', hall2: 'white', wardrobe: 'white', slots: 'white', dress1: 'white', dress2: 'white', cameras: 'white', offices: 'white', meeting: 'white', records: 'white', bell: 'blue', landing2: 'white', manager: 'crimson', execs: 'blue' };
+  const OWN = ['gallery', 'balcony', 'side2', 'pantry', 'rpantry', 'kitchen', 'bkitchen', 'stage', 'cage', 'vault', 'trap', 'carts', 'count', 'security', 'lockers', 'dining', 'dock', 'exit1', 'exit2', 'hall', 'back', 'strip', 'store', 'luggage', 'bags', 'back2', 'strip2', 'linen2', 'hall2', 'wardrobe', 'slots', 'dress1', 'dress2', 'cameras', 'offices', 'meeting', 'records', 'bell', 'landing2']; // (these keep the lamps they had)
 
   Lo.rooms = (P) => {
     const X = -P.W / 2, Y = -P.D / 2, to = (r) => [r2(r[0] + X), r2(r[1] + Y), r2(r[2] + X), r2(r[3] + Y)], out = [], by = new Map(), FH = P.FH;
@@ -154,6 +155,7 @@
     Object.assign(by.get('kitchen').bare, { rooms: [{ rect: [0, 47.46, 16, 56] }, { rect: [0, 44.4, 6.54, 47.46], lamp: { every: 5 } }, { rect: [11.46, 44.4, 16, 47.46], lamp: { every: 5 } }, { rect: [6.66, 44.4, 9.34, 47.34], ...COLD }, { rect: [9.46, 44.4, 11.34, 47.34], finish: F.store.finish, lamp: COLD.lamp }], walls: [[6.54, 44.4, 6.66, 47.34], [11.34, 44.4, 11.46, 47.34], [9.34, 44.4, 9.46, 47.34], [6.54, 47.34, 11.46, 47.46]] }); inner('kitchen', 8, 47.4, 0.9); inner('kitchen', 10.4, 47.4, 0.9);
     Object.assign(by.get('bkitchen').bare, { rooms: [{ rect: [3.26, 18, 14, 27.8] }, { rect: [0, 18, 3.26, 23.14], lamp: { every: 5 } }, { rect: [0, 23.26, 3.14, 27.8], ...COLD }], walls: [[0, 23.14, 3.26, 23.26], [3.14, 23.26, 3.26, 27.8]] }); inner('bkitchen', 3.2, 24.6, 0.9);
     // (a window onto the banquet, where the staff may watch)
+    Object.assign(by.get('security').bare, { rooms: [{ rect: [56, 44.4, 67.6, 51.4] }, { rect: [56, 51.4, 62.86, 56] }, { rect: [62.98, 51.52, 67.6, 56], lamp: { every: 5 } }], walls: [[62.86, 51.4, 67.6, 51.52], [62.86, 51.52, 62.98, 56]] }); inner('security', 62.92, 52.6, 0.9);
     for (const z of ['bkitchen', 'banquet']) by.get(z).bare.views.push({ x: 7.25, y: 18, w: 1.6, sill: 1.1, head: 2.2 });
     // (the theater: nine rows up to a cross aisle, a step of 18 cm to each; the way in level along the back wall, a parapet
     // over it; the stage 90 cm up, steps to it from the house and from the passage behind it)
@@ -163,6 +165,7 @@
 
     // (the rooms with something in them: js/louis-fit.js; the lamps are its own there)
     for (const [id, tone] of Object.entries(FIT)) { const z = by.get(id); z.bare.fit = { id, at: z.rect.slice(0, 2), tone }; if (!OWN.includes(id)) z.bare.lamp = { kind: null }; }
+    for (const id of ['manager', 'execs', 'landing2', 'bell']) by.get(id).bare.finish = F.parquet.finish; // (their floors go with their walls)
 
     // (into the design's meters)
     const pt = (d) => Object.assign({}, d, { x: r2(d.x + X), y: r2(d.y + Y) }), fine = (r) => [r[0] + X, r[1] + Y, r[2] + X, r[3] + Y].map((v) => Math.round(v * 1000) / 1000);

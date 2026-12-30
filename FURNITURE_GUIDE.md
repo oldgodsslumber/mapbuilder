@@ -1926,6 +1926,18 @@ the checker they are hollow.
 **Budgets (L0 / L1):** most kinds 3,000 to 20,000 / 160 to 1,050; `arch` 30,000 / 1,300, `flood` 26,000 / 1,400, `cottage`
 52,000 / 1,500; `feast`, `stalls`, `gowns`, `coppers`, `fence` and `waves` by width.
 
+### 6.44 Backstairs set (js/furnish-backstairs.js)
+
+Family `backfix`: what the staff of a palace use that no other house has. Same `tone` and kit as `royalfix`; loads after
+`feastfix`. No words.
+
+- **Hung:** `camera` (a dark dome, on the ceiling), `bells` (the servants' bells, on springs), `bars` (gilt, for the
+  opening of a cashier's window: set `w` and `h` to the opening).
+- **On a top:** `till`.
+- **Bell desk:** `bellcart`, `baggage` (a stack of trunks and boxes), `bagrack` (bags on shelves).
+
+**Budgets (L0 / L1):** `camera` 1,500 / 120 to `bellcart` 13,000 / 760; `bells` and `bagrack` by width.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the
@@ -2141,6 +2153,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
 | 32 | Palace set | Done: section 6.42, 31 kinds, 4 tones; pass at 600 rolls |
 | 33 | Feast set | Done: section 6.43, 33 kinds, 4 tones; pass at 600 rolls |
+| 34 | Backstairs set | Done: section 6.44, 7 kinds, 4 tones; pass at 600 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)
