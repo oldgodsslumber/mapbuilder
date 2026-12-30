@@ -66,7 +66,8 @@ public static class BuildSection {
 
     Say("Materials: " + head.materials.Length);
     var mats = new Dictionary<int, Material>();
-    foreach (var m in head.materials) {
+    AssetDatabase.StartAssetEditing(); // (all of them written in one go: one at a time takes a quarter of a minute and more)
+    try { foreach (var m in head.materials) {
       string sn = m.shader == "glass" ? "MapBuilder/Glass" : m.shader == "cutout" ? "MapBuilder/Cutout" : m.shader == "opaque" ? "MapBuilder/Opaque" : "MapBuilder/" + char.ToUpper(m.shader[0]) + m.shader.Substring(1);
       var sh = Shader.Find(sn);
       if (sh == null) throw new Exception("the shader " + sn + " is missing");
@@ -84,7 +85,7 @@ public static class BuildSection {
       if (m.shader == "glass") q.SetFloat("_Opacity", m.opacity);
       AssetDatabase.CreateAsset(q, Gen + "/m" + m.id + ".mat");
       mats[m.id] = q;
-    }
+    } } finally { AssetDatabase.StopAssetEditing(); }
 
     Say("Shapes: " + head.meshes.Length);
     var root = new GameObject(name);
@@ -108,7 +109,7 @@ public static class BuildSection {
       if (!looks.ContainsKey(r.mat)) looks[r.mat] = recs[r.mat].map < 0 ? Color.white : Mean(Bytes(all, at, head.textures.First(t => t.id == recs[r.mat].map).png), recs[r.mat].shader == "leaf" || recs[r.mat].shader == "cutout");
       lit.Add(new BakeLight.Item { mesh = m, layer = r.layer, look = looks[r.mat], both = recs[r.mat].@double, along = Array.IndexOf(new[] { "ground", "paved", "yard", "surface" }, recs[r.mat].shader) >= 0, back = !recs[r.mat].@double || r.layer == "ground" || recs[r.mat].shader == "paved" || recs[r.mat].shader == "yard", glow = recs[r.mat].shader == "leaf" ? 0 : recs[r.mat].glow, leaf = recs[r.mat].shader == "leaf" || recs[r.mat].shader == "tree", glass = recs[r.mat].shader == "glass" });
       // (a room's furniture is bumped into by its plain solids below; leaves and water by nothing)
-      if (head.collision && r.layer != "room" && r.layer != "plant" && r.layer != "water" && r.layer != "view") go.AddComponent<MeshCollider>().sharedMesh = m;
+      if (head.collision && r.layer != "room" && r.layer != "detail" && r.layer != "plant" && r.layer != "water" && r.layer != "view") go.AddComponent<MeshCollider>().sharedMesh = m;
     }
     if (head.windows != null && head.windows.Length > 0) {
       var sh = Shader.Find("MapBuilder/Window");
@@ -148,7 +149,7 @@ public static class BuildSection {
     Directory.CreateDirectory(tmp);
     string file = "mb_" + Guid.NewGuid().ToString("N").Substring(0, 12) + ".assetbundle"; // (Unity won't load two bundles of one inner name)
     var man = BuildPipeline.BuildAssetBundles(tmp, new[] { new AssetBundleBuild { assetBundleName = file, assetNames = new[] { Gen + "/" + name + ".prefab" } } },
-      BuildAssetBundleOptions.ForceRebuildAssetBundle | BuildAssetBundleOptions.StrictMode, BuildTarget.StandaloneWindows64);
+      BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle | BuildAssetBundleOptions.StrictMode, BuildTarget.StandaloneWindows64);
     if (man == null) throw new Exception("Unity could not write the bundle (its log says why)");
     string dst = Path.Combine(outDir, name + ".assetbundle");
     if (File.Exists(dst)) File.Delete(dst);

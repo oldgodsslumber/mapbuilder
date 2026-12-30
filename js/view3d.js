@@ -6835,20 +6835,22 @@
   // A spiral truck ramp (feature truck-ramp) round (x, y): a sloping concrete deck from radius 4 to
   // R climbing one turn a floor from z0 to top, its underside, a parapet on its rim, a solid round
   // core, columns at the rim every quarter turn
-  function truckRamp(geo, x, y, R, z0, top, floors, k) {
+  function truckRamp(geo, x, y, R, z0, top, floors, k, start) { // (start: the way it meets each floor, open there)
     const r0 = 4.2, n = 28, turns = Math.max(1, floors), H = top - z0, th = 0.7, par = 1.1;
     const P3 = (a, rr, z) => w3(x + rr * Math.cos(a), y - rr * Math.sin(a), z);
     const dq = (a1, b1, c1, d1, kk) => { geo.quad(a1, b1, c1, d1, kk); geo.quad(d1, c1, b1, a1, kk); };
     const deck = k, under = shadeRgb(k, 0.72), edge = shadeRgb(k, 0.86), rim = shadeRgb(k, 1.06);
     for (let i = 0; i < turns * n; i++) {
-      const a0 = (i / n) * 2 * Math.PI, a1 = ((i + 1) / n) * 2 * Math.PI, z0a = z0 + 0.3 + (H - 0.3) * i / (turns * n), z1a = z0 + 0.3 + (H - 0.3) * (i + 1) / (turns * n);
+      const a0 = (start || 0) + (i / n) * 2 * Math.PI, a1 = (start || 0) + ((i + 1) / n) * 2 * Math.PI, open = start != null && (i % n < 2 || i % n > n - 3), z0a = z0 + 0.3 + (H - 0.3) * i / (turns * n), z1a = z0 + 0.3 + (H - 0.3) * (i + 1) / (turns * n);
       dq(P3(a0, r0, z0a), P3(a0, R, z0a), P3(a1, R, z1a), P3(a1, r0, z1a), deck);
       if (z0a - th > z0 + 0.05) dq(P3(a0, r0, z0a - th), P3(a1, r0, z1a - th), P3(a1, R, z1a - th), P3(a0, R, z0a - th), under);
+      if (open) { dq(P3(a0, R, Math.max(z0, z0a - th)), P3(a1, R, Math.max(z0, z1a - th)), P3(a1, R, z1a), P3(a0, R, z0a), edge); continue; }
+      if (start != null) { const zb = Math.max(z0, z0a - th), zc = Math.max(z0, z1a - th); geo.quad(P3(a1, R, zc), P3(a0, R, zb), P3(a0, R, z0a + par), P3(a1, R, z1a + par), edge); geo.quad(P3(a0, R - 0.25, z0a), P3(a1, R - 0.25, z1a), P3(a1, R - 0.25, z1a + par), P3(a0, R - 0.25, z0a + par), edge); dq(P3(a0, R, z0a + par), P3(a1, R, z1a + par), P3(a1, R - 0.25, z1a + par), P3(a0, R - 0.25, z0a + par), rim); continue; }
       dq(P3(a0, R, Math.max(z0, z0a - th)), P3(a1, R, Math.max(z0, z1a - th)), P3(a1, R, z1a + par), P3(a0, R, z0a + par), edge);
       dq(P3(a0, R, z0a + par), P3(a1, R, z1a + par), P3(a1, R - 0.25, z1a + par), P3(a0, R - 0.25, z0a + par), rim);
     }
     cyl(geo, x, y, z0, top + 1.2, r0, 20, shadeRgb(k, 0.95), shadeRgb(k, 0.8));
-    cityRec({ k: 'truck-ramp', x, y, R, r0, z0, H, turns, par }); // (its lane lines, kerb, handrail and lamps close up)
+    cityRec({ k: 'truck-ramp', x, y, R, r0, z0, H, turns, par, start }); // (its lane lines, kerb, handrail and lamps close up)
     for (let j = 0; j < 4; j++) {
       const a = (j / 4) * Math.PI * 2 + Math.PI / 4, zt = z0 + 0.3 + (H - 0.3) * (turns - 1 + j / 4 + 1 / 8) / turns - th;
       if (zt > z0 + 2) cyl(geo, x + (R - 0.6) * Math.cos(a), y - (R - 0.6) * Math.sin(a), z0, zt, 0.4, 8, edge, null);
@@ -6997,6 +6999,7 @@
     // A logistics centre's spiral truck ramp (feature truck-ramp): the building gives up the end of
     // its front nearer the footprint's second front corner, and a round concrete ramp climbs there
     // one turn a floor, from the street to the roof, a parapet on its rim, round a solid core
+    if (r.industry && !rules && !b._sec) body = MB.industry3d.body(b, { z0, a: body[0].a, fh }) || body; // (floors standing over a truck court: js/industry-3d.js)
     if (r.features.includes('truck-ramp') && !rules && body.length === 1 && !b._sec) {
       const fi = frontWallOf(fp, r.frontDir);
       if (fi >= 0) {
@@ -7060,7 +7063,7 @@
       if (part.podium && !lowDetail) cornice(geo, part.poly, part.b, part.podium.wc, fk, trim, part.podium.mat, part.wallCol);
     }
     if (fk === 'garage' && !lowDetail) garageDecks(geo, fp, z0, r.floors, fh, wallCol);
-    if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh, wc, fk || (storefront ? 'shop' : null));
+    if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, r.industry && !b._sec ? body[0].poly : fp, zG, z0, lift, trim, fh, wc, fk || (storefront ? 'shop' : null));
     if (!lowDetail) {
       // clapboard and shingle get corner boards; shops and blocks of two storeys or more a belt
       // course where the ground floor ends
@@ -7326,6 +7329,7 @@
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.police3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
     }
+    if (r.features.includes('industry') && !b._sec) MB.industry3d.building({ geo, wins, w3, col, shade: shadeRgb, cyl, walls, ramp: (g2, x, y, R, z0r, top, n, k, a0) => { truckRamp(g2, x, y, R, z0r, top, n, k, a0); rampsAt.set(b.id, { x, y, r: R, top: top - z0r }); }, ground: meshGroundAt, zG, z0, fh, low: lowDetail, wall: wallCol, roof: roofCol, trim, row: rowV(r.wallMaterial), truck: (world, t, ang, z) => jpTruck(geo, { wall: { v: 0.5 }, world }, t, ang, () => z, col(0x232426)) }, b);
     // (a town hall's porch, its clock and its flag, js/townhall-3d.js)
     if (r.features.some((f) => /^(town-front|town-clock)$/.test(f))) {
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
@@ -7893,7 +7897,7 @@
         // ---- a generated building ----
         const dot = r.frontDir ? nx * r.frontDir[0] + ny * r.frontDir[1] : 0;
         const isFront = lower && i === frontI, role = isFront || dot > 0.6 ? 'front' : dot < -0.6 ? 'rear' : 'side';
-        const hasDoor = lower && i === doorI;
+        const planned = r.industry && !rules && !b._sec, hasDoor = lower && i === doorI && !planned; // (js/industry-3d.js)
         let doorD = hasDoor && spot ? spot.d : len / 2;
         const centred = Math.abs(doorD - len / 2) < 0.3;
         // a courtyard house's carriageway (buildings.js r.carriageway): tall plank gates at one end of
@@ -7932,6 +7936,7 @@
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
         if (isFront && towerKeep) keepOut.push(towerKeep);
+        if (planned && MB.industry3d.wall({ b, r, part, a, tx, ty, nx, ny, len, at, keepOut, wins, base: part.base, fh, glass, trim, col, shade: shadeRgb, geo, wallCol, low: lowDetail })) continue; // (its docks, doors and windows by its plan)
         let mainDoor = null; // [centre, width] of the front door, once placed
         if (gate) {
           const gh = Math.min(3.6, fh - 0.35);
@@ -8417,7 +8422,7 @@
     // floor they ran across the bottom of every door)
     if (r.piers && lift > 0) return piers(geo, b, r, fp, zG, z0, trim);
     const water = lift > 0 && !/brick|stone|stucco|adobe|concrete|glass|metal/.test(r.wallMaterial || '');
-    let kind = lift > 0 && r1 < 0.6 && !(B.type(b.buildingType) || {}).snowBase ? 'granite' : 'concrete', zTop = lift > 0 ? (water ? z0 - 0.18 : z0) : z0 + 0.14, k;
+    let kind = lift > 0 && r1 < 0.6 && !r.industry && !(B.type(b.buildingType) || {}).snowBase ? 'granite' : 'concrete', zTop = lift > 0 ? (water ? z0 - 0.18 : z0) : z0 + 0.14, k;
     if (lift > 0) k = col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
     else {
       const glassy = wc === 'glass' || fk === 'band';
@@ -13485,7 +13490,7 @@
     const stepK = col('#a3a09a');
     for (let i = from; i < wins.length; i++) {
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1, bottom = w.z - w.h / 2;
-      if (Math.abs(bottom - z0) > 0.3) continue;
+      if (Math.abs(bottom - z0) > 0.3 || w.own) continue; // (w.own: its steps are drawn with it, js/industry-3d.js)
       if ((role >= 2.55 && role < 2.7) || w.gate) {
         if (!lift) continue;
         // a garage door (or a carriageway's gates): down to the drive
@@ -14659,16 +14664,22 @@
     return at;
   }
   // the squares' meshes into group `grp`, the close ones hidden until propDetail looks
+  // The plain shapes of all the squares of one build as single meshes too (userData.lodAll): drawn in
+  // the squares' stead while the camera is close to none of them, which is one drawing for a whole tile
+  // instead of one a square, twice with its shadow. The exports pass them over: the squares have it all.
   function lodMeshes(sink, mat, grp, kind) {
+    const recs = [];
     for (const c of sink.cells.values()) {
       const near = placedMeshes(c.near.inst, mat), far = placedMeshes(c.far.inst, mat);
       // (whole cars and the like come as triangles, in the flat material and the cars' own)
       if (c.near.count) near.push(new THREE.Mesh(c.near.build(), mat));
+      const farInst = far.slice(); // (what the whole tile's mesh stands in for)
       if (c.far.count) far.push(new THREE.Mesh(c.far.build(), mat));
       for (const [k, m] of [['glass', vehicleGlassMat()], ['paint', vehicleMat('paint')], ['chrome', vehicleMat('chrome')]]) if (c.veh[k].count) near.push(new THREE.Mesh(c.veh[k].build(), m));
       let y = 0, ny = 0;
       for (const L of [...Object.values(c.near.inst), ...Object.values(c.far.inst)]) for (let i = 7; i < L.m.length; i += 12) y += L.m[i], ny++;
-      const rec = { near, far, x: c.x, y: ny ? y / ny : 0, z: c.z, range: sink.range, close: false };
+      const rec = { near, far, x: c.x, y: ny ? y / ny : 0, z: c.z, range: sink.range, close: false, farInst, all: null };
+      recs.push(rec);
       for (const m of near) m.visible = false, m.userData.lod = 'near';
       for (const m of far) m.userData.lod = 'far';
       for (const m of [...near, ...far]) {
@@ -14679,9 +14690,20 @@
       }
       if (near.length) propCells.add(rec);
     }
+    const some = recs.filter((r) => r.farInst.length);
+    if (some.length < 2) return;
+    const all = { recs: some, meshes: placedMeshes(mergeInst([...sink.cells.values()].map((c) => c.far.inst)), mat) };
+    for (const m of all.meshes) {
+      Object.assign(m.userData, { lod: 'far', lodAll: true, kind });
+      grp.add(m);
+    }
+    for (const r of some) {
+      r.all = all;
+      for (const m of r.farInst) m.visible = false;
+    }
   }
   function propDetail(full) {
-    const cp = camera.position;
+    const cp = camera.position, turned = new Set();
     for (const c of propCells) {
       let r = c.near[0];
       while (r.parent) r = r.parent;
@@ -14694,6 +14716,12 @@
       c.close = close;
       for (const m of c.near) m.visible = close;
       for (const m of c.far) m.visible = !close;
+      if (c.all) turned.add(c.all);
+    }
+    for (const a of turned) {
+      const on = !a.recs.some((c) => c.close);
+      for (const m of a.meshes) m.visible = on;
+      for (const c of a.recs) for (const m of c.farInst) m.visible = !on && !c.close;
     }
   }
   V3.propDetail = propDetail;
@@ -14702,7 +14730,7 @@
     let near = 0, far = 0;
     for (const c of propCells) {
       for (const m of c.near) if (m.visible) near += m.isInstancedMesh ? m.count : 1; // (a mesh of whole cars counts once)
-      for (const m of c.far) if (m.visible) far += m.isInstancedMesh ? m.count : 1;
+      if (!c.close) for (const m of c.far) far += m.isInstancedMesh ? m.count : 1;
     }
     return { near, far };
   };
@@ -14757,6 +14785,10 @@
       const sheet = (u0, u1, v0, v1, k, lift) => frameSheet(pave, y.world, u0, u1, v0, v1, k, lift);
       // a farm's ground (furniture.js farmyard; farmSheets): plowed earth, vine rows, mulch, hay, gravel; the
       // mown grass between orchard rows is left to the ground itself
+      if (y.industry) { // (a warehouse's or trucking place's yard: js/industry-3d.js)
+        MB.industry3d.yard({ pave, solid, lamps, col, shade: shadeRgb, w3, cyl, z0: floorOf(b), gz, lod: yardLod, sheet, asphalt: asphalt0, apron: apronK, line, gateway: (u0, u1) => gatewayIn(pave, y, u0, u1, 0.9, asphalt0, asphalt0), prop: (y2, o, ang) => yardProp(solid, y2, o, ang, gz, vehSinks), jpTruck: (G, y2, t, ang) => jpTruck(G, y2, t, ang, gz, tyre) }, y, b);
+        continue;
+      }
       const field = (y.fields || []).length ? farmSheets(y) : null;
       for (const f of y.fields || []) {
         if (f.k === 'grass' && f.z == null) continue;
@@ -16107,7 +16139,7 @@
       cabOver(14.3, 16.4, 0.65, 3.25, 1.24);
       return;
     }
-    const big = t.kind === 'wing10', bl = big ? 9.6 : 6.2, zb = big ? 1.15 : 1.0, zt = big ? 3.75 : 3.2, hw = big ? 1.245 : 1.1;
+    const big = t.kind === 'wing10', bl = big ? 9.6 : Math.min(6.2, t.len - 2.2), zb = big ? 1.15 : 1.0, zt = big ? 3.75 : 3.2, hw = big ? 1.245 : 1.1;
     b(0, bl, zb, zt, hw, body); // the wing body
     for (const s of [-1, 1]) { const c = y.world(t.u + s * (hw - 0.02), v0 - bl / 2); geo.box(c[0], g + zt + 0.005, -c[1], 0.03, 0.012, bl / 2, angV, seam); } // the wings' hinge seams
     b(0, bl, zt, zt + 0.012, 0.03, seam); // the roof's middle seam
@@ -16293,16 +16325,16 @@
     }
     // (REGION_PACK_GUIDE.md 8b: whole objects) a stack on a pallet: the pallet's top deck boards
     // over three stringer blocks a side, the load on it stretch-wrapped or in cartons
-    const lb = (du, dv, hu, hv, za, zb, kk) => { const p = y.world(o.u + du, o.v + dv); geo.box(p[0], g + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angV, kk); };
+    const lb = (du, dv, hu, hv, za, zb, kk, to = geo) => { const p = y.world(o.u + du, o.v + dv); to.box(p[0], g + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angV, kk); };
     if (o.t === 'pallets') {
-      const pw = col(0x9a7a4c), pd = shadeRgb(pw, 0.8), hu = o.along ? o.w / 2 : o.len / 2, hv = o.along ? o.len / 2 : o.w / 2;
-      for (const du of [-hu + 0.05, 0, hu - 0.05]) for (const dv of [-hv + 0.05, 0, hv - 0.05]) lb(du, dv, 0.05, 0.05, 0, 0.1, pd); // the blocks
-      for (const du of [-hu + 0.05, 0, hu - 0.05]) lb(du, 0, 0.05, hv, 0.1, 0.12, pd); // the stringer boards
-      for (let i = 0, n = Math.max(5, Math.round((2 * hu) / 0.16)); i < n; i++) lb(-hu + ((2 * hu) * (i + 0.5)) / n, 0, (hu / n) * 0.75, hv, 0.12, 0.14, i % 2 ? pw : shadeRgb(pw, 1.06)); // the top deck, gaps between
+      const pw = col(0x9a7a4c), pd = shadeRgb(pw, 0.8), hu = o.along ? o.w / 2 : o.len / 2, hv = o.along ? o.len / 2 : o.w / 2, fine = o.fine || geo;
+      for (const du of [-hu + 0.05, 0, hu - 0.05]) for (const dv of [-hv + 0.05, 0, hv - 0.05]) lb(du, dv, 0.05, 0.05, 0, 0.1, pd, fine); // the blocks
+      for (const du of [-hu + 0.05, 0, hu - 0.05]) lb(du, 0, 0.05, hv, 0.1, 0.12, pd, fine); // the stringer boards
+      for (let i = 0, n = Math.max(5, Math.round((2 * hu) / 0.16)); i < n; i++) lb(-hu + ((2 * hu) * (i + 0.5)) / n, 0, (hu / n) * 0.75, hv, 0.12, 0.14, i % 2 ? pw : shadeRgb(pw, 1.06), fine); // the top deck, gaps between
       const wrap = (o.u * 7) % 2 < 1;
       lb(0, 0, hu - 0.04, hv - 0.04, 0.14, o.h - 0.02, wrap ? col(0xd6d6cf) : col(0xc9b48a));
       lb(0, 0, hu - 0.05, hv - 0.05, o.h - 0.02, o.h, wrap ? col(0xe2e2dc) : col(0xb8a37a)); // (its top)
-      if (!wrap) for (let z = 0.14 + 0.32; z < o.h - 0.1; z += 0.32) lb(0, 0, hu - 0.035, hv - 0.035, z - 0.004, z + 0.004, col(0x9a8660)); // the carton courses
+      if (!wrap) for (let z = 0.14 + 0.32; z < o.h - 0.1; z += 0.32) lb(0, 0, hu - 0.035, hv - 0.035, z - 0.004, z + 0.004, col(0x9a8660), fine); // the carton courses
       return;
     }
     if (o.t === 'dumpster') {
@@ -19483,6 +19515,7 @@
     // (and repainting the packs: a pack can have street lamps of its own, furniture.js polesOn)
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain|^biomeRegions$|^meta$/.test(path)) (dirty.poles = true), lampsChanged();
     if (/^zones/.test(path)) lampsChanged(); // (a street's pack picks its lamps)
+    if (/^buildings/.test(path)) LP.dirty = true; // (a truck court's lights)
     if (/^styleLibrary\.|^terrain/.test(path)) paveEpoch++;
   }
   D.on('op', (op) => {
@@ -22737,6 +22770,12 @@
         out.push({ x, z: -y, g: meshGroundAt(p.x, p.y), H, k, e });
       }
     }
+    // (a truck court's lights on their poles, and a small one over each dock: js/industry-3d.js)
+    if (MB.industry3d) for (const b of D.list('buildings')) {
+      if (!b.industryPlan) continue;
+      const q = b.resolved && b.resolved.footprint && b.resolved.footprint[0]; if (!q || q[0] < x0 - 260 || q[0] > x1 + 260 || -q[1] < z0 - 260 || -q[1] > z1 + 260) continue;
+      const y = Fu.yard(b); if (y && y.industry) for (const L of MB.industry3d.lamps(y)) { const p = y.world(L.u, L.v); out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: L.H, k: L.k, e: L.e, dock: L.dock }); }
+    }
     return out;
   }
   V3.lampSpots = lampSpots;
@@ -23561,6 +23600,8 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     else await loadThree();
     return true;
   };
+  // (the same, near as it is drawn here: the pieces that give way to the close level's kept apart, fold)
+  V3.nearParts = (b) => { const q = savedBld(b) || V3.shapeFor(b); return { pos: q.near.pos, col: q.near.col, uv: q.near.uv, wins: q.wins, fold: q.fold || null }; };
   V3.buildingParts = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
     const q = savedBld(b);
@@ -23619,7 +23660,22 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     }
     return out;
   };
+  // A group's materials made ready before it is shown, for the picture the scene is really drawn into
+  // (drawScene: at high quality one of its own, whose shaders are other ones than the screen's); waits
+  // ms at most, then it is made ready on sight, which holds the picture up.
+  function makeReady(grp, ms = 20000) {
+    if (!renderer.compileAsync) return Promise.resolve();
+    const was = renderer.getRenderTarget(), sz = renderer.getDrawingBufferSize(new THREE.Vector2());
+    let p;
+    try {
+      if (look.quality === 'high') { ensurePost(sz.x, sz.y); renderer.setRenderTarget(post.rt); } else renderer.setRenderTarget(null);
+      p = renderer.compileAsync(grp, camera, scene);
+    } catch (e) { p = null; }
+    renderer.setRenderTarget(was);
+    return Promise.race([Promise.resolve(p).catch(() => {}), new Promise((q) => setTimeout(q, ms))]);
+  }
   V3.walkHost = () => ({
+    makeReady,
     THREE, scene, camera, renderer, cam, groups, dirOf, refreshHud, setFly, meshGroundAt,
     // k 0 (outdoors) to 1 (inside a room)
     lightLevels: () => ({ hemi: hemi ? +hemi.intensity.toFixed(3) : null, sun: sun ? +sun.intensity.toFixed(3) : null, indoor: +indoorK.toFixed(3) }),

@@ -154,7 +154,7 @@
     // (its ceiling's lamps: they light the car, and a little of the floor before it)
     const n = inner(c.e), y0 = -spec.d / 2, vm = y0 + (n.v0 + n.v1) / 2; c.lamps = [-0.6, 0.6].map((u) => ({ at: [um + u, 2.1, -vm], color: 0xffedd0, power: 1.9, range: 5, box: [um - n.hu - 0.2, -(y0 + n.v1 + 0.1), um + n.hu + 0.2, -(y0 - 0.3)] }));
     grp.name = 'elevator:' + c.id + '/' + c.key; grp.traverse((o) => { if (o.isMesh) o.userData.interior = true; }); c.grp0 = grp; c.set = set; c.C = C; put(c); slide(c);
-    if (host.renderer.compileAsync) { try { await Promise.race([host.renderer.compileAsync(grp, host.camera, host.scene), new Promise((q) => setTimeout(q, 3000))]); } catch (e) { /* compiled on sight */ } }
+    await host.makeReady(grp);
     if (cars.get(name(c.id, c.key, c.i)) !== c) { gone(c); return; }
     grp.visible = false; host.scene.add(grp); c.grp = grp;
   }

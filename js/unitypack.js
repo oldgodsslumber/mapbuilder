@@ -368,6 +368,7 @@
 
   // ---- the pack --------------------------------------------------------------------------------------
   const NEXT = 70, THINGS = 90, HOURS = { day: 14, sunset: 18.4, night: 0 }; // (past the box: close shapes this far, street things this far)
+  const LAWN = 24, BLADES = 150000; // (grass tufts this far round the marker, triangles of them at most)
   const LEAVES = 300000; // (triangles of close trees past the box, the nearest first)
   const pause = () => new Promise((r) => setTimeout(r, 0));
   // s: {name, area, stand {x, y, z (null: the ground), heading (what is seen first, degrees clockwise from north)}, preset
@@ -475,13 +476,29 @@
     for (const [i, b] of list.entries()) {
       stop();
       if (i % 10 === 0) { log(`Building ${i + 1} of ${list.length}`); await pause(); }
-      const p = V3.buildingParts(b);
+      const p = b.resolved && footOf(b).length >= 3 ? V3.nearParts(b) : null; // (what folds away for the close level's own is left out: detail, below)
       if (!p) continue;
       walls('building', p.pos, p.col, p.uv, cutter(cuts.get(b.id) || []));
       const kept = V3.buildingWins(b.id), wins = (kept.length ? kept : p.wins).filter((w) => !hidden.has(w));
       for (const w of wins) addWindow(S, solid, glass, w);
       const g = wins.length && MB.openings.build(THREE, wins, 0, 0, 1e12);
       if (g) { addMesh(THREE, S, mats, new THREE.Mesh(g, sc.mats.flat), 'building'); g.dispose(); }
+    }
+
+    // the close level's own pieces of the box and its buildings (js/close-city.js, close-props.js,
+    // close-structures.js): signs, awnings, ornament, lamps, hydrants, the curb. Layer 'detail'
+    log('Signs, trim and street things close up');
+    await pause();
+    stats.detail = detail(THREE, S, mats, s, st, sc, list, one);
+    if (s.furniture && MB.worksLive && MB.worksLive.plain) for (const b of list) {
+      stop();
+      if (!MB.worksLive.has(b)) continue;
+      for (const y of await MB.worksLive.plain(b)) { // (a yard's racks, pumps, stands)
+        const g = new THREE.BufferGeometry();
+        for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(y[k], 3));
+        const m = new THREE.Mesh(g, sc.mats.flat), of = y.material.opacity < 1 ? { list: mats.list, of: () => ({ mat: glass, color: [1, 1, 1], vc: true, rep: null, lift: 0 }) } : mats;
+        addMesh(THREE, S, of, m, 'object'); g.dispose();
+      }
     }
 
     // how far the view goes: from the marker, past the box's farthest corner; street things less far
@@ -561,7 +578,7 @@
         const meshes = [];
         const walk = (m, obj) => {
           const u = m.userData || {}, id = u.objId != null ? u.objId : obj;
-          if ((u.lod === 'far' && !beyond) || (!m.visible && !u.lod) || /^close-/.test(m.name || '')) return;
+          if (u.lodAll || (u.lod === 'far' && !beyond) || (!m.visible && !u.lod) || /^close-/.test(m.name || '')) return;
           if (m.isMesh && !m.isSkinnedMesh) meshes.push([m, id]);
           for (const c of m.children) walk(c, id);
         };
@@ -600,7 +617,12 @@
         }
         await pause();
       }
-      if (s.trees && !one) stats.plants = await plants(THREE, S, mats, s, sc);
+      if (s.trees && !one) {
+        stats.plants = await plants(THREE, S, mats, s, sc);
+        const lawn = await MB.closeup.lawn(sc.host, { x: st.x, y: st.y, gz: ground(st.x, st.y) }, LAWN);
+        lawn.items = lawn.items.filter((it) => UP.holds(s.area, it.x, it.y));
+        stats.tufts = await plants(THREE, S, mats, s, sc, { layer: 'plant', lawn, from: st, most: BLADES, took: () => {} });
+      }
       if (beyond) {
         log('The view beyond');
         await pause();
@@ -616,6 +638,11 @@
           if (!ids.some(want)) continue;
           walls('view', g.getAttribute('position').array, g.getAttribute('color').array, g.getAttribute('uv').array, [], (t) => !want(ids[Math.round(B[t] * 255) + Math.round(B[t + 1] * 255) * 256 + Math.round(B[t + 2] * 255) * 65536 - 1]), plainAt);
           await pause();
+        }
+        // (next door's signs, awnings and boxes, as plain as they are from a little way off)
+        for (const [id, d] of seen) {
+          const f = d < reach + NEXT && V3.nearParts(MB.doc.get('buildings', id)).fold;
+          if (f) for (let t = 0; t + 8 < f.pos.length; t += 9) { const c = [0, 1, 2].map((k) => [...f.pos.slice(t + k * 3, t + k * 3 + 3), 0, 0, 0, 0, 0, ...f.col.slice(t + k * 3, t + k * 3 + 3)]); flat(c[0], c[1], c[2]); S.tri('view', far2, c[0], c[1], c[2]); }
         }
         for (const [id, d] of seen) for (const w of V3.buildingWins(id)) addWindow(S, solid, glass, w, { frame: d < reach + NEXT + 20 });
         if (s.trees) {
@@ -657,7 +684,7 @@
       const L = V3.skyAt(s.sky in HOURS ? HOURS[s.sky] : HOURS.day), up = L.sun[1], ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
       const h = Math.max(0, Math.min(1, (up + 0.02) / 0.62)), on = ease(0.2, 0.02, up);
       if (on > 0) for (const p of V3.lampSpots(st.x - R1, -st.y - R1, st.x + R1, -st.y + R1)) {
-        if (Math.hypot(p.x - st.x, -p.z - st.y) > R1) continue;
+        if (p.dock || Math.hypot(p.x - st.x, -p.z - st.y) > R1) continue;
         // (its light on the ground right under it, times its height squared: updateLampPools)
         const e = on * 2.2 * p.e * Math.sqrt(8.6 / p.H) * p.H * p.H;
         S.point(p.x, -p.z, p.g + p.H - 0.15, pt3, 0);
@@ -725,13 +752,38 @@
   let water3m = null;
   const water3 = (THREE) => water3m || (water3m = new THREE.MeshLambertMaterial());
 
+  // ---- the close level's pieces -----------------------------------------------------------------------
+  // Everything js/closeup.js would build round someone in the box, but once, for the box: what stands in it
+  // or on one of its buildings (list). The finest ones only near the marker, as near as the editor has them.
+  function detail(THREE, S, mats, s, st, sc, list, one) {
+    const feet = list.map((b) => { const f = footOf(b), xs = f.map((p) => p[0]), ys = f.map((p) => p[1]); return { f, x0: Math.min(...xs) - 4, x1: Math.max(...xs) + 4, y0: Math.min(...ys) - 4, y1: Math.max(...ys) + 4 }; });
+    const onOne = (x, y) => feet.some((q) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 && (inPoly(q.f, x, y) || MB.geom.nearestOnPoly([...q.f, q.f[0]], x, y).d < 4));
+    const has = (x, y) => (!one && s.furniture && UP.holds(s.area, x, y)) || onOne(x, y), H = sc.host, few = (o) => has(o.x, o.y), was = S.tris;
+    const all = (k) => (x, y, r) => H[k](x, y, r).filter(few), corners = [...UP.corners(s.area), ...feet.flatMap((q) => [[q.x0, q.y0], [q.x1, q.y1]])];
+    const cx = s.area.x, cy = s.area.y, R = Math.max(...corners.map((p) => Math.hypot(p[0] - cx, p[1] - cy))) + 2;
+    const mine = Object.assign({}, H, { cityNear: all('cityNear'), treesNear: s.trees && !one ? all('treesNear') : () => [], archesNear: all('archesNear'), aerialNear: (x, y, r) => { const a = H.aerialNear(x, y, r); return { towers: a.towers.filter(few), cabins: a.cabins.filter(few), cables: a.cables.filter((c) => c.pts.some((p) => has(p[0], p[1]))) }; } });
+    const mat = sc.mats.flat, within = { keep: (t) => (has((t[0][0] + t[1][0] + t[2][0]) / 3, -(t[0][2] + t[1][2] + t[2][2]) / 3) ? [t] : []) };
+    const add = (g, o) => { if (g) { addMesh(THREE, S, mats, new THREE.Mesh(g, mat), 'detail', o); g.dispose(); } };
+    const CC = MB.closeCity, CP = MB.closeProps, box = Object.assign([-1e9, -1e9, 1e9, 1e9], { has });
+    add(CC.build(THREE, mine, cx, cy, R, box));
+    add(CC.build(THREE, mine, cx, cy, R, box, [st.x, st.y]));
+    add(CC.buildHigh(THREE, mine, cx, cy, 0, 1e5));
+    add(CP.build(THREE, mine, cx, cy, R, { cell: box, has }));
+    if (!one && s.furniture) {
+      add(CP.build(THREE, mine, cx, cy, R, { live: true }), within); // (rails, platforms, rice rows)
+      for (const m of MB.closeStructures.build(THREE, mine, cx, cy, R)) { m.updateMatrixWorld(true); addMesh(THREE, S, mats, m, 'detail'); }
+    }
+    return S.tris - was;
+  }
+
   // ---- trees and garden plants: the close level's models ---------------------------------------------
   // A leaf texture takes its plant's color: its own light and dark over its average, times the color
   // (js/closeup.js material). Kept at half that here, and the color doubled, so nothing is clipped.
   // o: past the box instead: {layer, pick(item), from {x, y}, most triangles, took(item)}
+  // or the lawn's tufts: {layer, lawn (MB.closeup.lawn's)}
   async function plants(THREE, S, mats, s, sc, o = null) {
-    const c = await MB.closeup.cookbook(sc.host);
-    let items = c.items.filter((it) => (o ? o.pick(it) : UP.holds(s.area, it.x, it.y)));
+    const c = o && o.lawn ? o.lawn : await MB.closeup.cookbook(sc.host);
+    let items = o && o.lawn ? c.items : c.items.filter((it) => (o ? o.pick(it) : UP.holds(s.area, it.x, it.y)));
     if (o) {
       const far = (it) => Math.hypot(it.x - o.from.x, it.y - o.from.y), size = (id) => c.models[id].reduce((n, p) => n + (p.geo.index || p.geo.getAttribute('position')).count / 3, 0);
       let left = o.most;

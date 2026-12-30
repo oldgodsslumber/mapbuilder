@@ -693,12 +693,12 @@
     const P = (a, rr, z) => [o.x + rr * Math.cos(a), o.y - rr * Math.sin(a), z];
     const zAt = (i) => o.z0 + 0.3 + ((o.H - 0.3) * i) / N;
     for (let i = 0; i < N; i++) {
-      const a0 = (i / n) * 2 * Math.PI, a1 = ((i + 1) / n) * 2 * Math.PI, za = zAt(i), zb = zAt(i + 1);
+      const s0 = o.start || 0, open = o.start != null && (i % n < 2 || i % n > n - 3), a0 = s0 + (i / n) * 2 * Math.PI, a1 = s0 + ((i + 1) / n) * 2 * Math.PI, za = zAt(i), zb = zAt(i + 1);
       if (i % 2 === 0) bar(m, P(a0, rm, za + 0.012), P((a0 + a1) / 2, rm, (za + zb) / 2 + 0.012), UP, 0.06, 0.006, white); // the centre dash
       bar(m, P(a0, o.R - 0.5, za + 0.012), P(a1, o.R - 0.5, zb + 0.012), UP, 0.05, 0.006, yel); // the edge line
       bar(m, P(a0, o.r0 + 0.18, za + 0.08), P(a1, o.r0 + 0.18, zb + 0.08), UP, 0.18, 0.08, kerb); // the kerb at the core
-      bar(m, P(a0, o.R - 0.12, za + o.par + 0.42), P(a1, o.R - 0.12, zb + o.par + 0.42), UP, 0.025, 0.025, steel); // the handrail
-      if (i % 2 === 0) bar(m, P(a0, o.R - 0.12, za + o.par), P(a0, o.R - 0.12, za + o.par + 0.42), [Math.cos(a0), -Math.sin(a0), 0], 0.02, 0.02, steel); // a post
+      if (!open) bar(m, P(a0, o.R - 0.12, za + o.par + 0.42), P(a1, o.R - 0.12, zb + o.par + 0.42), UP, 0.025, 0.025, steel); // the handrail
+      if (i % 2 === 0 && !open) bar(m, P(a0, o.R - 0.12, za + o.par), P(a0, o.R - 0.12, za + o.par + 0.42), [Math.cos(a0), -Math.sin(a0), 0], 0.02, 0.02, steel); // a post
       if (i % 7 === 0) {
         const c = P(a0, o.r0 + 0.06, za + 3.2), r = [Math.cos(a0), -Math.sin(a0), 0];
         obox(m, c, r, 0.06, [-r[1], r[0], 0], 0.25, UP, 0.06, lin(0xdcdcd6)); // a lamp on the core wall
@@ -1323,10 +1323,11 @@
   // its middle and the circle round it), built once and kept while the camera is near: without fine,
   // all but the fine pieces (FINE); with fine ([x, y], the camera's ground point), only the fine
   // pieces within their own reach of it (closeup.js builds those again as the camera moves on)
+  // (cell.has, js/unitypack.js: what is in it asked of it instead)
   CC.build = function (THREE, H, x, y, R, cell, fine) {
     const m = new Mesh(), st = (CC.stats = { tris: 0 });
     const count = (k) => (st[k] = (st[k] || 0) + 1);
-    const out = cell ? (px, py) => !(px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3]) : (px, py, r = R) => Math.hypot(px - x, py - y) > r;
+    const out = cell && cell.has ? (px, py) => !cell.has(px, py) : cell ? (px, py) => !(px >= cell[0] && px < cell[2] && py >= cell[1] && py < cell[3]) : (px, py, r = R) => Math.hypot(px - x, py - y) > r;
     if (H.cityNear) for (const o of H.cityNear(x, y, R)) {
       const f = DRAW[o.k];
       if (!f || HIGH[o.k]) continue;

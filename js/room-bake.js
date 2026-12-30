@@ -179,6 +179,7 @@
     const out = [];
     for (const b of (D.world && D.world.buildings) || []) {
       if (b.designId && MB.insideLive && MB.insideLive.has(b)) continue; // (its inside drawn by hand: js/inside-live.js)
+      if (MB.industryLive && MB.industryLive.takes(b)) continue; // (a warehouse or a trucking place, floor by floor: js/industry-live.js)
       if (!b.interior || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) continue;
       for (const u of [...unitsOf(b), ...(b.resolved.stair && MB.upstairs ? ['up'] : [])]) if (!Bk.entry(b, u) && !none.has(Bk.keyOf(b, u) + JSON.stringify(outline(b)))) out.push([b, u]);
     }

@@ -14,7 +14,7 @@
     jp4: { label: '4-ton trucks', L: 8.4, court: 18, free: 9, lane: 5.6, door: 3.5, stall: [3, 8.4], half: 1.5 },
     jp2: { label: '2-ton trucks', L: 6.2, court: 12.6, free: 6, lane: 5, door: 3.3, stall: [2.8, 6.2], half: 1.3 },
   };
-  const K = MB.docks; if (K) { Q.TRUCKS.semi.door = Q.TRUCKS.straight.door = K.PITCH; Q.DOCK = K.DOOR; Q.SILL = K.SILL; } // (one row of doors for every place: js/dock-rules.js. Its trucks are cut to about 60%; the ones here are true size, for lots that hold them)
+  const K = MB.docks; if (K) { Q.TRUCKS.semi.door = Q.TRUCKS.straight.door = K.PITCH; Q.DOCK = K.DOOR; Q.SILL = K.SILL; } // (one row of doors for every place: js/dock-rules.js.)
   Q.EDGE = 2;                        // inside the lot line: a hedge or a fence, and a way past on foot
   Q.CAR = { stall: [2.7, 5.4], aisle: 6.5 }; Q.CARJP = { stall: [2.5, 5], aisle: 6 };
   Q.WALK = 1.6; Q.HOUSE = [3, 4];    // (a walk along a wall; a gatehouse)

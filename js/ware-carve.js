@@ -16,8 +16,9 @@
   const touch = (a, b) => { const e = 0.04, x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return Math.abs(a[2] - b[0]) < e || Math.abs(a[0] - b[2]) < e ? Math.max(0, y) : Math.abs(a[3] - b[1]) < e || Math.abs(a[1] - b[3]) < e ? Math.max(0, x) : 0; };
   const adder = (l) => (kind, r, more) => { if (r[2] - r[0] < 0.05 || r[3] - r[1] < 0.05) return null; const a = Object.assign({ kind, rect: r.map(r2) }, more); l.push(a); return a; };
 
+  // o.dry: there is no water behind (js/industry-plan.js); a plan sheet leaves it out
   L.carve = (o, opt = {}) => {
-    const T = Q.TYPES[o.type], rnd = rng((opt.seed | 0) * 7919 + 77), kind = Q.KINDS[T.kind]; let best = null; if (!T) return null;
+    const T = Q.TYPES[o.type], rnd = rng((opt.seed | 0) * 7919 + 77), dry = o.dry && ['wharf', 'pier'].includes(T.kind), kind = dry ? Object.assign({}, Q.KINDS[T.kind], { ways: Q.KINDS.big.ways, through: null, docks: 7 }) : Q.KINDS[T.kind]; let best = null; if (!T) return null; // (dry: a shed for the wharf on a lot with no water: docks and a court, like any other)
     const ways = T.wall ? { wall: 1 } : kind.ways, flip = rnd() < 0.5, first = pick(ways, rnd()), list = [first].concat(Object.keys(ways).filter((k) => k !== first));
     for (const way of list) { // (the way it rolled, if the lot takes it; else the others)
       for (let i = 0; i < 14; i++) { const p = L[way](o, T, kind, rnd, way); if (!p) continue; p.problems = L.check(o, p); p.score = -p.problems.length * 100 - Math.max(0, p.waste - 0.05) * 60 + Math.min(6, p.stands.length) + rnd() * 3; if (!best || p.score > best.score) best = p; if (i > 2 && !best.problems.length && best.waste < 0.08) break; }
@@ -109,7 +110,7 @@
   // docks in the front, a court between them and the street; behind it a rail siding or a quay for the kinds that have one
   L.front = (o, T, kind, rnd, way) => {
     const { W, D } = o, jp = T.jp, jit = (a, b) => a + rnd() * (b - a), E = Q.EDGE, M = size(T, kind), th = kind.through, tail = th ? (th === 'quay' && o.water ? Q.QUAY : Q.RAIL.deck + Q.RAIL.track) : Q.SIDE;
-    const truck = K.truck({ depth: Math.min(D * 0.4, D - tail - E - 16), jp, small: T.kind === 'small' && W < 50 }, rnd), C = K.TRUCKS[truck], least = jp && th ? 8.9 : th || jp || W < 26 ? 9.5 : 12, room = D - E - tail - least; if (room < Math.min(C.court[0], 13)) return null;
+    const truck = K.truck({ depth: Math.min(D * (D > 85 ? 0.45 : 0.4), D - tail - E - 16), jp, small: T.kind === 'small' && W < 50 }, rnd), C = K.TRUCKS[truck], least = jp && th ? 8.9 : th || jp || W < 26 ? 9.5 : 12, room = D - E - tail - least; if (room < Math.min(C.court[0], 13)) return null;
     const c = E + clamp(jit(C.court[0], C.court[1]), Math.min(13, room), room), sl = W < 20 ? 0 : Q.SIDE; let bw = Math.min(M[0], W - sl - Q.SIDE); const spare = W - sl - Q.SIDE - bw; if (spare > 0 && spare < 12) bw = W - sl - Q.SIDE; const B = [sl, c, sl + bw, Math.min(D - tail, c + (th ? 99 : M[1]))], p = start(way, truck, T), add = adder(p.lot);
     if (D - tail - B[3] > 0.1 && (th || D - tail - B[3] < 5)) B[3] = D - tail; p.inside = L.inside(bw, deep(B), T, kind, { strip: 'end', through: !!th }, rnd); if (!p.inside) return null;
     const n = clamp(Math.round((p.inside.sd + sl) / K.STALL[0]) + (W > 44 ? Math.round(jit(1, 5)) : W > 28 ? 1 : 0), 2, 12), cw = n * K.STALL[0], end = p.inside.areas.some((a) => a.strip === 2) ? bw - p.inside.sd : bw;
@@ -139,8 +140,8 @@
 
   // cars and the office at the street, a drive down the side, the court behind
   L.back = (o, T, kind, rnd, way) => {
-    const { W, D } = o, jit = (a, b) => a + rnd() * (b - a), E = Q.EDGE, M = size(T, kind), [S1, S2, SA] = K.STALL, truck = K.truck({ depth: D * 0.32, jp: T.jp, small: T.kind === 'small' }, rnd), C = K.TRUCKS[truck], ln = truck === 'rig' ? 7.5 : 6.4;
-    const c = jit(C.court[0], C.court[1]), f = E + S2 + SA + 1.5, sl = Q.SIDE; let bd = D - f - c - 1; if (bd < 15 || W < 34) return null; let row = 0; if (bd > 44 && truck === 'rig') { row = 12.4; bd -= row; } bd = Math.min(bd, M[1]); const cv = f + bd, cd = D - 1 - row - cv, L1 = W - ln; let bw = Math.min(M[0], L1 - sl); if (L1 - sl - bw < 12) bw = L1 - sl; const B = [sl, f, sl + bw, cv];
+    const { W, D } = o, jit = (a, b) => a + rnd() * (b - a), E = Q.EDGE, M = size(T, kind), [S1, S2, SA] = K.STALL, truck = K.truck({ depth: D * (D > 100 ? 0.36 : 0.32), jp: T.jp, small: T.kind === 'small' }, rnd), C = K.TRUCKS[truck], ln = truck === 'rig' || truck === 'semi' ? 7.5 : 6.4;
+    const c = jit(C.court[0], C.court[1]), f = E + S2 + SA + 1.5, sl = Q.SIDE; let bd = D - f - c - 1; if (bd < 15 || W < 34) return null; let row = 0; if (bd > 44 && (truck === 'rig' || truck === 'semi')) { row = C.l; bd -= row; } bd = Math.min(bd, M[1]); const cv = f + bd, cd = D - 1 - row - cv, L1 = W - ln; let bw = Math.min(M[0], L1 - sl); if (L1 - sl - bw < 12) bw = L1 - sl; const B = [sl, f, sl + bw, cv];
     if (cd > C.court[1] + 16) return null; const p = start(way, truck, T), add = adder(p.lot); p.inside = L.inside(bw, bd, T, kind, { strip: T.floors ? 'end' : 'far' }, rnd); if (!p.inside || T.floors) return null;
     if (!docks(p, 0.8, bw - 0.5, truck, B, 'back', { mid: rnd() < 0.6, drive: rnd() < 0.6, most: clamp(Math.round((bw * jit(0.5, 0.85)) / K.PITCH), 2, T.docks || kind.docks) })) return null;
     p.gate = { a: r2(L1), b: r2(W - 0.4), house: false }; street(add, W, p.gate); const n = K.stalls([0, 0, L1 - 3, 1], 'u').n, u = n * S1; add('stalls', [0, E, u, E + S2], { n, along: 'u' }); add('planting', [u, E, L1, E + S2]); add('drive', [0, E + S2, L1, E + S2 + SA]); add('walk', [0, f - 1.5, L1, f]); add('drive', [L1, E, W, cv]);

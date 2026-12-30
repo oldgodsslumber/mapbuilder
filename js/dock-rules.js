@@ -7,7 +7,7 @@
  *   docks.stalls(rect, along)                        car stalls in a rect: { n, w }
  *   docks.gate(W, o)                                 the way in off the street: { a, b, house }
  *   docks.reach(W, D, solid, open, from, to, wide)   which of the points `to` a thing this wide cannot get to
- * Sizes marked * are looked up (INDUSTRY_PLAN.md); the large ones are cut to about 60%. The rest are ours.
+ * Sizes marked * are looked up (INDUSTRY_PLAN.md); trucks true size where a lot holds them. The rest are ours.
  */
 (function (g) {
   const MB = (g.MB = g.MB || {}), Q = (MB.docks = {}), r2 = (v) => Math.round(v * 100) / 100;
@@ -19,12 +19,13 @@
   Q.STALL = [2.7, 5.5, 6.4]; // (a car's stall, and the way behind it)
   Q.WALK = 1.5;
   Q.TRUCKS = {
-    // * (a court of 120 ft and up for a 53 ft trailer, 185 ft with trailers parked across: here a 40 ft trailer, at 60 to 70%)
+    // * (a 53 ft trailer and its 120 ft court, where the lot has the depth; a 40 ft one on a middling lot; a box truck on a tight one)
+    semi: { w: 2.6, l: 16.2, court: [36.6, 40], turn: 13, gate: 10 },
     rig: { w: 2.6, l: 12.4, court: [24, 30], turn: 11, gate: 9 },
     box: { w: 2.45, l: 7.8, court: [14.5, 19], turn: 6.5, gate: 6.5 },
     jp: { w: 2.3, l: 6.4, court: [11.5, 15], turn: 5, gate: 5.5 }, // (a Japanese 4 ton truck or smaller)
   };
-  Q.truck = (o, rnd) => (o.jp ? 'jp' : o.depth >= Q.TRUCKS.rig.court[0] && !o.small ? 'rig' : 'box');
+  Q.truck = (o, rnd) => (o.jp ? 'jp' : o.depth >= Q.TRUCKS.semi.court[0] && !o.small ? 'semi' : o.depth >= Q.TRUCKS.rig.court[0] && !o.small ? 'rig' : 'box');
   // from, to: the free length of the wall. drive: the first door is a drive-in one, down a ramp
   Q.row = (from, to, truck, o = {}) => {
     const n = Math.min(o.most || 99, Math.floor((to - from) / Q.PITCH)); if (n < 1) return [];

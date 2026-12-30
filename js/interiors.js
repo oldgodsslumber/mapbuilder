@@ -9418,7 +9418,7 @@
       const A = at(w.wall, w.a), B = at(w.wall, w.b);
       // (a big box's windows filmed over with its graphics, as a grocery's are: no seeing out, so the
       // world can go dark while you shop, js/interiors-live.js)
-      quadV(parts, bigBox ? 'film' : 'glass', A[0], A[1], B[0], B[1], w.sill, w.head);
+      quadV(parts, bigBox && !plan.room.industry ? 'film' : 'glass', A[0], A[1], B[0], B[1], w.sill, w.head);
       bar(parts, 'frame', w.wall, w.a, w.b, w.sill - 0.03, w.sill + 0.03, 0.12); bar(parts, 'frame', w.wall, w.a, w.b, w.head - 0.05, w.head);
       const n = Math.ceil((w.b - w.a) / 1.5);
       for (let k = 0; k <= n; k++) { const u = w.a + ((w.b - w.a) * k) / n; bar(parts, 'frame', w.wall, Math.max(w.a, u - 0.025), Math.min(w.b, u + 0.025), w.sill, w.head); }
@@ -9501,7 +9501,7 @@
       if (d.wall === 'inner' && d.open !== 'slide') {
         // a plain door in a wall between rooms, hinged at its low end (its high end: d.hinge 'end'),
         // swinging to the side d.swing
-        const w = plan.walls[d.wi], lp = {}, yc = (w.y0 + w.y1) / 2, s = d.hinge === 'end' ? -1 : 1;
+        const w = plan.walls[d.wi], lp = {}, yc = (w.y0 + w.y1) / 2, s = d.hinge === 'end' ? -1 : 1, leaf = plan.room.industry ? 'steeldoor' : 'door';
         // (d.lite: a window in it, a singing room's)
         if (d.look === 'bookcase') secretCase(lp, s, d.w, (sideways(plan, d) ? -1 : 1) * (d.swing || 1));
         else if (d.lite && d.w > 0.6) {
@@ -9509,7 +9509,7 @@
           box(lp, 'door', [m, 0.525, 0], [d.w - 0.02, 1.05, 0.04]); box(lp, 'door', [m, 1.965, 0], [d.w - 0.02, 0.23, 0.04]);
           for (const e of [-1, 1]) box(lp, 'door', [m + e * (gw / 2 + sw / 2), 1.45, 0], [sw, 0.8, 0.04]);
           quadV(lp, 'glass', x0, 0, x1, 0, 1.05, 1.85);
-        } else box(lp, 'door', [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
+        } else box(lp, leaf, [(s * d.w) / 2, 1.04, 0], [d.w - 0.02, 2.08, 0.04]);
         if (d.look !== 'bookcase') hardware(lp, s * (d.w - 0.09), -s, false);
         // (in a wall running front to back the leaf lies along y: turned a quarter, so it opens the other way round)
         if (sideways(plan, d)) rec.leaves.push({ kind: 'swing', sign: -s * (d.swing || 1), rot0: Math.PI / 2, at: [(w.x0 + w.x1) / 2, 0, -(s > 0 ? a : b)], lw: d.w, parts: lp });
@@ -9595,6 +9595,7 @@
     const up0 = [...(plan.pieces || []).filter((p) => p.ceilHole).map((p) => p.ceilHole), ...(plan.ceilCuts || [])], upOwn = (areas || []).filter((a) => a.finish && a.finish.ceiling != null);
     for (const c of minus([[0, 0, W, D]], [...up0, ...upOwn.map((a) => a.rect)])) quadH(parts, 'ceiling', c[0], c[1], c[2], c[3], H, true);
     for (const a of upOwn) for (const c of minus([a.rect], up0)) quadH(parts, 'ceil:' + hex6(a.finish.ceiling), c[0], c[1], c[2], c[3], H, true);
+    for (const q of plan.rooms || []) if (q.top && q.top < H) quadH(parts, 'ceiling', q.rect[0], q.rect[1], q.rect[2], q.rect[3], q.top, true); // (a low room under a high roof: its own ceiling)
     // (a glass ceiling: white bars across it both ways, the panes about a meter and a half)
     for (const a of upOwn) if (a.finish.laylight) { const [x0, y0, x1, y1] = a.rect, nx = Math.max(1, Math.round((x1 - x0) / 1.5)), ny = Math.max(1, Math.round((y1 - y0) / 1.5)); for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx, h = i % 3 ? 0.03 : 0.08; quadH(parts, 'ceil:f4f2ec', Math.max(x0, x - h), y0, Math.min(x1, x + h), y1, H - 0.006, true); } for (let i = 0; i <= ny; i++) { const y = y0 + ((y1 - y0) * i) / ny, h = i % 3 ? 0.03 : 0.08; quadH(parts, 'ceil:f4f2ec', x0, Math.max(y0, y - h), x1, Math.min(y1, y + h), H - 0.01, true); } }
     // (a big box: no ceiling under its roof, the painted steel deck and its open-web joists across

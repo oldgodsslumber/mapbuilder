@@ -43,6 +43,7 @@
   };
   // The wall a hand-placed door is on and how far along it: {i, d}, or null to leave it be.
   Y.door = function (b, fp) {
+    if (b.resolved && b.resolved.industry) return industryDoor(b, fp); // (its front door as planned: js/industry-plan.js)
     const dr = b.yard && b.yard.door, r = b.resolved;
     if (!dr && r && r.frontDir) {
       // a house built in pairs (type.semi, type.garageUnder): its front door toward the end away
@@ -273,7 +274,13 @@
     STORE_DOORS.set(fp, { seed: b.seed, type: b.buildingType, iv, out });
     return out;
   };
+  const industryDoor = (b, fp) => {
+    const p = b.resolved.industry, d = p.floors[0].doors.find((q) => q.kind === 'front') || p.floors[0].doors.find((q) => q.leads[1] === 'out'), lot = MB.doc.get('lots', b.lot); if (!d || !lot) return null;
+    const at = MB.buildings.frontFrame(lot).world(d.at[0], d.at[1]); for (let i = 0; i < fp.length; i++) { const p0 = fp[i], q = fp[(i + 1) % fp.length], len = Math.hypot(q[0] - p0[0], q[1] - p0[1]) || 1, t = ((at[0] - p0[0]) * (q[0] - p0[0]) + (at[1] - p0[1]) * (q[1] - p0[1])) / len, off = Math.abs((at[0] - p0[0]) * (q[1] - p0[1]) - (at[1] - p0[1]) * (q[0] - p0[0])) / len; if (off < 0.15 && t > 0.2 && t < len - 0.2) return { i, d: t }; }
+    return null;
+  };
   Y.extraDoors = function (b, fp) {
+    if (b.resolved && b.resolved.industry) return [];
     const r = b.resolved, B = MB.buildings;
     if (!Y.isHome(b)) return Y.storeDoor(b, fp);
     if (!r.frontDir || !fp || fp.length < 3) return [];

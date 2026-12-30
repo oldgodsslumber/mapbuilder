@@ -104,9 +104,10 @@
     const parked = (u) => L.stalls.some((s) => s.rect[0] < u + 0.7 && s.rect[2] > u - 0.7 && s.rect[1] < 2.4), cu = L.cuts.length ? (L.cuts[0].u0 + L.cuts[0].u1) / 2 : lo; spots.sort((p, q) => parked(p) - parked(q) || Math.abs(p - cu) - Math.abs(q - cu)); // (never at a car's nose where there is another place)
     if (spots.length) out.signs.push(Object.assign({ u: spots[0], v: 0.95 }, own(kind) ? { t: 'monument', h: 1.6, panels: 1 } : MB.furniture.signFor(b, kind, B.rng(b.seed | 0, 'lotsign'))));
     const vill = bl[1] < 9, h = vill ? 5 : 7.5, sg = out.signs[0];
+    const paved = [...solid, ...stops, ...L.stalls.map((q) => q.rect), ...of('accessible parking')], byPaving = (p) => paved.some((q) => Math.hypot(Math.max(q[0] - p[0], 0, p[0] - q[2]), Math.max(q[1] - p[1], 0, p[1] - q[3])) < 5); // (never alone on the grass behind)
     for (const [eu, ev] of [[lo + 0.4, strip + 0.5], [hi - 0.4, strip + 0.5], [lo + 0.4, deep - 0.4], [hi - 0.4, deep - 0.4]]) {
       let best = null; for (let i = 0; i < 40 && !best; i++) for (const p of [[eu, ev + (ev < deep / 2 ? i : -i) * 0.5], [eu + (eu < (lo + hi) / 2 ? i : -i) * 0.5, ev]]) if (!best && clear(p[0] - 0.25, p[0] + 0.25, p[1] - 0.25, p[1] + 0.25) && !(sg && Math.hypot(p[0] - sg.u, p[1] - sg.v) < 2.6) && Math.hypot(Math.max(bl[0] - p[0], 0, p[0] - bl[2]), Math.max(bl[1] - p[1], 0, p[1] - bl[3])) > 1) best = p;
-      if (best && !out.lights.some((q) => Math.hypot(q.u - best[0], q.v - best[1]) < 7)) out.lights.push({ u: best[0], v: best[1], h });
+      if (best && byPaving(best) && !out.lights.some((q) => Math.hypot(q.u - best[0], q.v - best[1]) < 7)) out.lights.push({ u: best[0], v: best[1], h });
     }
     for (const r of of('planting')) if (r[2] - r[0] > 4.4 && r[3] - r[1] > 4.4 && out.trees.length < 5) {
       const u = (r[0] + r[2]) / 2, v = (r[1] + r[3]) / 2; if (Math.hypot(Math.max(bl[0] - u, 0, u - bl[2]), Math.max(bl[1] - v, 0, v - bl[3])) > 4.4 && !out.lights.some((q) => Math.hypot(q.u - u, q.v - v) < 3)) out.trees.push({ u, v });
