@@ -62,7 +62,8 @@
     if (L.navybase) MB.navy3d.grounds({ box, bar, post, quad, line, arc, prism, geo, W, G, world, col, shade, Z0 }, L, low);
     if (L.townhall) MB.townhall3d.grounds({ box, bar, post, quad, prism, geo, world, col, shade, Z0, G }, L, low);
     if (L.palace) MB.louis3d.grounds({ box, bar, post, quad, line, arc, prism, geo, W, G, world, col, shade, Z0, seed: b.seed, lit: K.lit }, L, low);
-    if (fw && !L.palace && !L.station && !L.firehouse && !L.hospital && !L.navybase && !L.townhall) { const [u, v] = L.door, y = v + 0.5, x = fw.rect[1] + 0.35, trim = col(b.resolved.trimColor || '#e9e5da'), z = Z0 + 3.02; box(u - 2.6, x, u + 2.6, y, z, z + 0.32, trim); box(u - 2.5, x + 0.1, u + 2.5, y, z - 0.04, z, shade(trim, 0.8)); box(u - 2.6, x - 0.02, u + 2.6, x, z + 0.1, z + 0.22, col(0x7a2430)); for (const s of [-2.3, 2.3]) box(u + s - 0.17, x + 0.12, u + s + 0.17, x + 0.46, Z0 - 0.1, z, trim); }
+    if (L.jazz) MB.jazz3d.grounds({ box, bar, post, quad, line, arc, prism, geo, W, G, world, col, shade, Z0, seed: b.seed, lit: K.lit }, L, low);
+    if (fw && !L.palace && !L.jazz && !L.station && !L.firehouse && !L.hospital && !L.navybase && !L.townhall) { const [u, v] = L.door, y = v + 0.5, x = fw.rect[1] + 0.35, trim = col(b.resolved.trimColor || '#e9e5da'), z = Z0 + 3.02; box(u - 2.6, x, u + 2.6, y, z, z + 0.32, trim); box(u - 2.5, x + 0.1, u + 2.5, y, z - 0.04, z, shade(trim, 0.8)); box(u - 2.6, x - 0.02, u + 2.6, x, z + 0.1, z + 0.22, col(0x7a2430)); for (const s of [-2.3, 2.3]) box(u + s - 0.17, x + 0.12, u + s + 0.17, x + 0.46, Z0 - 0.1, z, trim); }
     // ---- a police station's gate, run half open along its fence, the post an officer's card is held to; hedges under the
     // front windows, a bench each side of the doors
     if (L.station) {

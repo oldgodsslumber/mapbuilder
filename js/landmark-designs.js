@@ -401,6 +401,8 @@
     }),
     // A French palace of the 1780s run as a casino, its hotel tower behind (js/louis-design.js)
     ...(MB.louis ? [MB.louis.design(base)] : []),
+    // An old downtown casino on the sidewalk, 1920s jazz and Bourbon Street (js/jazz-design.js)
+    ...(MB.jazz ? [MB.jazz.design(base)] : []),
     // A harbour clock tower (Honolulu, 1920s): a slim ten-storey tower on the pier with a clock face
     // a side near the top under a pyramid roof and a flagstaff, a low pier shed either side.
     Object.assign({}, base, {
@@ -641,7 +643,7 @@
   ];
   MB.defaults.okinawaLandmarks = ['d-oki-castle-hall', 'd-oki-arch-gate', 'd-oki-lighthouse', 'd-oki-market-hall', 'd-oki-ferris-wheel'];
   MB.defaults.ruralJapanLandmarks = ['d-rj-castle-keep', 'd-rj-village-shrine', 'd-rj-gassho-house', 'd-rj-yubatake', 'd-rj-fire-lookout', 'd-rj-wood-station', 'd-rj-breakwater-light', 'd-rj-terrace-view'];
-  MB.defaults.westLandmarks = ['d-la-observatory', 'd-sf-ferry-terminal', 'd-sd-bell-tower', 'd-lv-resort-casino', 'd-lv-louis-casino', 'd-hnl-harbor-tower'];
+  MB.defaults.westLandmarks = ['d-la-observatory', 'd-sf-ferry-terminal', 'd-sd-bell-tower', 'd-lv-resort-casino', 'd-lv-louis-casino', 'd-lv-jazz-casino', 'd-hnl-harbor-tower'];
   MB.defaults.tokyoLandmarks = ['d-tky-lattice-tower', 'd-tky-temple-gate', 'd-tky-forest-shrine', 'd-tky-brick-station', 'd-tky-castle-moat', 'd-tky-twin-towers'];
   // the landmark designs every map starts with (the others come with their packs' maps)
   MB.defaults.nycLandmarks = ['d-nyc-deco-spire', 'd-nyc-cathedral', 'd-nyc-terminal'];

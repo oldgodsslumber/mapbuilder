@@ -133,6 +133,11 @@
     ROUND: [8, 6.5, 5, 3.8], LANE: 6, PLAIN: [6, 12], DRIVE: 7.2, WALK: 1.8, OFF: 0.5, // (the fountain's round bed, the drive about it, the court's least and most without one; the drive up to it; a walk, and how far off the wall)
     BACK: 2.1, YARD: [13, 10.5, 8.5], STAFF: 26, DOCK: 21.5, CAFE: 9.6, LIFTS: 29.1, // (the walk behind, the yard for the dock, staff cars; the doors: from the palace's left end, and back from the wings' front)
   };
+  // ---- the grounds of Jazz Age, an old downtown casino (js/jazz-carve.js) ---------------------------------
+  Q.JAZZ = {
+    FRONT: [3.2, 4.5, 6.5, 9], BANQUETTE: 3, GRADE: 0.14, SIDE: 1.2, WALK: 1.7, BACK: 1.7, // (from the front of the lot to the house, the best first; the paving under its galleries; the steepest its drive may be, so that the house can stand level with the sidewalk; the walks on the left, on the right and behind)
+    LANE: 6, TIGHT: 4.2, DOOR: 33.6, DOCK: 17.5, COURT: [45, 17, 60, 29], // (the way back without stalls, and its least; the hotel's own door and the dock, from the house's front left corner; its courtyard)
+  };
   // ---- a gas station's lot (js/fuel-carve.js) ------------------------------------------------------------
   Q.FUEL = {
     ISLAND: 1.2, SPOT: [3, 6.5], PITCH: 7.3, ROWS: 8.8, // (a pump island's width; where a car stands to fill up; one pump to the next along an island; one island's middle to the next's, 24 ft clear between)

@@ -123,7 +123,7 @@ window.MB = window.MB || {};
   FR.wordsOf = (b) => { const y = B.type(b.buildingType) || {}, w = y.sign || FR.WORDS[y.id]; return w ? (Array.isArray(w) ? w : String(w).split('|')) : null; };
   // the name on the front, or null (no business, a row of shops with a board each, Japan's own signs)
   FR.nameOf = (b) => {
-    const r = b.resolved; if (!FR.applies(b) || (r.shops && r.shops.length) || !FR.isPublic(b) || (r.features || []).includes('hospital-front') || (r.shore && r.shore.navybase) || (r.features || []).includes('louis-palace')) return null; // (Louis' is in gold over its doors: js/louis-3d.js) (a hospital's word is on the roof over its doors: js/hospital-3d.js)
+    const r = b.resolved; if (!FR.applies(b) || (r.shops && r.shops.length) || !FR.isPublic(b) || (r.features || []).includes('hospital-front') || (r.shore && r.shore.navybase) || (r.features || []).some((f) => f === 'louis-palace' || f === 'jazz-casino')) return null; // (Louis' is in gold over its doors: js/louis-3d.js) (a hospital's word is on the roof over its doors: js/hospital-3d.js)
     const own = FR.wordsOf(b), ch = B.character(B.type(b.buildingType) || {}), iv = b.interior, placed = iv && iv.venue && MB.interiorKinds && MB.interiorKinds.placeNamed && MB.interiorKinds.placeNamed(iv.venue);
     return B.shopName(b, r.trade || TRADE_OF[ch], null, own || (r.trade || placed ? null : BY_CHAR[ch] ? BY_CHAR[ch].split('|') : null));
   };

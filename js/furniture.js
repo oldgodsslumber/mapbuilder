@@ -281,8 +281,10 @@
         }
         // (a palace casino's gates and its way to the parking: no tree, lamp or pole before either)
         const sh = b.resolved && b.resolved.shore;
-        if (sh && sh.palace) {
+        if (sh && (sh.palace || sh.jazz)) {
           const wo = MB.shorePlan.world(sh);
+          // (and no tree before an old casino's marquee, or its sign cannot be read)
+          if (sh.jazz) { const p = wo(...sh.door), h = R.hitSegment(p[0], p[1], 40, true), sg = h && h.seg; if (sg) { const st = R.stationAt(R.geo(sg), p[0], p[1]); if (!cuts.has(sg.id)) cuts.set(sg.id, []); for (let o = -14; o <= 14; o += 2.8) cuts.get(sg.id).push({ s: st.s + o, side: st.side }); } }
           for (const a of sh.areas) if (a.kind === 'driveway') {
             const [u0, v0, u1] = a.rect, um = (u0 + u1) / 2, p = wo(um, v0), h = R.hitSegment(p[0], p[1], 40, true), sg = h && h.seg; if (!sg) continue;
             const st = R.stationAt(R.geo(sg), p[0], p[1]), half = (u1 - u0) / 2 + (Math.abs(um - sh.door[0]) < 1 ? 3.6 : 1); if (!cuts.has(sg.id)) cuts.set(sg.id, []);

@@ -5678,7 +5678,7 @@
     };
     const roofOver = (pt, x, y) => {
       const rr = pt.r;
-      if (/^louis-/.test((rr.features || [])[0] || '')) return pt.top - 0.1; // (Louis': its tower's lowest windows and its doors open on the roof below)
+      if (/^(louis|jazz)-/.test((rr.features || [])[0] || '')) return pt.top - 0.1; // (Louis': its tower's lowest windows and its doors open on the roof below)
       if (!rr.roof || B.flatRoof(rr.roof)) return pt.top + 0.4; // a parapet or coping
       const half = Math.max(1, (rr.roofSpan || 6) / 2), rise = half * 2 * 0.4 + 0.3;
       if (rr.ridge) return pt.top + rise * Math.max(0, 1 - segDist(x, y, rr.ridge[0], rr.ridge[1]) / half) + 0.2;
@@ -6892,7 +6892,7 @@
       for (const s of r.sections.some((q) => q.structure === 'porch') ? r.sections.slice().sort((p, q) => (q.structure === 'porch') - (p.structure === 'porch')) : r.sections) addBuilding(geo, wins, { id: b.id, seed: b.seed, buildingType: b.buildingType, _sec: true, _of: b.designId, _all: r.sections, _faces: shareFaces, _braces: shareBraces, _parts: [r.footprint, ...r.sections.map((q) => q.footprint)], _solid: [r.structure ? null : r.footprint, ...r.sections.map((q) => (q.structure ? null : q.footprint))], _lift: s.z, _zG: s.detached ? null : zG, _found: s.detached ? 0 : lift, _porch: !!(b.yard && b.yard.porch && b.yard.porch !== 'none'), resolved: Object.assign({}, r, { spire: 0, structure: null, benches: null, look: null }, r.shops && !s.shops && !rowFits(r, s) ? { shops: null, stair: null } : null, s, { sections: null, features: s.features || [] }) }, s.detached ? Math.min(...s.footprint.map((p) => meshGroundAt(p[0], p[1]))) + 0.08 + (s.z || 0) : z0 + s.z);
     }
     // (a waterfront lot's drive, pier, ramp, racks and mast: js/shore-3d.js)
-    if (r.shore && r.shore.palace && !b._sec) LP.dirty = true; // (its lanterns' light)
+    if (r.shore && (r.shore.palace || r.shore.jazz) && !b._sec) LP.dirty = true; // (its lanterns' light)
     if (r.shore && !b._sec) (r.shore.campus ? MB.campus3d : MB.shore3d).draw({ geo, w3, beam, prism, col, shade: shadeRgb, ground: meshGroundAt, mast: (q, z, h) => mastGeo(geo, q, z, h), lit: litFace(wins) }, b, lowDetail);
     // (designer) a part built as an open shelter or a skeletal light tower, not walls and floors
     if (r.structure === 'shelter' || r.structure === 'light-tower' || r.structure === 'antler-arch' || r.structure === 'obelisk' || r.structure === 'colonnade' || r.structure === 'water-tower' || r.structure === 'lookout' || TOKYO_STRUCT.has(r.structure)) {
@@ -7327,6 +7327,8 @@
     }
     // (Louis' columns, its slate and its name, js/louis-3d.js)
     if (r.features.some((f) => /^louis-(palace|tower)$/.test(f))) peak = Math.max(peak || 0, MB.louis3d.draw({ geo, w3, col, shade: shadeRgb, slate: (pts, k) => slopeFace(geo, pts, k, rowV('slate')), lit: litFace(wins) }, { poly: fp, dir: r.frontDir, z0, top, trim, wall: wallCol, roof: roofCol, low: lowDetail, rules: rules || r.facades }, (f) => r.features.includes(f)));
+    // (Jazz Age's galleries, its marquee and its signs, js/jazz-3d.js)
+    if (r.features.includes('jazz-casino') && !b._sec) peak = Math.max(peak || 0, MB.jazz3d.draw({ geo, w3, col, shade: shadeRgb, slate: (pts, k) => slopeFace(geo, pts, k, rowV('slate')), lit: litFace(wins) }, { poly: fp, dir: r.frontDir, z0, top, trim, wall: wallCol, low: lowDetail, seed: b.seed }));
     // (a fire station's sign, its engines' doors and its tower, js/fire-3d.js)
     if (r.features.some((f) => /^(fire-front|engine-front|hose-tower)$/.test(f))) {
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
@@ -22225,7 +22227,8 @@
     }
     // (the lanterns of a palace's court, its drive and its parking, the lamp over its dock)
     for (const b of D.list('buildings')) {
-      const sh = b.resolved && b.resolved.shore; if (!sh || !sh.palace) continue; const wo = MB.shorePlan.world(sh);
+      const sh = b.resolved && b.resolved.shore; if (!sh || !(sh.palace || sh.jazz)) continue; const wo = MB.shorePlan.world(sh);
+      if (sh.jazz) { for (const [u, v, H, e, k, wash] of MB.jazz3d.lamps(sh)) { const p = wo(u, v); if (p[0] > x0 - 40 && p[0] < x1 + 40 && -p[1] > z0 - 40 && -p[1] < z1 + 40) out.push(Object.assign({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k, e }, wash ? { wash } : {})); } continue; }
       for (const [u, v, H, e] of MB.louis3d.lamps(sh)) { const p = wo(u, v); if (p[0] > x0 - 40 && p[0] < x1 + 40 && -p[1] > z0 - 40 && -p[1] < z1 + 40) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k: [1, 0.8, 0.52], e }); }
       for (const [u, v, H, e, wash] of MB.louis3d.washes(sh)) { const p = wo(u, v); if (p[0] > x0 - 5 && p[0] < x1 + 5 && -p[1] > z0 - 5 && -p[1] < z1 + 5) out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H, k: [1, 0.72, 0.4], e, wash }); }
     }

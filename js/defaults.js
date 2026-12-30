@@ -551,6 +551,8 @@
     T({ id: 'landmark', name: 'Landmark (placed by hand)', fills: [], floors: [1, 1], floorHeight: 3.5, setbacks: { front: 0, side: 0, rear: 0 }, maxWidth: 60, maxDepth: 60, roofTypes: ['flat'], yardTrees: [0, 0] }),
     // (Louis', a palace casino with its hotel tower, js/louis-design.js: placed by hand, never by zoning)
     T({ id: 'landmark-casino', name: 'Palace casino (placed by hand)', fills: [], floors: [2, 2], floorHeight: 5.5, setbacks: { front: 16, side: 2, rear: 2 }, maxWidth: 100, maxDepth: 60, roofTypes: ['flat'], windowStyles: ['arched'], wallMaterials: ['limestone'], yardTrees: [0, 0] }),
+    // (Jazz Age, an old downtown casino, js/jazz-design.js: placed by hand, never by zoning)
+    T({ id: 'landmark-old-casino', name: 'Old downtown casino (placed by hand)', fills: [], floors: [1, 1], floorHeight: 4, setbacks: { front: 3.2, side: 1, rear: 2 }, maxWidth: 70, maxDepth: 50, roofTypes: ['flat'], windowStyles: ['french-door'], wallMaterials: ['stucco'], yardTrees: [0, 0] }),
   ];
 
   // A mansion: the house of an estate-density lot. Wide, two or three tall floors, set well back
