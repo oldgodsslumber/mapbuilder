@@ -271,6 +271,10 @@
         const mq = B.marquee ? B.marquee(b) : 0, lt = mq && D.get('lots', b.lot), sg = lt && lt.frontageSegment ? R.seg(lt.frontageSegment) : null, fd = sg && b.resolved && b.resolved.footprint && b.resolved.frontDir;
         if (fd) { const fp = b.resolved.footprint, far = Math.max(...fp.map((p) => p[0] * fd[0] + p[1] * fd[1])), l = fp.filter((p) => p[0] * fd[0] + p[1] * fd[1] > far - 0.3), st = R.stationAt(R.geo(sg), l.reduce((s, p) => s + p[0], 0) / l.length, l.reduce((s, p) => s + p[1], 0) / l.length); if (!fronts.has(sg.id)) fronts.set(sg.id, []); fronts.get(sg.id).push({ s: st.s, side: st.side, half: mq + 0.8 }); if (!cuts.has(sg.id)) cuts.set(sg.id, []); for (let o = -mq; o <= mq + 0.01; o += mq / Math.ceil(mq / 3)) cuts.get(sg.id).push({ s: st.s + o, side: st.side }); }
         const y = F.yard(b);
+        if (y && y.gates) {
+          if (y.seg) for (const q of y.gates) { mouth(y.seg, y.world, q.u0, q.u1); if (!cuts.has(y.seg.id)) cuts.set(y.seg.id, []); for (let u = q.u0 + 0.6; u < q.u1; u += 2.4) { const p = y.world(u, 0), st = R.stationAt(R.geo(y.seg), p[0], p[1]); cuts.get(y.seg.id).push({ s: st.s, side: st.side }); } }
+          continue;
+        }
         if (y && y.seg) {
           mouth(y.seg, y.world, y.gate.u0, y.gate.u1);
           // a gateway as wide as a truck turning in: keep the whole of it clear
@@ -327,7 +331,7 @@
   //   kind: 'warehouse' | 'workshop' | 'factory', bays: [u], back: {u0, u1, v0, v1} | null,
   //   props: [{t: 'car' | 'van' | 'pickup' | 'box-truck' | 'pallets' | 'dumpster' | 'container' |
   //            'tank', u, v, along (true: long side down the lot's depth), len, w, h, color}]
-  F.isYard = (b) => !!b && !b.designId && B.WORKS.includes(B.character(B.type(b.buildingType)));
+  F.isYard = (b) => !!b && !b.designId && (!!(b.resolved && b.resolved.industry) || B.WORKS.includes(B.character(B.type(b.buildingType))));
   const ycache = new Map();
   F.yard = function (b) {
     if (!F.isYard(b)) return null;
@@ -351,6 +355,7 @@
     if (!fp || fp.length < 3 || !lot || !lot.front || lot.front.length < 2) return null;
     const { len, u, v, local, world, ext } = B.frontFrame(lot);
     if (len < 8) return null;
+    if (b.resolved.industry) return planned(b, lot, world, local, len);
     const be = ext(fp), le = ext(lot.polygon);
     const depth = be.v0; // the court: from the lot line to the building's front wall
     if (depth < 9 || be.u1 - be.u0 < (B.BOATS.includes(B.character(B.type(b.buildingType))) || B.FARMS.includes(B.character(B.type(b.buildingType))) ? 5 : 10)) return null;
@@ -622,6 +627,13 @@
   }
   // The fence: every side of the lot but the gateway. A side shared with another works yard
   // is fenced once, by the lot with the lower id.
+  // (a warehouse or a trucking place with its lot laid out: js/industry-plan.js, js/industry-3d.js)
+  function planned(b, lot, world, local, len) {
+    const out = { world, local, kind: 'industry', props: [], office: 'lo', apron: 0, seg: null, s: 0, side: 1 }, geo = frontage(lot, world, len, out);
+    MB.industry3d.fill(out, b, U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0))), lot);
+    if (geo && out.gate) { const p = world((out.gate.u0 + out.gate.u1) / 2, 0), st = R.stationAt(geo, p[0], p[1]); out.s = st.s; out.side = st.side; } else out.seg = null;
+    return out;
+  }
   function fenced(b, lot, out, len) {
     const { world, local } = out, geo = out.geo; delete out.geo;
     const ring = MB.poly.area(lot.polygon) < 0 ? lot.polygon.slice().reverse() : lot.polygon, n = ring.length;
@@ -1333,7 +1345,7 @@
     for (const f of y.fields || []) out.push({ kind: 'field', color: FIELD[f.k] || '#7a8a4a', polygon: f.lo ? f.lo.concat(f.hi.slice().reverse()).map(([a, d]) => y.world(a, d)) : box(f.u0, f.u1, f.v0, f.v1) });
     if (y.court) out.push({ kind: 'court', polygon: box(y.court.u0, y.court.u1, y.court.v0, y.court.v1) });
     for (const s of (y.paved || []).concat(y.pads || [])) out.push({ kind: 'court', polygon: box(s.u0, s.u1, s.v0, s.v1) });
-    if (y.apron > 0.05) out.push({ kind: 'court', polygon: box(y.gate.u0, y.gate.u1, -y.apron, 0) });
+    if (y.apron > 0.05) for (const q of y.gates || [y.gate]) out.push({ kind: 'court', polygon: box(q.u0, q.u1, -y.apron, 0) });
     if (y.lane) out.push({ kind: 'lane', polygon: box(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1) });
     for (const s of y.stalls) out.push({ kind: 'stall', polygon: box(s.u0 + 0.06, s.u1 - 0.06, s.v0, s.v1) });
     if (y.back) out.push({ kind: 'court', polygon: box(y.back.u0, y.back.u1, y.back.v0, y.back.v1) });
