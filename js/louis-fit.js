@@ -20,7 +20,7 @@
       const fam = o.fam || (F.ROYAL.KIT[kind] ? 'royalfix' : F.FEAST.KIT[kind] ? 'feastfix' : 'casinofix'), slots = Object.assign(F.families[fam].slots.kind ? { kind: [kind] } : {}, fam === 'royalfix' || fam === 'feastfix' ? { tone: [o.tone || tone] } : fam === 'casinofix' ? { theme: ['royal'], base: ['fixed'] } : {}, o.slots), key = fam + kind + (o.key || '') + JSON.stringify(slots);
       if (!base.has(key)) base.set(key, F.roll(fam, plan.seed * 131 + base.size * 17 + 5, slots)); const s = JSON.parse(JSON.stringify(base.get(key))), def = F.families[fam];
       for (const d of ['w', 'd', 'h']) { const r = typeof def.dims[d] === 'function' ? def.dims[d](s) : def.dims[d]; s[d] = r3(Math.max(r[0], Math.min(r[1], o[d] != null ? o[d] : (r[0] + r[1]) / 2))); }
-      if (n && s.colors) s.colors.seed = (s.colors.seed + n * 7919) % 1000000007; if (o.colors) Object.assign(s.colors, o.colors); return s;
+      if (n && s.colors) s.colors.seed = (s.colors.seed + n * 7919) % 1000000007; if (o.colors) Object.assign(s.colors, o.colors); if (kind === 'worktable') s.bare = 1; return s; // (no food on it but what T.work sets there)
     };
     T.put = (s, x, y, f = 's', z = 0, o = {}) => { const p = L.put(s, x - X0, y - Y0, typeof f === 'number' ? f : FACE[f], z, Object.assign({ role: s.kind }, o)); if (z > 2.2 || o.hung) p.hung = true; return p; };
     // a table and the chairs round it, a few of them pushed back
