@@ -217,6 +217,9 @@
     },
   });
 
+  // (js/yard-japan.js adds a Japanese yard's: Y.parts[t](p) its parts)
+  Y.kit = { box, tube, rod, turned, board, bend, hash, leaves, petals, blade, pol }; Y.parts = {}; Y.add = (more) => { Object.assign(G, more); Y.SHAPES = Object.keys(G).filter((k) => !k.startsWith('far-')); };
+
   const FUR = { frame: '#2a2b2d', seat: '#2a2b2d' };
   Y.of = (p) => {
     const f = p.fur || FUR, W = '#ffffff';
@@ -235,7 +238,7 @@
       case 'rocker': return [['rocker-frame', f.frame], ['rocker-seat', f.seat]];
       case 'armchair': return [['armchair-frame', f.frame], ['armchair-seat', f.seat]];
     }
-    return null;
+    return Object.hasOwn(Y.parts, p.t) ? Y.parts[p.t](p) : null;
   };
   // which way a piece faces, along (u, v): as it was turned, or for the ones set square to the house, their front
   Y.face = (p) => (p.ang != null ? [Math.cos(p.ang), Math.sin(p.ang)] : p.t === 'table' ? [1, 0] : p.t === 'umbrella' || p.t === 'planter' || p.t === 'sidetable' || p.t === 'firepit' ? [1, 0] : [0, -1]);

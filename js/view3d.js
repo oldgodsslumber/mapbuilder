@@ -14949,6 +14949,7 @@
         plant.inst = {};
         const recs = { bushes: [], flowers: [] };
         const lotG = D.get('lots', b.lot), nola = !!lotG && /^nola-/.test(B.biomeIdOf(b, lotG) || ''); // (New Orleans' gardens grow their own plants close up: js/closeup.js)
+        let ballAs = null; // (another near shape for a ball's leaves: a cloud pad, a tuft of blades)
         let ballSage = false; // (Jackson's silver sagebrush, garden.js prop.sage, grows its own close up: closeup.js bushItem)
         const at = (pu, pv) => g.world(pu, pv);
         const gz = (pu, pv) => { const p = at(pu, pv); return meshGroundAt(p[0], p[1]); };
@@ -15017,7 +15018,7 @@
             // the unit ball or cone (UNIT_SHAPES), sized and set in place
             if (cone && YM) leafy.push({ x: c[0], z: -c[1], shape: 'shrub-cone', plain: 'cone', near: [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], far: [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], k });
             else if (cone) plant.place('cone', [r, 0, 0, c[0], 0, h, 0, z0 + 0.05, 0, 0, r, -c[1]], k);
-            else if (YM) { const sp = (c[0] * 7.3 + c[1] * 3.1) % (Math.PI * 2), x = Math.cos(sp) * r, y = Math.sin(sp) * r; leafy.push({ x: c[0], z: -c[1], shape: 'shrub-' + (Math.abs(Math.floor(c[0] * 3 + c[1] * 5)) % 2), near: [x, 0, y, c[0], 0, h, 0, z0, -y, 0, x, -c[1]], far: [r, 0, 0, c[0], 0, h, 0, z0, 0, 0, r, -c[1]], k }); } // (leaves near by, the ball further off)
+            else if (YM) { const sp = (c[0] * 7.3 + c[1] * 3.1) % (Math.PI * 2), x = Math.cos(sp) * r, y = Math.sin(sp) * r; leafy.push({ x: c[0], z: -c[1], shape: ballAs || 'shrub-' + (Math.abs(Math.floor(c[0] * 3 + c[1] * 5)) % 2), near: [x, 0, y, c[0], 0, h, 0, z0, -y, 0, x, -c[1]], far: [r, 0, 0, c[0], 0, h, 0, z0, 0, 0, r, -c[1]], k }); } // (leaves near by, the ball further off)
             else plant.place('ball', [r, 0, 0, c[0], 0, h, 0, z0, 0, 0, r, -c[1]], k);
             plant.anchor = null;
             return;
@@ -15276,8 +15277,9 @@
             const c = at(p.u, p.v), pk = col(hex(p.pot)), z0 = base, ph = Math.min(0.32, p.h * 0.45);
             cyl(solid, c[0], c[1], z0 - 0.03, z0 + ph, p.r, 8, pk, soil);
             cyl(solid, c[0], c[1], z0 + ph - 0.03, z0 + ph + 0.01, p.r + 0.02, 8, shadeRgb(pk, 1.08), soil);
-            ball(p.u, p.v, p.r * 1.25, Math.max(0.2, p.h - ph + 0.1), col(hex(p.color)), false, z0 + ph - 0.05);
-            if (p.bloom) ball(p.u, p.v, p.r * 0.75, 0.16, col(hex(p.bloom)), false, z0 + p.h - 0.02);
+            ballAs = YM ? YM.potPlant(p) : null;
+            ball(p.u, p.v, p.r * 1.25, Math.max(0.2, p.h - ph + 0.1), col(hex(p.color)), false, z0 + ph - 0.05); ballAs = null;
+            if (p.bloom) { ballAs = 'jp-bloom'; ball(p.u, p.v, p.r * 0.95, 0.16, col(hex(p.bloom)), false, z0 + p.h - 0.06); ballAs = null; }
           } else if (p.t === 'niwaki') {
             // a tree clipped into cloud pads: a crooked trunk, a branch out to each pad, each pad a
             // flattened dome of dark needles
@@ -15286,7 +15288,7 @@
             for (const q of p.pads) {
               const L = Math.hypot(q.du, q.dv);
               if (L > 0.05) put(solid, p.u + q.du / 2, p.v + q.dv / 2, L / 2, 0.03, q.z - 0.12, q.z - 0.06, tk, wAng(q.du, q.dv), base);
-              ball(p.u + q.du, p.v + q.dv, q.r, q.r * 0.75, shadeRgb(k, 0.95 + ((q.r * 37) % 1) * 0.12), false, base + q.z - q.r * 0.3);
+              ballAs = 'jp-pad'; ball(p.u + q.du, p.v + q.dv, q.r, q.r * 0.75, shadeRgb(k, 0.95 + ((q.r * 37) % 1) * 0.12), false, base + q.z - q.r * 0.3); ballAs = null;
             }
           } else if (p.t === 'azalea') {
             // a low clipped azalea: a broad mound, flowers scattered over its top in season
@@ -15308,14 +15310,14 @@
           } else if (p.t === 'potstand') {
             // a stepped plant stand against the wall: two shelves (the higher at the back) on side
             // frames, small pots on both
-            const fk = col(0x6f6a62), shelves = [[0.32, 0.12], [0.62, -0.1]];
+            const fk = col(0x6f6a62), shelves = [[0.32, -0.12], [0.62, 0.1]];
             for (const sd of [-1, 1]) put(solid, p.u + sd * (p.w / 2 - 0.02), p.v, 0.02, 0.24, legLow, 0.64, fk, null, base);
             for (const [z, dv] of shelves) put(solid, p.u, p.v + dv, p.w / 2, 0.11, z - 0.03, z, fk, null, base);
             for (const q of p.pots) {
               const [z, dv] = shelves[q.tier], c = at(p.u + q.o, p.v + dv), pk = col(hex(q.pot));
               cyl(solid, c[0], c[1], base + z, base + z + 0.16, q.r, 7, pk, soil);
               ball(p.u + q.o, p.v + dv, q.r * 1.3, 0.2, col(hex(q.color)), false, base + z + 0.12);
-              if (q.bloom) ball(p.u + q.o, p.v + dv, q.r * 0.7, 0.1, col(hex(q.bloom)), false, base + z + 0.27);
+              if (q.bloom) { ballAs = 'jp-bloom'; ball(p.u + q.o, p.v + dv, q.r * 0.95, 0.1, col(hex(q.bloom)), false, base + z + 0.24); ballAs = null; }
             }
           } else if (p.t === 'laundry') {
             // two laundry stands (a weighted foot, a post, a crossarm) holding two poles along u, the
@@ -15636,7 +15638,7 @@
           }
           if (model) {
             const c = at(p.u, p.v), fv = YM.face(p), e = at(p.u + fv[0], p.v + fv[1]), l = Math.hypot(e[0] - c[0], e[1] - c[1]) || 1, x = (e[0] - c[0]) / l, y = (e[1] - c[1]) / l;
-            near.push({ x: c[0], z: -c[1], far: { pos: solid.pos, col: solid.col, inst: solid.inst }, put: model.map(([shape, k, s = [1, 1, 1]]) => [shape, [x * s[0], 0, y * s[1], c[0], 0, s[2], 0, base, -y * s[0], 0, x * s[1], -c[1]], col(hex(k))]) });
+            near.push({ x: c[0], z: -c[1], far: { pos: solid.pos, col: solid.col, inst: solid.inst }, put: model.map(([shape, k, s = [1, 1, 1], o, turn]) => { let X = x, Y2 = y, q = c; if (o) { q = at(p.u + o[0], p.v + o[1]); const f = at(p.u + o[0] + Math.cos(turn), p.v + o[1] + Math.sin(turn)); X = f[0] - q[0]; Y2 = f[1] - q[1]; } return [shape, [X * s[0], 0, Y2 * s[1], q[0], 0, s[2], 0, base + (o ? o[2] || 0 : 0), -Y2 * s[0], 0, X * s[1], -q[1]], col(hex(k))]; }) });
             solid = whole;
           }
         }
