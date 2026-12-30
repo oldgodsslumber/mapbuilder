@@ -1294,7 +1294,7 @@
       S.lamps = [...(S.lamps || []), [area, [S.at(g, s0 + 0.3, vB + 0.3), S.at(g, s0 + n * w - 0.3, vB + 0.3)]]];
       return true;
     });
-    for (const len of [want, want * 0.75, 2.4, 1.85]) for (const behind of [true, false]) for (const g of walls) for (const u0 of range(g.a + 0.05, g.b - len - 0.05, 0.3).sort((p, q) => Math.abs(p + len / 2 - (g.a + g.b) / 2) * (S.rnd() < 0.5 ? 1 : -1) - Math.abs(q + len / 2 - (g.a + g.b) / 2))) cands.push([g, u0, len, behind]);
+    for (const len of [want, want * 0.75, 2.4, 1.85]) for (const behind of [true, false]) for (const g of walls) for (const u0 of rolledOrder(range(g.a + 0.05, g.b - len - 0.05, 0.3), (p, q) => Math.abs(p + len / 2 - (g.a + g.b) / 2) * (S.rnd() < 0.5 ? 1 : -1) - Math.abs(q + len / 2 - (g.a + g.b) / 2))) cands.push([g, u0, len, behind]);
     for (const [g, u0, len, behind] of cands.slice(0, 160)) if (tryAt(g, u0, len, behind)) { area.layout = g.side === 's' ? 'at the back' : 'at the side'; return true; }
     return false;
   };
@@ -5016,6 +5016,16 @@
   const paired = (S, area) => {
     const u = station(S, { end: 1 }), dy = u.d / 2 + 0.003;
     return { w: u.w, d: 2 * u.d + 0.01, seats: 2.2, put: (x, y, turn) => S.attempt(() => { const c = Math.cos(turn), s = Math.sin(turn), g = `agent ${area.id} ${nextId(S)}`, a = u.lay(area, x + s * dy, y - c * dy, turn, g), b = a && u.lay(area, x - s * dy, y + c * dy, turn + PI, g); if (!b) return false; a.set = true; return passable(S); }) };
+  };
+  // a list in an order rolled by the comparison itself. Never Array.sort for that: a browser asks the comparison in
+  // another order once the code runs hot, and the same seed gave two layouts. (This asks as a cold one did, so what was
+  // rolled before stays; tests/steady-order.mjs)
+  const rolledOrder = (list, cmp) => {
+    const a = list.slice(), n = a.length; if (n < 2) return a; let run = 2; const down = cmp(a[1], a[0]) < 0;
+    for (; run < n; run++) { const o = cmp(a[run], a[run - 1]); if (down ? o >= 0 : o < 0) break; }
+    if (down) for (let i = 0, j = run - 1; i < j; i++, j--) [a[i], a[j]] = [a[j], a[i]];
+    for (let s = run; s < n; s++) { const p = a[s]; let lo = 0, hi = s; while (lo < hi) { const m = lo + ((hi - lo) >> 1); if (cmp(p, a[m]) < 0) hi = m; else lo = m + 1; } for (let i = s; i > lo; i--) a[i] = a[i - 1]; a[lo] = p; }
+    return a;
   };
   const inner = (a, m = 0.06) => [a.rect[0] + m, a.rect[1] + m, a.rect[2] - m, a.rect[3] - m];
   // is it all still got to with what stands now: whatever is to be reached, every door off the floor, and
