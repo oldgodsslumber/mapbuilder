@@ -8094,6 +8094,7 @@
             // a high band of glazing under the eaves of each tall storey
             const wh = Math.min(spec[1], 1.5, fh * 0.3), ww = Math.min(spec[0], plan.pitch - 0.5);
             for (const d of plan.cols) {
+              if (keepOut.up && f && fh - wh - 0.7 < 2.8 && keepOut.up.some((q) => q[2] === f && Math.abs(d - q[0]) < q[1] + ww / 2)) continue; // (a door to steps outside)
               if (ground && fh - wh - 0.7 < 4 && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
               at(d, part.base + (f + 1) * fh - wh / 2 - 0.7, ww, wh, glass);
             }
@@ -8126,6 +8127,7 @@
             // a narrow shop's double door no longer takes all its glass)
             let w2 = ww;
             if (ground) for (const q of keepOut) if (Math.abs(d - q[0]) < q[1] + w2 / 2) w2 = sp === WINDOWS.storefront ? Math.min(w2, 2 * (Math.abs(d - q[0]) - q[1])) : 0;
+            if (keepOut.up && f && keepOut.up.some((q) => q[2] === f && Math.abs(d - q[0]) < q[1] + w2 / 2)) continue;
             if (w2 < (w2 === ww ? 0 : 0.9)) continue;
             if (f > 0 && stairAt[f - 1] && stairAt[f - 1].some((q) => Math.abs(d - q) < w2 / 2 + 0.14)) continue;
             at(d, zc, w2, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [w2 > 2.2 ? 2 : 1, 0, 1] : pn);
@@ -22774,7 +22776,7 @@
     if (MB.industry3d) for (const b of D.list('buildings')) {
       if (!b.industryPlan) continue;
       const q = b.resolved && b.resolved.footprint && b.resolved.footprint[0]; if (!q || q[0] < x0 - 260 || q[0] > x1 + 260 || -q[1] < z0 - 260 || -q[1] > z1 + 260) continue;
-      const y = Fu.yard(b); if (y && y.industry) for (const L of MB.industry3d.lamps(y)) { const p = y.world(L.u, L.v); out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: L.H, k: L.k, e: L.e, dock: L.dock }); }
+      const y = Fu.yard(b); if (y && y.industry) for (const L of MB.industry3d.lamps(y)) { const p = y.world(L.u, L.v); out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: L.H, k: L.k, e: L.e, dock: L.dock, top: L.top }); }
     }
     return out;
   }
@@ -22794,7 +22796,7 @@
     for (const L of lampSpots(x0, z0, x0 + S, z0 + S)) {
       // irradiance under a lamp at height H, r away: E0 (H^2 / (r^2 + H^2))^1.5; a low lamp a smaller,
       // brighter pool than a tall one
-      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = H * 2.2, top = L.g + H;
+      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = H * 2.2, top = L.g + (L.top || H); // (top: how far up walls take its light, where a yard's lamps agree on one height)
       const i0 = Math.max(0, Math.floor((L.x - R - x0) / px)), i1 = Math.min(N - 1, Math.ceil((L.x + R - x0) / px));
       const j0 = Math.max(0, Math.floor((L.z - R - z0) / px)), j1 = Math.min(N - 1, Math.ceil((L.z + R - z0) / px));
       for (let j = j0; j <= j1; j++) {
