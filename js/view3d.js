@@ -6835,20 +6835,22 @@
   // A spiral truck ramp (feature truck-ramp) round (x, y): a sloping concrete deck from radius 4 to
   // R climbing one turn a floor from z0 to top, its underside, a parapet on its rim, a solid round
   // core, columns at the rim every quarter turn
-  function truckRamp(geo, x, y, R, z0, top, floors, k) {
+  function truckRamp(geo, x, y, R, z0, top, floors, k, start) { // (start: the way it meets each floor, open there)
     const r0 = 4.2, n = 28, turns = Math.max(1, floors), H = top - z0, th = 0.7, par = 1.1;
     const P3 = (a, rr, z) => w3(x + rr * Math.cos(a), y - rr * Math.sin(a), z);
     const dq = (a1, b1, c1, d1, kk) => { geo.quad(a1, b1, c1, d1, kk); geo.quad(d1, c1, b1, a1, kk); };
     const deck = k, under = shadeRgb(k, 0.72), edge = shadeRgb(k, 0.86), rim = shadeRgb(k, 1.06);
     for (let i = 0; i < turns * n; i++) {
-      const a0 = (i / n) * 2 * Math.PI, a1 = ((i + 1) / n) * 2 * Math.PI, z0a = z0 + 0.3 + (H - 0.3) * i / (turns * n), z1a = z0 + 0.3 + (H - 0.3) * (i + 1) / (turns * n);
+      const a0 = (start || 0) + (i / n) * 2 * Math.PI, a1 = (start || 0) + ((i + 1) / n) * 2 * Math.PI, open = start != null && (i % n < 2 || i % n > n - 3), z0a = z0 + 0.3 + (H - 0.3) * i / (turns * n), z1a = z0 + 0.3 + (H - 0.3) * (i + 1) / (turns * n);
       dq(P3(a0, r0, z0a), P3(a0, R, z0a), P3(a1, R, z1a), P3(a1, r0, z1a), deck);
       if (z0a - th > z0 + 0.05) dq(P3(a0, r0, z0a - th), P3(a1, r0, z1a - th), P3(a1, R, z1a - th), P3(a0, R, z0a - th), under);
+      if (open) { dq(P3(a0, R, Math.max(z0, z0a - th)), P3(a1, R, Math.max(z0, z1a - th)), P3(a1, R, z1a), P3(a0, R, z0a), edge); continue; }
+      if (start != null) { const zb = Math.max(z0, z0a - th), zc = Math.max(z0, z1a - th); geo.quad(P3(a1, R, zc), P3(a0, R, zb), P3(a0, R, z0a + par), P3(a1, R, z1a + par), edge); geo.quad(P3(a0, R - 0.25, z0a), P3(a1, R - 0.25, z1a), P3(a1, R - 0.25, z1a + par), P3(a0, R - 0.25, z0a + par), edge); dq(P3(a0, R, z0a + par), P3(a1, R, z1a + par), P3(a1, R - 0.25, z1a + par), P3(a0, R - 0.25, z0a + par), rim); continue; }
       dq(P3(a0, R, Math.max(z0, z0a - th)), P3(a1, R, Math.max(z0, z1a - th)), P3(a1, R, z1a + par), P3(a0, R, z0a + par), edge);
       dq(P3(a0, R, z0a + par), P3(a1, R, z1a + par), P3(a1, R - 0.25, z1a + par), P3(a0, R - 0.25, z0a + par), rim);
     }
     cyl(geo, x, y, z0, top + 1.2, r0, 20, shadeRgb(k, 0.95), shadeRgb(k, 0.8));
-    cityRec({ k: 'truck-ramp', x, y, R, r0, z0, H, turns, par }); // (its lane lines, kerb, handrail and lamps close up)
+    cityRec({ k: 'truck-ramp', x, y, R, r0, z0, H, turns, par, start }); // (its lane lines, kerb, handrail and lamps close up)
     for (let j = 0; j < 4; j++) {
       const a = (j / 4) * Math.PI * 2 + Math.PI / 4, zt = z0 + 0.3 + (H - 0.3) * (turns - 1 + j / 4 + 1 / 8) / turns - th;
       if (zt > z0 + 2) cyl(geo, x + (R - 0.6) * Math.cos(a), y - (R - 0.6) * Math.sin(a), z0, zt, 0.4, 8, edge, null);
@@ -6997,6 +6999,7 @@
     // A logistics centre's spiral truck ramp (feature truck-ramp): the building gives up the end of
     // its front nearer the footprint's second front corner, and a round concrete ramp climbs there
     // one turn a floor, from the street to the roof, a parapet on its rim, round a solid core
+    if (r.industry && !rules && !b._sec) body = MB.industry3d.body(b, { z0, a: body[0].a, fh }) || body; // (floors standing over a truck court: js/industry-3d.js)
     if (r.features.includes('truck-ramp') && !rules && body.length === 1 && !b._sec) {
       const fi = frontWallOf(fp, r.frontDir);
       if (fi >= 0) {
@@ -7060,7 +7063,7 @@
       if (part.podium && !lowDetail) cornice(geo, part.poly, part.b, part.podium.wc, fk, trim, part.podium.mat, part.wallCol);
     }
     if (fk === 'garage' && !lowDetail) garageDecks(geo, fp, z0, r.floors, fh, wallCol);
-    if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, fp, zG, z0, lift, trim, fh, wc, fk || (storefront ? 'shop' : null));
+    if (!b._sec || !(b._lift > 0)) foundation(geo, b, r, r.industry && !b._sec ? body[0].poly : fp, zG, z0, lift, trim, fh, wc, fk || (storefront ? 'shop' : null));
     if (!lowDetail) {
       // clapboard and shingle get corner boards; shops and blocks of two storeys or more a belt
       // course where the ground floor ends
@@ -7326,6 +7329,7 @@
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
       if (p) { const len = Math.hypot(q[0] - p[0], q[1] - p[1]), tx = (q[0] - p[0]) / len, ty = (q[1] - p[1]) / len; MB.police3d.draw({ geo, w3, col, shade: shadeRgb }, { mx: (p[0] + q[0]) / 2, my: (p[1] + q[1]) / 2, tx, ty, nx: ty, ny: -tx, len, z0, top, fh, poly: fp, low: lowDetail, ops: ((rules || r.facades || [])[fi] || {}).openings }, (f) => r.features.includes(f)); }
     }
+    if (r.features.includes('industry') && !b._sec) MB.industry3d.building({ geo, wins, w3, col, shade: shadeRgb, cyl, walls, ramp: (g2, x, y, R, z0r, top, n, k, a0) => { truckRamp(g2, x, y, R, z0r, top, n, k, a0); rampsAt.set(b.id, { x, y, r: R, top: top - z0r }); }, ground: meshGroundAt, zG, z0, fh, low: lowDetail, wall: wallCol, roof: roofCol, trim, row: rowV(r.wallMaterial), truck: (world, t, ang, z) => jpTruck(geo, { wall: { v: 0.5 }, world }, t, ang, () => z, col(0x232426)) }, b);
     // (a town hall's porch, its clock and its flag, js/townhall-3d.js)
     if (r.features.some((f) => /^(town-front|town-clock)$/.test(f))) {
       const fi = frontWallOf(fp, r.frontDir), p = fp[fi], q = fp[(fi + 1) % fp.length];
@@ -7893,7 +7897,7 @@
         // ---- a generated building ----
         const dot = r.frontDir ? nx * r.frontDir[0] + ny * r.frontDir[1] : 0;
         const isFront = lower && i === frontI, role = isFront || dot > 0.6 ? 'front' : dot < -0.6 ? 'rear' : 'side';
-        const hasDoor = lower && i === doorI;
+        const planned = r.industry && !rules && !b._sec, hasDoor = lower && i === doorI && !planned; // (js/industry-3d.js)
         let doorD = hasDoor && spot ? spot.d : len / 2;
         const centred = Math.abs(doorD - len / 2) < 0.3;
         // a courtyard house's carriageway (buildings.js r.carriageway): tall plank gates at one end of
@@ -7932,6 +7936,7 @@
         // the door, and whatever else stands at ground level on the front
         const keepOut = []; // [centre, half width] of ground-floor openings that windows give way to
         if (isFront && towerKeep) keepOut.push(towerKeep);
+        if (planned && MB.industry3d.wall({ b, r, part, a, tx, ty, nx, ny, len, at, keepOut, wins, base: part.base, fh, glass, trim, col, shade: shadeRgb, geo, wallCol, low: lowDetail })) continue; // (its docks, doors and windows by its plan)
         let mainDoor = null; // [centre, width] of the front door, once placed
         if (gate) {
           const gh = Math.min(3.6, fh - 0.35);
@@ -8417,7 +8422,7 @@
     // floor they ran across the bottom of every door)
     if (r.piers && lift > 0) return piers(geo, b, r, fp, zG, z0, trim);
     const water = lift > 0 && !/brick|stone|stucco|adobe|concrete|glass|metal/.test(r.wallMaterial || '');
-    let kind = lift > 0 && r1 < 0.6 && !(B.type(b.buildingType) || {}).snowBase ? 'granite' : 'concrete', zTop = lift > 0 ? (water ? z0 - 0.18 : z0) : z0 + 0.14, k;
+    let kind = lift > 0 && r1 < 0.6 && !r.industry && !(B.type(b.buildingType) || {}).snowBase ? 'granite' : 'concrete', zTop = lift > 0 ? (water ? z0 - 0.18 : z0) : z0 + 0.14, k;
     if (lift > 0) k = col(FOUND[kind][1][Math.floor(r2 * 3) % 3]);
     else {
       const glassy = wc === 'glass' || fk === 'band';
@@ -13485,7 +13490,7 @@
     const stepK = col('#a3a09a');
     for (let i = from; i < wins.length; i++) {
       const w = wins[i], role = w.role != null ? w.role : w.solid ? 2.2 : 1, bottom = w.z - w.h / 2;
-      if (Math.abs(bottom - z0) > 0.3) continue;
+      if (Math.abs(bottom - z0) > 0.3 || w.own) continue; // (w.own: its steps are drawn with it, js/industry-3d.js)
       if ((role >= 2.55 && role < 2.7) || w.gate) {
         if (!lift) continue;
         // a garage door (or a carriageway's gates): down to the drive
@@ -14757,6 +14762,10 @@
       const sheet = (u0, u1, v0, v1, k, lift) => frameSheet(pave, y.world, u0, u1, v0, v1, k, lift);
       // a farm's ground (furniture.js farmyard; farmSheets): plowed earth, vine rows, mulch, hay, gravel; the
       // mown grass between orchard rows is left to the ground itself
+      if (y.industry) { // (a warehouse's or trucking place's yard: js/industry-3d.js)
+        MB.industry3d.yard({ pave, solid, lamps, col, shade: shadeRgb, w3, cyl, z0: floorOf(b), gz, lod: yardLod, sheet, asphalt: asphalt0, apron: apronK, line, gateway: (u0, u1) => gatewayIn(pave, y, u0, u1, 0.9, asphalt0, asphalt0), prop: (y2, o, ang) => yardProp(solid, y2, o, ang, gz, vehSinks), jpTruck: (G, y2, t, ang) => jpTruck(G, y2, t, ang, gz, tyre) }, y, b);
+        continue;
+      }
       const field = (y.fields || []).length ? farmSheets(y) : null;
       for (const f of y.fields || []) {
         if (f.k === 'grass' && f.z == null) continue;
@@ -16107,7 +16116,7 @@
       cabOver(14.3, 16.4, 0.65, 3.25, 1.24);
       return;
     }
-    const big = t.kind === 'wing10', bl = big ? 9.6 : 6.2, zb = big ? 1.15 : 1.0, zt = big ? 3.75 : 3.2, hw = big ? 1.245 : 1.1;
+    const big = t.kind === 'wing10', bl = big ? 9.6 : Math.min(6.2, t.len - 2.2), zb = big ? 1.15 : 1.0, zt = big ? 3.75 : 3.2, hw = big ? 1.245 : 1.1;
     b(0, bl, zb, zt, hw, body); // the wing body
     for (const s of [-1, 1]) { const c = y.world(t.u + s * (hw - 0.02), v0 - bl / 2); geo.box(c[0], g + zt + 0.005, -c[1], 0.03, 0.012, bl / 2, angV, seam); } // the wings' hinge seams
     b(0, bl, zt, zt + 0.012, 0.03, seam); // the roof's middle seam
@@ -19483,6 +19492,7 @@
     // (and repainting the packs: a pack can have street lamps of its own, furniture.js polesOn)
     if (/^roads\.(nodes|segments)$|^styleLibrary\.|^terrain|^biomeRegions$|^meta$/.test(path)) (dirty.poles = true), lampsChanged();
     if (/^zones/.test(path)) lampsChanged(); // (a street's pack picks its lamps)
+    if (/^buildings/.test(path)) LP.dirty = true; // (a truck court's lights)
     if (/^styleLibrary\.|^terrain/.test(path)) paveEpoch++;
   }
   D.on('op', (op) => {
@@ -22736,6 +22746,12 @@
         const x = p.x + nx * reach, y = p.y + ny * reach;
         out.push({ x, z: -y, g: meshGroundAt(p.x, p.y), H, k, e });
       }
+    }
+    // (a truck court's lights on their poles, and a small one over each dock: js/industry-3d.js)
+    if (MB.industry3d) for (const b of D.list('buildings')) {
+      if (!b.industryPlan) continue;
+      const q = b.resolved && b.resolved.footprint && b.resolved.footprint[0]; if (!q || q[0] < x0 - 260 || q[0] > x1 + 260 || -q[1] < z0 - 260 || -q[1] > z1 + 260) continue;
+      const y = Fu.yard(b); if (y && y.industry) for (const L of MB.industry3d.lamps(y)) { const p = y.world(L.u, L.v); out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: L.H, k: L.k, e: L.e, dock: L.dock }); }
     }
     return out;
   }

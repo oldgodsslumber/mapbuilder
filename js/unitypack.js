@@ -684,7 +684,7 @@
       const L = V3.skyAt(s.sky in HOURS ? HOURS[s.sky] : HOURS.day), up = L.sun[1], ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
       const h = Math.max(0, Math.min(1, (up + 0.02) / 0.62)), on = ease(0.2, 0.02, up);
       if (on > 0) for (const p of V3.lampSpots(st.x - R1, -st.y - R1, st.x + R1, -st.y + R1)) {
-        if (Math.hypot(p.x - st.x, -p.z - st.y) > R1) continue;
+        if (p.dock || Math.hypot(p.x - st.x, -p.z - st.y) > R1) continue;
         // (its light on the ground right under it, times its height squared: updateLampPools)
         const e = on * 2.2 * p.e * Math.sqrt(8.6 / p.H) * p.H * p.H;
         S.point(p.x, -p.z, p.g + p.H - 0.15, pt3, 0);
