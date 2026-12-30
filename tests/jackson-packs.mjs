@@ -99,7 +99,8 @@ const ranch = await W(() => {
     if (secs.some((x) => x.id === 'silo')) o.silos++;
     if (b.buildingType === 'jhv-ranch') {
       o.ranches++;
-      if (secs.filter((x) => /^lean-to/.test(x.id)).length === 2) o.leanTos++;
+      if (secs.filter((x) => /^lean-to/.test(x.id)).length === (b.resolved.farm ? 1 : 2)) // (laid out as areas, js/farm-plan.js: one, on the side away from its neighbor)
+        o.leanTos++;
       if (house && house.wallMaterial === 'log') o.logHouse++;
     } else {
       o.dude++;

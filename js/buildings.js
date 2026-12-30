@@ -314,36 +314,40 @@
     const fits = (ring) => ring.every((p) => inner.some((sh) => P.inShape(sh, p[0], p[1])));
     // the side with more room
     const side = le.u1 - be.u1 >= be.u0 - le.u0 ? 1 : -1;
-    const room = side > 0 ? le.u1 - be.u1 : be.u0 - le.u0;
-    if (room < 34) return;
+    const room = side > 0 ? le.u1 - be.u1 : be.u0 - le.u0, pl = r.farm || null, at1 = (k) => pl && MB.farmPlan.of1(pl, k); // (pl: laid out as areas, js/farm-plan.js)
+    if (room < 34 && !pl) return;
     const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
     const rect = (u0, u1, v0, v1) => ccwRing(P.round([f.world(u0, v0), f.world(u1, v0), f.world(u1, v1), f.world(u0, v1)]));
-    const ch = B.character(type), hasBarn = ch !== 'haybarn' && ch !== 'treefarm' && ch !== 'canefield';
+    const ch = B.character(type), hasBarn = pl ? !!at1('barn') : ch !== 'haybarn' && ch !== 'treefarm' && ch !== 'canefield';
     const near = side > 0 ? be.u1 : be.u0, at = (d) => near + side * d; // d metres out from the stand's side
     const secs = [];
     const add = (id, name, poly, o) => {
-      if (!fits(poly)) return null;
-      const pf = B.framed(poly, 0), pl = B.roofPlan(pf);
+      if (!pl && !fits(poly)) return null;
+      const pf = B.framed(poly, 0), rp = B.roofPlan(pf);
       let roof = o.roof;
-      if (!pl) roof = 'flat';
-      else if (pl.kind === 'tent' || pl.kind === 'skin') roof = 'hip';
+      if (!rp) roof = 'flat';
+      else if (rp.kind === 'tent' || rp.kind === 'skin') roof = 'hip';
       const sec = Object.assign({ id, name, footprint: poly, z: 0, floors: 1, floorHeight: 3, ridge: null, roofSpan: 0, roofParts: null, detached: true }, o, { roof });
       sec.height = Math.round(sec.floors * sec.floorHeight * 10) / 10;
-      if (!B.flatRoof(roof)) roofOn(sec, pl, poly, roof, pf);
+      if (!B.flatRoof(roof)) roofOn(sec, rp, poly, roof, pf);
       secs.push(sec);
       return sec;
     };
     // the farmhouse: well out from the stand, a short way back from the road, its front to the road
-    const hw = 10 + rng() * 3, hd = 7.5 + rng() * 2, hu = at(14 + rng() * 6), hv0 = le.v0 + 9 + rng() * 4;
-    const hu0 = side > 0 ? hu : hu - hw, hu1 = hu0 + hw;
+    let hw = 10 + rng() * 3, hd = 7.5 + rng() * 2, hu = at(14 + rng() * 6), hv0 = le.v0 + 9 + rng() * 4;
+    let hu0 = side > 0 ? hu : hu - hw, hu1 = hu0 + hw;
+    if (pl) { const h = at1('house').rect; hu0 = h[0]; hu1 = h[2]; hv0 = h[1]; hw = hu1 - hu0; hd = h[3] - h[1]; }
     // (a Western ranch: everything in logs under standing-seam metal; a dude ranch's house is its
     // lodge, bigger, with the guests' cabins in a row beside it)
     const west = B.RANCHES.includes(ch), dude = ch === 'duderanch';
     // (a Japanese paddy farm, rural Japan: the farmhouse a minka in plaster and dark posts under a
     // tall tile irimoya, the barn a corrugated-metal rice-drying and machine shed, no silo)
-    const jp = ch === 'paddy' || /^rj-/.test(r.biome || '');
+    const jp = ch === 'paddy' || /^rj-/.test(r.biome || '') || (!!pl && !!MB.farmRules.FARMS[pl.farm].jp), oki = !!pl && /^oki-/.test(r.biome || '');
     const LOGS = ['#7a5a3c', '#8f6a45', '#6e4f3a', '#5f4630'], TIN = ['#3f5a48', '#7a4a38', '#3a3d42', '#5a5148', '#8a8f93'];
-    const house = add('farmhouse', dude ? 'Lodge' : west ? 'Ranch house' : 'Farmhouse', dude ? rect(hu0 - 3, hu1 + 3, hv0, hv0 + hd + 3) : rect(hu0, hu1, hv0, hv0 + hd), jp ? {
+    const house = add('farmhouse', dude ? 'Lodge' : west ? 'Ranch house' : 'Farmhouse', dude && !pl ? rect(hu0 - 3, hu1 + 3, hv0, hv0 + hd + 3) : rect(hu0, hu1, hv0, hv0 + hd), oki ? {
+      // (a Ryukyu farm: one low floor under red tile)
+      floors: 1, floorHeight: 3.2, roof: 'hip', look: 'house', wallMaterial: rng() < 0.5 ? 'jp-cedar-board' : 'stucco', wallColor: B.pick(rng, ['#8a7258', '#e6e0d2', '#d8d0bc'].map((v) => ({ v, w: 1 }))), roofColor: '#b0563a', roofMaterial: 'ryukyu-tile', trimColor: '#4a3a2c', windowStyle: 'sliding-sash', features: [],
+    } : jp ? {
       floors: rng() < 0.6 ? 1 : 2, floorHeight: 3.1, roof: 'irimoya', look: 'house', wallMaterial: rng() < 0.6 ? 'jp-plaster-timber' : 'jp-cedar-board', wallColor: B.pick(rng, ['#ece6d8', '#e4dccb', '#d8d2c4'].map((v) => ({ v, w: 1 }))),
       roofColor: B.pick(rng, ['#4a4e52', '#3a3e42', '#5a5e62', '#2f3a4a'].map((v) => ({ v, w: 1 }))), roofMaterial: 'kawara', trimColor: '#3a2e24', windowStyle: rng() < 0.5 ? 'jp-shoji' : 'sliding-sash', features: [],
     } : west ? {
@@ -357,9 +361,12 @@
     let barn = null;
     if (hasBarn && house) {
       const bw = jp ? 10 + rng() * 3 : 13 + rng() * 4, bd = jp ? 12 + rng() * 4 : 20 + rng() * 10, bv0 = hv0 + hd + 14 + rng() * 6, bc = (hu0 + hu1) / 2 + side * (2 + rng() * 4);
-      const poly = rect(bc - bw / 2, bc + bw / 2, bv0, bv0 + bd);
+      // (laid out: where the plan has it, a ranch's with room for its lean-to; its doors on the barnyard)
+      const br = pl && at1('barn').rect.slice(), bf = pl && at1('barn').face, lean = pl && west ? (Math.abs(bf[0]) > 0.5 ? [br[0], br[2], br[3] - 3.6, br[3]] : [br[2] - 3.6, br[2], br[1], br[3]]) : null;
+      if (lean) { if (Math.abs(bf[0]) > 0.5) br[3] -= 3.6; else br[2] -= 3.6; }
+      const poly = pl ? rect(br[0], br[2], br[1], br[3]) : rect(bc - bw / 2, bc + bw / 2, bv0, bv0 + bd);
       // its doors: a big sliding door in the middle of the end that faces the road, a smaller one at the back
-      const fd = r.frontDir || [-f.v[0], -f.v[1]];
+      const fd = pl ? [f.u[0] * bf[0] + f.v[0] * bf[1], f.u[1] * bf[0] + f.v[1] * bf[1]] : r.frontDir || [-f.v[0], -f.v[1]];
       const facades = poly.map((p, i) => {
         const q = poly[(i + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / len, ny = -(q[0] - p[0]) / len, dot = nx * fd[0] + ny * fd[1];
         if (Math.abs(dot) > 0.9) return { windows: 0, spacing: 4, door: null, openings: [{ kind: 'door', door: 'garage', x: len / 2, z: dot > 0 ? 2 : 1.6, w: dot > 0 ? 4.2 : 3.2, h: dot > 0 ? 4 : 3.2 }] };
@@ -378,8 +385,8 @@
       // a Western barn's lean-to sheds: a low wide roof down each long side (Mormon Row's barns)
       if (barn && west) {
         const lw = 4.5 + rng() * 1.5, lv0 = bv0 + 1, lv1 = bv0 + bd - 1;
-        for (const [u0, u1, nm] of [[bc - bw / 2 - lw, bc - bw / 2, 'lean-to-a'], [bc + bw / 2, bc + bw / 2 + lw, 'lean-to-b']]) {
-          const lp = rect(u0, u1, lv0, lv1);
+        for (const [u0, u1, nm, v0 = lv0, v1 = lv1] of pl ? [[lean[0], lean[1], 'lean-to-a', lean[2], lean[3]]] : [[bc - bw / 2 - lw, bc - bw / 2, 'lean-to-a'], [bc + bw / 2, bc + bw / 2 + lw, 'lean-to-b']]) {
+          const lp = rect(u0, u1, v0, v1);
           add(nm, 'Lean-to shed', lp, {
             floors: 1, floorHeight: 3.2, roof: 'shed', look: 'block', wallMaterial: 'board-and-batten', wallColor: barn.wallColor, roofColor: barn.roofColor, roofMaterial: barn.roofMaterial,
             trimColor: '#4a3a2c', windowStyle: 'small-punched', facades: lp.map(() => ({ windows: 0, spacing: 4, door: null })), features: [],
@@ -390,13 +397,14 @@
     // a dude ranch's guest cabins: small log cabins in a row out from the lodge, along the lane
     if (dude && house) {
       // (where the row runs out of room, the rest go back down the lot in a column from its start)
-      const n = 5 + Math.floor(rng() * 4), cw = 5.5, cd = 6.5, gap = 6, cv = hv0 + 2, slots = [];
-      for (let i = 0; i < 12; i++) slots.push([side > 0 ? hu1 + 8 + i * (cw + gap) : hu0 - 8 - (i + 1) * cw - i * gap, cv]);
-      for (let k = 1; k < 10; k++) slots.push([side > 0 ? hu1 + 8 : hu0 - 8 - cw, cv + k * (cd + gap)]);
+      const n = pl ? MB.farmPlan.all(pl, 'cabin').length : 5 + Math.floor(rng() * 4), cw = 5.5, cd = 6.5, gap = 6, cv = hv0 + 2, slots = [];
+      if (pl) for (const a of MB.farmPlan.all(pl, 'cabin')) slots.push([a.rect[0], a.rect[1]]);
+      else for (let i = 0; i < 12; i++) slots.push([side > 0 ? hu1 + 8 + i * (cw + gap) : hu0 - 8 - (i + 1) * cw - i * gap, cv]);
+      if (!pl) for (let k = 1; k < 10; k++) slots.push([side > 0 ? hu1 + 8 : hu0 - 8 - cw, cv + k * (cd + gap)]);
       for (let i = 0, j = 0; i < n && j < slots.length; j++) {
         const [cu0, cv0] = slots[j], cp = rect(cu0, cu0 + cw, cv0, cv0 + cd);
         const clash = secs.some((sc) => { const e = f.ext(sc.footprint); return cu0 < e.u1 + 2 && cu0 + cw > e.u0 - 2 && cv0 < e.v1 + 2 && cv0 + cd > e.v0 - 2; });
-        if (clash || !fits(cp)) continue;
+        if (clash || (!pl && !fits(cp))) continue;
         add('cabin-' + i++, 'Guest cabin', cp, {
           floors: 1, floorHeight: 2.8, roof: 'gable', look: 'house', wallMaterial: 'log', wallColor: B.pick(rng, LOGS.map((v) => ({ v, w: 1 }))),
           roofColor: house.roofColor, roofMaterial: 'standing-seam-metal', trimColor: '#4a3a2c', windowStyle: 'double-hung-1over1', features: rng() < 0.5 ? ['chimney'] : [],
@@ -405,8 +413,8 @@
     }
     // a silo beside the barn, or beside the barn by the road
     const sb = barn ? f.ext(barn.footprint) : hasBarn ? null : be;
-    if (sb && !west && !jp && rng() < (hasBarn ? 0.6 : 0.4)) {
-      const rad = 2.6 + rng() * 0.8, cu = side > 0 ? sb.u1 + rad + 0.4 : sb.u0 - rad - 0.4, cv = sb.v0 + 4 + rng() * 4, ring = [];
+    if (pl ? at1('silo') : sb && !west && !jp && rng() < (hasBarn ? 0.6 : 0.4)) {
+      const sr = pl && at1('silo').rect, rad = pl ? 2.9 : 2.6 + rng() * 0.8, cu = pl ? (sr[0] + sr[2]) / 2 : side > 0 ? sb.u1 + rad + 0.4 : sb.u0 - rad - 0.4, cv = pl ? (sr[1] + sr[3]) / 2 : sb.v0 + 4 + rng() * 4, ring = [];
       for (let i = 0; i < 14; i++) ring.push(f.world(cu + Math.cos((i / 14) * 2 * Math.PI) * rad, cv + Math.sin((i / 14) * 2 * Math.PI) * rad));
       const poly = ccwRing(P.round(ring));
       add('silo', 'Silo', poly, {
@@ -414,6 +422,7 @@
         roofColor: B.pick(rng, ['#8b8e94', '#a8aaae', '#4a6a5a', '#7a3a30'].map((v) => ({ v, w: 1 }))), windowStyle: 'small-punched', facades: poly.map(() => ({ windows: 0, spacing: 4, door: null })), features: [],
       });
     }
+    if (pl) MB.farmPlan.sheds(pl, { add, rect, rng, f, jp, west, barn, tile: jp && !oki, any: (l) => l[Math.floor(rng() * l.length)] });
     if (!secs.length) return;
     r.sections = (r.sections || []).concat(secs);
     // what furniture.js keeps clear: the farmstead's ground in the lot's frame, and the side it is on
@@ -2194,6 +2203,7 @@
       const lp = MB.lotPlan.of(b, lot, type, fp);
       if (lp) { fp = lp.fp; if (!Array.isArray(ov.offset) || !(ov.offset[0] || ov.offset[1])) r.lot = lp.lot; }
     }
+    if (b.farmPlan && !custom && !design && !has('setback') && !(Array.isArray(ov.offset) && (ov.offset[0] || ov.offset[1]))) { const fm = MB.farmPlan.of(b, lot, type); if (fm) { fp = fm.fp; r.farm = fm.farm; } } // (the whole farm laid out: js/farm-plan.js)
     if (fp && b.homeGarage) fp = MB.homePlan.addGarage(fp, b.homeGarage, lot);
     // moved by hand on its lot (dragged in Select): [east, north] metres from where it would stand
     const off = Array.isArray(ov.offset) ? ov.offset : null;
@@ -2692,7 +2702,8 @@
   // ---- edits -------------------------------------------------------------------------------
 
   // what changes with a building's type: it becomes another place, its lot laid out as a new one's (js/lot-plan.js)
-  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.frontPlan && MB.frontPlan && MB.frontPlan.takes(B.type(ty)) ? { frontPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {});
+  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.frontPlan && MB.frontPlan && MB.frontPlan.takes(B.type(ty)) ? { frontPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {}, ty !== b.buildingType && !b.farmPlan && farmLot(b.lot) && MB.farmPlan.takes(B.type(ty)) ? { farmPlan: 1 } : {});
+  const farmLot = (id) => (D.get('lots', id) || {}).land === 'farm';
   B.create = function (lot, typeId, manual, designId, extra) {
     const seed = B.hash('lot:' + lot.id) % 1000000;
     const b = { id: D.uid('h', BUILD), lot: lot.id, buildingType: typeId || B.typeFor(lot, seed), seed, designId: designId || null, overrides: {}, locked: [], resolved: null };
@@ -2700,6 +2711,7 @@
     if (manual) b.manual = true;
     if (extra) Object.assign(b, extra);
     if (!b.designId && MB.lotPlan.takes(B.type(b.buildingType))) b.lotPlan = 1; // (its lot laid out as areas, js/lot-plan.js: one made before keeps the lot it has)
+    if (!b.designId && lot.land === 'farm' && MB.farmPlan.takes(B.type(b.buildingType))) b.farmPlan = 1; // (and a farm's: js/farm-plan.js)
     if (!b.designId && MB.homePlan.takes(B.type(b.buildingType))) b.homePlan = 1; // (its yard too: js/home-plan.js)
     if (!b.designId && MB.frontPlan && MB.frontPlan.takes(B.type(b.buildingType))) b.frontPlan = 1; // (a business's front: js/front-plan.js)
     b.resolved = B.resolve(b);

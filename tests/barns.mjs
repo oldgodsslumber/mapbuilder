@@ -14,7 +14,8 @@ const start = (pack, type, roads = 4) => W(({ pack, type, roads }) => {
     const r = b.resolved, ty = B.type(b.buildingType); if (!r) continue;
     const put = (l, rr, poly, key) => { seen[key] = (seen[key] || 0) + 1; let any = false; for (let i = 0; i < poly.length; i++) { const ds = MB.barn3d.doors(l, rr, poly, i, null); any = any || ds.length > 0; for (const o of MB.barn3d.windows(l, rr, poly, i)) if (ds.some((d) => Math.abs(d.d - o.d) < (d.w + o.w) / 2)) bad.push([key, i]); } return any; };
     const m = MB.barn3d.of(b, r, ty); if (m) put(m, r, r.footprint, m.look);
-    for (const s of r.sections || []) if (s.id === 'barn') { const rr = Object.assign({}, r, { facades: null }, s), l = MB.barn3d.of({ seed: b.seed, _sec: true }, rr, ty); if (l) bigs[put(l, rr, s.footprint, l.look + '+') ? 'yes' : 'no']++; }
+    for (const s of r.sections || []) if (s.id === 'barn' || (r.farm && s.name === 'Machine shed' && /^(rj|oki)-/.test(pack))) { // (a Japanese farm laid out as areas keeps a machine shed, no barn: js/farm-rules.js)
+      const rr = Object.assign({}, r, { facades: null }, s), l = MB.barn3d.of({ seed: b.seed, _sec: true }, rr, ty); if (l) bigs[put(l, rr, s.footprint, l.look + '+') ? 'yes' : 'no']++; }
     if (B.FARMS.includes(B.character(ty))) signs.push(B.shopName(b, 'farm-' + B.character(ty), 0));
   }
   return { seen, bad, signs, bigs };

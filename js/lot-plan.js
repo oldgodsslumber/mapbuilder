@@ -24,6 +24,7 @@
     }
     return best;
   };
+  P.roomOf = roomOf;
   P.of = (b, lot, type, was) => {
     const B = MB.buildings, K = MB.interiorKinds, f = lot && B.frontFrame(lot); if (!f || !P.takes(type)) return null;
     const kind = B.character(type), left = MB.roads.driveSide() === 'left', drives = B.drives(b, kind), biome = B.biomeIdOf(b, lot), shaped = !own(kind) && !MB.worksPlan.takes(type) && !MB.fuelPlan.takes(type);

@@ -252,7 +252,8 @@
     },
   };
   // shapes with rounded surfaces get smooth normals (corners closer than ~50 degrees average)
-  const UNIT_SMOOTH = { pumpkin: 0.5, shrub: 0.3, hoop: 0.7, pot: 0.8 };
+  Object.assign(UNIT_SHAPES, MB.farmThings.SHAPES); // (a nursery's plants, a garden's, a field of sunflowers')
+  const UNIT_SMOOTH = { ...MB.farmThings.SMOOTH, pumpkin: 0.5, shrub: 0.3, hoop: 0.7, pot: 0.8 };
   function smoothNormals(g, cosLimit) {
     const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), n = pos.count, at = new Map(), out = new Float32Array(n * 3);
     const key = (i) => Math.round(pos.getX(i) * 1e4) + ',' + Math.round(pos.getY(i) * 1e4) + ',' + Math.round(pos.getZ(i) * 1e4);
@@ -14663,6 +14664,7 @@
       const near = placedMeshes(c.near.inst, mat), far = placedMeshes(c.far.inst, mat);
       // (whole cars and the like come as triangles, in the flat material and the cars' own)
       if (c.near.count) near.push(new THREE.Mesh(c.near.build(), mat));
+      if (c.far.count) far.push(new THREE.Mesh(c.far.build(), mat));
       for (const [k, m] of [['glass', vehicleGlassMat()], ['paint', vehicleMat('paint')], ['chrome', vehicleMat('chrome')]]) if (c.veh[k].count) near.push(new THREE.Mesh(c.veh[k].build(), m));
       let y = 0, ny = 0;
       for (const L of [...Object.values(c.near.inst), ...Object.values(c.far.inst)]) for (let i = 7; i < L.m.length; i += 12) y += L.m[i], ny++;
@@ -14706,7 +14708,7 @@
   };
   // A farm's ground (furniture.js farmyard fields), drawn with the painted grounds' own material: sheets carrying where they
   // are in the lot's frame (rows run along the second), and how near their long edges they lie.
-  const FARM_PAT = { paddywater: 'paddy', ricegreen: 'paddy', ricegold: 'stubble', ricestubble: 'stubble', dirt: 'soil', vine: 'vines', mulch: 'mulch', hay: 'hay', stubble: 'straw', straw: 'straw', gravel: 'gravel', track: 'track' };
+  const FARM_PAT = { sand: 'sand', yard: 'dirt', worn: 'dirt', rut: 'dirt', court: 'gravel', paddywater: 'paddy', ricegreen: 'paddy', ricegold: 'stubble', ricestubble: 'stubble', dirt: 'soil', vine: 'vines', mulch: 'mulch', hay: 'hay', stubble: 'straw', straw: 'straw', gravel: 'gravel', track: 'track' };
   function farmSheets(y) {
     const o = y.world(0, 0), a = y.world(1, 0), b = y.world(0, 1), U1 = [a[0] - o[0], a[1] - o[1]], V1 = [b[0] - o[0], b[1] - o[1]], out = farmSheets.out;
     let code = 1, turn = false, mid = 0, half = 0;
@@ -14760,7 +14762,7 @@
         if (f.k === 'grass' && f.z == null) continue;
         const k = col(Fu.FIELD[f.k]), strip = field.field(f);
         if (f.z != null) { terracePaddy(field, solid, y, f, angV, k, B.hash('tanada|' + b.id) % 3 === 0); continue; }
-        const lift = f.k === 'vine' || f.k === 'mulch' || f.k === 'stubble' || f.k === 'straw' ? 0.066 : 0.055, um = (f.u0 + f.u1) / 2, vm = (f.v0 + f.v1) / 2;
+        const lift = f.k === 'vine' || f.k === 'mulch' || f.k === 'stubble' || f.k === 'straw' || f.k === 'worn' ? 0.066 : f.k === 'rut' ? 0.074 : 0.055, um = (f.u0 + f.u1) / 2, vm = (f.v0 + f.v1) / 2;
         for (const [u0, u1, v0, v1] of !strip ? [[f.u0, f.u1, f.v0, f.v1]] : f.u1 - f.u0 > (f.v1 - f.v0) * 1.5 ? [[f.u0, f.u1, f.v0, vm], [f.u0, f.u1, vm, f.v1]] : [[f.u0, um, f.v0, f.v1], [um, f.u1, f.v0, f.v1]]) frameSheet(field, y.world, u0, u1, v0, v1, k, lift);
       }
       // (a works on its lot, js/works-plan.js: its drives and the ground each part of the yard stands on)
@@ -14769,7 +14771,7 @@
         for (const q of y.paved) sheet(q.u0, q.u1, Math.max(0.9, q.v0), q.v1, asphalt, 0.07);
         for (const q of y.pads) sheet(q.u0, q.u1, Math.max(0.9, q.v0), q.v1, HARD.includes(q.kind) ? apronK : asphalt, 0.069);
         for (const q of y.walks) sheet(q.u0, q.u1, Math.max(0.9, q.v0), q.v1, apronK, 0.08);
-      } else sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
+      } else if (y.court) sheet(y.court.u0, y.court.u1, 0.9, y.court.v1, asphalt, 0.07);
       if (y.lane) sheet(y.lane.u0, y.lane.u1, y.lane.v0 - 0.2, y.lane.v1, asphalt, 0.07);
       if (y.back) sheet(y.back.u0, y.back.u1, y.back.v0, y.back.v1, apronK, 0.07);
       for (const ga of y.gravelAreas || []) sheet(ga[0], ga[1], ga[2], ga[3], gravel, 0.068);
@@ -14796,7 +14798,7 @@
         }
       };
       const gc = (g0 + g1) / 2, reach = y.plan ? Math.max(3, Math.min(y.wall.v * 0.7, Math.max(...y.paved.filter((q) => q.v0 < 1.5 && q.u0 < gc && q.u1 > gc).map((q) => q.v1), 3) - 0.5)) : Math.max(4, y.wall.v * 0.7);
-      for (const o of [-0.95, 0.95]) tread(gc + o, 0.2, reach, 0.5, 0.08);
+      if (!y.farmPlan) for (const o of [-0.95, 0.95]) tread(gc + o, 0.2, reach, 0.5, 0.08); // (a farm's lane has its own)
       const apronV = y.docks.length ? y.wall.v - 4.5 : y.wall.v;
       for (const du of y.docks) for (const o of [-0.95, 0.95]) if (apronV - 1 > Math.max(1, y.wall.v - 18)) tread(du + o, apronV - 0.05, Math.max(1, y.wall.v - 18), 0.45, 0.082);
       // a workshop's bays: a concrete pad in front of each, tracks running out from it
@@ -16700,6 +16702,7 @@
       return;
     }
     if (o.t === 'strawbale') {
+      if (!lowDetail && farmSheets.up) { MB.farmThings.bale({ geo, world: y.world, g, col, shade: shadeRgb, low: false, sheet: farmSheets.up }, o); return; }
       geo.box(c[0], g + o.h / 2, -c[1], hx, o.h / 2, hz, angV, k);
       geo.box(c[0], g + o.h / 2, -c[1], hx + 0.01, 0.03, hz + 0.01, angV, shadeRgb(k, 0.7)); // the twine
       return;
@@ -16723,24 +16726,26 @@
       }
       return;
     }
-    if (o.t === 'wagon') {
-      // a hay wagon: a flat bed on four wheels with low rails, straw bales for seats
-      const brown = col(0x6a4a2e), tyreK = col(0x232426);
-      part(0, o.len / 2, 0.75, 0.9, k);
-      for (const sd of [-1, 1]) {
-        const p = y.world(o.u + sd * (o.w / 2 - 0.05), o.v);
-        geo.box(p[0], g + 1.05, -p[1], 0.05, 0.15, o.len / 2, angV, brown);
-        for (const e of [-1, 1]) {
-          const w = y.world(o.u + sd * (o.w / 2 - 0.15), o.v + e * (o.len / 2 - 0.8));
-          geo.box(w[0], g + 0.38, -w[1], 0.1, 0.38, 0.38, angV, tyreK);
+    if (MB.farmThings.KINDS.includes(o.t)) {
+      // (js/farm-things.js, js/farm-gear.js: whole near the camera, plainer beyond; the straw on it is the fields' own sheet)
+      const L = yardLod && !lowDetail ? yardLod(c[0], -c[1]) : null, sheet = lowDetail ? null : farmSheets.up, put = (to, low, sh) => MB.farmThings.draw({ geo: to, world: y.world, g, gz, col, shade: shadeRgb, low, sheet: sh }, o);
+      if (L) { put(L.near, false, sheet); put(L.far, true, sheet && { skip: true }); } else put(geo, lowDetail, sheet);
+      return;
+    }
+    if (o.t === 'plants') {
+      // a row of one kind of plant (js/farm-gear.js SHAPES): each of them near the camera, a low ridge beyond.
+      // o.pitch apart; o.lift: how high they sit (sunflowers' heads); o.bloom, o.bk: flowers over them
+      const L0 = o.along ? o.len : o.w, m = Math.max(1, Math.round(L0 / 8)), step = L0 / m, lift = o.lift || 0, r = (o.along ? o.w : o.len) / 2;
+      for (let q = 0; q < m; q++) {
+        const wide = o.pitch > 1.2, t0 = -L0 / 2 + step * q, mid = o.along ? y.world(o.u, o.v + t0 + step / 2) : y.world(o.u + t0 + step / 2, o.v), gm = gz(mid), L = yardLod && !lowDetail ? yardLod(mid[0], -mid[1]) : null, n = Math.max(1, Math.round(step / o.pitch)), hr = (o.along ? r : step / 2) * 0.86, hs = (o.along ? step / 2 : r) * 0.96;
+        if (wide) for (let i = 0; i < n; i++) { const t = t0 + (step * (i + 0.5)) / n, p = o.along ? y.world(o.u, o.v + t) : y.world(o.u + t, o.v); (L ? L.far : geo).box(p[0], gz(p) + lift + o.h * 0.42, -p[1], r * 0.55, o.h * 0.42, r * 0.55, angV + 0.7, k); } // (plants well apart)
+        else (L ? L.far : geo).box(mid[0], gm + lift + o.h * 0.42, -mid[1], hr, o.h * 0.4, hs, angV, shadeRgb(o.bk ? col(o.bk) : k, 0.88));
+        if (L) for (let i = 0; i < n; i++) {
+          const z = Math.sin(o.u * 17.3 + (o.v + t0 + i) * 9.7) * 43758.5, e = z - Math.floor(z), t = t0 + (step * (i + 0.5)) / n, sc = 0.82 + 0.34 * e, ang = o.turn0 != null ? o.turn0 + (e - 0.5) * 0.7 : e * 6.28, cs = Math.cos(ang), sn = Math.sin(ang), p = o.along ? y.world(o.u + (e - 0.5) * r * 0.3, o.v + t) : y.world(o.u + t, o.v + (e - 0.5) * r * 0.3);
+          const M = [cs * r * sc, 0, -sn * r * sc, p[0], 0, o.h * sc, 0, gz(p) + lift - (lift ? e * 0.18 : 0), sn * r * sc, 0, cs * r * sc, -p[1]];
+          L.near.place(o.shape, M, shadeRgb(k, 0.9 + 0.2 * ((e * 7) % 1))); if (o.bloom) L.near.place(o.bloom, M, shadeRgb(col(o.bk), 0.92 + 0.16 * ((e * 5) % 1)));
         }
       }
-      for (const e of [-1.3, 0, 1.3]) {
-        const p = y.world(o.u, o.v + e);
-        geo.box(p[0], g + 1.1, -p[1], o.w / 2 - 0.25, 0.2, 0.32, angV, col(0xd6bd73));
-      }
-      const tg = y.world(o.u, o.v - o.len / 2 - 0.8);
-      geo.box(tg[0], g + 0.6, -tg[1], 0.05, 0.05, 0.8, angV, brown); // the tongue
       return;
     }
     if (o.t === 'hoophouse') {
@@ -16775,7 +16780,7 @@
       // a row of potted shrubs, black pots with the plants in them: close by (yardLod) a lipped
       // pot and a leafy round of a shrub, further off a box in a box
       const n = Math.max(2, Math.round(o.len / 0.7)), pot = col(0x1e1f21), potNear = col(0x2c2d30);
-      const L = yardLod ? yardLod(c[0], -c[1]) : null, far = L ? L.far : geo;
+      const L = yardLod ? yardLod(c[0], -c[1]) : null, far = L ? L.far : geo, S = MB.farmThings.pot(o.color, o.u * 0.71 + o.v * 1.37);
       for (let i = 0; i < n; i++) for (const sd of [-0.3, 0.3]) {
         const off = -o.len / 2 + (i + 0.5) * (o.len / n), p = o.along ? y.world(o.u + sd, o.v + off) : y.world(o.u + off, o.v + sd);
         const kk = shadeRgb(k, 0.85 + ((i * 7 + (sd > 0 ? 3 : 0)) % 5) * 0.05);
@@ -16783,7 +16788,10 @@
           const t = angV + i * 1.7 + sd * 4, cs = Math.cos(t), sn = Math.sin(t), q = 0.85 + ((i * 5 + (sd > 0 ? 2 : 0)) % 4) * 0.07;
           L.near.place('pot', [cs * 0.18, 0, -sn * 0.18, p[0], 0, 0.3, 0, g, sn * 0.18, 0, cs * 0.18, -p[1]], potNear);
           const r = 0.27 * q, hh = (o.h - 0.24) * q;
-          L.near.place('shrub', [cs * r, 0, -sn * r, p[0], 0, hh, 0, g + 0.24, sn * r, 0, cs * r, -p[1]], kk);
+          // (one sort of plant to a row, js/farm-things.js: a colored row green with its blooms over it)
+          const m = [cs * r * S.w, 0, -sn * r * S.w, p[0], 0, hh * S.h, 0, g + 0.24, sn * r * S.w, 0, cs * r * S.w, -p[1]];
+          L.near.place(S.shape, m, S.leaf ? shadeRgb(col(S.leaf), 0.9 + ((i * 3) % 4) * 0.06) : kk);
+          if (S.bloom) L.near.place(S.bloom, m, kk);
         }
         far.box(p[0], g + 0.15, -p[1], 0.16, 0.15, 0.16, angV, pot);
         far.box(p[0], g + 0.3 + (o.h - 0.3) / 2, -p[1], 0.24, (o.h - 0.3) / 2, 0.24, angV, kk);
@@ -18828,6 +18836,7 @@
             }
           } else if (t.kind === 'rail') {
             const rails = t.rails || 2;
+            if (t.wire) { for (let j = 0; j < rails; j++) beam(A, B, h * (0.22 + (0.72 * j) / (rails - 1)), 0.012, 0.012, k); wPost(A, 0.06, h + 0.12, col(0x7a6a54)); continue; }
             const bare = t.id !== 'ranch'; // (the white ranch rail is painted: no grain)
             for (let j = 0; j < rails; j++) (bare ? wRail : beam)(A, B, h * (0.32 + (0.6 * j) / Math.max(1, rails - 1)), 0.06, 0.11, shadeRgb(k, 0.92 + (j % 2) * 0.1));
             if (bare) wPost(A, 0.075, h + 0.05, shadeRgb(k, 0.85));

@@ -13,7 +13,7 @@
   B3.LOOKS = LOOKS;
   B3.of = (b, r, type) => {
     const B = MB.buildings, sec = !!b._sec;
-    if (sec ? r.id !== 'barn' : !KINDS.has(B.character(type)) || r.facades || r.structure) return null;
+    if (sec ? r.id !== 'barn' && !['Machine shed', 'Workshop', 'Cold store'].includes(r.name) : !KINDS.has(B.character(type)) || r.facades || r.structure) return null;
     const rng = B.rng(b.seed, 'barn3d'), steel = METAL.test(r.wallMaterial || ''), west = r.wallMaterial === 'log' || /^#(7a5a3c|6e5a48|8a7a66|5f4630)$/.test(r.wallColor || ''), jp = /^(rj|oki|okv|tky|jp)/.test(r.biome || b._biome || '');
     const q = rng(), gray = /^#(8a8378|6f6a60)$/.test(r.wallColor || '');
     const look = steel ? 'steel' : west ? 'west' : gray ? 'gray' : sec && RED.test(r.wallColor || '') && q < 0.24 ? 'dairy' : q < 0.62 ? 'classic' : 'shed';
