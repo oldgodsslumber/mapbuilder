@@ -82,6 +82,33 @@
       mat: { patio: [['concrete', 6], ['flag', 2], ['brick', 2]], path: [['concrete', 5], ['flag', 2], ['bark', 1], ['gravel', 1]] },
       sheds: [['board', '#8a3a30'], ['board', '#d9d2c0'], ['board', '#6f7a80'], ['board', '#a08a68'], ['board', '#f1efe8'], ['board', '#5f6f5a']],
     },
+    // the Pacific Northwest: cedar fences, raised beds, a hot tub under the trees, bark paths, less lawn
+    northwest: {
+      add: { hottub: { entertainer: 0.5, all: 0.18 }, firepit: { entertainer: 0.75, all: 0.35 }, dining: { all: 0.8 }, shed: { all: 0.55 }, compost: { gardener: 0.9, all: 0.2 }, kayaks: { boater: 0.6, all: 0.12 }, trampoline: { family: 0.35 }, hoop: { family: 0.3, all: 0.05 }, clothesline: { all: 0.05 }, woodpile: { all: 0.35 }, sitting: { gardener: 0.7, all: 0.35 } },
+      lawn: 1, hedge: 0.6, trim: 1.05, screen: 0.4, street: [['open', 10], ['picket fence', 1.2], ['low hedge', 1.2], ['stone wall', 0.8]], fence: 0.75, fences: [['privacy', 9], ['picket', 1], ['split-rail', 1]],
+      mat: { patio: [['concrete', 3], ['flag', 5], ['gravel', 2]], path: [['bark', 4], ['gravel', 4], ['flag', 3]] },
+      sheds: [['shingle', '#9a7a58'], ['board', '#5f6f5a'], ['board', '#4a5560'], ['board', '#8a6a4a'], ['shingle', '#8a8478']],
+    },
+    // the South: a big lawn, a pool dug in, a brick or a poured patio, a boat on its trailer
+    south: {
+      add: { firepit: { entertainer: 0.6, all: 0.25 }, dining: { all: 0.85 }, trampoline: { family: 0.45, plain: 0.05 }, roundpool: { family: 0.22, plain: 0.08 }, hoop: { family: 0.5, all: 0.12 }, hottub: { entertainer: 0.2, all: 0.04 }, shed: { all: 0.6 }, sitting: { formal: 0.8, gardener: 0.6, all: 0.25 }, clothesline: { all: 0.12 }, woodpile: { all: 0.08 } },
+      drop: ['kayaks'], lawn: 1.8, hedge: 0.45, trim: 1, screen: 0.35, street: [['open', 14], ['picket fence', 1], ['low hedge', 1], ['iron fence', 0.5]], fence: 0.6, fences: [['privacy', 7], ['chain-link', 4], ['picket', 1.5], ['wrought-iron', 1]],
+      mat: { patio: [['concrete', 5], ['brick', 4], ['flag', 2]], path: [['concrete', 3], ['brick', 3], ['bark', 2], ['flag', 2]] },
+      sheds: [['board', '#f1efe8'], ['board', '#8f9a86'], ['board', '#b9a88a'], ['board', '#7c2f2a'], ['board', '#6f7a80']],
+    },
+    // farm country and its small towns: grass all round, a big vegetable garden, wash on the line, hardly a fence
+    rural: {
+      add: { vegetables: { gardener: 1, all: 0.45 }, clothesline: { gardener: 0.55, all: 0.35 }, firepit: { entertainer: 0.7, all: 0.35 }, dining: { all: 0.6 }, shed: { all: 0.8 }, woodpile: { all: 0.4 }, compost: { gardener: 0.85, all: 0.15 }, trampoline: { family: 0.45, plain: 0.08 }, roundpool: { family: 0.22, all: 0.06 }, hoop: { family: 0.4, all: 0.1 }, hottub: { entertainer: 0.12 } },
+      drop: ['kayaks'], lawn: 2.2, hedge: 0.2, trim: 0.7, screen: 0.15, street: [['open', 16], ['picket fence', 1]], fence: 0.22, fences: [['chain-link', 4], ['picket', 2], ['split-rail', 3], ['privacy', 1.5]],
+      mat: { patio: [['concrete', 7], ['gravel', 2], ['brick', 1]], path: [['concrete', 4], ['gravel', 4], ['bark', 1]] },
+      sheds: [['board', '#8a2f28'], ['board', '#f1efe8'], ['board', '#9a9a94'], ['board', '#8a7a60']],
+    },
+    // an older eastern street, any region's plain house: small lots, a fence, a little of everything
+    eastern: {
+      add: { trampoline: { family: 0.25 }, roundpool: { family: 0.15, all: 0.04 }, hoop: { family: 0.35, all: 0.06 }, hottub: { entertainer: 0.15 }, shed: { all: 0.55 }, clothesline: { all: 0.15 } },
+      drop: ['kayaks'], lawn: 1.2, hedge: 0.7, trim: 1, screen: 0.5, street: [['open', 9], ['picket fence', 2], ['low hedge', 2], ['iron fence', 0.8], ['stone wall', 0.6]], fence: 0.65, fences: [['privacy', 5], ['chain-link', 4], ['picket', 3], ['vinyl-privacy', 2]],
+      mat: { patio: [['concrete', 4], ['flag', 3], ['brick', 3]], path: [['concrete', 3], ['flag', 3], ['brick', 2], ['gravel', 1]] },
+    },
   };
   // how often each lives in each kind of house: [gardener, entertainer, family, boater, formal, plain], and how often a
   // garage stands out back where none is built on: [one car, two cars]
@@ -106,6 +133,12 @@
     'cne-captains-mansion': { estate: true, who: [1, 4, 2, 0, 6, 0], garage: [0, 0.55, 0.35] },
     'cne-shingle-estate': { estate: true, who: [1.5, 5, 2, 0, 4, 0], garage: [0, 0.5, 0.4] },
   };
+  // (by region: who lives in each, then how often a garage stands out back, for one car and for two)
+  const add = (yard, list) => { for (const [id, who, garage] of list) Q.HOUSES[id] = { yard, who, garage }; };
+  add('northwest', [['pnw-rambler', [4, 3, 3, 1.5, 0.5, 3], [0.12, 0.1]], ['pnw-split-entry', [2, 3, 5, 1.5, 0.3, 3], [0.08, 0.08]], ['pnw-craftsman-two-storey', [3, 4, 5, 1, 1, 2], [0.05, 0.1]], ['pnw-craftsman-bungalow', [6, 3, 2, 0.5, 1.5, 2], [0.35, 0.08]], ['pnw-old-foursquare', [5, 3, 3, 0.5, 1.5, 2], [0.35, 0.08]], ['pnw-skinny-house', [3, 4, 2, 0.3, 0.5, 4], [0.05, 0]], ['pnw-contemporary', [2, 6, 3, 1, 3, 1], [0, 0.1]], ['pnw-lodge-house', [3, 5, 3, 2, 1, 2], [0, 0.15]]]);
+  add('south', [['sgf-brick-ranch', [3, 3, 4, 2, 0.7, 4], [0.1, 0.2]], ['sgf-acadian-cottage', [3, 4, 4, 1.5, 1, 3], [0.1, 0.2]], ['sgf-two-storey-brick', [2, 5, 5, 1, 1, 2], [0, 0.1]], ['sgf-raised-cottage', [5, 3, 2, 1, 1.5, 3], [0.25, 0.05]], ['sgf-stilt-house', [1, 5, 2, 6, 0.3, 2], [0, 0]], ['sgf-greek-revival', [2, 4, 2, 0.5, 5, 1], [0, 0.35]], ['sgf-acadian-estate', [3, 5, 4, 1, 3, 1], [0, 0.35]]]);
+  add('rural', [['rfl-victorian-farmhouse', [6, 2, 3, 0.5, 1.5, 3], [0.15, 0.4]], ['rfl-brick-farmhouse', [6, 2, 3, 0.5, 1, 3], [0.15, 0.4]], ['rfl-i-house', [6, 1.5, 3, 0.5, 0.5, 4], [0.25, 0.25]], ['rfl-rural-ranch', [4, 3, 4, 1.5, 0.3, 4], [0.1, 0.35]], ['rfl-manufactured-home', [3, 2, 4, 1, 0, 6], [0.15, 0.05]], ['rfl-gable-front', [5, 2, 3, 0.7, 0.7, 3], [0.35, 0.15]], ['rfl-town-foursquare', [5, 2, 3, 0.5, 1, 3], [0.35, 0.2]], ['rfl-town-bungalow', [5, 2, 3, 0.7, 0.7, 3], [0.35, 0.15]]]);
+  add('eastern', [['single-family', [3, 3, 4, 0.5, 1, 3], [0.2, 0.1]], ['mansion', [2, 5, 3, 0, 5, 1], [0, 0.4]], ['colonial-house', [5, 2, 3, 0.5, 2, 3], [0.15, 0.03]], ['btd-cape', [4, 2, 4, 0.5, 0.7, 4], [0.25, 0.05]], ['btd-mansard-cottage', [4, 2, 3, 0, 1, 3], [0.15, 0]], ['btd-workers-cottage', [4, 2, 3, 0, 0.5, 4], [0.12, 0]], ['btd-queen-anne-house', [4, 3, 3, 0, 4, 1.5], [0.3, 0.1]], ['btd-colonial-revival', [3, 4, 4, 0, 3, 2], [0.25, 0.2]], ['cnu-italianate-villa', [3, 3, 2, 0, 5, 1], [0.2, 0.2]], ['nyo-frame-house', [4, 3, 3, 0, 0.5, 4], [0.3, 0.02]], ['nyo-tudor-house', [3, 4, 3, 0, 4, 1.5], [0.25, 0.15]]]);
   // An estate's people have more, and better: these besides (odds), and never what is in `not`. A staff keeps it: more
   // is planted, and the bins stand by the garage.
   Q.ESTATE = {
