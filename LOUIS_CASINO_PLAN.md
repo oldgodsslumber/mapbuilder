@@ -114,7 +114,7 @@ Differences from the plan:
 - **Three poker tables**, not four: a fourth left no way through.
 - **One ring of slots**, not two: the players' club desk has the other's place.
 - **The balcony and the galleries** keep the lamps they had, besides what hangs there.
-- **Far things are simple:** each 9 m of a furnished room is drawn in full within 23 m (chandeliers, 37 m) and simply beyond, so the whole floor can stay in view.
+- **Far things are simple:** each 11 m of a furnished room is drawn in full within 20 m (chandeliers, 37 m) and simply beyond, so the whole floor can stay in view.
 
 ### Rooms for guests
 
@@ -159,6 +159,24 @@ The user's rule for hotels, offices and apartments generally (2026-12-29): a few
 - **Two room types** (king, double), mirrored left and right along the corridor, and **one penthouse type** on the top floor.
 - **The same on every floor:** furniture, colors and pictures too. Only what shows outside, such as curtains and lit windows, varies.
 - **How it is saved:** a room with `repeat: n` is worked out and saved once and shown on n levels. Ordinary hotels and offices can take it later; doing that is a separate job, for newly placed buildings only.
+
+### The places to eat and the show, as built (stage 6)
+
+`js/louis-fit.js` lays ten more rooms, with a new set, `feastfix` (js/furnish-feast.js). `tests/louis-rooms.mjs` checks them; `PART=rooms` of `tests/louis-walk.mjs` walks through them.
+
+- **The Little Peasant** (café): the counter stands in a thatched cottage and is filled from the pantry behind it. In the corner is the queen's farm: a picket fence with roses, three sheep in wigs, gilded churns, hay to sit on, a henhouse like a small palace, a windmill, a trough of macarons.
+- **Let Them Eat** (banquet hall): three rows of long tables laid for 180, a head table with a throne, the buffet along the back wall, and a palace made of cake behind a rope. Staff fill the buffet from behind it, by the two doors of the banquet kitchen, and never cross the guests' way. The staff window is in the wall between.
+- **Rien:** eight tables, each with one speck on one plate and a silver dome over the other; three pedestals, each with a crumb under glass; six trolleys; pictures of nothing.
+- **Après Moi** (theater): nine rows of seats on tiers of 18 cm, boxes, and a stage 90 cm high. On it is a tank of still water, knee deep, with a gilded boat laid for lunch. The palace on the backcloth stands in water to its windows. A post by the stage marks how high it has come. The set can also show the water at the ankle or the waist. The stage is reached by steps from the house and by a passage from backstage, where the dresses, dressing tables and spare waves are.
+- **Kitchens:** the main one has a cook line under a hood, preparation, a plating pass, dish return and washing, a cold store and a dry store. The banquet kitchen has its own hood, ovens, pass, washing and cold store. Rien and the café each have a pantry.
+
+Differences from the plan:
+
+- **The bell office** is now three rooms: Rien's serving pantry (6 x 7 m), a luggage store (8 x 7 m) and the office (14 x 5 m).
+- **No islands down the middle of the banquet hall:** the buffet is along the wall, so it can be filled without passing a guest.
+- **The theater's second door** from the foyer moved 1.5 m, clear of the front steps to the stage.
+- **The water does not move.** Its level is fixed when the casino is placed.
+- **The Hall of Mirrors** has its tall mirrors now, with painted reflections, on every pier and beside the stairs, and seats round two carpets.
 
 ### Where Rien and the Royal Getaway go
 
@@ -272,7 +290,7 @@ Each stage ends with pictures for you and a commit on this branch. No full suite
 | 3 (built) | Games set, four themes | furniture check and plainness check; review sheet |
 | 4 (built) | Palace set; the lights outside at night | same |
 | 5 (built) | Lobby, casino floor, King's Chamber, card room, bars | aisles at least 1.8 m, 3 m on the main ones; slots never block the view from the doors; frame rate on the full floor |
-| 6 | The Little Peasant, Let Them Eat, Rien, Après Moi, kitchens | walk test, no empty floor |
+| 6 (built) | The Little Peasant, Let Them Eat, Rien, Après Moi, kitchens | walk test, no empty floor |
 | 7 | Cage, count room, surveillance, staff rooms | the count room has one way in, through the two doors |
 | 8 | The Last Drop, the Royal Getaway and the cellar | same |
 | 9 | The repeated guest floor, penthouses, roof | same; every floor reached by the stairs and identical; frame rate and file size with 14 floors against one; save, reopen, identical |

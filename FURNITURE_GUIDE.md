@@ -1900,8 +1900,31 @@ casino set's own kit (`F.CASINO.kit`) and loads after it.
 - **Bedroom and food:** `bed` (four posts, curtains), `cakes` (a glass counter, served from behind), `champagne` (a
   tower of glasses), `buffet` (an island, food on both sides).
 
+`mirror` shows a painted room (windows, a floor running away, a chandelier), not a true reflection; it may be 1 to 2.4 m wide and up to 5 m high.
+
 **Budgets (L0 / L1):** seats 8,000 to 16,000 / 220 to 320; tables 7,000 to 22,000 / 220 to 420; a panel by width, about 5,600
 / 180 per meter-wide piece and far less as built; chandelier 13,000, 28,000 or 52,000 / 560, 1,300 or 2,000; food by width.
+
+### 6.43 Feast set (js/furnish-feast.js)
+
+Family `feastfix`: what the guests of a palace eat, play and watch while the water comes up. It takes its `tone` from
+`royalfix`, uses that set's kit (`F.ROYAL.kit`) and loads after it. `level` (ankle, knee, waist) shows only on `flood`. No
+words: the joke is in the things.
+
+- **Great rooms:** `borne` (a round settee), `topiary`, `hightable`.
+- **Banquet:** `feast` (a long table laid; `F.FEAST.places` gives its seats), `cakepalace`, `fountain`, `relic`.
+- **Fine dining:** `tiny` (a table for two), `trolley`, `blank` (a picture of nothing), `niche`, `domerack`.
+- **Toy farm:** `cottage` (a counter, served from behind), `sheep`, `fence`, `mill`, `hay` (a seat), `pails`, `coop`,
+  `trough`, `tea`.
+- **Theater:** `arch`, `backcloth`, `waves`, `cloud` (hangs), `flood` (the tank and its boat), `loge`, `stalls` (a row of
+  seats), `foot` (footlights), `gauge`, `omen` (a feast painted at higher and higher water).
+- **Behind the scenes:** `prep` (work in hand; stands on a table), `coppers` (pans on a wall rail), `gowns`.
+
+Parts with things standing inside them (a tank, a dome, a cloth to the floor) are listed in its `ROUND` map, which tells
+the checker they are hollow.
+
+**Budgets (L0 / L1):** most kinds 3,000 to 20,000 / 160 to 1,050; `arch` 30,000 / 1,300, `flood` 26,000 / 1,400, `cottage`
+52,000 / 1,500; `feast`, `stalls`, `gowns`, `coppers`, `fence` and `waves` by width.
 
 ## 7. Real dimensions
 
@@ -2117,6 +2140,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
 | 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
 | 32 | Palace set | Done: section 6.42, 31 kinds, 4 tones; pass at 600 rolls |
+| 33 | Feast set | Done: section 6.43, 33 kinds, 4 tones; pass at 600 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |
 
 ## 14. What the regional packs need (audit 2026-12-17)

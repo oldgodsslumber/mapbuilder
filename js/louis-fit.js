@@ -15,7 +15,8 @@
   const tools = (fit, plan, tone) => {
     const L = MB.interiors.Layout(plan.room), [X0, Y0] = fit.at, base = new Map(), T = { tone, plan, L, H: plan.room.H, W: plan.room.W, D: plan.room.D }; L.pieces = plan.pieces;
     T.one = (kind, o = {}, n = 0) => {
-      const fam = o.fam || (F.ROYAL.KIT[kind] ? 'royalfix' : 'casinofix'), slots = Object.assign({ kind: [kind] }, fam === 'royalfix' ? { tone: [o.tone || tone] } : fam === 'casinofix' ? { theme: ['royal'], base: ['fixed'] } : {}, o.slots), key = fam + kind + (o.key || '') + JSON.stringify(slots);
+      if (kind === 'worktable') o = Object.assign({ h: 0.9 }, o, { slots: { splash: ['none'] } }); // (work is set on them: T.work)
+      const fam = o.fam || (F.ROYAL.KIT[kind] ? 'royalfix' : F.FEAST.KIT[kind] ? 'feastfix' : 'casinofix'), slots = Object.assign(F.families[fam].slots.kind ? { kind: [kind] } : {}, fam === 'royalfix' || fam === 'feastfix' ? { tone: [o.tone || tone] } : fam === 'casinofix' ? { theme: ['royal'], base: ['fixed'] } : {}, o.slots), key = fam + kind + (o.key || '') + JSON.stringify(slots);
       if (!base.has(key)) base.set(key, F.roll(fam, plan.seed * 131 + base.size * 17 + 5, slots)); const s = JSON.parse(JSON.stringify(base.get(key))), def = F.families[fam];
       for (const d of ['w', 'd', 'h']) { const r = typeof def.dims[d] === 'function' ? def.dims[d](s) : def.dims[d]; s[d] = r3(Math.max(r[0], Math.min(r[1], o[d] != null ? o[d] : base.get(key)[d]))); }
       if (n && s.colors) s.colors.seed = (s.colors.seed + n * 7919) % 1000000007; if (o.colors) Object.assign(s.colors, o.colors); return s;
@@ -65,6 +66,12 @@
     // curtains at every window that comes down low enough
     T.drapes = (o = {}) => { for (const w of plan.windows || []) { if (w.sill > 1.4) continue; const s = { front: 's', back: 'n', left: 'w', right: 'e' }[w.wall], m = (w.a + w.b) / 2 + (s === 's' || s === 'n' ? X0 : Y0); T.at(T.one('drape', Object.assign({ w: w.b - w.a + 0.9, h: Math.min(5.3, T.H - 0.12, w.head + 0.55), slots: { art: ['plain'] } }, o)), s, m, 0, 0.1); } };
     // two sofas face to face over a low table, along y (or along x)
+    // a table with its places (js/furnish-feast.js F.FEAST.places), a chair to each; or a small one with n chairs round it
+    T.feast = (s, x, y, f, seat, n = 0, keep = () => true) => { const a = FACE[f], G = 'table ' + r3(x) + ',' + r3(y); T.put(s, x, y, f, 0, { group: G }); F.FEAST.places(s).forEach(([u, v, look], i) => { if (!keep(u, v)) return; const out = v < 0 ? -0.05 : 0.05; T.put(seat, x + u * Math.cos(a) - (v + out) * Math.sin(a), y + u * Math.sin(a) + (v + out) * Math.cos(a), a + look + (((i * 5 + n) % 4) - 1.5) * 0.05, 0, { group: G }); }); };
+    T.round = (s, x, y, seat, k = 3, turn = 0, e = 0.36) => { const G = 'table ' + r3(x) + ',' + r3(y); T.put(s, x, y, turn, 0, { group: G }); for (let i = 0; i < k; i++) { const b = turn + (i / k) * 2 * PI, R = s.w / 2 + e; T.put(seat, x + Math.cos(b) * R, y + Math.sin(b) * R, b - PI / 2, 0, { group: G }); } };
+    // kitchens: a piece from the common catalog at a wall, or out on the floor
+    T.kit = (fam, kind, s, u, o = {}, z = 0) => T.at(T.one(kind, Object.assign({ fam }, o)), s, u, z, 0.012);
+    T.work = (x, y, f, n, w = 1.3, z = 0.9, tone = 'white') => T.put(T.one('prep', { w, d: 0.56, tone }, n), x, y, f, z);
     T.pair = (x, y, gap = 2.5, alongX = false) => { const so = T.one('sofa', { w: 1.9 }), h = gap / 2; if (alongX) { T.put(so, x, y + h, 's'); T.put(so, x, y - h, 'n', 0, { group: 'pair' + x }); } else { T.put(so, x - h, y, 'e'); T.put(so, x + h, y, 'w'); } T.put(T.one('side'), x, y, 's'); };
     return T;
   };
@@ -99,12 +106,20 @@
     mirrors(T) {
       const M = 46; T.walls({ art: 'plain', h: 5.2 }); T.walls({ art: 'medal', z: 5.5, h: 5.1, tone: 'white' });
       T.carpet([M - 1.6, -1.3, M + 1.6, 3.6], 1, 0.24); T.carpet([M - 1.6, 8.8, M + 1.6, 14], 1, 0.24); T.put(T.one('center', { w: 1.6, h: 1.75 }), M, 6.2);
-      for (const s of [-1, 1]) { for (const y of [2.4, 9.4]) T.hang(T.one('chandelier', { w: 2.7, h: 3.2 }), M + s * 6.2, y); for (const x of [3.6, 5.4]) T.put(T.one('column', { w: 0.7, h: 5.2 }), M + s * x, 13.55); for (const y of [4.6, 7.8]) T.put(T.one('bench', { w: 1.5 }), M + s * 7.6, y, s < 0 ? 'e' : 'w'); T.put(T.one('urn'), M + s * 7.6, 6.2); T.at(T.one('portrait', { w: 2, h: 2.9, colors: { seed: s < 0 ? 0 : 1 } }), s < 0 ? 'w' : 'e', 9.2, 6.1); T.at(T.one('portrait', { w: 2, h: 2.9, colors: { seed: s < 0 ? 2 : 3 } }), s < 0 ? 'w' : 'e', 3.6, 6.1); }
+      for (const s of [-1, 1]) { for (const y of [2.4, 9.4]) T.hang(T.one('chandelier', { w: 2.7, h: 3.2 }), M + s * 6.2, y); for (const x of [3.6, 5.4]) T.put(T.one('column', { w: 0.7, h: 5.2 }), M + s * x, 13.55); const wall = s < 0 ? 'w' : 'e', X = (x) => M + s * x;
+        // (mirrors: between the front windows, on the side walls below and over the stairs, on the flanks of the stairs)
+        const m9 = (w, h, n) => T.one('mirror', { w, h, key: 'hall' }, n); for (const [x, n] of [[2.6, 1], [7.85, 2]]) T.at(m9(1.8, 4.4, n), 's', X(x), 0.32); T.at(m9(1.5, 4.4, 3), wall, -0.1, 0.32); T.at(m9(1.1, 4.4, 4), wall, 3.85, 0.32);
+        for (const [y, n] of [[0.4, 5], [6.4, 6], [12.2, 7]]) T.at(m9(2, 4.2, n), wall, y, 5.95); for (const [y, n] of [[3.4, 0], [9.3, 2]]) T.at(T.one('portrait', { w: 2, h: 2.9, colors: { seed: n + (s < 0 ? 0 : 1) } }), wall, y, 6.3);
+        const flank = (sp, y, z) => T.put(sp, X(11.7 - sp.d / 2 - 0.004), y, s < 0 ? 'e' : 'w', z, { hung: true }); flank(T.one('overdoor', { w: 1.3, h: 0.7, d: 0.09 }), 6.85, 0.22); flank(T.one('overdoor', { w: 1.3, h: 1.6, d: 0.09 }), 8.25, 0.22); flank(m9(1.7, 2.6, 8), 9.8, 0.22); flank(T.one('overdoor', { w: 1.3, h: 2.95, d: 0.09 }), 11.4, 0.22); flank(m9(1.7, 3.7, 9), 13.05, 0.22);
+        // (a carpet each side: a round seat in the middle of it, chairs in twos, clipped trees at its corners)
+        const R = [X(9.6), X(4.6)].sort((a, b) => a - b); T.carpet([R[0], 4.7, R[1], 11.9], 1, 0.26); T.put(T.one('borne', { w: 2.4 }), X(7.1), 8.3);
+        for (const [y, f] of [[5.35, 'n'], [11.2, 's']]) { for (const e of [-0.95, 0.95]) T.put(T.one('armchair', {}, y > 8 ? 1 : 0), X(7.1) + e, y, f); T.put(T.one('side'), X(7.1), y); } for (const [x, y] of [[9.95, 4.4], [4.35, 4.4], [9.95, 12.2], [4.35, 12.2]]) T.put(T.one('topiary', { w: 0.7, h: 2.2 }), X(x), y);
+        T.at(T.one('bench', { w: 1.4 }), 's', X(7.85), 0, 0.2); T.put(T.one('bench', { w: 1.3 }), X(11.3), 11.4, s < 0 ? 'e' : 'w'); T.put(T.one('urn'), X(11.3), 8.4); }
       T.drapes({ tone: 'blue' });
     },
     // the arcade behind it: mirrors between the ways to the casino, facing the hall's windows
     arcade(T) {
-      T.walls({ art: 'plain', h: 5.3 }); for (const x of [40.55, 42.45, 49.55, 51.45]) T.at(T.one('mirror', { w: 1.5, h: 3 }), 'n', x, 0.35); for (const x of [41.5, 50.5]) { T.at(T.one('bench', { w: 1.5 }), 'n', x, 0, 0.21); T.sconces('n', [x], 2); } for (const x of [33.55, 58.6]) T.at(T.one('urn'), 'n', x, 0, 0.2);
+      T.walls({ art: 'plain', h: 5.3 }); for (const x of [40.55, 42.45, 49.55, 51.45]) T.at(T.one('mirror', { w: 1.7, h: 4.4 }, Math.round(x)), 'n', x, 0.32); for (const [x, n] of [[33.3, 1], [58.75, 2]]) T.at(T.one('mirror', { w: 1.8, h: 4.4, key: 'end' }, n), 'n', x, 0.32); for (const x of [41.5, 50.5]) { T.at(T.one('bench', { w: 1.5 }), 'n', x, 0, 0.21); }
       for (const i of [-2, -1, 0, 1, 2]) T.hang(T.one('chandelier', { w: 1.5, h: 1.75 }), 46 + i * 5.4, 16); T.carpet([33, 15.1, 59, 16.9], 0, 0.22);
     },
     // the King's Chamber: a throne at the head of the big table, two smaller ones, a bar and a cashier of its own
@@ -123,7 +138,9 @@
     // the salon bar: a marble bar on the pantry's wall, sofas in pairs under the windows
     salon(T) {
       const bs = T.one('barstool'); T.walls({ art: 'medal', h: 5.3 }); T.drapes(); for (const x of [22.75, 25.55]) { T.at(T.one('backbar', { w: 2.8, h: 3.1 }), 'n', x); T.put(T.one('bar', { w: 2.8 }), x, 7.2, 's'); } for (let i = 0; i < 7; i++) T.put(bs, 21.75 + i * 0.8, 6.48, PI + ((i * 3) % 4 - 1.5) * 0.07);
-      T.carpet([20.4, 0.5, 30.9, 3.4], 1); for (const x of [22.4, 28.8]) T.pair(x, 1.95, 2.7); for (const y of [1, 7.4]) T.put(T.one('urn'), 18.55, y); T.put(T.one('urn'), 25.6, 0.6); T.put(T.one('armchair'), 25.6, 2.6, 's'); T.at(T.one('console'), 'e', 6); T.at(T.one('mirror', { w: 1.3, h: 2.6 }), 'e', 6, 1.02); T.sconces('e', [4.8, 7.2]); T.at(T.one('bench', { w: 1.4 }), 'n', 30.4); T.at(T.one('portrait', { w: 1.5, h: 2.1, colors: { seed: 1 } }), 'n', 30.4, 1.2); T.sconces('w', [2.4, 6.6]);
+      T.carpet([20.4, 0.5, 30.9, 3.4], 1); for (const x of [22.4, 28.8]) T.pair(x, 1.95, 2.7); for (const y of [1, 8.5]) T.put(T.one('urn'), 18.55, y); T.put(T.one('urn'), 25.6, 0.6); T.put(T.one('armchair'), 25.6, 2.6, 's'); T.at(T.one('console'), 'e', 6); T.at(T.one('mirror', { w: 1.3, h: 2.6 }), 'e', 6, 1.02); T.sconces('e', [4.8, 7.2]); T.at(T.one('portrait', { w: 1.5, h: 2.1, colors: { seed: 1 } }), 'n', 30.4, 1.2); T.sconces('w', [2.4, 6.6]);
+      // (the back: tables to stand at along the way through; champagne and a table for three by the card room; a palm court of one at the pantry)
+      [20.9, 23.4, 25.9].forEach((x, i) => T.put(T.one('hightable', {}, i), x, 4.5)); T.put(T.one('champagne'), 29.5, 8.25); T.round(T.one('side'), 30.5, 5.6, T.one('armchair'), 3, PI / 3, 0.52); T.put(T.one('hightable', {}, 3), 18.95, 6.7);
       for (const x of [22, 28]) T.hang(T.one('chandelier', { w: 1.7, h: 2 }), x, 4.7);
     },
     // the hotel desk, its keys behind it
@@ -150,6 +167,94 @@
     balcony(T) { T.walls({ art: 'medal', h: 5.3 }); T.carpet([34.6, 15.2, 57.4, 16.8], 1, 0.22); for (const x of [41.5, 50.5]) T.seat('n', x, x > 46 ? 1 : 0); T.at(T.one('urn'), 'n', 33); },
     gallery(T) { T.walls({ art: 'trophy', h: 5.3 }); T.carpet([16, 42.9, 75.6, 44.1], 0, 0.2); [17.96, 25.9, 33.8, 41.7, 49.7, 57.6, 65.5, 73.4].forEach((x, i) => (i % 2 ? T.seat('n', x, i >> 1) : T.dressed('n', x))); },
     side2(T) { T.walls({ art: 'medal', h: 5.3 }); T.carpet([78.6, 31, 80.2, 44], 0, 0.2); T.seat('e', 37.6, 2); T.at(T.one('urn'), 'e', 43.6); },
+    // ---- stage 6: where they eat, what they watch, and the kitchens ------------------------------------------------------
+    // The Little Peasant: a cake counter got up as a cottage, tea tables, and the queen's farm in a corner of it, very clean
+    cafe(T) {
+      const seat = T.one('chair'), hay = T.one('hay', { w: 0.95 }), tea = (n) => T.one('tea', { w: 0.86 }, n); T.walls({ art: 'medal', h: 5.3 }); T.drapes();
+      // (the counter's back is to the pantry: what is carried in from there never passes a guest)
+      T.put(T.one('cottage', { w: 4.6, d: 1.65 }), 15.3, 10.5, 'w'); T.put(T.one('fence', { w: 1.5 }), 17.05, 7.85, 's');
+      let n = 0; for (const [y, xs] of [[1.85, [2.2, 5.15, 8.1, 11.05, 14]], [5.45, [2.2, 5.15, 8.1, 11.05, 13.9]], [13.5, [8.7, 12]], [16.35, [9.6, 12.7]]]) for (const x of xs) T.round(tea(n), x, y, seat, 3, (n * 0.9) % 2.1, 0.42), n++;
+      // (the farm)
+      T.floor([0.2, 11.6, 6.9, 17.8], 'floor.carpet.0', 0x5f8a48); for (const x of [1.35, 3.45]) T.put(T.one('fence', { w: 2 }, x > 2 ? 1 : 0), x, 11.75, 's'); T.put(T.one('fence', { w: 1.6 }), 6.8, 12.9, 'e'); T.put(T.one('fence', { w: 2.1 }), 6.8, 16.6, 'e'); T.put(T.one('mill', { w: 1.7, h: 2.7 }), 5.6, 17.15, 's'); T.put(T.one('coop', { w: 1.6 }), 3.2, 17.35, 's'); T.put(T.one('trough', { w: 1.5 }), 0.6, 13.1, 'e'); T.put(T.one('pails', { w: 1.1 }), 1.3, 17.45, 's');
+      for (const [x, y, a] of [[1.3, 15.4, 0.7], [5.9, 15.3, -0.5], [5.7, 12.6, 1.9]]) T.put(T.one('sheep'), x, y, a); T.round(tea(20), 3.3, 14.4, hay, 3, 0.5, 0.42);
+      for (const [x, y] of [[0.78, 8.1], [0.65, 11.1], [17.4, 2.3], [17.4, 6.7], [14.4, 17.35], [17.4, 17.35]]) T.put(T.one('topiary', { w: 0.7, h: 2 }), x, y); T.put(T.one('champagne'), 8.6, 10.4); T.at(T.one('clock'), 'n', 7.6); T.at(T.one('portrait', { w: 1.9, h: 2.7, colors: { seed: 3 } }), 'n', 10.2, 1.6); T.at(T.one('mirror', { w: 1.5, h: 3 }), 'e', 14.6, 0.9); T.at(T.one('portrait', { w: 1.5, h: 2.1, colors: { seed: 1 } }), 'e', 1.7, 1.4); T.at(T.one('portrait', { w: 1.9, h: 2.7, colors: { seed: 2 } }), 'w', 6.3, 1.5); T.at(T.one('mirror', { w: 1.6, h: 3 }), 'w', 13.1, 1.5); T.at(T.one('portrait', { w: 2, h: 2.8, colors: { seed: 0 } }), 's', 6.4, 1.4); T.at(T.one('portrait', { w: 2, h: 2.8, colors: { seed: 2 } }), 's', 12.8, 1.4); T.sconces('s', [5, 7.8, 11.4, 14.2]); T.sconces('n', [8.7, 11.7, 13.3]); T.sconces('w', [5, 7.6]);
+      for (const x of [3.6, 9, 14.6]) for (const y of [3.4, 9.6, 15]) T.hang(T.one('chandelier', { w: 1.5, h: 1.75 }), x > 14 && y > 9 && y < 10 ? 13 : x, y);
+    },
+    // its pantry, the salon's and the card room's: cold things, cups and the washing of them; the stairs down to the cellar in it
+    pantry(T) {
+      const k = T.kit; k('station', 'coffee', 's', 22.4, { w: 1.8 }); k('kitchen', 'handsink', 'e', 12.1); k('kitchen', 'icemaker', 'e', 12.8, { w: 0.7 }); k('kitchen', 'reachin', 'e', 14, { w: 1.4 }); k('kitchen', 'worktable', 'e', 15.75, { w: 1.8, d: 0.7 }); k('kitchen', 'overshelf', 'e', 15.75, { w: 1.6 }, 1.5); k('kitchen', 'dishtable', 'n', 22.75, { w: 1.7 });
+      T.put(T.one('wire', { fam: 'rack', w: 1.5, d: 0.45 }), 21.22, 13.7, 'e'); T.put(T.one('wire', { fam: 'rack', w: 1.5, d: 0.45 }), 21.22, 15.4, 'e'); T.put(T.one('buscart', { fam: 'station' }), 21.3, 16.9, 'e'); T.put(T.one('trolley'), 18.45, 11.6, 's'); T.work(23.63, 15.75, 'w', 4, 1.4); k('', 'coppers', 's', 22.4, { fam: 'feastfix', w: 2 }, 1.8); k('utility', 'extinguisher', 's', 21.1); k('stock', 'bin', 's', 23.75);
+    },
+    // Rien: a great deal of room, and nothing to eat in it
+    rien(T) {
+      const seat = T.one('chair'); T.walls({ art: 'silk', h: 5.3 }); T.drapes(); T.carpet([68.2, 4, 77.2, 6.9], 3, 0.26); let n = 0; for (const y of [2.05, 8.85]) for (const x of [69.1, 71.55, 74, 76.45]) T.feast(T.one('tiny', { w: 0.94 }, n), x, y, 's', seat, n), n++;
+      [70.3, 72.6, 74.9].forEach((x, i) => T.put(T.one('relic', { h: 1.65 }, i), x, 5.45)); [[70.33, 1.2], [72.78, 1.2], [75.23, 1.2], [70.33, 9.7], [72.78, 9.7], [75.23, 9.7]].forEach(([x, y], i) => T.put(T.one('trolley', {}, i), x, y, y < 5 ? 'n' : 's')); T.put(T.one('podium'), 67.55, 3.4, 'e'); T.at(T.one('niche', { w: 2.4, h: 2.7 }), 'n', 72.5); T.at(T.one('clock'), 'w', 7);
+      [[69.2, 0], [75.9, 1]].forEach(([x, i]) => T.at(T.one('blank', { w: 1.9, h: 2.8 }, i), 'n', x, 1.3)); T.at(T.one('blank', { w: 1.9, h: 2.8 }, 2), 's', 72.9, 1.3); T.at(T.one('blank', { w: 1.9, h: 2.8 }, 3), 'e', 2.6, 1.3); T.at(T.one('blank', { w: 1.9, h: 2.8 }, 4), 'e', 8.9, 1.3); T.at(T.one('blank', { w: 1.9, h: 2.8 }, 5), 'w', 9, 1.3); T.at(T.one('blank', { w: 1.6, h: 2.4 }, 6), 'w', 1.7, 1.3); T.sconces('n', [70.8, 74.2]); T.sconces('e', [1.2, 4, 7.4, 10.3]); T.sconces('w', [7.8, 10.3]);
+      for (const x of [70, 75]) T.hang(T.one('chandelier', { w: 1.7, h: 2 }), x, 5.45);
+    },
+    // where its plates are laid out, one crumb to each
+    rpantry(T) {
+      const k = T.kit; for (const y of [1.15, 3.05]) k('', 'domerack', 'w', y, { fam: 'feastfix', w: 1.75, h: 1.8 }); T.put(T.one('worktable', { fam: 'kitchen', w: 2.4, d: 0.8 }), 81.1, 2.55, 'e'); k('kitchen', 'worktable', 's', 82.4, { w: 1.9, d: 0.7, key: 'b' }); k('kitchen', 'reachin', 'e', 1.9, { w: 1.4 }); k('kitchen', 'handsink', 'e', 2.95); k('kitchen', 'sink3', 'e', 4.2, { w: 1.9 }); k('rack', 'wire', 'e', 6, { w: 1.4, d: 0.5 }); k('station', 'coffee', 'n', 79.98, { w: 1.3 }); T.put(T.one('trolley'), 78.55, 4.5, 'e'); k('', 'coppers', 'w', 2.1, { fam: 'feastfix', w: 2.4 }, 2.3); k('', 'coppers', 'e', 4.2, { fam: 'feastfix', w: 1.8, key: 'b' }, 1.5); T.work(81.1, 1.95, 'e', 0, 1.1); T.work(81.1, 3.15, 'e', 5, 1.1); T.work(82.4, 0.55, 'n', 3, 1.4); k('utility', 'extinguisher', 'n', 82.6);
+    },
+    // Let Them Eat: long tables laid for a hundred, a head table under a canopy, and behind a rope a palace made of cake
+    banquet(T) {
+      const seat = T.one('chair'), G = (w, n) => T.one('feast', { w, d: 1.24 }, n); T.walls({ art: 'trophy', h: 5.3 }); T.drapes(); let n = 0; T.carpet([4.6, 0.7, 30.9, 11.3], 0, 0.4);
+      for (const y of [2.75, 6.1, 9.45]) for (const x of [7.4, 11.62, 17.4, 21.62, 27.8]) T.feast(G(4.2, n), x, y, 's', seat, n), n++;
+      // (the head table: a throne, the rest of the family, a canopy over them)
+      T.put(G(4.2, 20), 3.05, 6.4, 'e', 0, { group: 'table head' }); T.put(T.one('throne', { h: 1.95 }), 1.95, 6.4, 'e', 0, { group: 'table head' }); for (const y of [4.75, 5.55, 7.25, 8.05]) T.put(T.one('armchair'), 2.0, y, 'e', 0, { group: 'table head' }); T.at(T.one('drape', { w: 3.4, h: 4.6, tone: 'crimson', key: 'throne' }), 'w', 6.4, 0.3, 0.1); T.at(T.one('ceilpanel', { w: 4.4, d: 3.2 }), 'w', 6.4, 5.03, 0.1);
+      // (the buffet, its back to the kitchen: filled from behind)
+      T.put(T.one('buffet', { w: 3.6 }), 3.1, 14.2, 's'); T.put(T.one('cakes', { w: 2.4 }), 6.25, 14.2, 's'); T.put(T.one('buffet', { w: 3.6 }, 1), 9.4, 14.2, 's'); T.put(T.one('cakes', { w: 2.4 }, 1), 12.55, 14.2, 's'); T.put(T.one('ropes', { w: 1.8 }), 14.2, 15.8, 'e'); for (const x of [2.2, 5.6, 8.9]) T.put(T.one('trolley'), x, 16.9, 's');
+      T.put(T.one('cakepalace', { w: 2.4, d: 1.5, h: 2.5 }), 19.2, 14.5, 's'); for (const [x, y, f] of [[19.2, 13.1, 's'], [19.2, 15.9, 'n']]) T.put(T.one('ropes', { w: 3.4 }), x, y, f); for (const x of [17.3, 21.1]) T.put(T.one('ropes', { w: 2.2 }), x, 14.5, 'e'); T.put(T.one('fountain'), 24.4, 14.5); T.put(T.one('champagne'), 27.3, 13.6);
+      T.at(T.one('niche', { w: 2.5, h: 2.8, fam: 'feastfix' }), 'n', 29); for (const [s, u, i] of [['n', 16.4, 0], ['n', 21.6, 2], ['e', 4.6, 1], ['e', 10, 3], ['s', 13.7, 0], ['s', 25.8, 2], ['s', 7.3, 1], ['s', 20, 3]]) T.at(T.one('portrait', { w: 2, h: 2.9, colors: { seed: i } }), s, u, 1.3); T.dressed('n', 25.2); T.at(T.one('clock'), 'e', 7.3); T.at(T.one('urn'), 'n', 18.9); T.at(T.one('urn'), 'e', 13.4); T.at(T.one('urn'), 'w', 13.4); T.at(T.one('urn'), 'w', 1); T.sconces('e', [2.6, 6.3, 8.4, 12]); T.sconces('n', [14.9, 17.9, 23.2]); T.sconces('s', [12.1]);
+      for (const [x, y] of [[9.5, 4.2], [19.5, 4.2], [28, 4.2], [9.5, 9.6], [19.5, 9.6], [28, 9.6], [7, 14.6], [24.4, 15]]) T.hang(T.one('chandelier', { w: 1.8, h: 2.1 }), x, y); for (const x of [14.5, 24]) for (const y of [4.2, 9.6]) T.hang(T.one('ceilpanel', { w: 4.4, d: 3.2, key: 'sky' }), x, y);
+    },
+    // the banquet kitchen: out by the left door, back by the right one to the wash; the cold store in the corner
+    bkitchen(T) {
+      const k = T.kit, P = (fam, kind, x, y, f, o = {}, n = 0) => T.put(T.one(kind, Object.assign({ fam }, o), n), x, y, f); k('kitchen', 'worktable', 's', 5.2, { w: 1.5, d: 0.7 }); k('kitchen', 'worktable', 's', 9.35, { w: 1.5, d: 0.7 }); k('kitchen', 'overshelf', 's', 5.2, { w: 1.4 }, 1.5); k('kitchen', 'overshelf', 's', 9.35, { w: 1.4 }, 1.5);
+      k('kitchen', 'handsink', 'w', 19.1); k('kitchen', 'reachin', 'w', 20.5, { w: 1.9 }); k('kitchen', 'icemaker', 'w', 21.95, { w: 0.7 }); k('station', 'trayreturn', 'e', 18.95, { w: 1.3 }); k('kitchen', 'dishtable', 'e', 20.75, { w: 2 }); k('kitchen', 'dishmachine', 'e', 22.2); k('kitchen', 'sink3', 'e', 23.8, { w: 2.2 }); P('rack', 'wire', 12.9, 25.35, 'w', { w: 0.9, d: 0.5 });
+      let x = 6.35; for (const [f, kind, w] of [['kitchen', 'range', 1.5], ['kitchen', 'range', 1.5], ['kitchen', 'convection', 1], ['kitchen', 'convection', 1], ['kitchen', 'charbroiler', 0.9], ['equipment', 'fryer', 0.5], ['kitchen', 'stockpot', 0.7]]) { k(f, kind, 'n', x + w / 2, { w }); x += w + 0.03; } for (const u of [7.85, 11.0]) k('equipment', 'hood', 'n', u, { w: 3, d: 1.1 });
+      for (const u of [7.2, 9.75]) { P('kitchen', 'worktable', u, 25.1, 'n', { w: 2.4, d: 0.76 }); P('kitchen', 'worktable', u, 21.75, 's', { w: 2.4, d: 0.76 }, 1); P('kitchen', 'worktable', u, 22.53, 'n', { w: 2.4, d: 0.76 }, 2); } P('kitchen', 'panrack', 4.9, 22.1, 's'); P('kitchen', 'mixer', 4.3, 24.4, 'e'); P('utility', 'cart', 5.0, 20.6, 'e'); [[6.6, 21.75, 's', 0], [7.95, 21.75, 's', 5], [9.3, 21.75, 's', 10], [10.4, 22.55, 'n', 15], [6.6, 22.55, 'n', 1], [9, 22.55, 'n', 3], [6.8, 25.1, 'n', 2], [8.4, 25.1, 'n', 4], [10.2, 25.1, 'n', 7]].forEach(([x9, y, f, i]) => T.work(x9, y, f, i, 1.05)); for (const u of [5.2, 9.35]) T.work(u, 18.45, 'n', u > 6 ? 5 : 0, 1.3); k('', 'coppers', 'e', 26.3, { fam: 'feastfix', w: 2.2 }, 1.55); k('', 'coppers', 's', 7.25, { fam: 'feastfix', w: 2.3 }, 2.5); k('', 'coppers', 'w', 20.6, { fam: 'feastfix', w: 2.4 }, 2.3); k('utility', 'extinguisher', 's', 12.4);
+      T.put(T.one('wire', { fam: 'rack', w: 1.8, d: 0.55, key: 'cold' }), 0.44, 24.6, 'e'); T.put(T.one('wire', { fam: 'rack', w: 1.8, d: 0.55, key: 'cold' }, 1), 0.44, 26.6, 'e'); T.put(T.one('panrack', { fam: 'kitchen' }, 1), 1.3, 27.3, 's'); T.put(T.one('crates', { fam: 'stock', w: 0.9 }), 2.4, 27.45, 's');
+    },
+    // the kitchen of the house: washing by the way in, cooking along the back under the hoods, the pastry by the garden side;
+    // finished plates leave by the other door, for the lift and the cellar stairs
+    kitchen(T) {
+      const k = T.kit, P = (fam, kind, x, y, f, o = {}, n = 0) => T.put(T.one(kind, Object.assign({ fam }, o), n), x, y, f); k('kitchen', 'dishtable', 's', 1.3, { w: 2.2 }); k('kitchen', 'dishmachine', 's', 2.8); k('station', 'trayreturn', 's', 3.75, { w: 0.9 }); k('kitchen', 'sink3', 'w', 47.4, { w: 2.6 }); k('kitchen', 'handsink', 'w', 49.5); k('kitchen', 'worktable', 'w', 51.3, { w: 2.4, d: 0.8 }); k('kitchen', 'worktable', 'w', 53.8, { w: 2.4, d: 0.8 }); for (const x of [0.5, 1.15, 1.8]) P('kitchen', 'panrack', x, 55.5, 's', {}, Math.round(x * 2)); k('kitchen', 'mixer', 'n', 2.75); k('kitchen', 'mixer', 'n', 3.6);
+      let x = 4.5; for (const [f, kind, w] of [['equipment', 'deck-oven', 1.5], ['kitchen', 'convection', 1], ['kitchen', 'range', 1.5], ['kitchen', 'range', 1.5], ['kitchen', 'charbroiler', 0.9], ['equipment', 'fryer', 0.5], ['equipment', 'fryer', 0.5], ['kitchen', 'stockpot', 0.9], ['kitchen', 'stockpot', 0.9]]) { k(f, kind, 'n', x + w / 2, { w }); x += w + 0.03; } for (const u of [6, 9.05, 12.1]) k('equipment', 'hood', 'n', u, { w: 3, d: 1.2 });
+      for (const u of [6.4, 8.9, 11.4]) P('kitchen', 'worktable', u, 53.2, 'n', { w: 2.4, d: 0.76 }); for (const u of [4.6, 7.1, 9.6, 12.1]) { P('kitchen', 'worktable', u, 50.05, 's', { w: 2.4, d: 0.76 }, 1); P('kitchen', 'worktable', u, 50.83, 'n', { w: 2.4, d: 0.76 }, 2); }
+      k('kitchen', 'reachin', 'e', 48.9, { w: 2.1 }); k('kitchen', 'reachin', 'e', 51.1, { w: 2.1 }); k('kitchen', 'prepfridge', 'e', 53.2, { w: 1.8 }); k('kitchen', 'icemaker', 'e', 54.6, { w: 0.76 }); k('kitchen', 'handsink', 'e', 55.4); k('rack', 'mobile', 'e', 46.6, { w: 1.5 }); P('utility', 'cart', 14.9, 45.1, 's'); P('utility', 'cart', 15.6, 45.1, 's', {}, 1); k('utility', 'extinguisher', 's', 6.1); for (const y of [45.2, 46.3]) P('kitchen', 'panrack', 11.8, y, 'e', {}, 3);
+      [[4.2, 50.05, 's', 2], [6.6, 50.05, 's', 7], [8.7, 50.05, 's', 12], [11.2, 50.05, 's', 4], [4.9, 50.85, 'n', 9], [7.6, 50.85, 'n', 2], [10.2, 50.85, 'n', 1], [12.4, 50.85, 'n', 6], [6, 53.2, 'n', 1], [7.8, 53.2, 'n', 0], [9.6, 53.2, 'n', 5], [11.7, 53.2, 'n', 10]].forEach(([x9, y, f, i]) => T.work(x9, y, f, i, 1.1)); T.work(0.55, 51, 'e', 3, 1.2); T.work(0.55, 53.8, 'e', 8, 1.4);
+      k('', 'coppers', 'e', 46.6, { fam: 'feastfix', w: 2 }, 2.2); k('', 'coppers', 'e', 50, { fam: 'feastfix', w: 2.4, key: 'b' }, 2.3); k('', 'coppers', 'e', 53.22, { fam: 'feastfix', w: 1.8, key: 'd' }, 1.6); k('', 'coppers', 's', 2.2, { fam: 'feastfix', w: 2.4, key: 'b' }, 2.3); T.put(T.one('coppers', { w: 2.4, key: 'b' }), 8.95, 47.58, 'n', 2.3, { hung: true }); k('', 'coppers', 'w', 50.9, { fam: 'feastfix', w: 2, key: 'c' }, 1.55);
+      // (cold; dry)
+      for (const y of [45.4, 46.55]) T.put(T.one('wire', { fam: 'rack', w: 1.1, d: 0.5, key: 'cold' }, y > 46 ? 1 : 0), 6.95, y, 'e'); T.put(T.one('wire', { fam: 'rack', w: 1.8, d: 0.5, key: 'cold2' }), 8.35, 44.72, 'n'); T.put(T.one('crates', { fam: 'stock', w: 0.6 }), 9.0, 46.3, 'w'); T.put(T.one('wire', { fam: 'rack', w: 1.6, d: 0.5, key: 'dry' }), 10.4, 44.72, 'n'); T.put(T.one('wire', { fam: 'rack', w: 1.2, d: 0.36, key: 'dry2' }), 11.12, 45.9, 'w'); T.put(T.one('cartons', { fam: 'stock', w: 0.5, h: 0.9 }), 9.75, 45.6, 'e');
+    },
+    // Après Moi, in the Queen's Theater: a small house of blue and gold; on the stage the flood, and a party going on in it
+    theater(T) {
+      const up = 0.18, zS = 0.9, row = (w, n) => T.one('stalls', { w, key: 'w' + w }, n); T.walls({ art: 'trophy', h: 5.3 });
+      for (let i = 0; i < 9; i++) { const x = 71.4 - 0.95 * i - 0.5; T.put(row(4.5, i), x, 3.35, 'e', r3(up * i)); T.put(row(4.5, i + 3), x, 9.75, 'e', r3(up * i)); }
+      for (const y of [1.45, 3.95, 8.65, 11.15]) T.put(T.one('loge', { w: 2.3, h: 2.9 }), 60.8, y, 'e', r3(up * 9)); T.put(T.one('desk', { fam: 'bandstage', w: 1.7 }), 61.5, 6.3, 'e', r3(up * 9)); T.at(T.one('loge', { w: 2.1, h: 2.9 }), 's', 72.75);
+      // (behind the parapet's face, along the way in: its panels, seats and lamps of the wall across)
+      for (const [a, b, h] of [[66.75, 69.4, 0.95], [63.9, 66.55, 1.5], [60.1, 63.7, 2.05]]) T.put(T.one('overdoor', { w: r3(b - a), h, d: 0.09 }), (a + b) / 2, 12.52, 'n', 0.1, { hung: true });
+      // (the stage: arch, footlights, waves in rows, the tank, clouds on ropes, the storm behind)
+      T.put(T.one('arch', { w: 13.5, h: 4.24, d: 0.62 }), 75.45, 7.04, 'w', zS); for (const y of [5.75, 8.25]) T.put(T.one('foot', { w: 2.4 }), 74.36, y, 'w', zS); T.put(T.one('flood', { w: 5.4, d: 2.3, h: 2.1, slots: { level: ['knee'] } }), 77.3, 7.04, 'w', zS); for (const [y, n] of [[1.95, 0], [12.13, 1]]) T.put(T.one('waves', { w: 1.95 }, n), 76.4, y, 'w', zS); T.put(T.one('backcloth', { w: 9.4, h: 3.9 }), 79.33, 7.04, 'w', zS); for (const [y, n] of [[4, 0], [9.4, 1]]) T.put(T.one('waves', { w: 4.2, key: 'far' }, n), 78.8, y, 'w', zS);
+      for (const [x, y, w] of [[76.5, 3.2, 1.9], [77.4, 6.2, 2.4], [76.6, 9.6, 2.2]]) { const c9 = T.one('cloud', { w }); T.put(c9, x, y, 'w', r3(T.H - c9.h), { hung: true }); } for (const [x, y] of [[73.6, 3.4], [73.6, 6.9], [73.6, 10.4]]) { const b = T.one('bar', { fam: 'partylight', w: 1.8, slots: { gel: ['white'], gel2: ['white'] } }); T.put(b, x, y, 'e', r3(T.H - b.h), { hung: true }); } T.put(T.one('gauge'), 74.0, 12.2); for (const y of [4.3, 8.9]) T.put(T.one('ropes', { w: 3.8 }), 73.55, y, 'e');
+      for (const [x, z, h] of [[63.14, 1.66, 2.95], [69.54, 0.58, 4.1]]) T.at(T.one('drape', { w: 2.7, h, slots: { art: ['plain'] }, key: 'win' }), 's', x, z, 0.1); T.at(T.one('portrait', { w: 1.6, h: 2.3, colors: { seed: 1 } }), 's', 66.4, 2.0); T.sconces('s', [65.2, 67.6], 2.6);
+      T.at(T.one('omen', { w: 1.9, h: 2.6 }, 1), 'n', 68, 1.2); T.sconces('n', [61.2, 63.5, 66.6, 69.4]); T.at(T.one('mirror', { w: 1.6, h: 3 }), 'n', 62.35, 0.8); for (const [x, y, w] of [[68.6, 3.3, 1.5], [68.6, 10, 1.5], [72.4, 6.7, 1.6], [64.6, 6.3, 1.1]]) T.hang(T.one('chandelier', { w, h: r3(w * 1.16), key: 'c' + w }), x, y);
+      T.carpet([60.2, 12.6, 71.4, 13.8], 1, 0.14); T.carpet([71.45, 2.2, 73.3, 12.3], 1, 0.16);
+    },
+    // its foyer: six pictures of one garden party, the water a little higher in each; posts to read it off
+    foyer(T) {
+      T.walls({ art: 'silk', h: 5.3 }); T.carpet([61, 15, 78, 17], 1, 0.22); [63.2, 66.2, 69.2, 72.2, 75.2].forEach((x, i) => { T.at(T.one('omen', { w: 1.9, h: 2.8, colors: { seed: [3, 0, 2, 1, 1][i] } }), 'n', x, 1.2); }); for (const x of [64.7, 70.7]) T.at(T.one('bench', { w: 1.4 }), 'n', x); for (const x of [67.7, 73.7]) T.at(T.one('gauge'), 'n', x); T.sconces('n', [61.7, 77]);
+      T.at(T.one('podium'), 's', 69.2, 0, 0.7); T.at(T.one('mirror', { w: 1.6, h: 3 }), 's', 68.4, 0.5); T.dressed('s', 74.9, 'portrait', 3); T.dressed('s', 78.6, 'mirror', 0, 1.3); T.at(T.one('urn'), 's', 62); T.at(T.one('topiary', { w: 0.7, h: 2 }), 's', 73.0); T.at(T.one('topiary', { w: 0.7, h: 2 }), 's', 67); T.at(T.one('urn'), 'e', 14.9); for (const x of [63.4, 69.2, 75]) T.hang(T.one('chandelier', { w: 1.4, h: 1.65 }), x, 16);
+    },
+    // behind the scenes: the next storm, and the clothes to drown in
+    stage(T) {
+      T.at(T.one('backcloth', { w: 6.4, h: 3.6 }), 'e', 7.6, 0.4, 0.05); T.put(T.one('waves', { w: 4.2 }), 91.4, 6.2, 'w'); T.put(T.one('waves', { w: 4.2 }, 1), 90.85, 6.9, 'w'); for (const [y, i] of [[8.6, 0], [10.2, 1]]) T.put(T.one('cloud', { w: 1.5 }, i), 91.2 - i * 0.4, y + 0.6, 'w', 0);
+      // (the wardrobe, two lines of it; where they dress and paint their faces)
+      [[84.6, 6.3, 0], [84.6, 9.2, 1], [86.9, 7.75, 2]].forEach(([x, y, i]) => T.put(T.one('gowns', { w: 2.1, tone: ['crimson', 'blue', 'green'][i] }, i), x, y, i === 1 ? 'n' : 's')); for (const [s, u] of [['s', 85], ['s', 87], ['w', 6.9], ['w', 8.7], ['w', 10.5]]) { T.at(T.one('desk', { w: 1.45 }), s, u, 0, 0.02); T.at(T.one('mirror', { w: 1.1, h: 2 }), s, u, 1.0, 0.012); if (s === 's') T.put(T.one('chair'), u, 1.5, 's'); else T.put(T.one('chair'), 82.7, u, 'e'); }
+      for (const [y, i] of [[13.2, 2], [15, 0]]) T.at(T.one('omen', { w: 1.5, h: 2.1 }, i), 'w', y, 0.9, 0.012); T.at(T.one('gowns', { w: 1.5, tone: 'white', key: 'n' }), 'n', 82.6, 0, 0.05); T.at(T.one('gowns', { w: 2.1, tone: 'white', key: 'e' }), 'e', 2.75, 0, 0.05);
+      T.put(T.one('trunk', { fam: 'casegoods' }), 81.6, 12.4, 'e'); T.put(T.one('trunk', { fam: 'casegoods' }, 1), 81.6, 13.8, 'e'); T.at(T.one('omen', { w: 1.8, h: 2.5, key: 'e' }, 1), 'e', 16.5, 0.9, 0.012); T.put(T.one('sheep'), 87.6, 4.2, -0.7); T.put(T.one('throne'), 87.4, 9.4, 'w'); T.put(T.one('gauge'), 88.6, 9.9); T.at(T.one('screen', { w: 1.8 }), 'n', 84.2); T.at(T.one('wire', { fam: 'rack', w: 1.8, d: 0.5 }), 'n', 87.4, 0, 0.02); T.at(T.one('wire', { fam: 'rack', w: 1.8, d: 0.5 }, 1), 'n', 89.6, 0, 0.02); T.put(T.one('extinguisher', { fam: 'utility' }), 81.45, 2.4, 'e'); T.put(T.one('speaker', { fam: 'showgear' }), 82.0, 0.8, 'e');
+    },
   };
   Fit.ids = () => Object.keys(ROOMS);
   Fit.place = (fit, plan) => { const T = tools(fit, plan, fit.tone || 'white'); ROOMS[fit.id](T); };
