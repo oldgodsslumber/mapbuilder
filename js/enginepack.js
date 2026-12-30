@@ -74,7 +74,7 @@
       if (skip.has(gk)) continue;
       grp.updateMatrixWorld(true);
       grp.traverse((o) => {
-        if (!o.isMesh || (o.isInstancedMesh && !o.count) || o.name === 'close-trees' || (o.parent && /^close-/.test(o.parent.name))) return;
+        if (!o.isMesh || o.userData.lodAll || (o.isInstancedMesh && !o.count) || o.name === 'close-trees' || (o.parent && /^close-/.test(o.parent.name))) return;
         const g = o.geometry;
         if (!g.getAttribute('position') || !g.getAttribute('position').count) return;
         let tile = null;
