@@ -175,12 +175,12 @@ function partsOf(T, m) {
     }
     p.grid = g; p.C = C;
     // rows of triangles for +x rays, by (y, z) cell
-    const rows = new Map();
+    const rows = new Map(), slip = 0.0005 + 0.00013 * (p.box.max[0] - p.box.min[0]); // (the ray leans a little to the side: by 4 mm over 30 m)
     for (const t of p.tris) {
       const b = bboxOf(t.P);
       // (padded: the ray drifts a little in y and z, and a sample may sit on a cell's edge)
-      for (let y = Math.floor((b.min[1] - 0.0005) / C); y <= Math.floor((b.max[1] + 0.0005) / C); y++)
-        for (let z = Math.floor((b.min[2] - 0.0005) / C); z <= Math.floor((b.max[2] + 0.0005) / C); z++) {
+      for (let y = Math.floor((b.min[1] - slip) / C); y <= Math.floor((b.max[1] + slip) / C); y++)
+        for (let z = Math.floor((b.min[2] - slip) / C); z <= Math.floor((b.max[2] + slip) / C); z++) {
           const k = RK(y, z);
           let L = rows.get(k);
           if (!L) rows.set(k, (L = []));
