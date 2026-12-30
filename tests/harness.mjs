@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ownPort } from './lib-port.mjs';
+import { NEED, needRoom, sweep, drop, profileOf } from './lib-room.mjs';
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
 export const APP = path.resolve(here, '..');
@@ -40,11 +41,13 @@ async function serverUp(ms, server) {
   return false;
 }
 
-export async function boot(name, { fresh = true } = {}) {
+export async function boot(name) {
+  needRoom(OUT, NEED.test);
+  sweep(OUT); // (lib-room.mjs: nothing old is left lying about)
   const server = spawn(process.execPath, [path.join(APP, 'serve.mjs')], { cwd: APP, env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
   if (!(await serverUp(10000, server))) { server.kill(); throw new Error('the app server did not start on port ' + PORT); }
-  const profile = path.join(OUT, 'profile-' + name);
-  if (fresh) fs.rmSync(profile, { recursive: true, force: true });
+  const profile = profileOf(OUT, name); // (this test's own, gone when it ends)
+  drop(profile);
   const browser = await puppeteer.launch({
     protocolTimeout: 600000, // (a map-wide audit in one call takes minutes on a busy machine)
     executablePath: chromePath(),
@@ -102,6 +105,7 @@ export async function boot(name, { fresh = true } = {}) {
     check('no console errors', errors.length === 0, errors.slice(0, 5));
     await browser.close();
     server.kill();
+    drop(profile);
     const failed = results.filter((r) => !r).length;
     console.log(failed ? `\n${failed} FAILED` : '\nALL PASSED');
     process.exit(failed ? 1 : 0);
