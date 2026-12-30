@@ -578,7 +578,7 @@
         const meshes = [];
         const walk = (m, obj) => {
           const u = m.userData || {}, id = u.objId != null ? u.objId : obj;
-          if ((u.lod === 'far' && !beyond) || (!m.visible && !u.lod) || /^close-/.test(m.name || '')) return;
+          if (u.lodAll || (u.lod === 'far' && !beyond) || (!m.visible && !u.lod) || /^close-/.test(m.name || '')) return;
           if (m.isMesh && !m.isSkinnedMesh) meshes.push([m, id]);
           for (const c of m.children) walk(c, id);
         };

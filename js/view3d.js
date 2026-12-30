@@ -14664,16 +14664,22 @@
     return at;
   }
   // the squares' meshes into group `grp`, the close ones hidden until propDetail looks
+  // The plain shapes of all the squares of one build as single meshes too (userData.lodAll): drawn in
+  // the squares' stead while the camera is close to none of them, which is one drawing for a whole tile
+  // instead of one a square, twice with its shadow. The exports pass them over: the squares have it all.
   function lodMeshes(sink, mat, grp, kind) {
+    const recs = [];
     for (const c of sink.cells.values()) {
       const near = placedMeshes(c.near.inst, mat), far = placedMeshes(c.far.inst, mat);
       // (whole cars and the like come as triangles, in the flat material and the cars' own)
       if (c.near.count) near.push(new THREE.Mesh(c.near.build(), mat));
+      const farInst = far.slice(); // (what the whole tile's mesh stands in for)
       if (c.far.count) far.push(new THREE.Mesh(c.far.build(), mat));
       for (const [k, m] of [['glass', vehicleGlassMat()], ['paint', vehicleMat('paint')], ['chrome', vehicleMat('chrome')]]) if (c.veh[k].count) near.push(new THREE.Mesh(c.veh[k].build(), m));
       let y = 0, ny = 0;
       for (const L of [...Object.values(c.near.inst), ...Object.values(c.far.inst)]) for (let i = 7; i < L.m.length; i += 12) y += L.m[i], ny++;
-      const rec = { near, far, x: c.x, y: ny ? y / ny : 0, z: c.z, range: sink.range, close: false };
+      const rec = { near, far, x: c.x, y: ny ? y / ny : 0, z: c.z, range: sink.range, close: false, farInst, all: null };
+      recs.push(rec);
       for (const m of near) m.visible = false, m.userData.lod = 'near';
       for (const m of far) m.userData.lod = 'far';
       for (const m of [...near, ...far]) {
@@ -14684,9 +14690,20 @@
       }
       if (near.length) propCells.add(rec);
     }
+    const some = recs.filter((r) => r.farInst.length);
+    if (some.length < 2) return;
+    const all = { recs: some, meshes: placedMeshes(mergeInst([...sink.cells.values()].map((c) => c.far.inst)), mat) };
+    for (const m of all.meshes) {
+      Object.assign(m.userData, { lod: 'far', lodAll: true, kind });
+      grp.add(m);
+    }
+    for (const r of some) {
+      r.all = all;
+      for (const m of r.farInst) m.visible = false;
+    }
   }
   function propDetail(full) {
-    const cp = camera.position;
+    const cp = camera.position, turned = new Set();
     for (const c of propCells) {
       let r = c.near[0];
       while (r.parent) r = r.parent;
@@ -14699,6 +14716,12 @@
       c.close = close;
       for (const m of c.near) m.visible = close;
       for (const m of c.far) m.visible = !close;
+      if (c.all) turned.add(c.all);
+    }
+    for (const a of turned) {
+      const on = !a.recs.some((c) => c.close);
+      for (const m of a.meshes) m.visible = on;
+      for (const c of a.recs) for (const m of c.farInst) m.visible = !on && !c.close;
     }
   }
   V3.propDetail = propDetail;
@@ -14707,7 +14730,7 @@
     let near = 0, far = 0;
     for (const c of propCells) {
       for (const m of c.near) if (m.visible) near += m.isInstancedMesh ? m.count : 1; // (a mesh of whole cars counts once)
-      for (const m of c.far) if (m.visible) far += m.isInstancedMesh ? m.count : 1;
+      if (!c.close) for (const m of c.far) far += m.isInstancedMesh ? m.count : 1;
     }
     return { near, far };
   };
@@ -16302,16 +16325,16 @@
     }
     // (REGION_PACK_GUIDE.md 8b: whole objects) a stack on a pallet: the pallet's top deck boards
     // over three stringer blocks a side, the load on it stretch-wrapped or in cartons
-    const lb = (du, dv, hu, hv, za, zb, kk) => { const p = y.world(o.u + du, o.v + dv); geo.box(p[0], g + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angV, kk); };
+    const lb = (du, dv, hu, hv, za, zb, kk, to = geo) => { const p = y.world(o.u + du, o.v + dv); to.box(p[0], g + (za + zb) / 2, -p[1], hu, (zb - za) / 2, hv, angV, kk); };
     if (o.t === 'pallets') {
-      const pw = col(0x9a7a4c), pd = shadeRgb(pw, 0.8), hu = o.along ? o.w / 2 : o.len / 2, hv = o.along ? o.len / 2 : o.w / 2;
-      for (const du of [-hu + 0.05, 0, hu - 0.05]) for (const dv of [-hv + 0.05, 0, hv - 0.05]) lb(du, dv, 0.05, 0.05, 0, 0.1, pd); // the blocks
-      for (const du of [-hu + 0.05, 0, hu - 0.05]) lb(du, 0, 0.05, hv, 0.1, 0.12, pd); // the stringer boards
-      for (let i = 0, n = Math.max(5, Math.round((2 * hu) / 0.16)); i < n; i++) lb(-hu + ((2 * hu) * (i + 0.5)) / n, 0, (hu / n) * 0.75, hv, 0.12, 0.14, i % 2 ? pw : shadeRgb(pw, 1.06)); // the top deck, gaps between
+      const pw = col(0x9a7a4c), pd = shadeRgb(pw, 0.8), hu = o.along ? o.w / 2 : o.len / 2, hv = o.along ? o.len / 2 : o.w / 2, fine = o.fine || geo;
+      for (const du of [-hu + 0.05, 0, hu - 0.05]) for (const dv of [-hv + 0.05, 0, hv - 0.05]) lb(du, dv, 0.05, 0.05, 0, 0.1, pd, fine); // the blocks
+      for (const du of [-hu + 0.05, 0, hu - 0.05]) lb(du, 0, 0.05, hv, 0.1, 0.12, pd, fine); // the stringer boards
+      for (let i = 0, n = Math.max(5, Math.round((2 * hu) / 0.16)); i < n; i++) lb(-hu + ((2 * hu) * (i + 0.5)) / n, 0, (hu / n) * 0.75, hv, 0.12, 0.14, i % 2 ? pw : shadeRgb(pw, 1.06), fine); // the top deck, gaps between
       const wrap = (o.u * 7) % 2 < 1;
       lb(0, 0, hu - 0.04, hv - 0.04, 0.14, o.h - 0.02, wrap ? col(0xd6d6cf) : col(0xc9b48a));
       lb(0, 0, hu - 0.05, hv - 0.05, o.h - 0.02, o.h, wrap ? col(0xe2e2dc) : col(0xb8a37a)); // (its top)
-      if (!wrap) for (let z = 0.14 + 0.32; z < o.h - 0.1; z += 0.32) lb(0, 0, hu - 0.035, hv - 0.035, z - 0.004, z + 0.004, col(0x9a8660)); // the carton courses
+      if (!wrap) for (let z = 0.14 + 0.32; z < o.h - 0.1; z += 0.32) lb(0, 0, hu - 0.035, hv - 0.035, z - 0.004, z + 0.004, col(0x9a8660), fine); // the carton courses
       return;
     }
     if (o.t === 'dumpster') {
