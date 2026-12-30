@@ -215,7 +215,7 @@ The rooms behind are packed by a small tool in the same file, `T.run`: it sets e
 | 2. Empty rooms (**done**) | Every room with walls, doors, floors, lamps; stairs; basement; staff ways | `jazz-walk`, floor plans, walk pictures |
 | 3a. Casino floor, The Last Set, lobby, The Laundry (**done**) | Furnished by hand, with the new pieces | `jazz-rooms`, `jazz-walk`, the furniture checks, pictures |
 | 3b. Every other room (**done**) | The Bucket Brigade, Fresh Enough, guest floors, old hotel floors, penthouses, chapel, The Big Spender, all of the back of house and the cellar | The same; repeated floors all one |
-| 9. Finish | Night views, sound of the rooms, catalog card | Full suite, once, with the batch |
+| 9. Finish (**done**, but for sound) | Night views; bulbs and neon burn brighter than painted boards after dark (`view3d`, every sign in the app); already listed in the catalog and the build menu. The app has no sound yet, so none here | Full suite, once, with the batch |
 
 ## Risks
 

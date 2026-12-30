@@ -21877,7 +21877,8 @@
           float dusk = smoothstep(0.34, 0.05, uSun.y);
           vec2 sq = abs(vWuv);
           float bigK = clamp(4.0 / max(vWs.x * vWs.y, 1e-3), 0.3, 1.0) * (1.0 - 0.35 * smoothstep(0.25, 0.5, max(sq.x, sq.y)));
-          totalEmissiveRadiance += diffuseColor.rgb * mix(0.12, 0.8 * bigK * uGlowK, dusk);
+          float bulb = dusk * (1.0 - smoothstep(0.18, 0.3, min(vWs.x, vWs.y))); // (a bulb or a length of neon, known by how thin it is, burns brighter than a painted board)
+          totalEmissiveRadiance += diffuseColor.rgb * mix(0.12, 0.8 * bigK * uGlowK, dusk) * (1.0 + 0.8 * bulb);
         } else if (vWi.x > 2.1) {
           // a solid door, painted by kind: panels, a pair with a seam, a sectional garage door, a roll-up shutter
           vec2 S = vWs, p = vWuv * S;
