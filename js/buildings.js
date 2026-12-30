@@ -2578,7 +2578,7 @@
       if ((fr() < 0.7 || type.id === 'lvs-wedding-chapel') && !movie && !/casino/.test(type.id || '')) feats.push('cupola');
     }
     r.features = design ? (design.features || []).filter((x) => !(x === 'chimney' && B.flatRoof(roof))) : feats;
-    if (r.industry) MB.industry3d.finish(r); // (its docks, its roof and its steps are its plan's: js/industry-3d.js)
+    if (r.industry) MB.industry3d.finish(r, seed); // (its docks, its roof and its steps are its plan's: js/industry-3d.js)
     r.frontDir = fp ? [Math.round(-fp.frame.v[0] * 1000) / 1000, Math.round(-fp.frame.v[1] * 1000) / 1000] : null; // the way the front door faces
     // a corner lot's side street (type.cornerGallery: New Orleans galleries wrap round the corner):
     // r.corner, the way the side wall on that street faces

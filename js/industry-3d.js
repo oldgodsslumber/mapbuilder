@@ -26,9 +26,12 @@
     if (looks.size > 500) looks.clear(); looks.set(key, s); return s;
   };
   const COLD = (p) => p.kind === 'cold';
-  I.finish = (r) => {
+  I.finish = (r, seed) => {
     const p = r.industry, B = MB.buildings; if (!p) return; if (p.lift > 0) r.foundation = p.lift;
     r.features = (r.features || []).filter((f) => !['loading-doors', 'ac-units', 'roof-monitors', 'truck-ramp', 'penthouse', 'blade-sign', 'awnings', 'ridge-vent', 'fascia'].includes(f)).concat('industry');
+    // (no house's shutters, and no house's sashes: factory windows, whatever the pack has)
+    r.shutters = null; r.shutterColor = null;
+    if (/^(double-hung|casement|picture|bay$|french|jp-|jalousie|mushiko|storefront|arched)/.test(r.windowStyle || 'double-hung') || (r.windowStyle === 'small-punched' && r.wallMaterial === 'brick' && !COLD(p) && p.kind !== 'tower')) r.windowStyle = B.pick(B.rng(seed | 0, 'industry-windows'), /brick|stone|granite/.test(r.wallMaterial || '') ? [{ v: 'industrial-grid', w: 3 }, { v: 'chicago', w: 1 }] : [{ v: 'industrial-grid', w: 2 }, { v: 'ribbon', w: 2 }]);
     if (!B.flatRoof(r.roof) && p.storeys === 1 && p.lift > 0 && !COLD(p)) r.features.push('ridge-vent');
   };
   // (a roof over more than 34 m, or over a truck court, is flat)
@@ -289,7 +292,7 @@
   I.trees = (b) => {
     const p = plan(b), rng = MB.buildings.rng(b.seed | 0, 'industry-trees'), out = [], bl = p.building, ways = p.gates.map((q) => [q.u, q.w / 2]);
     for (const a of p.lot) { const r = a.rect, w = wide(r), d = deep(r); if (a.kind !== 'green' || Math.min(w, d) < 1.3 || Math.max(w, d) < 5) continue; const v = d > w, L = Math.max(w, d);
-      for (let s = 2.5 + rng() * 2; s < L - 2; s += 7.5 + rng() * 4) { const q = v ? [mid(r)[0], r[1] + s] : [r[0] + s, mid(r)[1]], far = Math.max(bl[0] - q[0], q[0] - bl[2], bl[1] - q[1], q[1] - bl[3]), R = Math.min(3, far - 0.35, p.room[1] - q[0] + 1, q[0] - p.room[0] + 1); if (R < 1.15 || (q[1] < 14 && ways.some((g2) => Math.abs(g2[0] - q[0]) < g2[1] + 3)) || p.lot.some((k) => /unit row|gatehouse/.test(k.kind) && over(k.rect, [q[0] - R, q[1] - R, q[0] + R, q[1] + R]))) continue; if (rng() < 0.82) out.push({ u: q[0], v: q[1], r: R }); } }
+      for (let s = 2.5 + rng() * 2; s < L - 2; s += 7.5 + rng() * 4) { const m = v ? (r[0] - p.room[0] < 1 ? r[2] - 0.3 : p.room[1] - r[2] < 1 ? r[0] + 0.3 : mid(r)[0]) : r[1] < 1 ? r[3] - 0.3 : p.room[2] - r[3] < 1 ? r[1] + 0.3 : mid(r)[1], q = v ? [m, r[1] + s] : [r[0] + s, m], far = Math.max(bl[0] - q[0], q[0] - bl[2], bl[1] - q[1], q[1] - bl[3]), R = Math.min(3, far - 0.35, p.room[1] - q[0], q[0] - p.room[0], q[1], p.room[2] - q[1]); if (R < 1.15 || (q[1] < 14 && ways.some((g2) => Math.abs(g2[0] - q[0]) < g2[1] + 3)) || p.lot.some((k) => /unit row|gatehouse/.test(k.kind) && over(k.rect, [q[0] - R, q[1] - R, q[0] + R, q[1] + R]))) continue; if (rng() < 0.82) out.push({ u: q[0], v: q[1], r: R }); } }
     return out;
   };
 
@@ -385,7 +388,7 @@
   }
   // rails along the platform to the lot's edge, a bumper where they stop
   function siding(K, y, B, a, at, lod) {
-    const { col, shade, solid } = K, r = a.rect, v = mid(r)[1], rail = col(0x6f6258), tie = col(0x5a4636), step = 8; for (let u = r[0]; u < r[2] - 0.1; u += step) { const e = Math.min(r[2], u + step), z = at((u + e) / 2, v) + 0.1, L = lod((u + e) / 2, v); for (const o of [-0.75, 0.75]) B.box(solid, u, e, v + o - 0.035, v + o + 0.035, z, z + 0.16, rail); for (let t = u + 0.3; t < e; t += 0.6) B.box(L.near, t - 0.11, t + 0.11, v - 1.25, v + 1.25, z - 0.06, z + 0.03, shade(tie, 0.9 + 0.2 * hash(t))); B.box(L.far, u, e, v - 1.2, v + 1.2, z - 0.06, z + 0.02, shade(tie, 1.1)); }
+    const { col, shade, solid } = K, r = a.rect, v = mid(r)[1], rail = col(0x6f6258), tie = col(0x5a4636), step = 8; for (let u = r[0]; u < r[2] - 0.1; u += step) { const e = Math.min(r[2], u + step), z = at((u + e) / 2, v) + 0.1, L = lod((u + e) / 2, v); for (const o of [-0.75, 0.75]) B.box(solid, u, e, v + o - 0.035, v + o + 0.035, z, z + 0.16, rail); for (let t = u + 0.3; t < e; t += 0.6) B.box(solid, t - 0.11, t + 0.11, v - 1.25, v + 1.25, z - 0.06, z + 0.03, shade(tie, 0.9 + 0.2 * hash(t))); }
     for (const [u, s] of [[r[0] + 0.5, 1], [r[2] - 0.5, -1]]) { const z = at(u, v) + 0.1, N = lod(u, v).near; for (const o of [-0.75, 0.75]) B.box(N, Math.min(u, u + s * 0.25), Math.max(u, u + s * 0.25), v + o - 0.1, v + o + 0.1, z, z + 1.05, col(0x3a3d40)); B.box(N, u - 0.15, u + 0.3, v - 1.2, v + 1.2, z + 0.8, z + 1.1, col(0xb8322a)); }
   }
   // a quay's edge: a timber along it, bollards to tie up to
