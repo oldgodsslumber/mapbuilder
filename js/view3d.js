@@ -13852,16 +13852,21 @@
     {
       // each mesh has its own copy of the square, because it carries per-window data for the shader
       winGeo = winGeo || new THREE.PlaneGeometry(1, 1);
-      const g = winGeo.clone(), cap = Math.max(1, wins.length * 2), wi = new Float32Array(cap * 3), wf = new Float32Array(cap * 3), wp = new Float32Array(cap * 3);
-      const inst = new THREE.InstancedMesh(g, material, cap);
+      const g = winGeo.clone(), cap = Math.max(1, wins.length * 2), wi = new Float32Array(cap * 3), wf = new Float32Array(cap * 3), wp = new Float32Array(cap * 3), wk = new Float32Array(cap);
+      // the families of room these windows have; frames, doors and signs go with the first
+      const kindOf = (w) => { const role = w.role != null ? w.role : w.solid ? 2.2 : 1; return role > 0.5 && role < 1.9 ? windowFamily(w.use) : -1; }, has = [...new Set(wins.map(kindOf))].filter((k) => k >= 0).sort((a, b) => a - b);
+      if (!has.length) has.push(1);
+      if (has.length > 1) has.forEach((_, i) => g.addGroup(0, Infinity, i));
+      const inst = new THREE.InstancedMesh(g, has.length > 1 ? has.map((k) => material.families[k]) : material.families[has[0]], cap);
       inst.dispose = function () { g.dispose(); THREE.InstancedMesh.prototype.dispose.call(this); };
       const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), c3 = new THREE.Color(), yAxis = new THREE.Vector3(0, 1, 0);
       let n = 0;
       for (const w of wins) {
+        const fam = kindOf(w);
         q.setFromAxisAngle(yAxis, Math.atan2(w.nx, -w.ny)); // plane faces +Z by default; outward is (nx, 0, -ny)
         const seed = Math.floor(Math.abs(Math.sin(w.x * 12.9898 + w.y * 78.233 + w.z * 37.719) * 43758.5453) % 1 * 4095 + 0.5) / 4096;
         for (const [grow, out, k, role] of [[w.fg != null ? w.fg : 0.22, w.fo || 0.04, w.frame, 0], [0, 0.07, w.k, w.role != null ? w.role : w.solid ? 2.2 : w.up ? 1.25 : 1]]) {
-          wi[n * 3] = role; wi[n * 3 + 1] = seed; wi[n * 3 + 2] = w.use || 0;
+          wk[n] = role && fam >= 0 ? fam : has[0]; wi[n * 3] = role; wi[n * 3 + 1] = seed; wi[n * 3 + 2] = w.use || 0;
           wf[n * 3] = w.frame[0]; wf[n * 3 + 1] = w.frame[1]; wf[n * 3 + 2] = w.frame[2];
           if (role && w.pn) { wp[n * 3] = w.pn[0]; wp[n * 3 + 1] = w.pn[1]; wp[n * 3 + 2] = w.pn[2]; }
           ps.set(w.x + w.nx * out, w.z, -(w.y + w.ny * out));
@@ -13873,6 +13878,7 @@
       g.setAttribute('wi', new THREE.InstancedBufferAttribute(wi, 3));
       g.setAttribute('wf', new THREE.InstancedBufferAttribute(wf, 3));
       g.setAttribute('wp', new THREE.InstancedBufferAttribute(wp, 3));
+      g.setAttribute('wk', new THREE.InstancedBufferAttribute(wk, 1));
       inst.count = n;
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
@@ -19681,6 +19687,28 @@
     for (const [o, m] of list) warm.seen.get(m).add(kindOf(o, m));
     renderer.setRenderTarget(null);
   }
+  // The painted rooms and the painted grounds each come in several families (WIN_FAMILIES, SURF_FAMILIES),
+  // and a street seldom has them all. The others are handed over beside the picture once it is up, on
+  // stand-ins that are never drawn, so walking up to the first of one doesn't stop it.
+  function handFamilies() {
+    const lists = [mats.window, mats.surface].map((m) => m && m.families).filter(Boolean), had = new Set(), list = [];
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material || [])) for (const fam of lists) {
+        const at = fam.includes(m) ? lists.indexOf(fam) + kindOf(o, m) : null;
+        if (!at || had.has(at)) continue;
+        had.add(at);
+        for (const f of fam) {
+          const ks = warm.seen.get(f), k = kindOf(o, f);
+          if (f === m || (ks && ks.has(k))) continue;
+          if (!ks) warm.seen.set(f, new Set([k])); else ks.add(k);
+          list.push([Object.create(o, { material: { value: f } }), f]);
+        }
+      }
+    });
+    if (list.length) hand(list);
+    warm.families = (warm.families || 0) + list.length; // (for tests)
+  }
   // true while the picture waits
   function warming(now, built) {
     if (window.MB_NO_WARM) return false; // (tests/harness.mjs: a fresh browser each time, and nobody to read the card)
@@ -19689,7 +19717,7 @@
       warm.quality = look.quality;
       const l = newKinds();
       // (a few new kinds once the first lot is ready: drawn straight away, the picture never stops for them)
-      if (l.length && !warm.on && warm.done && l.length <= 8) hand(l);
+      if (l.length && !warm.on && warm.done && l.length <= 8) { hand(l); handFamilies(); }
       else if (l.length) {
         if (!warm.on) Object.assign(warm, { on: true, step: 0, t0: now, all: 0, list: [] });
         warm.list.push(...l);
@@ -19706,7 +19734,7 @@
       warm.list = [];
       const more = unready() - was;
       warm.all += more;
-      if (warm.done && more <= 4 && !warm.el) { warm.on = false; return false; } // (many pieces, few new kinds of material among them)
+      if (warm.done && more <= 4 && !warm.el) { warm.on = false; handFamilies(); return false; } // (many pieces, few new kinds of material among them)
     }
     const left = unready();
     // (never waited for without end: after a minute and a half it is drawn as it is)
@@ -19717,6 +19745,7 @@
     warm.on = false;
     warm.done = true;
     warmCard(null);
+    handFamilies();
     return false;
   }
 
@@ -19812,8 +19841,7 @@
   V3.preview = async function (el) {
     await loadThree();
     const { rn, sc, view, kill } = turntable(el, { ground: 0x6b6253, hemi: 1.5, sunK: 2.2, sunAt: [-0.5, 1, 0.6], fov: 38, near: 0.5, far: 3000, yaw: 0.62, pitch: 0.36, pitchMin: 0.04, dist: 3.1, radius: 20, mid: [0, 4, 0] });
-    const mB = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.8, 1.8) }), mW = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-    windowDetail(mW, true);
+    const mB = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.8, 1.8) }), mW = windowMat(true);
     const lawn = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
     lawn.rotation.x = -Math.PI / 2;
     sc.add(lawn);
@@ -20620,7 +20648,36 @@
   // wall, floor or ceiling it lands on, with a few plain shapes for furniture, curtains or blinds
   // across some windows, the sky reflected at glancing angles, and lamps coming on as the sun
   // goes down. wi = (0 frame | 1 glass | 1.25 glass of a house's upstairs room | 1.5 glass door | 1.75 pair of glass doors | 2 plain door | 2.2 panelled | 2.4 panelled pair | 2.6 garage | 2.8 roll-up, a number unique to the window), wf = frame colour.
-  function windowDetail(mat, studio) {
+  // The rooms painted behind the glass are one long shader, some 24 seconds to compile whole. So a window's material comes
+  // in families, one per sort of room, each compiled with only its own rooms, and a mesh of windows takes the families it
+  // has (windowMesh): homes and offices, plain shops, places to eat and old trades, Japanese shops, American shops in two.
+  // lo, hi: the shader's trades. windowFamily: which one a window's room number (roomUse) is painted by, as the shader reads it.
+  const WIN_FAMILIES = [{ id: 'rooms' }, { id: 'plain', lo: 0, hi: 2 }, { id: 'food', lo: 3, hi: 10 }, { id: 'japan', lo: 21, hi: 30 }, { id: 'us1', lo: 31, hi: 40 }, { id: 'us2', lo: 41, hi: 50 }];
+  function windowFamily(use) {
+    const u = Math.floor((use || 0) + 0.0005);
+    return u === 1 || u === 9 || u === 14 || u === 50 ? 1 : u >= 18 && u <= 27 ? 3 : u >= 30 && u <= 39 ? 4 : u >= 40 && u <= 49 ? 5 : u === 6 || u === 7 || (u >= 10 && u <= 13) || u === 15 || u === 17 || u > 50 ? 2 : 0;
+  }
+  // the shader with every question its family already answers answered (the compiler drops the rest)
+  function windowOnly(glsl, f) {
+    const line = (a, b) => { const i = glsl.indexOf(a); if (i < 0) throw new Error('window shader: ' + a); glsl = glsl.slice(0, i) + b + glsl.slice(glsl.indexOf('\n', i)); };
+    const known = (v, lo, hi) => { glsl = glsl.replace(new RegExp('\\b' + v + ' ([<>]) (\\d+\\.\\d+)\\b', 'g'), (m, op, n) => (op === '>' ? (n < lo ? 'true' : n >= hi ? 'false' : m) : n > hi ? 'true' : n <= lo ? 'false' : m)); };
+    if (f.id === 'rooms') { // (never a shop: kind 1)
+      line('float trade = hv <', 'const float trade = 0.0;'); line('if (forceTrade > -0.5) trade = ', ''); line('if (jpT > 0.5 && jpo < 0.5) trade', ''); line('if (usT > 0.5) trade', '');
+      return glsl.replaceAll('ku > 0.5 && ku < 1.5', 'false').replaceAll('} else if (ku < 1.5) {', '} else if (false) {').replaceAll('} else if (ku < 1.5 &&', '} else if (false &&').replaceAll('} else if (ku > 0.5) {', '} else if (false) {');
+    }
+    line('float ku = use >', 'const float ku = 1.0;');
+    known('ku', 1, 1); known('trade', f.lo, f.hi); known('ut', f.lo - 30, f.hi - 30); known('jt', f.lo - 20, f.hi - 20);
+    return glsl;
+  }
+  const windowMine = (glsl, at) => glsl.replace('attribute vec3 wp;', 'attribute vec3 wp; attribute float wk;').replace('vWp = wp;', 'vWp = wp; if (abs(wk - ' + at + '.0) > 0.5) transformed = vec3(0.0);');
+  // (studio: the Building Designer's preview, in its own fixed daylight)
+  function windowMat(studio) {
+    const families = WIN_FAMILIES.map((f, i) => { const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); windowDetail(m, studio, f, i); return m; });
+    families[0].families = families;
+    return families[0];
+  }
+  function windowDetail(mat, studio, family, at) {
+    mat.customProgramCacheKey = () => 'window:' + (family ? family.id : 'whole');
     mat.onBeforeCompile = (sh) => {
       // the Building Designer's preview has its own fixed daylight
       sh.uniforms.uSun = studio ? { value: new THREE.Vector3(0.4, 0.8, 0.45) } : U3.uSun;
@@ -21828,6 +21885,10 @@
           }
           diffuseColor.rgb = c;
         }`);
+      if (!family) return; // (whole: tests/window-rooms.mjs holds the families against it)
+      sh.fragmentShader = windowOnly(sh.fragmentShader, family);
+      // (a window of another family is drawn by that family's material: nothing here)
+      sh.vertexShader = windowMine(sh.vertexShader, at);
     };
   }
   // Paved surfaces get the same treatment as grass: asphalt shows worn and patched areas and a
@@ -23061,8 +23122,7 @@
       mats.pit = new THREE.MeshLambertMaterial({ color: 0x5a4532, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       mats.building = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: sheetTexture(), normalMap: sheetNormal(), normalScale: new THREE.Vector2(1.8, 1.8) });
       buildingDetail(mats.building);
-      mats.window = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-      windowDetail(mats.window);
+      mats.window = windowMat();
       mats.tree = new THREE.MeshLambertMaterial({ vertexColors: true });
       treeShade(mats.tree);
       for (const m of [mats.ground, mats.flat, mats.paved, mats.yard, ...mats.surface.families, mats.building, mats.tree]) lampPools(m);
@@ -23582,6 +23642,8 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
   V3.buildingWins = (id) => { const c = bldKeep.get(id); return c ? c.wins : []; };
   V3.buildingWall = () => mats.building;
   let hidWins = new Set();
+  // (for tests: windows drawn by their families, or by the whole shader they are cut from)
+  V3.windowsBy = (wins, whole) => { let m = mats.window; if (whole) { const w = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); windowDetail(w); m = { families: WIN_FAMILIES.map(() => w) }; } return windowMesh(wins, m); };
   V3.winHidden = (w) => hidWins.has(w); // (for tests: a window or door V3.hideWins took away)
   let Z4 = null;
   V3.hideWins = (wins) => {

@@ -160,7 +160,7 @@ ${real(hlsl(wh))}
     void surf (Input IN, inout SurfaceOutput o) {
       mbCam = mbEye(); mbAlb = IN.color.rgb * IN.color.rgb; mbEmit = 0;
       vWuv = IN.wuv.xy; vWs = IN.wuv.zw; vWi = IN.wi.xyz; vWp = float3(IN.wi.w, IN.wp.xy); vWf = IN.wf.rgb; vWv = IN.look;
-${real(hlsl(to(wc, '`);\n    };')), '      mbAlb *= vWi.x + vWuv.x + vWs.x + vWf.x + vWp.x + vWv.x; mbEmit = mbAlb * uSun.x;')}
+${real(hlsl(to(wc, '`);\n      if (!family)')), '      mbAlb *= vWi.x + vWuv.x + vWs.x + vWf.x + vWp.x + vWv.x; mbEmit = mbAlb * uSun.x;')}
       o.Albedo = max(mbAlb, 0); o.Emission = max(mbEmit, 0) + o.Albedo * IN.lit.rgb * _SunE.w; o.Alpha = 1;
     }
     ENDCG
