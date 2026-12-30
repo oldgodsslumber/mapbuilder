@@ -54,6 +54,12 @@ These 13 types are listed in `Q.WORKS`. laf-auto-body also fits auto-garage, but
 
 Everything else (rooms, benches, bins, racks, machine bays, home rooms) is our own figure.
 
+## Night and distance
+
+- Light: poles at the ends of the lanes and floodlights on the shop's walls that face its yard (`I.floods` in `js/industry-3d.js`). To make a yard brighter or darker, change the `e` values in `I.lamps`.
+- Furniture in a yard has its own copy of the furniture materials (`outdoor` in `js/works-live.js`), so it darkens at night with the sky and takes the light of the lamps.
+- A yard is drawn in 30 m parts. A part has full detail while the camera is within 30 m of it; farther off it is one plain mesh. `PART` and `PNEAR` in `js/works-live.js` set both distances.
+
 ## Checks
 
 `node tests/trade-plans.mjs [type] [how many]` tries every type on each of its packs' lots and on lots 12% larger. It checks that: areas tile the lot and each floor; nothing overlaps; every room opens on the open floor; every upstairs room is reached from the stairs; a car reaches every bay, or a truck every bay and yard area; every door is reached on foot; the same seed gives the same plan; plans differ from each other. Last run, 24 seeds a lot: 7,104 plans, all passed, 2% spare ground on average.
