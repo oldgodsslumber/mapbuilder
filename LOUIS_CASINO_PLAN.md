@@ -418,12 +418,13 @@ The Last Drop, the vaulted passage, the Royal Getaway with its boarding room and
 
 ### Stage G, as built
 
-The guest floor (once, shown on 7 levels), the penthouses, housekeeping and the two stair heads on the roof. No new furniture.
+The guest floor (once, shown on 7 levels), the penthouses, housekeeping and the two stair heads on the roof. One new piece: a harpsichord (`royalfix`).
 
 - **A guest room** has a bed with a canopy, a desk under a mirror, a wardrobe by the door and a bath with a tub. The six at the front are deeper and have two chairs at the window.
 - **The suite** is a sitting room, a dressing room and a bedroom in the space round the elevators.
-- **A penthouse** has a bedroom, a bath with a tub and a walk-in shower, a salon and a table for eight. There is no balcony: the tower's front stays as it was approved.
+- **A penthouse** has a bedroom, a bath with a tub and a walk-in shower, a salon with a seating group and a harpsichord, and a table for eight. There is no balcony: the tower's front stays as it was approved.
 - **The top floor's guests** share a small salon with a bar and a card table. A butlers' pantry, plates and silver are opposite.
+- **Walls** are papered over a cream dado with gilt moldings: blue on the guest floors, crimson at the top. Paper and moldings are drawn with the walls, once for all seven guest floors, and add no furniture.
 - **Corridors** have pictures, mirrors and wall lights between the doors, under a row of small ceiling lamps.
 - **Doors between guest rooms and halls**, and the palace's own downstairs, are cream with gilt moldings and a lever. They had a push bar like the staff's doors.
 

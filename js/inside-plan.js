@@ -163,7 +163,7 @@
     for (const d of q.doors) {
       if (d.wall !== 'inner') { plan.doors.push({ wall: d.wall, x: d.x, w: d.w, leaves: 1, open: 'none', kind: 'opening', glass: false, ...(d.top ? { top: Math.min(d.top, H) } : {}) }); continue; }
       const [x, y] = d.at, wi = walls.findIndex((w) => x > w.x0 - 0.1 && x < w.x1 + 0.1 && y > w.y0 - 0.1 && y < w.y1 + 0.1); if (wi < 0) { plan.wrong.push('a door in no wall'); continue; } const w = walls[wi], up = w.x1 - w.x0 < w.y1 - w.y0;
-      plan.doors.push({ wall: 'inner', wi, kind: d.hang ? 'staff' : 'opening', x: up ? y : x, w: d.w, swing: d.swing || 1, at: up ? [r2((w.x0 + w.x1) / 2), y] : [x, r2((w.y0 + w.y1) / 2)], ...(d.top ? { top: d.top } : {}) });
+      plan.doors.push({ wall: 'inner', wi, kind: d.hang ? 'staff' : 'opening', x: up ? y : x, w: d.w, swing: d.swing || 1, ...(d.hang && d.hang.fine ? { look: 'gilt' } : {}), at: up ? [r2((w.x0 + w.x1) / 2), y] : [x, r2((w.y0 + w.y1) / 2)], ...(d.top ? { top: d.top } : {}) });
     }
     // (lamps in rows, one for every `every` meters each way; a tall room's hung down on rods)
     q.rooms.forEach((r, i) => {

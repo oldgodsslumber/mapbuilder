@@ -11,6 +11,7 @@
   const CREAM = 0xefe6d2, WHITE = 0xf4efe4, GOLD = 0xc2a058, OAK = 0x6e4a2c, STEEL = 0x848c8a, STONE = 0xe2d8c2;
   const batten = { kind: 'batten', form: 'tubes', w: [1.45, 1.6], temp: 'cool', every: 3, z: 3.6 }, panel = { kind: 'troffer', form: 'opal', temp: 'cool', every: 2.4 }, soft = { kind: 'troffer', form: 'opal', temp: 'soft', every: 2.9 }, can = { kind: 'downlight', form: 'baffle', temp: 'warm', every: 2.2 }, lantern = { kind: 'lantern', form: 'gaslamp', finish: 'black', temp: 'warm', glow: 'cream', every: 3.4 }, school = (every) => ({ kind: 'pendant', form: 'schoolhouse', finish: 'brass', temp: 'warm', glow: 'cream', every });
   const chand = (every, z) => ({ kind: 'chandelier', form: 'arms', temp: 'warm', finish: 'brass', glow: 'cream', every, ...(z ? { z } : {}) });
+  const DADO = { color: 0xf1e9d8, top: 0.9 }, GILT = { wood: 0xc6a24e, base: 0xf1e9d8, cornice: 0xf7f1e4, rail: 0xf4eddf, line: 0xc6a24e, panels: 1.05 };
   const F = {
     palace: { finish: { wall: CREAM, ceiling: WHITE, floorMat: 'floor.marble-slab.0', light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
     parquet: { finish: { wall: 0xe9dfca, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', floor: 0xb48554, light: { gain: 1.6 } }, lamp: chand(5, 3.9) },
@@ -24,6 +25,11 @@
     secure: { finish: { wall: 0xd0d5d7, ceiling: 0xeaeae6, floorMat: 'floor.polished-concrete.0', light: { gain: 2.4 } }, lamp: Object.assign({}, batten, { every: 2.7 }) },
     vault: { finish: { wall: 0xb09a7c, wallMat: 'floor:floor.wall-rubble.0', ceiling: 0xb8a68a, floorMat: 'floor.flagstone.0', light: { gain: 3.2 } }, lamp: lantern },
     guest: { finish: { wall: 0xe7dcc6, ceiling: WHITE, floorMat: 'floor.wood-strip.0', light: { gain: 1.7 } }, lamp: school(4) },
+    // (the hotel's own: paper over a cream dado with gilt panels, drawn with the walls; blue, and crimson at the top)
+    blueroom: { finish: { wall: 0xa9bdd4, wallMat: 'floor:floor.wall-royal.0', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-strip.0', light: { gain: 1.8 } }, lamp: school(4) },
+    redroom: { finish: { wall: 0x9c3745, wallMat: 'floor:floor.wall-royal.1', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-strip.0', light: { gain: 2 } }, lamp: school(4) },
+    bluehall: { finish: { wall: 0xa9bdd4, wallMat: 'floor:floor.wall-royal.0', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', floor: 0xb48554, light: { gain: 1.7 } }, lamp: can },
+    redhall: { finish: { wall: 0x9c3745, wallMat: 'floor:floor.wall-royal.1', low: DADO, trim: GILT, ceiling: WHITE, floorMat: 'floor.wood-herringbone.0', floor: 0xb48554, light: { gain: 1.9 } }, lamp: can },
     bath: { finish: { wall: 0xeeeae0, ceiling: WHITE, floorMat: 'floor.marble-slab.0', light: { gain: 1.4 } }, lamp: { kind: 'pendant', form: 'globe', finish: 'brass', temp: 'warm', glow: 'white', every: 3 } },
   };
 
@@ -32,13 +38,13 @@
     cafe: 'green', rien: 'white', banquet: 'crimson', theater: 'blue', pantry: 'white', closet: 'white', store: 'white', rpantry: 'white', bkitchen: 'white', dishes: 'white', cold: 'white', bar: 'white', landing: 'white', kitchen: 'white', stage: 'blue',
     cage: 'white', vault: 'white', trap: 'white', carts: 'white', count: 'white', security: 'white', dining: 'white', dock: 'white', exit1: 'white', exit2: 'white', hall: 'white', strip: 'white', land: 'white', clean: 'white', luggage: 'white', office: 'crimson', hall2: 'white', strip2: 'white', land2: 'white', clean2: 'white', linen: 'white', laundry: 'white', cameras: 'white', wardrobe: 'white',
     drop: 'white', vaults: 'white', lobby0: 'blue', ride: 'green', boarding: 'blue', gifts: 'white', 'c-hall': 'white', 'c-side': 'white', 'c-front': 'white', kegs: 'white', machines: 'white', clean0: 'white', power: 'white', plant: 'white', shop: 'white',
-    'g-hall2': 'green', 'g-hall': 'green', 'p-hall': 'crimson', 'g-front': 'blue', 'g-back': 'blue', 'g-suite': 'blue', 'g-dress': 'blue', 'g-bed': 'blue', 'g-maid': 'white', 'g-linen': 'white', 'g-carts': 'white', 'p-maid': 'white', 'p-linen': 'white', 'p-carts': 'white', 'p-front': 'crimson', 'p-back': 'crimson', 'p-club': 'crimson', 'p-butler': 'white', 'p-plates': 'white', 'p-wine': 'white', roof1: 'white', roof2: 'white' };
+    'g-hall2': 'blue', 'g-hall': 'blue', 'p-hall': 'crimson', 'g-front': 'blue', 'g-back': 'blue', 'g-suite': 'blue', 'g-dress': 'blue', 'g-bed': 'blue', 'g-maid': 'white', 'g-linen': 'white', 'g-carts': 'white', 'p-maid': 'white', 'p-linen': 'white', 'p-carts': 'white', 'p-front': 'crimson', 'p-back': 'crimson', 'p-club': 'crimson', 'p-butler': 'white', 'p-plates': 'white', 'p-wine': 'white', roof1: 'white', roof2: 'white' };
   const OWN = new Set(['women', 'men', 'women2', 'men2', 'women0', 'men0', 'pantry', 'closet', 'store', 'rpantry', 'bkitchen', 'dishes', 'cold', 'bar', 'landing', 'kitchen', 'stage', 'cage', 'vault', 'trap', 'carts', 'count', 'security', 'dining', 'dock', 'exit1', 'exit2', 'hall', 'strip', 'land', 'clean', 'luggage', 'office', 'hall2', 'strip2', 'land2', 'clean2', 'linen', 'laundry', 'cameras', 'wardrobe', 'drop', 'vaults', 'ride', 'c-hall', 'c-side', 'c-front', 'kegs', 'machines', 'clean0', 'power', 'plant', 'shop', 'g-hall2', 'g-hall', 'p-hall', 'g-maid', 'g-linen', 'g-carts', 'p-maid', 'p-linen', 'p-carts', 'p-butler', 'p-plates', 'p-wine', 'roof1', 'roof2']);
   Lo.rooms = (P) => {
     const X = -P.W / 2, Y = -P.D / 2, to = (r) => [r2(r[0] + X), r2(r[1] + Y), r2(r[2] + X), r2(r[3] + Y)], out = [], by = new Map(), FH = P.FH;
     const Z = (id, floor, name, rect, look, who, more = {}) => { const { tall, repeat, ...rest } = more, L = F[look], lamp = Object.assign({}, rest.lamp || L.lamp), z = { id, floor, hall: true, name, who, rect, seed: out.length + 1, ...(tall ? { tall } : {}), ...(repeat ? { repeat } : {}), bare: { finish: L.finish, doors: [], views: [], walls: [], blocks: [], ...rest, lamp } }; if (floor > 1 && !tall) delete lamp.z; out.push(z); by.set(id, z); return z; }; // (z: the tower’s ceilings are lower than that)
     // kind: 'open' (nothing in it), 'wood' (painted in a room for guests), 'steel'
-    const HANG = { wood: { steel: true, color: OAK }, palace: { steel: true, fine: true, color: 0xe9dfc8 }, steel: { steel: true, color: STEEL } }, fine9 = (id) => { const z = by.get(id); return (z.who === 'public' || z.who === 'guest') && z.floor >= 0; };
+    const HANG = { wood: { steel: true, color: OAK }, palace: { steel: true, fine: true, color: 0xe9dfc8 }, steel: { steel: true, color: STEEL } }, fine9 = (id) => { const z = by.get(id); return (z.who === 'public' || z.who === 'guest' || id === 'office') && z.floor >= 0; };
     const D = (a, b, x, y, w = 1.1, kind = 'wood', top) => { const d = { x, y, w, ...(top ? { top } : {}) }; by.get(a).bare.doors.push(d); by.get(b).bare.doors.push(kind === 'open' ? d : Object.assign({}, d, { hang: HANG[kind === 'wood' && (fine9(a) || fine9(b)) ? 'palace' : kind] })); };
     const S = (id, floor, top, shaft, name, rect, face, more = {}) => out.push({ id, floor, to: top, shaft, name, rect, face, seed: out.length + 1, ...(shaft === 'stairwell' ? { long: P.STAIR } : {}), ...more });
     const block = (z, rect, z0, z1, color, more = {}) => by.get(z).bare.blocks.push({ rect, z0, z1, color, ...more });
@@ -139,36 +145,36 @@
     // ---- the hotel: one floor of rooms, on seven; the penthouses; the heads of the stairs ------------------------------
     // A row of rooms is one place, its rooms parted by walls: a bay each (js/louis-design.js), in pairs, bath by bath
     const T = P.TOWER, B9 = T.W / Math.round(T.W / T.SPACING), H0 = P.HALL[0], H1 = P.HALL[1], w = 0.06, edge = (i) => r2(T.x + i * B9), top = 1 + T.floors, many = T.floors - 1, y0 = T.y, y1 = T.y + T.D;
-    for (const [id, k, rep] of [['g-hall2', 2, 0], ['g-hall', 3, many - 1], ['p-hall', top, 0]]) Z(id, k, k === top ? 'Penthouse hall' : 'Guest hall', [T.x, H0, T.x + T.W, H1], 'parquet', 'guest', { lamp: can, ...(rep ? { repeat: rep } : {}) });
+    for (const [id, k, rep] of [['g-hall2', 2, 0], ['g-hall', 3, many - 1], ['p-hall', top, 0]]) Z(id, k, k === top ? 'Penthouse hall' : 'Guest hall', [T.x, H0, T.x + T.W, H1], k === top ? 'redhall' : 'bluehall', 'guest', { lamp: can, ...(rep ? { repeat: rep } : {}) });
     // deep(d): d in from the corridor; R: a box of such depths
     const facing = (front) => { const hall = front ? H0 : H1, deep = (d) => (front ? hall - d : hall + d); return { hall, deep, R: (x0, x1, d0, d1) => [r2(x0), r2(Math.min(deep(d0), deep(d1))), r2(x1), r2(Math.max(deep(d0), deep(d1)))], full: front ? H0 - y0 : y1 - H1 }; };
     const row = (id, name, i0, cnt, front) => {
-      const { hall, deep, R, full } = facing(front), a = edge(i0), b = edge(i0 + cnt), ya = front ? y0 : H1, yb = front ? H0 : y1, q = Z(id, 2, name, [a, ya, b, yb], 'guest', 'guest', { rooms: [], repeat: many }).bare, bw = 2.35, bd = 2.4;
+      const { hall, deep, R, full } = facing(front), a = edge(i0), b = edge(i0 + cnt), ya = front ? y0 : H1, yb = front ? H0 : y1, q = Z(id, 2, name, [a, ya, b, yb], 'blueroom', 'guest', { rooms: [], repeat: many }).bare, bw = 2.35, bd = 2.4;
       for (let i = 0; i < cnt; i++) {
         const x0 = i ? edge(i0 + i) + w : a, x1 = i < cnt - 1 ? edge(i0 + i + 1) - w : b, flip = i % 2 === 0, bx = flip ? [x0, x0 + bw] : [x1 - bw, x1], ex = flip ? [x0 + bw + 2 * w, x1] : [x0, x1 - bw - 2 * w];
         // (the room; the way in; the bath)
         q.rooms.push({ rect: R(x0, x1, bd + 2 * w, full) }, { rect: R(ex[0], ex[1], 0, bd + 2 * w), lamp: { ...can, every: 2 } }, { rect: R(bx[0], bx[1], 0, bd), finish: F.bath.finish, lamp: F.bath.lamp });
         if (i) q.walls.push([edge(i0 + i) - w, ya, edge(i0 + i) + w, yb]); q.walls.push(R(bx[0], bx[1], bd, bd + 2 * w)); q.walls.push(flip ? R(bx[1], bx[1] + 2 * w, 0, bd + 2 * w) : R(bx[0] - 2 * w, bx[0], 0, bd + 2 * w));
-        q.doors.push({ x: r2(flip ? bx[1] + w : bx[0] - w), y: r2(deep(1.5)), w: 0.8, swing: flip ? -1 : 1, hang: HANG.wood }); D('g-hall2', id, r2((ex[0] + ex[1]) / 2), hall, 0.92, 'wood');
+        q.doors.push({ x: r2(flip ? bx[1] + w : bx[0] - w), y: r2(deep(1.5)), w: 0.8, swing: flip ? -1 : 1, hang: HANG.palace }); D('g-hall2', id, r2((ex[0] + ex[1]) / 2), hall, 0.92, 'wood');
       }
     };
     row('g-front', 'Guest rooms, front', 2, 6, true); row('g-back', 'Guest rooms, back', 0, 11, false);
     // (the suite round the elevators: its sitting room with the bath by the door, a dressing room along the front, the bedroom behind that)
     const REP = { repeat: many }, S0 = edge(8), S1 = right[0], S2 = right[2], S3 = r2(T.x + T.W), LT = C1.lifts[1], N0 = 13.8;
-    Z('g-suite', 2, 'Suite sitting room', [S0, y0, S1, H0], 'guest', 'guest', { ...REP, rooms: [{ rect: [S0, y0, S1, 16.9] }, { rect: [S0, 16.9, 40.4, H0], lamp: { ...can, every: 2 } }, { rect: [40.52, 17.02, S1, H0], finish: F.bath.finish, lamp: F.bath.lamp }], walls: [[40.4, 16.9, S1, 17.02], [40.4, 17.02, 40.52, H0]] }); by.get('g-suite').bare.doors.push({ x: 40.46, y: 18.2, w: 0.8, swing: 1, hang: HANG.wood });
-    Z('g-dress', 2, 'Suite dressing room', [S1, y0, S3, N0], 'guest', 'guest', REP); Z('g-bed', 2, 'Suite bedroom', [S2, N0, S3, LT], 'guest', 'guest', REP); D('g-hall2', 'g-suite', 39.4, H0, 0.95); D('g-suite', 'g-dress', S1, 12.7, 1.6, 'open', 2.4); D('g-dress', 'g-bed', 48.2, N0, 5, 'open', 2.6);
+    Z('g-suite', 2, 'Suite sitting room', [S0, y0, S1, H0], 'blueroom', 'guest', { ...REP, rooms: [{ rect: [S0, y0, S1, 16.9] }, { rect: [S0, 16.9, 40.4, H0], lamp: { ...can, every: 2 } }, { rect: [40.52, 17.02, S1, H0], finish: F.bath.finish, lamp: F.bath.lamp }], walls: [[40.4, 16.9, S1, 17.02], [40.4, 17.02, 40.52, H0]] }); by.get('g-suite').bare.doors.push({ x: 40.46, y: 18.2, w: 0.8, swing: 1, hang: HANG.palace });
+    Z('g-dress', 2, 'Suite dressing room', [S1, y0, S3, N0], 'blueroom', 'guest', REP); Z('g-bed', 2, 'Suite bedroom', [S2, N0, S3, LT], 'blueroom', 'guest', REP); D('g-hall2', 'g-suite', 39.4, H0, 0.95); D('g-suite', 'g-dress', S1, 12.7, 1.6, 'open', 2.4); D('g-dress', 'g-bed', 48.2, N0, 5, 'open', 2.6);
     // (housekeeping round the staff's own core, on every floor of the tower)
     const keep = (p, k, hall, more) => { Z(p + '-maid', k, 'Housekeeping', [left[2], N0, edge(2), H0], 'store', 'staff', more); Z(p + '-linen', k, 'Linen', [T.x, y0, edge(2), N0], 'store', 'staff', more); Z(p + '-carts', k, 'Linen carts', [T.x, N0, left[0], C2.lifts[1]], 'store', 'staff', { ...more, ...small(batten, 2.8) }); D(hall, p + '-maid', 11.9, H0, 1, 'steel'); D(p + '-maid', p + '-linen', 11.9, N0, 1.4, 'open', 2.2); D(p + '-linen', p + '-carts', 6.3, N0, 1.4, 'open', 2.2); };
     keep('g', 2, 'g-hall2', REP); by.get('g-hall').bare.doors.push(...by.get('g-hall2').bare.doors.map((d) => Object.assign({}, d)));
 
     // (three bays to a penthouse: a bedroom with its bath, the salon one comes into, a dining room)
     keep('p', top, 'p-hall', {}); const pent = (id, name, i0, cnt, front) => {
-      const { hall, deep, R, full } = facing(front), a = edge(i0), b = edge(i0 + cnt * 3), ya = front ? y0 : H1, yb = front ? H0 : y1, q = Z(id, top, name, [a, ya, b, yb], 'guest', 'guest', { rooms: [] }).bare, bd = 2.4, wall = (k) => q.walls.push([edge(k) - w, ya, edge(k) + w, yb]);
+      const { hall, deep, R, full } = facing(front), a = edge(i0), b = edge(i0 + cnt * 3), ya = front ? y0 : H1, yb = front ? H0 : y1, q = Z(id, top, name, [a, ya, b, yb], 'redroom', 'guest', { rooms: [] }).bare, bd = 2.4, wall = (k) => q.walls.push([edge(k) - w, ya, edge(k) + w, yb]);
       for (let i = 0; i < cnt; i++) {
         const k = i0 + i * 3, E = (j) => [j === i0 ? a : edge(j) + w, j + 1 === i0 + cnt * 3 ? b : edge(j + 1) - w], [e0, e1] = E(k), [s0, s1] = E(k + 1), [d0, d1] = E(k + 2);
         q.rooms.push({ rect: R(s0, s1, 0, full) }, { rect: R(d0, d1, 0, full) }, { rect: R(e0, e1, bd + 2 * w, full) }, { rect: R(e0, e1, 0, bd), finish: F.bath.finish, lamp: F.bath.lamp });
         if (i) wall(k); wall(k + 1); wall(k + 2); q.walls.push(R(e0, e1, bd, bd + 2 * w));
-        q.doors.push({ x: edge(k + 2), y: r2(deep(3.6)), w: 1.6, top: 2.4 }, { x: edge(k + 1), y: r2(deep(3.6)), w: 0.9, swing: -1, hang: HANG.wood }, { x: r2((e0 + e1) / 2), y: r2(deep(bd + w)), w: 0.9, swing: front ? -1 : 1, hang: HANG.wood }); D('p-hall', id, r2((s0 + s1) / 2), hall, 1.2);
+        q.doors.push({ x: edge(k + 2), y: r2(deep(3.6)), w: 1.6, top: 2.4 }, { x: edge(k + 1), y: r2(deep(3.6)), w: 0.9, swing: -1, hang: HANG.palace }, { x: r2((e0 + e1) / 2), y: r2(deep(bd + w)), w: 0.9, swing: front ? -1 : 1, hang: HANG.palace }); D('p-hall', id, r2((s0 + s1) / 2), hall, 1.2);
       }
     };
     pent('p-front', 'Penthouses, front', 2, 2, true); pent('p-back', 'Penthouses, back', 0, 3, false);

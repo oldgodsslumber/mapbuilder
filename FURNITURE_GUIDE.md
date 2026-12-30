@@ -1894,9 +1894,11 @@ casino set's own kit (`F.CASINO.kit`) and loads after it.
 - **Pictures:** `portrait`, one of four (the king, a lady, a rider, the gardens) by `colors.seed`; hangs, 1.1 to 2 m wide.
 - **Bars:** `bar` (runs join side by side at one width), `backbar` (against the wall behind it, 1.1 m clear between),
   `roundbar` (4.8 m across, its stools about 0.3 m out) and `barstool` (seat 0.76 m).
+- **Music:** `harpsichord` (its player at the front, the bench of the set before it; the long straight side, on the player's left,
+  goes against a wall, and the lid is propped open from there).
 - **Hotel:** `keys`, the pigeonholes behind a hotel desk.
 - **Its carpet** is the floor material `floor.carpet-royal.0` to `.3` (crimson, blue, green, cream), not in the floor family's
-  own slots: nothing rolls it by chance.
+  own slots: nothing rolls it by chance. `floor.wall-royal.0` and `.1` are a striped paper for walls (blue, crimson).
 - **Bedroom and food:** `bed` (four posts, curtains), `cakes` (a glass counter, served from behind), `champagne` (a
   tower of glasses), `buffet` (an island, food on both sides).
 
@@ -2174,7 +2176,7 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 | 29 | Building services | Done: services (14 kinds, us and jp styles) and panelbank (subs, disconnect); pass at 600 rolls; placed by js/interiors.js `services` from the building's services plan |
 | 30 | Stairs, signs, screens, stations, wall kit, floor kit, lights, plants | Done: sections 6.30–6.40 |
 | 31 | Casino set | Done: section 6.41, 23 kinds, 4 themes; pass at 600 rolls |
-| 32 | Palace set | Done: section 6.42, 31 kinds, 4 tones; pass at 600 rolls |
+| 32 | Palace set | Done: section 6.42, 32 kinds, 4 tones; pass at 600 rolls |
 | 33 | Feast set | Done: section 6.43, 33 kinds, 4 tones; pass at 600 rolls |
 | 34 | Backstairs set | Done: section 6.44, 7 kinds, 4 tones; pass at 600 rolls |
 | — | Interiors | Built (14.2 data fixes done); see INTERIORS_PLAN.md |

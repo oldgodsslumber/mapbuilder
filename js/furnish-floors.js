@@ -270,6 +270,10 @@
     // (a cellar's: rough stone for its walls, big worn slabs underfoot)
     'wall-rubble': block({ size: 1.8, cell: rough([0.17, 0.12, 0.15, 0.11, 0.16, 0.13, 0.1, 0.14], 6), gap: 5, dome: 0.4, ways: [[0xc2b190, 0x8a7a62, 0xa08c70], [0xa8a49a, 0x6e6a62, 0x86827a]] }),
     flagstone: block({ size: 2.4, cell: rough([0.62, 0.48, 0.7, 0.55], 4), gap: 4, dome: 0.16, ways: [[0x9c8e78, 0x5c5142, 0x7c705e], [0x8c8a84, 0x4c4a46, 0x6c6a66]] }),
+    // (a palace's bedrooms: a striped paper, a small four-petaled flower down every other stripe, a gilt thread at each edge)
+    'wall-royal': { size: 0.72, px: 512, ways: [[0x9fb6cf, 0xb4c7da, 0xf1e6c6, 0xc2a058], [0x97303f, 0xa53f4b, 0xe6c98e, 0xc99a48]], finish: { rough: 0.85, env: 0.05, normal: 0.05 },
+      paint: (P, w) => each(P, (x, y) => { const u = (x / P.px) * 4, i = Math.floor(u), a = u - i - 0.5, wide = i % 2 === 0, v = (y / P.px) * 4 + (i === 2 ? 0.5 : 0), b = v - Math.floor(v) - 0.5, r = Math.hypot(a, b), t = Math.atan2(b, a), e = 0.5 - Math.abs(a); let k = wide ? w[0] : w[1];
+        if (e < 0.022) k = w[3]; else if (wide) { if (r < 0.05 + 0.13 * Math.abs(Math.cos(t * 2))) k = w[2]; if (r < 0.045) k = w[3]; const d = Math.abs(a) + Math.abs(Math.abs(b) - 0.5) * 0.7; if (d < 0.05) k = w[3]; } const n = 0.97 + (P.noise(x, y, 200, 200) - 0.5) * 0.06; return k.map((q) => clamp(q * n)); }), relief: (P) => each(P, () => 0.5) },
   };
   F.FINE = FINE;
   for (const id in FINE) {
