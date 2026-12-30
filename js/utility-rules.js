@@ -58,12 +58,14 @@
     waste: { label: 'Waste and recycling', must: ['control', 'air'], may: ['visitors', 'shop', 'aid', 'supplies', 'spares'], max: [110, 80], docks: 6, pit: true, once: true, in: 'Tipping floor', out: 'Trucks out', side: [Y('Roll-off containers', 'rolloff', 1.4), Y('Water tanks', 'bigtanks')], back: [Y('Roll-off containers', 'rolloff'), Y('Cooling towers', 'condenser')] },
   });
 
+  // (burning coal: no oil tanks, and nothing to cool)
+  F.FLOWS.coalheat = Object.assign({}, F.FLOWS.heat, { label: 'Coal heating plants', side: [Y('Coal in the open', 'coalheap', 1.6), Y('Ash containers', 'rolloff')], back: [Y('Ash containers', 'rolloff'), Y('Pipes and spare parts', 'pipes')] });
   // (sorted or passed on, nothing burned: trucks are weighed, and nothing needs cooling)
   F.FLOWS.transfer = Object.assign({}, F.FLOWS.waste, { label: 'Recycling and transfer', scale: true, side: [Y('Truck scale with its booth', 'truckscale', 0.75), Y('Roll-off containers', 'rolloff', 1.4)], back: [Y('Roll-off containers', 'rolloff', 1.4), Y('Standby generators', 'standby')] });
 
   const J = (o) => Object.assign({ jp: true }, o), city = { city: true }, W = (flow, line, fl, fh, o) => Object.assign({ flow, line, fl, fh, shape: 'works' }, o);
   const works = {
-    'chl-power-station': W('power', 'upower', [3, 3], 8, { city: true, rail: 'always' }), 'dcf-heating-plant': W('heat', 'uheat', [3, 3], 5.4, { names: { in: 'Coal in by truck', out: 'Ash and parts out' } }), 'tke-heating-plant': W('heat', 'ucool', [3, 5], 5, J(city)), 'tkm-dhc': W('heat', 'ucoolice', [3, 4], 5, J(city)),
+    'chl-power-station': W('power', 'upower', [3, 3], 8, { city: true, rail: 'always' }), 'dcf-heating-plant': W('coalheat', 'uheat', [3, 3], 5.4, { names: { in: 'Coal in by truck', out: 'Ash and parts out' } }), 'tke-heating-plant': W('heat', 'ucool', [3, 5], 5, J(city)), 'tkm-dhc': W('heat', 'ucoolice', [3, 4], 5, J(city)),
     'dcd-substation': W('substation', 'usub', [2, 2], 5, city), 'dcf-substation': W('substation', 'usub', [2, 2], 5, city), 'tkm-substation': W('substation', 'usub', [2, 2], 5, J(city)), 'tke-exchange': W('substation', 'uboth', [3, 4], 4.5, J(city)), 'btd-exchange': W('exchange', 'uexch', [4, 6], 4, city),
     'tkb-incinerator': W('waste', 'uburn', [3, 5], 6, J({ use: [100, 54] })), 'x-recycling': W('transfer', 'urecycle', [1, 1], 8, { use: [90, 90] }), 'x-transfer-station': W('transfer', 'utransfer', [1, 1], 9, { use: [70, 80] }),
   };

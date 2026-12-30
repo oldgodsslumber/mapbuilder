@@ -88,7 +88,7 @@ Fifteen kinds are enough for the 28 types and the 7 new ones.
 | Kind | In what order |
 |---|---|
 | Power station | coal comes by rail: a siding and a platform across the back of the lot, with cargo doors into the coal floor. The coal store stands there, then coal crushing, boiler house, turbine hall, switch house, transformers, ash. Trucks use the street doors only, for parts in and ash out. One high floor, wall to wall on its lot, control room and crew down the sides |
-| Heating and cooling | boilers, chillers and pumps on the ground; heat exchangers, switchgear and more chillers above; cooling towers behind louvers on the top floor. Washington's coal comes by truck, tipped at the doors of its court into the coal store beside them; fans, water softening and spare parts above |
+| Heating and cooling | boilers, chillers and pumps on the ground; heat exchangers, switchgear and more chillers above; cooling towers behind louvers on the top floor. Washington's coal comes by truck, tipped at the doors of its court into the coal store beside them, with ash containers and spare pipes behind; fans, water softening and spare parts above |
 | Indoor substation | transformers and cables on the ground, with a clear way to the street to change a transformer; switchgear, control and relays, batteries above |
 | Telephone exchange | street cables, main frame, power and batteries on the ground; switch rows on two or three like floors; business office; operators on top |
 | Incinerator | trucks tip into a deep bunker with a crane over it, then furnaces, gas cleaning, turbine, ash. Control room, visitors' room |
