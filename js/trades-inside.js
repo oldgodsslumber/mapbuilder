@@ -221,12 +221,16 @@
       },
       room(r, a) {
         if (a.kind === 'counter') counter(r, a); else if (a.kind === 'garage') garage(r, a); else if (a.kind === 'booth') booth(r, a); else if (a.kind === 'shoproom') { mains(a, r); fills(a, r, workOf(a, Q.kind).f, { per: 2 }); }
-        else if (a.kind === 'office' && /design/i.test(a.label)) { ROOMS.office(r); stick(r, sidesOf(a, r), thing('plans'), { role: 'plans' }); } else return false; return true;
+        else if (a.kind === 'office' && /design/i.test(a.label)) { ROOMS.office(r); stick(r, sidesOf(a, r), thing('plans'), { role: 'plans' }); } else if (a.kind === 'restrooms') { ROOMS.restrooms(r); const has = (role) => L.pieces.some((p) => p.role === role && over(p.rect, r, 0.05)); if (!has('basin') || !has('toilet')) { for (let i = L.pieces.length - 1; i >= 0; i--) if (over(L.pieces[i].rect, r, 0.05)) L.pieces.splice(i, 1); for (const ws of [WS, [...WS].reverse(), ['left', 'front', 'back', 'right']]) { const p = first(r, ws, one('lav'), { role: 'basin' }), q = p && first(r, ws, one('wc'), { role: 'toilet' }); if (q) break; if (p) L.pieces.splice(L.pieces.indexOf(p), 1); } } } else return false; return true;
       },
     };
   };
 
   // ---- is what it is for there -----------------------------------------------------------------------------------------
-  TI.lacking = (plan, Q) => Q.rooms.filter((a) => { if (/^(job|shoproom)$/.test(a.kind)) return !plan.pieces.some((p) => p.main === a.id); if (/^(carbay|garage|booth)$/.test(a.kind)) return !plan.pieces.some((p) => p.main === a.id) && !(plan.stands || []).some((s) => s.of === a.id); return false; });
+  // (or stands so empty that it does not look it)
+  TI.lacking = (plan, Q) => Q.rooms.filter((a) => {
+    if (!/^(job|shoproom|carbay|garage|booth)$/.test(a.kind)) return false; const cars = (plan.stands || []).filter((s) => s.of === a.id); if (!plan.pieces.some((p) => p.main === a.id) && !cars.length) return true;
+    return area(a.rect) > 6 && cars.reduce((n, s) => n + area(s.rect), 0) + plan.pieces.filter((p) => !p.flat && p.z0 < 1.5 && p.role !== 'light' && over(p.rect, a.rect, 0.05)).reduce((n, p) => n + area(p.rect), 0) < 0.055 * area(a.rect);
+  });
   TI.short = (plan, Q) => TI.lacking(plan, Q).length;
 })(typeof window !== 'undefined' ? window : globalThis);
