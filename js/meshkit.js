@@ -160,7 +160,7 @@
         m.triUV(A, C, D, nm, k, na, nc, nd, UA, UC, UD);
       }
     }
-    if (!full) return;
+    if (!full) return; const e0 = prof[0], e1 = prof[prof.length - 1]; if (m.bore && Math.abs(e0[0] - e1[0]) < 1e-6 && Math.abs(e0[1] - e1[1]) < 1e-6) return; // (a ring: its outline ends where it began)
     const cap = (s, r, dir, fan) => {
       if (r < 1e-4) return;
       const o = add(c, ax, s), nn = ax.map((x) => x * dir);
