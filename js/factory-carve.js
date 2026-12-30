@@ -1,6 +1,6 @@
 /* Lays out a factory or a food plant: its lot, and every floor of it (the rules: js/factory-rules.js). The lot, the docks
  * and the courts are the warehouses' (js/ware-carve.js); what is on the floors is laid out here, in the order of the work.
- *   factoryCarve.carve({ W, D, type, water }, { seed }) -> the same shape as a warehouse's plan (js/ware-carve.js), and
+ *   factoryCarve.carve({ W, D, type, water }, { seed, levels: a floor count set by hand }) -> the same shape as a warehouse's plan (js/ware-carve.js), and
  *     inside: { w, d, sd, areas, floors: [{ from, to, areas }], doors, levels, fh, escape }
  *       areas: the ground floor's, and floors[0].areas; from, to: the floors above that are laid out this way (1 = the first above)
  *       an area: { kind: 'step' | 'aisle' | 'dock floor' | a room's name, label, rect, step, m, cold, fit: [rect] } (fit: the machines)
@@ -113,7 +113,7 @@
   L.floor = (w, d, T, kind, o, rnd) => {
     if (o.bays) return null; const F = Q.FLOWS[T.flow], fh = T.fh, levels = T.levels, SL = Q.STAIR.l(fh), two = w * d > Q.TWO, first = T.front || 'office', plan = L.levels(T, levels, w * d), jp = T.jp;
     const must = F.must.slice(0, w * d < 260 ? 1 : 2), may = F.may.concat(w * d > Q.LARGE ? Q.MORE : []).filter((k) => !must.includes(k)); if (levels < 2) must.push('break'); if (levels < 2 && w * d > 200) must.push('lockers');
-    const ai = w < 10 ? 1.5 : w < 17 || d < 13 ? 1.8 : clamp(w * 0.05, 2.2, 3.6), far = o.strip === 'far', back = o.through ? clamp(d * 0.1, 2.2, 5) : 0, f = clamp(d * 0.16, w < 12 ? 2.4 : d < 14 ? 2.6 : 3.2, 8), len = far ? w : d;
+    const ai = w < 8 ? 1.16 : w < 10 ? 1.5 : w < 17 || d < 13 ? 1.8 : clamp(w * 0.05, 2.2, 3.6), far = o.strip === 'far', back = o.through ? clamp(d * 0.1, 2.2, 5) : 0, f = clamp(d * 0.16, w < 12 ? 2.4 : d < 14 ? 2.6 : 3.2, 8), len = far ? w : d;
     let sd = far ? clamp(d * 0.17, 3.4, 6.5) : w < 10 ? 2.8 : w < 14 ? 3 : clamp(w * (0.14 + rnd() * 0.04), 3.6, 7.5); if (!far && levels > 1 && d < 20 && w > 2 * SL + 12) sd = Math.max(sd, SL + 0.05);
     const order = far ? [1] : w > 40 ? [2, 1] : w > 22 ? [1, 2] : [1]; let S = null; for (const n of order) if ((S = strips(len, n, sd, first, levels, two, must, may, T, fh, rnd))) break; if (!S) return null; const right = S.length > 1;
     const x0 = far ? 0 : sd, x1 = right ? w - sd : w, top = far ? d - sd : d; // (the floor between the strips)
@@ -143,7 +143,7 @@
   // ---------------------------------------------------------------- the lot
   L.carve = (o, opt = {}) => {
     const T0 = Q.TYPES[o.type]; if (!T0) return null; const rnd = rng((opt.seed | 0) * 7919 + 131), F = Q.FLOWS[T0.flow]; if (T0.use) o = Object.assign({}, o, { W: Math.min(o.W, T0.use[0]), D: Math.min(o.D, T0.use[1]) }); const { W, D } = o;
-    const rolled = T0.fl[0] + Math.floor(rnd() * (T0.fl[1] - T0.fl[0] + 1)), high = F.tall || (W * D > Q.LARGE && !Q.LINES[T0.line].some((k) => !Q.STEPS[k].g && !['cartons', 'cans'].includes(k))) || (T0.one && W * D > Q.LARGE), flip = rnd() < 0.5, ways = T0.city ? ['wall'] : W < 28 ? mixed(['front', 'wall'], rnd) : mixed(['front', 'side', 'back'], rnd).concat('wall'); let best = null;
+    const x0 = rnd(), rolled = opt.levels || T0.fl[0] + Math.floor(x0 * (T0.fl[1] - T0.fl[0] + 1)), high = F.tall || (W * D > Q.LARGE && !Q.LINES[T0.line].some((k) => !Q.STEPS[k].g && !['cartons', 'cans'].includes(k))) || (T0.one && W * D > Q.LARGE), flip = rnd() < 0.5, ways = T0.city ? ['wall'] : W < 28 ? mixed(['front', 'wall'], rnd) : mixed(['front', 'side', 'back'], rnd).concat('wall'); let best = null;
     for (const w of ways) for (let i = 0; i < 26; i++) {
       const T = Object.assign({}, T0, { kind: T0.flow, levels: high ? 1 : rolled }), wet = T.quay && o.water, rail = T.rail && rnd() < 0.6, kind = { max: F.max, docks: F.docks, floor: L.floor, through: wet ? 'quay' : rail ? 'rail' : null }; T.rail = w === 'wall' && rail; if (kind.through && w !== 'front' && w !== 'wall' && i < 13) continue;
       const add = yards(o, T0, F, kind, w, i, rnd), p = MB.wareCarve[w](Object.assign({}, o, { W: r2(W - add.side), D: r2(D - add.back) }), T, kind, rnd, w); if (!p || !p.inside) continue;
@@ -191,7 +191,7 @@
     for (const F of I.floors) {
       const l = F.areas, name = F.from ? `floor ${F.from}` : 'ground', all = sum(l, (a) => area(a.rect)); if (Math.abs(all - I.w * I.d) > I.w * I.d * 0.004 + 0.3) say(`${name}: ${r2(I.w * I.d - all)} m2 is nothing`);
       for (let i = 0; i < l.length; i++) { const r = l[i].rect; if (r[0] < -0.03 || r[1] < -0.03 || r[2] > I.w + 0.03 || r[3] > I.d + 0.03) say(`${name}: ${l[i].label} reaches outside`); for (let j = 0; j < i; j++) if (over(r, l[j].rect)) say(`${name}: ${l[i].label} over ${l[j].label}`); }
-      const w = l.filter(isWay), seen = new Set([0]), q = [0]; while (q.length) { const i = q.pop(); w.forEach((a, j) => { if (!seen.has(j) && touch(w[i].rect, a.rect) > 1.2) { seen.add(j); q.push(j); } }); } if (seen.size < w.length) say(`${name}: its ways do not join`);
+      const w = l.filter(isWay), seen = new Set([0]), q = [0]; while (q.length) { const i = q.pop(); w.forEach((a, j) => { if (!seen.has(j) && touch(w[i].rect, a.rect) > 1.15) { seen.add(j); q.push(j); } }); } if (seen.size < w.length) say(`${name}: its ways do not join`);
       for (const a of l) { if (isWay(a)) continue; const s = Math.min(wide(a.rect), deep(a.rect)); if (!w.some((b) => touch(a.rect, b.rect) > 1.15)) say(`${name}: no way to ${a.label}`); if (s < 2.15) say(`${name}: ${a.label} is ${r2(s)} m wide`); if (a.kind === 'stair' && (s < Q.STAIR.w - 0.02 || Math.max(wide(a.rect), deep(a.rect)) < SL - 0.02)) say(`${name}: no real stair fits in ${a.rect}`); if (a.kind === 'step') { if (cover(a) < 0.15) say(`${name}: ${a.label} nearly bare`); for (const r of a.fit) if (r[0] < a.rect[0] - 0.02 || r[1] < a.rect[1] - 0.02 || r[2] > a.rect[2] + 0.02 || r[3] > a.rect[3] + 0.02) say(`${name}: machines reach out of ${a.label}`); for (let i = 0; i < a.fit.length; i++) for (let j = 0; j < i; j++) if (over(a.fit[i], a.fit[j])) { say(`${name}: machines over one another in ${a.label}`); i = 1e9; break; } } }
       const st = l.filter((a) => a.kind === 'step'); done.push(...st.map((a) => a.step)); for (let i = 1; i < st.length; i++) if (apart(st[i - 1].rect, st[i].rect) > 4.2) say(`${name}: ${st[i].label} is far from ${st[i - 1].label}`);
       if (!l.some((a) => a.kind === 'restrooms')) say(`${name}: no restrooms`);

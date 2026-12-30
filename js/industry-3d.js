@@ -53,7 +53,7 @@
   const wallOf = (o, t, f, len) => { const along = (q) => (q[0] - o[0]) * t[0] + (q[1] - o[1]) * t[1], off = (q) => Math.abs((q[0] - o[0]) * f[0] + (q[1] - o[1]) * f[1]); return { o, t, f, len, along, on: (d) => d.face[0] * f[0] + d.face[1] * f[1] > 0.9 && off(d.at) < 0.13 && along(d.at) > 0.2 && along(d.at) < len - 0.2, span: (r) => { const c = [[r[0], r[1]], [r[2], r[3]]].map(along), lo = Math.max(0, Math.min(...c)), hi = Math.min(len, Math.max(...c)), e = f[0] ? (f[0] > 0 ? r[2] : r[0]) : f[1] > 0 ? r[3] : r[1], w = f[0] ? o[0] : o[1]; return Math.abs(e - w) < 0.1 && hi - lo > 0.6 ? [lo, hi] : null; } }; };
   const OFFICE = /office|dispatch|driver|break|counter|meeting|sample|guard|lunch|canteen|reception|show|shop|work|lobby|hall$/, WET = /restroom|locker|wash/;
   const floorAt = (p, k) => p.floors.find((f) => f.from <= k && f.to >= k);
-  const dockH = (d, fh) => (/ramp|drive/.test(d.use) ? Math.min(3.4, fh - 0.7) : d.use === 'quay' ? Math.min(3.6, fh - 0.7) : d.use === 'rail' ? Math.min(3.1, fh - 0.7) : d.use === 'trash' ? 2.3 : Math.min(2.9, fh - 0.75));
+  const dockH = (d, fh) => (d.use === 'big' ? d.h : /ramp|drive/.test(d.use) ? Math.min(3.4, fh - 0.7) : d.use === 'quay' ? Math.min(3.6, fh - 0.7) : d.use === 'rail' ? Math.min(3.1, fh - 0.7) : d.use === 'trash' ? 2.3 : Math.min(2.9, fh - 0.75));
   I.wall = (W) => {
     const { b, r, part, a, tx, ty, nx, ny, len, at, keepOut, wins, base, fh, glass, trim, col, shade } = W, p = plan(b), f = frame(b); if (!p || !f) return false;
     const S = I.style(b), la = f.local(a), le = f.local([a[0] + tx * len, a[1] + ty * len]), ln = f.local([a[0] + nx, a[1] + ny]), w = wallOf(la, [(le[0] - la[0]) / len, (le[1] - la[1]) / len], [Math.round(ln[0] - la[0]), Math.round(ln[1] - la[1])], len);
@@ -222,6 +222,7 @@
   const FENCE = ['chain-link', 'chain-link', 'privacy', 'chain-link'];
   // ---- the yard: what it is made of ---------------------------------------------------------------------------------------
   const CARS = ['#d8d8d4', '#2a2c30', '#8e9296', '#6b1f1f', '#2f4566', '#b8b2a4', '#3f4a3e', '#c9c9c4', '#5d6a78'], TRAILERS = ['#e8e8e4', '#e8e8e4', '#dcdcd6', '#c9ccd0', '#e8e8e4', '#8a2f2a', '#2f4f7a', '#d9d4c3'], JP_BODIES = ['#c8ccd0', '#c8ccd0', '#d8dadc', '#eeeeea', '#b8bcc0'], JP_CABS = ['#eeeeea', '#eeeeea', '#2f5f9a', '#3a7a4a', '#d8c23a', '#8a2f2a', '#5a8ab8'], BINS = ['#2f5a3e', '#3a4f6a', '#4a4d50', '#6a3a2a'];
+  const before = (d, hw, far) => { const k = d.face[1] ? 0 : 1, q = [0, 0, 0, 0], e = [d.at[1 - k], d.at[1 - k] + d.face[1 - k] * far]; q[k] = d.at[k] - hw; q[k + 2] = d.at[k] + hw; q[1 - k] = Math.min(...e); q[3 - k] = Math.max(...e); return q; }; // (the ground before a door)
   const HARD = /^(trailer row|truck row|van row|forecourt|dock apron|apron|quay|fuel|wash|bins|carts|boxes|rail dock|vending)$/, LOOSE = /^(side way|back yard|yard)$/;
   I.fill = (out, b, rng, lot) => {
     const p = plan(b), S = I.style(b), bl = p.building, prop = (o) => { o.u = r2(o.u); o.v = r2(o.v); out.props.push(o); }, busy = [], static_ = [];
@@ -238,6 +239,7 @@
     for (const s of I.steps(p)) busy.push([s.rect[0] - 0.9, s.rect[1] - 0.9, s.rect[2] + 0.9, s.rect[3] + 0.9]); for (const d of p.floors[0].doors) if (d.leads[1] === 'out') busy.push([d.at[0] - 1.4, d.at[1] - 1.4, d.at[0] + 1.4, d.at[1] + 1.4]);
     for (const q of p.gates) busy.push([q.u - q.w / 2 - 0.4, -1, q.u + q.w / 2 + 0.4, bl[1] > 12 ? 12 : 6]);
     for (const d of outer) if (d.spot) busy.push([d.spot[0] - 0.3, d.spot[1] - 0.3, d.spot[2] + 0.3, d.spot[3] + 0.3]); else busy.push([d.at[0] - 2 + Math.min(0, d.face[0] * 4), d.at[1] - 2 + Math.min(0, d.face[1] * 4), d.at[0] + 2 + Math.max(0, d.face[0] * 4), d.at[1] + 2 + Math.max(0, d.face[1] * 4)]);
+    for (const d of outer) if (d.use === 'big') busy.push(before(d, d.w / 2 + 0.5, 12)); // (a finished piece is brought out here)
     // (the way to each door stays clear)
     for (const d of p.floors[0].doors) if (d.leads[1] === 'out' && d.kind !== 'bay') { const h = d.w / 2 + 0.25, k = d.face[1] ? 0 : 1, r = [d.at[0], d.at[1], d.at[0] + d.face[0] * 2.4, d.at[1] + d.face[1] * 2.4], q = [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]; q[k] -= h; q[k + 2] += h; busy.push(q); }
     const hard = out.paved.filter((q) => !/^(walk|lane|car aisle|siding|rail dock|stalls|plot|back yard|side way)$/.test(q.kind) || (!TRADE(p) && /^(back yard|side way)$/.test(q.kind))), clear = (r) => !over(r, bl, 0.02) && !busy.some((q) => over(r, q)) && !static_.some((q) => over(r, q, -0.15)), on = (r) => hard.some((q) => r[0] > q.u0 - 0.02 && r[2] < q.u1 + 0.02 && r[1] > q.v0 - 0.02 && r[3] < q.v1 + 0.02), stand = (o, wu, wv, free) => { const r = [o.u - wu / 2, o.v - wv / 2, o.u + wu / 2, o.v + wv / 2]; if (!clear(r) || (!free && !on(r))) return false; static_.push(r); prop(o); return true; };
@@ -250,7 +252,7 @@
       if (!d.spot || d.curb || !/in|out|both|van/.test(d.use)) continue; if (rng() < (d.use === 'van' ? 0.5 : 0.42)) { if (d.beside) truck(d.spot, deep(d.spot) > wide(d.spot) ? [0, -1] : [1, 0]); else if (d.use === 'van' && !jp) { const c = d.face, L = 5.4; prop({ t: 'van', u: d.at[0] + c[0] * (L / 2 + 0.4), v: d.at[1] + c[1] * (L / 2 + 0.4), along: !!c[1], nose: c.slice(), len: L, w: 2, h: 2.5, color: company }); } else truck(d.spot, d.face); }
     }
     // the rows of parking: cars, trailers, trucks, vans
-    const wide2 = TRADE(p) ? p.floors[0].doors.filter((d) => d.kind === 'bay').map((d) => { const k = d.face[1] ? 0 : 1, q = [0, 0, 0, 0], e = [d.at[1 - k], d.at[1 - k] + d.face[1 - k] * 2.4]; q[k] = d.at[k] - d.w / 2; q[k + 2] = d.at[k] + d.w / 2; q[1 - k] = Math.min(...e); q[3 - k] = Math.max(...e); return q; }) : [], gap = (r) => wide2.some((q) => over(q, r)); // (no car left before a big door)
+    const wide2 = p.big ? outer.filter((d) => d.use === 'big').map((d) => before(d, d.w / 2, 9)) : TRADE(p) ? p.floors[0].doors.filter((d) => d.kind === 'bay').map((d) => { const k = d.face[1] ? 0 : 1, q = [0, 0, 0, 0], e = [d.at[1 - k], d.at[1 - k] + d.face[1 - k] * 2.4]; q[k] = d.at[k] - d.w / 2; q[k + 2] = d.at[k] + d.w / 2; q[1 - k] = Math.min(...e); q[3 - k] = Math.max(...e); return q; }) : [], gap = (r) => wide2.some((q) => over(q, r)); // (no car left before a big door)
     for (const a of p.lot) {
       const r = a.rect, c = mid(r); if (!/stalls|row$/.test(a.kind) || a.kind === 'unit row' || !a.n) continue; const v = a.along === 'v', L = v ? deep(r) : wide(r), pitch = L / a.n, full = { stalls: 0.62, 'trailer row': 0.5, 'truck row': 0.5, 'van row': 0.62 }[a.kind] || 0.5, D = v ? wide(r) : deep(r);
       // (nose out to the side they drive in from: the one with a lane or a court on it)

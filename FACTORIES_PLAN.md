@@ -1,10 +1,12 @@
 # Factories and food plants: floor and lot plans
 
-The fourth industry family of INDUSTRY_PLAN.md. **Plans only:** nothing is wired into the app and nothing is modeled in 3D.
+The fourth industry family of INDUSTRY_PLAN.md. The plans are in the app (family `factory` in `js/industry-plan.js`) for buildings made or re-zoned since; a saved map keeps the ones it has. The outsides are drawn by `js/industry-3d.js` and `js/factory-3d.js`; the rooms and the machines in them come after.
 
 - `js/factory-rules.js`: the types, the steps of their work, the rooms, the machines and their sizes. To change a plant, change its row.
 - `js/factory-carve.js`: lays out the lot and every floor. Lots, courts and docks are the warehouses' (`js/ware-carve.js`, which calls it through one line in `L.inside`).
 - `tests/factory-plans.mjs`: every type on the lots its packs give it, 24 seeds a lot. Node only.
+- `tests/factory-place.mjs`: the same in the app, on streets of their own packs: doors, docks, floors, machines, yards. Node only.
+- The form the rooms are furnished from (steps, machine names, a rect for each machine, docks, doors, the stair outside) is in the header of `js/industry-plan.js`.
 
 ## The types, in 9 groups
 
