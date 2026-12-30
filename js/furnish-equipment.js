@@ -67,7 +67,7 @@
     espresso: [6000, 1200], grinder: [4500, 500], 'slice-warmer': [7000, 900], 'deck-oven': [5000, 900], slicer: [6500, 900],
     griddle: [9000, 600], fryer: [9000, 800], trompo: [3500, 600], 'soft-serve': [7000, 800], 'shaved-ice': [5000, 900],
     popcorn: [16000, 600], smoker: [6000, 1200], register: [2000, 400], 'hot-snack': [24000, 900], oden: [12000, 600],
-    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [16000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [7000, 900], drophood: [3000, 500],
+    'bun-case': [9000, 900], 'rice-cooker': [4000, 700], 'noodle-boiler': [16000, 900], yakitori: [9000, 600], siphon: [9000, 1400], hood: [7000, 900], drophood: [9000, 500],
   };
 
   F.family({
@@ -759,7 +759,16 @@
         // (the grease filter: a mesh disc on the rim's underside)
         lathe('filter', 'slatwall', [0, 0, 0], [0, 0, -1], [[0, r - 0.012], [0.003, r - 0.016]], N(40, 12), lin(0xa8acb0));
         lathe('duct', fMat, [0, 0, zc - 0.01], [0, 0, 1], [[0, rd], [zs - zc + 0.024, rd]], N(24, 6), kF);
-        lathe('sleeve', fMat, [0, 0, zs], [0, 0, 1], [[0, rd + 0.008], [0.01, rd + 0.014], [H - 0.012 - zs, rd + 0.014]], N(24, 6), kF);
+        lathe('sleeve', fMat, [0, 0, zs], [0, 0, 1], (() => { const L = H - 0.012 - zs, o = [[0, rd + 0.008], [0.01, rd + 0.014]]; if (hi) for (let z = 0.06; z < L - 0.04; z += 0.11) o.push([z, rd + 0.014], [z + 0.005, rd + 0.0185], [z + 0.013, rd + 0.0185], [z + 0.018, rd + 0.014]); o.push([L, rd + 0.014]); return o; })(), N(24, 6), kF);
+        if (hi) {
+          // (seams up the canopy, rivets round the rim, bands bolted round the duct, the damper's lever, the flange's bolts)
+          const Z9 = [0, 0, 1], kD = kF.map((v) => v * 0.8), kS9 = lin(0xc4c8cc), at = (t, q, z) => [Math.cos(t) * q, Math.sin(t) * q, z];
+          for (let i = 0; i < 8; i++) { const t = (i * Math.PI) / 4 + 0.2; rod('canopy.seam', fMat, at(t, r - 0.006, 0.0525), at(t, rd + 0.006, zc - 0.001), 0.0045, kD, { n: 6 }); }
+          for (let i = 0; i < 16; i++) { const t = (i * Math.PI) / 8 + 0.2; lathe('rim.rivet', 'chrome', at(t, r - 0.002, 0.026), at(t, 1, 0), [[0, 0.005], [0.0045, 0.0032]], 7, kS9); }
+          for (const z of [zc + 0.012, zs - 0.032]) { m.as('duct.band', 'stainless', () => K.torus(m, [0, 0, z + 0.01], Z9, rd + 0.0015, 0.0065, 24, 8, kS9), { joint: true }); lathe('duct.band', 'stainless', at(0.6, rd + 0.004, z + 0.01), at(0.6, 1, 0), [[0, 0.009], [0.014, 0.009]], 6, kS9); }
+          { const z = (zc + zs) / 2, t = -Math.PI / 2 + 0.5, p = at(t, rd + 0.022, z), q = [p[0] + 0.05, p[1], z + 0.045]; lathe('damper', 'stainless', at(t, rd - 0.003, z), at(t, 1, 0), [[0, 0.016], [0.012, 0.016], [0.013, 0.008], [0.03, 0.008]], 12, kS9); rod('damper', 'stainless', p, q, 0.0045, kS9, { n: 7 }); rod('damper.grip', 'plastic', q, [q[0] + 0.03, q[1], q[2] + 0.027], 0.009, lin(0xb8302a), { n: 9 }); }
+          for (let i = 0; i < 6; i++) lathe('flange.bolt', 'chrome', at((i * Math.PI) / 3 + 0.3, rd + 0.034, H - 0.0115), [0, 0, -1], [[0, 0.007], [0.006, 0.007]], 6, kS9);
+        }
         lathe('flange', fMat, [0, 0, H - 0.012], [0, 0, 1], [[0, rd + 0.05], [0.012, rd + 0.05]], N(24, 6), kF, { as: { wall: true } });
         top(0, 0, 0, R[0], R[1]);
         return meta({ wall: true, clearance: { front: 0, back: 0, side: 0 } });
