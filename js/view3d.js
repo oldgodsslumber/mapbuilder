@@ -11784,7 +11784,7 @@
   // stay on the lot; trees keep off the bund: treegen.)
   V3.storageTanks = function (b) {
     const r = b && b.resolved;
-    if (!r || !r.footprint || !(r.features || []).includes('storage-tanks')) return null;
+    if (!r || !r.footprint || r.industry || !(r.features || []).includes('storage-tanks')) return null; // (a planned fuel depot has its own: js/utility-3d.js)
     const lot = D.get('lots', b.lot);
     if (!lot || !lot.front || lot.front.length < 2) return null;
     const { local, world, ext } = B.frontFrame(lot), be = ext(r.footprint), le = ext(lot.polygon);

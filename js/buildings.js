@@ -193,6 +193,8 @@
       const back = keep.length ? keep : whole.filter(dry);
       if (back.length) cands = back;
     }
+    // a container yard (type.port) only near water
+    if (cands.some((c) => (D.get(TYPES, c.v) || {}).port) && !B.nearWater(lot)) { const l = cands.filter((c) => !(D.get(TYPES, c.v) || {}).port), back = l.length ? l : whole.filter((c) => !(D.get(TYPES, c.v) || {}).port); if (back.length) cands = back; }
     // an onsen town's inns face the river (RIVERSIDE, a type-id set: no migration): where the lot
     // backs on to the water, mostly they take it
     if (cands.some((c) => RIVERSIDE.has(c.v)) && B.waterBehind(lot) && B.rng(seed, 'riverside')() < 0.85) cands = cands.filter((c) => RIVERSIDE.has(c.v));

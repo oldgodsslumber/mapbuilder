@@ -25,6 +25,8 @@
  *     docks: use 'big' (the door large pieces leave by, at the ground; h: how high) and pit: true (a truck tips its grain under this one)
  *   escape: { at, face, from, to } or null: a steel stair outside, reached by a steel door on each floor from..to
  * A machine's front is on its rect's side toward the way it is worked from; machines stand in pairs, back to back.
+ * A utility, a depot or a dock (js/utility-rules.js) comes in the factories' form: kind 'depot' | 'yard' | 'dock' | 'ferry' or its
+ * flow, veh: what it is for; its lot areas may have as, places, pits, rail, lines, m and fit (see utility() below).
  * js/industry-live.js furnishes the families it names; the others have no rooms to walk into yet.
  * All in the lot's frame (B.frontFrame: u along the street, v back from it), meters. lift: how far the floor stands over
  * the court (a dock's height); a dock's level is how high its sill stands over the ground outside, flush with the floor
@@ -32,10 +34,10 @@
  * room leads[0] out of it. spot: where the truck stands. h: from this floor to the next.
  */
 (function (g) {
-  const MB = (g.MB = g.MB || {}), P = (MB.industryPlan = {}), W = MB.wareRules, T = MB.truckRules, Q = MB.tradeRules, FR = MB.factoryRules, memo = new Map(), r2 = (v) => Math.round(v * 100) / 100;
+  const MB = (g.MB = g.MB || {}), P = (MB.industryPlan = {}), W = MB.wareRules, T = MB.truckRules, Q = MB.tradeRules, FR = MB.factoryRules, UR = MB.utilityRules, memo = new Map(), r2 = (v) => Math.round(v * 100) / 100;
   const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
   P.OFF = new Set();
-  P.family = (id) => (W.TYPES[id] ? 'ware' : T.TYPES[id] ? 'truck' : Q && Q.TYPES[id] ? 'trade' : FR && FR.TYPES[id] ? 'factory' : null);
+  P.family = (id) => (W.TYPES[id] ? 'ware' : T.TYPES[id] ? 'truck' : Q && Q.TYPES[id] ? 'trade' : FR && FR.TYPES[id] ? 'factory' : UR && UR.TYPES[id] ? 'utility' : null);
   P.takes = (type) => !!(type && !P.OFF.has(type.id) && P.family(type.id));
   P.of = (b) => (b && b.industryPlan && b.resolved && b.resolved.industry) || null;
 
@@ -128,7 +130,7 @@
     const R = (r) => { const a = to(r[0], r[1]), c = to(r[2], r[3]); return L([Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])]); }, way = (v) => { const a = to(0, 0), c = to(v[0], v[1]); return [Math.round(c[0] - a[0]) || 0, Math.round(c[1] - a[1]) || 0]; };
     // (work that needs a large floor under one roof stands high; the others as high as their pack has them)
     const h = n === 1 && t.fl[1] > 1 && t.fh < 7.5 ? Math.round((7.4 + B0x(b) * 2.4) * 10) / 10 : t.fh;
-    const room = (a) => { const q = { kind: a.kind, label: a.label, rect: R(a.rect), open: a.kind === 'aisle' || a.kind === 'dock floor' || (a.kind === 'step' && !a.cold && !WALLED.test(a.step)) }; if (a.kind === 'step') { q.step = a.step; q.m = a.m; q.fit = a.fit.map(R); } for (const k of ['cold', 'goes', 'back', 'strip', 'front']) if (a[k]) q[k] = a[k]; return q; };
+    const room = (a) => { const q = { kind: a.kind, label: MB.factoryCarve.nameOf(a, t), rect: R(a.rect), open: a.kind === 'aisle' || a.kind === 'dock floor' || (a.kind === 'step' && !a.cold && !WALLED.test(a.step)) }; if (a.kind === 'step') { q.step = a.step; q.m = a.m; q.fit = a.fit.map(R); } for (const k of ['cold', 'goes', 'back', 'strip', 'front']) if (a[k]) q[k] = a[k]; return q; };
     const inner = (rooms, doors) => { for (const a of rooms) if (!a.open) { const l = rooms.filter((q) => q !== a && q.open).map((q) => [q, shared(a.rect, q.rect)]).filter((q) => q[1]).sort((x, y) => (y[1].len >= 1.14) - (x[1].len >= 1.14) || (y[0].kind !== 'step') - (x[0].kind !== 'step') || y[1].len - x[1].len); if (!l.length) continue; const k = doorKind(a), s = l[0][1]; doors.push({ at: s.at.map(r2), face: s.face, w: Math.min(a.kind === 'step' && k === 'room' ? 1.8 : doorW[k], r2(s.len - 0.3)), kind: k, leads: [a.id, l[0][0].id] }); }
       const st = rooms.filter((a) => a.kind === 'step' && !a.open && !a.cold); for (let i = 1; i < st.length; i++) { const s = shared(st[i - 1].rect, st[i].rect); if (s && s.len > 1.4) doors.push({ at: s.at.map(r2), face: s.face, w: 1, kind: 'room', leads: [st[i - 1].id, st[i].id] }); } }; // (from one room with walls straight on into the next: changed, then into the clean room)
     const N = { near: [0, -1], far: [0, 1], left: [-1, 0], right: [1, 0] }, water = t.quay && o.water; let j = 0, escape = null;
@@ -149,6 +151,31 @@
     reached(lot);
     const gates = p.gate ? [{ u: r2(lo + (p.gate.a + p.gate.b) / 2), v: 0, w: r2(p.gate.b - p.gate.a), cars: false, house: !!p.gate.house }] : [], E = 0.25, fences = p.gate && (p.gate.house || p.way === 'back') ? [L([E, p.way === 'back' ? box[1] : E, w - E, dp - E])] : [];
     return { family: 'factory', kind: t.flow, line: t.line, city: !!t.city, big: !!p.big, way: p.way, truck: p.truck, lift, building: B, shell: [{ rect: B, from: 1, to: n }], floors, lot, gates, fences, stands: p.stands.map(L), escape, n };
+  }
+
+  // ---- a depot, a tank yard, a dock or a ferry (js/utility-carve.js): on the lot already. In the factories' form, so that all
+  // of theirs is drawn for it too: machines as m and fit on a room or a plot. More on its lot areas: as (what the plan calls it),
+  // places (where a vehicle may stand: never drawn), rail ('u' or 'v'), lines (where the tracks run), m and fit on a quay or a
+  // lane (hoists, a ramp, booths). water: false on a quay that has none behind it
+  const ON = { planting: 'green', gate: 'lane', stop: 'lane', apron: 'court', tracks: 'court', stands: 'court', boats: 'court', queue: 'court' };
+  function utility(b, type, o) {
+    const t = UR.TYPES[type.id], w0 = o.hi - o.lo, w = t.use ? Math.min(w0, t.use[0]) : w0, dp = t.use ? Math.min(o.deep, t.use[1]) : o.deep, lo = r2(o.lo + (w0 - w) / 2), v1 = t.shape === 'dock' || t.shape === 'ferry' ? r2(o.deep - dp) : 0; // (by the water: the part of a deep lot at its back)
+    const p = MB.utilityCarve.carve({ W: w, D: dp, type: type.id }, { seed: b.seed }); if (!p || p.problems.length) return null;
+    const L = (r) => [r2(lo + r[0]), r2(v1 + r[1]), r2(lo + r[2]), r2(v1 + r[3])], X = (q) => [r2(lo + q[0]), r2(v1 + q[1])], B = L(p.building), V = UR.VEHICLES[t.veh], n = p.floors[p.floors.length - 1].to + 1, h = r2(Math.max(type.floorHeight || 4.4, V ? V.h + 1.4 : 4));
+    const more = (q, a) => { for (const k of ['fit', 'places', 'pits']) if (a[k] && a[k].length) q[k] = a[k].map(L); if (a.m) q.m = a.m; for (const k of ['cold', 'round', 'rail', 'public']) if (a[k]) q[k] = a[k]; return q; };
+    const floors = p.floors.map((F) => {
+      const rooms = ids(F.areas.map((a) => more({ kind: a.kind, label: a.label, rect: L(a.rect), open: !!a.way }, a))), ground = !F.from;
+      const doors = ground ? p.doors.map((d) => { const at = X(d.at), face = d.out.map((q) => Math.round(q) || 0), a = behind(rooms, at, face) || rooms[0], q = { at, face, w: d.w, kind: d.kind === 'big' ? 'bay' : d.kind, leads: [a.id, 'out'] }; if (q.kind === 'bay') q.h = V ? r2(V.h) : 3; return q; }) : [];
+      for (const a of rooms) if (!a.open) { const l = rooms.filter((q) => q !== a && q.open).map((q) => [q, shared(a.rect, q.rect)]).filter((q) => q[1]).sort((x, y) => (y[0].kind === 'aisle') - (x[0].kind === 'aisle') || y[1].len - x[1].len); if (!l.length) continue; const k = doorKind(a), s = l[0][1]; doors.push({ at: s.at.map(r2), face: s.face, w: Math.min(a.m && k === 'room' ? 1.8 : doorW[k], r2(s.len - 0.3)), kind: k, leads: [a.id, l[0][0].id] }); }
+      return Object.assign({ from: F.from + 1, to: F.to + 1, h, rect: B, rooms, docks: [], doors }, core(rooms));
+    });
+    const lot = p.lot.map((a) => { const q = more({ kind: ON[a.kind] || a.kind, rect: L(a.rect), label: a.label }, a); if (ON[a.kind]) q.as = a.kind; if (a.n) (q.n = a.n), (q.along = a.along || 'u'); if (a.lines) q.lines = a.lines.map((v) => r2(v1 + v)); if (a.kind === 'plot') { if (q.fit) q.how = 'plant'; else (q.kind = 'court'), (q.as = 'trailer places'); } if (a.kind === 'quay' && !o.water) q.water = false; return q; });
+    // (the part of a large parcel it leaves alone; the way in runs through it to a dock at the back)
+    const ways = p.lot.filter((a) => a.kind === 'gate').map((a) => L(a.rect)); if (v1 > 0.02) { let u = o.lo; for (const g of ways.sort((x, y) => x[0] - y[0])) { if (g[0] - u > 0.02) lot.push({ kind: 'green', rect: [u, 0, g[0], v1].map(r2), rest: true }); lot.push({ kind: 'lane', rect: [g[0], 0, g[2], v1].map(r2), as: 'way in' }); u = g[2]; } if (o.hi - u > 0.02) lot.push({ kind: 'green', rect: [u, 0, o.hi, v1].map(r2), rest: true }); }
+    for (const r of [[o.lo, v1, lo, v1 + dp], [lo + w, v1, o.hi, v1 + dp]].concat(v1 ? [] : [[o.lo, dp, o.hi, o.deep]])) if (r[2] - r[0] > 0.02 && r[3] - r[1] > 0.02) lot.push({ kind: 'green', rect: r.map(r2), rest: true });
+    reached(lot);
+    const E = 0.25, gates = ways.map((g) => ({ u: r2(mid(g)[0]), v: 0, w: r2(wide(g)), cars: t.shape === 'ferry' })), fences = t.shape === 'yard' ? [L([E, E, w - E, dp - E])] : [];
+    return { family: 'factory', kind: t.shape === 'barn' ? 'depot' : t.shape, veh: t.veh, way: t.shape, truck: o.jp ? 'jp' : 'box', lift: 0, building: B, shell: [{ rect: B, from: 1, to: n }], floors, lot, gates, fences, stands: [], escape: null, n };
   }
   const B0x = (b) => MB.buildings.rng(b.seed, 'industry-high')();
 
@@ -173,13 +200,14 @@
   const HIGH = { big: [8.4, 10], small: [6.2, 7.6], cold: [8, 9.6], rail: [6.2, 7.4], wharf: [6.2, 7.4], pier: [6.8, 8], dc: [10.4, 12], 'dc jp': [7.4, 9], logistics: [6.6, 8], terminal: [5.8, 6.8], parcel: [5.6, 6.6] };
   P.make = (b, lot, type, set = {}) => {
     const B = MB.buildings, f = lot && B.frontFrame(lot); if (!f || !P.takes(type)) return null;
-    const water = !!(((W.TYPES[type.id] && ['wharf', 'pier'].includes(W.TYPES[type.id].kind)) || (P.family(type.id) === 'factory' && FR.TYPES[type.id].quay)) && B.waterBehind(lot)), key = JSON.stringify([type.id, b.seed, lot.polygon, lot.front, water, set.floors || 0]); let got = memo.get(key);
+    const water = !!(((W.TYPES[type.id] && ['wharf', 'pier'].includes(W.TYPES[type.id].kind)) || (P.family(type.id) === 'factory' && FR.TYPES[type.id].quay) || (P.family(type.id) === 'utility' && /dock|ferry/.test(UR.TYPES[type.id].shape))) && B.waterBehind(lot)), key = JSON.stringify([type.id, b.seed, lot.polygon, lot.front, water, set.floors || 0]); let got = memo.get(key);
     if (got === undefined) { got = work(); if (memo.size > 300) memo.clear(); memo.set(key, got); }
     return got && { fp: Object.assign({}, got.fp, { frame: f }), industry: JSON.parse(JSON.stringify(got.industry)) };
     function work() {
       const room = MB.lotPlan.roomOf(lot.polygon.map(f.local), f.len); if (!room) return null;
       const [lo, hi, dp] = room, fam = P.family(type.id), jp = /^(oki|tk|rj)/.test(B.biomeIdOf(b, lot) || '');
       if (fam === 'factory') { const p = factory(b, type, { lo, hi, deep: dp, set: set.floors || 0, jp, water }); return p && done(p, jp); }
+      if (fam === 'utility') { const p = set.floors && set.floors !== UR.TYPES[type.id].fl[0] ? null : utility(b, type, { lo, hi, deep: dp, jp, water }); return p && done(p, jp); }
       const kind = fam === 'ware' ? W.TYPES[type.id].kind : fam === 'trade' ? Q.TYPES[type.id].kind : T.kindOf(type.id, jp), one = fam === 'trade' ? !(set.floors > 1 && Q.TYPES[type.id].floors) : fam === 'ware' ? !(W.TYPES[type.id].floors || W.KINDS[kind].floors) : !!T.YARDS[kind];
       if (set.floors && one && set.floors !== 1) return null; // (floors put on by hand: an ordinary building again)
       const [f0, f1] = type.floors || [1, 1], x = B.rng(b.seed, 'floors')(), floors = set.floors || (type.tallShare != null && f1 > f0 ? (x < type.tallShare ? f1 : f0) : f0 + Math.floor(x * (f1 - f0 + 1)));
