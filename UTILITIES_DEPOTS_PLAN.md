@@ -256,3 +256,14 @@ Read as search summaries, not page by page.
 - Cable cars: [the powerhouse](https://cablecarmuseum.org/the-powerhouse.html)
 - Hot spring tanks: [Gero](https://www.mlit.go.jp/tagengo-db/en/R5-00568.html)
 - Lobster: [Cape Cod buying station](https://capecodfishermen.org/?p=4404)
+
+## The outsides (js/utility-3d.js)
+
+Every machine marked outside or both in the list above is drawn, near and far, in four looks. A place rolls its look once, so its basins or tanks match.
+
+- The three that also stand inside can be drawn there from the same pieces: `trade3d.NEW['u-bunker']` (coal), `['u-trans']` (transformer), `['u-hot']` (hot water tank). Outside, coal lies in a heap between low walls; coke may stand in a bunker.
+- Reused as they were: generators, roll-off containers, pipe stacks, cooling towers and pallets from js/factory-3d.js and js/trade-3d.js.
+- The wall round the fuel tanks is as high as it must be to hold 110% of the largest tank, up to 2.2 m.
+- Tracks lie flush in the ground before the depot doors. Bus stands, ferry lanes, trailer places and boat stands are painted and stay empty; the stalls and docks hold the vehicles the app already has.
+- A dock or ferry landing by water keeps its pier or slip, out from the quay's edge (js/furniture.js pierOf). One with no water behind it has none.
+- Old maps keep their own list of building types, so the seven new types reach them only through a step in js/doc.js that is not written yet.
