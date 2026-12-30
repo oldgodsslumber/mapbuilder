@@ -48,7 +48,7 @@ harness.
 
 | Test | Covers |
 | --- | --- |
-| `unitypack` | The Unity 18 export's packer (js/unitypack.js, js/unity-export.js): the box and marker on the map and their undo; sound numbers, faces turned right, ground cut to the box; the same map packed twice gives the same bytes; rooms as saved; front doors open through the wall; the view beyond the box starts where the box ends and the box is the same without it; the sky; the editor's shaders, painted windows and reflections; what is seen first. |
+| `unitypack` | The Unity 18 export's packer (js/unitypack.js, js/unity-export.js): the box and marker on the map and their undo; sound numbers, faces turned right, ground cut to the box; the same map packed twice gives the same bytes; rooms as saved; front doors open through the wall; the view beyond the box starts where the box ends and the box is the same without it; the sky; the editor's shaders, painted windows and reflections; signs, trim, street things and grass as they are close up, only inside the box; what is seen first. |
 | `unity-server` | The Unity 18 build server (Node, no browser, a stand-in for Unity; tools/unity18/server.mjs): other sites refused, names made safe, one build at a time, stop, failures told, a file another program holds open. |
 | `unity-shaders` | The editor's surface shaders turned into Unity's (Node only; tools/unity18/port-shaders.mjs): all seven come out, every one of them takes the baked light, nothing of the old language left. |
 | `room-shade` | The light worked out for a room (js/room-light.js; Node, no browser): the same room twice the same answer, no black floor, as bright on the whole as its level, darker under the furniture; every place of js/venue-defs.js lit as its definition says (bright, warm, dim). |

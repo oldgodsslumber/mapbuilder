@@ -23015,6 +23015,8 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     else await loadThree();
     return true;
   };
+  // (the same, near as it is drawn here: the pieces that give way to the close level's kept apart, fold)
+  V3.nearParts = (b) => { const q = savedBld(b) || V3.shapeFor(b); return { pos: q.near.pos, col: q.near.col, uv: q.near.uv, wins: q.wins, fold: q.fold || null }; };
   V3.buildingParts = function (b) {
     if (!THREE || !b || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return null;
     const q = savedBld(b);

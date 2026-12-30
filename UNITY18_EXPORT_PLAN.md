@@ -49,7 +49,13 @@ Different from the plan below:
   same list the editor lights them by) and the street's once they are on. Broad flat parts get texels in one
   picture (6 cm in rooms, 11 cm in the box, 0.4 to 1.5 m beyond), small ones their corners' light
   (`MBLight.cginc`). The sun is kept apart from the rest, so a brick's relief still catches it.
-- It takes about 40 s on a free card. Busy or slow, it follows fewer paths and says so (`BUDGET`).
+- **Everything the editor shows close up** (layer `detail`): sign lettering, trim, railings, awnings, street
+  pieces, grass tufts within 24 m of the marker (`LAWN`). `V3.nearParts` gives a building with its plain
+  stand-ins left out, `C.lawn` the grass, and `cell.has` / `part.has` keep the rest to the box. Buildings next
+  door keep their stand-ins in the view.
+- Light texels grow with distance from the marker (`Fine()` in `BakeLight.cs`): rooms 6 to 16 cm, outside 11 to
+  32 cm. A room's wall whose front looks into a gap under 35 cm is turned (`Tight`); outside walls never are.
+- The light takes about 45 s on a free card. Busy or slow, it follows fewer paths and says so (`BUDGET`).
 - **Not built:** the two real lights for *One building's rooms*, `check.bat`, and lessening the real-time
   shadows' light leaks.
 

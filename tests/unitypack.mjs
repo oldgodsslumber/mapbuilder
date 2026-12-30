@@ -66,6 +66,10 @@ const r = await W(async () => {
     return o;
   };
   out.look = look(A);
+  // the close level's own pieces: in the box or on its buildings
+  { const d = A.j.meshes.filter((m) => m.layer === 'detail'), feet = MB.doc.list('buildings').map((b) => b.resolved && b.resolved.footprint).filter((q) => q && q.length > 2); out.detail = { n: p1.stats.detail, away: 0, plain: 0, whole: 0 };
+    for (const m of d) { const P = A.arr(Float32Array, m.pos); for (let i = 0; i < P.length; i += 3) { const [x, y] = map(P[i], P[i + 2]); if (!UP.holds(base.area, x, y, 6) && !feet.some((q) => MB.geom.nearestOnPoly([...q, q[0]], x, y).d < 8)) out.detail.away++; } }
+    for (const b of UP.buildings(base)) { const p = MB.view3d.nearParts(b), w = MB.view3d.buildingParts(b); out.detail.plain += p.pos.length; out.detail.whole += w.pos.length - (p.fold ? p.fold.pos.length : 0); } }
   // the view: the same street with the map going on round it
   const pv = await UP.pack(Object.assign({}, base, { preset: 'street', beyond: 60, sky: 'day' })), V = await read(pv), far = pv.json.haze.to, box = V.j.meshes.filter((m) => m.layer !== 'view');
   const v = { sky: V.j.sky, haze: V.j.haze, none: [A.j.sky, A.j.haze], stats: pv.stats, box: box.reduce((q, m) => q + m.i / 3, 0), away: 0, inBox: 0, look: look({ j: { meshes: V.j.meshes.filter((m) => m.layer === 'view') }, arr: V.arr }) };
@@ -114,6 +118,7 @@ const r = await W(async () => {
   return out;
 });
 check('a pack of the street: its mark, sound numbers, nothing upside down', r.magic === 'MBUP' && !r.look.bad && r.street.buildings > 0 && r.look.faces > 1000 && r.look.back < r.look.faces * 0.002, r.look);
+check('signs, trim and street things as they are close up, in the box or on its buildings; their plain stand-ins left out', r.detail.n > 1000 && !r.detail.away && r.detail.plain === r.detail.whole, r.detail);
 check('the ground ends at the box, and under the buildings that stick out of it', r.look.ground > 0 && r.look.outside === 0, r.look);
 check('the view beyond: buildings and ground round the box, none of it in the box, nor past its end', r.view.stats.view > 0 && r.view.stats.viewTriangles > 100 && !r.view.look.bad && r.view.look.back < r.view.look.faces * 0.01 && !r.view.inBox && !r.view.away, r.view);
 check('the trees next to the box are the close ones', r.trees.n === 3 && r.trees.leaves > 0 && !r.trees.look.bad && r.trees.look.faces > 0 && r.trees.look.back < r.trees.look.faces * 0.2, r.trees);

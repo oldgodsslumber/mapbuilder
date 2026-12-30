@@ -542,6 +542,34 @@
     if (R < 4) return;
     drawMask(c, R + 2);
     mask.uFade.value.set(c.x, -c.y, R);
+    const picks = tufts(c, R);
+    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+    for (const [id, pts] of picks) {
+      for (const part of partsOf(id)) {
+        const im = new THREE.InstancedMesh(part.geo, material(part, 'tint', 'grass'), pts.length);
+        pts.forEach(([x, y, g, r], n) => {
+          const t = tuft(id, x, y, r);
+          q.setFromAxisAngle(up, r * 40);
+          ps.set(x, g - 0.02, -y);
+          sc.set(t.s, t.h, t.s);
+          im.setMatrixAt(n, mtx.compose(ps, q, sc));
+          im.setColorAt(n, col.setRGB(...t.col));
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.frustumCulled = false;
+        im.receiveShadow = true;
+        grassGroup.add(im);
+      }
+    }
+  }
+  // one tuft: how wide and high, and its color
+  const tuft = (id, x, y, r) => {
+    const s = 0.8 + 0.4 * hash(x, y, 7), b = 0.85 + 0.35 * hash(x, y, 11);
+    return { s: s * (id === 'Clover_1' ? 1.0 : 1.1), h: s * (id === 'Grass_Common_Short' ? 0.28 + 0.14 * hash(y, x, 8) : 0.45 + 0.2 * hash(y, x, 8)), col: [LAWN[0] * b, LAWN[1] * b, LAWN[2] * b] };
+  };
+  // where they stand: model id -> [[x, y, ground, a number of its own]]
+  function tufts(c, R) {
     const sea = H.sea(), picks = new Map();
     const i0 = Math.floor(c.x - R), i1 = Math.ceil(c.x + R), j0 = Math.floor(c.y - R), j1 = Math.ceil(c.y + R);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -565,26 +593,7 @@
         picks.get(id).push([xx, yy, g, r]);
       }
     }
-    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    for (const [id, pts] of picks) {
-      for (const part of partsOf(id)) {
-        const im = new THREE.InstancedMesh(part.geo, material(part, 'tint', 'grass'), pts.length);
-        pts.forEach(([x, y, g, r], n) => {
-          const s = 0.8 + 0.4 * hash(x, y, 7), wide = id === 'Clover_1' ? 1.0 : 1.1;
-          q.setFromAxisAngle(up, r * 40);
-          ps.set(x, g - 0.02, -y);
-          sc.set(s * wide, s * (id === 'Grass_Common_Short' ? 0.28 + 0.14 * hash(y, x, 8) : 0.45 + 0.2 * hash(y, x, 8)), s * wide);
-          im.setMatrixAt(n, mtx.compose(ps, q, sc));
-          const b = 0.85 + 0.35 * hash(x, y, 11);
-          im.setColorAt(n, col.setRGB(LAWN[0] * b, LAWN[1] * b, LAWN[2] * b));
-        });
-        im.instanceMatrix.needsUpdate = true;
-        if (im.instanceColor) im.instanceColor.needsUpdate = true;
-        im.frustumCulled = false;
-        im.receiveShadow = true;
-        grassGroup.add(im);
-      }
-    }
+    return picks;
   }
 
   // ---- doors and windows (js/openings.js) ---------------------------------------------------------
@@ -824,7 +833,7 @@
 
   // ---- each frame --------------------------------------------------------------------------------
   function ensure() {
-    if (H) return true;
+    if (treeGroup) return true;
     if (!MB.view3d.ready || !MB.view3d.closeHost) return false;
     H = MB.view3d.closeHost();
     THREE = H.THREE;
@@ -843,7 +852,7 @@
     structGroup = new THREE.Group();
     structGroup.name = 'close-structures';
     H.scene.add(structGroup);
-    mask = makeMask();
+    if (!mask) mask = makeMask();
     return true;
   }
   function tick() {
@@ -891,7 +900,7 @@
     if (C.on) {
       await loadKit();
       C.refresh();
-    } else if (H) {
+    } else if (treeGroup) {
       clearGroup(treeGroup);
       clearGroup(grassGroup);
       dropCells();
@@ -922,6 +931,24 @@
       radius: C.radius,
       band: BAND,
     };
+  };
+  // The lawn's tufts round a spot {x, y, gz (its ground)}, R metres of them, for an export: the cookbook's
+  // items and models (what stands on the ground looked up in the same picture the tufts' shader has)
+  C.lawn = async function (host, c, R) {
+    H = host;
+    THREE = host.THREE;
+    await loadKit();
+    if (!mask) mask = makeMask();
+    drawMask(c, R + 2);
+    const S = mask.rt.width, px = new Uint16Array(S * S * 4), half = THREE.DataUtils.fromHalfFloat, G = R + 2, items = [];
+    H.renderer.readRenderTargetPixels(mask.rt, 0, 0, S, S, px);
+    const covered = (x, y, z) => { const i = (Math.max(0, Math.min(S - 1, Math.floor(((y - c.y) / (2 * G) + 0.5) * S))) * S + Math.max(0, Math.min(S - 1, Math.floor(((x - c.x) / (2 * G) + 0.5) * S)))) * 4; return half(px[i + 1]) > 0.5 && (half(px[i + 2]) > 0.5 || half(px[i]) + c.gz > z + 0.012); };
+    for (const [id, pts] of tufts(c, R)) for (const [x, y, g, r] of pts) {
+      if ([[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].some(([a, b]) => covered(x + a, y + b, g - 0.02))) continue;
+      const t = tuft(id, x, y, r), t1 = Math.max(0, Math.min(1, (Math.hypot(x - c.x, y - c.y) / R - 0.7) / 0.3)), k = 1 - t1 * t1 * (3 - 2 * t1);
+      if (k > 0.15) items.push({ id, x, y, z: g - 0.02, rot: r * 40, sx: t.s * k, sy: t.h * k, sz: t.s * k, colours: partsOf(id).map(() => t.col) });
+    }
+    return { items, models: Object.fromEntries([...new Set(items.map((i) => i.id))].map((id) => [id, C.cookbookModel(id)])) };
   };
   C.cookbookModel = (id) => partsOf(id).map((p) => ({ geo: p.geo, tex: p.tex || null, ntex: p.ntex || null, kind: kindOf(p), mat: p.mat || null }));
   C.ready = () => !C.on || (!!kit && !!lastTree && !!lastGrass && !cellsPending && !!cellsAt && cellsSettled);
