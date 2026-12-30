@@ -644,7 +644,7 @@
       // (the ground as drawn, where the walker stands: view3d's ground mesh)
       const host = MB.view3d.walkHost(), q = I.toMap(fr, d.x, at.backY + 0.6, 0), g = host && host.meshGroundAt ? host.meshGroundAt(q[0], q[1]) : fr.z;
       const rise = fr.z - g;
-      if (!(rise > 0.12) || rise > 1.5) continue; // (a floor over 1.5 m up: no back steps, the door stays a door onto the drop)
+      if (!(rise > 0.12) || rise > 1.5 || plan.room.industry) continue; // (a warehouse's steps are drawn with its outside) (a floor over 1.5 m up: no back steps, the door stays a door onto the drop)
       const m = Math.max(2, Math.ceil(rise / 0.18));
       for (let k = 1; k < m; k++) {
         const top = -(rise * k) / m, ya = y1 + (k - 1) * 0.3;
