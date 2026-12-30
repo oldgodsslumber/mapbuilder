@@ -8059,7 +8059,8 @@
       }
     }
     if (!fill.decor) { if (fill.sconce && fill.sconce.last) sconces(1.8); return; }
-    const wk = lookKinds('wallkit').filter((k) => k !== 'noren');
+    // (a hall hangs pictures and its region's own pieces, never a row of mirrors or an office's calendar, pinboard or coat hooks)
+    const wk = lookKinds('wallkit').filter((k) => k !== 'noren' && !(recipe === 'hall' && ['mirror', 'calendar', 'board', 'hooks', 'pennants', 'plates', 'shelf', 'ac'].includes(k)));
     let nDecor = 0;
     for (const run of I.bareWalls(plan).filter((r) => r.len >= 0.9 && WALLS.includes(r.wall))) {
       const n = Math.max(1, Math.floor(run.len / 1.6));
@@ -8353,7 +8354,7 @@
     const zOver = (a, b) => !(a.z1 <= b.z0 + 0.005 || b.z1 <= a.z0 + 0.005);
     const hit = (r, q) => Math.min(r[2], q[2]) - Math.max(r[0], q[0]) > 0.01 && Math.min(r[3], q[3]) - Math.max(r[1], q[1]) > 0.01;
     // (a big box's lights cool white, as a supermarket's are)
-    const roll = (kind, forms, dims) => L.roll('light', look, Object.assign(F.lightFix(kind, look, forms), plan.room.recipe === 'bigbox' ? { temp: ['cool', 'neutral'] } : plan.room.recipe === 'countershop' ? { glow: ['cream', 'white'], temp: ['warm', 'soft'] } : {}), dims); // (a family shop's paper lamps: never red over the goods)
+    const roll = (kind, forms, dims) => L.roll('light', look, Object.assign(F.lightFix(kind, look, forms), plan.room.recipe === 'bigbox' ? { temp: ['cool', 'neutral'] } : plan.room.recipe === 'countershop' || plan.room.recipe === 'hall' ? { glow: ['cream', 'white'], temp: ['warm', 'soft'] } : {}), dims); // (a family shop's paper lamps: never red over the goods)
     // a ceiling light of this kind at (x, y) in rect Z, turned a; null when it can't hang there
     const hang = (spec, Z, x, y, a = 0, role = 'light') => {
       const f = L.fp(spec);
@@ -8412,7 +8413,10 @@
     // (a big box: linear strips hung under the deck in rows, BIGBOX_PLAN.md)
     // (an antiques shop: warm pendants and a chandelier over the middle, VENUE_FIXTURES_PLAN.md 3; no troffers)
     const ant = plan.room.recipe === 'shop' && (plan.room.venue === 'antiques' || plan.room.venue === 'books') && !jpL ? { kind: 'pendant', forms: ['schoolhouse', 'bell', 'tin', 'dome'], step: 2.4, feature: ['chandelier', ['arms']] } : null;
-    const g = ant || (plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : sk === 'general' || (sk === 'grocer' && !isJP(plan.room)) ? { kind: 'pendant', forms: ['tin', 'schoolhouse', 'bell'], step: 2.4 } : sk === 'outfitter' ? { kind: 'pendant', forms: ['cone', 'cage', 'dome'], step: 2.4 } : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look));
+    // (a hall is where people dress up: a hotel lobby's chandelier over its recessed lights, a banquet hall's
+    // chandeliers, a theatre lobby's globes; no office panels)
+    const hk = plan.room.recipe === 'hall' ? I.venueOf(plan.room) || 'lobby' : null, HALL = { lobby: { kind: 'downlight', step: 2.4, feature: jpL ? undefined : ['chandelier', hasL('lodge') ? ['antler'] : hasL('southwest', 'farm') ? ['wagon'] : ['arms']] }, banquet: jpL ? { kind: 'downlight', step: 2.2 } : { kind: 'chandelier', forms: hasL('lodge') ? ['antler'] : hasL('southwest', 'farm') ? ['wagon'] : ['arms'], step: 3.4 }, theatre: { kind: 'pendant', forms: ['globe', 'schoolhouse', 'drum'], step: 2.8 } };
+    const g = ant || (hk && HALL[hk] ? HALL[hk] : plan.room.recipe === 'bigbox' ? { kind: 'linear', step: 3.0 } : vc && vc.light && CAFE_LIGHT[vc.light] ? CAFE_LIGHT[vc.light] : plan.room.recipe === 'restaurant' ? restaurantLight(plan.room.venue, look) : sk === 'general' || (sk === 'grocer' && !isJP(plan.room)) ? { kind: 'pendant', forms: ['tin', 'schoolhouse', 'bell'], step: 2.4 } : sk === 'outfitter' ? { kind: 'pendant', forms: ['cone', 'cage', 'dome'], step: 2.4 } : vk === 'lounge' ? { kind: 'downlight', step: 2.2 } : vk === 'counter' || vk === 'snack' ? { kind: 'downlight', step: 1.8 } : vk === 'tachinomi' ? { kind: 'batten', forms: ['tubes'], step: 2.4 } : vk === 'beerhall' && !JP_LOOKS.includes(look) ? { kind: 'chandelier', forms: ['arms', 'wagon'], step: 3.4 } : vk && BAR_LIGHT[vk] && hasL('suburban', 'urban', 'socal', 'vegas', 'classic', 'midwest') ? BAR_LIGHT[vk] : generalLight(plan.room.recipe, look));
     // (a feature fixture first, over the middle of the floor: a lobby's chandelier)
     if (g.feature && Z[2] - Z[0] > 4 && Z[3] - Z[1] > 4) {
       const sp = specFor(g.feature[0], g.feature[1]);
@@ -8450,9 +8454,9 @@
       if (L.pieces.some((q) => q !== p && q.on === t && hit(p.rect, q.rect) && zOver(p, q))) L.pieces.pop();
     }
     // sconces on the bare walls before the decor (fillRoom hangs them)
-    const SCONCE = { bar: true, diner: ['gulf', 'colonial', 'vintage', 'lodge', 'nautical', 'southwest', 'tropical', 'jp-old', 'onsen', 'jp-snow'], cafe: ['colonial', 'vintage', 'lodge', 'gulf', 'nautical', 'jp-old', 'onsen'], bank: ['colonial', 'vintage', 'gulf', 'lodge', 'nautical'], restaurant: ['steakhouse', 'bistro', 'italian'].includes(plan.room.venue) ? true : null }[plan.room.recipe];
+    const SCONCE = { bar: true, hall: true, diner: ['gulf', 'colonial', 'vintage', 'lodge', 'nautical', 'southwest', 'tropical', 'jp-old', 'onsen', 'jp-snow'], cafe: ['colonial', 'vintage', 'lodge', 'gulf', 'nautical', 'jp-old', 'onsen'], bank: ['colonial', 'vintage', 'gulf', 'lodge', 'nautical'], restaurant: ['steakhouse', 'bistro', 'italian'].includes(plan.room.venue) ? true : null }[plan.room.recipe];
     // (a cafe's sconces only where they are its one accent: no pendants over its counter)
-    if (fill && (plan.room.recipe === 'cafe' ? !!(vc && vc.sconce) : SCONCE === true || (SCONCE && SCONCE.includes(look)))) fill.sconce = { make: () => roll('sconce'), every: 2.6, last: plan.room.recipe === 'bar' || plan.room.recipe === 'restaurant' };
+    if (fill && (plan.room.recipe === 'cafe' ? !!(vc && vc.sconce) : SCONCE === true || (SCONCE && SCONCE.includes(look)))) fill.sconce = { make: () => roll('sconce'), every: 2.6, last: plan.room.recipe === 'bar' || plan.room.recipe === 'restaurant' || plan.room.recipe === 'hall' };
   };
 
   // ---- layout schemes --------------------------------------------------------------------------
