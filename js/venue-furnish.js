@@ -16,7 +16,8 @@
   const G = typeof window !== 'undefined' ? window : globalThis, MB = G.MB, R = MB.venueRules, C = MB.venueCarve, I = MB.interiors, F = MB.furnish;
   const V = (MB.venueFurnish = {});
   const T = C.WALL_T, PI = Math.PI;
-  const over = (a, b, m = 0) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.01 - m && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.01 - m;
+  // (how far they share each way, over e: the four differences one at a time, most pairs told apart by the first or second)
+  const over = (a, b, m = 0) => { const e = 0.01 - m; return a[2] - b[0] > e && b[2] - a[0] > e && a[3] - b[1] > e && b[3] - a[1] > e && a[2] - a[0] > e && b[2] - b[0] > e && a[3] - a[1] > e && b[3] - b[1] > e; };
   const inside = (a, b, e = 0.006) => a[0] >= b[0] - e && a[1] >= b[1] - e && a[2] <= b[2] + e && a[3] <= b[3] + e;
   // (a piece's outline, worked out once: nothing moves once it is down)
   const known = new WeakMap(), rectsOf = (p) => { let r = known.get(p); if (!r) known.set(p, (r = I.pieceRects(p))); return r; };
