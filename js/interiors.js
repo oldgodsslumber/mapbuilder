@@ -1678,8 +1678,10 @@
     // the menu board over the back line on its wall
     const mb = L.roll('walldecor', 'cafe', { kind: ['menuboard'] }, { w: Math.min(1.9, mbAt ? mbAt.w : 1) }), mfp = L.fp(mb);
     if (mbAt && H - 0.15 - (mfp.mx[2] - mfp.mn[2]) > bl.topH + 0.55) {
-      const z = Math.min(H - 0.15 - mfp.mx[2], 1.75), n = [Math.sin(mbAt.a), -Math.cos(mbAt.a)];
-      L.put(mb, mbAt.x + n[0] * mfp.mx[1], mbAt.y + n[1] * mfp.mx[1], mbAt.a, z, { role: 'menu board' });
+      const n = [Math.sin(mbAt.a), -Math.cos(mbAt.a)], bx = mbAt.x + n[0] * mfp.mx[1], by = mbAt.y + n[1] * mfp.mx[1], br = rectOf(mfp.mn, mfp.mx, bx, by, mbAt.a), top = H - 0.15 - mfp.mx[2]; let z = Math.min(top, 1.75);
+      // (over a cup shelf on the back line; no board where the ceiling leaves it no wall)
+      for (const q of L.pieces) if (q.role === 'cup shelf' && q.rect[0] < br[2] + 0.02 && q.rect[2] > br[0] - 0.02 && q.rect[1] < br[3] && q.rect[3] > br[1] && q.z1 + 0.04 > z + mfp.mn[2]) z = q.z1 + 0.04 - mfp.mn[2];
+      if (z <= top + 1e-6) L.put(mb, bx, by, mbAt.a, z, { role: 'menu board' });
     }
     // the kind's pendants down the serving run (its one accent light; none where the room's own
     // light is the look, a donut shop's battens, a tea room's chandeliers)
