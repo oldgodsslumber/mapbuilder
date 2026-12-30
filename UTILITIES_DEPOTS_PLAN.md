@@ -113,7 +113,7 @@ Fifteen kinds are enough for the 28 types and the 7 new ones.
 - Large machines come few and large: each has a most in `MACHINES` (three turbines, two gas holders, four water tanks).
 - Places that need water behind them (ferries, fish docks) keep a quay 5 to 7 m deep.
 - Larger rail lots: both types become double-lot types (`bigLot`), and Tokyo's residential heavy industry lots grow from 24 x 30 to 34 x 38 m, the size the business core has. This goes in with the outsides. A saved map keeps its own table, so only new maps get the larger lots.
-- Large lots are used only up to a set size (`use`). The rest of the parcel stays as it is, as with the factories.
+- Each large type has a largest lot it can fill (`use`), at least as large as its packs' lots, so nothing is left over there.
 
 ## Machines and furniture
 
@@ -266,7 +266,7 @@ Every machine marked outside or both in the list above is drawn, near and far, i
 - The wall round the fuel tanks is as high as it must be to hold 110% of the largest tank, up to 2.2 m.
 - Tracks lie flush in the ground before the depot doors. Bus stands, ferry lanes, trailer places and boat stands are painted and stay empty; the stalls and docks hold the vehicles the app already has.
 - A dock or ferry landing by water keeps its pier or slip, out from the quay's edge (js/furniture.js pierOf). One with no water behind it has none.
-- Old maps keep their own list of building types, so the seven new types reach them only through a step in js/doc.js that is not written yet.
+- Old maps keep their own list of building types, so a step in js/doc.js gives them the seven new types, for the packs they have. Nothing else on an old map changes (tests/utility-old-map.mjs).
 
 ### The lots are filled
 
