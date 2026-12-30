@@ -1,6 +1,15 @@
 # Repair and trade shops, and material yards: floor plans
 
-The second and third industry families of INDUSTRY_PLAN.md. Floor plans only, drawn flat; nothing is built in 3D and nothing uses them yet.
+The second and third industry families of INDUSTRY_PLAN.md. Their outsides are built in 3D; their insides are not.
+
+## In the app
+
+- Only buildings newly placed or re-zoned get a plan (`b.industryPlan`); all others stay as they were.
+- `js/industry-plan.js` turns a plan into the same shape as the warehouses' (`MB.industryPlan.of(b)`, family `trade`). The plan sets the building's size.
+- The 13 types that suit the works system get a works where the lot allows it, and these rules where it does not.
+- `js/trade-yard.js` says what stands on each plot, by the plot's label (`KINDS`). To change a plot, change its row there. One yard has one make of shed and one machine color.
+- `js/trade-3d.js` draws the new things: bins, skips, stacks, salt sheds, silos, attachments. Sheds, racks and pallets are furniture, drawn by `js/works-live.js`.
+- A large yard has longer rows of the same thing, not more small ones; its lesser sheds, fuel tank and wash pad are limited.
 
 ## Two ways to a plan
 
@@ -47,7 +56,9 @@ Everything else (rooms, benches, bins, racks, machine bays, home rooms) is our o
 
 ## Checks
 
-`node tests/trade-plans.mjs [type] [how many]` tries every type on each of its packs' lots and on lots 12% larger. It checks that: areas tile the lot and each floor; nothing overlaps; every room opens on the open floor; every upstairs room is reached from the stairs; a car reaches every bay, or a truck every bay and yard area; every door is reached on foot; the same seed gives the same plan; plans differ from each other. Last run, 24 seeds a lot: 6,912 plans, all passed, 2% spare ground on average.
+`node tests/trade-plans.mjs [type] [how many]` tries every type on each of its packs' lots and on lots 12% larger. It checks that: areas tile the lot and each floor; nothing overlaps; every room opens on the open floor; every upstairs room is reached from the stairs; a car reaches every bay, or a truck every bay and yard area; every door is reached on foot; the same seed gives the same plan; plans differ from each other. Last run, 24 seeds a lot: 7,104 plans, all passed, 2% spare ground on average.
+
+`node tests/trade-place.mjs [part of a type] [how many a street]` places them in the app without a browser and runs their drawing code: doors in their walls, things on their plots and clear of doors, older buildings unchanged.
 
 ## Left out
 
@@ -55,11 +66,33 @@ Everything else (rooms, benches, bins, racks, machine bays, home rooms) is our o
 - Parking garages: nyt-garage, bbr-parking-garage, sfd-parking-garage.
 - rjr-precast, okv-pottery, rjs-rice-shed, rjs-tea-factory, hnw-hotel-laundry, sfr-bakery: closer to factories and food plants.
 
-## Before wiring
+## Rooms still to come
 
-- Tire shops on 60 x 80 lots have no plan: too much ground for one shop. Those lots should be split or go to another type.
-- The works system also has no plan for 60 x 80 lots.
-- The big yards are drawn as rows. Their sheds, racks and bins are new furniture to model.
+The plans already place every area below. No room is furnished from them yet: places that use the warehouse inside keep it, the works types have the works' inside, and the rest have none.
+
+| Kind | Types | Rooms | Work areas |
+|---|---|---|---|
+| repair garage | nyc-garage, nyo-auto-repair, dcr-auto-repair, nsg-auto-garage, ngd-auto-garage, chf-alley-garage, bbr-alley-garage, dcr-alley-stable, sfr-garage-workshop, lad-garage-workshop, sdd-auto-shop, hnw-auto-shop, hnn-auto-shop, tkr-garage, okt-auto-shop | Counter and waiting, Parts room, Oil and compressor | Car bays, Engine bench, Tire racks, Tool chests, Parts washer, Brake lathe and bench |
+| body shop | btd-body-shop, chb-auto-body, laf-auto-body | Counter and waiting, Parts and panels, Paint mixing, Compressor, Paint booth | Car bays, Panel racks, Frame straightener tools, Sanding bench, Welding bench |
+| tire shop | smw-tire-and-auto, dsw-tire-shop | Counter and waiting, Tire store, Compressor | Car bays, Tire racks, Tire changers and balancers, Wheel racks |
+| garage row | chb-garage-row | none | Garages, one car each |
+| machine garage | dcf-maintenance-yard, rfl-implement-dealer, rfl-quonset-shop, jht-road-shop, jtv-snowcat-barn, jtv-maintenance, rjr-machinery, rjy-plough-shed, jhv-equipment-yard, rjy-road-depot | Office, Crew room, Parts room, Oil store | Machine bays, Welding bench, Parts racks, Tool chests, Hose and hydraulics bench, Tire racks |
+| metal shop | chf-bow-truss-shop, nsg-canal-workshop, hnn-quonset, smw-block-shop, dsw-block-shop, jht-metal-shop, workshop | Office, Tool crib, Compressor and gas | Steel racks, Welding tables, Shear and brake, Saws, Grinding, Layout tables, Finished work, Plasma table |
+| machine shop | tks-machi-koba, tkb-machi-koba, okn-port-shop | Office, Tool room | Lathes, Milling machines, Drills and taps, Presses, Grinders, Bar stock racks, Inspection bench, Deburring bench, Packing |
+| plating works | tkb-plating | Office, Chemical store | Plating tanks, Rinse tanks, Racking benches, Drying, Polishing, Water treatment (closed), Packing |
+| print shop | tks-print-shop, okn-printworks | Counter, Plates and proofs, Ink store | Presses, Paper store, Cutter, Folding and binding, Digital printers, Packing |
+| sign shop | lvs-sign-shop | Counter and samples, Design office, Paint store | Sign making tables, Sheet racks, Letter bending bench, Wide printers, Spray room (closed), Wiring bench, Finished signs |
+| wood shop | nfq-carriage-house, ngd-carriage-workshop, bbr-carriage-house, rjo-workshop, rjs-timber-yard | Office, Hardware and tools, Dust collector | Saws and planer, Benches, Lumber racks, Assembly, Finishing room (closed), Finished work, Clamps and glue-up |
+| barrel shop | nfq-cooperage | Office, Hoops and tools | Stave stacks, Barrel raising, Firing pots, Heads and joinery, Finished barrels, Hoop bench |
+| builders' shop | smw-pole-building, pnw-pole-building, dsw-steel-building, sgf-metal-building, tkr-builders-yard | Office, Tool crib, Crew room | Material racks, Saws and benches, Pipe and conduit racks, Job staging, Fittings bins, Welding bench, Ladders and scaffold |
+| boat shed | sgf-boat-works, sdb-boat-shed, rjp-boatyard | Office, Paint and resin store, Parts room | Boat bay, Engine bench, Rigging bench, Sail and canvas loft, Wood shop, Propellers and shafts |
+| surfboard shop | sdb-surfboard-shaper | Counter and boards, Resin store | Shaping room (closed), Glassing room (closed), Sanding room (closed), Blanks rack, Curing racks, Second shaping room (closed), Finished boards |
+| net shed | rjp-net-shed | Office, Rope and floats | Net mending floor, Net racks, Trap stacks, Engine bench, Buoys and flags |
+| loading shed | bdt-loading-shed | Office, Hand trucks | Sorting floor, Crates in, Crates out, Repair bench, Locked cage |
+| block shop | okt-block-works | Office, Mold store | Block machine, Mixer and hopper, Curing racks, Pallets, Repair bench |
+| yard office | jht-lumber-yard, pnw-lumber-yard, btd-coal-yard, okv-cane-yard | Sales counter, Office, Break room | Tools and hardware, Shelves, Will-call pickup, Samples, Orders desk |
+
+All kinds also have a restroom, and stairs where there is a floor above. The floors above are homes, studios, or workrooms and stock.
 
 ## Sources
 
