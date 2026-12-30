@@ -1866,7 +1866,7 @@ cages, cartons, pallet jacks, lockers, desks and mail boxes stay where they were
 - Four looks: depotblue, safetyorange, millgreen, bargered. A place keeps one (`js/industry-inside.js`).
 - No words: a plate or a label is a bar or two. Budgets: 1,200 (lane) to 26,000 (lettercase).
 
-### Trade shop machines (`js/furnish-tradeshops.js`, family `tradefix`)
+### Trade shop machines (`js/furnish-tradeshops.js`, family `craftfix`)
 
 What the repair and trade shops work with that no other family has. Lifts, tire machines, lathes, drills, saws, benches,
 tool chests and racks stay where they were (`carlift`, `garagemachine`, `metalmachine`, `woodmachine`, `tradebench`,
@@ -1879,6 +1879,20 @@ tool chests and racks stay where they were (`carlift`, `garagemachine`, `metalma
   punch press or a hydraulic one, a `brake` a press brake or a shear, `boards` stand or lie. `js/trades-inside.js` asks
   for the look it needs.
 - No words. Budgets: 12,000 (shapestand) to 34,000 (traps).
+
+### Factory machines (`js/furnish-millkit.js`, then one family to a trade)
+
+`F.millKit` is what they are all put together from: legs, belts, motors, control cabinets, pipes, tanks, hoppers, fences,
+platforms and the goods that lie on them. It has no pieces of its own. `millFam` makes a family; `millOf` hands a machine
+its parts. Sizes come from `MACHINES` in `js/factory-rules.js`. Work runs from left to right, the front is where people stand.
+
+- Four looks: facsteel, facgreen, facblue, facwhite. What a machine makes goes with its look (fish, vegetables, meat,
+  bread; hotel, hospital, workwear, restaurant linen), so one room keeps one look and changes the seed.
+- `foodline` (`js/furnish-foodline.js`): icebins, fillet, rails, grinder, prep, kettles, oven, retort, freezer, canline,
+  packline, palletizer, stall, lots, icetank, iceblocks.
+- `linenline` (`js/furnish-linenline.js`): sorting, washers, tunnel, dryers, ironer.
+- A floor holds many, so the far form stays under 2,600 triangles for a 13 m machine and near 300 for a washer.
+- The checker sorts parts by name: parts that sink into each other share one.
 
 ## 7. Real dimensions
 

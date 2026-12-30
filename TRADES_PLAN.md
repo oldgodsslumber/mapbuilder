@@ -79,7 +79,7 @@ Every area below is furnished on the ground floor (`js/trades-inside.js`, on the
 - Each area has a list: what it is for, one for so many square meters, and what goes along its walls. One model of a thing for the whole place, what is on it varies.
 - Lift bays get one model of lift that fits every bay, and most have a car on it. Body, prep and second-car bays have a car on its wheels, or an engine out on a stand. Machine bays have a tractor, a forklift, a pickup, a van or a box truck.
 - Garages let by the month have a car, a workshop or things in storage.
-- New machines are the `tradefix` family (`js/furnish-tradeshops.js`).
+- New machines are the `craftfix` family (`js/furnish-tradeshops.js`).
 - **Upstairs is closed.** The plans' stair rooms are 2 to 2.8 m wide and 2.8 to 3.5 m deep; the stairs need 2.8 x 4.9 m for a 3.2 m floor and 2.8 x 6.1 m for a 4.6 m floor. The stair room is a store room until the plans make it larger.
 - `node tests/trades-inside.mjs` lays out every type in Node. `tests/industry-inside.mjs` has some of them in the browser.
 
