@@ -452,7 +452,7 @@ function fingerprint(spec, def, builds) {
 }
 const passedOf = (fid) => { try { return new Set(JSON.parse(fs.readFileSync(path.join(KEEP, fid + '.json'), 'utf8'))); } catch (e) { return new Set(); } };
 // (a whole run drops what is no longer made; a part or a short one adds to it)
-const keepPassed = (fid, now) => { fs.mkdirSync(KEEP, { recursive: true }); const f = path.join(KEEP, fid + '.json'), tmp = f + '.' + process.pid; fs.writeFileSync(tmp, JSON.stringify([...(only || part || ROLLS !== 200 ? new Set([...passedOf(fid), ...now]) : now)])); fs.renameSync(tmp, f); };
+const keepPassed = (fid, now) => { fs.mkdirSync(KEEP, { recursive: true }); const f = path.join(KEEP, fid + '.json'), tmp = f + '.' + process.pid; fs.writeFileSync(tmp, JSON.stringify([...(only || part || ROLLS !== 200 ? new Set([...passedOf(fid), ...now]) : now)])); try { fs.renameSync(tmp, f); } catch { fs.rmSync(tmp, { force: true }); } }; // (two parts saving at once: one list is lost, those pieces are only checked again)
 
 // ---- the specs to build -----------------------------------------------------------------------
 function specsFor(fid) {
