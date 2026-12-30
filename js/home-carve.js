@@ -66,6 +66,7 @@
       for (let i = 0; i < (large ? 5 : 9); i++) { const p = one(o, G, H, want, cars, large, rnd, opt); if (!p) continue; p.who = who; if ((opt.near || []).includes(p.sig)) p.score -= 40; if (!best || p.score > best.score) best = p; }
       if (best) { finish(o, G, H, best, large, rnd); if (best.edges.some((e) => e.kind === 'screen') && L.reach(o, best).shut.length) best.edges = best.edges.filter((e) => e.kind !== 'screen'); /* (the bins' screen shut a narrow side yard: they do without) */ best.problems.push(...L.check(o, best)); best.asked = want; if (!best.problems.length) return best; if (!least2 || best.problems.length < least2.problems.length) least2 = best; } }
     if (Y && Y.courtyard && least2) { const p = L.carve(o, Object.assign({}, opt, { behind: true })); if (p && p.problems.length < least2.problems.length) return p; } // (the house's angle is shut in: the court lies behind it)
+    if (least2 && least2.problems.length && least2.problems.every((x) => x.startsWith('no way in to the '))) { const shut = L.reach(o, least2).shut, all = least2.areas; least2.areas = all.filter((x) => !shut.includes(x)); const left = L.check(o, least2); if (left.length) least2.areas = all; else least2.problems = []; } // (ground nobody can walk to is nobody's area)
     return least2; // (what nothing is amiss in, else the one with the least)
   };
 

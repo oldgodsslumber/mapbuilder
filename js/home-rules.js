@@ -234,6 +234,9 @@
   add('lane', each(['bdt-federal-lane-house', 'bdt-early-wood-house', 'bbr-beacon-hill-row', 'bdt-federal-square-row'], lane));
   add('quarter', each(['nfq-creole-cottage', 'nfq-two-bay-cottage', 'nfq-creole-townhouse', 'nfq-double-gallery-townhouse', 'nfq-greek-townhouse', 'nfq-american-townhouse', 'nfq-courtyard-mansion'], [2, 4, 0.5, 0, 4, 3]));
   add('westrow', [...each(['sfr-italianate-row', 'sfr-stick-row', 'sfr-queen-anne-row', 'sfr-sunset-stucco', 'sfr-marina-stucco', 'sfr-edwardian-flats', 'sdd-row-townhome'], row), ...each(['sfr-edwardian-villa', 'sfr-queen-anne-mansion'], town)]);
+  // (houses of a few homes, landlord and tenants: the same yards, mostly kept simply)
+  add('eastern', each(['cne-two-family', 'cne-three-family', 'btd-six-family'], [3, 3, 3, 0, 0, 6])); add('orleans', each(['nsg-double-gallery-double', 'ngd-double-gallery-double'], [3, 3, 2, 0, 1.5, 4])); add('desert', each(['lvs-fourplex'], [2, 3, 3, 0, 0, 6]));
+  add('city', each(['northeast-colonial-double-house', 'northeast-colonial-federal-row', 'townhouse'], row)); add('quarter', each(['nfq-townhouse-row'], [2, 4, 0.5, 0, 3, 4]));
   add('mountain', each(['jtv-townhomes', 'jtv-cabin-condos'], [2, 5, 2, 0.5, 0, 4])); add('desert', each(['dsw-sonoran-row'], [3, 5, 1.5, 0, 1.5, 3])); add('capital', each(['dcf-embassy-house', 'dcf-official-residence'], [1, 4, 1.5, 0, 7, 0])); add('colonial', [['northeast-colonial-mansion', [2, 4, 2, 0, 7, 0.5], [0, 0.25]]]);
   // An estate's people have more, and better: these besides (odds), and never what is in `not`. A staff keeps it: more
   // is planted, and the bins stand by the garage.
