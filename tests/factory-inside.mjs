@@ -7,7 +7,7 @@ const only = process.argv[2], N = +process.argv[3] || 2, t0 = Date.now(), { MB }
 // (the catalog and the layouts, as the worker loads them)
 import fs from 'fs'; import vm from 'vm'; import path from 'path'; import { fileURLToPath } from 'url';
 const JS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'js'), g = { console, performance, setTimeout, clearTimeout, TextEncoder, TextDecoder }; g.self = g.window = g; vm.createContext(g); const run = (f) => vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), g, { filename: f });
-g.importScripts = (...l) => l.forEach((f) => run(f.split('?')[0])); g.location = { search: '', href: '', hash: '' }; g.postMessage = () => {}; run('furnish-worker.js'); vm.runInContext('whole(); layouts();', g); for (const f of ['factory-rules', 'trades-inside', 'factory-inside', 'industry-inside']) run(f + '.js');
+g.importScripts = (...l) => l.forEach((f) => run(f.split('?')[0])); g.location = { search: '', href: '', hash: '' }; g.postMessage = () => {}; run('furnish-worker.js'); vm.runInContext('whole(); layouts();', g); for (const f of ['factory-rules', 'utility-rules', 'trades-inside', 'factory-inside', 'industry-inside']) run(f + '.js');
 const M = g.MB, IN = M.industryInside, FI = M.factoryInside, hit = (a, b, e = 0.012) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
 const flat = (p) => JSON.stringify(p.pieces.map((e) => [e.role, e.rect, e.z0, e.a, e.spec]));
 let bad = 0, floors = 0, pieces = 0, places = 0, stood = 0, slow = 0; const empty = {};
