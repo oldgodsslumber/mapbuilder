@@ -2310,6 +2310,7 @@
       if (fp.area > 700 && !B.flatRoof(roof) && (allowed('flat') || allowed('parapet'))) roof = allowed('flat') ? 'flat' : 'parapet'; // very large
       else if (roof === 'gable' && ratio < 1.15 && allowed('hip')) roof = 'hip'; // near-square
     }
+    if (r.industry && !B.flatRoof(roof) && MB.industry3d.flat(r.industry)) roof = 'flat'; // (a hall too deep for a pitched roof: js/industry-3d.js)
     const picked = roof; // before the outline has its say: a wing piece may still carry it
     // a grand house, or a type that never has a flat roof (a Cape, a colonial), is not left
     // flat-topped by its lot's shape: it gets a hip climbing in from every wall instead
@@ -2577,6 +2578,7 @@
       if ((fr() < 0.7 || type.id === 'lvs-wedding-chapel') && !movie && !/casino/.test(type.id || '')) feats.push('cupola');
     }
     r.features = design ? (design.features || []).filter((x) => !(x === 'chimney' && B.flatRoof(roof))) : feats;
+    if (r.industry) MB.industry3d.finish(r); // (its docks, its roof and its steps are its plan's: js/industry-3d.js)
     r.frontDir = fp ? [Math.round(-fp.frame.v[0] * 1000) / 1000, Math.round(-fp.frame.v[1] * 1000) / 1000] : null; // the way the front door faces
     // a corner lot's side street (type.cornerGallery: New Orleans galleries wrap round the corner):
     // r.corner, the way the side wall on that street faces
