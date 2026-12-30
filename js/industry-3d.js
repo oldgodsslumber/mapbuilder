@@ -30,6 +30,7 @@
     const p = r.industry, B = MB.buildings; if (!p) return; if (p.lift > 0) r.foundation = p.lift;
     r.features = (r.features || []).filter((f) => !['loading-doors', 'ac-units', 'roof-monitors', 'truck-ramp', 'penthouse', 'blade-sign', 'awnings', 'ridge-vent', 'fascia'].includes(f)).concat('industry');
     // (no house's shutters, and no house's sashes: factory windows, whatever the pack has)
+    if (TRADE(p) && r.shutters && r.shutters !== 'rolling') return; // (a workshop in an old street keeps its shutters and its sashes)
     r.shutters = null; r.shutterColor = null;
     if (!p.up && /^(double-hung|casement|picture|bay$|french|jp-|jalousie|mushiko|storefront|arched)/.test(r.windowStyle || 'double-hung') || (r.windowStyle === 'small-punched' && r.wallMaterial === 'brick' && !COLD(p) && p.kind !== 'tower')) r.windowStyle = B.pick(B.rng(seed | 0, 'industry-windows'), /brick|stone|granite/.test(r.wallMaterial || '') ? [{ v: 'industrial-grid', w: 3 }, { v: 'chicago', w: 1 }] : [{ v: 'industrial-grid', w: 2 }, { v: 'ribbon', w: 2 }]);
     if (!B.flatRoof(r.roof) && p.storeys === 1 && p.lift > 0 && !COLD(p)) r.features.push('ridge-vent');

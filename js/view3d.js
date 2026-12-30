@@ -16224,13 +16224,13 @@
         geo.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), kk);
       }
       // the entrance: a gabled porch out of the dome's side toward the lane
-      const sd = o.door || 1, hw = Math.min(1.7, r * 0.36), eh = Math.min(3.6, h * 0.7), dep = Math.min(2.2, r * 0.4), d0 = r - 0.6, E = (du, dv, z) => { const p = y.world(o.u + sd * du, o.v + dv); return w3(p[0], p[1], z); };
-      const em = y.world(o.u + sd * (d0 + dep / 2), o.v);
-      geo.box(em[0], g + eh / 2, -em[1], dep / 2, eh / 2, hw, angV, wall);
+      const sd = o.door || 1, hw = Math.min(1.7, r * 0.36), eh = Math.min(3.6, h * 0.7), dep = Math.min(2.2, r * 0.4), d0 = r - 0.6, nv = !o.door && o.nose && o.nose[1] ? o.nose[1] : 0, sn = !o.door && o.nose && o.nose[0] ? o.nose[0] : sd, W = (du, dv) => (nv ? y.world(o.u + dv, o.v + nv * du) : y.world(o.u + sn * du, o.v + dv)), E = (du, dv, z) => { const p = W(du, dv); return w3(p[0], p[1], z); }, slab = (at, z, hd, hz, hs, k2) => geo.box(at[0], z, -at[1], nv ? hs : hd, hz, nv ? hd : hs, angV, k2); // (nose: the way it looks, out to the front or the back too)
+      const em = W(d0 + dep / 2, 0);
+      slab(em, g + eh / 2, dep / 2, eh / 2, hw, wall);
       const fz = g + eh, rz = fz + hw * 0.6, fu = d0 + dep + 0.15;
       for (const s2 of [-1, 1]) { const a = E(d0, s2 * (hw + 0.2), fz), b2 = E(fu, s2 * (hw + 0.2), fz), cq = E(fu, 0, rz), dq = E(d0, 0, rz); geo.quad(a, b2, cq, dq, dome); geo.quad(dq, cq, b2, a, dome); }
       { const a = E(fu - 0.12, -hw, fz), b2 = E(fu - 0.12, hw, fz), t = E(fu - 0.12, 0, rz - 0.05); geo.tri(a, b2, t, wall); geo.tri(t, b2, a, wall); }
-      { const dp = y.world(o.u + sd * (d0 + dep + 0.01), o.v); geo.box(dp[0], g + eh * 0.42, -dp[1], 0.02, eh * 0.42, hw - 0.35, angV, col(0x2a2826)); } // the doorway
+      slab(W(d0 + dep + 0.01, 0), g + eh * 0.42, 0.02, eh * 0.42, hw - 0.35, col(0x2a2826)); // the doorway
       return;
     }
     if (o.t === 'tank') {

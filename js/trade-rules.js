@@ -101,7 +101,7 @@
   t('plating works', [6, 7], [8.5, 11.5], [[7, 13]], J({ floors: [1, 2], up: 'work' }))('tkb-plating');
   t('print shop', [6, 7], [9, 12.5], [[7, 14]], J({ floors: [2, 3], up: 'work' }))('tks-print-shop');
   t('wood shop', [7, 12], [9, 14], [[10, 18], [12, 18]], J({ floors: [1, 2], up: 'home' }))('rjo-workshop');
-  t('repair garage', [10, 18], [8, 14], [[18, 26], [20, 28]], J({ ways: { court: 2, side: 1, wall: 0.5 }, floors: [1, 2], up: 'home' }))('okt-auto-shop');
+  t('repair garage', [10, 18], [8, 14], [[18, 26], [20, 28]], J({ ways: { court: 2, side: 1, wall: 0.5 } }))('okt-auto-shop');
   t('machine shop', [10, 16], [10, 20], [[16, 24]], J({ ways: { wall: 1, court: 1 }, engine: true }))('okn-port-shop');
   t('print shop', [11, 25], [11, 22], [[16, 24], [26, 36]], J({ ways: { wall: 1, court: 1, side: 1 }, floors: [2, 3], up: 'work' }))('okn-printworks');
   t('net shed', [10, 19], [9, 16], [[20, 28]], J({ ways: { court: 1, side: 1, wall: 1 } }))('rjp-net-shed');
