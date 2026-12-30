@@ -221,6 +221,11 @@
   const boardsUp = (n) => (x, y, px) => { const s = px / n, i = Math.floor(x / s), f = x - i * s; return { key: ((i % n) + n) % n, d: Math.min(f, s - f), u: f / s, along: 'y' }; };
   const courses = (n, m) => (x, y, px) => { const h = px / n, w = px / m, j = Math.floor(y / h), u = (x + (j & 1 ? w / 2 : 0)) % px, i = Math.floor(u / w), a = u - i * w, b = y - j * h; return { key: j * 31 + i, d: Math.min(a, w - a, b, h - b) }; };
   const boardsAcross = (n) => (x, y, px) => { const s = px / n, i = Math.floor(y / s), f = y - i * s; return { key: ((i % n) + n) % n, d: Math.min(f, s - f), v: f / s, along: 'x' }; };
+  // (rough blocks in courses, no two alike: rows of the heights given, each cut in n or so of its own widths; the tile wraps)
+  const rough = (rows, n) => { const sum = rows.reduce((a, b) => a + b, 0), cut = rows.map((_, j) => { const w = Array.from({ length: n - (j % 3 === 1 ? 1 : 0) }, (_, i) => 0.62 + 0.76 * hash(j * 37 + i, 9)), t = w.reduce((a, b) => a + b, 0); let u = 0; return w.map((v) => [u, (u += v / t)]); }); return (x, y, px) => { let v = ((y / px) % 1) * sum, j = 0; while (j < rows.length - 1 && v > rows[j]) v -= rows[j++]; const u = (((x / px + hash(j, 7)) % 1) + 1) % 1, i = Math.max(0, cut[j].findIndex(([, b]) => u <= b)), [a, b] = cut[j][i], s = px / sum; return { key: j * 31 + i, d: Math.min((u - a) * px, (b - u) * px, v * s, (rows[j] - v) * s) }; }; };
+  const block = (o) => ({ size: o.size, px: 1024, cell: o.cell, ways: o.ways, finish: { rough: 0.92, env: 0.03, normal: 1 },
+    paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px), n = P.noise(x, y, 26, 26), f = P.fbm(x, y, 20, 20, 4) - 0.5, e = q.d + (n - 0.5) * o.gap * 1.6; if (e < o.gap) return w[1].map((v) => v * (0.75 + n * 0.4)); const h = hash(q.key, 4), edge = 0.72 + 0.28 * clamp((e - o.gap) / 14); return mixK(w[0], w[2], h).map((v) => clamp(v * edge * (0.82 + hash(q.key, 6) * 0.34 + f * 0.7))); }),
+    relief: (P, c) => each(P, (x, y) => { const q = c(x, y, P.px), n = P.noise(x, y, 26, 26), e = q.d + (n - 0.5) * o.gap * 1.6; return e < o.gap ? 0.16 + n * 0.05 : 0.3 + o.dome * (1 - Math.pow(1 - clamp((e - o.gap) / 26), 2)) + (P.fbm(x, y, 20, 20, 4) - 0.5) * 0.3; }) });
   const each = (P, f) => { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, f(x, y)); };
   const FINE = {
     'marble-check': { size: 1.6, cell: diagonal(2), ways: [[0xf1eee8, 0x9a9a9e, 0x202124, 0xc8c6c2], [0xf0e6d2, 0xb89a70, 0x5a3a28, 0xb08a64], [0xf1eee8, 0x9a9a9e, 0x6f8494, 0xd4dce2], [0xf1eee8, 0xa0a09c, 0x2c4c42, 0x9cc0ae], [0xf1eee8, 0x9a9a9e, 0x22344e, 0x9fb2c8]], finish: { rough: 0.1, env: 0.65, normal: 0.25 },
@@ -262,6 +267,9 @@
     'wall-chart': { size: 2.4, px: 1024, cell: boardsUp(1), ways: [[0xf0e8d2, 0xdcc48c, 0x5a7284], [0xe4ecec, 0xd8cfa8, 0x3e5a78]], finish: { rough: 0.8, env: 0.05, normal: 0.05 },
       paint: (P, w) => each(P, (x, y) => { const h = P.fbm(x, y, 3, 3, 6), line = (q, t) => clamp(1 - Math.abs(h - q) / t), land = h > 0.6; let k = land ? w[1] : h > 0.555 ? mixK(w[0], [0.36, 0.56, 0.66], 0.5) : h > 0.51 ? mixK(w[0], [0.36, 0.56, 0.66], 0.24) : w[0], l = Math.max(line(0.6, 0.004), 0.7 * line(0.555, 0.0025), 0.6 * line(0.51, 0.0025), 0.45 * line(0.46, 0.0025), 0.4 * line(0.4, 0.0025));
         if (!land) { const a = ((x + y) / P.px) % 1, b = (((x - y) / P.px) % 1 + 1) % 1, u = (x / P.px) * 2 % 1, v = (y / P.px) * 2 % 1; if (Math.min(a, 1 - a) < 0.0011 || Math.min(b, 1 - b) < 0.0011 || Math.min(u, 1 - u) < 0.0016 || Math.min(v, 1 - v) < 0.0016) l = Math.max(l, 0.32); } return mixK(k, w[2], l * 0.8); }), relief: (P) => each(P, () => 0.5) },
+    // (a cellar's: rough stone for its walls, big worn slabs underfoot)
+    'wall-rubble': block({ size: 1.8, cell: rough([0.17, 0.12, 0.15, 0.11, 0.16, 0.13, 0.1, 0.14], 6), gap: 5, dome: 0.4, ways: [[0xc2b190, 0x8a7a62, 0xa08c70], [0xa8a49a, 0x6e6a62, 0x86827a]] }),
+    flagstone: block({ size: 2.4, cell: rough([0.62, 0.48, 0.7, 0.55], 4), gap: 4, dome: 0.16, ways: [[0x9c8e78, 0x5c5142, 0x7c705e], [0x8c8a84, 0x4c4a46, 0x6c6a66]] }),
   };
   F.FINE = FINE;
   for (const id in FINE) {

@@ -80,6 +80,17 @@
     T.along = (s, list) => { const { k } = T.staff(); list.forEach(([u, w], i) => { if (w === 'L') k('schoolfix', 'lockers', s, u, { w: 2.4, d: 0.36, h: 1.9 }); else if (w === 'B') { k('lockfix', 'bench', s, u, { w: 1.6, d: 0.4 }); k('policefix', 'notice', s, u, { w: 1.8 }, 1.1, i); } else if (w === 'N') k('policefix', 'notice', s, u, { w: 1.8 }, 1.1, i); else if (w === 'W') k('floorkit', 'watercooler', s, u); else if (w === 'T') k('office', 'timeclock', s, u, { w: 0.9 }, 1.2); else if (w === 'E') k('utility', 'extinguisher', s, u); else k('utility', 'panel', s, u, { w: 0.9, h: 1 }, 0.8); }); };
     // a cleaner's closet, the same behind each staff stair
     T.closet = () => { const { k } = T.staff(); k('restroom', 'mopsink', 's', 11.25, { w: 0.8, d: 0.62 }); k('utility', 'broomrack', 'w', 15.6, { w: 1.1 }); k('rack', 'wire', 'e', 16.2, { w: 1.5, d: 0.36 }); k('utility', 'broomrack', 'w', 17.4, { w: 0.9 }, 0, 1); k('stock', 'cartons', 'e', 17.5, { w: 0.7, d: 0.34, h: 0.9 }); k('utility', 'extinguisher', 'e', 18.6); };
+    // the cellar's stone (js/furnish-revolt.js), old wood and iron. arch: blind arches along a wall, [middle, wide] each, and what
+    // hangs in each: 'flags', or a wall of papers
+    T.cellar = () => {
+      const r = (kind, o = {}, n = 0) => T.one(kind, Object.assign({}, o, { fam: 'revoltfix', slots: { tone: ['tavern'] } }), n);
+      return { r, arch: (s, l, hung) => l.forEach(([u, w], i) => { const G = 'table arch' + s + u, h = 3.4; T.at(r('stonearch', { w, h, d: 0.2 }), s, u, 0, 0.012).group = G; const q = hung[i] === 'flags' ? r('banners', { w: 1.8, h: 1.45 }) : hung[i]; if (q) T.at(q, s, u, q.kind === 'banners' ? 1.35 : 1.2, 0.02).group = G; }) };
+    };
+    // the ride's pieces (js/furnish-getaway.js). team: a carriage and the pair before it, its middle at (x, y), nose left (s) or right (n)
+    T.ride9 = () => {
+      const g = (kind, o = {}, n = 0) => T.one(kind, Object.assign({}, o, { fam: 'getawayfix', slots: Object.assign({ tone: ['gilt'] }, o.slots) }), n);
+      return { g, team: (x, y, f) => { const e = f === 's' ? -1 : 1, G = 'table team' + r3(x); T.put(g('carriage', { w: 2.6, d: 1.56, h: 2.48 }), x, y, f, 0.054, { group: G }); for (const [i, v] of [-0.36, 0.36].entries()) T.put(g('horse', { w: 1.36, d: 0.53, h: 2.25 }, i), x + e * 2.02, y + v, f, 0, { group: G }); } };
+    };
     T.pair = (x, y, gap = 2.5, alongX = false) => { const so = T.one('sofa', { w: 1.9 }), h = gap / 2; if (alongX) { T.put(so, x, y + h, 's'); T.put(so, x, y - h, 'n', 0, { group: 'pair' + x }); } else { T.put(so, x - h, y, 'e'); T.put(so, x + h, y, 'w'); } T.put(T.one('side'), x, y, 's'); };
     return T;
   };
@@ -129,7 +140,7 @@
         // (a carpet each side with a round seat on it; chairs in twos before the stair, clipped trees)
         const R = [X(9.9), X(4.9)].sort((a, b) => a - b); T.carpet([R[0], -0.2, R[1], 4.9], 1, 0.26); T.put(T.one('borne', { w: 2.3 }), X(7.2), 1.9);
         for (const e of [-0.95, 0.95]) T.put(T.one('armchair', {}, e > 0 ? 1 : 0), X(6.4) + e, 5.25, 's'); T.put(T.one('side'), X(6.4), 5.25); for (const x of [4.5, 8.6]) T.put(T.one('topiary', { w: 0.7, h: 2.1 }), X(x), 5.3);
-        T.at(T.one('bench', { w: 1.4 }), 's', X(8.8), 0, 0.3); T.at(T.one('bench', { w: 1.2 }), wall, 5.05, 0, 0.2); T.at(T.one('urn'), wall, 0.5, 0, 0.25);
+        T.at(T.one('bench', { w: 1.4 }), 's', X(8.8), 0, 0.3); T.at(T.one('urn'), wall, 0.5, 0, 0.25);
       }
       T.drapes({ tone: 'blue' });
     },
@@ -357,6 +368,64 @@
     wardrobe(T) {
       const { k, p } = T.staff(); for (const x of [24.15, 25.75, 27.35]) { k('showfront', 'vanity', 's', x, { w: 1.5 }); p('lockfix', 'stool', x, 29.08, 's'); } [[23.4, 30.5, 'crimson'], [23.4, 31.18, 'blue'], [25.8, 30.5, 'green'], [25.8, 31.18, 'white']].forEach(([x, y, c], i) => T.put(T.one('gowns', { w: 2.1, tone: c }), x, y, i % 2 ? 'n' : 's')); for (const y of [30.52, 31.14]) p('hangrack', 'hangrack', 21.1, y, y > 31 ? 'n' : 's', { w: 1.5, slots: { goods: ['mens'] } }); for (const y of [29.2, 30.75, 32.3]) k('hangrack', 'hangrack', 'w', y, { w: 1.45, slots: { goods: ['womens'] } });
       for (const x of [22.65, 24.2]) { k('craftbench', 'craftbench', 'n', x, { w: 1.45, slots: { work: ['sewing'] } }); p('office', 'taskchair', x, 32.72, 'n'); } k('partsdrawers', 'partsdrawers', 'n', 27.4, { w: 1.4, d: 0.4 }); k('pressing', 'press', 'e', 30.3, { w: 1.2 }); k('pressing', 'spotter', 'e', 31.6, { w: 1.2 }); k('pressing', 'form', 'e', 32.6, { w: 0.6 }); k('spools', 'spools', 's', 20.1, { w: 1.6 }); k('wallkit', 'mirror', 'n', 19.6, { w: 0.9 }, 0.7); k('utility', 'extinguisher', 's', 21.15);
+    },
+    // ---- the cellar ------------------------------------------------------------------------------------------------------
+    // The Last Drop: where the other side drinks. A counter piled up out of the palace's own furniture, long plank tables, a
+    // press at work in the corner, papers on every wall; on a low stage, clean and never used, the machine
+    drop(T) {
+      const { r, arch } = T.cellar(), stool = r('caskstool'), bar = r('candlebarrel'), bench = r('plankbench', { w: 2.4 }), sheets = (w, n) => r('sheets', { w, h: 1.3 }, n);
+      T.at(r('dresser', { w: 2.4, h: 2.3 }), 'n', 25.5, 0, 0.012); T.at(r('dresser', { w: 2.4, h: 2.3 }, 1), 'n', 28.05, 0, 0.012); T.put(r('barricade', { w: 3.6 }), 27.1, 17.3, 's'); T.put(r('tun', { w: 1.3, d: 1.2 }), 29.8, 17.4, 's'); for (let i = 0; i < 5; i++) T.put(stool, 25.7 + i * 0.7, 16.42, i * 0.7);
+      for (const [x, y, f, n] of [[31.95, 13.3, 'e', 0], [31.95, 9.9, 'e', 1], [26.4, 10.05, 's', 2]]) { const G = 'table ' + n; T.put(r('planktable', { w: 2.5 }, n), x, y, f, 0, { group: G }); for (const s of [-0.68, 0.68]) T.put(bench, f === 'e' ? x + s : x, f === 'e' ? y : y + s, f, 0, { group: G }); }
+      for (const [x, y, t, n = 3] of [[25.45, 12.3, 0.4], [38.4, 15.2, 1.1], [35.3, 17.6, 0.2], [37.8, 9.76, 1.9, 2], [32.2, 16.4, 0.5]]) T.round(bar, x, y, stool, n, t, 0.36);
+      T.put(r('scaffold', { w: 2.8, d: 3, h: 3.3 }), 38.15, 12.6, 'w'); T.put(r('press', { w: 1.3, d: 1.8, h: 2.05 }), 38.7, 18, 'w');
+      for (const x of [29.4, 34.6]) for (const y of [11.6, 15.3]) { T.put(r('pillar', { w: 0.7, h: 2.6 }), x, y, 's'); T.hang(r('ribs', { w: 3, d: 3.6, h: 1.08 }), x, y); }
+      T.at(sheets(2.4, 8), 'e', 10.15, 1.2); T.at(sheets(0.9, 6), 'n', 29.85, 1.2); T.at(sheets(0.9, 7), 'w', 12.75, 1.2); arch('s', [[26.15, 3.5], [30, 3.8], [34, 3.8], [38, 3.6]], [sheets(2.4, 0), 'flags', sheets(2.4, 1), 'flags']); arch('w', [[10.35, 3.6], [16.9, 3.6]], ['flags', sheets(2.2, 2)]); arch('e', [[13.9, 3.6], [17.45, 3.2]], [sheets(2.4, 3), sheets(2.2, 4)]); arch('n', [[35.1, 3.4], [38.15, 2.7]], [sheets(2.2, 5), 'flags']);
+    },
+    // the way there: blind arches, a bench in some, the first papers
+    vaults(T) {
+      const { r, arch } = T.cellar(), sheets = (n) => r('sheets', { w: 1.8, h: 1.2 }, n); arch('s', [[25.95, 3.2], [29.2, 3], [34.7, 2.7], [37.45, 2.6]], [sheets(0), 'flags', sheets(1), 'flags']); arch('n', [[25.9, 3.3], [29.3, 3.2], [33.4, 3.8]], ['flags', sheets(2), sheets(3)]); T.at(r('sheets', { w: 0.9, h: 1.2 }, 4), 'n', 38.33, 1.2); for (const s of ['s', 'n']) T.at(r('sheets', { w: 0.9, h: 0.9 }, 5), s, 39.24, 2.06);
+      const b = r('plankbench', { w: 1.8, d: 0.3 }); for (const [s, u] of [['s', 25.95], ['s', 34.7], ['n', 29.3], ['n', 33.4]]) T.at(b, s, u, 0, 0.03).group = 'table arch' + s + u;
+    },
+    lobby0(T) { T.walls({ art: 'medal', h: 3.6 }); T.carpet([42.6, 20, 54.6, 21.2], 1, 0.18); T.dressed('n', 48, 'portrait', 2); T.seat('n', 43.9, 3); T.seat('n', 52.3, 1); T.sconces('n', [42.4, 45.4, 50.8, 53.9]); T.sconces('s', [42.95, 45.4, 48.1, 51]); for (const x of [43.6, 48.1, 52.6]) T.hang(T.one('chandelier', { w: 0.9, h: 1.05 }), x, 20.65); },
+    // where one gets in: a striped tent on gilt masts, the first carriage under it, its two horses in front
+    boarding(T) {
+      const { g, team } = T.ride9(), y = 24.05; T.walls({ art: 'medal', h: 3.6 }); T.floor([33.6, 23.3, 39.9, 24.8], 'floor.sealed-concrete.0', 0xb89c70); T.put(g('track', { w: 5, d: 1.16 }), 36.2, y, 's'); team(37.4, y, 's'); T.hang(g('canopy', { w: 4.4, d: 2.4, h: 0.92 }), 37, y).group = 'table tent'; for (const x of [35, 38.95]) for (const v of [23, 25.1]) T.put(g('mast', { w: 0.26, h: 2.79 }), x, v, 's', 0, { group: 'table tent' });
+      T.at(T.one('portrait', { w: 1.6, h: 1.9, colors: { seed: 2 } }), 'e', 24.05, 1.2); T.sconces('e', [22.8, 25.1]); T.at(T.one('portrait', { w: 1.5, h: 2, colors: { seed: 1 } }), 'n', 36.3, 1.15); T.sconces('n', [34.4, 35.1, 37.5]); T.sconces('s', [34.6, 38.3]);
+    },
+    // the ride: west through a painted forest, round past a village, back by the fields, the palace burning small behind; at the
+    // end a barrier over the road, the guard's hut, and the coin his face was known from
+    ride(T) {
+      const { g, team } = T.ride9(), flat = (scene, w, n = 0) => g('flats', { w, d: 0.46, h: 2.6, slots: { scene: [scene] } }, n), y1 = 24.05, y2 = 28.05; T.walls({ art: 'plain', h: 3.6 }); T.floor([22.1, 21.9, 33.4, 30.5], 'floor.carpet.0', 0x55753c); T.floor([24.05, 23.35, 33.4, 24.75], 'floor.sealed-concrete.0', 0xb89c70); T.floor([24.05, 24.75, 25.45, 28.75], 'floor.sealed-concrete.0', 0xb89c70); T.floor([25.45, 27.35, 33.4, 28.75], 'floor.sealed-concrete.0', 0xb89c70); T.floor([22.4, 21.9, 23.5, 24.75], 'floor.sealed-concrete.0', 0xb89c70);
+      for (const x of [27.5, 31.2]) T.put(g('track', { w: 3.6, d: 1.16 }), x, y1, 's'); T.put(g('track', { w: 3.4, d: 1.16 }), 24.75, 26.05, 'e'); T.put(g('track', { w: 5, d: 1.16 }), 28.1, y2, 's'); team(27.4, y2, 'n');
+      for (const [i, x] of [25.3, 28.35, 31.4].entries()) T.at(flat('forest', 2.95, i), 's', x, 0, 0.1); T.at(flat('village', 2.6, 0), 'w', 25.9, 0, 0.1); T.at(flat('village', 2.6, 1), 'w', 28.6, 0, 0.1); for (const [i, x] of [24.1, 27.1, 30.1].entries()) T.at(flat('fields', 2.9, i), 'n', x, 0, 0.1);
+      T.put(flat('palace', 3.1, 0), 27.7, 25.68, 's'); T.put(flat('palace', 3.1, 1), 30.85, 25.68, 's'); T.put(flat('fields', 3.1, 3), 27.7, 26.17, 'n'); T.put(flat('village', 3.1, 3), 30.85, 26.17, 'n');
+      T.put(g('barrier', { w: 2.4 }), 31, 27.66, 'w'); T.put(g('hut', { w: 1.16, d: 1.1, h: 2.66 }), 32.6, 29.85, 's'); T.put(g('coin', { w: 1.12, d: 0.56, h: 1.8 }), 32.95, 26.6, 'w');
+    },
+    // the only way out: crowns, fans, toy carriages, snow in glass
+    gifts(T) {
+      const { g } = T.ride9(), wall = (goods, w, n = 0) => g('giftwall', { w, d: 0.42, h: 2.35, slots: { goods: [goods] } }, n); T.walls({ art: 'plain', h: 3.6 }); T.carpet([34.6, 27.4, 38.1, 29.7], 1, 0.2); [['crowns', 34.7], ['globes', 36.7], ['carriages', 38.7]].forEach(([k, x], i) => T.at(wall(k, 1.9, i), 'n', x)); T.at(wall('fans', 1.9, 3), 's', 36.1);
+      T.put(g('gifttable', { w: 1.2, h: 1.45, slots: { goods: ['crowns'] } }), 36.2, 28.5, 's'); T.put(g('gifttill', { w: 1.6, d: 0.64, h: 1.36 }), 38.75, 28.55, 'w'); T.at(g('fanwall', { w: 1.4, d: 0.06, h: 1.4 }), 'e', 28.55, 1.1); T.at(g('fanwall', { w: 1.2, d: 0.06, h: 1.4, key: 'b' }), 's', 34.4, 1.1); T.sconces('e', [27.62, 29.48]); T.sconces('w', [27.1, 29.7]); T.at(T.one('bench', { w: 1 }), 's', 34.4);
+      for (const x of [35.2, 38.3]) T.hang(T.one('chandelier', { w: 0.9, h: 1.05 }), x, 28.5);
+    },
+    'c-hall'(T) { const { k, cam } = T.staff(); T.along('s', [[4.7, 'E'], [12.5, 'P'], [16.2, 'L'], [18.7, 'B'], [20.9, 'N']]); T.along('n', [[3.4, 'L'], [5.45, 'T'], [9.4, 'N'], [11.7, 'W'], [13.6, 'N'], [18.3, 'N'], [20.5, 'P']]); k('backfix', 'bells', 'n', 9.4, { w: 2.2 }, 2.45); cam(4.6, 20.7); cam(17, 20.7); },
+    'c-side'(T) { const { cam } = T.staff(); T.along('w', [[10.5, 'L'], [12.8, 'N'], [14.8, 'N'], [18.4, 'N']]); T.along('e', [[9.3, 'N'], [11.6, 'B'], [15.9, 'N'], [17.6, 'W'], [18.25, 'E']]); cam(23, 14); },
+    'c-front'(T) { const { k, cam } = T.staff(); T.along('s', [[24, 'N'], [27, 'L'], [30, 'B'], [33, 'N'], [36, 'L'], [39, 'N'], [42, 'B'], [45, 'L'], [48, 'N'], [51, 'L'], [54.4, 'N']]); T.along('n', [[25.4, 'N'], [27.4, 'E'], [30, 'N'], [33, 'P'], [36, 'N'], [39, 'N'], [42, 'N'], [45, 'N'], [48, 'N'], [50.6, 'W'], [52.4, 'T']]); k('backfix', 'bells', 'n', 30, { w: 2.2 }, 2.45); for (const x of [28, 38, 50]) cam(x, 7); },
+    // what the bars upstairs run on: the cold room for the kegs, wine, gas, ice
+    kegs(T) {
+      const { k, p, cam } = T.staff(); k('cellar', 'cooler', 'w', 15.1, { w: 2.2, d: 2.1, h: 2.4 }); k('kitchen', 'icemaker', 'w', 17.05); k('cellar', 'co2', 'w', 18, { w: 0.8 }); for (const [i, x] of [15.6, 17.5].entries()) k('cellar', 'kegs', 's', x, { w: 1.7 }, 0, i); for (const [i, x] of [19.4, 21].entries()) k('rack', 'wire', 's', x, { w: 1.5, d: 0.5 }, 0, i); for (const [i, x] of [15.9, 18, 20.1].entries()) k('winerack', 'rack', 'n', x, { w: 2, h: 2.2 }, 0, i); k('utility', 'extinguisher', 'n', 21.5); k('policefix', 'notice', 's', 16.55, { w: 1.8 }, 1.45, 1); k('policefix', 'notice', 'e', 14.9, { w: 1.4 }, 1.2);
+      for (const [i, x] of [17.2, 18.4, 19.6].entries()) p('winebarrel', 'barrel', x, 16.6, 's', {}, i); k('stock', 'handtruck', 'e', 18.2); cam(19, 15.3);
+    },
+    machines(T) { const { k } = T.staff(); k('plantfix', 'pumps', 'e', 15.2, { w: 1.8 }); k('plantfix', 'switch', 's', 6.1, { w: 0.9 }); k('utility', 'extinguisher', 'n', 5.6); k('utility', 'panel', 'n', 6.3, { w: 0.45, h: 1 }, 0.9); },
+    clean0(T) { T.closet(); },
+    power(T) { const { k } = T.staff(); k('plantfix', 'switch', 'w', 15.5, { w: 3 }); k('plantfix', 'switch', 'w', 18.2, { w: 2.2, key: 'b' }, 0, 1); for (const y of [16.6, 17.8]) k('utility', 'panel', 'e', y, { w: 0.45, h: 1.1 }, 0.8); k('policefix', 'notice', 's', 3.9, { w: 1.4 }, 1.2); k('utility', 'extinguisher', 'e', 19); },
+    plant(T) {
+      const { k, p } = T.staff(); for (const [i, x] of [3.1, 4.9].entries()) k('plantfix', 'boiler', 'n', x, { w: 1.45, d: 2.2 }, 0, i); k('plantfix', 'heater', 'n', 6.8, { w: 1.6 }); k('plantfix', 'airbox', 'n', 10, { w: 3.4, d: 1.3 }); k('plantfix', 'pumps', 'w', 23.4, { w: 1.9 }); k('plantfix', 'sprink', 's', 4.6, { w: 1.4 }); k('plantfix', 'sump', 'e', 24.2); k('office', 'desk', 's', 9.6, { w: 1.4 }); p('office', 'taskchair', 9.6, 22.95, 's'); k('office', 'board', 's', 9.6, { w: 1.2 }, 1.3); k('utility', 'panel', 'e', 25.6, { w: 0.45, h: 1.1 }, 0.8); k('policefix', 'notice', 'e', 22.8, { w: 1.4 }, 1.3); k('utility', 'extinguisher', 's', 11.2);
+      p('garagemachine', 'compressor', 7.6, 25, 'w', { w: 1.2 }); k('utility', 'ladder', 'w', 25);
+    },
+    // what broke upstairs, what comes out at Christmas
+    shop(T) {
+      const { k, p, cam } = T.staff(); for (const [i, x] of [14.05, 16.45].entries()) k('plantfix', 'shop', 'n', x, { w: 2.3 }, 0, i); k('lowerfix', 'sheeted', 'n', 18.9, { w: 2 }); k('lowerfix', 'sheeted', 'n', 21, { w: 1.6, key: 'b' }, 0, 1); for (const [i, y] of [22.95, 24.7, 26.45].entries()) k('rack', 'boltless', 'w', y, { w: 1.7, d: 0.55, slots: { goods: ['boxes'] } }, 0, i); k('lowerfix', 'chairs', 'e', 23.2, { w: 1.9 }); k('lowerfix', 'trunks', 'e', 25.4, { w: 1.8 }); k('rack', 'boltless', 's', 19, { w: 1.7, d: 0.55, slots: { goods: ['crates'] } }, 0, 3); k('office', 'board', 's', 13.5, { w: 1.2 }, 1.3); k('stock', 'cartons', 's', 13.5, { w: 1 }); k('utility', 'extinguisher', 's', 17.2);
+      p('kitchen', 'worktable', 17, 24.9, 's', { w: 2.2, d: 0.8 }); p('casinofix', 'bank', 19.6, 24.6, 's', { w: 1.4, h: 1.9 }); cam(17, 24);
     },
   };
   Fit.ids = () => Object.keys(ROOMS);

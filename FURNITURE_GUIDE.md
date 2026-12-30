@@ -1938,6 +1938,29 @@ Family `backfix`: what the staff of a palace use that no other house has. Same `
 
 **Budgets (L0 / L1):** `camera` 1,500 / 120 to `bellcart` 13,000 / 760; `bells` and `bagrack` by width.
 
+### 6.45 Cellar bar of the revolution (js/furnish-revolt.js)
+
+Family `revoltfix`: the bar under Louis'. Its `tone` is its wood, paint and iron (`tavern`, `smoked`, `bleached`,
+`oxblood`). Loads after `backfix`. No words, no blood.
+
+- **The bar:** `barricade` (palace furniture piled against a counter; bar front toward the guests), `dresser` (jugs and
+  bottles behind it), `tun` (a great cask with a tap).
+- **To sit at:** `planktable`, `plankbench`, `candlebarrel`, `caskstool`.
+- **To look at:** `scaffold` (a clean guillotine on its stage, roses in its basket), `press`, `sheets` (pamphlets on a
+  wall: lines and small pictures), `banners`.
+- **The vault:** `pillar`, `ribs` (hung from the ceiling; its foot at the pillar's top), `stonearch` (blind, at a wall).
+
+Its room asks for `floor.wall-rubble.n` as its walls and `floor.flagstone.n` underfoot (js/furnish-floors.js `FINE`).
+
+### 6.46 The Royal Getaway (js/furnish-getaway.js)
+
+Family `getawayfix`: a carriage ride through a painted forest, and its gift shop. `tone`: `gilt`, `rose`, `celadon`,
+`midnight`. No words, no real animals.
+
+- **The ride:** `carriage`, `horse` (carousel, on its pole), `track` (5 cm high, walked over), `canopy` (hung) and `mast`.
+- **Along it:** `flats` (painted scenery; slot `scene`: `forest`, `village`, `fields`, `palace`), `barrier`, `hut`, `coin`.
+- **The shop:** `giftwall` and `gifttable` (slot `goods`: `crowns`, `fans`, `carriages`, `globes`), `gifttill`, `fanwall`.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the

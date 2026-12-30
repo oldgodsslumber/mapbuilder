@@ -251,7 +251,7 @@ Neither changes the outside, and the casino floor keeps its size.
 
 ## The smaller Louis'
 
-The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stages A to E.**
+The user's decision, 2026-12-29: Louis' need not be real size; about 60% will do. This section replaces the sizes above. The user approved the plans the same day, and this version replaces the full-size one, which stays in git history (up to commit `361951c`; its unfinished cellar is on the local branch `casino-louis-stage8-wip`). **Built so far: stages A to F.**
 
 The building is not scaled down. Doors, furniture, ceilings, stairs, elevators and walkways stay life-size, and there is less of everything.
 
@@ -343,7 +343,7 @@ Rooms are laid by hand in the plan's own meters, so none of the old layouts can 
 | C (built) | Hall of Mirrors, casino floor, King's Chamber, salon, hotel desk, lounge, elevator halls, restrooms |
 | D (built) | The Little Peasant, Let Them Eat, Rien, the Queen's Theater, their kitchens |
 | E (built) | Money rooms and staff rooms, with whiter, brighter light than the full size had |
-| F | The Last Drop, the Royal Getaway, the cellar |
+| F (built) | The Last Drop, the Royal Getaway, the cellar |
 | G | Guest floor, penthouses, roof |
 
 No room is left for later this time: every room in the plan belongs to a stage. What was noted for stage 8 (bare restrooms, dim staff rooms, the empty wall in the carts room, the high cost of drawing The Little Peasant) goes into C, D and E.
@@ -405,6 +405,16 @@ The cashiers' cage, vault, count room, security, staff dining, lockers, loading 
 - **Light:** long white batten lamps in one cool white, spaced along each room. The full size's dim corners are gone.
 - **No dressing rooms** apart from the wardrobe, which has its own mirrors; the smaller theater has no room for them.
 - **The security office** sits between the vault and the staff hall, so money never crosses a guest room.
+
+### Stage F, as built
+
+The Last Drop, the vaulted passage, the Royal Getaway with its boarding room and gift shop, the cellar's staff halls, stores and machine rooms.
+
+- **The Last Drop** has walls of rough stone, a floor of worn slabs, four pillars with ribs, a counter made of piled-up palace furniture, a press at work and a clean guillotine on its stage. Two new wall and floor patterns were drawn for it (`wall-rubble`, `flagstone`).
+- **The ride** is walked, not ridden: one carriage waits under the tent, the other stands before the barrier at the end. Horses are carousel horses on poles. The track is 5 cm high and can be stepped over.
+- **The way out** is past the guard's hut and the big coin, through the gift shop.
+- **Sizes changed from the plan:** the boarding canopy is 4.4 x 2.4 m on four masts, not eight posts.
+- **In the Hall of Mirrors** the two benches beside the stairs are gone: they left 0.4 m to get round to the first step.
 
 ## New furniture
 
