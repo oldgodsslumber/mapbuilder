@@ -1956,6 +1956,21 @@
       out.vault = { side: vSide, w: vw, x: +vx.toFixed(3), door: vd };
       out.doors = [{ x: vL ? out.tellers.end + 0.65 : out.tellers.end - 0.65, w: 0.9, wall: 'back', kind: 'office' }];
     } else out.doors = [{ x: vL ? 0.65 : W - 0.65, w: 0.9, wall: 'back', kind: 'office' }];
+    // the middle of a big hall: where the floor stands open, places to wait on a rug: armchairs two and two over a low
+    // table, else a pair of them side on; 1.05 m clear all round, the way in from the door kept (their own numbers, so
+    // nothing else here rolls differently)
+    {
+      const n0 = L.n; L.n += 9000; const F = MB.furnish, r2 = F.rng(hash(room.seed, 9001)), ch = arm(), f = L.fp(ch), cW = f.mx[0] - f.mn[0], cD = f.mx[1] - f.mn[1], ct = L.roll('table', null, { shape: ['square'], height: ['coffee'] }, { W: 0.62 }), tf = L.fp(ct), tW2 = tf.mx[0] - tf.mn[0], tD = tf.mx[1] - tf.mn[1];
+      const gw = Math.max(tW2, 2 * cW + 0.16), gd = tD + 0.92 + 2 * cD, most = W * hallY1 > 110 ? 2 : 1, keep = [[door.x - 1.1, 0, door.x + 1.1, 2.6], ...(out.staff || [])];
+      const open = (r, m) => !keep.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]) && L.pieces.every((q) => q.on || q.flat || q.z0 > 1.5 || q.rect[0] > r[2] + m || q.rect[2] < r[0] - m || q.rect[1] > r[3] + m || q.rect[3] < r[1] - m);
+      for (let k = 0; k < most; k++) {
+        let best = null; for (const t of [0, 1]) { const w = t ? gd : gw, d = t ? gw : gd; for (let x = 1.7 + w / 2; x <= W - 1.7 - w / 2; x += 0.25) for (let y = 1.7 + d / 2; y <= teller.rect[1] - 1.5 - d / 2; y += 0.25) { const r = [x - w / 2, y - d / 2, x + w / 2, y + d / 2]; if (!open(r, 1.05)) continue; let m = 1.05; while (m < 3 && open(r, m + 0.2)) m += 0.2; const v = m - 0.12 * Math.hypot(x - W / 2, y - hallY1 / 2) + 0.05 * r2(); if (!best || v > best.v) best = { v, x, y, t }; } }
+        if (!best) break; const { x, y, t } = best, a0 = t ? Math.PI / 2 : 0, c = Math.cos(a0), s = Math.sin(a0), at = (u, v) => [x + u * c - v * s, y + u * s + v * c], group = 'middle' + k;
+        L.put(L.roll('homegoods', 'home', { kind: ['rug'] }, { w: +Math.min(3, gw + 0.5).toFixed(2), d: +Math.min(2, tD + 1.3).toFixed(2) }), x, y, a0, 0, { role: 'rug', group }); L.put(ct, x, y, a0, 0, { role: 'coffee table', group });
+        for (const sd of [-1, 1]) for (const dx of [-1, 1]) { const p = L.put(ch, ...at(dx * (cW / 2 + 0.08), sd * (tD / 2 + 0.46 + cD / 2)), a0 + (sd > 0 ? 0 : Math.PI), 0, { role: 'armchair', group }); out.targets.push(...seatTargets(p, 'a chair')); }
+      }
+      L.n = n0;
+    }
     // the bare walls: the waiting sofa and armchairs, brochure stands, plants in tubs; then framed
     // prints and a clock
     out.fill = {
