@@ -1914,7 +1914,7 @@
         const got = [];
         if (openPlan || W - OD < 6.5 || ye - ys < OW) return got;
         const gF = L.roll('partition', 'bank', { kind: ['glasswall'] }, { w: OW - 1.0 - 0.004, h: gh }), gd = L.fp(gF).mx[1] - L.fp(gF).mn[1];
-        const sl = (OD - 0.05 - gd - 0.01) / 2, gS = L.roll('partition', 'bank', { kind: ['glasswall'] }, { w: sl - 0.004, h: gh });
+        const sl = (OD - 0.05 - gd - 0.01) / 2, gS = Object.assign({}, gF, { w: sl - 0.004 }); L.n++; // (one glass, one paint)
         let wallAt = null;
         for (let ya = ys; got.length < 3 && ya + OW <= ye + 1e-6; ) {
           const yb = ya + OW, ym = (ya + yb) / 2, grp = 'office' + tag + got.length, n0 = L.pieces.length;
@@ -6978,10 +6978,11 @@
     const hasMop = () => L.pieces.some((p) => mine(p) && p.spec && p.spec.kind === 'mopsink');
     if (c.closet === false && !hasMop()) {
       const ms = L.roll('restroom', 'staff', { kind: ['mopsink'] });
-      for (const pass of [0, 1]) {
-        if (pass) { const bin = L.pieces.find((p) => mine(p) && p.spec && p.spec.kind === 'bin'); if (bin) L.pieces.splice(L.pieces.indexOf(bin), 1); else break; }
+      // (a tight room: 0.1 m of the pressing line's aisle first, then the bin)
+      for (const pass of [0, 1, 2]) {
+        if (pass > 1) { const bin = L.pieces.find((p) => mine(p) && p.spec && p.spec.kind === 'bin'); if (bin) L.pieces.splice(L.pieces.indexOf(bin), 1); else break; }
         for (const w of [dry, c.coldWall, 'n', 's']) {
-          const ns = w === 'n' || w === 's', got = runAlong(L, Z, w, ns ? 0.3 : sd[w], ns ? len - 0.3 : endOf(c, w, dep, deepS), [ms], w === 'n' ? c.avoidN.map(([a, b]) => [a - 0.3, b + 0.3]) : w === 's' ? c.avoidS : [], { role: 'mop sink' });
+          const ns = w === 'n' || w === 's', got = runAlong(L, Z, w, ns ? 0.3 : sd[w], ns ? len - 0.3 : endOf(c, w, dep, deepS) + (pass ? 0.1 : 0), [ms], w === 'n' ? c.avoidN.map(([a, b]) => [a - 0.3, b + 0.3]) : w === 's' ? c.avoidS : [], { role: 'mop sink' });
           for (const p of got) if (!free(p.rect, p)) L.pieces.splice(L.pieces.indexOf(p), 1);
           if (hasMop()) break;
         }

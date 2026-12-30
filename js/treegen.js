@@ -622,12 +622,14 @@
         } else {
           // (a street-strip tree leans over the sidewalk, but never into the next lot's walls: a
           // downtown casino built to its lot line beside a chapel's parking)
-          const R0 = crownR(t), own = r.lot && foot ? G.nearestOnPoly(foot, x, y).d : Infinity, fit = Math.min(padNeighbourRoom(x, y, R0 + 1), own) / 0.8 - 0.1; // (nor, where a lot is laid out with its building near the street, into its own)
+          const R0 = crownR(t), own = foot ? G.nearestOnPoly(foot, x, y).d / 0.8 - 0.1 : Infinity, fit = Math.min(padNeighbourRoom(x, y, R0 + 1) / 0.8 - 0.1, r.lot ? own : Infinity); // (nor, where a lot is laid out with its building near the street, into its own)
           if (R0 > fit) {
             const s = (t.scale * fit) / R0;
             if (s < 0.7) continue;
             t.scale = Math.floor(s * 100) / 100;
           }
+          // (an older lot's: only drawn smaller, never left out, so every other tree stays where it was)
+          const R1 = crownR(t); if (R1 > own) t.scale = Math.floor(Math.max(0.35, (t.scale * own) / R1) * 100) / 100;
         }
         out.push(t);
         i++;

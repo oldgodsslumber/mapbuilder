@@ -55,8 +55,10 @@ for (const kind of ['diner', 'konbini']) {
   const sx = d.x + d.nx * 6, sy = d.y + d.ny * 6, yaw = Math.atan2(-d.nx, -d.ny);
   await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [sx, sy, yaw]);
   let cur = null;
-  for (let i = 0; i < 60; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.recipe === kind) break; }
-  check(kind + ': the room is built as you come near', cur && cur.recipe === kind && cur.pieces > 8, cur);
+  for (let i = 0; i < 60; i++) { await sleep(250); cur = await W((id) => MB.interiorsLive.rooms().find((q) => q.id === id) || null, d.id); if (cur && cur.recipe === kind) break; }
+  // (in a row of shops the one next door may be nearer from 6 m out: up to 3 m, before the door opens, this one is)
+  if (cur) { await W(([x, y]) => MB.walk.goTo(x, y), [d.x + d.nx * 3, d.y + d.ny * 3]); for (let i = 0; i < 20; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.id === d.id) break; } }
+  check(kind + ': the room is built as you come near', cur && cur.id === d.id && cur.recipe === kind && cur.pieces > 8, cur);
   if (!cur) continue;
   console.log(kind, cur.pieces + ' pieces', await W(() => MB.interiorsLive.lastBuildMs) + ' ms to build', await W(() => JSON.stringify({ steps: MB.interiorsLive.timing, work: MB.interiorsLive.buildWork, longestFrame: MB.interiorsLive.longest, slow: MB.interiorsLive.slow })));
   const longest = await W(() => MB.interiorsLive.longest);
