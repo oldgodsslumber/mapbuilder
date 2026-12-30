@@ -18859,7 +18859,9 @@
               hedgeRecs.push({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, z: Math.min(A.z, B.z), ang, len: bay, w, h: Math.max(ha, hb) + Math.abs(A.z - B.z), color: kk, bloom: t.bloom ? col(t.bloom) : null });
               if (MB.yardModels && !lowDetail) { // (over the plain hedge, which stays under it)
                 const low = h < 1.35, name = low ? 'hedge-low' : 'hedge-tall', [L0, W0, H0] = MB.yardModels.HEDGE[name], sx = (B.x - A.x) / L0, sy = (B.y - A.y) / L0, mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, wy = w / W0, c = leafy(mx, -my).near;
-                if (!c.anc) c.anc = []; c.anchor = [mx, -my]; c.place(name, [sx, 0, -nx * wy, mx, (B.z + hb - A.z - ha) / L0, (ha + hb) / 2 / H0, 0, (A.z + B.z) / 2, -sy, 0, ny * wy, -my], kk); c.anchor = null;
+                if (!c.anc) c.anc = []; c.anchor = [mx, -my]; c.place(name, [sx, 0, -nx * wy, mx, (B.z + hb - A.z - ha) / L0, (ha + hb) / 2 / H0, 0, (A.z + B.z) / 2, -sy, 0, ny * wy, -my], kk);
+                for (const [on, P, d, hh] of [[i === 0, A, -1, ha], [i === n - 1, B, 1, hb]]) if (on) { const tx = (d * (B.x - A.x)) / bay, ty = (d * (B.y - A.y)) / bay; c.place(low ? 'hedge-end-low' : 'hedge-end-tall', [tx, 0, -d * nx * wy, P.x, 0, hh / H0, 0, P.z, -ty, 0, d * ny * wy, -P.y], kk); } // (and its ends)
+                c.anchor = null;
               }
               if (t.bloom) {
                 const bl = col(t.bloom);

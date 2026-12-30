@@ -129,7 +129,7 @@
     // Chicago: long narrow lots to an alley, poured concrete, chain link and iron, tomatoes along the fence
     chicago: {
       add: { dining: { all: 0.75 }, vegetables: { gardener: 1, all: 0.15 }, hoop: { family: 0.15 }, roundpool: { family: 0.12, plain: 0.04 }, shed: { all: 0.3 }, clothesline: { all: 0.12 }, firepit: { entertainer: 0.35, all: 0.08 }, sitting: { all: 0.3 } },
-      small: { 'open yard': { least: [4, 4], area: 18, line: 0.6 }, 'front yard': { least: [2.2, 2.2], area: 7 } }, drop: ['kayaks', 'boat'], lawn: 1.2, hedge: 0.4, trim: 1, screen: 0.3, street: [['open', 9], ['iron fence', 4], ['chain link', 1.5], ['low hedge', 1.5]], fence: 0.9, fences: [['privacy', 5], ['chain-link', 5], ['wrought-iron', 2]],
+      small: { 'open yard': { least: [4, 4], area: 18, line: 0.6 }, 'front yard': { least: [2.2, 2.2], area: 7 } }, drop: ['kayaks', 'boat'], sizes: { dining: [[4.5, 4], [4, 3.4], [3.2, 3.2], [2.8, 2.6]], sitting: [[3.4, 3.4], [3, 2.8], [2.6, 2.4]], vegetables: [[6.2, 3.8], [4.4, 3.2], [3, 1.8], [2.4, 1.5]], flowers: [[4, 3], [3.2, 2.4], [2.4, 1.6]], shed: [[2.4, 1.9], [2.4, 1.6], [1.8, 1.2]] }, near: { vegetables: 0.9, flowers: 0.6, shed: 0.6, sitting: 1 }, lawn: 1.2, hedge: 0.4, trim: 1, screen: 0.3, street: [['open', 9], ['iron fence', 4], ['chain link', 1.5], ['low hedge', 1.5]], fence: 0.9, fences: [['privacy', 5], ['chain-link', 5], ['wrought-iron', 2]],
       mat: { patio: [['concrete', 7], ['brick', 3], ['flag', 1]], path: [['concrete', 8], ['brick', 2]] },
     },
     // Southern California: stucco and block walls, a pool where there is room, plants that need little water
