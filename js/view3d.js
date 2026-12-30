@@ -8094,6 +8094,7 @@
             // a high band of glazing under the eaves of each tall storey
             const wh = Math.min(spec[1], 1.5, fh * 0.3), ww = Math.min(spec[0], plan.pitch - 0.5);
             for (const d of plan.cols) {
+              if (keepOut.up && f && fh - wh - 0.7 < 2.8 && keepOut.up.some((q) => q[2] === f && Math.abs(d - q[0]) < q[1] + ww / 2)) continue; // (a door to steps outside)
               if (ground && fh - wh - 0.7 < 4 && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
               at(d, part.base + (f + 1) * fh - wh / 2 - 0.7, ww, wh, glass);
             }
@@ -8126,6 +8127,7 @@
             // a narrow shop's double door no longer takes all its glass)
             let w2 = ww;
             if (ground) for (const q of keepOut) if (Math.abs(d - q[0]) < q[1] + w2 / 2) w2 = sp === WINDOWS.storefront ? Math.min(w2, 2 * (Math.abs(d - q[0]) - q[1])) : 0;
+            if (keepOut.up && f && keepOut.up.some((q) => q[2] === f && Math.abs(d - q[0]) < q[1] + w2 / 2)) continue;
             if (w2 < (w2 === ww ? 0 : 0.9)) continue;
             if (f > 0 && stairAt[f - 1] && stairAt[f - 1].some((q) => Math.abs(d - q) < w2 / 2 + 0.14)) continue;
             at(d, zc, w2, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [w2 > 2.2 ? 2 : 1, 0, 1] : pn);

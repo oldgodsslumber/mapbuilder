@@ -60,7 +60,7 @@
     const S = I.style(b), la = f.local(a), le = f.local([a[0] + tx * len, a[1] + ty * len]), ln = f.local([a[0] + nx, a[1] + ny]), w = wallOf(la, [(le[0] - la[0]) / len, (le[1] - la[1]) / len], [Math.round(ln[0] - la[0]), Math.round(ln[1] - la[1])], len);
     const from = part.from || 1, deckWall = p.floors.some((q) => q.to > 1 && q.docks.some((d) => w.on(d))), solo = p.storeys === 1 && fh > 4.9, cold = COLD(p), dk = col(S.door), dfr = shade(dk, 0.72), H = part.floors * fh, last = () => wins[wins.length - 1], took = [];
     for (let k = 0; k < part.floors; k++) {
-      const no = from + k, fl = floorAt(p, no), z = base + k * fh, keep = (d, hw, h = 2.7) => { if (no === from) keepOut.push([d, hw + 0.4]); took.push([d, hw, k, h]); }; if (!fl) continue;
+      const no = from + k, fl = floorAt(p, no), z = base + k * fh, keep = (d, hw, h = 2.7) => { if (no === from) keepOut.push([d, hw + 0.4]); else (keepOut.up = keepOut.up || []).push([d, hw + 0.4, k]); took.push([d, hw, k, h]); }; if (!fl) continue;
       for (const d of fl.docks) if (w.on(d) && d.use !== 'bay') { const u = w.along(d.at), h = dockH(d, fh), dw = /ramp|drive/.test(d.use) ? 3 : d.w; at(u, z + h / 2 + 0.01, dw, h, d.use === 'trash' ? shade(dk, 0.7) : dk, dfr, true, 2.8); keep(u, dw / 2, h); }
       for (const d of fl.doors) if (d.leads[1] === 'out' && w.on(d)) {
         const u = w.along(d.at);
