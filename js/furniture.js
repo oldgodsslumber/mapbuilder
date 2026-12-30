@@ -2244,7 +2244,7 @@
       // (nor in a home's front walk, where there is anywhere else for it)
       const inWalk = (q) => paths2.some((c) => c.side === side0 && Math.abs(c.s - q) < c.half);
       let s = s0;
-      for (let k = 1; k <= 14 && (blocked(s) || inWalk(s)); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.9, t0, g.len - t1);
+      for (let k = 1; k <= 26 && (blocked(s) || inWalk(s)); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.9, t0, g.len - t1);
       if (blocked(s) || inWalk(s)) s = s0;
       for (let k = 1; k <= 14 && blocked(s); k++) s = U.clamp(s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5, t0, g.len - t1);
       if (blocked(s) || (onGround && !onGround(s))) continue;
