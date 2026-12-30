@@ -80,7 +80,8 @@ Every area below is furnished on the ground floor (`js/trades-inside.js`, on the
 - Lift bays get one model of lift that fits every bay, and most have a car on it. Body, prep and second-car bays have a car on its wheels, or an engine out on a stand. Machine bays have a tractor, a forklift, a pickup, a van or a box truck.
 - Garages let by the month have a car, a workshop or things in storage.
 - New machines are the `tradefix` family (`js/furnish-tradeshops.js`).
-- **Upstairs is closed.** The plans' stair rooms are 2 to 2.8 m wide and 2.8 to 3.5 m deep; the stairs need 2.8 x 4.9 m for a 3.2 m floor and 2.8 x 6.1 m for a 4.6 m floor. The stair room is a store room until the plans make it larger.
+- **Upstairs opens in the wide US shops.** From 9.5 m wide, and deep enough, a shop of two floors has a stair room the stairs go into (3.1 m wide, 5 to 6.4 m deep by the floor's height) with a small open stair hall at its door, on both floors. Upstairs are stock, an office, a second workroom, a break room, or studios; closed rooms keep to the hall and the open floor takes what is behind them. The ground floor gives up a few meters of its side rooms, no bay.
+- **Upstairs stays closed** in the narrow US shops, in every Japanese one (their stair rooms are 2 to 2.8 m wide; the stairs need 2.8 x 4.9 m for a 3.2 m floor) and where the floors above are a home (`dcr-alley-stable`). The stair room is a store room there.
 - `node tests/trades-inside.mjs` lays out every type in Node. `tests/industry-inside.mjs` has some of them in the browser.
 
 | Kind | Types | Rooms | Work areas |

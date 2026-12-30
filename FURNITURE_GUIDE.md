@@ -1874,7 +1874,8 @@ tool chests and racks stay where they were (`carlift`, `garagemachine`, `metalma
 
 - `mill`, `press`, `brake`, `tanks` (a plating line), `offset` (a printing press), `cutter`, `folder`, `cask` (a barrel
   being raised, or over its fire), `shapestand` and `boards` (surfboards), `nets`, `traps`, `blockmaker`, `mixer`,
-  `blocks` (blocks curing), `panels` (car doors, hoods and bumpers).
+  `blocks` (blocks curing), `panels` (car doors, hoods and bumpers),
+  `table` (packing, or putting things together), `trays` (a rack on wheels: plated parts, doors, painted trim).
 - Four looks: shopgreen, machinegray, safetyblue, oldcream. The look also picks how the thing is built: a `press` is a
   punch press or a hydraulic one, a `brake` a press brake or a shear, `boards` stand or lie. `js/trades-inside.js` asks
   for the look it needs.
