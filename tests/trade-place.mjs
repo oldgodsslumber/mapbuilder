@@ -1,9 +1,10 @@
 // Repair and trade shops and material yards in the app (js/industry-plan.js, family 'trade'; js/trade-yard.js), without a
 // browser: every type on the lots of its own packs has its plan or its works; doors stand in the walls of the rooms they
 // open from; nothing stands in the building, before a door, off the lot or in anything else; one from before keeps the
-// building it had.   node tests/trade-place.mjs [part of a type id] [how many a street]
+// building it had.   node tests/trade-place.mjs [part of a type id] [how many a street] [--shard k/n]
 import { app, street } from './app-node.mjs'; import fs from 'fs'; import path from 'path'; import vm from 'vm'; import { fileURLToPath } from 'url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), src = fs.readFileSync(path.join(ROOT, 'js/furnish-worker.js'), 'utf8'), cat = src.match(/const CATALOG = \[([^\]]+)/)[1].match(/'[^']+'/g).map((s) => `js/${s.slice(1, -1)}.js`);
+const PART = (() => { const i = process.argv.indexOf('--shard'); return i < 0 ? [0, 1] : process.argv.splice(i, 2)[1].split('/').map(Number); })(); // (every n-th type, from the k-th, k from 0)
 const { MB, fail } = await app(['js/meshkit.js', 'js/furnish-materials.js', 'js/furnish.js', 'js/furnish-floors.js', ...cat, 'js/works-yard-boats.js', 'js/works-yard-trades.js']); void vm; if (fail.length) console.log('did not load:', fail.join('; '));
 const D = MB.doc, B = MB.buildings, IP = MB.industryPlan, Q = MB.tradeRules, only = process.argv[2], N = +process.argv[3] || 10; let bad = 0, all = 0; const lots = {}, seen = new Set(), empty = {}, T0 = D.newWorld('w').styleLibrary.buildingTypes, near = (a, b, e = 0.08) => Math.abs(a - b) < e;
 // (the drawing code run into a recorder: it must not stop, nor hand on a number that is none)
@@ -12,7 +13,8 @@ const draw = (b, y, p, low) => { const z0 = p.lift || 0; odd = 0; for (const o o
   MB.industry3d.yard({ pave: rec(), solid: rec(), lamps: rec(), col: rgb, shade: dim, w3, cyl: lot0, z0, gz: () => 0, lod: () => ({ near: rec(), far: rec() }), sheet: lot0, asphalt: rgb(0), apron: rgb(0), line: rgb(0), gateway: lot0, prop: lot0, jpTruck: lot0 }, y, b);
   MB.industry3d.building({ geo: rec(), wins: rec(), w3, col: rgb, shade: dim, cyl: lot0, walls: rec(), ramp: lot0, ground: () => 0, zG: 0, z0, fh: b.resolved.floorHeight || 3.4, low, wall: rgb(0), roof: rgb(0), trim: rgb(0), row: 1, truck: lot0 }, b); return odd; };
 const over = (a, c, e = 0.05) => a[0] < c[2] - e && a[2] > c[0] + e && a[1] < c[3] - e && a[3] > c[1] + e, on = (q, at, e = 0.08) => at[0] > q[0] - e && at[0] < q[2] + e && at[1] > q[1] - e && at[1] < q[3] + e, edge = (q, at) => on(q, at) && (near(at[0], q[0]) || near(at[0], q[2]) || near(at[1], q[1]) || near(at[1], q[3])), size = (q) => (q[2] - q[0]) * (q[3] - q[1]);
-for (const id of new Set([...Object.keys(Q.TYPES), ...Object.keys(Q.WORKS)])) {
+for (const [nth, id] of [...new Set([...Object.keys(Q.TYPES), ...Object.keys(Q.WORKS)])].entries()) {
+  if (nth % PART[1] !== PART[0]) continue;
   if (only && !id.includes(only)) continue; const T = T0.find((t) => t.id === id), why = {}, say = (s) => (why[s] = (why[s] || 0) + 1), ways = {}; let n = 0; if (!T) { bad++; console.log('FAIL', id, 'no such type'); continue; }
   for (const f of T.fills.filter((f, i, l) => l.findIndex((q) => q.biome === f.biome && q.density === f.density && q.use === f.use) === i).slice(0, 3)) for (const [b, lot] of street(MB, id, f, N)) {
     n++; all++; const r = b.resolved, F = B.frontFrame(lot), rm = MB.lotPlan.roomOf(lot.polygon.map(F.local), F.len), p = IP.of(b); lots[id] = Math.round(rm[1] - rm[0]) + 'x' + Math.round(rm[2]);
