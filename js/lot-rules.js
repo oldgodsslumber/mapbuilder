@@ -129,9 +129,9 @@
   };
   // ---- the grounds of Louis', a palace casino (js/louis-carve.js) -----------------------------------------
   Q.PALACE = {
-    FRONT: [52, 56, 48, 44, 40, 36, 33, 31, 28, 24, 20, 16.5], STOOP: 5.2, GATE: 1.4, RUN: 2.7, // (from the front of the lot to the palace; the paving its columns stand on; the gates in from the lot's edge, and the least from them to the court)
-    ROUND: [8, 6.5, 5, 3.8], LANE: 6, PLAIN: [6, 12], DRIVE: 7.2, WALK: 1.8, OFF: 0.5, // (the fountain's round bed, the drive about it, the court's least and most without one; the drive up to it; a walk, and how far off the wall)
-    BACK: 2.1, YARD: [13, 10.5, 8.5], STAFF: 26, DOCK: 21.5, CAFE: 9.6, LIFTS: 29.1, // (the walk behind, the yard for the dock, staff cars; the doors: from the palace's left end, and back from the wings' front)
+    FRONT: [34, 32, 30, 28, 24, 20, 18, 16.5], STOOP: 5.2, PORCH: 14.6, GATE: 1.4, RUN: 2.7, // (from the front of the lot to the palace; the paving its columns stand on, how far that runs each side of the doors; the gates in from the lot's edge, and the least from them to the court)
+    ROUND: [5, 3.8], LANE: 6, PLAIN: [6, 12], DRIVE: 7.2, WALK: 1.8, OFF: 0.5, // (the fountain's round bed, the drive about it, the court's least and most without one; the drive up to it; a walk, and how far off the wall)
+    BACK: 2.1, YARD: [10.5, 8.5], STAFF: 12, DOCK: 15.3, CAFE: 2.43, LIFTS: 20.7, // (the walk behind, the yard for the dock, staff cars; the doors: from the palace's left end, and back from the wings' front)
   };
   // ---- a gas station's lot (js/fuel-carve.js) ------------------------------------------------------------
   Q.FUEL = {

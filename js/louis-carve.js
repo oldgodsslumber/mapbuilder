@@ -26,7 +26,7 @@
     const w0 = mv0 - K.STOOP, us = [-7, 0, 7].map((x) => edge(d + x, w0)); if (us.some((v) => v == null)) return { areas, stalls, problems: ['no room before the doors'] };
     const f0 = Math.max(...us) + o.tight, room = w0 - f0 - K.GATE - K.RUN, R = K.ROUND.find((r) => 2 * (r + K.LANE) <= room) || 0, deep = R ? 2 * (R + K.LANE) : Math.min(K.PLAIN[1], w0 - f0 - K.GATE - K.RUN), cw = R ? R + K.LANE + 1 : 11, c0 = w0 - deep;
     if (deep < K.PLAIN[0]) problems.push('no room for a court');
-    const half = K.DRIVE / 2, p0 = half + 0.9, p1 = p0 + K.WALK, side = cw + K.WALK, porch = Math.max(16.6, side), e = curb(d, c0); if (e == null) problems.push('no way in from the street');
+    const half = K.DRIVE / 2, p0 = half + 0.9, p1 = p0 + K.WALK, side = cw + K.WALK, porch = Math.max(K.PORCH, side), e = curb(d, c0); if (e == null) problems.push('no way in from the street');
     add('front walk', [d - porch, w0, d + porch, mv0 - 0.02]); add('court', [d - cw, c0, d + cw, w0]); if (R) add('fountain', [d - R, (c0 + w0) / 2 - R, d + R, (c0 + w0) / 2 + R]); if (e != null) add('driveway', [d - half, e, d + half, c0]);
     const gv = f0 + K.GATE;
     for (const s of [-1, 1]) {
