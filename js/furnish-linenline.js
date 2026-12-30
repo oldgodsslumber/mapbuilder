@@ -101,7 +101,7 @@
       if (hi) for (const f of [-0.25, 0.083, 0.25]) c.ell('goods.heap', 'fabric', [-1, -0.6, 0, 0.6, 1].map((s) => [xm + sl[0] * Lb * f + up[0] * 0.085, ym + s * 0.27, zz + sl[2] * Lb * f + up[2] * 0.085]), 0.11, 0.055, at(seed + Math.round(f * 10), LINEN[v]), [0.4, 0.9, 1, 0.85, 0.4], K.unit(sl), 8);
       }
       // (the hopper it falls in)
-      c.hop('hopper', 'stainless', a + 0.21, ym, zc + r + (housed ? -0.0005 : hi ? -0.011 : 0.03), H - (housed ? 0.4 : 0.32), 0.28, 0.32, 0.64, housed ? 0.8 : 1.0, T.steel, 0.3, 0.012);
+      c.hop('hopper', 'stainless', a + 0.21, ym, zc + r + (housed ? -0.0005 : hi ? -0.009 : 0.03), H - (housed ? 0.4 : 0.32), 0.28, 0.32, 0.64, housed ? 0.8 : 1.0, T.steel, 0.3, 0.012);
       // (pipes along its back, a valve to each drum)
       const zp = zc + r + 0.24, yp = ym + 0.42; [[0, lin(0x2f6ea8)], [0.14, T.red]].forEach(([d, k], g) => { if (!hi && g) return; c.pipe('pipe', [[a + 0.62, yp + d, zp + d * 0.4], [b - 0.1, yp + d, zp + d * 0.4]], 0.036, k, 'powder'); for (let i = 1; i < n; i++) { if (!hi && i !== 1 && i !== n - 1) continue; const x = a + (i + (g ? 0.35 : 0.65)) * p; if (x < a + 0.67) continue; const zd = housed ? zc + r - 0.001 : zc + Math.sqrt(r * r - (yp + d - ym) ** 2) + (hi ? -0.012 : 0.035); c.Rd('pipe', 'powder', [x, yp + d, zp + d * 0.4], [x, yp + d, zd], 0.02, k, 8); if (hi) { c.ball('pipe', 'brass', x, yp + d, zd + 0.11, 0.036, T.brass, 8); } } });
       if (housed) { // (a basket that spins on its shaft: a round case on two stands, its door open to a chute; loose linen goes away on slats)

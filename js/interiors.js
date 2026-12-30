@@ -9601,21 +9601,24 @@
     // (a big box: no ceiling under its roof, the painted steel deck and its open-web joists across
     // the room every 1.8 m (their top and bottom chords), the girders front to back every 12 m)
     if (bigBox) {
-      for (let y = 1.8; y < D - 0.5; y += 1.8) { box(parts, 'joist', [W / 2, H - 0.04, -y], [W, 0.06, 0.1]); box(parts, 'joist', [W / 2, H - 0.6, -y], [W, 0.06, 0.1]); }
+      // (they stop at a stairwell or elevator going up: ax 0 along the width, 1 along the depth)
+      const clear = (ax, v, t, len) => { let l = [[0, len]]; for (const c of up0) if (v + t > c[1 - ax] && v - t < c[3 - ax]) l = l.flatMap(([a, b]) => (c[ax + 2] <= a || c[ax] >= b ? [[a, b]] : [[a, c[ax]], [c[ax + 2], b]])).filter(([a, b]) => b - a > 0.02); return l; };
+      for (let y = 1.8; y < D - 0.5; y += 1.8) for (const [a, b] of clear(0, y, 0.05, W)) { box(parts, 'joist', [(a + b) / 2, H - 0.04, -y], [b - a, 0.06, 0.1]); box(parts, 'joist', [(a + b) / 2, H - 0.6, -y], [b - a, 0.06, 0.1]); }
       const nG = Math.max(1, Math.round(W / 12));
-      for (let i = 1; i < nG; i++) box(parts, 'joist', [(W * i) / nG, H - 0.45, -D / 2], [D, 0.8, 0.28], Math.PI / 2);
+      for (let i = 1; i < nG; i++) for (const [a, b] of clear(1, (W * i) / nG, 0.14, D)) box(parts, 'joist', [(W * i) / nG, H - 0.45, -(a + b) / 2], [b - a, 0.8, 0.28], Math.PI / 2);
     }
     // the lights: each fixture's own (family light, meta.lights), and under each ceiling piece; a
     // room with no light of its own gets rows of lit ceiling panels. Lights a metre apart are merged
     // (their power summed), so a row of candles or a festoon is one light.
     const lights = I.planLights(plan);
     const lit = (zi) => lights.some((l) => l.zone === zi);
-    // (a room with no light of its own: rows of panels)
+    // (a room with no light of its own: rows of panels; none hangs in the hole a stairs goes up through)
+    const open = (x, y) => up0.some((c) => x > c[0] - 0.1 && x < c[2] + 0.1 && y > c[1] - 0.1 && y < c[3] + 0.1);
     const panelsIn = (zone, x0, y0, x1, y1) => {
       const nx = Math.max(1, Math.round((x1 - x0) / 2.5)), ny = Math.max(1, Math.round((y1 - y0) / 2.5));
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const x = x0 + ((x1 - x0) * (i + 0.5)) / nx, y = y0 + ((y1 - y0) * (j + 0.5)) / ny, hw = Math.min(0.6, (x1 - x0) / 2 - 0.2);
-        quadH(parts, 'panel', x - hw, y - 0.15, x + hw, y + 0.15, H - 0.01, true);
+        if (!open(x, y)) quadH(parts, 'panel', x - hw, y - 0.15, x + hw, y + 0.15, H - 0.01, true);
         lights.push({ at: [x, H - 0.3, -y], warm: false, color: 0xfffaf0, power: 5, range: 7, zone, panel: true });
       }
     };
@@ -9623,7 +9626,7 @@
     if (!lit(0)) {
       const f = rms[0].rect;
       for (let x = 1.25; x < f[2]; x += 2.5) for (let y = 1.5; y < f[3]; y += 2.5) {
-        quadH(parts, 'panel', x - 0.6, y - 0.15, x + 0.6, y + 0.15, H - 0.01, true);
+        if (!open(x, y)) quadH(parts, 'panel', x - 0.6, y - 0.15, x + 0.6, y + 0.15, H - 0.01, true);
         lights.push({ at: [x, H - 0.3, -y], warm: false, color: 0xfffaf0, power: 5, range: 7, zone: 0, panel: true });
       }
     }
