@@ -29,7 +29,7 @@ for (const [type, lots] of L) {
   check(`${type}: every room furnished and reached on foot, the same twice`, r.floors > 0 && !Object.keys(r.bad).length, Object.keys(r.bad).length || !r.floors ? r : `${r.floors} floors, ${r.pieces} things: ${r.kinds.join(', ')}`);
 }
 // on the map
-for (const [type, lots] of [['warehouse', [[90, 80]]], ['ne-delivery-depot', [[90, 62]]], ['nyc-warehouse', [[50, 45]]]]) {
+for (const [type, lots] of [['warehouse', [[90, 80]]], ['distribution-center', [[160, 120]]], ['ne-delivery-depot', [[90, 62]]], ['nyc-warehouse', [[50, 45]]]]) {
   if (only && !only.some((o) => type.includes(o))) continue; await build(type, 'suburban-midwest', lots, 1); await W(() => MB.view3d.setMode('full')); for (let i = 0; i < 200; i++) { await sleep(200); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
   const r = await W(async () => { const b = MB.doc.get('buildings', window.IDS[0]), IV = MB.industryLive, wait = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((q) => setTimeout(q, 100)); }; await IV.all(); const n = (b.baked || []).filter((e) => e.unit === 'in').length, ref = n && b.baked.find((e) => e.unit === 'in').r; await IV.all(); await wait(() => { const o = MB.insideLive.of(b); return !o || !o.wait; }); const o = MB.insideLive.of(b); if (!o) return { n, takes: IV.takes(b) };
     const wins = MB.view3d.buildingWins(b.id), g = o.rooms[0], at = MB.insideLive.at(b, g.unit, wins); return { n, again: b.baked.filter((e) => e.unit === 'in' && e.r === ref).length, rooms: o.rooms.length, ways: at.exits.length, missing: MB.roomBake.missing().length, exit: at.exits[0], z: g.frame.z, frame: g.frame, W: g.g.W, D: g.g.D }; });
