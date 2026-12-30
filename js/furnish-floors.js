@@ -288,7 +288,7 @@
       const out = [], def = (k) => s[k] !== undefined, pt = PATTERNS[s.pattern];
       if (def('colorway')) {
         const n = pt.ways ? pt.ways.length : 1;
-        if ('abcd'.indexOf(s.colorway) >= n) out.push(`${s.pattern} has ${n} colorways`);
+        if ('abcdefgh'.indexOf(s.colorway) >= n) out.push(`${s.pattern} has ${n} colorways`);
       }
       if (def('scale') && !SCALED.includes(s.pattern) && s.scale !== 'medium') out.push('this floor has one scale');
       if (def('border')) {
@@ -345,7 +345,7 @@
 
   function buildFloor(s, lod, m) {
     const hi = lod === 0, pt = PATTERNS[s.pattern], th = THICK[s.pattern];
-    const way = 'abcd'.indexOf(s.colorway), mat = `floor.${s.pattern}.${pt.ways ? way : 0}`;
+    const way = 'abcdefgh'.indexOf(s.colorway), mat = `floor.${s.pattern}.${pt.ways ? way : 0}`;
     let k = lin(s.colors.floor);
     const kWood = lin(s.colors.wood), kMetal = lin(s.colors.metal);
     const uvScale = SCALED.includes(s.pattern) ? { small: 1.5, medium: 1, large: 0.67 }[s.scale] : 1;

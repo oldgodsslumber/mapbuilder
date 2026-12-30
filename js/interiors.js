@@ -54,6 +54,8 @@
       const s = F.roll(fid, hash(room.seed, ++L.n), st);
       if (typeof style === 'string') s.style = style;
       if (isJP(room)) s.jp = 1; // (signs in Japanese)
+      // (a shop's vinyl tile is one quiet color; a checkerboard is a rare shop's own)
+      if (fid === 'floor' && s.pattern === 'vct' && !(fix && fix.colorway) && (style == null || style === 'store') && s.seed % 7) s.colorway = 'defgh'[s.seed % 5];
       // (a menu board says what this place sells)
       if (fid === 'walldecor' && s.kind === 'menuboard') s.menu = F.menuFor(L.sells || ((I.venueId(room.recipe, room.venue) || room.venue || '') + ' ' + room.recipe), isJP(room));
       if (fid === 'counter' && s.goods === 'pastry' && /donuts/.test(F.menuFor(L.sells || room.venue || ''))) s.food = 'donuts';
@@ -389,10 +391,7 @@
     const cfp = L.fp(ct), cW = cfp.mx[0] - cfp.mn[0];
     const cX0 = kitchenAt === 'right' ? W - 0.05 - 0.95 - nC * cW : 0.05 + 0.95, cY = blFront - 0.95 - cfp.mx[1];
     const cps = [];
-    for (let i = 0; i < nC; i++) {
-      const sp = Object.assign({}, ct, i > 0 ? { leftEnd: 'wall' } : {}, i < nC - 1 ? { rightEnd: 'wall' } : {});
-      cps.push(L.put(sp, cX0 + cW * (i + 0.5) + i * 0.002, cY, 0, 0, { role: 'counter', group: 'counter' }));
-    }
+    cps.push(...butted(L, ct, nC, cX0, cY, 'counter', kitchenAt === 'right'));
     const counter = { rect: [cps[0].rect[0], cps[0].rect[1], cps[nC - 1].rect[2], cps[0].rect[3]], z1: cps[0].z1 };
     // (behind the counter is the staff's: nothing of the customers' stood there)
     out.staff = [[counter.rect[0] - 0.3, counter.rect[1], counter.rect[2] + 0.3, D]];
@@ -2051,6 +2050,15 @@
   // row of matching washers); a run of wall shelving fitted to the wall left (whole bays of about
   // 0.95 m, up to four, one look all through the room)
   const one = (L, fid, style, fix, dims) => () => L.roll(fid, style, fix, dims);
+  // n lengths of one counter end to end from x0, their joined ends plain and touching (a joined end
+  // has no overhang, so each is stood by its own width); right: kept to the run's right end instead
+  const butted = (L, ct, n, x0, y, role, right) => {
+    const full = L.fp(ct), sps = [];
+    for (let i = 0; i < n; i++) sps.push(Object.assign({}, ct, i > 0 ? { leftEnd: 'wall' } : {}, i < n - 1 ? { rightEnd: 'wall' } : {}));
+    const wd = (sp) => L.fp(sp).mx[0] - L.fp(sp).mn[0] + 0.002;
+    let x = right ? x0 + n * (full.mx[0] - full.mn[0] + 0.002) - sps.reduce((a, sp) => a + wd(sp), 0) : x0;
+    return sps.map((sp) => { const p = L.put(sp, x - L.fp(sp).mn[0], y, 0, 0, { role, group: 'counter' }); x += wd(sp); return p; });
+  };
   // (one bench a place: the first rolled, wherever else one stands)
   const bench = (L, style, fix) => () => L.bench0 || (L.bench0 = L.roll('lounge', style, fix));
   const same = (L, fid, style, fix, dims) => { let s0 = null; return () => s0 || (s0 = L.roll(fid, style, fix, dims)); };
@@ -3206,10 +3214,7 @@
       const ct0 = L.rolled('counter', cStyle, { shape: ['straight'], front: ['plain', 'panelled', 'tile'], base: ['toe-kick'], back: ['shelves', 'cupboards'], leftEnd: ['finished'], rightEnd: ['finished'] }, { length: cl, depth: 0.65 });
       const cf = L.fp(ct0), cW = cf.mx[0] - cf.mn[0], cy = lineFront - (line.length ? 0.95 : 0.9) - cf.mx[1];
       const segs = [];
-      for (let i = 0; i < nC; i++) {
-        const sp = Object.assign({}, ct0, i > 0 ? { leftEnd: 'wall' } : {}, i < nC - 1 ? { rightEnd: 'wall' } : {});
-        segs.push(L.put(sp, x0 + cW * (i + 0.5) + i * 0.002, cy, 0, 0, { role, group: 'counter' }));
-      }
+      segs.push(...butted(L, ct0, nC, x0, cy, role));
       const cr = [segs[0].rect[0], segs[0].rect[1], segs[nC - 1].rect[2], segs[0].rect[3]], top = topOf(segs[0]);
       const segAt = (x, hw = 0) => segs.find((q) => x - hw >= q.rect[0] + 0.02 && x + hw <= q.rect[2] - 0.02);
       // (and the staff's way in round its kitchen end, kept clear)
@@ -4129,10 +4134,7 @@
     // (a shallow lobby: 1.8-2.6 m of customers' floor before the counter; the depth goes to the work behind it)
     const cy = Math.max(1.8, Math.min(D - 2.6, 0.35 * D, 2.6)) - cf.mn[1];
     const cX0 = passRight ? 0.3 : W - 0.3 - nC * cW - (nC - 1) * 0.002, cps = [];
-    for (let i = 0; i < nC; i++) {
-      const sp = Object.assign({}, ct, i > 0 ? { leftEnd: 'wall' } : {}, i < nC - 1 ? { rightEnd: 'wall' } : {});
-      cps.push(L.put(sp, cX0 + cW * (i + 0.5) + i * 0.002, cy, 0, 0, { role: 'counter', group: 'counter' }));
-    }
+    cps.push(...butted(L, ct, nC, cX0, cy, 'counter', !passRight));
     const counter = { rect: [cps[0].rect[0], cps[0].rect[1], cps[nC - 1].rect[2], cps[0].rect[3]], y: cps[0].y };
     const cx = (counter.rect[0] + counter.rect[2]) / 2;
     // (the staff's floor: all behind the counter, wall to wall, the way round theirs too)
@@ -4199,8 +4201,24 @@
         }
         // (the folding table, kept clear of the pressing line and the island by an aisle)
         if (front - counter.rect[3] >= ftD + 1.9) {
-          const p = L.put(ft, cx, (front + counter.rect[3]) / 2, 0, 0, { role: 'folding table' });
-          if (!clear(p)) L.pieces.pop();
+          // (a wide floor takes a rack of finished orders beside the table an aisle off, a narrower
+          // one a cart at its end: no bare floor either side of a lone table)
+          const y = (front + counter.rect[3]) / 2, tw = ff.mx[0] - ff.mn[0], span = W - 2 * 1.6, sg = (room.seed >>> 3) & 1 ? 1 : -1;
+          const keep = (sp, x, role) => { const p = L.put(sp, x, y, 0, 0, { role }); if (clear(p)) return p; L.pieces.pop(); return null; };
+          const rw = Math.min(3.2, span - tw - 0.95);
+          if (rw >= 1.0) {
+            const all = tw + 0.95 + rw, x0 = W / 2 - sg * all / 2;
+            keep(ft, x0 + sg * tw / 2, 'folding table');
+            keep(L.roll('pressing', 'cleaners', { kind: ['orders'] }, { w: rw - 0.04, d: rackD, h: Math.min(2.0, H - 0.35) }), x0 + sg * (tw + 0.95 + rw / 2), 'order rack');
+          } else {
+            const t = keep(ft, cx, 'folding table'), ca = L.roll('laundry', 'cleaners', { kind: ['cart'] }), cw = L.fp(ca).mx[0] - L.fp(ca).mn[0];
+            if (t) {
+              L.pieces.splice(L.pieces.indexOf(t), 1);
+              const c = keep(ca, cx + sg * (tw + cw + 0.12) / 2, 'laundry cart');
+              L.pieces.push(t);
+              if (c && c.rect[0] < t.rect[2] && c.rect[2] > t.rect[0]) L.pieces.splice(L.pieces.indexOf(c), 1);
+            }
+          }
         }
       };
     }
@@ -7210,7 +7228,7 @@
     let rr = null;
     if (restOK) { L.zone = 4; rr = BACK.restroom(L, restRect, zone(restRect, rDoor, null)); }
     L.zone = 0;
-    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
+    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcdefgh'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const rooms = [{ id: 'office', kind: 'office', rect: offRect, floorMat: fmOf(m.floor) }, { id: 'workroom', kind: 'office', rect: strip, floorMat: fmOf(m.floor) }, { id: 'vault', kind: 'vault', rect: vRect, floorMat: fmOf(vv.floor) }];
     if (rr) rooms.push({ id: 'restroom', kind: 'restroom', rect: restRect, floorMat: fmOf(rr.floor), tile: true });
     if (chase) rooms.push({ id: 'chase', kind: 'chase', rect: chase, floorMat: null });
@@ -7416,7 +7434,7 @@
   const hallRooms = (L, r, bz, extra, R, o = {}) => {
     const { W, D } = r, y0 = bz.y0, rs = extra.restroom, main = (extra.doors || [])[0], T = WALL_T;
     const mainKind = r.recipe === 'bar' && r.food ? 'kitchen' : { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', shop: 'stock', countershop: 'stock', salon: 'stock', office: 'stock', gaming: 'stock', hall: 'stock', civic: 'stock', home: 'stock', bar: 'cellar', cleaners: 'pressing', izakaya: 'cellar', restaurant: 'kitchen' }[r.recipe];
-    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
+    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcdefgh'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const clampX = (x, Z, h) => Math.max(Z[0] + h + 0.08, Math.min(Z[2] - h - 0.08, x));
     const sz = restSize(r), load = (W * bz.Df) / (OCC[r.recipe] || 5.6), canOut = mainKind === 'kitchen' || mainKind === 'stock';
     let left = rs.side === 'left';
@@ -7623,7 +7641,7 @@
     if (!rs || !main) return null;
     let left = rs.side === 'left';
     const mainKind = { diner: 'kitchen', cafe: 'backroom', konbini: 'stock', shop: 'stock', countershop: 'stock', salon: 'stock', office: 'stock', gaming: 'stock', hall: 'stock', civic: 'stock', home: 'stock', bar: 'cellar', cleaners: 'pressing', izakaya: 'cellar', restaurant: 'kitchen' }[r.recipe];
-    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
+    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcdefgh'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     const clampX = (x, Z, h) => Math.max(Z[0] + h + 0.08, Math.min(Z[2] - h - 0.08, x));
     const zone = (Z, door, back) => ({ avoidN: [[door.x - Z[0] - door.w / 2 - 0.1, door.x - Z[0] + door.w / 2 + 0.1]], avoidS: back ? [[back.x - Z[0] - back.w / 2 - 0.15, back.x - Z[0] + back.w / 2 + 0.15]] : [], innerX: door.x, backX: back ? back.x : Z[0], R, H, coldWall: left ? 'e' : 'w', style: r.recipe, coolers: extra.coolers, jp: isJP(r) });
     // (no customers' restroom: the back room the zone's whole width)
@@ -8532,7 +8550,7 @@
     const zc = { avoidN: [[wc.door.x - wc.rect[0] - wc.door.w / 2 - 0.1, wc.door.x - wc.rect[0] + wc.door.w / 2 + 0.1]], avoidS: [], innerX: wc.door.x, backX: wc.rect[0], R, H: r.H, coldWall: c.wc === 'left' ? 'e' : 'w', style: r.recipe, jp: wcSize(r).jp };
     const rr = BACK.restroom(L, wc.rect, zc);
     L.zone = 0;
-    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcd'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
+    const lib = MB.furnishMaterials.lib, fmOf = (f) => { if (!f) return null; const id = `floor.${f.pattern}.${Math.max(0, 'abcdefgh'.indexOf(f.colorway))}`; return lib[id] ? id : `floor.${f.pattern}.0`; };
     wc.rooms = [{ id: 'restroom', kind: 'restroom', rect: wc.rect, floorMat: fmOf(rr.floor), tile: true }];
     wc.doors = [wc.door];
     wc.targets = [...(rr.targets || []), { what: 'the restroom door', p: [wc.door.x, wc.rect[1] - T - 0.45], r: 0.3 }];
@@ -9284,7 +9302,7 @@
     // (an antiques shop's back room: a piece waiting its turn never stands through another)
     if (L.antique) for (const q of L.pieces.filter((o) => o.zone && o.family === 'casegoods')) if (L.pieces.some((o) => o !== q && o.zone === q.zone && !o.on && !o.flat && Math.min(o.rect[2], q.rect[2]) - Math.max(o.rect[0], q.rect[0]) > 0.01 && Math.min(o.rect[3], q.rect[3]) - Math.max(o.rect[1], q.rect[1]) > 0.01 && o.z0 < q.z1)) L.pieces.splice(L.pieces.indexOf(q), 1);
     const ex2 = extra;
-    const lib = MB.furnishMaterials.lib, fm = ex2.floor ? `floor.${ex2.floor.pattern}.${Math.max(0, 'abcd'.indexOf(ex2.floor.colorway))}` : null;
+    const lib = MB.furnishMaterials.lib, fm = ex2.floor ? `floor.${ex2.floor.pattern}.${Math.max(0, 'abcdefgh'.indexOf(ex2.floor.colorway))}` : null;
     const floorMat = fm && lib[fm] ? fm : fm ? `floor.${ex2.floor.pattern}.0` : null;
     const rooms = [{ id: 'front', kind: 'front', rect: [0, 0, r.W, back ? bz.Df : r.D], floorMat }, ...(back ? back.rooms : wc ? wc.rooms : [])];
     const doors = back ? [...r.doors, ...back.doors] : [...r.doors, ...(wc ? wc.doors : []), ...(ex2.doors || []).filter((d) => !wc || d.wall !== 'back' || d.x + d.w / 2 < wc.rect[0] - 0.1 || d.x - d.w / 2 > wc.rect[2] + 0.1)];
