@@ -69,6 +69,7 @@
     plain: { label: 'Keep it simple', must: [], may: { dining: 0.45, shed: 0.45, clothesline: 0.2, bins: 0.8, woodpile: 0.2 }, lawn: 50, hedge: 0.15, trim: 0.35, trees: [1, 3] },
   };
   // how often each household keeps open ground, and how much of what is free behind the house, from and to
+  Q.SNUG = { least: [1.8, 1.8], area: 5, line: 0.5 }; // (the least ground still kept open, where a lot has no more)
   Q.OPEN = { gardener: [0.55, 0.25, 0.4], entertainer: [0.8, 0.35, 0.55], family: [0.95, 0.4, 0.7], boater: [0.8, 0.35, 0.6], formal: [0.6, 0.3, 0.45], plain: [1, 0.55, 1] };
   // A region's own yards, over the households above: add (odds by who lives there, or `all`), drop (never there), lawn (how
   // many times the open grass wanted), hedge and trim (how many times as much), street, fence (how often the back is
