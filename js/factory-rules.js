@@ -17,7 +17,7 @@
   Q.ROOMS = {
     office: R('Office', 3, 8), tasting: R('Tasting room', 5, 10), restrooms: R('Restrooms', 2.4, 4.4), lockers: R('Lockers and wash-up', 2.6, 6), break: R('Break room', 3, 7), lab: R('Lab', 2.6, 5),
     shop: R('Repair shop', 3, 6), boiler: R('Boiler and air', 3.4, 6.5), cooling: R('Cooling machines', 3.4, 6.5), power: R('Switch room', 2.6, 4.5), waste: R('Waste', 2.4, 4), aid: R('First aid', 2.4, 3.4), supplies: R('Cartons and supplies', 3, 14),
-    canteen: R('Canteen', 6, 14), training: R('Training room', 4, 9), spares: R('Spare parts', 4, 12), plan: R('Planning office', 3, 8), samples: R('Samples', 2.6, 5), records: R('Records', 2.6, 5), stair: R('Stairs', 2.8, 2.8), lift: R('Freight lift', 3, 3),
+    canteen: R('Canteen', 6, 14), training: R('Training room', 4, 9), spares: R('Spare parts', 4, 12), plan: R('Planning office', 3, 8), samples: R('Samples', 2.6, 5), records: R('Records', 2.6, 5), stair: R('Stairs', 2.8, 2.8), lift: R('Freight elevator', 3, 3),
   };
 
   // The machines. w, d: [least, most] footprint; gap: between two in a row; way: between two rows. have: what the catalog
@@ -50,7 +50,7 @@
     // clean halls
     servers: M('Server rows', [4, 14], [1.1, 1.2], 1.2, 1.2), batteries: M('Batteries and power units', [2.4, 6], [0.9, 1.1], 0.7, 1.2), airunits: M('Air units', [2.4, 3.4], [1.3, 1.6], 0.5, 1.3), tools: M('Chip-making machines', [2.2, 3.2], [1.8, 2.3], 0.5, 1.2), pumps: M('Pumps and pipework', [1.8, 2.6], [1.3, 1.6], 0.6, 1.3), testers: M('Chip testers', [1.8, 2.2], [1.2, 1.4], 0.4, 1.3),
     // outside
-    silos: M('Silos', [2.6, 3.8], [2.6, 3.8], 0.4, 0.6, 'trade yard: silo'), bigtanks: M('Tanks', [2.4, 4], [2.4, 4], 0.6, 0.8, 'bulktank'), pond: M('Waste water tanks', [2.6, 6], [2.4, 4], 0.7, 0.8), condenser: M('Cooling towers', [2, 3], [1.8, 2.6], 0.5, 0.7), generators: M('Generators', [4, 6.5], [1.8, 2.6], 0.9, 0.9), skips: M('Skips', [2.8, 4], [1.6, 2], 0.6, 0.8, 'trade yard: skips'), heaps: M('Stacks in the open', [2.4, 6], [1.6, 2.6], 0.9, 1, 'trade yard: stacks'), dragonkiln: M('Climbing kiln under a roof', [7, 14], [2.4, 3.4], 2, 1),
+    silos: M('Silos', [2.6, 3.8], [2.6, 3.8], 0.4, 0.6, 'trade yard: silo'), bigtanks: M('Tanks', [2.4, 4], [2.4, 4], 0.6, 0.8, 'bulktank'), pond: M('Waste water tanks', [2.6, 6], [2.4, 4], 0.7, 0.8), condenser: M('Cooling towers', [2, 3], [1.8, 2.6], 0.5, 0.7), generators: M('Generators', [4, 6.5], [1.8, 2.6], 0.9, 0.9), skips: M('Roll-off containers', [2.8, 4], [1.6, 2], 0.6, 0.8, 'trade yard: skips'), heaps: M('Stacks in the open', [2.4, 6], [1.6, 2.6], 0.9, 1, 'trade yard: stacks'), dragonkiln: M('Climbing kiln under a roof', [7, 14], [2.4, 3.4], 2, 1),
   };
 
   // Every step: what is written on the plan, its share of the floor, its machine. g: on the ground floor whatever the

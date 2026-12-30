@@ -59,7 +59,7 @@ The other lines are in `Q.LINES`.
 
 **Floors above:**
 
-- Heavy work and docks stay on the ground. Lighter work goes up by the freight lift and comes down floor by floor.
+- Heavy work and docks stay on the ground. Lighter work goes up by the freight elevator and comes down floor by floor.
 - The longest work gets several floors, all alike. A building with little work upstairs has a store there.
 - On lots over 2500 m2, plants whose work is all on the ground have one high floor instead, whatever floor count the pack gives.
 - Stairs, lift and restrooms stand over each other. Every stair room fits two real flights (2.8 x 4.9 m at a 3.2 m floor height, 2.8 x 6.1 m at 4.6 m).
@@ -89,7 +89,7 @@ The other lines are in `Q.LINES`.
 | Handwork on many floors | cutting tables, sewing tables, pianos on stands, stringing benches, carding machines, spinning frames, looms, boiling basins, silk reeling frames, shoe machines | shelves, pressing machines, packing benches, pallet racks, lathes and mills, work benches, steel stock rack, wood machines, stacked pallets, potter's wheels, kilns |
 | Printing | plate maker and light tables, paper rolls, web press, bundling line | stacked pallets, sheet press (craftfix: offset (a small one)), folding and binding line (craftfix: folder, cutter (small ones)), packing benches, pallet racks |
 | Data centers and chip plants | air units, server rows, batteries and power units, pumps and pipework, chip-making machines, chip testers | pallet racks, work benches, shelves |
-| Yards | waste water tanks, cooling towers, generators, climbing kiln under a roof | skips, silos, tanks, stacks in the open |
+| Yards | waste water tanks, cooling towers, generators, climbing kiln under a roof | roll-off containers, silos, tanks, stacks in the open |
 
 Aircraft, ships and rail cars being built are vehicles, so they are not on the list. The halls get stands and jigs; finished pieces would come from a pack.
 

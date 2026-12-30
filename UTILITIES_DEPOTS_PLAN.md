@@ -1,6 +1,6 @@
 # Power and utilities, depots and docks: floor and lot plans
 
-Families 5 and 6 of INDUSTRY_PLAN.md, the last two. Plans only (2026-12-30): nothing is in the app, the two files below are not in index.html, and no building changes. New or re-zoned buildings only, when it does go in.
+Families 5 and 6 of INDUSTRY_PLAN.md, the last two. Plans only so far (2026-12-30): nothing is in the app, the two files below are not in index.html, and no building changes. New or re-zoned buildings only, when it does go in.
 
 - `js/utility-rules.js`: the types, their rooms, machines and sizes. To change a place, change its row.
 - `js/utility-carve.js`: lays out the lot and every floor. The same seed gives the same plan.
@@ -34,8 +34,8 @@ Vehicles, trains and boats are not drawn. Their places are marked and stay empty
 | Streetcar barn | dcr-car-barn | Washington, row houses | 18-34 x 26-32 | 2 | 20x34 |
 | Streetcar barn | nsg-streetcar-barn | New Orleans | 24-34 x 48-70 | 1 | 24x40 |
 | Cable car barn | sfr-cable-car-barn | San Francisco | 26-32 x 30-38 | 2 | 36x45 |
-| Rail depot | tkr-rail-depot | Tokyo, residential | 18-20 x 24-28 | 1 | 24x30 |
-| Rail depot | tkm-rail-shed | Tokyo, Marunouchi | 18-24 x 26-32 | 1 | 33x38 |
+| Rail depot | tkr-rail-depot | Tokyo, residential | 18-20 x 24-28 | 1 | 24x30, to be 68x38 |
+| Rail depot | tkm-rail-shed | Tokyo, Marunouchi | 18-24 x 26-32 | 1 | 33x38, to be 68x38 |
 | Ferry terminal | pnw-ferry-terminal | Northwest | 22-30 x 12-16 | 1-2 | 100x130 |
 | Ferry landing | sgf-ferry-landing | Gulf | 14-20 x 10-14 | 1 | 31x50 |
 | Fish dock | cne-lobster-pound | Coastal New England | 10-16 x 10-16 | 1 | 36x50 |
@@ -43,7 +43,19 @@ Vehicles, trains and boats are not drawn. Their places are marked and stay empty
 | Fish dock | cne-fish-pier | Coastal New England | 10-15 x 10-14 | 1 | 36x50 |
 | Fish dock | sgf-shrimp-dock | Gulf | 12-18 x 10-14 | 1 | 31x50 |
 
-**Ideas.** No pack has a water works, a sewage works, a gas works, a recycling center, a waste transfer station, an open-air substation or a container yard. Each is laid out here as an idea (its id starts with `x-`). They need an OK, a building type and regions before anything else.
+**Seven new types (approved 2026-12-30).** No pack has them yet; they keep their `x-` ids until they are added with their outsides.
+
+| Type | Smallest lot | Where |
+|---|---|---|
+| Water works | 57x80 | towns and suburbs with large industrial lots |
+| Sewage works | 57x80 | the same |
+| Recycling center | 57x80 | the same |
+| Waste transfer station | 57x80 | the same |
+| Open-air substation | 36x50 | the same, and the smaller towns |
+| Gas works | 57x60 | old cities only: Boston, New York, Chicago, New Orleans, the classic Northeast |
+| Container yard | 100x90 | near ports only: harbor regions, and only where water is close |
+
+**Decided with the user (2026-12-30):** all seven are added. Buildings may be larger than the packs gave, incinerator and fish docks included. The cable car barn has its cars and winding machines on one floor. Rail depots get larger lots. The Chicago power station and the Washington heating plant burn coal. The fish docks keep their marked, empty boat stands.
 
 **Already covered:** city and road yards, snowcat and maintenance barns (trades); wharf and pier sheds (warehouses); truck, parcel and mail depots (trucking).
 
@@ -51,7 +63,7 @@ Vehicles, trains and boats are not drawn. Their places are marked and stay empty
 
 ## Which can be one kind
 
-Fifteen kinds are enough for the 28 types and the 7 ideas.
+Fifteen kinds are enough for the 28 types and the 7 new ones.
 
 | One kind | Takes |
 |---|---|
@@ -61,8 +73,8 @@ Fifteen kinds are enough for the 28 types and the 7 ideas.
 | Telephone exchange | 1 type |
 | Waste hall | the incinerator, recycling center, transfer station: a tipping floor, then the machines |
 | Tank yard | fuel depot, hot spring tanks, pump house, water works, sewage works, gas works |
-| Open-air substation | the idea |
-| Container yard | the idea |
+| Open-air substation | new |
+| Container yard | new |
 | Bus depot | 3 types |
 | Streetcar barn | 3 types |
 | Cable car barn | 1 type: a streetcar barn with a winding hall |
@@ -75,16 +87,16 @@ Fifteen kinds are enough for the 28 types and the 7 ideas.
 
 | Kind | In what order |
 |---|---|
-| Power station | coal store, coal crushing, boiler house, turbine hall, switch house, transformers, ash. One high floor, wall to wall on its lot, control room and crew down the sides |
-| Heating and cooling | boilers, chillers and pumps on the ground; heat exchangers, switchgear and more chillers above; cooling towers behind louvers on the top floor. Washington has a coal store below, fans, water softening and spare parts above |
+| Power station | coal comes by rail: a siding and a platform across the back of the lot, with cargo doors into the coal floor. The coal store stands there, then coal crushing, boiler house, turbine hall, switch house, transformers, ash. Trucks use the street doors only, for parts in and ash out. One high floor, wall to wall on its lot, control room and crew down the sides |
+| Heating and cooling | boilers, chillers and pumps on the ground; heat exchangers, switchgear and more chillers above; cooling towers behind louvers on the top floor. Washington's coal comes by truck, tipped at the doors of its court into the coal store beside them; fans, water softening and spare parts above |
 | Indoor substation | transformers and cables on the ground, with a clear way to the street to change a transformer; switchgear, control and relays, batteries above |
 | Telephone exchange | street cables, main frame, power and batteries on the ground; switch rows on two or three like floors; business office; operators on top |
 | Incinerator | trucks tip into a deep bunker with a crane over it, then furnaces, gas cleaning, turbine, ash. Control room, visitors' room |
-| Recycling, transfer | tipping hall with push walls, then sorting, balers and bales; or straight into trailers below the floor |
+| Recycling, transfer | tipping hall with push walls, then sorting, balers and bales; or straight into trailers below the floor. Outside a truck scale with its booth and roll-off containers; nothing is burned, so no cooling towers |
 | Bus depot | in by one wide lane past fares, fuel and the washer, round the back, into lanes facing the street, and out by their own doors. Lanes over pits beside the shops. Dispatcher at the street, then drivers' room, lockers, restrooms, canteen |
 | Streetcar barn | a door for each track, the shops across the back, one track in five over a pit, one to wash and fill sand where there are seven or more. Washington's upper floor has offices, carpentry, seats and paint |
 | Cable car barn | cars in front, the winding machines behind them on the same floor, shops and offices above |
-| Rail depot | doors at the back toward the line, crew rooms and shops at the street |
+| Rail depot | on a wide lot (46 m and more) the tracks run along the street with two or three cars on each and leave at one end; crew rooms face the street, shops along the back. On a small lot, as in saved maps, one car a track with doors at the back |
 | Ferry | lanes of waiting cars from the booths to the ramp, a lane for cars coming off, short-stay parking, a stop for buses and taxis, and a waiting hall by the water |
 | Fish dock | truck yard and boat stands at the street, the house across the lot, the quay with hoists behind |
 | Tank yard | a lane up the middle with a turning place at the end, tanks and basins on both sides in the order of the work, a house by the gate with the pump rooms, control room and lab |
@@ -94,30 +106,111 @@ Fifteen kinds are enough for the 28 types and the 7 ideas.
 ## The rules
 
 - Every lot has a way from the street to every part of it. Nothing is left as empty ground, and planting is at most 16% of a lot.
+- The ground left over beside the cars and at the turning place gets something the place needs (standby generators, meter house, wash place, pipes and spare parts), never the same twice on a lot.
 - Every building has restrooms and at least two doors to the outside.
 - Upper floors keep stairs and restrooms over those below. Floors over 320 m2 have two stairs.
 - A repair lane is wider than a parking lane (5.4 m against 3.4 to 4 m) and has its pit marked.
 - Large machines come few and large: each has a most in `MACHINES` (three turbines, two gas holders, four water tanks).
 - Places that need water behind them (ferries, fish docks) keep a quay 5 to 7 m deep.
+- Larger rail lots: both types become double-lot types (`bigLot`), and Tokyo's residential heavy industry lots grow from 24 x 30 to 34 x 38 m, the size the business core has. This goes in with the outsides. A saved map keeps its own table, so only new maps get the larger lots.
 - Large lots are used only up to a set size (`use`). The rest of the parcel stays as it is, as with the factories.
 
 ## Machines and furniture
 
-52 new ones. The size of each is in `js/utility-rules.js`.
+55 new ones: 21 stand outside only, 31 inside only, 3 in both. The outside ones and the shared ones are made with the outsides of these places; the rest is for the insides. Vehicles are never part of a machine: their places stay empty.
 
-| Group | New |
-|---|---|
-| Power and heat | large boilers, fire-tube boilers, turbine and generator, coal bunkers, coal crusher and hoist, ash hoppers, fans and ducts, large pumps, water softeners, chillers, cold water and ice tanks, heat exchangers, hot water tanks |
-| Electricity and telephones | transformers, switchgear rows, control desk and relay panels, cable racks, main frame, telephone switch rows, operators' boards, line poles and switches, breakers |
-| Waste | bunker with its crane, heaps between push walls, furnace, filters and scrubbers, sorting line, baler, loading chute |
-| Water, sewage, gas, fuel | settling basins, round settling tanks, aeration tanks, digesters, drying beds, screens, sand filters, water tanks, dosing tanks, gas holder, retort benches, condensers and scrubbers, purifier boxes, tar tanks, fuel tanks in a bund, fire water tanks, truck filling rack |
-| Depots and docks | cable winding machines, wheel sets on stands, body and paint stands, containers on plugs, sorting table and scale, hoist at the edge |
+- **Size:** what `js/utility-rules.js` allows, one side by the other. The plan hands each machine its own rect; it is made to that size.
+- **Most:** how many stood in one area at most, over all test plans.
+- **Near** is what is drawn close by; **far** what is left of it at a distance: flat colors, no thin parts.
+- **Looks** are rolled once per place: one place has one look of a machine.
 
-Smaller fittings not counted above: pits, bus washer, fuel pumps, fare booths, the ferry ramp.
+**Power and heat**
 
-Expected to come from what we have, some perhaps in a larger size: lathes and mills, wood machines, work benches, welding booths, shelves, pallet stacks, batteries, cooling towers, skips, tanks, generators, ice bins, stacked ice, packing benches, desks, seats, shop shelves, lobster tanks, traps, tire racks, yard stacks and containers, lockers, kitchens and restrooms.
+| Machine | Key | Size, m | High, m | Most | Where | Near | Far | Four looks | Reuse |
+|---|---|---|---|---|---|---|---|---|---|
+| Coal bunkers | `coalheap` | 3-9 x 3-6 | 3-6 | 6 | both | steel or concrete bin on legs, sloped bottom, gate and chute, ladder, coal showing at the top; in the open a heap between low walls | box on four legs with a dark top | riveted steel; welded steel, ribbed; concrete; timber with iron straps | yard `silo` (round looks) |
+| Coal crusher and hoist | `coalmill` | 2.2-4 x 2-3.4 | 2.5-4 | 2 | inside | round mill body, motor, feed chute, bucket hoist casing up the wall | two boxes and a leg up | bowl mill; ball drum; roll crusher; hammer crusher | none |
+| Large boilers | `boilers` | 4-9 x 4.5-10 | 5-7 | 4 | inside | brick or steel casing, drums on top, firing doors, gauges, stair and grating at half height, flue behind | cased box with a drum on top | red brick casing; steel panel casing; exposed tube walls with lagging; twin drum | none |
+| Fire-tube boilers | `oldboilers` | 2.4-3.6 x 4.6-7.5 | 2.6-3.6 | 8 | inside | lying drum on saddles, front door plate, burner or stoker, sight glass, valves, flue | drum and front plate | black iron front; green lagged; white modern with burner; brick set | `plantfix` boiler, larger |
+| Turbine and generator | `turbine` | 8-17 x 3-5.4 | 2.5-4 | 3 | inside | curved casing in stages, generator with end bells, exciter, bearing blocks, steam pipes from below, rail round it | three joined drums on a base | green ribbed; gray smooth hood; black riveted, brass fittings; two-flow casing | none |
+| Ash hoppers | `ash` | 2-3.6 x 2-3.6 | 3-4.5 | 4 | inside | square hopper on legs, gate, cart place under it, dust sleeve | hopper on legs | steel; concrete; twin; with a screw conveyor | none |
+| Fans and ducts | `fans` | 2.4-5 x 2-3.4 | 1.8-3 | 8 | inside | snail housing, motor, belt guard, square duct up | housing box, disc, duct | single inlet; double inlet; axial in a pipe; belt drive | `plantfix` airbox (ducts) |
+| Large pumps | `bigpumps` | 2-3.8 x 1.2-2 | 1.2-2 | 8 | inside | split casing, coupling guard, motor on one base, two pipes with hand wheels | two drums on a base | split case; upright motor on top; end suction; steam pump with beam | `plantfix` pumps; `pipe()` in js/factory-3d.js |
+| Water softeners | `softener` | 1.3-2.6 x 1.3-2.6 | 1.8-2.8 | 6 | inside | upright tank, valve head, side pipes, brine barrel | cylinder and pipe | blue; gray lagged; fiberglass cream; twin with a frame | `plantfix` heater |
+| Chillers | `chillers` | 4-6.5 x 1.9-2.8 | 2-2.6 | 8 | inside | two shells one over the other, compressor, control panel, flanged water pipes | two drums and a box | centrifugal; screw, pair; absorption, boxed; low shell | none |
+| Cold water and ice tanks | `icetanks` | 2.6-5.5 x 2.6-5.5 | 3-4 | 2 | inside | lagged square tank, hatch, pipe manifold, level gauge | box and pipes | steel ribbed; stucco lagged; round upright; stacked in two | `foodline` icetank |
+| Heat exchangers | `heatex` | 2.2-3.4 x 1.1-1.6 | 1.6-2.2 | 8 | inside | plate pack between two heads with tie bars, four pipes | slab block and pipes | plate, blue; plate, gray; shell and tube; two shells stacked | `plantfix` pipes |
+| Hot water tanks | `hottank` | 2.4-5.5 x 2.4-5.5 | 2.8-4.5 | 3 | both | upright tank, domed top, sight glass, steam vent, ladder | cylinder and dome | stainless; cedar staves with hoops; painted steel; stucco lagged | none |
 
-Without the seven ideas, 18 fewer are needed: sorting line, baler, loading chute, push-wall heaps, settling basins, round settling tanks, aeration tanks, digesters, drying beds, sand filters, water tanks, gas holder, retort benches, purifier boxes, tar tanks, line poles, breakers, and containers on plugs.
+**Electricity and telephones**
+
+| Machine | Key | Size, m | High, m | Most | Where | Near | Far | Four looks | Reuse |
+|---|---|---|---|---|---|---|---|---|---|
+| Transformers | `transformer` | 3-6 x 2.8-4.6 | 3-4.5 | 6 | both | tank with cooling fins, oil drum on top, three bushings, cable box, oil pit with gravel | box, fin blocks, three posts | gray, fins; green, radiators both sides; with fans; dry type in a cage | none |
+| Switchgear rows | `switchgear` | 4-12 x 1.2-1.6 | 2.2-2.4 | 16 | inside | row of steel cubicles, handles, meters, lamps, mimic line | long box with panel lines | gray flat; green with round meters; black slate with open switches; beige modern | `plantfix` switch, in a row |
+| Control desk and relay panels | `relays` | 2.6-5 x 0.8-1.1 | 0.8-2.2 | 16 | inside | sloped desk in front, upright panels behind with dials and lamps | desk and slab | slate and brass; green steel; beige with small screens; gray curved desk | none |
+| Cable racks | `cableracks` | 3-9 x 0.6-0.8 | 2.2-2.8 | 32 | inside | steel ladder rack with bundles, cables down through the floor | rack with three dark bars | galvanized; painted green; clay ducts in a wall; wood cleats | none |
+| Main frame | `frame` | 4-14 x 0.9-1.1 | 2.4-3 | 24 | inside | open iron frame, terminal blocks on both sides, jumper wires, rolling ladder | frame with two color planes | black iron; gray; cream; with a gallery | none |
+| Telephone switch rows | `switches` | 3-9 x 0.7-0.9 | 2.4-3 | 120 | inside | tall racks of switches with dust covers, ladder rail along the top | slab with rows of lines | step switches, open; crossbar, gray; glass covers; electronic cabinets | none |
+| Operators' boards | `operators` | 3-10 x 1.3-1.6 | 1.5-2 | 70 | inside | wooden board, cord shelf, jacks, stools in a row | board, shelf and stools | oak; mahogany with brass; gray steel; low desk type | none |
+| Line poles and switches | `poles` | 3-7 x 2.4-5 | 6-9 | 12 | outside | steel gantry over switch blades, insulators, post bases in concrete | two posts and a beam | lattice; tube; wood poles; tapered steel | none |
+| Breakers | `breakers` | 2-4 x 1.8-3.2 | 2.5-4 | 8 | outside | tank or post breakers on a stand, bushings, control box | boxes and posts on a stand | oil, three tanks; gas, upright; dead tank with two bushings; vacuum in a cabinet | none |
+
+**Waste**
+
+| Machine | Key | Size, m | High, m | Most | Where | Near | Far | Four looks | Reuse |
+|---|---|---|---|---|---|---|---|---|---|
+| Waste bunker, crane over it | `bunker` | 7-40 x 5-12 | deep 4, crane at 7-9 | 1 | inside | open pit edge with a rail, heap of bags, crane beam with a grab | pit, heap and beam | full heap; low heap; grab open; grab closed over the hopper | none |
+| Heaps between push walls | `heapwall` | 4-9 x 3.4-7 | 1.5-3.5 | 8 | inside | concrete push walls, loose heap, wheel marks on the floor | three walls and a mound | mixed bags; cardboard; cans and bottles; wood and rubble | yard `heaps` |
+| Furnace and boiler | `furnace` | 6-13 x 5-10 | 7-10 | 3 | inside | boiler casing, feed hopper, grate door, gratings at two levels, steam pipe | tall cased box with a hopper | gray panels; blue frame; silver lagging; brown refractory below | none |
+| Filters and scrubbers | `gasclean` | 3-5.5 x 3-5.5 | 6-9 | 6 | inside | bag filter house on legs, hoppers, clean gas duct | box on legs with a duct | square; round scrubber; twin; with a stair tower | `dustcollector` |
+| Sorting line | `sortbelt` | 7-24 x 2.4-4 | 2.8-3.6 | 2 | inside | raised belt, platform with rail, picking places, bins under, screen drum at the head | belt, platform and bins | green; yellow; blue; gray, closed cabin | `conveyor` (js/furnish-millkit.js) |
+| Baler | `baler` | 4.5-8 x 2-3.2 | 2.2-3 | 2 | inside | ram box, hopper, wire feed, bale coming out | two boxes and a bale | green, horizontal; blue; yellow, two-ram; upright, small | none |
+| Loading chute over a trailer | `chute` | 5-13 x 2.8-3.8 | top at 3.6 | 3 | inside | steel lip and hood over an empty trailer place below, curb, rail | hood and pit | open hopper; hood with curtains; with a tamping arm; twin | none |
+| Truck scale with its booth | `truckscale` | 18-24 x 3.2-3.6 | 0.35, booth 2.8 | 1 | outside | steel deck between curbs, ramps both ends, booth with a window at one end, readout | deck and booth | steel deck, white booth; concrete deck; brick booth; pit type, level with the ground | gatehouse of the truck depots (booth) |
+
+**Water, sewage, gas and fuel**
+
+| Machine | Key | Size, m | High, m | Most | Where | Near | Far | Four looks | Reuse |
+|---|---|---|---|---|---|---|---|---|---|
+| Settling basins | `basin` | 6-34 x 4-10 | 0.8 over ground | 5 | outside | concrete walls, water, weirs at the end, walkway with rail, scraper bridge | box, water plane, rail | gray concrete; tiled edge; with a bridge; covered with panels | none |
+| Round settling tanks | `clarifier` | 6-20 x 6-20 | 1 over ground | 4 | outside | round wall, water, bridge to the middle, scum ring, weir teeth | ring, disc and bridge | half bridge; full bridge; domed cover; dry, for cleaning | none |
+| Aeration tanks | `aeration` | 6-34 x 3.6-8 | 1.2 over ground | 6 | outside | long channel, bubbling water, air pipe down the wall, walkways | box, light water, pipe | fine bubbles; surface rotors; brown foam; paddles, clean water (mixing) | none |
+| Digesters | `digester` | 5-16 x 5-16 | 8-13 | 2 | outside | round tank, low cone or dome roof, stair round it, gas pipes on top | cylinder, roof and stair line | concrete with brick skin; steel floating roof; egg shape; stucco | `f-tank` stair and rail |
+| Sludge drying beds | `drying` | 5-24 x 3-6 | 0.6 | 6 | outside | low walls, sand bed, cracked dark sludge, wheel ramp | frame and dark plane | wet; cracked; scraped clean; under a glass roof | none |
+| Screens and grit tank | `screens` | 4-14 x 2.2-4 | 2.5-3.5 | 3 | outside | channel with a slanted bar screen, rake drive, chute into a bin | channel and slanted box | rake; band; drum; oil separator with flat lids | yard `skip` (the bin) |
+| Sand filters | `filters` | 3.4-6.5 x 3-5.5 | 1.6-3 | 6 | inside | open concrete cell, sand and wash troughs, valve row with hand wheels | cell with troughs | concrete; tiled; steel pressure drum, lying; upright pressure | `pipe()` |
+| Water tanks | `watertank` | 5-24 x 5-24 | 5-10 | 4 | outside | round tank, ladder with cage, vent, overflow pipe, hatch | cylinder, roof and ladder | white welded; concrete with ribs; green bolted; brick skirt | `f-tank`, larger |
+| Dosing tanks | `dosing` | 1.2-2.2 x 1.2-2.2 | 1.5-2.4 | 6 | inside | plastic tank in a tray, small pump, thin pipes | cylinder in a tray | white; yellow; blue; steel, black | none |
+| Gas holder | `holder` | 9-34 x 9-34 | 12-26 | 1 | outside | guide frame of iron columns and rings, telescoping bell, stair | frame, cylinder | lattice frame, half full; the same, low; spiral guided, no frame; dry holder, closed, brick base | none |
+| Retort benches | `retorts` | 6-18 x 3-4.6 | 4-5 | 3 | inside | brick bench with rows of iron doors, gas pipes up and over, coal track in front | brick block with door dots | lying, three rows; upright; slanted; bricks blackened, doors open and glowing | none |
+| Condensers and scrubbers | `scrub` | 2-4.6 x 2-4.6 | 5-9 | 8 | outside | tall iron tower, flanges, ladder, spray pipe | cylinder and pipe | riveted black; red lead; square washer; annular condenser, pair | `pipe()` |
+| Purifier boxes | `purifier` | 3.4-7 x 3.4-7 | 1.8-2.6 | 6 | outside | square iron box, bolted lid, lifting beam over it | box and beam | black; red oxide; water-sealed lid; in brick | none |
+| Tar and liquor tanks | `tartank` | 3-8 x 3-8 | 3-6 | 4 | outside | riveted tank, tar runs, valve, ladder | cylinder with a dark streak | black; rust; sunk in a brick ring; lying on saddles | `f-tank` |
+| Fuel tanks in a bund | `fueltank` | 6-14 x 6-14 | 7-12 | 6 | outside | round tank, winding stair, wind rib, foam pipes, bund wall round the group | cylinder, stair line and wall | white cone roof; silver floating roof; cream dome; pale green | `f-tank`, larger |
+| Foam and fire water tanks | `firetank` | 2.6-6 x 2.6-6 | 4-6 | 2 | outside | round tank, red pipes, hose valves, foam cart | cylinder and red pipe | red; white with a red band; steel; concrete | `f-tank` |
+| Truck filling rack under a roof | `rack` | 8-15 x 4-6 | 5-6 | 2 | outside | roof on posts, platform with folding steps, loading arms, meters; both truck places empty | roof, posts and platform | flat roof; gable; two-sided island; bottom loading, no platform | none |
+| Meter house | `meterhouse` | 3-12 x 2.6-6 | 2.8-4 | 1 | outside | small brick or block house, louvers, steel door, pipes in and out | box and roof | red brick, slate; stucco, flat roof; metal; concrete, Japan | none |
+| Wash place for trucks | `washpad` | 4-14 x 4-6 | 0.2, stands 2.4 | 2 | outside | sloped slab, drain grate, hose reel stand, low splash wall | slab and wall | open slab; two walls; with a gantry of sprays; with a small roof | none |
+
+**Depots and docks**
+
+| Machine | Key | Size, m | High, m | Most | Where | Near | Far | Four looks | Reuse |
+|---|---|---|---|---|---|---|---|---|---|
+| Cable winding machines | `winding` | 5-12 x 3.2-5.2 | 3-4.5 | 3 | inside | two large grooved wheels in line, motor and gear, tension carriage, cable through the floor | two discs, box and cable | green wheels; red; cream with brass; black, steam engine | none |
+| Wheel sets on stands | `trucksets` | 2.4-3 x 1.8-2.2 | 0.8-1.1 | 6 | inside | two wheels on an axle, wood chocks, stand | two discs and a bar | spoked; solid; with a motor; in a wheel lathe | none |
+| Body and paint stands | `bodywork` | 4-9 x 2.6-3.6 | 1-2.6 | 6 | inside | stands and trestles, body panel, spray curtain, parts rack | trestles and a panel | bare wood; primer; masked for paint; seat frames | `jobbench` |
+| Cooled containers on plugs | `plugs` | 6.1 x 2.5 | 2.6 a box | 54 | outside | cooled container with its unit, plug post and cable, wash drain; one or two high | box with a dark end | white; pale gray; pale blue; dented, patched | yard `container` |
+| Sorting table and scale | `sorttable` | 2.2-4 x 1.2-1.5 | 0.9-1.3 | 18 | inside | steel table with a lip, hanging or bench scale, bins under, hose | table and box | steel; wood; plastic top; with a short belt | `foodline` fillet |
+| Hoist at the edge | `hoist` | 1.4-2 x 1.4-2 | 3-4 | 3 | outside | post with an arm, winch, hook and rope | post and arm | galvanized; wood mast; painted, hydraulic; with a basket | none |
+
+Fittings of the plans, not machines: repair pits, bus washer, fuel pumps, fare booths, ferry ramp.
+
+**New here, but we have the piece:** Desks = office desks; Roll-off containers = roll-off containers; Standby generators = generators; Tire racks = tire racks; Pipes and spare parts = stacks in the open; Stacked containers = yard containers; Stacked traps = traps; Lobster tanks = livetank; Salted bait bins = iced fish bins; Shop shelves and counter = shop shelves; Rows of seats = station seats.
+
+**From the factories, trades and warehouses as they are:** cooling towers; tanks; shelves; batteries and power units; stacked pallets; lathes and mills; work benches; wood machines; press and filter; welding booths; stacks in the open; iced fish bins; wash and cut line; packing benches; stacked ice.
+
+**Only in the seven new types** (20): truck scale with its booth, heaps between push walls, sorting line, baler, loading chute over a trailer, aeration tanks, settling basins, water tanks, sand filters, wash place for trucks, round settling tanks, sludge drying beds, digesters, purifier boxes, tar and liquor tanks, gas holder, retort benches, line poles and switches, breakers, cooled containers on plugs.
 
 ## Sizes
 
@@ -139,7 +232,7 @@ Everything else is our own figure: all floor shares, machine sizes, room sizes a
 
 **Already drawn outside:** the ferry terminals, the shrimp dock and the fish piers have their slips and piers today, and the tank farm has storage tanks (`js/furniture.js`). The 3D has to fit with those and not draw them twice.
 
-**Known differences from life:** in San Francisco the winding machines are on the first floor and we found no source for where the cars are kept today; ours has both on one floor because our lots are flat. The packs' rail depots are one car long, where real ones hold whole trains.
+**Known differences from life:** in San Francisco the winding machines are on the first floor and we found no source for where the cars are kept today; ours has both on one floor because our lots are flat. Our rail depots hold two or three cars a track, where real ones hold whole trains.
 
 ## Sources
 

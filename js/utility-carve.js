@@ -17,7 +17,7 @@
   const few = (r, M) => {
     let best = null; const e = 0.5, w = wide(r) - 2 * e, d = deep(r) - 2 * e;
     for (const t of [false, true]) { const len = t ? d : w, dep = t ? w : d; if (len < M.w[0] - 0.4 || dep < M.d[0] - 0.4) continue; for (let n = 1; n <= M.most; n++) for (let k = 1; n * k <= M.most; k++) { let mw = Math.min(M.w[1], (len - (n - 1) * M.gap) / n), md = Math.min(M.d[1], k > 1 ? (dep - (k - 1) * M.way) / k : dep - (dep > M.d[0] + M.way ? M.way : 0)); if (M.round) mw = md = Math.min(mw, md); if (mw < M.w[0] - 0.4 || md < M.d[0] - 0.4) continue; const cover = n * k * mw * md; if (!best || cover > best.cover * 1.03) best = { cover, t, n, k, mw, md, len, dep }; } }
-    if (!best) return []; const b = best, out = [], sx = (b.len - b.n * b.mw) / b.n, sy = (b.dep - b.k * b.md) / b.k; for (let j = 0; j < b.k; j++) for (let i = 0; i < b.n; i++) { const x = e + i * (b.mw + sx) + sx / 2, y = e + (b.k > 1 ? j * (b.md + sy) + sy / 2 : 0); out.push((b.t ? [r[0] + y, r[1] + x, r[0] + y + b.md, r[1] + x + b.mw] : [r[0] + x, r[1] + y, r[0] + x + b.mw, r[1] + y + b.md]).map(r2)); } return out;
+    if (!best) return []; const b = best, out = [], sx = (b.len - b.n * b.mw) / b.n, sy = (b.dep - b.k * b.md) / b.k; for (let j = 0; j < b.k; j++) for (let i = 0; i < b.n; i++) { const x = e + i * (b.mw + sx) + sx / 2, y = e + (b.k > 1 || M.mid ? j * (b.md + sy) + sy / 2 : 0); out.push((b.t ? [r[0] + y, r[1] + x, r[0] + y + b.md, r[1] + x + b.mw] : [r[0] + x, r[1] + y, r[0] + x + b.mw, r[1] + y + b.md]).map(r2)); } return out;
   };
   const mach = (m) => F.MACHINES[m] || {};
   // an area with a machine in it
@@ -38,8 +38,8 @@
   // ---------------------------------------------------------------- works: the factories' plan, in this form
   L.works = (o, T, rnd, opt, i) => {
     Q.install(); const p = MB.factoryCarve.carve({ W: o.W, D: o.D, type: o.type }, { seed: (opt.seed | 0) + i * 1000 }); Q.remove(); if (!p) return null;
-    const f = F.FLOWS[T.flow], W = o.W, to = (r) => { const a = p.to(r[0], r[1]), b = p.to(r[2], r[3]), u = [a[0], b[0]].map((x) => (p.flipped ? W - x : x)); return [Math.min(...u), Math.min(a[1], b[1]), Math.max(...u), Math.max(a[1], b[1])].map(r2); }, AR = MB.wareRules.AREAS;
-    const name = (a) => (a.kind !== 'dock floor' ? a.label : a.goes === 'in' ? f.in : a.goes === 'out' ? f.out : f.in === f.out ? f.in : `${f.in}, ${f.out[0].toLowerCase()}${f.out.slice(1)}`);
+    const f = Object.assign({}, F.FLOWS[T.flow], T.names), W = o.W, to = (r) => { const a = p.to(r[0], r[1]), b = p.to(r[2], r[3]), u = [a[0], b[0]].map((x) => (p.flipped ? W - x : x)); return [Math.min(...u), Math.min(a[1], b[1]), Math.max(...u), Math.max(a[1], b[1])].map(r2); }, AR = MB.wareRules.AREAS;
+    const name = (a) => (a.kind !== 'dock floor' ? a.label : a.back && f.behind ? f.behind : a.goes === 'in' ? f.in : a.goes === 'out' ? f.out : f.in === f.out ? f.in : `${f.in}, ${f.out[0].toLowerCase()}${f.out.slice(1)}`);
     const floors = p.inside.floors.map((q) => ({ from: q.from, to: q.to, areas: q.areas.map((a) => { const c = { kind: a.kind === 'step' ? 'step' : a.kind, label: name(a), rect: to(a.rect), fit: (a.fit || []).map(to), m: a.m, way: a.kind === 'aisle' || a.kind === 'dock floor', cold: a.cold }; if (a.m && mach(a.m).most) stocked(c, a.m, T.jp); if (a.kind === 'supplies') c.label = 'Supplies'; return c; }) }));
     const lot = p.lot.map((a) => ({ kind: a.kind, label: a.label || (AR[a.kind] || {}).label || a.kind, rect: a.rect, fit: a.m && mach(a.m).most ? fit(a.rect, a.m) : a.fit || [], m: a.m, n: a.n, along: a.along, round: a.m && mach(a.m).round, green: (AR[a.kind] || {}).green, way: (AR[a.kind] || {}).drive || (AR[a.kind] || {}).foot }));
     return { building: p.building, lot, floors, trucks: p.stands.filter((r) => r[1] >= 0), doors: p.doors.map((d) => ({ at: d.at, out: d.out, w: d.w, kind: d.kind === 'front' || d.kind === 'steel' ? d.kind : 'big' })), problems: p.problems.filter((s) => !(T.flow === 'substation' && s === 'no break room')).map((s) => 'works: ' + s) };
@@ -47,7 +47,7 @@
 
   // ---------------------------------------------------------------- barns
   // the floor in its own frame: the vehicle doors at y 0, x along them; T.rear turns it so that they look away from the street
-  L.barn = (o, T, rnd) => {
+  L.barn = (o, T, rnd) => { if (T.along && o.W >= T.along) return along(o, T, rnd);
     const { W, D } = o, V = Q.VEHICLES[T.veh], jp = T.jp, side = W > 26 ? 1.5 : 0.6, tail = T.rear ? 3.6 : 1.5, max = T.max || [99, 99], lot = [], add = adder(lot);
     let bw = Math.min(W - 2 * side, max[0]), bd = Math.min(D - T.apron - tail, max[1]); let spare = W - 2 * side - bw; if (spare < 3.8) { bw += spare; spare = 0; } bw = r2(bw); bd = r2(bd); const front = T.rear ? T.apron : D - tail - bd, B = [side, front, r2(side + bw), r2(front + bd)], levels = T.fl[0];
     const I = hall(bw, bd, T, V, levels, rnd); if (!I) return null; const f = (r) => (T.rear ? [B[0] + r[0], B[3] - r[3], B[0] + r[2], B[3] - r[1]] : [B[0] + r[0], B[1] + r[1], B[0] + r[2], B[1] + r[3]]).map(r2);
@@ -60,6 +60,15 @@
     if (spare) { const x0 = B[2], x1 = W, n = Math.max(1, Math.floor((x1 - x0 - 0.4) / lane)), l = bd, k = Math.floor((l - 1 + V.gap) / (V.l + V.gap)), w = (x1 - x0) / n, pl = []; for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const c = x0 + w * (i + 0.5), y = front + (l - (k * (V.l + V.gap) - V.gap)) / 2 + j * (V.l + V.gap); pl.push([c - 1.3, y, c + 1.3, y + V.l].map(r2)); } add(rail ? 'tracks' : 'stands', `${V.label} outside`, [x0, front, x1, B[3]], { places: pl, way: true, rail: rail ? 'v' : null, tracks: n }); } else add('side way', 'Side way', [B[2], front, W, B[3]], { way: true });
     return { building: B, lot, floors: I.floors, doors, count: I.count };
   };
+  // a wide lot: the tracks run along the street, several cars on each, and leave at one end of the lot; the crew's rooms face the street
+  function along(o, T, rnd) {
+    const { W, D } = o, lot = [], add = adder(lot), tail = 4.4, side = 1.5, front = T.apron, B = [side, front, r2(W - tail), r2(D - 1.5)], I = hall(r2(deep(B)), r2(wide(B)), Object.assign({}, T, { rear: false, ends: true }), Q.VEHICLES[T.veh], 1, rnd); if (!I) return null;
+    const f = (r) => [B[2] - r[3], B[1] + r[0], B[2] - r[1], B[1] + r[2]].map(r2), desk = I.floors[0].areas.find((a) => a.kind === 'dispatch').rect;
+    for (const a of I.floors[0].areas) { for (const k of ['rect', 'fit', 'places', 'pits']) if (a[k]) a[k] = k === 'rect' ? f(a[k]) : a[k].map(f); if (a.rail) a.rail = 'u'; }
+    const doors = I.doors.map((d) => (d.kind === 'front' ? { at: [r2(B[2] - (desk[1] + desk[3]) / 2), B[1]], out: [0, -1], kind: 'front', w: 1 } : { at: [r2(B[2] - d.y), r2(B[1] + d.x)], out: [-d.out[1], 0], kind: d.kind, w: d.w }));
+    add('apron', 'Front walk', [0, 0, W, front], { way: true }); add('side way', 'Side way', [0, front, side, D], { way: true }); add('side way', 'Side way', [side, B[3], B[2], D], { way: true }); add('tracks', 'Tracks to the line', [B[2], front, W, D], { way: true, rail: 'u', lines: doors.filter((d) => d.kind === 'big').map((d) => d.at[1]) });
+    return { building: B, lot, floors: I.floors, doors, count: I.count };
+  }
   function hall(w, d, T, V, levels, rnd) {
     const R = Q.BARNROOMS, jp = T.jp, areas = [], add = adder(areas), doors = [], walk = w < 20 ? 1.3 : 1.6, sd = clamp(w * 0.13, w < 22 ? 2.9 : 3.4, 5.6), last = levels > 1 && w * d > F.TWO ? ['stair'] : [], through = V.through && d - V.through > V.l + 1.6 ? V.through : 0;
     const strip = (keys, x0, x1, y0, y1, face, up) => { const l = share(keys, R, y1 - y0); if (!l) return false; let y = y0; keys.forEach((k, i) => { const e = i === keys.length - 1 ? y1 : y + l[i], a = add(k, R[k].label, [x0, y, x1, e], { room: true, up }); if (R[k].m && a) stocked(a, R[k].m, jp); y = e; }); return true; };
@@ -68,7 +77,8 @@
     if (fill > 9 && !crew.includes('canteen') && levels < 2) crew.splice(crew.length - last.length, 0, 'canteen'); // (long ones have room for a canteen)
     if (!strip(T.rear ? crew.slice().reverse() : crew, 0, sd, 0, d)) return null; add('aisle', 'Walk', [sd, 0, sd + walk, d], { way: true });
     // the shops: down the other side where buses drive through, else across the back
-    const flush = !through && d - walk - 3.2 < V.l + 0.9; let x0 = sd + walk, x1 = w, y1 = d; const wind = T.shops.includes('winding');
+    const cars = (l) => Math.floor((l - 0.9 + V.gap) / (V.l + V.gap)), flush = !through && (d - walk - 3.2 < V.l + 0.9 || (!!T.ends && cars(d - walk - 3.2) < cars(d))); // (along the street: the shops go down the side where across the end they would cost each track a car)
+    let x0 = sd + walk, x1 = w, y1 = d; const wind = T.shops.includes('winding');
     if (through || flush) { const ss = clamp(w * 0.17, flush ? 3.6 : 4.6, 7.5); let l = T.shops.slice(); while (sum(l, (k) => R[k].room[0]) > d - through) l.pop(); if (!strip(l, w - ss, w, 0, d - through)) return null; x1 = w - ss; }
     else { const bs = wind ? clamp(d * 0.42, 9, 17) : clamp(d * 0.2, jp ? 3.2 : 4.4, 9); let l = T.shops.slice(); while (l.length > 1 && sum(l, (k) => R[k].room[0]) > x1 - x0) l.pop(); const s = share(l, R, x1 - x0); if (!s) return null; let x = x0; l.forEach((k, i) => { const e = i === l.length - 1 ? x1 : x + s[i]; stocked(add(k, R[k].label, [x, d - bs, e, d], { room: true }), R[k].m, jp); x = e; }); add('aisle', 'Walk', [x0, d - bs - walk, x1, d - bs], { way: true }); y1 = d - bs - walk; }
     // the lanes: storage first, then the wash, then those over pits, next to the shops
@@ -107,19 +117,21 @@
 
   // ---------------------------------------------------------------- a yard on both sides of a lane
   L.yard = (o, T, rnd) => {
-    const { W, D } = o, E = Q.EDGE, jp = T.jp, lot = [], add = adder(lot), lw = T.lane, [S1, S2] = Q.STALL(jp), one = W - lw < 17 || W < 24, hw = between(T.house[0], rnd, one ? W - lw - 0.8 : (W - lw) * 0.62 - 1), hd = between(T.house[1], rnd, D * 0.42);
+    const { W, D } = o, E = Q.EDGE, jp = T.jp, lot = [], add = adder(lot), left = T.spare.slice(), lw = T.lane, [S1, S2] = Q.STALL(jp), one = W - lw < 17 || W < 24, hw = between(T.house[0], rnd, one ? W - lw - 0.8 : (W - lw) * 0.62 - 1), hd = between(T.house[1], rnd, D * 0.42);
+    // (what the ground left over is for: the next thing on the type's list, or planting where that does not fit)
+    const spare = (r) => { const q = left.shift(), a = add('plot', q ? q.label : 'Planting', r); if (a && q) stocked(a, q.m, jp); if (a && !a.fit.length) { a.kind = 'planting'; a.label = 'Planting'; a.green = true; } return a; };
     let H = null; for (let k = 0; k < 5 && !H; k++) H = house(r2(Math.min(hw * (1 + k * 0.08), one ? W - lw - 0.8 : 99)), r2(hd * (1 + k * 0.05)), T, rnd); if (!H) return null;
     const least = (q, w) => { const m = mach(q.m), a = Math.min(m.w[0], m.d[0]) + 1, b = Math.max(m.w[0], m.d[0]) + 1; return Math.min(m.stock ? 4 : w > b ? a + m.way * 0.6 : b, 40); };
     // the house's side holds it, the cars and the end of the work; the other side starts it
     const wa = one ? W - lw : clamp(Math.max(H.w + 1.4, (W - lw) * 0.5), H.w + 1, W - lw - 6.5), x0 = wa, x1 = wa + lw, two = !one, v0 = E + (T.fence ? 0 : 1.4); add('planting', 'Planting', [0, 0, x0, E], { green: true }); add('gate', 'Gate', [x0, 0, x1, E], { way: true }); if (two) add('planting', 'Planting', [x1, 0, W, E], { green: true });
     const p = put(H, 0.6, v0), vb = r2(v0 + H.d), out = Object.assign(p, { lot }); add('walk', 'Walk', [0, E, x0, v0], { way: true }); add('side way', 'Side way', [0, v0, 0.6, vb], { way: true }); const free = x0 - 0.6 - H.w; let v = vb + 1.4; add('walk', 'Walk', [0, vb, x0, v], { way: true });
-    if (free > S2 + 1) { const n = Math.floor((vb - v0) / S1); const x = 0.6 + H.w; add('stalls', 'Cars', [x0 - S2, v0, x0, vb], { n, along: 'v' }); if (free > S2 + 5.5) { add('walk', 'Walk', [x, v0, x + 1.6, vb], { way: true }); stocked(add('plot', 'Pipes and spare parts', [x + 1.6, v0, x0 - S2, vb]), 'pipes', jp); } else add('walk', 'Walk', [x, v0, x0 - S2, vb], { way: true }); }
-    else { add('walk', 'Walk', [0.6 + H.w, v0, x0, vb], { way: true }); const n = clamp(Math.floor((D * 0.16) / S1), 2, 6), len = n * S1; if (wa > S2 + 3 && sum(T.plots, (q) => least(q, wa)) < D - v - len) { add('stalls', 'Cars', [x0 - S2, v, x0, v + len], { n, along: 'v' }); const k = [0, v, x0 - S2, v + len]; stocked(add('plot', 'Pipes and spare parts', k), 'pipes', jp); lot[lot.length - 1].beside = true; if (!lot[lot.length - 1].fit.length) { lot[lot.length - 1].kind = 'planting'; lot[lot.length - 1].label = 'Planting'; lot[lot.length - 1].green = true; } v += len; } }
+    if (free > S2 + 1) { const n = Math.floor((vb - v0) / S1); const x = 0.6 + H.w; add('stalls', 'Cars', [x0 - S2, v0, x0, vb], { n, along: 'v' }); if (free > S2 + 5.5) { add('walk', 'Walk', [x, v0, x + 1.6, vb], { way: true }); spare([x + 1.6, v0, x0 - S2, vb]); } else add('walk', 'Walk', [x, v0, x0 - S2, vb], { way: true }); }
+    else { add('walk', 'Walk', [0.6 + H.w, v0, x0, vb], { way: true }); const n = clamp(Math.floor((D * 0.16) / S1), 2, 6), len = n * S1; if (wa > S2 + 3 && sum(T.plots, (q) => least(q, wa)) < D - v - len) { add('stalls', 'Cars', [x0 - S2, v, x0, v + len], { n, along: 'v' }); const k = [0, v, x0 - S2, v + len]; spare(k).beside = true; v += len; } }
     // the work: up the far side of the lane, over the end of it, back down to the house
     const turnW = two ? Math.min(9, (W - x1) * 0.55) : 0, turnD = two && D > 34 ? (T.lane > 10 ? 14 : 7.5) : 0; add('lane', 'Lane', [x0, E, x1, D], { way: true }); if (turnD) add('lane', 'Turning place', [x1, D - turnD, x1 + turnW, D], { way: true });
     const col = (l, r) => { let len = deep(r); const w = wide(r), lo = sum(l, (q) => least(q, w)); if (lo > len) return false; const s = sum(l, (q) => q.share); let y = r[1]; l.forEach((q, i) => { const e = i === l.length - 1 ? r[3] : y + least(q, w) + ((len - lo) * q.share) / s; stocked(add('plot', q.label, [r[0], y, r[2], e], { drive: q.drive }), q.m, jp); y = e; }); return true; };
     const l = T.plots.slice(); if (!two) return col(l, [0, v, x0, D]) ? out : null; const la = D - v, lb = D - E, sa = la * wa, sb = lb * (W - x1), tot = sum(l, (q) => q.share); let k = 0, s = 0, best = null; for (k = 1; k < l.length; k++) { s = sum(l.slice(0, k), (q) => q.share) / tot; const e = Math.abs(s - sb / (sa + sb)); if (!best || e < best.e) best = { e, k }; }
-    const up = l.slice(0, best.k), down = l.slice(best.k).reverse(), rb = [x1, E, W, D]; if (turnD) { rb[3] = D - turnD; if (W - x1 - turnW > 2) { const c = [x1 + turnW, D - turnD, W, D]; stocked(add('plot', 'Pipes and spare parts', c), 'pipes', jp); const a = lot[lot.length - 1]; if (!a.fit.length) { a.kind = 'planting'; a.label = 'Planting'; a.green = true; } } }
+    const up = l.slice(0, best.k), down = l.slice(best.k).reverse(), rb = [x1, E, W, D]; if (turnD) { rb[3] = D - turnD; if (W - x1 - turnW > 2) { const c = [x1 + turnW, D - turnD, W, D]; spare(c); } }
     return col(up, rb) && col(down, [0, v, x0, D]) ? out : null;
   };
 
@@ -159,6 +171,7 @@
     lot.forEach((a, i) => { if (over(a.rect, B)) say(`${a.label} over the building`); for (let j = 0; j < i; j++) if (over(a.rect, lot[j].rect)) say(`${a.label} over ${lot[j].label}`); });
     const green = sum(lot.filter((a) => a.green), (a) => area(a.rect)) / (W * D); if (green > 0.16) say(`${Math.round(green * 100)}% of the lot is planting`);
     const ways = lot.filter((a) => a.way), seen = new Set(), q = []; ways.forEach((a, i) => { if (a.rect[1] < 0.02) { seen.add(i); q.push(i); } }); while (q.length) { const i = q.pop(); ways.forEach((a, j) => { if (!seen.has(j) && touch(ways[i].rect, a.rect) > 0.55) { seen.add(j); q.push(j); } }); } ways.forEach((a, i) => { if (!seen.has(i) && !/^side way$/.test(a.kind)) say(`no way from the street to ${a.label}`); });
+    if (T.shape === 'yard') lot.forEach((a, i) => { if (a.kind === 'plot' && lot.some((b, j) => j < i && b.kind === 'plot' && b.label === a.label)) say(`${a.label} twice`); });
     for (const a of lot) { if (['plot', 'stalls'].includes(a.kind) && !ways.some((b) => touch(a.rect, b.rect) > 1.2)) say(`no way to ${a.label}`); if (a.kind === 'plot' && !a.fit.length && !(a.places || []).length) say(`nothing fits at ${a.label}`); }
     for (const Fl of p.floors) {
       const l = Fl.areas, name = Fl.from ? 'upstairs' : 'ground', t = sum(l, (a) => area(a.rect)); if (Math.abs(t - area(B)) > area(B) * 0.004 + 0.3) say(`${name}: ${r2(area(B) - t)} m2 is nothing`); for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) if (over(l[i].rect, l[j].rect)) say(`${name}: ${l[i].label} over ${l[j].label}`);

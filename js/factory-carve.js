@@ -42,7 +42,7 @@
   const cover = (a) => sum(a.fit, area) / area(a.rect);
 
   // ---------------------------------------------------------------- which step is on which floor
-  // Goods come in and go out on the ground, with the heavy work. The rest goes up by the freight lift and comes down floor by floor
+  // Goods come in and go out on the ground, with the heavy work. The rest goes up by the freight elevator and comes down floor by floor
   L.levels = (T, levels, size = 0) => {
     const steps = Q.LINES[T.line], up = levels > 1 && !T.one ? steps.filter((k) => !Q.STEPS[k].g) : [], ground = steps.filter((k) => !up.includes(k)), k = levels - 1; if (levels < 2) return [{ from: 0, to: 0, steps }];
     const list = up.length ? up : ['supplies2'], out = [{ from: 0, to: 0, steps: ground }], share = (c) => sum(c, (q) => Q.STEPS[q].share), some = [['food', 'tanks'].includes(T.flow) ? 'cartons' : 'stockup', 'supplies2'].filter((q) => !steps.includes(q) && !list.includes(q));
@@ -145,7 +145,7 @@
     const T0 = Q.TYPES[o.type]; if (!T0) return null; const rnd = rng((opt.seed | 0) * 7919 + 131), F = Q.FLOWS[T0.flow]; if (T0.use) o = Object.assign({}, o, { W: Math.min(o.W, T0.use[0]), D: Math.min(o.D, T0.use[1]) }); const { W, D } = o;
     const x0 = rnd(), rolled = opt.levels || T0.fl[0] + Math.floor(x0 * (T0.fl[1] - T0.fl[0] + 1)), high = F.tall || (W * D > Q.LARGE && !Q.LINES[T0.line].some((k) => !Q.STEPS[k].g && !['cartons', 'cans'].includes(k))) || (T0.one && W * D > Q.LARGE), flip = rnd() < 0.5, ways = T0.city ? ['wall'] : W < 28 ? mixed(['front', 'wall'], rnd) : mixed(['front', 'side', 'back'], rnd).concat('wall'); let best = null;
     for (const w of ways) for (let i = 0; i < 26; i++) {
-      const T = Object.assign({}, T0, { kind: T0.flow, levels: high ? 1 : rolled }), wet = T.quay && o.water, rail = T.rail && rnd() < 0.6, kind = { max: F.max, docks: F.docks, floor: L.floor, through: wet ? 'quay' : rail ? 'rail' : null }; T.rail = w === 'wall' && rail; if (kind.through && w !== 'front' && w !== 'wall' && i < 13) continue;
+      const T = Object.assign({}, T0, { kind: T0.flow, levels: high ? 1 : rolled }), wet = T.quay && o.water, rail = T.rail && (T.rail === 'always' || rnd() < 0.6), kind = { max: F.max, docks: F.docks, floor: L.floor, through: wet ? 'quay' : rail ? 'rail' : null }; T.rail = w === 'wall' && rail; if (kind.through && w !== 'front' && w !== 'wall' && i < 13) continue;
       const add = yards(o, T0, F, kind, w, i, rnd), p = MB.wareCarve[w](Object.assign({}, o, { W: r2(W - add.side), D: r2(D - add.back) }), T, kind, rnd, w); if (!p || !p.inside) continue;
       plots(p, o, T0, F, add, w, rnd); trucks(p, F, T, rnd); p.waste = sum(p.lot.filter((a) => (A.AREAS[a.kind] || {}).green), (a) => area(a.rect)) / (W * D); p.levels = T.levels; p.flow = T0.flow; p.type = o.type;
       p.problems = L.check(o, p); p.score = -p.problems.length * 100 - Math.max(0, p.waste - 0.05) * 60 + (add.side ? 2 : 0) + (add.back ? 1 : 0) + (p.big ? 3 : 0) + rnd() * 3; if (!best || p.score > best.score) best = p; if (i > 3 && !best.problems.length) break;
@@ -156,12 +156,12 @@
   function yards(o, T, F, kind, w, i, rnd) {
     const { W, D } = o, out = { side: 0, back: 0 }; if (w === 'wall') return out; const jp = T.jp, lane = jp ? 5 : Q.LANE;
     if (T.yard) { out.back = r2(5.6 + rnd() * 1.4); return out; }
-    if (W > (jp ? 42 : 52) && rnd() < (i < 13 ? 0.85 : 0.4)) out.side = r2(lane + clamp(W * 0.08, 3.6, 7) + rnd() * 1.4);
+    if (W > (jp ? 42 : 52) && rnd() < (F.scale ? 1 : i < 13 ? 0.85 : 0.4)) out.side = r2(lane + clamp(W * 0.08, 3.6, 7) + rnd() * 1.4);
     if (!kind.through && w !== 'back' && D > (jp ? 34 : 48) && rnd() < (out.side ? 0.3 : 0.75)) out.back = r2((jp ? 3.2 : 3.8) + rnd() * 2 + (w === 'side' ? 1.2 : 0)); return out;
   }
   function plots(p, o, T, F, add, w, rnd) {
     const { W, D } = o, W1 = r2(W - add.side), D1 = r2(D - add.back), E = A.EDGE, put = (kind, r, more) => p.lot.push(Object.assign({ kind, rect: r.map(r2) }, more));
-    const lay = (l, r, v) => { const L0 = v ? deep(r) : wide(r), n = clamp(Math.floor(L0 / 5), 1, l.length + (L0 > 60 ? 1 : 0)), k = []; for (let i = 0; i < n; i++) k.push(l[i % l.length]); const s = sum(k, (q) => q.share); let x = v ? r[1] : r[0]; k.forEach((q, i) => { const e = i === k.length - 1 ? (v ? r[3] : r[2]) : x + (L0 * q.share) / s, c = v ? [r[0], x, r[2], e] : [x, r[1], e, r[3]]; put('plot', c, { label: q.label, m: q.m, fit: L.fit(c.map(r2), q.m) }); x = e; }); };
+    const lay = (l, r, v) => { const L0 = v ? deep(r) : wide(r), n = clamp(Math.floor(L0 / 5), 1, l.length + (L0 > 60 && !F.once ? 1 : 0)), k = []; for (let i = 0; i < n; i++) k.push(l[i % l.length]); const s = sum(k, (q) => q.share); let x = v ? r[1] : r[0]; k.forEach((q, i) => { const e = i === k.length - 1 ? (v ? r[3] : r[2]) : x + (L0 * q.share) / s, c = v ? [r[0], x, r[2], e] : [x, r[1], e, r[3]]; put('plot', c, { label: q.label, m: q.m, fit: L.fit(c.map(r2), q.m) }); x = e; }); };
     if (add.side) { const lane = T.jp ? 5 : Q.LANE; put('planting', [W1, 0, W, E]); put('drive', [W1, E, W1 + lane, D1]); lay(mixed(F.side, rnd), [W1 + lane, E, W, D1], true); }
     if (add.back) { let y = D1; if (w === 'side') { put('walk', [0, D1, W, D1 + 1.2]); y += 1.2; } lay(T.yard || mixed(F.back, rnd), [0, y, W, D], false); }
   }
