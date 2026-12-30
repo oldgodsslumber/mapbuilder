@@ -299,7 +299,7 @@
     cleaners: { must: ['counter', 'conveyor'], expected: [{ any: ['tag station'], from: 45, wide: 5 }] },
     laundromat: { must: ['washer', 'dryer'], expected: [{ any: ['folding table', 'washer island'], from: 45, wide: 6, deep: 7 }, { any: ['chair'], from: 45, wide: 7 }] },
     'civic:chapel': { must: ['altar', 'pew'] },
-    'civic:classroom': { must: ['board', "teacher's desk", 'table'] },
+    'civic:classroom': { must: ['board', "teacher's desk", ["pupil's desk", 'table']] },
     'civic:warehouse': { must: ['shipping desk', 'shelving'] },
     'hall:lobby': { must: ['front desk', ['club chair', 'sofa', 'bench']], roomy: [{ role: 'sofa', from: 65 }] },
     'hall:banquet': { must: ['table', 'chair'], roomy: [{ role: 'band stand', from: 80 }] },

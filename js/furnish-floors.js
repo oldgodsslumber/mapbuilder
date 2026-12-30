@@ -96,7 +96,7 @@
   // paint, relief, finish, tint }. A colorway: [face, face2 (checker / accents), grout].
   const PATTERNS = {
     tile: { size: 1.2, tiles: 4, cell: grid(4), g: 2.6, b: 3, ways: [[0xf0eee8, null, 0xb8b4aa], [0xe8dcc0, null, 0x9a8a70], [0xa8c0a8, null, 0xe8e6e0], [0x2a2a2c, null, 0x6a6a6a]], finish: { rough: 0.22, env: 0.45, normal: 0.5 } },
-    checker: { size: 1.2, tiles: 4, cell: grid(4), g: 2, b: 2, ways: [[0x1c1c1e, 0xf2f0ea, 0x8a8a86], [0xb02a28, 0xf2f0ea, 0x9a9690], [0x2a4a8a, 0xf2f0ea, 0x9a9690], [0x2f6a3c, 0xece4cc, 0x9a9690]], finish: { rough: 0.2, env: 0.5, normal: 0.45 } },
+    checker: { size: 1.2, tiles: 4, cell: grid(4), g: 2, b: 2, ways: [[0x1c1c1e, 0xf2f0ea, 0x8a8a86], [0x8f3d36, 0xe9e4d8, 0x9a9690], [0x4a6078, 0xe9e6de, 0x9a9690], [0x557360, 0xe8e2d0, 0x9a9690]], finish: { rough: 0.2, env: 0.5, normal: 0.45 } },
     hex: { size: 1.2, tiles: 12, cell: hexes(12, 14, 1), g: 2.4, b: 2, ways: [[0xf2f0ea, null, 0xaaa69e], [0xf2f0ea, 0x1c1c1e, 0x9a968e], [0xb8654a, null, 0x8a8278]], finish: { rough: 0.25, env: 0.4, normal: 0.5 } },
     penny: { size: 1.2, tiles: 48, cell: hexes(48, 56, 0.9), g: 0, b: 1.5, ways: [[0xf2f0ea, null, 0x9a968e], [0xf2f0ea, 0x1c1c1e, 0x8a867e], [0x3a6aa8, 0xf2f0ea, 0xc8c4bc]], finish: { rough: 0.25, env: 0.4, normal: 0.6 } },
     quarry: { size: 1.2, tiles: 6, cell: grid(6), g: 7, b: 5, ways: [[0xa84a30, null, 0x8a847a], [0xc89a68, null, 0x8a847a]], finish: { rough: 0.7, env: 0.1, normal: 0.7 } },
@@ -104,7 +104,7 @@
     terrazzo: { size: 1.2, tiles: 1, cell: grid(1), g: 3, b: 0.5, ways: [[0xddd8cc, null, 0xb8923a], [0xb8b6b2, null, 0xb8923a], [0xd8c8b0, null, 0x9a9a9a]], finish: { rough: 0.15, env: 0.55, normal: 0.2 } },
     'wood-strip': { size: 1.2, tiles: 12, cell: planks(12, 3), g: 1.2, b: 1.5, tint: true, finish: { rough: 0.42, env: 0.3, normal: 0.45 } },
     parquet: { size: 1.2, tiles: 4, cell: basket(4, 4), g: 1, b: 1, tint: true, finish: { rough: 0.4, env: 0.3, normal: 0.45 } },
-    vct: { size: 1.2, tiles: 4, cell: grid(4), g: 1, b: 0.6, ways: [[0x1e1e20, 0xeeeae0, 0x6a6a66], [0xa82a28, 0xeeeae0, 0x6a6a66], [0x2f5a3a, 0xe8dcc0, 0x6a6a66], [0xd8d2c4, null, 0x8a8680], [0xc6c8c6, null, 0x8c8e8c], [0xbcb19c, null, 0x857c6c], [0xacb8ab, null, 0x7c877c], [0x36363b, null, 0x26262a]], finish: { rough: 0.32, env: 0.3, normal: 0.25 } },
+    vct: { size: 1.2, tiles: 4, cell: grid(4), g: 1, b: 0.6, ways: [[0x1e1e20, 0xeeeae0, 0x6a6a66], [0x8c4038, 0xe8e4d8, 0x6a6a66], [0x557060, 0xe6dfcc, 0x6a6a66], [0xd8d2c4, null, 0x8a8680], [0xc6c8c6, null, 0x8c8e8c], [0xbcb19c, null, 0x857c6c], [0xacb8ab, null, 0x7c877c], [0x36363b, null, 0x26262a]], finish: { rough: 0.32, env: 0.3, normal: 0.25 } },
     'sheet-vinyl': { size: 1.0, px: 512, tiles: 1, tint: true, finish: { rough: 0.38, env: 0.25, normal: 0.15 } },
     carpet: { size: 0.5, px: 512, tiles: 1, tint: true, finish: { rough: 1, env: 0, normal: 0.13 } },
     'carpet-tile': { size: 1.0, px: 1024, tiles: 2, cell: grid(2), g: 0.8, b: 0.3, tint: true, finish: { rough: 1, env: 0, normal: 0.2 } },

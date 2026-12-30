@@ -55,7 +55,7 @@
       if (typeof style === 'string') s.style = style;
       if (isJP(room)) s.jp = 1; // (signs in Japanese)
       // (a restaurant buys its tables and its seats in one color: a booth's as the floor's)
-      if (room.recipe === 'restaurant' && s.colors) {
+      if (/^(restaurant|diner)$/.test(room.recipe) && s.colors) {
         const m = L.match || (L.match = {});
         if (fid === 'table' && s.top === 'laminate' && s.colors.top != null) s.colors.top = m.top != null ? m.top : (m.top = s.colors.top);
         if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && s.colors.cover != null) s.colors.cover = m.cover != null ? m.cover : (m.cover = s.colors.cover);
@@ -6231,7 +6231,7 @@
         const small = () => L.roll('shoptable', 'rustic', Object.assign({ look: ['barrel'], goods: [cellGoods()] }, wood0), { w: 0.9, d: 0.7, h: 0.78 }), g = () => [goodsTable(cellGoods()), 'display table'];
         const list = gro ? (jpG ? [table('jars', 'crates'), table('bouquets', 'barrel')] : [table('bread'), table('jars', 'crates'), table('bouquets', 'barrel'), table('sweets', 'barrel'), table('jars')]) : general ? [g, () => [small(), 'display table'], () => [small(), 'display table']] : [() => [L.roll('surplusfix', 'surplus', { kind: ['tent'] }), 'tent'], g, () => [make(0), 'round rack'], g, () => [make(1), 'four-way rack'], g, () => [make(0), 'round rack'], g];
         const lo = gro ? 1.55 : WALL_D + (general ? 0.85 : 0.8), qx = [Math.min(X(0), X(u0)), Math.max(X(0), X(u0))];
-        for (const mk of list) {
+        const pitch = (all) => { for (const mk of all) {
           const [sp, role] = mk(), f = L.fp(sp), w = f.mx[0] - f.mn[0], d = f.mx[1] - f.mn[1]; let got = null;
           for (let y = (general ? y0 : 1.5) + d / 2; y + d / 2 <= y1 + 0.05 && !got; y += 0.1) for (let u = W - lo - w / 2; u - w / 2 >= lo && !got; u -= 0.1) {
             const x = X(u), r = [x - w / 2 - 0.85, y - d / 2 - 0.85, x + w / 2 + 0.85, y + d / 2 + 0.85];
@@ -6239,8 +6239,12 @@
             if ((x - w / 2 < qx[1] && x + w / 2 > qx[0] && y - d / 2 < yQ - 0.6) || (Math.abs(x - door.x) < w / 2 + door.w / 2 + 0.1 && y - d / 2 < 2.0)) continue;
             got = L.put(sp, x - (f.mn[0] + f.mx[0]) / 2, y - (f.mn[1] + f.mx[1]) / 2, 0, 0, { role });
           }
-        }
+        } };
+        pitch(list);
         if (gro) L.n = n0;
+        // (a floor the tent has all to itself: the tent out, clothes and gear on tables instead)
+        const tent = kind === 'outfitter' && !L.pieces.some((p) => /^(display table|round rack|four-way rack)$/.test(p.role || '')) && L.pieces.findIndex((p) => p.role === 'tent');
+        if (tent !== false && tent >= 0) { L.pieces.splice(tent, 1); pitch(list.slice(1)); }
       }
       if (antiques) antiqueRows(L, R, out, { X, u0, u1, uL, y0, y1, yQ, sd });
       if (books) bookFloor(L, R, out, { X, u0, u1, uL, y0, y1, yQ, sd, W });
@@ -6281,7 +6285,7 @@
       : drink
       ? [{ make: lWall(lMix), role: 'bottle shelves', repeat: true, step: 0.2 }, ...(kind === 'liquor' ? [{ make: lWall(['wine'], 'rack', 1.8), role: 'wine rack', max: 3, step: 0.2 }] : [])]
       : market
-        ? [...(kind === 'grocer' && isJP(room) ? ['sacks', 'vats'].map((k) => ({ make: (len) => (len >= 1.25 ? L.roll('tradefix', 'street', { kind: [k], goods: [k === 'vats' ? 'miso' : 'rice'], look: ['cedar'], species: ['pine'] }, { w: 1.1 }) : null), role: k === 'vats' ? 'miso vats' : 'rice sacks', max: 1, step: 0.2 })) : []), ...(kind === 'grocer' ? [{ make: rustic(turnOf(isJP(room) ? ['pantry', 'jars'] : ['pantry', 'jars', 'bread'])), role: 'wall shelves', max: 2, step: 0.2 }] : []), { make: (len) => (len - 0.03 >= 1.4 ? stand(Math.min(2.4, len - 0.03)) : null), role: kind === 'grocer' ? 'produce stand' : 'fish case', repeat: true, step: 0.2 }, { make: same(L, 'cooler', 'konbini', { kind: ['upright'], goods: ['drinks'] }, { units: 1.5 }), role: 'drinks cooler', max: 1 }]
+        ? [...(kind === 'grocer' && isJP(room) ? ['sacks', 'vats'].map((k) => ({ make: (len) => (len >= 1.25 ? L.roll('tradefix', 'street', { kind: [k], goods: [k === 'vats' ? 'miso' : 'rice'], look: ['cedar'], species: ['pine'] }, { w: 1.1 }) : null), role: k === 'vats' ? 'miso vats' : 'rice sacks', max: 1, step: 0.2 })) : []), ...(kind === 'grocer' ? [{ make: (len) => (len - 0.03 >= 1.4 && !L.pieces.some((p) => p.role === 'produce stand') ? stand(Math.min(2.4, len - 0.03)) : null), role: 'produce stand', max: 1, step: 0.2 }, { make: rustic(turnOf(isJP(room) ? ['pantry', 'jars'] : ['pantry', 'jars', 'bread'])), role: 'wall shelves', max: 2, step: 0.2 }] : []), { make: (len) => (len - 0.03 >= 1.4 ? stand(Math.min(2.4, len - 0.03)) : null), role: kind === 'grocer' ? 'produce stand' : 'fish case', repeat: true, step: 0.2 }, { make: same(L, 'cooler', 'konbini', { kind: ['upright'], goods: ['drinks'] }, { units: 1.5 }), role: 'drinks cooler', max: 1 }]
       : apparel
       ? [...(kind === 'outfitter' ? [{ make: one(L, 'surplusfix', 'surplus', { kind: ['packs'] }), role: 'wall of packs', max: 1 }] : []), { make: kind === 'outfitter' ? ((cl, gear) => { let n = 0; return (len) => (n++ % 2 ? gear(len) || cl(len) : cl(len) || gear(len)); })(bay(['clothes', 'folded']), rustic(turnOf(['boots', 'gear', 'fishing', 'lures']))) : bay(['clothes', 'folded']), role: 'wall bay', repeat: true, step: 0.2 }, { make: one(L, 'apparel', aStyle, { kind: ['mirror'] }), role: 'mirror', max: 1 }]
       : kind === 'gifts'
@@ -6915,6 +6919,10 @@
       for (const p of got) if (!free([p.rect[0], p.rect[3], p.rect[2], p.rect[3] + 0.9], p) || !free(p.rect, p)) L.pieces.splice(L.pieces.indexOf(p), 1);
     }
     const bagged = bagger.length > 0;
+    // (a side wall's run beside a bagger that leaves no 0.75 m between them starts that far past its
+    // front: the way in goes round the bagger's corner)
+    const past = (wall, deep) => bagger.reduce((s, p) => ((wall === 'w' ? p.rect[0] - Z[0] : Z[2] - p.rect[2]) - deep < 0.75 ? Math.max(s, p.rect[3] + 0.8 - Z[1]) : s), sd[wall]);
+    sd[dry] = past(dry, 0.95); sd[c.coldWall] = past(c.coldWall, 0.5);
     runAlong(L, Z, c.coldWall, sd[c.coldWall], endOf(c, c.coldWall, dep, deepS), [wireRack(L, ['boxes'], 1.2, 'storeroom'), L.roll('stock', 'stockroom', { kind: ['bin'] })]);
     const dryRun = runAlong(L, Z, dry, sd[dry], endOf(c, dry, dep, deepS), [...(c.closet === false ? [L.roll('restroom', 'staff', { kind: ['mopsink'] })] : []), bagged ? L.roll('laundry', 'cleaners', { kind: ['folding'] }) : L.roll('pressing', st, { kind: ['bagger'] }), L.roll('utility', 'utility', { kind: ['broomrack'] })], [], { space: 0.06 });
     // (a side run that would stand in the bagger's way: the bagger kept, that piece taken out)
@@ -6935,6 +6943,16 @@
           if (hasMop()) break;
         }
         if (hasMop()) break;
+      }
+    }
+    // (a mop sink at the bagger's corner, no 0.75 m between them: the bagger slid along to the far corner)
+    const ms0 = L.pieces.find((p) => mine(p) && p.spec && p.spec.kind === 'mopsink'), bg = bagger.find((p) => L.pieces.includes(p));
+    if (ms0 && bg && ms0.rect[1] - bg.rect[3] < 0.75) {
+      const west = ms0.rect[0] < bg.rect[0], tight = west ? bg.rect[0] - ms0.rect[2] < 0.75 : ms0.rect[0] - bg.rect[2] < 0.75;
+      const w = bg.rect[2] - bg.rect[0], x0 = west ? Z[2] - 0.05 - w : Z[0] + 0.05, r = [x0, bg.rect[1], x0 + w, bg.rect[3]];
+      if (tight && free([r[0], r[1], r[2], r[3] + 0.75], bg) && !c.avoidN.some(([a, b]) => r[0] - Z[0] < b + 0.3 && r[2] - Z[0] > a - 0.3)) {
+        L.pieces.splice(L.pieces.indexOf(bg), 1);
+        bagger.splice(0, bagger.length, onWall(L, Z, 'n', x0 - Z[0], bs, { role: 'bagger' }));
       }
     }
     aim(t, [...bagger.filter((p) => L.pieces.includes(p)), ...dryRun.filter((p) => p.role === 'bagger')], 'the bagger');
