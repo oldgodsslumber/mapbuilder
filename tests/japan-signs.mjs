@@ -44,6 +44,8 @@ if (!k && !want.length) {
 if (!k && !want.length) {
   for (const f of fs.readdirSync(path.join(APP, 'js')).filter((q) => /^furnish.*\.js$/.test(q) && q !== 'furnish-prints.js')) fs.readFileSync(path.join(APP, 'js', f), 'utf8').split('\n').forEach((l, i) => { if (/F\.letter\(/.test(l) && !/sayHere\(/.test(l)) fail('letters drawn without F.sayHere', `${f}:${i + 1}`); });
   const has = (f, re, what) => { if (!re.test(fs.readFileSync(path.join(APP, 'js', f), 'utf8'))) fail(what, f); };
+  // (and a flag there is Japan's)
+  has('furnish-school.js', /!own && F\.JP\) sun\(\)/, 'a classroom flag no longer follows its country'); has('furnish-police.js', /!i && F\.JP && hi/, 'the pair of flags no longer follows its country');
   has('interiors.js', /isJP\(room\)[^\n]*jp = 1|jp = 1[^\n]*isJP/, 'a room no longer tells its pieces they are in Japan');
   has('interiors-live.js', /saidIn\(/, 'flats no longer tell their pieces they are in Japan'); has('inside-live.js', /saidIn\(/, 'civic buildings no longer tell their pieces they are in Japan'); has('works-live.js', /saidIn\(/, 'yards no longer tell their pieces they are in Japan');
 }

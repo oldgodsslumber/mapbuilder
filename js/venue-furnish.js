@@ -899,6 +899,14 @@
     // (a line of light over the counter)
     const c = S.L.pieces.find((p) => p.role === 'reception counter' && p.area === area.id);
     if (c && S.mood.gel) S0.hang(S, area, S.make('party lights', area, { kind: ['tube'] }, { w: Math.max(1.2, Math.min(2.4, S.wide(c.spec))), h: 0.4 }), (c.rect[0] + c.rect[2]) / 2, (c.rect[1] + c.rect[3]) / 2, c.a, 'party lights');
+    // (on it: the register, the bookings on a laptop, the price list; numbers of their own)
+    if (c) {
+      const L = S.L, n0 = L.n; L.n += 7000;
+      const len = S.wide(c.spec), cs = Math.cos(c.a), sn = Math.sin(c.a), on = (sp, u, v, role) => S.put(area, sp, c.x + cs * u - sn * v, c.y + sn * u + cs * v, c.a + PI, c.z1 + 0.002, { role, on: c, sure: true });
+      on(L.roll('equipment', 'cafe', { kind: ['register'] }), -len * 0.24, 0, 'register');
+      if (len > 1.4) { on(L.roll('homeoffice', 'modern', { kind: ['laptop'], body: ['black'] }), len * 0.12, 0.05, 'on the desk'); on(L.roll('homeoffice', 'modern', { kind: ['papers'], body: ['black'] }), len * 0.36, 0, 'on the desk'); }
+      L.n = n0;
+    }
     benches(S, area, 1 + Math.floor(((area.rect[2] - area.rect[0]) * (area.rect[3] - area.rect[1])) / 14)); return true; };
   const coatCheck = (S, area) => desk(S, area, true);
   const benches = (S, area, max) => { let n = 0; for (; n < max; n++) { const p = S.stand(area, S.shuffle(S.walls(area, false)), bench(S, area), { role: 'waiting bench', front: 0.6, atWindow: true, offWays: true }); if (!p) break; S.keep.push(p.front); S.aim('a bench', (p.front[0] + p.front[2]) / 2, (p.front[1] + p.front[3]) / 2, p, 0.35); } return n; };

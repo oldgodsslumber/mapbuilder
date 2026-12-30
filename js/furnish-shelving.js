@@ -31,6 +31,8 @@
   // depth) -> {w, h, d (the front item), deep (the rows behind, to), r (rounding), band, mat, jar,
   // can, spray}; the product's two kinds alternate on a shelf (p.f decides which this facing is)
   const PAPER = [0xf4f4f0, 0xeef2f6, 0xf6eef0], PAPERBAND = [0x2a6ad0, 0x40a0d0, 0xd04a7a, 0x3a9a5a, 0xe0c030];
+  // (bedding and towels: undyed, soft colors)
+  const LINEN = [0xf2efe8, 0xe6dfd2, 0xc9d3da, 0x8fa3b0, 0xb9c4b0, 0xd9c3b4, 0x5c6b7c, 0xa8a29a, 0xf5f4f0, 0x9c8577];
   const JUG = [0xe87a20, 0x2a6ad0, 0x3a9a4a, 0x7a3ab0, 0xf0c020, 0x20a0c0];
   const PRINTED = ['cereal', 'pasta', 'baking', 'pet', 'cleaning', 'toys', 'electronics']; // (aisles whose boxes have a printed front)
   const GROCERY = {
@@ -56,7 +58,8 @@
     electronics: (p, R, hM, dA) => (p.f > 0.45 ? { w: 0.15 + p.h * 0.07, h: Math.min(hM, 0.2 + p.h * 0.08), d: 0.07, deep: dA - 0.01, band: 0x1e1e22, bandAt: 0.15, bandH: 0.55 } : { w: 0.1, h: Math.min(hM, 0.24), d: 0.035, deep: dA - 0.01, band: 0xe8e8ec, bandAt: 0.55, bandH: 0.35 }),
     // (a home center's hardware: small parts boxed and carded, an orange or gray printed panel)
     hardware: (p, R, hM, dA) => (p.f > 0.5 ? { w: 0.12 + p.h * 0.05, h: Math.min(hM, 0.16 + p.h * 0.06), d: 0.06, deep: dA - 0.01, band: [0xe0641e, 0xf0b020, 0x2a58a8][Math.floor(R() * 3)], bandAt: 0.2, bandH: 0.5 } : { w: 0.08, h: Math.min(hM, 0.14), d: 0.03, deep: dA - 0.01, band: 0x8a8e92, bandAt: 0.5, bandH: 0.4 }),
-    linens: (p, R, hM, dA) => ({ w: 0.3 + p.f * 0.06, h: Math.min(hM, 0.22 + p.h * 0.1), d: Math.min(dA - 0.01, 0.34), r: 0.03, mat: 'paper', band: PAPER[Math.floor(R() * PAPER.length)], bandAt: 0.5, bandH: 0.1, gap: 0.01 }),
+    // (sets folded and stacked with a paper band round them; pillows, fat in their clear bags, a card in front)
+    linens: (p, R, hM, dA) => (p.f > 0.74 ? { w: 0.4, h: Math.min(hM, 0.2 + p.h * 0.06), d: Math.min(dA - 0.01, 0.34), puff: true, gap: 0.012 } : { w: 0.29 + p.f * 0.05, h: Math.min(hM, 0.16 + p.h * 0.12), d: Math.min(dA - 0.01, 0.32), fold: true, gap: 0.018 }),
     pet: (p, R, hM, dA) => (p.f > 0.35 ? { w: 0.34, h: Math.min(hM, 0.42), d: 0.12, deep: dA - 0.01, mat: 'plastic', bandAt: 0.3, bandH: 0.35, gap: 0.012 } : { w: 0.085, h: Math.min(hM, 0.045 * 3), d: 0.085, deep: dA - 0.01 }),
   };
   const GONDOLA = ['wall', 'island', 'endcap'];
@@ -207,7 +210,7 @@
       const ys = (a, b) => [Math.min(yAt(a), yAt(b)), Math.max(yAt(a), yAt(b))];
       const liquor = o.liquor;
       // one or two products on a level, repeated in facings
-      const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
+      const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'linens' ? LINEN : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
       // (what is printed on each: a package front or a bag front of the shared sheet, js/furnish-pictures.js)
       const FS = F.screens; for (const p of prods) { const q = Math.floor(p.f * 7919 + p.w * 48611), L = FS.AISLE[goods] || FS.AISLE.packaged; p.i = goods === 'snacks' ? q % 32 : L[q % L.length] + 16 * ((q >> 4) % 4); p.d = goods === 'drinks' && o.liquor ? 15 + ((q >> 3) % 5) : (q >> 3) % (goods === 'cans' ? 12 : 13); }
       // (what is printed on a bottle or a can, and the color of its drink and cap)
@@ -285,6 +288,14 @@
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
               m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.96], [it.h * 0.7, r], [it.h * 0.78, r * 0.45], [it.h - 0.05, r * 0.4]], 8, k, SAT), SITS);
               box(name, 'plastic', c[0] - 0.012, c[0] + 0.012, ...ys(0.0, 0.004 + 2 * r * 0.7), z + it.h - 0.05, z + it.h, 0.004, kl, S);
+            } else if (it.fold) {
+              const n = Math.max(2, Math.round(it.h / 0.058)), q = it.h / n, c = xx + it.w / 2;
+              for (let j = 0; j < n; j++) { const e = 0.003 * ((j + p.d) % 3), kj = j % 2 ? k : k.map((v) => v * 0.94); box(name, 'fabric', xx + e, xx + it.w - e, ...ys(0.006 + e, 0.004 + it.d), z + j * q + (j ? 0.0004 : 0), z + (j + 1) * q - 0.0014, Math.min(0.016, q * 0.34), kj, { as: { joint: true } }); }
+              box(name, 'paper', c - 0.045, c + 0.045, ...ys(0.0025, 0.0062), z + 0.004, z + it.h - 0.006, 0, lin(0xf6f3ea), S);
+              box(name, 'paper', c - 0.032, c + 0.032, ...ys(0.0015, 0.0026), z + it.h * 0.34, z + it.h * 0.66, 0, k.map((v) => v * 0.55), S);
+            } else if (it.puff) {
+              const kp = lin([0xf7f5ef, 0xf1f3f4, 0xf4efe4][p.d % 3]); box(name, 'fabric', xx, xx + it.w, ya, yb, z, z + it.h, it.h * 0.36, kp);
+              box(name, 'carton', xx + it.w * 0.3, xx + it.w * 0.7, ...ys(0.0015, 0.0045), z + it.h * 0.28, z + it.h * 0.72, 0, k.map((v) => v * 0.6), S);
             } else {
               const rr = it.r ? Math.min(it.r, it.h * 0.15, it.w * 0.15, it.d * 0.15) : 0;
               box(name, it.mat || 'carton', xx, xx + it.w, ya, yb, z, z + it.h, rr, k, rr ? undefined : S);
@@ -582,7 +593,7 @@
   }
   // what a header sign over a run of goods says, by the goods: a pair of thin rules and the word between,
   // said again along a long run. y: the sign's face, sg: the way out (-1 toward -y)
-  const SAYS = { packaged: ['GROCERY', 'PANTRY', 'DRY GOODS', 'EVERYDAY FOODS'], snacks: ['SNACKS', 'CHIPS AND SNACKS'], drinks: ['COLD DRINKS', 'DRINKS', 'BEVERAGES'], wine: ['WINE AND SPIRITS', 'FINE WINES', 'SPIRITS'], cans: ['COLD CANS', 'BEER AND SODA'], sundries: ['HEALTH AND BEAUTY', 'PERSONAL CARE', 'SOAP AND BATH', 'HAIR CARE', 'VITAMINS', 'FIRST AID', 'SKIN CARE'], books: ['BOOKS', 'NEW AND USED', 'STAFF PICKS'], games: ['GAMES'], magazines: ['MAGAZINES'], gifts: ['GIFTS'], bread: ['BAKERY'], dairy: ['DAIRY', 'MILK AND DAIRY'], frozen: ['FROZEN FOODS', 'FROZEN'], prepared: ['READY TO EAT', 'FRESH MEALS'], kegs: ['KEGS'], cleaning: ['CLEANING'], pet: ['PET FOOD'], toys: ['TOYS'], electronics: ['ELECTRONICS'], hardware: ['HARDWARE'], curios: ['CURIOS'] };
+  const SAYS = { packaged: ['GROCERY', 'PANTRY', 'DRY GOODS', 'EVERYDAY FOODS'], snacks: ['SNACKS', 'CHIPS AND SNACKS'], drinks: ['COLD DRINKS', 'DRINKS', 'BEVERAGES'], wine: ['WINE AND SPIRITS', 'FINE WINES', 'SPIRITS'], cans: ['COLD CANS', 'BEER AND SODA'], sundries: ['HEALTH AND BEAUTY', 'PERSONAL CARE', 'SOAP AND BATH', 'HAIR CARE', 'VITAMINS', 'FIRST AID', 'SKIN CARE'], books: ['BOOKS', 'NEW AND USED', 'STAFF PICKS'], games: ['GAMES'], magazines: ['MAGAZINES'], gifts: ['GIFTS'], bread: ['BAKERY'], dairy: ['DAIRY', 'MILK AND DAIRY'], frozen: ['FROZEN FOODS', 'FROZEN'], prepared: ['READY TO EAT', 'FRESH MEALS'], kegs: ['KEGS'], cleaning: ['CLEANING'], pet: ['PET FOOD'], toys: ['TOYS'], electronics: ['ELECTRONICS'], hardware: ['HARDWARE'], curios: ['CURIOS'], linens: ['BEDDING', 'SHEETS AND PILLOWS', 'BED AND BATH'], housewares: ['HOUSEWARES', 'KITCHEN'], paper: ['PAPER GOODS'], cereal: ['CEREAL'], canned: ['CANNED GOODS'], pasta: ['PASTA AND SAUCE'], baking: ['BAKING'] };
   F.headSay = (m, goods, seed, x0, x1, z0, z1, y, sg, hex, mat = 'gloss') => {
     const L = SAYS[goods]; if (!L) return;
     const say = L[(seed >>> 0) % L.length], k = lin(((hex >> 16) & 255) * 0.3 + ((hex >> 8) & 255) * 0.59 + (hex & 255) * 0.11 > 165 ? 0x26282c : 0xfafaf4), h = z1 - z0, n = Math.max(1, Math.floor((x1 - x0) / 3.2)), w = (x1 - x0) / n, zc = (z0 + z1) / 2;
