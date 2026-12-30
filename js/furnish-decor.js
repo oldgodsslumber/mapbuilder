@@ -230,7 +230,7 @@
         const kInk = b === 'chalk' ? lin(0xe8e8e0) : b === 'lit' ? lin(0x2a2a2a) : lin(0xf0eee8), fy = yb - 0.018;
         if (!hi) box('header', 'plastic', x0 + t + 0.05, x1 - t - 0.05, fy - 0.004, fy, H - t - 0.11, H - t - 0.04, 0, b === 'chalk' ? lin(0xe8b84a) : kInk, sharp);
         else { F.flatWords(m, 'header.words', 'gloss', menuOf(s.menu).head, { o: [0, fy, H - t - 0.0775], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, 0.075, b === 'chalk' ? lin(0xe8b84a) : kInk, { mid: 1, wide: W - 2 * t - 0.1 }); const hw = F.wordsWide(menuOf(s.menu).head, 0.075) / 2 + 0.06; for (const e of [-1, 1]) if (hw < x1 - t - 0.09) box('header', 'plastic', e < 0 ? x0 + t + 0.05 : hw, e < 0 ? -hw : x1 - t - 0.05, fy - 0.004, fy, H - t - 0.084, H - t - 0.076, 0, b === 'chalk' ? lin(0xe8b84a) : kInk, sharp); }
-        const MN = menuOf(s.menu), DISH = MN.list, ND = DISH.length, price = (q) => { const v = MN.lo + ((q * 7) % 5) * MN.step; return MN.yen ? String(v * 100 + 80 * (q % 2)) : MN.step % 1 ? v.toFixed(2) : String(v); }, d0 = (s.colors.seed | 0) >>> 0;
+        const MN = menuOf(s.menu), DISH = MN.list, ND = DISH.length, price = (q) => { const v = MN.lo + ((q * 7) % 5) * MN.step; return MN.yen || F.JP ? String(v * 100 + 80 * (q % 2)) : MN.step % 1 ? v.toFixed(2) : String(v); }, d0 = (s.colors.seed | 0) >>> 0;
         const cols = W > 1.5 ? 3 : 2, cw = (W - 2 * t - 0.06) / cols, high = H - 2 * t - 0.2;
         // (a lit board: groups of a picture and two dishes, as many as the menu fills, sized to fill the board)
         const grp = b === 'lit' ? Math.max(1, Math.min(Math.floor(high / 0.21), Math.floor(ND / 2 / cols))) : 0, sc = grp ? Math.max(1, Math.min(high / grp / 0.21, (cw * 0.28) / 0.115, 1.6)) : 1;

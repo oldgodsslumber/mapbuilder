@@ -63,6 +63,10 @@
   I.LOOKS = Object.keys(LOOK_PACKS);
   // a regional pack's look (a pack of one's own: the country's everyday one)
   I.lookOf = (packId, region) => LOOK_OF[packId] || (region === 'jp' ? 'jp-urban' : 'suburban');
+  // Does this building stand in Japan? And its pieces, told so (their signs are in Japanese then: js/furnish-prints.js):
+  // a room of js/interiors.js says it of its own; a flat, the rooms of a civic building's design and a yard are told here.
+  I.inJapan = (b) => { const B = MB.buildings; try { const r = (b && b.resolved) || {}, p = r.footprint && r.footprint[0]; return !!B.leftHandPack(B.biome(r.biome || (p && B.biomeAt(p[0], p[1])))); } catch (e) { return false; } };
+  I.saidIn = (pieces, jp) => (jp ? pieces.map((p) => (p.spec && !p.spec.jp ? Object.assign({}, p, { spec: Object.assign({}, p.spec, { jp: 1 }) }) : p)) : pieces);
   const JP_LOOKS = ['jp-urban', 'jp-old', 'okinawa', 'jp-snow', 'onsen'];
   I.lookOfRoom = (room) => (room.look && LOOK_PACKS[room.look] ? room.look : JP_LOOKS.includes(room.look) ? room.look : room.region === 'jp' || (!room.region && room.recipe === 'konbini') ? 'jp-urban' : 'suburban');
 

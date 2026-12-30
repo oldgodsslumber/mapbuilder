@@ -174,7 +174,7 @@
   // Where it stands, as js/interiors.js I.fromBuilding gives a shop's: the building's own windows and doors on it
   L.at = (b, unit, wins) => {
     const o = L.of(b), r = o && o.rooms.find((q) => q.unit === unit); if (!r) return null;
-    const plan = MB.roomFlat.unflat(r.g.plan), fr = r.frame, { W, D: Dp } = r.g; if (r.g.leaves.length && plan.rooms && plan.rooms[0] && !plan.rooms[0].lit) plan.rooms[0].lit = [-0.35, -0.35, W + 0.35, Dp + 0.35]; // (its lamps reach the doors hung in its walls)
+    const plan = MB.roomFlat.unflat(r.g.plan), fr = r.frame, { W, D: Dp } = r.g; plan.pieces = MB.interiorKinds.saidIn(plan.pieces, MB.interiorKinds.inJapan(b)); if (r.g.leaves.length && plan.rooms && plan.rooms[0] && !plan.rooms[0].lit) plan.rooms[0].lit = [-0.35, -0.35, W + 0.35, Dp + 0.35]; // (its lamps reach the doors hung in its walls)
     const at = { laid: r, panes: [], glazing: [b.resolved.windowStyle, b.resolved.trimColor], fh: o.fh, style: o.style, plan, room: plan.room, frame: fr, cuts: [], wins: [], carves: [], exits: [], pits: [], leaves: r.g.leaves, outs: [] };
     // (down in the basement, and at the head of its stairs: the ground out from round it, and whatever of the building is there)
     if (o.dug && (r.floor < 0 || plan.pieces.some((p) => p.role === 'stairs' && p.spec.span !== 'bottom'))) {

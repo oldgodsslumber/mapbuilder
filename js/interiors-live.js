@@ -421,6 +421,7 @@
     const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0, whole: still }), front = lod > 0 && !still;
     // (the layout saved when the building was placed, js/room-bake.js)
     const plan = laid ? Object.assign(at.plan, { cv: laidOf(b).cv }) : up ? MB.upstairs.plan(b, at, MB.roomBake ? await MB.roomBake.flats(b, at) : MB.flats.plan(MB.upstairs.shell(b, at))) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
+    if (up && plan.pieces) plan.pieces = MB.interiorKinds.saidIn(plan.pieces, MB.interiorKinds.inJapan(b));
     // (the furniture catalog that made it: the shapes, the materials, the walls)
     const C = await MB.catalogs.get(plan.cv);
     if (!C) return null;

@@ -545,6 +545,7 @@ if (q.get('sheet')) {
     const from = +(q.get('from') || 0), to = +(q.get('to') || 99);
     specs = def.slots[only].slice(from, to).map((o, i) => F.roll(fid, seed0 + i * 13, Object.assign({}, style ? def.styles[style] : {}, fix, { [only]: [o] })));
   } else for (let i = 0; i < n; i++) specs.push(F.roll(fid, seed0 + i, Object.keys(fix).length ? Object.assign({}, style ? F.families[fid].styles[style] : {}, fix) : style));
+  if (q.get('jp')) for (const s of specs) s.jp = 1; // (as it stands in Japan)
   if (stock != null) specs = specs.map((o, i) => Object.assign({}, o, { colors: Object.assign({}, o.colors, { stock: stock + i * 7919 }) }));
   const out = document.createElement('canvas');
   out.id = 'sheet';
