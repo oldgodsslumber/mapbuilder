@@ -5035,11 +5035,12 @@
     const seat = (p) => { if (p && p.seats && p.seats.length) out.targets.push(...seatTargets(p, 'a chair').map((q) => (p.role === 'desk chair' ? Object.assign(q, { r: 0.95 }) : q))); return p; };
     const jp = kind === 'jp', storefront = kind === 'realtor' || kind === 'tax';
     // (an office's own colors for its visitors' chairs, not a diner's; what is on a table people meet at)
-    const calm = (c) => { const h = hash(room.seed | 0, 0xca1f), q = Object.assign({}, c.colors); if (q.cover != null) q.cover = [0x3c4250, 0x5a6472, 0x6a6c70, 0x3f5a58, 0x6a3038, 0x8a7a62][h % 6]; if (q.metal != null) q.metal = [0x34363a, 0x8a8e92, 0xd8dadc][(h >>> 5) % 3]; return Object.assign({}, c, { colors: q }); };
+    const dyed = (c) => { const [r, g, b] = [16, 8, 0].map((k) => (c >> k) & 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); return d > 0.3 * hi && !(hi === r && g - b >= 0.2 * d); }; // (painted, not a color wood comes in)
+    const calm = (c) => { const h = hash(room.seed | 0, 0xca1f), q = Object.assign({}, c.colors); if (q.cover != null) q.cover = [0x3c4250, 0x5a6472, 0x6a6c70, 0x3f5a58, 0x6a3038, 0x8a7a62][h % 6]; if (q.metal != null) q.metal = [0x34363a, 0x8a8e92, 0xd8dadc][(h >>> 5) % 3]; if (q.wood != null && dyed(q.wood)) q.wood = [0x34363a, 0x4a3626, 0x8a6a48][(h >>> 9) % 3]; return Object.assign({}, c, { colors: q }); };
     const dressed = (t, a) => { if (!t) return t; const n0 = L.n; L.n += 5000 + L.pieces.length; const s = L.roll('meetset', 'office', { places: [t.spec.W >= 2.05 ? 'three' : 'two'] }); L.n = n0; L.put(s, t.x, t.y, a, t.z1 - 0.0005, { role: 'on the desk', on: t, group: t.group }); return t; };
     const dk = L.roll('office', 'office', { kind: ['desk'], desk: jp ? ['steel'] : ['laminate', 'steel'], gear: ['monitor', 'papers'] }, { w: jp ? 1.2 : storefront ? 1.5 : 1.4, d: jp ? 0.7 : 0.75 });
     const df = L.fp(dk), dW = df.mx[0] - df.mn[0], dD = df.mx[1] - df.mn[1];
-    const tc = L.roll('office', 'office', { kind: ['taskchair'] }), tD = depthOf(L, tc);
+    const tc0 = L.roll('office', 'office', { kind: ['taskchair'] }), tc = storefront ? Object.assign({}, tc0, { colors: Object.assign({}, tc0.colors, { cover: [0x2a2a2c, 0x3c4250, 0x5a6472, 0x4a4038][(hash(room.seed | 0, 0xca1f) >>> 13) % 4] }) }) : tc0, tD = depthOf(L, tc);
     // the front desk (a Japanese office's reception counter) on the far side, facing the door
     let yS = 1.6, fz = null; // (fz: the front desk's zone, its chair's aisle behind it)
     const ct = W >= 4.5 ? L.roll('reception', jp ? 'modern' : ['colonial', 'modern', 'plain'][(room.seed | 0) % 3], null, { length: W >= 7 ? 1.8 : 1.4, depth: 0.75 }) : null;
