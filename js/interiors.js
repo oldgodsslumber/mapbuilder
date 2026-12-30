@@ -57,6 +57,10 @@
       // (a restaurant buys its tables and its seats in one color: a booth's as the floor's)
       if (/^(restaurant|diner)$/.test(room.recipe) && s.colors) {
         const m = L.match || (L.match = {});
+        // (never red seats at green tables, or the other way about: the second bought is cream, or black)
+        const hue = (c) => { const [r, g, b] = [16, 8, 0].map((k) => (c >> k) & 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo; return d < 0.3 * hi ? '' : hi === r && g - b < 0.35 * d ? 'red' : hi === g && b - r < 0.35 * d ? 'green' : ''; }, xmas = (p, q) => p != null && q != null && hue(p) && hue(q) && hue(p) !== hue(q);
+        if (fid === 'table' && s.top === 'laminate' && m.top == null && xmas(s.colors.top, m.cover)) m.top = 0xe8dcc0;
+        if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && m.cover == null && xmas(s.colors.cover, m.top)) m.cover = 0x2a2a2c;
         if (fid === 'table' && s.top === 'laminate' && s.colors.top != null) s.colors.top = m.top != null ? m.top : (m.top = s.colors.top);
         if ((fid === 'booth' || fid === 'chair') && s.cover === 'vinyl' && s.colors.cover != null) s.colors.cover = m.cover != null ? m.cover : (m.cover = s.colors.cover);
       }
@@ -4767,6 +4771,26 @@
           const c = tryPut(cl, gx + k * (cW / 2 + 0.1), gy + cD / 2, Math.PI, { role: 'club chair', group: 'g' + i + j });
           if (c && c.seats) out.targets.push(...seatTargets(c, 'a chair').map((t) => Object.assign(t, { r: Math.max(t.r, cW / 2 + 0.45) })));
         }
+      }
+      // (a lobby not deep enough for a sofa's group: armchairs in twos facing across a low table, turned
+      // sideways, 0.95 m of walk round them and the way from the door to the desk left open)
+      if (!L.pieces.some((p) => p.role === 'sofa')) {
+        const n0 = L.n; L.n += 7300;
+        const gx2 = tD / 2 + 0.42 + cD, gy2 = Math.max(cW + 0.06, (L.fp(ct).mx[0] - L.fp(ct).mn[0]) / 2), y1 = desk.rect[1] - 1.4;
+        for (const side of door.x < W / 2 ? [1, -1] : [-1, 1]) {
+          let best = null;
+          for (let x = gx2 + 0.95; x + gx2 <= W - 0.95; x += 0.1) for (let y = 1.7 + gy2; y + gy2 <= y1; y += 0.1) {
+            if ((x - door.x) * side < gx2 + door.w / 2 + 0.25) continue;
+            if (L.pieces.some((q) => !q.on && !q.flat && q.z0 < 1.5 && q.rect[0] < x + gx2 + 0.95 && q.rect[2] > x - gx2 - 0.95 && q.rect[1] < y + gy2 + 0.95 && q.rect[3] > y - gy2 - 0.95)) continue;
+            const v = Math.abs(y - (1.7 + y1) / 2) + Math.abs(x - (side > 0 ? W * 0.72 : W * 0.28)) * 0.6; if (!best || v < best.v) best = { x, y, v };
+          }
+          if (!best) continue;
+          const g = 'pair' + side, low = L.put(ct, best.x, best.y, Math.PI / 2, 0, { role: 'coffee table', group: g });
+          L.put(L.roll('homegoods', 'home', { kind: ['rug'] }, { w: 2.7, d: 1.8 }), best.x, best.y, 0, 0, { role: 'rug', group: g });
+          L.put(L.roll('floorkit', null, { kind: ['vase'] }), best.x, best.y + 0.12, 0, low.z1, { role: 'vase', on: low });
+          for (const e of [-1, 1]) for (const k of [-1, 1]) { const c = L.put(cl, best.x + e * (tD / 2 + 0.42 + cD / 2), best.y + k * (cW / 2 + 0.03), -e * Math.PI / 2, 0, { role: 'club chair', group: g }); if (c.seats) out.targets.push(...seatTargets(c, 'a chair').map((t) => Object.assign(t, { r: Math.max(t.r, cW / 2 + 0.45) }))); }
+        }
+        L.n = n0;
       }
       // on the open floor between the door and the desk, a round table with its flowers, a walk of 1.2 m left round it
       {
