@@ -524,7 +524,7 @@
   };
   F.wearShader = (THREE, sh, o = {}) => {
     sh.uniforms.uGrain = { value: grain(THREE) }; sh.uniforms.uWearOn = F.wearOn;
-    sh.uniforms.uWear = { value: new THREE.Vector4(o.wear || 0, o.smudge || 0, o.scuff || 0, o.copy || 0) }; sh.uniforms.uPaint = { value: o.paint || 0 };
+    sh.uniforms.uWear = { value: new THREE.Vector4(o.wear || 0, o.smudge || 0, o.scuff || 0, o.copy || 0) }; sh.uniforms.uPaint = { value: o.paint || 0 }; sh.uniforms.uGrid = o.grid || { value: new THREE.Vector3() };
     sh.vertexShader = 'varying float vCopy;\n' + sh.vertexShader.replace('#include <begin_vertex>', [
       '#include <begin_vertex>',
       'vCopy = 0.0;',
@@ -535,7 +535,7 @@
       '  vCopy = fract( sin( dot( instanceMatrix[ 3 ].xz, vec2( 12.99, 78.23 ) ) ) * 437.5453 ) - 0.5;',
       '#endif',
     ].join('\n'));
-    sh.fragmentShader = 'varying float vCopy; uniform vec4 uWear; uniform float uPaint; uniform float uWearOn; uniform sampler2D uGrain;\nvec2 wrUv; vec3 wrG; float wrNear = 0.0;\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying float vCopy; uniform vec4 uWear; uniform float uPaint; uniform vec3 uGrid; uniform float uWearOn; uniform sampler2D uGrain;\nvec2 wrUv; vec3 wrG; float wrNear = 0.0;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', [
         '#include <color_fragment>',
         'wrG = vec3( 0.5, 0.5, 0.0 );',
@@ -554,6 +554,19 @@
         '    diffuseColor.rgb *= 1.0 + uPaint * wrNear * 0.09 * ( wrG.r - 0.5 );',
         '  }',
         '  diffuseColor.rgb *= 1.0 + vCopy * uWear.w;',
+        '}',
+        // (a lay-in ceiling: white bars 24 mm wide every 0.6 m, a shadow line at each tile's edge, the tiles
+        // pitted and a shade apart; uGrid: where the bars start, room x and y, and 1 for on)
+        'if ( uGrid.z > 0.5 ) {',
+        '  vec3 cgP = ( uRLInv * vec4( vRLWorld, 1.0 ) ).xyz;',
+        '  vec2 cgT = ( vec2( cgP.x, - cgP.z ) - uGrid.xy ) / 0.6, cgF = abs( fract( cgT - 0.5 ) - 0.5 ) * 0.6, cgW = max( fwidth( cgT ) * 0.6, vec2( 0.0004 ) ), cgI = floor( cgT );',
+        '  vec2 cgB = clamp( ( 0.012 + 0.5 * cgW - cgF ) / cgW, 0.0, 1.0 ) * min( vec2( 1.0 ), 0.024 / cgW ), cgE = clamp( ( 0.0175 + 0.5 * cgW - cgF ) / cgW, 0.0, 1.0 ) * min( vec2( 1.0 ), 0.035 / cgW );',
+        '  float cgBar = max( cgB.x, cgB.y ), cgEdge = max( cgE.x, cgE.y ), cgFar = 1.0 - smoothstep( 3.0, 9.0, length( vViewPosition ) );',
+        '  float cgPit = smoothstep( 0.6, 0.74, texture2D( uGrain, cgP.xz * 2.7 ).g ) * cgFar, cgOwn = fract( sin( dot( cgI, vec2( 12.99, 78.23 ) ) ) * 437.5453 ) - 0.5;',
+        '  diffuseColor.rgb *= 1.35;', // (it hangs in the light off the floor, not under a lamp of its own)
+        '  vec3 cgC = diffuseColor.rgb * ( 0.93 + 0.035 * cgOwn - 0.2 * cgPit );',
+        '  cgC = mix( cgC, diffuseColor.rgb * 0.62, cgEdge );',
+        '  diffuseColor.rgb = mix( cgC, diffuseColor.rgb, cgBar );',
         '}',
       ].join('\n'))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp( roughnessFactor + wrNear * uWear.y * ( ( wrG.r - 0.46 ) + 0.5 * ( wrG.g - 0.5 ) - 0.25 * wrG.b ), 0.05, 1.0 );')

@@ -7134,10 +7134,15 @@
     // (a public building's vinyl floor: a band of its own color laid in, a step in from the walls of each open room)
     // (its color as a tile's: a wall's own, named lighter than it draws, brought down to a deep one)
     const deep = (c) => { const v = [16, 8, 0].map((k) => (c >> k) & 255), f = Math.min(1, 105 / Math.max(...v)); return v.reduce((s, q) => (s << 8) | Math.round(q * f * (q === Math.max(...v) ? 1 : 0.86)), 0); };
+    // (one band a place, round its biggest open room: two side by side read as stripes; none where the furniture stands on it)
+    const m2 = (a) => (a.rect[2] - a.rect[0]) * (a.rect[3] - a.rect[1]), widest = open.filter((a) => !a.inset).sort((a, b) => m2(b) - m2(a))[0];
     if (mood.inlay != null) for (const a of open) {
-      if (a.inset || a.part || a.kind === 'singing room' || !/\.(vct|sheet-vinyl|terrazzo)\./.test((a.finish || {}).floorMat || '')) continue;
+      if (a !== widest || a.kind === 'singing room' || !/\.(vct|sheet-vinyl|terrazzo)\./.test((a.finish || {}).floorMat || '')) continue;
       const [x0, y0, x1, y1] = a.rect, short = Math.min(x1 - x0, y1 - y0), off = short < 3.4 ? 0.3 : 0.75, w = x1 - x0 - 2 * off, d = y1 - y0 - 2 * off;
       if (Math.min(w, d) < 1.2 || Math.max(w, d) > 16) continue;
+      const sides = [[x0 + off, y0 + off, x1 - off, y0 + off + 0.3], [x0 + off, y1 - off - 0.3, x1 - off, y1 - off], [x0 + off, y0 + off, x0 + off + 0.3, y1 - off], [x1 - off - 0.3, y0 + off, x1 - off, y1 - off]];
+      const over = (s) => L.pieces.reduce((t, p) => t + (p.on || p.flat || (p.z0 || 0) > 0.6 || !p.rect ? 0 : Math.max(0, Math.min(s[2], p.rect[2]) - Math.max(s[0], p.rect[0])) * Math.max(0, Math.min(s[3], p.rect[3]) - Math.max(s[1], p.rect[1]))), 0);
+      if (sides.reduce((t, s) => t + over(s), 0) > 0.3 * 0.3 * 2 * (w + d)) continue;
       const m = L.roll('floorkit', look, { kind: ['inlay'] }, { w, d });
       m.colors = Object.assign({}, m.colors, { accent: deep(mood.inlay), light: 0xe8e4d8 });
       S.put(a, m, (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, { role: 'floor inlay', free: true });

@@ -4805,10 +4805,24 @@
       const nx = Math.floor((xb - xa + G) / pitch), ny = Math.floor((yT - ya + G) / pitch);
       // (the floor left over widens the ways between the tables, up to 0.6 m more each)
       const wider = (len, n) => pitch + (n > 1 ? Math.max(0, Math.min(0.6, (len - (n * pitch - G)) / (n - 1))) : 0), px = wider(xb - xa, nx), py = wider(yT - ya, ny);
+      // (a deep floor before a band stand: the tables toward the front, a dance floor laid between, more
+      // tables wherever a round and its walk still go)
+      const stand = L.pieces.find((p) => p.role === 'band stand'), slack = yT - ya - ((ny - 1) * py + foot), spots = [];
+      const q0 = stand && nx > 0 && ny > 0 && slack >= 2.4 ? [4.5, 3.6, 2.7].find((q) => q <= slack + 0.3 && q <= W - 4.5) : 0;
+      if (q0) L.put(L.roll('banquet', 'club', { kind: ['floor'] }, { w: q0, d: q0 }), W / 2, stand.rect[1] - 0.25 - q0 / 2, 0, 0.001, { role: 'dance floor', flat: true });
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const u = xa + (xb - xa - ((nx - 1) * px + foot)) / 2 + px * i + foot / 2, cy = ya + (yT - ya - ((ny - 1) * py + foot)) / 2 + py * j + foot / 2;
-        const xx = swF.wx === 0 ? u : W - u;
-        const grp = 'round' + j + '-' + i;
+        const u = xa + (xb - xa - ((nx - 1) * px + foot)) / 2 + px * i + foot / 2, cy = ya + (q0 ? 0 : slack / 2) + py * j + foot / 2;
+        spots.push([swF.wx === 0 ? u : W - u, cy, 'round' + j + '-' + i]);
+      }
+      if (stand) {
+        const h = foot / 2, on = q0 ? [W / 2 - q0 / 2, stand.rect[1] - 0.25 - q0, W / 2 + q0 / 2, stand.rect[1]] : null, off = (x, y, r, m) => r[0] >= x + h + m || r[2] <= x - h - m || r[1] >= y + h + m || r[3] <= y - h - m;
+        for (let y = ya + h; y + h <= yE - 1.3; y += 0.2) for (let u = 0.6 + h; u + h <= W - 0.6; u += 0.2) {
+          const x = swF.wx === 0 ? W - u : u;
+          if (spots.some(([a, b]) => Math.hypot(a - x, b - y) < foot + 0.55) || (on && !off(x, y, on, 0.1)) || L.pieces.some((q) => !q.on && !q.flat && q.z0 < 1.5 && !off(x, y, q.rect, 0.75))) continue;
+          spots.push([x, y, 'more' + spots.length]);
+        }
+      }
+      for (const [xx, cy, grp] of spots) {
         if (!tryPut(rt, xx, cy, 0, { role: 'table', group: grp })) continue;
         // (all eight round it: a turned chair's box laps the round table's corner, the pieces don't)
         for (let k = 0; k < nS; k++) {
@@ -8983,10 +8997,11 @@
       got.splits = reuse;
       for (const u of sv.units) {
         if (u.kind === 'split' && reuse > 0) { reuse--; continue; }
-        if (u.kind === 'cassette') { const cs = svc({ kind: ['cassette'] }, { w: 0.84 }); if (ceil(cs, u.x, u.y, 'air conditioner', SVC_WIDE, 0) || ceilFar(cs, u.x, u.y, 'air conditioner')) { got.cassettes++; continue; } if (!place) { got.missed.push('cassette'); continue; } } // (no room in the ceiling: one on a wall, and the other way about)
+        if (u.kind === 'cassette') { const cs = svc({ kind: ['cassette'] }, { w: 0.84 }); if (ceil(cs, u.x, u.y, 'air conditioner', SVC_WIDE, 0) || ceilFar(cs, u.x, u.y, 'air conditioner')) { got.cassettes++; continue; } } // (no room in the ceiling: one on a wall, and the other way about)
         const ac = L.roll('wallkit', 'jp-urban', { kind: ['ac'] }), f = L.fp(ac), h = f.mx[2] - f.mn[2];
         const p = onWallNear(ac, 0, u.wall === 'left' ? 0 : W, u.y, H - 0.15 - h, 'air conditioner', { walls: [u.wall === 'left' ? 'w' : 'e', 's', 'w', 'e'] });
-        if (p) got.splits++; else if (place && u.kind === 'split' && ceilFar(svc({ kind: ['cassette'] }, { w: 0.84 }), u.x, u.y, 'air conditioner')) got.cassettes++; else got.missed.push(u.kind);
+        const inCeil = (cs) => ceilFar(cs, u.x, u.y, 'air conditioner') || (!place && [0.5, 0.35, 0.65].some((v) => ceil(cs, W / 2, rooms[0].rect[3] * v, 'air conditioner', SVC_WIDE, 0))); // (no wall for it: over the middle of the room)
+        if (p) got.splits++; else if (u.kind === 'split' && inCeil(svc({ kind: ['cassette'] }, { w: 0.84 }))) got.cassettes++; else got.missed.push(u.kind);
       }
     }
     // the restrooms' exhaust fans
@@ -9080,7 +9095,7 @@
       const pb = L.roll('panelbank', jp ? 'jp' : backZ.length && W * r.D >= 100 ? 'us' : 'small', null, { h: H }), pb1 = L.roll('panelbank', 'small', { disconnect: ['none'] }, { h: H });
       for (const [zi, spec] of [...order.map((zi) => [zi, pb]), ...order.map((zi) => [zi, pb1])]) {
         const Z = rooms[zi].rect, pbx = spec;
-        panel = keeps(onWallNear(pbx, zi, Math.max(Z[0], Math.min(Z[2], sv.service.x)), Math.max(Z[1], Math.min(Z[3], sv.service.y)), 0, 'electrical panel', { base: true, front: 0.9, width: 0.76, tries: 200, evict: (q) => q.role === 'wall decor' || q.family === 'walldecor', reach0: reach ? (x, y) => reach(x, y, 0.3) : null }));
+        panel = keeps(onWallNear(pbx, zi, Math.max(Z[0], Math.min(Z[2], sv.service.x)), Math.max(Z[1], Math.min(Z[3], sv.service.y)), 0, 'electrical panel', { base: true, front: 0.9, width: 0.76, tries: 200, evict: (q) => (q.role === 'wall decor' || q.family === 'walldecor') && !keptAc.includes(q), reach0: reach ? (x, y) => reach(x, y, 0.3) : null }));
         if (panel) break;
       }
     }
@@ -9211,6 +9226,40 @@
   // worked out): carved, furnished and checked by js/venue-furnish.js, then its services put in as any
   // room's. room.near: the cards of the places round it (js/venue-check.js K.card), to be unlike. null: it
   // can't be built there without breaking a rule.
+  // a lay-in ceiling over a room lit by troffers (plan.grid: where its bars start, room x and y; js/furnish.js
+  // F.wearShader draws them every 0.6 m): the troffers and the vents 0.6 m across slid a hand or two so their
+  // edges lie on the bars, wherever that hits nothing else up there. None in a tall shed or a big box
+  const layIn = (plan) => {
+    const { H, recipe } = plan.room, G = 0.6, up = plan.pieces.filter((p) => p.rect && !p.on && p.z1 > H - 0.35);
+    const lay = up.filter((p) => p.z1 > H - 0.02 && ((p.family === 'light' && p.spec.kind === 'troffer') || (p.family !== 'light' && /^(diffuser|return)$/.test(p.spec.kind || '') && [p.rect[2] - p.rect[0], p.rect[3] - p.rect[1]].every((s) => Math.abs(s / G - Math.round(s / G)) < 0.08))));
+    const first = lay.find((p) => p.family === 'light');
+    if (!first || H > 4.3 || recipe === 'bigbox' || recipe === 'home') return;
+    // (a troffer comes in two sizes, one tile or two: each made the nearer one, one where two won't go)
+    const near = (q, r) => { const m = lay.includes(q) ? 0.45 : -0.001; return q.rect[0] < r[2] + m && q.rect[2] > r[0] - m && q.rect[1] < r[3] + m && q.rect[3] > r[1] - m; }; // (a tile between any two of them)
+    const sized = new Map(), size = (p, w) => {
+      const k = JSON.stringify(p.spec) + w; if (!sized.has(k)) sized.set(k, Object.assign({}, p.spec, { w, d: G }));
+      const c = [(p.rect[0] + p.rect[2]) / 2, (p.rect[1] + p.rect[3]) / 2], turned = Math.abs(Math.sin(p.a)) > 0.5, hw = (turned ? G : w) / 2, hd = (turned ? w : G) / 2;
+      return { spec: sized.get(k), rect: [c[0] - hw, c[1] - hd, c[0] + hw, c[1] + hd] };
+    };
+    for (const p of lay) if (p.family === 'light' && Math.abs(Math.sin(2 * p.a)) < 0.01) {
+      const hit = (r) => up.some((q) => q !== p && near(q, r));
+      let q = size(p, p.spec.w < 0.9 ? G : 2 * G); if (hit(q.rect)) q = size(p, G); Object.assign(p, q);
+    }
+    const g = [first.rect[0], first.rect[1]].map((v, k) => { const s = first.rect[k + 2] - v, m = v + (s - G * Math.round(s / G)) / 2; return m - G * Math.floor(m / G); });
+    for (const p of lay) {
+      const w = p.rect[2] - p.rect[0], d = p.rect[3] - p.rect[1], mv = [p.rect[0] + w / 2, p.rect[1] + d / 2].map((c, k) => { const s = G * Math.round((k ? d : w) / G), a = c - s / 2 - g[k]; return G * Math.round(a / G) - a; });
+      if (Math.abs(mv[0]) + Math.abs(mv[1]) < 1e-4) continue;
+      const Z = plan.rooms[p.zone || 0].rect, area = p.area && (plan.areas || []).find((a) => a.id === p.area), A = area ? area.rect : Z;
+      const ok = (r, gap) => r[0] > A[0] + 0.02 && r[1] > A[1] + 0.02 && r[2] < A[2] - 0.02 && r[3] < A[3] - 0.02 && !(plan.walls || []).some((q) => q.x0 < r[2] && q.x1 > r[0] && q.y0 < r[3] && q.y1 > r[1]) && !up.some((q) => q !== p && (gap || !lay.includes(q)) && near(q, r)) && (gap || !lay.some((q) => q !== p && q.rect[0] < r[2] - 0.001 && q.rect[2] > r[0] + 0.001 && q.rect[1] < r[3] - 0.001 && q.rect[3] > r[1] + 0.001));
+      // (the nearest crossing first, else the ones either side of it)
+      const n = (k) => [mv[k], mv[k] + (mv[k] > 0 ? -G : G)], t = [];
+      for (const x of n(0)) for (const y of n(1)) t.push([Math.hypot(x, y), x, y]);
+      t.sort((a, b) => a[0] - b[0]); const by = (gap) => t.find(([, x, y]) => ok([p.rect[0] + x, p.rect[1] + y, p.rect[2] + x, p.rect[3] + y], gap)), to = by(true) || by(false);
+      if (to) { p.x += to[1]; p.y += to[2]; p.rect = [p.rect[0] + to[1], p.rect[1] + to[2], p.rect[2] + to[1], p.rect[3] + to[2]]; }
+    }
+    plan.grid = g.map((v) => +v.toFixed(4));
+  };
+  I.layIn = layIn;
   const placeRoom = (room, r, id) => {
     const V = MB.venueFurnish, def = (MB.venueDefs || {})[id], region = r.region === 'jp' ? 'jp' : 'us', d0 = r.doors[0];
     if (!V || !def) return null;
@@ -9228,6 +9277,7 @@
     const wk = out.pieces.find((p) => p.role === 'walk-in');
     q.services = Object.assign({}, r.services, { hoods, walkin: wk ? Object.assign(mid(wk), { w: +(wk.rect[2] - wk.rect[0]).toFixed(3), d: +(wk.rect[3] - wk.rect[1]).toFixed(3) }) : null, heater: Object.assign({}, r.services.heater, { fuel: hoods.length ? 'gas' : 'electric' }) });
     out.services = services(L, out);
+    layIn(out);
     if (out.services.heater) q.services.heater = Object.assign({}, out.services.heater, { fuel: q.services.heater.fuel });
     out.card = MB.venueCheck.card(out, def);
     I.editRoom(L, out, room.edits);
@@ -9414,6 +9464,7 @@
     if (HOUSE[r.recipe]) drinks(L, out, r);
     // (the building's services, once the room is final)
     out.services = services(L, out);
+    layIn(out);
     // (the room's pieces named, and the hand edits made over them: I.editRoom)
     I.editRoom(L, out, room.edits);
     // (the cellar under the back room the way down is in)
@@ -10215,8 +10266,8 @@
       const own = plan.mats && plan.mats[key], m = own || (paint && I.SHELL_MATS[paint[1] === 'ceil' ? 'ceiling' : 'wall']) || I.SHELL_MATS[key === 'ceiling' && plan.room && plan.room.recipe === 'bigbox' ? 'deck' : key] || WORKS_MATS[key] || {}, side = m.double ? THREE.DoubleSide : THREE.FrontSide;
       const ownFrame = (key === 'frame' || key === 'leaf') && plan.room && Array.isArray(plan.room[key]) && plan.room[key];
       // (a set's shell materials are used again by its next room, in that one's colors)
-      const kept = o.set && o.set.shell, name = own ? 'own:' + key : paint ? paint[1] + ':' + Object.keys(mats).filter((k) => k.startsWith(paint[1] + ':')).length : ownFrame ? key + (plan.room.slim ? ':slim' : ':own') : m === I.SHELL_MATS.deck ? 'deck' : key;
-      const made = (sm) => { if (kept) { if (kept.has(name)) { const q = kept.get(name); q.color.copy(sm.color); sm = q; } else kept.set(name, sm); } return (mats[key] = sm); };
+      const kept = o.set && o.set.shell, name = own ? 'own:' + key : paint ? paint[1] + ':' + Object.keys(mats).filter((k) => k.startsWith(paint[1] + ':')).length : ownFrame ? key + (plan.room.slim ? ':slim' : ':own') : m === I.SHELL_MATS.deck ? 'deck' : key === 'ceiling' && plan.grid ? 'ceiling:grid' : key;
+      const made = (sm) => { if (kept) { if (kept.has(name)) { const q = kept.get(name); q.color.copy(sm.color); if (q.userData.grid && sm.userData.grid) q.userData.grid.value.copy(sm.userData.grid.value); sm = q; } else kept.set(name, sm); } return (mats[key] = sm); };
       if (m.unlit) return made(new THREE.MeshBasicMaterial({ color: m.color, side }));
       if (ownFrame) {
         const fc = new THREE.Color().setRGB(ownFrame[0], ownFrame[1], ownFrame[2]), sm = new THREE.MeshStandardMaterial({ color: fc, roughness: key === 'leaf' ? 0.6 : 0.4, metalness: key === 'leaf' ? 0 : 0.25 });
@@ -10235,6 +10286,7 @@
       if ((m.metal || 0) > 0.2) { sm.envMap = F.envMap(THREE, o.renderer); sm.envMapIntensity = 0.7; }
       // (paint's stipple and scuffs on what is painted: js/furnish.js F.wearShader)
       const worn = key === 'tile' ? { smudge: 0.2, scuff: 0.1 } : isWall || /^cellar/.test(key) ? { paint: 1, scuff: 0.3, smudge: 0.12 } : key === 'ceiling' || (paint && paint[1] === 'ceil') ? { paint: 1 } : {};
+      if (key === 'ceiling' && plan.grid && m !== I.SHELL_MATS.deck) { sm.userData.grid = { value: new THREE.Vector3(plan.grid[0], plan.grid[1], 1) }; worn.grid = sm.userData.grid; }
       sm.onBeforeCompile = (s2) => { F.roomLightShader(THREE, s2, { wall: isWall, shell: isWall || key === 'ceiling' || (paint && paint[1] === 'ceil'), set: o.set }); F.wearShader(THREE, s2, worn); };
       return made(sm);
     };
