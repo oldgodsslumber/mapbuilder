@@ -187,6 +187,7 @@
     const { W, D, rnd } = c, a = clamp(W - 2 * 5.2, 4.6, 5.6), dep = (W - a) / 2, S = [{ side: 'left', x: 0, dep }, { side: 'right', x: W, dep }]; if (rnd() < 0.5) S.reverse();
     const small = D < 8.8, right = [['haybay'], dep > 3.1 ? ['wagon'] : ['gear'], ['tools'], ['calves']][layout].concat(layout === 1 && !small ? ['gear'] : layout === 1 ? [] : ['haybay']);
     row(c, S[0], 0, D, small || layout === 0 ? ['haybay', 'stair'] : [['haybay', 'haybay'], ['haybay', 'haybay'], ['haybay', 'seed'], ['haybay', 'feed']][layout].concat('stair')); row(c, S[1], 0, D, layout === 0 ? ['haybay', 'haybay'] : right);
+    if (c.stair) { const s = c.stair, x = s.side === 'left' ? [dep - 0.05, dep + 1.3] : [W - dep - 1.3, W - dep + 0.05]; c.keep.push([x[0], s.y[0], x[1], s.y[1]]); } // (the foot of the stair)
     const mid = area(c, 'aisle', [dep, 0, W - dep, D]); along(c, [dep + 0.05, 0, W - dep - 0.05, D], ['back'], layout === 2 ? ['steel', 'chains', 'pallets', 'drums'] : ['pallets', 'twine', 'feedcart', 'drums', 'haystep', 'chains']); void mid;
     loftOf(c, S, layout % 2 ? 0 : 1);
   }

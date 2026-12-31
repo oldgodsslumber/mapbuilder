@@ -19,7 +19,8 @@
 
     // ---- the frame: a bay to each window, its bent between two of them
     const gap = 0.12, sides = o.windows.filter((w) => w.wall === (acrossX ? 'left' : 'front')).length, n = Math.max(1, acrossX && sides > 1 ? Math.round(sides * Math.max(1, Math.round(len / sides / 5))) : Math.round(len / 3.6)), g0 = len / n, bays = g0 < 2.02 ? Math.round(len / 3) : g0 > 5 ? Math.ceil(len / 4.6) : n, gd = len / bays, e = line(gap) - 0.03, h = line(span / 2) - 0.03;
-    const inset = 0.11, bd = (len - inset * 2) / bays; for (let i = 0; i < bays; i++) put(kit('barnframe', 'bay', { w: span - gap * 2, d: r3(bd), e: r3(e), h: r3(h) }, { roof: [o.roof === 'gambrel' ? 'gambrel' : 'gable'] }), ...at(span / 2, inset + bd * (i + 0.5)), turn, 0, { frame: true }); void gd;
+    const inset = 0.11, way = MB.barnRules.leaf(o), cutsAt = Array.from({ length: bays + 1 }, (_, i) => inset + ((len - inset * 2) * i) / bays), bents = way && !acrossX ? besideDoor(o, way, inset) : cutsAt, nb = bents.length - 1, bd = (len - inset * 2) / nb; void gd;
+    for (let i = 0; i < nb; i++) { const mid = (bents[i] + bents[i + 1]) / 2; put(kit('barnframe', 'bay', { w: span - gap * 2, d: r3(bents[i + 1] - bents[i]), e: r3(e), h: r3(h) }, { roof: [o.roof === 'gambrel' ? 'gambrel' : 'gable'], way: [way && !acrossX && Math.abs(mid - way.x) < 0.6 ? 'left' : 'none'] }), ...at(span / 2, mid), turn, 0, { frame: true }); }
 
     // ---- under the loft's edge: a post where one part of a row ends and the next begins
     if (P.loft) {
@@ -51,16 +52,23 @@
 
     // ---- the lamps: over the way through, under the loft, and one to each closed room
     const lamp = (x, y, top, drop) => { const p = put(kit('barnframe', 'lamp', { w: 0.4, h: r3(Math.max(0.7, Math.min(2.6, drop))) }), x, y, 0, top - Math.max(0.7, Math.min(2.6, drop)), { role: 'light', frame: true }); return p; };
-    const bents = Array.from({ length: bays }, (_, i) => inset + bd * (i + 1) - 0.19), kn = o.roof === 'gambrel' ? (span / 2 - gap) * 0.58 : (span / 2 - gap) * 0.46, collar = line(span / 2 - kn - 0.08) - 0.03 - 0.62, every = Math.max(1, Math.round(5.6 / bd)); for (let i = Math.floor(every / 2); i < bays; i += every) if (bents[i] < len - 1) lamp(...at(span / 2 + 0.0, bents[i]), collar + 0.0, 2.6);
+    const lampAt = bents.slice(1).map((v) => v - 0.19), kn = o.roof === 'gambrel' ? (span / 2 - gap) * 0.58 : (span / 2 - gap) * 0.46, collar = line(span / 2 - kn - 0.08) - 0.03 - 0.62, every = Math.max(1, Math.round(5.6 / bd)); for (let i = Math.floor(every / 2); i < nb; i += every) if (lampAt[i] < len - 1) lamp(...at(span / 2 + 0.0, lampAt[i]), collar + 0.0, 2.6);
     if (P.loft) for (const a of P.areas) { if (/aisle|walk/.test(a.kind)) continue; const f = a.rect, x = (f[0] + f[2]) / 2, y = (f[1] + f[3]) / 2, K = MB.barnRules.AREAS[a.kind] || {}; if (!S.loftAt(P, x, y)) { if (K.walled) lamp(x, y, 2.33, 0.7); continue; } if (a.kind === 'stair' || !K.walled && (deep(f) < 2.5 || r() < 0.35)) continue; lamp(x, Math.round((y - 0.3) / 0.6) * 0.6 + 0.0, z - 0.23, 0.7); }
 
     for (const l of o.lean || []) if (l.at) { const n = Math.max(1, Math.round((l.y1 - l.y0) / 6)); for (let i = 0; i < n; i++) lamp(l.side === 'left' ? -1.2 : W + 1.2, l.y0 + ((l.y1 - l.y0) * (i + 0.5)) / n, S.leanAt(l, 1.2) - 0.17, 0.8); }
-    if (N.furnish) N.furnish({ o, P, L, S, r, put, kit, look, seed, H, line, one, z, W, D, len, acrossX, posts: Array.from({ length: bays - 1 }, (_, i) => inset + bd * (i + 1) - 0.1) }); // (what stands in it: js/barn-fit.js)
+    if (N.furnish) N.furnish({ o, P, L, S, r, put, kit, look, seed, H, line, one, z, W, D, len, acrossX, posts: bents.slice(1, -1).map((v) => v - 0.1), way }); // (what stands in it: js/barn-fit.js)
 
     // ---- the plan as every room's is
     const ways = o.doors.map((d) => ({ wall: d.wall, kind: 'opening', x: d.x, w: r3(d.w - (d.big ? (o.look === 'steel' ? 0.8 : 0.4) : 0)), top: r3(d.h - (d.big ? 0.06 : 0)), big: !!d.big })), areas = [{ id: 'a0', kind: 'barn', room: 0, rect: [0, 0, W, D], finish: { light: { gain: 1 } } }];
     const plan = { room: { W, D, H, recipe: 'bigbox', venue: 'warehouse', place: 'barn', light: 'barn', seed, industry: true }, rooms: [{ rect: [0, 0, W, D], floorMat: 'soil' }], areas, walls: [], doors: ways, windows: MB.barnRules.usable(o).map((w) => ({ wall: w.wall, a: r3(w.x - w.w / 2), b: r3(w.x + w.w / 2), sill: w.z, head: r3(w.z + w.h) })), pieces: L.pieces.map((p) => { const q = Object.assign({}, p); delete q.wall; return q; }), floor: null, floorMat: 'soil', wall: S.LOOKS[look].wall, accent: null, targets: [], staff: [], leaves: [], shafts: [], cuts: [], ceilCuts: [] };
     return { format: 1, o, P, look, frame, seed, H, plan: MB.roomFlat.flat(plan) };
   };
+  // the bents of a barn whose big doors are in its long side: a wide bay behind them, posts clear of the leaves and as far as can
+  // be of the windows, the bays beside it cut in two where they are long
+  function besideDoor(o, way, inset) {
+    const c = way.x, W = o.W, ws = o.windows.filter((w) => w.wall === 'front' || w.wall === 'back'), lap = (p) => ws.reduce((s, w) => s + Math.max(0, Math.min(p + 0.12, w.x + w.w / 2) - Math.max(p - 0.12, w.x - w.w / 2)), 0); let best = null;
+    for (let k = 0; k <= 30; k++) { const h = way.w / 2 + 0.12 + k * 0.05; if (h > 3.05) break; const l = c - h, q = c + h, cost = lap(l) + lap(q) + k * 0.002; if (!best || cost < best.cost - 1e-9) best = { cost, l: l + 0.1, q: q + 0.1 }; }
+    const cut = (a, b) => { const n = Math.max(1, Math.ceil((b - a) / 5 - 1e-6)); return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / n); }; return [...cut(inset, best.l), best.l, ...cut(best.q, W - inset), W - inset];
+  }
   function clampY(l, len, acrossX, span) { const s = l.stage ? (acrossX ? (l.stage.rect[1] + l.stage.rect[3]) / 2 : (l.stage.rect[0] + l.stage.rect[2]) / 2) : len / 2; void span; return s < len / 2 ? Math.min(len * 0.36, s + 5) : Math.max(len * 0.6, s - 6); }
 })(typeof window !== 'undefined' ? window : globalThis);
