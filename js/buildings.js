@@ -226,7 +226,7 @@
     const f = B.frontFrame(lot);
     if (!f) return;
     const over = r.industry && r.industry.floors[0].rooms.find((a) => a.step === 'bins'); if (r.industry && !over) return;
-    const e = over ? { u0: over.rect[0], v0: over.rect[1], u1: over.rect[2], v1: over.rect[3] } : f.ext(fp.polygon), W = e.u1 - e.u0, D = e.v1 - e.v0, H = over ? (+type.floorHeight || 22) + (Math.abs(seed) % 5) : +r.height > 0 ? +r.height : (+r.floors || 1) * (+r.floorHeight || +type.floorHeight || 22);
+    const e = over ? { u0: over.rect[0], v0: over.rect[1], u1: over.rect[2], v1: over.rect[3] } : f.ext(fp.polygon), W = e.u1 - e.u0, D = e.v1 - e.v0, H = over ? (+type.floorHeight || 22) + (Math.abs(seed) % 5) * (+type.floorHeight < 20 ? 0.3 : 1) /* (a rice silo with its headhouse stays under the farm villages' 26 m) */ : +r.height > 0 ? +r.height : (+r.floors || 1) * (+r.floorHeight || +type.floorHeight || 22);
     const gap = 0.25, rows = over ? Math.max(1, Math.round(D / 9.5)) : 1, R = over ? Math.min(5, D / rows / 2 - 0.13, W / Math.max(1, Math.round(W / 9.5)) / 2 - 0.13) : Math.min(5, D / 2 - 0.3), n = Math.floor((W + gap + (over ? 0.02 : 0)) / (2 * R + gap));
     if (R < 2.5 || n * rows < 2) return;
     const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
