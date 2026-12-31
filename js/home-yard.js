@@ -13,9 +13,29 @@
   const CANVAS = ['#27406b', '#e8e2d0', '#8a2f2c', '#3f7a52', '#e3b23c', '#5f8f96'], PAINT = ['#f3f1ea', '#27406b', '#b23a34', '#5f8f96', '#2f5a46', '#e9e4d4', '#d9c27a'];
   const SHED = [['shingle', '#9a9184'], ['shingle', '#a69a86'], ['board', '#f1efe8'], ['board', '#7c2f2a'], ['board', '#5d6f7c'], ['board', '#6f7f66']];
 
+  // what other things stand on, under or inside: never in the way of them (tests/lib-clash.mjs reads it too)
+  H.OVER = new Set(['terrace', 'ring', 'court', 'pergola', 'boxedge', 'seatwall', 'lowfence', 'arbor', 'planted', 'surface', 'moss', 'raked', 'railing']);
+  const LEAFY = /^(saguaro|ocotillo|yucca|agave|prickly|flax)$/, GROWS = /^(saguaro|ocotillo|yucca|agave|prickly|flax|aeonium|barrel|rock|azalea|bush|stone)$/;
+
+  // nothing planted, no pot and no stepping stone in the way of a thing somebody put there, of a trunk, or of each other
+  // (shrubs may grow into a clump): what is planted gives way. The same measure as tests/lib-clash.mjs
+  const YIELD = (p) => GROWS.test(p.t) || p.t === 'planter' || p.k === 'tuft', SOFT = (p) => p.t === 'bush' || p.t === 'azalea' || p.k === 'tuft', RAD = (p) => p.r || 0.2;
+  const apart = (props, trees) => {
+    const there = props.filter((p) => p.u != null && p.t !== 'umbrella' && !YIELD(p) && !(p.t === 'home' && H.OVER.has(p.k)));
+    const hits = (p, q) => (q.t === 'home' && q.k !== 'tuft' && q.rect ? Math.hypot(Math.max(q.rect[0] - p.u, 0, p.u - q.rect[2]), Math.max(q.rect[1] - p.v, 0, p.v - q.rect[3])) < RAD(p) * 0.45 + 0.01 : Math.hypot(p.u - q.u, p.v - q.v) < (RAD(p) + RAD(q)) * (SOFT(p) && SOFT(q) ? 0.3 : 0.55) + 0.01);
+    return props.filter((p) => { if (p.u == null || !YIELD(p)) return true; if (trees.some((t) => Math.hypot(t.u - p.u, t.v - p.v) < RAD(p) * 0.7 + 0.17) || there.some((q) => hits(p, q))) return false; there.push(p); return true; });
+  };
+
   H.make = (b, K) => {
     const P = b.resolved.home, { world, rng, pick, weighted } = K, T0 = MB.homeRules.HOUSES[b.buildingType] || {}, est = !!T0.estate, Y = MB.homeRules.YARDS[T0.yard] || null, props = [], fences = [], fenceStyles = [], of = (k) => P.areas.find((a) => a.kind === k), mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
-    const put = (t, u, v, more) => props.push(Object.assign({ t, u: r2(u), v: r2(v) }, more)), home = (k, rect, more) => { const m = mid(rect); put('home', m[0], m[1], Object.assign({ k, rect: rect.map(r2), r: r2(Math.min(rect[2] - rect[0], rect[3] - rect[1]) / 2) }, more)); }, floor = (r, mat) => props.push({ t: 'patio', u0: r[0], v0: r[1], u1: r[2], v1: r[3], mat }), inset = (r, d) => [r[0] + d, r[1] + d, r[2] - d, r[3] - d];
+    // (a plant or a stepping stone keeps off the walls and inside the lot: moved the little it takes, or left out)
+    const lot0 = MB.doc.get('lots', b.lot), walls = [b.resolved.footprint, ...(b.resolved.garage && b.resolved.garage.polygon ? [b.resolved.garage.polygon] : [])], shut = (p) => [...p, p[0]], lotR = lot0 ? shut(lot0.polygon) : null, wallR = walls.map(shut), frame = lot0 ? MB.buildings.frontFrame(lot0) : null, laid = P.areas.filter((a) => a.kind === 'driveway' || a.kind === 'front walk').map((a) => a.rect);
+    const settle = (t, u, v, r) => {
+      if (!lot0) return [u, v]; const G = MB.geom, need = LEAFY.test(t) ? r + 0.02 : t === 'stone' ? r + 0.03 : r * 0.62; let [x, y] = world(u, v);
+      for (let k = 0; k < 5; k++) { let ok = true; const push = (ring, inside, e) => { const n = G.nearestOnPoly(ring, x, y), at = G.pointInPoly(ring.slice(0, -1), x, y) === inside; if (at && n.d >= e) return; ok = false; const dx = x - n.x, dy = y - n.y, l = Math.hypot(dx, dy) || 1e-6, s = (at ? 1 : -1) / l; x = n.x + dx * s * (e + 0.01); y = n.y + dy * s * (e + 0.01); }; for (const w of wallR) push(w, false, need); push(lotR, true, t === 'stone' ? r * 0.8 : need); if (ok) { const q = frame.local([x, y]); return Math.hypot(q[0] - u, q[1] - v) < 0.9 && !(t === 'stone' && laid.some((s) => q[0] > s[0] - r * 0.4 && q[0] < s[2] + r * 0.4 && q[1] > s[1] - r * 0.4 && q[1] < s[3] + r * 0.4)) ? q : null; } }
+      return null;
+    };
+    const put = (t, u, v, more) => { if (GROWS.test(t) || (more && more.k === 'tuft')) { const q = settle(t, u, v, (more && more.r) || 0.3); if (!q) return; [u, v] = q; } props.push(Object.assign({ t, u: r2(u), v: r2(v) }, more)); }, home = (k, rect, more) => { const m = mid(rect); put('home', m[0], m[1], Object.assign({ k, rect: rect.map(r2), r: r2(Math.min(rect[2] - rect[0], rect[3] - rect[1]) / 2) }, more)); }, floor = (r, mat) => props.push({ t: 'patio', u0: r[0], v0: r[1], u1: r[2], v1: r[3], mat }), inset = (r, d) => [r[0] + d, r[1] + d, r[2] - d, r[3] - d];
     // (one hand laid the whole yard: its paving, its paths, its furniture and the color of its canvas run through it)
     const stone = weighted(Y && Y.mat ? Y.mat.patio : est ? [['flag', 5], ['brick', 3]] : [['flag', 4], ['brick', 4], ['concrete', 2], ['gravel', 1.5]]), pathMat = weighted(Y && Y.mat ? Y.mat.path : est ? [['flag', 3], ['gravel', 4], ['brick', 2]] : [['gravel', 3], ['flag', 2], ['brick', 2], ['bark', 1.5]]), fur = pick(SETS), canvas = pick(CANVAS), lawnChair = pick(LAWN), timber = pick(['#8a6a48', '#f1efe8', '#7d7568']), shrub = pick(SHRUBS), bloom = pick(HYDRANGEA);
     const flowers = [pick(FLOWERS), pick(FLOWERS), pick(FLOWERS), pick(FLOWERS)];
@@ -28,11 +48,14 @@
       if (p.pts.every(onCourt)) continue;
       if (p.kind === 'stepping stones') { let left = 0.35; for (let i = 0; i + 1 < p.pts.length; i++) { const a = p.pts[i], c = p.pts[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]); let d = left; for (; d < l; d += 0.68) put('stone', a[0] + ((c[0] - a[0]) * d) / l + (rng() - 0.5) * 0.12, a[1] + ((c[1] - a[1]) * d) / l + (rng() - 0.5) * 0.12, { r: r2(0.24 + rng() * 0.07), h: 0.03 }); left = d - l; } } else props.push({ t: 'home', k: 'path', pts: p.pts, w: p.w, mat: pathMat });
     }
+    // (what grows in a region of its own, Q.YARDS plants: two or three kinds to a house)
+    const PL = Y && Y.plants, some = (list, n) => { const l = list.slice(), out = []; while (out.length < n && l.length) { const k = weighted(l); out.push(k); l.splice(l.findIndex((x) => x[0] === k), 1); } return out; }, own = PL ? { house: some(PL.house, 2), border: some(PL.border, 3) } : null, wild = PL ? pick(['#7a5ab8', '#d8402a', '#e8c02a', '#c8508a', '#f2efe4']) : null, hot = PL ? pick(['#d8306a', '#e8572e', '#f2c230', '#f5f2ea', '#e88aa8']) : null;
     for (const a of P.areas) {
       const r = a.rect, w = r[2] - r[0], d = r[3] - r[1], [u, v] = mid(r);
       if (a.kind === 'front walk' && a.to !== 'street') floor(r, stone === 'gravel' ? 'flag' : stone);
       if (a.kind === 'driveway' && a.turn) floor(r, 'drive');
       if (a.kind === 'forecourt') { home('court', r, {}); }
+      if (a.kind === 'front yard' && Y && Y.dry) dryFront(r, w, d);
       if (a.kind === 'dining') dining(a, r, w, d, u, v);
       if (a.kind === 'overlook') { terrace(a, stone); seats(r, w, d, u, v); }
       if (a.kind === 'pool') {
@@ -58,7 +81,7 @@
       if (a.kind === 'sitting' && Math.min(w, d) < 2.15) { // (a small one: a table for two, or a bench and pots)
         floor(r, stone); const al = w >= d, x = rng(); if (x < 0.7) { put('table', u, v, { r: 0.33, round: true, fur }); for (const s of [-1, 1]) put('chair', u + (al ? s * 0.68 : 0), v + (al ? 0 : s * 0.68), { ang: al ? (s > 0 ? PI : 0) : -s * PI / 2, fur }); } else { home('bench', [u - 0.75, v - 0.3, u + 0.75, v + 0.3], { face: [0, -1], color: timber }); }
         for (const q of [[r[0] + 0.25, r[3] - 0.25], [r[2] - 0.25, r[3] - 0.25]]) if (rng() < 0.6) put('planter', q[0], q[1], { color: pick(flowers) });
-      } else if (a.kind === 'sitting') { floor(r, paved ? stone : pathMat === 'bark' ? 'gravel' : pathMat); const back = P.lawn && mid(P.lawn)[1] > v ? -1 : 1, way = weighted([['arbor', est ? 3 : 1.5], ['bench', 2], ['chairs', 3]]); if (way === 'arbor') home('arbor', [u - 1.1, v + back * 0.75 - 0.5, u + 1.1, v + back * 0.75 + 0.5], { face: [0, -back], color: timber, vine: pick(ROSE) }); else if (way === 'bench') home('bench', [u - 0.8, v + back * 0.8 - 0.3, u + 0.8, v + back * 0.8 + 0.3], { face: [0, -back], color: timber }); else for (const s of [-0.65, 0.65]) put('adirondack', u + s, v + back * 0.6, { ang: -back * PI / 2 + s * back * 0.5, color: lawnChair }); if (way !== 'chairs') home(rng() < 0.5 ? 'birdbath' : 'urn', [u - 0.3, v - back * 1.05 - 0.3, u + 0.3, v - back * 1.05 + 0.3], { color: flowers[1] }); else put('sidetable', u, v + back * 0.6, { fur: { frame: lawnChair, seat: lawnChair } }); for (const s of [-1, 1]) put('azalea', u + s * (w / 2 - 0.45), v + back * (d / 2 - 0.45), { r: 0.42, h: 0.65, color: shrub, bloom }); }
+      } else if (a.kind === 'sitting') { floor(r, paved ? stone : pathMat === 'bark' ? 'gravel' : pathMat); const back = P.lawn && mid(P.lawn)[1] > v ? -1 : 1, way = weighted([['arbor', est ? 3 : 1.5], ['bench', 2], ['chairs', 3]]); if (way === 'arbor') home('arbor', [u - 1.1, v + back * 0.75 - 0.5, u + 1.1, v + back * 0.75 + 0.5], { face: [0, -back], color: timber, vine: pick(ROSE) }); else if (way === 'bench') home('bench', [u - 0.8, v + back * 0.8 - 0.3, u + 0.8, v + back * 0.8 + 0.3], { face: [0, -back], color: timber }); else for (const s of [-0.65, 0.65]) put('adirondack', u + s, v + back * 0.6, { ang: -back * PI / 2 + s * back * 0.5, color: lawnChair }); if (way !== 'chairs') home(rng() < 0.5 ? 'birdbath' : 'urn', [u - 0.3, v - back * 1.05 - 0.3, u + 0.3, v - back * 1.05 + 0.3], { color: flowers[1] }); else put('sidetable', u, v + back * 0.6, { fur: { frame: lawnChair, seat: lawnChair } }); for (const s of [-1, 1]) { const q = [u + s * (w / 2 - 0.45), v + back * (d / 2 - 0.45)]; if (PL) plant(own.house[0], q[0], q[1], 0.42); else put('azalea', q[0], q[1], { r: 0.42, h: 0.65, color: shrub, bloom }); } }
       if (a.kind === 'compost') home('compost', r, {});
       if (a.kind === 'clothesline') home('clothesline', r, { wash: Array.from({ length: 5 }, () => (rng() < 0.75 ? { w: r2(0.45 + rng() * 0.6), h: r2(0.5 + rng() * 0.6), k: pick(['#f2f0ea', '#e8e4d8', '#8aa6c8', '#3a5a8a', '#c85a4a', '#e8c85a', '#d8a0b0']) } : null)) });
       if (a.kind === 'woodpile') home('woodpile', r, { h: r2(1 + rng() * 0.35), roofed: rng() < 0.4 });
@@ -104,11 +127,22 @@
     }
     function vegetables(r, w, d) {
       const rows = est || b.buildingType === 'cne-farmhouse' ? rng() < 0.6 : rng() < 0.2, crops = ['tomato', 'lettuce', 'bean', 'corn', 'squash', 'carrot', 'kale', 'herb'], q = inset(r, 0.35), W = q[2] - q[0], Dp = q[3] - q[1]; floor(r, rows ? 'earth' : pathMat === 'gravel' ? 'gravel' : 'bark');
-      if (rows) { const n = Math.max(3, Math.floor(W / 1)); for (let i = 0; i < n; i++) { const x = q[0] + ((i + 0.5) * W) / n; home('row', [x - 0.3, q[1], x + 0.3, q[3]], { crop: crops[Math.floor(rng() * crops.length)], r: 0.3 }); } home('lowfence', r, { color: '#e9e6dc' }); return; }
+      if (rows) { const n = Math.max(2, Math.floor(W / 0.95)), hw = Math.min(0.3, W / n / 2 - 0.03); for (let i = 0; i < n; i++) { const x = q[0] + ((i + 0.5) * W) / n; home('row', [x - hw, q[1], x + hw, q[3]], { crop: crops[Math.floor(rng() * crops.length)], r: 0.3 }); } home('lowfence', r, { color: '#e9e6dc' }); return; }
       const nu = Math.max(1, Math.floor((W + 0.6) / 1.8)), nv = Math.max(1, Math.round((Dp + 0.6) / 3)), bw = Math.min(1.2, (W - (nu - 1) * 0.6) / nu), bd = (Dp - (nv - 1) * 0.6) / nv, gu = nu > 1 ? (W - nu * bw) / (nu - 1) : 0, wood = pick(['#9c8468', '#7d6a54', '#a89f90']); let last = '';
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { let crop = last; while (crop === last) crop = crops[Math.floor(rng() * crops.length)]; last = crop; const x = nu > 1 ? q[0] + i * (bw + gu) : (q[0] + q[2] - bw) / 2, y = q[1] + j * (bd + 0.6); home('raised', [x, y, x + bw, y + bd], { crop, color: wood, h: 0.38 }); }
     }
+    // (a dry front: decomposed granite raked over all of it, a wash of river rock winding through a wide one)
+    function dryFront(r, w, d) {
+      floor(r, rng() < 0.6 ? 'dg' : 'dg-rose'); if (w < 4.6 || d < 2.6 || rng() < 0.3) return;
+      const wide = 0.6 + rng() * 0.35, amp = Math.min(0.55, (d - wide) / 2 - 0.35), m = (r[1] + r[3]) / 2, ph = rng() * PI * 2; let best = [], run = [];
+      const close = () => { if (run.length > best.length) best = run; run = []; };
+      for (let x = r[0] + 0.5; x <= r[2] - 0.5; x += 0.45) { const y = m + amp * Math.sin(ph + (x - r[0]) * 0.9); if ((P.trees || []).some((q) => Math.hypot(q.u - x, q.v - y) < wide / 2 + 0.5) || P.paths.some((p) => p.pts.some((q, i) => i && MB.geom.nearestOnPoly([p.pts[i - 1], q], x, y).d < wide / 2 + p.w / 2 + 0.1)) || laid.some((s) => x > s[0] - wide / 2 - 0.1 && x < s[2] + wide / 2 + 0.1 && y > s[1] - wide / 2 && y < s[3] + wide / 2)) close(); else run.push([r2(x), r2(y)]); } close();
+      if (best.length < 6) return; props.push({ t: 'wash', pts: best, w: r2(wide) }); for (const e of [best[0], best[best.length - 1]]) { const q = 0.28 + rng() * 0.2; put('rock', e[0], e[1] + (rng() < 0.5 ? 1 : -1) * (wide / 2 + q * 0.6), { r: r2(q), color: pick(['#9c7d62', '#8f7a68', '#a48a6e', '#7d6a5a']) }); }
+    }
     function flowersIn(r, w, d, u, v) {
+      if (Y && Y.dry) { // (no lawn beds there: a gravel garden, a few big plants round something to look at)
+        floor(r, 'dg'); const set = [[u, v, 0.7]]; home(pick(['birdbath', 'urn']), [u - 0.3, v - 0.3, u + 0.3, v + 0.3], { color: flowers[1] }); for (let i = 0, n = Math.round(w * d * 0.35); i < n * 4 && set.length <= n; i++) { const x = r[0] + 0.6 + rng() * Math.max(0, w - 1.2), y = r[1] + 0.6 + rng() * Math.max(0, d - 1.2); if (set.some((q) => Math.hypot(q[0] - x, q[1] - y) < q[2] + 0.75)) continue; set.push([x, y, plant(pick(own.border), x, y, 0.65)]); } return;
+      }
       const formal = est || P.who === 'formal' ? rng() < 0.8 : rng() < 0.15;
       if (formal && Math.min(w, d) >= 3) { // four beds edged in box round a middle, gravel between
         floor(r, 'gravel'); const g = Math.min(w, d) > 6 ? 1.2 : 0.8, m = Math.min(w, d) > 6 ? 1.1 : 0.55; for (const su of [0, 1]) for (const sv of [0, 1]) { const q = [su ? u + g / 2 : r[0] + 0.3, sv ? v + g / 2 : r[1] + 0.3, su ? r[2] - 0.3 : u - g / 2, sv ? r[3] - 0.3 : v - g / 2]; props.push({ t: 'bed', u0: r2(q[0] + 0.25), v0: r2(q[1] + 0.25), u1: r2(q[2] - 0.25), v1: r2(q[3] - 0.25), flowers: [flowers[(su + sv) % 2], flowers[2 + ((su + sv) % 2)]] }); home('boxedge', q, { color: BOX, r: 0.2 }); if (q[2] - q[0] > 1.7) put('bush', (q[0] + q[2]) / 2, (q[1] + q[3]) / 2, { r: 0.42, h: est ? 1.7 : 1.2, shape: 'cone', color: YEW }); }
@@ -120,7 +154,6 @@
     }
 
     // ---- what grows in a region of its own (Q.YARDS plants): kinds, and how one of each is made
-    const PL = Y && Y.plants, some = (list, n) => { const l = list.slice(), out = []; while (out.length < n && l.length) { const k = weighted(l); out.push(k); l.splice(l.findIndex((x) => x[0] === k), 1); } return out; }, own = PL ? { house: some(PL.house, 2), border: some(PL.border, 3) } : null, wild = PL ? pick(['#7a5ab8', '#d8402a', '#e8c02a', '#c8508a', '#f2efe4']) : null, hot = PL ? pick(['#d8306a', '#e8572e', '#f2c230', '#f5f2ea', '#e88aa8']) : null;
     function plant(kind, u, v, most) {
       const R = (lo, hi) => Math.min(most, lo + rng() * (hi - lo)), azalea = (r, h, color, bloom, fine) => { put('azalea', u, v, { r: r2(r), h: r2(h), color, bloom, ...(fine ? { fine: true } : {}) }); return r; }; let r;
       if (kind === 'sage') { r = R(0.38, 0.58); put('bush', u, v, { r: r2(r), h: r2(r * 1.3), shape: 'round', color: pick(['#8f9c84', '#7f8c74']), sage: true }); return r; }
@@ -146,14 +179,14 @@
       r = R(0.35, 0.62); put('rock', u, v, { r: r2(r), color: pick(Y.dry ? ['#9c7d62', '#8f7a68', '#a58a70', '#87705c'] : ['#8d877c', '#7a756c', '#9a9488', '#857f74']) }); return r;
     }
     // (and out over the front, by ones, where a lawn would be elsewhere: each clear of the next, and of the trees)
-    if (PL && PL.front) { const set = [], tall = { n: 0 }; for (const a of P.areas) { if (a.kind !== 'front yard') continue; const r = a.rect, n = Math.round(((r[2] - r[0]) * (r[3] - r[1]) * PL.thick) / 14); for (let i = 0, t = 0; i < n && t < n * 6; t++) { const kind = weighted(PL.front), e = kind === 'saguaro' || kind === 'ocotillo' ? 1.4 : 0.8, u = r[0] + e + rng() * (r[2] - r[0] - e * 2), v = r[1] + e + rng() * (r[3] - r[1] - e * 2); if (u < r[0] + e - 0.01 || u > r[2] - e + 0.01 || v < r[1] + e - 0.01 || v > r[3] - e + 0.01 || (e > 1 && tall.n > 0) || set.some((q) => Math.hypot(q[0] - u, q[1] - v) < q[2] + 1.1) || (P.trees || []).some((q) => Math.hypot(q.u - u, q.v - v) < 1.3)) continue; if (e > 1) tall.n++; set.push([u, v, plant(kind, u, v, 0.9)]); i++; } } }
+    if (PL && PL.front) { const set = [], tall = { n: 0 }; for (const a of P.areas) { if (a.kind !== 'front yard') continue; const r = a.rect, n = Math.round(((r[2] - r[0]) * (r[3] - r[1]) * PL.thick) / 14); for (let i = 0, t = 0; i < n && t < n * 6; t++) { const kind = weighted(PL.front), e = kind === 'saguaro' || kind === 'ocotillo' ? 1.4 : 0.8, u = r[0] + e + rng() * (r[2] - r[0] - e * 2), v = r[1] + e + rng() * (r[3] - r[1] - e * 2); if (u < r[0] + e - 0.01 || u > r[2] - e + 0.01 || v < r[1] + e - 0.01 || v > r[3] - e + 0.01 || (e > 1 && tall.n > 0) || set.some((q) => Math.hypot(q[0] - u, q[1] - v) < q[2] + 1.1) || (P.trees || []).some((q) => Math.hypot(q.u - u, q.v - v) < 1.3) || props.some((q) => q.t === 'wash' && q.pts.some((z) => Math.hypot(z[0] - u, z[1] - v) < q.w / 2 + 0.75))) continue; if (e > 1) tall.n++; set.push([u, v, plant(kind, u, v, 0.9)]); i++; } } }
 
     // ---- what is planted along the edges, the fences and the gates in them ---------------------------------------------
     const poolBy = !!of('pool'), back = Y && Y.fences ? weighted(Y.fences.map(([k, n]) => [k, poolBy && k === 'chain-link' ? 0 : n])) : est ? weighted([['wrought-iron', 3], ['stone-wall', poolBy ? 0 : 2], ['picket', 1]]) : poolBy ? weighted([['privacy', 3], ['picket', 1]]) : weighted([['picket', 4], ['privacy', 3], ['split-rail', 1.5]]), STYLE = { 'picket fence': 'picket', 'low hedge': 'hedge-low', 'stone wall': 'stone-wall', 'iron fence': 'wrought-iron', 'tall hedge': (Y && Y.hedges) || 'hedge-tall', 'log rail': 'buck-and-rail', 'chain link': 'chain-link', fence: back };
     const hedgeGate = est ? 'wrought-iron' : pick(['picket', 'privacy']), arch = rng(), vineBloom = pick(ROSE);
     const mix = weighted([['hydrangea', 4], ['mixed', 4], ['box', est || P.who === 'formal' ? 5 : 1]]);
     for (const e of P.edges) {
-      const [a, c] = [e.a, e.b], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, t = [(c[0] - a[0]) / l, (c[1] - a[1]) / l], at = (s, o = 0) => [a[0] + t[0] * s - t[1] * o, a[1] + t[1] * s + t[0] * o], strip = (w2, more) => props.push(Object.assign({ t: 'home', k: 'strip', a, b: c, w: r2(w2), ...(Y && Y.soil ? { soil: Y.soil } : {}) }, more));
+      const [a, c] = [e.a, e.b], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, t = [(c[0] - a[0]) / l, (c[1] - a[1]) / l], at = (s, o = 0) => [a[0] + t[0] * s - t[1] * o, a[1] + t[1] * s + t[0] * o], strip = (w2, more) => Y && Y.dry ? 0 /* (no bed cut there: they stand in the gravel) */ : props.push(Object.assign({ t: 'home', k: 'strip', a, b: c, w: r2(w2), ...(Y && Y.soil ? { soil: Y.soil } : {}) }, more));
       if (STYLE[e.kind]) { fences.push([world(a[0], a[1]), world(c[0], c[1])].map((p) => p.map(r2))); fenceStyles.push(STYLE[e.kind]); } else if (e.kind === 'gate') { // (it swings into the yard; off a pool's deck, outward)
         const own = e.in === 'court fence' ? { deck: e.deck, terraced: true, top: (of('tennis') || {}).top } : null, style = own ? 'court' : e.in === 'pool fence' ? 'wrought-iron' : e.in === 'low hedge' ? (est ? 'wrought-iron' : 'picket') : e.in === 'tall hedge' ? hedgeGate : ({ 'block-wall': 'wrought-iron', 'brick-wall': 'wrought-iron', 'buck-and-rail': 'split-rail' }[STYLE[e.in] || back] || STYLE[e.in] || back), m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], o = e.deck ? mid(e.deck) : [m[0], m[1] + 1], side = (o[0] - m[0]) * -t[1] + (o[1] - m[1]) * t[0]; props.push({ t: 'home', k: 'gate', a, b: c, style, swing: (side < 0 ? -1 : 1) * (e.deck ? -1 : 1), car: !!e.car, arch: !e.car && !e.deck && l < 1.7 && (e.in === 'tall hedge' ? arch < 0.6 : e.in === 'picket fence' && arch < 0.35) ? { color: timber, vine: rng() < 0.6 ? vineBloom : null } : null, ...(e.deck ? { deck: e.deck, terraced: !!(of('pool') || {}).terraced, top: (of('pool') || {}).top } : {}), ...(own || {}) });
       } else if (e.kind === 'court fence') props.push({ t: 'home', k: 'courtfence', a, b: c, deck: e.deck, top: (of('tennis') || {}).top }); else if (e.kind === 'pool fence') props.push({ t: 'home', k: 'railing', a, b: c, deck: e.deck, terraced: !!(of('pool') || {}).terraced, top: (of('pool') || {}).top }); else if (e.kind === 'screen') props.push({ t: 'home', k: 'screen', a, b: c, color: timber });
@@ -168,6 +201,6 @@
     }
     // (the top of the shore: beach roses in clumps, beach grass between them)
     const put2 = []; for (const [u0, v0] of P.shoreline || []) { const u = u0 + 0.25 + (rng() - 0.5) * 0.4, v = v0 + 0.25 + (rng() - 0.5) * 0.4, n = Math.sin(u * 0.55 + b.seed) + Math.sin(v * 0.6 + b.seed * 0.7), rose = n > 0.35; if (put2.some((q) => Math.hypot(q[0] - u, q[1] - v) < (rose ? 0.85 : 0.75))) continue; put2.push([u, v]); if (rose) put('azalea', u, v, { r: r2(0.45 + rng() * 0.2), h: r2(0.6 + rng() * 0.35), color: '#4f7a3c', bloom: '#d8487a' }); else home('tuft', [u - 0.35, v - 0.35, u + 0.35, v + 0.35], { h: r2(0.55 + rng() * 0.3), color: '#a3a668' }); }
-    return { props, fences, fenceStyles };
+    return { props: apart(props, P.trees || []), fences, fenceStyles };
   };
 })();

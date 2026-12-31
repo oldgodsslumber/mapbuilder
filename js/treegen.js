@@ -470,7 +470,10 @@
       const f = B.frontFrame(lot), rng = U.mulberry32(B.hash('yard|' + b.seed + '|' + b.lot)), row = speciesFor(r.biome, rng), orch = r.home.areas.find((a) => a.kind === 'orchard');
       r.home.trees.forEach((q, i) => {
         const p = f.world(q.u, q.v), o = orch && orch.rect, fruit = o && q.u > o[0] && q.u < o[2] && q.v > o[1] && q.v < o[3], t = tree(p[0], p[1], fruit ? 'apple' : q.row ? row : speciesFor(r.biome, rng), rng, 'lot', lot.id, i);
-        t.scale = 1; const R1 = MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius(t) : Tr.species(t.species).crown / 2; t.scale = Math.floor(U.clamp(q.r / R1, 0.45, 1.5) * 100) / 100; out.push(t);
+        const R1 = () => { t.scale = 1; return MB.view3d && MB.view3d.crownRadius ? MB.view3d.crownRadius(t) : Tr.species(t.species).crown / 2; }; let R = R1();
+        // (one too big to stand there even young: another that is not; the smallest of them kept small)
+        if (q.r < R * 0.45) { const r2 = U.mulberry32(B.hash('small|' + b.seed + '|' + i)); let best = [t.species, R]; for (let k = 0; k < 10 && best[1] * 0.45 > q.r; k++) { t.species = speciesFor(r.biome, r2); R = R1(); if (R < best[1]) best = [t.species, R]; } [t.species, R] = best; }
+        t.scale = Math.floor(U.clamp(q.r / R, 0.25, 1.5) * 100) / 100; out.push(t);
       });
     } else if (lot && r.industry) {
       // (a warehouse's or a trucking place's: in the strips its plan leaves in planting, js/industry-3d.js)

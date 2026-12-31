@@ -169,7 +169,9 @@ const fences = await W(() => {
     const pack = z && z.biome;
     if (pack !== 'bos-brick-rows' && pack !== 'bos-three-deckers') continue;
     const y = MB.garden.of(b);
-    for (const s of (y && y.fenceStyles) || []) { const k = pack === 'bos-brick-rows' ? 'bbr' : 'btd'; o[k][s] = (o[k][s] || 0) + 1; }
+    // (the brick rows: those before the house; behind it their yards are walled in brick or boards)
+    const k = pack === 'bos-brick-rows' ? 'bbr' : 'btd', f = MB.buildings.frontFrame(l), v0 = Math.min(...b.resolved.footprint.map((p) => f.local(p)[1]));
+    ((y && y.fenceStyles) || []).forEach((s, i) => { if (k === 'btd' || y.fences[i].every((p) => f.local(p)[1] < v0 + 0.5)) o[k][s] = (o[k][s] || 0) + 1; });
   }
   return o;
 });
