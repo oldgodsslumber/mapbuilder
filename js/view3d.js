@@ -14690,7 +14690,8 @@
   // (propDetail, as buildingLod and treeDetail do for buildings and trees).
   const PROP_CELL = 24, PROP_NEAR = 60, CAR_NEAR = 160, YARD_NEAR = 48, LEAF_NEAR = 36, BLOOM_NEAR = 20; // (parked cars: a full car near, a box car beyond)
   let yardLod = null; // while buildYards runs: (x, z in three space) -> { near: Geo, far: Geo }
-  const propCells = new Set(); // { near: [meshes], far: [meshes], x, y, z, close }
+  const propCells = new Set(); // { near: [meshes] or null until made, make, far: [meshes], x, y, z, close }
+  let nearMade = false, wholeNear = false, keepNear = 0; // (some made since the last picture; every one made as its tile is built; none dropped before then)
   function lodSink(range) {
     const cells = new Map();
     const at = (x, z) => {
@@ -14715,26 +14716,38 @@
   function lodMeshes(sink, mat, grp, kind) {
     const recs = [];
     for (const c of sink.cells.values()) {
-      const near = placedMeshes(c.near.inst, mat), far = placedMeshes(c.far.inst, mat);
-      // (whole cars and the like come as triangles, in the flat material and the cars' own)
-      if (c.near.count) near.push(new THREE.Mesh(c.near.build(), mat));
-      const farInst = far.slice(); // (what the whole tile's mesh stands in for)
+      const far = placedMeshes(c.far.inst, mat), farInst = far.slice(); // (what the whole tile's mesh stands in for)
       if (c.far.count) far.push(new THREE.Mesh(c.far.build(), mat));
-      for (const [k, m] of [['glass', vehicleGlassMat()], ['paint', vehicleMat('paint')], ['chrome', vehicleMat('chrome')]]) if (c.veh[k].count) near.push(new THREE.Mesh(c.veh[k].build(), m));
       let y = 0, ny = 0;
       for (const L of [...Object.values(c.near.inst), ...Object.values(c.far.inst)]) for (let i = 7; i < L.m.length; i += 12) y += L.m[i], ny++;
-      const rec = { near, far, x: c.x, y: ny ? y / ny : 0, z: c.z, range: sink.range, close: false, farInst, all: null };
+      const rec = { near: null, make: null, at: null, far, x: c.x, y: ny ? y / ny : 0, z: c.z, range: sink.range, close: false, farInst, all: null };
       recs.push(rec);
-      for (const m of near) m.visible = false, m.userData.lod = 'near';
-      for (const m of far) m.userData.lod = 'far';
-      for (const m of [...near, ...far]) {
+      const own = (m, lod) => {
+        m.userData.lod = lod;
         m.userData.kind = kind;
         m.userData.lodAt = [rec.x, rec.z];
         if (kind === 'plants') m.customDepthMaterial = mats.plantDepth, m.castShadow = true;
         m.userData.lodRange = rec.range; // (the engine package passes it on: where the two swap)
         grp.add(m);
-      }
-      if (near.length) propCells.add(rec);
+      };
+      for (const m of far) own(m, 'far');
+      // The close shapes are many times the plain ones, and a town has thousands of squares nobody is near: only their
+      // placements are kept, and their meshes are made when the camera first comes close (nearOf), or for an export.
+      // (whole cars and the like come as triangles, in the flat material and the cars' own)
+      const veh = Object.entries(c.veh).filter(([, q]) => q.count);
+      if (!Object.keys(c.near.inst).length && !c.near.count && !veh.length) continue;
+      for (const L of Object.values(c.near.inst)) (L.m = Float32Array.from(L.m)), (L.k = Float32Array.from(L.k)), L.anc && (L.anc = Float32Array.from(L.anc));
+      for (const q of [c.near, ...veh.map((v) => v[1])]) (q.pos = Float32Array.from(q.pos)), (q.col = Float32Array.from(q.col));
+      if (!far.length) grp.add((rec.at = new THREE.Object3D())); // (something of it in the tile: gone with it)
+      rec.make = () => {
+        const near = placedMeshes(c.near.inst, mat);
+        if (c.near.count) near.push(new THREE.Mesh(c.near.build(), mat));
+        for (const [k, q] of veh) near.push(new THREE.Mesh(q.build(), k === 'glass' ? vehicleGlassMat() : vehicleMat(k)));
+        for (const m of near) (m.visible = rec.close), own(m, 'near');
+        return near;
+      };
+      propCells.add(rec);
+      if (V3.allTiles || wholeNear) nearOf(rec);
     }
     const some = recs.filter((r) => r.farInst.length);
     if (some.length < 2) return;
@@ -14749,19 +14762,35 @@
       for (const m of r.farInst) m.visible = false;
     }
   }
+  function standing(c) {
+    let r = c.far[0] || c.at;
+    while (r.parent) r = r.parent;
+    return r === scene;
+  }
+  function nearOf(c) {
+    if (!c.near) (c.near = c.make()), (nearMade = true);
+    return c.near;
+  }
+  function dropNear(c) {
+    for (const m of c.near) { m.parent && m.parent.remove(m); m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }
+    c.near = null;
+  }
+  // every square's close shapes, for an export or a count (kept ten minutes: an export reads them over many frames)
+  V3.wholeDetail = () => { keepNear = performance.now() + 6e5; for (const c of propCells) if (standing(c)) nearOf(c); };
   function propDetail(full) {
     const cp = camera.position, turned = new Set();
     for (const c of propCells) {
-      let r = c.near[0];
-      while (r.parent) r = r.parent;
-      if (r !== scene) {
+      if (!standing(c)) {
         propCells.delete(c); // (its tile was rebuilt or dropped)
         continue;
       }
-      const close = !!full || Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z) < c.range;
+      const d = Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z), close = !!full || d < c.range;
+      if (V3.allTiles) nearOf(c);
+      else if (c.near && !close && d > c.range * 3 + 60 && performance.now() > keepNear) dropNear(c); // (left well behind)
       if (c.close === close) continue;
       c.close = close;
-      for (const m of c.near) m.visible = close;
+      if (close) nearOf(c);
+      for (const m of c.near || []) m.visible = close;
       for (const m of c.far) m.visible = !close;
       if (c.all) turned.add(c.all);
     }
@@ -14776,7 +14805,7 @@
   V3.propLodCounts = () => {
     let near = 0, far = 0;
     for (const c of propCells) {
-      for (const m of c.near) if (m.visible) near += m.isInstancedMesh ? m.count : 1; // (a mesh of whole cars counts once)
+      for (const m of c.near || []) if (m.visible) near += m.isInstancedMesh ? m.count : 1; // (a mesh of whole cars counts once)
       if (!c.close) for (const m of c.far) far += m.isInstancedMesh ? m.count : 1;
     }
     return { near, far };
@@ -15683,7 +15712,10 @@
             solid = whole;
           }
         }
-        had = { gs, flat: { pos: flat.pos, col: flat.col }, solid: { pos: solid.pos, col: solid.col, inst: solid.inst }, plant: { pos: plant.pos, col: plant.col, anc: plant.anc, inst: plant.inst }, near, leafy, blooms, recs };
+        // (kept as plain numbers of four bytes: a town's yards kept as lists took gigabytes)
+        const f4 = (l) => l && Float32Array.from(l), kept = (q) => { const inst = {}; for (const k in q.inst) { const L = q.inst[k]; inst[k] = { m: f4(L.m), k: f4(L.k), anc: f4(L.anc) }; } return { pos: f4(q.pos), col: f4(q.col), anc: f4(q.anc), inst }; };
+        for (const t of near) t.far = kept(t.far);
+        had = { gs, flat: kept(flat), solid: kept(solid), plant: kept(plant), near, leafy, blooms, recs };
         gardenCache.set(g, had);
       }
       flatParts.push(had.flat);
@@ -19274,13 +19306,15 @@
     } finally {
       V3.allTiles = tileRush = false;
     }
+    V3.wholeDetail();
     const out = {};
     for (const L of Object.values(tileLayers)) {
       const tiles = { tris: 0, placed: 0 };
       for (const t of L.built.values()) { const c = count(t.group); tiles.tris += c.tris; tiles.placed += c.placed; }
       const grp = new THREE.Group(), real = groups[L.group];
       groups[L.group] = grp;
-      try { L.build(); } finally { groups[L.group] = real; }
+      wholeNear = true;
+      try { L.build(); } finally { groups[L.group] = real; wholeNear = false; }
       out[L.name] = { tiles, whole: count(grp) };
       grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     }
@@ -19300,14 +19334,15 @@
       });
       return each.sort().join(' ');
     };
+    V3.wholeDetail();
     const kept = hash();
     paveEpoch++;
     for (const t of L.built.values()) t.sig = null;
-    tileRush = true;
+    tileRush = wholeNear = true;
     try {
       for (const [k, w] of L.want) if (L.built.has(k)) buildTile(L, k, w);
     } finally {
-      tileRush = false;
+      tileRush = wholeNear = false;
     }
     const fresh = hash();
     return { same: kept === fresh, tiles: L.built.size };
@@ -19765,7 +19800,9 @@
     propDetail();
     for (const f of V3.frameHooks) f(dt);
     camera.updateMatrixWorld();
-    if (warming(now, built)) return;
+    const made = nearMade;
+    nearMade = false;
+    if (warming(now, built || made)) return;
     if (cameraMoved(w, hh) || built || (MB.walk && MB.walk.state !== 'off')) V3.wake();
     const idle = now > awakeUntil;
     if (idle && now - lastDraw < 1000 / (waterShown || steamShown ? IDLE_FPS.water : IDLE_FPS.dry)) return; // (rippling water and rising steam: a little more often)
@@ -23513,6 +23550,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
     } finally {
       V3.allTiles = tileRush = false;
     }
+    V3.wholeDetail();
     const out = [];
     const m4 = new THREE.Matrix4(), inst = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3(), c3 = new THREE.Color();
     for (const k of Object.keys(groups)) {
@@ -23741,6 +23779,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
       sync();
     }
     tileRush = false;
+    V3.wholeDetail();
     return { groups, shadeGroup, mats, host: V3.closeHost() };
   };
   // The scene as it is now, for the live link (js/livelink.js): the same shape as cookbookScene's,

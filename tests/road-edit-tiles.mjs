@@ -76,6 +76,17 @@ const fc = await W(() => MB.view3d.tileFreshCheck('furniture'));
 check('furniture tiles built edit by edit match the same tiles built with nothing kept', fc.same && fc.tiles > 10, fc);
 const rc = await W(() => MB.view3d.roadCheck());
 check('the road meshes built edit by edit match a full rebuild', rc.kept === rc.fresh, rc);
+// (a whole build puts every yard in the map in one mesh, more than a browser holds for two thousand homes: the blocks
+// more than 320 m from the dragged corner are cleared first; the ones by it stand as the drag left them)
+const left = await W(async () => {
+  const D = MB.doc, c = D.get('roads.nodes', window.__corner), far = (n) => Math.hypot(n.x - c.x, n.y - c.y) > 320;
+  D.transact('clear', () => {
+    for (const z of D.list('zones')) { const s = D.get('roads.segments', z.segment); if (far(D.get('roads.nodes', s.from)) || far(D.get('roads.nodes', s.to))) MB.zones.removeZone(z); }
+  });
+  for (let i = 0; i < 400 && (i < 5 || MB.view3d.pending()); i++) { MB.view3d.sync(); await new Promise((r) => setTimeout(r, 5)); }
+  return D.list('buildings').filter((b) => MB.garden.applies(b)).length;
+});
+check('homes by the dragged corner still stand', left > 100 && left < gardens / 2, { left, of: gardens });
 const tc = await W(() => MB.view3d.tileCheck());
 check('tiles built edit by edit still match a full rebuild', Object.values(tc).every((l) => l.ok !== false && (l.whole ? JSON.stringify(l.whole) === JSON.stringify(l.tiles) : true)), tc);
 await t.done();
