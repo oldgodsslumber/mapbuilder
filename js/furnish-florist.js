@@ -48,7 +48,7 @@
   });
 
   F.family({
-    id: 'flowerwall', name: 'Flower buckets along a wall', kind: 'shelving', budget: { l0: 110000, l1: 2600 }, slots: slots(['steps', 'racks', 'crates', 'arbor']),
+    id: 'flowerwall', name: 'Flower buckets along a wall', kind: 'shelving', budget: { l0: 125000, l1: 2600 }, slots: slots(['steps', 'racks', 'crates', 'arbor']),
     dims: { w: () => [0.8, 2.2], d: () => [0.5, 0.64], h: (s) => (s.look === 'arbor' || s.look === 'racks' ? [1.9, 2.2] : [1.35, 1.7]) }, rules: () => [], styles: { florist: { look: ['steps', 'racks', 'crates', 'arbor'] }, classic: { look: ['arbor', 'crates', 'steps', 'racks'], finish: ['wood'] }, modern: { look: ['racks', 'steps', 'arbor', 'crates'], finish: ['painted'] } },
     palette: pal, details: (s) => ({ steps: ['side', 'step'], racks: ['post', 'shelf'], crates: ['crate'], arbor: ['post', 'lath', 'shelf'] })[s.look].concat('flowers'),
     build(s, lod, m) {
