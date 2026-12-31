@@ -173,7 +173,7 @@
   });
 
   F.family({
-    id: 'arcadegear', name: 'Tokens, prizes, photographs', kind: 'arcade', budget: { l0: 30000, l1: 1500 },
+    id: 'arcadegear', name: 'Tokens, prizes, photographs', kind: 'arcade', budget: (s) => ({ l0: s.kind === 'prizes' ? 46000 : 30000, l1: 1500 }),
     slots: { kind: ['changer', 'prizes', 'booth'], look: ['round', 'edge', 'arch', 'plain'], tone: TONES },
     dims: { w: (s) => ({ changer: [0.6, 0.72], prizes: [0.9, 1.9], booth: [1.5, 1.7] })[s.kind], d: (s) => ({ changer: [0.5, 0.58], prizes: [0.46, 0.54], booth: [0.74, 0.82] })[s.kind], h: (s) => ({ changer: [1.65, 1.8], prizes: [1.85, 2.0], booth: [1.95, 2.05] })[s.kind] },
     rules: () => [], styles: { arcadebar: { kind: ['changer', 'prizes', 'booth'], look: ['round', 'edge', 'arch', 'plain'], tone: TONES } }, palette: seeded, details: () => ['body'],
