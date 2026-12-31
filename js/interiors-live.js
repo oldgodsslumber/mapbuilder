@@ -132,7 +132,7 @@
       // (being read or worked out: the rooms of it standing stay)
       // (seen: from a big room open to others over rails and through wide ways, those, the far ones too: the zone's sees; before any behind a closed door)
       const here = laid && !laid.wait && inside ? laid.rooms.find((r) => r.g.sees && LL.holds(r, me.x, me.y, me.z, r.fh)) : null, seen = here ? here.g.sees : [];
-      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE || seen.includes(r.g.id)) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: seen.includes(r.g.id) ? Math.min(a, c, 6) : LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(FULL_OUT + 0.5, a * 0.3)) : Math.min(a, c) }); } continue; }
+      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE || seen.includes(r.g.id)) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: seen.includes(r.g.id) ? Math.min(a, c, 6) : LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(FULL_OUT + 0.5, a * 0.3)) : Math.min(a, c) }); } if (!laid.part) continue; } // (part: a farm's barn, js/barn-live.js; its other rooms are found as ever)
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k)) && !worksDoor(b)) continue;
       const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });
@@ -554,10 +554,10 @@
   // 'in:<id>': one drawn in the Building Designer)
   IL.units = async (b) => {
     if (!(await load()) || !b.resolved || !b.resolved.footprint || b.resolved.footprint.length < 3) return [];
-    for (let i = 0, l; (l = laidOf(b)); i++) { if (!l.wait) return l.rooms.map((r) => r.unit); if (i > 600) return []; await new Promise((r) => setTimeout(r, 50)); }
+    const some = []; for (let i = 0, l; (l = laidOf(b)); i++) { if (!l.wait) { if (l.part) { some.push(...l.rooms.map((r) => r.unit)); break; } return l.rooms.map((r) => r.unit); } if (i > 600) return []; await new Promise((r) => setTimeout(r, 50)); }
     const uses = (MB.view3d.roomUses(b.id) || []).map(Math.floor);
-    if (!uses.some((k) => IL.CODES.includes(k)) && !worksDoor(b)) return [];
-    const sd = shopDoors(b), out = sd.length ? sd.map((w, k) => k) : [null];
+    if (!uses.some((k) => IL.CODES.includes(k)) && !worksDoor(b)) return some;
+    const sd = shopDoors(b), out = [...some, ...(sd.length ? sd.map((w, k) => k) : [null])];
     if (stairDoor(b)) out.push('up');
     return out;
   };

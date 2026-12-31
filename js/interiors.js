@@ -10179,6 +10179,8 @@
     'club-hall': { gain: 1.5, bounce: 0.16, wall: 1.6, spill: 1, up: 1 },
     // (a works: a tall shed under plain white lamps)
     works: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f7fb, 0.8] },
+    // (a barn: a few lamps, daylight at its doors and windows, old boards that must still read, js/barn-inside.js)
+    barn: { gain: 3.1, bounce: 1.6, wall: 0.8, spill: 1, up: 1, tint: [0xfff1dc, 0.4] },
     flats: { gain: 2.1, bounce: 1.3, wall: 1.2, spill: 1, up: 1, tint: [0xfff6ea, 0.45] },
   };
   // (a school: plain white tubes all through, none of a shop's warm lamps)

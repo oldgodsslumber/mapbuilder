@@ -65,6 +65,16 @@ self.onmessage = (e) => {
     }
     return;
   }
+  if (q.barn) {
+    try {
+      whole(); layouts();
+      if (!self.MB.barnInside) importScripts('farm-rules.js?v=543', 'barn-rules.js?v=543', 'barn-carve.js?v=543', 'barn-shell.js?v=543', 'barn-inside.js?v=543');
+      self.postMessage({ id: q.id, json: JSON.stringify(self.MB.barnInside.place(q.barn)) });
+    } catch (err) {
+      self.postMessage({ id: q.id, error: String((err && err.stack) || err) });
+    }
+    return;
+  }
   if (q.plan) {
     try {
       whole(); layouts();

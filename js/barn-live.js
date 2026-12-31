@@ -1,0 +1,134 @@
+// A farm's barn walked into on the map: the whole of it one tall room, floor and loft, laid out by js/barn-inside.js in the
+// worker and shown just inside the walls js/view3d.js and js/barn-3d.js draw, which stay as they are.
+//
+// Laid out once, soon after the farm is there, and saved with the farm's building as a warehouse's inside is
+// (js/industry-live.js): an entry of b.baked, { k: what it was laid out as, fp: [], unit: 'farm:<which>', cv, r }. From then
+// on it is that one, whatever the code becomes, until the building is made another.
+//   BL.on         the kinds shown (js/barn-rules.js Q.LAYOUTS); empty: none, and nothing is laid out
+//   BL.of(b)      its farm buildings: [{ id, kind, o, frame }]
+//   BL.all()      every one of them laid out (a test, an export)
+// The big doors: the leaves drawn outside are cut out while the room stands and hung again, the very same triangles, on a
+// rail each, so that they slide apart as someone comes up to them.
+// Loads after js/industry-live.js and before js/interiors-live.js.
+(function () {
+  const MB = window.MB, D = MB.doc, LL = MB.insideLive, BL = (MB.barnLive = {}), WAIT = 2600, KEEP = 3, r3 = (v) => Math.round(v * 1000) / 1000;
+  BL.on = new Set(['barn']); const failed = new Set(), bad = new Set(), loaded = new Map(), loading = new Set();
+  const hash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }, isBarn = (r) => !!(r && r.barn);
+
+  // ---- which of a farm's buildings have one --------------------------------------------------------------------------------------
+  const facts = new WeakMap();
+  BL.of = (b) => {
+    const r = b && b.resolved; if (!r || !BL.on.size || !LL.enabled || b.designId || !MB.barnRules || !(r.sections || []).length) return []; const had = facts.get(r); if (had && had.n === BL.on.size) return had.list;
+    const list = [], type = MB.buildings.type(b.buildingType), Q = MB.barnRules, farm = (r.farm && r.farm.farm) || Q.FARMOF[b.buildingType];
+    for (const s of r.sections) {
+      if (s.id !== 'barn' || s.buried || !Array.isArray(s.footprint) || s.footprint.length !== 4 || !s.facades || !farm) continue; const kind = farm === 'dairy' ? 'dairybarn' : 'barn'; if (!BL.on.has(kind)) continue;
+      const rr = Object.assign({}, r, { facades: null }, s), look = MB.barn3d.of({ seed: b.seed, _sec: true, _biome: b._biome }, rr, type), p = s.footprint; let A = 0; p.forEach((a, i) => { const q = p[(i + 1) % 4]; A += a[0] * q[1] - a[1] * q[0]; }); if (!look || A <= 0) continue;
+      const wide9 = p.map((_, i) => Math.max(0, ...((s.facades[i] && s.facades[i].openings) || []).filter((q) => q.door === 'garage').map((q) => q.h))), f = wide9.indexOf(Math.max(...wide9)); if (!(wide9[f] >= 4)) continue; // (its front: the wall with the tall door)
+      const a = p[f], q = p[(f + 1) % 4], e = p[(f + 2) % 4], W = r3(Math.hypot(q[0] - a[0], q[1] - a[1])), Dp = r3(Math.hypot(e[0] - q[0], e[1] - q[1])), u = [(q[0] - a[0]) / W, (q[1] - a[1]) / W]; if (W < 9 || Dp < 9) continue;
+      const ridge = s.ridge && Math.abs((s.ridge[1][0] - s.ridge[0][0]) * u[0] + (s.ridge[1][1] - s.ridge[0][1]) * u[1]) > 1 ? 'x' : 'y', o = { kind, farm, W, D: Dp, fh: r3(s.height || s.floorHeight), roof: s.roof === 'gambrel' ? 'gambrel' : 'gable', ridge, look: look.look, west: look.look === 'west', jp: look.jp }; Object.assign(o, Q.outside(o));
+      const lean = r.sections.filter((k) => k.name === 'Lean-to shed' && k.footprint && k.footprint.length === 4).flatMap((k) => { const L = k.footprint.map((c) => [(c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1], -(c[0] - a[0]) * u[1] + (c[1] - a[1]) * u[0]]), x0 = Math.min(...L.map((c) => c[0])), x1 = Math.max(...L.map((c) => c[0])), y0 = Math.min(...L.map((c) => c[1])), y1 = Math.max(...L.map((c) => c[1])); return Math.abs(x1) < 0.3 ? [{ side: 'left', w: r3(x1 - x0), y0: r3(Math.max(0, y0)), y1: r3(Math.min(Dp, y1)) }] : Math.abs(x0 - W) < 0.3 ? [{ side: 'right', w: r3(x1 - x0), y0: r3(Math.max(0, y0)), y1: r3(Math.min(Dp, y1)) }] : []; }); void lean;
+      if (!MB.barnCarve.loftFits(o)) continue; list.push({ id: s.id, unit: 'farm:' + s.id, kind, o, s, name: farm === 'ranch' || farm === 'duderanch' ? 'Horse barn' : 'Barn', frame: { o: a, u, n: [-u[1], u[0]] } });
+    }
+    facts.set(r, { n: BL.on.size, list }); return list;
+  };
+  const keyOf = (g) => { const t = JSON.stringify(g.o); return hash(t) + t.length.toString(36); };
+  const entry = (b, g) => { const k = keyOf(g); return (Array.isArray(b.baked) ? b.baked.find((e) => e && e.unit === g.unit && e.k === k && !bad.has(e.r)) : null) || null; }, lost9 = (b, g) => failed.has(b.id + g.unit + keyOf(g));
+
+  // ---- laid out and saved --------------------------------------------------------------------------------------------------------
+  let worker = null, waiting = null;
+  const ask = (q) => new Promise((ok, no) => {
+    if (!worker) { worker = new Worker('js/furnish-worker.js?v=543'); worker.onmessage = (e) => { const w = waiting; waiting = null; if (w) e.data.json ? w.ok(e.data.json) : w.no(new Error(e.data.error || 'nothing came back')); }; worker.onerror = (e) => { const w = waiting; waiting = null; worker.terminate(); worker = null; if (w) w.no(new Error(e.message || 'the worker stopped')); }; }
+    waiting = { ok, no }; worker.postMessage({ barn: q, id: 1 });
+  });
+  async function bake(b, g) {
+    const t0 = performance.now(), id = b.id, k = keyOf(g), json = await ask({ o: g.o, seed: ((b.seed | 0) ^ parseInt(hash(g.id), 36)) | 0 }), rec = JSON.parse(json); BL.took = Math.round(performance.now() - t0); const ref = await MB.media.put(await MB.roomBake.packed(json), 'application/octet-stream');
+    if (D.get('buildings', id) !== b) return; const now = BL.of(b).find((q) => q.unit === g.unit); if (!now || keyOf(now) !== k) return; // (made another meanwhile)
+    // (outside the undo history, as a shop's room is)
+    bad.delete(ref); keep(ref, rec); const l = b.baked || []; b.baked = [{ k, fp: [], unit: g.unit, cv: MB.catalogs.now, r: ref }, ...l.filter((e) => e.unit === g.unit && e.k !== k).slice(0, KEEP - 1), ...l.filter((e) => e.unit !== g.unit)]; D.poke('bake');
+  }
+  const missing = () => ((D.world && D.world.buildings) || []).flatMap((b) => (b.resolved ? BL.of(b).filter((g) => !entry(b, g) && !lost9(b, g)).map((g) => [b, g]) : []));
+  let timer = 0, run = null; BL.busy = () => !!run; BL.missing = missing;
+  BL.all = () => run || (run = (async () => {
+    await null; try { let l; while (LL.enabled && D.world && (l = missing()).length) { if (!(await MB.interiorsLive.load())) return; if (D.inTx()) { await new Promise((q) => setTimeout(q, 200)); continue; } const [b, g] = l[0], k = b.id + g.unit + keyOf(g); try { await bake(b, g); if (!entry(b, g) && D.get('buildings', b.id) === b) failed.add(k); } catch (e) { console.warn('the inside of a barn', e); failed.add(k); } } } finally { run = null; if (worker) { worker.terminate(); worker = null; } }
+  })());
+  const later = () => { clearTimeout(timer); timer = setTimeout(() => { if (D.world && LL.enabled && BL.on.size) BL.all(); }, WAIT); };
+  D.on('load', () => { failed.clear(); bad.clear(); loaded.clear(); later(); }); D.on('change', (c) => { if (!c || c.kind !== 'bake') later(); });
+  const keep = (ref, o) => { loaded.delete(ref); loaded.set(ref, o); while (loaded.size > 6) loaded.delete(loaded.keys().next().value); }, lost = (ref) => { bad.add(ref); later(); };
+  async function load(ref) {
+    if (loading.has(ref)) return; loading.add(ref);
+    try { const rec = await MB.media.get(ref); if (!rec) { lost(ref); return; } const o = JSON.parse(new TextDecoder().decode(await new Response(new Blob([rec.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())); if (o.format > 1) { lost(ref); return; } keep(ref, o); } catch (e) { console.warn('the inside of a barn', e); lost(ref); } finally { loading.delete(ref); }
+  }
+
+  // ---- on the map ------------------------------------------------------------------------------------------------------------------
+  // (part: only a part of what the building has; its shop by the road, its flats are found as ever, js/interiors-live.js)
+  const places = new WeakMap(), drawn = { of: LL.of, has: LL.has, at: LL.at, join: LL.join, swing: LL.swing, shut: LL.shut };
+  const footOf = (g, wins) => { const f = g.frame, side = wins.filter((w) => { const v = (w.x - f.o[0]) * f.n[0] + (w.y - f.o[1]) * f.n[1], u = (w.x - f.o[0]) * f.u[0] + (w.y - f.o[1]) * f.u[1]; return v > 0.3 && v < g.o.D - 0.3 && (Math.abs(u) < 0.3 || Math.abs(u - g.o.W) < 0.3) && Math.abs(w.w - 0.85) < 0.02; }).map((w) => w.z); if (side.length) return Math.min(...side) - 1.8; const G = MB.view3d.walkHost().meshGroundAt; return Math.min(...g.s.footprint.map((p) => G(p[0], p[1]))) + 0.08 + (g.s.z || 0); };
+  LL.of = (b) => {
+    const had9 = drawn.of(b), list = had9 ? [] : BL.of(b).filter((g) => entry(b, g)); if (had9 || !list.length) return had9; const wins = MB.view3d.buildingWins(b.id) || [], key = list.map((g) => entry(b, g).r).join(), had = places.get(b.resolved); if (had && had.key === key && had.wins === wins) return had.of;
+    const recs = list.map((g) => { const e = entry(b, g), rec = loaded.get(e.r); if (!rec) load(e.r); else keep(e.r, rec); return rec; }); if (!wins.length || recs.some((q) => !q)) return { rooms: [], wait: true, part: true };
+    const rooms = list.map((g, i) => { const rec = recs[i], z = footOf(g, wins); return { unit: 'in:' + g.unit, barn: rec, g: { id: g.unit, floor: 0, name: g.name, hall: true, rect: [0, 0, g.o.W, g.o.D], W: g.o.W, D: g.o.D, leaves: [], plan: rec.plan }, src: g, fh: rec.H, tall: 1, floor: 0, name: g.name, frame: Object.assign({ z }, g.frame) }; });
+    const of = { ref: key, made: key + '@' + rooms.map((q) => q.frame.z.toFixed(2)).join(), cv: Math.max(...list.map((g) => entry(b, g).cv || 1)), z0: rooms[0].frame.z, fh: rooms[0].fh, style: null, dug: null, beside: [], part: true, rooms }; places.set(b.resolved, { key, wins, of }); return of;
+  };
+  LL.has = (b) => drawn.has(b) || BL.of(b).some((g) => !!entry(b, g));
+
+  // where it stands: its windows and big doors on the building's own
+  LL.at = (b, unit, wins) => {
+    if (!String(unit).startsWith('in:farm:')) return drawn.at(b, unit, wins); const o = LL.of(b), r = o && o.rooms.find((q) => q.unit === unit); if (!isBarn(r)) return null;
+    const plan = MB.roomFlat.unflat(r.g.plan), fr = r.frame, { W, D: Dp } = r.g, out = r.barn.o, I = MB.interiors; plan.shell = MB.barnShell.make(r.barn);
+    const at = { laid: r, panes: [], glazing: [], fh: r.fh, style: null, plan, room: plan.room, frame: fr, cuts: [], wins: [], carves: [], exits: [], pits: [], leaves: [], outs: [], stepTops: [], slides: [] }, WALL = { front: { p: (x, d) => [x, -d], t: [1, 0], n: [0, -1] }, back: { p: (x, d) => [x, Dp + d], t: [1, 0], n: [0, 1] }, left: { p: (x, d) => [-d, x], t: [0, 1], n: [-1, 0] }, right: { p: (x, d) => [W + d, x], t: [0, 1], n: [1, 0] } };
+    const dir = (v) => [v[0] * fr.u[0] + v[1] * fr.n[0], v[0] * fr.u[1] + v[1] * fr.n[1]], box = (w, x, hu, d0, d1, z0, z1) => { const c = I.toMap(fr, ...w.p(x, (d0 + d1) / 2), 0), t = dir(w.t); return { cx: c[0], cy: c[1], ux: t[0], uy: t[1], hu, hd: (d1 - d0) / 2, z0: fr.z + z0, z1: fr.z + z1 }; };
+    for (const d of out.doors) {
+      const w = WALL[d.wall], hole = d.w - (d.big ? (out.look === 'steel' ? 0.8 : 0.4) : 0), m = I.toMap(fr, ...w.p(d.x, 0.35), 0); at.outs.push(d.wall + d.x); at.exits.push([m[0], m[1]]);
+      at.cuts.push(box(w, d.x, hole / 2, -0.35, 0.045, -0.02, d.h - 0.06)); at.carves.push(box(w, d.x, d.w / 2 + 0.05, -0.5, 0.6, -0.6, d.h)); const q0 = w.p(d.x - hole / 2, 1.0), q1 = w.p(d.x + hole / 2, -0.12); at.stepTops.push([Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.max(q0[0], q1[0]), Math.max(q0[1], q1[1]), 0.036]);
+      if (d.big) { at.cuts.push(box(w, d.x, d.w / 2 + 0.001, 0.024, 0.215, 0.049, d.h + 0.001)); at.slides.push(d); }
+    }
+    for (const w of wins) { const u = (w.x - fr.o[0]) * fr.u[0] + (w.y - fr.o[1]) * fr.u[1], v = (w.x - fr.o[0]) * fr.n[0] + (w.y - fr.o[1]) * fr.n[1], z = w.z - fr.z; if (u < -0.4 || u > W + 0.4 || v < -0.4 || v > Dp + 0.4 || z < 0 || z > r.fh) continue; const on = MB.barnRules.usable(out).find((q) => { const [x, y] = WALL[q.wall].p(q.x, 0); return Math.hypot(x - u, y - v) < 0.35 && Math.abs(q.z + q.h / 2 - z) < 0.3; }); if (!on) continue; at.wins.push(w); at.cuts.push(box(WALL[on.wall], on.x, on.w / 2, -0.35, 0.3, on.z, on.z + on.h)); }
+    // (the roof of a shed leaning on it, drawn on through the wall)
+    for (const s of ['left', 'right']) at.cuts.push(box(WALL[s], Dp / 2, Dp / 2 - 0.02, -0.9, -0.012, 2.2, r.fh));
+    const G = MB.view3d.walkHost().meshGroundAt, c = I.toMap(fr, W / 2, Dp / 2, 0); if ([[0, 0], [W, 0], [W, Dp], [0, Dp], [W / 2, Dp / 2]].some(([x, y]) => { const p = I.toMap(fr, x, y, 0); return G(p[0], p[1]) > fr.z - 0.02; })) at.pits.push({ cx: c[0], cy: c[1], ux: fr.u[0], uy: fr.u[1], hu: W / 2 - 0.02, hd: Dp / 2 - 0.02, z0: fr.z - 1.5, z1: fr.z + 4 });
+    return at;
+  };
+
+  // ---- the big doors ---------------------------------------------------------------------------------------------------------------
+  // the triangles of the buildings' own mesh inside a box over one leaf, as a mesh of its own, drawn by the same material but
+  // not cut away with the rest: [mesh in the room's frame]
+  const uncut = new WeakMap(), plainOf = (m) => { let q = uncut.get(m); if (!q) { q = m.clone(); q.customProgramCacheKey = m.customProgramCacheKey ? () => m.customProgramCacheKey() : q.customProgramCacheKey; const was = m.onBeforeCompile; q.onBeforeCompile = (sh, ren) => { was.call(m, sh, ren); if (sh.uniforms.uCutN) sh.uniforms.uCutN = { value: 0 }; }; uncut.set(m, q); } return q; };
+  function lifted(THREE, fr, x0, x1, y0, y1, z0, z1) {
+    const out = [], v3 = new THREE.Vector3(), A = MB.interiors.toMap(fr, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), reach = Math.hypot(x1 - x0, y1 - y0, z1 - z0), inv = new THREE.Matrix4().makeRotationY(Math.atan2(fr.u[1], fr.u[0])).setPosition(fr.o[0], fr.z, -fr.o[1]).invert();
+    for (const m of MB.view3d.walkHost().buildingMeshes()) {
+      const g = m.geometry, P = g && g.attributes.position; if (!P || !m.visible) continue; m.updateWorldMatrix(true, false); v3.set(A[0], A[2], -A[1]); if (g.boundingSphere && g.boundingSphere.radius > 0) { const bs = g.boundingSphere.clone().applyMatrix4(m.matrixWorld); if (bs.center.distanceTo(v3) > bs.radius + reach) continue; }
+      const M = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), e = M.elements, ix = g.index, n = ix ? ix.count : P.count, take = [], ok = (i) => { const a = P.getX(i), b = P.getY(i), c = P.getZ(i), x = e[0] * a + e[4] * b + e[8] * c + e[12], z = e[1] * a + e[5] * b + e[9] * c + e[13], y = -(e[2] * a + e[6] * b + e[10] * c + e[14]); return x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1; };
+      for (let i = 0; i < n; i += 3) { const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, c = ix ? ix.getX(i + 2) : i + 2; if (ok(a) && ok(b) && ok(c)) take.push(a, b, c); } if (!take.length) continue;
+      const q = new THREE.BufferGeometry(); for (const k in g.attributes) { const s = g.attributes[k], arr = new (s.array ? s.array.constructor : s.data.array.constructor)(take.length * s.itemSize), d = new THREE.BufferAttribute(arr, s.itemSize, s.normalized); if (s.gpuType) d.gpuType = s.gpuType; const get = ['getX', 'getY', 'getZ', 'getW'], set = ['setX', 'setY', 'setZ', 'setW']; take.forEach((i, j) => { for (let c = 0; c < s.itemSize; c++) d[set[c]](j, s[get[c]](i)); }); q.setAttribute(k, d); }
+      const mesh = new THREE.Mesh(q, Array.isArray(m.material) ? m.material.map(plainOf) : plainOf(m.material)); if (Array.isArray(m.material)) q.addGroup(0, take.length, 0); mesh.applyMatrix4(M); mesh.castShadow = false; mesh.receiveShadow = m.receiveShadow; mesh.customDepthMaterial = m.customDepthMaterial; out.push(mesh);
+    }
+    return out;
+  }
+  LL.join = (room, THREE, C, set) => {
+    const { at, grp } = room; if (!isBarn(at.laid)) return drawn.join(room, THREE, C, set); const rec = at.laid.barn, { W, D: Dp } = rec.o, F = C.F, host = MB.view3d.walkHost(), hung = [];
+    for (const d of at.slides) {
+      const flat = d.wall === 'front' || d.wall === 'back', out = { front: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] }[d.wall], base = { front: 0, back: Dp, left: 0, right: W }[d.wall], leaves = [], turn = { front: 0, back: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 }[d.wall];
+      for (const s of [-1, 1]) {
+        const u0 = s < 0 ? d.x - d.w / 2 - 0.006 : d.x + 0.002, u1 = s < 0 ? d.x - 0.002 : d.x + d.w / 2 + 0.006, lo = base + Math.min(out[flat ? 1 : 0] * 0.022, out[flat ? 1 : 0] * 0.222), hi = base + Math.max(out[flat ? 1 : 0] * 0.022, out[flat ? 1 : 0] * 0.222), p = new THREE.Group(); p.name = 'slide'; for (const m of flat ? lifted(THREE, at.frame, u0, u1, lo, hi, 0.04, d.h + 0.004) : lifted(THREE, at.frame, lo, hi, u0, u1, 0.04, d.h + 0.004)) p.add(m);
+        // (its inner side: boards on ledges, in the room's light)
+        if (F.families && F.families.barndoor) { const spec = F.roll('barndoor', (rec.seed | 0) & 0xffff, { kind: ['slide'], look: [rec.look] }); spec.w = r3(d.w / 2 - 0.05); spec.h = r3(d.h - 0.08); const m = F.three(THREE, spec, 0, host.renderer, null, set), c = (u0 + u1) / 2 - s * 0.018, o = 0.0155; m.position.set(flat ? c : base + out[0] * o, 0.05, -(flat ? base + out[1] * o : c)); m.rotation.y = turn + Math.PI; if (s * (d.wall === 'back' || d.wall === 'left' ? -1 : 1) < 0) m.scale.x = -1; p.add(m); }
+        p.traverse((q) => { q.userData.interior = true; }); grp.add(p); leaves.push({ p, s, run: d.w * 0.41 });
+      }
+      const h = d.w / 2, c = flat ? [d.x, base] : [base, d.x]; hung.push({ at: MB.interiors.toMap(at.frame, ...c, 1), t: 0, open: false, slide: true, flat, out, leaves, line: flat ? [d.x - h, base, d.x + h, base] : [base, d.x - h, base, d.x + h], reach: h + 1.9 });
+    }
+    return hung;
+  };
+  LL.swing = (room, me, dt) => {
+    if (!isBarn(room.at.laid)) return drawn.swing(room, me, dt); let changed = false;
+    for (const d of room.hung || []) { const near = Math.hypot(d.at[0] - me.x, d.at[1] - me.y) < d.reach && Math.abs(me.z - room.at.frame.z) < 1.6, t = Math.max(0, Math.min(1, d.t + (near ? 1 : -1) * dt * 0.9)); if (t !== d.t) { d.t = t; BL.slide(d); } if (t > 0.5 !== d.open) { d.open = t > 0.5; changed = true; } } return changed;
+  };
+  // (out a hand first, clear of the stone at the foot of the wall, then along the rail)
+  BL.slide = (d) => { const o = Math.min(1, d.t / 0.15), k = Math.max(0, (d.t - 0.12) / 0.88), e = k * k * (3 - 2 * k); for (const l of d.leaves) { const a = l.s * l.run * e, c = 0.1 * o * o * (3 - 2 * o); l.p.position.set((d.flat ? a : 0) + d.out[0] * c, 0, -((d.flat ? 0 : a) + d.out[1] * c)); } };
+  // what is bumped into and stood on besides: the shut doors, the loft, the walls between the rooms, what stands in the loft
+  const still = new WeakMap();
+  LL.shut = (room) => {
+    if (!isBarn(room.at.laid)) return drawn.shut(room); const out = (room.hung || []).filter((d) => !d.open).flatMap(({ line: [a, b, c, e] }) => [a, b, 0, c, e, 0, c, e, 2.6, a, b, 0, c, e, 2.6, a, b, 2.6]), rec = room.at.laid.barn; let l = still.get(room.plan);
+    if (!l) { l = MB.barnShell.solids(rec); for (const p of room.plan.pieces) if (p.z0 > 1.7 && !p.flat) { const [x0, y0, x1, y1] = p.rect, c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0 = p.z0, z1 = Math.min(p.z1, p.z0 + 2.2); c.forEach(([x, y], i) => { const [q, v] = c[(i + 1) % 4]; l.push(x, y, z0, q, v, z0, q, v, z1, x, y, z0, q, v, z1, x, y, z1); }); l.push(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y0, z1, x1, y1, z1, x0, y1, z1); } still.set(room.plan, l); }
+    return out.concat(l);
+  };
+})();

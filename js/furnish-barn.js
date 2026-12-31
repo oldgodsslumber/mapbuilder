@@ -23,7 +23,7 @@
     const { m, hi, V, C } = c, log = c.look === 'log', M = MATS[V.mat], r = F.rng((c.seed | 0) + 77), shade = (k = C.a, e = 0.16) => dim(k, 1 - e / 2 + e * r());
     // a squared timber from a to b, w wide and t deep, its deep side along `up`
     const T = (n, a, b, w, t, k, o = {}) => { const d = K.unit(K.sub(b, a)), L = Math.hypot(...K.sub(b, a)), u0 = o.up || (Math.abs(d[2]) > 0.9 ? Y : Z), s = K.unit(K.cross(d, u0)), u = K.cross(s, d); const q = hi ? Math.min(0.02, Math.min(w, t) * 0.17) : 0, kk = k || shade();
-      m.as(n, o.mat || M, () => K.wood(m, d, () => { if (!hi && L > Math.min(w, t) * 140) { for (const g of [0.25, 0.75]) K.rbox(m, K.add(a, d, L * g), d, L / 4, s, w / 2, u, t / 2, 0, kk); return; } if (!hi || L < 0.7) return K.rbox(m, K.scl(K.add(a, b), 0.5), d, L / 2, s, w / 2, u, t / 2, q, kk); const j = Math.ceil(L / Math.min(1.9, q * 190)); return K.sweepPath(m, Array.from({ length: j + 1 }, (_, i) => K.add(a, d, (L * i) / j)), K.rrect(w / 2, t / 2, q, 1), kk, s, { smooth: false }); }), { joint: true, wall: !!o.wall }); };
+      m.as(n, o.mat || M, () => K.wood(m, d, () => { if (!hi && L > Math.min(w, t) * 140) { for (const g of [0.25, 0.75]) K.rbox(m, K.add(a, d, L * g), d, L / 4, s, w / 2, u, t / 2, 0, kk); return; } if (!hi || L < Math.min(0.7, q * 180)) return K.rbox(m, K.scl(K.add(a, b), 0.5), d, L / 2, s, w / 2, u, t / 2, q, kk); const j = Math.ceil(L / Math.min(1.9, q * 190)); return K.sweepPath(m, Array.from({ length: j + 1 }, (_, i) => K.add(a, d, (L * i) / j)), K.rrect(w / 2, t / 2, q, 1), kk, s, { smooth: false }); }), { joint: true, wall: !!o.wall }); };
     // a peeled pole: a little thicker here and there
     const P = (n, a, b, q, k, sides = 12) => { const L = Math.hypot(...K.sub(b, a)), j = hi ? Math.max(3, Math.min(8, Math.round(L / 0.6))) : 1, kk = k || shade(); m.as(n, M, () => K.wood(m, K.sub(b, a), () => K.sweepPath(m, Array.from({ length: j + 1 }, (_, i) => K.add(a, K.sub(b, a), i / j)), K.circle(q, hi ? sides : q > 0.07 ? 7 : 5), kk, Math.abs(b[2] - a[2]) > 0.9 * L ? X : Z, { scale: Array.from({ length: j + 1 }, () => (hi ? 0.95 + 0.09 * r() : 1)) })), { joint: true }); };
     // a member: a pole where the barn is of logs, else a timber
@@ -54,7 +54,7 @@
   F.family({
     id: 'barnframe', name: 'Barn frame', kind: 'display', budget: (s) => ({ bay: { l0: 26000, l1: 2600 }, post: { l0: 6000, l1: 700 }, lamp: { l0: 5000, l1: 600 } })[s.kind],
     slots: { kind: ['bay', 'post', 'lamp'], look: LOOKS, roof: ['gable', 'gambrel'] },
-    dims: { w: (s) => ({ bay: [7.4, 17.4], post: [0.9, 1.5], lamp: [0.34, 0.44] })[s.kind], d: (s) => ({ bay: [2.0, 5.0], post: [0.29, 0.34], lamp: [0.34, 0.44] })[s.kind], e: (s) => (s.kind === 'bay' ? [3.2, 7.6] : [1, 1]), h: (s) => (s.kind === 'bay' ? [s.e + s.w * 0.17, s.e + s.w * 0.26] : s.kind === 'post' ? [2.4, 4.2] : [0.7, 2.6]) },
+    dims: { w: (s) => ({ bay: [7.4, 17.4], post: [0.9, 1.5], lamp: [0.34, 0.44] })[s.kind], d: (s) => ({ bay: [2.0, 5.0], post: [0.29, 0.34], lamp: [0.34, 0.44] })[s.kind], e: (s) => (s.kind === 'bay' ? [3.2, 7.6] : [1, 1]), h: (s) => (s.kind === 'bay' ? (s.roof === 'gambrel' ? [s.e + s.w * 0.42, s.e + s.w * 0.52] : [s.e + s.w * 0.3, s.e + s.w * 0.4]) : s.kind === 'post' ? [2.4, 4.2] : [0.7, 2.6]) },
     rules: () => [], styles: { barn: { kind: ['bay', 'post', 'lamp'], look: LOOKS } }, palette: pal,
     details: (s) => ({ bay: ['timber', 'rafter'], post: ['timber', 'stone'], lamp: ['shade', 'guard', 'cord'] })[s.kind],
     build: (s, lod, m) => { const c = barnKit(start(s, lod, m)); return FRAME[s.kind](c, s); },
@@ -98,6 +98,30 @@
       return done({ mount: 'ceiling', wall: true, lights: [{ p: [0, 0, z - 0.09], color: 0xffe2b4, power: 7.5, range: 10 }] });
     },
   };
+
+  // ---- the inner side of a big sliding leaf: boards nailed to ledges and braces, thin, for it runs between its outside and
+  // the wall (js/barn-live.js hangs it behind the leaf the building itself draws)
+  F.family({
+    id: 'barndoor', name: 'Sliding barn door, its inner side', kind: 'display', budget: { l0: 16000, l1: 1400 },
+    slots: { kind: ['slide'], look: LOOKS }, dims: { w: [1.0, 2.9], d: [0.03, 0.03], h: [2.2, 4.1] },
+    rules: () => [], styles: { barn: { kind: ['slide'], look: LOOKS } }, palette: pal, details: () => ['board', 'ledge', 'pull'],
+    build(s, lod, m) {
+      const c = barnKit(start(s, lod, m)), { x0, x1, H, B, T, boards, C, hi, shade, look } = c, yb = 0.001, W = x1 - x0, q = look === 'log' ? 0.2 : look === 'white' ? 0.13 : 0.17, wash = look === 'white' ? null : dim(C.a, 0.86), lw = look === 'log' ? 0.2 : 0.16;
+      boards('board', x0, x1, yb, 0.0148, 0.01, H, { w: q, vary: 0.3 });
+      const L = (n, a, b, w) => T(n, [a[0], -0.0045, a[1]], [b[0], -0.0045, b[1]], w, 0.012, dim(wash || C.a, 0.92 + 0.16 * c.rr()), { up: Y, r: 0.003 }), rivet = (x, z, y = -0.0105, k = C.base) => { if (hi) c.Lt('nail', 'iron', [x, y, z], NY, [[-0.002, 0.0085], [0.001, 0.0085], [0.0026, 0.005]], k, 8); };
+      const zs = { hewn: [0.32, H * 0.52, H - 0.3], gray: [0.3, H * 0.36, H * 0.66, H - 0.28], sawn: [0.22, H * 0.5, H - 0.2], white: [0.16, H * 0.5, H - 0.14], log: [0.4, H - 0.42] }[look], e = look === 'sawn' || look === 'white' ? lw : 0.03;
+      for (const z of zs) { L('ledge', [x0 + (e > 0.1 ? e : 0.03), z], [x1 - (e > 0.1 ? e : 0.03), z], lw); const n = Math.max(3, Math.round(W / 0.34)); for (let i = 0; i < n; i++) for (const v of [-1, 1]) rivet(x0 + 0.1 + ((W - 0.2) * i) / (n - 1), z + v * lw * 0.28); }
+      if (e > 0.1) for (const g of [-1, 1]) { L('ledge', [g * (x1 - lw / 2 - 0.004), 0.03], [g * (x1 - lw / 2 - 0.004), H - 0.03], lw); for (let z = 0.35; z < H - 0.2; z += 0.6) rivet(g * (x1 - lw / 2 - 0.004), z); }
+      // the braces that keep it square, cut in between the ledges
+      const brace = (za, zb, g) => { const u = x1 - (e > 0.1 ? e : 0.03) - lw * 0.55, a = [-g * u, za + lw * 0.42], b = [g * u, zb - lw * 0.42]; T('ledge', [a[0], -0.0037, a[1]], [b[0], -0.0037, b[1]], lw * 0.86, 0.0118, dim(wash || C.a, 0.96), { up: Y, r: 0.003 }); for (const v of [0.2, 0.5, 0.8]) rivet(a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, -0.0095); };
+      if (look === 'hewn' || look === 'sawn') { brace(zs[0], zs[1], 1); brace(zs[1], zs[2], look === 'sawn' ? -1 : 1); } else if (look === 'gray') { brace(zs[0], zs[1], 1); brace(zs[1], zs[2], -1); brace(zs[2], zs[3], 1); } else if (look === 'white') brace(zs[0], zs[1], 1); else brace(zs[0], zs[1], 1);
+      // iron: the straps up to the rail's rollers, a flush pull let into the boards, a guide at the foot
+      for (const g of [-1, 1]) { const x = g * (W * 0.3); c.slab('strap', 'iron', -0.0142, -0.0098, [[x - 0.028, H - 0.75], [x, H - 0.8], [x + 0.028, H - 0.75], [x + 0.028, H - 0.002], [x - 0.028, H - 0.002]], C.base); for (const z of [H - 0.66, H - 0.42, H - 0.08]) rivet(x, z, -0.0123, dim(C.base, 1.7)); }
+      { const x = x1 - 0.3, z = [1.08, 1.2, 0.95, 1.32, 0.84, 1.42, 0.74, 1.55, 0.62, 1.7].find((v) => zs.every((q9) => Math.abs(q9 - v) > lw / 2 + 0.135)) || 1.08; c.slab('pull', 'iron', -0.0028, 0.0062, [[x - 0.055, z - 0.12], [x + 0.055, z - 0.12], [x + 0.055, z + 0.12], [x - 0.055, z + 0.12]], C.base); if (hi) { c.Rd('pull', 'iron', [x, -0.0092, z - 0.075], [x, -0.0092, z + 0.075], 0.0048, dim(C.base, 1.5), 8); for (const v of [-0.075, 0.075]) c.Rd('pull', 'iron', [x, -0.0092, z + v], [x, 0.0, z + v], 0.0048, dim(C.base, 1.5), 8); for (const g of [-1, 1]) for (const v of [-1, 1]) rivet(x + g * 0.042, z + v * 0.106, -0.0025, dim(C.base, 1.7)); } }
+      B('guide', 'iron', x0 + 0.1, x1 - 0.1, -0.0118, 0.0, 0.0, 0.05, C.base, 0.002); void shade;
+      return done({ wall: true });
+    },
+  });
 
   // ---- up to the loft and on it -----------------------------------------------------------------------------------------------
   const KIT = {
