@@ -93,7 +93,7 @@
     }),
     // ---- one track in the floor: two rails, the groove for the flanges, the bed between them in one of four ways
     rails: plant((c) => {
-      const { x0, x1, y0, y1, D, H, C, B, hi, v } = c, xm = (x0 + x1) / 2, g = (x1 - x0) / 2 - 0.16, n = Math.max(1, Math.round(D / (hi ? 3.6 : 2.4))), l = D / n, gap = hi && n > 1 ? 0.003 : 0; c.skip = 'fklrt'; c.bare = true;
+      const { x0, x1, y0, y1, D, H, C, B, hi, v } = c, xm = (x0 + x1) / 2, g = (x1 - x0) / 2 - 0.16, n = Math.max(1, hi ? Math.round(D / 3.6) : Math.min(9, Math.round(D / 2.4))), l = D / n, gap = hi && n > 1 ? 0.003 : 0; c.skip = 'fklrt'; c.bare = true;
       // (a long flat strip, cast in lengths)
       const cast = (nm, mat, p, q, a, b, z, k) => { const m = Math.ceil((b - a) / (z * 150)); for (let i = 0; i < m; i++) c.plain(nm, mat, p, q, a + ((b - a) * i) / m + (i ? 0.002 : 0), a + ((b - a) * (i + 1)) / m, 0, z, k); };
       for (let i = 0; i < n; i++) {
@@ -194,7 +194,7 @@
       const { x0, x1, y0, y1, W, H, C, B, hi, v } = c, n = Math.max(2, Math.round(W / 0.75) + 1), L = [[0, H - 0.14, 0.14], [0, H - 0.17, 0.17], [0, H - 0.05, 0.05], [H - 0.26, H - 0.26, 0.26]][v], k = [lin(0x2a2c30), PINE, T.zinc, lin(0xd8b23a)][v]; c.skip = 'fklrt'; c.bare = true;
       for (let i = 0; i < n; i++) { const x = x0 + 0.09 + ((W - 0.18) * i) / (n - 1), z0 = 0; B('foot', 'chrome', x - 0.03, x + 0.03, y1 - 0.012, y1, z0, H - 0.01, T.zinc, hi ? 0.002 : 0); for (const z of new Set([L[0], L[1]])) { B('foot', 'chrome', x - 0.022, x + 0.022, y0 + 0.03, y1 - 0.0115, z + L[2] * 0.25, z + L[2] * 0.75, T.zinc); if (hi && v !== 2) c.Lt('foot', 'chrome', [x, y0 + 0.0015, z + L[2] / 2], NY, [[0, 0.013], [0.004, 0.012], [0.006, 0.007]].map(([a, r]) => [a - 0.006, r]), T.steel, 8); } }
       for (const z of new Set([L[0], L[1]])) {
-        if (v === 2) { c.Rd('rail', 'chrome', [x0 + 0.03, y0 + 0.027, z + 0.025], [x1 - 0.03, y0 + 0.027, z + 0.025], 0.025, T.zinc, hi ? 14 : 7); for (const e of [-1, 1]) c.Lt('rail', 'rubber', [e * (W / 2 - 0.03), y0 + 0.027, z + 0.025], [e, 0, 0], [[-0.004, 0.0255], [0.024, 0.0265], [0.03, 0.018]], T.black, hi ? 14 : 7); }
+        if (v === 2) { c.Rd('rail', 'chrome', [x0 + (hi ? 0.03 : 0), y0 + 0.027, z + 0.025], [x1 - (hi ? 0.03 : 0), y0 + 0.027, z + 0.025], 0.025, T.zinc, hi ? 14 : 7); if (hi) for (const e of [-1, 1]) c.Lt('rail', 'rubber', [e * (W / 2 - 0.03), y0 + 0.027, z + 0.025], [e, 0, 0], [[-0.004, 0.0255], [0.024, 0.0265], [0.03, 0.018]], T.black, 14); }
         else { const m = v === 1 && W > 2 ? 2 : 1, l = W / m; for (let i = 0; i < m; i++) B('rail', ['rubber', 'pine', '', 'plastic'][v], x0 + i * l + (i ? 0.002 : 0), x0 + (i + 1) * l - (i < m - 1 ? 0.002 : 0), y0 + (hi ? 0.006 : 0), y0 + 0.0405, z, z + L[2], v === 1 && (i + (z > 0 ? 1 : 0)) % 2 ? dim(k, 0.88) : k, hi ? 0.008 : 0); if (hi && v === 0) for (const e of [0.3, 0.7]) B('rail', 'rubber', x0 + 0.02, x1 - 0.02, y0, y0 + 0.0065, z + L[2] * e - 0.012, z + L[2] * e + 0.012, dim(k, 1.3), 0.002); }
       }
       return { wall: true, mount: 'wall', clearance: { front: 0, back: 0, side: 0 } };
