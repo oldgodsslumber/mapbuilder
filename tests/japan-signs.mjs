@@ -32,10 +32,10 @@ for (const f of fams) { cur = f; for (let i = 0; i < ROLLS; i++) { try { F.build
 // every text in the code, whether a roll came upon it or not: a string all in capitals is taken for a sign's, a list of them
 // by its commas and bars; asked as a piece would ask it. (NOT: strings that are no sign's)
 if (!k && !want.length) {
-  const NOT = /^(AIUEO|AEIOU|KS|KW|II|UU|KM|[A-Z]*[0-9][A-Z0-9]*[A-Z0-9]{3,}|TRLFSMNHBCYX|TRLFSMX|NHBCY|TRFM|TXH|LRFYB|FSY)$/;
+  const NOT = /^(AIUEO|AEIOU|KS|KW|II|UU|KM|[A-Z]*[0-9][A-Z0-9]*[A-Z0-9]{3,}|TRLFSMNHBCYX|TRLFSMX|NHBCY|TRFM|TXH|LRFYB|FSY|BT)$/;
   vm.runInContext('MB.furnish.JP = true', ctx);
   for (const f of fs.readdirSync(path.join(APP, 'js')).filter((q) => /^furnish.*\.js$/.test(q) && !/worker|furnish-signs/.test(q))) {
-    cur = f; for (const l of fs.readFileSync(path.join(APP, 'js', f), 'utf8').split('\n')) if (!/^\s*\/\//.test(l) && !/=[ァ-ヶ]/.test(l)) for (const m of l.matchAll(/(['`"])([A-Z0-9][A-Z0-9 &.,?!:|-]*[A-Z?.0-9])\1/g)) for (const t of m[2].split(/[|,]/)) if (/[A-Z]{2}/.test(t) && !NOT.test(t)) F.sayHere(t);
+    cur = f; for (const l of fs.readFileSync(path.join(APP, 'js', f), 'utf8').split('\n')) if (!/^\s*\/\//.test(l) && !/=[ァ-ヶ]/.test(l)) for (const m of l.matchAll(/(['`"])([A-Z0-9][A-Z0-9 &.,?!:|-]*[A-Z?.0-9])\1/g)) if (!/^, ?['"`][^'"`]*[\u3041-\u30ff\u4e00-\u9fff]/.test(l.slice(m.index + m[0].length))) /* (its own Japanese stands beside it) */ for (const t of m[2].split(/[|,]/)) if (/[A-Z]{2}/.test(t) && !NOT.test(t)) F.sayHere(t);
   }
   vm.runInContext('MB.furnish.JP = false', ctx);
 }
