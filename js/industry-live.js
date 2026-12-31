@@ -9,13 +9,13 @@
 //   IV.all()      every one of them laid out (a test, an export)
 // Loads after js/inside-live.js and before js/interiors-live.js.
 (function () {
-  const MB = window.MB, D = MB.doc, LL = MB.insideLive, IV = (MB.industryLive = {}), WAIT = 2500, KEEP = 3, UNIT = 'in', NAMES = { ware: 'Warehouse', truck: 'Truck terminal', trade: 'Workshop', factory: 'Factory' }, READY = new Set(['food', 'laundry', 'tanks', 'print', 'loft', 'machine', 'hall', 'bulk', 'clean', 'power', 'heat', 'coalheat', 'substation', 'exchange', 'waste', 'transfer']); // (READY: the factories whose rooms are done, as in js/factory-inside.js)
+  const MB = window.MB, D = MB.doc, LL = MB.insideLive, IV = (MB.industryLive = {}), WAIT = 2500, KEEP = 3, UNIT = 'in', NAMES = { ware: 'Warehouse', truck: 'Truck terminal', trade: 'Workshop', factory: 'Factory' }, READY = new Set(['food', 'laundry', 'tanks', 'print', 'loft', 'machine', 'hall', 'bulk', 'clean', 'power', 'heat', 'coalheat', 'substation', 'exchange', 'waste', 'transfer', 'depot', 'yard', 'dock', 'ferry']); // (READY: the factories whose rooms are done, as in js/factory-inside.js)
   IV.enabled = true; IV.OFF = new Set(); // (kinds left with the inside they had: 'family:kind')
   const failed = new Set(), bad = new Set(), loaded = new Map(), loading = new Set();
   const indOf = (b) => { const ind = IV.enabled && LL.enabled && b && !b.designId && MB.industryPlan ? MB.industryPlan.of(b) : null; return ind && NAMES[ind.family] && (ind.family !== 'factory' || READY.has(ind.kind)) && !IV.OFF.has(ind.family + ':' + ind.kind) ? ind : null; };
   // (what it is laid out as: its plan and its seed)
   const keys = new WeakMap(), hash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-  const keyOf = (b, ind) => { let k = keys.get(ind); if (!k) { const { family, kind, building, floors } = ind, t = JSON.stringify([family, kind, building, floors]); keys.set(ind, (k = hash(t) + t.length.toString(36))); } return 'in:' + (b.seed | 0) + ':' + k; };
+  const keyOf = (b, ind) => { let k = keys.get(ind); if (!k) { const { family, kind, building, floors } = ind, s = JSON.stringify([family, kind, building, floors]), t = family === 'ware' ? s.replace(/"Freight elevator"/g, '"Freight lift"') : s; /* (a warehouse's name for it when the first ones were saved: another word here would have them all laid out again) */ keys.set(ind, (k = hash(t) + t.length.toString(36))); } return 'in:' + (b.seed | 0) + ':' + k; };
   const entry = (b, k) => (Array.isArray(b.baked) ? b.baked.find((e) => e && e.unit === UNIT && e.k === k && !bad.has(e.r)) : null) || null;
   IV.takes = (b) => { const ind = indOf(b); return !!ind && !failed.has(b.id + keyOf(b, ind)); };
 
@@ -27,7 +27,7 @@
     if (![[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].every((c) => { const w = f.world(c[0], c[1]); return p.some((q) => Math.hypot(q[0] - w[0], q[1] - w[1]) < 0.3); })) return null;
     const flip = f.u[0] * f.v[1] - f.u[1] * f.v[0] < 0, s = flip ? -1 : 1; return { flip, to: (x, y) => f.world(s * x, y), dir: (x, y) => [s * x * f.u[0] + y * f.v[0], s * x * f.u[1] + y * f.v[1]], from: (x, y) => { const q = f.local([x, y]); return [s * q[0], q[1]]; } };
   };
-  const turned = (ind) => { const R = (r) => (r ? [-r[2], r[1], -r[0], r[3]] : r), P = (p) => [-p[0], p[1]]; return Object.assign({}, ind, { building: R(ind.building), floors: ind.floors.map((f) => Object.assign({}, f, { rect: R(f.rect), rooms: f.rooms.map((a) => Object.assign({}, a, { rect: R(a.rect) }, a.fit ? { fit: a.fit.map(R) } : {})), docks: f.docks.map((d) => Object.assign({}, d, { at: P(d.at), face: P(d.face) }, d.spot ? { spot: R(d.spot) } : {})), doors: f.doors.map((d) => Object.assign({}, d, { at: P(d.at), face: P(d.face) })), stairs: (f.stairs || []).map(R), lifts: (f.lifts || []).map(R) })) }); };
+  const turned = (ind) => { const R = (r) => (r ? [-r[2], r[1], -r[0], r[3]] : r), P = (p) => [-p[0], p[1]]; return Object.assign({}, ind, { building: R(ind.building), floors: ind.floors.map((f) => Object.assign({}, f, { rect: R(f.rect), rooms: f.rooms.map((a) => Object.assign({}, a, { rect: R(a.rect) }, ...['fit', 'places', 'pits'].map((k) => (a[k] ? { [k]: a[k].map(R) } : {})))), docks: f.docks.map((d) => Object.assign({}, d, { at: P(d.at), face: P(d.face) }, d.spot ? { spot: R(d.spot) } : {})), doors: f.doors.map((d) => Object.assign({}, d, { at: P(d.at), face: P(d.face) })), stairs: (f.stairs || []).map(R), lifts: (f.lifts || []).map(R) })) }); };
   // how high its first floor lies: the foot of its lowest door
   const footOf = (wins) => Math.min(...wins.filter((w) => w.h >= 1.9).map((w) => w.z - w.h / 2));
 
@@ -57,9 +57,11 @@
 
   const keep = (ref, o) => { loaded.delete(ref); loaded.set(ref, o); while (loaded.size > 6) loaded.delete(loaded.keys().next().value); };
   const lost = (ref) => { bad.add(ref); later(); };
+  // (one laid out before the walls were open before its stairs and elevators: open them in what is drawn, the saved map stays as it is)
+  const opened = (o) => { for (const z of o.zones || []) try { const p = MB.roomFlat.unflat(z.plan); if (MB.roomFlat.openShafts(p).length) z.plan = MB.roomFlat.flat(p); } catch (e) { console.warn('the stairs of', z.id, e); } };
   async function load(ref) {
     if (loading.has(ref)) return; loading.add(ref);
-    try { const rec = await MB.media.get(ref); if (!rec) { lost(ref); return; } const o = JSON.parse(new TextDecoder().decode(await new Response(new Blob([rec.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())); if (o.format > 1) { lost(ref); return; } keep(ref, o); } catch (e) { console.warn('the inside of a warehouse', e); lost(ref); } finally { loading.delete(ref); }
+    try { const rec = await MB.media.get(ref); if (!rec) { lost(ref); return; } const o = JSON.parse(new TextDecoder().decode(await new Response(new Blob([rec.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())); if (o.format > 1) { lost(ref); return; } opened(o); keep(ref, o); } catch (e) { console.warn('the inside of a warehouse', e); lost(ref); } finally { loading.delete(ref); }
   }
 
   // ---- on the map ----------------------------------------------------------------------------
