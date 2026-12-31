@@ -61,7 +61,7 @@
   const dimOf = (k) => (s) => KD[s.kind](s)[k];
   // a slot and the kinds it belongs to (any other kind holds its first value as a placeholder)
   const OWN = { side: ['shisa', 'luckycat'], lid: ['trashcan'], mat: ['mat'], rack: ['umbrella'], vase: ['vase'], kettle: ['kerosene'] };
-  const BIG = { coatrack: 14000, highchair: 13000, icechest: 9000, umbrella: 17000, kerosene: 13000, shisa: 24000, tanuki: 22000, woodstove: 26000, barrel: 11000, watercooler: 9000, gumball: 16000, mat: 9000, tipjar: 11000, cashtray: 9000, floorfan: 17000 };
+  const BIG = { crates: 26000, tentcard: 5000, wetfloor: 6000, coatrack: 14000, highchair: 13000, icechest: 9000, umbrella: 17000, kerosene: 13000, shisa: 24000, tanuki: 22000, woodstove: 26000, barrel: 11000, watercooler: 9000, gumball: 16000, mat: 9000, tipjar: 11000, cashtray: 9000, floorfan: 17000 };
 
   const CLOTH = [0x2a3a5a, 0x3a3c40, 0x6a2a2a, 0x8a7a5a, 0x2e4a3a, 0x5a4a6a, 0x1e1e22, 0xb8a888];
   const CAN = [0x2e3032, 0x6a6e72, 0x4a3a2a, 0x2a4a3a, 0x8a8e92];
@@ -413,7 +413,9 @@
         boards.forEach(([A, B], j) => tslab('board.' + j, mB, x0 + 0.002 * j, x1 - 0.002 * j, A, B, t, kB));
         for (const [ya, j] of [[yA, 0], [yB, 1]]) for (const [a, b, i] of [[x0 + 0.006, x0 + 0.05, 0], [x1 - 0.05, x1 - 0.006, 1]]) box('foot.' + j + '.' + i, 'rubber', a, b, ya - 0.022, ya + 0.022, 0, 0.02, N(0.004, 0), kRub);
         rod('hinge', wet ? 'plastic' : 'iron', [x0 + 0.012, 0, zT], [x1 - 0.012, 0, zT], wet ? 0.01 : 0.012, wet ? kB : kIron, { n: N(10, 5) });
-        if (wet) box('handle', 'plastic', -0.07, 0.07, -0.014, 0.014, H - 0.04, H, N(0.008, 0), kB);
+        if (wet) { if (!hi) box('handle', 'plastic', -0.07, 0.07, -0.014, 0.014, H - 0.04, H, 0, kB); else { bent('handle', 'plastic', flow([[-0.072, 0, H - 0.04], [-0.066, 0, H - 0.018], [-0.045, 0, H - 0.0095], [0, 0, H - 0.0085], [0.045, 0, H - 0.0095], [0.066, 0, H - 0.018], [0.072, 0, H - 0.04]], 3), 0.0085, kB, 12); for (const x of [-0.072, 0.072]) lathe('handle', 'plastic', [x, 0, H - 0.05], Z, [[0, 0.013], [0.012, 0.0125], [0.016, 0.009]], 12, kB);
+          // (a strap each side that stops the boards spreading, a rim round each face)
+          const at = 0.4, zl = zA + (zT - zA) * at; for (const x of [x0 + 0.018, x1 - 0.018]) { box('board.0', 'plastic', x - 0.006, x + 0.006, yA * (1 - at) - 0.002, yB * (1 - at) + 0.002, zl - 0.0025, zl + 0.0025, 0, kB.map((v) => v * 0.8), SHARP); } } }
         if (hi) boards.forEach(([A, B], j) => {
           const nrm = normalOf(A, B), o = (nrm[1] < 0) === (A[1] < 0) ? 1 : -1, L = Math.hypot(...sub(B, A));
           if (!wet) {
@@ -426,8 +428,10 @@
           } else {
             // the caution sign's pictogram, on both sides: a black triangle with a mark in it, a figure slipping under it
             const e = scl(sub(B, A), 1 / L), n0 = o * nrm[1] < 0 === A[1] < 0 ? scl(nrm, o) : scl(nrm, o), PT = (x, a, l) => add(add(A, scl(e, a)), add(scl(n0, t / 2 + l), [x, 0, 0])), poly = (nm, pts, l, k) => m.as(nm, 'plastic', () => { const Q = pts.map(([x, a]) => PT(x, a, l)); for (let q = 1; q + 1 < Q.length; q++) { const f = K.cross(sub(Q[q], Q[0]), sub(Q[q + 1], Q[0])), g = f[0] * n0[0] + f[1] * n0[1] + f[2] * n0[2] > 0; m.tri(Q[0], g ? Q[q] : Q[q + 1], g ? Q[q + 1] : Q[q], n0, k); } }, { solid: false, joint: true, sharp: true });
+            const o9 = o * (t / 2 + 0.0008), rim = (xa, xb, sa, sb) => plate('board.' + j, 'plastic', xa, xb, A, B, 0.005, kB, o9, sa, sb, SHARP); for (let q = 0; q < 6; q++) { const g = (L - 0.058) / 6, a = 0.028 + q * g, z = L - a - g; rim(x0 + 0.004, x0 + 0.013, a, z); rim(x1 - 0.013, x1 - 0.004, a, z); } for (let q = 0; q < 3; q++) { const g = (x1 - x0 - 0.026) / 3, a = x0 + 0.013 + q * g; rim(a, a + g, 0.028, L - 0.037); rim(a, a + g, L - 0.039, 0.03); }
+            const fw = (at) => ({ o: add(A, scl(e, L * at)), u: [j ? -1 : 1, 0, 0], v: e, w: n0 }); poly('mark.' + j, [[-W * 0.41, 0.835 * L], [W * 0.41, 0.835 * L], [W * 0.41, 0.925 * L], [-W * 0.41, 0.925 * L]], 0.0008, kBlack); F.flatWords(m, 'mark.' + j, 'plastic', 'CAUTION', fw(0.88), L * 0.062, kB, { mid: true, d: t / 2 + 0.0016, wide: W * 0.74 }); F.flatWords(m, 'mark.' + j, 'plastic', 'WET FLOOR', fw(0.375), L * 0.06, kBlack, { mid: true, d: t / 2 + 0.0012, wide: W * 0.8 });
             const circ = (n) => Array.from({ length: n }, (_, q) => [Math.cos((q / n) * 2 * Math.PI), Math.sin((q / n) * 2 * Math.PI)]);
-            const c = 0.6 * L, w = W * 0.36, T3 = (f) => [[-w * f, c - 0.36 * w * 1.73 * f], [w * f, c - 0.36 * w * 1.73 * f], [0, c + 0.64 * w * 1.73 * f]]; poly('mark.' + j, T3(1), 0.0008, kBlack); poly('mark.' + j + '.field', T3(0.76), 0.0014, kB);
+            const c = 0.565 * L, w = W * 0.33, T3 = (f) => [[-w * f, c - 0.36 * w * 1.73 * f], [w * f, c - 0.36 * w * 1.73 * f], [0, c + 0.64 * w * 1.73 * f]]; poly('mark.' + j, T3(1), 0.0008, kBlack); poly('mark.' + j + '.field', T3(0.76), 0.0014, kB);
             const b = 0.075 * w; poly('mark.' + j + '.bar', [[-b * 0.7, c - 0.02 * w], [b * 0.7, c - 0.02 * w], [b * 1.3, c + 0.56 * w], [-b * 1.3, c + 0.56 * w]], 0.002, kBlack); poly('mark.' + j + '.dot', circ(10).map(([a, q]) => [a * b * 1.3, c - 0.2 * w + q * b * 1.3]), 0.002, kBlack);
             // (the figure: head, back, arms, legs)
             const f0 = 0.2 * L, g = W * 0.3, limb = (l, h) => l.slice(1).forEach((q, i) => { const p = l[i], d = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (-(q[1] - p[1]) / d) * h, na = ((q[0] - p[0]) / d) * h; poly('mark.' + j + '.man', [[p[0] * g + nx * g, f0 + (p[1] + na) * g], [p[0] * g - nx * g, f0 + (p[1] - na) * g], [q[0] * g - nx * g, f0 + (q[1] - na) * g], [q[0] * g + nx * g, f0 + (q[1] + na) * g]], 0.0008 + i * 0.0003, kBlack); }); poly('mark.' + j + '.head', circ(12).map(([a, q]) => [(-0.52 + a * 0.13) * g, f0 + (0.5 + q * 0.13) * g]), 0.0008, kBlack); limb([[-0.42, 0.34], [-0.02, 0.0]], 0.1); limb([[-0.05, 0.02], [0.34, 0.16], [0.68, 0.42]], 0.062); limb([[-0.04, 0.0], [0.3, -0.16], [0.7, -0.1]], 0.062); limb([[-0.36, 0.3], [-0.12, 0.5], [0.12, 0.42]], 0.045); limb([[-0.38, 0.28], [-0.62, 0.06], [-0.78, -0.16]], 0.045); poly('mark.' + j + '.floor', [[-0.95 * g, f0 - 0.3 * g], [0.95 * g, f0 - 0.3 * g], [0.95 * g, f0 - 0.25 * g], [-0.95 * g, f0 - 0.25 * g]], 0.0008, kBlack);
@@ -663,7 +667,16 @@
       case 'crates': {
         // two or three slatted crates stacked a little askew, the top one holding produce
         const n = H < 0.72 ? 2 : 3, ch = H / n, cw = W - 0.04, cd = D - 0.03, t = 0.012;
-        const PROD = [0xc83a32, 0xe8842a, 0xe8d04a, 0x8a6a3a, 0x6aa03a];
+        // (what is in them: its name, its colors, its shape)
+        const CQ = F.rng((s.colors.seed | 0) + 17), [PN, PC, shape] = [['APPLES', [0xb8261c, 0xc8462a, 0xa81c18], 'apple'], ['ORANGES', [0xee8a1c, 0xe67a14, 0xf2962a], 'orange'], ['LEMONS', [0xf0d234, 0xe8c628, 0xf4da4a], 'lemon'], ['POTATOES', [0xb08a56, 0xa47c4a, 0xbc9868], 'potato'], ['GREEN APPLES', [0x8ab83a, 0x9cc44a, 0x7aa830], 'apple']][(s.colors.seed | 0) % 5];
+        const fruit = (p, r, q) => {
+          const lie = shape === 'lemon' || shape === 'potato', a9 = CQ() * 6.3, ax = unit(lie ? [Math.cos(a9), Math.sin(a9), 0.25 * (CQ() - 0.5)] : [(CQ() - 0.5) * 0.9, (CQ() - 0.5) * 0.9, 1]), u9 = unit(cross(Math.abs(ax[2]) > 0.9 ? Y : Z, ax)), v9 = cross(ax, u9), k0 = lin(PC[q % 3]), kd = k0.map((v) => v * 0.72), kl = shape === 'apple' ? lin(PN === 'APPLES' ? 0xe0a040 : 0xb8d468) : k0.map((v) => Math.min(1, v * 1.12));
+          // rows [along the axis, how far out], in r
+          const PR = { apple: [[-0.74, 0.02], [-0.84, 0.2], [-0.9, 0.4], [-0.72, 0.68], [-0.3, 0.92], [0.12, 1], [0.5, 0.92], [0.78, 0.66], [0.84, 0.42], [0.74, 0.2], [0.52, 0.03]], orange: [[-0.96, 0.02], [-0.92, 0.34], [-0.7, 0.7], [-0.35, 0.93], [0, 1], [0.35, 0.93], [0.7, 0.7], [0.91, 0.36], [0.95, 0.16], [0.92, 0.02]], lemon: [[-1.06, 0.02], [-1.04, 0.13], [-0.9, 0.2], [-0.76, 0.42], [-0.4, 0.7], [0, 0.78], [0.4, 0.7], [0.76, 0.42], [0.9, 0.22], [0.98, 0.02]], potato: [[-1.02, 0.02], [-0.96, 0.3], [-0.72, 0.58], [-0.3, 0.74], [0.1, 0.78], [0.5, 0.72], [0.82, 0.5], [0.98, 0.26], [1.02, 0.02]] }[shape], n = PR.length - 1;
+          const row9 = (w) => { const g = Math.min(1, Math.max(0, w)) * n, i = Math.min(n - 1, Math.floor(g)), f = g - i, P = (d) => PR[Math.max(0, Math.min(n, i + d))]; return [0, 1].map((d) => { const [a, b, c, e] = [P(-1)[d], P(0)[d], P(1)[d], P(2)[d]]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - e + f * (3 * (b - c) + e - a))); }); };
+          F.skin(m, 'produce', shape === 'apple' ? 'gloss' : 'food', n, 13, (w, v) => { const [z, e] = row9(w), t = v * 2 * Math.PI, g = shape === 'potato' ? 1 + 0.09 * Math.sin(t * 2 + q) + 0.05 * Math.sin(t * 3 + z * 4 + q) : shape === 'apple' ? 1 + 0.025 * Math.cos(t * 5 + q) * Math.abs(z) : 1; return add(p, add(scl(ax, z * r), add(scl(u9, Math.cos(t) * e * g * r), scl(v9, Math.sin(t) * e * g * r)))); }, (w, v) => { const z = row9(w)[0]; if (shape === 'apple') { const f = Math.max(0, Math.min(1, 0.5 * z + 0.3 * Math.sin(v * 6.283 + q) + 0.14 * Math.sin(v * 25.1 + q))); return k0.map((c, d) => c + (kl[d] - c) * f); } if (shape === 'potato') { const f = 0.93 + 0.08 * Math.sin(v * 6.283 + z * 2 + q); return k0.map((c) => c * f); } return Math.abs(z) > 0.9 ? kd : k0; }, { wrap: true, flip: true, as: { solid: false } });
+          if (shape === 'apple') bent('produce', 'oak', [add(p, scl(ax, r * 0.5)), add(p, scl(ax, r * 0.82)), add(p, add(scl(ax, r * 1.08), scl(u9, r * 0.12)))], 0.0014, lin(0x4a3320), 5); else if (shape === 'orange') lathe('produce', 'felt', add(p, scl(ax, r * 0.925)), ax, [[0, r * 0.1], [r * 0.05, r * 0.07]], 6, lin(0x5a7a30)); else if (shape === 'potato') for (let g = 0; g < 4; g++) { const t = g * 2.4 + q, z = [-0.45, 0.1, 0.55, -0.1][g], e = [0.7, 0.78, 0.7, 0.775][g], d = add(scl(u9, Math.cos(t)), scl(v9, Math.sin(t))); lathe('produce', 'food', add(p, add(scl(ax, z * r), scl(d, r * e * 1.0))), d, [[0, r * 0.075], [r * 0.03, r * 0.05]], 6, kd); }
+        };
         for (let i = 0; i < n; i++) {
           const ox = x0 + (i % 2 ? 0.04 : 0), oy = yf + (i === 1 ? 0.03 : 0), X0 = ox, X1 = ox + cw, Y0 = oy, Y1 = oy + cd, z0 = i * ch, z1 = (i + 1) * ch;
           const k = kWood.map((v) => Math.min(1, v * (1.05 + 0.15 * R()))), nm = 'crate.' + i;
@@ -680,15 +693,17 @@
           }
           if (i === n - 1) {
             // a bed of produce, a layer of fruit on it
-            const kP = PROD[Math.floor(R() * PROD.length)], zb = z0 + 0.015, zbt = Math.max(zb + 0.03, z1 - 0.1), rp = 0.035;
-            box('produce.bed', 'food', X0 + t + 0.03, X1 - t - 0.03, Y0 + t + 0.03, Y1 - t - 0.03, zb, zbt, 0.004, lin(kP).map((v) => v * 0.7));
-            const nx = Math.floor((cw - 2 * t - 0.02) / (2 * rp)), ny = Math.floor((cd - 2 * t - 0.02) / (2 * rp));
-            for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) {
-              const px = X0 + t + 0.01 + rp + a * 2 * rp + (cw - 2 * t - 0.02 - nx * 2 * rp) / 2, py = Y0 + t + 0.01 + rp + b * 2 * rp + (cd - 2 * t - 0.02 - ny * 2 * rp) / 2;
-              ball('produce.' + a + '.' + b, 'food', [px, py, zbt + rp * 0.75], rp * 0.97, lin(kP).map((v) => Math.min(1, v * (0.85 + 0.3 * R()))), { n: 8, np: 4 });
-            }
+            const zb = z0 + 0.015, zbt = Math.max(zb + 0.03, z1 - 0.118), rp = shape === 'potato' || shape === 'lemon' ? 0.0325 : 0.0355, rf = shape === 'potato' || shape === 'lemon' ? 0.0385 : rp, ax0 = X0 + t + 0.002, ay0 = Y0 + t + 0.002, wx = cw - 2 * t - 0.004, wy = cd - 2 * t - 0.004;
+            box('produce', 'fabric', X0 + t + 0.002, X1 - t - 0.002, Y0 + t + 0.002, Y1 - t - 0.002, zb - 0.002, zbt, 0.004, lin(0xc8a874));
+            // (wood wool under them, the fruit laid close in rows, a few more in the hollows on top)
+            for (let q = 0; q < 46; q++) { const a = CQ() * 6.3, l = 0.02 + 0.02 * CQ(), x = ax0 + 0.035 + CQ() * (wx - 0.07), y = ay0 + 0.035 + CQ() * (wy - 0.07), h = 0.006 + 0.016 * CQ(), C = Math.cos(a) * l, S = Math.sin(a) * l; bent('produce', 'fabric', [[x - C, y - S, zbt - 0.001], [x - S * 0.3, y + C * 0.3, zbt + h], [x + C, y + S, zbt + h * 0.4]], 0.0016, lin([0xe0c48c, 0xd0b074, 0xead4a4][q % 3]), 4); }
+            const nx = Math.max(2, Math.floor(wx / (2 * rp))), ny = Math.max(2, Math.floor(wy / (2 * rp))), px = wx / nx, py = wy / ny;
+            for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) fruit([ax0 + (a + 0.5) * px, ay0 + (b + 0.5) * py, zbt + rp * 0.74], rf * 0.97, a * 13 + b);
+            for (let a = 0; a + 1 < nx; a++) for (let b = 0; b + 1 < ny; b++) if (CQ() < 0.42) fruit([ax0 + (a + 1) * px, ay0 + (b + 1) * py, zbt + rp * 0.74 + rp * 1.36], rf * 0.95, a * 7 + b * 3 + 50);
           }
-          if (i === 0 && R() < 0.7) box('crate.label', 'paper', X0 + cw * 0.3, X0 + cw * 0.7, Y0 - 0.002, Y0 + 0.003, z0 + 0.015 + sh * 2 + 0.03, z0 + 0.015 + sh * 3 - 0.02, 0, lin(0xe8dcc0), SHARP);
+          for (const y of [0, 1]) for (let j = 0; j < 3; j++) for (const x of [X0 + 0.022, X1 - 0.022]) for (const g of [0.3, 0.7]) lathe(nm, 'iron', [x + (g - 0.5) * 0.012, y ? Y1 - 0.0004 : Y0 + 0.0004, z0 + 0.015 + sh * (j + g)], [0, y ? 1 : -1, 0], [[0, 0.0032], [0.0012, 0.0026]], 7, lin(0x6a665e));
+          const zs = z0 + 0.021 + sh * 1.5; if (i !== 0) { F.flatWords(m, nm, 'pine', PN, { o: [(X0 + X1) / 2, Y0, zs], u: X, v: Z, w: [0, -1, 0] }, sh * 0.5, k[0] + k[1] + k[2] < 0.3 ? lin(0xd8ccb0) : lin(0x1e1a18), { mid: true, d: 0.0009, wide: cw * 0.62 }); }
+          else { const wl = cw * 0.3, hl = sh * 0.4; box(nm, 'paper', (X0 + X1) / 2 - wl, (X0 + X1) / 2 + wl, Y0 - 0.0022, Y0 + 0.003, zs - hl, zs + hl, 0, lin(0xf2e6c4), SHARP); box(nm, 'paper', (X0 + X1) / 2 - wl + 0.005, (X0 + X1) / 2 + wl - 0.005, Y0 - 0.0032, Y0 + 0.003, zs - hl + 0.005, zs + hl - 0.005, 0, lin(PC[0]).map((v) => v * 0.62), SHARP); F.flatWords(m, nm, 'paper', PN, { o: [(X0 + X1) / 2, Y0 - 0.0032, zs], u: X, v: Z, w: [0, -1, 0] }, hl * 1.05, lin(0xfaf2dc), { mid: true, d: 0.0009, wide: wl * 2 - 0.03 }); }
         }
         meta = { mount: 'floor', clearance: { front: 0.4, back: 0, side: 0 } };
         break;
@@ -898,9 +913,16 @@
         if (hi) faces.forEach(([A, B], j) => {
           tslab('card.' + j, 'plastic', x0 + 0.002 * j, x1 - 0.002 * j, A, B, t, lin(0xe8f0f2), { sharp: true });
           const nrm = normalOf(A, B), o = (nrm[1] < 0) === (A[1] < 0) ? 1 : -1, L = Math.hypot(...sub(B, A));
-          plate('print.' + j, 'paper', x0 + 0.006, x1 - 0.006, A, B, 0.003, lin(pick([0xf2f0ea, 0xf2e8c8], R)), o * 0.0028, 0.008, 0.01, SHARP);
-          plate('print.' + j + '.band', 'paper', x0 + 0.012, x1 - 0.012, A, B, 0.003, lin(s.colors.accent), o * 0.0053, L * 0.45, L * 0.2, SHARP);
-          plate('print.' + j + '.line', 'paper', x0 + 0.02, x1 - 0.03, A, B, 0.003, kDark, o * 0.0053, L * 0.2, L * 0.7, SHARP);
+          // (the card: a colored head with a word on it, a picture, a line under it, a stripe at the foot)
+          const sd = s.colors.seed | 0, q9 = sd % 4, v9 = scl(sub(B, A), 1 / L), n9 = scl(nrm, o), cw = x1 - x0, kH = lin(s.colors.accent), kP = lin([0xf6f2e6, 0xf2e8c8][(sd >> 2) % 2]), kD = lin(0x2a2420), kW = lin(0xfaf6ec), fr = (at, x9 = 0) => ({ o: add(add(A, scl(v9, L * at)), [x9 * (j ? -1 : 1), 0, 0]), u: [j ? -1 : 1, 0, 0], v: v9, w: n9 }), nm = 'print.' + j;
+          plate(nm, 'paper', x0 + 0.004, x1 - 0.004, A, B, 0.003, kP, o * 0.0028, 0.006, 0.007, SHARP); plate(nm, 'paper', x0 + 0.004, x1 - 0.004, A, B, 0.003, kH, o * 0.0034, L * 0.735, 0.007, SHARP); plate(nm, 'paper', x0 + 0.004, x1 - 0.004, A, B, 0.003, kH, o * 0.0034, 0.006, L * 0.95 - 0.007, SHARP);
+          const S9 = [['TODAY', 'HOT SOUP', 'WITH BREAD'], ['NEW', 'LEMON CAKE', 'BY THE SLICE'], ['TRY ONE', 'ICED COFFEE', 'FREE REFILL'], ['RESERVED', 'THANK YOU', '']][q9], face = 0.0043, W9 = (t, at, h, k, e = 0) => F.flatWords(m, nm, 'paper', t, fr(at), h, k, { mid: true, d: face + e + 0.0009, wide: cw - 0.022 });
+          W9(S9[0], 0.843, L * 0.11, kW, 0.0006); W9(S9[1], 0.245, L * 0.09, kD); if (S9[2]) W9(S9[2], 0.135, L * 0.05, kH);
+          const e = Math.min(cw * 0.27, L * 0.17), art = (P, k, k2, l = 0) => F.motif(m, nm, 'paper', fr(0.515), P.map((p) => [p, 0]), e, k, k2 || k, 0.003, face + 0.0007 + l * 0.0005), arc = (a, b, rx, ry, x, y, n) => Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return [x + rx * Math.cos(t), y + ry * Math.sin(t)]; }), PI = Math.PI;
+          if (q9 === 0) { art([arc(PI, 2 * PI, 0.95, 0.85, 0, 0, 12)], kH); art([arc(0, 2 * PI - 0.52, 0.95, 0.2, 0, 0.02, 11)], lin(0xe8822a), null, 1); art([[[-0.4, -0.98], [0.4, -0.98], [0.32, -0.78], [-0.32, -0.78]]], kH); for (const x of [-0.42, 0, 0.42]) art([[[x - 0.08, 0.34], [x + 0.06, 0.34], [x + 0.15, 0.6], [x + 0.01, 0.6]], [[x + 0.01, 0.6], [x + 0.15, 0.6], [x + 0.08, 0.92], [x - 0.05, 0.92]]], lin(0xb8b0a4)); }
+          else if (q9 === 1) { art([[[-0.95, -0.72], [0.8, -0.72], [0.8, 0.28], [-0.95, 0.02]]], lin(0xf0cc5a)); art([[[-0.95, -0.42], [0.8, -0.3], [0.8, -0.16], [-0.95, -0.3]], [[-0.95, 0.02], [0.8, 0.28], [0.8, 0.52], [-0.95, 0.16]]], lin(0xfffaf0), null, 1); art([arc(0, 2 * PI - 0.6, 0.2, 0.2, 0.5, 0.66, 10)], lin(0xe8b820), null, 2); art([[[-1.1, -0.86], [1, -0.86], [1.08, -0.72], [-1.18, -0.72]]], kH); }
+          else if (q9 === 2) { art([[[0.16, 0.5], [0.28, 0.5], [0.56, 1.12], [0.44, 1.12]]], lin(0xc83a32)); art([[[-0.44, -0.95], [0.44, -0.95], [0.64, 0.72], [-0.64, 0.72]]], lin(0xb8ccd2)); art([[[-0.37, -0.86], [0.37, -0.86], [0.53, 0.44], [-0.53, 0.44]]], lin(0x4a2a18), null, 1); art([[[-0.38, 0.1], [-0.08, 0.2], [-0.18, 0.5], [-0.46, 0.38]], [[0.06, 0], [0.36, 0.04], [0.34, 0.34], [0.03, 0.3]], [[-0.24, -0.3], [0.04, -0.24], [-0.02, 0.04], [-0.3, -0.04]]], lin(0xb09078), null, 2); }
+          else { art([arc(0, 2 * PI - 0.4, 0.95, 0.95, 0, 0, 15)], lin(0xe2ddd0)); art([arc(0, 2 * PI - 0.4, 0.62, 0.62, 0, 0, 15)], lin(0xf8f5ec), null, 1); for (const [x, w] of [[-1.24, 0.06], [1.24, 0.06]]) art([[[x - w, -0.85], [x + w, -0.85], [x + w * 0.8, 0.2], [x - w * 0.8, 0.2]]], lin(0x8a8c90)); art([-1.4, -1.28, -1.16].map((x) => [[x - 0.045, 0.2], [x + 0.05, 0.2], [x + 0.05, 0.64], [x - 0.045, 0.64]]).concat([[[1.16, 0.2], [1.3, 0.2], [1.33, 0.6], [1.2, 0.92]]]), lin(0x8a8c90)); }
         });
         else box('card', 'plastic', x0, x1, yA - 0.002, yB + 0.002, 0, H, 0, lin(0xe8f0f2), SHARP);
         break;
