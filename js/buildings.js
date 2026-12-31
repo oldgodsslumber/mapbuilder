@@ -1101,7 +1101,9 @@
       pts.push([ua, v0 + 0.03]);
       let bayPoly = P.round(pts.map(([pu, pv]) => f.world(pu, pv)));
       if (P.area(bayPoly) < 0) bayPoly = bayPoly.slice().reverse();
-      const whole = P.union([house, { polygon: bayPoly, holes: [] }], 8);
+      // (a house cut narrower than its frame by an odd lot has no wall behind part of it: no bow there, or it stands in the neighbor's yard)
+      const backed = [ua, (ua + ub) / 2, ub].every((u) => { const q = f.world(u, v0 + 0.25); return MB.geom.pointInPoly(house.polygon, q[0], q[1]); });
+      const whole = backed ? P.union([house, { polygon: bayPoly, holes: [] }], 8) : [];
       if (whole.length === 1) {
         bow = { kind, poly: bayPoly, door: f.world(right ? (u0 + ua) / 2 : (ub + u0 + bw) / 2, v0).map((v) => U.r2(v)) };
         house = { main: P.round(house.polygon), shape: whole[0] };
