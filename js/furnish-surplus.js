@@ -83,7 +83,10 @@
   // a row of them from a to b, like ones side by side; far: one block
   const row = (c, n, list, a, b, y, z, room, i0, o = {}) => {
     if (!c.hi) { c.B(n, 'plastic', a + 0.03, b - 0.03, y - 0.05, y + 0.05, z - 0.0005, z + Math.min(room, o.far || 0.15), o.k || c.C.a); return; }
-    let x = a + 0.012, i = i0, guard = 0; while (guard++ < 90) { const T = list[mod(i * 5 + (i >> 2), list.length)], run = T[0] > 0.24 ? 1 : 1 + mod(i * 3 + c.seed, o.run || 3); if (T[1] > room) { i++; if (guard > 40) break; continue; } if (x + T[0] > b) break; for (let q = 0; q < run && x + T[0] <= b - 0.004; q++) { T[2](c, n, x + T[0] / 2, y, z - 0.0005, i); x += T[0] + (o.gap || 0.014); } i++; }
+    let x = a + 0.012, i = i0, guard = 0; const put = []; while (guard++ < 90) { const T = list[mod(i * 5 + (i >> 2), list.length)], run = T[0] > 0.24 ? 1 : 1 + mod(i * 3 + c.seed, o.run || 3); if (T[1] > room) { i++; if (guard > 40) break; continue; } if (x + T[0] > b) break; for (let q = 0; q < run && x + T[0] <= b - 0.004; q++) { put.push([T, x, i]); x += T[0] + (o.gap || 0.014); } i++; }
+    // (o.fill: smaller things for the end of a shelf nothing more of its own fits on; what is left over is shared out between them)
+    for (let j = 0; o.fill && j < 24; j++) { const T = o.fill[mod(i0 + (j >> 2), o.fill.length)]; if (T[1] < room && x + T[0] <= b - 0.004) { put.push([T, x, i0 + j]); x += T[0] + 0.014; } }
+    const e = Math.min(0.05, Math.max(0, b - x) / (put.length + 1)), s0 = (Math.max(0, b - x) - e * (put.length - 1)) / 2; put.forEach(([T, q, j], v) => T[2](c, n, q + s0 + e * v + T[0] / 2, y, z - 0.0005, j));
   };
   // a wall unit with q shelves of them (o.lists: one a shelf)
   const shelves = (c, list, o = {}) => {
