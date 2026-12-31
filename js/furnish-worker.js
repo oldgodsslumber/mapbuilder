@@ -58,7 +58,7 @@ self.onmessage = (e) => {
   if (q.industry) {
     try {
       whole(); layouts();
-      if (!self.MB.industryInside) importScripts('factory-rules.js?v=542', 'utility-rules.js?v=542', 'trades-inside.js?v=542', 'factory-inside.js?v=542', 'industry-inside.js?v=542');
+      if (!self.MB.industryInside) importScripts('factory-rules.js?v=542', 'utility-rules.js?v=542', 'trades-inside.js?v=542', 'utility-inside.js?v=542', 'factory-inside.js?v=542', 'industry-inside.js?v=542');
       self.postMessage({ id: q.id, json: JSON.stringify(self.MB.industryInside.place(q.industry.ind, q.industry)) });
     } catch (err) {
       self.postMessage({ id: q.id, error: String((err && err.stack) || err) });

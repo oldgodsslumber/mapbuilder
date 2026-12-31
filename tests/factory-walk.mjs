@@ -4,8 +4,9 @@
 import { boot } from './harness.mjs';
 const only = process.argv[2] ? process.argv[2].split(',') : null, t = await boot('factory-walk' + (process.env.TAG || '')), { page, open, shot, check, done } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 }); await W(() => { HTMLElement.prototype.requestPointerLock = undefined; MB.walk.spawnScooter = false; return MB.interiorsLive.load(); });
-const BIG = { hall: [80, 95], machine: [60, 70], power: [60, 60], waste: [70, 90], transfer: [62, 85], bulk: [50, 60], tanks: [45, 60], clean: [70, 80], food: [42, 55], heat: [45, 50], coalheat: [55, 65] }, all = await W(() => Object.entries(MB.factoryRules.TYPES).map(([id, T]) => [id, T.flow])), seen = new Set(), list = [];
+const BIG = { hall: [80, 95], machine: [60, 70], power: [60, 60], waste: [70, 90], transfer: [62, 85], bulk: [50, 60], tanks: [45, 60], clean: [70, 80], food: [42, 55], heat: [45, 50], coalheat: [55, 65], depot: [60, 80], yard: [106, 118], dock: [45, 50], ferry: [110, 125] }, all = await W(() => { const S = { barn: 'depot', yard: 'yard', dock: 'dock', ferry: 'ferry' }; return Object.entries(MB.factoryRules.TYPES).map(([id, T]) => [id, T.flow]).concat(Object.entries(MB.utilityRules.TYPES).filter(([, T]) => S[T.shape]).map(([id, T]) => [id, S[T.shape]])); }), seen = new Set(), list = [];
 for (const [id, flow] of all) { if (only ? !only.some((o) => flow === o || id === o || (o.includes('-') && id.includes(o))) : seen.has(flow)) continue; if (only && only.includes(flow) && seen.has(flow)) continue; seen.add(flow); list.push([id, flow]); }
+if (!list.length) check('a type to walk through', false, only);
 for (const [type, flow] of list) {
   let ok = false; for (const lot of process.env.LOT ? [process.env.LOT.split('x').map(Number)] : [BIG[flow] || [36, 48], [60, 60], [45, 50], [30, 40], [22, 30]]) { ok = await W(([type, lot]) => {
     const D = MB.doc, B = MB.buildings, T = B.type(type), f = (T.fills || []).find((q) => q.biome) || {}, w = D.newWorld('in'), m = T.minLot || [0, 0], [a, d] = [Math.max(lot[0], m[0]), Math.max(lot[1], m[1])]; w.meta.baseBiome = f.biome || 'suburban-midwest'; D.load(w);
@@ -24,7 +25,7 @@ for (const [type, flow] of list) {
     let z = null, d = null; for (d of l.sort((a, c) => (c.wall === 'front') - (a.wall === 'front')).slice(0, 2)) { z = at(d, -1.1); for (const s of [0, 1, -1]) { const foot = s ? at(d, 0.75, s * (d.w / 2 + 3.6)) : at(d, 2.6); MB.walk.goTo(foot[0], foot[1], 0, 0); for (let i = 0; i < 60; i++) { await wait(250); if (MB.interiorsLive.rooms().some((q) => q.lod === 0)) break; } await wait(1500); await to(at(d, 0.62)); await to(z); await wait(300); if (off(z) < 0.7) break; } if (off(z) < 0.7) break; }
     const m = MB.walk.where(); return { door: d && d.wall, off: z ? +off(z).toFixed(2) : 99, z: +(m.z - o.z0).toFixed(2), rooms: o.rooms.map((q) => [q.unit, +(q.frame.z - o.z0).toFixed(1)]), lifts: (MB.elevators.of(b) || []).map((e) => [e.floors.length, !!e.works]) };
   });
-  check(`${flow}, ${type}: walked in at its ${w.door} door`, w.off < 0.7 && Math.abs(w.z) < 0.15, w); if (w.rooms.length > 1) check(`${flow}, ${type}: a way up to every floor`, w.lifts.some((q) => q[1] && q[0] === w.rooms.length), w);
+  check(`${flow}, ${type}: walked in at its ${w.door} door`, w.off < 0.7 && Math.abs(w.z) < 0.15, w); if (w.rooms.length > 1) check(`${flow}, ${type}: a way up to every floor`, w.lifts.some((q) => q[1] && q[0] === w.rooms.length) || (!w.lifts.length && /^(depot|yard|dock|ferry)$/.test(flow)) /* (no elevator there: the stairs below) */, w);
   // up its stairs, flight by flight, to the next floor
   if (w.rooms.length > 1) {
     const u = await W(async () => {

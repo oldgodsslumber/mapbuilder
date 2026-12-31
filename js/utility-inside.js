@@ -1,0 +1,92 @@
+/* What the depots, yards, docks and ferry houses (js/utility-rules.js) have inside, for js/factory-inside.js: the lanes where
+ * buses, streetcars, cable cars and train cars stand, the lane over a pit, the wash, the fuel; the shops and crew rooms by
+ * them; a waiting hall, a bait shop, the ice and the scales. Only places for vehicles are marked, no vehicle is drawn.
+ *   UI.KINDS          the kinds of place it knows
+ *   UI.ask(rooms)     its rooms named as the other plants' are: 'step' for one with machines
+ *   UI.kit(K, A)      { lane(a), room } K: the helpers of planOnce, A: those of js/factory-inside.js
+ */
+(function (g) {
+  const MB = (g.MB = g.MB || {}), UI = (MB.utilityInside = {}), PI = Math.PI;
+  const wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1], mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], area = (r) => wide(r) * deep(r), over = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], r3 = (v) => Math.round(v * 1000) / 1000;
+  UI.KINDS = ['depot', 'yard', 'dock', 'ferry'];
+  UI.LANES = /^(lane|washlane|repair|service)$/;
+  UI.ask = (rooms) => rooms.map((a) => (UI.LANES.test(a.kind) || a.kind === 'aisle' ? a : a.kind === 'cross' ? Object.assign({}, a, { kind: 'travel' }) : /^(air|boiler)$/.test(a.kind) ? Object.assign({}, a, { m: null, fit: [] }) : a.m ? Object.assign({}, a, { kind: 'step', was: a.kind }) : a));
+
+  // small things: [family, style, what of it, size]
+  UI.T = {
+    pump: ['forecourt', 'museum', { kind: ['pump'] }], wiper: ['forecourt', 'museum', { kind: ['wiper'] }], airpost: ['forecourt', 'museum', { kind: ['air'] }], partswasher: ['garagemachine', 'shop', { kind: ['partswasher'] }], oildrain: ['garagemachine', 'shop', { kind: ['oildrain'] }], wastetank: ['garagemachine', 'shop', { kind: ['wastetank'] }], reels: ['garagemachine', 'shop', { kind: ['reels'] }], tirechanger: ['garagemachine', 'shop', { kind: ['tirechanger'] }],
+    crane: ['shopcrane', 'shop', { look: ['folding', 'aframe'] }], tirepile: ['tirestack', 'works', { look: ['stacks', 'row', 'rack'] }], bigtires: ['restfix', 'museum', { kind: ['bigtires'] }], tirerack: ['storerack', 'shop', { kind: ['tires'] }], hose: ['hosereel', 'works', {}], oils: ['oildrums', 'shop', { look: ['row', 'rack', 'pallet'] }], jobbox: ['jobbox', 'works', {}], benches: ['jobbench', 'works', { look: ['steel', 'drawers'] }, { w: 1.86, d: 0.75 }],
+    chains: ['storerack', 'shop', { kind: ['chain'] }], route: ['planboard', 'works', { kind: ['route'], look: ['map', 'clips'] }, { w: 1.6 }], sander: ['depotline', 'factory', { kind: ['sander'] }, { w: 1.3, d: 1.2 }], bunks: ['berthfix', 'sailors', { kind: ['bunkpair'] }], firecot: ['firefix', 'museum', { kind: ['cot'] }], safe: ['office', 'store', { kind: ['safe'] }], coinsort: ['cribcounter', 'works', { look: ['steel', 'cabinet'] }], clothes: ['lockers', 'gym', {}], sofa: ['lounge', 'lounge', { kind: ['sofa', 'loveseat'], cover: ['vinyl', 'leather'] }],
+    drinks: ['vending', 'street', { kind: ['drinks'] }], snacks: ['vending', 'office', { kind: ['snacks'] }], coffeebox: ['vending', 'street', { kind: ['coffee'] }], ticketbox: ['vending', 'street', { kind: ['ticket'] }], ticketdesk: ['showfront', 'stagehall', { kind: ['ticket'] }], brochures: ['fixture', 'lobby', { kind: ['brochure'] }], news: ['merch', 'store', { kind: ['magazine', 'news'] }], map: ['restfix', 'museum', { kind: ['roadmap'] }], coinlockers: ['lockers', 'station', { kind: ['coin'] }], seats: ['wardfix', 'hospital', { kind: ['waitseats'] }, { w: 2.3 }],
+    bagrack: ['backfix', 'blue', { kind: ['bagrack'] }], coffeebar: ['gasfix', 'museum', { kind: ['coffee'] }], doughnuts: ['gasfix', 'museum', { kind: ['doughnuts'] }], cooler: ['gasfix', 'museum', { kind: ['beer', 'coolrack'] }], gifts: ['shopwall', 'shop', { goods: ['gifts', 'local'] }], toys: ['shopwall', 'shop', { goods: ['toys', 'candles', 'sweets'] }], tee: ['showfront', 'stagehall', { kind: ['shirts'] }], potplant: ['fixture', 'lobby', { kind: ['plant'] }],
+    lobsters: ['livetank', 'seafood', { kind: ['lobster', 'stack'] }], bait: ['baittank', 'tackle', {}], ices: ['icechest', 'tackle', {}], rods: ['rodrack', 'marine', { look: ['wall', 'slant'] }], rodring: ['rodrack', 'marine', { look: ['round', 'barrel'] }], tackle: ['shopwall', 'cottage', { goods: ['tackle'] }], lures: ['hangboard', 'cottage', { goods: ['lures'] }], landing: ['hangboard', 'cottage', { goods: ['nets'] }], pots: ['traps', 'tackle', {}], nets: ['craftfix', 'trade', { kind: ['nets'] }], ropes: ['dockfix', 'dock', { kind: ['ropedrums'] }], floats: ['dockfix', 'dock', { kind: ['buoys'] }], boots: ['dockfix', 'dock', { kind: ['kitcubby'] }], fishcase: ['market', 'fishmonger', { kind: ['fish'] }],
+    icemaker: ['kitchen', 'diner', { kind: ['icemaker'] }], shopdesk: ['reception', 'plain', { look: ['slab', 'panelled'] }, { length: 1.4 }],
+  };
+  UI.MACH = { rails: ['depotline', 'rails'], roofdeck: ['depotline', 'roofdeck'], columns: ['depotline', 'columns'], saltbins: ['foodline', 'icebins'] };
+  // small things in turn along the place of a machine; two rows of them back to back
+  UI.SETS = { tires: ['tirepile', 'bigtires', 'tirerack'], livetanks: ['lobsters'], seats: ['seats'], counters: ['tackle', 'lures', 'rods', 'tackle', 'landing'] }; UI.SHOP = { ferry: ['gifts', 'news', 'toys', 'gifts'] };
+  UI.DOUBLE = new Set(['livetanks', 'seats', 'counters']);
+  UI.ALONG = {
+    depot: ['toolcab', 'jobbox', 'shelf', 'trash', 'panel', 'hose', 'brooms', 'drums', 'chains', 'eyewash', 'bin'], repair: ['benches', 'toolcab', 'oildrain', 'partswasher', 'toolboard', 'reels', 'benches', 'wastetank', 'jobbox', 'trash'], wash: ['hose', 'drums', 'sander', 'bin', 'mopsink', 'brooms', 'hose', 'eyewash'], service: ['wastetank', 'reels', 'airpost', 'oils', 'trash', 'hose', 'wiper'], walk: ['trash', 'route', 'clothes', 'shelf', 'brooms', 'panel', 'drinks', 'bin'],
+    tires: ['tirechanger', 'tirerack', 'chains', 'jobbox'], shelves: ['shelf', 'cartons', 'jobbox', 'totes', 'shelf', 'bin'], lathes: ['benches', 'toolcab', 'toolboard', 'steel', 'trash', 'shelf'], trucksets: ['toolcab', 'chains', 'benches', 'steel', 'crane', 'toolboard', 'jobbox'], winding: ['toolcab', 'drums', 'benches', 'panel', 'toolboard', 'shelf', 'steel', 'eyewash', 'jobbox'], wood: ['shelf', 'toolcab', 'toolboard', 'steel', 'bin', 'trash'],
+    yard: ['toolcab', 'panel', 'pipes', 'shelf', 'eyewash', 'drums', 'hose', 'brooms', 'bin', 'trash'], dock: ['hose', 'crates', 'boots', 'bin', 'totes', 'brooms', 'floats', 'mopsink', 'ropes', 'handsink'], ferry: ['trash', 'brochures', 'drinks', 'potplant', 'map', 'ticketbox', 'snacks', 'coinlockers', 'coffeebox', 'potplant'],
+    bait: ['ices', 'rods', 'bait', 'tackle', 'floats', 'lures', 'rodring', 'boots', 'cooler', 'pots', 'landing', 'nets'], snack: ['coffeebar', 'cooler', 'doughnuts', 'news', 'drinks', 'gifts', 'trash', 'snacks', 'tee'],
+  };
+
+  UI.kit = (k, A) => {
+    const { L, R, H, Q, pickH, inside, put, first, one, few, hung, size, keep, ROOMS, run, chairAt, desk, board, WS, shuffled, places } = Object.assign({}, k, A), { thing, model, skirt, line, more } = A, rail = Q.rooms.find((a) => a.rail), T = UI.ALONG;
+    // (how far apart the rails are, and what they lie in: one way for the whole place)
+    const bed = pickH(/^cable/i.test((Q.rooms.find((a) => a.kind === 'lane') || {}).label || '') ? ['facwhite'] : Q.jp ? ['facsteel', 'facsteel', 'facgreen'] : ['facsteel', 'facblue', 'facgreen', 'facblue']), wide3 = Q.jp || bed === 'facwhite' ? 1.46 : 1.825;
+    // a piece that lies on the floor, whatever else is there
+    const lay = (s, c, a, z, role) => { L.zone = 0; const p = L.put(s, r3(c[0]), r3(c[1]), a, z || 0, { role }); if (p) p.flat = true; return p; };
+    const mark = (a, places) => {
+      const r = inside(a), q0 = places[0] || r, V = deep(q0) >= wide(q0), c = mid(q0), lo = V ? r[1] : r[0], hi = V ? r[3] : r[2], turn = V ? 0 : PI / 2;
+      if (rail) { const len = hi - lo - 0.1, n = Math.max(1, Math.ceil(len / 24)), l = r3(len / n), s = one('rails' + l, () => L.roll('depotline', 'factory', { kind: ['rails'], look: [bed] }, { w: wide3, d: l })); for (let i = 0; i < n; i++) { const u = lo + 0.05 + (i + 0.5) * l; lay(s, V ? [c[0], u] : [u, c[1]], turn, 0, 'track'); } }
+      else for (const q of places) { const w = Math.min(3.1, (V ? wide(r) : deep(r)) - 0.2), d = r3((V ? deep(q) : wide(q)) + 0.1), s = one('stand' + r3(w) + 'x' + d, () => L.roll('warefix', 'ware', { kind: ['lane'] }, { w: r3(w), d })); lay(s, mid(q), turn, 0, 'vehicle place'); }
+      return { r, V, c, lo, hi, turn };
+    };
+    const { W, D } = k, stand = (a, q0) => { const q = [Math.max(q0[0], 1.05), Math.max(q0[1], 1.05), Math.min(q0[2], W - 1.05), Math.min(q0[3], D - 1.05)] /* (room to walk round it by the big doors) */; const s = { rect: q.map(r3), of: a.id }; places.push(s); keep.push([[q[0] - 0.1, q[1] - 0.1, q[2] + 0.1, q[3] + 0.1], 9]); };
+    // what is worked with beside the vehicle over the pit: a row down its side, turned to it
+    const beside = (o, q, side, names) => {
+      const { r, V } = o, e = side < 0 ? (V ? r[0] : r[1]) : V ? r[2] : r[3], room = Math.abs(e - (V ? (side < 0 ? q[0] : q[2]) : side < 0 ? q[1] : q[3])) - 0.12, a = V ? (side < 0 ? PI / 2 : -PI / 2) : side < 0 ? PI : 0; let u = (V ? q[1] : q[0]) + 0.3, miss = 0, got = 0; const hi = (V ? q[3] : q[2]) - 0.2; let i = Math.floor(R() * names.length);
+      while (u < hi && miss < names.length) { const name = names[i++ % names.length], s = name === 'roofdeck' ? (H > 4.6 && room >= 1.2 ? one('deck', () => L.roll('depotline', 'factory', { kind: ['roofdeck'], look: [A.look] }, { w: 5, d: 1.2, h: 3.3 })) : null) : name === 'columns' ? one('cols', () => L.roll('depotline', 'factory', { kind: ['columns'], look: [A.look] }, { w: 2.2, d: 1.15 })) : thing(name); if (!s) { miss++; continue; } const [w, d] = size(s); if (d > room || u + w > hi) { miss++; continue; } const c = e - side * (d / 2 + 0.02), p = put(s, V ? c : u + w / 2, V ? u + w / 2 : c, a, 0, { role: name === 'roofdeck' ? 'roof platform' : name === 'columns' ? 'lifting posts' : 'beside the pit' }); if (p) { got++; miss = 0; u += w + 0.6 + R() * 0.9; } else { miss++; u += 0.2; } }
+      return got;
+    };
+    const washer = (o, q) => { const room = (o.V ? wide(o.r) : deep(o.r)) - 0.35, s = one('wash', () => L.roll('depotline', 'factory', { kind: ['washer'], look: [A.look] }, { w: Math.min(4.8, Math.max(3.8, r3(room))), d: 5.2, h: r3(Math.min(4.8, H - 0.2)) })), [w, d] = size(s), len = o.V ? deep(q) : wide(q); if (w > (o.V ? wide(o.r) : deep(o.r)) - 0.3 || d > len) return false; return !!put(s, ...mid(q), o.turn, 0, { role: 'washer' }); };
+    const lane = (a) => {
+      let places = a.places || [];
+      if (a.kind === 'service') { const r = inside(a), V = deep(r) > wide(r), f = a.fit || [], edge = (n) => f.reduce((m, q) => ((V ? mid(q)[0] < mid(r)[0] : mid(q)[1] < mid(r)[1]) === n ? (n ? Math.max(m, V ? q[2] : q[3]) : Math.min(m, V ? q[0] : q[1])) : m), n ? (V ? r[0] : r[1]) : V ? r[2] : r[3]), c = (edge(true) + edge(false)) / 2, len = Math.min(Q.jp ? 10.6 : 12.2, (V ? deep(r) : wide(r)) - 1), m = V ? mid(r)[1] : mid(r)[0]; places = [V ? [c - 1.3, m - len / 2, c + 1.3, m + len / 2] : [m - len / 2, c - 1.3, m + len / 2, c + 1.3]];
+        const o = mark(a, places); if (/wash/i.test(a.label)) { washer(o, places[0]) || stand(a, places[0]); skirt(a, T.wash, { space: 0.8, most: 5 }); return; }
+        stand(a, places[0]); for (const q of f) { const s = one('pump', () => thing('pump')); const t = V ? (mid(q)[0] < c ? PI / 2 : -PI / 2) : mid(q)[1] < c ? PI : 0; put(s, ...mid(q), t, 0, { role: 'fuel pump' }); } skirt(a, T.service, { space: 0.7, most: 6 }); return; }
+      const o = mark(a, places), n = Math.floor(R() * 2);
+      if (a.kind === 'washlane') { let did = false; places.forEach((q, i) => { if (!did && (i === n || i === places.length - 1) && washer(o, q)) did = true; else stand(a, q); }); skirt(a, T.wash, { space: 0.6, most: 7 }); return; }
+      for (const q of places) stand(a, q);
+      if (a.kind === 'repair') {
+        for (const q of a.pits || []) { const d = r3(o.V ? deep(q) : wide(q)); lay(one('pit' + d, () => L.roll('restfix', 'museum', { kind: ['pit'], look: ['interstate'] }, { w: 1.12, d })), mid(q), o.turn, rail ? 0.0202 : 0, 'pit'); }
+        const tools = rail ? ['roofdeck', 'toolcab', 'jobbox', 'crane', 'benches', 'partswasher'] : ['columns', 'toolcab', 'oildrain', 'roofdeck', 'crane', 'jobbox', 'reels', 'benches']; for (const q of places) { const s = R() < 0.5 ? -1 : 1; beside(o, q, s, tools) || beside(o, q, -s, tools); }
+        skirt(a, T.repair, { space: 0.4, most: 12 }); return;
+      }
+      skirt(a, T.depot, { space: 1.4, most: 40 });
+    };
+
+    // ---- rooms -----------------------------------------------------------------------------------------------------
+    const table = (r, role = 'table') => ROOMS.break(r, {}) || role;
+    const sit = (p) => { if (!p) return; const c = mid(p.rect), o = [Math.sin(p.a), -Math.cos(p.a)], e = Math.min(wide(p.rect), deep(p.rect)) / 2 + 0.33; chairAt(c[0] + o[0] * e, c[1] + o[1] * e, p.a + PI); };
+    const OTHER = {
+      crew: (r) => { table(r); first(r, shuffled(WS), thing('sofa'), { role: 'sofa' }); more(r, ['clothes', 'route', 'coffeebox', 'clothes'], 3, 0.3); },
+      cash: (r) => { sit(first(r, shuffled(WS), desk(), { role: 'desk' })); line(r, ['coinsort', 'safe', 'filer'], 'counting'); more(r, ['filer', 'shelf', 'safe'], 3, 0.2); },
+      foreman: (r, a) => { ROOMS.office(r, a); more(r, ['route', 'toolcab', 'filer'], 2, 0.4); },
+      first: (r) => { line(r, ['cot', 'handsink', 'filer', 'seat']); more(r, ['shelf', 'trash'], 2, 0.5); },
+      sleep: (r) => { const s = pickH(['bunks', 'firecot']); for (const w of wide(r) >= deep(r) ? ['back', 'front'] : ['left', 'right']) run(r, w, () => thing(s), { space: 0.5, start: 0.1, role: 'bed', most: 5 }); more(r, ['clothes', 'seat'], 2, 0.4); },
+      broom: (r) => { line(r, ['mopsink', 'brooms']); more(r, ['shelf', 'cartons', 'cart', 'bin', 'shelf', 'totes'], 5, 0.1); },
+      stores: (r, a) => ROOMS.supplies(r, a),
+      tickets: (r) => { const w = wide(r) >= deep(r) ? ['front', 'back'] : ['left', 'right']; const got = run(r, w[0], () => thing('ticketdesk'), { space: 0.5, start: 0.4, role: 'ticket desk', most: 3 }); if (!got.length) got.push(first(r, WS, desk(), { role: 'ticket desk' })); got.forEach(sit); line(r, ['safe', 'filer']); more(r, ['brochures', 'filer', 'shelf', 'clothes'], 4, 0.3); hung(r, board(), 1.1, { role: 'board' }); },
+      bags: (r) => { more(r, ['bagrack', 'shelf', 'bagrack', 'coinlockers', 'cartons', 'bagrack'], 7, 0.12); if (area(r) > 9) sit(first(r, WS, desk(), { role: 'desk' })); },
+      ice: (r) => { line(r, ['icemaker', 'icemaker', 'ices']); more(r, ['icemaker', 'crates', 'totes', 'bin', 'hose'], 4, 0.25); },
+      scales: (r) => { sit(first(r, shuffled(WS), desk(), { role: 'desk' })); first(r, shuffled(WS), one('fscale', () => L.roll('depotline', 'factory', { kind: ['sorttable'], look: [A.look] }, { w: 2.2, d: 1.2 })), { role: 'scale' }); more(r, ['filer', 'crates', 'boots', 'shelf', 'crates'], 4, 0.3); hung(r, board(), 1.1, { role: 'board' }); },
+    };
+    // (the front of a shop: its counter with a stool behind it, near the way in)
+    const till = (r) => { const p = first(r, shuffled(WS), one('shopdesk', () => thing('shopdesk')), { role: 'shop counter', gap: 0.95 }); return p; };
+    return { lane, OTHER, till, walk: T.walk, along: (a) => (a.m && a.m === 'counters' ? (Q.kind === 'ferry' ? T.snack : T.bait) : (Q.kind === 'depot' && T[a.m]) || T[Q.kind]) };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
