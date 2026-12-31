@@ -423,7 +423,7 @@
         // the prize counter: a counter with a glass case on top, prize boxes in it; a back shelf
         const zc = 0.82;
         box('counter', 'plastic', x0, x1, yf + 0.02, yb, 0, zc, N(0.01, 0), kB);
-        box('case', 'glass', x0 + 0.03, x1 - 0.03, yf + 0.04, yb - 0.04, zc - 0.004, H, 0, kGlass, pane);
+        box('case', 'glass.case', x0 + 0.03, x1 - 0.03, yf + 0.04, yb - 0.04, zc - 0.004, H, 0, kGlass, pane);
         const GC = [0xf0a8c8, 0xf0e05a, 0x8ad8f0, 0xd82a2a, 0x3a7ad8, 0xa8e88a];
         if (!hi) box('goods', 'carton', x0 + 0.06, x1 - 0.06, yf + 0.08, yb - 0.08, zc - 0.002, zc + 0.08, 0, lin(0xf0e05a));
         else {

@@ -144,7 +144,7 @@
         const top = zt - hh - 0.03; box('back.' + j, 'gloss', x0 + ft + 0.0005, x1 - ft - 0.0005, y1 - 0.02, y1 - 0.0045, z - 0.0005, zt - hh + 0.0005, 0, lin(wet ? 0x1e4a78 : s.of === 'reptiles' ? 0x6a5236 : 0xc8d8c0), SJ);
         for (let i = 0; i < N(n, 1); i++) {
           const a = x0 + ft / 2 + i * cw + (i ? 0.008 : ft / 2 + 0.002), b = hi ? x0 + ft / 2 + (i + 1) * cw - (i < n - 1 ? 0.008 : ft / 2 + 0.002) : x1 - ft - 0.002, ya = y0 + 0.02, yb = y1 - 0.0205, kFl = lin(wet ? pick([0xc8b890, 0x3a4048, 0x5a80a0], R) : s.of === 'reptiles' ? pick([0xc8a068, 0x8a6a44], R) : 0xd8c090);
-          box('glass.' + j, 'glass', a, b, ya - 0.004, ya, z - 0.0002, top, 0, lin(GLASS), SJ); if (hi) { for (const x of [a, b - 0.003]) box('glass.side.' + j, 'glass', x, x + 0.003, ya + 0.0005, yb - 0.0005, z - 0.0002, top - 0.0005, 0, lin(GLASS), SJ); }
+          box('glass.' + j, 'glass.case', a, b, ya - 0.004, ya, z - 0.0002, top, 0, lin(GLASS), SJ); if (hi) { for (const x of [a, b - 0.003]) box('glass.side.' + j, 'glass.case', x, x + 0.003, ya + 0.0005, yb - 0.0005, z - 0.0002, top - 0.0005, 0, lin(GLASS), SJ); }
           box('floor.' + j, 'felt', a + 0.004, b - 0.004, ya + 0.001, yb - 0.001, z - 0.0004, z + 0.035, 0, kFl, SJ);
           if (!hi) { box('pet.' + j, 'felt', a + (b - a) * 0.2, b - (b - a) * 0.2, 0.0, 0.1, z + 0.034, z + 0.14, 0, lin(wet ? 0x3a7a4a : 0x8a6a4a), SJ); continue; }
           const xm = (a + b) / 2, w = b - a, zf = z + 0.0345;

@@ -525,11 +525,11 @@
         for (const [x, y, i] of corners(x0 + 0.04, x1 - 0.04, yf + 0.04, yb - 0.04)) foot('foot.' + i, x, y, 0.025);
         box('base', 'powder', x0, x1, yf, yb, 0.025, zc, 0.006, kF);
         for (const [x, y, i] of corners(x0, x1 - 0.025, yf, yb - 0.025)) box('post.' + i, 'powder', x, x + 0.025, y, y + 0.025, zc, zt, 0.004, kF);
-        box('glass.front.0', 'glass', x0 + 0.025, -0.001, yf + 0.009, yf + 0.015, zc, zt, 0, kGlass, pane);
-        box('glass.front.1', 'glass', 0.001, x1 - 0.025, yf + 0.009, yf + 0.015, zc, zt, 0, kGlass, pane);
-        box('glass.back', 'glass', x0 + 0.025, x1 - 0.025, yb - 0.015, yb - 0.009, zc, zt, 0, kGlass, pane);
-        box('glass.side.0', 'glass', x0 + 0.009, x0 + 0.015, yf + 0.025, yb - 0.025, zc, zt, 0, kGlass, pane);
-        box('glass.side.1', 'glass', x1 - 0.015, x1 - 0.009, yf + 0.025, yb - 0.025, zc, zt, 0, kGlass, pane);
+        box('glass.front.0', 'glass.case', x0 + 0.025, -0.001, yf + 0.009, yf + 0.015, zc, zt, 0, kGlass, pane);
+        box('glass.front.1', 'glass.case', 0.001, x1 - 0.025, yf + 0.009, yf + 0.015, zc, zt, 0, kGlass, pane);
+        box('glass.back', 'glass.case', x0 + 0.025, x1 - 0.025, yb - 0.015, yb - 0.009, zc, zt, 0, kGlass, pane);
+        box('glass.side.0', 'glass.case', x0 + 0.009, x0 + 0.015, yf + 0.025, yb - 0.025, zc, zt, 0, kGlass, pane);
+        box('glass.side.1', 'glass.case', x1 - 0.015, x1 - 0.009, yf + 0.025, yb - 0.025, zc, zt, 0, kGlass, pane);
         box('header', 'powder', x0, x1, yf, yb, zt, H - 0.02, 0.006, kF);
         lathe('header.top', 'powder', [0, 0, H - 0.021], [0, 0, 1], [[0, 0.06], [0.021, 0.03]], N(16, 8), kF);
         if (hi) box('sign', 'screen', x0 + 0.03, x1 - 0.03, yf - 0.004, yf + 0.001, zt + 0.015, H - 0.035, 0, lin(0xf0d040), sharp);
@@ -804,13 +804,13 @@
       const inner = P.map((p, i) => [p[0] + NRM[i][0] * 0.006, p[1] + NRM[i][1] * 0.006]);
       const prof = [...inner, ...P.slice().reverse()];
       const nx = Math.max(1, Math.ceil((W - 0.018) / 0.25));
-      m.as('glass.front', 'glass', () => sweepPath(m, Array.from({ length: nx + 1 }, (_, i) => [x0 + 0.009 + ((W - 0.018) * i) / nx, 0, 0]), prof, kGlass, [0, 1, 0], { smooth: false, caps: [false, false] }), { joint: true, sharp: true, solid: false });
+      m.as('glass.front', 'glass.case', () => sweepPath(m, Array.from({ length: nx + 1 }, (_, i) => [x0 + 0.009 + ((W - 0.018) * i) / nx, 0, 0]), prof, kGlass, [0, 1, 0], { smooth: false, caps: [false, false] }), { joint: true, sharp: true, solid: false });
       // the side panes, shaped to the front
       const side = [[yA, zb], [yb - 0.004, zb], [yb - 0.004, zt], ...P.slice(1).reverse()];
-      for (const [a, j] of [[x0 + 0.003, 0], [x1 - 0.009, 1]]) m.as('glass.side.' + j, 'glass', () => F.slab(m, { o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, F.densify(side, hi ? 0.25 : 0.9), a, a + 0.006, 0, kGlass, { nE: 1, nT: 1 }), { joint: true, sharp: true, solid: false });
+      for (const [a, j] of [[x0 + 0.003, 0], [x1 - 0.009, 1]]) m.as('glass.side.' + j, 'glass.case', () => F.slab(m, { o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, F.densify(side, hi ? 0.25 : 0.9), a, a + 0.006, 0, kGlass, { nE: 1, nT: 1 }), { joint: true, sharp: true, solid: false });
       // the sliding doors at the back
-      box('door.0', 'glass', x0 + 0.009, 0.03, yb - 0.016, yb - 0.01, zb, zt, 0, kGlass, pane);
-      box('door.1', 'glass', -0.03, x1 - 0.009, yb - 0.026, yb - 0.02, zb, zt, 0, kGlass, pane);
+      box('door.0', 'glass.case', x0 + 0.009, 0.03, yb - 0.016, yb - 0.01, zb, zt, 0, kGlass, pane);
+      box('door.1', 'glass.case', -0.03, x1 - 0.009, yb - 0.026, yb - 0.02, zb, zt, 0, kGlass, pane);
       if (hi) { box('door.0.pull', 'plastic', x0 + 0.04, x0 + 0.07, yb - 0.01, yb - 0.004, zb + 0.08, zb + 0.11, 0.001, kDark); box('door.1.pull', 'plastic', x1 - 0.07, x1 - 0.04, yb - 0.032, yb - 0.026, zb + 0.08, zb + 0.11, 0.001, kDark); }
       box('canopy', fMat, x0, x1, yB - 0.01, yb, zt, H, 0.006, kF);
       if (hi) box('light', 'screen', x0 + 0.03, x1 - 0.03, Math.max(yB + 0.02, yIn(zt) + 0.01), Math.max(yB + 0.05, yIn(zt) + 0.04), zt - 0.006, zt, 0, s.kind === 'slice-warmer' || s.kind === 'hot-snack' ? lin(0xffe2b4) : kLight, sharp);

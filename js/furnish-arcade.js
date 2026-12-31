@@ -310,10 +310,10 @@
         lathe('ledge.button', 'plastic', [x1 - 0.18, yf - 0.05, zb - 0.023], [0, 0, 1], [[0, 0.022], [0.008, 0.022], [0.012, 0.018]], N(12, 4), kG2);
         for (const [x, y, j] of [[x0 + pr, yf + pr, 0], [x1 - pr, yf + pr, 1], [x1 - pr, yb - pr, 2], [x0 + pr, yb - pr, 3]]) box('post.' + j, 'chrome', x - pr, x + pr, y - pr, y + pr, zb - 0.004, zt + 0.004, N(0.004, 0), kPost.map((v) => v * 0.8));
         // the panes between the posts
-        box('glass.f', 'glass', x0 + 2 * pr - 0.002, x1 - 2 * pr + 0.002, yf + pr - 0.003, yf + pr + 0.003, zb, zt, 0, kGlass, pane);
-        box('glass.b', 'glass', x0 + 2 * pr - 0.002, x1 - 2 * pr + 0.002, yb - pr - 0.003, yb - pr + 0.003, zb, zt, 0, kGlass, pane);
-        box('glass.l', 'glass', x0 + pr - 0.003, x0 + pr + 0.003, yf + 2 * pr - 0.002, yb - 2 * pr + 0.002, zb, zt, 0, kGlass, pane);
-        box('glass.r', 'glass', x1 - pr - 0.003, x1 - pr + 0.003, yf + 2 * pr - 0.002, yb - 2 * pr + 0.002, zb, zt, 0, kGlass, pane);
+        box('glass.f', 'glass.case', x0 + 2 * pr - 0.002, x1 - 2 * pr + 0.002, yf + pr - 0.003, yf + pr + 0.003, zb, zt, 0, kGlass, pane);
+        box('glass.b', 'glass.case', x0 + 2 * pr - 0.002, x1 - 2 * pr + 0.002, yb - pr - 0.003, yb - pr + 0.003, zb, zt, 0, kGlass, pane);
+        box('glass.l', 'glass.case', x0 + pr - 0.003, x0 + pr + 0.003, yf + 2 * pr - 0.002, yb - 2 * pr + 0.002, zb, zt, 0, kGlass, pane);
+        box('glass.r', 'glass.case', x1 - pr - 0.003, x1 - pr + 0.003, yf + 2 * pr - 0.002, yb - 2 * pr + 0.002, zb, zt, 0, kGlass, pane);
         box('top', 'plastic', x0, x1, yf, yb, zt, H - 0.08, N(0.01, 0), kA);
         box('top.sign', 'screen', x0 + 0.03, x1 - 0.03, yf - 0.01, yf + 0.004, zt + 0.02, H - 0.1, N(0.004, 0), kG);
         box('top.crown', 'screen', x0 + 0.06, x1 - 0.06, yf + 0.06, yb - 0.06, H - 0.084, H, N(0.01, 0), kG2);
@@ -403,7 +403,7 @@
           box('leg.' + j + '.foot', 'chrome', x - 0.03, x + 0.03, y - 0.03, y + 0.03, 0, 0.044, N(0.006, 0), kSteel);
         }
         const zTop = zTop0;
-        tslab('glass', 'glass', x0 + 0.04, x1 - 0.04, [0, yf + 0.06, zTop(yf + 0.06) + 0.002], [0, yc1 - 0.23, zTop(yc1 - 0.23) + 0.002], 0.006, kGlass, { sharp: true, solid: false });
+        tslab('glass', 'glass.case', x0 + 0.04, x1 - 0.04, [0, yf + 0.06, zTop(yf + 0.06) + 0.002], [0, yc1 - 0.23, zTop(yc1 - 0.23) + 0.002], 0.006, kGlass, { sharp: true, solid: false });
         box('glass.lockdown', 'chrome', x0 + 0.02, x1 - 0.02, yf - 0.004, yf + 0.025, zTop(yf) - 0.012, zTop(yf) + 0.028, N(0.006, 0), kSteel);
         box('backbox', 'plastic', x0 + 0.02, x1 - 0.02, yc1 - 0.22, yc1, zf1 + ct - 0.004, H, N(0.01, 0), kC);
         box('translite', 'screen', x0 + 0.05, x1 - 0.05, yc1 - 0.226, yc1 - 0.216, zf1 + ct + 0.2, H - 0.04, 0, kG, sharp);
@@ -443,7 +443,7 @@
         const zb = 0.92, zg = 1.42, ns = Math.max(2, Math.round(W / 0.55));
         box('body', 'plastic', x0, x1, yf + 0.1, yb, 0, zb, N(0.012, 0), kA);
         box('body.field', 'plastic', x0 + 0.02, x1 - 0.02, yf + 0.3, yb - 0.02, zb - 0.004, zg, N(0.01, 0), kDark);
-        tslab('glass', 'glass', x0 + 0.03, x1 - 0.03, [0, yf + 0.11, zb - 0.002], [0, yf + 0.31, zg - 0.01], 0.008, kGlass, { solid: false });
+        tslab('glass', 'glass.case', x0 + 0.03, x1 - 0.03, [0, yf + 0.11, zb - 0.002], [0, yf + 0.31, zg - 0.01], 0.008, kGlass, { solid: false });
         box('canopy', 'screen', x0, x1, yf + 0.2, yb, zg - 0.005, H - 0.28, N(0.02, 0), kG); for (let i = 0; i < ns; i++) FS.put(m, 'canopy', 'sign', [9, 15, 4][(i + Math.floor(R() * 3)) % 3], x0 + 0.02 + ((W - 0.04) * i) / ns, x0 + 0.02 + ((W - 0.04) * (i + 1)) / ns, zg + 0.02, H - 0.3, yf + 0.2, -1, { fit: true });
         for (let i = 0; i < ns; i++) FS.put(m, 'body', 'side', [7, 1, 5, 9][i % 4], x0 + 0.03 + ((W - 0.06) * i) / ns, x0 + 0.03 + ((W - 0.06) * (i + 1)) / ns - 0.02, 0.1, zb - 0.2, yf + 0.1, -1, { fit: true });
         // (each station's painted back, a shelf of prizes sliding under it, the coins heaped before it)
