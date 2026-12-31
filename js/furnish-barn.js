@@ -3,7 +3,7 @@
 // its cord). `loftkit`: stair (a steep mill stair), ladder, rail, gate (a rail with a gate in it), hatch (a hay drop's lid),
 // stage (the platform behind the hay door), track (the steel rail under the ridge), trolley (the carrier on it, its rope and
 // hay fork).
-// Looks: hewn (old brown oak, pegged), gray (weathered boards), sawn (new pine, steel plates and bolts), white (limewashed),
+// Looks: hewn (old brown oak, pegged), gray (weathered boards), sawn (new pine, steel plates and bolts), white (limewashed boards on aged dark timbers),
 // log (peeled round logs). Front toward -y, back at +y. No words. BARNS_INSIDE_PLAN.md. F.barnKit is shared with
 // js/furnish-stable.js. Loads after js/furnish-phones.js.
 (function () {
@@ -13,7 +13,7 @@
     hewn: { build: 'steel', a: 0x7e5c3e, b: 0x8a3a2c, mat: 0, body: 0x6e5038, base: 0x2b2826, ink: 0xe8dcc0, wash: 0xd8ccb4 },
     gray: { build: 'steel', a: 0x9a8d7c, b: 0x4a6a78, mat: 1, body: 0x8a7e6e, base: 0x34312e, ink: 0xece6d8, wash: 0xd6d0c4 },
     sawn: { build: 'steel', a: 0xc39c68, b: 0x3f7048, mat: 1, body: 0xb08a58, base: 0x4a4e52, ink: 0xf4ecd8, wash: 0xe4dac4 },
-    white: { build: 'steel', a: 0xdcd5c4, b: 0x2f5f86, mat: 1, body: 0xcfc7b4, base: 0x3a3d40, ink: 0xfaf6ea, wash: 0xeae6da },
+    white: { build: 'steel', a: 0x776552, b: 0x2f5f86, mat: 1, body: 0xe2dccd, base: 0x3a3d40, ink: 0xfaf6ea, wash: 0xeae6da },
     log: { build: 'steel', a: 0xa9773f, b: 0x9a4a2a, mat: 1, body: 0x8c6034, base: 0x2a2624, ink: 0xf0e2c4, wash: 0xdccaa8 },
   });
   const MATS = ['oak', 'pine'], zinc = lin(0xa4acb1), steel = lin(0xb4babf), rope = lin(0xb49a68), stone = lin(0x9a968c), warm = lin(0xffe2ae), galv = lin(0x9aa2a6);
@@ -21,11 +21,14 @@
   // what barn pieces are put together from
   const barnKit = (c) => {
     const { m, hi, V, C } = c, log = c.look === 'log', M = MATS[V.mat], r = F.rng((c.seed | 0) + 77), shade = (k = C.a, e = 0.16) => dim(k, 1 - e / 2 + e * r());
+    // the fibre drawn long: on a thin stick or a pole the pattern of a wide board closes into rings. Each lies elsewhere in it
+    let nth = 0; const wood = (d, f) => { const i0 = m.uv ? m.uv.length : 0; K.wood(m, d, f); if (!m.uv) return; const o = (nth++ * 0.377) % 1; for (let i = i0; i < m.uv.length; i += 2) { m.uv[i] = m.uv[i] * 0.22 + o; m.uv[i + 1] += o * 1.7; } };
     // a squared timber from a to b, w wide and t deep, its deep side along `up`
     const T = (n, a, b, w, t, k, o = {}) => { const d = K.unit(K.sub(b, a)), L = Math.hypot(...K.sub(b, a)), u0 = o.up || (Math.abs(d[2]) > 0.9 ? Y : Z), s = K.unit(K.cross(d, u0)), u = K.cross(s, d); const q = hi ? Math.min(0.02, Math.min(w, t) * 0.17) : 0, kk = k || shade();
-      m.as(n, o.mat || M, () => K.wood(m, d, () => { if (!hi && L > Math.min(w, t) * 140) { for (const g of [0.25, 0.75]) K.rbox(m, K.add(a, d, L * g), d, L / 4, s, w / 2, u, t / 2, 0, kk); return; } if (!hi || L < Math.min(0.7, q * 180)) return K.rbox(m, K.scl(K.add(a, b), 0.5), d, L / 2, s, w / 2, u, t / 2, q, kk); const j = Math.ceil(L / Math.min(1.9, q * 190)); return K.sweepPath(m, Array.from({ length: j + 1 }, (_, i) => K.add(a, d, (L * i) / j)), K.rrect(w / 2, t / 2, q, 1), kk, s, { smooth: false }); }), { joint: true, wall: !!o.wall }); };
+      m.as(n, o.mat || M, () => wood(d, () => { if (!hi && L > Math.min(w, t) * 140) { for (const g of [0.25, 0.75]) K.rbox(m, K.add(a, d, L * g), d, L / 4, s, w / 2, u, t / 2, 0, kk); return; } if (!hi || L < Math.min(0.7, q * 180)) return K.rbox(m, K.scl(K.add(a, b), 0.5), d, L / 2, s, w / 2, u, t / 2, q, kk); const j = Math.ceil(L / Math.min(1.9, q * 190)); return K.sweepPath(m, Array.from({ length: j + 1 }, (_, i) => K.add(a, d, (L * i) / j)), K.rrect(w / 2, t / 2, q, 1), kk, s, { smooth: false }); }), { joint: true, wall: !!o.wall }); };
     // a peeled pole: a little thicker here and there
-    const P = (n, a, b, q, k, sides = 12) => { const L = Math.hypot(...K.sub(b, a)), j = hi ? Math.max(3, Math.min(8, Math.round(L / 0.6))) : 1, kk = k || shade(); m.as(n, M, () => K.wood(m, K.sub(b, a), () => K.sweepPath(m, Array.from({ length: j + 1 }, (_, i) => K.add(a, K.sub(b, a), i / j)), K.circle(q, hi ? sides : q > 0.07 ? 7 : 5), kk, Math.abs(b[2] - a[2]) > 0.9 * L ? X : Z, { scale: Array.from({ length: j + 1 }, () => (hi ? 0.95 + 0.09 * r() : 1)) })), { joint: true }); };
+    const P = (n, a, b, q, k, sides = 12) => { const L = Math.hypot(...K.sub(b, a)), j = hi ? Math.max(3, Math.min(8, Math.round(L / 0.6))) : 1, kk = k || shade(); m.as(n, M, () => wood(K.sub(b, a), () => K.sweepPath(m, Array.from({ length: j + 1 }, (_, i) => K.add(a, K.sub(b, a), i / j)), K.circle(q, hi ? sides : q > 0.07 ? 7 : 5), kk, Math.abs(b[2] - a[2]) > 0.9 * L ? X : Z, { scale: Array.from({ length: j + 1 }, () => (hi ? 0.95 + 0.09 * r() : 1)) })), { joint: true }); };
+    const Rd0 = c.Rd, B0 = c.B, woody = /^(oak|pine)$/; c.Rd = (n, mat, a, b, ...o) => (woody.test(mat) ? wood(K.sub(b, a), () => Rd0(n, mat, a, b, ...o)) : Rd0(n, mat, a, b, ...o)); c.B = (n, mat, x0, x1, y0, y1, z0, z1, ...o) => { if (!woody.test(mat)) return B0(n, mat, x0, x1, y0, y1, z0, z1, ...o); const l = [x1 - x0, y1 - y0, z1 - z0], i = l.indexOf(Math.max(...l)); return wood([X, Y, Z][i], () => B0(n, mat, x0, x1, y0, y1, z0, z1, ...o)); };
     // a member: a pole where the barn is of logs, else a timber
     const W = (n, a, b, w, t, o = {}) => (log && !o.sq ? P(n, a, b, Math.max(w, t) * 0.52, o.k, o.sides) : T(n, a, b, w, t, o.k, o));
     // boards side by side filling x0..x1, z0..z1 (upright) or lying along x; y0..y1 thick. gap between them
@@ -42,7 +45,7 @@
     // a coil of rope lying flat or hung: at p, its axis ax
     const coil = (n, p, ax, R, q, turns, k = rope) => { for (let i = 0; i < (hi ? turns : 1); i++) c.O(n, 'fabric', K.add(p, K.scl(ax, i * q * 1.7)), ax, R * (1 - 0.05 * ((i * 2) % 3)), hi ? q : q * 1.6, dim(k, 0.92 + 0.12 * r()), 22, 7); };
     // a brace between two members, cut straight, in the plane of a and b
-    return Object.assign(c, { T, P, W, boards, planks: deck, bolt, peg, fix, strap, hang, coil, shade, M, log, rr: r, zinc, steelK: steel, ropeK: rope, stoneK: stone, galvK: galv });
+    return Object.assign(c, { T, P, W, wood, board: c.look === 'white' ? lin(V.body) : C.a, boards, planks: deck, bolt, peg, fix, strap, hang, coil, shade, M, log, rr: r, zinc, steelK: steel, ropeK: rope, stoneK: stone, galvK: galv });
   };
   F.barnKit = { LOOKS, of: barnKit, zinc, steel, rope, stone, galv, warm };
 
@@ -106,8 +109,8 @@
     slots: { kind: ['slide'], look: LOOKS }, dims: { w: [1.0, 2.9], d: [0.03, 0.03], h: [2.2, 4.1] },
     rules: () => [], styles: { barn: { kind: ['slide'], look: LOOKS } }, palette: pal, details: () => ['board', 'ledge', 'pull'],
     build(s, lod, m) {
-      const c = barnKit(start(s, lod, m)), { x0, x1, H, B, T, boards, C, hi, shade, look } = c, yb = 0.001, W = x1 - x0, q = look === 'log' ? 0.2 : look === 'white' ? 0.13 : 0.17, wash = look === 'white' ? null : dim(C.a, 0.86), lw = look === 'log' ? 0.2 : 0.16;
-      boards('board', x0, x1, yb, 0.0148, 0.01, H, { w: q, vary: 0.3 });
+      const c = barnKit(start(s, lod, m)), { x0, x1, H, B, T, boards, C, hi, shade, look } = c, yb = 0.001, W = x1 - x0, q = look === 'log' ? 0.2 : look === 'white' ? 0.13 : 0.17, wash = dim(c.board, 0.88), lw = look === 'log' ? 0.2 : 0.16;
+      boards('board', x0, x1, yb, 0.0148, 0.01, H, { w: q, vary: 0.3, k: c.board });
       const L = (n, a, b, w) => T(n, [a[0], -0.0045, a[1]], [b[0], -0.0045, b[1]], w, 0.012, dim(wash || C.a, 0.92 + 0.16 * c.rr()), { up: Y, r: 0.003 }), rivet = (x, z, y = -0.0105, k = C.base) => { if (hi) c.Lt('nail', 'iron', [x, y, z], NY, [[-0.002, 0.0085], [0.001, 0.0085], [0.0026, 0.005]], k, 8); };
       const zs = { hewn: [0.32, H * 0.52, H - 0.3], gray: [0.3, H * 0.36, H * 0.66, H - 0.28], sawn: [0.22, H * 0.5, H - 0.2], white: [0.16, H * 0.5, H - 0.14], log: [0.4, H - 0.42] }[look], e = look === 'sawn' || look === 'white' ? lw : 0.03;
       for (const z of zs) { L('ledge', [x0 + (e > 0.1 ? e : 0.03), z], [x1 - (e > 0.1 ? e : 0.03), z], lw); const n = Math.max(3, Math.round(W / 0.34)); for (let i = 0; i < n; i++) for (const v of [-1, 1]) rivet(x0 + 0.1 + ((W - 0.2) * i) / (n - 1), z + v * lw * 0.28); }

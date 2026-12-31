@@ -293,6 +293,12 @@
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.9); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
     finish: { rough: 0.02, metal: 1, env: 1.6, mirror: true, normal: 0 } });
+  // straw and hay: stalks pressed together, most of them along u, each with its light side and its shadow (tinted)
+  const stalks = (P, f) => { let s = 77123; const { px } = P, q = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); for (let i = 0; i < 5200; i++) { const x = q() * px, y = q() * px, a = (q() < 0.8 ? (q() - 0.5) * 0.9 : (q() - 0.5) * 3), L = 18 + q() * 62, v = q(), w = q() < 0.3 ? 2 : 1, c = Math.cos(a), t = Math.sin(a), up = i / 5200; for (let j = 0; j < L; j++) for (let k = -1; k <= w; k++) f((((x + c * j - t * k) % px) + px) % px | 0, (((y + t * j + c * k) % px) + px) % px | 0, k < 0 ? -1 : v, up); } };
+  def('straw', { group: 'other', size: 0.42,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.42 + 0.16 * P.fbm(x, y, 6, 6, 2)); stalks(P, (x, y, v, up) => P.set(x, y, v < 0 ? P.get(x, y)[0] * 0.74 : 0.6 + 0.38 * v * (0.6 + 0.4 * up))); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.2); stalks(P, (x, y, v, up) => P.set(x, y, v < 0 ? 0.2 : 0.35 + 0.5 * up)); },
+    finish: { rough: 0.85, env: 0.08, normal: 0.8 } });
   def('paper', { group: 'other', size: 0.2,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.88 + (P.fbm(x, y, 32, 32, 2) - 0.5) * 0.05); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, P.noise(x, y, 100, 100) * 0.2 + 0.4); },

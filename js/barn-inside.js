@@ -12,8 +12,8 @@
   N.lookOf = (o, seed) => LOOK[o.look] || (((seed >>> 0) * 7) % 5 < 3 ? 'hewn' : 'sawn');
 
   N.place = ({ o, seed, layout, loft }) => {
-    const S = MB.barnShell, I = MB.interiors, r = rng((seed | 0) ^ 0x5bd1), P = MB.barnCarve.carve(o, { seed, layout: layout != null ? layout : Math.floor(r() * 4), loft: loft != null ? loft : Math.floor(r() * 4) }), look = N.lookOf(o, seed), { W, D } = o, H = r3(o.fh + S.rise(o)), L = I.Layout({ seed }), once = new Map(), one = (k, f) => { if (!once.has(k)) once.set(k, f()); return once.get(k); };
-    const kit = (fid, k, dims, more = {}) => one(fid + k + JSON.stringify([dims, more]), () => L.roll(fid, 'barn', Object.assign({ kind: [k], look: [look] }, more), dims)), acrossX = o.ridge !== 'x', len = acrossX ? D : W, span = acrossX ? W : D, line = S.line(o), z = P.loft ? P.loft.z : 0;
+    const S = MB.barnShell, I = MB.interiors, r = rng((seed | 0) ^ 0x5bd1), P = MB.barnCarve.carve(o, { seed, layout: layout != null ? layout : Math.floor(r() * 4), loft: loft != null ? loft : Math.floor(r() * 4) }), look = N.lookOf(o, seed), frame = look === 'white' ? ['white', 'gray', 'hewn'][Math.floor(rng((seed | 0) ^ 0x3a7)() * 3)] : look /* (whitewash goes on walls and stalls: the timbers stay bare) */, { W, D } = o, H = r3(o.fh + S.rise(o)), L = I.Layout({ seed }), once = new Map(), one = (k, f) => { if (!once.has(k)) once.set(k, f()); return once.get(k); };
+    const kit = (fid, k, dims, more = {}) => one(fid + k + JSON.stringify([dims, more]), () => L.roll(fid, 'barn', Object.assign({ kind: [k], look: [/^(barnframe|loftkit)$/.test(fid) ? frame : look] }, more), dims)), acrossX = o.ridge !== 'x', len = acrossX ? D : W, span = acrossX ? W : D, line = S.line(o), z = P.loft ? P.loft.z : 0;
     // across the building and along it, to the room
     const at = (s, l) => (acrossX ? [s, l] : [l, s]), turn = acrossX ? 0 : PI / 2, put = (spec, x, y, a, h, q) => { const p = L.put(spec, x, y, a, h, q); if (q && q.frame) { p.flat = true; p.role = 'frame'; } delete p.frame; return p; };
 
@@ -54,12 +54,13 @@
     const bents = Array.from({ length: bays }, (_, i) => inset + bd * (i + 1) - 0.19), kn = o.roof === 'gambrel' ? (span / 2 - gap) * 0.58 : (span / 2 - gap) * 0.46, collar = line(span / 2 - kn - 0.08) - 0.03 - 0.62, every = Math.max(1, Math.round(5.6 / bd)); for (let i = Math.floor(every / 2); i < bays; i += every) if (bents[i] < len - 1) lamp(...at(span / 2 + 0.0, bents[i]), collar + 0.0, 2.6);
     if (P.loft) for (const a of P.areas) { if (/aisle|walk/.test(a.kind)) continue; const f = a.rect, x = (f[0] + f[2]) / 2, y = (f[1] + f[3]) / 2, K = MB.barnRules.AREAS[a.kind] || {}; if (!S.loftAt(P, x, y)) { if (K.walled) lamp(x, y, 2.33, 0.7); continue; } if (a.kind === 'stair' || !K.walled && (deep(f) < 2.5 || r() < 0.35)) continue; lamp(x, Math.round((y - 0.3) / 0.6) * 0.6 + 0.0, z - 0.23, 0.7); }
 
-    if (N.furnish) N.furnish({ o, P, L, S, r, put, kit, look, seed, H, line, one, z, W, D }); // (what stands in it: js/barn-fit.js)
+    for (const l of o.lean || []) if (l.at) { const n = Math.max(1, Math.round((l.y1 - l.y0) / 6)); for (let i = 0; i < n; i++) lamp(l.side === 'left' ? -1.2 : W + 1.2, l.y0 + ((l.y1 - l.y0) * (i + 0.5)) / n, S.leanAt(l, 1.2) - 0.17, 0.8); }
+    if (N.furnish) N.furnish({ o, P, L, S, r, put, kit, look, seed, H, line, one, z, W, D, len, acrossX, posts: Array.from({ length: bays - 1 }, (_, i) => inset + bd * (i + 1) - 0.1) }); // (what stands in it: js/barn-fit.js)
 
     // ---- the plan as every room's is
     const ways = o.doors.map((d) => ({ wall: d.wall, kind: 'opening', x: d.x, w: r3(d.w - (d.big ? (o.look === 'steel' ? 0.8 : 0.4) : 0)), top: r3(d.h - (d.big ? 0.06 : 0)), big: !!d.big })), areas = [{ id: 'a0', kind: 'barn', room: 0, rect: [0, 0, W, D], finish: { light: { gain: 1 } } }];
     const plan = { room: { W, D, H, recipe: 'bigbox', venue: 'warehouse', place: 'barn', light: 'barn', seed, industry: true }, rooms: [{ rect: [0, 0, W, D], floorMat: 'soil' }], areas, walls: [], doors: ways, windows: MB.barnRules.usable(o).map((w) => ({ wall: w.wall, a: r3(w.x - w.w / 2), b: r3(w.x + w.w / 2), sill: w.z, head: r3(w.z + w.h) })), pieces: L.pieces.map((p) => { const q = Object.assign({}, p); delete q.wall; return q; }), floor: null, floorMat: 'soil', wall: S.LOOKS[look].wall, accent: null, targets: [], staff: [], leaves: [], shafts: [], cuts: [], ceilCuts: [] };
-    return { format: 1, o, P, look, seed, H, plan: MB.roomFlat.flat(plan) };
+    return { format: 1, o, P, look, frame, seed, H, plan: MB.roomFlat.flat(plan) };
   };
   function clampY(l, len, acrossX, span) { const s = l.stage ? (acrossX ? (l.stage.rect[1] + l.stage.rect[3]) / 2 : (l.stage.rect[0] + l.stage.rect[2]) / 2) : len / 2; void span; return s < len / 2 ? Math.min(len * 0.36, s + 5) : Math.max(len * 0.6, s - 6); }
 })(typeof window !== 'undefined' ? window : globalThis);

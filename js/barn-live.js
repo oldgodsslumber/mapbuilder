@@ -26,11 +26,16 @@
       const wide9 = p.map((_, i) => Math.max(0, ...((s.facades[i] && s.facades[i].openings) || []).filter((q) => q.door === 'garage').map((q) => q.h))), f = wide9.indexOf(Math.max(...wide9)); if (!(wide9[f] >= 4)) continue; // (its front: the wall with the tall door)
       const a = p[f], q = p[(f + 1) % 4], e = p[(f + 2) % 4], W = r3(Math.hypot(q[0] - a[0], q[1] - a[1])), Dp = r3(Math.hypot(e[0] - q[0], e[1] - q[1])), u = [(q[0] - a[0]) / W, (q[1] - a[1]) / W]; if (W < 9 || Dp < 9) continue;
       const ridge = s.ridge && Math.abs((s.ridge[1][0] - s.ridge[0][0]) * u[0] + (s.ridge[1][1] - s.ridge[0][1]) * u[1]) > 1 ? 'x' : 'y', o = { kind, farm, W, D: Dp, fh: r3(s.height || s.floorHeight), roof: s.roof === 'gambrel' ? 'gambrel' : 'gable', ridge, look: look.look, west: look.look === 'west', jp: look.jp }; Object.assign(o, Q.outside(o));
-      const lean = r.sections.filter((k) => k.name === 'Lean-to shed' && k.footprint && k.footprint.length === 4).flatMap((k) => { const L = k.footprint.map((c) => [(c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1], -(c[0] - a[0]) * u[1] + (c[1] - a[1]) * u[0]]), x0 = Math.min(...L.map((c) => c[0])), x1 = Math.max(...L.map((c) => c[0])), y0 = Math.min(...L.map((c) => c[1])), y1 = Math.max(...L.map((c) => c[1])); return Math.abs(x1) < 0.3 ? [{ side: 'left', w: r3(x1 - x0), y0: r3(Math.max(0, y0)), y1: r3(Math.min(Dp, y1)) }] : Math.abs(x0 - W) < 0.3 ? [{ side: 'right', w: r3(x1 - x0), y0: r3(Math.max(0, y0)), y1: r3(Math.min(Dp, y1)) }] : []; }); void lean;
+      const lean = r.sections.filter((k) => k.name === 'Lean-to shed' && k.footprint && k.footprint.length === 4).flatMap((k) => { const L = k.footprint.map((c) => [(c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1], -(c[0] - a[0]) * u[1] + (c[1] - a[1]) * u[0]]), x0 = Math.min(...L.map((c) => c[0])), x1 = Math.max(...L.map((c) => c[0])), y0 = Math.min(...L.map((c) => c[1])), y1 = Math.max(...L.map((c) => c[1])); return Math.abs(x1) < 0.3 ? [{ side: 'left', w: r3(x1 - x0), y0: r3(Math.max(0, y0)), y1: r3(Math.min(Dp, y1)), ...slopeOf(k, a, u, W, Math.abs(x1) < 0.3) }] : Math.abs(x0 - W) < 0.3 ? [{ side: 'right', w: r3(x1 - x0), y0: r3(Math.max(0, y0)), y1: r3(Math.min(Dp, y1)), ...slopeOf(k, a, u, W, false) }] : []; }).filter((v) => v.at && v.y1 - v.y0 > 5 && v.w > 3); if (lean.length) o.lean = lean;
       if (!MB.barnCarve.loftFits(o)) continue; list.push({ id: s.id, unit: 'farm:' + s.id, kind, o, s, name: farm === 'ranch' || farm === 'duderanch' ? 'Horse barn' : 'Barn', frame: { o: a, u, n: [-u[1], u[0]] } });
     }
     facts.set(r, { n: BL.on.size, list }); return list;
   };
+  // how high a lean-to's roof is where it meets the barn and at its outer wall (js/view3d.js quadRoof: which side it falls to)
+  function slopeOf(k, a, u, W, left) {
+    const g = k.ridge, p = k.footprint, e = k.height || k.floorHeight; if (!g || !e) return {}; const L = Math.hypot(g[1][0] - g[0][0], g[1][1] - g[0][1]); if (L < 0.01) return {}; const dx = (g[1][0] - g[0][0]) / L, dy = (g[1][1] - g[0][1]) / L, cx = p.reduce((s, q) => s + q[0], 0) / 4, cy = p.reduce((s, q) => s + q[1], 0) / 4, out = left ? -1 : 1, q = [cx + u[0] * out, cy + u[1] * out], low = -(q[0] - cx) * dy + (q[1] - cy) * dx > 0, w = Math.max(2, 2 * Math.max(...p.map((c) => Math.abs(-(c[0] - cx) * dy + (c[1] - cy) * dx)))), rise = r3(Math.min(w * 0.26, 3)); void a; void W; // (it must fall across, not along)
+    return Math.abs(dx * u[0] + dy * u[1]) > 0.1 ? {} : { at: low ? [r3(e + rise), r3(e)] : [r3(e), r3(e + rise)] };
+  }
   const keyOf = (g) => { const t = JSON.stringify(g.o); return hash(t) + t.length.toString(36); };
   const entry = (b, g) => { const k = keyOf(g); return (Array.isArray(b.baked) ? b.baked.find((e) => e && e.unit === g.unit && e.k === k && !bad.has(e.r)) : null) || null; }, lost9 = (b, g) => failed.has(b.id + g.unit + keyOf(g));
 
@@ -83,9 +88,12 @@
       if (d.big) { at.cuts.push(box(w, d.x, d.w / 2 + 0.001, 0.024, 0.215, 0.049, d.h + 0.001)); at.slides.push(d); }
     }
     for (const w of wins) { const u = (w.x - fr.o[0]) * fr.u[0] + (w.y - fr.o[1]) * fr.u[1], v = (w.x - fr.o[0]) * fr.n[0] + (w.y - fr.o[1]) * fr.n[1], z = w.z - fr.z; if (u < -0.4 || u > W + 0.4 || v < -0.4 || v > Dp + 0.4 || z < 0 || z > r.fh) continue; const on = MB.barnRules.usable(out).find((q) => { const [x, y] = WALL[q.wall].p(q.x, 0); return Math.hypot(x - u, y - v) < 0.35 && Math.abs(q.z + q.h / 2 - z) < 0.3; }); if (!on) continue; at.wins.push(w); at.cuts.push(box(WALL[on.wall], on.x, on.w / 2, -0.35, 0.3, on.z, on.z + on.h)); }
+    // (the way through into the lean-to)
+    for (const l of out.lean || []) { const p = MB.barnShell.passOf(r.barn, l); if (!p) continue; const w = WALL[l.side], c = (p[0] + p[1]) / 2, h = (p[1] - p[0]) / 2; at.cuts.push(box(w, c, h, -0.35, 0.3, -0.02, MB.barnShell.PASS)); at.carves.push(box(w, c, h + 0.03, -0.5, 0.6, -0.6, MB.barnShell.PASS)); }
     // (the roof of a shed leaning on it, drawn on through the wall)
     for (const s of ['left', 'right']) at.cuts.push(box(WALL[s], Dp / 2, Dp / 2 - 0.02, -0.9, -0.012, 2.2, r.fh));
     const G = MB.view3d.walkHost().meshGroundAt, c = I.toMap(fr, W / 2, Dp / 2, 0); if ([[0, 0], [W, 0], [W, Dp], [0, Dp], [W / 2, Dp / 2]].some(([x, y]) => { const p = I.toMap(fr, x, y, 0); return G(p[0], p[1]) > fr.z - 0.02; })) at.pits.push({ cx: c[0], cy: c[1], ux: fr.u[0], uy: fr.u[1], hu: W / 2 - 0.02, hd: Dp / 2 - 0.02, z0: fr.z - 1.5, z1: fr.z + 4 });
+    for (const l of out.lean || []) { const c9 = I.toMap(fr, l.side === 'left' ? -l.w / 2 : W + l.w / 2, (l.y0 + l.y1) / 2, 0); if ([[0.1, l.y0 + 0.1], [l.w - 0.1, l.y0 + 0.1], [l.w - 0.1, l.y1 - 0.1], [0.1, l.y1 - 0.1]].some(([x, y]) => { const p = I.toMap(fr, l.side === 'left' ? -x : W + x, y, 0); return G(p[0], p[1]) > fr.z - 0.02; })) at.pits.push({ cx: c9[0], cy: c9[1], ux: fr.u[0], uy: fr.u[1], hu: l.w / 2 - 0.02, hd: (l.y1 - l.y0) / 2 - 0.02, z0: fr.z - 1.5, z1: fr.z + 3 }); }
     return at;
   };
 

@@ -22,7 +22,7 @@
     hewn: { wall: '#9a7a58', roof: '#86684a', floor: '#8f7458', part: '#a07e58', trim: '#6e5038', wood: 'oak' },
     gray: { wall: '#a69c8c', roof: '#93897a', floor: '#94897a', part: '#aca190', trim: '#857a6c', wood: 'pine' },
     sawn: { wall: '#cbab7c', roof: '#c4a272', floor: '#b0926a', part: '#d2b283', trim: '#b08a58', wood: 'pine' },
-    white: { wall: '#e6e1d4', roof: '#d9d3c4', floor: '#a89a86', part: '#e9e5da', trim: '#cfc7b4', wood: 'pine' },
+    white: { wall: '#e6e1d4', roof: '#7d6c59', floor: '#8a7862', part: '#e9e5da', trim: '#776552', wood: 'pine' },
     log: { wall: '#b98a52', roof: '#a97c4a', floor: '#a07a50', part: '#bd925c', trim: '#8c6034', wood: 'pine' },
   };
   S.LOOKS = LOOKS;
@@ -34,6 +34,8 @@
   // each wall between two areas once: boards before stall fronts before rails
   S.walls = (P) => { const by = new Map(), rank = { board: 0, stall: 1, rail: 2 }; for (const w of P.walls) { const k = [...w.a, ...w.b].map((v) => v.toFixed(1)).join(), had = by.get(k); if (!had || rank[w.how] < rank[had.how]) by.set(k, Object.assign({}, w, { gate: w.gate || (had && had.gate) || null })); else if (w.gate && !had.gate) had.gate = w.gate; } return [...by.values()]; };
   S.topOf = (P, w) => { const x = (w.a[0] + w.b[0]) / 2, y = (w.a[1] + w.b[1]) / 2, h = Math.abs(w.a[0] - w.b[0]) > 0.1 ? [0, 0.3] : [0.3, 0]; return S.loftAt(P, x + h[0], y + h[1]) || S.loftAt(P, x - h[0], y - h[1]) ? P.loft.z - DECK : 2.45; };
+  // a lean-to: how high its roof is `d` out from the barn's wall; the way into it, [from, to] along that wall
+  S.PASS = 2.08; S.leanAt = (l, d) => l.at[0] + ((l.at[1] - l.at[0]) * d) / l.w; S.passOf = (rec, l) => { const x = l.side === 'left' ? 0 : rec.o.W, w = rec.P.walls.find((q) => q.how === 'outer' && Math.abs(q.a[0] - x) < 0.1 && q.gate); return w ? w.gate : null; };
   // the holes in the loft's floor: the stair and the hay drops
   S.holes = (P) => (P.loft ? [...(P.stair && P.stair.rect ? [P.stair.rect] : []), ...P.loft.chutes] : []);
 
@@ -46,7 +48,7 @@
     };
     // a box, the grain along its longest side
     const box = (key, x0, x1, y0, y1, z0, z1, skip = '') => {
-      if (x1 - x0 < 0.002 || y1 - y0 < 0.002 || z1 - z0 < 0.002) return; const L = [x1 - x0, y1 - y0, z1 - z0], ax = L.indexOf(Math.max(...L)), uv = (v, n) => { const o = [0, 1, 2].filter((i) => i !== ax && !n[i]); return n[ax] ? [v[(ax + 1) % 3], v[(ax + 2) % 3]] : [v[ax], v[o[0]] + v[ax ? 0 : 1] * 0.37]; };
+      if (x1 - x0 < 0.002 || y1 - y0 < 0.002 || z1 - z0 < 0.002) return; const L = [x1 - x0, y1 - y0, z1 - z0], ax = L.indexOf(Math.max(...L)), uv = (v, n) => { const o = [0, 1, 2].filter((i) => i !== ax && !n[i]); return n[ax] ? [v[(ax + 1) % 3], v[(ax + 2) % 3]] : [v[ax] * 0.4 /* (the fibre drawn long: a narrow stick shows no rings) */, v[o[0]] + v[ax ? 0 : 1] * 0.37]; };
       const Q = (n, ...c) => quad(key, ...c, n, ...c.map((v) => uv(v, n)));
       if (!skip.includes('l')) Q([-1, 0, 0], [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]); if (!skip.includes('r')) Q([1, 0, 0], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]);
       if (!skip.includes('f')) Q([0, -1, 0], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); if (!skip.includes('b')) Q([0, 1, 0], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]);
@@ -58,14 +60,14 @@
   }
 
   S.make = (rec) => {
-    const { o, P } = rec, { W, D } = o, k = kit(), { quad, box, bar } = k, r = rng((rec.seed | 0) + 991), look = LOOKS[rec.look] || LOOKS.hewn, steel = o.look === 'steel', logs = rec.look === 'log', line = S.line(o), acrossX = o.ridge !== 'x';
+    const { o, P } = rec, { W, D } = o, k = kit(), { quad, box, bar } = k, r = rng((rec.seed | 0) + 991), of = LOOKS[rec.look] || LOOKS.hewn, aged = rec.frame && rec.frame !== rec.look && LOOKS[rec.frame], look = aged ? { ...of, roof: shade(aged.roof, 0.82), floor: shade(aged.floor, 0.9), trim: shade(aged.trim, 0.9) } : of, steel = o.look === 'steel', logs = rec.look === 'log', line = S.line(o), acrossX = o.ridge !== 'x';
     const tones = (hex, n = 5, e = 0.2) => Array.from({ length: n }, (_, i) => `floor:${look.wood}${shade(hex, 1 - e / 2 + (e * i) / (n - 1))}`), pick = (l) => l[Math.floor(r() * l.length)], solid = (m, hex, q = 1) => `floor:${m}${shade(hex, q)}`;
     const wallK = tones(look.wall), roofK = tones(look.roof), floorK = tones(look.floor, 5, 0.26), partK = tones(look.part), trimK = `floor:${look.wood}${look.trim}`, gapK = `floor:${look.wood}${shade(look.wall, 0.3)}`, iron = 'floor:iron#3a3734', tin = ['#b9bec0', '#b1b7ba', '#c0c4c5'].map((c) => 'floor:galvanized' + c);
     const U = () => r() * 3;
 
     // ---- the four walls
     const WALLS = { front: { L: W, n: [0, 1, 0], at: (u, d, z) => [u, d, z] }, back: { L: W, n: [0, -1, 0], at: (u, d, z) => [u, D - d, z] }, left: { L: D, n: [1, 0, 0], at: (u, d, z) => [d, u, z] }, right: { L: D, n: [-1, 0, 0], at: (u, d, z) => [W - d, u, z] } };
-    const holesOf = (s) => [...o.doors.filter((d) => d.wall === s).map((d) => { const w = d.w - (d.big ? (steel ? 0.8 : 0.4) : 0); return { a: d.x - w / 2, b: d.x + w / 2, z0: -1, z1: d.h - (d.big ? 0.06 : 0), door: d }; }), ...(MB.barnRules ? MB.barnRules.usable(o) : o.windows).filter((w) => w.wall === s).map((w) => ({ a: w.x - w.w / 2, b: w.x + w.w / 2, z0: w.z, z1: w.z + w.h, win: w }))];
+    const holesOf = (s) => [...o.doors.filter((d) => d.wall === s).map((d) => { const w = d.w - (d.big ? (steel ? 0.8 : 0.4) : 0); return { a: d.x - w / 2, b: d.x + w / 2, z0: -1, z1: d.h - (d.big ? 0.06 : 0), door: d }; }), ...(MB.barnRules ? MB.barnRules.usable(o) : o.windows).filter((w) => w.wall === s).map((w) => ({ a: w.x - w.w / 2, b: w.x + w.w / 2, z0: w.z, z1: w.z + w.h, win: w })), ...(o.lean || []).filter((l) => l.side === s && l.at).map((l) => S.passOf(rec, l)).filter(Boolean).map((p) => ({ a: p[0], b: p[1], z0: -1, z1: S.PASS, door: { pass: true } }))];
     // (what is left of an upright strip once its openings are out: [z0, z1] each)
     const clear = (hs, a, b, top) => { let l = [[0, top]]; for (const h of hs) if (h.a < b - 0.004 && h.b > a + 0.004) l = l.flatMap(([p, q]) => [[p, Math.min(q, h.z0)], [Math.max(p, h.z1), q]].filter(([u, v]) => v - u > 0.01)); return l; };
     for (const s in WALLS) {
@@ -121,7 +123,7 @@
     const flat = (key, f, z, down) => quad(key, [f[0], f[1], z], [f[2], f[1], z], [f[2], f[3], z], [f[0], f[3], z], [0, 0, down ? -1 : 1], [f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]);
     const slab = steel || rec.look === 'white' || rec.look === 'sawn', concrete = 'floor:concrete' + (rec.look === 'white' ? '#b9b4a8' : '#aca79c'), dirt = 'floor:soil#8d7657', EARTH = new Set(['box', 'pen', 'tie', 'calves', 'calving', 'cows', 'wagon', 'gear', 'haybay']);
     flat(slab ? concrete : dirt, [0, 0, W, D], -0.014);
-    for (const l of o.lean || []) flat(dirt, l.side === 'left' ? [-l.w, l.y0, 0, l.y1] : [W, l.y0, W + l.w, l.y1], -0.004);
+    for (const l of o.lean || []) flat(dirt, l.side === 'left' ? [-l.w + 0.05, l.y0 + 0.05, 0, l.y1 - 0.05] : [W, l.y0 + 0.05, W + l.w - 0.05, l.y1 - 0.05], 0);
     const done = []; for (const a of P.areas) { const f = a.rect.slice(), rest = less([[Math.max(0, f[0]), Math.max(0, f[1]), Math.min(W, f[2]), Math.min(D, f[3])]], done); done.push(f); for (const q of rest) if (q[2] - q[0] > 0.02 && q[3] - q[1] > 0.02) {
       if (EARTH.has(a.kind)) flat(a.kind === 'haybay' || a.kind === 'gear' || a.kind === 'wagon' ? (slab ? concrete : dirt) : 'floor:soil#a08a62', q, 0);
       else if (a.kind === 'aisle' || a.kind === 'walk' || a.kind === 'floor' || a.kind === 'stair' || a.kind === 'wash') { if (slab || a.kind === 'wash') { flat(concrete, q, 0); if (a.kind !== 'stair') for (let y = q[1] + 3; y < q[3] - 0.5; y += 3) flat('floor:concrete#6f6b62', [q[0], y - 0.006, q[2], y + 0.006], 0.0012); } else planks([q], 0, a.kind === 'stair' ? 'y' : deep(q) > wide(q) ? 'x' : 'y', floorK, 0.27); }
@@ -149,6 +151,18 @@
       for (const e of l.rails) edge(...e); for (const h of holes) { const big = h === (P.stair && P.stair.rect); for (const e of [[h[0], h[1], h[2], h[1]], [h[0], h[3], h[2], h[3]], [h[0], h[1], h[0], h[3]], [h[2], h[1], h[2], h[3]]]) if (S.loftAt(P, (e[0] + e[2]) / 2, (e[1] + e[3]) / 2)) { const t = big ? 0.03 : 0.025; box(trimK, Math.min(e[0], e[2]) - t, Math.max(e[0], e[2]) + t, Math.min(e[1], e[3]) - t, Math.max(e[1], e[3]) + t, z - DECK, z + 0.003); } }
       // the platform at the hay door: hung from the gable on brackets, so that nothing stands before the big door
       if (l.stage) S.stageOf(rec, k, { floorK, trimK, roofK, planks, box, bar });
+    }
+
+    // ---- a shed leaning on the barn's side: its three walls, posts and plate, the boards and rafters of its low roof
+    for (const l of o.lean || []) {
+      if (!l.at) continue; const X = (d) => (l.side === 'left' ? -d : W + d), sg = l.side === 'left' ? 1 : -1, w0 = l.w - IN, y0 = l.y0 + IN, y1 = l.y1 - IN, zr = (d) => S.leanAt(l, d) - 0.16, bx = (key, d0, d1, a, b, p, q) => box(key, Math.min(X(d0), X(d1)), Math.max(X(d0), X(d1)), a, b, p, q), up = (key, p, q, za, zb, n) => { const v = U(); quad(key, [p[0], p[1], 0], [q[0], q[1], 0], [q[0], q[1], zb], [p[0], p[1], za], n, [0, v], [0, v + 0.2], [zb, v + 0.2], [za, v]); };
+      quad(gapK, [X(w0 + 0.012), y0, 0], [X(w0 + 0.012), y1, 0], [X(w0 + 0.012), y1, zr(w0)], [X(w0 + 0.012), y0, zr(w0)], [sg, 0, 0], [0, 0], [0, 1], [1, 1], [1, 0]); for (let y = y0; y < y1 - 0.02;) { const e = Math.min(y1, y + 0.16 + 0.08 * r()); up(pick(wallK), [X(w0), y + 0.0035], [X(w0), e - 0.0035], zr(w0), zr(w0), [sg, 0, 0]); y = e; }
+      for (const [y, n] of [[y0, 1], [y1, -1]]) { quad(gapK, [X(0), y - n * 0.012, 0], [X(w0), y - n * 0.012, 0], [X(w0), y - n * 0.012, zr(w0)], [X(0), y - n * 0.012, zr(0)], [0, n, 0], [0, 0], [0, 1], [1, 1], [1, 0]); for (let d = 0; d < w0 - 0.02;) { const e = Math.min(w0, d + 0.16 + 0.08 * r()); up(pick(wallK), [X(d + 0.0035), y], [X(e - 0.0035), y], zr(d), zr(e), [0, n, 0]); d = e; } for (const z of [0.55, 1.6]) box(trimK, Math.min(X(0.02), X(w0)), Math.max(X(0.02), X(w0)), n > 0 ? y : y - 0.045, n > 0 ? y + 0.045 : y, z, z + 0.11); }
+      // (posts, the rails the boards are nailed to, a plate at each side)
+      const m = Math.max(2, Math.round((y1 - y0) / 2.7)); for (let i = 0; i <= m; i++) { const y = y0 + 0.07 + ((y1 - y0 - 0.14) * i) / m; bx(trimK, w0 - 0.14, w0, y - 0.07, y + 0.07, 0, zr(w0) - 0.2); } for (const z of [0.55, 1.6]) bx(trimK, w0 - 0.045, w0 - 0.001, y0, y1, z, z + 0.11); bx(trimK, w0 - 0.15, w0 - 0.001, y0, y1, zr(w0) - 0.21, zr(w0) - 0.07); bx(trimK, 0.03, 0.1, y0, y1, zr(0) - 0.21, zr(0) - 0.05);
+      const run = Math.hypot(w0, zr(w0) - zr(0)), nn = [((zr(w0) - zr(0)) / run) * -sg * -1, 0, -w0 / run], pt = (d, y, h = 0) => [X(d), y, zr(d) + h]; quad(gapK, pt(0, y0, 0.012), pt(w0, y0, 0.012), pt(w0, y1, 0.012), pt(0, y1, 0.012), nn, [0, 0], [0, 1], [1, 1], [1, 0]);
+      const rows9 = Math.round(run / 0.19); for (let i = 0; i < rows9; i++) { const a = (w0 * i) / rows9 + 0.003, b = (w0 * (i + 1)) / rows9 - 0.003; let y = y0, f9 = 1.4 + 2 * r(); while (y < y1 - 0.01) { let e = y + f9; f9 = 3.6; if (e > y1 - 0.6) e = y1; const v = U(); quad(pick(roofK), pt(a, y + 0.0015), pt(b, y + 0.0015), pt(b, e - 0.0015), pt(a, e - 0.0015), nn, [y + v, a], [y + v, b], [e + v, b], [e + v, a]); y = e; } }
+      const nr = Math.round((y1 - y0) / 0.75); for (let i = 0; i <= nr; i++) { const y = y0 + 0.03 + ((y1 - y0 - 0.06) * i) / nr; for (const e of [-1, 1]) quad(trimK, pt(0.01, y + e * 0.025), pt(w0, y + e * 0.025), pt(w0, y + e * 0.025, -0.14), pt(0.01, y + e * 0.025, -0.14), [0, e, 0], [0, 0], [w0 * 0.4, 0], [w0 * 0.4, 0.14], [0, 0.14]); quad(trimK, pt(0.01, y - 0.025, -0.14), pt(w0, y - 0.025, -0.14), pt(w0, y + 0.025, -0.14), pt(0.01, y + 0.025, -0.14), nn, [0, 0], [w0 * 0.4, 0], [w0 * 0.4, 0.05], [0, 0.05]); }
     }
 
     // ---- daylight: in at the big doors and the windows
