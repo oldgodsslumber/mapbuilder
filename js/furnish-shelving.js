@@ -39,28 +39,28 @@
     // (cereal: tall slim boxes faced forward, a bowl-colored band low on the front)
     cereal: (p, R, hM, dA) => ({ w: 0.19 + p.f * 0.06, h: Math.min(hM, 0.27 + p.h * 0.06), d: 0.07, deep: dA - 0.01, bandAt: 0.12, bandH: 0.3 }),
     // (soup and vegetables: steel cans in paper labels)
-    canned: (p, R, hM) => ({ w: 0.074, h: Math.min(hM, p.h > 0.8 ? 0.115 : 0.1), d: 0.074, can: true, gap: 0.003 }),
+    canned: (p, R, hM) => { const h = p.h > 0.8 ? 0.115 : 0.1, up = Math.max(1, Math.min(2, Math.floor(hM / h))); return { w: 0.074, h: Math.min(hM, h * up), up, d: 0.074, can: true, gap: 0.003 }; },
     // (pasta boxes and sauce jars)
-    pasta: (p, R, hM, dA) => (p.f > 0.55 ? { w: 0.09, h: Math.min(hM, 0.18 + p.h * 0.03), jar: true, d: 0.09, band: 0xd8b040 } : { w: 0.11, h: Math.min(hM, 0.2), d: 0.06, deep: dA - 0.01, bandAt: 0.55, bandH: 0.2 }),
+    pasta: (p, R, hM, dA) => (p.f > 0.72 ? { w: 0.09, h: Math.min(hM, 0.15 + p.h * 0.03), jar: true, d: 0.09, band: 0xd8b040 } : { w: 0.11, h: Math.min(hM, 0.2), d: 0.06, deep: dA - 0.01, bandAt: 0.55, bandH: 0.2 }),
     // (flour and sugar sacks, cake mix boxes)
-    baking: (p, R, hM, dA) => (p.f > 0.6 ? { w: 0.15, h: Math.min(hM, 0.26), d: 0.09, deep: dA - 0.01, r: 0.012, mat: 'paper', bandAt: 0.5, bandH: 0.25 } : { w: 0.13, h: Math.min(hM, 0.18), d: 0.05, deep: dA - 0.01 }),
+    baking: (p, R, hM, dA) => (p.f > 0.75 ? { w: 0.15, h: Math.min(hM, 0.26), d: 0.09, deep: dA - 0.01, r: 0.012, mat: 'paper', bandAt: 0.5, bandH: 0.25 } : { w: 0.13, h: Math.min(hM, 0.18), d: 0.05, deep: dA - 0.01 }),
     // (paper towels and bath tissue: wrapped packs, white with a colored band)
-    paper: (p, R, hM, dA) => ({ w: 0.3 + p.f * 0.12, h: Math.min(hM, 0.34 + p.h * 0.06), d: Math.min(dA - 0.01, 0.4), r: 0.04, mat: 'plastic', band: PAPERBAND[Math.floor(R() * PAPERBAND.length)], bandAt: 0.6, bandH: 0.18, gap: 0.01 }),
+    paper: (p, R, hM, dA) => { const q = p.f > 0.8 ? 0 : p.f > 0.64 ? 1 : 2, d9 = Math.min(dA - 0.01, 0.4); return q === 0 ? { rolls: 0, n: 3, m: Math.max(1, Math.min(3, Math.floor(hM / 0.108))), w: 0.336, h: Math.min(hM, 0.106 * Math.max(1, Math.min(3, Math.floor(hM / 0.108)))), d: d9, gap: 0.012 } : q === 1 ? { rolls: 1, n: 2, m: 1, w: 0.25, h: Math.min(hM, 0.27), d: d9, gap: 0.012 } : { rolls: 2, w: 0.235, h: Math.min(hM, 0.085 * Math.max(1, Math.min(4, Math.floor(hM / 0.088)))), d: Math.min(dA - 0.012, 0.115), gap: 0.01 }; },
     // (detergent jugs, spray bottles)
-    cleaning: (p, R, hM, dA) => (p.f > 0.5 ? { w: 0.16, h: Math.min(hM, 0.28), d: 0.11, deep: dA - 0.01, r: 0.02, mat: 'plastic', bandAt: 0.35, bandH: 0.3 } : { w: 0.075, h: Math.min(hM, 0.27), d: 0.075, spray: true }),
+    cleaning: (p, R, hM, dA) => (p.f > 0.82 ? { w: 0.16, h: Math.min(hM, 0.24), d: 0.09, deep: dA - 0.01, r: 0.003, bandAt: 0.35, bandH: 0.3 } : p.f > 0.64 ? { w: 0.165, h: Math.min(hM, 0.27), d: 0.1, jug: true, gap: 0.008 } : { w: 0.085, h: Math.min(hM, 0.27), d: 0.085, spray: true }),
     // (dry food sacks standing, small cans)
     // (a discount store's (BIGBOX_PLAN.md): toys in big window boxes; housewares, small appliances
     // and cookware boxed; linens, towels folded in stacks)
     toys: (p, R, hM, dA) => ({ w: 0.2 + p.f * 0.2, h: Math.min(hM, 0.24 + p.h * 0.16), d: Math.min(dA - 0.01, 0.12 + p.f * 0.14), deep: dA - 0.01, bandAt: 0.25, bandH: 0.5, gap: 0.01 }),
-    housewares: (p, R, hM, dA) => (p.f > 0.45 ? { w: 0.28 + p.h * 0.08, h: Math.min(hM, 0.3), d: Math.min(dA - 0.01, 0.28), deep: dA - 0.01, bandAt: 0.12, bandH: 0.3, gap: 0.01 } : { w: 0.22, h: Math.min(hM, 0.16), d: Math.min(dA - 0.01, 0.22), deep: dA - 0.01, bandAt: 0.5, bandH: 0.3 }),
+    housewares: (p, R, hM, dA) => (p.f > 0.7 ? { w: 0.24 + p.h * 0.05, h: Math.min(hM, 0.29), d: Math.min(dA - 0.01, 0.26), home: 16 + (p.i % 16), r: 0.003, gap: 0.01 } : { w: 0.19, h: Math.min(hM, 0.2), d: Math.min(dA - 0.01, 0.2), home: 16 + (p.i % 16), r: 0.003, gap: 0.008 }),
     // (an electronics store's accessories: boxed headphones and chargers, a dark printed panel on
     // most; cables in tall slim packs)
-    electronics: (p, R, hM, dA) => (p.f > 0.45 ? { w: 0.15 + p.h * 0.07, h: Math.min(hM, 0.2 + p.h * 0.08), d: 0.07, deep: dA - 0.01, band: 0x1e1e22, bandAt: 0.15, bandH: 0.55 } : { w: 0.1, h: Math.min(hM, 0.24), d: 0.035, deep: dA - 0.01, band: 0xe8e8ec, bandAt: 0.55, bandH: 0.35 }),
+    electronics: (p, R, hM, dA) => (p.f > 0.62 ? { w: 0.15 + p.h * 0.07, h: Math.min(hM, 0.2 + p.h * 0.08), d: 0.07, deep: dA - 0.01, band: 0x1e1e22, bandAt: 0.15, bandH: 0.55 } : { w: 0.1, h: Math.min(hM, 0.24), d: 0.035, deep: dA - 0.01, band: 0xe8e8ec, bandAt: 0.55, bandH: 0.35 }),
     // (a home center's hardware: small parts boxed and carded, an orange or gray printed panel)
-    hardware: (p, R, hM, dA) => (p.f > 0.5 ? { w: 0.12 + p.h * 0.05, h: Math.min(hM, 0.16 + p.h * 0.06), d: 0.06, deep: dA - 0.01, band: [0xe0641e, 0xf0b020, 0x2a58a8][Math.floor(R() * 3)], bandAt: 0.2, bandH: 0.5 } : { w: 0.08, h: Math.min(hM, 0.14), d: 0.03, deep: dA - 0.01, band: 0x8a8e92, bandAt: 0.5, bandH: 0.4 }),
+    hardware: (p, R, hM, dA) => (p.f > 0.82 ? { w: 0.168, h: Math.min(hM, 0.185), d: 0.168, paint: true, home: 6 + 8 * (p.d % 2), gap: 0.006 } : p.f > 0.66 ? { w: 0.13, h: Math.min(hM, 0.18), d: 0.06, deep: dA - 0.01, home: [0, 1, 4, 5, 2, 7][p.i % 6] + 8 * (p.d % 2), r: 0.0025 } : { w: 0.092, h: Math.min(hM, 0.12), d: 0.05, deep: dA - 0.01, home: [0, 1, 3, 2, 0, 5][p.i % 6] + 8 * (p.d % 2), r: 0.0025, up: 2 }),
     // (sets folded and stacked with a paper band round them; pillows, fat in their clear bags, a card in front)
     linens: (p, R, hM, dA) => (p.f > 0.74 ? { w: 0.4, h: Math.min(hM, 0.2 + p.h * 0.06), d: Math.min(dA - 0.01, 0.34), puff: true, gap: 0.012 } : { w: 0.29 + p.f * 0.05, h: Math.min(hM, 0.16 + p.h * 0.12), d: Math.min(dA - 0.01, 0.32), fold: true, gap: 0.018 }),
-    pet: (p, R, hM, dA) => (p.f > 0.35 ? { w: 0.34, h: Math.min(hM, 0.42), d: 0.12, deep: dA - 0.01, mat: 'plastic', bandAt: 0.3, bandH: 0.35, gap: 0.012 } : { w: 0.085, h: Math.min(hM, 0.045 * 3), d: 0.085, deep: dA - 0.01 }),
+    pet: (p, R, hM, dA) => (p.f > 0.62 ? { w: 0.3, h: Math.min(hM, 0.4), d: 0.12, deep: dA - 0.01, r: 0.012, mat: 'plastic', bandAt: 0.3, bandH: 0.35, gap: 0.012 } : { w: 0.085, h: Math.min(hM, 0.045 * 3), d: 0.085, deep: dA - 0.01 }),
   };
   const GONDOLA = ['wall', 'island', 'endcap'];
   const pick = F.pick;
@@ -76,7 +76,7 @@
     id: 'shelving', name: 'Shelving', kind: 'shelving',
     // the stock is most of it: up to 2,000 triangles a stocked level at L0 (a row of cans two high),
     // 60 at L1 (the shelf and one block of stock)
-    budget: (s) => ({ l0: 2500 + (s.kind === 'stepped' || s.kind === 'platform' ? 7000 : 2000) * levels(s), l1: 300 + 60 * levels(s) }),
+    budget: (s) => ({ l0: 2500 + (s.kind === 'stepped' || s.kind === 'platform' ? 7000 : s.goods === 'curios' ? 4200 : 3000) * levels(s), l1: 300 + 60 * levels(s) }),
     slots: {
       kind: ['wall', 'island', 'endcap', 'magazine', 'stepped', 'platform'],
       frame: ['white', 'gray', 'black', 'wood'],
@@ -214,7 +214,7 @@
       const run = runOf(name), R = run.R, put = run.put;
       const dAv = Math.abs(yB - yF), yAt = (d) => yF - sg * d; // (d: how far in from the front)
       const ys = (a, b) => [Math.min(yAt(a), yAt(b)), Math.max(yAt(a), yAt(b))];
-      const liquor = o.liquor;
+      const liquor = o.liquor, tubeOf = (nm, mat, P, r, k, side = [0, 1, 0]) => m.as(nm, mat, () => sweepPath(m, P, K.circle(r, 6), k, side, { smooth: true }), { joint: true });
       // one or two products on a level, repeated in facings
       const prods = [0, 1].map(() => ({ c: pick(goods === 'drinks' ? (liquor ? WINE : DRINK) : goods === 'books' ? SPINE : goods === 'paper' ? PAPER : goods === 'linens' ? LINEN : goods === 'cleaning' ? JUG : PACK, R), w: 0.07 + R() * 0.07, h: 0.6 + R() * 0.35, f: 0.5 + R() * 0.5 }));
       // (what is printed on each: a package front or a bag front of the shared sheet, js/furnish-pictures.js)
@@ -246,7 +246,7 @@
           // so a row of facings reads as packaging, not blocks)
           const kl = lin(pick(LABEL, R)), xl = x;
           put(x, x + w, ...ys(0.004, 0.004 + d), z, z + h, k, () => {
-            box(name, 'carton', xl, xl + w, ...ys(0.004, 0.004 + d), z, z + h, 0, k, { as: { sharp: true } });
+            box(name, 'carton', xl, xl + w, ...ys(0.004, 0.004 + d), z, z + h, 0.0022, k, { seg: 1 });
             if (w > 0.03 && h > 0.05) FS.put(m, name, 'pack', p.i, xl + 0.0005, xl + w - 0.0005, z + 0.0005, z + h - 0.0005, yAt(0.004), sg, { fit: true }); void kl;
           });
           // (a second, deeper row behind a small sundry, so the shelf reads full)
@@ -260,71 +260,111 @@
           if (t === 0) {
             const r = 0.04 + R() * 0.025, h = Math.min(hMax, 0.12 + R() * 0.1), c = [xx + r, yAt(0.006 + r), z];
             if (x + 2 * r > gx1 - 0.006 || h < 0.08 || 2 * r > dAv - 0.01) break;
-            put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, kc, () => m.as(name, 'china', () => revolve(m, c, [0, 0, 1], [[0, r * 0.7], [h * 0.45, r], [h * 0.85, r * 0.55], [h, r * 0.65]], 12, kc), { joint: true }));
+            const kb = kc.map((v) => (kc[0] + kc[1] + kc[2] > 1.2 ? v * 0.35 : Math.min(1, v * 1.6 + 0.35))), jug = Math.floor(r * 9e4) % 3 > 0; put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, kc, () => { const at = (u) => (u < 0.42 ? r * (0.68 + 0.32 * Math.sin((u / 0.42) * Math.PI / 2)) : u < 0.86 ? r * (0.52 + 0.48 * (0.5 + 0.5 * Math.cos(((u - 0.42) / 0.44) * Math.PI))) : r * (0.52 + 0.16 * Math.pow((u - 0.86) / 0.14, 1.5)));
+              m.as(name, 'china', () => revolve(m, c, [0, 0, 1], [[0, r * 0.62], [h * 0.02, r * 0.68], ...[0.1, 0.2, 0.3, 0.42, 0.54, 0.66, 0.78, 0.86, 0.93, 1].map((u) => [h * u, at(u)]), [h - 0.002, r * 0.6], [h * 0.9, r * 0.44]], 18, kc, SAT), { joint: true });
+              for (const u of [0.24, 0.56]) m.as(name, 'china', () => revolve(m, c, [0, 0, 1], [[h * u, at(u) + 0.0007], [h * (u + 0.035), at(u + 0.035) + 0.0007]], 18, kb, [false, false]), { joint: true, solid: false });
+              const L = F.larder(m); for (let j = 0; j < 5; j++) { const a = Math.PI * (0.2 + j * 0.15) * -sg * -1 + (sg < 0 ? Math.PI : 0), ra = at(0.42) + 0.0009, P9 = (da, dz) => { const b = a + da / r, u = 0.42 + dz / h, q = at(u) + 0.0011; return [c[0] + Math.cos(b) * q, c[1] + Math.sin(b) * q, z + h * u]; }; void ra; const o = P9(0, 0), n9 = [Math.cos(a), Math.sin(a), 0]; L.sheet(name, 'china', [[P9(-0.007, 0), P9(0, h * 0.075), P9(0.007, 0)], [P9(-0.004, -0.004), o, P9(0.004, -0.004)], [P9(-0.003, -h * 0.05), P9(0, -h * 0.07), P9(0.003, -h * 0.05)]], () => kb, n9); }
+              if (jug) tubeOf(name, 'china', [[0.6, 0.88], [1.0, 0.86], [1.08, 0.7], [0.98, 0.52], [0.9, 0.44]].map(([a, u]) => [c[0] + a * r * 0.98 - (a > 0.95 ? 0.004 : 0), c[1], z + h * u]), 0.0052, kc); });
             x += 2 * r + 0.012;
           } else if (t === 1) {
             const w = 0.1 + R() * 0.12, h = Math.min(hMax, 0.05 + R() * 0.07), d = Math.min(dAv - 0.012, 0.08 + R() * 0.08), kw = lin(pick([0x3a2418, 0x6a4a2e, 0x8a5a32, 0x2a2a2c], R));
             if (x + w > gx1 - 0.006) break;
-            put(xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, kw, () => box(name, 'walnut', xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, 0.003, kw));
+            put(xx, xx + w, ...ys(0.006, 0.006 + d), z, z + h, kw, () => { const hl = h * 0.64, kb = lin(0xc09a48), J = { as: { joint: true } }; // (a chest: its lid overhanging, corner straps, a lock, a pull at each end)
+              box(name, 'walnut', xx + 0.002, xx + w - 0.002, ...ys(0.008, 0.004 + d), z, z + hl - 0.0012, 0.0025, kw); box(name, 'walnut', xx, xx + w, ...ys(0.006, 0.006 + d), z + hl - 0.0008, z + h, 0.004, kw.map((v) => v * 1.12)); box(name, 'brass', xx + w / 2 - 0.009, xx + w / 2 + 0.009, ...ys(0.0048, 0.0085), z + hl - 0.018, z + hl + 0.008, 0.001, kb, J);
+              for (const g of [0.012, w - 0.022]) for (const [a, b] of [[0.0006, hl - 0.002], [hl + 0.001, h - 0.003]]) box(name, 'brass', xx + g, xx + g + 0.01, ...ys(a ? 0.0052 - (a > 0.01 ? 0.002 : 0) + 0.0018 : 0.007, 0.0095), z + a, z + b, 0.0006, kb, J); box(name, 'iron', xx + w / 2 - 0.0016, xx + w / 2 + 0.0016, ...ys(0.0042, 0.006), z + hl - 0.012, z + hl - 0.005, 0, lin(0x1a1612), J); });
             x += w + 0.012;
           } else if (t === 2) {
             const r = Math.min(hMax / 2 - 0.004, 0.06 + R() * 0.05), yc = yAt(Math.min(dAv - 0.012, 0.04));
             if (x + 2 * r > gx1 - 0.006 || r < 0.05) break;
-            put(xx, xx + 2 * r, yc - 0.006, yc + 0.006, z, z + 2 * r, kc, () => m.as(name, 'china', () => revolve(m, [xx + r, yc - 0.006, z + r], [0, 1, 0], [[0, r], [0.012, r]], 20, kc), { joint: true }));
+            const kb = kc.map((v) => (kc[0] + kc[1] + kc[2] > 1.2 ? v * 0.3 : Math.min(1, v * 1.7 + 0.4))); put(xx, xx + 2 * r, yc - 0.012, yc + 0.012, z, z + 2 * r, kc, () => { const o = [xx + r, yc, z + r + 0.002], ax = [0, sg, 0], rv = (pr, k9, cap) => m.as(name, 'china', () => revolve(m, o, ax, pr, 20, k9, cap), { joint: true, solid: false }); // (a dish standing in its wire: a foot, a well, a raised rim, bands and a spray of leaves)
+              rv([[-0.008, r * 0.5], [-0.006, r * 0.56], [0.002, r * 0.985], [0.004, r * 0.985], [0.0035, r * 0.96], [-0.002, r * 0.68], [-0.0045, r * 0.6]], kc, [true, 'fan']); rv([[0.0046, r * 0.972], [0.0034, r * 0.9]], kb, [false, false]); rv([[-0.0002, r * 0.735], [-0.0012, r * 0.7]], kb, [false, false]);
+              const L = F.larder(m), P9 = (a, q, d) => [o[0] + Math.cos(a) * q, yc + sg * d, o[2] + Math.sin(a) * q]; for (let j = 0; j < 8; j++) { const a = (j * Math.PI) / 4, q0 = r * 0.1, q1 = r * 0.5; L.sheet(name, 'china', [[P9(a - 0.16, q0, -0.0036), P9(a, q0, -0.0034), P9(a + 0.16, q0, -0.0036)], [P9(a - 0.2, (q0 + q1) / 2, -0.0036), P9(a, (q0 + q1) / 2, -0.0032), P9(a + 0.2, (q0 + q1) / 2, -0.0036)], [P9(a - 0.035, q1, -0.0036), P9(a, q1, -0.0034), P9(a + 0.035, q1, -0.0036)]], () => kb, [0, sg, 0]); }
+              for (const g of [-1, 1]) tubeOf(name, 'brass', [[o[0] + g * r * 0.42, yc - sg * 0.028, z + 0.0014], [o[0] + g * r * 0.42, yc + sg * 0.012, z + 0.0014], [o[0] + g * r * 0.42, yc + sg * 0.0135, z + r * 0.24]], 0.0014, lin(0xc9a14a), [1, 0, 0]); });
             x += 2 * r + 0.01;
           } else if (t === 3) {
             const h = Math.min(hMax, 0.18 + R() * 0.1), c = [xx + 0.035, yAt(0.04), z], kb = lin(0xc9a14a);
             if (x + 0.07 > gx1 - 0.006 || h < 0.12 || dAv < 0.08) break;
-            put(xx, xx + 0.07, c[1] - 0.035, c[1] + 0.035, z, z + h, kb, () => m.as(name, 'brass', () => revolve(m, c, [0, 0, 1], [[0, 0.035], [0.015, 0.035], [0.025, 0.01], [h - 0.02, 0.01], [h, 0.018]], 10, kb), { joint: true }));
+            put(xx, xx + 0.07, c[1] - 0.035, c[1] + 0.035, z, z + h, kb, () => { const s = h * 0.72; // (turned brass: a stepped foot, a knop, a drip pan, and a candle burned down)
+              m.as(name, 'brass', () => revolve(m, c, [0, 0, 1], [[0, 0.034], [0.004, 0.035], [0.008, 0.033], [0.012, 0.025], [0.018, 0.022], [0.026, 0.009], [s * 0.36, 0.0075], [s * 0.42, 0.013], [s * 0.48, 0.0155], [s * 0.54, 0.012], [s * 0.6, 0.007], [s * 0.86, 0.009], [s * 0.89, 0.02], [s * 0.905, 0.021], [s * 0.92, 0.012], [s, 0.0125]], 16, kb), { joint: true });
+              m.as(name, 'gloss', () => revolve(m, [c[0], c[1], z + s - 0.001], [0, 0, 1], [[0, 0.0098], [h - s - 0.012, 0.0095], [h - s - 0.007, 0.0075]], 10, lin(0xf2e8cc), SAT), { joint: true }); tubeOf(name, 'fabric', [[c[0], c[1], z + h - 0.009], [c[0] + 0.0006, c[1], z + h - 0.004], [c[0] + 0.0016, c[1], z + h]], 0.0009, lin(0x2a2420)); });
             x += 0.08;
           } else if (t === 4) {
             const r = 0.03 + R() * 0.015, h = Math.min(hMax, 0.2 + R() * 0.1), c = [xx + r, yAt(0.006 + r), z], kg = lin(pick([0x6a8a5a, 0x8aa0a8, 0x5a3a2a, 0x2a4a6a], R));
             if (x + 2 * r > gx1 - 0.006 || h < 0.14) break;
-            put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, kg, () => m.as(name, 'glass', () => revolve(m, c, [0, 0, 1], [[0, r], [h * 0.6, r], [h * 0.75, r * 0.35], [h, r * 0.3]], 10, kg), { joint: true }));
+            put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h, kg, () => m.as(name, 'glass', () => revolve(m, c, [0, 0, 1], [[0, r * 0.9], [0.005, r], [h * 0.56, r], [h * 0.64, r * 0.86], [h * 0.7, r * 0.52], [h * 0.76, r * 0.34], [h * 0.92, r * 0.3], [h * 0.925, r * 0.38], [h * 0.965, r * 0.38], [h * 0.97, r * 0.3]], 16, kg, SAT), { joint: true }));
+            put(c[0] - r * 0.3, c[0] + r * 0.3, c[1] - r * 0.3, c[1] + r * 0.3, z, z + h, kg, () => { m.as(name, 'cork', () => revolve(m, [c[0], c[1], z + h * 0.965], [0, 0, 1], [[0, r * 0.25], [h * 0.035, r * 0.29]], 10, lin(0xb88a58), SAT), { joint: true }); m.as(name, 'paper', () => revolve(m, c, [0, 0, 1], [[h * 0.2, r + 0.0006], [h * 0.44, r + 0.0006]], 10, lin(0xe0d2ac), [false, false], (sg < 0 ? -1 : 1) * Math.PI / 2 - 1, (sg < 0 ? -1 : 1) * Math.PI / 2 + 1), { joint: true, solid: false }); });
             x += 2 * r + 0.01;
           } else {
             const w = 0.17 + R() * 0.06, d = Math.min(dAv - 0.012, 0.13 + R() * 0.05), n = Math.max(1, Math.min(4, Math.floor(Math.min(hMax, 0.14) / 0.032)));
             if (x + w > gx1 - 0.006) break;
-            for (let j = 0; j < n; j++) { const kb = lin(pick(SPINE, R)), a = xx + 0.004 * (j % 2); put(a, a + w - 0.008, ...ys(0.006, 0.006 + d), z + j * 0.032, z + (j + 1) * 0.032, kb, () => box(name, 'paper', a, a + w - 0.008, ...ys(0.006, 0.006 + d), z + j * 0.032, z + (j + 1) * 0.032, 0, kb, S)); }
+            for (let j = 0; j < n; j++) { const id = (F.prints.pick('all', R()), F.prints.pick('all', ((p.f * 97 + i * 0.37 + j * 0.21) % 1))), kb = F.prints.color(id), a = xx + 0.004 * (j % 2), b = a + w - 0.008, [ya, yb] = ys(0.006, 0.006 + d), z0 = z + j * 0.032; put(a, b, ya, yb, z0, z0 + 0.032, kb, () => { const J1 = { seg: 1, as: { joint: true } }; // (an old book lying down: boards, its block of pages set in from them, a round spine to the front)
+              box(name, 'paper', a, b, ya, yb, z0 + 0.0002, z0 + 0.0036, 0, kb, S); box(name, 'paper', a, b, ya, yb, z0 + 0.0282, z0 + 0.0316, 0, kb, S); box(name, 'paper', a + 0.004, b - 0.004, Math.min(ya, yb) + 0.004, Math.max(ya, yb) - 0.004, z0 + 0.003, z0 + 0.0286, 0.0015, lin(0xe8dcbc), { seg: 1, as: { joint: true } }); box(name, 'paper', a, b, ...ys(0.0062, 0.0105), z0 + 0.001, z0 + 0.0308, 0.0012, kb, J1); F.prints.lying(m, name, id, a, b, z0 + 0.0005, z0 + 0.0313, yAt(0.0062)); }); }
             x += w + 0.012;
           }
         } else if (GROCERY[goods]) {
           // a grocery aisle's goods (BIGBOX_PLAN.md): each facing its front item drawn, the rows
           // behind it one block (the shelf reads full, the triangles stay few)
-          const g = GROCERY[goods], it = g(p, R, hMax, dAv);
+          // (three facings of a thing, then the next: neither the same box along the whole shelf nor a jumble)
+          const g9 = Math.floor((i - 1) / 3), p0 = prods[0], fr9 = (v) => v - Math.floor(v), pv = ['hardware', 'housewares', 'cleaning', 'paper', 'pasta', 'pet', 'canned'].includes(goods) ? { ...p, f: 0.5 + 0.4999 * fr9(p0.f * 2 + g9 * 0.382), h: p0.h, i: p0.i + g9 * 5, d: p0.d + g9 } : p, L9 = FS.AISLE[goods], pic9 = pv !== p && L9 ? L9[(p0.d + g9) % L9.length] + 16 * ((p0.i + g9) % 4) : p.i;
+          const g = GROCERY[goods], it = g(pv, R, hMax, dAv);
           if (!it || x + it.w > gx1 - 0.006 || it.h < 0.04) break;
+          const k = lin(it.home != null ? FS.homeHex(it.home) : it.rolls != null ? 0xf4f6f6 : it.jug || it.spray ? JUG[(pv.i + pv.d) % JUG.length] : it.jar ? [0xa82c18, 0x4a6a26, 0xe8dcb4, 0xc03c16][pv.i % 4] : PRINTED.includes(goods) || goods === 'canned' ? FS.packHex(pic9) : LINEN[(p0.i + g9 * 3) % LINEN.length]), k7 = k.map((v) => v * 0.7), revs = (mat, c, pr, n, kk, o9 = { joint: true }) => m.as(name, mat, () => revolve(m, c, [0, 0, 1], pr, n, kk, SAT), o9);
           const xx = x, S = { as: { sharp: true } }, [ya, yb] = ys(0.004, 0.004 + it.d), kl = lin(it.band != null ? it.band : pick(LABEL, R));
           put(xx, xx + it.w, ...ys(0.004, Math.min(dAv - 0.004, it.deep || it.d + 0.004)), z, z + it.h, k, () => {
             if (it.jar) {
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
-              m.as(name, 'glass', () => revolve(m, c, [0, 0, 1], [[0, r * 0.96], [it.h * 0.8, r], [it.h * 0.86, r * 0.8], [it.h - 0.022, r * 0.8]], 10, k, SAT), SITS);
-              m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z + it.h - 0.022], [0, 0, 1], [[0, r * 0.84], [0.022, r * 0.84]], 10, kl), { joint: true });
+              // (full to the shoulder: the sauce is what one sees, the label round it, a second jar behind)
+              for (let j = 0; j < (dAv > 4.4 * r ? 2 : 1); j++) { const cj = [c[0], yAt(0.004 + r + j * (2 * r + 0.003)), z], n = j ? 7 : 14; m.as(name, 'gloss', () => revolve(m, cj, [0, 0, 1], [[0, r * 0.9], [0.006, r], [it.h * 0.72, r], [it.h * 0.82, r * 0.84], [it.h - 0.02, r * 0.76]], n, k, SAT), SITS); revs('gloss', [cj[0], cj[1], z + it.h - 0.022], [[0, r * 0.82], [0.003, r * 0.86], [0.018, r * 0.86], [0.022, r * 0.8]], n, kl); if (!j) FS.wrap(m, name, 'home', 36 + (pv.i % 4), c, r, z + it.h * 0.08, z + it.h * 0.68, [0, sg], 2.5, 6); }
             } else if (it.can) {
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
-              // (the label is most of a can: the whole can its color, matte, its rims beveled in)
-              m.as(name, 'paper', () => revolve(m, c, [0, 0, 1], [[0, r * 0.96], [it.h - 0.008, r], [it.h, r * 0.94]], 12, k, SAT), SITS);
-              FS.wrap(m, name, 'pack', p.i, c, r, z + 0.009, z + it.h - 0.009, [0, sg], (2 * Math.PI) / 3, 4);
+              // (the label is most of a can: its color, matte, between two bright rims; stacked two high, more behind)
+              const hc = it.h / it.up; for (let t = 0; t < it.up; t++) for (let j = 0; j < (dAv > 4.3 * r ? 2 : 1); j++) { const cj = [c[0] + 0.0012 * ((i + t * 2) % 3 - 1), yAt(0.006 + r + j * (2 * r + 0.003) + 0.001 * t), z + t * hc]; if (j && t < it.up - 1) continue; const cz = j ? [cj[0], cj[1], z] : cj, hh = j ? it.h : hc, n = j ? 6 : 10, last = j || t === it.up - 1; m.as(name, 'paper', () => revolve(m, cz, [0, 0, 1], [[0.0005, r * 0.975], [hh - 0.004, r * 0.975]], n, k, [false, false]), SITS); revs('aluminum', [cj[0], cj[1], z + (j ? it.h : (t + 1) * hc) - 0.005], last ? [[0, r * 0.97], [0.0015, r], [0.005, r * 0.95]] : [[0, r * 0.99], [0.0046, r * 0.99]], n, lin(0xd0d4d8), last ? undefined : SITS); if (!j) FS.wrap(m, name, 'pack', pic9, cj, r * 0.976, cj[2] + 0.006, cj[2] + hc - 0.006, [0, sg], 2.3, 4); }
             } else if (it.spray) {
               const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z];
-              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.96], [it.h * 0.7, r], [it.h * 0.78, r * 0.45], [it.h - 0.05, r * 0.4]], 8, k, SAT), SITS);
-              box(name, 'plastic', c[0] - 0.012, c[0] + 0.012, ...ys(0.0, 0.004 + 2 * r * 0.7), z + it.h - 0.05, z + it.h, 0.004, kl, S);
+              // (a waisted bottle, its collar, the head with its nozzle out in front and the trigger under it)
+              const h = it.h, kw = lin([0xf6f6f4, 0xd8382a, 0x2a3a5a][pv.d % 3]), Q = (d0, d1, z0, z1, w, kk, rr) => box(name, 'plastic', c[0] - w, c[0] + w, ...ys(d0, d1), z + z0, z + z1, rr, kk, { as: { joint: true } }), dm = 0.004 + r;
+              m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], [[0, r * 0.92], [0.005, r * 0.98], [h * 0.42, r * 0.98], [h * 0.56, r * 0.86], [h * 0.68, r * 0.6], [h * 0.74, r * 0.34]], 14, k, SAT), SITS); revs('plastic', [c[0], c[1], z + h * 0.735], [[0, r * 0.42], [0.022, r * 0.42], [0.024, r * 0.3]], 12, kw);
+              Q(dm - 0.018, dm + 0.03, h * 0.735 + 0.022, h - 0.0005, 0.011, kw, 0.004); Q(0.004, dm - 0.016, h - 0.022, h - 0.004, 0.0075, kw, 0.003); Q(dm - 0.03, dm - 0.023, h * 0.735 - 0.006, h - 0.02, 0.006, kw, 0.002); FS.wrap(m, name, 'pack', 8 + 16 * ((pv.i + pv.d) % 4), c, r * 1.012, z + 0.012, z + h * 0.41, [0, sg], 2.3, 8);
+            } else if (it.jug) {
+              // (a detergent jug: a flat body with round corners drawn in to its neck, a big measuring cap, a handle through its shoulder)
+              const L = F.larder(m), h = it.h, D = it.d, yc = yAt(0.004 + D / 2), xc = xx + it.w / 2, ring = (e, f, z0, ox = 0) => Array.from({ length: 16 }, (_, j) => { const a = (j * Math.PI) / 8 + Math.PI / 16, cs = Math.cos(a), sn = Math.sin(a), g = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.55); return [xc + ox + g(cs) * (it.w / 2) * e, yc + g(sn) * (D / 2) * f, z + z0]; });
+              L.skin(name, 'plastic', [ring(0.95, 0.93, 0), ring(1, 1, 0.006), ring(1, 1, h * 0.62), ring(0.92, 0.94, h * 0.7), ring(0.5, 0.62, h * 0.82, -it.w * 0.16), ring(0.34, 0.52, h * 0.86, -it.w * 0.18)], () => k, false, true);
+              const cx = xc - it.w * 0.18; revs('plastic', [cx, yc, z + h * 0.85], [[0, 0.03], [0.004, 0.032], [h * 0.14, 0.029], [h * 0.15, 0.025]], 14, lin([0xf6f6f4, 0xd8382a, 0x1e3a7a][pv.d % 3])); tubeOf(name, 'plastic', [[cx + 0.022, yc, z + h * 0.845], [xc + it.w * 0.2, yc, z + h * 0.87], [xc + it.w * 0.37, yc, z + h * 0.82], [xc + it.w * 0.41, yc, z + h * 0.66]], 0.0105, k);
+              FS.put(m, name, 'pack', 8 + 16 * ((pv.i + pv.d) % 4), xc - it.w * 0.36, xc + it.w * 0.36, z + 0.016, z + h * 0.6, yAt(0.004), sg, { fit: true });
+              if (dAv > 2 * D + 0.01) box(name, 'plastic', xx + 0.004, xx + it.w - 0.004, ...ys(0.007 + D, 0.004 + 2 * D), z, z + h * 0.72, 0.012, k7, { seg: 1 });
+            } else if (it.paint) {
+              const r = it.w / 2, c = [xx + r, yAt(0.004 + r), z], h = it.h, ka = lin(0xc8ccd0); m.as(name, 'aluminum', () => revolve(m, c, [0, 0, 1], [[0, r * 0.97], [0.003, r], [0.008, r], [0.01, r * 0.975], [h - 0.014, r * 0.975], [h - 0.011, r], [h - 0.002, r], [h, r * 0.96], [h - 0.004, r * 0.9], [h - 0.004, r * 0.6]], 18, ka), SITS);
+              FS.wrap(m, name, 'home', it.home, c, r * 0.978, z + 0.013, z + h - 0.017, [0, sg], 2.7, 8); tubeOf(name, 'chrome', Array.from({ length: 9 }, (_, j) => { const a = (j * Math.PI) / 8; return [c[0] - Math.cos(a) * (r + 0.003), yAt(0.004 + r - 0.05 * Math.sin(a) - 0.01), z + h * 0.8 - Math.sin(a) * h * 0.38]; }).map((q) => { const dx = q[0] - c[0], dy = q[1] - c[1], l = Math.hypot(dx, dy) / (r + 0.0025); return [c[0] + dx / l, c[1] + dy / l, q[2]]; }), 0.0016, lin(0x9aa0a6));
+            } else if (it.rolls === 0 || it.rolls === 1) {
+              // (rolls in clear film: the film's gathers at the ends, its printed panel across the front)
+              const w1 = it.w / it.n, h1 = it.h / it.m, r = w1 / 2 - 0.0008, kp = lin(0xfafaf8), nd = Math.max(1, Math.min(3, Math.floor(it.d / (2 * r)))); for (let a = 0; a < it.n; a++) for (let t = 0; t < it.m; t++) for (let j = 0; j < nd; j++) { if (j && t < it.m - 1) continue; const c = [xx + (a + 0.5) * w1, yAt(0.005 + r + j * 2 * r), j ? z : z + t * h1], hh = j ? it.h : h1, top = t === it.m - 1, af = (sg < 0 ? -1 : 1) * Math.PI / 2; m.as(name, 'fabric', () => (j ? revolve(m, c, [0, 0, 1], [[0.0005, r * 0.97], [hh - 0.004, r * 0.97], [hh - 0.0008, r * 0.9], [hh - 0.0008, r * 0.34], [hh - 0.012, r * 0.34]], 7, kp, [false, false]) : top ? revolve(m, c, [0, 0, 1], [[0.0005, r * 0.94], [0.005, r], [hh - 0.006, r], [hh - 0.0008, r * 0.93], [hh - 0.0008, r * 0.36], [hh - 0.02, r * 0.34]], 12, kp, [false, false]) : revolve(m, c, [0, 0, 1], [[0.0005, r * 0.94], [0.005, r], [hh - 0.005, r], [hh - 0.0005, r * 0.94]], 9, kp, [false, false], af - 2.5, af + 2.5)), { joint: true, solid: false }); }
+              const e = 0.0032, hw = it.rolls ? it.w * 0.3 : it.w * 0.27, hv = Math.min(it.h * 0.42, hw * 1.25), id = 32 + it.rolls; box(name, 'gloss', xx + it.w / 2 - hw, xx + it.w / 2 + hw, ...ys(0.0008, 0.0008 + e), z + it.h / 2 - hv, z + it.h / 2 + hv, 0, lin(FS.homeHex(id)), S); FS.put(m, name, 'home', id, xx + it.w / 2 - hw + 0.001, xx + it.w / 2 + hw - 0.001, z + it.h / 2 - hv + 0.001, z + it.h / 2 + hv - 0.001, yAt(0.0008), sg, { fit: true });
+            } else if (it.rolls === 2) {
+              // (flat tissue boxes, a tissue up out of the top one)
+              const n = Math.max(1, Math.round(it.h / 0.085)), h1 = (it.h - 0.0) / n - (n > 1 ? 0 : 0.03), id = 34, kb = lin([0xf0b8c8, 0xa8d0e4, 0xb8dcb0, 0xf4dc98][(pv.i + pv.d) % 4]), k7t = lin([0xb03a6a, 0x2a6a9a, 0x3a7a3a, 0xb87a1a][(pv.i + pv.d) % 4]); for (let t = 0; t < n; t++) { const e = 0.0012 * ((t + i) % 3), z0 = z + t * h1, hh = h1 - (t === n - 1 && n > 1 ? 0.028 : 0); box(name, 'carton', xx + e, xx + it.w - 0.003 + e, ...ys(0.004 + e, it.d), z0, z0 + hh, 0.0025, kb, { seg: 1 }); const u = hh * 0.4; for (const v of [0.14, 0.8]) box(name, 'gloss', xx + e + 0.003, xx + it.w - 0.006 + e, ...ys(0.0034 + e, 0.0046 + e), z0 + hh * v, z0 + hh * (v + 0.07), 0, k7t, S); for (let g = 0; g < 8; g++) if (g !== 3 && g !== 4) { const x7 = xx + e + it.w * (0.07 + g * 0.123), y7 = yAt(0.0036 + e), z7 = z0 + hh * 0.5, q7 = hh * 0.17; F.larder(m).sheet(name, 'gloss', [[[x7 - q7 * 0.2, y7, z7 - q7], [x7 + q7 * 0.2, y7, z7 - q7]], [[x7 - q7 * 0.7, y7, z7], [x7 + q7 * 0.7, y7, z7]], [[x7 - q7 * 0.2, y7, z7 + q7], [x7 + q7 * 0.2, y7, z7 + q7]]], () => k7t, [0, sg, 0]); } FS.put(m, name, 'home', id, xx + it.w / 2 - u * 0.95 + e, xx + it.w / 2 + u * 0.95 + e, z0 + 0.0025, z0 + hh - 0.0025, yAt(0.0032 + e), sg, { fit: true }); if (t === n - 1) { const L = F.larder(m), x9 = xx + it.w / 2, y9 = yAt(it.d / 2); box(name, 'gloss', x9 - 0.05, x9 + 0.05, y9 - 0.014, y9 + 0.014, z0 + hh - 0.0005, z0 + hh + 0.0008, 0, kb.map((v) => v * 0.6), S); for (const s of [1, -1]) L.sheet(name, 'fabric', [0, 1, 2, 3].map((a) => Array.from({ length: 7 }, (_, b) => [x9 + (b / 3 - 1) * (0.026 + 0.008 * a), y9 + s * (0.0008 + 0.0035 * a * (0.5 + 0.5 * Math.sin(b * 1.9 + a))) , z0 + hh + 0.0004 + a * 0.0085 * (1 - 0.18 * ((b + a) % 2))])), () => lin(0xfbfbf9), [0, s, 0]); } }
             } else if (it.fold) {
-              const n = Math.max(2, Math.round(it.h / 0.058)), q = it.h / n, c = xx + it.w / 2;
-              for (let j = 0; j < n; j++) { const e = 0.003 * ((j + p.d) % 3), kj = j % 2 ? k : k.map((v) => v * 0.94); box(name, 'fabric', xx + e, xx + it.w - e, ...ys(0.006 + e, 0.004 + it.d), z + j * q + (j ? 0.0004 : 0), z + (j + 1) * q - 0.0014, Math.min(0.016, q * 0.34), kj, { as: { joint: true } }); }
-              box(name, 'paper', c - 0.045, c + 0.045, ...ys(0.0025, 0.0062), z + 0.004, z + it.h - 0.006, 0, lin(0xf6f3ea), S);
-              box(name, 'paper', c - 0.032, c + 0.032, ...ys(0.0015, 0.0026), z + it.h * 0.34, z + it.h * 0.66, 0, k.map((v) => v * 0.55), S);
+              // (a sheet set: its folds rolled toward the front, a contrast hem on every other one, a card band round the stack)
+              const n = Math.max(2, Math.round(it.h / 0.058)), q = it.h / n, c = xx + it.w / 2, hem = k.map((v) => (k[0] + k[1] + k[2] > 1.6 ? v * 0.62 : Math.min(1, v * 1.5 + 0.12)));
+              for (let j = 0; j < n; j++) { const e = 0.003 * ((j + p.d) % 3), kj = j % 2 ? k : k.map((v) => v * 0.94); box(name, 'fabric', xx + e, xx + it.w - e, ...ys(0.006 + e, 0.004 + it.d), z + j * q + (j ? 0.0004 : 0), z + (j + 1) * q - 0.0014, Math.min(0.016, q * 0.34), kj, { as: { joint: true } }); for (const v of [0.4, 0.55]) box(name, 'fabric', xx + e + 0.012, xx + it.w - e - 0.012, ...ys(0.0048 + e, 0.0064 + e), z + (j + v) * q - 0.0016, z + (j + v) * q + 0.0016, 0, hem, S); }
+              const kc = lin([0x2a4a6a, 0x6a3a4a, 0x3a5a4a, 0x8a6a3a][(p.d + g9) % 4]), W9 = (t, x9, y9, z9, h9, k9, w9) => F.flatWords(m, name, 'paper', t, { o: [x9, y9, z9], u: [-sg, 0, 0], v: [0, 0, 1], w: [0, sg, 0] }, h9, k9, { mid: 1, wide: w9 });
+              box(name, 'paper', c - 0.05, c + 0.05, ...ys(0.0022, 0.0042), z + 0.004, z + it.h - 0.004, 0, lin(0xf6f3ea), S); box(name, 'paper', c - 0.05, c + 0.05, ...ys(0.0012, 0.0024), z + it.h * 0.3, z + it.h * 0.74, 0, kc, S);
+              W9(['TWIN', 'QUEEN', 'KING'][(p.i + g9) % 3], c, yAt(0.0008), z + it.h * 0.52, Math.min(0.022, it.h * 0.16), lin(0xf6f3ea), 0.088); W9('SHEET SET', c, yAt(0.0018), z + it.h * 0.16, Math.min(0.012, it.h * 0.1), kc, 0.09);
             } else if (it.puff) {
-              const kp = lin([0xf7f5ef, 0xf1f3f4, 0xf4efe4][p.d % 3]); box(name, 'fabric', xx, xx + it.w, ya, yb, z, z + it.h, it.h * 0.36, kp);
-              box(name, 'carton', xx + it.w * 0.3, xx + it.w * 0.7, ...ys(0.0015, 0.0045), z + it.h * 0.28, z + it.h * 0.72, 0, k.map((v) => v * 0.6), S);
+              // (a pillow: fat in the middle, its corners drawn out, piping round the seam, a printed card held by the bag)
+              const kp = lin([0xf7f5ef, 0xf1f3f4, 0xf4efe4][p.d % 3]), L = F.larder(m), kc = lin([0x2f6aa8, 0x7a4a8a, 0x2f7a6a, 0xb8603a][(p.d + g9) % 4]), xc = xx + it.w / 2, zc = z + it.h / 2, yc = yAt(0.012 + it.d / 2), nx = 10, ny = 8, P9 = (a, b, s) => { const f = Math.pow((1 - Math.pow(Math.abs(a), 3)) * (1 - Math.pow(Math.abs(b), 3)), 0.42), pull = 1 - 0.07 * (1 - Math.abs(b) ** 2) * Math.abs(a) ** 3; return [xc + a * (it.w / 2 - 0.004) * pull, yc + b * (it.d / 2 - 0.004) * (1 - 0.07 * (1 - a * a) * Math.abs(b) ** 3), zc + s * (0.0012 + (it.h / 2 - 0.0014) * f * (1 - 0.035 * Math.sin(a * 9 + b * 4) * (s > 0 ? 1 : 0)))]; };
+              for (const s of [1, -1]) L.sheet(name, 'fabric', Array.from({ length: ny + 1 }, (_, u) => Array.from({ length: nx + 1 }, (_, v) => P9((v / nx) * 2 - 1, (u / ny) * 2 - 1, s))), () => kp, [0, 0, s]);
+              const yf = 0.012, hw = Math.min(0.105, it.w * 0.3), hv = it.h * 0.3; box(name, 'paper', xc - hw, xc + hw, ...ys(0.004, 0.0065), zc - hv, zc + hv, 0, kc, S); box(name, 'paper', xc - 0.012, xc + 0.012, ...ys(0.006, yf + 0.03), zc - 0.004, zc + 0.004, 0, kc, S); box(name, 'paper', xc - hw + 0.004, xc + hw - 0.004, ...ys(0.0032, 0.0046), zc - hv + 0.004, zc - hv * 0.28, 0, lin(0xf6f3ea), S);
+              const W9 = (t, z9, h9, k9) => F.flatWords(m, name, 'paper', t, { o: [xc, yAt(0.0028 + (z9 > zc - hv * 0.28 ? 0.0008 : 0)), z9], u: [-sg, 0, 0], v: [0, 0, 1], w: [0, sg, 0] }, h9, k9, { mid: 1, wide: hw * 1.8 }); W9('PILLOW', zc + hv * 0.36, hv * 0.62, lin(0xf6f3ea)); W9(['SOFT', 'MEDIUM', 'FIRM'][(p.i + g9) % 3], zc - hv * 0.64, hv * 0.38, kc);
             } else {
-              const rr = it.r ? Math.min(it.r, it.h * 0.15, it.w * 0.15, it.d * 0.15) : 0;
-              box(name, it.mat || 'carton', xx, xx + it.w, ya, yb, z, z + it.h, rr, k, rr ? undefined : S);
+              const rr = Math.min(it.r || 0.0025, it.h * 0.15, it.w * 0.15, it.d * 0.15);
+              box(name, it.home != null ? 'paper' : it.mat || 'carton', xx, xx + it.w, ya, yb, z, z + it.h, rr, k, rr < 0.006 ? { seg: 1 } : undefined);
               // (the printed band across the front, 1.2 mm proud; a second, darker band on the tall ones)
-              const pic = PRINTED.includes(goods) && it.w > 0.05 && it.h > 0.08, pi = p.i;
-              if (pic) FS.put(m, name, 'pack', pi, xx + 0.0005, xx + it.w - 0.0005, z + 0.0005, z + it.h - 0.0005, yAt(0.004), sg, { fit: true, lift: 0.0009 + rr * 0.05 });
+              const pic = PRINTED.includes(goods) && it.w > 0.05 && it.h > 0.08, pi = pic9;
+              if (it.home != null) { for (let t = 1; t < (it.up || 1); t++) if (z + (t + 1) * it.h <= z + hMax) { box(name, 'carton', xx + 0.0015, xx + it.w + 0.001, ya, yb, z + t * it.h, z + (t + 1) * it.h, rr, k, { seg: 1 }); FS.put(m, name, 'home', it.home, xx + 0.0025, xx + it.w, z + t * it.h + 0.001, z + (t + 1) * it.h - 0.001, yAt(0.004), sg, { fit: true, lift: 0.0009 }); } FS.put(m, name, 'home', it.home, xx + 0.001, xx + it.w - 0.001, z + 0.001, z + it.h - 0.001, yAt(0.004), sg, { fit: true, lift: 0.0009 }); }
+              else if (pic) FS.put(m, name, 'pack', pi, xx + 0.0005, xx + it.w - 0.0005, z + 0.0005, z + it.h - 0.0005, yAt(0.004), sg, { fit: true, lift: 0.0009 + rr * 0.05 });
               else if (it.w > 0.05) box(name, 'carton', xx + 0.008, xx + it.w - 0.008, ...ys(0.0028, 0.004), z + it.h * (it.bandAt || 0.45), z + it.h * (it.bandAt || 0.45) + Math.min(0.1, it.h * (it.bandH || 0.22)), 0, kl, S);
               // (the rows behind: one block)
-              if (it.deep && it.deep > it.d + 0.02) box(name, it.mat || 'carton', xx + 0.002, xx + it.w - 0.002, ...ys(0.006 + it.d, Math.min(dAv - 0.004, it.deep)), z, z + it.h * 0.98, 0, k, S);
+              if (it.deep && it.deep > it.d + 0.02) box(name, it.mat || 'carton', xx + 0.002, xx + it.w - 0.002, ...ys(0.006 + it.d, Math.min(dAv - 0.004, it.deep)), z, z + it.h * 0.98, 0.0025, k7, { seg: 1 });
             }
           });
           x += it.w + (it.gap || 0.006);
