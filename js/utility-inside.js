@@ -78,7 +78,7 @@
       ROOMS.restrooms(r); const st = L.pieces.filter((p) => p.role === 'stall' && over(p.rect, r)), wc = L.pieces.find((p) => p.role === 'toilet' && over(p.rect, r)), most = Math.round(area(r) / 2.6); let n = st.length;
       if (st.length && wc) for (const w of shuffled(WS)) { const [sw, sd] = size(st[0].spec), A = w === 'front' || w === 'back', lo = A ? r[0] : r[1], hi = A ? r[2] : r[3]; for (let u = lo + sw / 2 + 0.05; u < hi - sw / 2 && n < most; ) { const c = { front: [u - sw / 2, r[1] + sd, u + sw / 2, r[1] + sd + 1.15], back: [u - sw / 2, r[3] - sd - 1.15, u + sw / 2, r[3] - sd], left: [r[0] + sd, u - sw / 2, r[0] + sd + 1.15, u + sw / 2], right: [r[2] - sd - 1.15, u - sw / 2, r[2] - sd, u + sw / 2] }[w], g = 'stall+' + a0++; if (c[0] < r[0] || c[1] < r[1] || c[2] > r[2] || c[3] > r[3] || L.pieces.some((p) => !p.flat && p.z0 < 1.9 && over(p.rect, c)) || !backTo(st[0].spec, r, w, u, { role: 'stall', group: g, gap: 0.004 })) { u += 0.15; continue; } backTo(wc.spec, r, w, u, { role: 'toilet', group: g }); n++; u += sw + 0.01; } }
       if (Math.min(wide(r), deep(r)) > 3) { const V = deep(r) > wide(r), s = thing('seat'), len = V ? deep(r) : wide(r), m = mid(r), [w] = size(s), k = Math.floor((len - 2) / (w + 0.8)); for (let i = 0; i < k; i++) { const t = (i - (k - 1) / 2) * (w + 0.8); put(s, ...(V ? [m[0], m[1] + t] : [m[0] + t, m[1]]), V ? PI / 2 : 0, 0, { role: 'bench', in: r, pad: 0.55 }); } }
-      more(r, ['clothes', 'trash', 'clothes', 'seat'], 6, 0.3); cover(r, ['dryers', 'dryers'], { space: 1.2 });
+      more(r, ['clothes', 'trash', 'clothes'], 5, 0.3); cover(r, ['dryers', 'dryers'], { space: 1.2 });
     }; let a0 = 0;
     const island = (r, name, n) => { const V = deep(r) > wide(r), s = thing(name), [w, d] = size(s), m = mid(r), len = V ? deep(r) : wide(r); if (Math.min(wide(r), deep(r)) < d + 2.6) return; const k = Math.min(n, Math.floor((len - 2.2) / (w + 0.7))); for (let i = 0; i < k; i++) { const t = (i - (k - 1) / 2) * (w + 0.7); put(s, ...(V ? [m[0], m[1] + t] : [m[0] + t, m[1]]), V ? PI / 2 : 0, 0, { role: 'machine', in: r, pad: 0.35 }); } };
     const plant = (r, what) => { island(r, what, 3); more(r, ['benches', 'pipes', 'drums', 'toolcab', 'shelf', 'panel', 'eyewash', 'hose', 'bin'], Math.min(9, 2 + Math.floor(area(r) / 7)), 0.35); };
@@ -88,12 +88,12 @@
         const o = mark(a, places); if (/wash/i.test(a.label)) { washer(o, places[0]) || stand(a, places[0]); skirt(a, T.wash, { space: 0.8, most: 5 }); return; }
         stand(a, places[0]); for (const q of f) { const s = one('pump', () => thing('pump')); const t = V ? (mid(q)[0] < c ? PI / 2 : -PI / 2) : mid(q)[1] < c ? PI : 0; put(s, ...mid(q), t, 0, { role: 'fuel pump' }); } skirt(a, T.service, { space: 0.7, most: 6 }); return; }
       const o = mark(a, places), n = Math.floor(R() * 2);
-      if (a.kind === 'washlane') { let did = false; places.forEach((q, i) => { if (!did && (i === n || i === places.length - 1) && washer(o, q)) did = true; else stand(a, q); }); skirt(a, T.wash, { space: 0.6, most: 7 }); return; }
+      if (a.kind === 'washlane') { let did = false; places.forEach((q, i) => { if (!did && (i === n || i === places.length - 1) && washer(o, q)) did = true; else stand(a, q); }); along(a, inside(a)); skirt(a, T.wash, { space: 0.6, most: 24 }); return; }
       for (const q of places) stand(a, q);
       if (a.kind === 'repair') {
         for (const q of a.pits || []) { const d = r3(o.V ? deep(q) : wide(q)); lay(one('pit' + d, () => L.roll('restfix', 'museum', { kind: ['pit'], look: ['interstate'] }, { w: 1.12, d })), mid(q), o.turn, rail ? 0.0202 : 0, 'pit'); }
         const tools = rail ? ['roofdeck', 'toolcab', 'rollcab', 'crane', 'benches', 'partswasher'] : ['columns', 'toolcab', 'oildrain', 'roofdeck', 'crane', 'rollcab', 'reels', 'benches']; for (const q of places) { const s = R() < 0.5 ? -1 : 1; beside(o, q, s, tools) || beside(o, q, -s, tools); }
-        skirt(a, T.repair, { space: 0.4, most: 12 }); return;
+        along(a, inside(a)); skirt(a, T.repair, { space: 0.4, most: 40 }); return;
       }
       gear(a, o, places); along(a, inside(a)); skirt(a, T.depot, { space: 0.7, most: 40 });
     };
@@ -106,6 +106,7 @@
       dispatch: (r, a) => { ROOMS.dispatch(r, a); middle(r, 4, 'desk'); },
       restrooms: (r) => washroom(r),
       after: {
+        canteen: (r) => { more(r, ['drinks', 'snacks', 'seat', 'cooler5', 'trash'], 5, 0.8); cover(r, ['route', 'map'], { space: 2 }); }, training: (r) => { more(r, ['filer', 'coats', 'shelf', 'cooler5', 'seat'], 6, 0.6); cover(r, ['route', 'toolboard', 'map'], { space: 1.4 }); }, lockers: (r) => cover(r, ['route', 'dryers'], { space: 1.2 }), records: (r) => cover(r, ['route', 'map'], { space: 1.4 }), dispatch: (r) => { more(r, ['filer', 'shelf', 'coats', 'cooler5', 'filer'], 5, 0.5); cover(r, ['route', 'map'], { space: 1.2 }); },
         air: (r) => { plant(r, 'compressor'); cover(r, ['toolboard', 'route'], { space: 1.4 }); }, boiler: (r) => { plant(r, 'heater'); cover(r, ['toolboard', 'route'], { space: 1.4 }); },
         first: (r) => cover(r, ['medkit', 'hooks', 'dryers'], { space: 0.8 }), sleep: (r) => cover(r, ['hooks', 'route'], { space: 0.8 }), office: (r) => { more(r, ['filer', 'potplant', 'coats', 'shelf', 'filer', 'cooler5'], 4, 0.25); cover(r, ['route', 'map'], { space: 0.9 }); }, lab: (r) => { more(r, ['benches', 'filer', 'shelf', 'eyewash', 'handsink', 'bottles', 'totes'], 6, 0.2); cover(r, ['hooks', 'toolboard'], { space: 0.8 }); },
         foreman: (r) => cover(r, ['route', 'hooks', 'map'], { space: 0.9 }), cash: (r) => cover(r, ['route', 'hooks'], { space: 1 }), broom: (r) => cover(r, ['hooks', 'toolboard'], { space: 0.8 }), counter: (r) => { more(r, ['filer', 'potplant', 'shelf'], 3, 0.3); cover(r, ['route', 'map'], { space: 0.9 }); }, stores: (r) => cover(r, ['hooks', 'route'], { space: 1.2 }), crew: (r) => cover(r, ['route', 'hooks'], { space: 1.4 }),
