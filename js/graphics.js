@@ -19,9 +19,10 @@
   });
   const ORDER = Object.keys(LEVELS), NAME = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', custom: 'Custom' };
   // (max: rooms standing at once, at most 18: the building shader has room for 24 with those just passed)
-  const ROOMS = { close: { max: 6, fullIn: 4, fullOut: 7 }, few: { max: 10, fullIn: 8, fullOut: 12 }, several: { max: 18, fullIn: 14, fullOut: 20 }, most: { max: 18, fullIn: 26, fullOut: 34 } };
+  const ROOMS = { close: { max: 6, fullIn: 4, fullOut: 7, thin: 0.006 }, few: { max: 10, fullIn: 8, fullOut: 12, thin: 0.003 }, several: { max: 18, fullIn: 14, fullOut: 20, thin: 0 }, most: { max: 18, fullIn: 26, fullOut: 34, thin: 0 } };
+  // (thin: the furniture's middle version, js/mesh-thin.js: how far its surfaces may move, meters; 0: every triangle)
   // (near: times the usual distances of yards, street pieces, cars; build, tree: meters)
-  const YARDS = { simple: { near: 0.25, build: 200, tree: 200 }, near: { near: 0.65, build: 320, tree: 320 }, far: { near: 1, build: 450, tree: 450 }, farthest: { near: 1.8, build: 800, tree: 800 } };
+  const YARDS = { simple: { near: 0.25, build: 200, tree: 200, thin: 0.006 }, near: { near: 0.65, build: 320, tree: 320, thin: 0.003 }, far: { near: 1, build: 450, tree: 450, thin: 0 }, farthest: { near: 1.8, build: 800, tree: 800, thin: 0 } };
   const ROWS = (G.ROWS = [
     ['res', 'Resolution', [['reduced', 'Reduced'], ['normal', 'Normal'], ['sharp', 'Sharp']], 'How fine the picture is. Sharp only shows on high-density screens.'],
     ['shadows', 'Shadows', [['off', 'Off'], ['simple', 'Simple'], ['full', 'Full'], ['ultra', 'Sharpest']], 'Full adds soft shading in corners.'],

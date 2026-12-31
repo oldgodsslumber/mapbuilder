@@ -77,7 +77,10 @@ self.onmessage = (e) => {
   if (q.build != null) {
     try {
       whole();
-      const F = self.MB.furnish, G = ((!q.raw && F.shaded) || F.grouped)(JSON.parse(q.build), q.lod || 0); // (raw: as it is, for a yard)
+      const F = self.MB.furnish; let G;
+      // (thin: its middle version, js/mesh-thin.js; raw: as it is, for a yard)
+      if (q.thin) { if (!self.MB.thin) importScripts('mesh-thin.js?v=543'); G = self.MB.thin(F.grouped(JSON.parse(q.build), q.lod || 0), q.thin); if (!q.raw && F.shaded && self.MB.roomLight) G = self.MB.roomLight.shadePiece(G); }
+      else G = ((!q.raw && F.shaded) || F.grouped)(JSON.parse(q.build), q.lod || 0);
       const mats = G.groups.map((g) => g[2]);
       self.postMessage({ build: q.build, pos: G.pos, nrm: G.nrm, col: G.col, uv: G.uv, groups: G.groups, meta: JSON.parse(JSON.stringify(G.meta)), tris: G.tris, mats }, [G.pos.buffer, G.nrm.buffer, G.col.buffer, G.uv.buffer]);
     } catch (err) {

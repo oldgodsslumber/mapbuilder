@@ -382,9 +382,9 @@
   };
   // the same hands for what stands in the yards (js/works-live.js), after whatever the rooms are waiting for: specs built at
   // lod, by their JSON, and the maps of their materials painted (paint); what could not be made is left out
-  IL.make = async (C, specs, lod, paint) => {
+  IL.make = async (C, specs, lod, paint, thin = 0) => {
     const out = new Map(), w = startWorker(C); if (!w) return out; const keys = [...new Set(specs.map((s) => JSON.stringify(s)))], ids = new Set();
-    const got = await Promise.all(keys.map((k) => w.ask('y' + lod + ':' + k, { build: k, lod, raw: 1 }, 'yard'))); keys.forEach((k, i) => { if (got[i]) { out.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
+    const got = await Promise.all(keys.map((k) => w.ask('y' + lod + '/' + thin + ':' + k, { build: k, lod, thin, raw: 1 }, 'yard'))); keys.forEach((k, i) => { if (got[i]) { out.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
     const need = paint ? [...ids].filter((id) => C.FM.lib[id] && !C.FM.has(id)) : []; if (need.length && startWorker(C)) await Promise.all(need.map((id) => startWorker(C).ask(id, { id }, 'yard')));
     return out;
   };
@@ -398,8 +398,9 @@
     const keys = [...new Set(C.I.piecesFor(plan, lod > 0 && !pt.whole).map((p) => JSON.stringify(p.spec)))];
     const w = startWorker(C), p0 = performance.now();
     pt.n = keys.length;
+    const thin = (pt.thin = lod || pt.whole ? 0 : G().thin); // (the plainer levels: js/mesh-thin.js)
     if (w) {
-      const got = await Promise.all(keys.map((k) => w.ask('b' + lod + ':' + k, { build: k, lod }, key)));
+      const got = await Promise.all(keys.map((k) => w.ask('b' + lod + '/' + thin + ':' + k, { build: k, lod, thin }, key)));
       keys.forEach((k, i) => { if (got[i]) { built.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
     }
     // (what the worker could not build, built here)
@@ -548,7 +549,7 @@
     }
     T.push(performance.now());
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
-    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
+    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), thin: pt.thin, C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
   }
   // ---- for an export (js/unitypack.js) ----------------------------------------------------------
   // the rooms building b has: a unit each (null: the whole building; k: a row's shop; 'up': the flats;
@@ -1099,7 +1100,7 @@
     // the next to build: the nearest one missing, too simple for how near it is, or changed
     const want = (e) => (e.unit === 'up' || e.big || e.s < G().fullIn || (e.s < G().fullOut && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
     const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).filter((e) => e.unit !== 'up' || standing.has(e.key) || e.s < G().fullOut).slice(0, G().max).filter((e) => !((failed.get(e.key) || 0) > now));
-    const changed = (e) => standing.get(e.key).ivKey !== madeOf(e.b, e.unit);
+    const changed = (e) => { const q = standing.get(e.key); return q.ivKey !== madeOf(e.b, e.unit) || (q.lod === 0 && (q.thin || 0) !== G().thin); };
     const job = near.find((e) => !busy.has(e.key) && (busy.size < TOGETHER || e.s < G().fullIn) && (!standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e)))
       // (nothing else to do: the ones passed made simple again)
       || (busy.size ? null : near.find((e) => standing.get(e.key).lod < want(e)));

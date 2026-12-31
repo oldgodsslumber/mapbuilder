@@ -139,7 +139,7 @@
   const ASK = 3; let asked = 0;
   function begin(y, lod) {
     const j = (y.job = { lod, it: null }), go = (made) => { asked--; if (y.job === j) { j.it = build(y, lod, made); V3.wake(); } }; asked++;
-    if (!MB.interiorsLive.make) return go(null); MB.interiorsLive.make(y.C, y.pieces.map((p) => p.spec), lod, !(y.cut && lod === 1)).then(go, () => go(null));
+    if (!MB.interiorsLive.make) return go(null); MB.interiorsLive.make(y.C, y.pieces.map((p) => p.spec), lod, !(y.cut && lod === 1), lod ? 0 : (y.thin = MB.gfx.far().thin)).then(go, () => go(null));
   }
   async function ready(y) {
     const got = await pieces(y.b); if (!got || y.gone) return;
@@ -173,6 +173,7 @@
       // (a part's whole shapes are kept a while when you step away, and begun only once you stay: turning about builds nothing)
       // (the view sleeps when nothing moves: woken once the wait is over, or the part would stay plain)
       if (y.cut) { if (close && !y.since && !y.near) setTimeout(V3.wake, 300); y.since = close ? y.since || now : 0; }
+      if (y.near && y.thin !== MB.gfx.far().thin) { wipe(y.near); y.near = null; } // (the Graphics menu's level changed)
       if (y.near && !(y.cut ? y.d < 90 * Math.max(1, MB.gfx.far().near) && kept++ < 12 : close)) { wipe(y.near); y.near = null; } else if (y.cut && y.near) y.near.visible = close;
       if (y.job && y.job.lod === 0 && !close) y.job = null;
       if (asked < ASK) { if (!y.job && !y.far) begin(y, 1); else if (!y.job && close && !y.near && (!y.cut || now - y.since > 250)) begin(y, 0); }
