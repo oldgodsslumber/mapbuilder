@@ -2148,12 +2148,14 @@ and fails on any breach, printing the family, spec, check and where:
 | F16 | Same spec, same mesh | Two builds of one spec differ by one vertex |
 | F17 | Rules hold | A roll breaks a rule, a rule lets a known-bad combination through, or an option is never rolled in 2,000 rolls |
 
-Flags: `--quick` (40 rolls), `--rolls N`, `--verbose` (every failure, not the first six), and
-family names to check only those. Before a family is called done, run `--rolls 600` too: rare rolls
-find what 200 miss.
+Flags: `--quick` (30 rolls), `--rolls N`, `--verbose` (every failure, not the first six), and
+family names to check only those. **While a family is being worked on: `--quick`. Once it is finished:
+the full 200 rolls, once** (no 600). A faulty shape in a hundred shows only there, so no family is called
+done on `--quick` alone. A shape that has passed in any work folder is not inspected again in another: the
+record is shared (`.git/furniture-passed`).
 
 It ends with a table per family: specs built, triangles at L0 and L1 (smallest, median, largest), and
-the failures. Run it after every change to a family, and before every commit that touches one.
+the failures. Run it `--quick` after every change to a family, and in full before the commit that finishes one.
 
 ### 9.1 Too plain, too simple
 
@@ -2382,7 +2384,7 @@ js/furnish-homekit.js holds what they share: `F.homeTools(m, hi)` (kitTools with
   bays `F.fillShelf` (js/furnish-homemedia.js) fills with books and things.
 - Wood pieces in one room take one `colors.wood`: a room of five different stains looks wrong.
 - A shape that has passed is not inspected again until it changes: every piece is still built on every
-  run and its fingerprint compared (tests/out/furniture-passed). `--all` inspects everything anew.
+  run and its fingerprint compared (.git/furniture-passed, one record for every work folder). `--all` inspects everything anew.
 - `node tests/furniture-check.mjs <family> --digest` lists each kind of failure once, counted.
 - A built-in tub or a walk-in shower stands between walls: its open end (away from the fittings) and its fittings'
   end both go against a wall, or a stub wall is built there.

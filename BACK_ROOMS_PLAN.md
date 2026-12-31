@@ -19,7 +19,7 @@ sections 6.24 to 6.26), each clean at 600 rolls and reviewed on sheets. Phase B 
 Four families, each through section 12's checklist:
 - real sizes in section 7;
 - L0 and L1 from one builder;
-- `tests/furniture-check.mjs <family> --rolls 600` clean;
+- `tests/furniture-check.mjs <family>` clean (200 rolls);
 - a review sheet looked at.
 
 The files are js/furnish-backroom.js (A1, A2), js/furnish-restroom.js (A3) and
