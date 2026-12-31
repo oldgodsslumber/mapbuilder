@@ -449,6 +449,8 @@
 
   let lotCache = new WeakMap(); // keyed by building.resolved
   const SEA_PINES = new Set(['rjp-shore-house', 'rjp-rebuild', 'rjp-net-owner', 'rjp-hill-house', 'rjp-minshuku', 'rjp-hotel', 'rjp-fisher-row']);
+  // (how far back a lot running down to the sea is dry, in from its street, all across)
+  TG.seaEdge = (lot) => { const { len, world, ext } = B.frontFrame(lot), v1 = ext(lot.polygon).v1; let vd = v1; for (const f of [0.2, 0.5, 0.8]) for (let v = 0; v < v1; v += 0.5) { const q = world(len * f, v); if (B.wetAt(q[0], q[1])) { vd = Math.min(vd, v); break; } } return vd; };
   TG.seaPines = (b) => !!(b && SEA_PINES.has(b.buildingType) && B.waterBehind && B.waterBehind(D.get('lots', b.lot)));
   TG.forBuilding = function (b) {
     const r = b.resolved;
