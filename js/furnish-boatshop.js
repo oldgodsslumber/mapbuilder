@@ -32,7 +32,16 @@
   // a can, a bucket, a toolbox, for a bench's top
   const can = (c, n, x, y, z, r, h, k, lid = GAL) => { if (!c.hi) return; c.lathe(n, 'gloss', [x, y, z - 0.0005], Z, [[0, r], [h, r]], 18, c.k(k)); c.lathe(n, 'galvanized', [x, y, z + h - 0.001], Z, [[0, r * 1.04], [0.008, r * 1.04], [0.0085, r * 0.82], [0.005, r * 0.8]], 18, c.k(lid)); };
   // a clamp hung on a bar at (x, y, z): its bar down, two jaws forward
-  const barClamp = (c, n, x, y, z, l, k) => { c.bx(n, 'galvanized', x - 0.01, x + 0.01, y - 0.004, y + 0.004, z - l, z + 0.02, 0xa0a4a8); c.bx(n, 'iron', x - 0.014, x + 0.014, y - 0.09, y + 0.0045, z - 0.04, z - 0.005, k); c.bx(n, 'iron', x - 0.014, x + 0.014, y - 0.09, y + 0.0045, z - l * 0.62, z - l * 0.62 + 0.03, k); if (c.hi) c.cy(n, 'oak', [x, y - 0.075, z - l * 0.62 - 0.13], Z, 0.131, 0.012, 0xb08040, 8); };
+  const K9 = G.MB.meshkit;
+  // a bar clamp hung by its bar: a notched steel bar, a cast jaw fixed at its top and one that slides, a pad on each, the
+  // screw through the lower one to a turned handle
+  const barClamp = (c, n, x, y, z, l, k) => {
+    c.bx(n, 'galvanized', x - 0.0035, x + 0.0035, y - 0.022, y + 0.004, z - l, z + 0.02, 0xa0a4a8); const zl = z - l * 0.62; if (!c.hi) { for (const q of [z - 0.04, zl]) c.bx(n, 'iron', x - 0.012, x + 0.012, y - 0.09, y + 0.0045, q, q + 0.03, k); return; }
+    const kk = K9.lin(k), jaw = (z0, s) => c.Q.poly(n, 'iron', [x, y, z0], [0, 1, 0], [0, 0, 1], [[0.009, -0.026], [0.009, 0.024], [-0.022, 0.026], [-0.034, 0.012], [-0.078, 0.004], [-0.092, -0.004], [-0.094, -0.016], [-0.082, -0.02], [-0.036, -0.014], [-0.026, -0.026]].map(([a, b]) => [a, b * s]), 0.021, kk); jaw(z - 0.022, 1); jaw(zl + 0.004, -1); c.Q.poly(n, 'iron', [x, y, zl + 0.004], [0, 1, 0], [0, 0, 1], [[-0.072, -0.016], [-0.096, -0.016], [-0.096, 0.016], [-0.072, 0.016]], 0.026, kk);
+    c.lathe(n, 'plastic', [x, y - 0.084, z - 0.048], Z, [[0, 0.012], [0.003, 0.0145], [0.008, 0.0145], [0.0095, 0.012]], 12, K9.lin(0x26282c)); c.lathe(n, 'plastic', [x, y - 0.084, zl + 0.036], Z, [[0, 0.012], [0.0015, 0.0145], [0.007, 0.0145], [0.01, 0.012]], 12, K9.lin(0x26282c));
+    const P = []; for (let i = 0; i < 9; i++) P.push([i * 0.007, 0.0062], [i * 0.007 + 0.0035, 0.0048]); c.lathe(n, 'chrome', [x, y - 0.084, zl - 0.03], Z, [...P, [0.067, 0.0048]], 9, K9.lin(0xc4c8cc)); c.lathe(n, 'chrome', [x, y - 0.084, zl - 0.038], Z, [[0, 0.0085], [0.009, 0.0085]], 10, K9.lin(0xc4c8cc)); c.lathe(n, 'oak', [x, y - 0.084, zl - 0.165], Z, [[0, 0.006], [0.004, 0.0125], [0.03, 0.0155], [0.036, 0.0138], [0.041, 0.0155], [0.09, 0.0145], [0.108, 0.0105], [0.118, 0.0115], [0.128, 0.0085]], 12, K9.lin(0xc08a48));
+    for (let i = 0; i < 12; i++) { const q = z - 0.07 - i * 0.012; if (q < zl + 0.03) break; c.bx(n, 'iron', x - 0.0039, x + 0.0039, y - 0.0224, y - 0.0165, q, q + 0.004, 0x54585e); }
+  };
   const oar = (c, n, a, b, k, r = 0.017) => { c.bar(n, 'pine', a, b, r, k, 6); const u = K.unit(K.sub(b, a)), w = Math.abs(u[1]) > 0.9 ? X : K.unit(K.cross(u, Y)); c.Q.poly(n, 'pine', b, u, w, [[-0.5, -0.03], [-0.34, -0.065], [0, -0.07], [0.012, 0], [0, 0.07], [-0.34, 0.065], [-0.5, 0.03]], 0.014, c.k(k)); };
   W0.boats = { loft, LINES, boatBody, kayak, outboard, engine, can, barClamp, oar, HULLS: [0xe8e6e0, 0x24508a, 0xb83a34, 0x2e6a5a, 0xe0b838, 0x8ab0c0] };
   const HULLS = W0.boats.HULLS;

@@ -96,6 +96,7 @@ check('yokocho bar rows: noren and lanterns at their doors', sum('yokocho') > 2 
 // (the alley pubs: three to a double lot, each its own door and its own room of half a dozen seats or so)
 const alley = await W(async () => {
   await MB.interiorsLive.load();
+  for (let i = 0; i < 100 && !MB.view3d.THREE; i++) await new Promise((r) => setTimeout(r, 200)); // (a building's openings come from the 3D view's library)
   const I = MB.interiors, out = { rows: 0, pubs: 0, few: 99, many: 0, off: [] };
   for (const b of MB.doc.list('buildings')) {
     if (b.buildingType !== 'tke-alley-row') continue;

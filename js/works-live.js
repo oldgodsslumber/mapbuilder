@@ -171,7 +171,8 @@
       if (!y.pieces || y.d == null) continue;
       const close = y.d < (y.cut ? PNEAR : NEAR) + (y.near && y.near.visible ? (y.cut ? 8 : 15) : 0);
       // (a part's whole shapes are kept a while when you step away, and begun only once you stay: turning about builds nothing)
-      if (y.cut) y.since = close ? y.since || now : 0;
+      // (the view sleeps when nothing moves: woken once the wait is over, or the part would stay plain)
+      if (y.cut) { if (close && !y.since && !y.near) setTimeout(V3.wake, 300); y.since = close ? y.since || now : 0; }
       if (y.near && !(y.cut ? y.d < 90 && kept++ < 12 : close)) { wipe(y.near); y.near = null; } else if (y.cut && y.near) y.near.visible = close;
       if (y.job && y.job.lod === 0 && !close) y.job = null;
       if (asked < ASK) { if (!y.job && !y.far) begin(y, 1); else if (!y.job && close && !y.near && (!y.cut || now - y.since > 250)) begin(y, 0); }

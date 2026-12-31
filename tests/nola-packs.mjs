@@ -126,7 +126,9 @@ const fences = await W(() => {
     const l = D.get('lots', b.lot), z = l && D.get('zones', l.zone);
     if (!z || z.biome !== 'nola-garden' || !/^ngd-(greek-mansion|italianate-villa|queen-anne-villa|raised-center-hall)/.test(b.buildingType)) continue;
     const y = MB.garden.of(b);
-    for (const s of (y && y.fenceStyles) || []) o[s] = (o[s] || 0) + 1;
+    // (those before the house: behind it are its garden's own)
+    const f = MB.buildings.frontFrame(l), v0 = Math.min(...b.resolved.footprint.map((p) => f.local(p)[1]));
+    ((y && y.fenceStyles) || []).forEach((s, i) => { if (y.fences[i].every((p) => f.local(p)[1] < v0 + 0.5)) o[s] = (o[s] || 0) + 1; });
   }
   return o;
 });

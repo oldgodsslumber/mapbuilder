@@ -217,6 +217,37 @@
       const hy = MB.homeYard.make(b, { world, rng, pick, weighted });
       props.push(...hy.props); fences.push(...hy.fences); fenceStyles.push(...hy.fenceStyles);
       porchSets();
+      // Okinawa: the pair of shisa on the gateposts of a walled front (biome.gateShisa, as below), either
+      // side of the way in on foot, a gate hung in it or only the gap
+      const sw = packB && packB.gateShisa ? (r.home.edges || []).filter((e) => e.kind === 'stone wall').flatMap((e) => [e.a, e.b]) : [], fw = sw.length ? r.home.areas.find((a) => a.kind === 'front walk' && a.to === 'street') : null;
+      const nearW = (list, m) => list.reduce((p, q) => (!p || Math.abs(q[0] - m) < Math.abs(p[0] - m) ? q : p), null), sg = fw ? { a: nearW(sw.filter((q) => q[0] <= fw.rect[0] + 0.1), fw.rect[0]), b: nearW(sw.filter((q) => q[0] >= fw.rect[2] - 0.1), fw.rect[2]) } : null;
+      if (sg && sg.a && sg.b && sg.b[0] - sg.a[0] < 3.5 && MB.buildings.rng(b.seed, 'gate-shisa')() < packB.gateShisa) {
+        const ft = (MB.fences ? MB.fences.TYPES : []).find((x) => x.id === (((MB.homeRules.YARDS[(MB.homeRules.HOUSES[type.id] || {}).yard] || {}).styles || {})['stone wall'] || 'stone-wall')) || { height: 1, color: '#c9c4b8' }, sr = MB.buildings.rng(b.seed, 'gate-shisa-look'), color = ['#b0583a', '#b0583a', '#c08a3a', '#8e8b84', '#4a5a6a'][Math.floor(sr() * 5)];
+        const l = Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]) || 1, t = [(sg.b[0] - sg.a[0]) / l, (sg.b[1] - sg.a[1]) / l];
+        for (const [q, s] of [[sg.a, -0.25], [sg.b, 0.25]]) { const u = q[0] + t[0] * s, v = q[1] + t[1] * s; if (inLot(u, v) && !(drive && u > drive.u0 - 0.35 && u < drive.u1 + 0.35)) props.push({ t: 'shisa', u: U.r2(u), v: U.r2(v), h: ft.height, post: ft.cap || ft.color, color, open: sr() < 0.5 }); }
+      }
+      // a ranch on a valley lot (biome.ranchGate): the log gate over its driveway, a buck-and-rail fence
+      // along the front running up to its posts. A front its plan has already fenced keeps that fence.
+      const gr = packB && packB.ranchGate && drive && !party && front >= 7 && le.u1 - le.u0 >= 20 ? MB.buildings.rng(b.seed, 'ranch-gate') : null;
+      if (gr && gr() < 0.3) {
+        const frontV = (u) => { for (let v = le.v0 - 0.2; v < be.v0 - 0.6; v += 0.1) if (inLot(u, v)) return v; return null; }, vF = 0.45;
+        const pu0 = drive.u0 - 0.45, pu1 = drive.u1 + 0.45, f = frontV((drive.u0 + drive.u1) / 2), gv = f == null ? null : f + vF, STREET = ['picket fence', 'low hedge', 'stone wall', 'iron fence', 'log rail', 'chain link'];
+        const postOk = (pu) => inLot(pu, gv) && !nearTree(pu, gv, 1.0) && !onRect(walk, pu, gv, 0.3) && !inHouse(pu, gv), free = (u, v, d) => !props.some((q) => q.u != null && Math.hypot(q.u - u, q.v - v) < (q.r || 0.3) + d);
+        if (gv != null && gv < be.v0 - 3 && postOk(pu0) && postOk(pu1)) {
+          for (let i = props.length - 1; i >= 0; i--) { const q = props[i]; if (q.t !== 'home' && q.u != null && (Math.hypot(q.u - pu0, q.v - gv) < (q.r || 0.3) + 0.3 || Math.hypot(q.u - pu1, q.v - gv) < (q.r || 0.3) + 0.3)) props.splice(i, 1); }
+          props.push({ t: 'ranchgate', u0: U.r2(pu0), u1: U.r2(pu1), v: U.r2(gv), h: 4.6, name: RANCH_NAMES[Math.floor(gr() * RANCH_NAMES.length)], line: RANCH_LINES[Math.floor(gr() * RANCH_LINES.length)] });
+          if (!(r.home.edges || []).some((e) => STREET.includes(e.kind))) {
+            const gaps = [[pu0, pu1], ...(walk ? [[walk.u0 - 0.35, walk.u1 + 0.35]] : [])], u0 = Math.max(le.u0, 0) + 0.3, u1 = Math.min(le.u1, flen) - 0.3, ok = (u, v) => v != null && v < be.v0 - 0.6 && inLot(u, v) && !nearTree(u, v, 0.55) && free(u, v, 0.12);
+            const stops = gaps.sort((p, q) => p[0] - q[0]).concat([[u1, u1]]); let s = u0;
+            for (const [g0, g1] of stops) {
+              const n = Math.max(1, Math.ceil((g0 - s) / 0.75)); let run = [];
+              const flush = () => { if (run.length > 1 && Math.hypot(run[run.length - 1][0] - run[0][0], run[run.length - 1][1] - run[0][1]) > 1.2) { fences.push(run.map((p) => [U.r2(p[0]), U.r2(p[1])])); fenceStyles.push('buck-and-rail'); } run = []; };
+              if (g0 - s > 1.2) for (let i = 0; i <= n; i++) { const u = s + ((g0 - s) * i) / n, fv = frontV(u), v = fv == null ? null : fv + vF; if (ok(u, v)) run.push(world(u, v)); else flush(); }
+              flush(); s = Math.max(s, g1);
+            }
+          }
+        }
+      }
       return props.length || fences.length ? { world, local, fences, fenceStyles, props, flen } : null;
     }
 

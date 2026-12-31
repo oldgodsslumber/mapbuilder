@@ -90,12 +90,21 @@ export async function clashAudit(page, typeRe) {
         if (dr && (inRect(dr.drive, p.u, p.v, -pr * 0.3) || inRect(dr.walk, p.u, p.v, -pr * 0.3) || inRect(dr.bikes, p.u, p.v, -pr * 0.3))) out.propOnPaving.push(`${tag(b)} ${p.t}`);
         for (const t of trees) if (Math.hypot(t.x - x, t.y - y) < pr * 0.7 + 0.15) out.trunkInProp.push(`${tag(b)} ${t.species} in ${p.t}`);
       }
+      // (a planned yard's own things, js/home-yard.js: measured by their rectangles; a tuft of grass is round; a terrace, a
+      // pergola, a low wall round a bed is what the others stand on, under or inside, and counts for nothing here)
+      const own = (p) => p.t === 'home' && p.k !== 'tuft' && p.rect, dist = (r, p) => Math.hypot(Math.max(r[0] - p.u, 0, p.u - r[2]), Math.max(r[1] - p.v, 0, p.v - r[3])), what = (p) => (p.t === 'home' ? p.k : p.t);
       for (let i = 0; i < props.length; i++) for (let j = i + 1; j < props.length; j++) {
-        const a = props[i], c = props[j], pair = [a.t, c.t].sort().join('+');
+        const a = props[i], c = props[j], soft = (p) => p.t === 'bush' || p.t === 'azalea' || p.k === 'tuft', pair = soft(a) && soft(c) ? 'bush+bush' : [a.t, c.t].sort().join('+');
         if (a.t === 'umbrella' || c.t === 'umbrella') continue; // (its canopy stands over the table and chairs)
         if (a.k === 'plantbed' || c.k === 'plantbed') continue; // (the bed the plants stand in)
+        if ((a.t === 'home' && MB.homeYard.OVER.has(a.k)) || (c.t === 'home' && MB.homeYard.OVER.has(c.k))) continue;
+        if (own(a) || own(c)) {
+          const [x, y] = own(a) ? [a, c] : [c, a], r = x.rect, q = y.rect;
+          if (own(y) ? Math.min(r[2], q[2]) - Math.max(r[0], q[0]) > 0.05 && Math.min(r[3], q[3]) - Math.max(r[1], q[1]) > 0.05 : y.t !== 'umbrella' && dist(r, y) < rad(y) * 0.45) out.propOverlap.push(`${tag(b)} ${what(a)}+${what(c)}`);
+          continue;
+        }
         // (shrubs may grow into a clump: only one bush on top of another counts)
-        if (Math.hypot(a.u - c.u, a.v - c.v) < (rad(a) + rad(c)) * (pair === 'bush+bush' ? 0.3 : 0.55)) out.propOverlap.push(`${tag(b)} ${a.t}+${c.t}`);
+        if (Math.hypot(a.u - c.u, a.v - c.v) < (rad(a) + rad(c)) * (pair === 'bush+bush' ? 0.3 : 0.55)) out.propOverlap.push(`${tag(b)} ${what(a)}+${what(c)}`);
       }
       // front steps as drawn
       for (const st of V3.stepsOf(b.id)) {
@@ -125,7 +134,12 @@ export async function clashAudit(page, typeRe) {
           const secs = (b.resolved.sections || []).length;
           return `xdoor ${xs.length ? Math.min(...xs).toFixed(1) : '-'} pstep ${ps.length ? Math.min(...ps).toFixed(1) : '-'} secs ${secs} massing ${!!b.resolved.massing} door ${ds.length ? Math.min(...ds).toFixed(1) : '-'} reach ${R0.toFixed(1)} hw ${st.hw.toFixed(1)} porch ${(MB.yard.extras(b) || { steps: [] }).steps.length}`;
         };
-        for (const p of props) { const [x, y] = g.world(p.u, p.v); if (onSteps(x, y, rad(p) * 0.5)) out.stepsBlocked.push(`${tag(b)} ${p.t} (${why()})`); }
+        for (const p of props) { if (p.t === 'home' && MB.homeYard.OVER.has(p.k)) { // (laid over a stretch of ground, not a disc: what stands up is tried along its own lines)
+          const r = p.rect, L = p.k === 'railing' && p.a && p.b ? [[p.a, p.b]] : !r ? [] : p.k === 'seatwall' ? [[[r[0], r[3]], [r[2], r[3]]]] : p.k === 'lowfence' || p.k === 'boxedge' ? [[[r[0], r[1]], [r[2], r[1]]], [[r[2], r[1]], [r[2], r[3]]], [[r[2], r[3]], [r[0], r[3]]], [[r[0], r[3]], [r[0], r[1]]]] : [];
+          const open = (u) => p.k === 'seatwall' && [(r[0] + r[2]) / 2, ...(p.ways || [])].some((w) => Math.abs(u - w) < 0.9);
+          if (L.some(([e, f]) => { const n = Math.ceil(Math.hypot(f[0] - e[0], f[1] - e[1]) / 0.25) || 1; for (let i = 0; i <= n; i++) { const u = e[0] + (f[0] - e[0]) * i / n, v = e[1] + (f[1] - e[1]) * i / n; if (!open(u) && onSteps(...g.world(u, v), 0)) return true; } return false; })) out.stepsBlocked.push(`${tag(b)} ${what(p)} (${why()})`);
+          continue;
+        } const [x, y] = g.world(p.u, p.v); if (onSteps(x, y, rad(p) * 0.5)) out.stepsBlocked.push(`${tag(b)} ${what(p)} (${why()})`); }
         for (const t of trees) if (onSteps(t.x, t.y, 0.3)) out.stepsBlocked.push(`${tag(b)} tree (${why()})`);
       }
       // other buildings in this one

@@ -17,7 +17,7 @@
   F.family({
     id: 'counter', name: 'Counters', kind: 'counter',
     // per meter of run: 3,000 triangles at L0, 300 at L1 (FURNITURE_GUIDE.md 5: 6,000 / 600 per 2 m)
-    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round((s.front !== 'case' ? 3000 : s.goods === 'pastry' ? 17000 : s.goods === 'boxed' ? (s.food === 'candy' ? 8000 : 4500) : 3000) * run + 1500), l1: Math.round(300 * run + 150) }; },
+    budget: (s) => { const run = s.length + (s.shape === 'L' ? s.returnL : 0); return { l0: Math.round((s.front !== 'case' ? 3000 : s.goods === 'pastry' ? 17000 : s.goods === 'boxed' ? (s.food === 'candy' ? 8000 : 16000) : 3000) * run + 1500), l1: Math.round(300 * run + 150) }; },
     bad: [{ front: 'fluted', body: 'stainless' }, { front: 'panelled', body: 'laminate' }, { top: 'butcher-block', body: 'stainless' }, { back: 'fridge', length: 1.2 }, { rightEnd: 'hatch', shape: 'L', length: 1.2 }],
     late: ['goods'],
     slots: {
@@ -282,8 +282,12 @@
                   while (true) {
                     const w = 0.06 + 0.025 * (q % 3), h = Math.min(hMax - 0.005, 0.05 + 0.02 * ((q * 5) % 4));
                     if (a + w > ga1) break;
-                    cub(o.pre + 'case.goods.' + n++, 'carton', a, a + w, bv0, bv1, z, z + h, 0, lin(PAL[q % PAL.length]), { as: { sharp: true } });
-                    if (bv0 === v0) { face('case.goods.label', a + 0.006, a + w - 0.006, bv0, z + h * 0.45, z + h * 0.86, 0.0008, lin(q % 2 ? 0xf6f2e6 : 0x2c3038)); face('case.goods.stripe', a, a + w, bv0, z + h * 0.16, z + h * 0.28, 0.0008, lin(PAL[(q + 3) % PAL.length])); face('case.goods.print', a + 0.012, a + w - 0.018, bv0, z + h * 0.6, z + h * 0.7, 0.0014, lin(q % 2 ? 0x3a3f4a : 0xf0e6c8)); }
+                    // (gift boxes: a lid over a base, a ribbon both ways and a bow; a small card on the front row's)
+                    const KG = [[0xf2ece0, 0xb8303a], [0x2a5a6a, 0xf0dca8], [0xe8b8c0, 0xffffff], [0x2a2a30, 0xd8b050], [0xa8c8b0, 0xf6f0e0], [0x8a2a3a, 0xf0e0c0], [0xe8d4a0, 0x5a3420]][(q >> 1) % 7], kb9 = lin(KG[0]), kr = lin(KG[1]), G9 = o.pre + 'case.goods.' + n++, S9 = { as: { sharp: true, joint: true } }, rc = { seg: 1, as: { joint: true } }, lid = h * 0.66, am = a + w * (q % 2 ? 0.5 : 0.34), bm9 = (bv0 + bv1) / 2;
+                    cub(G9, 'paper', a + 0.0015, a + w - 0.0015, bv0 + 0.0015, bv1 - 0.0015, z, z + lid + 0.001, 0, kb9.map((v) => v * 0.9), S9); cub(G9, 'paper', a, a + w, bv0, bv1, z + lid, z + h, 0.0015, kb9, rc);
+                    cub(G9, 'gloss', am - 0.0045, am + 0.0045, bv0 - 0.0008, bv1 + 0.0008, z + 0.0002, z + h + 0.0009, 0, kr, S9); cub(G9, 'gloss', a - 0.0008, a + w + 0.0008, bm9 - 0.0045, bm9 + 0.0045, z + 0.0002, z + h + 0.0013, 0, kr, S9);
+                    if (bv0 === v0 || li) { const X9 = fr.u, W9 = fr.w, e9 = (j, t, l) => MB.meshkit.unit([0, 1, 2].map((i9) => X9[i9] * j + fr.v[i9] * t + W9[i9] * l)); for (const j of [-1, 1]) { m.as(G9, 'gloss', () => MB.meshkit.torus(m, P(am + j * 0.0105, bm9, z + h + 0.0062), e9(j * 0.35, 1, 0.45), 0.0082, 0.0024, 11, 5, kr), { joint: true }); m.as(G9, 'gloss', () => MB.meshkit.tube(m, P(am, bm9, z + h + 0.004), P(am + j * 0.016, bm9 - 0.016, z + h + 0.0022), 0.0026, 5, kr, 0.0036), { joint: true }); } }
+                    if (bv0 === v0 && w > 0.07) { const l = q % 2 ? a + w * 0.72 : a + w * 0.68; face(G9.slice(o.pre.length), l - 0.012, l + 0.012, bv0, z + lid * 0.28, z + lid * 0.78, 0.0009, lin(0xfaf6ea)); face(G9.slice(o.pre.length), l - 0.008, l + 0.008, bv0, z + lid * 0.56, z + lid * 0.64, 0.0013, kr); face(G9.slice(o.pre.length), l - 0.008, l + 0.006, bv0, z + lid * 0.42, z + lid * 0.47, 0.0013, lin(0x4a4640)); }
                     a += w + 0.012; q++;
                   }
                 }

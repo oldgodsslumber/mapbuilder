@@ -113,7 +113,9 @@ const fences = await W(() => {
     const l = D.get('lots', b.lot), z = l && D.get('zones', l.zone);
     if (!z || z.biome !== 'dc-rowhouse' || !/^dcr-(bay-front|second-empire|romanesque)-row/.test(b.buildingType)) continue;
     const y = MB.garden.of(b);
-    for (const s of (y && y.fenceStyles) || []) o[s] = (o[s] || 0) + 1;
+    // (those before the house: behind it a city's yards are walled in brick or boards)
+    const f = MB.buildings.frontFrame(l), v0 = Math.min(...b.resolved.footprint.map((p) => f.local(p)[1]));
+    ((y && y.fenceStyles) || []).forEach((s, i) => { if (y.fences[i].every((p) => f.local(p)[1] < v0 + 0.5)) o[s] = (o[s] || 0) + 1; });
   }
   return o;
 });

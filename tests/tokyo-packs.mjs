@@ -120,7 +120,10 @@ const yards = await W(() => {
     if (g) for (const p of g.props) {
       const k = p.t === 'patio' ? 'patio:' + p.mat : p.t;
       tally[k] = (tally[k] || 0) + 1;
-      if (AMERICAN.includes(p.t)) american.push(b.buildingType + ':' + p.t);
+      // (a small house's raised wooden deck, js/niwa.js, has a cafe table and two chairs or a bench: seats on it alone; an
+      // apartment block's shared grounds, js/flat-grounds.js, have benches)
+      const onDeck = ['table', 'chair', 'bench'].includes(p.t) && g.props.some((q) => q.t === 'patio' && q.mat === 'deck' && p.u > q.u0 && p.u < q.u1 && p.v > q.v0 && p.v < q.v1);
+      if (AMERICAN.includes(p.t) && !onDeck && !(p.t === 'bench' && ['tkr-danchi', 'tkr-mansion'].includes(b.buildingType))) american.push(b.buildingType + ':' + p.t);
     }
     // nothing stands on or against the front door's steps (the door's width and 0.3 m either side,
     // up to about 1.5 m out)
@@ -147,7 +150,7 @@ const yards = await W(() => {
 });
 console.log('yards', JSON.stringify(yards));
 const tl = (k) => yards.tally[k] || 0;
-check('the yards carry no patio furniture, grill or lawn chairs', yards.n > 20 && !yards.american.length, yards.american);
+check('the yards carry no patio furniture but a wooden deck\'s seats, no grill or lawn chairs', yards.n > 20 && !yards.american.length, yards.american);
 check('the houses have no porches or back decks', !yards.porches.length, yards.porches);
 check('out back: gravel or concrete, laundry stands, steel sheds', tl('patio:gravel') + tl('patio:concrete') > yards.n * 0.4 && tl('laundry') > 5 && tl('shed') > 5, yards.tally);
 check('nothing is planted or set on the front steps', !yards.stepClash.length, yards.stepClash);
