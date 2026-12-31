@@ -75,7 +75,7 @@
   });
 
   F.family({
-    id: 'flowercooler', name: 'Flower coolers', kind: 'fixture', budget: { l0: 135000, l1: 3200 }, slots: slots(['sliding', 'timber', 'slim', 'open']),
+    id: 'flowercooler', name: 'Flower coolers', kind: 'fixture', budget: { l0: 170000, l1: 3200 }, slots: slots(['sliding', 'timber', 'slim', 'open']),
     dims: { w: () => [1.1, 2.8], d: () => [0.68, 0.82], h: () => [2.05, 2.2] }, rules: () => [], styles: { florist: { look: ['sliding', 'timber', 'slim', 'open'] }, classic: { look: ['timber', 'open', 'sliding', 'slim'] }, modern: { look: ['slim', 'open', 'sliding', 'timber'] } },
     palette: pal, details: (s) => ['case', 'shelf', 'flowers', 'light', s.look === 'open' ? 'grille' : 'door'],
     build(s, lod, m) {
@@ -90,7 +90,7 @@
   });
 
   F.family({
-    id: 'plantstand', name: 'Plant stands', kind: 'shelving', budget: { l0: 70000, l1: 1800 }, slots: slots(['etagere', 'table', 'tiers', 'barrow']),
+    id: 'plantstand', name: 'Plant stands', kind: 'shelving', budget: { l0: 100000, l1: 1800 }, slots: slots(['etagere', 'table', 'tiers', 'barrow']),
     dims: { w: () => [0.9, 1.6], d: () => [0.6, 0.85], h: (s) => (s.look === 'etagere' ? [1.5, 1.75] : s.look === 'tiers' ? [1.25, 1.5] : [1.15, 1.35]) }, rules: () => [], styles: { florist: { look: ['etagere', 'table', 'tiers', 'barrow'] }, classic: { look: ['barrow', 'etagere', 'tiers', 'table'], finish: ['wood'] }, modern: { look: ['tiers', 'table', 'etagere', 'barrow'] } },
     palette: pal, details: (s) => ({ etagere: ['post', 'shelf'], table: ['leg', 'top'], tiers: ['post', 'disc'], barrow: ['tray', 'wheel', 'handle'] })[s.look].concat('plants'),
     build(s, lod, m) {
