@@ -4,16 +4,17 @@
 // F5 stable, F6 nothing floating, F7 no z-fighting or buried parts, F8 real size, F9 honest
 // anchors, F10 levels agree, F11 materials, F12 thin and sliver, F13 rounded edges, F14 required
 // details, F15 collision, F16 same spec same mesh, F17 rules hold. Runs in Node (no browser).
-// Options: --rolls N (seeded rolls per family, default 200), --quick (40 rolls), --verbose,
+// Options: --rolls N (seeded rolls per family, default 200), --quick (30, while a piece is being worked on), --verbose,
 // --shard k/n (the k-th of n shares of the families), --part k/n (the k-th of n shares of each
 // family's specs: run the parts of a slow family side by side), --all (inspect every shape again).
-// Every piece is built every time, but a shape that has passed is not inspected again: out/furniture-passed/
-// keeps a fingerprint of each one that did (its spec, both meshes to the last digit, what it says of itself, its
+// Every piece is built every time, but a shape that has passed is not inspected again: .git/furniture-passed/,
+// shared by every work folder, keeps a fingerprint of each one that did (its spec, both meshes to the last digit, what it says of itself, its
 // budget and the inspection's own code). A piece whose shape changes at all, or a changed inspection, is looked at anew.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -30,7 +31,7 @@ const rollAt = (...a) => Object.assign(F.roll(...a), process.argv.includes('--jp
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
-const ROLLS = flag('--quick') ? 40 : +(args[args.indexOf('--rolls') + 1] || 0) || 200;
+const ROLLS = flag('--quick') ? 30 : +(args[args.indexOf('--rolls') + 1] || 0) || 200;
 const only = flag('--only') ? args[args.indexOf('--only') + 1].split(',') : null; // (--only 41,46: just these rolls of the families named, their specs printed)
 if (only && only.some((o) => !/^\d+$/.test(o))) { console.error('--only takes roll numbers (--only 41,46). For kinds or looks: --kinds ' + only.join(',')); process.exit(2); }
 const kinds = flag('--kinds') ? args[args.indexOf('--kinds') + 1].split(',') : null; // (--kinds front,chamber: only pieces with such a kind, or look, or any other slot; each rolled --rolls times)
@@ -435,7 +436,8 @@ function check(spec, def, B0, B1) {
 }
 
 // ---- what has passed before --------------------------------------------------------------------
-const KEEP = path.join(here, 'out/furniture-passed'), ALL = flag('--all');
+// (one record for every work folder: it lies in the project's own .git, which they share; a list for each inspection)
+const SHARED = (() => { try { return path.resolve(here, execSync('git rev-parse --git-common-dir', { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), 'furniture-passed'); } catch { return path.join(here, 'out/furniture-passed'); } })(), ALL = flag('--all');
 const INSPECTION = (() => { const src = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').replace(/\r\n/g, '\n'); return createHash('sha256').update(src.slice(src.indexOf('// ---- geometry helpers'), src.indexOf('// ---- what has passed before'))).digest('hex'); })();
 const exact = (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : typeof v === 'function' ? 'fn ' + v : v);
 function fingerprint(spec, def, builds) {
@@ -454,9 +456,15 @@ function fingerprint(spec, def, builds) {
   }
   return h.digest('hex').slice(0, 24);
 }
-const passedOf = (fid) => { try { return new Set(JSON.parse(fs.readFileSync(path.join(KEEP, fid + '.json'), 'utf8'))); } catch (e) { return new Set(); } };
-// (a whole run drops what is no longer made; a part or a short one adds to it)
-const keepPassed = (fid, now) => { fs.mkdirSync(KEEP, { recursive: true }); const f = path.join(KEEP, fid + '.json'), tmp = f + '.' + process.pid; fs.writeFileSync(tmp, JSON.stringify([...(only || kinds || part || ROLLS !== 200 ? new Set([...passedOf(fid), ...now]) : now)])); try { fs.renameSync(tmp, f); } catch { fs.rmSync(tmp, { force: true }); } }; // (two parts saving at once: one list is lost, those pieces are only checked again)
+const KEEP = path.join(SHARED, INSPECTION.slice(0, 12));
+const passedOf = (fid) => { try { return new Set(fs.readFileSync(path.join(KEEP, fid + '.txt'), 'utf8').split('\n').filter((l) => l.length === 24)); } catch (e) { return new Set(); } };
+// (only ever added to, a line a shape, so runs side by side and folders with other work lose nothing of each other's; the
+// lists of an inspection nobody has used for two weeks go)
+const keepPassed = (fid, now) => {
+  const had = passedOf(fid), more = [...now].filter((p) => !had.has(p)); fs.mkdirSync(KEEP, { recursive: true }); fs.utimesSync(KEEP, new Date(), new Date());
+  if (more.length) fs.appendFileSync(path.join(KEEP, fid + '.txt'), '\n' + more.join('\n') + '\n');
+};
+if (fs.existsSync(SHARED)) for (const d of fs.readdirSync(SHARED)) { const p = path.join(SHARED, d); try { if (/^[0-9a-f]{12}$/.test(d) && Date.now() - fs.statSync(p).mtimeMs > 14 * 864e5) fs.rmSync(p, { recursive: true, force: true }); } catch { /* another run is at it */ } }
 
 // ---- the specs to build -----------------------------------------------------------------------
 function specsFor(fid) {

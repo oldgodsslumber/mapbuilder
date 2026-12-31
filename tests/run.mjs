@@ -65,7 +65,7 @@ if (flag('--changed')) {
   console.log(`changed since ${ref}: ${changed.length} files -> ${everything ? 'every test' : tests.length + ' tests'}`);
 }
 
-// (the furniture check is hours on its own the first time, before out/furniture-passed is filled: run as FC_SHARDS jobs, each a share of the families)
+// (the furniture check is hours on its own the first time, before the shared .git/furniture-passed is filled: run as FC_SHARDS jobs, each a share of the families)
 const FC_SHARDS = 8;
 const jobs = tests.flatMap((f) => {
   const n = f === 'furniture-check.mjs' ? FC_SHARDS : f === 'storefronts.mjs' ? 3 : f === 'plain-check.mjs' ? 4 : f === 'japan-signs.mjs' ? 8 : f === 'out-pieces.mjs' || f === 'trade-place.mjs' ? 4 : 0; // (the storefront check: every pack, in three parts)
