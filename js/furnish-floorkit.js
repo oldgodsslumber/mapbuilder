@@ -61,7 +61,7 @@
   const dimOf = (k) => (s) => KD[s.kind](s)[k];
   // a slot and the kinds it belongs to (any other kind holds its first value as a placeholder)
   const OWN = { side: ['shisa', 'luckycat'], lid: ['trashcan'], mat: ['mat'], rack: ['umbrella'], vase: ['vase'], kettle: ['kerosene'] };
-  const BIG = { coatrack: 14000, highchair: 13000, icechest: 9000, umbrella: 17000, kerosene: 13000, shisa: 24000, tanuki: 22000, woodstove: 9000, floorfan: 17000 };
+  const BIG = { coatrack: 14000, highchair: 13000, icechest: 9000, umbrella: 17000, kerosene: 13000, shisa: 24000, tanuki: 22000, woodstove: 26000, barrel: 11000, watercooler: 9000, gumball: 16000, mat: 9000, tipjar: 11000, cashtray: 9000, floorfan: 17000 };
 
   const CLOTH = [0x2a3a5a, 0x3a3c40, 0x6a2a2a, 0x8a7a5a, 0x2e4a3a, 0x5a4a6a, 0x1e1e22, 0xb8a888];
   const CAN = [0x2e3032, 0x6a6e72, 0x4a3a2a, 0x2a4a3a, 0x8a8e92];
@@ -132,7 +132,7 @@
         highchair: ['leg', 'seat', 'back', 'arm', 'tray', 'rung'],
         gumball: ['base', 'post', 'body', 'globe', 'gum', 'cap', 'coin'],
         watercooler: ['cabinet', 'recess', 'tap', 'tray', 'collar', 'bottle'],
-        woodstove: ['leg', 'body', 'top', 'door', 'window', 'fire', 'flue', 'ash'],
+        woodstove: ['leg', 'body', 'top', 'door', 'window', 'fire', 'flue', 'ash', 'panel'],
         kerosene: s.kettle === 'kettle' ? ['body', 'grille', 'top', 'panel', 'kettle'] : ['body', 'grille', 'top', 'panel'],
         floorfan: ['base', 'pole', 'motor', 'blade', 'guard', 'hub'],
         barrel: ['barrel', 'hoop', 'head'],
@@ -141,7 +141,7 @@
         easel: ['leg', 'tray', 'board', 'poster'],
         tanuki: ['base', 'body', 'hat', 'snout', 'eye', 'flask', 'ledger'],
         shisa: ['plinth', 'body', 'mane', 'eye', 'fang', 'leg'],
-        vase: s.vase === 'bunch' ? ['vase', 'stem', 'bloom', 'leaf'] : ['vase', 'stem', 'bloom'],
+        vase: s.vase === 'bunch' ? ['vase', 'bloom'] : ['vase', 'stem', 'bloom'],
         luckycat: ['body', 'head', 'ear', 'paw', 'koban', 'collar', 'eye'],
         daruma: ['body', 'face', 'eye'],
         tentcard: ['card', 'print'],
@@ -393,11 +393,12 @@
           box('mat', 'rubber', x0, x1, yf, yb, 0, H * 0.6, N(0.002, 0), kRub);
           const kP = lin(pick([0x3a3a3c, 0x5a4a3a, 0x2a3a4a, 0x8a6a3a, 0x4a2a2a], R));
           if (hi) {
-            const n = Math.max(4, Math.floor((D - 0.1) / 0.04));
-            for (let i = 0; i < n; i++) {
-              const a = yf + 0.05 + ((D - 0.1) * i) / n;
-              box('pile.' + i, 'fabric', x0 + 0.05, x1 - 0.05, a, a + (D - 0.1) / n, H * 0.4, i % 2 ? H : H - 0.0015, 0, i % 2 ? kP : kP.map((v) => v * 0.8), SHARP);
-            }
+            // (a bevelled rubber edge with a bead on it; cords across the pile; on many a smooth field in the middle, a word on it)
+            const e = 0.05, n = Math.max(8, Math.floor((D - 2 * e) / 0.021)), p = (D - 2 * e) / n, word = F.rng((s.colors.seed | 0) + 2)() < 0.6 && W < 2, fw = Math.min(W - 0.24, 1.05) / 2, fh = Math.min(0.13, (D - 0.24) / 2), kD = kP.map((v) => v * 0.7);
+            for (const g of [-1, 1]) { rod('mat', 'rubber', [x0 + 0.02, g * (D / 2 - 0.034), H * 0.6 - 0.001], [x1 - 0.02, g * (D / 2 - 0.034), H * 0.6 - 0.001], 0.0035, kRub, { n: 8 }); rod('mat', 'rubber', [g * (W / 2 - 0.034), yf + 0.02, H * 0.6 - 0.001], [g * (W / 2 - 0.034), yb - 0.02, H * 0.6 - 0.001], 0.0035, kRub, { n: 8 }); }
+            box('pile', 'fabric', x0 + e, x1 - e, yf + e, yb - e, H * 0.4, H * 0.72, 0, kD, SHARP); const cord = (a0, b0, y, k) => { const c9 = Math.ceil((b0 - a0) / 0.3); for (let q = 0; q < c9; q++) cord1(a0 + ((b0 - a0) * q) / c9, a0 + ((b0 - a0) * (q + 1)) / c9, y, k); }, cord1 = (a, b, y, k) => { const pr = [0, 1, 2, 3].map((q) => { const t = Math.PI * (1 - q / 3); return [y + Math.cos(t) * p * 0.42, H * 0.7 + Math.sin(t) * H * 0.29, [0, Math.cos(t), Math.sin(t)]]; }); m.as('pile', 'fabric', () => { for (let q = 0; q < 3; q++) { const [ya, za, na] = pr[q], [yc, zc, nc] = pr[q + 1], f = unit([0, na[1] + nc[1], na[2] + nc[2]]); m.tri([a, ya, za], [b, ya, za], [b, yc, zc], f, k, na, na, nc); m.tri([a, ya, za], [b, yc, zc], [a, yc, zc], f, k, na, nc, nc); } }, { joint: true, solid: false }); };
+            for (let i = 0; i < n; i++) { const y = yf + e + p * (i + 0.5), k = i % 4 === 3 ? kD : kP; if (word && Math.abs(y) < fh + p * 0.5) { cord(x0 + e, -fw, y, k); cord(fw, x1 - e, y, k); } else cord(x0 + e, x1 - e, y, k); }
+            if (word) { box('pile', 'fabric', -fw + 0.004, fw - 0.004, -fh + 0.004, fh - 0.004, H * 0.7, H * 0.93, 0, kP.map((v) => v * 1.1), SHARP); F.flatWords(m, 'pile', 'fabric', 'WELCOME', { o: [0, 0, H * 0.93], u: X, v: Y, w: Z }, fh * 1.15, lin(0xd8ccb0), { mid: true, d: 0.0004, wide: fw * 1.7 }); }
           } else box('pile', 'fabric', x0 + 0.05, x1 - 0.05, yf + 0.05, yb - 0.05, H * 0.4, H, 0, kP, SHARP);
           meta = { mount: 'floor', floor: true, clearance: { front: 0, back: 0, side: 0 } };
         }
@@ -484,11 +485,11 @@
       case 'gumball': {
         // a cast base, a post, the machine's body, a glass globe of gumballs, its cap, the coin mech
         const kM = kAcc, kB = kIron, rb = Math.min(W, D) / 2 - 0.005, Rg = 0.13, zt = H - 0.48;
-        lathe('base', 'iron', [0, 0, 0], Z, [[0, rb], [0.02, rb], [0.04, rb * 0.6], [0.06, 0.05]], N(24, 8), kB);
-        rod('post', 'iron', [0, 0, 0.05], [0, 0, zt + 0.012], 0.025, kB, { n: N(12, 6) });
-        lathe('body', 'powder', [0, 0, zt], Z, [[0, 0.06], [0.02, 0.12], [0.16, 0.12], [0.2, 0.1]], N(24, 8), kM);
+        lathe('base', 'iron', [0, 0, 0], Z, hi ? eased([[0, rb - 0.004], [0.005, rb], [0.016, rb], [0.021, rb * 0.9], [0.03, rb * 0.86], [0.036, rb * 0.62], [0.05, rb * 0.42], [0.07, 0.036], [0.085, 0.03]], 3) : [[0, rb], [0.02, rb], [0.04, rb * 0.6], [0.06, 0.05]], N(40, 8), kB);
+        if (!hi) rod('post', 'iron', [0, 0, 0.05], [0, 0, zt + 0.012], 0.025, kB, { n: 6 }); else { lathe('post', 'iron', [0, 0, 0.078], Z, eased([[0, 0.028], [0.02, 0.033], [0.035, 0.024], [0.1, 0.022], [0.2, 0.0215], [zt * 0.45, 0.022], [zt * 0.45 + 0.02, 0.031], [zt * 0.45 + 0.04, 0.022], [zt - 0.24, 0.0215], [zt - 0.14, 0.024], [zt - 0.115, 0.036], [zt - 0.09, 0.044], [zt - 0.0665, 0.05]], 3), 22, kB); }
+        lathe('body', hi ? 'gloss' : 'powder', [0, 0, zt], Z, hi ? eased([[0, 0.055], [0.004, 0.098], [0.012, 0.118], [0.024, 0.12], [0.03, 0.112], [0.036, 0.11], [0.09, 0.108], [0.15, 0.106], [0.156, 0.114], [0.17, 0.116], [0.176, 0.106], [0.19, 0.092], [0.2, 0.086]], 3) : [[0, 0.06], [0.02, 0.12], [0.16, 0.12], [0.2, 0.1]], N(40, 8), kM); if (hi) for (let q = 0; q < 20; q++) { const a = -Math.PI / 2 + 0.62 + (q * (2 * Math.PI - 1.24)) / 19; bent('body', 'gloss', [[Math.cos(a) * 0.1085, Math.sin(a) * 0.1085, zt + 0.042], [Math.cos(a) * 0.1078, Math.sin(a) * 0.1078, zt + 0.05], [Math.cos(a) * 0.1055, Math.sin(a) * 0.1055, zt + 0.138], [Math.cos(a) * 0.1055, Math.sin(a) * 0.1055, zt + 0.146]], 0.0068, kM, 8, (e) => (e % 3 ? 1 : 0.4), X); }
         const zg = zt + 0.2 + Rg * Math.sin(60 * D2R) - 0.003;
-        ball('globe', 'glass', [0, 0, zg], Rg, lin(0xe0ecf0), { a0: -60, a1: 75, n: N(24, 12), np: 10, as: { solid: false, sharp: true } });
+        ball('globe', 'glass', [0, 0, zg], Rg, lin(0xe0ecf0), { a0: -60, a1: 75, n: N(40, 12), np: 16, as: { solid: false } });
         if (hi) {
           // the fill: a cap of the globe's inside, its top flat, balls on it
           const Ri = Rg - 0.004, prof = [], s0 = Math.sin(-60 * D2R);
@@ -497,11 +498,11 @@
           const zf = zg + Math.sin(20 * D2R) * Ri, rf = Ri * Math.cos(20 * D2R) - 0.014;
           const GUM = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0x3a8a4a, 0xf2f0ea, 0xe8742a, 0x8a4ab8];
           void GUM; for (let i = 0; i < 26; i++) { const a = i * 2.4, rr = (rf + 0.004) * Math.sqrt((i + 0.5) / 26); LG.piece('gum', [Math.cos(a) * rr, Math.sin(a) * rr, zf + 0.004 * (1 - rr / rf)], 'candy', 0, i, 0.0215, undefined, 9); }
-          box('coin', 'chrome', -0.04, 0.04, -0.135, -0.105, zt + 0.06, zt + 0.15, 0.006, kC);
-          lathe('coin.knob', 'chrome', [0, -0.134, zt + 0.1], [0, -1, 0], [[0, 0.025], [0.012, 0.025], [0.018, 0.018]], 16, kC);
-          box('coin.chute', 'chrome', -0.03, 0.03, -0.145, -0.11, zt + 0.02, zt + 0.05, 0.005, kC);
+          // (the mechanism: a plate on the body, a slot over a wing handle to turn, the price, a little door that swings)
+          m.as('globe', 'chrome', () => K.torus(m, [0, 0, zt + 0.199], Z, 0.0745, 0.006, 36, 8, kC), { joint: true }); box('coin', 'chrome', -0.043, 0.043, -0.123, -0.095, zt + 0.052, zt + 0.15, 0.007, kC); lathe('coin.knob', 'chrome', [0, -0.1225, zt + 0.094], [0, -1, 0], eased([[0, 0.03], [0.003, 0.0305], [0.006, 0.026], [0.011, 0.024], [0.013, 0.012], [0.02, 0.011]], 2), 28, kC); m.as('coin.knob', 'chrome', () => K.rbox(m, [0, -0.1445, zt + 0.094], unit([1, 0, 0.45]), 0.0235, Y, 0.0055, unit([-0.45, 0, 1]), 0.0065, 0.0045, kC), { joint: true }); box('coin', 'rubber', -0.0135, 0.0135, -0.1238, -0.1222, zt + 0.1345, zt + 0.1375, 0, kBlack, SHARP); F.flatWords(m, 'coin', 'gloss', F.JP ? '100' : '25', { o: [0.0295, -0.1231, zt + 0.1355], u: X, v: Z, w: [0, -1, 0] }, 0.009, lin(0xb8322a), { mid: true, d: 0.0003 });
+          box('coin.chute', 'chrome', -0.032, 0.032, -0.132, -0.1, zt + 0.004, zt + 0.047, 0.006, kC); box('coin.chute', 'gloss', -0.024, 0.024, -0.1385, -0.131, zt + 0.009, zt + 0.0405, 0.003, kM.map((v) => v * 0.8)); rod('coin.chute', 'chrome', [-0.028, -0.1335, zt + 0.0405], [0.028, -0.1335, zt + 0.0405], 0.003, kC, { n: 8 }); box('coin.chute', 'chrome', -0.009, 0.009, -0.1435, -0.1375, zt + 0.0095, zt + 0.0145, 0.002, kC);
         }
-        lathe('cap', 'powder', [0, 0, zg + Rg * Math.sin(75 * D2R) - 0.006], Z, [[0, 0.05], [0.04, 0.045], [H - (zg + Rg * Math.sin(75 * D2R) - 0.006), 0.02]], N(16, 8), kM);
+        const z9 = zg + Rg * Math.sin(75 * D2R) - 0.006, h9 = H - z9; if (!hi) lathe('cap', 'powder', [0, 0, z9], Z, [[0, 0.05], [0.04, 0.045], [h9, 0.02]], 8, kM); else { lathe('cap', 'gloss', [0, 0, z9], Z, eased([[0, 0.044], [0.003, 0.054], [0.01, 0.055], [0.015, 0.048], [h9 * 0.5, 0.042], [h9 * 0.8, 0.026], [h9 * 0.9, 0.016]], 3), 32, kM); lathe('cap', 'chrome', [0, 0, z9 + h9 * 0.88], Z, [[0, 0.013], [h9 * 0.05, 0.0145], [h9 * 0.09, 0.0125], [h9 * 0.12, 0.007]], 18, kC); }
         meta = { mount: 'floor', clearance: { front: 0.5, back: 0, side: 0 } };
         break;
       }
@@ -509,44 +510,61 @@
         // a cabinet with a recessed front, two taps over a drip tray, a collar on top, the bottle
         // upside down in it, water in the bottle
         const zc = H - 0.5, kCab = lin(pick([0xf2f0ea, 0xd8dadc, 0x6a6e72], R));
-        box('cabinet', 'powder', x0, x1, yf, yb, 0, zc, N(0.012, 0), kCab);
-        box('tray', 'plastic', x0 + 0.04, x1 - 0.04, yf - 0.05, yf + 0.01, zc - 0.32, zc - 0.29, N(0.006, 0), kDark);
-        if (hi) {
-          box('recess', 'plastic', x0 + 0.05, x1 - 0.05, yf - 0.002, yf + 0.006, zc - 0.3, zc - 0.08, 0.002, kDark);
-          box('tap.0', 'plastic', -0.075, -0.035, yf - 0.04, yf, zc - 0.15, zc - 0.11, 0.004, lin(0x2f5fa8));
-          box('tap.1', 'plastic', 0.035, 0.075, yf - 0.04, yf, zc - 0.15, zc - 0.11, 0.004, lin(0xc83a32));
-          lathe('collar', 'plastic', [0, 0, zc - 0.005], Z, [[0, 0.075], [0.03, 0.07]], 20, kCab);
+        if (!hi) { box('cabinet', 'powder', x0, x1, yf, yb, 0, zc, 0, kCab); box('tray', 'plastic', x0 + 0.04, x1 - 0.04, yf - 0.05, yf + 0.01, zc - 0.32, zc - 0.29, 0, kDark); box('recess', 'plastic', x0 + 0.05, x1 - 0.05, yf - 0.003, yf + 0.006, zc - 0.29, zc - 0.09, 0, kDark); }
+        else {
+          // (a cabinet with a real hollow in its front, a door below it, taps you push, a tray with a grid)
+          const za = zc - 0.31, zb = zc - 0.085, e = 0.034, yr = yf + 0.105, xi = W / 2 - e, kS = kCab.map((v) => v * 0.55); box('cabinet', 'powder', x0, x1, yf, yb, 0.016, za, 0.016, kCab); box('cabinet', 'powder', x0, x1, yf, yb, zb, zc, 0.016, kCab); for (const g of [-1, 1]) box('cabinet', 'powder', g < 0 ? x0 : xi, g < 0 ? -xi : x1, yf + 0.001, yb, za - 0.02, zb + 0.02, 0.0155, kCab); box('cabinet', 'powder', -xi - 0.01, xi + 0.01, yr + 0.004, yb - 0.001, za - 0.02, zb + 0.02, 0.002, kCab); for (const [x, y, i] of T.corners(x0 + 0.035, x1 - 0.035, yf + 0.035, yb - 0.035)) lathe('cabinet.foot.' + i, 'rubber', [x, y, 0], Z, [[0, 0.013], [0.0175, 0.016]], 12, kDark);
+          box('recess', 'plastic', -xi - 0.002, xi + 0.002, yr, yr + 0.006, za - 0.002, zb + 0.002, 0, kS, SHARP); for (const g of [-1, 1]) box('recess', 'plastic', g < 0 ? -xi - 0.001 : xi - 0.004, g < 0 ? -xi + 0.004 : xi + 0.001, yf + 0.018, yr + 0.003, za - 0.001, zb + 0.001, 0.0015, kS); box('recess', 'plastic', -xi, xi, yf + 0.01, yr + 0.002, zb - 0.008, zb + 0.002, 0.0015, kS);
+          for (const [g, c] of [[-1, 0x2f5fa8], [1, 0xc83a32]]) { const x = g * xi * 0.45, nm = 'tap.' + (g > 0 ? 1 : 0), zt = zb - 0.042, k = lin(c); box(nm, 'plastic', x - 0.017, x + 0.017, yr - 0.044, yr + 0.002, zt - 0.016, zt + 0.018, 0.006, kWhite); lathe(nm, 'plastic', [x, yr - 0.032, zt - 0.046], Z, [[0, 0.0055], [0.002, 0.0072], [0.022, 0.0085], [0.032, 0.0115]], 16, kWhite); box(nm, 'plastic', x - 0.013, x + 0.013, yr - 0.055, yr - 0.043, zt - 0.04, zt + 0.013, 0.004, k); lathe(nm, 'lamp', [x, yf - 0.0002, zb + 0.032], [0, -1, 0], [[0, 0.0042], [0.0016, 0.0038]], 12, lin(g > 0 ? 0xf06a4a : 0x5ab0f0)); box(nm, 'plastic', x - 0.016, x + 0.016, yf - 0.0012, yf + 0.0008, zb + 0.048, zb + 0.053, 0, k, SHARP); }
+          box('tray', 'plastic', -xi + 0.004, xi - 0.004, yf - 0.045, yr - 0.004, za - 0.002, za + 0.012, 0.004, kDark); for (const [a, b, c, d] of [[-xi + 0.004, xi - 0.004, yf - 0.045, yf - 0.039], [-xi + 0.004, -xi + 0.01, yf - 0.0395, yr - 0.005], [xi - 0.01, xi - 0.004, yf - 0.0395, yr - 0.005]]) box('tray', 'plastic', a, b, c, d, za + 0.01, za + 0.021, 0.002, kDark); for (let q = 0; q < 9; q++) { const x = -xi + 0.0185 + (q * (2 * xi - 0.037)) / 8; box('tray', 'chrome', x - 0.0025, x + 0.0025, yf - 0.0385, yr - 0.006, za + 0.0115, za + 0.0165, 0, kC, SHARP); } box('tray', 'plastic', -xi + 0.02, xi - 0.02, yf - 0.03, yf + 0.002, za - 0.022, za, 0.006, kDark);
+          box('cabinet.door', 'powder', x0 + 0.018, x1 - 0.018, yf - 0.006, yf + 0.002, 0.055, za - 0.04, 0.0045, kCab.map((v) => Math.min(1, v * 1.06))); box('cabinet.door', 'plastic', x1 - 0.044, x1 - 0.032, yf - 0.017, yf - 0.005, za - 0.2, za - 0.09, 0.004, kDark); for (let q = 0; q < 5; q++) box('cabinet.door', 'plastic', -0.07, 0.07, yf - 0.0068, yf - 0.0055, 0.08 + q * 0.012, 0.0845 + q * 0.012, 0, kBlack, SHARP); for (let q = 0; q < 9; q++) box('cabinet', 'plastic', x0 + 0.05, x1 - 0.05, yb - 0.0006, yb + 0.0006, 0.12 + q * 0.018, 0.127 + q * 0.018, 0, kBlack, SHARP);
+          lathe('collar', 'plastic', [0, 0, zc - 0.004], Z, eased([[0, 0.1], [0.006, 0.102], [0.018, 0.092], [0.034, 0.066], [0.038, 0.05], [0.036, 0.034]], 2), 32, kCab);
         }
         const Lb = H - zc - 0.02, kG = lin(0xbcd8ec);
-        lathe('bottle', 'glass', [0, 0, hi ? zc + 0.02 : zc - 0.005], Z, hi ? [[0, 0.03], [0.05, 0.03], [0.09, 0.11], [0.12, 0.135], [Lb * 0.45, 0.135], [Lb * 0.48, 0.128], [Lb * 0.52, 0.135], [Lb - 0.03, 0.13], [Lb, 0.1]] : [[0, 0.135], [Lb + 0.025, 0.135]], N(24, 8), kG, NONSOLID);
-        if (hi) lathe('bottle.water', 'glass', [0, 0, zc + 0.02 + 0.125], Z, [[0, 0.134], [Lb * 0.45 - 0.125, 0.134], [Lb * 0.45 - 0.12, 0.127], [Lb * 0.52 - 0.125, 0.127], [Lb * 0.52 - 0.12, 0.134], [Lb * 0.7, 0.134]], 24, lin(0x8ab8e0), NONSOLID);
+        lathe('bottle', 'glass', [0, 0, hi ? zc + 0.02 : zc - 0.005], Z, hi ? [[0, 0.03], [0.05, 0.03], [0.09, 0.11], [0.12, 0.135], [Lb * 0.45, 0.135], [Lb * 0.48, 0.128], [Lb * 0.52, 0.135], [Lb * 0.7, 0.135], [Lb * 0.73, 0.128], [Lb * 0.77, 0.135], [Lb - 0.03, 0.13], [Lb - 0.008, 0.115], [Lb, 0.095]] : [[0, 0.135], [Lb + 0.025, 0.135]], N(36, 8), kG, { as: { solid: false } }); if (hi) { m.as('bottle', 'plastic', () => K.torus(m, [0, 0, zc + 0.036], Z, 0.034, 0.005, 24, 7, lin(0x2f5fa8)), { joint: true }); F.skin(m, 'bottle.label', 'paper', 10, 2, (u, v) => { const a = -Math.PI / 2 + (u - 0.5) * 1.5; return [Math.cos(a) * 0.1362, Math.sin(a) * 0.1362, zc + 0.02 + Lb * (0.56 + 0.12 * v)]; }, (u, v) => (v < 0.5 ? lin(0x2f6fb8) : lin(0xf2f6f8)), { flip: false }); for (let q = 0; q < 7; q++) ball('bottle.water', 'glass', [0.05 * Math.cos(q * 2.4), 0.05 * Math.sin(q * 2.4), zc + 0.17 + q * 0.02], 0.004 + 0.0015 * (q % 3), lin(0xe8f4fa), { n: 8, np: 4 }); }
+        if (hi) lathe('bottle.water', 'glass', [0, 0, zc + 0.02 + 0.125], Z, [[0, 0.134], [Lb * 0.45 - 0.125, 0.134], [Lb * 0.45 - 0.12, 0.127], [Lb * 0.52 - 0.125, 0.127], [Lb * 0.52 - 0.12, 0.134], [Lb * 0.7, 0.134]], 36, lin(0x8ab8e0), { as: { solid: false } });
         meta = { mount: 'floor', clearance: { front: 0.6, back: 0, side: 0 } };
         break;
       }
       case 'woodstove': {
         // cast iron: four legs, the firebox, a top plate, the door with its window on the fire, an
         // ash lip, cast side panels, the flue straight up with a damper
-        const zb = 0.16, zt = 0.8, kI = lin(pick([0x2a2a2a, 0x1e2022, 0x3a2a24, 0x2a3a30], R));
-        for (const [x, y, i] of T.corners(x0 + 0.06, x1 - 0.06, yf + 0.1, yb - 0.08)) lathe('leg.' + i, 'iron', [x, y, 0], Z, [[0, 0.03], [0.06, 0.022], [zb + 0.012, 0.028]], N(12, 4), kI);
-        box('body', 'iron', x0 + 0.02, x1 - 0.02, yf + 0.04, yb - 0.02, zb, zt, N(0.012, 0), kI);
-        box('top', 'iron', x0, x1, yf + 0.02, yb, zt, zt + 0.025, N(0.006, 0), kI);
-        box('door', 'iron', -W * 0.3, W * 0.3, yf + 0.02, yf + 0.045, 0.27, 0.68, N(0.01, 0), kI);
-        box('ash', 'iron', -W * 0.34, W * 0.34, yf, yf + 0.05, 0.2, 0.24, N(0.006, 0), kI);
-        if (hi) {
-          box('fire', 'lamp', -W * 0.3 + 0.04, W * 0.3 - 0.04, yf + 0.017, yf + 0.022, 0.36, 0.6, 0.002, lin(0xff7a2a));
-          box('window', 'glass', -W * 0.3 + 0.035, W * 0.3 - 0.035, yf + 0.0125, yf + 0.0165, 0.355, 0.605, 0, lin(0x3a2a20), NONSOLID);
-          rod('door.handle', 'iron', [W * 0.3 - 0.04, yf + 0.025, 0.48], [W * 0.3 - 0.04, yf - 0.02, 0.48], 0.008, kI, { n: 8 });
-          rod('door.handle.grip', 'chrome', [W * 0.3 - 0.04, yf - 0.02, 0.48], [W * 0.3 - 0.13, yf - 0.02, 0.48], 0.011, kC, { n: 8 });
-        }
-        else box('door.handle', 'iron', W * 0.3 - 0.141, W * 0.3 - 0.029, yf - 0.031, yf + 0.025, 0.469, 0.491, 0, kI, SHARP);
-        if (hi) {
-          for (const [a, b, j] of [[x0 + 0.012, x0 + 0.024, 0], [x1 - 0.024, x1 - 0.012, 1]]) box('panel.' + j, 'iron', a, b, yf + 0.12, yb - 0.1, zb + 0.1, zt - 0.08, 0.004, kI.map((v) => v * 1.15));
+        const zb = 0.16, zt = 0.8, kI = lin(pick([0x46484a, 0x3e4246, 0x5a4238, 0x40584a], R));
+        if (!hi) {
+          for (const [x, y, i] of T.corners(x0 + 0.06, x1 - 0.06, yf + 0.1, yb - 0.08)) lathe('leg.' + i, 'iron', [x, y, 0], Z, [[0, 0.03], [zb + 0.012, 0.028]], 4, kI);
+          box('body', 'iron', x0 + 0.02, x1 - 0.02, yf + 0.04, yb - 0.02, zb, zt, 0, kI); box('top', 'iron', x0, x1, yf + 0.02, yb, zt, zt + 0.025, 0, kI); box('door', 'iron', -W * 0.3, W * 0.3, yf + 0.02, yf + 0.045, 0.27, 0.68, 0, kI); box('fire', 'lamp', -W * 0.3 + 0.05, W * 0.3 - 0.05, yf + 0.016, yf + 0.022, 0.37, 0.61, 0, lin(0xd8641e)); box('ash', 'iron', -W * 0.34, W * 0.34, yf, yf + 0.05, 0.2, 0.24, 0, kI); box('door.handle', 'iron', W * 0.3 - 0.05, W * 0.3 - 0.02, yf - 0.03, yf + 0.025, 0.42, 0.54, 0, kI, SHARP);
+        } else {
+          const kP = kI.map((v) => v * 1.35), ya = yf + 0.04, yz = yb - 0.02, xa = x0 + 0.02, xb = x1 - 0.02, ow = W * 0.3 - 0.045, oz0 = 0.345, oz1 = 0.63, dq = 0.016;
+          // (bowed legs with a foot, a hollow firebox lined with brick)
+          for (const [x, y, i] of T.corners(x0 + 0.075, x1 - 0.075, yf + 0.115, yb - 0.095)) { const g = Math.sign(x), h = Math.sign(y); bent('leg.' + i, 'iron', flow([[x - g * 0.004, y - h * 0.004, zb + 0.005], [x + g * 0.012, y + h * 0.012, zb - 0.02], [x + g * 0.016, y + h * 0.016, zb - 0.06], [x + g * 0.004, y + h * 0.004, 0.045], [x + g * 0.012, y + h * 0.012, 0.016]], 4), 0.0225, kI, 12, (q, n) => 1.25 - (0.65 * q) / (n - 1), X); lathe('leg.' + i, 'iron', [x + g * 0.013, y + h * 0.013, 0], Z, [[0, 0.021], [0.004, 0.026], [0.012, 0.026], [0.022, 0.014]], 16, kI); }
+          box('body', 'iron', xa, xa + 0.04, ya, yz, zb, zt, 0.012, kI); box('body', 'iron', xb - 0.04, xb, ya, yz, zb, zt, 0.012, kI); box('body', 'iron', xa + 0.02, xb - 0.02, ya + 0.0006, yz - 0.0006, zb + 0.0006, oz0 - 0.03, 0.002, kI); box('body', 'iron', xa + 0.02, xb - 0.02, ya + 0.0006, yz - 0.0006, oz1 + 0.03, zt - 0.0006, 0.002, kI); box('body', 'iron', xa + 0.02, xb - 0.02, yz - 0.04, yz - 0.0008, oz0 - 0.05, oz1 + 0.05, 0.002, kI); for (const g of [-1, 1]) box('body', 'iron', g < 0 ? xa + 0.02 : ow - 0.004, g < 0 ? -ow + 0.004 : xb - 0.02, ya + 0.0008, ya + 0.03, oz0 - 0.04, oz1 + 0.04, 0.002, kI);
+          const bx = xb - 0.04, by = yz - 0.04, kBr = [0x4a3428, 0x3e2c22, 0x54392a].map((v) => lin(v)); for (let q = 0; q < 5; q++) { const z = oz0 - 0.031 + q * 0.0715, c = 4, o = q % 2 ? 0.5 : 0; for (let e = -1; e < c; e++) { const w = (2 * bx) / c, a = Math.max(-bx, -bx + (e + o) * w + 0.0025), b = Math.min(bx, -bx + (e + 1 + o) * w - 0.0025); if (b - a > 0.02) box('body.brick', 'brick', a, b, by - 0.018, by + 0.002, z, z + 0.067, 0.0025, kBr[(q * 2 + e + 3) % 3]); } }
+          // (a grate, two logs with their ends lit and one across them, coals, flames)
+          for (let q = 0; q < 9; q++) box('fire.grate', 'iron', -0.13 + q * 0.0325 - 0.004, -0.13 + q * 0.0325 + 0.004, ya + 0.07, by - 0.03, oz0 - 0.031, oz0 - 0.004, 0, kBlack, SHARP);
+          const ym = (ya + by) / 2, zl = oz0 + 0.028, log = (a, b, rr, q) => { const u = unit(sub(b, a)), L = Math.hypot(...sub(b, a)), e1 = unit(cross(u, Z)), e2 = cross(e1, u); F.skin(m, 'fire.log', 'oak', 12, 14, (p, v) => { const t = v * 2 * Math.PI, w = rr * (1 + 0.07 * Math.sin(t * 3 + p * 5 + q) + 0.05 * Math.sin(t * 5 - p * 9) + 0.04 * Math.sin(p * 17 + q)); return add(add(a, scl(u, p * L)), add(scl(e1, Math.cos(t) * w), scl(e2, Math.sin(t) * w))); }, (p, v) => { const c = Math.sin(p * 13 + v * 21 + q) + Math.sin(v * 37 - p * 6); return c > 1.05 ? lin(0xd84a10) : lin(c > 0 ? 0x2c211a : 0x1a1512); }, { wrap: true, flip: true, as: { solid: false } }); for (const [p, w] of [[a, scl(u, -1)], [b, u]]) lathe('fire.log', 'oak', add(p, scl(w, -0.006)), w, [[0, rr * 0.94], [0.0065, rr * 0.93], [0.0075, rr * 0.3]], 14, lin(0x6a4a30)); };
+          log([-0.15, ym - 0.045, zl], [0.14, ym - 0.03, zl + 0.004], 0.031, 1); log([-0.13, ym + 0.05, zl + 0.004], [0.155, ym + 0.04, zl], 0.034, 4); log([-0.1, ym - 0.05, zl + 0.052], [0.08, ym + 0.055, zl + 0.062], 0.027, 7);
+          const LG = F.rng((s.colors.seed | 0) + 3); for (let q = 0; q < 26; q++) { const e = 0.009 + 0.007 * LG(), x = (LG() - 0.5) * 0.3, y = ym + (LG() - 0.5) * 0.15; lathe('fire.grate', LG() < 0.6 ? 'lamp' : 'iron', [x, y, oz0 - 0.0085], unit([LG() - 0.5, LG() - 0.5, 2]), [[0, e], [e * 0.7, e * 0.9], [e * 1.1, e * 0.4]], 6, lin([0xf0601a, 0xc83a10, 0x3a2a24][q % 3])); }
+          for (let q = 0; q < 9; q++) { const x = -0.115 + q * 0.029, h9 = (0.13 + 0.08 * LG()) * (1 - Math.abs(q - 4) * 0.09), y = ym - 0.035 + 0.07 * LG(), ph = LG() * 6, w9 = 0.021 + 0.01 * LG(); F.sheet(m, true, 'fire', 'lamp', (u, v) => { const w = w9 * (v < 0.3 ? 0.75 + 0.25 * Math.sin((v / 0.3) * Math.PI / 2) : Math.max(0.07, 1 - ((v - 0.3) / 0.7) ** 1.25)); return [x + 0.014 * Math.sin(v * 5 + ph) * v + (u - 0.5) * 2 * w, y + 0.012 * Math.cos(v * 4 + ph) + 0.4 * w * (u - 0.5) * (q % 2 ? 1 : -1), oz0 + 0.02 + v * (h9 + 0.03)]; }, lin(0xf08a20), { nu: 6, nv: 18, t: 0.002, paint: (i, j) => { const e = Math.min(1, Math.max(0, j / 17 + 0.22 * Math.abs(i - 2.5) / 2.5 - 0.12)), C9 = [[1, 0.78, 0.3], [1, 0.52, 0.09], [0.95, 0.24, 0.025], [0.62, 0.07, 0.008]], g = e * 2.999, a = C9[Math.floor(g)], b = C9[Math.floor(g) + 1], f = g % 1; return a.map((v, q) => v + (b[q] - v) * f); } }); }
+          // (the top: a rolled edge, two round lids with their notches, a rail in front)
+          box('top', 'iron', x0, x1, yf + 0.02, yb, zt, zt + 0.025, 0.0105, kI); for (const g of [-1, 1]) { const x = g * W * 0.235, y = yf + 0.175; lathe('top', 'iron', [x, y, zt + 0.0245], Z, [[0, 0.088], [0.002, 0.087], [0.0021, 0.082], [0.0012, 0.0815], [0.0012, 0.079], [0.003, 0.078], [0.0034, 0.05], [0.0026, 0.048], [0.0034, 0.046], [0.0034, 0.004]], 32, kP); box('top', 'iron', x - 0.005, x + 0.005, y - 0.064, y - 0.05, zt + 0.0272, zt + 0.0288, 0, kBlack, SHARP); }
+          bent('rail', 'brass', Array.from({ length: 11 }, (_, q) => [xa + 0.012 + ((xb - xa - 0.024) * q) / 10, yf + 0.0052, zt + 0.0125]), 0.005, kGold, 8); for (const x of [xa + 0.034, xb - 0.034]) bent('rail', 'brass', [[x, yf + 0.024, zt + 0.0125], [x, yf + 0.0056, zt + 0.0125]], 0.0036, kGold, 10); for (const [x, d] of [[xa + 0.0125, -1], [xb - 0.0125, 1]]) lathe('rail', 'brass', [x, yf + 0.0052, zt + 0.0125], [d, 0, 0], [[0, 0.0055], [0.002, 0.0074], [0.006, 0.0074], [0.0095, 0.004]], 12, kGold);
+          // (the door: a molded frame round the glass, hinge pins, a spring handle that stays cool, the air wheel)
+          const d0 = 0.27, d1 = 0.68, dx = W * 0.3, y0 = yf + 0.017, y1 = yf + 0.0415; for (const [a, b, c, d] of [[-dx, dx, d0, oz0 + 0.012], [-dx, dx, oz1 - 0.012, d1]]) box('door', 'iron', a, b, y0, y1, c, d, 0.008, kI); for (const g of [-1, 1]) box('door', 'iron', g < 0 ? -dx : ow - 0.014, g < 0 ? -ow + 0.014 : dx, y0, y1, d0, d1, 0.008, kI);
+          const gx = ow - 0.012, g0 = oz0 + 0.01, g1 = oz1 - 0.01; m.as('door', 'iron', () => { const P = [], c9 = 0.03; for (const [cx, cz, a0] of [[gx - c9, g1 - c9, 0], [-gx + c9, g1 - c9, 1], [-gx + c9, g0 + c9, 2], [gx - c9, g0 + c9, 3]]) for (let q = 0; q <= 5; q++) { const a = (a0 + q / 5) * Math.PI / 2; P.push([cx + Math.cos(a) * (c9 + 0.004), y0 + 0.0015, cz + Math.sin(a) * (c9 + 0.004)]); } K.sweepPath(m, P, K.circle(0.0052, 8), kP, Y, { closed: true, miter: true }); }, { joint: true });
+          box('window', 'glass', -gx - 0.004, gx + 0.004, yf + 0.0265, yf + 0.0305, g0 - 0.004, g1 + 0.004, 0, lin(0x6a5848), SHARP); for (const z of [d0 + 0.06, d1 - 0.06]) { lathe('door', 'iron', [-dx - 0.004, yf + 0.026, z - 0.024], Z, [[0, 0.0065], [0.004, 0.0095], [0.044, 0.0095], [0.048, 0.0065], [0.055, 0.0045]], 14, kI); box('door', 'iron', -dx - 0.026, -dx - 0.003, yf + 0.026, ya + 0.004, z - 0.016, z + 0.016, 0.002, kI); }
+          const hx = dx - 0.022, hz = 0.485; bent('door.handle', 'iron', [[hx, y0 + 0.004, hz + 0.05], [hx, yf - 0.006, hz + 0.05], [hx, yf - 0.014, hz + 0.043], [hx, yf - 0.0165, hz + 0.03], [hx, yf - 0.0165, hz - 0.05]], 0.0055, kI, 10, null, X); for (let q = 0; q < 13; q++) m.as('door.handle', 'chrome', () => K.torus(m, [hx, yf - 0.0165, hz - 0.047 + q * 0.0062], unit([0.12, 0, 1]), 0.0092, 0.0025, 14, 6, kC), { joint: true }); lathe('door', 'iron', [hx, y0 + 0.001, hz + 0.05], [0, -1, 0], [[0, 0.0125], [0.004, 0.0125], [0.007, 0.0085]], 16, kI);
+          lathe('door', 'iron', [0, y0 + 0.0005, 0.305], [0, -1, 0], [[0, 0.026], [0.005, 0.0255], [0.007, 0.022], [0.0071, 0.008], [0.013, 0.007], [0.0145, 0.004]], 28, kP); for (let q = 0; q < 6; q++) { const a = (q / 6) * 2 * Math.PI; lathe('door', 'rubber', [Math.cos(a) * 0.0155, y0 - 0.0064, 0.305 + Math.sin(a) * 0.0155], [0, -1, 0], [[0, 0.0038], [0.0008, 0.0038]], 9, kBlack); }
+          // (the ash shelf, a lip on it; raised panels at the sides, a ring and leaves cast in each; the maker's plate)
+          box('ash', 'iron', -W * 0.34, W * 0.34, yf, ya + 0.004, 0.214, 0.232, 0.006, kI); box('ash', 'iron', -W * 0.34, W * 0.34, yf, yf + 0.009, 0.2135, 0.243, 0.0035, kI); for (const g of [-1, 1]) bent('ash', 'iron', flow([[g * W * 0.27, ya + 0.003, 0.175], [g * W * 0.27, yf + 0.032, 0.183], [g * W * 0.27, yf + 0.018, 0.216]], 4), 0.006, kI, 8, null, X);
+          for (const g of [-1, 1]) { const xs = g < 0 ? xa : xb, nm = 'panel.' + (g > 0 ? 1 : 0), A = [yf + 0.12, yb - 0.1, zb + 0.09, zt - 0.08], fx = (d) => [Math.min(xs - g * 0.002, xs + g * d), Math.max(xs - g * 0.002, xs + g * d)]; F.rim((a, b, c, d) => box(nm, 'iron', ...fx(0.008), a, b, c, d, 0.003, kP), ...A, 0.024); const cy = (A[0] + A[1]) / 2, cz = (A[2] + A[3]) / 2; for (const e of [0.05, 0.085]) m.as(nm, 'iron', () => K.torus(m, [xs + g * 0.0005, cy, cz], X, e, 0.0048, 32, 8, kP), { joint: true }); for (let q = 0; q < 8; q++) { const a = (q / 8) * 2 * Math.PI, p = (e) => [xs + g * 0.0005, cy + Math.cos(a) * e, cz + Math.sin(a) * e]; bent(nm, 'iron', [p(0.012), p(0.026), p(0.042)], 0.0062, kP, 8, (e) => [0.4, 1, 0.3][e], X); bent(nm, 'iron', [p(0.092), p(0.112), p(0.135)], 0.0068, kP, 8, (e) => [0.5, 1, 0.25][e], X); } }
         }
         const yF = yb - 0.15, zF = zt + 0.02, Lf = H - zF;
-        lathe('flue', 'iron', [0, yF, zF], Z, hi ? [[0, 0.09], [0.04, 0.09], [0.045, 0.076], [Lf * 0.5 - 0.01, 0.076], [Lf * 0.5, 0.08], [Lf * 0.5 + 0.02, 0.08], [Lf * 0.5 + 0.025, 0.076], [Lf, 0.076]] : [[0, 0.09], [Lf, 0.09]], N(20, 6), kI);
-        if (hi) {
-          rod('flue.damper', 'iron', [0.07, yF, zF + 0.3], [0.1, yF, zF + 0.3], 0.006, kI, { n: 8 });
-          box('flue.damper.grip', 'oak', 0.1, 0.16, yF - 0.012, yF + 0.012, zF + 0.288, zF + 0.312, 0.004, kWood);
+        if (!hi) lathe('flue', 'iron', [0, yF, zF], Z, [[0, 0.09], [Lf, 0.09]], 6, kI);
+        else {
+          // (a collar bolted down, lengths of pipe pushed one into the next, each crimped at its end, a seam up the back)
+          lathe('flue', 'iron', [0, yF, zF], Z, eased([[0, 0.1], [0.008, 0.101], [0.016, 0.09], [0.05, 0.087], [0.055, 0.0765]], 2), 32, kI); for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + 0.78; lathe('flue', 'chrome', [Math.cos(a) * 0.0945, yF + Math.sin(a) * 0.0945, zF + 0.012], Z, [[0, 0.0058], [0.004, 0.0056], [0.0055, 0.003]], 6, kI.map((v) => v * 2)); }
+          const n = Math.max(2, Math.round(Lf / 0.42)), l = (Lf - 0.045) / n; for (let q = 0; q < n; q++) { const z = zF + 0.045 + q * l; lathe('flue', 'iron', [0, yF, z], Z, [[0, 0.0755], ...(q ? [[0.003, 0.0785], [0.012, 0.0792], [0.016, 0.0765], [0.022, 0.079], [0.026, 0.0765]] : []), [l * 0.5, 0.0762], [l + (q < n - 1 ? 0.004 : 0), 0.0755]], 28, kI); if (q) for (let e = 0; e < 3; e++) { const a = e * 2.09 + 0.6; lathe('flue', 'chrome', [Math.cos(a) * 0.076, yF + Math.sin(a) * 0.076, z + 0.034], [Math.cos(a), Math.sin(a), 0], [[0, 0.0036], [0.0022, 0.003]], 8, kC); } }
+          const zd = zF + 0.3, xd = -0.0765; bent('flue.damper', 'chrome', [[xd + 0.004, yF, zd], [xd - 0.028, yF, zd]], 0.0042, kC, 8, null, Z); for (let q = 0; q < 9; q++) m.as('flue.damper', 'chrome', () => K.torus(m, [xd - 0.03 - q * 0.0056, yF, zd], unit([1, 0, 0.1]), 0.0085, 0.0023, 12, 6, kC), { joint: true }); bent('flue.damper', 'chrome', [[xd - 0.027, yF, zd], [xd - 0.08, yF, zd]], 0.0062, kC, 8, null, Z);
         }
         meta = { mount: 'floor', clearance: { front: 0.9, back: 0.3, side: 0.3 } };
         break;
@@ -624,16 +642,22 @@
         // a whiskey barrel on end: bulged staves, four hoops, the head on top (it serves as a table)
         const r = Math.min(W, D) / 2 - 0.006, prof = [[0, 0.88 * r], [0.1 * H, 0.94 * r], [0.5 * H, r], [0.9 * H, 0.94 * r], [H - 0.002, 0.88 * r]];
         const rAt = (t) => { for (let i = 0; i + 1 < prof.length; i++) if (t <= prof[i + 1][0]) { const f = (t - prof[i][0]) / (prof[i + 1][0] - prof[i][0]); return prof[i][1] + (prof[i + 1][1] - prof[i][1]) * f; } return prof[prof.length - 1][1]; };
-        lathe('barrel', 'oak', [0, 0, 0], Z, hi ? prof : [[0, r], [H, r]], N(24, 12), kWood);
-        if (hi) {
-          for (const [f, i] of [[0.09, 0], [0.3, 1], [0.7, 2], [0.91, 3]]) {
-            const ta = f * H - 0.022, tb = f * H + 0.022;
-            band('hoop.' + i, 'iron', [0, 0, 0], Z, [[ta, rAt(ta) + 0.0012], [tb, rAt(tb) + 0.0012]], 24, kIron);
+        if (!hi) lathe('barrel', 'oak', [0, 0, 0], Z, [[0, r], [H, r]], 12, kWood);
+        else {
+          // (every stave its own wood, a groove between each and the next; the ends of them stand over the head)
+          const nS = 20, R9 = F.rng((s.colors.seed | 0) + 5), tone = Array.from({ length: nS }, () => { const v = 0.78 + 0.4 * R9(); return kWood.map((w, q) => w * v * (q === 0 ? 1.03 : 1)); }), smooth = radius(eased(prof, 6)), dk = kWood.map((v) => v * 0.32), gr = { grain: Z };
+          F.skin(m, 'barrel', 'oak', 16, nS * 4, (u, v) => { const g = Math.round(v * nS * 4) % 4, z = u * (H - 0.002); return [Math.cos(v * 2 * Math.PI + (g === 1 ? -0.055 : g === 3 ? 0.055 : 0)) * (smooth(z) - (g === 0 ? 0.0042 : 0)), Math.sin(v * 2 * Math.PI + (g === 1 ? -0.055 : g === 3 ? 0.055 : 0)) * (smooth(z) - (g === 0 ? 0.0042 : 0)), z]; }, (u, v) => { const g = Math.floor(v * nS * 4); return g % 4 === 0 || g % 4 === 3 ? tone[Math.floor(g / 4)].map((w) => w * 0.62) : tone[Math.floor(g / 4)]; }, { wrap: true, flip: true, as: { solid: false, ...gr } }); void dk;
+          const rt = prof[4][1]; lathe('barrel', 'oak', [0, 0, H - 0.045], Z, [[0, rt - 0.003], [0.043, rt - 0.0008], [0.045, rt - 0.004], [0.045, rt - 0.017], [0.0425, rt - 0.02], [0.012, rt - 0.022], [0.011, 0.02]], 60, kWood.map((v) => v * 0.9)); lathe('barrel', 'oak', [0, 0, 0], Z, [[0, prof[0][1] - 0.02], [0, prof[0][1] - 0.002], [0.02, prof[0][1] - 0.001]], 60, kWood.map((v) => v * 0.7));
+          for (const [f, i, w] of [[0.055, 0, 0.022], [0.145, 1, 0.018], [0.32, 2, 0.02], [0.68, 3, 0.02], [0.855, 4, 0.018], [0.945, 5, 0.022]]) {
+            const z = f * H, ta = z - w, tb = z + w, e = 0.0006; lathe('hoop.' + i, 'iron', [0, 0, 0], Z, [[ta, smooth(ta) - 0.004], [ta, smooth(ta) + e + 0.0012], [ta + 0.0015, smooth(ta) + e + 0.0026], [z, smooth(z) + e + 0.0028], [tb - 0.0015, smooth(tb) + e + 0.0026], [tb, smooth(tb) + e + 0.0012], [tb, smooth(tb) - 0.004]], 60, kIron, { caps: [false, false], as: { solid: false } });
+            for (const [a, q] of [[i * 1.1 - 1.7, 0.4], [i * 1.1 - 1.62, -0.4]]) lathe('hoop.' + i, 'iron', [Math.cos(a) * (smooth(z) + 0.0024), Math.sin(a) * (smooth(z) + 0.0024), z + q * w], [Math.cos(a), Math.sin(a), 0], [[0, 0.0062], [0.002, 0.0052], [0.0032, 0.002]], 10, kIron.map((v) => v * 1.5));
           }
-          lathe('head', 'oak', [0, 0, H - 0.004], Z, [[0, 0.8 * r], [0.004, 0.8 * r]], 24, kWood.map((v) => v * 0.8));
-          lathe('barrel.bung', 'oak', [0, -0.995 * r + 0.006, 0.5 * H], [0, -1, 0], [[0, 0.025], [0.012, 0.022]], 12, kWood.map((v) => v * 0.7));
+          // (the head: five boards doweled edge to edge, let in below the rim, a brand burned in it)
+          const rh = rt - 0.0205, zh = H - 0.0185; for (let q = 0; q < 5; q++) { const a = -rh + (q * 2 * rh) / 5 + 0.0007, b = -rh + ((q + 1) * 2 * rh) / 5 - 0.0007, P = []; for (let e = 0; e <= 6; e++) { const y = a + ((b - a) * e) / 6; P.push([Math.sqrt(Math.max(0, rh * rh - y * y)), y]); } for (let e = 6; e >= 0; e--) { const y = a + ((b - a) * e) / 6; P.push([-Math.sqrt(Math.max(0, rh * rh - y * y)), y]); } const Q = P.filter((p, e) => Math.hypot(p[0] - P[(e + 1) % 14][0], p[1] - P[(e + 1) % 14][1]) > 1e-4); m.as('head', 'oak', () => F.slab(m, { o: [0, 0, zh], u: X, v: Y, w: Z }, Q, 0, 0.0095, 0, tone[q * 3].map((v) => v * 0.92), { nE: 1, nT: 1 }), { joint: true, sharp: true, grain: X }); }
+          F.flatWords(m, 'head', 'oak', 'OLD MILL', { o: [0, 0.045, zh + 0.0096], u: X, v: Y, w: Z }, 0.05, kWood.map((v) => v * 0.22), { mid: true, d: 0.0003 }); F.flatWords(m, 'head', 'oak', 'NO 47', { o: [0, -0.05, zh + 0.0096], u: X, v: Y, w: Z }, 0.034, kWood.map((v) => v * 0.22), { mid: true, d: 0.0003 }); m.as('head', 'oak', () => K.torus(m, [0, 0, zh + 0.0093], Z, rh * 0.8, 0.0014, 48, 5, kWood.map((v) => v * 0.22)), { joint: true });
+          lathe('barrel.bung', 'oak', [0, -r + 0.004, 0.5 * H], [0, -1, 0], eased([[0, 0.027], [0.005, 0.026], [0.012, 0.022], [0.014, 0.008]], 2), 18, kWood.map((v) => v * 0.6));
         }
-        meta = { mount: 'floor', clearance: { front: 0.5, back: 0, side: 0 }, surfaces: [{ rect: [-0.5 * r, -0.5 * r, 0.5 * r, 0.5 * r], z: H }] };
+        meta = { mount: 'floor', clearance: { front: 0.5, back: 0, side: 0 }, surfaces: [{ rect: [-0.5 * r, -0.5 * r, 0.5 * r, 0.5 * r], z: H - 0.009 }] };
         break;
       }
       case 'crates': {
@@ -802,17 +826,12 @@
         const BLOOM = [0xc83a52, 0xf2f0ea, 0xe8c83a, 0xe8742a, 0xb85ab8, 0xf2a8b8];
         if (s.vase === 'bunch') {
           const hv = 0.45 * H, rv = Math.min(0.065, W * 0.25), rbl = Math.min(0.045, W * 0.15), ring = W / 2 - rbl - 0.004;
-          lathe('vase', 'china', [0, 0, 0], Z, hi ? [[0, rv * 0.75], [0.15 * hv, rv], [0.6 * hv, rv * 0.92], [0.9 * hv, rv * 0.7], [hv, rv * 0.78]] : [[0, rv], [hv, rv]], N(20, 6), lin(s.colors.glaze));
-          const nb = 6 + Math.floor(R() * 3), kL = lin(0x3a6a3a);
+          const shp = F.rng((s.colors.seed | 0) + 4)() * 4 | 0, VP = [[[0, 0.72], [0.02, 0.78], [0.3, 1], [0.6, 0.93], [0.88, 0.62], [0.96, 0.62], [1, 0.76]], [[0, 0.62], [0.02, 0.68], [0.4, 0.8], [0.8, 0.96], [0.97, 1], [1, 0.98]], [[0, 0.56], [0.03, 0.6], [0.12, 0.42], [0.2, 0.5], [0.5, 1], [0.75, 0.86], [0.92, 0.6], [1, 0.74]], [[0, 0.9], [0.015, 0.96], [0.5, 0.97], [0.8, 0.98], [0.9, 0.86], [0.95, 0.7], [1, 0.72]]][shp].map(([a, b]) => [a * hv, b * rv]);
+          if (!hi) lathe('vase', 'china', [0, 0, 0], Z, [[0, rv], [hv, rv]], 6, lin(s.colors.glaze)); else { const kz = lin(s.colors.glaze), P = eased(VP, 4), rm = VP[VP.length - 1][1], rf = radius(P); lathe('vase', 'china', [0, 0, 0], Z, [...P, [hv + 0.0012, rm - 0.002], [hv - 0.002, rm - 0.0045], [hv - 0.03, rm * 0.86], [hv - 0.031, rm * 0.3]], 36, kz); if (shp !== 1) for (const f of [0.3, 0.36]) m.as('vase', 'china', () => K.torus(m, [0, 0, f * hv], Z, rf(f * hv) - 0.0002, 0.0013, 40, 5, kz.map((v) => v * 0.45)), { joint: true }); else for (let i = 0; i < 18; i++) { const a = (i / 18) * 2 * Math.PI; bent('vase', 'china', [0.06, 0.12, 0.5, 0.88, 0.93].map((f) => [Math.cos(a) * (rf(f * hv) - 0.0008), Math.sin(a) * (rf(f * hv) - 0.0008), f * hv]), 0.0032, kz, 6, (q) => (q === 0 || q === 4 ? 0.3 : 1), X); } }
+          const nb = 6 + Math.floor(R() * 3), kL = lin(0x3a6a3a); void nb;
           if (hi) {
-            const tops = [[0, 0, H - rbl]];
-            for (let i = 0; i < nb - 1; i++) { const a = (i * 2 * Math.PI) / (nb - 1); tops.push([Math.cos(a) * ring, Math.sin(a) * ring, H - rbl - 0.06 * H - 0.04 * R() * H]); }
-            tops.forEach((p, i) => {
-              const b0 = [p[0] * 0.15, p[1] * 0.15, hv - 0.012];
-              rod('stem.' + i, 'fabric', b0, sub(p, [0, 0, rbl * 0.6]), 0.003, kL, { n: 5 });
-              ball('bloom.' + i, 'fabric', p, rbl, lin(BLOOM[(i + (s.colors.seed % 6)) % BLOOM.length]), { sq: 0.75, n: 12, np: 5 });
-            });
-            for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.5; ball('leaf.' + i, 'fabric', [Math.cos(a) * rv * 0.7, Math.sin(a) * rv * 0.7, hv + 0.02], 0.035, kL, { sq: 0.5, n: 10, np: 4 }); }
+            // (cut flowers, the shop's own)
+            const Q9 = F.rng((s.colors.seed | 0) + 9), B9 = F.blooms(m, true, Q9, T), kd = ['rose', 'tulip', 'daisy', 'lily', 'hydrangea', 'rose'][s.colors.seed % 6], hx = { rose: [0xc83a52, 0xf2a8b8, 0xf2ece2], tulip: [0xe8c83a, 0xc83a52, 0xf2f0ea], daisy: [0xf6f2ea, 0xf0c8d4, 0xe8c83a], lily: [0xf2f0ea, 0xe8742a, 0xf2a8b8], hydrangea: [0x7a9ac8, 0xb0a0d0, 0xdce8d8] }[kd]; B9.bunch('bloom', 0, 0, hv - 0.0315, W / 2 - 0.004, H - hv + 0.0315, { kind: kd, k: hx[(s.colors.seed >> 3) % 3], mix: (s.colors.seed >> 5) % 3 === 0 });
           } else {
             box('stem', 'fabric', -0.02, 0.02, -0.02, 0.02, hv - 0.01, H - 0.12 * H - 2 * rbl + 0.01, 0, kL, SHARP);
             lathe('bloom', 'fabric', [0, 0, H - 0.12 * H - 2 * rbl], Z, [[0, ring * 0.95 + rbl], [0.12 * H + 2 * rbl, ring * 0.95 + rbl]], 8, lin(BLOOM[s.colors.seed % 6]));
@@ -821,10 +840,9 @@
         } else {
           // a bud vase: one stem, a leaf, one bloom
           const hv = 0.5 * H, r = W / 2 - 0.002, rbl = Math.min(0.025, r * 0.9);
-          lathe('vase', mV, [0, 0, 0], Z, hi ? [[0, 0.9 * r], [0.1 * hv, r], [0.45 * hv, r], [0.75 * hv, 0.35 * r], [hv, 0.3 * r], [hv + 0.004, 0.36 * r]] : [[0, r], [hv + 0.004, r]], N(16, 6), kV, mV === 'glass' ? NONSOLID : {});
-          const top = [0.006, 0, H - rbl * 0.8];
-          rod('stem', 'fabric', [0, 0, hv - 0.012], sub(top, [0, 0, rbl * 0.5]), 0.0025, lin(0x3a6a3a), { n: 5 });
-          ball('bloom', 'fabric', top, rbl, lin(pick(BLOOM, R)), { sq: 0.8, n: N(12, 6), np: 5 });
+          lathe('vase', mV, [0, 0, 0], Z, hi ? [...eased([[0, 0.84 * r], [0.03 * hv, 0.93 * r], [0.25 * hv, r], [0.48 * hv, 0.9 * r], [0.72 * hv, 0.42 * r], [0.92 * hv, 0.27 * r], [hv, 0.36 * r]], 4), [hv + 0.003, 0.35 * r], [hv + 0.001, 0.28 * r], [hv - 0.014, 0.2 * r], [hv - 0.0145, 0.05 * r]] : [[0, r], [hv + 0.004, r]], N(32, 8), kV, mV === 'glass' ? { as: { solid: false } } : {});
+          const top = [hi ? 0.006 : 0, 0, H - rbl * 0.8], kl = lin(0x3a6a3a), kb = pick(BLOOM, R); if (!hi) { rod('stem', 'fabric', [0, 0, hv - 0.012], sub(top, [0, 0, rbl * 0.5]), 0.0025, kl, { n: 5 }); ball('bloom', 'fabric', top, rbl, lin(kb), { sq: 0.8, n: 6, np: 5 }); }
+          else { const Q9 = F.rng((s.colors.seed | 0) + 9), B9 = F.blooms(m, true, Q9, T), kd = ['rose', 'tulip', 'daisy', 'lily', 'sun'][s.colors.seed % 5], lean = kd === 'daisy' || kd === 'sun' || kd === 'lily' ? [0.25, -0.6, 0.85] : [0.12, -0.2, 1], ax = unit(lean), p = add(top, [0, 0, -rbl * 0.25]); const e2 = add(p, scl(ax, rbl * (kd === 'sun' || kd === 'daisy' ? 0.05 : -0.3))), e0 = [0, 0, hv - 0.0135], lb = (e2[2] - e0[2]) * 0.45, e1 = add(e2, scl(ax, -lb)); e1[0] *= 0.6; e1[1] = Math.max(-0.006, Math.min(0.006, e1[1])); bent('stem', 'fabric', Array.from({ length: 13 }, (_, q) => { const t = q / 12; return [0, 1, 2].map((d) => (1 - t) * (1 - t) * e0[d] + 2 * t * (1 - t) * e1[d] + t * t * e2[d]); }), 0.0019, kl, 7, null, X); B9.head('bloom', kd, p, ax, rbl * 0.98, lin(kd === 'sun' ? 0xe8b020 : kb)); const cup = { rose: [-0.92, -0.5, 0.63], tulip: [-1.05, -0.76, 0.46], lily: [-0.95, -0.6, 0.17], daisy: [-0.75, -0.32, 0.2], sun: [-0.5, -0.04, 0.52] }[kd]; if (cup) lathe('bloom', 'felt', add(p, scl(ax, rbl * cup[0])), ax, [[0, 0.0016], [rbl * (cup[1] - cup[0]) * 0.45, rbl * cup[2] * 0.72], [rbl * (cup[1] - cup[0]), rbl * cup[2]], [rbl * (cup[1] - cup[0]) * 0.8, rbl * cup[2] * 0.3]], 9, kl); for (const [t, a, l] of [[0.22, 0.4, 0.05], [0.4, 3.4, 0.042], [0.55, 1.9, 0.032]]) B9.blade('stem', 'felt', [-0.002, 0.002, hv + (H - hv) * t], [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.75], Math.min(l, H * 0.2), 0.016, kl.map((v) => v * (0.9 + t * 0.5)), 0.0012); }
         }
         break;
       }
@@ -858,7 +876,7 @@
         // an egg of red paper-mache with a pale face, one eye filled in, brows and whiskers brushed on, gold on its belly
         const Rr = W / 2, hk = pick([0xc8281e, 0xc8281e, 0xc8281e, 0xd8b050, 0xf2f0ea, 0x2a2a2a], R), kR = lin(hk);
         const ts = [0, 0.03, 0.1, 0.3, 0.5, 0.7, 0.85, 0.95, 1], rs = [0.62, 0.76, 0.88, 1, 0.97, 0.85, 0.63, 0.38, 0.1], prof = eased(ts.map((t, q) => [t * H, rs[q] * Rr]), 3);
-        lathe('body', 'gloss', [0, 0, 0], Z, prof, N(32, 8), kR);
+        lathe('body', 'gloss', [0, 0, 0], Z, prof, N(52, 8), kR);
         if (hi) {
           const A = painter([0, 0, 0], radius(prof)), g = Rr, zf = 0.6 * H, L = 0.00095, kF = lin(hk === 0xf2f0ea ? 0xf0c8a8 : 0xf4ead8), kInk = lin(0x14110f), kLine = hk === 0x2a2a2a || hk === 0xc8281e ? kGold : lin(0x8a5a1a);
           A.dab('face', 'gloss', 0, zf, (t) => { const c = Math.cos(t), v = Math.sin(t); return [c * 0.6 * g * (1 - 0.1 * v), v * 0.42 * g - (v > 0 ? 0.09 * g * Math.exp(-c * c * 14) : 0)]; }, L, kF, 32);
@@ -890,25 +908,26 @@
       case 'tipjar': {
         // a glass jar, bills and coins in it, a paper label round it
         const r = W / 2 - 0.002;
-        lathe('jar', 'glass', [0, 0, 0], Z, hi ? [[0, r * 0.95], [0.01, r], [H * 0.85, r], [H * 0.9, r * 0.85], [H, r * 0.85]] : [[0, r], [H, r]], N(24, 8), lin(0xdcecec), NONSOLID);
-        if (hi) {
-          lathe('cash', 'paper', [0, 0, 0.005], Z, [[0, r - 0.001], [0.3 * H, r - 0.001]], 20, lin(0x8aa878));
-          for (let i = 0; i < 3; i++) { const x = (i - 1) * 0.022; box('cash.bill.' + i, 'paper', x - 0.025, x + 0.025, -0.012 + i * 0.01, -0.009 + i * 0.01, 0.3 * H, 0.3 * H + 0.05 + 0.02 * i, 0, lin(0x9ab888), SHARP); }
-          for (let i = 0; i < 4; i++) { const a = i * 1.7; lathe('cash.coin.' + i, 'brass', [Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, 0.3 * H + 0.004], Z, [[0, 0.011], [0.0036, 0.011]], 10, i % 2 ? kGold : lin(0xc8ccce)); }
-          band('label', 'paper', [0, 0, 0], Z, [[0.45 * H, r + 0.0015], [0.7 * H, r + 0.0015]], 24, lin(s.colors.accent));
+        if (!hi) lathe('jar', 'glass', [0, 0, 0], Z, [[0, r], [H, r]], 8, lin(0xdcecec), NONSOLID);
+        else {
+          // (thick glass, a rolled mouth; folded bills pushed in, change in a heap at the bottom; a card tied on with string)
+          const kG = lin(0xdcecec); lathe('jar', 'glass', [0, 0, 0], Z, eased([[0, r * 0.86], [0.004, r * 0.96], [0.014, r], [H * 0.72, r], [H * 0.82, r * 0.93], [H * 0.87, r * 0.82]], 3).concat([[H * 0.9, r * 0.8], [H * 0.905, r * 0.84], [H * 0.925, r * 0.84], [H * 0.93, r * 0.8], [H * 0.97, r * 0.81], [H * 0.985, r * 0.85], [H, r * 0.83], [H * 0.992, r * 0.77]]), 40, kG, { as: { solid: false } }); lathe('jar', 'glass', [0, 0, 0.0035], Z, [[0, r * 0.84], [0.003, r * 0.9]], 32, kG);
+          const Q9 = F.rng((s.colors.seed | 0) + 11), rI = r - 0.004; for (let i = 0; i < 26; i++) { const l = Math.floor(i / 9), a = i * 2.39996, q = (rI - 0.013) * Math.sqrt(((i % 9) + 0.4) / 9), rc = [0.0095, 0.0105, 0.0121][i % 3], t = unit([(Q9() - 0.5) * 0.7, (Q9() - 0.5) * 0.7, 2]); lathe('cash.bill', i % 4 === 1 ? 'brass' : 'chrome', [Math.cos(a) * q, Math.sin(a) * q, 0.0065 + l * 0.0042 + Q9() * 0.002], t, [[0, rc - 0.0003], [0.0003, rc], [0.0017, rc], [0.002, rc - 0.0008], [0.0017, rc - 0.0014]], 14, i % 4 === 1 ? lin(0xb8683a) : i % 5 === 2 ? kGold : lin(0xc8ccce)); }
+          const zb = 0.012, hb = Math.min(H * 0.8, 0.13); for (let i = 0; i < 5; i++) { const a = -0.5 + i * 1.15 + Q9() * 0.5, c = Math.cos(a), sn = Math.sin(a), y0 = -0.02 + i * 0.0105, ph = Q9() * 6, w = 0.029, hh = hb * (0.78 + 0.3 * Q9()), g = [0x9ab088, 0xa8b890, 0x8ea684][i % 3]; F.sheet(m, true, 'cash.bill', 'paper', (u, v) => { const x = (u - 0.5) * 2 * w * 0.86, b = 0.011 * Math.cos((u - 0.5) * 3.4) + 0.004 * Math.sin(v * 5 + ph + u * 2) - 0.005, y = y0 * 0.75 + b, l = Math.min(1, (rI - 0.002) / Math.hypot(x, y)); return [(x * Math.cos(a * 0.35) - y * Math.sin(a * 0.35)) * l, (x * Math.sin(a * 0.35) + y * Math.cos(a * 0.35)) * l, zb + v * hh + (1 - v) * 0.0022 * Math.sin(u * 7 + i * 1.7)]; }, lin(g), { nu: 12, nv: 14, t: 0.0009, paint: (p, q) => lin(p === 0 || p === 11 || q === 13 ? 0xd8dcc4 : Math.hypot((p - 5.5) / 3.2, (q - 9) / 2.6) < 1 ? 0x5a7458 : (p + q) % 5 === 0 ? 0x7e9874 : g) }); void c; void sn; }
+          const zl = H * 0.46, yl = -r - 0.0035, cw = Math.min(0.043, r * 0.72), ch = Math.min(0.026, H * 0.15); box('label', 'paper', -cw, cw, yl - 0.0006, yl + 0.0006, zl - ch, zl + ch, 0, kWhite, SHARP); F.flatWords(m, 'label', 'paper', 'THANK YOU', { o: [0, yl - 0.0007, zl + ch * 0.3], u: X, v: Z, w: [0, -1, 0] }, ch * 0.62, lin(s.colors.accent), { mid: true, d: 0.0002, wide: cw * 1.75 }); m.as('label', 'paper', () => { const P = Array.from({ length: 22 }, (_, i) => { const q = (i / 22) * 2 * Math.PI; return [0.0065 * Math.sin(q) ** 3, 0.00041 * (13 * Math.cos(q) - 5 * Math.cos(2 * q) - 2 * Math.cos(3 * q) - Math.cos(4 * q))]; }), o = [0, yl - 0.0009, zl - ch * 0.45]; P.forEach(([a, b], i) => { const [e, g] = P[(i + 1) % 22]; m.tri(o, [e, o[1], o[2] + g], [a, o[1], o[2] + b], [0, -1, 0], lin(0xc83a3a)); }); }, { joint: true, solid: false }); const zs = zl + ch - 0.004; m.as('label', 'fabric', () => K.torus(m, [0, 0, zs], Z, r + 0.0012, 0.0014, 40, 6, lin(0xb89a68)), { joint: true }); for (const g of [-1, 1]) lathe('label', 'fabric', [g * (cw - 0.006), yl + 0.0045, zs], [0, -1, 0], [[0, 0.0016], [0.0062, 0.0016]], 8, lin(0xb89a68));
         }
         break;
       }
       case 'bell': {
         // a service bell: a base, the chrome dome, the plunger
         const Rr = W / 2, kB = lin(pick([0x2a2a2a, 0x6a4a32, 0xd8b050], R));
-        lathe('base', 'plastic', [0, 0, 0], Z, [[0, Rr], [0.012, Rr], [0.018, Rr * 0.85]], N(20, 6), kB);
+        lathe('base', 'plastic', [0, 0, 0], Z, hi ? eased([[0, Rr * 0.95], [0.003, Rr], [0.008, Rr], [0.011, Rr * 0.94], [0.014, Rr * 0.95], [0.018, Rr * 0.84]], 2) : [[0, Rr], [0.012, Rr], [0.018, Rr * 0.85]], N(40, 6), kB);
         const Rd = Rr * 0.82, hd = H - 0.025;
         const prof = [];
-        for (let i = 0; i <= 6; i++) { const a = (i / 6) * 80 * D2R; prof.push([Math.sin(a) * (hd - 0.018), Rd * Math.cos(a)]); }
-        lathe('dome', 'chrome', [0, 0, 0.016], Z, prof, N(24, 6), kC);
+        const nq = N(14, 6); if (hi) prof.push([-0.0002, Rd * 1.02], [0.0016, Rd * 1.03]); for (let i = hi ? 1 : 0; i <= nq; i++) { const a = (i / nq) * 80 * D2R; prof.push([Math.sin(a) * (hd - 0.018), Rd * Math.cos(a)]); }
+        lathe('dome', 'chrome', [0, 0, 0.016], Z, prof, N(44, 6), kC); if (hi) lathe('plunger', 'chrome', [0, 0, 0.016 + (hd - 0.018) * 0.975], Z, [[0, 0.0085], [0.0016, 0.0082], [0.003, 0.0055]], 18, kC);
         rod('plunger', 'chrome', [0, 0, 0.016 + (hd - 0.018) * 0.95], [0, 0, H - 0.006], 0.003, kC, { n: 6 });
-        ball('plunger.knob', 'chrome', [0, 0, H - 0.0065], 0.0065, kC, { n: N(10, 4), np: 4 });
+        ball('plunger.knob', 'chrome', [0, 0, H - 0.0065], 0.0065, kC, { n: N(18, 4), np: N(9, 4) });
         break;
       }
       case 'cashtray': {
@@ -917,7 +936,8 @@
         openBox('tray', 'plastic', x0, x1, yf, yb, 0, H, kT, { t: 0.006, floorT: 0.004, over: true });
         if (hi) {
           box('mat', 'rubber', x0 + 0.007, x1 - 0.007, yf + 0.007, yb - 0.007, 0.0035, 0.0072, 0, kT.map((v) => v * 1.4), SHARP);
-          for (let i = 0; i < 3; i++) lathe('coin.' + i, 'brass', [x0 + 0.04 + i * 0.045, (R() - 0.5) * 0.03, 0.007], Z, [[0, 0.011 + 0.002 * i], [0.0036, 0.011 + 0.002 * i]], 12, i === 1 ? kGold : lin(0xc8ccce));
+          for (let a = 0, nx = Math.floor((W - 0.03) / 0.011), ny = Math.floor((D - 0.03) / 0.011); a < nx; a++) for (let b = 0; b < ny; b++) lathe('mat', 'rubber', [((a + 0.5) / nx - 0.5) * (W - 0.03), ((b + 0.5) / ny - 0.5) * (D - 0.03), 0.0071], Z, [[0, 0.0026], [0.0012, 0.0011]], 5, kT.map((v) => v * 1.6));
+          for (let i = 0; i < 3; i++) lathe('coin.' + i, 'brass', [x0 + 0.04 + i * 0.045, (R() - 0.5) * 0.03, 0.0078], Z, [[0, 0.0106 + 0.002 * i], [0.0004, 0.011 + 0.002 * i], [0.0029, 0.011 + 0.002 * i], [0.0033, 0.0102 + 0.002 * i], [0.0029, 0.0094 + 0.002 * i]], 22, i === 1 ? kGold : lin(0xc8ccce));
         }
         break;
       }
