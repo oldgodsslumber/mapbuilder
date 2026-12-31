@@ -145,12 +145,24 @@ const shel = await W(() => {
   return o;
 });
 console.log('shelters', JSON.stringify(shel));
-const domes = await W(() => {
+const domes = await W(async () => {
+  await MB.interiorsLive.load(); // (the salt sheds are furniture)
   const o = { depots: 0, domes: 0, outLot: 0, at: null };
   for (const b of MB.doc.list('buildings')) if (b.buildingType === 'rjy-road-depot') {
     o.depots++;
     const y = MB.furniture.yard(b), d = y && y.props.find((p) => p.t === 'saltdome');
-    if (!d) continue;
+    if (!d) {
+      // (a planned depot, js/trade-rules.js: its salt stands in sheds, all of each one inside the lot and off the building)
+      const sheds = MB.tradeYard.pieces(b).filter((q) => q.spec.family === 'saltshed'), lot = MB.doc.get('lots', b.lot);
+      if (!sheds.length) continue;
+      o.domes++;
+      for (const q of sheds) for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const x = i * q.spec.w / 2, z = j * q.spec.d / 2, p = y.world(q.u + x * Math.cos(q.a) - z * Math.sin(q.a), q.v + x * Math.sin(q.a) + z * Math.cos(q.a));
+        if (!MB.geom.pointInPoly(lot.polygon, p[0], p[1]) || MB.geom.pointInPoly(b.resolved.footprint, p[0], p[1])) o.outLot++;
+      }
+      if (!o.at) o.at = [...y.world(sheds[0].u, sheds[0].v), b.resolved.frontDir];
+      continue;
+    }
     o.domes++;
     const lot = MB.doc.get('lots', b.lot), r = d.len / 2 + 0.4;
     for (let i = 0; i < 16; i++) { const p = y.world(d.u + Math.cos(i / 16 * 6.283) * r, d.v + Math.sin(i / 16 * 6.283) * r); if (!MB.geom.pointInPoly(lot.polygon, p[0], p[1])) { o.outLot++; break; } }
@@ -175,7 +187,7 @@ const silos = await W(() => {
 });
 console.log('silos', JSON.stringify(silos));
 check('round silos beside most dairy barns, inside the lot and clear of the barn', silos.barns === 0 || (silos.silos >= silos.barns * 0.5 && silos.bad === 0), silos);
-check("the road depots keep a salt dome out back, inside the lot and clear of the sheds", domes.depots === 0 || (domes.domes > 0 && domes.outLot === 0), domes);
+check("the road depots keep a salt dome or shed, inside the lot and clear of the sheds", domes.depots === 0 || (domes.domes >= domes.depots * 0.9 && domes.outLot === 0), domes);
 check('car shelters built for the snow over some Hokkaido and steep-roof houses\' pads', shel.houses === 0 || shel.shelters > 0, shel);
 check('nothing drawn passes through anything else (lib-clash.mjs)', clash.props > 30 && clashOk(clash), clashBad(clash));
 const focus = async (type, dist, pitch, turn = 25) => {
