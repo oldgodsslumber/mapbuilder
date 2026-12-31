@@ -2009,6 +2009,46 @@ tool chests and racks stay where they were (`carlift`, `garagemachine`, `metalma
   for the look it needs.
 - No words. Budgets: 12,000 (shapestand) to 34,000 (traps).
 
+### Factory machines (`js/furnish-millkit.js`, then one family to a trade)
+
+`F.millKit` is what they are all put together from: legs, belts, motors, control cabinets, pipes, tanks, hoppers, fences,
+platforms and the goods that lie on them. It has no pieces of its own. `millFam` makes a family; `millOf` hands a machine
+its parts. Sizes come from `MACHINES` in `js/factory-rules.js`. Work runs from left to right, the front is where people stand.
+
+- Four looks: facsteel, facgreen, facblue, facwhite. What a machine makes goes with its look (fish, vegetables, meat,
+  bread; hotel, hospital, workwear, restaurant linen), so one room keeps one look and changes the seed.
+- `foodline` (`js/furnish-foodline.js`): icebins, fillet, rails, grinder, prep, kettles, oven, retort, freezer, canline,
+  packline, palletizer, stall, lots, icetank, iceblocks.
+- `linenline` (`js/furnish-linenline.js`): sorting, washers, tunnel, dryers, ironer.
+- `tankline`: mill, brewhouse, tanks, vats, press, stills, steamer, koji, bottler, washerline, pasteur, jars.
+- `printline`: rolls, webpress, sheetpress, plates, binding, bundler.
+- `handline`: carding, spinning, looms, reeling, basins, cutting, sewing, lasting, pianos, strings.
+- `assyline`: cnc, weld, assembly, inspect, stamping.
+- `hallgear`: jig, sections, plasma, forms, batcher, lathe, veneer, glue, hotpress, trim. Stands and jigs only: the ship or
+  the plane itself is not modeled.
+- `bulkline`: bins, hammer, mixer, pellet, roller, sifter, bagger, crusher, pans, centrifuge, dryer, reactor, column, drums,
+  tearoll.
+- `cleanline`: servers, batteries, airunits, tools, pumps, testers.
+- For utilities and depots (`F.plantKit` in `js/furnish-heatline.js` is what they share: mounds, ladders, rails, gratings,
+  stairs, bolted shells; sizes in `js/utility-rules.js`, front a small walkway deep):
+  `heatline`: coalheap, coalmill, boilers, oldboilers, turbine, ash, fans, bigpumps, softener, chillers, icetanks, heatex,
+  hottank, towers. `wireline`: transformer, switchgear, relays, cableracks, frame, switches, operators.
+  `wasteline`: bunker, heapwall, furnace, gasclean, sortbelt, baler, chute.
+  `depotline`: filters, dosing, retorts, winding, trucksets, bodywork, sorttable. No vehicle is drawn.
+- Large plates are never left bare. `c.dress(name, material, box, color, sides, {w, p, r})` gives a side what such a machine
+  really has: joints with bolts, and in their cells what `w` lists (0 hatch with a handle, 1 louver, 2 cable box, 4 round
+  cover, 6 steel door with hinges and latch, 9 corner bolts only). Concrete gets the joints of its formwork. `c.cover` is a
+  round lid, `c.stays` the posts that hold a brick furnace, `c.bands` the joints of a round shell. Ends, backs and low tops
+  of large boxes get it by themselves (not where the machine dressed that side, and not the sides named in `c.skip`: put
+  `c.skip = 't'` where goods lie on the top).
+- A machine over its triangle budget is built again with fewer fittings (`c.lite` 1, then 2). It should stay the exception.
+- In the families after `linenline`, `millFam`'s last argument says which parts are one thing, by kind (`'*'`: by all):
+  `'kettle leg stack; pipe valve'`. Their far forms draw valves and gauges as plain boxes, so both forms are as large.
+- A floor holds many, so the far form stays under 2,600 triangles for a 13 m machine and near 300 for a washer.
+- The checker sorts parts by name: parts that sink into each other share one.
+
+- A long machine needs at least two real layouts among its four looks (another feed end, hood, number of modules, way of working), not four colors of one shape. Look at it with `node furniture-sheet.mjs <family> look --long --fix '{"kind":["oven"]}' --tag oven`: the whole machine in a wide frame, then its near end.
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the

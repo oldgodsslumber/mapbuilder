@@ -13,11 +13,11 @@ await rebuiltPackTest({
       for (const b of MB.doc.list('buildings')) if (b.buildingType === 'cnu-textile-mill' && b.resolved) {
         mills++;
         const f = b.resolved.footprint, xs = f.map((p) => p[0]), ys = f.map((p) => p[1]), w = Math.max(...xs) - Math.min(...xs), d = Math.max(...ys) - Math.min(...ys);
-        if (Math.max(w, d) / Math.min(w, d) > 2.2) narrow++;
+        if (Math.max(w, d) / Math.min(w, d) > 1.45 && Math.min(w, d) < 30.5) narrow++;
       }
       return { mills, narrow };
     });
-    return [['the textile mills are long and narrow (daylight to the middle)', o.mills >= 2 && o.narrow / o.mills > 0.6, o]];
+    return [['the textile mills are longer than wide and no more than 30 m through (daylight to the middle)', o.mills >= 2 && o.narrow / o.mills > 0.6, o]];
   },
   shots: [['cnu-perfect-six', 'perfect-six'], ['cnu-italianate-row', 'row'], ['cnu-mill-duplex', 'mill-duplex'], ['cnu-main-street-block', 'main-street'], ['cnu-insurance-tower', 'insurance'], ['cnu-textile-mill', 'mill'], ['cnu-savings-bank', 'bank']],
 });

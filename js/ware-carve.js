@@ -40,7 +40,7 @@
     const out = l.map((q) => ({ kind: q, l: R(q)[0] + (R(q)[1] - R(q)[0]) * k })); if (rest) out.push({ kind: 'bulk', l: rest }); return out;
   }
   // w x d, the dock wall at y 0. o: { strip: 'end' | 'far', ends, through, bays, off: the dock wall's first free x, floors, hand, cold }
-  L.inside = (w, d, T, kind, o, rnd) => {
+  L.inside = (w, d, T, kind, o, rnd) => { if (kind.floor) return kind.floor(w, d, T, kind, o, rnd); // (a place with floors of its own: js/factory-carve.js)
     const areas = [], add = adder(areas), jit = (a, b) => a + rnd() * (b - a), jp = T.jp, floors = T.floors || kind.floors, city = o.bays != null;
     const tight = floors && o.strip === 'end' && d < 23 && w > 21;
     const ai = clamp(w * 0.07, kind.hand || w < 17 || tight ? 2 : 2.6, 3.8), f = o.bays ? 3 : clamp(d * (jp ? 0.2 : 0.22), d < 11 ? 3 : jp ? 3.4 : 4, 9), by = o.bays ? K.TRUCKS[jp ? 'jp' : 'box'].l + 1 : 0, back = o.through ? clamp(d * 0.14, 2.2, 6) : 0;

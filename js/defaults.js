@@ -2529,7 +2529,7 @@
       residential: { estate: [18, 25], low: [8, 12.5], medium: [7, 12.5], high: [16, 22] },
       commercial: { low: [7, 13], medium: [9, 15], high: [20, 24] },
       office: { low: [8, 13], medium: [12, 18], high: [20, 24] },
-      industrial: { low: [8, 14], medium: [15, 20], high: [24, 30] },
+      industrial: { low: [8, 14], medium: [15, 20], high: [34, 38] },
     },
     wallColors: W('@jp-siding:6,@mortar:2,@jp-tile:3,#f0ece4,#4a4e52,#2e3134'),
     wallMaterials: W('fiber-cement:7,stucco:3,tile-cladding:3,alc-panel:2,wood-siding,concrete,glass,jp-plaster-timber:1.5,jp-cedar-board:1.5'),
@@ -2610,7 +2610,7 @@
     T(Object.assign({ id: 'tkr-builders-yard', name: "Builder's yard and shed (Tokyo)", character: 'workshop', fills: TKR('industrial/low:2'), floors: [1, 1], floorHeight: 4.5, setbacks: { front: 5, side: 0.5, rear: 1 }, minWidth: 6, maxWidth: 7.5, minDepth: 6, maxDepth: 8, roofTypes: ['shed', 'gable'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['corrugated-metal'] }, JBLOCK, { setbacks: { front: 5, side: 0.5, rear: 1 } })),
     T(Object.assign({ id: 'tkr-depot', name: 'Delivery depot (Tokyo)', character: 'warehouse', fills: TKR('industrial/medium:3'), floors: [1, 1], floorHeight: 5.0, setbacks: { front: 4, side: 1, rear: 1.5 }, minWidth: 12, maxWidth: 14, minDepth: 12, maxDepth: 16, roofTypes: ['flat', 'gable'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal'] }, JBLOCK, { setbacks: { front: 4, side: 1, rear: 1.5 } })),
     T(Object.assign({ id: 'tkr-laundry-works', name: 'Laundry works (Tokyo)', character: 'factory', fills: TKR('industrial/medium:2'), floors: [2, 3], floorHeight: 4.0, minWidth: 12, maxWidth: 14, minDepth: 12, maxDepth: 16, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'sliding-sash'], wallMaterials: ['alc-panel', 'concrete'] }, JBLOCK, { odds: { wallAc: 0.8, smokestack: 0 } })),
-    T(Object.assign({ id: 'tkr-rail-depot', name: 'Private railway depot shed (Tokyo)', character: 'warehouse', fills: TKR('industrial/high:3'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 3, side: 2, rear: 2 }, minWidth: 18, maxWidth: 20, minDepth: 24, maxDepth: 28, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 2 } }))
+    T(Object.assign({ id: 'tkr-rail-depot', name: 'Private railway depot shed (Tokyo)', character: 'warehouse', bigLot: true, fills: TKR('industrial/high:3'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 3, side: 2, rear: 2 }, minWidth: 18, maxWidth: 20, minDepth: 24, maxDepth: 28, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['metal-panel', 'corrugated-metal'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 2 } }))
   );
   also('tky-residential', [['warehouse', 'industrial/high:2']]);
   // ---- Tokyo Shitamachi Lanes (TOKYO_PACKS_PLAN.md phase 2) ----
@@ -2853,7 +2853,7 @@
     // industrial medium: the district heating and cooling plant (the car park is shared)
     T(Object.assign({ id: 'tkm-dhc', name: 'District heating and cooling plant (Tokyo)', character: 'factory', fills: TKM('industrial/medium:3'), floors: [3, 4], floorHeight: 5.0, setbacks: { front: 3, side: 2, rear: 2 }, minWidth: 18, maxWidth: 24, minDepth: 18, maxDepth: 24, roofTypes: ['flat'], windowStyles: ['industrial-grid', 'small-punched'], wallMaterials: ['metal-panel', 'concrete', 'granite'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 2 }, odds: { smokestack: 1 } })),
     // industrial high: the rail maintenance shed, the mail sorting terminal
-    T(Object.assign({ id: 'tkm-rail-shed', name: 'Rail maintenance shed (Tokyo)', character: 'warehouse', fills: TKM('industrial/high:2'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 3, side: 2, rear: 3 }, minWidth: 18, maxWidth: 24, minDepth: 26, maxDepth: 32, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'metal-panel'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 3 } })),
+    T(Object.assign({ id: 'tkm-rail-shed', name: 'Rail maintenance shed (Tokyo)', character: 'warehouse', bigLot: true, fills: TKM('industrial/high:2'), floors: [1, 1], floorHeight: 7.0, setbacks: { front: 3, side: 2, rear: 3 }, minWidth: 18, maxWidth: 24, minDepth: 26, maxDepth: 32, roofTypes: ['gable', 'flat'], roofMaterials: ['standing-seam-metal'], windowStyles: ['industrial-grid'], wallMaterials: ['brick', 'metal-panel'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 3 } })),
     T(Object.assign({ id: 'tkm-mail-terminal', name: 'Mail sorting terminal (Tokyo)', character: 'warehouse', fills: TKM('industrial/high:2'), floors: [4, 7], floorHeight: 5.0, setbacks: { front: 3, side: 2, rear: 3 }, minWidth: 24, maxWidth: 32, minDepth: 22, maxDepth: 30, roofTypes: ['flat'], windowStyles: ['ribbon', 'small-punched'], wallMaterials: ['tile-cladding', 'concrete', 'granite'] }, JBLOCK, { setbacks: { front: 3, side: 2, rear: 3 } })),
   );
   // shared: the ramen shop and the convenience store, the police box, the car park
@@ -3780,6 +3780,23 @@
     // Japan's regions north to south; the Tokyo packs file under Kanto, Okinawa's under Okinawa
     [JP]: ['Nationwide', 'Hokkaido', 'Tohoku', 'Kanto', 'Chubu', 'Kansai', 'Chugoku', 'Shikoku', 'Kyushu', 'Okinawa'],
   };
+  // The town's utilities and a container yard (UTILITIES_DEPOTS_PLAN.md), shared by the packs whose industrial lots hold them.
+  // Laid out by js/utility-carve.js. Gas works in the old cities only; container yards in harbor regions, and there only near
+  // water (type.port).
+  // Water and sewage works fill the large lots of heavy industry; the recycling center and the transfer station want the
+  // middling ones, and heavy industry's only in the two towns (last in TOWNS) whose lots are small.
+  const UTIL = (packs, s) => packs.flatMap((bm) => PF(bm)(s)), TOWNS = [...SUBURBS, 'rural-farmland', 'lv-valley', 'la-flats', 'chi-bungalow'];
+  const UTW = { character: 'factory', setbacks: { front: 8, side: 4, rear: 6 }, driveway: 0, floors: [1, 1], roofTypes: ['flat', 'gable'], windowStyles: ['industrial-grid', 'small-punched'] };
+  buildingTypes.push(
+    T(Object.assign({}, UTW, { id: 'utl-water-works', name: 'Water works', minLot: [57, 80], fills: UTIL(TOWNS, 'industrial/high:0.5'), floorHeight: 5.5, minWidth: 20, maxWidth: 38, minDepth: 14, maxDepth: 21, wallMaterials: ['brick', 'concrete', 'stucco'] })),
+    T(Object.assign({}, UTW, { id: 'utl-sewage-works', name: 'Sewage works', minLot: [57, 80], fills: UTIL(TOWNS, 'industrial/high:0.5'), floorHeight: 5, minWidth: 18, maxWidth: 34, minDepth: 12, maxDepth: 17, wallMaterials: ['brick', 'concrete', 'metal-panel'] })),
+    T(Object.assign({}, UTW, { id: 'utl-recycling-center', name: 'Recycling center', minLot: [57, 80], fills: [...UTIL(TOWNS.slice(0, -2), 'industrial/medium:0.5'), ...UTIL(TOWNS.slice(-2), 'industrial/high:0.5')], floorHeight: 8, minWidth: 30, maxWidth: 80, minDepth: 24, maxDepth: 60, wallMaterials: ['metal-panel', 'corrugated-metal'] })),
+    T(Object.assign({}, UTW, { id: 'utl-transfer-station', name: 'Waste transfer station', minLot: [57, 80], fills: [...UTIL(TOWNS.slice(0, -2), 'industrial/medium:0.4'), ...UTIL(TOWNS.slice(-2), 'industrial/high:0.4')], floorHeight: 9, minWidth: 30, maxWidth: 70, minDepth: 24, maxDepth: 60, wallMaterials: ['metal-panel', 'concrete'] })),
+    T(Object.assign({}, UTW, { id: 'utl-substation-yard', name: 'Electric substation yard', minLot: [36, 50], fills: UTIL([...TOWNS, 'coastal-new-england', 'sd-downtown'], 'industrial/medium:0.4'), floorHeight: 4.4, minWidth: 9, maxWidth: 14, minDepth: 7, maxDepth: 9, wallMaterials: ['brick', 'concrete', 'metal-panel'] })),
+    T(Object.assign({}, UTW, { id: 'utl-gas-works', name: 'Gas works', minLot: [57, 58], fills: UTIL(['bos-three-deckers', 'nyc-outer-boroughs', 'chi-flats', 'nola-shotgun', 'classic-northeast-urban'], 'industrial/high:1'), floorHeight: 7, minWidth: 18, maxWidth: 36, minDepth: 12, maxDepth: 18, roofTypes: ['gable'], windowStyles: ['industrial-grid'], wallMaterials: ['brick'] })),
+    T(Object.assign({}, UTW, { id: 'utl-container-yard', name: 'Container yard', port: true, minLot: [100, 90], fills: UTIL(['pacific-northwest', 'southern-gulf', 'la-flats'], 'industrial/high:2'), floorHeight: 6, minWidth: 26, maxWidth: 38, minDepth: 12, maxDepth: 16, wallMaterials: ['metal-panel', 'corrugated-metal'] })),
+  );
+
   const packPlaces = {};
   const place = (region, city, ids, country = US) => ids.forEach((id) => (packPlaces[id] = { country, region, city: city || '' }));
   place('Nationwide', '', ['dense-downtown', 'rural-farmland']);

@@ -488,6 +488,68 @@
       prop('icebox', (be.u0 + be.u1) / 2 - inward * 2.4, be.v0 - 0.6, false, 1.6, 0.8, 1.0, '#eef2f4');
       prop('buoys', (be.u0 + be.u1) / 2 + inward * 1.6, be.v0 - 0.05, false, Math.min(2.4, (be.u1 - be.u0) / 4), 0.1, 2.5, '#8a7a65');
     }
+    pierOf(b, lot, out, be, lu0, lu1, rng);
+    // a workshop keeps a container or two down a side of the building, if there is room
+    if (shop && !boat && !fish && !farm) {
+      const sideGap = laneLo ? gapLo : gapHi, su = laneLo ? be.u0 - 1.4 : be.u1 + 1.4;
+      const nc = sideGap >= 3.2 ? Math.min(Math.floor((be.v1 - be.v0) / 6.4), rng() < 0.6 ? 2 : 1) : 0;
+      for (let i = 0; i < nc; i++) prop('container', su, be.v0 + 3.3 + i * 6.4, true, 6.06, 2.44, 2.59, any(CONTAINERS));
+    }
+    // a factory's tank yard: out back, a row of tanks on concrete
+    if (kind === 'factory') {
+      const bv0 = be.v1 + 1, bv1 = le.v1 - 1.2, dr = bv1 - bv0;
+      if (dr >= 5) {
+        out.back = { u0: Math.max(lu0, be.u0 - (out.lane ? out.lane.u1 - out.lane.u0 + 0.3 : 0)), u1: Math.min(lu1, be.u1 + 0.3), v0: be.v1 - 0.2, v1: bv1 };
+        if (laneLo) out.back.u0 = lu0;
+        else out.back.u1 = lu1;
+        const rad = Math.min(3.6, dr / 2 - 0.4), pitch = rad * 2 + 1.6, nt = Math.min(5, Math.floor((be.u1 - be.u0 - 2) / pitch));
+        const h = 5 + rng() * 7, tk = any(['#d9d9d4', '#c9ccd0', '#e8e8e4', '#9aa3aa']);
+        for (let i = 0; i < nt; i++) prop('tank', be.u0 + 1 + pitch * (i + 0.5), (bv0 + bv1) / 2, true, rad * 2, rad * 2, h * (i % 3 === 1 ? 0.85 : 1), tk);
+      }
+    }
+    // a Snow Country road depot's salt and grit dome out back (SALT_DOMES, a type-id set: no
+    // migration), behind the plough sheds, its door to the lane's side
+    if (SALT_DOMES.has(b.buildingType) && !out.back) {
+      const bv0 = be.v1 + 0.8, bv1 = le.v1 - 1.2, dr = bv1 - bv0, bw = be.u1 - be.u0, D = Math.min(12, dr - 0.4, bw - 5);
+      if (D >= 5) {
+        out.back = { u0: Math.max(lu0, be.u0 - (out.lane ? out.lane.u1 - out.lane.u0 + 0.3 : 0)), u1: Math.min(lu1, be.u1 + 0.3), v0: be.v1 - 0.2, v1: bv1 };
+        if (laneLo) out.back.u0 = lu0;
+        else out.back.u1 = lu1;
+        prop('saltdome', (be.u0 + be.u1) / 2 + (laneLo ? 1 : -1) * 0.8, bv0 + D / 2 + 0.1, true, D, D, D * 0.62, any(['#d8d4c8', '#c8ccc8', '#b8c0c4']));
+        out.props[out.props.length - 1].door = laneLo ? -1 : 1;
+      }
+    }
+    // a roadside self-storage (STORAGE_ROWS, a type-id set: no migration): rows of rental
+    // containers behind the sheds, long side to the street, doors to an aisle
+    if (STORAGE_ROWS.has(b.buildingType)) {
+      const bv0 = be.v1 + 0.7, bv1 = le.v1 - 0.7, nr = Math.min(2, Math.floor((bv1 - bv0 + 0.5) / 3.2)), cu0 = Math.max(lu0 + 0.4, be.u0 - 1), cu1 = Math.min(lu1 - 0.4, be.u1 + 1);
+      const nc = Math.floor((cu1 - cu0) / 6.3), pal = ['#e8e8e4', '#2f5a7a', '#c84a3a', '#e8c23a', '#3a7a4a'], kc = any(pal);
+      if (nr > 0 && nc > 0) {
+        out.back = { u0: cu0 - 0.3, u1: cu1 + 0.3, v0: be.v1 - 0.2, v1: bv1 + 0.3 };
+        for (let r = 0; r < nr; r++) for (let i = 0; i < nc; i++) prop('container', cu0 + (cu1 - cu0 - nc * 6.3) / 2 + 3.15 + i * 6.3, bv0 + 1.22 + r * 3.2, false, 6.06, 2.44, 2.59, kc);
+      }
+    }
+    // a Hokkaido dairy barn's round silo beside it (SILO_BARNS, a type-id set: no migration), on the
+    // side away from the lane, toward the front: concrete staves under a steel dome
+    if (SILO_BARNS.has(b.buildingType)) {
+      // (else behind the barn, at its end away from the lane, where the lot runs on far enough)
+      const gap = laneLo ? gapHi : gapLo, D = Math.min(5, gap - 1.4), H = 11 + rng() * 4, k = any(['#d8d4cc', '#c8c4ba', '#a8483a']);
+      const Db = Math.min(5, le.v1 - 1.4 - (be.v1 + 0.6), be.u1 - be.u0 - 1);
+      if (D >= 3.4 && be.v1 - be.v0 > D + 1) prop('farmsilo', laneLo ? be.u1 + 0.5 + D / 2 : be.u0 - 0.5 - D / 2, be.v0 + D / 2 + 1.2, true, D, D, H, k);
+      else if (Db >= 3.4) prop('farmsilo', laneLo ? be.u1 - 0.5 - Db / 2 : be.u0 + 0.5 + Db / 2, be.v1 + 0.6 + Db / 2, true, Db, Db, H, k);
+    }
+    // floodlights at the front corners of the court, and one at the back of the lane
+    if (farm) {
+      // (no floodlights on a farm)
+    } else if (shop) out.lights.push(laneLo ? { u: lu0 + 0.6, v: 1.2 } : { u: lu1 - 0.6, v: 1.2 });
+    else out.lights.push({ u: lu0 + 0.6, v: 1.2 }, { u: lu1 - 0.6, v: 1.2 });
+    if (out.back && out.back.v1 - out.back.v0 > 6) out.lights.push({ u: laneLo ? out.back.u1 - 0.6 : out.back.u0 + 0.6, v: out.back.v1 - 0.6 });
+    if (out.lane && be.v1 - be.v0 > 25) out.lights.push({ u: laneLo ? lu0 + 0.6 : lu1 - 0.6, v: be.v1 - 2 });
+    return fenced(b, lot, out, len);
+  }
+  // What a building by the water has out over it. at: { u, v, w } where a planned lot's quay lets it go out
+  function pierOf(b, lot, out, be, lu0, lu1, rng, at) {
+    const { world } = out, u = B.frontFrame(lot).u, any = (l) => l[Math.floor(rng() * l.length)], prop = (t, pu, pv, along, len, w, h, color) => out.props.push({ t, u: pu, v: pv, along, len, w, h, color });
     // a fish pier (type.waterfront): a wooden pier on piles from behind the shed out past the
     // shoreline, traps and an ice chest on its deck, cleats along it, a lobster boat tied up alongside
     out.pier = null;
@@ -501,7 +563,7 @@
       // the shore: tetrapods piled along its sea side, a small lighthouse at its end, fishing boats
       // moored along its harbour side)
       if (wb) {
-        const pw = ferry ? 14 : shrimp || brk ? 8 : 6.5, cu = U.clamp((be.u0 + be.u1) / 2, lu0 + pw / 2, lu1 - pw / 2), pv0 = be.v1 - 0.5;
+        const pw = at ? at.w : ferry ? 14 : shrimp || brk ? 8 : 6.5, cu = at ? at.u : U.clamp((be.u0 + be.u1) / 2, lu0 + pw / 2, lu1 - pw / 2), pv0 = at ? at.v : be.v1 - 0.5;
         const pv1 = ferry ? Math.min(pv0 + 90, Math.max(pv0 + 16, wb.start + 12)) : shrimp ? Math.min(pv0 + 80, Math.max(pv0 + 16, wb.start + 30)) : brk ? Math.min(pv0 + 100, Math.max(pv0 + 30, wb.start + 55)) : Math.min(pv0 + 80, Math.max(pv0 + 12, wb.start + 14 + rng() * 12));
         const poly = [world(cu - pw / 2, pv0), world(cu + pw / 2, pv0), world(cu + pw / 2, pv1), world(cu - pw / 2, pv1)];
         const deck = MB.surfaces.deckLevel({ polygon: poly }, { raised: 1.2 });
@@ -510,7 +572,7 @@
           // the back wall opens onto the pier: a big garage door where the pier meets it, and a
           // second one, or a person door, beside it if the wall is wide enough
           const bw2 = be.u1 - be.u0, dw = Math.min(3.6, bw2 - 2.4);
-          if (dw >= 2.4) {
+          if (dw >= 2.4 && !at) {
             const du = U.clamp(cu, be.u0 + 1 + dw / 2, be.u1 - 1 - dw / 2);
             out.backBays.push({ u: du, w: dw });
             const lo = du - dw / 2 - be.u0, hi = be.u1 - (du + dw / 2), sd = hi >= lo ? 1 : -1, room = Math.max(lo, hi);
@@ -593,70 +655,18 @@
         }
       }
     }
-    // a workshop keeps a container or two down a side of the building, if there is room
-    if (shop && !boat && !fish && !farm) {
-      const sideGap = laneLo ? gapLo : gapHi, su = laneLo ? be.u0 - 1.4 : be.u1 + 1.4;
-      const nc = sideGap >= 3.2 ? Math.min(Math.floor((be.v1 - be.v0) / 6.4), rng() < 0.6 ? 2 : 1) : 0;
-      for (let i = 0; i < nc; i++) prop('container', su, be.v0 + 3.3 + i * 6.4, true, 6.06, 2.44, 2.59, any(CONTAINERS));
-    }
-    // a factory's tank yard: out back, a row of tanks on concrete
-    if (kind === 'factory') {
-      const bv0 = be.v1 + 1, bv1 = le.v1 - 1.2, dr = bv1 - bv0;
-      if (dr >= 5) {
-        out.back = { u0: Math.max(lu0, be.u0 - (out.lane ? out.lane.u1 - out.lane.u0 + 0.3 : 0)), u1: Math.min(lu1, be.u1 + 0.3), v0: be.v1 - 0.2, v1: bv1 };
-        if (laneLo) out.back.u0 = lu0;
-        else out.back.u1 = lu1;
-        const rad = Math.min(3.6, dr / 2 - 0.4), pitch = rad * 2 + 1.6, nt = Math.min(5, Math.floor((be.u1 - be.u0 - 2) / pitch));
-        const h = 5 + rng() * 7, tk = any(['#d9d9d4', '#c9ccd0', '#e8e8e4', '#9aa3aa']);
-        for (let i = 0; i < nt; i++) prop('tank', be.u0 + 1 + pitch * (i + 0.5), (bv0 + bv1) / 2, true, rad * 2, rad * 2, h * (i % 3 === 1 ? 0.85 : 1), tk);
-      }
-    }
-    // a Snow Country road depot's salt and grit dome out back (SALT_DOMES, a type-id set: no
-    // migration), behind the plough sheds, its door to the lane's side
-    if (SALT_DOMES.has(b.buildingType) && !out.back) {
-      const bv0 = be.v1 + 0.8, bv1 = le.v1 - 1.2, dr = bv1 - bv0, bw = be.u1 - be.u0, D = Math.min(12, dr - 0.4, bw - 5);
-      if (D >= 5) {
-        out.back = { u0: Math.max(lu0, be.u0 - (out.lane ? out.lane.u1 - out.lane.u0 + 0.3 : 0)), u1: Math.min(lu1, be.u1 + 0.3), v0: be.v1 - 0.2, v1: bv1 };
-        if (laneLo) out.back.u0 = lu0;
-        else out.back.u1 = lu1;
-        prop('saltdome', (be.u0 + be.u1) / 2 + (laneLo ? 1 : -1) * 0.8, bv0 + D / 2 + 0.1, true, D, D, D * 0.62, any(['#d8d4c8', '#c8ccc8', '#b8c0c4']));
-        out.props[out.props.length - 1].door = laneLo ? -1 : 1;
-      }
-    }
-    // a roadside self-storage (STORAGE_ROWS, a type-id set: no migration): rows of rental
-    // containers behind the sheds, long side to the street, doors to an aisle
-    if (STORAGE_ROWS.has(b.buildingType)) {
-      const bv0 = be.v1 + 0.7, bv1 = le.v1 - 0.7, nr = Math.min(2, Math.floor((bv1 - bv0 + 0.5) / 3.2)), cu0 = Math.max(lu0 + 0.4, be.u0 - 1), cu1 = Math.min(lu1 - 0.4, be.u1 + 1);
-      const nc = Math.floor((cu1 - cu0) / 6.3), pal = ['#e8e8e4', '#2f5a7a', '#c84a3a', '#e8c23a', '#3a7a4a'], kc = any(pal);
-      if (nr > 0 && nc > 0) {
-        out.back = { u0: cu0 - 0.3, u1: cu1 + 0.3, v0: be.v1 - 0.2, v1: bv1 + 0.3 };
-        for (let r = 0; r < nr; r++) for (let i = 0; i < nc; i++) prop('container', cu0 + (cu1 - cu0 - nc * 6.3) / 2 + 3.15 + i * 6.3, bv0 + 1.22 + r * 3.2, false, 6.06, 2.44, 2.59, kc);
-      }
-    }
-    // a Hokkaido dairy barn's round silo beside it (SILO_BARNS, a type-id set: no migration), on the
-    // side away from the lane, toward the front: concrete staves under a steel dome
-    if (SILO_BARNS.has(b.buildingType)) {
-      // (else behind the barn, at its end away from the lane, where the lot runs on far enough)
-      const gap = laneLo ? gapHi : gapLo, D = Math.min(5, gap - 1.4), H = 11 + rng() * 4, k = any(['#d8d4cc', '#c8c4ba', '#a8483a']);
-      const Db = Math.min(5, le.v1 - 1.4 - (be.v1 + 0.6), be.u1 - be.u0 - 1);
-      if (D >= 3.4 && be.v1 - be.v0 > D + 1) prop('farmsilo', laneLo ? be.u1 + 0.5 + D / 2 : be.u0 - 0.5 - D / 2, be.v0 + D / 2 + 1.2, true, D, D, H, k);
-      else if (Db >= 3.4) prop('farmsilo', laneLo ? be.u1 - 0.5 - Db / 2 : be.u0 + 0.5 + Db / 2, be.v1 + 0.6 + Db / 2, true, Db, Db, H, k);
-    }
-    // floodlights at the front corners of the court, and one at the back of the lane
-    if (farm) {
-      // (no floodlights on a farm)
-    } else if (shop) out.lights.push(laneLo ? { u: lu0 + 0.6, v: 1.2 } : { u: lu1 - 0.6, v: 1.2 });
-    else out.lights.push({ u: lu0 + 0.6, v: 1.2 }, { u: lu1 - 0.6, v: 1.2 });
-    if (out.back && out.back.v1 - out.back.v0 > 6) out.lights.push({ u: laneLo ? out.back.u1 - 0.6 : out.back.u0 + 0.6, v: out.back.v1 - 0.6 });
-    if (out.lane && be.v1 - be.v0 > 25) out.lights.push({ u: laneLo ? lu0 + 0.6 : lu1 - 0.6, v: be.v1 - 2 });
-    return fenced(b, lot, out, len);
   }
   // The fence: every side of the lot but the gateway. A side shared with another works yard
   // is fenced once, by the lot with the lower id.
   // (a warehouse or a trucking place with its lot laid out: js/industry-plan.js, js/industry-3d.js)
+  // (where on a quay a pier goes out: the middle of its longest stretch between hoists)
+  const quayGap = (q) => { const l = [q.rect[0]].concat((q.fit || []).map((r) => (r[0] + r[2]) / 2).sort((x, y) => x - y), q.rect[2]); let best = [l[0], l[1]]; for (let i = 1; i + 1 < l.length; i++) if (l[i + 1] - l[i] > best[1] - best[0] + 0.01) best = [l[i], l[i + 1]]; return (best[0] + best[1]) / 2; };
   function planned(b, lot, world, local, len) {
     const out = { world, local, kind: 'industry', props: [], office: 'lo', apron: 0, seg: null, s: 0, side: 1 }, geo = frontage(lot, world, len, out);
     MB.industry3d.fill(out, b, U.mulberry32(B.hash('yard|' + b.id + '|' + (b.seed | 0))), lot);
+    // (a dock's or a ferry landing's quay, and a fish market's or a plant's with a place at the water: the pier, the slip and what lies at them, out from its edge)
+    const F0 = out.industry, T0 = B.type(b.buildingType) || {}, wetSide = F0 && F0.family === 'factory' && (/^(dock|ferry)$/.test(F0.kind) || T0.waterfront), q = wetSide && (F0.lot.find((a) => a.kind === 'quay' && a.water !== false) || (/^(dock|ferry)$/.test(F0.kind) ? null : F0.lot.find((a) => a.kind === 'back yard'))), slip = q && F0.kind === 'ferry', rp = slip && q.fit && q.fit[0];
+    if (q) { const w = slip ? Math.min(14, q.rect[2] - q.rect[0] - 1) : T0.shrimp || T0.breakwater ? 8 : 6.5, fit = (x) => U.clamp(x, q.rect[0] + w / 2 + 0.3, q.rect[2] - w / 2 - 0.3), be = { u0: q.rect[0], u1: q.rect[2], v0: q.rect[1], v1: q.rect[3] }; pierOf(b, lot, out, be, 0, len, MB.buildings.rng(b.seed | 0, 'pier'), { u: fit(rp ? (rp[0] + rp[2]) / 2 : quayGap(q)), v: q.rect[3] - 0.3, w }); }
     if (geo && out.gate) { const p = world((out.gate.u0 + out.gate.u1) / 2, 0), st = R.stationAt(geo, p[0], p[1]); out.s = st.s; out.side = st.side; } else out.seg = null;
     return out;
   }

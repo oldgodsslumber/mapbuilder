@@ -8106,6 +8106,7 @@
             // a high band of glazing under the eaves of each tall storey
             const wh = Math.min(spec[1], 1.5, fh * 0.3), ww = Math.min(spec[0], plan.pitch - 0.5);
             for (const d of plan.cols) {
+              if (keepOut.up && f && fh - wh - 0.7 < 2.8 && keepOut.up.some((q) => q[2] === f && Math.abs(d - q[0]) < q[1] + ww / 2)) continue; // (a door to steps outside)
               if (ground && fh - wh - 0.7 < 4 && keepOut.some((q) => Math.abs(d - q[0]) < q[1] + ww / 2)) continue;
               at(d, part.base + (f + 1) * fh - wh / 2 - 0.7, ww, wh, glass);
             }
@@ -8138,6 +8139,7 @@
             // a narrow shop's double door no longer takes all its glass)
             let w2 = ww;
             if (ground) for (const q of keepOut) if (Math.abs(d - q[0]) < q[1] + w2 / 2) w2 = sp === WINDOWS.storefront ? Math.min(w2, 2 * (Math.abs(d - q[0]) - q[1])) : 0;
+            if (keepOut.up && f && keepOut.up.some((q) => q[2] === f && Math.abs(d - q[0]) < q[1] + w2 / 2)) continue;
             if (w2 < (w2 === ww ? 0 : 0.9)) continue;
             if (f > 0 && stairAt[f - 1] && stairAt[f - 1].some((q) => Math.abs(d - q) < w2 / 2 + 0.14)) continue;
             at(d, zc, w2, wh, glass, null, false, undefined, pn && pn[2] === 1 ? [w2 > 2.2 ? 2 : 1, 0, 1] : pn);
@@ -11669,6 +11671,10 @@
   V3.climbingKiln = function (b) {
     const r = b && b.resolved;
     if (!r || !r.footprint || !(r.features || []).includes('climbing-kiln')) return null;
+    if (r.industry) { // (a planned pottery's has its plot, and js/factory-3d.js draws it there)
+      const a = r.industry.lot.find((q) => q.m === 'dragonkiln' && (q.fit || []).length), F = a && B.frontFrame(D.get('lots', b.lot)); if (!F) return null;
+      const k = a.fit[0]; return { planned: true, quad: [[k[0], k[1]], [k[2], k[1]], [k[2], k[3]], [k[0], k[3]]].map((c) => F.world(c[0], c[1])) };
+    }
     const fp = ccw(r.footprint), fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return null;
     const bi = (fi + 2) % fp.length, p = fp[bi], q = fp[(bi + 1) % fp.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -11724,7 +11730,7 @@
   }
   function climbingKiln(geo, b, r, fp, zG) {
     const K = V3.climbingKiln(b);
-    if (!K) return;
+    if (!K || K.planned) return;
     const brick = col(0x9a5a3a), tile = col(0xb5482f), dark = col(0x2a2420), ang = Math.atan2(-K.ny, K.nx);
     const box = (d, z, hd, hz, hw, k) => { const c = K.at(K.u, d); geo.box(c[0], z, -c[1], hd, hz, hw, ang, k); };
     // (REGION_PACK_GUIDE.md 7: each chamber a round brick vault, a hump stepping up the slope,
@@ -11810,7 +11816,7 @@
   // stay on the lot; trees keep off the bund: treegen.)
   V3.storageTanks = function (b) {
     const r = b && b.resolved;
-    if (!r || !r.footprint || !(r.features || []).includes('storage-tanks')) return null;
+    if (!r || !r.footprint || r.industry || !(r.features || []).includes('storage-tanks')) return null; // (a planned fuel depot has its own: js/utility-3d.js)
     const lot = D.get('lots', b.lot);
     if (!lot || !lot.front || lot.front.length < 2) return null;
     const { local, world, ext } = B.frontFrame(lot), be = ext(r.footprint), le = ext(lot.polygon);
@@ -11915,7 +11921,10 @@
     const dr = frontDoorOf(b), du = dr ? (dr.x - FR.p[0]) * tx + (dr.y - FR.p[1]) * ty : -99;
     const free = (u) => u > 1.2 && u < len - 1.2 && Math.abs(u - du) > 3 && mine.every(({ u: wu, w }) => (Math.abs(wu - u) > w.w / 2 + hw + 0.15 || w.z + w.h / 2 < zw - hz - 0.1 || w.z - w.h / 2 > zw + hz + 0.1) && !(w.w > 1.8 && w.z - w.h / 2 < z0 + 0.6 && Math.abs(wu - u) < w.w / 2 + 1.6)); // (nor its leg in front of a dock or garage door)
     const tries = du < len / 2 ? [0.8, 0.7, 0.9, 0.6, 0.25, 0.15] : [0.2, 0.3, 0.1, 0.4, 0.75, 0.85];
-    const uf = tries.map((f) => f * len).find(free);
+    // (on a planned lot its leg stands between the trucks and clear of the yard's things)
+    const Y = r.industry && MB.furniture.yard(b), I0 = r.industry, onWay = (u) => { const c = FR.at(u, 4.62), l = Y.local(c), in2 = (q, m) => l[0] > q[0] - m && l[0] < q[2] + m && l[1] > q[1] - m && l[1] < q[3] + m; return I0.floors[0].docks.some((d) => (d.spot && in2(d.spot, 0.4)) || (d.face[1] < 0 && Math.abs(l[0] - d.at[0]) < d.w / 2 + 0.4)) || (I0.stands || []).some((q) => in2(q, 0.4)) || Y.props.some((o) => Math.hypot(o.u - l[0], o.v - l[1]) < Math.max(o.len || 1, o.w || 1) / 2 + 0.45); };
+    if (Y) for (let k = 0.06; k < 0.95; k += 0.04) tries.push(k);
+    const uf = tries.map((f) => f * len).find((u) => free(u) && !(Y && onWay(u)));
     if (uf == null) return;
     const out = 7, zEnd = Math.max(z0 + 4.6, zw - 4.2), w3p = (u, d, z) => { const c = FR.at(u, d); return w3(c[0], c[1], z); };
     // the chute: a square steel duct, its four sides, the far end open over the lorry bay
@@ -22881,7 +22890,7 @@
     if (MB.industry3d) for (const b of D.list('buildings')) {
       if (!b.industryPlan) continue;
       const q = b.resolved && b.resolved.footprint && b.resolved.footprint[0]; if (!q || q[0] < x0 - 260 || q[0] > x1 + 260 || -q[1] < z0 - 260 || -q[1] > z1 + 260) continue;
-      const y = Fu.yard(b); if (y && y.industry) for (const L of MB.industry3d.lamps(y)) { const p = y.world(L.u, L.v); out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: L.H, k: L.k, e: L.e, dock: L.dock }); }
+      const y = Fu.yard(b); if (y && y.industry) for (const L of MB.industry3d.lamps(y)) { const p = y.world(L.u, L.v); out.push({ x: p[0], z: -p[1], g: meshGroundAt(p[0], p[1]), H: L.H, k: L.k, e: L.e, dock: L.dock, top: L.top }); }
     }
     // (the lanterns of a palace's court, its drive and its parking, the lamp over its dock)
     for (const b of D.list('buildings')) {
@@ -22908,7 +22917,7 @@
     for (const L of lampSpots(x0, z0, x0 + S, z0 + S)) {
       // irradiance under a lamp at height H, r away: E0 (H^2 / (r^2 + H^2))^1.5; a low lamp a smaller,
       // brighter pool than a tall one
-      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = L.wash || H * 2.2, top = L.g + H; // (wash: a light set in the ground at a wall's foot, this wide: it shows on the wall, up to H)
+      const H = L.H, H2 = H * H, E0 = 2.2 * L.e * Math.sqrt(8.6 / H), R = L.wash || H * 2.2, top = L.g + (L.top || H); // (top: how far up walls take its light, where a yard's lamps agree on one height; wash: a light set in the ground at a wall's foot, this wide: it shows on the wall, up to H)
       const i0 = Math.max(0, Math.floor((L.x - R - x0) / px)), i1 = Math.min(N - 1, Math.ceil((L.x + R - x0) / px));
       const j0 = Math.max(0, Math.floor((L.z - R - z0) / px)), j1 = Math.min(N - 1, Math.ceil((L.z + R - z0) / px));
       for (let j = j0; j <= j1; j++) {

@@ -193,6 +193,8 @@
       const back = keep.length ? keep : whole.filter(dry);
       if (back.length) cands = back;
     }
+    // a container yard (type.port) only near water
+    if (cands.some((c) => (D.get(TYPES, c.v) || {}).port) && !B.nearWater(lot)) { const l = cands.filter((c) => !(D.get(TYPES, c.v) || {}).port), back = l.length ? l : whole.filter((c) => !(D.get(TYPES, c.v) || {}).port); if (back.length) cands = back; }
     // an onsen town's inns face the river (RIVERSIDE, a type-id set: no migration): where the lot
     // backs on to the water, mostly they take it
     if (cands.some((c) => RIVERSIDE.has(c.v)) && B.waterBehind(lot) && B.rng(seed, 'riverside')() < 0.85) cands = cands.filter((c) => RIVERSIDE.has(c.v));
@@ -218,23 +220,27 @@
   // concrete bins stands along it on the ground, as tall as the type's floor height, and a gabled
   // headhouse rides the bins' tops over the middle one. (view3d elevatorLetters paints the town's
   // name down one end bin and CO-OP down the other.) r.elevator: the bins' centres and radius.
+  // (r.industry, js/industry-plan.js: its low floor is the whole plan; the bins stand over the room they fill, two rows of
+  // them where it is deep, and come up through the roof)
   function grainElevator(r, lot, fp, type, seed) {
     const f = B.frontFrame(lot);
     if (!f) return;
-    const e = f.ext(fp.polygon), W = e.u1 - e.u0, D = e.v1 - e.v0, H = +r.height > 0 ? +r.height : (+r.floors || 1) * (+r.floorHeight || +type.floorHeight || 22);
-    const R = Math.min(5, D / 2 - 0.3), gap = 0.25, n = Math.floor((W + gap) / (2 * R + gap));
-    if (R < 2.5 || n < 2) return;
+    const over = r.industry && r.industry.floors[0].rooms.find((a) => a.step === 'bins'); if (r.industry && !over) return;
+    const e = over ? { u0: over.rect[0], v0: over.rect[1], u1: over.rect[2], v1: over.rect[3] } : f.ext(fp.polygon), W = e.u1 - e.u0, D = e.v1 - e.v0, H = over ? (+type.floorHeight || 22) + (Math.abs(seed) % 5) * (+type.floorHeight < 20 ? 0.3 : 1) /* (a rice silo with its headhouse stays under the farm villages' 26 m) */ : +r.height > 0 ? +r.height : (+r.floors || 1) * (+r.floorHeight || +type.floorHeight || 22);
+    const gap = 0.25, rows = over ? Math.max(1, Math.round(D / 9.5)) : 1, R = over ? Math.min(5, D / rows / 2 - 0.13, W / Math.max(1, Math.round(W / 9.5)) / 2 - 0.13) : Math.min(5, D / 2 - 0.3), n = Math.floor((W + gap + (over ? 0.02 : 0)) / (2 * R + gap));
+    if (R < 2.5 || n * rows < 2) return;
     const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
     const vc = (e.v0 + e.v1) / 2, u0 = (e.u0 + e.u1) / 2 - ((n - 1) * (2 * R + gap)) / 2, bins = [], secs = [], concrete = '#cdc8bb';
-    for (let i = 0; i < n; i++) {
-      const cu = u0 + i * (2 * R + gap), ring = [];
+    const spots = []; for (let j = rows - 1; j >= 0; j--) for (let i = 0; i < n; i++) spots.push([u0 + i * (2 * R + gap), vc + (j - (rows - 1) / 2) * (2 * R + gap)]); if (rows > 1) spots.unshift(spots.splice(n * (rows - 1), 1)[0]); // (the two at the front's ends first and last: they carry the name)
+    for (const [i, [cu, vc]] of spots.entries()) {
+      const ring = [];
       for (let k = 0; k < 16; k++) ring.push(f.world(cu + Math.cos((k / 16) * 2 * Math.PI) * R, vc + Math.sin((k / 16) * 2 * Math.PI) * R));
       const poly = ccwRing(P.round(ring));
       bins.push({ c: f.world(cu, vc), r: R });
       secs.push({ id: 'elev-bin-' + i, name: 'Bin', footprint: poly, z: 0, floors: 1, floorHeight: H, height: Math.round(H * 10) / 10, roof: 'flat', ridge: null, roofSpan: 0, roofParts: null, look: 'block', wallMaterial: 'concrete', wallColor: concrete, windowStyle: 'small-punched', facades: poly.map(() => ({ windows: 0, spacing: 4, door: null })), features: [] });
     }
     // the headhouse: over the middle bin (or between the middle two), lapping the bins either side
-    const hu = (e.u0 + e.u1) / 2, hw = Math.min(W / 2 - 1, R * 1.6), hd = R * 0.85;
+    const hu = (e.u0 + e.u1) / 2, hw = Math.min(W / 2 - 1, R * 1.6), hd = rows > 1 ? Math.min(D / 2 - 1.5, R * 1.1) : R * 0.85;
     const hp = ccwRing(P.round([f.world(hu - hw, vc - hd), f.world(hu + hw, vc - hd), f.world(hu + hw, vc + hd), f.world(hu - hw, vc + hd)]));
     const head = { id: 'elev-head', name: 'Headhouse', footprint: hp, z: Math.round(H * 100) / 100, floors: 2, floorHeight: 3.4, ridge: null, roofSpan: 0, roofParts: null, look: 'block', wallMaterial: 'corrugated-metal', wallColor: '#b9bcbe', roofColor: '#8b8e94', windowStyle: 'small-punched', facades: hp.map(() => ({ windows: 1, spacing: 5, door: null })), features: [] };
     head.height = Math.round(head.floors * head.floorHeight * 10) / 10;
@@ -244,7 +250,7 @@
     secs.push(head);
     r.floors = 1; r.floorHeight = 6; r.height = 6;
     r.sections = (r.sections || []).concat(secs);
-    r.elevator = { bins, top: H };
+    r.elevator = { bins, top: H }; if (over) r.elevator.at = spots.map((q) => q.map((v) => Math.round(v * 100) / 100));
   }
   // A headman's gatehouse (type.gatehouse, rural Japan: the nagaya-mon): a long low wing across the
   // front of the compound, plaster and dark posts under a tile roof, the gateway through its middle

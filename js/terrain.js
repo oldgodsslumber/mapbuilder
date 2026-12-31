@@ -2127,6 +2127,9 @@
       const lot = D.get('lots', b.lot);
       if (lot && lot.front) z = Math.max(z, sample(Gd, (lot.front[0][0] + lot.front[1][0]) / 2, (lot.front[0][1] + lot.front[1][1]) / 2) + 0.1);
       z = Math.max(z, meta.seaLevel + 0.6); if (b.resolved.shore && b.resolved.shore.base != null) z = b.resolved.shore.base;
+      // (a pad only partly in the part regraded: read again it would be measured on its own leveled ground, 5 cm under
+      // itself, and sink at every regrade near by; what changed is at least 46 m off, so it stays where it is)
+      if (box && grade.pads.has(b.id) && fp.some((p) => p[0] < limBox[0] || p[1] < limBox[1] || p[0] > limBox[2] || p[1] > limBox[3])) z = grade.pads.get(b.id);
       grade.pads.set(b.id, z);
       const r = range(bb);
       if (!r) continue;

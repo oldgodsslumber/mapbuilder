@@ -5,11 +5,11 @@
 import { boot } from './harness.mjs';
 const only = process.argv[2] ? process.argv[2].split(',') : null, SEEDS = +(process.env.SEEDS || 3), t = await boot('industry-inside'), { page, open, check, done } = t, W = (fn, arg) => page.evaluate(fn, arg), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
-await W(() => MB.interiorsLive.load()); await page.addScriptTag({ url: 'js/trades-inside.js' }); await page.addScriptTag({ url: 'js/industry-inside.js' });
+await W(() => MB.interiorsLive.load()); await page.addScriptTag({ url: 'js/trades-inside.js' }); await page.addScriptTag({ url: 'js/utility-inside.js' }); await page.addScriptTag({ url: 'js/factory-inside.js' }); await page.addScriptTag({ url: 'js/industry-inside.js' });
 // [type, lots]: each in a region that has it (a Japanese one lays it out the Japanese way)
 const L = [['warehouse', [[90, 80], [60, 55]]], ['nyo-wholesale', [[35, 42], [20, 40]]], ['cne-cold-storage', [[60, 55], [40, 45]]], ['btd-rail-warehouse', [[60, 55], [45, 50]]], ['nyc-warehouse', [[50, 45], [30, 40]]], ['nsg-wharf-shed', [[60, 45]]], ['sfd-pier-shed', [[70, 60]]], ['smw-self-storage', [[70, 80]]], ['nyc-self-storage', [[50, 45], [35, 42]]],
   ['distribution-center', [[160, 120]]], ['chb-truck-terminal', [[110, 70]]], ['chl-loading-dock', [[17, 32], [13, 30]]], ['ne-delivery-depot', [[90, 62], [60, 58]]], ['rjr-logistics', [[58, 58]]], ['tkr-depot', [[16, 22], [13, 19]]], ['tkm-service', [[14, 19]]], ['tkm-mail-terminal', [[60, 43]]], ['tkb-logistics', [[120, 57]]], ['tke-depot', [[9, 15]]],
-  ['nyc-garage', [[12, 30]]], ['laf-auto-body', [[30, 42]]], ['chb-garage-row', [[15, 38]]], ['nsg-canal-workshop', [[12, 30]]], ['sgf-boat-works', [[30, 42]]], ['okn-printworks', [[16, 24]]], ['nfq-cooperage', [[10, 26]]], ['rfl-implement-dealer', [[60, 80]]], ['jht-lumber-yard', [[30, 50]]]];
+  ['nyc-garage', [[12, 30]]], ['laf-auto-body', [[30, 42]]], ['chb-garage-row', [[15, 38]]], ['nsg-canal-workshop', [[12, 30]]], ['sgf-boat-works', [[30, 42], [60, 42]]], ['okn-printworks', [[16, 24]]], ['nfq-cooperage', [[10, 26]]], ['rfl-implement-dealer', [[60, 80]]], ['jht-lumber-yard', [[30, 50]]]];
 const home = (id) => W((id) => ((MB.buildings.type(id).fills || []).find((f) => f.biome) || {}).biome || 'suburban-midwest', id);
 const build = (type, biome, lots, n) => W(([type, biome, lots, n]) => {
   const D = MB.doc, B = MB.buildings, w = D.newWorld('in'), ids = []; w.meta.baseBiome = biome; D.load(w); let x = 0; const row = []; for (let i = 0; i < n; i++) for (const [a, d] of lots) { row.push([x, a, d]); x += a + 20; }
@@ -53,5 +53,14 @@ for (const [type, lots] of [['warehouse', [[90, 80]]], ['distribution-center', [
     return { off: +off(way[2]).toFixed(2), up: zs, fh, z0 };
   }); check(`${type}: walked up its stairs`, u.off < 0.5 && Math.abs(u.up[2] - u.fh) < 0.15, u); }
   await W(() => { const e = [...document.querySelectorAll('button')].find((q) => q.textContent.trim() === 'Stop walking'); if (e) e.click(); }); await sleep(400);
+}
+// a trade the works system does on a lot of a works' size (js/trade-rules.js WORKS): its works' yard and rooms there, and no second plan
+for (const [type, lots, venue] of [['sgf-boat-works', [[30, 50]], 'boat-repair']]) {
+  if (only && !only.some((o) => type.includes(o))) continue; await build(type, await home(type), lots, 1); await W(() => MB.view3d.setMode('full')); for (let i = 0; i < 200; i++) { await sleep(200); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
+  const r = await W(() => { const b = MB.doc.get('buildings', window.IDS[0]), l = b.resolved.lot, y = MB.furniture.yard(b), got = MB.view3d.openingsOf(b), at = got && MB.interiors.fromBuilding(b, got.wins, b.resolved.floorHeight || 6); return { works: l && l.works, second: !!MB.industryPlan.of(b), yard: y ? y.props.length : 0, room: at && [at.room.recipe, at.room.venue, at.room.W, at.room.D], door: l && l.doorAt }; });
+  check(`${type}: a ${venue} works on a lot of its size, with its yard and a room of its own`, r.works === venue && !r.second && r.yard > 0 && !!r.room && r.room[0] === 'works', r);
+  await W(() => { HTMLElement.prototype.requestPointerLock = undefined; MB.walk.spawnScooter = false; }); if (await W(() => MB.walk.state === 'off')) { await W(() => MB.view3d.lookAt(0, 0, 60, 0, -50)); await sleep(500); await page.click('#v3-walk'); for (let i = 0; i < 40; i++) { await sleep(250); if (await W(() => MB.walk.state === 'placing')) break; } const bx = await W(() => { const c = MB.view3d.walkHost().renderer.domElement.getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height * 0.8]; }); await page.mouse.move(...bx); await sleep(300); await page.mouse.click(...bx); await sleep(800); }
+  const w = await W(async () => { const b = MB.doc.get('buildings', window.IDS[0]), p = b.resolved.footprint, c = [0, 1].map((i) => p.reduce((q, v) => q + v[i], 0) / p.length); MB.walk.goTo(c[0], c[1], 0); for (let i = 0; i < 320; i++) { await new Promise((q) => setTimeout(q, 250)); const n = MB.interiorsLive.current(); if (n && n.id === b.id) break; } const n = MB.interiorsLive.current(), q = MB.interiorsLive.plan(); return { id: !!n && n.id === b.id, venue: n && n.venue, areas: q ? [...new Set((q.areas || []).map((a) => a.kind))] : [], pieces: q ? q.pieces.length : 0, walk: MB.walk.state, at: MB.walk.where(), rooms: MB.interiorsLive.rooms().length }; });
+  check(`${type}: its shop floor and rooms stand furnished inside`, w.id && String(w.venue).includes(venue) && w.areas.length > 2 && w.pieces > 40, w);
 }
 await done();
