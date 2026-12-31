@@ -759,17 +759,38 @@
     };
     // a leaf seen from both sides, flat
     const leaf = (n, o, dir, len, w, k, at = 0.45) => { const v = un(dir), u = un(K.cross(Math.abs(v[2]) > 0.9 ? Y : Z, v)), f = K.cross(u, v), P = [[-w * 0.16, 0], [w * 0.16, 0], [w / 2, len * at], [0, len], [-w / 2, len * at]].map(([a, b], i) => o.map((q, x) => q + u[x] * a + v[x] * b - (i > 1 && i !== 3 ? f[x] * w * 0.12 : 0))); m.as(n, 'felt', () => { for (const [a, b, c] of [[0, 1, 2], [0, 2, 4], [4, 2, 3]]) { let g = un(K.cross(K.sub(P[b], P[a]), K.sub(P[c], P[a]))); if (g[2] < 0) g = g.map((q) => -q); m.tri(P[a], P[b], P[c], g, k); m.tri(P[a], P[b], P[c], g.map((q) => -q), k.map((q) => q * 0.8)); } }, { joint: true, solid: false, sharp: true }); };
+    // a smooth skin over rows of points (each row closed on itself), one color to a band; up: the way it faces
+    const shell = (n, P, ks, o, wrap = true) => {
+      const J = P.length, I = P[0].length, N9 = P.map((q) => q.map(() => [0, 0, 0])), T9 = [], add = (a, b, c, k) => { const A = P[a[0]][a[1]], w = K.cross(K.sub(P[b[0]][b[1]], A), K.sub(P[c[0]][c[1]], A)), l = Math.hypot(...w); if (l < 4e-8) return; for (const v of [a, b, c]) for (let d = 0; d < 3; d++) N9[v[0]][v[1]][d] += w[d]; T9.push([a, b, c, w.map((q) => q / l), k]); };
+      for (let j = 0; j + 1 < J; j++) for (let i = 0; i < I - (wrap ? 0 : 1); i++) { const q = (i + 1) % I; add([j, i], [j, q], [j + 1, q], ks[j]); add([j, i], [j + 1, q], [j + 1, i], ks[j]); }
+      m.as(n, 'felt', () => { for (const [a, b, c, w, k] of T9) m.tri(P[a[0]][a[1]], P[b[0]][b[1]], P[c[0]][c[1]], w, k, ...[a, b, c].map((v) => { const q = un(N9[v[0]][v[1]]); return K.dot(q, w) > 0.05 ? q : w; })); }, { joint: true, solid: false, sharp: true, ...o });
+    };
+    // one flower at p, facing ax, r across the middle: petals and hearts, never a plain knob
     const head = (n, kind, p, ax, r, k) => {
-      const at = (s) => p.map((v, i) => v + ax[i] * s * r), q = (o, prof, seg, kk) => dome(n, at(o), ax, prof.map(([s, e]) => [s * r, e * r]), seg, kk), dk = k.map((v) => v * 0.62);
-      if (kind === 'rose') { q(-0.9, [[0.2, 0.62], [0.95, 1], [1.5, 0.74]], 7, k); q(0.59, [[0, 0.52], [0.3, 0.42]], 5, dk); }
-      else if (kind === 'tulip') q(-1, [[0.2, 0.55], [1, 0.84], [2, 0.42]], 7, k);
-      else if (kind === 'hydrangea') { q(-0.9, [[0.3, 0.85], [1, 1.02], [1.5, 0.78], [1.9, 0.3]], 8, k); }
-      else if (kind === 'spike') q(-1.5, [[0.2, 0.56], [0.9, 0.48], [0.93, 0.62], [1.6, 0.4], [1.63, 0.48], [2.5, 0.12]], 5, k);
-      else { // (petals round a middle)
-        const big = kind === 'sun', np = kind === 'lily' ? 6 : big ? 11 : 8, u = un(K.cross(Math.abs(ax[2]) > 0.9 ? Y : Z, ax)), v = K.cross(ax, u), pts = Array.from({ length: np * 2 }, (_, i) => { const t = (i * PI) / np, e = r * (i % 2 ? (kind === 'lily' ? 0.42 : 0.72) : 1.05); return [Math.cos(t) * e, Math.sin(t) * e]; });
-        m.as(n, 'felt', () => { const c = at(0.55), b = at(kind === 'lily' ? -0.3 : 0.05), f = at(kind === 'lily' ? -0.75 : -0.3), P = pts.map(([a, e], i) => c.map((w, j) => w + u[j] * a + v[j] * e - (i % 2 ? 0 : ax[j] * r * 0.12))), nr = (A, B, C, s) => { const w = un(K.cross(K.sub(B, A), K.sub(C, A))); return K.dot(w, ax) * s < 0 ? w.map((z) => -z) : w; }; P.forEach((A, i) => { const B = P[(i + 1) % P.length]; m.tri(b, A, B, nr(b, A, B, 1), k); m.tri(f, A, B, nr(f, A, B, -1), dk); }); }, { joint: true, sharp: true });
-        q(kind === 'lily' ? -0.2 : 0.02, [[0, big ? 0.46 : 0.26], [big ? 0.62 : 0.5, big ? 0.4 : 0.2]], 6, lin(big ? 0x4a2e1a : 0xe8b030));
-      }
+      const u = un(K.cross(Math.abs(ax[2]) > 0.9 ? Y : Z, ax)), v = K.cross(ax, u), at = (a, b, s) => p.map((w, i) => w + (u[i] * a + v[i] * b + ax[i] * s) * r), dk = k.map((w) => w * 0.5), md = k.map((w) => w * 0.78), lt = k.map((w) => Math.min(1, w * 1.1)), a9 = p[0] * 97 + p[1] * 53;
+      const round = (rows, seg, ks) => shell(n, rows.map(([s, e, lobes, dr, ds, ph]) => Array.from({ length: seg }, (_, i) => { const t = (i * 2 * PI) / seg, w = lobes ? Math.cos(lobes * t + (ph || 0)) : 0, q = e * (1 + (dr || 0) * w); return at(Math.cos(t) * q, Math.sin(t) * q, s + (ds || 0) * w); })), ks);
+      // petals round the heart: e0 where they start, e1 their tips, w how wide, lift: how far the tips stand up; two rows if `two`
+      const petals = (c, e0, e1, w, s0, lift, sag, kk, tw = 0, mid = 0.62) => m.as(n, 'felt', () => {
+        for (let i = 0; i < c; i++) {
+          const t = a9 + tw + (i * 2 * PI) / c, C = Math.cos(t), S = Math.sin(t), jig = 1 + 0.07 * Math.sin(i * 7.1 + a9), Q = (d, x, s) => at(C * d - S * x, S * d + C * x, s), em = e0 + (e1 - e0) * mid, et = e1 * jig, sm = s0 + lift * 0.7 + sag, st = s0 + lift;
+          const a = Q(e0, 0, s0), l = Q(em, w / 2, sm), g = Q(em, -w / 2, sm), h = Q(em * 0.98, 0, sm - 0.07), t1 = Q(et * 0.985, w * 0.17, st), t2 = Q(et * 0.985, -w * 0.17, st), kq = kk.map((q) => q * (0.93 + 0.09 * ((i * 5) % 3) / 2));
+          for (const [A, B, E, kz] of [[a, g, h, md], [a, h, l, md], [h, g, t2, kq], [h, t2, t1, kq], [h, t1, l, kq]]) { let f = K.cross(K.sub(B, A), K.sub(E, A)); const q = Math.hypot(...f); if (q < 4e-8) continue; f = f.map((z) => z / q); if (K.dot(f, ax) < 0) f = f.map((z) => -z); m.tri(A, B, E, f, kz === md ? kq.map((z) => z * 0.86) : kz); }
+          for (const [A, B, E] of [[a, l, g], [g, l, t1]]) { let f = K.cross(K.sub(B, A), K.sub(E, A)); const q = Math.hypot(...f); if (q < 4e-8) continue; f = f.map((z) => z / q); if (K.dot(f, ax) > 0) f = f.map((z) => -z); m.tri(A, B, E, f, dk); }
+        }
+      }, { joint: true, solid: false, sharp: true });
+      if (kind === 'rose') round([[-0.62, 0.55], [0.12, 1.02, 5, 0.05, 0.08, a9], [0.02, 0.8], [0.3, 0.78, 4, 0.05, 0.07, a9 + 1], [0.2, 0.52], [0.62, 0.5, 3, 0.07, 0.07, a9 + 2], [0.44, 0.26], [0.8, 0.2, 2, 0.2, 0.04, a9], [0.78, 0.03]], 10, [k, md, lt, dk, k, dk, k, md]);
+      else if (kind === 'tulip') round([[-0.85, 0.3], [-0.55, 0.72], [0.1, 0.88, 3, 0.05, 0, a9], [0.62, 0.74, 3, 0.07, 0.05, a9], [0.84, 0.6, 6, 0.05, 0.13, a9], [0.62, 0.52, 3, 0.05, 0, a9], [0.1, 0.2]], 12, [md, k, k, lt, dk, dk]);
+      else if (kind === 'hydrangea') {
+        round([[-0.68, 0.45], [-0.3, 0.86], [0.1, 0.97], [0.5, 0.86], [0.8, 0.52], [0.93, 0.1]], 10, [dk, md, md, md, md]); m.as(n, 'felt', () => { // (small four-petaled flowers all over it)
+          for (let i = 0; i < 24; i++) { const e = 0.96 - (i / 23) * 1.15, q = Math.sqrt(Math.max(0, 1 - e * e)), t = i * 2.39996 + a9, N8 = [Math.cos(t) * q, Math.sin(t) * q, e], w = un([0, 1, 2].map((d) => u[d] * N8[0] + v[d] * N8[1] + ax[d] * N8[2])), o = at(N8[0] * 0.98, N8[1] * 0.98, 0.1 + N8[2] * 0.88), A = un(K.cross(Math.abs(w[2]) > 0.9 ? Y : Z, w)), B = K.cross(w, A), kq = k.map((z) => Math.min(1, z * (0.88 + 0.07 * ((i * 7) % 5)))), pt = (a, d, h) => o.map((z, x) => z + (A[x] * Math.cos(a) * d + B[x] * Math.sin(a) * d + w[x] * h) * r); for (let g = 0; g < 4; g++) { const a = i + (g * PI) / 2, c0 = pt(0, 0, 0), l = pt(a - 0.64, 0.27, 0.05), z = pt(a, 0.35, 0.02), c1 = pt(a + 0.64, 0.27, 0.05); for (const [q1, q2, q3] of [[c0, l, z], [c0, z, c1]]) { let f = un(K.cross(K.sub(q2, q1), K.sub(q3, q1))); if (K.dot(f, w) < 0) f = f.map((y) => -y); m.tri(q1, q2, q3, f, kq); } } }
+        }, { joint: true, solid: false, sharp: true });
+      } else if (kind === 'spike') {
+        round([[-1.3, 0.16], [-0.2, 0.17], [0.8, 0.04]], 5, [lin(0x4a6a40), dk]); m.as(n, 'felt', () => { // (small bells up the stem, the last ones still shut)
+          for (let i = 0; i < 14; i++) { const f = i / 13, t = i * 2.39996 + a9, z = -1.2 + f * 2.08, e = 0.62 * (1 - f * 0.72), q = 0.3 * (1 - f * 0.55), kq = (f > 0.8 ? md : k).map((x) => Math.min(1, x * (0.85 + 0.09 * (i % 4)))), C = Math.cos(t), S = Math.sin(t), P = [at(C * 0.1, S * 0.1, z - q * 0.2), at(C * e - S * q, S * e + C * q, z + q * 0.5), at(C * e * 1.05, S * e * 1.05, z - q * 0.55), at(C * e + S * q, S * e - C * q, z + q * 0.5), at(C * e * 0.75, S * e * 0.75, z + q * 1.1)], mid = at(C * e * 0.55, S * e * 0.55, z + q * 0.2); for (const [a, b, c] of [[0, 1, 2], [0, 2, 3], [0, 4, 1], [0, 3, 4], [1, 4, 2], [4, 3, 2]]) { let g = K.cross(K.sub(P[b], P[a]), K.sub(P[c], P[a])); const l = Math.hypot(...g); if (l < 2e-8) continue; g = g.map((x) => x / l); if (K.dot(g, K.sub(P[a].map((x, d) => (x + P[b][d] + P[c][d]) / 3), mid)) < 0) g = g.map((x) => -x); m.tri(P[a], P[b], P[c], g, a ? dk.map((x) => x * 1.3) : kq); } }
+        }, { joint: true, solid: false, sharp: true });
+      } else if (kind === 'lily') { petals(3, 0.08, 1.1, 0.56, -0.3, 0.55, 0.16, k, 0, 0.55); petals(3, 0.08, 1.08, 0.44, -0.34, 0.5, 0.12, lt, PI / 3, 0.55); round([[-0.75, 0.1], [-0.25, 0.2]], 6, [lin(0x6a8a4a)]); for (let i = 0; i < 4; i++) { const t = a9 + i * 1.6, a = at(0, 0, -0.25), b = at(Math.cos(t) * 0.26, Math.sin(t) * 0.26, 0.5); m.as(n, 'felt', () => K.tube(m, a, b, r * 0.035, 3, lin(i ? 0xa85a20 : 0x8aa85a), r * 0.05, [false, true]), { joint: true, solid: false, sharp: true }); } }
+      else if (kind === 'sun') { petals(15, 0.4, 1.1, 0.34, 0.1, 0.12, 0.06, k, 0, 0.5); petals(13, 0.36, 0.98, 0.32, 0.2, 0.2, 0.05, lt, 0.2, 0.5); round([[-0.1, 0.4], [0.24, 0.5], [0.4, 0.44], [0.42, 0.2], [0.4, 0.02]], 10, [dk, lin(0x3a2212), lin(0x54331a), lin(0x6a5a24)]); }
+      else { petals(12, 0.16, 1.08, 0.38, 0.06, 0.16, 0.05, k); round([[-0.4, 0.12], [0.1, 0.25], [0.32, 0.21], [0.41, 0.02]], 7, [lin(0x5a7a44), lin(0xe0a428), lin(0xf0c040)]); }
     };
     const KINDS = Object.keys(FLOWERS);
     const bunch = (n, x, y, z, r, h, o = {}) => {
@@ -777,11 +798,14 @@
       if (!hi) { box(n, 'felt', x - r * 0.71, x + r * 0.71, y - r * 0.711, y + r * 0.711, z, z + h * 0.985, 0, k, SJ); return; }
 // cut stems standing in a loose spread, the outer ones leaning out and lower, a flower on each, leaves between
       const big = kind === 'hydrangea' || kind === 'sun', c0 = big ? 7 : kind === 'spike' ? 13 : 12, hr = Math.min(r * (kind === 'sun' ? 0.44 : kind === 'hydrangea' ? 0.47 : kind === 'spike' ? 0.22 : kind === 'tulip' ? 0.27 : 0.34), h * 0.2), tall = { spike: 1, tulip: 1, hydrangea: 1, rose: 0.9, sun: 0.66 }[kind] || 0.54,  a0 = R() * 6, dk = gk.map((v) => v * 0.62);
-      lathe(n, 'felt', [x, y, z], Z, [[0, r * 0.3], [h * 0.26, r * 0.42], [h * 0.5, r * 0.2]], 8, dk, { sit: true });
+      lathe(n, 'felt', [x, y, z], Z, [[0, r * 0.3], [h * 0.05, r * 0.3], [h * 0.07, r * 0.12], [h * 0.5, r * 0.1]], 8, dk.map((v) => v * 0.8), { sit: true });
+      // (more stems than flowers, crossing where they are held, and long leaves on them)
+      for (let i = 0; i < (o.far ? 4 : 11); i++) { const t = a0 + i * 2.39996 + 1, q = r * (0.08 + 0.19 * ((i * 5) % 4) / 3), e = 0.5 + 0.2 * ((i * 3) % 4) / 3, p0 = [x + Math.cos(t) * q, y + Math.sin(t) * q, z + h * 0.02], p1 = [x + Math.cos(t + 0.9) * r * 0.36, y + Math.sin(t + 0.9) * r * 0.36, z + h * e]; m.as(n, 'felt', () => K.tube(m, p0, p1, 0.0032, 3, gk.map((v) => v * (0.8 + 0.12 * (i % 4))), 0.0026, [false, false]), { joint: true, solid: false, sharp: true }); if (i % 3 < 2) leaf(n, p0, [Math.cos(t + 0.4) * 0.34, Math.sin(t + 0.4) * 0.34, 1], h * (0.42 + 0.07 * (i % 3)), r * 0.3, gk.map((v) => v * (0.7 + 0.14 * (i % 4))), 0.55); }
       // (a ruff of leaves round the stems, over the rim)
-      for (let i = 0; i < 9; i++) { const t = a0 + i * 0.698 + 0.2 * Math.sin(i * 4.1), up = 0.35 + 0.55 * (i % 3) / 2; leaf(n, [x + Math.cos(t) * r * 0.26, y + Math.sin(t) * r * 0.26, z + h * (0.03 + 0.1 * (i % 2))], [Math.cos(t), Math.sin(t), up], Math.min(r * 0.8, h * 0.5), r * 0.36, gk.map((v) => v * (0.75 + 0.16 * (i % 4)))); }
+      for (let i = 0; i < 9; i++) { if (o.far && i % 2) continue; const t = a0 + i * 0.698 + 0.2 * Math.sin(i * 4.1), up = 0.35 + 0.55 * (i % 3) / 2; leaf(n, [x + Math.cos(t) * r * 0.26, y + Math.sin(t) * r * 0.26, z + h * (0.03 + 0.1 * (i % 2))], [Math.cos(t), Math.sin(t), up], Math.min(r * 0.8, h * 0.5), r * 0.36, gk.map((v) => v * (0.75 + 0.16 * (i % 4)))); }
       for (let i = 0; i < c0; i++) {
         const t = a0 + i * 2.39996, q = Math.sqrt(i / (c0 - 0.6)), e = 0.5 + 0.5 * Math.sin(i * 5.3 + a0), C = Math.cos(t), S = Math.sin(t); if (o.wall && q > 0.72 && S > 0.6) continue; // (at the wall: never seen)
+        if (o.far && !big && i % 2) continue; // (in a back row: fewer do)
         const kk = o.mix && (i + Math.floor(mix)) % 3 === 0 ? lin(pick(FLOWERS[pick(KINDS, R)], R)) : k.map((v) => Math.min(1, v * (0.84 + 0.26 * e))), ax = un([C * q * 0.75, S * q * 0.75, 1]), top = h * (1 - 0.34 * q * q - (i ? 0.1 * e : 0));
         const p = [x + C * q * (r - hr * 1.08), y + S * q * (r - hr * 1.08), z + Math.max(h * 0.3, top - hr * tall)], f = [x + C * q * r * 0.3, y + S * q * r * 0.3, z + h * 0.02];
         if (q > 0.3) m.as(n, 'felt', () => K.tube(m, f, p, 0.0035, 3, gk, 0.0028, [false, false]), { joint: true, solid: false, sharp: true });
@@ -805,7 +829,13 @@
       else { ring(8, (c, s, i) => blade(n, 'felt', [x + c * r * 0.09, y + s * r * 0.09, top], [c, s, 0.5], r * 0.8, r * 0.34, kk(i), 0.009)); ring(5, (c, s, i) => blade(n, 'felt', [x + s * r * 0.05, y - c * r * 0.05, top + 0.0007], [s * 0.5, -c * 0.5, 1], Math.min(r * 0.7, f), r * 0.3, kk(i + 2).map((v) => v * 1.2), 0.009)); }
     };
     // a florist's bucket and what stands in it, h in all; k: its own color
-    const bucket = (n, x, y, z, r, h, o = {}) => { const bh = Math.min(0.26, h * 0.48), kb = lin(o.pail || 0xb4babe); lathe(n + '.pail', o.mat || 'galvanized', [x, y, z], Z, [[0, r * 0.66], [bh, r * 0.86]], hi ? 13 : 8, kb); if (hi) lathe(n + '.pail', o.mat || 'galvanized', [x, y, z + bh - 0.014], Z, [[0, r * 0.88], [0.0135, r * 0.885]], 13, kb.map((v) => v * 0.85)); bunch(n + '.flowers', x, y, z + bh - 0.001, r, h - bh, o); };
+    const bucket = (n, x, y, z, r, h, o = {}) => {
+      const bh = Math.min(0.26, h * 0.48), kb = lin(o.pail || 0xb4babe), mt = o.mat || 'galvanized'; if (!hi) { lathe(n + '.pail', mt, [x, y, z], Z, [[0, r * 0.66], [bh, r * 0.86]], 8, kb); bunch(n + '.flowers', x, y, z + bh - 0.001, r, h - bh, o); return; }
+      // (a pail: a foot, two ribs pressed in it, a rolled rim, water inside it)
+      const w = (f) => r * (0.66 + 0.2 * f), rib = (f) => [[bh * f - 0.007, w(f)], [bh * f - 0.003, w(f) + 0.0024], [bh * f + 0.003, w(f) + 0.0026], [bh * f + 0.007, w(f) + 0.0004]], T1 = bh - 0.0055;
+      lathe(n + '.pail', mt, [x, y, z], Z, [[0, w(0) - 0.002], [0.004, w(0) + 0.0012], [0.011, w(0) + 0.0012], [0.014, w(0.05)], ...rib(0.36), ...rib(0.72), [bh - 0.012, w(0.95)], [T1 - 0.003, w(1) + 0.0025], [T1 + 0.003, w(1) + 0.0032], [bh, w(1) + 0.0006], [bh - 0.002, w(1) - 0.0025], [bh - 0.016, w(0.94) - 0.003]], o.far ? 14 : 22, kb); lathe(n + '.pail', 'gloss', [x, y, z + bh - 0.0165], Z, [[0, w(0.94) - 0.0032], [0.0015, w(0.94) - 0.0034]], o.far ? 14 : 22, lin(0x2a3a34));
+      bunch(n + '.flowers', x, y, z + bh - 0.0156, r, h - bh + 0.0146, o);
+    };
     return { bunch, plant, blade, head, bucket, KINDS, PLANTS };
   };
   // what every shop fixture starts from
