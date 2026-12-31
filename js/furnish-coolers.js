@@ -68,7 +68,7 @@
       if (s.kind === 'dipping') return ['frame', 'glass', 'tub', 'goods', 'rail', 'grille'];
       if (wf) return ['frame', 'door', 'door.0.glass', 'handle', 'shelf', s.header === 'lit' && 'header', 'grille', 'goods', 'box', 'clerk', 'clerk.handle', 'clerk.hinge', 'clerk.kick'];
       return ['frame', doors && 'door', doors && 'door.0.glass', doors && 'handle', s.kind !== 'chest' && 'shelf', s.header === 'lit' && 'header', s.kind === 'multideck' && 'canopy', s.kind === 'multideck' && 'bumper',
-        s.kind === 'chest' && 'lid', 'grille', s.blind === 'night-blind' && 'blind', 'goods'];
+        s.kind === 'chest' && 'lid', s.kind === 'chest' && 'skirt', 'grille', s.blind === 'night-blind' && 'blind', 'goods'];
     },
     build: (s, lod, m) => buildCooler(s, lod, m),
   });
@@ -185,9 +185,31 @@
     for (const [a, b, j] of [[x0, x0 + wall, 0], [x1 - wall, x1, 1]]) box('frame.end.' + j, fMat, a, b, -D / 2 + wall, D / 2 - wall, 0.1, H, 0.004, kF);
     box('frame.floor', fMat, x0 + wall, x1 - wall, -D / 2 + wall, D / 2 - wall, 0.1, zIn, 0, kIn, sharp);
     box('frame.plinth', fMat, x0 + 0.04, x1 - 0.04, -D / 2 + 0.04, D / 2 - 0.04, 0, 0.1, 0, kDark, sharp);
-    if (hi) box('grille', 'iron', x0 + 0.1, x1 - 0.1, -D / 2 + 0.036, -D / 2 + 0.04, 0.02, 0.08, 0, kDark, sharp);
-    else box('grille', 'iron', x0 + 0.1, x1 - 0.1, -D / 2 + 0.036, -D / 2 + 0.04, 0.02, 0.08, 0, kDark, sharp);
+    box('grille', 'iron', x0 + 0.1, x1 - 0.1, -D / 2 + 0.036, -D / 2 + 0.04, 0.02, 0.08, 0, kDark, sharp);
     for (const [y0, y1, j] of [[-D / 2 - 0.025, -D / 2, 0], [D / 2, D / 2 + 0.025, 1]]) box('bumper.' + j, 'stainless', x0, x1, y0, y1, H - 0.18, H - 0.1, 0.006, kSteel);
+    // its long sides, both seen (an island): a printed skirt, FROZEN on it between snowflakes over a drift of snow; the vents
+    // along its foot, steel angles up its corners, prices along its rim. In the well: the dividers, a thermometer at one end
+    const kSk = lin([0x1f4f9a, 0x1e7a9a, 0xb82a30, 0x1e2e5a][(s.colors.stock >>> 3) % 4]), T = F.kitTools(m, hi), zs0 = 0.135, zs1 = H - 0.195, xs = W / 2 - 0.055;
+    for (const e of [-1, 1]) box('skirt.' + (e > 0 ? 1 : 0), 'gloss', -xs, xs, e < 0 ? -D / 2 - 0.008 : D / 2 - 0.001, e < 0 ? -D / 2 + 0.001 : D / 2 + 0.008, zs0, zs1, 0.003, kSk);
+    function chestTrim() {
+      if (!hi) return;
+      const wh = lin(0xf4f8fc), ice = lin(0xbfe0f2), hs = zs1 - zs0;
+      for (const e of [-1, 1]) {
+        const j = e > 0 ? 1 : 0, u = [-e, 0, 0], w = [0, e, 0], v = [0, 0, 1], fy = e * (D / 2 + 0.008), at = (a, z, o = 0) => [-e * a, fy + e * o, z], nm = 'skirt.' + j;
+        const nd = 6, dw = (2 * xs - 0.012) / nd; for (let i = 0; i < nd; i++) { const a0 = -xs + 0.006 + i * dw, hh = hs * [0.13, 0.2, 0.11, 0.17, 0.12, 0.19][(i + (s.colors.stock >>> 5)) % 6], arc = [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1].map((t) => [a0 + dw * t, 0.03 + hh * Math.pow(Math.sin(Math.PI * t), 0.8)]); m.as(nm + '.snow', 'gloss', () => F.slab(m, { o: at(0, zs0 + 0.004), u, v, w }, [[a0, 0], [a0 + dw, 0]].concat(arc.reverse()), -0.0006, 0.0034, 0, wh, { nE: 1, nT: 1 }), { joint: true, sharp: true }); }
+        F.flatWords(m, nm + '.word', 'gloss', 'FROZEN', { o: at(0, zs0 + hs * 0.6), u, v, w }, hs * 0.4, wh, { mid: true, wide: W * 0.5 });
+        const flake = (a, z, r, full) => m.as(nm + '.flake', 'gloss', () => { const bar = (p, q, t, o) => { const d = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(...d), n = [(-d[1] / l) * t, (d[0] / l) * t], c = [[p[0] - n[0], p[1] - n[1]], [q[0] - n[0], q[1] - n[1]], [q[0] + n[0], q[1] + n[1]], [p[0] + n[0], p[1] + n[1]]].map(([g, h]) => at(a + g, z + h, o)); m.quad(...c, w, full ? wh : ice); };
+          for (let i = 0; i < 6; i++) { const t = (i * Math.PI) / 3 + Math.PI / 6, D9 = (l, g = 0, f = 0) => [Math.cos(t) * l + Math.cos(t + g) * f, Math.sin(t) * l + Math.sin(t + g) * f]; bar(D9(r * 0.06), D9(r), r * 0.055, 0.0012 + i * 0.00005); if (full) for (const [l, f] of [[0.46, 0.34], [0.72, 0.22]]) for (const g of [-0.9, 0.9]) bar(D9(r * l), D9(r * l, g, r * f), r * 0.045, 0.0016 + (g > 0 ? 0.0001 : 0)); } }, { solid: false, joint: true, sharp: true });
+        for (const q of [-1, 1]) { flake(q * W * 0.355, zs0 + hs * 0.62, hs * 0.25, true); flake(q * (W * 0.355 + hs * 0.3), zs0 + hs * 0.82, hs * 0.075, false); flake(q * (W * 0.355 - hs * 0.28), zs0 + hs * 0.36, hs * 0.06, false); }
+        // (vents: a bay of three blades at a time)
+        const ng = Math.max(3, Math.round((W - 0.2) / 0.5)), gw = (W - 0.2) / ng, gy = e * (D / 2 - 0.04), g0 = j ? -0.001 : -0.0035; for (let i = 0; i < ng; i++) for (let q = 0; q < 3; q++) box(j ? 'grille.back' : 'grille', 'iron', x0 + 0.1 + i * gw + 0.015, x0 + 0.1 + (i + 1) * gw - 0.015, Math.min(gy + g0, gy + e * 0.011), Math.max(gy + g0, gy + e * 0.011), 0.027 + q * 0.018, 0.036 + q * 0.018, 0, lin(0x5a5e62), sharp);
+        for (const q of [-1, 1]) box('frame.angle', 'stainless', q < 0 ? x0 - 0.003 : x1 - 0.042, q < 0 ? x0 + 0.042 : x1 + 0.003, e < 0 ? -D / 2 - 0.003 : D / 2 - 0.0005, e < 0 ? -D / 2 + 0.0005 : D / 2 + 0.003, 0.11, H - 0.19, 0, kSteel, sharp);
+        // (prices along the rim)
+        const nt = 5; for (let i = 0; i < nt; i++) { const a = (i - (nt - 1) / 2) * (W / nt), o = { o: [-e * a, e * (D / 2 + 0.003), H - 0.05], u, v, w }; m.as('price.' + j, 'paper', () => F.slab(m, o, [[-0.034, -0.021], [0.034, -0.021], [0.034, 0.021], [-0.034, 0.021]], -0.0036, 0, 0, lin(i % 2 ? 0xf6d23a : 0xf8f6ee), { nE: 1, nT: 1 }), { joint: true, sharp: true }); F.flatWords(m, 'price.' + j, 'gloss', F.JP ? ['298', '398', '178', '450', '248'][i] : ['3.99', '5.49', '2.79', '6.25', '4.19'][i], o, 0.022, lin(0xb82a30), { mid: true, wide: 0.056 }); }
+      }
+      for (const i of [1, 2]) { const x = x0 + wall + ((W - 2 * wall) * i) / 3, n = 5, yb = D / 2 - wall; T.rod('divider.' + i, 'chrome', [x, -yb - 0.004, H - 0.05], [x, yb + 0.004, H - 0.05], 0.004, kSteel, { n: 6 }); for (let q = 0; q < n; q++) { const y = -yb + (2 * yb * (q + 0.5)) / n; T.rod('divider.' + i, 'chrome', [x, y, zIn - 0.002], [x, y, H - 0.049], 0.0028, kSteel, { n: 4 }); } }
+      const tx = x1 - wall, tz = H - 0.055; T.lathe('dial', 'chrome', [tx + 0.0005, 0, tz], [-1, 0, 0], [[0, 0.03], [0.008, 0.03], [0.0095, 0.027], [0.0095, 0.026]], 16, kSteel); T.lathe('dial', 'paper', [tx + 0.0005, 0, tz], [-1, 0, 0], [[0.0002, 0.027], [0.008, 0.027]], 16, wh); T.rod('dial', 'gloss', [tx - 0.0082, 0.004, tz - 0.004], [tx - 0.0082, -0.016, tz + 0.012], 0.0014, lin(0xb82a30), { n: 4 });
+    }
     // the lids: a pane in each of two tracks, overlapping in the middle; the upper track rides on
     // rails along the walls' outer edges
     const lw = (W - 2 * wall) / 2 + 0.03, xm = 0;
@@ -197,9 +219,12 @@
       box('lid.' + tr, 'glass.case', a, b, -yy, yy, z, z + 0.008, 0, kGlass, sharp);
       const fa = tr ? b - 0.03 : a;
       box('lid.frame.' + tr, fMat, fa, fa + 0.03, -yy, yy, z + 0.008, z + 0.02, 0.002, kF);
+      if (hi) for (const e of [-1, 1]) { const y = e * yy * 0.55; T.lathe('lid.pull.' + tr, 'chrome', [fa + 0.015, y, z + 0.0195], [0, 0, 1], [[0, 0.007], [0.006, 0.005]], 8, kSteel); if (e > 0) T.rod('lid.pull.' + tr, 'chrome', [fa + 0.015, -y - 0.012, z + 0.029], [fa + 0.015, y + 0.012, z + 0.029], 0.0055, kSteel, { n: 8 }); }
     }
     // two layers of frozen stock in the well
-    st.flat('goods.well', x0 + wall, x1 - wall, -D / 2 + wall, D / 2 - wall, zIn, H - 0.03 - zIn, 'frozen');
+    // (in three bays, a wire divider between each and the next)
+    const bay = (W - 2 * wall) / 3; for (let i = 0; i < 3; i++) st.flat('goods.well', x0 + wall + i * bay + (i ? 0.012 : 0), x0 + wall + (i + 1) * bay - (i < 2 ? 0.012 : 0), -D / 2 + wall, D / 2 - wall, zIn, H - 0.03 - zIn, 'frozen');
+    chestTrim();
     probes.push({ name: 'height', x: x0 + 0.02, y: 0, range: [0.82, 0.92] });
     return { shelves: [{ rect: [x0 + wall + 0.03, -D / 2 + wall + 0.03, x1 - wall - 0.03, D / 2 - wall - 0.03], z: zIn }], probes, clearance: { front: 1.0, back: 1.0, side: 0 } };
   }
