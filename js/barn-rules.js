@@ -184,7 +184,7 @@
       S(['leafbox', 'steamer', 'teadryer', 'teasort'], ['leafbox', 'steamer', 'teadryer', 'teasort', 'teachests', 'desk', 'sinkw', 'cartons'], { isle: ['tearoll', 2], start: 'right' }),
       S(['leafbox', 'steamer', 'teadryer', 'teasort'], ['steamer', 'leafbox', 'teachests', 'teasort', 'teadryer', 'cartons', 'panel', 'shelf', 'sinkw'], { isle: ['tearoll', 3], start: 'left' }),
       S(['leafbox', 'steamer', 'teadryer', 'teachests'], ['leafbox', 'steamer', 'teadryer', 'teachests', 'sinkw', 'teachests', 'teasort', 'desk'], { isle: ['tearoll', 1], desk: 'side', deskis: 'tasting', start: 'right' }),
-      S(['leafbox', 'steamer', 'teadryer', 'teasort'], ['leafbox', 'baskets', 'steamer', 'teadryer', 'teasort', 'cartons', 'teachests', 'scaletable'], { isle: ['tearoll', 2], start: 'left' }),
+      S(['leafbox', 'steamer', 'teadryer', 'teasort'], ['leafbox', 'teachests', 'steamer', 'teadryer', 'teasort', 'cartons', 'teachests', 'scaletable'], { isle: ['tearoll', 2], start: 'left' }),
     ],
     // a rice-drying shed of a map saved before farms were laid out: a drive floor, front to back
     oldrice: [

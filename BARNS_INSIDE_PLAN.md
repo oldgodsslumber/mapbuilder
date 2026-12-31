@@ -149,7 +149,9 @@ Farm sections are not zoned buildings and have no industry record, so they get a
    - in the one-room sheds, shops and Japanese sheds, bags, pallets, crates and field bins stand in clear rows or stacks with aisles, never singly over the floor
    - a fourth cold store layout
 7. `ricekit`, `teakit`, `kakikit`: Japan and Okinawa. Exports checked. **Done.** The rice shed, the old rice-drying shed, the packing shed, the tea works, the cane shed (poured walls, a flat roof) and the Japanese machine shed open. The kura stays shut.
-8. Old saved maps opened and walked, sizes and times measured, the full suite once, then into the next batch.
+8. Old saved maps opened and walked, sizes and times measured, the full suite once, then into the next batch. **Maps, sizes and times done; the full suite and the merge wait for batch 543.**
+   - `tests/barn-oldmaps.mjs` opens farms saved before they had insides, with and without a farm plan (`tests/data/farms-*.mappy`): every room laid out, walked into at its door, saved and opened again. `TIMES=1` prints sizes and times.
+   - Measured on a busy machine, to be repeated: about 0.1 s to lay a room out, 3 to 23 kB saved for each, 2 to 4 s until it stands, 5 to 13 s for the first after the map opens.
 
 New furniture follows the room quality kits and has to pass `tests/plain-check.mjs` and `tests/furniture-check.mjs --kinds`.
 
