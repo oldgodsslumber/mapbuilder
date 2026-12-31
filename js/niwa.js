@@ -71,13 +71,26 @@
 
   // ---- the ground it is laid out on ----------------------------------------------------------------------------------------
   const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-  const segD = (a, b, x, y) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); }, ringD = (P, x, y) => { let d = 1e9; for (let i = 0; i < P.length; i++) d = Math.min(d, segD(P[i], P[(i + 1) % P.length], x, y)); return d; };
+  // (inPoly for a whole row of the ground: where the outline crosses it, worked out once)
+  const rowOf = (P, y) => { const X = []; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (a[1] > y !== b[1] > y) X.push(((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]); } return X; }, inRow = (X, x) => { let c = false; for (let i = 0; i < X.length; i++) if (x < X[i]) c = !c; return c; };
+  const segD2 = (a, b, x, y) => { const dx = b[0] - a[0], dy = b[1] - a[1]; let t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const p = a[0] + dx * t - x, q = a[1] + dy * t - y; return p * p + q * q; }, ringD = (P, x, y) => { let d = 1e18; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const q = segD2(P[j], P[i], x, y); if (q < d) d = q; } return Math.sqrt(d); };
   const ext = (P) => P.reduce((m, p) => [Math.min(m[0], p[0]), Math.min(m[1], p[1]), Math.max(m[2], p[0]), Math.max(m[3], p[1])], [1e9, 1e9, -1e9, -1e9]), over = (a, b, e = 0) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
   // o: { type, lot: [[u, v]..], house, garage, solids: [polygons built there], drive, walk, keep: [rects nothing may stand in],
   //      front: [u, v] the front door, back: [u, v] the back door or null, edge: how far off the lot's edge things stand, wet(u, v) }
+  const grounds = new WeakMap(); // (one lot's is asked for several times over: every throw, and to check it)
   function ground(o) {
-    const E = ext(o.lot), hb = ext(o.house), T = (E[2] - E[0]) * (E[3] - E[1]) > 420 ? 0.25 : 0.15, nu = Math.ceil((E[2] - E[0]) / T), nv = Math.ceil((E[3] - E[1]) / T), S = nu * nv, taken = new Uint8Array(S), wall = new Float32Array(S), line = new Float32Array(S), base = new Uint8Array(S), blds = [o.house, ...(o.garage ? [o.garage] : [])];
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const u = E[0] + (i + 0.5) * T, v = E[1] + (j + 0.5) * T, k = j * nu + i, inside = inPoly(o.lot, u, v), blt = blds.some((P) => inPoly(P, u, v)) || o.solids.some((P) => inPoly(P, u, v)); line[k] = inside ? ringD(o.lot, u, v) : -1; wall[k] = blt ? 0 : Math.min(...blds.map((P) => ringD(P, u, v))); if (!inside || blt || line[k] < o.edge - 0.1 || (o.wet && o.wet(u, v))) base[k] = 1; taken[k] = base[k] || o.keep.some((r) => u > r[0] && u < r[2] && v > r[1] && v < r[3]) ? 1 : 0; }
+    let q = grounds.get(o); if (!q) grounds.set(o, (q = measured(o)));
+    return Object.assign({}, q, { taken: q.taken.slice() });
+  }
+  function measured(o) {
+    const E = ext(o.lot), hb = ext(o.house), T = (E[2] - E[0]) * (E[3] - E[1]) > 420 ? 0.25 : 0.15, nu = Math.ceil((E[2] - E[0]) / T), nv = Math.ceil((E[3] - E[1]) / T), S = nu * nv, taken = new Uint8Array(S), wall = new Float32Array(S), line = new Float32Array(S), base = new Uint8Array(S), blds = [o.house, ...(o.garage ? [o.garage] : [])], built = [...blds, ...o.solids];
+    for (let j = 0; j < nv; j++) {
+      const v = E[1] + (j + 0.5) * T, lotR = rowOf(o.lot, v), rows = built.map((P) => rowOf(P, v)), keep = o.keep.filter((r) => v > r[1] && v < r[3]);
+      for (let i = 0; i < nu; i++) {
+        const u = E[0] + (i + 0.5) * T, k = j * nu + i, inside = inRow(lotR, u); let blt = false, near = 1e9; for (const X of rows) if (inRow(X, u)) blt = true; if (!blt) for (const P of blds) near = Math.min(near, ringD(P, u, v));
+        line[k] = inside ? ringD(o.lot, u, v) : -1; wall[k] = blt ? 0 : near; if (!inside || blt || line[k] < o.edge - 0.1 || (o.wet && o.wet(u, v))) base[k] = 1; taken[k] = base[k] || keep.some((r) => u > r[0] && u < r[2]) ? 1 : 0;
+      }
+    }
     return { E, hb, T, nu, nv, S, taken, wall, line, base, blds, at: (u, v) => Math.max(0, Math.min(nv - 1, Math.floor((v - E[1]) / T))) * nu + Math.max(0, Math.min(nu - 1, Math.floor((u - E[0]) / T))) };
   }
   const summed = (g, m) => { const w = g.nu + 1, s = new Int32Array(w * (g.nv + 1)); for (let j = 0; j < g.nv; j++) { let row = 0; for (let i = 0; i < g.nu; i++) { row += m[j * g.nu + i]; s[(j + 1) * w + i + 1] = s[j * w + i + 1] + row; } } return (i0, j0, i1, j1) => s[j1 * w + i1] - s[j0 * w + i1] - s[j1 * w + i0] + s[j0 * w + i0]; };
@@ -116,7 +129,7 @@
   };
   // the areas nobody can walk to
   N.reach = (o, areas, g0) => {
-    const g = g0 || ground(o), { E, T, nu, S } = g, m = new Uint8Array(S); for (let k = 0; k < S; k++) m[k] = g.wall[k] <= 0 || g.line[k] < 0 ? 1 : 0; for (const a of areas) if (N.AREAS[a.kind].solid) { const r = a.rect; for (let v = r[1] + T / 2; v < r[3]; v += T) for (let u = r[0] + T / 2; u < r[2]; u += T) m[g.at(u, v)] = 1; } for (const P of o.solids) for (let k = 0; k < S; k++) if (!m[k] && inPoly(P, E[0] + ((k % nu) + 0.5) * T, E[1] + (Math.floor(k / nu) + 0.5) * T)) m[k] = 1;
+    const g = g0 || ground(o), { E, T, nu, S } = g, m = new Uint8Array(S); for (let k = 0; k < S; k++) m[k] = g.wall[k] <= 0 || g.line[k] < 0 ? 1 : 0; for (const a of areas) if (N.AREAS[a.kind].solid) { const r = a.rect; for (let v = r[1] + T / 2; v < r[3]; v += T) for (let u = r[0] + T / 2; u < r[2]; u += T) m[g.at(u, v)] = 1; }  /* (what is built there already is 0 off a wall) */
     const seen = new Uint8Array(S), st = [], go = (k) => { if (k >= 0 && k < S && !m[k] && !seen[k]) { seen[k] = 1; st.push(k); } }; for (let i = 0; i < nu; i++) for (let j = 0; j < Math.ceil(0.8 / T); j++) go(j * nu + i); if (o.back) for (let x = -0.4; x <= 0.4; x += T) for (let y = -0.2; y <= 0.7; y += T) go(g.at(o.back[0] + x, o.back[1] + y)); for (const a of areas) if (a.kind === 'veranda') for (let u = a.rect[0] + 0.1; u < a.rect[2]; u += T) go(g.at(u, a.rect[3] - 0.1));
     while (st.length) { const k = st.pop(), i = k % nu; if (i) go(k - 1); if (i < nu - 1) go(k + 1); go(k - nu); go(k + nu); }
     return areas.filter((a) => { if (N.AREAS[a.kind].free || ['gas bottles', 'front garden'].includes(a.kind)) return false; const r = a.rect; for (let v = r[1] - 0.2; v <= r[3] + 0.2; v += T) for (let u = r[0] - 0.2; u <= r[2] + 0.2; u += T) if (u > E[0] && u < E[2] && v > E[1] && v < E[3] && seen[g.at(u, v)]) return false; return true; });

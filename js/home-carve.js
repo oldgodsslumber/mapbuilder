@@ -26,8 +26,11 @@
   const over = (a, b, e = 0.02) => a[0] < b[2] - e && a[2] > b[0] + e && a[1] < b[3] - e && a[3] > b[1] + e;
   const gap = (a, b) => Math.hypot(Math.max(a[0] - b[2], b[0] - a[2], 0), Math.max(a[1] - b[3], b[1] - a[3], 0)), off = (r, p) => gap(r, [p[0], p[1], p[0], p[1]]);
   const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-  const segD = (a, b, x, y) => { const X = b[0] - a[0], Y = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * X + (y - a[1]) * Y) / (X * X + Y * Y || 1))); return Math.hypot(a[0] + X * t - x, a[1] + Y * t - y); };
-  const ringD = (P, x, y) => { let d = 1e9; for (let i = 0; i < P.length; i++) d = Math.min(d, segD(P[i], P[(i + 1) % P.length], x, y)); return d; };
+  const segD2 = (a, b, x, y) => { const X = b[0] - a[0], Y = b[1] - a[1]; let t = ((x - a[0]) * X + (y - a[1]) * Y) / (X * X + Y * Y || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const p = a[0] + X * t - x, q = a[1] + Y * t - y; return p * p + q * q; }, segD = (a, b, x, y) => Math.sqrt(segD2(a, b, x, y));
+  // inPoly for a whole row of a grid: where the outline crosses it is worked out once
+  const rowOf = (P, y) => { const X = []; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y)) X.push(((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]); } return X; };
+  const inRow = (X, x) => { let c = false; for (let i = 0; i < X.length; i++) if (x < X[i]) c = !c; return c; };
+  const ringD = (P, x, y) => { let d = 1e18; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const q = segD2(P[j], P[i], x, y); if (q < d) d = q; } return Math.sqrt(d); };
   const ext = (P) => [Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1]))];
   const pickBy = (l, w, x) => { let t = x * w.reduce((a, b) => a + b, 0); for (let i = 0; i < l.length; i++) { t -= w[i]; if (t < 0) return l[i]; } return l[l.length - 1]; };
 
@@ -35,9 +38,13 @@
   const ground = (o) => {
     const e = ext(o.lot), U0 = Math.floor(e[0]), V0 = Math.floor(e[1]), nu = Math.ceil((e[2] - U0) / ST) + 1, nv = Math.ceil((e[3] - V0) / ST) + 1, N = nu * nv, line = new Float32Array(N), wall = new Float32Array(N), base = new Uint8Array(N), step = new Uint8Array(N), z = new Float32Array(N), house = [o.house, ...(o.garage ? [o.garage] : []), ...(o.alley ? [o.alley] : [])], por = o.porches.map((p) => p.poly);
     const zones = o.steps.map((s) => { const t = [-s.n[1], s.n[0]], f = (a, b) => [s.at[0] + t[0] * a + s.n[0] * b, s.at[1] + t[1] * a + s.n[1] * b]; return ext([f(-s.hw, 0), f(s.hw, 0), f(-s.hw, s.reach), f(s.hw, s.reach)]); });
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const u = U0 + (i + 0.5) * ST, v = V0 + (j + 0.5) * ST, k = j * nu + i, inn = inPoly(o.lot, u, v); line[k] = inn ? ringD(o.lot, u, v) : 0; z[k] = o.h(u, v);
-      const hit = house.some((p) => inPoly(p, u, v)); wall[k] = hit ? 0 : Math.min(...house.map((p) => ringD(p, u, v))); base[k] = !inn || hit || por.some((p) => inPoly(p, u, v)) || (o.shore && z[k] < Q.SHORE.dry) ? 1 : 0; if (zones.some((q) => u > q[0] && u < q[2] && v > q[1] && v < q[3])) step[k] = 1;
+    for (let j = 0; j < nv; j++) {
+      const v = V0 + (j + 0.5) * ST, lotR = rowOf(o.lot, v), houseR = house.map((p) => rowOf(p, v)), porR = por.map((p) => rowOf(p, v));
+      for (let i = 0; i < nu; i++) {
+        const u = U0 + (i + 0.5) * ST, k = j * nu + i, inn = inRow(lotR, u); line[k] = inn ? ringD(o.lot, u, v) : 0; z[k] = o.h(u, v);
+        let hit = false, near = 1e9, on = false; for (const q of houseR) if (inRow(q, u)) hit = true; if (!hit) for (const p of house) near = Math.min(near, ringD(p, u, v)); for (const q of porR) if (inRow(q, u)) on = true;
+        wall[k] = hit ? 0 : near; base[k] = !inn || hit || on || (o.shore && z[k] < Q.SHORE.dry) ? 1 : 0; for (const q of zones) if (u > q[0] && u < q[2] && v > q[1] && v < q[3]) step[k] = 1;
+      }
     }
     // (how far each cell is from the water, on or off the lot, where there is any)
     let shore = null; if (o.shore) {
@@ -46,9 +53,12 @@
       shore = new Float32Array(N); let near = 1e9; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = j * nu + i; shore[k] = d[Math.floor((j + 0.5) * ST + M) * a + Math.floor((i + 0.5) * ST + M)]; if (!base[k]) near = Math.min(near, shore[k]); } if (near > Q.SHORE.near) shore = null;
     }
     const street = new Map();
-    return { U0, V0, nu, nv, N, line, wall, base, step, z, zones, shore, street, in: (u, v) => u >= U0 && v >= V0 && u < U0 + nu * ST && v < V0 + nv * ST, at: (u, v) => Math.max(0, Math.min(nv - 1, Math.floor((v - V0) / ST))) * nu + Math.max(0, Math.min(nu - 1, Math.floor((u - U0) / ST))) };
+    return { U0, V0, nu, nv, N, line, wall, base, step, z, zones, shore, street, bars: new Map(), in: (u, v) => u >= U0 && v >= V0 && u < U0 + nu * ST && v < V0 + nv * ST, at: (u, v) => Math.max(0, Math.min(nv - 1, Math.floor((v - V0) / ST))) * nu + Math.max(0, Math.min(nu - 1, Math.floor((u - U0) / ST))) };
   };
-  const counted = (G, m) => { const { nu, nv } = G, s = new Int32Array((nu + 1) * (nv + 1)), w = nu + 1; for (let j = 0; j < nv; j++) { let row = 0; for (let i = 0; i < nu; i++) { row += m[j * nu + i]; s[(j + 1) * w + i + 1] = s[j * w + i + 1] + row; } }
+  // where a thing may not stand whatever else is there: too near the lot's line, the house, the water, or at a door's steps
+  // (the same for every try on this lot, so it is kept)
+  const barred = (G, line, house, shore) => { const key = line + '|' + house + '|' + shore; let m = G.bars.get(key); if (!m) { G.bars.set(key, (m = new Uint8Array(G.N))); for (let k = 0; k < G.N; k++) if (G.step[k] || G.line[k] < line || (house && G.wall[k] < house) || (G.shore && G.shore[k] < shore)) m[k] = 1; } return m; };
+  const counted = (G, m, no) => { const { nu, nv } = G, s = new Int32Array((nu + 1) * (nv + 1)), w = nu + 1; for (let j = 0; j < nv; j++) { let row = 0; for (let i = 0; i < nu; i++) { row += no ? m[j * nu + i] | no[j * nu + i] : m[j * nu + i]; s[(j + 1) * w + i + 1] = s[j * w + i + 1] + row; } }
     return (r) => { const a = Math.floor((r[0] - G.U0) / ST + 0.02), b = Math.floor((r[1] - G.V0) / ST + 0.02), c = Math.ceil((r[2] - G.U0) / ST - 0.02), d = Math.ceil((r[3] - G.V0) / ST - 0.02); if (a < 0 || b < 0 || c > nu || d > nv) return 1e6; return s[d * w + c] - s[b * w + c] - s[d * w + a] + s[b * w + a]; }; };
   const round = (r, fn) => { for (let u = r[0] + 0.05; ; u += ST) { const x = Math.min(u, r[2] - 0.05); if (!fn(x, r[1] + 0.05) || !fn(x, r[3] - 0.05)) return false; if (x < u) break; } for (let v = r[1] + 0.05; ; v += ST) { const y = Math.min(v, r[3] - 0.05); if (!fn(r[0] + 0.05, y) || !fn(r[2] - 0.05, y)) return false; if (y < v) break; } return true; };
   const least = (G, f, r) => { let d = 1e9; round(r, (u, v) => ((d = Math.min(d, f[G.at(u, v)])), true)); return d; };
@@ -75,7 +85,10 @@
   function one(o, G, H, want, cars, large, rnd, opt) {
     const E = ext(o.lot), hb = ext(o.house), B = ext([...o.house, ...(o.garage || [])]), areas = [], paths = [], taken = G.base.slice(), sat = { all: null, land: null }; let score = 0;
     const mark = (r) => { const f = (x, o0) => Math.floor((x - o0) / ST + 0.04), c = (x, o0) => Math.ceil((x - o0) / ST - 0.04); /* (every cell it so much as reaches into) */ for (let j = Math.max(0, f(r[1], G.V0)); j < Math.min(G.nv, c(r[3], G.V0)); j++) for (let i = Math.max(0, f(r[0], G.U0)); i < Math.min(G.nu, c(r[2], G.U0)); i++) taken[j * G.nu + i] = 1; count(); };
-    const count = () => { const m = taken.slice(); for (let k = 0; k < G.N; k++) if (G.step[k]) m[k] = 1; sat.all = counted(G, m); sat.land = counted(G, taken); }; count();
+    // (what is free, counted when it is next asked for and not after each thing is put down)
+    let all0 = null, land0 = null; const count = () => { all0 = land0 = null; };
+    sat.all = (r) => { if (!all0) { const m = taken.slice(); for (let k = 0; k < G.N; k++) if (G.step[k]) m[k] = 1; all0 = counted(G, m); } return all0(r); };
+    sat.land = (r) => (land0 || (land0 = counted(G, taken)))(r); count();
     const add = (kind, rect, more) => { const a = Object.assign({ kind, rect: rect.map(r2) }, more); areas.push(a); mark(a.rect); return a; }, of = (k) => areas.find((a) => a.kind === k);
     const foot = (s) => [s.at[0] + s.n[0] * s.reach, s.at[1] + s.n[1] * s.reach];
     const fr = o.steps.filter((s) => s.n[1] < -0.5).sort((p, q) => foot(p)[1] - foot(q)[1])[0], bk = o.steps.filter((s) => s.n[1] > 0.5).sort((p, q) => foot(q)[1] - foot(p)[1])[0] || o.steps.filter((s) => s !== fr && Math.abs(s.n[1]) <= 0.5)[0], front = fr ? foot(fr) : [(hb[0] + hb[2]) / 2, hb[1] - 0.5], back = bk ? foot(bk) : null;
@@ -139,7 +152,7 @@
       return best && { rect: best.r, terraced: best.f > A.fall };
     };
     const place = (kind) => {
-      const A0 = Q.AREAS[kind], A = H.yard && H.yard.sizes && H.yard.sizes[kind] && !H.estate ? Object.assign({}, A0, { sizes: H.yard.sizes[kind], line: Math.min(A0.line, (H.yard.near || {})[kind] ?? 1.4), house: Math.min(A0.house, (H.yard.near || {})[kind] ?? 2) }) : A0, big = large && A.big ? A.big : A.sizes, from = Math.floor(jit(Math.min(2, big.length)) * 0.999), all = big.slice(from).concat(big === A.big ? A.sizes : []), step = 1; let best = null; const mk = taken.slice(); for (let k = 0; k < G.N; k++) if (G.step[k] || (A.line && G.line[k] < A.line) || (A.house && G.wall[k] < A.house) || (G.shore && G.shore[k] < (kind === 'vegetables' ? 6 : 2))) mk[k] = 1; const hit = counted(G, mk), p0 = rnd() < 0.5 ? 0 : 0.5;
+      const A0 = Q.AREAS[kind], A = H.yard && H.yard.sizes && H.yard.sizes[kind] && !H.estate ? Object.assign({}, A0, { sizes: H.yard.sizes[kind], line: Math.min(A0.line, (H.yard.near || {})[kind] ?? 1.4), house: Math.min(A0.house, (H.yard.near || {})[kind] ?? 2) }) : A0, big = large && A.big ? A.big : A.sizes, from = Math.floor(jit(Math.min(2, big.length)) * 0.999), all = big.slice(from).concat(big === A.big ? A.sizes : []), step = 1; let best = null; const hit = counted(G, taken, barred(G, A.line || 0, A.house || 0, kind === 'vegetables' ? 6 : 2)), p0 = rnd() < 0.5 ? 0 : 0.5;
       for (const [w0, d0] of all) { for (const [w, d] of A.turn && w0 !== d0 ? [[w0, d0], [d0, w0]] : [[w0, d0]]) for (let v = G.V0 + p0; v + d <= E[3]; v += step) { if (!A.front && v < hb[1] + 1.5) continue; for (let u = G.U0 + p0; u + w <= E[2]; u += step) {
         const r = [u, v, u + w, v + d]; if (hit(r) || !(behind(r) || A.front)) continue; const sc = SCORE[kind](r) + jit(2.2); if (best && sc <= best.val) continue; if (kind === 'poolhouse' && toward(r, 'pool') > 6) continue; if (kind === 'overlook' && sh(r) > 14) continue;
         // (a margin round it: nobody squeezes between two things)
@@ -169,7 +182,7 @@
     }
     if (H.dock && H.dock.house && of('dock')) score += of('boathouse') ? 4 : 0;
     // ---- the grass that is left in one piece
-    for (const A of [tight('open yard'), Q.SNUG]) if (!of('open yard')) { const mk = taken.slice(); for (let k = 0; k < G.N; k++) if (G.step[k] || G.line[k] < A.line || (G.shore && G.shore[k] < 2.8)) mk[k] = 1; const r = biggest(G, mk, yard0); if (r && m2(r) >= A.area && Math.min(r[2] - r[0], r[3] - r[1]) >= A.least[0]) add('open yard', r); } // (and where nobody asked for it, what is left over: on a tight lot a snug one)
+    for (const A of [tight('open yard'), Q.SNUG]) if (!of('open yard')) { const mk = taken.slice(), no = barred(G, A.line, 0, 2.8); for (let k = 0; k < G.N; k++) if (no[k]) mk[k] = 1; const r = biggest(G, mk, yard0); if (r && m2(r) >= A.area && Math.min(r[2] - r[0], r[3] - r[1]) >= A.least[0]) add('open yard', r); } // (and where nobody asked for it, what is left over: on a tight lot a snug one)
     if (H.yard && H.yard.paved && of('open yard') && rnd() < H.yard.paved) of('open yard').paved = [r2(E[0] + 0.15), r2(H.yard.courtyard ? yard0 : hb[3]), r2(E[2] - 0.15), r2(E[3] - 0.15)]; // (a court, not grass: paved from wall to wall round what is planted)
     const op = of('open yard'), lawn = op ? op.rect : biggest(G, taken, hb[1] + 1); for (let i = 0; i < 2; i++) { const A = of('front yard') ? tight('front yard') : Q.SNUG, mk = taken.slice(); for (let k = 0; k < G.N; k++) if (G.step[k] || G.line[k] < 0.5 || G.wall[k] < 1.3 || Math.floor(k / G.nu) * ST + G.V0 >= hb[1]) mk[k] = 1; const r = biggest(G, mk, E[1]); if (!r || m2(r) < A.area || Math.min(r[2] - r[0], r[3] - r[1]) < A.least[0]) break; add('front yard', r); }
     const got = lawn ? m2(lawn) : 0; score += Math.min(1, got / H.lawn) * 12 + Math.min(3, got / 60);
@@ -197,13 +210,34 @@
     return best;
   };
   // the biggest clear rectangle no nearer the street than v0
-  const biggest = (G, m, v0) => { const { nu, nv } = G, up = new Int32Array(nu + 1); let best = null; for (let j = Math.max(0, Math.floor((v0 - G.V0) / ST)); j < nv; j++) { for (let i = 0; i < nu; i++) up[i] = m[j * nu + i] ? 0 : up[i] + 1; const st = []; for (let i = 0; i <= nu; i++) { let at = i; while (st.length && st[st.length - 1][1] >= up[i]) { const [a, h] = st.pop(); at = a; if (h * (i - a) > (best ? best.n : 0) && Math.min(h, i - a) >= 5) best = { n: h * (i - a), r: [G.U0 + a * ST, G.V0 + (j + 1 - h) * ST, G.U0 + i * ST, G.V0 + (j + 1) * ST] }; } st.push([at, up[i]]); } } return best && best.r; };
+  const biggest = (G, m, v0) => {
+    const { nu, nv } = G, up = new Int32Array(nu + 1), from = new Int32Array(nu + 2), high = new Int32Array(nu + 2); let n = 0, best = null;
+    for (let j = Math.max(0, Math.floor((v0 - G.V0) / ST)); j < nv; j++) {
+      let top = 0;
+      for (let i = 0; i <= nu; i++) {
+        const hh = i < nu ? (up[i] = m[j * nu + i] ? 0 : up[i] + 1) : 0; let at = i;
+        while (top && high[top - 1] >= hh) { top--; const a = from[top], h = high[top]; at = a; if (h * (i - a) > n && Math.min(h, i - a) >= 5) { n = h * (i - a); best = [a, j + 1 - h, i, j + 1]; } }
+        from[top] = at; high[top++] = hh;
+      }
+    }
+    return best && [G.U0 + best[0] * ST, G.V0 + best[1] * ST, G.U0 + best[2] * ST, G.V0 + best[3] * ST];
+  };
 
   // a way on foot from a to b: round everything that stands, by the grass, the paving where there is some
+  const WX = [1, -1, 0, 0, 1, 1, -1, -1], WY = [0, 0, 1, -1, 1, -1, 1, -1];
   const way = (G, hard, soft, a, b) => {
-    const { nu, nv, N } = G, s = G.at(...a), t = G.at(...b), D = new Float64Array(N).fill(1e9), P = new Int32Array(N).fill(-1), H = [[0, s]]; D[s] = 0;
-    const push = (x) => { let i = H.push(x) - 1; while (i) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } }, pop = () => { const x = H[0], y = H.pop(); if (H.length) { H[0] = y; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[i][0] <= H[c][0]) break; [H[c], H[i]] = [H[i], H[c]]; i = c; } } return x; };
-    while (H.length) { const [d, k] = pop(); if (k === t) break; if (d > D[k]) continue; const i = k % nu, j = (k - i) / nu; for (const [x, y, l] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.42], [1, -1, 1.42], [-1, 1, 1.42], [-1, -1, 1.42]]) { const p = i + x, q = j + y; if (p < 0 || q < 0 || p >= nu || q >= nv) continue; const n = q * nu + p; if (hard[n] && n !== t && !(d < 4)) continue; const c = d + l * (soft[n] ? 0.6 : 1); if (c < D[n]) { D[n] = c; P[n] = k; push([c, n]); } } }
+    const { nu, nv, N } = G, s = G.at(...a), t = G.at(...b), D = new Float64Array(N).fill(1e9), P = new Int32Array(N).fill(-1); D[s] = 0;
+    // (a heap in two lists side by side: how far, which cell)
+    const HD = [0], HK = [s]; let len = 1;
+    while (len) {
+      const d = HD[0], k = HK[0]; len--;
+      if (len) { const e = HD[len], f = HK[len]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= len) break; if (c + 1 < len && HD[c + 1] < HD[c]) c++; if (e <= HD[c]) break; HD[i] = HD[c]; HK[i] = HK[c]; i = c; } HD[i] = e; HK[i] = f; }
+      if (k === t) break; if (d > D[k]) continue; const i = k % nu, j = (k - i) / nu;
+      for (let w = 0; w < 8; w++) {
+        const p = i + WX[w], q = j + WY[w]; if (p < 0 || q < 0 || p >= nu || q >= nv) continue; const n = q * nu + p; if (hard[n] && n !== t && !(d < 4)) continue; const c = d + (w < 4 ? 1 : 1.42) * (soft[n] ? 0.6 : 1);
+        if (c < D[n]) { D[n] = c; P[n] = k; let x = len++; while (x) { const y = (x - 1) >> 1; if (HD[y] <= c) break; HD[x] = HD[y]; HK[x] = HK[y]; x = y; } HD[x] = c; HK[x] = n; }
+      }
+    }
     if (P[t] < 0 && s !== t) return null; const l = []; for (let k = t; k >= 0; k = P[k]) l.push([G.U0 + ((k % nu) + 0.5) * ST, G.V0 + (Math.floor(k / nu) + 0.5) * ST]); l.reverse(); l[0] = a; l[l.length - 1] = b;
     const clear = (p, q) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.25); for (let i = 0; i <= n; i++) { const u = p[0] + ((q[0] - p[0]) * i) / n, v = p[1] + ((q[1] - p[1]) * i) / n; if (hard[G.at(u, v)] && Math.hypot(u - a[0], v - a[1]) > 1.2 && Math.hypot(u - b[0], v - b[1]) > 0.9) return false; } return true; };
     const out = [l[0]]; let i = 0; while (i < l.length - 1) { let j = l.length - 1; while (j > i + 1 && !clear(l[i], l[j])) j--; out.push(l[j]); i = j; } return out.map((p) => p.map(r2));
@@ -296,7 +330,7 @@
   // then with the gates shut from anywhere outside the lot. => { shut: [areas nobody can walk to], leak: the pool is open }
   L.reach = (o, p) => {
     const T = 0.25, e = ext(o.lot), U0 = e[0] - 1, V0 = e[1] - 1, nu = Math.ceil((e[2] + 1 - U0) / T), nv = Math.ceil((e[3] + 1 - V0) / T), N = nu * nv, at = (u, v) => Math.max(0, Math.min(nv - 1, Math.floor((v - V0) / T))) * nu + Math.max(0, Math.min(nu - 1, Math.floor((u - U0) / T))), wall = new Uint8Array(N), gate = new Uint8Array(N), lot = new Uint8Array(N), pool = p.areas.find((a) => a.kind === 'pool');
-    const STOP = ['fence', 'tall hedge', 'low hedge', 'picket fence', 'stone wall', 'iron fence', 'log rail', 'chain link', 'pool fence', 'court fence', 'screen'], bld = [o.house, ...(o.garage ? [o.garage] : [])], sheds = p.areas.filter((a) => ['garage', 'shed', 'poolhouse', 'greenhouse', 'boathouse'].includes(a.kind)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const u = U0 + (i + 0.5) * T, v = V0 + (j + 0.5) * T, k = j * nu + i; lot[k] = inPoly(o.lot, u, v) ? 1 : 0; if (bld.some((P) => inPoly(P, u, v)) || sheds.some((a) => u > a.rect[0] && u < a.rect[2] && v > a.rect[1] && v < a.rect[3])) wall[k] = 1; }
+    const STOP = ['fence', 'tall hedge', 'low hedge', 'picket fence', 'stone wall', 'iron fence', 'log rail', 'chain link', 'pool fence', 'court fence', 'screen'], bld = [o.house, ...(o.garage ? [o.garage] : [])], sheds = p.areas.filter((a) => ['garage', 'shed', 'poolhouse', 'greenhouse', 'boathouse'].includes(a.kind)); for (let j = 0; j < nv; j++) { const v = V0 + (j + 0.5) * T, lotR = rowOf(o.lot, v), bldR = bld.map((P) => rowOf(P, v)); for (let i = 0; i < nu; i++) { const u = U0 + (i + 0.5) * T, k = j * nu + i; lot[k] = inRow(lotR, u) ? 1 : 0; if (bldR.some((X) => inRow(X, u)) || sheds.some((a) => u > a.rect[0] && u < a.rect[2] && v > a.rect[1] && v < a.rect[3])) wall[k] = 1; } }
     const trace = (e2, fn) => { const l = Math.hypot(e2.b[0] - e2.a[0], e2.b[1] - e2.a[1]), n = Math.max(1, Math.ceil(l / 0.05)); for (let i = 0; i <= n; i++) fn(at(e2.a[0] + ((e2.b[0] - e2.a[0]) * i) / n, e2.a[1] + ((e2.b[1] - e2.a[1]) * i) / n)); }; for (const x of p.edges) if (STOP.includes(x.kind)) trace(x, (k) => (wall[k] = 1)); for (const x of p.edges) if (x.kind === 'gate') trace(x, (k) => (gate[k] = 1));
     const fill = (start, pass) => { const seen = new Uint8Array(N), st = []; for (let k = 0; k < N; k++) if (start(k) && pass(k)) { seen[k] = 1; st.push(k); } while (st.length) { const k = st.pop(), i = k % nu; for (const q of [i ? k - 1 : -1, i < nu - 1 ? k + 1 : -1, k - nu, k + nu]) if (q >= 0 && q < N && !seen[q] && pass(q)) { seen[q] = 1; st.push(q); } } return seen; }, hits = (seen, r, m) => { for (let u = r[0] - m; u <= r[2] + m; u += T) for (let v = r[1] - m; v <= r[3] + m; v += T) if (seen[at(u, v)]) return true; return false; };
     const ways = p.areas.filter((a) => a.kind === 'driveway' || (a.kind === 'front walk' && (a.to === 'street' || a.to === 'sidewalk'))), front = new Uint8Array(N); for (const a of ways) for (let u = a.rect[0] + 0.1; u < a.rect[2]; u += T) front[at(u, a.rect[1] + 0.3)] = 1; if (p.through && p.back) for (const x of [-0.9, -0.5, 0, 0.5, 0.9]) for (const y of [-0.3, 0, 0.3, 0.6, 0.9]) { const k = at(p.back[0] + x, p.back[1] + y); if (!wall[k]) front[k] = 1; } const open = fill((k) => front[k] && lot[k], (k) => lot[k] && (gate[k] || !wall[k])), kinds = ['open yard', 'fountain', 'trampoline', 'roundpool', 'hottub', 'dining', 'pool', 'play', 'vegetables', 'flowers', 'shed', 'boat', 'sitting', 'firepit', 'clothesline', 'compost', 'woodpile', 'bins', 'tennis', 'poolhouse', 'gazebo', 'greenhouse', 'overlook', 'dock', 'kayaks', 'orchard'];
