@@ -85,6 +85,26 @@
     for (const k of def.late || []) if (k !== by && s[k] !== undefined && F.problems(s).length) for (const o of def.slots[k]) { const n = Object.assign({}, s, { [k]: o }); if (!F.problems(n).length) return n; }
     return s;
   };
+  // Plywood shows its plies only on a cut edge. A face drawn in 'plyedge' that is broader than an edge
+  // can be (over 5 cm: its area over its length) is the sheet's face, so it takes a plain pale wood:
+  // the stripes on a broad face look like corrugated card. A face: triangles that share an edge and
+  // turn less than 18 degrees from one to the next.
+  const PLY_EDGE = 0.05;
+  F.plyFaces = (m) => {
+    const T = []; for (let t = 0; t < m.mats.length; t++) if (m.mats[t] === 'plyedge') T.push(t);
+    if (!T.length) return;
+    const p = m.pos, key = (i) => `${Math.round(p[i] * 5e3)},${Math.round(p[i + 1] * 5e3)},${Math.round(p[i + 2] * 5e3)}`, N = [], A = [], edges = new Map(), up = T.map((_, i) => i);
+    const root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    T.forEach((t, i) => {
+      const o = t * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
+      const n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx], l = Math.hypot(...n) || 1e-12; N.push(n.map((v) => v / l)); A.push(l / 2);
+      const k = [key(o), key(o + 3), key(o + 6)];
+      for (let j = 0; j < 3; j++) { const a = k[j], b = k[(j + 1) % 3], e = a < b ? a + '|' + b : b + '|' + a, q = edges.get(e); if (!q) edges.set(e, [i]); else { for (const h of q) if (N[h][0] * N[i][0] + N[h][1] * N[i][1] + N[h][2] * N[i][2] > 0.95) up[root(i)] = root(h); q.push(i); } }
+    });
+    const face = new Map();
+    T.forEach((t, i) => { const r = root(i); let f = face.get(r); if (!f) face.set(r, (f = { t: [], a: 0, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] })); f.t.push(t); f.a += A[i]; for (let j = 0; j < 9; j++) { const v = p[t * 9 + j], c = j % 3; if (v < f.lo[c]) f.lo[c] = v; if (v > f.hi[c]) f.hi[c] = v; } });
+    for (const f of face.values()) if (f.a / Math.max(1e-6, Math.hypot(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2])) > PLY_EDGE) for (const t of f.t) m.mats[t] = 'maple';
+  };
   // (measure: only its meta and corners are wanted, not a mesh to draw)
   F.build = (spec, lod = 0, measure = false) => {
     const def = F.families[spec.family];
@@ -94,6 +114,7 @@
     F.JP = false;
     if (F.screens && !measure) F.screens.light(spec, m); // (a picture on every blank screen: js/furnish-pictures.js)
     if (F.soften && !measure && !lod) F.soften(spec, m); // (cushions swell, cloth ripples: js/furnish-softgoods.js)
+    if (!measure) F.plyFaces(m);
     meta.details = def.details ? def.details(spec).filter(Boolean) : [];
     // collision boxes: the piece's outline in bands split at meta.collideSplit (heights), so a
     // walker is stopped by what is there and not by the air over a seat

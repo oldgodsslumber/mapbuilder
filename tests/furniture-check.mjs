@@ -32,8 +32,10 @@ const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const ROLLS = flag('--quick') ? 40 : +(args[args.indexOf('--rolls') + 1] || 0) || 200;
 const only = flag('--only') ? args[args.indexOf('--only') + 1].split(',') : null; // (--only 41,46: just these rolls of the families named, their specs printed)
+if (only && only.some((o) => !/^\d+$/.test(o))) { console.error('--only takes roll numbers (--only 41,46). For kinds or looks: --kinds ' + only.join(',')); process.exit(2); }
+const kinds = flag('--kinds') ? args[args.indexOf('--kinds') + 1].split(',') : null; // (--kinds front,chamber: only pieces with such a kind, or look, or any other slot; each rolled --rolls times)
 const VERBOSE = flag('--verbose'), DIGEST = flag('--digest'); // (--digest: each kind of failure once, counted, by the spec's kind)
-const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard' && args[i - 1] !== '--only' && args[i - 1] !== '--part');
+const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard' && args[i - 1] !== '--only' && args[i - 1] !== '--kinds' && args[i - 1] !== '--part');
 // (--shard k/n: every n-th family from the k-th, so run.mjs can check the catalog n at a time)
 const shard = flag('--shard') ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;
 const fams = (want.length ? F.list.filter((f) => want.includes(f)) : F.list).filter((f, i) => !shard || i % shard[1] === shard[0]);
@@ -390,6 +392,8 @@ function check(spec, def, B0, B1) {
     const mats = new Set(T.map((t) => t.mat));
     for (const id of mats) { const M = LIB[id]; if (!M) fail('F11', `${tag}: unknown material ${id}`); else if (!M.paint || !M.relief || !M.finish) fail('F11', `${tag}: material ${id} lacks a painter, relief or finish`); }
     if (T.some((t) => !t.mat)) fail('F11', `${tag}: triangles with no material`);
+    // (plywood's striped edge on a face broader than an edge: every height of the triangle over 10 cm. F.plyFaces should have caught it)
+    { const w = T.find((t) => t.mat === 'plyedge' && (2 * t.area) / Math.max(...[0, 1, 2].map((i) => Math.hypot(...t.P[i].map((v, k) => v - t.P[(i + 1) % 3][k])))) > 0.1); if (w) fail('F11', `${tag}: plywood edge stripes on a broad face (${w.part})`); }
     // F12
     for (const p of parts) {
       if (!p.info.solid || p.info.decal) continue;
@@ -452,7 +456,7 @@ function fingerprint(spec, def, builds) {
 }
 const passedOf = (fid) => { try { return new Set(JSON.parse(fs.readFileSync(path.join(KEEP, fid + '.json'), 'utf8'))); } catch (e) { return new Set(); } };
 // (a whole run drops what is no longer made; a part or a short one adds to it)
-const keepPassed = (fid, now) => { fs.mkdirSync(KEEP, { recursive: true }); const f = path.join(KEEP, fid + '.json'), tmp = f + '.' + process.pid; fs.writeFileSync(tmp, JSON.stringify([...(only || part || ROLLS !== 200 ? new Set([...passedOf(fid), ...now]) : now)])); fs.renameSync(tmp, f); };
+const keepPassed = (fid, now) => { fs.mkdirSync(KEEP, { recursive: true }); const f = path.join(KEEP, fid + '.json'), tmp = f + '.' + process.pid; fs.writeFileSync(tmp, JSON.stringify([...(only || kinds || part || ROLLS !== 200 ? new Set([...passedOf(fid), ...now]) : now)])); fs.renameSync(tmp, f); };
 
 // ---- the specs to build -----------------------------------------------------------------------
 function specsFor(fid) {
@@ -466,6 +470,7 @@ function specsFor(fid) {
     if (s[slot] === o) out.push([`${slot}=${o}`, s]);
     else out.push([`${slot}=${o} (could not be rolled)`, null]);
   }
+  if (kinds) { const l = []; for (const slot in def.slots) for (const o of def.slots[slot]) if (kinds.includes(String(o))) for (let i = 0; i < ROLLS; i++) { const v = rollAt(fid, 1000 + i, { [slot]: [o] }); if (v[slot] === o) l.push([`${o} ${i}`, v]); } if (!l.length) { console.error(`${fid}: nothing in it is called ${kinds.join(', ')}`); process.exit(2); } return l; }
   const styles = [null, ...Object.keys(def.styles || {})];
   for (let i = 0; i < ROLLS; i++) if (!only || only.includes(String(i))) out.push([`roll ${i}`, rollAt(fid, 1000 + i, styles[i % styles.length])]);
   if (only) { const l = out.filter(([k]) => k.startsWith('roll ')); for (const [k, v] of l) console.log(k, JSON.stringify(v)); return l; }

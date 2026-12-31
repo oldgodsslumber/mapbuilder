@@ -39,7 +39,7 @@
   const LOOKS = { pool: ['turned', 'coinop', 'modern'], darts: ['cabinet', 'ring'], edarts: ['league', 'slim'] };
   F.family({
     id: 'bargame', name: 'Bar games', kind: 'game',
-    budget: (s) => ({ l0: { pool: 9000, shuffleboard: 9000, airhockey: 9000, darts: 5000, edarts: 6000 }[s.kind], l1: { pool: 600, shuffleboard: 500, airhockey: 400, darts: 400, edarts: 500 }[s.kind] }),
+    budget: (s) => ({ l0: { pool: 11000, shuffleboard: 9000, airhockey: 9000, darts: 5000, edarts: 6000 }[s.kind], l1: { pool: 600, shuffleboard: 500, airhockey: 400, darts: 400, edarts: 500 }[s.kind] }),
     // look: the whole design, by kind (late: every piece placed before it was added rolls as it did)
     slots: { kind: Object.keys(BK), look: ['plain', 'turned', 'coinop', 'modern', 'cabinet', 'ring', 'league', 'slim'] },
     late: ['look'],
@@ -202,9 +202,20 @@
         box('cushion.3', 'felt', ix - cw, ix + 0.002, -iy + cw - 0.003, iy - cw + 0.003, zb - 0.0045, H - 0.0125, N(0.008, 0), kF);
         // pockets: a mouth on the rail, a leather cup under it
         [[x0 + 0.06, yf + 0.06], [0, yf + 0.05], [x1 - 0.06, yf + 0.06], [x0 + 0.06, yb - 0.06], [0, yb - 0.05], [x1 - 0.06, yb - 0.06]].forEach(([x, y], i) => {
-          lathe('pocket.' + i, 'leather', [x, y, H - 0.003], [0, 0, 1], [[0, 0.05], [0.006, 0.05]], N(16, 6), kBlack);
+          lathe('pocket.' + i, 'rubber', [x, y, H - 0.003], [0, 0, 1], [[0, hi ? 0.046 : 0.05], [hi ? 0.0045 : 0.006, hi ? 0.046 : 0.05]], N(20, 6), lin(0x050505));
+          if (hi) {
+            // (the mouth: a leather collar round the drop)
+            m.as('pocket.ring.' + i, 'leather', () => K.torus(m, [x, y, H + 0.0012], [0, 0, 1], 0.05, 0.0065, 24, 7, lin(0x2c1d14)), { joint: true });
+          }
         });
         if (hi) for (let i = 1; i < 8; i++) if (i !== 4) for (const y of [yf + rw / 2, yb - rw / 2]) lathe('rail.sight.' + i + (y > 0 ? 'b' : 'f'), 'brass', [x0 + (W * i) / 8, y, H - 0.001], [0, 0, 1], [[0, 0.007], [0.003, 0.007]], 6, lin(0xe8e0c8));
+        if (hi) {
+          // (the spots on the cloth, a cue left lying along the near side, its chalk on the rail)
+          for (const x of [-ix / 2, ix / 2]) lathe('spot', 'paper', [x, 0, zb - 0.003], [0, 0, 1], [[0, 0.009], [0.0036, 0.009]], 12, lin(0xe8e4d8));
+          const a = [-ix * 0.72, -iy + cw + 0.075, zb + 0.0142], b = [a[0] + 1.42, a[1] + 0.13, zb + 0.0064], u = unit(sub(b, a)), L = 1.42, cue = (n, mat, z0, z1, r0, r1, k) => lathe('cue.' + n, mat, add(a, scl(u, z0)), u, [[0, r0], [z1 - z0, r1]], 12, k), rAt = (z) => 0.0142 - 0.0078 * (z / L);
+          cue('bumper', 'rubber', -0.014, 0.0006, 0.0125, 0.0135, kBlack); cue('butt', 'gloss', 0, 0.17, rAt(0), rAt(0.17), lin([0x5a1f1a, 0x1c2a4a, 0x20382a][(s.colors.seed | 0) % 3])); cue('wrap', 'fabric', 0.1696, 0.44, rAt(0.17) + 0.0006, rAt(0.44) + 0.0006, lin(0xd8d4c8)); cue('fore', 'cherry', 0.4396, 0.7, rAt(0.44), rAt(0.7), kW); cue('joint', 'brass', 0.6996, 0.716, rAt(0.7) + 0.0005, rAt(0.716) + 0.0005, lin(0xc8a050)); cue('shaft', 'maple', 0.7156, 1.38, rAt(0.716), rAt(1.38), lin(0xe8cf9e)); cue('ferrule', 'plastic', 1.3796, 1.404, rAt(1.38), rAt(1.404), lin(0xf0ede4)); cue('tip', 'leather', 1.4036, 1.415, rAt(1.404), 0.005, lin(0x3a6a9a));
+          for (const [x, y] of [[x0 + W * 0.31, yf + rw * 0.42], [x1 - W * 0.19, yb - rw * 0.45]]) { box('chalk', 'paper', x - 0.011, x + 0.011, y - 0.011, y + 0.011, H - 0.0006, H + 0.019, 0.002, lin(0x2a5a94)); lathe('chalk.top', 'paper', [x, y, H + 0.016], [0, 0, 1], [[0, 0.0085], [0.004, 0.0085]], 12, lin(0x6aa0d4)); }
+        }
         const look = s.look || 'turned', kA = kW.map((v) => v * 0.85);
         if (look === 'coinop') {
           // the tavern's coin table: a deep square body on four heavy square legs, steel corners, the

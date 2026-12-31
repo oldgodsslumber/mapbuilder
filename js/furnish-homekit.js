@@ -110,7 +110,9 @@
         if (Math.hypot(...f2) > 2e-8) { const f = unit(f2); m.tri(A, C, D, f, kj, facing(na, f), facing(nc, f), facing(nd, f)); }
       }
       if (!loop) for (const [R, s, j] of [[rings[0], -1, 0], [rings[J - 1], 1, J - 2]]) {
-        for (const [a, b, c] of capTris(R)) m.tri(R[a], R[b], R[c], [0, 0, s], col(j));
+        // (a leaning ring's cap faces the way it leans, away from the next ring)
+        let w = [0, 0, 0], g = [0, 0, 0]; const Q = rings[j === 0 && s < 0 ? 1 : J - 2]; R.forEach((p, i) => { const q = R[(i + 1) % L]; w = add(w, cross(p, q)); g = add(g, sub(p, Q[i])); }); w = unit(w); if (Math.abs(w[2]) > 0.999 || !(Math.hypot(...w) > 0.5)) w = [0, 0, s]; else { const d = w[0] * g[0] + w[1] * g[1] + w[2] * g[2]; if (d < 0) w = scl(w, -1); }
+        for (const [a, b, c] of capTris(R)) m.tri(R[a], R[b], R[c], w, col(j));
       }
     }, Object.assign({ joint: true }, o.as || {}));
     const lift = (pts, z) => pts.map((p) => [p[0], p[1], z]);
