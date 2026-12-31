@@ -967,6 +967,16 @@
     for (let i = 0; i < 5; i++) { const t = (i - 2) * 0.045; curl(0.18 - Math.abs(t) * 0.5, t, 0.47 + Math.abs(t) * 0.5, 0.034, [1, t * 4, -0.2], shade(dk, 0.94 + (i % 2) * 0.1)); } // (its beard, down the chest)
     for (const e of [-1, 1]) { egg(-0.245, e * 0.075, 0.5, 0.034, 0.036, 0.1, shade(dk, 1.08), 8, 6); egg(-0.235, e * 0.05, 0.62, 0.028, 0.026, 0.09, dk, 8, 6); } // the tail, in flames
     egg(0.29, -0.115, 0.155, 0.062, 0.062, 0.062, shade(k, 1.12), 14, 8); // the ball its other forepaw rests on
+    // (its plinth: a molding at foot and top, a round boss on each side between)
+    const C9 = [o.x, o.y], bx = (z0, z1, a, b, kk) => obox(m, [C9[0], C9[1], (z0 + z1) / 2], F3, a, S3, b, UP, (z1 - z0) / 2, kk), pk = shade(k, 0.9); bx(o.z, o.z + 0.011, s * 0.335, s * 0.285, pk); bx(o.z + 0.011, o.z + 0.018, s * 0.322, s * 0.272, pk); bx(o.z + s * 0.12 - 0.012, o.z + s * 0.12 + 0.002, s * 0.325, s * 0.275, pk);
+    for (const e of [-1, 1]) for (const [a, b, q, w] of [[0.31, 0, 0.012, 0], [0, 0.26, 0, 0.012]]) for (let i = -2; i <= 2; i++) egg(a * e + (a ? 0 : i * 0.1), b * e + (b ? 0 : i * 0.086), 0.058, q ? 0.016 : 0.032, w ? 0.016 : 0.032, 0.021, shade(k, 0.98), 10, 6);
+    // the gatepost it sits on: courses of cut coral stone, no two of a size, a sloped cap, the family's name on a slab
+    if (o.post) {
+      const p = o.post, z1 = p.h - 0.082, h9 = z1 - 0.165, nr = Math.max(3, Math.round(h9 / 0.17)), rh = h9 / nr, hs = (i) => { const v = Math.sin(i * 12.9898 + o.x * 3.1 + o.y * 1.7) * 43758.5453; return v - Math.floor(v); };
+      [[F3, S3], [S3, F3], [F3.map((v) => -v), S3], [S3.map((v) => -v), F3]].forEach(([n, t], f) => { for (let j = 0; j < nr; j++) { const cut = -0.172 + 0.344 * (j % 2 ? 0.36 + 0.1 * hs(j * 7 + f) : 0.56 + 0.1 * hs(j * 5 + f)); [[-0.172, cut], [cut, 0.172]].forEach(([a, b], q) => { const c = add([o.x, o.y, p.g + 0.165 + (j + 0.5) * rh], t, (a + b) / 2), d = 0.0035 + 0.005 * hs(j * 11 + f * 3 + q); obox(m, add(c, n, 0.172 + d / 2), n, d / 2, t, (b - a) / 2 - 0.0045, UP, rh / 2 - 0.0045, shade(p.k, 0.9 + 0.2 * hs(j * 3 + f * 5 + q * 17))); }); } });
+      const zc = o.z - 0.031; for (const [n, t] of [[F3, S3], [S3, F3], [F3.map((v) => -v), S3], [S3.map((v) => -v), F3]]) { const q = (a, b, z) => [0, 1, 2].map((i) => [o.x, o.y, z][i] + n[i] * a + t[i] * b), nn = unit([n[0] * 0.026, n[1] * 0.026, 0.032]), A = q(0.2, -0.2, zc + 0.0005), B = q(0.2, 0.2, zc + 0.0005), C = q(0.168, 0.168, zc + 0.027), E = q(0.168, -0.168, zc + 0.027), kk = shade(p.k, 1.05); tri([A, nn], [B, nn], [C, nn], kk); tri([A, nn], [C, nn], [E, nn], kk); }
+      if (p.h > 0.9) { const c = add([o.x, o.y, p.g + p.h - 0.33], F3, 0.188), blk2 = lin(0x2a2c30); obox(m, c, F3, 0.009, S3, 0.062, UP, 0.115, lin(0x34373c)); obox(m, add(c, F3, 0.0095), F3, 0.0008, S3, 0.055, UP, 0.108, lin(0xe8e6e0)); const nm = ['ヒガ', 'キナ', 'ミヤギ', 'オナガ', 'チネン', 'アラカキ', 'マエダ', 'シロマ'][Math.floor(hs(40) * 7.99)], sz = 0.19 / nm.length; [...nm].forEach((ch, i) => kanaAt(m, add(add(c, F3, 0.0108), UP, 0.095 - (i + 0.5) * sz), S3, UP, F3, Math.min(0.07, sz * 0.86), blk2, ch)); } // (a family's name, down it)
+    }
   }
   // breeze blocks (view3d hanaPanel: a, b along the screen at the webs' plane, z0..z1, n out): each
   // 0.2 m cell gets the block's own pattern, a diamond of webs round a hole

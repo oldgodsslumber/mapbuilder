@@ -15163,9 +15163,10 @@
           if (p.t === 'shisa') {
             // a gatepost a little over the wall, a shisa sitting on it looking out to the street (-v)
             const c = at(p.u, p.v), f = at(p.u, p.v - 1), gb = meshGroundAt(c[0], c[1]) - 0.03;
-            put(solid, p.u, p.v, 0.2, 0.2, -0.05, p.h + 0.14, col(hex(p.post)), null, gb);
+            // (its foot, its shaft, a cap that throws the rain off)
+            const pk = col(hex(p.post)), zc = p.h + 0.14; put(solid, p.u, p.v, 0.2, 0.2, -0.05, 0.16, shadeRgb(pk, 0.92), null, gb); put(solid, p.u, p.v, 0.172, 0.172, 0.155, zc - 0.075, pk, null, gb); put(solid, p.u, p.v, 0.2, 0.2, zc - 0.08, zc - 0.03, shadeRgb(pk, 1.05), null, gb); put(solid, p.u, p.v, 0.168, 0.168, zc - 0.031, zc, shadeRgb(pk, 1.05), null, gb);
             shisaGeo(solid, c[0], c[1], gb + p.h + 0.14, [f[0] - c[0], f[1] - c[1]], 0.36, null, col(hex(p.color)), !!p.open);
-            recs.city.push({ k: 'shisa', x: c[0], y: c[1], z: gb + p.h + 0.14, fd: [f[0] - c[0], f[1] - c[1]], s: 0.36, col: col(hex(p.color)), open: !!p.open });
+            recs.city.push({ k: 'shisa', x: c[0], y: c[1], z: gb + p.h + 0.14, fd: [f[0] - c[0], f[1] - c[1]], s: 0.36, col: col(hex(p.color)), open: !!p.open, post: { g: gb, h: zc, k: pk } });
             continue;
           }
           if (p.t === 'table') {
