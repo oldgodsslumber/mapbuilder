@@ -1994,13 +1994,14 @@ Family `getawayfix`: a carriage ride through a painted forest, and its gift shop
 - **Along it:** `flats` (painted scenery; slot `scene`: `forest`, `village`, `fields`, `palace`), `barrier`, `hut`, `coin`.
 - **The shop:** `giftwall` and `gifttable` (slot `goods`: `crowns`, `fans`, `carriages`, `globes`), `gifttill`, `fanwall`.
 
-### 6.48 Barns (js/furnish-barn.js, js/furnish-stable.js, js/furnish-dairy.js)
+### 6.48 Barns (js/furnish-barn.js, js/furnish-stable.js, js/furnish-dairy.js, js/furnish-farmshop.js)
 
 What stands inside a farm barn. `look`: `hewn`, `gray`, `sawn`, `white`, `log`. In `white` only the wall and stall
 boards are whitewashed; frame, rafters, roof boards and loft floor stay dark aged wood. No animals, no words.
 
 - **The building:** `barnframe` (`bay`, `post`, `lamp`; slot `way: left` leaves the girts out where big doors are),
-  `loftkit` (`stair`, `ladder`, `rail`, `gate`, `hatch`, `stage`, `track`, `trolley`), `barndoor` (`slide`, `leaf`, `metal`: the milk house's).
+  `loftkit` (`stair`, `ladder`, `rail`, `gate`, `hatch`, `stage`, `track`, `trolley`), `barndoor` (`slide`, `leaf`, `metal`: the milk house's, `cold`: the cold
+  store's, `section` and `track`: an overhead door, one section of it and the rails it runs in).
 - **Stock and feed:** `stallkit` (`panel`, `door`, `doorway`, `doorwayr`, `rails`, `pengate`, `gateopen`, `hayrack`,
   `tub`, `trough`, `feeder`, `calfpen`, `wash`), `haykit` (`stack`, `steps`, `loose`, `round`, `bank`, `bed`),
   `feedkit` (`bins`, `grainbin`, `soilbin`, `scale`, `cart`, `auger`), `tackkit` (`trunk`, `tote`; saddles are
@@ -2011,6 +2012,10 @@ boards are whitewashed; frame, rafters, roof boards and loft floor stay dark age
   `tank`, `chiller`, `vacuum`, `units`, `cans`). `tie` and `free` are one place each and stand side by side, the `end`
   closes the row. `grate` lies in a gutter and `pitstair` in the pit, both below the floor (js/barn-shell.js `S.sunk`).
   The milk house's walls, tile, ceiling and floor are js/barn-rooms.js, not a family.
+- **The one-room buildings:** `farmshop` (`compressor`, `washer`, `welder`, `evaporator`) for the workshop, the sheds
+  and the cold store; `farmstand` (`produce`, `jars`, `preserves`, `bake`, `icebin`, `cocoa`, `seeds`, `trailmap`, `till`,
+  `stands`, `wreaths`, `trays`, `sorter`, `flats`, `potting`) for the stands, shops and the potting shed. `look` also picks
+  how a piece is built: `hewn` stepped shelves, `gray` metal, and so on.
 - **Grain runs along the timber.** Round logs go through `c.wood`, which stretches the grain down the length; a plain
   cylinder shows rings around the log.
 - **Shut doors are two layers of boards,** so no line of daylight shows between them.

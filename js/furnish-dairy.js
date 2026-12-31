@@ -34,6 +34,8 @@
   };
   const all = (d) => { const o = {}; for (const k in d) o[k] = (c, s) => { kit(c); return d[k](c, s) || done({ clearance: { front: 0, back: 0, side: 0 } }); }; return o; }, open = (more) => done(Object.assign({ clearance: { front: 0, back: 0, side: 0 } }, more));
 
+  F.dairyKit = { of: kit, all, open };
+
   // the divider between two stalls, at x: d deep from ya (behind the cow) to yb (at her head), h high. By look a loop of pipe, two
   // loops, a curved iron, planks in posts, poles
   const divider = (c, x, ya, yb, h, z0 = 0) => {

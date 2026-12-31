@@ -23,7 +23,7 @@ Width by depth in meters. "Eaves" is floor to eaves.
 | Machine shed, Japan and Okinawa | cane, rice, persimmons, tea | the same | 4.7 | all machines, a workshop bay, seedlings and tools, a store bay | no | 9 |
 | Workshop | grain, tree farm, ranches | 10x8, 8x7 | 3.6 | bench at the back, bench at the side, welding corner, wood and steel | no | 5 |
 | Milk house | dairy | 7x6 | 2.8 | tank in the middle, tank at the wall, wash side and tank side, with a desk | no | 6 |
-| Cold store | orchard, berries | 9x7, 7x6 | 3.8 | bins in rows, racks round the walls, sorting in front | no | 6 |
+| Cold store | orchard, berries | 9x7, 7x6 | 3.8 | bins in rows, racks round the walls, sorting in front, an aisle between two banks of bins | no | 6 |
 | Potting shed | nursery | 14x8, 10x7 | 3.0 | bench under the windows, benches in the middle, soil at the door, with a seed room | no | 6 |
 | Farm stand | orchard, pumpkins, berries | 11x8, 9x6, 8x6 | 3.6 | counter at the back, counter by the door, tables in the middle, stands round the walls | no | 7 |
 | Barn shop | tree farm | 13x9 | 4.4 | store behind, warm corner, tables in rows, open to the roof | an attic, in 3 of 4 | 7 |
@@ -62,7 +62,11 @@ Sizes that older saved farms have (stands from 6.9 wide, barns to 17x30) go thro
 
 **The one-room buildings.** What must be there goes in first, then things in turn along the walls, then rows in the middle with a way round. A counter always has 1.5 m behind it. By the road the big sliding leaves stay clear inside as well as the everyday door cut in them.
 
-**Still open in the plans:** toilets are drawn standing in the back room they share (ranch office, barn shop store, potting corner). They need a boarded stall of their own, about 1.0 by 1.5 m with a door; that goes into the carve in step 6, before those buildings are furnished.
+**Toilets.** In a boarded stall of their own in a corner of the back room (ranch office, barn shop store, potting corner), about 1.0 by 1.5 m, 2.45 m high, with a ceiling and a boarded door that opens into the room.
+
+**Rows.** Bags, pallets, crates, cartons and bins stand in straight rows or blocks with ways between them, never singly over the floor. In the cold store's fourth layout the bins stand two and three deep on both sides of a 2.5 m aisle that runs straight in from the big door.
+
+**Ways in.** Workshop, cold store and machine sheds by their big sliding doors; of a shed's several, only the nearest opens. The potting shed by its overhead door, which runs up in sections. The stands, shops, office and machine hall by the everyday door.
 
 ## Lofts
 
@@ -98,7 +102,7 @@ A loft goes in only where there is 1.7 m at its walls and 2.6 m under the ridge.
 
 **There already**, by family: jobbench, toolchest, bayshelf, hangboard, oildrums, metalmachine, garagemachine, tradebench, yardrack, lumber, tirestack, tablesaw, storerack, shopcrane, stoves, implement, ladderrack, craftfix, utility, wardfix, homefridge, palletstack, foldtable, depotline, market, kitchen, restroom, office, pottingbench, plantstand, hosereel, shopwall, shoptable, cooler, counter, flowerstand, xmastree, gasfix, merch, reception, lounge, coffeetable, restfix, floorkit, safetykit, canestack, canebasket, sacks, gearrack, quiltrack, dockfix, foodline, bulkline, yardpile, curio. `Q.THINGS` says which kind each thing uses.
 
-**New**, 12 families:
+**New**, 14 families:
 
 | Family | Kinds |
 |---|---|
@@ -108,12 +112,14 @@ A loft goes in only where there is 1.7 m at its walls and 2.6 m under the ridge.
 | feedkit | feed bins, boarded grain bin, soil bin, floor scale, feed cart, auger |
 | tackkit | tack trunk, saddle stand, grooming box |
 | barnwall | forks and shovels, bridles, hats and ropes, hand tools, sprayers, twine and hay hooks |
-| harvestkit | fruit bins, crates in stacks, baskets, berry trays, sorting table, cider press, wreaths, drying racks |
+| harvestkit | fruit bins, crates in stacks, baskets, cider press, drying racks |
 | loftkit | stair, ladder, rail and gate, hatch with a lid, hay door stage, hay track and fork |
 | barnframe | posts, braces, beams and rafters for a gambrel, gable, pole and log barn |
+| farmshop | air compressor, parts washer, welder and bottles, the cold store's evaporator |
+| farmstand | produce stand, jars, preserves, bakery case, ice bin, cocoa bar, seed rack, trail map, till, tree stands, wreaths, berry trays, sorting table, seedling flats, potting bench |
 | ricekit | grain dryer, husker, sorter and scale, cold keeper, seedling boxes |
 | teakit | steamer, dryer, sieve |
-| slidedoor | the big sliding leaves, as leaves that move |
+| barndoor | the inner side of the big sliding leaves, everyday doors, a cold store's leaf, an overhead door |
 
 No writing on any of them, only lines and emblems.
 
@@ -138,7 +144,7 @@ Farm sections are not zoned buildings and have no industry record, so they get a
 3. Doors: the big sliding leaves live, outside pictures compared before and after. **Done.** The barns by the road swing only their everyday door.
 4. `stallkit`, `haykit`, `feedkit`, `tackkit`, `barnwall`: the barn, ranch barn, lean-to and hay barns finished. **Done.** The crates, bins, baskets and press of `harvestkit` came with it, since orchard barns need them.
 5. `dairyline`: dairy barn and milk house. **Done.** The parlor's pit is dug through the floor and walked down into; the milk house is a washable room of its own (`js/barn-rooms.js`), with no timber in it.
-6. `harvestkit`, then the one-room US buildings: sheds, workshop, cold store, potting shed, stands, shops, office, machine hall. Three changes asked for:
+6. `farmshop` and `farmstand`, then the one-room US buildings: sheds, workshop, cold store, potting shed, stands, shops, office, machine hall. **Done.** Three changes asked for, all in:
    - toilets get their own boarded stall with a door
    - in the one-room sheds, shops and Japanese sheds, bags, pallets, crates and field bins stand in clear rows or stacks with aisles, never singly over the floor
    - a fourth cold store layout

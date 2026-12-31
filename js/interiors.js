@@ -10181,6 +10181,8 @@
     works: { gain: 1.2, bounce: 0.25, wall: 0.1, spill: 1, up: 1, tint: [0xf4f7fb, 0.8] },
     // (a barn: a few lamps, daylight at its doors and windows, old boards that must still read, js/barn-inside.js)
     barn: { gain: 3.1, bounce: 1.6, wall: 0.8, spill: 1, up: 1, tint: [0xfff1dc, 0.4] },
+    // (a farm's cold store: white tubes on white panels, js/barn-rooms.js)
+    'cold-room': { gain: 2.5, bounce: 0.55, wall: 0.5, spill: 1, up: 1, tint: [0xe9f2ff, 0.92] },
     flats: { gain: 2.1, bounce: 1.3, wall: 1.2, spill: 1, up: 1, tint: [0xfff6ea, 0.45] },
   };
   // (a school: plain white tubes all through, none of a shop's warm lamps)
