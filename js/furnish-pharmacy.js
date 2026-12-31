@@ -42,7 +42,7 @@
 
   F.family({
     id: 'pharmacy', name: 'Pharmacy', kind: 'equipment',
-    budget: (s) => ({ l0: { service: 30000, workstation: 14000, stock: 48000, willcall: 30000, fridge: 9000, safe: 5000, kiosk: 8000, drawers: 30000, packager: 9000, medcounter: 9000 }[s.kind], l1: { service: 2400, workstation: 1600, stock: 2200, willcall: 1200, fridge: 900, safe: 400, kiosk: 600, drawers: 600, packager: 600, medcounter: 900 }[s.kind] }),
+    budget: (s) => ({ l0: { service: 30000, workstation: 14000, stock: 115000, willcall: 30000, fridge: 9000, safe: 5000, kiosk: 8000, drawers: 30000, packager: 9000, medcounter: 9000 }[s.kind], l1: { service: 2400, workstation: 1600, stock: 2200, willcall: 1200, fridge: 900, safe: 400, kiosk: 600, drawers: 600, packager: 600, medcounter: 900 }[s.kind] }),
     slots: { kind: Object.keys(PK), sided: ['one', 'two'], file: ['bags', 'bins'], finish: ['light', 'wood', 'gray'] },
     dims: { w: dim('w'), d: dim('d'), h: dim('h') },
     styles: {
@@ -172,7 +172,7 @@
       // shelving: uprights every 0.9 m, a base deck, six shelves, a back (a divider down the middle
       // when two-sided), and on each shelf rows of stock bottles to the shelf's front
       const KC = [0xf4f2ec, 0x2f6db3, 0x3a3c40], LC = [0x9ac4dc, 0xe8c87a, 0xa8d0a8, 0xe0a0a0, 0xc8b8dc], two = s.sided === 'two', nb = Math.max(1, Math.round(W / 0.9)), bw = W / nb, pt = 0.03, lv = 7;
-      const ym = two ? 0 : yb, bk = 0.012;
+      const ym = two ? 0 : yb, bk = 0.012; const P9 = F.packs(m), Z = [0, 0, 1];
       for (let i = 0; i <= nb; i++) { const a = Math.min(x1 - pt, Math.max(x0, x0 + i * bw - pt / 2)); box('post.' + i, 'powder', a, a + pt, yf, yb, 0, H, N(0.003, 0), lin(0x9aa0a4)); }
       for (let i = 0; i < nb; i++) {
         const a = x0 + i * bw + (i ? pt / 2 : pt), b = x0 + (i + 1) * bw - (i < nb - 1 ? pt / 2 : pt);
@@ -192,11 +192,18 @@
             let x = a + 0.015, g = 0;
             while (x < b - 0.06) {
               const bw2 = 0.04 + R() * 0.035, bh2 = bh * (0.5 + R() * 0.45), q = R(), k = q < 0.55 ? amber[2 + Math.floor(R() * 2)] : q < 0.85 ? amber[Math.floor(R() * 2)] : amber[4 + Math.floor(R() * 2)];
-              for (let c = 0, nn = 2 + Math.floor(R() * 4); c < nn && x + bw2 < b - 0.015; c++, g++) {
-                box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'plastic', x, x + bw2, ya + 0.03, yz - 0.02, z, z + bh2, hi && bw2 > 0.055 ? 0.004 : 0, k, bw2 > 0.055 ? undefined : { as: SHARP.as, plain: true });
-                { const h2 = bh2 - 0.014, kl = q < 0.85 ? lin(0xf4f2ea) : lin(0xf6f6f2); if (bw2 <= 0.055 && q < 0.85) box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'plastic', x + 0.004, x + bw2 - 0.004, ya + 0.034, ya + 0.03 + bw2, z + bh2 - 0.0005, z + bh2 + 0.013, 0, lin(q < 0.55 ? KC[g % 3] : 0xf4f2ec), { as: SHARP.as, plain: true }); box('stock.' + i + '.' + sd + '.' + j + '.' + g, 'paper', x + 0.0015, x + bw2 - 0.0015, ya + 0.0262, ya + 0.031, z + h2 * 0.2, z + h2 * 0.72, 0, q < 0.55 ? lin(LC[Math.floor(q * 9)]) : kl, { as: SHARP.as, plain: true }); }
+              const drug = Math.floor(q * 997), xg = x, ge = sd ? 1 : -1, ef = sd ? yz - 0.03 : ya + 0.03, eb = sd ? ya + 0.02 : yz - 0.02; let rest = null; for (let c = 0, nn = 2 + Math.floor(R() * 4); c < nn && x + bw2 < b - 0.015; c++, g++) {
+                // (what the front of the shelf shows is a bottle or a box in the round; the ones standing behind it, a block of its color. On two-sided shelving the other side's face its own aisle)
+                const nm = 'stock.' + i + '.' + sd + '.' + j + '.' + g, g9 = sd ? 1 : -1, ye = sd ? yz - 0.03 : ya + 0.03, yi = sd ? ya + 0.02 : yz - 0.02, xc = x + bw2 / 2, r = bw2 / 2 - 0.0005, w = [0, g9, 0], fr = { o: [xc, ye, z], u: [-g9, 0, 0], v: Z, w }, open = { caps: [false, false], as: { solid: false, joint: true } };
+                const back = (d, h2, kk) => { rest = [nm, d, h2, kk]; };
+                if (q < 0.85) { const yc = ye - g9 * (r + 0.0005), hc = Math.min(0.024, bh2 * 0.2), hb = bh2 - hc, kl = q < 0.55 ? lin(LC[Math.floor(q * 9)]) : lin([0xf4f2ea, 0xe8d890, 0xc8dce8][drug % 3]), kc = lin(q < 0.55 ? KC[drug % 3] : 0xf4f2ec); T.lathe(nm, 'gloss', [xc, yc, z], Z, [[0, r], [hb * 0.8, r], [hb + 0.001, r * 0.72]], 10, k, open); T.lathe(nm, 'plastic', [xc, yc, z + hb], Z, [[0, r * 0.82], [hc, r * 0.82]], 10, kc, { caps: [true, true], as: { joint: true } });
+                  const t0 = g9 > 0 ? Math.PI : 0; P9.band(nm, xc, yc, r + 0.0005, z + hb * 0.12, z + hb * 0.5, t0 - 1.3, t0 + 1.3, lin(0xfaf8f0), 5); P9.band(nm, xc, yc, r + 0.0005, z + hb * 0.5, z + hb * 0.7, t0 - 1.3, t0 + 1.3, kl, 5); P9.flat(nm, fr, [P9.rect(-r * 0.5, r * 0.5, hb * 0.36, hb * 0.36 + 0.003), P9.rect(-r * 0.5, r * 0.2, hb * 0.26, hb * 0.26 + 0.002)], lin(0x4a5058), 0.0012); // (behind it the next ones: their lids, where one looks down on them)
+                  const low = z < 1.2, dq = Math.abs(yi - ye) - bw2, nq = low ? Math.min(2, Math.floor(dq / (bw2 + 0.003))) : 0; back(bw2, hb * (low ? 0.62 : 0.86), k.map((v) => v * (low ? 0.42 : 0.7))); for (let v = 0; v < nq; v++) { const y9 = yc - g9 * (v + 1) * (bw2 + 0.003); T.lathe(nm, 'gloss', [xc, y9, z + hb * 0.6], Z, [[0, r * 0.98], [hb * 0.4, r * 0.72]], 6, k, open); T.lathe(nm, 'plastic', [xc, y9, z + hb * 0.99], Z, [[0, r * 0.82], [hc, r * 0.82]], 6, kc, { caps: [false, true], as: { joint: true, solid: false } }); } }
+                else { P9.carton(nm, x, x + bw2, sd ? ye - 0.05 : ye, sd ? ye : ye + 0.05, z, z + bh2, lin(0xf4f3ee), 0.0014); P9.flat(nm, fr, [drug % 2 ? P9.rect(-r + 0.0015, r - 0.0015, bh2 * 0.55, bh2 * 0.85) : P9.rect(-r + 0.0015, r - 0.0015, 0.002, bh2 * 0.35)], k); P9.flat(nm, fr, [0, 1, 2].map((v) => P9.rect(-r * 0.7, r * (v % 2 ? 0.3 : 0.6), bh2 * (drug % 2 ? 0.42 : 0.78) - v * 0.007, bh2 * (drug % 2 ? 0.42 : 0.78) - v * 0.007 + 0.002)), lin(0x5a626a), 0.0006); const two9 = z < 1.2 && Math.abs(yi - ye) > 0.12; if (two9) P9.carton(nm, x, x + bw2, sd ? ye - 0.101 : ye + 0.051, sd ? ye - 0.051 : ye + 0.101, z, z + bh2, lin(0xe8e6de), 0.0014); back(two9 ? 0.102 : 0.0505, bh2 * 0.96, lin(0xdcdad2)); }
                 x += bw2 + 0.004;
               }
+              // (and the rest of the run, one block of its color in the dark behind them)
+              if (rest) { const [nm, d, h2, kk] = rest, p = ef - ge * d; box(nm, 'plastic', xg + 0.003, x - 0.007, Math.min(p, eb), Math.max(p, eb), z, z + h2, 0, kk, { as: SHARP.as, plain: true }); }
               x += 0.012;
             }
           }

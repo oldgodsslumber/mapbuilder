@@ -11,6 +11,7 @@
   Fe.TYPES = [
     { id: 'picket', group: 'Fences', name: 'Picket fence', kind: 'picket', height: 1.0, width: 0.1, post: 2.4, color: '#f1efe8', map: '#e9e6dc' },
     { id: 'privacy', group: 'Fences', name: 'Board fence', kind: 'board', height: 1.8, width: 0.12, post: 2.4, color: '#9a7a55', map: '#8f7350' },
+    { id: 'vinyl-privacy', group: 'Fences', name: 'White vinyl fence', kind: 'board', height: 1.8, width: 0.12, post: 2.4, color: '#eceae3', map: '#e2e0d8' },
     { id: 'split-rail', group: 'Fences', name: 'Split rail', kind: 'rail', height: 1.1, width: 0.14, post: 3, rails: 2, color: '#8a7a66', map: '#8a7a66' },
     // a pasture's fence: four strands of wire on round wood posts
     { id: 'farm-wire', group: 'Fences', name: 'Farm wire', kind: 'rail', height: 1.25, width: 0.1, post: 3.4, rails: 4, wire: true, color: '#8f959a', map: '#8f959a' },

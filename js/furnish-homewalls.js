@@ -28,7 +28,9 @@
       // ellipses (r along v; round whatever the picture's shape), t: turned
       ovals: (list, k) => lay((l) => { list.forEach(([u, v, ru, rv, t = 0], j) => { const c = Math.cos(t), s = Math.sin(t), N = e.hi ? 14 : 6, q = Array.from({ length: N }, (_, i) => { const g = (i / N) * 2 * PI, x = Math.cos(g) * ru, z = Math.sin(g) * (rv || ru); return at(u + (x * c - z * s) / a, v + x * s + z * c, l); }), kk = Array.isArray(k[0]) ? k[j % k.length] : k; for (let i = 1; i + 1 < N; i++) tri(q[0], q[i], q[i + 1], kk); }); }),
       // a line of width d through points
-      line: (pts, d, k) => lay((l) => { for (let i = 0; i + 1 < pts.length; i++) { const [p, q] = [pts[i], pts[i + 1]], dx = (q[0] - p[0]) * a, dz = q[1] - p[1], L2 = Math.hypot(dx, dz) || 1, ox = (-dz / L2) * d * 0.5 / a, oz = (dx / L2) * d * 0.5; const c = [at(p[0] - ox, p[1] - oz, l), at(q[0] - ox, q[1] - oz, l), at(q[0] + ox, q[1] + oz, l), at(p[0] + ox, p[1] + oz, l)]; tri(c[0], c[1], c[2], k); tri(c[0], c[2], c[3], k); } }),
+      line: (pts, d, k) => P.lines([[pts, d]], k),
+      // many strokes of one pen in one sheet (a sheet each would stand a drawing proud of its frame)
+      lines: (list, k) => lay((l) => { for (const [pts, d] of list) for (let i = 0; i + 1 < pts.length; i++) { const [p, q] = [pts[i], pts[i + 1]], dx = (q[0] - p[0]) * a, dz = q[1] - p[1], L2 = Math.hypot(dx, dz) || 1, ox = (-dz / L2) * d * 0.5 / a, oz = (dx / L2) * d * 0.5; const c = [at(p[0] - ox, p[1] - oz, l), at(q[0] - ox, q[1] - oz, l), at(q[0] + ox, q[1] + oz, l), at(p[0] + ox, p[1] + oz, l)]; tri(c[0], c[1], c[2], k); tri(c[0], c[2], c[3], k); } }),
     };
     return P;
   };

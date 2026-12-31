@@ -27,7 +27,7 @@
   const GLOW = [0xff4a6a, 0x4ad8ff, 0xffd84a, 0x7aff5a, 0xd86aff, 0xff9a3a];
   F.family({
     id: 'arcade', name: 'Arcade machines', kind: 'arcade',
-    budget: (s) => ({ l0: { upright: 6400, candy: 5500, driving: 5000, crane: 22000, pinball: 11000, purikura: 9000, pusher: 13000, jukebox: 9000, rhythm: 5000, jukewall: 7000 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
+    budget: (s) => ({ l0: { upright: 6400, candy: 5500, driving: 12000, crane: 24000, pinball: 13000, purikura: 11000, pusher: 15000, jukebox: 11000, rhythm: 15000, jukewall: 7000 }[s.kind], l1: { jukewall: 200, upright: 300, candy: 240, driving: 400, crane: 500, pinball: 400, purikura: 200, pusher: 400, jukebox: 400, rhythm: 400 }[s.kind] }),
     // look: a jukebox's whole design (late: every piece placed before it was added rolls as it did)
     slots: { kind: Object.keys(AK), players: ['one', 'two'], look: ['plain', 'bubbler', 'console', 'cd'] },
     late: ['look'],
@@ -288,6 +288,13 @@
         box('seat', 'vinyl', -0.25, 0.25, sy0 - 0.01, sy1 + 0.01, 0.35, 0.45, N(0.03, 0), kA);
         tslab('seat.back', 'vinyl', -0.25, 0.25, [0, sy0 + 0.03, 0.44], [0, sy0 - 0.02, 1.05], 0.1, kA);
         probes.push({ name: 'seat', x: 0, y: (sy0 + sy1) / 2 + 0.05, range: [0.43, 0.47] });
+        if (hi) {
+          // (start and view buttons on the dash, a coin plate by the knees, grip tape and bolts on the platform, piped seat, vents over the seat, a lit edge)
+          const yd = yC - 0.28; for (const [x, k] of [[-0.23, 0xe84a4a], [-0.17, 0xf0c83a], [0.17, 0x4ad86a], [0.23, 0x4a8ae8]]) { lathe('dash.collar', 'chrome', [x, yd + 0.001, 0.8], [0, -1, 0], [[0, 0.023], [0.004, 0.022], [0.0045, 0.018]], 14, kSteel); lathe('dash.button', 'lamp', [x, yd - 0.0028, 0.8], [0, -1, 0], [[0, 0.016], [0.008, 0.0145]], 12, lin(k)); }
+          for (const g of [-1, 1]) { const xa = g < 0 ? -0.32 : 0.16, xb = xa + 0.16; box('coin.plate', 'stainless', xa, xb, yC - 0.007, yC + 0.002, 0.4, 0.62, 0.002, kSteel); box('coin.slot', 'lamp', xa + 0.055, xb - 0.055, yC - 0.0102, yC - 0.006, 0.53, 0.59, 0, lin(0xe04a2a), sharp); box('coin.cup', 'plastic', xa + 0.04, xb - 0.04, yC - 0.0108, yC - 0.006, 0.425, 0.475, 0, kBlack, sharp); lathe('coin.lock', 'chrome', [xa + 0.025, yC - 0.0065, 0.51], [0, -1, 0], [[0, 0.01], [0.005, 0.009]], 10, kDark); }
+          for (const g of [-1, 1]) { const xa = g < 0 ? x0 + 0.03 : 0.275, xb = g < 0 ? -0.275 : x1 - 0.03; box('platform.grip', 'treadplate', xa, xb, yf + 0.04, yC - 0.03, 0.0385, 0.0432, 0, lin(0x6a6e74), sharp); box('platform.edge', 'lamp', g < 0 ? x0 - 0.0026 : x1 - 0.001, g < 0 ? x0 + 0.001 : x1 + 0.0026, yf + 0.03, yC - 0.02, 0.014, 0.022, 0, kG2, sharp); for (const y of [yf + 0.02, yC - 0.018]) lathe('platform.bolt', 'chrome', [g * (W / 2 - 0.02), y, 0.0392], [0, 0, 1], [[0, 0.008], [0.004, 0.0065]], 6, kSteel); }
+          const kp = lin(0xf0eee8); for (const x of [-0.15, 0.15]) box('seat.pipe', 'vinyl', x - 0.004, x + 0.004, sy0 + 0.05, sy1 - 0.025, 0.4488, 0.4535, 0, kp, sharp); for (let i = 1; i < 4; i++) box('seat.seam', 'vinyl', -0.142, 0.142, sy0 + 0.05 + i * 0.09, sy0 + 0.056 + i * 0.09, 0.4488, 0.4527, 0, kp, sharp);
+        }
         return { probes, seats: [{ p: [0, (sy0 + sy1) / 2 + 0.05, 0.45], facing: [0, 1], h: 0.45 }], mount: 'floor', clearance: { front: 0.4, back: 0, side: 0 } };
       }
       case 'crane': {
@@ -303,10 +310,10 @@
         lathe('ledge.button', 'plastic', [x1 - 0.18, yf - 0.05, zb - 0.023], [0, 0, 1], [[0, 0.022], [0.008, 0.022], [0.012, 0.018]], N(12, 4), kG2);
         for (const [x, y, j] of [[x0 + pr, yf + pr, 0], [x1 - pr, yf + pr, 1], [x1 - pr, yb - pr, 2], [x0 + pr, yb - pr, 3]]) box('post.' + j, 'chrome', x - pr, x + pr, y - pr, y + pr, zb - 0.004, zt + 0.004, N(0.004, 0), kPost.map((v) => v * 0.8));
         // the panes between the posts
-        box('glass.f', 'glass', x0 + 2 * pr - 0.002, x1 - 2 * pr + 0.002, yf + pr - 0.003, yf + pr + 0.003, zb, zt, 0, kGlass, pane);
-        box('glass.b', 'glass', x0 + 2 * pr - 0.002, x1 - 2 * pr + 0.002, yb - pr - 0.003, yb - pr + 0.003, zb, zt, 0, kGlass, pane);
-        box('glass.l', 'glass', x0 + pr - 0.003, x0 + pr + 0.003, yf + 2 * pr - 0.002, yb - 2 * pr + 0.002, zb, zt, 0, kGlass, pane);
-        box('glass.r', 'glass', x1 - pr - 0.003, x1 - pr + 0.003, yf + 2 * pr - 0.002, yb - 2 * pr + 0.002, zb, zt, 0, kGlass, pane);
+        box('glass.f', 'glass.case', x0 + 2 * pr - 0.002, x1 - 2 * pr + 0.002, yf + pr - 0.003, yf + pr + 0.003, zb, zt, 0, kGlass, pane);
+        box('glass.b', 'glass.case', x0 + 2 * pr - 0.002, x1 - 2 * pr + 0.002, yb - pr - 0.003, yb - pr + 0.003, zb, zt, 0, kGlass, pane);
+        box('glass.l', 'glass.case', x0 + pr - 0.003, x0 + pr + 0.003, yf + 2 * pr - 0.002, yb - 2 * pr + 0.002, zb, zt, 0, kGlass, pane);
+        box('glass.r', 'glass.case', x1 - pr - 0.003, x1 - pr + 0.003, yf + 2 * pr - 0.002, yb - 2 * pr + 0.002, zb, zt, 0, kGlass, pane);
         box('top', 'plastic', x0, x1, yf, yb, zt, H - 0.08, N(0.01, 0), kA);
         box('top.sign', 'screen', x0 + 0.03, x1 - 0.03, yf - 0.01, yf + 0.004, zt + 0.02, H - 0.1, N(0.004, 0), kG);
         box('top.crown', 'screen', x0 + 0.06, x1 - 0.06, yf + 0.06, yb - 0.06, H - 0.084, H, N(0.01, 0), kG2);
@@ -396,7 +403,7 @@
           box('leg.' + j + '.foot', 'chrome', x - 0.03, x + 0.03, y - 0.03, y + 0.03, 0, 0.044, N(0.006, 0), kSteel);
         }
         const zTop = zTop0;
-        tslab('glass', 'glass', x0 + 0.04, x1 - 0.04, [0, yf + 0.06, zTop(yf + 0.06) + 0.002], [0, yc1 - 0.23, zTop(yc1 - 0.23) + 0.002], 0.006, kGlass, { sharp: true, solid: false });
+        tslab('glass', 'glass.case', x0 + 0.04, x1 - 0.04, [0, yf + 0.06, zTop(yf + 0.06) + 0.002], [0, yc1 - 0.23, zTop(yc1 - 0.23) + 0.002], 0.006, kGlass, { sharp: true, solid: false });
         box('glass.lockdown', 'chrome', x0 + 0.02, x1 - 0.02, yf - 0.004, yf + 0.025, zTop(yf) - 0.012, zTop(yf) + 0.028, N(0.006, 0), kSteel);
         box('backbox', 'plastic', x0 + 0.02, x1 - 0.02, yc1 - 0.22, yc1, zf1 + ct - 0.004, H, N(0.01, 0), kC);
         box('translite', 'screen', x0 + 0.05, x1 - 0.05, yc1 - 0.226, yc1 - 0.216, zf1 + ct + 0.2, H - 0.04, 0, kG, sharp);
@@ -436,7 +443,7 @@
         const zb = 0.92, zg = 1.42, ns = Math.max(2, Math.round(W / 0.55));
         box('body', 'plastic', x0, x1, yf + 0.1, yb, 0, zb, N(0.012, 0), kA);
         box('body.field', 'plastic', x0 + 0.02, x1 - 0.02, yf + 0.3, yb - 0.02, zb - 0.004, zg, N(0.01, 0), kDark);
-        tslab('glass', 'glass', x0 + 0.03, x1 - 0.03, [0, yf + 0.11, zb - 0.002], [0, yf + 0.31, zg - 0.01], 0.008, kGlass, { solid: false });
+        tslab('glass', 'glass.case', x0 + 0.03, x1 - 0.03, [0, yf + 0.11, zb - 0.002], [0, yf + 0.31, zg - 0.01], 0.008, kGlass, { solid: false });
         box('canopy', 'screen', x0, x1, yf + 0.2, yb, zg - 0.005, H - 0.28, N(0.02, 0), kG); for (let i = 0; i < ns; i++) FS.put(m, 'canopy', 'sign', [9, 15, 4][(i + Math.floor(R() * 3)) % 3], x0 + 0.02 + ((W - 0.04) * i) / ns, x0 + 0.02 + ((W - 0.04) * (i + 1)) / ns, zg + 0.02, H - 0.3, yf + 0.2, -1, { fit: true });
         for (let i = 0; i < ns; i++) FS.put(m, 'body', 'side', [7, 1, 5, 9][i % 4], x0 + 0.03 + ((W - 0.06) * i) / ns, x0 + 0.03 + ((W - 0.06) * (i + 1)) / ns - 0.02, 0.1, zb - 0.2, yf + 0.1, -1, { fit: true });
         // (each station's painted back, a shelf of prizes sliding under it, the coins heaped before it)
@@ -521,6 +528,21 @@
         for (const [a, b, j] of [[x0, x0 + 0.354, 0], [x1 - 0.354, x1, 1]]) {
           box('speaker.' + j, 'plastic', a, b, yC + 0.02, yb, 0, H - 0.1, N(0.012, 0), kA);
           if (hi) lathe('speaker.' + j + '.cone', 'rubber', [(a + b) / 2, yC + 0.02, 0.9], [0, -1, 0], [[0, 0.13], [0.012, 0.12], [0.02, 0.04]], 16, kBlack);
+          if (hi) {
+            // (a chrome ring and a lit one round each cone, a tweeter over it, a mesh foot with its badge)
+            const xm = (a + b) / 2, ys = yC + 0.02, bk = [0, -1, 0]; m.as('speaker.' + j + '.ring', 'chrome', () => K.torus(m, [xm, ys - 0.004, 0.9], bk, 0.135, 0.008, 28, 6, kSteel), { joint: true }); m.as('speaker.' + j + '.lit', 'lamp', () => K.torus(m, [xm, ys - 0.002, 0.9], bk, 0.151, 0.005, 28, 5, kG), { joint: true }); lathe('speaker.' + j + '.cap', 'chrome', [xm, ys - 0.019, 0.9], bk, [[0, 0.036], [0.008, 0.03], [0.014, 0.012]], 14, kSteel);
+            for (const g of [-1, 1]) lathe('speaker.' + j + '.bolt', 'chrome', [xm + g * 0.13, ys + 0.001, 0.77], bk, [[0, 0.008], [0.005, 0.006]], 8, kSteel);
+            box('speaker.' + j + '.mesh', 'perforated', a + 0.045, b - 0.045, ys - 0.006, ys + 0.002, 0.2, 0.62, 0.002, lin(0x2c2c32)); for (let i = 0; i < 6; i++) box('speaker.' + j + '.meter', 'lamp', a + 0.06 + i * ((b - a - 0.12) / 6), a + 0.06 + (i + 0.72) * ((b - a - 0.12) / 6), ys - 0.0095, ys - 0.0052, 0.3, 0.34 + 0.035 * ((i * 5 + j * 3) % 7), 0, i % 2 ? kG : kG2, sharp);
+          }
+        }
+        if (hi) {
+          // (under its picture: speakers' edge lights, start buttons on a sill, the coin doors; round the stage a lit edge, feet marked on the pads)
+          for (const g of [-1, 1]) { const xs = g * (W / 2 - 0.405); box('body.light', 'lamp', xs - 0.012, xs + 0.012, yC - 0.005, yC + 0.002, 0.3, H - 0.46, 0.0015, kG2); }
+          box('sill', 'stainless', x0 + 0.46, x1 - 0.46, yC - 0.07, yC + 0.002, 0.845, 0.885, 0.006, lin(0x3a3c40)); for (const cx of pads) for (const [d, k] of [[-0.11, 0xf0c83a], [0, 0x4ad86a], [0.11, 0xf0c83a]]) lathe('sill.button', 'lamp', [cx + d, yC - 0.036, 0.8845], [0, 0, 1], [[0, 0.017], [0.008, 0.015]], 12, lin(k));
+          for (const g of [-1, 1]) { const xa = g * 0.13 - 0.1, xb = g * 0.13 + 0.1; box('coin.door', 'stainless', xa, xb, yC - 0.007, yC + 0.002, 0.42, 0.7, 0.002, lin(0x8a8e94)); box('coin.slot', 'lamp', g * 0.13 - 0.03, g * 0.13 + 0.03, yC - 0.0102, yC - 0.006, 0.59, 0.66, 0, lin(0xe04a2a), sharp); box('coin.cup', 'plastic', g * 0.13 - 0.045, g * 0.13 + 0.045, yC - 0.0108, yC - 0.006, 0.445, 0.505, 0, lin(0x101012), sharp); lathe('coin.lock', 'chrome', [g * 0.13 + 0.07, yC - 0.0065, 0.56], [0, -1, 0], [[0, 0.01], [0.005, 0.009]], 10, kSteel); }
+          const n = Math.round((W - 0.1) / 0.24), w = (W - 0.1) / n; for (let i = 0; i < n; i++) box('stage.light', 'lamp', x0 + 0.05 + i * w + 0.02, x0 + 0.05 + (i + 1) * w - 0.02, yf - 0.0028, yf + 0.001, 0.045, 0.062, 0, i % 2 ? kG : kG2, sharp);
+          pads.forEach((cx, p) => { const py = (yf + yC) / 2 + 0.05, c = pw / 3; for (const [i, j9] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { box('pad.' + p + '.plate', 'stainless', cx + i * c - c * 0.42, cx + i * c + c * 0.42, py + j9 * c - c * 0.42, py + j9 * c + c * 0.42, zs + 0.0042, zs + 0.0086, 0, lin(0x7a7e86), sharp); for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lathe('pad.' + p + '.bolt', 'chrome', [cx + i * c + u * c * 0.35, py + j9 * c + v * c * 0.35, zs + 0.0082], [0, 0, 1], [[0, 0.007], [0.0036, 0.005]], 6, kSteel); }
+            for (const [dx, dy, q] of [[0, 1, 0], [0, -1, 1], [-1, 0, 2], [1, 0, 3]]) { const s9 = c * 0.3, ux = -dy, uy = dx, ox = cx + dx * c, oy = py + dy * c, P = (n9, l) => T.prism('pad.' + p + '.' + n9 + '.' + q, 'gloss', l.slice().reverse().map(([a9, b9]) => [ox + ux * a9 * s9 + dx * b9 * s9, oy + uy * a9 * s9 + dy * b9 * s9]), zs + 0.0082, zs + 0.0122, 0, lin(0xfafaf4)); P('head', [[0.95, 0.05], [0, 0.95], [-0.95, 0.05]]); P('tail', [[0.36, -0.9], [0.36, 0.055], [-0.36, 0.055], [-0.36, -0.9]]); } });
         }
         box('marquee', 'screen', x0 + 0.34, x1 - 0.34, yC + 0.02, yb - 0.02, H - 0.304, H, N(0.012, 0), kG); FS.put(m, 'marquee', 'sign', [14, 10, 11][Math.floor(R() * 3)], x0 + 0.36, x1 - 0.36, H - 0.285, H - 0.02, yC + 0.02, -1, { fit: true }); { const pi = Math.floor(R() * 5) * 2 + 1; for (const [a, b] of [[x0, x0 + 0.34], [x1 - 0.34, x1]]) FS.put(m, a < 0 ? 'speaker.0' : 'speaker.1', 'tall', pi, a + 0.03, b - 0.03, 1.1, H - 0.14, yC + 0.02, -1, { fit: true }); }
         break;

@@ -1,0 +1,16 @@
+// Real home lots of a region's own zoning, for tests/home-plans.mjs: a small map is zoned, and what the carve was asked for
+// each home is written down.   node tests/home-lots.mjs <biome> <out.json> [--slope]
+import fs from 'fs';
+import { boot } from './harness.mjs';
+const [biome, out] = process.argv.slice(2), slope = process.argv.includes('--slope'), t = await boot('home-lots-' + biome), { page, open, check } = t, W = (f, a) => page.evaluate(f, a);
+await open(); await page.waitForFunction(() => MB.assets && MB.assets.ready, { timeout: 20000 });
+const homes = await W(async ([biome, slope]) => {
+  const D = MB.doc, w = D.newWorld('lots'); w.meta.baseBiome = biome; D.load(w); if (slope) { const Tn = MB.terrain; Tn.ensure(); const N = Tn.N, c = Tn.cell(), e = Tn.extent(), Z = Tn.heights().slice(), sea = Tn.seaLevel(); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) Z[j * N + i] = sea + 20 + (e[1] + j * c) * 0.07; Tn.setBase(Z); Tn.version++; }
+  const seen = new Map(), carve = MB.homeCarve.carve; MB.homeCarve.carve = (o, opt) => { const p = carve(o, opt); seen.set(JSON.stringify(o.lot) + o.type + opt.seed, { o, opt, p }); return p; };
+  const Z = ['low', 'medium', 'estate']; D.transact('map', () => { Z.forEach((z, i) => MB.roads.addRoad({ kind: 'free', x: -260, y: i * 170 - 170 }, { kind: 'free', x: 260, y: i * 170 - 170 }, null, 'residential')); });
+  D.transact('zones', () => D.list('roads.segments').forEach((s) => { const z = Z[Math.round((MB.roads.geo(s).poly[0][1] + 170) / 170)]; for (const sd of [1, -1]) MB.zones.setZone(s.id, sd, 'residential', z, { biome }); })); await new Promise((r) => setTimeout(r, 2500));
+  const L = []; for (const b of D.list('buildings')) { const lot = D.get('lots', b.lot), r = b.resolved; if (!lot || !r || !r.home) { L.push({ id: b.id, type: b.buildingType, none: true }); continue; } const f = MB.buildings.frontFrame(lot), q = [...seen.values()].reverse().find((x) => x.o.type === b.buildingType && x.opt.seed === (b.seed | 0) && JSON.stringify(x.o.lot) === JSON.stringify(lot.polygon.map((p) => f.local(p).map((v) => Math.round(v * 100) / 100)))); if (!q) continue; const o = q.o, us = o.lot.map((p) => p[0]), vs = o.lot.map((p) => p[1]), u0 = Math.floor(Math.min(...us)) - 2, v0 = Math.floor(Math.min(...vs)) - 2, nu = Math.ceil(Math.max(...us)) + 3 - u0, nv = Math.ceil(Math.max(...vs)) + 3 - v0, z = []; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) z.push(Math.round(o.h(u0 + i, v0 + j) * 100) / 100);
+    L.push({ id: b.id, type: b.buildingType, seed: q.opt.seed, opt: { cars: q.opt.cars, garage: q.opt.garage, drive: q.opt.drive }, lot: o.lot, house: o.house, garage: o.garage ? { kind: 'attached', poly: o.garage } : null, alley: o.alley, porch: o.porches, steps: o.steps, ground: { u0, v0, nu, nv, z }, sea: 0, shore: false, frame: { o: f.world(0, 0), u: f.u, v: f.v }, seg: D.get('zones', lot.zone).segment }); }
+  return L;
+}, [biome, slope]);
+const no = homes.filter((h) => h.none), n = {}; for (const h of homes) n[h.type + (h.none ? ' (no plan)' : '')] = (n[h.type + (h.none ? ' (no plan)' : '')] || 0) + 1; console.log(JSON.stringify(n)); fs.writeFileSync(out, JSON.stringify(homes.filter((h) => !h.none))); check('homes laid out', homes.length > no.length, n); await t.done();

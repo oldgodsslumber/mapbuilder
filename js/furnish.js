@@ -85,6 +85,50 @@
     for (const k of def.late || []) if (k !== by && s[k] !== undefined && F.problems(s).length) for (const o of def.slots[k]) { const n = Object.assign({}, s, { [k]: o }); if (!F.problems(n).length) return n; }
     return s;
   };
+  // 'carton' is a printed product's box: a band, a window, fine print. A box in cardboard's own brown is
+  // a shipping box and has none of that: it takes plain 'cardboard'. So does a big one of any color (a storage
+  // box: over 17 cm each way, more than one product's front; the print stretched over it looks like planks).
+  const isKraft = (r, g, b) => {
+    const s = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055), R = s(r), G = s(g), B = s(b), d = R - B;
+    if (!(R > G && G > B) || R < 0.36 || R > 0.88) return false;
+    const hue = (60 * (G - B)) / d, sat = d / R;
+    return hue > 24 && hue < 44 && sat > 0.27 && sat < 0.67;
+  };
+  const isWhite = (r, g, b) => Math.min(r, g, b) > 0.42 && Math.max(r, g, b) / Math.min(r, g, b) < 1.45;
+  // what a carton of this size and color really is: 'ship', 'store', or nothing special (a product's own box)
+  F.boxSort = (w, d, h, k) => { const s = [w, d, h].sort((a, b) => a - b); if (s[0] < 0.1 || s[1] < 0.17 || s[2] > 0.9 || !k) return null; return isKraft(...k) ? 'ship' : s[0] > 0.17 && isWhite(...k) ? 'store' : null; };
+  // (a big box goes as a whole: the triangles that share corners, and how far they reach)
+  F.plainBoxes = (m) => {
+    const c = m.col, p = m.pos, W = [], up = [], at = new Map(), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (let t = 0; t < m.mats.length; t++) {
+      if (m.mats[t] !== 'carton') continue;
+      if (isKraft(c[t * 9], c[t * 9 + 1], c[t * 9 + 2])) { m.mats[t] = 'cardboard'; continue; }
+      const i = W.length; W.push(t); up.push(i); for (let j = 0; j < 3; j++) { const o = t * 9 + j * 3, k = `${Math.round(p[o] * 1e4)},${Math.round(p[o + 1] * 1e4)},${Math.round(p[o + 2] * 1e4)}`, h = at.get(k); if (h === undefined) at.set(k, i); else up[root(i)] = root(h); }
+    }
+    const box = new Map();
+    W.forEach((t, i) => { const r = root(i); let b = box.get(r); if (!b) box.set(r, (b = { t: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] })); b.t.push(t); for (let j = 0; j < 9; j++) { const v = p[t * 9 + j], d = j % 3; if (v < b.lo[d]) b.lo[d] = v; if (v > b.hi[d]) b.hi[d] = v; } });
+    for (const b of box.values()) if (b.hi.filter((v, d) => v - b.lo[d] > 0.17).length > 1) for (const t of b.t) m.mats[t] = 'cardboard';
+  };
+  // Plywood shows its plies only on a cut edge. A face drawn in 'plyedge' that is broader than an edge
+  // can be (over 5 cm: its area over its length) is the sheet's face, so it takes a plain pale wood:
+  // the stripes on a broad face look like corrugated card. A face: triangles that share an edge and
+  // turn less than 18 degrees from one to the next.
+  const PLY_EDGE = 0.05;
+  F.plyFaces = (m) => {
+    const T = []; for (let t = 0; t < m.mats.length; t++) if (m.mats[t] === 'plyedge') T.push(t);
+    if (!T.length) return;
+    const p = m.pos, key = (i) => `${Math.round(p[i] * 5e3)},${Math.round(p[i + 1] * 5e3)},${Math.round(p[i + 2] * 5e3)}`, N = [], A = [], edges = new Map(), up = T.map((_, i) => i);
+    const root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    T.forEach((t, i) => {
+      const o = t * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
+      const n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx], l = Math.hypot(...n) || 1e-12; N.push(n.map((v) => v / l)); A.push(l / 2);
+      const k = [key(o), key(o + 3), key(o + 6)];
+      for (let j = 0; j < 3; j++) { const a = k[j], b = k[(j + 1) % 3], e = a < b ? a + '|' + b : b + '|' + a, q = edges.get(e); if (!q) edges.set(e, [i]); else { for (const h of q) if (N[h][0] * N[i][0] + N[h][1] * N[i][1] + N[h][2] * N[i][2] > 0.95) up[root(i)] = root(h); q.push(i); } }
+    });
+    const face = new Map();
+    T.forEach((t, i) => { const r = root(i); let f = face.get(r); if (!f) face.set(r, (f = { t: [], a: 0, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] })); f.t.push(t); f.a += A[i]; for (let j = 0; j < 9; j++) { const v = p[t * 9 + j], c = j % 3; if (v < f.lo[c]) f.lo[c] = v; if (v > f.hi[c]) f.hi[c] = v; } });
+    for (const f of face.values()) if (f.a / Math.max(1e-6, Math.hypot(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2])) > PLY_EDGE) for (const t of f.t) m.mats[t] = 'maple';
+  };
   // (measure: only its meta and corners are wanted, not a mesh to draw)
   F.build = (spec, lod = 0, measure = false) => {
     const def = F.families[spec.family];
@@ -94,6 +138,7 @@
     F.JP = false;
     if (F.screens && !measure) F.screens.light(spec, m); // (a picture on every blank screen: js/furnish-pictures.js)
     if (F.soften && !measure && !lod) F.soften(spec, m); // (cushions swell, cloth ripples: js/furnish-softgoods.js)
+    if (!measure) { F.plyFaces(m); F.plainBoxes(m); }
     meta.details = def.details ? def.details(spec).filter(Boolean) : [];
     // collision boxes: the piece's outline in bands split at meta.collideSplit (heights), so a
     // walker is stopped by what is there and not by the air over a seat

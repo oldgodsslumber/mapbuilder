@@ -30,7 +30,7 @@
   const RISER = [0xb82a26, 0x2a5a3a, 0xe8e2d4, 0x2a2a30];
   const GAME = [0x1a3a8a, 0x1e7a3a, 0xc81e1e, 0x1e1e24, 0xe8e8ec, 0x2a6ad0, 0x7a2a9a];
   const GLAZE = [0x2a4a7a, 0xb84a2a, 0x3a6a4a, 0xe8e0cc, 0x1e1e20, 0x8a2a3a, 0xc89a3a, 0x4a8aa0];
-  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [9000, 700], meat: [12000, 1000], conveyor: [40000, 2600] };
+  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [26000, 700], meat: [34000, 1000], conveyor: [40000, 2600] };
   const DETAILS = {
     sample: ['base', 'kick', 'glass', 'post', 'top', 'light', 'riser', 'goods', 'card'],
     jewelry: ['base', 'kick', 'glass', 'post', 'deck', 'light', 'goods', 'door', 'lock'],
@@ -257,10 +257,10 @@
     function glassBox(tag, x0g, x1g, yA, yB, ybk, zb, zt) {
       const t = 0.006;
       zb += 0.001; zt -= 0.001; // (clear of the posts' ends, so no faces share a plane)
-      if (Math.abs(yB - yA) < 1e-6) box(tag + '.front', 'glass', x0g + t, x1g - t, yA, yA + t, zb, zt, 0, kGlass, pane);
-      else T.tslab(tag + '.front', 'glass', x0g + t, x1g - t, [0, yA + t / 2, zb], [0, yB + t / 2, zt], t, kGlass, { sharp: true, solid: false });
+      if (Math.abs(yB - yA) < 1e-6) box(tag + '.front', 'glass.case', x0g + t, x1g - t, yA, yA + t, zb, zt, 0, kGlass, pane);
+      else T.tslab(tag + '.front', 'glass.case', x0g + t, x1g - t, [0, yA + t / 2, zb], [0, yB + t / 2, zt], t, kGlass, { sharp: true, solid: false });
       const side = [[yA, zb], [ybk, zb], [ybk, zt], [yB, zt]];
-      for (const [a, j] of [[x0g, 0], [x1g - t, 1]]) m.as(tag + '.side.' + j, 'glass', () => F.slab(m, { o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, F.densify(side, hi ? 0.25 : 0.9), a, a + t, 0, kGlass, { nE: 1, nT: 1 }), { joint: true, sharp: true, solid: false });
+      for (const [a, j] of [[x0g, 0], [x1g - t, 1]]) m.as(tag + '.side.' + j, 'glass.case', () => F.slab(m, { o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0] }, F.densify(side, hi ? 0.25 : 0.9), a, a + t, 0, kGlass, { nE: 1, nT: 1 }), { joint: true, sharp: true, solid: false });
     }
 
     switch (s.kind) {
@@ -273,7 +273,7 @@
         if (hi) box('base.door', bMat, x0 + 0.04, x1 - 0.04, yb - 0.002, yb + 0.004, 0.1, zb - 0.05, 0.002, kB, grain);
         for (const [x, y, i] of corners(x0, x1 - 0.02, yf, yb - 0.02)) box('post.' + i, 'aluminum', x, x + 0.02, y, y + 0.02, zb, zt, 0.003, kAl);
         glassBox('glass', x0 + 0.004, x1 - 0.004, yA, yB, yb - 0.02, zb, zt);
-        box('glass.back', 'glass', x0 + 0.02, x1 - 0.02, yb - 0.014, yb - 0.008, zb, zt, 0, kGlass, pane);
+        box('glass.back', 'glass.case', x0 + 0.02, x1 - 0.02, yb - 0.014, yb - 0.008, zb, zt, 0, kGlass, pane);
         box('top', 'aluminum', x0, x1, Math.min(yf, yB - 0.01), yb, zt, H, 0.004, kAl);
         if (hi) box('light', 'screen', x0 + 0.04, x1 - 0.04, yB + 0.03, yB + 0.06, zt - 0.006, zt, 0, kLight, sharp);
         // the steps
@@ -303,9 +303,9 @@
         if (hi) lathe('lock', 'chrome', [-0.04, yb + 0.011, zg - 0.08], [0, 1, 0], [[0, 0.008], [0.006, 0.008]], 12, lin(0xe8eaec));
         for (const [x, y, i] of corners(x0, x1 - 0.02, yf, yb - 0.02)) box('post.' + i, 'aluminum', x, x + 0.02, y, y + 0.02, zg, zt, 0.003, kAl);
         glassBox('glass', x0 + 0.004, x1 - 0.004, yf + 0.004, yf + 0.004, yb - 0.02, zg, zt);
-        box('glass.top', 'glass', x0, x1, yf, yb, zt, H, 0, kGlass, sharp);
-        box('glass.back.0', 'glass', x0 + 0.02, 0.01, yb - 0.016, yb - 0.01, zg, zt, 0, kGlass, pane);
-        box('glass.back.1', 'glass', -0.01, x1 - 0.02, yb - 0.026, yb - 0.02, zg, zt, 0, kGlass, pane);
+        box('glass.top', 'glass.case', x0, x1, yf, yb, zt, H, 0, kGlass, sharp);
+        box('glass.back.0', 'glass.case', x0 + 0.02, 0.01, yb - 0.016, yb - 0.01, zg, zt, 0, kGlass, pane);
+        box('glass.back.1', 'glass.case', -0.01, x1 - 0.02, yb - 0.026, yb - 0.02, zg, zt, 0, kGlass, pane);
         box('deck', 'velvet', x0 + 0.02, x1 - 0.02, yf + 0.012, yb - 0.03, zg, zg + 0.02, 0.003, lin(s.colors.deck));
         box('light', 'screen', x0 + 0.03, x1 - 0.03, yf + 0.02, yf + 0.04, zt - 0.006, zt, 0, kLight, sharp);
         show('deck', x0 + 0.04, x1 - 0.04, yf + 0.03, yb - 0.05, zg + 0.02, zt - zg - 0.04, 'jewelry');
@@ -329,7 +329,7 @@
         }
         for (const [x, y, i] of corners(x0, x1 - 0.022, yf, yb - (tower ? 0.022 : 0.043))) box('post.' + i, tower ? 'aluminum' : bMat, x, x + 0.022, y, y + 0.022, zb, zt, 0.003, tower ? kAl : kB, tower ? {} : grain);
         glassBox('glass', x0 + 0.004, x1 - 0.004, yf + 0.004, yf + 0.004, yb - (tower ? 0.004 : 0.02), zb, zt);
-        if (tower) box('glass.back', 'glass', x0 + 0.022, x1 - 0.022, yb - 0.01, yb - 0.004, zb, zt, 0, kGlass, pane);
+        if (tower) box('glass.back', 'glass.case', x0 + 0.022, x1 - 0.022, yb - 0.01, yb - 0.004, zb, zt, 0, kGlass, pane);
         box('top', bMat, x0 - 0.01, x1 + 0.01, yf - 0.01, yb, zt, H, 0.006, tower ? kB : kB, grain);
         if (hi) box('light', 'screen', x0 + 0.04, x1 - 0.04, yf + 0.04, yf + 0.07, zt - 0.006, zt, 0, kLight, sharp);
         // glass shelves on clips at the posts
@@ -337,7 +337,7 @@
         const ybk = yb - (tower ? 0.012 : 0.022);
         for (let k = 0; k < ns; k++) {
           const z = zb + k * pitch;
-          if (k > 0) box('shelf.' + k, 'glass', x0 + 0.01, x1 - 0.01, yf + 0.012, ybk, z - 0.008, z, 0, kGlass, sharp);
+          if (k > 0) box('shelf.' + k, 'glass.case', x0 + 0.01, x1 - 0.01, yf + 0.012, ybk, z - 0.008, z, 0, kGlass, sharp);
           show('s' + k, x0 + 0.03, x1 - 0.03, yf + 0.03, ybk - 0.01, z, pitch - 0.02, s.goods);
           shelves.push({ rect: [x0 + 0.03, yf + 0.03, x1 - 0.03, ybk - 0.01], z });
         }
@@ -360,11 +360,11 @@
         const posts = corners(x0, x1 - pw, yf, yb - pw).filter(([, y]) => !sloped || y > 0);
         for (const [x, y, i] of posts) box('post.' + i, 'aluminum', x, x + pw, y, y + pw, zb, zt, 0.002, kAl);
         glassBox('glass', x0 + 0.004, x1 - 0.004, yA, yB, yb - pw, zb, zt);
-        if (!neta) { box('glass.back.0', 'glass', x0 + 0.02, 0.01, yb - 0.016, yb - 0.01, zd, zt, 0, kGlass, pane); box('glass.back.1', 'glass', -0.01, x1 - 0.02, yb - 0.026, yb - 0.02, zd, zt, 0, kGlass, pane); }
+        if (!neta) { box('glass.back.0', 'glass.case', x0 + 0.02, 0.01, yb - 0.016, yb - 0.01, zd, zt, 0, kGlass, pane); box('glass.back.1', 'glass.case', -0.01, x1 - 0.02, yb - 0.026, yb - 0.02, zd, zt, 0, kGlass, pane); }
         // the top: glass over the trays, a metal rail along its back carrying the light
         const rail = neta ? 0.05 : 0.08;
         box('top', 'aluminum', x0, x1, yb - rail, yb, zt, H, 0.003, kAl);
-        box('top.glass', 'glass', x0 + 0.004, x1 - 0.004, Math.min(yB, yA) - 0.002, yb - rail, zt, zt + 0.006, 0, kGlass, sharp);
+        box('top.glass', 'glass.case', x0 + 0.004, x1 - 0.004, Math.min(yB, yA) - 0.002, yb - rail, zt, zt + 0.006, 0, kGlass, sharp);
         box('light', 'screen', x0 + 0.03, x1 - 0.03, yb - rail + 0.01, yb - 0.032, zt - 0.006, zt, 0, kLight, sharp);
         // the trays across the case, the goods on them
         const ty0 = Math.max(yA, yB) + 0.015, ty1 = yb - (neta ? pw + 0.01 : 0.04), nT = Math.max(2, Math.floor((W - 0.04) / (neta ? 0.24 : 0.36))), tw = (W - 0.04) / nT;
@@ -380,25 +380,18 @@
           box('tray.' + i, neta ? 'gloss' : 'plastic', a, b, ty0, ty1, zd, zd + 0.012, 0.003, kTray);
           const zg = zd + 0.012;
           if (neta) {
-            // a leaf of shiso under a block of fish (a saku of tuna, salmon, yellowtail...), a second
-            // block or a heap of roe beside it on a wide tray
-            box(nm + '.leaf', 'food', a + 0.01, b - 0.01, ty0 + 0.012, ty1 - 0.012, zg, zg + 0.003, 0, LEAF, sharp);
-            const nb = b - a > 0.2 ? 2 : 1, bw = (b - a - 0.03) / nb;
-            for (let k = 0; k < nb; k++) {
-              const fx = a + 0.015 + (k + 0.5) * bw, hf = Math.min(0.045, zt - zg - 0.03);
-              m.as(nm + '.' + k, 'food', () => rbox(m, [fx, cyT, zg + 0.003 + hf / 2], [1, 0, 0], bw / 2 - 0.008, [0, 1, 0], Math.min(0.055, (ty1 - ty0) / 2 - 0.02), [0, 0, 1], hf / 2, hi ? 0.006 : 0, shade(pick(FISH))), { joint: true });
-            }
+            // the day's fish on its ice, each tray one kind: a side of it and what is sliced (F.meats' neta)
+            F.meats(m).neta(nm, (Math.floor(s.w * 700) + i * 4) % 9, a + 0.005, b - 0.005, ty0 + 0.005, ty1 - 0.005, zg - 0.0005, i * 2.7 + s.w * 9);
           } else {
-            // cuts laid side by side on the tray, each a slab of red with its rim of fat, a strip of
-            // garnish along the tray's front
-            box(nm + '.garnish', 'food', a + 0.01, b - 0.01, ty0 + 0.01, ty0 + 0.04, zg, zg + 0.01, 0.002, LEAF, sharp);
-            const nc = Math.max(1, Math.floor((b - a - 0.02) / 0.11)), cw = (b - a - 0.02) / nc;
-            for (let k = 0; k < nc; k++) {
-              const fx = a + 0.01 + (k + 0.5) * cw, cy0 = ty0 + 0.05, cy1 = ty1 - 0.012, hh = 0.03;
-              const cm = hi ? cy1 - 0.014 : cy1;
-              m.as(nm + '.' + k, 'food', () => rbox(m, [fx, (cy0 + cm) / 2, zg + hh / 2], [1, 0, 0], cw / 2 - 0.008, [0, 1, 0], (cm - cy0) / 2, [0, 0, 1], hh / 2, hi ? 0.006 : 0, shade(pick([0x8a2224, 0x9a2a2a, 0x7a1e20]))), { joint: true });
-              if (hi) box(nm + '.' + k + '.fat', 'food', fx - cw / 2 + 0.012, fx + cw / 2 - 0.012, cm - 0.002, cy1, zg, zg + hh * 0.85, 0.003, lin(0xf0e2d0));
-            }
+            // one cut to a tray, laid out as a butcher does (F.meats), parsley along the front, its card
+            const B9 = F.meats(m), L9 = F.larder(m), sd = i * 3.1 + Math.floor(rnd() * 60), id = (i * 3 + Math.floor(s.w * 700)) % 8, RED = [0x9c2028, 0x8a1c26, 0xa82c2c], k0 = shade(RED[i % 3]), a1 = a + 0.012, b1 = b - 0.012, c1 = ty0 + 0.062, d1 = ty1 - 0.012, g9 = nm + '.cuts', LEAN = 0.34;
+            const lay = (cols, w, l, kind, k, pitch) => { const cw = (b1 - a1) / cols, rows = Math.max(1, Math.floor((d1 - c1 - l * 0.9) / pitch) + 1); for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const y = c1 + l * 0.5 + r * pitch, x = a1 + (q + 0.5) * cw, t = 0.1 * Math.sin(sd + r * 5 + q * 3), v = [-Math.sin(t) * Math.cos(LEAN), Math.cos(t) * Math.cos(LEAN), Math.sin(LEAN)], u = [Math.cos(t), Math.sin(t), 0]; B9.steak(g9, { o: [x, y, zg + (l / 2) * Math.sin(LEAN) - 0.001], u, v, w: K.cross(u, v) }, w, l, kind, k, sd + r + q * 7, 0.017); } };
+            if (id === 0) lay(2, 0.142, 0.118, 0, k0, 0.075); else if (id === 1) lay(2, 0.138, 0.15, 1, k0, 0.085); else if (id === 2) B9.mince(g9, a1, b1, c1 - 0.004, d1, zg - 0.0005, 0.062, k0, sd);
+            else if (id === 3) B9.links(g9, a1, b1, c1, d1, zg - 0.0005, shade(0xb8685a), sd); else if (id === 4) lay(3, 0.086, 0.1, 2, shade(0xa83a3c), 0.07);
+            else if (id === 5) for (const q of [0.25, 0.75]) { const nr = Math.max(1, Math.round((d1 - c1) / 0.24)), l = (d1 - c1) / nr; for (let r = 0; r < nr; r++) B9.roast(g9, a1 + (b1 - a1) * q, c1 + r * l + 0.006, c1 + (r + 1) * l - 0.012, zg - 0.0005, 0.064, k0, sd + q + r * 3); } else if (id === 6) { const nr = Math.floor((d1 - c1) / 0.058); for (let r = 0; r < nr; r++) for (let q = 0; q < 2; q++) B9.drum(g9, a1 + 0.012 + q * (b1 - a1) * 0.5, c1 + 0.03 + r * 0.058, zg - 0.0005, 0, 0.135, shade(0xf0c8a8)); }
+            else { const h = (d1 - c1 - 0.01) / 2; for (const q of [0, 1]) B9.bacon(g9, a1, b1 - 0.012, c1 + q * (h + 0.01), c1 + q * (h + 0.01) + h, zg - 0.0002, sd + q); }
+            for (let q = 0; q < 7; q++) { const x = a + 0.03 + (q * (b - a - 0.06)) / 6; if (Math.abs(x - (a + b) / 2) < 0.052) continue; for (const e of [-1, 0, 1]) lathe(nm + '.garnish', 'food', [x + e * 0.009, ty0 + 0.026 + 0.005 * (e % 2 ? 1 : -1), zg - 0.0005], [e * 0.5, -0.2, 1], [[0, 0.003], [0.009, 0.0105], [0.015, 0.0045]], 5, shade(e ? 0x3a7a2a : 0x55963a, 0.3)); }
+            L9.card(nm, (a + b) / 2, ty0 + 0.024, zg - 0.0003, 0.09, ['RIBEYE', 'T-BONE', 'GROUND BEEF', 'SAUSAGE', 'LAMB CHOPS', 'ROAST', 'DRUMSTICKS', 'BACON'][id], F.JP ? [980, 1180, 398, 428, 780, 698, 198, 358][id] + '円' : '$' + [19, 17, 7, 8, 15, 11, 4, 9][id]);
           }
         }
         top(x0 + 0.01, yb - 0.02, KIND[s.kind].h[0], KIND[s.kind].h[1]);
@@ -408,20 +401,20 @@
         // ---- the gallery plinth: a painted (or wood) box on a shadow-gap kick, a piece on top, in an
         // acrylic vitrine or not
         box('kick', 'powder', x0 + 0.015, x1 - 0.015, yf + 0.015, yb - 0.015, 0, 0.04, 0.002, kDark);
-        box('plinth', bMat, x0, x1, yf, yb, 0.04, H, 0.003, kB, grain);
+        { const e = hi ? 0.0065 : 0; box('plinth', bMat, x0 + e, x1 - e, yf + e, yb - e, 0.04, H, 0.003, kB, grain); if (hi && F.plinthDress) F.plinthDress(box, x1 - e, yb - e, 0.04, H, s.base, kB, Math.round((s.w * 7 + s.h * 13) * 1000)); }
         const vit = s.vitrine === 'acrylic', room = vit ? 0.32 : 0.5;
         if (vit) {
           const vt = 0.005, zv = H + 0.36;
           if (hi) {
             glassBox('vitrine', x0 + 0.01, x1 - 0.01, yf + 0.01, yf + 0.01, yb - 0.01, H, zv);
-            box('vitrine.back', 'glass', x0 + 0.01 + vt, x1 - 0.01 - vt, yb - 0.011 - vt, yb - 0.011, H, zv, 0, kGlass, pane); // (1 mm inside the sides' back edges)
-            box('vitrine.top', 'glass', x0 + 0.01, x1 - 0.01, yf + 0.01, yb - 0.01, zv, zv + vt, 0, kGlass, pane);
-          } else box('vitrine', 'glass', x0 + 0.01, x1 - 0.01, yf + 0.01, yb - 0.01, H + 0.001, zv + vt, 0, kGlass, pane); // (far off, one clear block)
+            box('vitrine.back', 'glass.case', x0 + 0.01 + vt, x1 - 0.01 - vt, yb - 0.011 - vt, yb - 0.011, H, zv, 0, kGlass, pane); // (1 mm inside the sides' back edges)
+            box('vitrine.top', 'glass.case', x0 + 0.01, x1 - 0.01, yf + 0.01, yb - 0.01, zv, zv + vt, 0, kGlass, pane);
+          } else box('vitrine', 'glass.case', x0 + 0.01, x1 - 0.01, yf + 0.01, yb - 0.01, H + 0.001, zv + vt, 0, kGlass, pane); // (far off, one clear block)
         }
         const k = shade(pick(GLAZE)), wide = Math.min(W - 0.08, 0.3);
         if (s.goods === 'art') vase('goods', 0, 0, H, room * (0.7 + rnd() * 0.3), wide, k, rnd() < 0.5 ? 'brass' : 'gloss');
         else (rnd() < 0.5 ? vase : plateOnStand)('goods', 0, 0, H, room * 0.8, wide, k);
-        top(x0 + 0.005, 0, KIND.plinth.h[0], KIND.plinth.h[1]);
+        top(x0 + 0.0085, 0, KIND.plinth.h[0], KIND.plinth.h[1]);
         return { probes, surfaces: [], mount: 'floor', clearance: { front: 0.6, back: 0.6, side: 0.6 } };
       }
     }
@@ -479,7 +472,7 @@
         const zo = H + (s.over === 'cover' ? 0.24 : 0.2), n = Math.max(2, Math.round((W - 0.7) / 1.3) + 1);
         for (let i = 0; i < n; i++) { const x = x0 + 0.35 + ((W - 0.7) * i) / (n - 1); rod('post.' + i, 'chrome', [x, 0, H - 0.004], [x, 0, zo + (s.over === 'cover' ? 0.001 : 0.008)], 0.011, kSt, { n: N(10, 4) }); }
         if (s.over === 'cover') {
-          box('cover', 'glass', x0 + 0.1, x1 - 0.1, -0.2, 0.2, zo, zo + 0.006, 0, kGlass, pane);
+          box('cover', 'glass.case', x0 + 0.1, x1 - 0.1, -0.2, 0.2, zo, zo + 0.006, 0, kGlass, pane);
           for (const sg of [-1, 1]) box('cover.lip.' + (sg < 0 ? 0 : 1), 'glass', x0 + 0.1, x1 - 0.1, sg * 0.2 - 0.003, sg * 0.2 + 0.003, zo - 0.07, zo + 0.006, 0, kGlass, pane);
         } else {
           box('track', 'stainless', x0 + 0.15, x1 - 0.15, -0.085, 0.085, zo, zo + 0.02, 0.003, kSt);

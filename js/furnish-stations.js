@@ -584,10 +584,10 @@
         box('hotcase', 'stainless', a, b, c0, ky1, H, zc, 0.004, kS);
         for (const [px, py, i] of T.corners(a, b - 0.016, c0, ky1 - 0.016)) box('hotcase.post.' + i, 'stainless', px, px + 0.016, py, py + 0.016, zc, zt, 0.003, kS);
         const pane = { as: { sharp: true, solid: false } };
-        box('hotcase.glass.front', 'glass', a + 0.017, b - 0.017, c0 + 0.005, c0 + 0.011, zc, zt, 0, kGlass, pane);
-        box('hotcase.glass.back', 'glass', a + 0.017, b - 0.017, ky1 - 0.011, ky1 - 0.005, zc, zt, 0, kGlass, pane);
-        box('hotcase.glass.side.0', 'glass', a + 0.005, a + 0.011, c0 + 0.017, ky1 - 0.017, zc, zt, 0, kGlass, pane);
-        box('hotcase.glass.side.1', 'glass', b - 0.011, b - 0.005, c0 + 0.017, ky1 - 0.017, zc, zt, 0, kGlass, pane);
+        box('hotcase.glass.front', 'glass.case', a + 0.017, b - 0.017, c0 + 0.005, c0 + 0.011, zc, zt, 0, kGlass, pane);
+        box('hotcase.glass.back', 'glass.case', a + 0.017, b - 0.017, ky1 - 0.011, ky1 - 0.005, zc, zt, 0, kGlass, pane);
+        box('hotcase.glass.side.0', 'glass.case', a + 0.005, a + 0.011, c0 + 0.017, ky1 - 0.017, zc, zt, 0, kGlass, pane);
+        box('hotcase.glass.side.1', 'glass.case', b - 0.011, b - 0.005, c0 + 0.017, ky1 - 0.017, zc, zt, 0, kGlass, pane);
         box('hotcase.canopy', 'stainless', a, b, c0, ky1, zt, H + hz, 0.004, kS);
         if (hi) box('hotcase.light', 'lamp', a + 0.05, b - 0.05, c0 + 0.06, ky1 - 0.06, zt - 0.006, zt, 0, lin(0xfff0c8), SH);
         const ng = hi ? 4 : 2;
@@ -655,7 +655,7 @@
       // the sneeze guard: two posts at the well's ends, a glass pane leaning over toward the customer
       const gz = H + 0.42, gy = wy0 + 0.04;
       for (const [px, j] of [[wx0 + 0.02, 0], [wx1 - 0.02, 1]]) rod('guard.post.' + j, 'stainless', [px, wy1 - 0.02, H], [px, wy1 - 0.02, gz], 0.01, kS, { n: N(10, 5) });
-      T.tslab('guard', 'glass', wx0 + 0.005, wx1 - 0.005, [0, wy1 - 0.02, gz], [0, gy, gz - 0.12], 0.006, kGlass, { sharp: true, solid: false });
+      T.tslab('guard', 'glass.case', wx0 + 0.005, wx1 - 0.005, [0, wy1 - 0.02, gz], [0, gy, gz - 0.12], 0.006, kGlass, { sharp: true, solid: false });
       // souffle cups and lids at the right end
       cupStack('cups.0', 'plastic', kx1 - cupW / 2, ky1 - 0.08, H, 0.03, 0.2, kWhite);
       lidStack('cups.lids', kx1 - cupW / 2, ky0 + 0.08, H, 0.03, 0.08, kWhite);
@@ -694,7 +694,7 @@
         rod('guard.post.' + j, 'stainless', [px, gyC, H + 0.01], [px, gyC, gzR + 0.012], 0.012, kS, { n: N(10, 5) });
       }
       rod('guard.ridge', 'stainless', [gp0, gyC, gzR + 0.012], [gp1, gyC, gzR + 0.012], 0.01, kS, { n: N(10, 5) });
-      for (const [ye, j] of [[yf + 0.03, 0], [yb - 0.03, 1]]) T.tslab('guard.' + j, 'glass', wx0 + 0.01, wx1 - 0.01, [0, gyC + (j ? 0.006 : -0.006), gzR + 0.006], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
+      for (const [ye, j] of [[yf + 0.03, 0], [yb - 0.03, 1]]) T.tslab('guard.' + j, 'glass.case', wx0 + 0.01, wx1 - 0.01, [0, gyC + (j ? 0.006 : -0.006), gzR + 0.006], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
       } else if (look === 'lamps') {
         // the canopy: a slab in the cabinet's own finish on four posts, its glass hung from its edges out
         // past the pans, and under it a row of heat lamps
@@ -707,7 +707,7 @@
           lathe('lamp.' + i, 'chrome', [x, gyC, zc - 0.17], [0, 0, 1], [[0, 0.085], [0.05, 0.07], [0.085, 0.035], [0.1, 0.02]], N(18, 8), kC);
           if (hi) lathe('lamp.' + i + '.bulb', 'lamp', [x, gyC, zc - 0.176], [0, 0, 1], [[0, 0.03], [0.02, 0.045]], 14, lin(0xffb060));
         }
-        for (const [ye, yt, j] of [[yf + 0.03, yf + 0.165, 0], [yb - 0.03, yb - 0.165, 1]]) T.tslab('guard.' + j, 'glass', wx0 + 0.01, wx1 - 0.01, [0, yt, zc + 0.004], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
+        for (const [ye, yt, j] of [[yf + 0.03, yf + 0.165, 0], [yb - 0.03, yb - 0.165, 1]]) T.tslab('guard.' + j, 'glass.case', wx0 + 0.01, wx1 - 0.01, [0, yt, zc + 0.004], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
         gzR = zc + 0.05;
       } else if (look === 'coldbar') {
         // the cold well: a bed of ice, bowls of salad down it in two rows (one on a narrow one), tongs
@@ -730,7 +730,7 @@
           const y1 = e < 0 ? yf + 0.03 : yb - 0.03, y0 = gyC + e * 0.006, P = (t) => { const a = (t * Math.PI) / 2; return [0, y0 + (y1 - y0) * Math.sin(a), gzL + (gzR + 0.006 - gzL) * Math.cos(a)]; };
           // (a steel rib down each end of it, that holds it)
           for (const [rx, q] of [[wx0 + 0.012, 0], [wx1 - 0.012, 1]]) for (let i = 0; i < ng; i++) rod('guard.rib.' + j + '.' + q + '.' + i, 'stainless', [rx, ...P(i / ng).slice(1)], [rx, ...P((i + 1) / ng).slice(1)], 0.006, kS, { n: N(8, 4) });
-          for (let i = 0; i < ng; i++) T.tslab('guard.' + j + '.' + i, 'glass', wx0 + 0.01, wx1 - 0.01, P((i + (i ? 0.02 : 0)) / ng), P((i + 0.98) / ng), 0.006, kGlass, { sharp: true, solid: false });
+          for (let i = 0; i < ng; i++) T.tslab('guard.' + j + '.' + i, 'glass.case', wx0 + 0.01, wx1 - 0.01, P((i + (i ? 0.02 : 0)) / ng), P((i + 0.98) / ng), 0.006, kGlass, { sharp: true, solid: false });
         }
       } else if (look === 'chafers') {
         // round chafing dishes down the middle: a ring stand on three legs over its burner, the pan, the
@@ -750,8 +750,8 @@
           }
         }
         [[gp0, gyC - 0.12], [gp1, gyC - 0.12], [gp0, gyC + 0.12], [gp1, gyC + 0.12]].forEach(([px, py], j) => foot(j, px, py, gzR + 0.001, 0.011));
-        box('guard.shelf', 'glass', gp0 - 0.02, gp1 + 0.02, gyC - 0.2, gyC + 0.2, gzR, gzR + 0.01, 0, kGlass, { as: { sharp: true, solid: false } });
-        for (const [ye, yt, j] of [[yf + 0.05, gyC - 0.2, 0], [yb - 0.05, gyC + 0.2, 1]]) T.tslab('guard.' + j, 'glass', wx0 + 0.01, wx1 - 0.01, [0, yt, gzR + 0.004], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
+        box('guard.shelf', 'glass.case', gp0 - 0.02, gp1 + 0.02, gyC - 0.2, gyC + 0.2, gzR, gzR + 0.01, 0, kGlass, { as: { sharp: true, solid: false } });
+        for (const [ye, yt, j] of [[yf + 0.05, gyC - 0.2, 0], [yb - 0.05, gyC + 0.2, 1]]) T.tslab('guard.' + j, 'glass.case', wx0 + 0.01, wx1 - 0.01, [0, yt, gzR + 0.004], [0, ye, gzL], 0.006, kGlass, { sharp: true, solid: false });
       }
       // the plates at the far end: two stacks of dinner plates
       const kPl = kWhite, plx = kx1 - plW / 2;

@@ -38,7 +38,7 @@
   const NSCASE = ['drawer', 'drawers', 'taper', 'float'];
   F.family({
     id: 'nightstand', name: 'Nightstands', kind: 'table',
-    budget: { l0: 4500, l1: 500 },
+    budget: { l0: 9000, l1: 500 },
     slots: { kind: Object.keys(NS), finish: ['wood', 'painted'], face: FACES, pull: PULLS },
     dims: { w: (s) => NS[s.kind].w, d: (s) => (typeof NS[s.kind].d === 'function' ? NS[s.kind].d(s) : NS[s.kind].d), h: (s) => NS[s.kind].h },
     rules(s) {
@@ -60,24 +60,37 @@
         box('apron', wm, x0 + 0.04, x1 - 0.04, yf + 0.05, yb - 0.008, H - 0.17, z + 0.001, N(0.002, 0), kW, AL);
         C.front('drawer', x0 + 0.054, x1 - 0.054, H - 0.165, z - 0.006, yf + 0.05, { drawer: true });
         if (hi && W > 0.48) T.books('book', x0 + 0.08, x0 + 0.24, yb - 0.05, 0.19, 0.2, e.rnd);
+        if (hi) {
+          // (a molding under its top; on the shelf a basket with a throw in it, or the throw folded beside the books)
+          box('top.mold', wm, x0 + 0.006, x1 - 0.006, yf + 0.011, yf + 0.0256, z - 0.014, z + 0.0006, 0.004, kW, AL); for (const g of [-1, 1]) box('top.mold', wm, g < 0 ? x0 + 0.0052 : x1 - 0.0156, g < 0 ? x0 + 0.0156 : x1 - 0.0052, yf + 0.0252, yb - 0.006, z - 0.0136, z + 0.0004, 0.004, kW, FR);
+          const kt = lin([0xb8c4c8, 0xc8a890, 0x8a9a86, 0xd8d0c0, 0x9a6a5a][Math.floor(e.rnd() * 5)]), ya = yf + 0.07, yc = yb - 0.05;
+          if (W > 0.48) for (let i = 0; i < 3; i++) box('throw.' + i, 'cloth.knit', x0 + 0.265 + 0.004 * i, x1 - 0.06 - 0.003 * i, ya + 0.02 + 0.003 * i, yc - 0.01 - 0.0025 * i, 0.1895 + i * 0.029, 0.1895 + i * 0.029 + 0.0296, 0.011, kt.map((v) => v * (1 - 0.05 * (i % 2))), AL);
+          else { const a = -0.13, b = 0.13, kb = lin(0xb08a5a); for (const [p, q, u, v, n] of [[a, b, ya, ya + 0.012, 0], [a, b, yc - 0.012, yc, 1], [a, a + 0.012, ya + 0.0116, yc - 0.0116, 2], [b - 0.012, b, ya + 0.0116, yc - 0.0116, 3]]) { box('basket.' + n, 'rattan', p + (n > 1 ? 0.0004 : 0), q - (n > 1 ? 0.0004 : 0), u, v, 0.1896, 0.31, 0.003, kb, AL); box('basket.rim.' + n, 'rattan', p - 0.003 + (n > 1 ? 0.0005 : 0), q + 0.003 - (n > 1 ? 0.0005 : 0), u - 0.003, v + 0.003, 0.3, 0.3156 + (n > 1 ? 0.0006 : 0), 0.004, kb.map((v9) => v9 * 0.8), AL); } box('throw', 'cloth.knit', a + 0.0112, b - 0.0112, ya + 0.0112, yc - 0.0112, 0.1898, 0.334, 0.022, kt, AL); }
+        }
         return metaOf(R, H, { surfaces: top(), clearance: { front: 0.4, back: 0, side: 0 } });
       }
       if (s.kind === 'drawers' || s.kind === 'taper') {
         const tp = s.kind === 'taper', z0 = tp ? 0.2 : s.pull === 'none' ? 0.05 : 0.07, a = x0 + 0.012, b = x1 - 0.012;
         carcass(e, a, b, z0, H, cf);
+        // (framed sides, when its drawers are framed too)
+        if (hi && s.face !== 'flat') for (const g of [-1, 1]) { const xa = g < 0 ? a - 0.0045 : b - 0.001, xb = g < 0 ? a + 0.001 : b + 0.0045, zt = H - 0.0215, sd = (n, u, v, c, d, o) => box('case.side.' + n, wm, xa + (n === 'rail' ? 0.0004 : 0), xb - (n === 'rail' ? 0.0004 : 0), u, v, c, d, 0.0012, kW, o); sd('stile', cf + 0.002, cf + 0.042, z0 + 0.002, zt, UP); sd('stile', yb - 0.044, yb - 0.004, z0 + 0.002, zt, UP); sd('rail', cf + 0.0416, yb - 0.0436, zt - 0.045, zt - 0.001, FR); sd('rail', cf + 0.0416, yb - 0.0436, z0 + 0.003, z0 + 0.055, FR); }
         T.legs('leg', wm, tp ? 'taper' : s.face === 'lip' ? 'bun' : 'block', a + (tp ? 0.015 : 0.004), b - (tp ? 0.015 : 0.004), cf + (tp ? 0.015 : 0.004), yb - (tp ? 0.02 : 0.006), z0, kW);
         C.drawers('drawer', a + 0.004, b - 0.004, z0 + 0.004, H - 0.026, cf, tp ? [[1, 1]].concat(H > 0.57 ? [[1, 1]] : []) : H > 0.65 ? [[1, 0.8], [1, 1], [1, 1]] : [[1, 1], [1, 1]]);
         return metaOf(R, H, { surfaces: top(H, 0.03), clearance: { front: 0.45, back: 0, side: 0 } });
       }
       if (s.kind === 'round') {
         const r = W / 2; T.prism('top', wm, T.ellipse(0, 0, r - 0.00003, r - 0.00003, N(36, 12)), H - 0.022, H, 0.007, kW);
-        lathe('post', wm, [0, 0, 0.1], [0, 0, 1], [[0, 0.035], [0.03, 0.045], [0.07, 0.028], [H * 0.45, 0.02], [H * 0.6, 0.03], [H * 0.68, 0.018], [H - 0.13, 0.034], [H - 0.121, 0.05]], N(18, 5), kW);
+        if (hi) { const h9 = H - 0.121; lathe('post', wm, [0, 0, 0.1], [0, 0, 1], [[0, 0.02], [0.006, 0.033], [0.02, 0.04], [0.036, 0.041], [0.05, 0.036], [0.058, 0.027], [0.064, 0.0265], [0.067, 0.032], [0.073, 0.033], [0.078, 0.029], [0.082, 0.022], [h9 * 0.34, 0.0195], [h9 * 0.42, 0.021], [h9 * 0.5, 0.0265], [h9 * 0.56, 0.0325], [h9 * 0.62, 0.034], [h9 * 0.67, 0.029], [h9 * 0.705, 0.021], [h9 * 0.72, 0.0205], [h9 * 0.728, 0.027], [h9 * 0.742, 0.028], [h9 * 0.752, 0.023], [h9 * 0.76, 0.0185], [h9 - 0.05, 0.02], [h9 - 0.03, 0.026], [h9 - 0.012, 0.042], [h9, 0.062]], 20, kW); m.as('top.bead', wm, () => K.torus(m, [0, 0, H - 0.0225], [0, 0, 1], r - 0.02, 0.006, 40, 6, kW), { joint: true }); }
+        else lathe('post', wm, [0, 0, 0.1], [0, 0, 1], [[0, 0.035], [0.03, 0.045], [0.07, 0.028], [H * 0.45, 0.02], [H * 0.6, 0.03], [H * 0.68, 0.018], [H - 0.13, 0.034], [H - 0.121, 0.05]], N(18, 5), kW);
         for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3, c = Math.cos(a), q = Math.sin(a); m.as('foot.' + i, wm, () => K.sweepPath(m, (hi ? [[0.028, 0.16], [0.07, 0.15], [0.115, 0.1], [0.15, 0.045], [r * 0.8, 0.0165], [r * 0.93, 0.0165]] : [[0.04, 0.14], [r * 0.8, 0.0165], [r * 0.93, 0.0165]]).map(([d, z]) => [c * d, q * d, z]), K.circle(0.0165, N(10, 4)), kW, [-q, c, 0]), { joint: true }); }
         return metaOf(R, H, { surfaces: [{ z: H, rect: [-r * 0.6, -r * 0.6, r * 0.6, r * 0.6] }], clearance: { front: 0.3, back: 0, side: 0 } });
       }
       if (s.kind === 'float') {
         const z0 = H - 0.17; box('case', wm, x0 + 0.002, x1 - 0.002, cf, yb, z0, H - 0.02, N(0.003, 0), kW, { grain: [1, 0, 0], as: { wall: true } }); box('case.top', wm, x0, x1, yf, yb, H - 0.02, H, N(0.003, 0), kW, { grain: [1, 0, 0], as: { wall: true } });
         C.front('drawer', x0 + 0.004, x1 - 0.004, z0 + 0.002, H - 0.024, cf, { drawer: true });
+        // (an open shelf hung under it, two books lying on it)
+        if (!hi) box('shelf', wm, x0 + 0.004, x1 - 0.004, cf + 0.03, yb - 0.001, z0 - 0.105, z0 + 0.0006, 0, kW, AL);
+        if (hi) { const zs = z0 - 0.105; for (const g of [-1, 1]) box('shelf.end', wm, g < 0 ? x0 + 0.004 : x1 - 0.018, g < 0 ? x0 + 0.018 : x1 - 0.004, cf + 0.03, yb - 0.001, zs, z0 + 0.0006, 0.002, kW, UP); box('shelf', wm, x0 + 0.0176, x1 - 0.0176, cf + 0.032, yb - 0.0014, zs + 0.004, zs + 0.018, 0.002, kW, AL); let zb = zs + 0.0176; for (let i = 0; i < 2; i++) { const kb = lin([0x8a3a34, 0x2f5a7a, 0xd8a840, 0x4a6a50, 0xe8e0d0, 0x5a4a6a][Math.floor(e.rnd() * 6)]), g = 0.02 + 0.012 * i, w9 = 0.17 - 0.02 * i, d9 = Math.min(0.13, yb - cf - 0.09) - 0.012 * i, th = 0.022 + 0.004 * i, xa = x0 + 0.05 + g, ya = cf + 0.045 + 0.006 * i; box(`book.${i}`, 'paper', xa + 0.0025, xa + w9 - 0.003, ya + 0.003, ya + d9 - 0.003, zb + 0.0022, zb + th - 0.0022, 0.0016, lin(0xe8e2d2), AL); for (const c of [zb, zb + th - 0.0032]) box(`book.${i}.cover`, 'gloss', xa, xa + w9, ya, ya + d9, c, c + 0.0032, 0.0006, kb, AL); box(`book.${i}.spine`, 'gloss', xa + 0.0004, xa + w9 - 0.0004, ya - 0.0026, ya + 0.0034, zb + 0.0006, zb + th - 0.0007, 0.001, kb, AL); zb += th - 0.0002; } }
         return metaOf(R, H, { wall: true, mount: 'wall', surfaces: top(), clearance: { front: 0.4, back: 0, side: 0 } });
       }
       if (s.kind === 'crate') {
@@ -90,11 +103,20 @@
           if (hi) for (let i = 0; i < 2; i++) box(`slat.${j}.back.${i}`, pm, x0 + 0.001, x1 - 0.001, yb - t, yb - 0.0005, a + t + 0.02 + i * 0.12, a + t + 0.11 + i * 0.12, 0.002, kP, AL);
         }
         if (hi) T.books('book', x0 + 0.03, x0 + 0.26, yb - 0.03, t, h - 0.04, e.rnd);
+        if (hi) {
+          // (nail heads along every slat, a hand hole in each end, a folded throw and a box in the upper crate)
+          const nail = (p, d) => lathe('nail', 'iron', p, d, [[0, 0.0036], [0.0014, 0.003]], 6, lin(0x5a5a5e)), w = (D - 0.012) / 3, ax = [1, 0, 0];
+          for (const g of [-1, 1]) { const xe = g < 0 ? x0 : x1, dx = [g, 0, 0]; for (let i = 0; i < 3; i++) for (const o of [0.25, 0.75]) nail([xe - g * 0.009, yf + i * (w + 0.006) + w * o, H - 0.0006], [0, 0, 1]); for (const j of [0, 1]) { for (let i = 0; i < 2; i++) for (const o of [0.022, 0.068]) nail([xe - g * 0.01, yb - 0.0011, j * h + t + 0.02 + i * 0.12 + o], [0, 1, 0]); const zc = j * h + h * 0.66, yc = 0; T.prism('crate.hole', 'rubber', [-1, 1].flatMap((q) => Array.from({ length: 7 }, (_, i) => { const a = (q < 0 ? Math.PI / 2 : -Math.PI / 2) + (i * Math.PI) / 6; return [yc + q * 0.032 + 0.0135 * Math.cos(a), zc + 0.0135 * Math.sin(a)]; })), g < 0 ? xe - 0.0012 : xe - 0.002, g < 0 ? xe + 0.002 : xe + 0.0012, 0, lin(0x1c1814), { axis: 'x' }); } void dx; } void ax;
+          const kt = lin([0xb8c4c8, 0xc8a890, 0x8a9a86, 0x9a6a5a][Math.floor(e.rnd() * 4)]), z9 = h + t - 0.0004; for (let i = 0; i < 3; i++) box('throw.' + i, 'cloth.knit', x0 + 0.03 + 0.003 * i, x0 + 0.21 - 0.004 * i, yf + 0.05 + 0.003 * i, yb - 0.04 - 0.0025 * i, z9 + i * 0.031, z9 + i * 0.031 + 0.0316, 0.012, kt.map((v) => v * (1 - 0.05 * (i % 2))), AL);
+          const xb = x1 - 0.17, xc = x1 - 0.04, kb = lin([0x3a5a6a, 0x8a4a3a, 0x4a5a48][Math.floor(e.rnd() * 3)]); box('box', 'gloss', xb, xc, yf + 0.06, yb - 0.06, z9, z9 + 0.075, 0.002, kb, AL); box('box.lid', 'gloss', xb - 0.003, xc + 0.003, yf + 0.057, yb - 0.057, z9 + 0.0745, z9 + 0.098, 0.002, kb.map((v) => v * 0.8), AL); box('box.card', 'paper', (xb + xc) / 2 - 0.025, (xb + xc) / 2 + 0.025, yf + 0.0575, yf + 0.0606, z9 + 0.028, z9 + 0.055, 0, lin(0xf0ece0), AL);
+        }
         return metaOf(R, H, { surfaces: [], clearance: { front: 0.3, back: 0, side: 0 } });
       }
       const r = W / 2, rs = r - 0.015; T.prism('seat', wm, T.ellipse(0, 0, r - 0.00403, r - 0.00403, N(30, 12)), H - 0.03, H, 0.01, kW);
       const L = [0, 1, 2, 3].map((i) => { const a = Math.PI / 4 + (i * Math.PI) / 2; return [Math.cos(a), Math.sin(a)]; }), at = (c, z) => { const q = rs * (1 - 0.36 * (z / H)); return [c[0] * q, c[1] * q, z]; }, th = Math.atan((rs * 0.36) / H);
       L.forEach((c, i) => rod('leg.' + i, wm, at(c, 0.013 * Math.sin(th)), at(c, H - 0.02), 0.013, kW, { n: N(10, 4) })); for (let i = 0; i < 4; i++) rod('rung.' + i, wm, at(L[i], 0.16 + (i % 2) * 0.05), at(L[(i + 1) % 4], 0.16 + (i % 2) * 0.05), 0.0085, kW, { n: N(8, 4) });
+      // (a bead under the seat, rings turned on every leg, rubber on its feet)
+      if (hi) { m.as('seat.bead', wm, () => K.torus(m, [0, 0, H - 0.0305], [0, 0, 1], r - 0.022, 0.006, 32, 6, kW), { joint: true }); L.forEach((c, i) => { const p = at(c, 0), q = at(c, H), d = K.unit([q[0] - p[0], q[1] - p[1], q[2] - p[2]]); for (const z of [0.1, 0.112, H * 0.66, H * 0.66 + 0.012]) lathe('leg.ring.' + i, wm, at(c, z), d, [[0, 0.0125], [0.002, 0.0158], [0.006, 0.0158], [0.008, 0.0125]], 10, kW); }); }
       return metaOf(R, H, { surfaces: [{ z: H, rect: [-r * 0.6, -r * 0.6, r * 0.6, r * 0.6] }], clearance: { front: 0.3, back: 0, side: 0 } });
     },
   });

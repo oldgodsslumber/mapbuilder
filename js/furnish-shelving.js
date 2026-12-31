@@ -146,7 +146,7 @@
   const SAT = [false, 'fan'], SITS = { joint: true, solid: false };
   function boxer(m, hi) {
     const E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-    return (name, mat, x0, x1, y0, y1, z0, z1, r, k, opts = {}) => m.as(name, mat, () => {
+    const plain = (name, mat, x0, x1, y0, y1, z0, z1, r, k, opts = {}) => m.as(name, mat, () => {
       const h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], C = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
       if (!hi) r = 0;
       const run = () => {
@@ -179,6 +179,12 @@
       };
       if (opts.grain) K.wood(m, opts.grain, run); else run();
     }, Object.assign({ joint: true }, opts.as || {}));
+    // (a brown carton of a real box's size is a shipping box, a white one a records box: js/furnish-shopfit.js F.shipBox)
+    return (name, mat, x0, x1, y0, y1, z0, z1, r, k, opts = {}) => {
+      const how = mat === 'carton' && hi && m.full && !m.measure && !opts.plain && F.boxSort ? F.boxSort(x1 - x0, y1 - y0, z1 - z0, k) : null;
+      if (!how) return plain(name, mat, x0, x1, y0, y1, z0, z1, r, k, opts);
+      F.shipBox(m, hi, name, x0, x1, y0, y1, z0, z1, { k, kind: how, bare: true, ...opts.box, seed: Math.round(Math.abs(x0 * 971 + y0 * 353 + z0 * 577)) });
+    };
   }
 
   // ---- the stocker: goods on shelves and tops, shared by every family that holds stock (shelving,
@@ -219,7 +225,21 @@
       while (i < 400) {
         const p = prods[i % 2 && R() < 0.6 ? 1 : 0], k = lin(goods === 'packaged' || goods === 'sundries' ? FS.packHex(p.i) : goods === 'snacks' ? FS.packHex(p.i % 32, 1) : PRINTED.includes(goods) || goods === 'canned' ? FS.packHex(p.i) : p.c);
         i++;
-        if (goods === 'packaged' || (goods === 'sundries' && i % 3)) {
+        if (goods === 'sundries') {
+          // health and beauty: three or four facings of a thing, then the next. Cartons (small ones two high),
+          // shampoo, a pump of lotion, a jar of vitamins
+          const id = (prods[0].i * 5 + Math.floor(prods[1].f * 97) + Math.floor((i - 1) / 3) * 11) % 32, q = id % 8, kc = lin(FS.careHex(id)), h1 = Math.min(hMax - 0.004, [0.155, 0.185, 0.092, 0.112, 0.17, 0.165, 0.112, 0.105][q]), xx = x, off = 0.004 + 0.005 * p.f * (i % 3); if (h1 < 0.05) break;
+          if (q === 1 || q === 5 || q === 6) { const r = q === 6 ? 0.031 : 0.027; if (x + 2 * r > gx1 - 0.006) break;
+            const cap = q === 6 ? 0.02 : 0.024, hb = h1 - (q === 5 ? 0.045 : cap), prof = q === 6 ? [[0, r * 0.94], [0.004, r], [hb - 0.012, r], [hb - 0.003, r * 0.86], [hb, r * 0.84]] : [[0, r * 0.92], [0.005, r], [hb * 0.78, r], [hb * 0.93, r * 0.8], [hb, r * 0.44]], kd = lin([0xf6f6f2, 0x2a3240, 0xd8dce0][id % 3]);
+            for (let j = 0; j < 2; j++) { const c = [xx + r, yAt(off + r + j * (2 * r + 0.004)), z]; if (off + 4 * r + 0.004 > dAv && j) break; put(xx, xx + 2 * r, c[1] - r, c[1] + r, z, z + h1, kc, () => { m.as(name, 'plastic', () => revolve(m, c, [0, 0, 1], prof, j ? 6 : 12, kc, [false, false]), SITS); if (!j) FS.wrap(m, name, 'care', id, c, r, z + 0.008, z + hb * (q === 6 ? 0.86 : 0.77), [0, sg], 2.5, 5);
+              const top = (z0, pr, n) => m.as(name, 'plastic', () => revolve(m, [c[0], c[1], z + z0], [0, 0, 1], pr, j ? 6 : n, kd), { joint: true });
+              if (q === 5) { top(hb - 0.001, [[0, r * 0.5], [0.012, r * 0.48], [0.013, 0.004], [0.034, 0.004]], 10); if (!j) box(name, 'plastic', c[0] - 0.009, c[0] + 0.009, ...[c[1] + sg * 0.03, c[1] - sg * 0.009].sort((a, b) => a - b), z + h1 - 0.014, z + h1 - 0.0005, 0.003, kd, { as: { joint: true } }); } else top(hb - 0.001, q === 6 ? [[0, r * 0.95], [cap - 0.004, r * 0.95], [cap, r * 0.82]] : [[0, r * 0.62], [cap - 0.004, r * 0.6], [cap, r * 0.5]], 12); }); }
+            x += 2 * r + 0.006;
+          } else { const w = h1 * (q === 2 ? 0.86 : q === 7 ? 0.9 : 0.68), d = Math.min(dAv - 0.012, q === 0 ? 0.045 : 0.062), hi2 = h1 < 0.12 && 2 * h1 < hMax - 0.004 ? 2 : 1; if (x + w > gx1 - 0.006) break;
+            for (let t = 0; t < hi2; t++) for (let j = 0; j < 2; j++) { const a = off + j * (d + 0.003) + 0.002 * t, z0 = z + t * h1, nx = 0.0015 * ((i + t) % 3); if (j && a + d > dAv) break; const [ya, yb] = ys(a, a + d); put(xx, xx + w, ya, yb, z0, z0 + h1, kc, () => { box(name, 'carton', xx + nx, xx + w - 0.0045 + nx, ya, yb, z0, z0 + h1, j ? 0 : 0.0018, kc, j ? { as: { sharp: true } } : { seg: 1 }); if (!j) FS.put(m, name, 'care', id, xx + nx + 0.002, xx + w - 0.0065 + nx, z0 + 0.002, z0 + h1 - 0.002, yAt(a), sg, { fit: true }); }); }
+            x += w + 0.003;
+          }
+        } else if (goods === 'packaged') {
           const w = goods === 'sundries' ? p.w * 0.7 : p.w, h = Math.min(hMax, goods === 'sundries' ? 0.08 + p.h * 0.1 : 0.12 + p.h * 0.18), d = Math.min(dAv - 0.008, goods === 'sundries' ? 0.06 + p.f * 0.06 : dAv - 0.008);
           if (x + w > gx1 - 0.006) break;
           // (L0: the box's front printed, a band of a second color 1.2 mm proud across its middle,
@@ -557,8 +577,8 @@
         m.tri(A, D, Ra, [-1, 0, 0], k);
         m.tri(B, C, Rb, [1, 0, 0], k);
       }
-    // (the packages that belong in a freezer: fruit, chips, fish, pasta, greens)
-    const FROZEN = [2, 4, 7, 10, 11, 18, 20, 23, 26, 27, 34, 36, 39, 42, 43, 50, 55, 59];
+    // (the packages that belong in a freezer: fruit, fish, pasta, cookie dough)
+    const FROZEN = [2, 7, 10, 22, 18, 23, 26, 6, 34, 39, 42, 54, 50, 55, 58];
     function flat(name, gx0, gx1, gy0, gy1, z, hMax, goods) {
       const run = runOf(name), R = run.R;
       const bread = goods === 'bread';

@@ -93,7 +93,7 @@
   function rbox(m, c, e1, h1, e2, h2, e3, h3, r, k) {
     if (k === undefined && Array.isArray(r)) { k = r; r = 0; }
     r = Math.min(r, h1 * 0.9, h2 * 0.9, h3 * 0.9);
-    if (m.full) m.prims.push({ part: m.part, h: [h1, h2, h3], r, sharp: m.sharp });
+    if (m.full) m.prims.push({ part: m.part, h: [h1, h2, h3], r, sharp: m.sharp, mat: m.mat });
     const E = [e1, e2, e3], H = [h1, h2, h3];
     const P = (s) => add(add(add(c, e1, s[0]), e2, s[1]), e3, s[2]);
     for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
