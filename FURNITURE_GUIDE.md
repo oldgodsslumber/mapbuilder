@@ -2016,6 +2016,9 @@ boards are whitewashed; frame, rafters, roof boards and loft floor stay dark age
   and the cold store; `farmstand` (`produce`, `jars`, `preserves`, `bake`, `icebin`, `cocoa`, `seeds`, `trailmap`, `till`,
   `stands`, `wreaths`, `trays`, `sorter`, `flats`, `potting`) for the stands, shops and the potting shed. `look` also picks
   how a piece is built: `hewn` stepped shelves, `gray` metal, and so on.
+- **Japan and Okinawa (js/furnish-ricetea.js):** `ricekit` (`dryer`, `husker`, `sorter`, `keeper`, `nursery`, `bags`),
+  `teakit` (`leafbox`, `steamer`, `dryer`, `sieve`, `chests`, `tasting`), `kakikit` (`drying`, `peel`, `packing`: the
+  table where cartons are filled). `crop` on a spec (`kaki`, `berry`) picks the fruit in `harvestkit`, `farmstand` and `packing`.
 - **Grain runs along the timber.** Round logs go through `c.wood`, which stretches the grain down the length; a plain
   cylinder shows rings around the log.
 - **Shut doors are two layers of boards,** so no line of daylight shows between them.

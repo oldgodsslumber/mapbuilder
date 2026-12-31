@@ -135,7 +135,7 @@ Farm sections are not zoned buildings and have no industry record, so they get a
 6. **Doors.** Everyday doors and gates swing, as leaves do now. The big doors use the sliding kind `js/interiors-live.js` has. Their static leaves move to the near `fold` set, which gives way to live pieces up close: shut, the live leaf has the same shape and place, so far and near look the same. Moving that geometry between sets is the one touch to `js/barn-3d.js`, and `tests/barns.mjs` has to show the same outside before and after.
 7. **Saved maps.** A saved farm has no `farm:` entry, so its rooms are made the first time it is near, then saved. `resolved`, the sections and the farm plan are not touched. Older farms without a farm plan go the same way, because only the footprint is read.
 8. **Seen when near.** Rooms are fully shown when close enough, whatever the doors do, and all of one farm at once. Players never see through walls; the GM can.
-9. **Exports.** The Unity and Godot exports read `b.baked`. Whether they need the new unit name listed is to be checked in step 7.
+9. **Exports.** The Unity and Godot exports read `b.baked`. **Checked in step 7:** the Unity 18 export carries every farm room, its furniture and its big doors, shut or open as asked (`tests/barn-export.mjs`). The Godot engine package takes only shops with a shop window, so farm rooms are not in it, as warehouse insides are not.
 
 ## Steps
 
@@ -148,7 +148,7 @@ Farm sections are not zoned buildings and have no industry record, so they get a
    - toilets get their own boarded stall with a door
    - in the one-room sheds, shops and Japanese sheds, bags, pallets, crates and field bins stand in clear rows or stacks with aisles, never singly over the floor
    - a fourth cold store layout
-7. `ricekit`, `teakit`: Japan and Okinawa. Exports checked.
+7. `ricekit`, `teakit`, `kakikit`: Japan and Okinawa. Exports checked. **Done.** The rice shed, the old rice-drying shed, the packing shed, the tea works, the cane shed (poured walls, a flat roof) and the Japanese machine shed open. The kura stays shut.
 8. Old saved maps opened and walked, sizes and times measured, the full suite once, then into the next batch.
 
 New furniture follows the room quality kits and has to pass `tests/plain-check.mjs` and `tests/furniture-check.mjs --kinds`.

@@ -56,14 +56,27 @@
   const done = (o) => Object.assign({ mount: 'floor', clearance: { front: 0, back: 0, side: 0 }, probes: [], surfaces: [] }, o);
   F.family({
     id: 'barnframe', name: 'Barn frame', kind: 'display', budget: (s) => ({ bay: { l0: 26000, l1: 2600 }, post: { l0: 6000, l1: 700 }, lamp: { l0: 5000, l1: 600 } })[s.kind],
-    slots: { kind: ['bay', 'post', 'lamp'], look: LOOKS, roof: ['gable', 'gambrel'], way: ['none', 'left'] }, // (way: the big doors in the wall on its left)
-    dims: { w: (s) => ({ bay: [5.3, 17.4], post: [0.9, 1.5], lamp: [0.34, 0.44] })[s.kind], d: (s) => ({ bay: [1.1, 6.6], post: [0.29, 0.34], lamp: [0.34, 0.44] })[s.kind], e: (s) => (s.kind === 'bay' ? [2.6, 7.6] : [1, 1]), h: (s) => (s.kind === 'bay' ? (s.roof === 'gambrel' ? [s.e + s.w * 0.42, s.e + s.w * 0.52] : [s.e + s.w * 0.3, s.e + s.w * 0.4]) : s.kind === 'post' ? [2.4, 4.2] : [0.7, 2.6]) },
+    slots: { kind: ['bay', 'post', 'lamp'], look: LOOKS, roof: ['gable', 'gambrel', 'flat'], way: ['none', 'left'] }, // (way: the big doors in the wall on its left)
+    dims: { w: (s) => ({ bay: [5.3, 17.4], post: [0.9, 1.5], lamp: [0.34, 0.44] })[s.kind], d: (s) => ({ bay: [1.1, 6.6], post: [0.29, 0.34], lamp: [0.34, 0.44] })[s.kind], e: (s) => (s.kind === 'bay' ? [2.6, 7.6] : [1, 1]), h: (s) => (s.kind === 'bay' ? (s.roof === 'flat' ? [s.e + 0.02, s.e + 0.02] : s.roof === 'gambrel' ? [s.e + s.w * 0.42, s.e + s.w * 0.52] : [s.e + s.w * 0.3, s.e + s.w * 0.4]) : s.kind === 'post' ? [2.4, 4.2] : [0.7, 2.6]) },
     rules: () => [], styles: { barn: { kind: ['bay', 'post', 'lamp'], look: LOOKS, way: ['none', 'left'] } }, palette: pal,
     details: (s) => ({ bay: ['timber', 'rafter'], post: ['timber', 'stone'], lamp: ['shade', 'guard', 'cord'] })[s.kind],
     build: (s, lod, m) => { const c = barnKit(start(s, lod, m)); return FRAME[s.kind](c, s); },
   });
   const FRAME = {
+    // a flat roof's bay: a post at each wall and one in the middle where it is wide, a girder over them on corbels, joists along the building
+    flat(c, s) {
+      const { hi, W, T, D, log, fix } = c, X0 = s.w / 2, y0 = -D / 2, y1 = D / 2, h = s.h, yb = y1 - 0.1, jt = 0.17, gt = 0.26, zj = h - jt / 2, zg = h - jt + 0.004 - gt / 2, zu = zg - gt / 2, post = log ? 0.2 : 0.17, zd = Math.min(4, h - 0.65) + 0.1;
+      W('timber', [-X0 + 0.001, yb, zg], [X0 - 0.001, yb, zg], 0.16, gt, { up: Z });
+      for (const g of [-1, 1]) {
+        const px = g * (X0 - post / 2 - 0.002); W('timber', [px, yb, 0], [px, yb, zu + 0.003], post, post, { up: X });
+        for (let z = 0.5, i = 0; z < zu - 0.45; z += i++ ? 0.95 : 1.72) if (s.way !== 'left' || g > 0 || z > zd + 0.2) T('timber', [g * (X0 - 0.024), y0, z], [g * (X0 - 0.024), y1, z], 0.046, 0.12, null, { up: Z, r: 0.005 });
+        if (!hi) continue; const q = Math.min(1.05, X0 * 0.3); T('timber', [px - g * post * 0.42, yb, zu - q], [px - g * (post * 0.42 + q), yb, zu + 0.006], 0.085, 0.12, null, { up: Z }); for (const t of [0.1, 0.9]) fix('peg', [px - g * (post * 0.42 + q * t), yb - 0.043, zu - q * (1 - t)], NY);
+      }
+      const n = Math.max(6, Math.round(s.w / 0.62)); for (let i = 0; i < n; i++) { const x = -X0 + 0.055 + ((s.w - 0.11) * i) / (n - 1); T('rafter', [x, y0, zj], [x, y1, zj], 0.055, jt, null, { up: Z, r: 0.005 }); if (hi && i) { const g = (s.w - 0.11) / (n - 1); T('rafter', [x - g + 0.026, yb, zj], [x - 0.026, yb, zj], 0.045, jt - 0.012, null, { up: Z, r: 0.004 }); } } // (blocking between the joists over the girder)
+      return done({ wall: true });
+    },
     bay(c, s) {
+      if (s.roof === 'flat') return FRAME.flat(c, s);
       const { hi, W, T, P, D, log, fix, C } = c, X0 = s.w / 2, y0 = -D / 2, y1 = D / 2, e = s.e, h = s.h, L = F.barnKit.roofLine(s.roof, s.w, e, h), t = log ? 0.13 : 0.15, yb = y1 - 0.1, segs = L.slice(1).map((B, i) => { const A = L[i], l = Math.hypot(B[0] - A[0], B[1] - A[1]); return { A, B, l, c: (A[0] - B[0]) / l, s: (B[1] - A[1]) / l }; });
       const under = (x) => { for (const q of segs) if (x <= q.A[0] + 1e-6 && x >= q.B[0] - 1e-6) return q.A[1] + ((q.A[0] - x) * q.s) / q.c - t / q.c; return h - t; };
       // the plates the rafters stand on, the posts under them, a girt here and there for the wall's boards

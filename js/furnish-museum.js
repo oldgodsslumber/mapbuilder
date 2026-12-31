@@ -48,7 +48,7 @@
     const lines = (n, y, a, b, z1, count, step, k) => mark(n, y, Array.from({ length: Math.max(0, count) }, (_, i) => [a, a + (b - a) * (i === count - 1 ? 0.55 : 0.86 + 0.14 * (((i + seed) * 5) % 7) / 7), z1 - i * step - step * 0.42, z1 - i * step]), k);
     const glass = (x0, x1, y0, y1, z0, z1) => c.box('glass', 'glass.case', x0, x1, y0, y1, z0, z1, 0, lin(0xdcebee), HO);
     const wall = (front, topH) => done(Object.assign({ clearance: { front, back: 0, side: 0 }, wall: true }, topH ? { topH } : {})), free = (r = 0.9, topH) => done(Object.assign({ clearance: { front: r, back: r, side: r * 0.7 } }, topH ? { topH } : {}));
-    return Object.assign(c, { m, m0: m, V, C, seed, B, Rd: R, Lt: L, Sw: S, O, ball, flat, mark, say, disc, slab, lines, glass, wall, free, look: s.look });
+    return Object.assign(c, { m, m0: m, V, C, seed, B, Rd: R, Lt: L, Sw: S, O, ball, flat, mark, say, disc, slab, lines, glass, wall, free, look: s.look, crop: s.crop });
   };
   const kind = (w, d, h, l0, l1) => ({ w, d, h, l0, l1 });
   // a family of museum pieces: KIT kind -> sizes, det kind -> its named parts, draw kind -> how it is built

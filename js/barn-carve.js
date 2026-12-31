@@ -237,7 +237,7 @@
       if (K.stack) { const w = bw - 3.1, y1 = D - 2.1, cx = (r[0] + r[2]) / 2; if (K.stack === true) { rows(c, [cx - w / 2, 1.3, cx + w / 2, y1 - 0.4], o.jp ? 'ricebags' : ['seedbags', 'fertilizer', 'totes'][Math.floor(rnd() * 3)], { gx: 0.05, gy: 0.05 }); } else rows(c, [cx - w / 2, 1.2, cx + w / 2, y1], K.stack, { gx: K.stack === 'nursery' ? 0.9 : 0.15, gy: K.stack === 'nursery' ? 0.8 : 0.25 }); } }
     // between the bays, by the posts: something low
     for (let i = 1; i < n; i++) { const x = bw * i, k = o.jp ? ['canebins', 'pallets', 'tires'][Math.floor(rnd() * 3)] : ['implement', 'implement', 'pallets', 'tires'][Math.floor(rnd() * 4)], q = TH[k], w = Math.min(q.w[1], q.w[0] + 0.2), d = Math.min(q.d, bw - 3.8); if (d > 0.6) for (const y of k === 'implement' ? [1.3, 1.3 + w + 0.9] : [1.3, 1.3 + w + 0.06]) { const r = [x - d / 2, y, x + d / 2, y + w]; if (r[3] < D - 1.6 && free(c, r, 0.7)) put(c, k, r, [1, 0]); } }
-    filler(c, [[0, 0, W, D]], o.jp ? ['canebins', 'pallets', 'drums'] : ['implement', 'pallets', 'drums', 'fertilizer']);
+    filler(c, [[0, 0, W, D]], o.jp ? ['fertilizer', 'canebins', 'drums', 'ricebags', 'pallets'] : ['implement', 'pallets', 'drums', 'fertilizer']);
   }
 
   // ---- the rooms that are one floor --------------------------------------------------------------------------------------------------------------------------------------
@@ -265,7 +265,7 @@
     if (one1) isle(); const ok = one1 ? (r) => !c.fits.some((f) => f.k === P.isle[0] && over(grow(f.rect, 0.72), r)) : null; along(c, rr, order, P.walls, { ok, did: must(c, rr, order, first, { ok }) }); void list; if (!one1) isle();
     if (P.isle && !c.fits.some((f) => f.k === P.isle[0])) c.problems.push(`no ${TH[P.isle[0]].label.toLowerCase()}`);
     // floor still open: another of what stands there, or something low
-    const more = [P.isle && P.isle[0], ...{ grainshed: ['pallets', 'implement', 'seedbags', 'drums'], workshop: ['hoist', 'bench', 'toolchest', 'implement', 'pallets', 'drums'], cane: ['pallets', 'canebins', 'fertilizer'], rice: ['ricebags', 'pallets'], oldrice: ['ricebags', 'pallets', 'nursery'], teaworks: ['cartons', 'pallets'], packing: ['crates', 'pallets', 'packtable', 'baskets'], coldstore: ['bins', 'crates'], milkhouse: ['washtable', 'cans', 'cans'], potting: ['soilsacks', 'seedflats'], office: ['lowtable', 'gifts'], barnshop: ['gifts', 'standsrack'], nurseryshop: ['houseplants', 'soilsacks'], stand: ['crates', 'produce'] }[o.kind]].filter(Boolean);
+    const more = [P.isle && P.isle[0], ...{ grainshed: ['pallets', 'implement', 'seedbags', 'drums'], workshop: ['hoist', 'bench', 'toolchest', 'implement', 'pallets', 'drums'], cane: ['pallets', 'canebins', 'fertilizer', 'drums', 'ricebags'], rice: ['ricebags', 'pallets'], oldrice: ['ricebags', 'pallets', 'nursery'], teaworks: ['cartons', 'pallets'], packing: ['crates', 'pallets', 'packtable', 'baskets'], coldstore: ['bins', 'crates'], milkhouse: ['washtable', 'cans', 'cans'], potting: ['soilsacks', 'seedflats'], office: ['lowtable', 'gifts'], barnshop: ['gifts', 'standsrack'], nurseryshop: ['houseplants', 'soilsacks'], stand: ['crates', 'produce'] }[o.kind]].filter(Boolean);
     c.refill = () => filler(c, [R], more); c.refill();
     if (stairUp) shopLoft(c, stairUp);
   }

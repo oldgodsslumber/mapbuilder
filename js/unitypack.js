@@ -403,8 +403,15 @@
     const cuts = new Map(), hidden = new Set(), pits = [], rooms = [];
     if (s.preset !== 'street') {
       if (!(await MB.interiorsLive.load())) throw new Error('The rooms could not be loaded');
+      if (MB.barnLive && list.some((b) => MB.barnLive.of(b).length)) await MB.barnLive.all(); // (the farms' barns and sheds: laid out first)
       for (const b of list) for (const unit of await MB.interiorsLive.units(b)) if (unit !== 'up' || s.upstairs) rooms.push([b, unit]);
     }
+    // (a barn's big doors, hung apart from its walls, js/barn-live.js: of the same patterns as the walls, and packed with them)
+    const hungLeaves = [], leafOf = (m) => {
+      const mt = Array.isArray(m.material) ? m.material[0] : m.material, g = m.geometry, at = g && g.attributes; if (!m.userData.wall || !mt.map || !at.uv || !at.color) return false;
+      const p = new THREE.Vector3(), ix = g.index, n = ix ? ix.count : at.position.count, P = [], C = [], T = []; for (let i = 0; i < n; i++) { const k = ix ? ix.getX(i) : i; p.fromBufferAttribute(at.position, k).applyMatrix4(m.matrixWorld); P.push(p.x, p.y, p.z); C.push(at.color.getX(k), at.color.getY(k), at.color.getZ(k)); T.push(at.uv.getX(k), at.uv.getY(k)); }
+      hungLeaves.push([P, C, T]); return true;
+    };
     const ground = (x, y) => { const g = V3.walkHost().meshGroundAt(x, y); return Number.isFinite(g) ? g : MB.terrain.groundAt(x, y); };
     if (st.z == null) {
       st.z = ground(st.x, st.y);
@@ -421,7 +428,7 @@
       (cuts.get(b.id) || cuts.set(b.id, []).get(b.id)).push(...r.cuts);
       for (const w of r.wins) hidden.add(w);
       pits.push(...r.pits);
-      r.grp.traverse((m) => { if (m.isMesh && m.visible) addMesh(THREE, S, mats, m, 'room'); });
+      r.grp.traverse((m) => { if (m.isMesh && m.visible && !leafOf(m)) addMesh(THREE, S, mats, m, 'room'); });
       if (s.collision && r.tris.length) solids.push(r.tris);
       if (lit) for (const l of r.grp.userData.roomLights || []) {
         const p = mid.set(...l.at).applyMatrix4(r.grp.matrixWorld), d = big.set(...(l.dir || [0, -1, 0])).transformDirection(r.grp.matrixWorld), c = new THREE.Color().setHex(l.color != null ? l.color : 0xffe6c0);
@@ -473,6 +480,7 @@
         else for (const q of away([c], cut)) S.poly(layer, at.mat, q);
       }
     };
+    for (const [P, C, T] of hungLeaves) walls('building', P, C, T, [], null, null);
     for (const [i, b] of list.entries()) {
       stop();
       if (i % 10 === 0) { log(`Building ${i + 1} of ${list.length}`); await pause(); }

@@ -38,6 +38,8 @@
   // a lean-to: how high its roof is `d` out from the barn's wall; the way into it, [from, to] along that wall
   S.PASS = 2.08; S.leanAt = (l, d) => l.at[0] + ((l.at[1] - l.at[0]) * d) / l.w; S.passOf = (rec, l) => { const x = l.side === 'left' ? 0 : rec.o.W, w = rec.P.walls.find((q) => q.how === 'outer' && Math.abs(q.a[0] - x) < 0.1 && q.gate); return w ? w.gate : null; };
   // a window that the way into the lean-to runs into: boarded over
+  // how many panes the building draws in a window, across and up (js/view3d.js PANES and its window shader): `pn` as it keeps them there
+  S.panes = (w) => { const p = w.pn, h = Math.max(w.w, w.h) >= 2.3 || (w.use || 0) > 0.5 || w.h <= 1.05 ? 1 : 2; return !p ? [1, h] : p[2] === 4 ? [2, 1] : p[2] ? [Math.max(1, p[0]), 2] : [Math.max(1, p[0]), p[0] > 1 || p[1] > 1 ? 2 * Math.max(1, p[1]) : h]; };
   S.gone = (rec, w) => (rec.o.lean || []).some((l) => { const p = l.side === w.wall && l.at && S.passOf(rec, l); return p && w.x + w.w / 2 > p[0] - 0.2 && w.x - w.w / 2 < p[1] + 0.2; });
   // what lies below the floor: the milkers' pit and the gutters behind the cows, [x0, y0, x1, y1, how deep]
   S.PIT = 0.9; S.sunk = (P) => [...P.areas.filter((a) => a.kind === 'pit').map((a) => [...a.rect, S.PIT]), ...(P.gutters || []).map((r) => [...r, 0.2])];
@@ -75,7 +77,7 @@
   };
   S.make = (rec) => {
     if (S.WASHED && S.WASHED[rec.o.kind]) return S.room(rec); // (js/barn-rooms.js)
-    const { o, P } = rec, { W, D } = o, k = kit(), { quad, box, bar } = k, r = rng((rec.seed | 0) + 991), of = LOOKS[rec.look] || LOOKS.hewn, aged = rec.frame && rec.frame !== rec.look && LOOKS[rec.frame], look = aged ? { ...of, roof: shade(aged.roof, 0.82), floor: shade(aged.floor, 0.9), trim: shade(aged.trim, 0.9) } : of, steel = o.look === 'steel', logs = rec.look === 'log', line = S.line(o), acrossX = o.ridge !== 'x';
+    const { o, P } = rec, { W, D } = o, k = kit(), { quad, box, bar } = k, r = rng((rec.seed | 0) + 991), of = LOOKS[rec.look] || LOOKS.hewn, aged = rec.frame && rec.frame !== rec.look && LOOKS[rec.frame], look = aged ? { ...of, roof: shade(aged.roof, 0.82), floor: shade(aged.floor, 0.9), trim: shade(aged.trim, 0.9) } : of, steel = o.look === 'steel', cast = o.kind === 'cane' && !steel /* (an Okinawan cane shed's walls: poured concrete) */, logs = rec.look === 'log', line = S.line(o), acrossX = o.ridge !== 'x';
     const tones = (hex, n = 5, e = 0.2) => Array.from({ length: n }, (_, i) => `floor:${look.wood}${shade(hex, 1 - e / 2 + (e * i) / (n - 1))}`), pick = (l) => l[Math.floor(r() * l.length)], solid = (m, hex, q = 1) => `floor:${m}${shade(hex, q)}`;
     const wallK = tones(look.wall), roofK = tones(look.roof), floorK = tones(look.floor, 5, 0.26), partK = tones(look.part), partKs = partK, trimK = `floor:${look.wood}${look.trim}`, gapK = `floor:${look.wood}${shade(look.wall, 0.3)}`, iron = 'floor:iron#3a3734', tin = ['#b9bec0', '#b1b7ba', '#c0c4c5'].map((c) => 'floor:galvanized' + c);
     const U = () => r() * 3;
@@ -91,9 +93,11 @@
       const strip = (key, a, b, z0, top, d) => { const q = (u, z) => w.at(u, d, z), ta = top == null ? topAt(a) : top, tb = top == null ? topAt(b) : top, v = U(); quad(key, q(a, z0), q(b, z0), q(b, tb), q(a, ta), w.n, [z0, a + v], [z0, b + v], [tb, b + v], [ta, a + v]); };
       // (the dark behind the boards, seen between them)
       const knee = gable && o.roof === 'gambrel' ? [w.L * 0.21, w.L * 0.79] : [], coarse = cutsAt([IN, w.L - IN, ...(gable ? [w.L / 2, ...knee] : []), ...Array.from({ length: Math.floor(w.L / 2) }, (_, i) => i * 2 + 1)]);
-      for (let i = 0; i + 1 < coarse.length; i++) for (const [p, q] of clear(hs, coarse[i], coarse[i + 1], 99)) strip(steel ? tin[0] : gapK, coarse[i], coarse[i + 1], p, q > 90 ? null : q, IN - (steel ? 0 : 0.012));
+      for (let i = 0; i + 1 < coarse.length; i++) for (const [p, q] of clear(hs, coarse[i], coarse[i + 1], 99)) strip(steel ? tin[0] : cast ? 'floor:concrete#c6c1b4' : gapK, coarse[i], coarse[i + 1], p, q > 90 ? null : q, IN - (steel || cast ? 0 : 0.012));
       if (steel) { // (sheet metal: its ribs, every quarter meter)
         for (let u = IN + 0.1; u < w.L - IN; u += 0.25) for (const [p, q] of clear(lf9 && s === 'front' ? [...hs, { a: lf9.x - lf9.w / 2 - 0.12, b: lf9.x + lf9.w / 2 + 0.12, z0: -1, z1: lf9.h + 0.1 }] : hs, u - 0.03, u + 0.03, topAt(u) - 0.03)) { const a = w.at(u - 0.03, IN, p), b = w.at(u + 0.03, IN + 0.022, q); box(pick(tin), Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), p, q, 'd'); }
+      } else if (cast) { // (the joints of its forms, a course to a lift)
+        for (let z = 0.9; z < topAt(IN) - 0.3; z += 0.9) for (let i = 0; i + 1 < coarse.length; i++) for (const [p, q] of clear(hs, coarse[i], coarse[i + 1], 99)) if (z > p + 0.02 && z < q - 0.02) strip('floor:concrete#a29d91', coarse[i], coarse[i + 1], z - 0.004, z + 0.004, IN + 0.0008);
       } else if (logs) { // (round logs up to the eave, chinked; boards over them in the gable)
         const lf = s === 'front' && MB.barnRules && MB.barnRules.leaf(o), hs = lf ? [...holes9, { a: lf.x - lf.w / 2 - 0.04, b: lf.x + lf.w / 2 + 0.04, z0: -1, z1: lf.h - 0.02 }] : holes9, /* (no logs behind the big doors) */ e = line(IN) - 0.02, h = 0.25, n = Math.ceil(e / h), us = cutsAt([IN, w.L - IN, ...(lf ? [lf.x - lf.w / 2 - 0.04, lf.x + lf.w / 2 + 0.04] : [])]), chink = 'floor:concrete#c9bda4';
         for (let j = 0; j < n; j++) { const z0 = j * h, z1 = Math.min(e, z0 + h), key = pick(wallK), v = U(), runs = []; let from = null; for (let i = 0; i + 1 < us.length; i++) { const free = !hs.some((q) => q.a < us[i + 1] - 0.004 && q.b > us[i] + 0.004 && q.z0 < z1 - 0.03 && q.z1 > z0 + 0.03); if (free && from == null) from = us[i]; if (!free && from != null) { runs.push([from, us[i]]); from = null; } } if (from != null) runs.push([from, us[us.length - 1]]);
@@ -110,7 +114,7 @@
         if (h.win) {
           B(trimK, a + j, b - j, 0, d1, z0 - c, z0 + j); B(trimK, a - c - 0.03, b + c + 0.03, IN, d1 + 0.05, z0 - 0.005, z0 + 0.022);
           const wk = `floor:${look.wood}#e4dfd2`, m = 0.045, x0 = a + j, x1 = b - j, y0 = z0 + 0.022, y1 = z1 - j, e0 = 0.035, e1 = 0.07; B(wk, x0, x0 + m, e0, e1, y0, y1); B(wk, x1 - m, x1, e0, e1, y0, y1); B(wk, x0 + m, x1 - m, e0, e1, y0, y0 + m); B(wk, x0 + m, x1 - m, e0, e1, y1 - m, y1);
-          const [nx9, ny9] = o.pane || [3, 2]; for (let i = 1; i < nx9; i++) { const u = x0 + ((x1 - x0) * i) / nx9; B(wk, u - 0.011, u + 0.011, e0 + 0.006, e1 - 0.006, y0 + m, y1 - m); } const zm = (y0 + y1) / 2; if (ny9 > 1) B(wk, x0 + m, x1 - m, e0 + 0.004, e1 - 0.004, zm - 0.012, zm + 0.012);
+          const [nx9, ny9] = h.win.pane || o.pane || [3, 2]; for (let i = 1; i < nx9; i++) { const u = x0 + ((x1 - x0) * i) / nx9; B(wk, u - 0.011, u + 0.011, e0 + 0.006, e1 - 0.006, y0 + m, y1 - m); } for (let i = 1; i < ny9; i++) { const zm = y0 + ((y1 - y0) * i) / ny9, t = i * 2 === ny9 && h.win.h > 1.05 ? 0.024 : 0.0115; B(wk, x0 + m, x1 - m, e0 + 0.004, e1 - 0.004, zm - t, zm + t); }
           quad('glass', w.at(x0 + m, 0.052, y0 + m), w.at(x1 - m, 0.052, y0 + m), w.at(x1 - m, 0.052, y1 - m), w.at(x0 + m, 0.052, y1 - m), w.n, [0, 0], [1, 0], [1, 1], [0, 1]);
         }
       }
@@ -147,10 +151,17 @@
       }
     }
 
+    // (a flat roof: boards laid over the joists; sheet metal, its ribs)
+    else {
+      const z = line(IN), ds = [0, 0, -1], up = (key, x0, x1, y0, y1, d, v) => quad(key, [x0, y0, z - d], [x1, y0, z - d], [x1, y1, z - d], [x0, y1, z - d], ds, [x0 + v, y0], [x1 + v, y0], [x1 + v, y1], [x0 + v, y1]);
+      if (steel) { up(tin[0], IN, W - IN, IN, D - IN, 0, 0); for (let y = IN + 0.1; y < D - IN - 0.03; y += 0.25) box(pick(tin), IN, W - IN, y - 0.03, y + 0.03, z - 0.022, z, 'u'); }
+      else { up(gapK, IN, W - IN, IN, D - IN, 0, 0); const rows = Math.round((D - 2 * IN) / 0.2), g = (D - 2 * IN) / rows; for (let i = 0; i < rows; i++) { let x = IN; const first = 1.2 + 2.4 * r(); for (let m = 0; x < W - IN - 0.01; m++) { let e = m ? x + 3.6 : x + first; if (e > W - IN - 0.6) e = W - IN; up(pick(roofK), x + 0.002, e - 0.002, IN + g * i + 0.0035, IN + g * (i + 1) - 0.0035, 0.012, U()); x = e; } } }
+    }
+
     // ---- the floors
     const planks = (rects, z, along, keys, q = 0.22, under = true) => { for (const f of rects) { if (under) quad(gapK, [f[0], f[1], z - 0.006], [f[2], f[1], z - 0.006], [f[2], f[3], z - 0.006], [f[0], f[3], z - 0.006], [0, 0, 1], [0, 0], [1, 0], [1, 1], [0, 1]); const X = along === 'x', s0 = X ? f[1] : f[0], s1 = X ? f[3] : f[2], l0 = X ? f[0] : f[1], l1 = X ? f[2] : f[3], n = Math.max(1, Math.round((s1 - s0) / q)); for (let i = 0; i < n; i++) { const a = s0 + ((s1 - s0) * i) / n + 0.003, b = s0 + ((s1 - s0) * (i + 1)) / n - 0.003; let l = l0; const first = 1.4 + 2.2 * r(); for (let m = 0; l < l1 - 0.01; m++) { let e = m ? l + 3.6 : l + first; if (e > l1 - 0.6) e = l1; const v = U(), c = X ? [[l + 0.0015, a], [e - 0.0015, a], [e - 0.0015, b], [l + 0.0015, b]] : [[a, l + 0.0015], [b, l + 0.0015], [b, e - 0.0015], [a, e - 0.0015]], t = (p) => (X ? [p[0] + v, p[1]] : [p[1] + v, p[0]]); quad(pick(keys), ...c.map((p) => [p[0], p[1], z]), [0, 0, 1], ...c.map(t)); l = e; } } } };
     const flat = (key, f, z, down) => quad(key, [f[0], f[1], z], [f[2], f[1], z], [f[2], f[3], z], [f[0], f[3], z], [0, 0, down ? -1 : 1], [f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]);
-    const cows9 = o.kind === 'dairybarn', slab = steel || cows9 || rec.look === 'white' || rec.look === 'sawn', sunk = S.sunk(P), concrete = 'floor:concrete' + (rec.look === 'white' ? '#b9b4a8' : '#aca79c'), dirt = 'floor:soil#8d7657', woody = /^(stand|barnshop|office)$/.test(o.kind), BAY = /^(machine|shop|store|plows|seedling)$/, EARTH = new Set(cows9 ? ['straw', 'calves'] : ['box', 'pen', 'tie', 'calves', 'calving', 'cows', 'wagon', 'gear', 'haybay']);
+    const cows9 = o.kind === 'dairybarn', slab = steel || cows9 || /^(cane|rice|packing|teaworks|oldrice)$/.test(o.kind) || rec.look === 'white' || rec.look === 'sawn', sunk = S.sunk(P), concrete = 'floor:concrete' + (rec.look === 'white' ? '#b9b4a8' : '#aca79c'), dirt = 'floor:soil#8d7657', woody = /^(stand|barnshop|office)$/.test(o.kind), BAY = /^(machine|shop|store|plows|seedling)$/, EARTH = new Set(cows9 ? ['straw', 'calves'] : ['box', 'pen', 'tie', 'calves', 'calving', 'cows', 'wagon', 'gear', 'haybay']);
     for (const q of less([[0, 0, W, D]], sunk)) flat(slab ? concrete : dirt, q, -0.014);
     // (the pit: poured walls, a washed floor with its drain; the gutters: the wet dark under their grates)
     for (const [x0, y0, x1, y1, d] of sunk) {
