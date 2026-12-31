@@ -38,6 +38,7 @@ const VERBOSE = flag('--verbose'), DIGEST = flag('--digest'); // (--digest: each
 const want = args.filter((a, i) => !a.startsWith('--') && isNaN(+a) && args[i - 1] !== '--shard' && args[i - 1] !== '--only' && args[i - 1] !== '--kinds' && args[i - 1] !== '--part');
 // (--shard k/n: every n-th family from the k-th, so run.mjs can check the catalog n at a time)
 const shard = flag('--shard') ? args[args.indexOf('--shard') + 1].split('/').map(Number) : null;
+{ const no = want.filter((w) => !F.list.includes(w)); if (no.length) { console.log('FAIL no such family: ' + no.join(', ')); process.exit(1); } } // (a name that matches nothing would pass with nothing looked at)
 const fams = (want.length ? F.list.filter((f) => want.includes(f)) : F.list).filter((f, i) => !shard || i % shard[1] === shard[0]);
 
 const digest = new Map();
