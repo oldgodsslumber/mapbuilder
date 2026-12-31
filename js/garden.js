@@ -217,6 +217,28 @@
       const hy = MB.homeYard.make(b, { world, rng, pick, weighted });
       props.push(...hy.props); fences.push(...hy.fences); fenceStyles.push(...hy.fenceStyles);
       porchSets();
+      // a ranch on a valley lot (biome.ranchGate): the log gate over its driveway, a buck-and-rail fence
+      // along the front running up to its posts. A front its plan has already fenced keeps that fence.
+      const gr = packB && packB.ranchGate && drive && !party && front >= 7 && le.u1 - le.u0 >= 20 ? MB.buildings.rng(b.seed, 'ranch-gate') : null;
+      if (gr && gr() < 0.3) {
+        const frontV = (u) => { for (let v = le.v0 - 0.2; v < be.v0 - 0.6; v += 0.1) if (inLot(u, v)) return v; return null; }, vF = 0.45;
+        const pu0 = drive.u0 - 0.45, pu1 = drive.u1 + 0.45, f = frontV((drive.u0 + drive.u1) / 2), gv = f == null ? null : f + vF, STREET = ['picket fence', 'low hedge', 'stone wall', 'iron fence', 'log rail', 'chain link'];
+        const postOk = (pu) => inLot(pu, gv) && !nearTree(pu, gv, 1.0) && !onRect(walk, pu, gv, 0.3) && !inHouse(pu, gv), free = (u, v, d) => !props.some((q) => q.u != null && Math.hypot(q.u - u, q.v - v) < (q.r || 0.3) + d);
+        if (gv != null && gv < be.v0 - 3 && postOk(pu0) && postOk(pu1)) {
+          for (let i = props.length - 1; i >= 0; i--) { const q = props[i]; if (q.t !== 'home' && q.u != null && (Math.hypot(q.u - pu0, q.v - gv) < (q.r || 0.3) + 0.3 || Math.hypot(q.u - pu1, q.v - gv) < (q.r || 0.3) + 0.3)) props.splice(i, 1); }
+          props.push({ t: 'ranchgate', u0: U.r2(pu0), u1: U.r2(pu1), v: U.r2(gv), h: 4.6, name: RANCH_NAMES[Math.floor(gr() * RANCH_NAMES.length)], line: RANCH_LINES[Math.floor(gr() * RANCH_LINES.length)] });
+          if (!(r.home.edges || []).some((e) => STREET.includes(e.kind))) {
+            const gaps = [[pu0, pu1], ...(walk ? [[walk.u0 - 0.35, walk.u1 + 0.35]] : [])], u0 = Math.max(le.u0, 0) + 0.3, u1 = Math.min(le.u1, flen) - 0.3, ok = (u, v) => v != null && v < be.v0 - 0.6 && inLot(u, v) && !nearTree(u, v, 0.55) && free(u, v, 0.12);
+            const stops = gaps.sort((p, q) => p[0] - q[0]).concat([[u1, u1]]); let s = u0;
+            for (const [g0, g1] of stops) {
+              const n = Math.max(1, Math.ceil((g0 - s) / 0.75)); let run = [];
+              const flush = () => { if (run.length > 1 && Math.hypot(run[run.length - 1][0] - run[0][0], run[run.length - 1][1] - run[0][1]) > 1.2) { fences.push(run.map((p) => [U.r2(p[0]), U.r2(p[1])])); fenceStyles.push('buck-and-rail'); } run = []; };
+              if (g0 - s > 1.2) for (let i = 0; i <= n; i++) { const u = s + ((g0 - s) * i) / n, fv = frontV(u), v = fv == null ? null : fv + vF; if (ok(u, v)) run.push(world(u, v)); else flush(); }
+              flush(); s = Math.max(s, g1);
+            }
+          }
+        }
+      }
       return props.length || fences.length ? { world, local, fences, fenceStyles, props, flen } : null;
     }
 

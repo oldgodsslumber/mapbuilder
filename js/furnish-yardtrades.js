@@ -33,7 +33,7 @@
         const z1 = z + 0.1195, k = lin(kd === 'bags' ? pick([0xd8ccb0, 0xe8e4d8, 0xb8c0c4], R) : kd === 'brick' ? pick(BRICK, R) : kd === 'block' ? 0x9a9c98 : kd === 'buckets' ? 0xf0eee6 : 0xb08a5a), mt = kd === 'bags' ? 'paper' : kd === 'boxes' ? 'carton' : kd === 'buckets' ? 'plastic' : 'felt', A = a + 0.03, B2 = b - 0.03, P = ya + 0.03, Q2 = yb - 0.03;
         if (h < 0.12) continue; if (!hi) { S(nm, mt, A, B2, P, Q2, z1, z1 + h, k); continue; }
         if (kd === 'buckets') { const nx = Math.max(2, Math.floor((B2 - A) / 0.32)), ny = 3; for (let i2 = 0; i2 < nx; i2++) for (let j2 = 0; j2 < ny; j2++) T.bucket(nm, A + ((B2 - A) * (i2 + 0.5)) / nx, P + ((Q2 - P) * (j2 + 0.5)) / ny, z1, k); continue; }
-        const lh = { bags: 0.115, boxes: 0.26, brick: 0.12, block: 0.2 }[kd], rows = Math.max(1, Math.floor(h / lh)), kk = lin(pick([0x2f6db3, 0xb82e28, 0x2f7f4a, 0xe07a1e], R));
+        const lh = { bags: 0.16, boxes: 0.26, brick: 0.12, block: 0.2 }[kd], rows = Math.max(1, Math.floor(h / lh)), kk = lin(pick([0x2f6db3, 0xb82e28, 0x2f7f4a, 0xe07a1e], R));
         for (let r = 0; r < rows; r++) { const nx = kd === 'boxes' ? 3 : kd === 'brick' ? 6 : r % 2 ? 2 : 3, wd = (B2 - A) / nx; for (let i2 = 0; i2 < nx; i2++) { if (r === rows - 1 && r && kd === 'boxes' && R() < 0.3) continue; box(nm, mt, A + i2 * wd + 0.004, A + (i2 + 1) * wd - 0.004, P + 0.01 * R(), Q2, z1 + r * lh - (r ? 0 : 0.0003), z1 + (r + 1) * lh + (kd === 'bags' ? 0.002 : -0.001), kd === 'bags' ? 0.028 : 0, dim(k, 0.9 + 0.16 * R()), works.JR); if (kd === 'bags' || kd === 'boxes') S(nm, 'paper', A + (i2 + 0.25) * wd, A + (i2 + 0.7) * wd, P - 0.0015, P + 0.012, z1 + (r + 0.4) * lh, z1 + (r + 0.62) * lh, kd === 'bags' ? kk : lin(0xe8e2d0)); } }
       } });
       return done(WALL);
