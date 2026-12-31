@@ -19292,7 +19292,7 @@
     const count = (root) => {
       let tris = 0, placed = 0;
       root.traverse((o) => {
-        if (!o.isMesh) return;
+        if (!o.isMesh || o.userData.lodAll) return; // (a merged copy of its squares' plain shapes, which a tile of one square has none of)
         const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
         if (o.isInstancedMesh) (placed += o.count), (tris += n * o.count);
         else tris += n;
