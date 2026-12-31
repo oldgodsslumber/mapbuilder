@@ -54,8 +54,8 @@
   // half the depth through the wall, its heights.
   // pits: a room's cellar (as carves, in plan only): there the ground is not stood on, only the
   // room's own floors, treads and ladder rungs
-  let extra = null, carves = [], pits = [];
-  W.setRoom = (tris, cv, pt) => { extra = tris && tris.length ? indexOf(tris) : null; carves = cv || []; pits = pt || []; };
+  let extra = null, carves = [], pits = [], deep = []; // (deep: the carves dug through the city's own floors and paving too, which are then not stood on)
+  W.setRoom = (tris, cv, pt) => { extra = tris && tris.length ? indexOf(tris) : null; carves = cv || []; deep = carves.filter((c) => c && c.deep); pits = pt || []; };
   // an elevator's car (js/elevators.js): its own triangles, there whatever room comes and goes round it, and the floor of each,
   // which holds you while the rooms of the floor it came to are still being built: { cx, cy, ux, uy, hu, hd, z }
   let car = null, decks = [];
@@ -70,8 +70,8 @@
     return false;
   };
   const idxs = () => (car ? [index, extra, car].filter(Boolean) : extra ? (index ? [index, extra] : [extra]) : index ? [index] : []);
-  const inCarve = (x, y, h) => {
-    for (const c of carves) {
+  const inCarve = (x, y, h, l = carves) => {
+    for (const c of l) {
       if (h < c.z0 || h > c.z1) continue;
       const dx = x - c.cx, dy = y - c.cy;
       if (Math.abs(dx * c.ux + dy * c.uy) < c.hu && Math.abs(-dx * c.uy + dy * c.ux) < c.hd) return true;
@@ -485,7 +485,7 @@
       const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, l3 = 1 - l1 - l2;
       if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue;
       const hh = l1 * T[o + 2] + l2 * T[o + 5] + l3 * T[o + 8];
-      if (hh <= maxH && (best == null || hh > best)) best = hh;
+      if (hh <= maxH && (best == null || hh > best) && !(ix === index && deep.length && inCarve(x, y, hh, deep))) best = hh;
     }
     }
     return best;

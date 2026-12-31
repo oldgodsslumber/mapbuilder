@@ -6,10 +6,7 @@
 (function () {
   const MB = window.MB;
   const C = (MB.closeup = { on: false, radius: 80, grassR: 24, test: { twisted: true, dead: false } });
-  try {
-    C.on = localStorage.getItem('mb.close') === '1';
-    C.radius = +localStorage.getItem('mb.close.radius') || 80;
-  } catch (e) { /* private mode */ }
+  if (MB.gfx && MB.gfx.s.trees) (C.on = true), (C.radius = MB.gfx.s.trees); // (the Graphics menu, js/graphics.js)
   const MARGIN = 6; // trees are gathered this much past the radius, so the camera can move a little between rebuilds
   const VER = ((document.currentScript && document.currentScript.src.match(/\?v=(\w+)/)) || [])[1] || '1';
 

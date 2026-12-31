@@ -25,6 +25,7 @@
   };
   // a pipe or hose through points, its corners rounded R
   const pipe = (c, n, mat, pts, r, k, R = 3 * r) => {
+    if (typeof k === 'number') k = lin(k); // (a plain color code is as good)
     const { m, hi, rod } = c; if (!hi) { for (let i = 1; i < pts.length; i++) rod(n, mat, pts[i - 1], pts[i], r, k, { n: r < 0.02 ? 4 : 6 }); return; }
     const out = [pts[0]]; for (let i = 1; i < pts.length - 1; i++) { const p = pts[i], a = K.sub(pts[i - 1], p), b = K.sub(pts[i + 1], p), la = Math.hypot(...a), lb = Math.hypot(...b), q = Math.min(R, la * 0.45, lb * 0.45), u = K.scl(a, q / la), v = K.scl(b, q / lb); for (let j = 0; j <= 6; j++) { const t = j / 6; out.push(K.add(p, K.add(K.scl(u, (1 - t) * (1 - t)), K.scl(v, t * t)))); } } out.push(pts[pts.length - 1]);
     // (long straights cut, so its sides are no slivers)

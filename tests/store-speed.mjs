@@ -1,7 +1,7 @@
 // What a store costs to draw from inside, in this folder's version of the app: run in two folders to compare them.
 //   node tests/store-speed.mjs <bigbox|a building type's name, part of it> [low|medium|high]
 import { boot } from './harness.mjs';
-const WANT = process.argv[2] || 'bigbox', DENS = process.argv[3] || 'high', t = await boot('store-speed');
+const WANT = process.argv[2] || 'bigbox', DENS = process.argv[3] || 'high', t = await boot('store-speed' + (process.env.GFX || ''));
 const { page, open, shot, check } = t;
 const W = (fn, arg) => page.evaluate(fn, arg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -13,7 +13,7 @@ await W((DENS) => {
   MB.doc.transact('map', () => { MB.roads.addRoad({ kind: 'free', x: -300, y: 0 }, { kind: 'free', x: 300, y: 0 }, null, 'arterial'); });
   MB.doc.transact('zones', () => { for (const s of MB.doc.list('roads.segments')) for (const side of [1, -1]) MB.zones.setZone(s.id, side, 'commercial', DENS, { biome: 'suburban-midwest' }); });
 }, DENS);
-await sleep(4000);
+await W((l) => l && MB.gfx && MB.gfx.use(l), process.env.GFX || ''); await sleep(4000);
 await W(() => MB.view3d.setMode('full'));
 await W(() => MB.view3d.setHour(14));
 for (const x of [-200, 0, 200]) { await W((x) => MB.view3d.lookAt(x, 0, 300, 0, -60), x); await settle(); }
@@ -60,5 +60,5 @@ const r = await W(async () => {
   out.gpu = (() => { const e = gl.getExtension('WEBGL_debug_renderer_info'); return e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL); })();
   return out;
 });
-console.log('SPEED', tg.type, JSON.stringify(r)); await shot('store-speed-' + WANT + '.png');
+console.log('SPEED', tg.type, JSON.stringify(r)); await shot('store-speed-' + WANT + (process.env.GFX || '') + '.png');
 await t.done();

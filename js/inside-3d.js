@@ -57,7 +57,7 @@
         let r; try { r = me.job.it.next(); } catch (e) { console.warn(e); r = { done: true, value: null }; }
         if (r.done) { const z = me.job.z; me.job = null; put(z, r.value || { grp: slab(z) }); }
       }
-      const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight), p = Math.min(2, window.devicePixelRatio || 1); if (me.w !== w || me.h !== h) { me.w = w; me.h = h; rn.setPixelRatio(p); rn.setSize(w, h, true); cm.aspect = w / h; cm.updateProjectionMatrix(); me.need = true; }
+      const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight), p = MB.gfx.ratio(); if (me.w !== w || me.h !== h) { me.w = w; me.h = h; rn.setPixelRatio(p); rn.setSize(w, h, true); cm.aspect = w / h; cm.updateProjectionMatrix(); me.need = true; }
       if (!me.need || !me.levels) return; me.need = false;
       const ups = me.levels.map((l) => l.up), lo = Math.min(...ups), hi = Math.max(...ups), mid = me.levels.length > 2 || me.apart ? (lo + hi) / 2 : 0;
       const d = (me.radius + (me.apart ? (hi - lo) * 0.45 : 0)) * (cm.aspect < 1.6 ? 3.6 / Math.max(0.5, cm.aspect) : 1.75) * me.zoom, m = me.mid; cm.position.set(m[0] + Math.sin(me.yaw) * Math.cos(me.pitch) * d, m[1] + mid + Math.sin(me.pitch) * d, m[2] + Math.cos(me.yaw) * Math.cos(me.pitch) * d); cm.lookAt(m[0], m[1] + mid, m[2]);

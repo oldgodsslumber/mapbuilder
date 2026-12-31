@@ -76,7 +76,7 @@
       const H = steel ? 0.3 : west ? 0.35 : 0.62, zb = Math.min(z0, zG) - 0.25, stone = steel ? col(0xa5a29a) : col(0x8d867a), cuts = gaps[w.i].concat(w.i === f.doorI && f.doorD != null ? [[f.doorD - 0.7, f.doorD + 0.7]] : []).sort((p, q) => p[0] - q[0]); let u = 0; const runs = [];
       for (const [p, q] of cuts) { if (p > u) runs.push([u, p]); u = Math.max(u, q); } if (u < w.len) runs.push([u, w.len]);
       for (const [p, q] of runs) {
-        box(w, p - (p ? 0 : 0.05), q + (q >= w.len ? 0.05 : 0), 0, 0.05, zb, z0 + H, shade(stone, 0.72)); if (steel || low) continue;
+        box(w, p - (p ? 0 : 0.058), q + (q >= w.len ? 0.058 : 0), 0, 0.058, zb, z0 + H, shade(stone, 0.72)); /* (a hair proud of the plinth js/view3d.js foundation gives every building, 0.05 out: never in one plane with it) */ if (steel || low) continue;
         for (let row = 0; row < 3; row++) for (let x = p - (row % 2) * 0.25, j = 0; x < q; j++) { const L = 0.38 + n1(j * 3.1 + row * 17 + w.i * 5) * 0.42, g = 0.025, z = z0 - 0.12 + row * 0.245; box(w, Math.max(p, x) + g, Math.min(q, x + L) - g, 0.04, 0.075 + n1(j + row * 7) * 0.025, z + g, z + 0.245 - g * 0.4, shade(stone, 0.78 + n1(j * 7.7 + row * 3 + w.i) * 0.5)); x += L; }
         box(w, p, q, 0.02, 0.13, z0 + H, z0 + H + 0.05, west ? shade(wall, 0.8) : white);
       }

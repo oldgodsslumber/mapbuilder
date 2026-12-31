@@ -131,7 +131,7 @@ The starting library:
 | Woven | Rattan and cane weave, tatami |
 | Stone and tile | White marble, green marble, granite, terrazzo, ceramic tile, glazed subway tile, penny tile, quarry tile |
 | Glass | Clear, frosted, tinted, mirror |
-| Other | Molded plastic, glossy plastic, rubber, felt, cardboard, paper (labels, menus), screen (lit), liquids (in bottles), cork (pitted granules), fiberglass (glossy resin, faint weave) |
+| Other | Molded plastic, glossy plastic, rubber, felt, cardboard, paper (labels, menus), screen (lit), liquids (in bottles), cork (pitted granules), straw (pressed stalks, tinted), fiberglass (glossy resin, faint weave) |
 
 Floors are made from these too (section 6.1).
 
@@ -1993,6 +1993,35 @@ Family `getawayfix`: a carriage ride through a painted forest, and its gift shop
 - **The ride:** `carriage`, `horse` (carousel, on its pole), `track` (5 cm high, walked over), `canopy` (hung) and `mast`.
 - **Along it:** `flats` (painted scenery; slot `scene`: `forest`, `village`, `fields`, `palace`), `barrier`, `hut`, `coin`.
 - **The shop:** `giftwall` and `gifttable` (slot `goods`: `crowns`, `fans`, `carriages`, `globes`), `gifttill`, `fanwall`.
+
+### 6.48 Barns (js/furnish-barn.js, js/furnish-stable.js, js/furnish-dairy.js, js/furnish-farmshop.js)
+
+What stands inside a farm barn. `look`: `hewn`, `gray`, `sawn`, `white`, `log`. In `white` only the wall and stall
+boards are whitewashed; frame, rafters, roof boards and loft floor stay dark aged wood. No animals, no words.
+
+- **The building:** `barnframe` (`bay`, `post`, `lamp`; slot `way: left` leaves the girts out where big doors are),
+  `loftkit` (`stair`, `ladder`, `rail`, `gate`, `hatch`, `stage`, `track`, `trolley`), `barndoor` (`slide`, `leaf`, `metal`: the milk house's, `cold`: the cold
+  store's, `section` and `track`: an overhead door, one section of it and the rails it runs in).
+- **Stock and feed:** `stallkit` (`panel`, `door`, `doorway`, `doorwayr`, `rails`, `pengate`, `gateopen`, `hayrack`,
+  `tub`, `trough`, `feeder`, `calfpen`, `wash`), `haykit` (`stack`, `steps`, `loose`, `round`, `bank`, `bed`),
+  `feedkit` (`bins`, `grainbin`, `soilbin`, `scale`, `cart`, `auger`), `tackkit` (`trunk`, `tote`; saddles are
+  `gearrack`).
+- **Walls and harvest:** `barnwall` (`tools`, `bridles`, `hats`, `hand`, `sprayers`, `twine`, `ladders`, `lanterns`, `harness`), `harvestkit` (`crates`,
+  `empties`, `bins`, `baskets`, `press`).
+- **Cows and milk:** `dairyline` (`tie`, `tieend`, `free`, `freeend`, `manger`, `grate`, `milking`, `pitrail`, `pitstair`,
+  `tank`, `chiller`, `vacuum`, `units`, `cans`). `tie` and `free` are one place each and stand side by side, the `end`
+  closes the row. `grate` lies in a gutter and `pitstair` in the pit, both below the floor (js/barn-shell.js `S.sunk`).
+  The milk house's walls, tile, ceiling and floor are js/barn-rooms.js, not a family.
+- **The one-room buildings:** `farmshop` (`compressor`, `washer`, `welder`, `evaporator`) for the workshop, the sheds
+  and the cold store; `farmstand` (`produce`, `jars`, `preserves`, `bake`, `icebin`, `cocoa`, `seeds`, `trailmap`, `till`,
+  `stands`, `wreaths`, `trays`, `sorter`, `flats`, `potting`) for the stands, shops and the potting shed. `look` also picks
+  how a piece is built: `hewn` stepped shelves, `gray` metal, and so on.
+- **Japan and Okinawa (js/furnish-ricetea.js):** `ricekit` (`dryer`, `husker`, `sorter`, `keeper`, `nursery`, `bags`),
+  `teakit` (`leafbox`, `steamer`, `dryer`, `sieve`, `chests`, `tasting`), `kakikit` (`drying`, `peel`, `packing`: the
+  table where cartons are filled). `crop` on a spec (`kaki`, `berry`) picks the fruit in `harvestkit`, `farmstand` and `packing`.
+- **Grain runs along the timber.** Round logs go through `c.wood`, which stretches the grain down the length; a plain
+  cylinder shows rings around the log.
+- **Shut doors are two layers of boards,** so no line of daylight shows between them.
 
 ### Trade shop machines (`js/furnish-tradeshops.js`, family `craftfix`)
 
