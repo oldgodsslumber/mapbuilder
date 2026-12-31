@@ -104,7 +104,7 @@ export async function clashAudit(page, typeRe) {
           continue;
         }
         // (shrubs may grow into a clump: only one bush on top of another counts)
-        if (Math.hypot(a.u - c.u, a.v - c.v) < (rad(a) + rad(c)) * (pair === 'bush+bush' ? 0.3 : 0.55)) out.propOverlap.push(`${tag(b)} ${a.t}+${c.t}`);
+        if (Math.hypot(a.u - c.u, a.v - c.v) < (rad(a) + rad(c)) * (pair === 'bush+bush' ? 0.3 : 0.55)) out.propOverlap.push(`${tag(b)} ${what(a)}+${what(c)}`);
       }
       // front steps as drawn
       for (const st of V3.stepsOf(b.id)) {
@@ -134,7 +134,7 @@ export async function clashAudit(page, typeRe) {
           const secs = (b.resolved.sections || []).length;
           return `xdoor ${xs.length ? Math.min(...xs).toFixed(1) : '-'} pstep ${ps.length ? Math.min(...ps).toFixed(1) : '-'} secs ${secs} massing ${!!b.resolved.massing} door ${ds.length ? Math.min(...ds).toFixed(1) : '-'} reach ${R0.toFixed(1)} hw ${st.hw.toFixed(1)} porch ${(MB.yard.extras(b) || { steps: [] }).steps.length}`;
         };
-        for (const p of props) { const [x, y] = g.world(p.u, p.v); if (onSteps(x, y, rad(p) * 0.5)) out.stepsBlocked.push(`${tag(b)} ${p.t} (${why()})`); }
+        for (const p of props) { if (p.t === 'home' && MB.homeYard.OVER.has(p.k)) continue; /* (a low wall round a terrace: open where the steps come down) */ const [x, y] = g.world(p.u, p.v); if (onSteps(x, y, rad(p) * 0.5)) out.stepsBlocked.push(`${tag(b)} ${what(p)} (${why()})`); }
         for (const t of trees) if (onSteps(t.x, t.y, 0.3)) out.stepsBlocked.push(`${tag(b)} tree (${why()})`);
       }
       // other buildings in this one
