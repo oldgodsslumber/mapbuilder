@@ -14,8 +14,9 @@
 
   // small things: [family, style, what of it, size]
   UI.T = {
+    pumpset: ['plantfix', 'museum', { kind: ['pumps'] }],
     pump: ['forecourt', 'museum', { kind: ['pump'] }], wiper: ['forecourt', 'museum', { kind: ['wiper'] }], airpost: ['forecourt', 'museum', { kind: ['air'] }], partswasher: ['garagemachine', 'shop', { kind: ['partswasher'] }], oildrain: ['garagemachine', 'shop', { kind: ['oildrain'] }], wastetank: ['garagemachine', 'shop', { kind: ['wastetank'] }], reels: ['garagemachine', 'shop', { kind: ['reels'] }], tirechanger: ['garagemachine', 'shop', { kind: ['tirechanger'] }],
-    crane: ['shopcrane', 'shop', { look: ['folding', 'aframe'] }], tirepile: ['tirestack', 'works', { look: ['stacks', 'row', 'rack'] }], bigtires: ['restfix', 'museum', { kind: ['bigtires'] }], tirerack: ['storerack', 'shop', { kind: ['tires'] }], hose: ['hosereel', 'works', {}], oils: ['oildrums', 'shop', { look: ['row', 'rack', 'pallet'] }], jobbox: ['jobbox', 'works', {}], benches: ['jobbench', 'works', { look: ['steel', 'drawers'] }, { w: 1.86, d: 0.75 }],
+    crane: ['shopcrane', 'shop', { look: ['folding', 'aframe'] }], tirepile: ['tirestack', 'works', { look: ['stacks', 'row', 'rack'] }], bigtires: ['restfix', 'museum', { kind: ['bigtires'] }], tirerack: ['storerack', 'shop', { kind: ['tires'] }], hose: ['hosereel', 'works', {}], oils: ['oildrums', 'shop', { look: ['row', 'rack', 'pallet'] }], rollcab: ['toolchest', 'shop', { kind: ['cart', 'cabinet'] }], benches: ['jobbench', 'works', { look: ['steel', 'drawers'] }, { w: 1.86, d: 0.75 }],
     chains: ['storerack', 'shop', { kind: ['chain'] }], route: ['planboard', 'works', { kind: ['route'], look: ['map', 'clips'] }, { w: 1.6 }], sander: ['depotline', 'factory', { kind: ['sander'] }, { w: 1.3, d: 1.2 }], bunks: ['berthfix', 'sailors', { kind: ['bunkpair'] }], firecot: ['firefix', 'museum', { kind: ['cot'] }], safe: ['office', 'store', { kind: ['safe'] }], coinsort: ['cribcounter', 'works', { look: ['steel', 'cabinet'] }], clothes: ['lockers', 'gym', {}], sofa: ['lounge', 'lounge', { kind: ['sofa', 'loveseat'], cover: ['vinyl', 'leather'] }],
     drinks: ['vending', 'street', { kind: ['drinks'] }], snacks: ['vending', 'office', { kind: ['snacks'] }], coffeebox: ['vending', 'street', { kind: ['coffee'] }], ticketbox: ['vending', 'street', { kind: ['ticket'] }], ticketdesk: ['showfront', 'stagehall', { kind: ['ticket'] }], brochures: ['fixture', 'lobby', { kind: ['brochure'] }], news: ['merch', 'store', { kind: ['magazine', 'news'] }], map: ['restfix', 'museum', { kind: ['roadmap'] }], coinlockers: ['lockers', 'station', { kind: ['coin'] }], seats: ['wardfix', 'hospital', { kind: ['waitseats'] }, { w: 2.3 }],
     bagrack: ['backfix', 'blue', { kind: ['bagrack'] }], coffeebar: ['gasfix', 'museum', { kind: ['coffee'] }], doughnuts: ['gasfix', 'museum', { kind: ['doughnuts'] }], cooler: ['gasfix', 'museum', { kind: ['beer', 'coolrack'] }], gifts: ['shopwall', 'shop', { goods: ['gifts', 'local'] }], toys: ['shopwall', 'shop', { goods: ['toys', 'candles', 'sweets'] }], tee: ['showfront', 'stagehall', { kind: ['shirts'] }], potplant: ['fixture', 'lobby', { kind: ['plant'] }],
@@ -25,10 +26,11 @@
   UI.MACH = { rails: ['depotline', 'rails'], roofdeck: ['depotline', 'roofdeck'], columns: ['depotline', 'columns'], saltbins: ['foodline', 'icebins'] };
   // small things in turn along the place of a machine; two rows of them back to back
   UI.SETS = { tires: ['tirepile', 'bigtires', 'tirerack'], livetanks: ['lobsters'], seats: ['seats'], counters: ['tackle', 'lures', 'rods', 'tackle', 'landing'] }; UI.SHOP = { ferry: ['gifts', 'news', 'toys', 'gifts'] };
+  UI.SMALL = { heatex: 'pumpset', bigpumps: 'pumpset' };
   UI.DOUBLE = new Set(['livetanks', 'seats', 'counters']);
   UI.ALONG = {
-    depot: ['toolcab', 'jobbox', 'shelf', 'trash', 'panel', 'hose', 'brooms', 'drums', 'chains', 'eyewash', 'bin'], repair: ['benches', 'toolcab', 'oildrain', 'partswasher', 'toolboard', 'reels', 'benches', 'wastetank', 'jobbox', 'trash'], wash: ['hose', 'drums', 'sander', 'bin', 'mopsink', 'brooms', 'hose', 'eyewash'], service: ['wastetank', 'reels', 'airpost', 'oils', 'trash', 'hose', 'wiper'], walk: ['trash', 'route', 'clothes', 'shelf', 'brooms', 'panel', 'drinks', 'bin'],
-    tires: ['tirechanger', 'tirerack', 'chains', 'jobbox'], shelves: ['shelf', 'cartons', 'jobbox', 'totes', 'shelf', 'bin'], lathes: ['benches', 'toolcab', 'toolboard', 'steel', 'trash', 'shelf'], trucksets: ['toolcab', 'chains', 'benches', 'steel', 'crane', 'toolboard', 'jobbox'], winding: ['toolcab', 'drums', 'benches', 'panel', 'toolboard', 'shelf', 'steel', 'eyewash', 'jobbox'], wood: ['shelf', 'toolcab', 'toolboard', 'steel', 'bin', 'trash'],
+    depot: ['toolcab', 'rollcab', 'shelf', 'trash', 'panel', 'hose', 'brooms', 'drums', 'chains', 'eyewash', 'bin'], repair: ['benches', 'toolcab', 'oildrain', 'partswasher', 'toolboard', 'reels', 'benches', 'wastetank', 'rollcab', 'trash'], wash: ['hose', 'drums', 'sander', 'bin', 'mopsink', 'brooms', 'hose', 'eyewash'], service: ['wastetank', 'reels', 'airpost', 'oils', 'trash', 'hose', 'wiper'], walk: ['trash', 'route', 'clothes', 'shelf', 'brooms', 'panel', 'drinks', 'bin'],
+    tires: ['tirechanger', 'tirerack', 'chains', 'rollcab'], shelves: ['shelf', 'cartons', 'rollcab', 'totes', 'shelf', 'bin'], lathes: ['benches', 'toolcab', 'toolboard', 'steel', 'trash', 'shelf'], trucksets: ['toolcab', 'chains', 'benches', 'steel', 'crane', 'toolboard', 'rollcab'], winding: ['toolcab', 'drums', 'benches', 'panel', 'toolboard', 'shelf', 'steel', 'eyewash', 'rollcab'], wood: ['shelf', 'toolcab', 'toolboard', 'steel', 'bin', 'trash'],
     yard: ['toolcab', 'panel', 'pipes', 'shelf', 'eyewash', 'drums', 'hose', 'brooms', 'bin', 'trash'], dock: ['hose', 'crates', 'boots', 'bin', 'totes', 'brooms', 'floats', 'mopsink', 'ropes', 'handsink'], ferry: ['trash', 'brochures', 'drinks', 'potplant', 'map', 'ticketbox', 'snacks', 'coinlockers', 'coffeebox', 'potplant'],
     bait: ['ices', 'rods', 'bait', 'tackle', 'floats', 'lures', 'rodring', 'boots', 'cooler', 'pots', 'landing', 'nets'], snack: ['coffeebar', 'cooler', 'doughnuts', 'news', 'drinks', 'gifts', 'trash', 'snacks', 'tee'],
   };
@@ -53,6 +55,16 @@
       return got;
     };
     const washer = (o, q) => { const room = (o.V ? wide(o.r) : deep(o.r)) - 0.35, s = one('wash', () => L.roll('depotline', 'factory', { kind: ['washer'], look: [A.look] }, { w: Math.min(4.8, Math.max(3.8, r3(room))), d: 5.2, h: r3(Math.min(4.8, H - 0.2)) })), [w, d] = size(s), len = o.V ? deep(q) : wide(q); if (w > (o.V ? wide(o.r) : deep(o.r)) - 0.3 || d > len) return false; return !!put(s, ...mid(q), o.turn, 0, { role: 'washer' }); };
+    // between every other pair of lanes: what is wanted beside a vehicle that stands there, a few steps apart, turned to it
+    const gear = (a, o, places) => {
+      const lanes = Q.rooms.filter((q) => q.kind === 'lane'), { V, lo, hi } = o, e = V ? a.rect[2] : a.rect[3], next = lanes.some((q) => q !== a && Math.abs((V ? q.rect[0] : q.rect[1]) - e) < 0.01); if (!next || !places.length) return;
+      const gap = e - places.reduce((m, q) => Math.max(m, V ? q[2] : q[3]), 0) - 0.12, names = rail ? ['trash', 'rollcab', 'drums', 'bin', 'trash'] : ['airpost', 'trash', 'airpost', 'rollcab', 'bin']; let k = Math.floor(R() * names.length);
+      for (let u = lo + 3 + R() * 2; u < hi - 2.5; u += 6.5 + R() * 3) { const s = thing(names[k++ % names.length]); if (!s) continue; const [w, d] = size(s); if (d > gap) continue; const x = e - d / 2 - 0.03; put(s, ...(V ? [x, u] : [u, x]), V ? -PI / 2 : 0, 0, { role: 'lane gear' }); }
+    };
+    // desks down the middle of a room that is wide enough to walk round them
+    const middle = (r, n, role) => { const V = deep(r) > wide(r), a = V ? PI / 2 : 0, s = desk(), [w, d] = size(s), m = mid(r), len = V ? deep(r) : wide(r); if (Math.min(wide(r), deep(r)) < d + 3) return; const k = Math.min(n, Math.floor((len - 1.8) / (w + 0.9))); for (let i = 0; i < k; i++) { const t = (i - (k - 1) / 2) * (w + 0.9); sit(put(s, ...(V ? [m[0], m[1] + t] : [m[0] + t, m[1]]), a, 0, { role })); } };
+    // round the plant of a big depot: a workbench, spare pipe, drums
+    const plant = (r) => more(r, ['benches', 'pipes', 'drums', 'toolcab', 'shelf', 'panel', 'eyewash', 'hose', 'bin'], Math.min(9, 2 + Math.floor(area(r) / 7)), 0.35);
     const lane = (a) => {
       let places = a.places || [];
       if (a.kind === 'service') { const r = inside(a), V = deep(r) > wide(r), f = a.fit || [], edge = (n) => f.reduce((m, q) => ((V ? mid(q)[0] < mid(r)[0] : mid(q)[1] < mid(r)[1]) === n ? (n ? Math.max(m, V ? q[2] : q[3]) : Math.min(m, V ? q[0] : q[1])) : m), n ? (V ? r[0] : r[1]) : V ? r[2] : r[3]), c = (edge(true) + edge(false)) / 2, len = Math.min(Q.jp ? 10.6 : 12.2, (V ? deep(r) : wide(r)) - 1), m = V ? mid(r)[1] : mid(r)[0]; places = [V ? [c - 1.3, m - len / 2, c + 1.3, m + len / 2] : [m - len / 2, c - 1.3, m + len / 2, c + 1.3]];
@@ -63,10 +75,10 @@
       for (const q of places) stand(a, q);
       if (a.kind === 'repair') {
         for (const q of a.pits || []) { const d = r3(o.V ? deep(q) : wide(q)); lay(one('pit' + d, () => L.roll('restfix', 'museum', { kind: ['pit'], look: ['interstate'] }, { w: 1.12, d })), mid(q), o.turn, rail ? 0.0202 : 0, 'pit'); }
-        const tools = rail ? ['roofdeck', 'toolcab', 'jobbox', 'crane', 'benches', 'partswasher'] : ['columns', 'toolcab', 'oildrain', 'roofdeck', 'crane', 'jobbox', 'reels', 'benches']; for (const q of places) { const s = R() < 0.5 ? -1 : 1; beside(o, q, s, tools) || beside(o, q, -s, tools); }
+        const tools = rail ? ['roofdeck', 'toolcab', 'rollcab', 'crane', 'benches', 'partswasher'] : ['columns', 'toolcab', 'oildrain', 'roofdeck', 'crane', 'rollcab', 'reels', 'benches']; for (const q of places) { const s = R() < 0.5 ? -1 : 1; beside(o, q, s, tools) || beside(o, q, -s, tools); }
         skirt(a, T.repair, { space: 0.4, most: 12 }); return;
       }
-      skirt(a, T.depot, { space: 1.4, most: 40 });
+      gear(a, o, places); skirt(a, T.depot, { space: 1.4, most: 40 });
     };
 
     // ---- rooms -----------------------------------------------------------------------------------------------------
@@ -74,9 +86,11 @@
     const sit = (p) => { if (!p) return; const c = mid(p.rect), o = [Math.sin(p.a), -Math.cos(p.a)], e = Math.min(wide(p.rect), deep(p.rect)) / 2 + 0.33; chairAt(c[0] + o[0] * e, c[1] + o[1] * e, p.a + PI); };
     const OTHER = {
       crew: (r) => { table(r); first(r, shuffled(WS), thing('sofa'), { role: 'sofa' }); more(r, ['clothes', 'route', 'coffeebox', 'clothes'], 3, 0.3); },
-      cash: (r) => { sit(first(r, shuffled(WS), desk(), { role: 'desk' })); line(r, ['coinsort', 'safe', 'filer'], 'counting'); more(r, ['filer', 'shelf', 'safe'], 3, 0.2); },
+      dispatch: (r, a) => { ROOMS.dispatch(r, a); middle(r, 4, 'desk'); },
+      after: { air: plant, boiler: plant },
+      cash: (r) => { middle(r, 3, 'counting desk'); sit(first(r, shuffled(WS), desk(), { role: 'desk' })); line(r, ['coinsort', 'safe', 'filer'], 'counting'); more(r, ['filer', 'shelf', 'safe'], 3, 0.2); },
       foreman: (r, a) => { ROOMS.office(r, a); more(r, ['route', 'toolcab', 'filer'], 2, 0.4); },
-      first: (r) => { line(r, ['cot', 'handsink', 'filer', 'seat']); more(r, ['shelf', 'trash'], 2, 0.5); },
+      first: (r) => { line(r, area(r) > 14 ? ['cot', 'handsink', 'cot', 'filer', 'seat'] : ['cot', 'handsink', 'filer', 'seat']); more(r, ['shelf', 'trash'], 2, 0.5); },
       sleep: (r) => { const s = pickH(['bunks', 'firecot']); for (const w of wide(r) >= deep(r) ? ['back', 'front'] : ['left', 'right']) run(r, w, () => thing(s), { space: 0.5, start: 0.1, role: 'bed', most: 5 }); more(r, ['clothes', 'seat'], 2, 0.4); },
       broom: (r) => { line(r, ['mopsink', 'brooms']); more(r, ['shelf', 'cartons', 'cart', 'bin', 'shelf', 'totes'], 5, 0.1); },
       stores: (r, a) => ROOMS.supplies(r, a),

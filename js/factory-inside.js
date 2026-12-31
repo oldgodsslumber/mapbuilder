@@ -93,10 +93,15 @@
     // (their places in the way of a door or of anybody who walks through: along the walls instead, their backs to them)
     const against = (a) => {
       for (let i = keep.length - 1; i >= 0; i--) if (keep[i].of === a.id) keep.splice(i, 1);
-      const r0 = inside(a); L.pieces.splice(0, L.pieces.length, ...L.pieces.filter((p) => p.main !== a.id && !(p.role === 'along the wall' && over(p.rect, r0))));
+      const r0 = inside(a); L.pieces.splice(0, L.pieces.length, ...L.pieces.filter((p) => p.main !== a.id && !(/^(along the wall|extinguisher)$/.test(p.role) && over(p.rect, r0))));
       const r = inside(a), n = (a.fit || []).length, stood = () => new Set(L.pieces.filter((p) => p.main === a.id).map((p) => p.x + ' ' + p.y)).size; if (!n) return; if (!MACH[a.m]) { const l = (a.m === 'counters' && UI.SHOP[Q.kind]) || SETS[a.m], A = wide(r) >= deep(r); for (const w of A ? ['back', 'front'] : ['left', 'right']) { const got = run(r, w, (i) => thing(l[i % l.length]), { space: 0.35, start: 0.3, role: a.m === 'packbench' ? 'packing table' : 'machine' }); for (const p of got) p.main = a.id; } return; }
       const f = a.fit[0], long = Math.max(wide(f), deep(f)), cross = Math.min(wide(f), deep(f)), [w0, d0] = DEEP.has(a.m) ? [cross, long] : [long, cross], ws = wide(r) >= deep(r) ? ['back', 'front', 'left', 'right'] : ['left', 'right', 'back', 'front'];
-      for (const cut of [1, 0.8, 0.62]) for (const w of ws) { if (stood() >= n) return; const s = model(a.m, w0 * cut, d0), [sw, sd] = size(s), A = w === 'front' || w === 'back', lo = A ? r[0] : r[1], hi = A ? r[2] : r[3]; if ((A ? deep(r) : wide(r)) < sd + 1.1) continue; for (let u = lo + sw / 2 + 0.35; u < hi - sw / 2 - 0.3 && stood() < n; u += 0.2) { const way = { front: [u - sw / 2, r[1] + sd + 0.13, u + sw / 2, r[1] + sd + 0.13 + 1], back: [u - sw / 2, r[3] - sd - 0.13 - 1, u + sw / 2, r[3] - sd - 0.13], left: [r[0] + sd + 0.13, u - sw / 2, r[0] + sd + 0.13 + 1, u + sw / 2], right: [r[2] - sd - 0.13 - 1, u - sw / 2, r[2] - sd - 0.13, u + sw / 2] }[w]; if (L.pieces.some((p) => !p.flat && p.z0 < 1.9 && over(p.rect, way))) continue; const p = backTo(s, r, w, u, { gap: 0.12, role: 'machine' }); if (p) { p.main = a.id; keep.push(Object.assign([A ? [r[0], way[1], r[2], way[3]] : [way[0], r[1], way[2], r[3]], 1.95], { of: a.id })); u += sw + 0.5; } } }
+      const pass = (ws, cuts = [1, 0.8, 0.62]) => { for (const cut of cuts) for (const w of ws) { if (stood() >= n) return; const s = model(a.m, w0 * cut, d0), [sw, sd] = size(s), A = w === 'front' || w === 'back', lo = A ? r[0] : r[1], hi = A ? r[2] : r[3]; if ((A ? deep(r) : wide(r)) < sd + 1.1) continue; for (let u = lo + sw / 2 + 0.35; u < hi - sw / 2 - 0.3 && stood() < n; u += 0.2) { const way = { front: [u - sw / 2, r[1] + sd + 0.13, u + sw / 2, r[1] + sd + 0.13 + 1], back: [u - sw / 2, r[3] - sd - 0.13 - 1, u + sw / 2, r[3] - sd - 0.13], left: [r[0] + sd + 0.13, u - sw / 2, r[0] + sd + 0.13 + 1, u + sw / 2], right: [r[2] - sd - 0.13 - 1, u - sw / 2, r[2] - sd - 0.13, u + sw / 2] }[w]; if (L.pieces.some((p) => !p.flat && p.z0 < 1.9 && over(p.rect, way))) continue; const p = backTo(s, r, w, u, { gap: 0.12, role: 'machine' }); if (p) { p.main = a.id; keep.push(Object.assign([A ? [r[0], way[1], r[2], way[3]] : [way[0], r[1], way[2], r[3]], 1.95], { of: a.id })); u += sw + 0.5; } } } };
+      // (from its long walls first; where that leaves most of them out, from the short ones, then small ones: what holds more stays)
+      const P0 = L.pieces.slice(), K0 = keep.slice(), back = (P, K) => { L.pieces.splice(0, L.pieces.length, ...P); keep.splice(0, keep.length, ...K); }; pass(ws); let best = stood();
+      for (const [w, c] of [[ws.slice(2).concat(ws.slice(0, 2))], [ws, [0.62]]]) if (best < n / 2) { const P1 = L.pieces.slice(), K1 = keep.slice(); back(P0, K0); pass(w, c); if (stood() <= best) back(P1, K1); else best = stood(); }
+      // (a pump room too small for more of those: pumps on one base each, along what wall is left)
+      if (UI.SMALL[a.m]) for (const w of ws) if (stood() < n / 2) for (const p of run(r, w, () => thing(UI.SMALL[a.m]), { space: 0.4, start: 0.3, most: Math.ceil(n / 2) - stood(), role: 'machine' })) p.main = a.id;
     };
     const step = (a) => {
       const r = inside(a), row = ((MB.factoryRules || {}).MACHINES || {})[a.m], stock = row && row.stock, was = L.pieces.length;
@@ -110,7 +115,9 @@
       const r = inside(a), sides = a.open ? edge(a, { sides: true }) : WS, fire = one('fire', () => L.roll('utility', 'stockroom', { kind: ['extinguisher'] })), once = new Set(); let i = Math.floor(R() * list.length);
       for (const w of sides) {
         const A = w === 'front' || w === 'back', lo = A ? r[0] : r[1], hi = A ? r[2] : r[3]; for (let u = lo + 1.6; u < hi - 0.5; u += 16) backTo(fire, r, w, u, { z: L.fp(fire).mount === 'wall' ? Math.max(0, 0.95 - L.fp(fire).mn[2]) : 0, role: 'extinguisher', walled: true });
-        run(r, w, () => { for (let j = 0; j < list.length; j++) { const name = list[i++ % list.length]; if (ONCE.test(name)) { if (once.has(name)) continue; once.add(name); } return thing(name); } return null; }, { space: o.space || 0.5, role: 'along the wall', most: o.most || 9, walled: true });
+        const got = run(r, w, () => { for (let j = 0; j < list.length; j++) { const name = list[i++ % list.length]; if (ONCE.test(name)) { if (once.has(name)) continue; once.add(name); } return thing(name); } return null; }, { space: o.space || 0.5, role: 'along the wall', most: o.most || 9, walled: true });
+        // (at a depot, a yard, a dock: nothing where it leaves no way past what the room is for)
+        if (U && a.kind === 'step') { const n = { front: [0, 1], back: [0, -1], left: [1, 0], right: [-1, 0] }[w], tight = new Set(got.filter((p) => { const q = p.rect, z = [q[0] + Math.min(0, n[0]) * 0.95, q[1] + Math.min(0, n[1]) * 0.95, q[2] + Math.max(0, n[0]) * 0.95, q[3] + Math.max(0, n[1]) * 0.95]; return L.pieces.some((m) => m.main === a.id && over(m.rect, z)); })); if (tight.size) L.pieces.splice(0, L.pieces.length, ...L.pieces.filter((p) => !tight.has(p))); }
       }
     };
     const ALL = ALONG[Q.kind] || ALONG.other, places = []; // (places: where vehicles would stand, none drawn)
@@ -144,7 +151,7 @@
         for (const a of hall) if (a.kind === 'step') step(a); else if (/dock floor/.test(a.kind)) { HALLS.staging(a, inside(a)); waiting(a, inside(a)); }
         for (const a of hall) skirt(a, ALL, a.kind === 'step' ? {} : { space: 1.4, most: 7 });
       },
-      room(r, a) { if (a.kind === 'step') { if (U && a.m === 'counters') U.till(inside(a)); step(a); if (!a.cold) skirt(a, along(a)); return true; } const f = OTHER[a.kind]; if (!f) return false; f(r, a); hung(r, board(), 1.05, { role: 'board' }); return true; },
+      room(r, a) { if (a.kind === 'step') { if (U && a.m === 'counters') U.till(inside(a)); step(a); if (!a.cold) skirt(a, along(a)); return true; } const f = OTHER[a.kind]; if (!f) return false; f(r, a); if (U && OTHER.after && OTHER.after[a.kind]) OTHER.after[a.kind](r); hung(r, board(), 1.05, { role: 'board' }); return true; },
       mend(l) { for (const a of l) { L.zone = k.zoneOf(a); if (U && a.fit && a.fit.length && (MACH[a.m] || SETS[a.m])) { against(a); if (!a.cold) skirt(a, along(a)); } else step(a); } L.zone = 0; },
     };
   };
