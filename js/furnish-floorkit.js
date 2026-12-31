@@ -456,10 +456,10 @@
           // the fill: a cap of the globe's inside, its top flat, balls on it
           const Ri = Rg - 0.004, prof = [], s0 = Math.sin(-60 * D2R);
           for (let i = 0; i <= 6; i++) { const a = (-60 + (80 * i) / 6) * D2R; prof.push([(Math.sin(a) - s0) * Ri, Ri * Math.cos(a)]); }
-          lathe('gum', 'food', [0, 0, zg + s0 * Ri], Z, prof, 20, lin(0xe8b8c8));
+          const LG = F.loose(m), zz9 = zg + s0 * Ri; LG.heap('gum', 0, 0, zz9, prof.concat([[prof[6][0] + 0.004, prof[6][1] * 0.6], [prof[6][0] + 0.006, 0.001]]), 'candy', 0, { rep: 4 });
           const zf = zg + Math.sin(20 * D2R) * Ri, rf = Ri * Math.cos(20 * D2R) - 0.014;
           const GUM = [0xc83a32, 0x2f5fa8, 0xe3a91c, 0x3a8a4a, 0xf2f0ea, 0xe8742a, 0x8a4ab8];
-          for (let i = 0; i < 12; i++) { const a = i * 2.4, rr = rf * Math.sqrt((i + 0.5) / 12); ball('gum.' + i, 'food', [Math.cos(a) * rr, Math.sin(a) * rr, zf], 0.011, lin(GUM[i % GUM.length]), { n: 8, np: 4 }); }
+          void GUM; for (let i = 0; i < 26; i++) { const a = i * 2.4, rr = (rf + 0.004) * Math.sqrt((i + 0.5) / 26); LG.piece('gum', [Math.cos(a) * rr, Math.sin(a) * rr, zf + 0.004 * (1 - rr / rf)], 'candy', 0, i, 0.0215, undefined, 9); }
           box('coin', 'chrome', -0.04, 0.04, -0.135, -0.105, zt + 0.06, zt + 0.15, 0.006, kC);
           lathe('coin.knob', 'chrome', [0, -0.134, zt + 0.1], [0, -1, 0], [[0, 0.025], [0.012, 0.025], [0.018, 0.018]], 16, kC);
           box('coin.chute', 'chrome', -0.03, 0.03, -0.145, -0.11, zt + 0.02, zt + 0.05, 0.005, kC);

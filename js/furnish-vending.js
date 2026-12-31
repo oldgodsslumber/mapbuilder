@@ -32,7 +32,7 @@
   };
   F.family({
     id: 'vending', name: 'Vending machines', kind: 'vending',
-    budget: (s) => ({ l0: ({ drinks: 14000, snacks: 16800, coffee: 6000, capsule: 14000, ice: 9000, ticket: 9800, change: 2500, detergent: 5700, cigarette: 7000 })[s.kind] + (s.bin === 'yes' ? 1200 : 0), l1: 400 + (s.kind === 'capsule' ? 300 : 0) + (s.bin === 'yes' ? 100 : 0) }),
+    budget: (s) => ({ l0: ({ drinks: 14000, snacks: 16800, coffee: 6000, capsule: 14000, ice: 9000, ticket: 9800, change: 2500, detergent: 5700, cigarette: 9000 })[s.kind] + (s.bin === 'yes' ? 1200 : 0), l1: 400 + (s.kind === 'capsule' ? 300 : 0) + (s.bin === 'yes' ? 100 : 0) }),
     slots: {
       kind: Object.keys(VK),
       lit: ['yes', 'no'],
@@ -137,7 +137,7 @@
         box('display.shelf.' + r, 'plastic', xa, xb, fr + 0.005, fr + 0.15, zs, zs + 0.012, 0, lin(0xe8e8e4), sharp);
         for (let j = 0; j < per; j++) {
           const u = xa + (j + 0.5) * cw, k = lin(pick(cig ? SNACK : DRINK, R));
-          if (cig) box('display.pack.' + r + '.' + j, 'carton', u - 0.024, u + 0.024, fr + 0.02, fr + 0.04, zs + 0.012, zs + 0.1, 0, k, sharp);
+          if (cig) { const g9 = (Math.floor(j / 2) + r * 3 + sd9) % 8, kp = hi ? lin(F.screens.smokeHex(g9)) : k; box('display.pack.' + r + '.' + j, 'carton', u - 0.027, u + 0.027, fr + 0.02, fr + 0.043, zs + 0.012, zs + 0.1, hi ? 0.002 : 0, kp, hi ? { seg: 1 } : sharp); if (hi) F.screens.put(m, 'display.pack.' + r + '.' + j, 'smoke', g9, u - 0.0255, u + 0.0255, zs + 0.0132, zs + 0.0986, fr + 0.02, -1); }
           else if (hi) {
             if (R() < 0.55) lathe('display.can.' + r + '.' + j, 'aluminum', [u, fr + 0.06, zs + 0.012], [0, 0, 1], [[0, 0.026], [0.008, 0.031], [0.11, 0.031], [0.12, 0.026]], 10, k);
             else lathe('display.bottle.' + r + '.' + j, 'plastic', [u, fr + 0.06, zs + 0.012], [0, 0, 1], [[0, 0.028], [0.006, 0.033], [0.11, 0.033], [0.135, 0.022], [0.15, 0.012], [0.17, 0.012]], 10, k);
@@ -145,7 +145,7 @@
             F.wrapLabel(m, 'display.label', 'plastic', c9, 0.0345, zs + 0.045, zs + 0.088, -1.25, 1.25, kL, 5); F.wrapLabel(m, 'display.label', 'plastic', c9, 0.0353, zs + 0.058, zs + 0.075, -0.5, 0.5, k, 2);
           }
           // its button (a knob to pull on the cigarette machine) on the shelf's front
-          if (cig) lathe('knob.' + r + '.' + j, 'chrome', [u, fr - 0.004, zs + 0.13], [0, -1, 0], [[0, 0.01], [0.018, 0.01], [0.026, 0.016], [0.032, 0.012]], N(10, 6), kSteel);
+          if (cig) lathe('knob.' + r + '.' + j, 'chrome', [u, fr - 0.004, zs + 0.13], [0, -1, 0], [[0, 0.01], [0.018, 0.01], [0.026, 0.016], [0.03, 0.0145], [0.032, 0.011]], N(16, 6), kSteel);
           else box('button.' + r + '.' + j, 'plastic', u - 0.014, u + 0.014, fr - 0.012, fr - 0.004, zs + 0.016, zs + 0.03, 0.002, (j + r) % 4 ? lin(0x3a8ad8) : lin(0xf0d040));
         }
         if (!hi && !cig) box('display.goods.' + r, 'plastic', xa + 0.01, xb - 0.01, fr + 0.03, fr + 0.09, zs + 0.012, zs + 0.15, 0, lin(pick(DRINK, R)), sharp);
