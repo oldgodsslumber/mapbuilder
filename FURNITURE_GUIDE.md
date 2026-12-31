@@ -131,7 +131,7 @@ The starting library:
 | Woven | Rattan and cane weave, tatami |
 | Stone and tile | White marble, green marble, granite, terrazzo, ceramic tile, glazed subway tile, penny tile, quarry tile |
 | Glass | Clear, frosted, tinted, mirror |
-| Other | Molded plastic, glossy plastic, rubber, felt, cardboard, paper (labels, menus), screen (lit), liquids (in bottles), cork (pitted granules), fiberglass (glossy resin, faint weave) |
+| Other | Molded plastic, glossy plastic, rubber, felt, cardboard, paper (labels, menus), screen (lit), liquids (in bottles), cork (pitted granules), straw (pressed stalks, tinted), fiberglass (glossy resin, faint weave) |
 
 Floors are made from these too (section 6.1).
 
@@ -1993,6 +1993,23 @@ Family `getawayfix`: a carriage ride through a painted forest, and its gift shop
 - **The ride:** `carriage`, `horse` (carousel, on its pole), `track` (5 cm high, walked over), `canopy` (hung) and `mast`.
 - **Along it:** `flats` (painted scenery; slot `scene`: `forest`, `village`, `fields`, `palace`), `barrier`, `hut`, `coin`.
 - **The shop:** `giftwall` and `gifttable` (slot `goods`: `crowns`, `fans`, `carriages`, `globes`), `gifttill`, `fanwall`.
+
+### 6.48 Barns (js/furnish-barn.js, js/furnish-stable.js)
+
+What stands inside a farm barn. `look`: `hewn`, `gray`, `sawn`, `white`, `log`. In `white` only the wall and stall
+boards are whitewashed; frame, rafters, roof boards and loft floor stay dark aged wood. No animals, no words.
+
+- **The building:** `barnframe` (`bay`, `post`, `lamp`; slot `way: left` leaves the girts out where big doors are),
+  `loftkit` (`stair`, `ladder`, `rail`, `gate`, `hatch`, `stage`, `track`, `trolley`), `barndoor` (`slide`, `leaf`).
+- **Stock and feed:** `stallkit` (`panel`, `door`, `doorway`, `doorwayr`, `rails`, `pengate`, `gateopen`, `hayrack`,
+  `tub`, `trough`, `feeder`, `calfpen`, `wash`), `haykit` (`stack`, `steps`, `loose`, `round`, `bank`, `bed`),
+  `feedkit` (`bins`, `grainbin`, `soilbin`, `scale`, `cart`, `auger`), `tackkit` (`trunk`, `tote`; saddles are
+  `gearrack`).
+- **Walls and harvest:** `barnwall` (`tools`, `bridles`, `hats`, `hand`, `sprayers`, `twine`), `harvestkit` (`crates`,
+  `empties`, `bins`, `baskets`, `press`).
+- **Grain runs along the timber.** Round logs go through `c.wood`, which stretches the grain down the length; a plain
+  cylinder shows rings around the log.
+- **Shut doors are two layers of boards,** so no line of daylight shows between them.
 
 ### Trade shop machines (`js/furnish-tradeshops.js`, family `craftfix`)
 

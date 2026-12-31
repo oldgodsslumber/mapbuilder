@@ -133,18 +133,23 @@ Farm sections are not zoned buildings and have no industry record, so they get a
 
 ## Steps
 
-1. This plan, approved.
-2. The barn shell inside: `barnframe`, `loftkit`, floors, stair and rails, with the hook-in for one kind (barn) behind a switch. Walk it in a headed browser.
-3. Doors: the big sliding leaves live, outside pictures compared before and after.
-4. `stallkit`, `haykit`, `feedkit`, `tackkit`, `barnwall`: the barn, ranch barn, lean-to and hay barns finished.
+1. This plan, approved. **Done.**
+2. The barn shell inside: `barnframe`, `loftkit`, floors, stair and rails, with the hook-in for one kind (barn) behind a switch. **Done**; walked headless by `tests/barn-walk.mjs`.
+3. Doors: the big sliding leaves live, outside pictures compared before and after. **Done.** The barns by the road swing only their everyday door.
+4. `stallkit`, `haykit`, `feedkit`, `tackkit`, `barnwall`: the barn, ranch barn, lean-to and hay barns finished. **Done.** The crates, bins, baskets and press of `harvestkit` came with it, since orchard barns need them.
 5. `dairyline`: dairy barn and milk house.
-6. `harvestkit`, then the one-room US buildings: sheds, workshop, cold store, potting shed, stands, shops, office, machine hall.
+6. `harvestkit`, then the one-room US buildings: sheds, workshop, cold store, potting shed, stands, shops, office, machine hall. Three changes asked for:
+   - toilets get their own boarded stall with a door
+   - in the one-room sheds, shops and Japanese sheds, bags, pallets, crates and field bins stand in clear rows or stacks with aisles, never singly over the floor
+   - a fourth cold store layout
 7. `ricekit`, `teakit`: Japan and Okinawa. Exports checked.
 8. Old saved maps opened and walked, sizes and times measured, the full suite once, then into the next batch.
 
 New furniture follows the room quality kits and has to pass `tests/plain-check.mjs` and `tests/furniture-check.mjs --kinds`.
 
 ## Choices
+
+All four recommendations were taken.
 
 1. **The hay shed.** It is an open pole shed stacked with hay to the roof, not a building with walls. Making it walk-in would mean taking hay out, which changes the outside. Recommended: leave it.
 2. **The big doors by the road.** These barns have an everyday door cut in the big doors. Recommended: only the everyday door opens at first; the big ones later, if wanted.
@@ -155,7 +160,8 @@ New furniture follows the room quality kits and has to pass `tests/plain-check.m
 
 - The workshop has a window half off its left corner, on every look but the metal one.
 - The machine sheds (every look but the metal one) have a front window behind their second big door.
-- Barns with a lean-to have windows in the wall the lean-to covers.
+- Barns with a lean-to have windows in the wall the lean-to covers. Inside they are boarded over.
+- On a hay farm the machine shed stands a few meters in front of the barn's big door.
 
 ## Sources
 
