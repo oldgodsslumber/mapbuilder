@@ -27,8 +27,9 @@ if (from) qs.set('from', from);
 if (to) qs.set('to', to);
 const fix = opt('fix', '');
 if (fix) qs.set('fix', fix);
+let broke = null; page.on('pageerror', (e) => { broke ??= String(e.stack || e).slice(0, 600); }); // (a fault in the family stops the page: say so at once)
 await page.goto(URL_ + 'furniture.html?' + qs, { waitUntil: 'load' });
-await page.waitForFunction(() => window.__sheetDone, { timeout: 120000 });
+for (const t0 = Date.now(); !(await page.evaluate(() => !!window.__sheetDone)); await new Promise((r) => setTimeout(r, 300))) if (broke || Date.now() - t0 > 120000) { console.error('the sheet did not draw: ' + (broke || 'no answer in two minutes')); process.exit(1); }
 const info = await page.evaluate(() => window.__sheetDone);
 const data = await page.evaluate(() => document.getElementById('sheet').toDataURL('image/png'));
 const file = path.join(OUT, `furniture-${fam}${only ? '-' + only : ''}${from ? '-' + from : ''}${style ? '-' + style : ''}${fix ? '-' + opt('tag', 'fix') : ''}${lod !== '0' ? '-L' + lod : ''}.png`);

@@ -122,6 +122,9 @@
 <script src="js/furnish-yardtrades.js?v=542"></script>
 <script src="js/furnish-yardwood.js?v=542"></script>
 <script src="js/furnish-yardgear.js?v=542"></script>
+<script src="js/furnish-outpower.js?v=542"></script>
+<script src="js/furnish-outwater.js?v=542"></script>
+<script src="js/furnish-outdepot.js?v=542"></script>
 <script src="js/furnish-stagehall.js?v=542"></script>
 <script src="js/furnish-cards.js?v=542"></script>
 <script src="js/furnish-nailbar.js?v=542"></script>
@@ -259,15 +262,16 @@ floor.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0,
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
-const camera = new THREE.PerspectiveCamera(35, 1, 0.02, 50);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.02, 120);
 let yaw = -0.6, pitch = 0.32, dist = 2.4, target = new THREE.Vector3(0, 0.45, 0);
 function place() {
   camera.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   camera.lookAt(target);
 }
+let sunFar = 1;
 function setSun(deg) {
   const a = (deg * Math.PI) / 180;
-  sun.position.set(Math.cos(a) * 3 * 0.7, Math.sin(a) * 3, Math.cos(a) * 3 * 0.7 + 0.5);
+  sun.position.set(Math.cos(a) * 3 * 0.7 * sunFar, Math.sin(a) * 3 * sunFar, (Math.cos(a) * 3 * 0.7 + 0.5) * sunFar);
 }
 let current = null, spec = null;
 function show(s, lod) {
@@ -590,6 +594,8 @@ if (q.get('sheet')) {
   specs.forEach((s, row) => {
     const mesh = show(s, lod);
     const box = new THREE.Box3().setFromObject(mesh), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+    // (a thing bigger than a table needs more floor under it and more room in the light)
+    const q = Math.max(1, Math.max(size.x, size.y, size.z) / 3); floor.scale.setScalar(q > 1.5 ? q : 1); { const v = 2 * q; Object.assign(sun.shadow.camera, { left: -v, right: v, top: v, bottom: -v, far: 12 * q }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = q > 1.5 ? 0.012 * q : 0; sunFar = q; }
     const R = Math.max(size.x, size.y, size.z), wallHung = !!F.build(s, lod).meta.wall && box.min.y > 1;
     views.forEach((v, col) => {
       target.copy(mid);
