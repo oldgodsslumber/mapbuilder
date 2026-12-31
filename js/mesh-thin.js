@@ -29,6 +29,7 @@
     const edge = new Map(), ek = (a, b) => (a < b ? a * nV + b : b * nV + a);
     for (let t = 0; t < nT; t++) {
       const a = T[t * 3], b = T[t * 3 + 1], c = T[t * 3 + 2];
+      if (a === b || b === c || a === c) { dead[t] = 1; continue; } // (a sliver with two corners in one place: nothing to see, and a corner is not its own neighbor)
       of[a].push(t); of[b].push(t); of[c].push(t);
       for (const [p, q] of [[a, b], [b, c], [c, a]]) edge.set(ek(p, q), (edge.get(ek(p, q)) || 0) + 1);
       if (!normal(a, b, c)) continue;
@@ -36,7 +37,7 @@
       for (const i of [a, b, c]) plane(i, N[0], N[1], N[2], d, N[3]);
     }
     // an open edge (a sheet's rim) holds its line: a plane standing on it
-    for (let t = 0; t < nT; t++) for (let e = 0; e < 3; e++) {
+    for (let t = 0; t < nT; t++) for (let e = 0; e < 3 && !dead[t]; e++) {
       const a = T[t * 3 + e], b = T[t * 3 + ((e + 1) % 3)];
       if (edge.get(ek(a, b)) !== 1 || !normal(T[t * 3], T[t * 3 + 1], T[t * 3 + 2])) continue;
       const ex = xyz[b * 3] - xyz[a * 3], ey = xyz[b * 3 + 1] - xyz[a * 3 + 1], ez = xyz[b * 3 + 2] - xyz[a * 3 + 2], x = ey * N[2] - ez * N[1], y = ez * N[0] - ex * N[2], z = ex * N[1] - ey * N[0], l = Math.hypot(x, y, z);
@@ -155,13 +156,16 @@
     let kept = 0;
     const stay = new Uint8Array(nT);
     for (let t = 0; t < nT; t++) { const a = to[id[t * 3]], b = to[id[t * 3 + 1]], c = to[id[t * 3 + 2]]; if (a !== b && b !== c && a !== c) (stay[t] = 1), kept++; }
+    // (a material that would be gone altogether, a rack's thin edging, stays as it is)
+    const raw = new Uint8Array(nT);
+    for (const [from, count] of G.groups) { let some = false; for (let t = from; t < from + count && !some; t++) some = !!stay[t]; if (!some) for (let t = from; t < from + count; t++) (stay[t] = raw[t] = 1), kept++; }
     const out = Object.assign({}, G, { pos: new Float32Array(kept * 9), nrm: new Float32Array(kept * 9), col: new Float32Array(kept * 9), uv: new Float32Array(kept * 6), groups: [], tris: kept });
     let o = 0;
     for (const [from, count, mat] of G.groups) {
       const start = o;
       for (let t = from; t < from + count; t++) {
         if (!stay[t]) continue;
-        for (let c = 0; c < 3; c++) { const i = to[id[t * 3 + c]] * 3, q = o * 9 + c * 3; out.pos[q] = X[i]; out.pos[q + 1] = X[i + 1]; out.pos[q + 2] = X[i + 2]; }
+        for (let c = 0; c < 3; c++) { const j = id[t * 3 + c], i = (raw[t] ? j : to[j]) * 3, q = o * 9 + c * 3; out.pos[q] = X[i]; out.pos[q + 1] = X[i + 1]; out.pos[q + 2] = X[i + 2]; }
         for (let k = 0, a = t * 9, b = o * 9; k < 9; k++) { out.nrm[b + k] = G.nrm[a + k]; out.col[b + k] = G.col[a + k]; }
         for (let k = 0, a = t * 6, b = o * 6; k < 6; k++) out.uv[b + k] = G.uv[a + k];
         o++;

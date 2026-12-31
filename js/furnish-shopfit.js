@@ -450,7 +450,7 @@
   F.shopGoods = (m, hi, R) => {
     let few = 0; const T = F.kitTools(m, hi), { box, rod } = T, lathe = (n, mat, o, ax, prof, q, ...r) => T.lathe(n, mat, o, ax, prof, few > 1 && q > 9 ? Math.max(9, Math.round(q * 0.52)) : few && q > 16 ? Math.max(16, Math.round(q * 0.72)) : q, ...r);
     const ball = (n, mat, x, y, z, r, k, q = 10) => lathe(n, mat, [x, y, z - r], Z, Array.from({ length: (r > 0.05 ? 9 : 6) - (F.lean > 1 ? (r > 0.05 ? 2 : 1) : 0) }, (_, j) => { const nj = (r > 0.05 ? 8 : 5) - (F.lean > 1 ? (r > 0.05 ? 2 : 1) : 0), t = 0.16 + (j / nj) * (PI - 0.32); return [r - r * Math.cos(t), r * Math.sin(t)]; }), q, k);
-    const poly = (n, mat, o, u, v, pts, t, k) => m.as(n, mat, () => F.slab(m, { o, u, v, w: K.cross(u, v) }, pts, -t / 2, t / 2, 0, k, { nE: 1, nT: 1 }), { joint: true, sharp: true });
+    const poly = (n, mat, o, u, v, pts, t, k) => m.as(n, mat, () => F.slab(m, { o, u, v, w: K.cross(u, v) }, pts, -t / 2, t / 2, 0, typeof k === 'number' ? lin(k) : k, { nE: 1, nT: 1 }), { joint: true, sharp: true });
     const R2 = F.rng(Math.floor(R() * 1e9)), c1 = (l) => lin(pick(l, R2)), rnd = (a, b) => a + (b - a) * R();
     // a foot's outline, lying: toe to the front
     const FOOT = [[-0.024, 0.112], [-0.033, 0.095], [-0.034, 0.05], [-0.028, 0.01], [-0.036, -0.045], [-0.034, -0.085], [-0.018, -0.114], [0.012, -0.117], [0.032, -0.092], [0.037, -0.05], [0.028, 0.01], [0.034, 0.05], [0.033, 0.095], [0.024, 0.112]];
