@@ -63,6 +63,22 @@
         L.anc.push(a ? a[0] : 1e7, a ? a[1] : 1e7);
       }
     }
+    // another's flat triangles and placements put after these, whole lists at a time; all take the anchor set now
+    append(q) {
+      const { pos, col } = this, p = q.pos, k = q.col, n = p.length / 9, ax = this.anchor ? this.anchor[0] : 1e7, az = this.anchor ? this.anchor[1] : 1e7;
+      for (let i = 0; i < p.length; i++) pos.push(p[i]);
+      for (let i = 0; i < n; i++) { const a = k[i * 9], b = k[i * 9 + 1], c = k[i * 9 + 2]; col.push(a, b, c, a, b, c, a, b, c); }
+      if (this.ids) for (let i = 0; i < n * 3; i++) this.ids.push(this.id);
+      if (this.anc) for (let i = 0; i < n * 3; i++) this.anc.push(ax, az);
+      if (this.uv) for (let i = 0; i < n * 3; i++) this.uv.push(0.5, PLAIN_V);
+      if (this.sn) for (let i = 0; i < n * 9; i++) this.sn.push(0);
+      for (const shape in q.inst) {
+        const from = q.inst[shape], L = this.inst[shape] || (this.inst[shape] = { m: [], k: [], anc: this.anc ? [] : null });
+        for (let i = 0; i < from.m.length; i++) L.m.push(from.m[i]);
+        for (let i = 0; i < from.k.length; i++) L.k.push(from.k[i]);
+        if (L.anc) for (let i = 0; i < from.k.length / 3; i++) L.anc.push(ax, az);
+      }
+    }
     // nothing to draw: no triangles and no placements
     get empty() {
       return !this.pos.length && !(this.inst && Object.keys(this.inst).length);
@@ -340,7 +356,14 @@
         a[o + 12] = m[q + 3]; a[o + 13] = m[q + 7]; a[o + 14] = m[q + 11]; a[o + 15] = 1;
       }
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.k), 3);
-      im.computeBoundingSphere();
+      // (round them all: each one's middle, and the unit shape's reach stretched as far as it is)
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const gc = g.boundingSphere.center, gr = g.boundingSphere.radius, X = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+      for (let q = 0; q < m.length; q += 12) {
+        const st = gr * Math.sqrt(Math.max(m[q] ** 2 + m[q + 4] ** 2 + m[q + 8] ** 2, m[q + 1] ** 2 + m[q + 5] ** 2 + m[q + 9] ** 2, m[q + 2] ** 2 + m[q + 6] ** 2 + m[q + 10] ** 2));
+        for (let e = 0; e < 3; e++) { const w = q + e * 4, v = m[w] * gc.x + m[w + 1] * gc.y + m[w + 2] * gc.z + m[w + 3]; if (v - st < X[e]) X[e] = v - st; if (v + st > X[e + 3]) X[e + 3] = v + st; }
+      }
+      im.boundingSphere = new THREE.Sphere(new THREE.Vector3((X[0] + X[3]) / 2, (X[1] + X[4]) / 2, (X[2] + X[5]) / 2), Math.hypot(X[3] - X[0], X[4] - X[1], X[5] - X[2]) / 2);
       im.userData.shape = shape;
       // (drawn after the plain meshes: a material drawn on instanced and plain meshes in turn makes
       // three.js look its program up again at every switch, hundreds of times a frame; the shadow
@@ -15671,8 +15694,7 @@
       for (const t of had.near) {
         const c = (t.plant ? shrubs : things)(t.x, t.z); if (t.plant) for (const g2 of [c.near, c.far]) if (!g2.anc) g2.anc = [];
         for (const [shape, m, k] of t.put) c.near.place(shape, m, k);
-        for (const [shape, L] of Object.entries(t.far.inst)) for (let i = 0; i < L.k.length / 3; i++) c.far.place(shape, L.m.slice(i * 12, i * 12 + 12), L.k.slice(i * 3, i * 3 + 3));
-        for (let i = 0; i < t.far.pos.length; i += 9) c.far.tri(t.far.pos.slice(i, i + 3), t.far.pos.slice(i + 3, i + 6), t.far.pos.slice(i + 6, i + 9), t.far.col.slice(i, i + 3));
+        c.far.append(t.far);
       }
       gardenRecs.bushes.push(...had.recs.bushes);
       gardenRecs.flowers.push(...had.recs.flowers);
