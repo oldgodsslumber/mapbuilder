@@ -134,7 +134,12 @@ export async function clashAudit(page, typeRe) {
           const secs = (b.resolved.sections || []).length;
           return `xdoor ${xs.length ? Math.min(...xs).toFixed(1) : '-'} pstep ${ps.length ? Math.min(...ps).toFixed(1) : '-'} secs ${secs} massing ${!!b.resolved.massing} door ${ds.length ? Math.min(...ds).toFixed(1) : '-'} reach ${R0.toFixed(1)} hw ${st.hw.toFixed(1)} porch ${(MB.yard.extras(b) || { steps: [] }).steps.length}`;
         };
-        for (const p of props) { if (p.t === 'home' && MB.homeYard.OVER.has(p.k)) continue; /* (a low wall round a terrace: open where the steps come down) */ const [x, y] = g.world(p.u, p.v); if (onSteps(x, y, rad(p) * 0.5)) out.stepsBlocked.push(`${tag(b)} ${what(p)} (${why()})`); }
+        for (const p of props) { if (p.t === 'home' && MB.homeYard.OVER.has(p.k)) { // (laid over a stretch of ground, not a disc: what stands up is tried along its own lines)
+          const r = p.rect, L = p.k === 'railing' && p.a && p.b ? [[p.a, p.b]] : !r ? [] : p.k === 'seatwall' ? [[[r[0], r[3]], [r[2], r[3]]]] : p.k === 'lowfence' || p.k === 'boxedge' ? [[[r[0], r[1]], [r[2], r[1]]], [[r[2], r[1]], [r[2], r[3]]], [[r[2], r[3]], [r[0], r[3]]], [[r[0], r[3]], [r[0], r[1]]]] : [];
+          const open = (u) => p.k === 'seatwall' && [(r[0] + r[2]) / 2, ...(p.ways || [])].some((w) => Math.abs(u - w) < 0.9);
+          if (L.some(([e, f]) => { const n = Math.ceil(Math.hypot(f[0] - e[0], f[1] - e[1]) / 0.25) || 1; for (let i = 0; i <= n; i++) { const u = e[0] + (f[0] - e[0]) * i / n, v = e[1] + (f[1] - e[1]) * i / n; if (!open(u) && onSteps(...g.world(u, v), 0)) return true; } return false; })) out.stepsBlocked.push(`${tag(b)} ${what(p)} (${why()})`);
+          continue;
+        } const [x, y] = g.world(p.u, p.v); if (onSteps(x, y, rad(p) * 0.5)) out.stepsBlocked.push(`${tag(b)} ${what(p)} (${why()})`); }
         for (const t of trees) if (onSteps(t.x, t.y, 0.3)) out.stepsBlocked.push(`${tag(b)} tree (${why()})`);
       }
       // other buildings in this one

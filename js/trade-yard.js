@@ -82,11 +82,11 @@
   const laidOut = (fn, a, S) => fn(a, Object.assign({}, S, { rnd: S.both() })), real = (S) => (o) => (o.spec ? o : at(one(S, o.family, o.fix, { w: o.w, d: o.len, h: o.h }), o.x, o.y, o.turn ? (o.turn * PI) / 2 : PI));
   const M = (fn) => ({ p: (a, S) => laidOut(fn, a, S).filter((o) => o.t), f: (a, S) => laidOut(fn, a, S).filter((o) => !o.t).map(real(S)) }), N = (fn) => ({ f: M(fn).f });
   const baskets = stacks('canebasket', 2, 1.5, 1.2, 2.4, 1.1, ['hue']);
-  const P = (p) => ({ p }), Q = (f) => ({ f }), K = (TY.KINDS = {
+  const P = (p) => ({ p }), Q = (f) => ({ f }), cans = { p: (a, S) => containers(a, S).filter((o) => o.t), f: M(containers).f }, K = (TY.KINDS = {
     // machines, trailers, boats: what every yard of the app parks
     'Machines for sale': M(machines), 'Machines waiting for work': M(machines), 'Machines waiting': M(machines), Attachments: N(gear), 'Plows and spreaders': N(gear), Trailers: P(trailers), 'Trailers and mixers': M(both(trailers, gear)), 'Work vans': P(vans),
     'Boats on stands': P(boats(['wrap', 'sail', 'power', 'power', 'sail'])), 'Shrink-wrapped boats': P(boats(['wrap'])), 'Boat trailers': P(boats(['power', 'power', 'skiff', 'wrap'], 'trailer')), 'Dinghy racks': P((a, S) => best(a, 1.5, 3.9, 0.9, 0.6, (x, y) => put('dinghy-rack', x, y, 1.3, 3.8, 2.4, any(S, ['#8a7a62', '#8b8e94', '#5f6f4a'])))),
-    'Storage containers': P(containers), Containers: P(containers),
+    'Storage containers': cans, Containers: cans, // (where no container fits: scrap bins, which are furniture)
     // bins of loose stuff
     'Coal bins': Q(bays(['coal', 'fines', 'coke'], 1.7)), 'Trash and leaves bin': Q(bays(['leaves', 'trash'], 1.5)), 'Bark and offcuts': Q(bays(['bark', 'offcuts'], 1.5)), 'Sand and gravel bins': Q((a, S) => (a.d >= 3.5 && a.w >= 3.2 ? bins : bays(['sand', 'gravel'], 1))(a, S)),
     'Scrap bins': N(skips), 'Scrap metal bin': N(skips), 'Scrap metal': N(skipOf(['scrap'])), 'Chip bins': N(skipOf(['chips', 'chips', 'scrap'])), 'Paper bins': N(skipOf(['paper'])), Offcuts: N(skipOf(['wood'])), 'Scrap and tires': N(both(tires, skipOf(['scrap']))), 'Old tires': N(tires), 'Wash tap and bins': N(both(skipOf(['trash']), (a, S) => [tap(a.w / 2, Math.min(0.6, Math.max(0.46, a.d / 2)), S)])), 'Bins and rinse tap': N(both(skipOf(['trash', 'foam']), (a, S) => [tap(a.w / 2, Math.min(0.6, Math.max(0.46, a.d / 2)), S)])),
