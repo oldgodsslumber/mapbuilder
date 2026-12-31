@@ -42,9 +42,10 @@ if (!k && !want.length) {
 
 // what is printed on packages, bottles and toiletries: every name has its Japanese, and a shelf in Japan takes that sheet
 if (!k && !want.length) {
+  const pairs = (l) => (typeof l[0] === 'string' ? [l] : l.flatMap(pairs)); // (every list there is, however deep: a new one is looked at by itself)
   cur = 'packages';
-  for (const [t, j] of [...F.screens.NAMES.pack.flat(), ...F.screens.NAMES.care.flat(), ...F.screens.NAMES.drink]) if (!j || /[A-Za-z]{2,}/.test(j)) fail(`no Japanese for the package name ${t}`, cur);
-  for (const f of ['shelving', 'cooler', 'counter', 'vending']) for (let i = 0; i < 12; i++) { const m = F.build(Object.assign(F.roll(f, 100 + i * 37), { jp: 1 }), 0).mesh; if ([...m.mats].some((q) => /^print\.(care|drinks)$/.test(q)) || (f !== 'vending' && [...m.mats].includes('print.panels'))) fail('packages with English names in Japan', f); }
+  for (const [t, j] of Object.values(F.screens.NAMES).flat(2).length ? Object.values(F.screens.NAMES).flatMap(pairs) : [['no names at all', '']]) if (!j || /[A-Za-z]{2,}/.test(j)) fail(`no Japanese for the package name ${t}`, cur);
+  for (const f of ['shelving', 'cooler', 'counter', 'vending', 'bookcase', 'gameshelf', 'gamecase', 'gamefix', 'cardfix', 'comicfix', 'magicfix', 'shopwall']) for (let i = 0; i < 12; i++) { const m = F.build(Object.assign(F.roll(f, 100 + i * 37), { jp: 1 }), 0).mesh; if ([...m.mats].some((q) => /^print\.(care|drinks|home|games|shop)$/.test(q)) || (f !== 'vending' && [...m.mats].includes('print.panels'))) fail('packages with English names in Japan', f); }
 }
 
 // the code itself: letters taken one at a time must be those of what is said there; every way a piece reaches the map tells it

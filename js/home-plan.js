@@ -26,7 +26,11 @@
     const B = MB.buildings, Y = MB.yard, f = B.frontFrame(lot), v = Object.assign({}, b, { resolved: Object.assign({}, r) }), loc = (p) => f.local(p).map(r2), dir = (x, y) => [r2(x * f.u[0] + y * f.u[1]), r2(x * f.v[0] + y * f.v[1])];
     const ex = Y.extras(v), porches = (ex ? ex.porchAreas : []).map((pa) => { const at = (s, o) => loc([pa.a[0] + pa.tx * s + pa.nx * o, pa.a[1] + pa.ty * s + pa.ny * o]); return { front: !!pa.front, style: pa.style, poly: [at(pa.c - pa.W / 2, 0), at(pa.c + pa.W / 2, 0), at(pa.c + pa.W / 2, pa.dp), at(pa.c - pa.W / 2, pa.dp)] }; });
     const steps = Y.stepZones(v).filter((z) => !(r.garage && r.garage.kind === 'detached' && G.nearestOnPoly([...r.garage.polygon, r.garage.polygon[0]], z.x, z.y).d < 0.3)).map((z) => ({ at: loc([z.x, z.y]), n: dir(z.nx, z.ny), hw: r2(z.hw), reach: r2(z.reach) }));
-    return { type: type.id, lot: lot.polygon.map(loc), house: r.footprint.map(loc), garage: r.garage && r.garage.kind === 'attached' ? r.garage.polygon.map(loc) : null, alley: r.garage && r.garage.kind === 'alley' ? r.garage.polygon.map(loc) : null, porches, steps };
+    // (a row house with its garage under it, yard.js Y.garageUnder: the strip behind the door stands in for a garage built
+    // on, so its apron is the driveway and nothing is fenced or planted across it)
+    const cf = type.garageUnder ? Y.ccw(r.footprint) : null, gu = cf ? Y.garageUnder(v, cf) : null; let under = null;
+    if (gu) { const p = cf[gu.i], q = cf[(gu.i + 1) % cf.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, us = [gu.s0, gu.s1].map((s) => loc([p[0] + ((q[0] - p[0]) * s) / l, p[1] + ((q[1] - p[1]) * s) / l])), u0 = Math.min(us[0][0], us[1][0]) - 0.35, u1 = Math.max(us[0][0], us[1][0]) + 0.35, v0 = Math.min(us[0][1], us[1][1]); under = [[u0, v0], [u1, v0], [u1, v0 + 0.5], [u0, v0 + 0.5]]; }
+    return { type: type.id, lot: lot.polygon.map(loc), house: r.footprint.map(loc), garage: r.garage && r.garage.kind === 'attached' ? r.garage.polygon.map(loc) : under, alley: r.garage && r.garage.kind === 'alley' ? r.garage.polygon.map(loc) : null, porches, steps };
   }
   // the ground the yard will have, the house on it (js/shore-plan.js), in meters over the water
   function groundOf(lot, r, f, o, shore) {
@@ -40,7 +44,7 @@
   const ORDINARY = ['drive', 'driveWidth', 'garage', 'carport', 'garden', 'porch', 'backPorch', 'doors'];
   P.finish = (b, lot, design, type, r) => {
     const B = MB.buildings, f = lot && B.frontFrame(lot), y = b.yard || {}; if (!f || !r.footprint || r.footprint.length < 3 || !MB.yard || !MB.view3d) return r;
-    const base = r, keyOf = (q) => B.hash(JSON.stringify([q.footprint, q.garage && q.garage.kind === 'attached' ? q.garage.polygon : null, q.floors, lot.polygon, lot.front, b.seed, type.id, ORDINARY.map((k) => y[k] ?? null)])) >>> 0, key = keyOf(r);
+    const base = r, keyOf = (q) => B.hash(JSON.stringify([q.footprint, q.garage && q.garage.kind === 'attached' ? q.garage.polygon : null, q.floors, lot.polygon, lot.front, b.seed, type.id, ORDINARY.map((k) => y[k] ?? null), ...(type.garageUnder ? ['under'] : [])])) >>> 0, key = keyOf(r);
     const withGarage = (gar) => B.resolveWith(Object.assign({}, b, { homeInner: true, homeGarage: gar }), lot, design);
     const was = b.resolved && b.resolved.home && b.resolved.home.key === key ? b.resolved.home : memo.get(b.id + key);
     if (was) { const q = was.garage ? withGarage(was.garage) : r; q.home = was; return q; }
@@ -75,7 +79,7 @@
 
   P.dress = (b, out) => {
     const H = b.resolved.home, dr = H.areas.find((a) => a.kind === 'driveway' && !a.turn), w = H.areas.find((a) => a.kind === 'front walk');
-    if (dr) out.drive = { u0: dr.rect[0], u1: dr.rect[2], v0: 0, v1: dr.rect[3] };
+    if (dr) out.drive = { u0: dr.rect[0], u1: dr.rect[2], v0: 0, v1: dr.rect[3], ...(MB.buildings.type(b.buildingType).garageUnder ? { under: true } : {}) };
     if (w && w.to === 'street' && !(b.yard && b.yard.walk === 'none')) out.walk = { u0: w.rect[0], u1: w.rect[2], v0: 0, v1: w.rect[3] };
   };
 })();

@@ -29,6 +29,7 @@ const args = process.argv.slice(2), flag = (n) => args.includes(n), val = (n) =>
 const ROLLS = +val('--rolls') || 3, shard = (val('--shard') || '0/1').split('/').map(Number);
 if (!(shard[0] >= 0 && shard[0] < shard[1])) { console.log('FAIL --shard counts from 0: 0/4, 1/4, 2/4, 3/4'); process.exit(1); }
 const want = args.filter((a, i) => !a.startsWith('--') && !['--rolls', '--shard'].includes(args[i - 1]));
+{ const no = want.filter((w) => !F.list.includes(w.split(':')[0])); if (no.length) { console.log('FAIL no such family: ' + no.join(', ')); process.exit(1); } }
 
 // surfaces with a pattern of their own are less blank than paint: by how much a bare stretch of one counts
 const CLEAR = new Set(['glass', 'glass.case', 'voile']);
