@@ -154,7 +154,32 @@ async function renew() {
 }
 const save = (known) => fs.writeFileSync(path.join(here, 'plain-known.json'), '{\n' + Object.keys(known).sort().map((k) => ` ${JSON.stringify(k)}: ${known[k]}`).join(',\n') + '\n}\n');
 
+// ---- hard edges -------------------------------------------------------------------------------
+// "Sharp" is for glass panes and thin sheet. A box thicker than 2 cm each way, drawn with no rounding and marked
+// sharp to get past the furniture check, is a plain block whatever is printed on it: none in a new piece. Counted
+// over the rolls of each kind, and of each sort of goods a piece can carry. Old ones are listed with their number
+// in hard-known.json and may only go down; a lower number is written back with --write, a higher one never is.
+const PANE = /glass|mirror|screen|lamp|acrylic|water|ice/, HARD = path.join(here, 'hard-known.json');
+export const hardOf = (spec) => F.build(spec, 0).mesh.prims.filter((p) => p.sharp && p.r < 0.0015 && p.h.every((h) => h > 0.01) && !PANE.test(p.mat)).length;
+function hardEdges() {
+  const first = !fs.existsSync(HARD), known = first ? {} : JSON.parse(fs.readFileSync(HARD, 'utf8')); let bad = 0, n = 0, less = 0;
+  F.list.forEach((id, q) => {
+    if (want.length ? !want.some((w) => w.split(':')[0] === id) : q % shard[1] !== shard[0]) return;
+    const sl = F.families[id].slots || {}, key = sl.kind ? 'kind' : sl.look ? 'look' : null, sets = [...(key ? sl[key].map((v) => [id + ':' + v, { [key]: [v] }]) : [[id, {}]]), ...(sl.goods || []).map((v) => [id + '#' + v, { goods: [v] }])];
+    for (const [name, fix] of sets) {
+      if (want.length && !want.some((w) => w === id || w === name)) continue;
+      let c = 0, ok = false; for (let i = 0; i < 2; i++) try { c = Math.max(c, hardOf(F.roll(id, 70 + i, fix))); ok = true; } catch (e) { /* (a pairing the rules do not allow) */ }
+      if (!ok) continue; n++; const was = known[name] || 0;
+      if (first) { if (c) known[name] = c; continue; }
+      if (c > was) { bad++; console.log(`FAIL ${name}: ${c} hard-edged blocks (${was ? 'was ' + was : 'a new piece may have none'}): round their edges (r 0.002 to 0.006), or draw what they really are`); } else if (c < was) { less++; if (c) known[name] = c; else delete known[name]; }
+    }
+  });
+  if (first || (less && flag('--write'))) fs.writeFileSync(HARD, '{\n' + Object.keys(known).sort().map((k) => ` ${JSON.stringify(k)}: ${known[k]}`).join(',\n') + '\n}\n');
+  console.log(`hard edges: ${n} looked at, ${bad} worse, ${less} better`); return bad;
+}
+
 function main() {
+  if (flag('--hard')) { if (hardEdges()) { console.log('FAILED'); process.exit(1); } console.log('ALL PASSED'); return; }
   if (flag('--write') && !want.length) return renew();
   const KNOWN = path.join(here, 'plain-known.json'), known = fs.existsSync(KNOWN) ? JSON.parse(fs.readFileSync(KNOWN, 'utf8')) : {};
   const out = []; let bad = 0, n = 0;
@@ -176,6 +201,7 @@ function main() {
   if (flag('--rank')) for (const o of out.filter((o) => o.sum).sort((a, b) => b.sum - a.sum)) console.log(String(o.sum).padEnd(5), o.name.padEnd(28), Object.entries(o.w).map(([k, v]) => k + ' ' + v).join('  '));
   if (flag('--write')) { for (const o of out) if (o.sum) known[o.name] = o.sum; else delete known[o.name]; save(known); console.log('wrote', Object.keys(known).length); return; }
   console.log(`${n} kinds of piece, ${out.filter((o) => o.sum).length} below the mark, ${Object.keys(known).length} known`);
+  if (!flag('--rank')) bad += hardEdges();
   console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); if (bad && !flag('--rank')) process.exit(1);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

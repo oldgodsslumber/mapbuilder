@@ -146,7 +146,7 @@
   const SAT = [false, 'fan'], SITS = { joint: true, solid: false };
   function boxer(m, hi) {
     const E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-    return (name, mat, x0, x1, y0, y1, z0, z1, r, k, opts = {}) => m.as(name, mat, () => {
+    const plain = (name, mat, x0, x1, y0, y1, z0, z1, r, k, opts = {}) => m.as(name, mat, () => {
       const h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], C = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
       if (!hi) r = 0;
       const run = () => {
@@ -179,6 +179,12 @@
       };
       if (opts.grain) K.wood(m, opts.grain, run); else run();
     }, Object.assign({ joint: true }, opts.as || {}));
+    // (a brown carton of a real box's size is a shipping box, a white one a records box: js/furnish-shopfit.js F.shipBox)
+    return (name, mat, x0, x1, y0, y1, z0, z1, r, k, opts = {}) => {
+      const how = mat === 'carton' && hi && m.full && !m.measure && !opts.plain && F.boxSort ? F.boxSort(x1 - x0, y1 - y0, z1 - z0, k) : null;
+      if (!how) return plain(name, mat, x0, x1, y0, y1, z0, z1, r, k, opts);
+      F.shipBox(m, hi, name, x0, x1, y0, y1, z0, z1, { k, kind: how, bare: true, ...opts.box, seed: Math.round(Math.abs(x0 * 971 + y0 * 353 + z0 * 577)) });
+    };
   }
 
   // ---- the stocker: goods on shelves and tops, shared by every family that holds stock (shelving,
