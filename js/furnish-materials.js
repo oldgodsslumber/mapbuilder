@@ -278,6 +278,12 @@
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.9); },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
     finish: { rough: 0.04, metal: 0, env: 1.2, glass: true, opacity: 0.22, normal: 0 } });
+  // a display case's own glass: low in iron, wiped every morning. (Each pane shows its front and its back,
+  // and a case is seen through three or four of them: window glass there turns the goods gray.)
+  def('glass.case', { group: 'glass', size: 1, tint: true,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.95); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5); },
+    finish: { rough: 0.03, metal: 0, env: 1.1, glass: true, opacity: 0.07, normal: 0 } });
   // a sheer curtain's thin cloth: its threads close together, the light through it
   def('voile', { group: 'upholstery', size: 0.05, tint: true,
     paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.94 + 0.04 * Math.sin((x / P.px) * Math.PI * 64) + 0.02 * Math.sin((y / P.px) * Math.PI * 64)); },
@@ -346,6 +352,11 @@
     },
     relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + (P.noise(x, y, 64, 64) - 0.5) * 0.04); },
     finish: { rough: 0.6, metal: 0, env: 0.15, normal: 0.05 } });
+  // plain brown board: a pulp's fine fleck, the ridges inside showing faintly through its face
+  def('cardboard', { group: 'other', size: 0.3, px: 256,
+    paint(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, clamp(0.84 + (P.fbm(x, y, 5, 5, 3) - 0.5) * 0.07 + (P.noise(x, y, 60, 110) - 0.5) * 0.07 + (P.noise(x, y, 128, 128) > 0.9 ? -0.07 : 0) + 0.012 * Math.sin((x / P.px) * Math.PI * 2 * 48))); },
+    relief(P) { for (let y = 0; y < P.px; y++) for (let x = 0; x < P.px; x++) P.set(x, y, 0.5 + 0.08 * Math.sin((x / P.px) * Math.PI * 2 * 48) + (P.noise(x, y, 64, 64) - 0.5) * 0.06); },
+    finish: { rough: 0.88, metal: 0, env: 0.06, normal: 0.12 } });
   // foil: a snack bag's print (the carton's, as it reads at a glance) on a crinkled gloss
   def('foil', { group: 'other', size: 0.24, px: 256,
     paint(P) { FM.lib.carton.paint(P); },

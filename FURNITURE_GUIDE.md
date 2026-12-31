@@ -695,6 +695,9 @@ kit, each kind its own builder.
 
 ### 6.15 Display cases
 
+**The glass of a case is `glass.case`, not `glass`.** `glass` is window glass: a case is looked at
+through three or four panes, each drawn front and back, and window glass there turns the goods gray.
+
 As built (js/furnish-display.js, id `display`), family 5 from section 14.1. It loads after
 js/furnish-equipment.js and borrows its part tools (`F.kitTools`: box, lathe, rod, knob, foot,
 corners, tslab).
@@ -2167,6 +2170,16 @@ piece has a shape, not at the end.
 | boxy | Over 92% faces square-on, with under four small parts | Feet, handles, hinges, screws; round or slope something |
 | back | People get behind it, and its back alone has a bare square over 55 cm (or one that is most of the back), or under 5 m of edges per square meter | One line in `BACKS` (below), or draw it: jacks, vents, a cord, a staff side |
 
+**Hard edges.** "Sharp" is for glass panes and thin sheet, never a way past the rounded-edge check. A block over
+2 cm each way with no rounding, marked sharp, counts as a hard edge; a new piece may have none, goods included.
+Old ones are listed in `tests/hard-known.json` and may only go down. `--hard` runs this part alone, over every
+kind and every sort of goods.
+
+**A new material is not a redraw.** A piece is redrawn when its shapes are what the real thing is made of: a
+shipping box has flaps, tape, hand holes and a label; a loaf has a crust and cuts opened by the oven. `F.larder`
+(a smooth skin, a baker's cut, a round thing with a piece out, a basket, a price card), `F.shipBox` and
+`F.gameBox` (js/furnish-shopfit.js) are there to be used.
+
 **Every side people can reach is a side.** A piece's back is judged alone, so a good front cannot hide a bare one,
 when any of these is so: it asks for half a meter or more behind it (`clearance.back`); its `meta.behind` is true (an
 amp on a stage: it needs no floor behind it, but the band sees it); or rooms stand it with its back to open floor.
@@ -2186,6 +2199,11 @@ gives it thickness, folds that shade round and a lining.
 
 Masonry has its own materials: `stone`, `concrete`, `brick`, `gravel`, `soil`, and `blockwork` (a painted block wall,
 its joints in the picture). Never draw stone in `felt`: it was, and it read as gray cloth.
+
+Packages, bottles and toiletries take their fronts from js/furnish-pictures.js (`pack`, `bag`, `drink`, `care`): real
+made-up names, never scribble. A new picture needs its names in `NAMES`, each with its Japanese; a piece in Japan takes
+the Japanese sheet by itself, and tests/japan-signs.mjs checks both. Food by the pan or the tray is `F.meats` (`salad`,
+`neta`): the pan is full of pieces, not a colored bed with a few on it.
 
 Goods come from the shared kits, never redrawn flat: clothes `F.garments`, books and packs the prints,
 pictures, flowers `F.blooms`, plants the foliage kit, screens the screens. Pieces that were weak when the check
@@ -2229,7 +2247,8 @@ Built; INTERIORS_PLAN.md Status says what is left. The original outline:
 - [ ] `node tests/furniture-check.mjs <family>` passes with no failures
 - [ ] a new or changed material: its grain is as fine and as shallow as the real thing (paint 2 to 4 mm and almost flat, planed wood flat), seen from 0.5 m, and `node tests/material-relief.mjs` passes
 - [ ] `node tests/plain-check.mjs <family>` passes, and nothing new was added to `plain-known.json`
-- [ ] Review shots taken and looked at against section 8
+- [ ] Review shots taken, close-ups too (the piece and the goods on it, from 0.5 to 1 m), and each line of section 8
+      answered; anything that still looks weak is fixed now or named, never passed over
 - [ ] Section 13 updated; tests/README.md updated if a test was added
 
 ## 13. Catalog status

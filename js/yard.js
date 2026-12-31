@@ -282,7 +282,8 @@
   Y.extraDoors = function (b, fp) {
     if (b.resolved && b.resolved.industry) return [];
     const r = b.resolved, B = MB.buildings;
-    if (!Y.isHome(b)) return Y.storeDoor(b, fp);
+    const flats = !!(b.homePlan && !b.designId && MB.flatGrounds && MB.flatGrounds.takes(MB.buildings.type(b.buildingType))); // (a way out to the shared ground behind)
+    if (!Y.isHome(b) && !flats) return Y.storeDoor(b, fp);
     if (!r.frontDir || !fp || fp.length < 3) return [];
     const type = B.type(b.buildingType);
     const mode = (b.yard && b.yard.doors) || 'auto';
@@ -300,7 +301,7 @@
     const glassy = rng() < 0.55, offRoll = rng(), sideRoll = rng();
     if (back >= 0) {
       const len = L(back), off = (offRoll - 0.5) * Math.min(len - 2.2, len * 0.5);
-      out.push({ i: back, d: U.clamp(len / 2 + off, 0.9, len - 0.9), side: 'rear', glass: glassy });
+      out.push({ i: back, d: U.clamp(len / 2 + off, 0.9, len - 0.9), side: 'rear', glass: glassy && !flats });
     }
     // a side door near the back corner, on some houses (never through a shared party wall)
     const party = !!(type.setbacks && type.setbacks.side === 0);
@@ -438,6 +439,8 @@
       const [deck, door, stoop] = out.roomy ? [0.55, 0.67, 0.82] : [0.25, 0.37, 0.62];
       out.back = roll < deck ? 'deck' : roll < door ? 'door' : roll < stoop ? 'stoop' : null;
     }
+    // (flats: the ground behind is everybody's, js/flat-grounds.js, so steps down to it and no railed deck)
+    if (!y.backPorch && b.homePlan && (out.back === 'deck' || out.back === 'door') && MB.flatGrounds && MB.flatGrounds.takes(type)) out.back = type.foundation === 0 ? null : 'stoop';
     out.rear = rear;
     return out;
   };

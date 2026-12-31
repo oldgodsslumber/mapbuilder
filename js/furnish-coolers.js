@@ -95,7 +95,7 @@
       box(name + '.stile.1', fMat, x1 - fw, x1, yb - t, yb, z0, z1, 0.003, kF);
       box(name + '.rail.0', fMat, x0 + fw, x1 - fw, yb - t, yb, z0, z0 + 0.09, 0.003, kF);
       box(name + '.rail.1', fMat, x0 + fw, x1 - fw, yb - t, yb, z1 - fw, z1, 0.003, kF);
-      box(name + '.glass', 'glass', x0 + fw, x1 - fw, yb - t / 2 - 0.004, yb - t / 2 + 0.004, z0 + 0.09, z1 - fw, 0, kGlass, sharp);
+      box(name + '.glass', 'glass.case', x0 + fw, x1 - fw, yb - t / 2 - 0.004, yb - t / 2 + 0.004, z0 + 0.09, z1 - fw, 0, kGlass, sharp);
       handle(hingeLeft ? x1 - fw / 2 : x0 + fw / 2, yb - t, z0, z1);
     }
     // a lit or plain header: a sign box across the front
@@ -194,7 +194,7 @@
     for (const [y0, y1, j] of [[-D / 2 + 0.01, -D / 2 + 0.035, 0], [D / 2 - 0.035, D / 2 - 0.01, 1]]) box('lid.rail.' + j, 'stainless', x0 + 0.01, x1 - 0.01, y0, y1, H, H + 0.01, 0.002, kSteel);
     for (const [a, b, tr] of [[x0 + wall - 0.02, xm + 0.03, 0], [xm - 0.03, x1 - wall + 0.02, 1]]) {
       const z = H + tr * 0.01, yy = tr ? D / 2 - 0.01 : D / 2 - 0.05;
-      box('lid.' + tr, 'glass', a, b, -yy, yy, z, z + 0.008, 0, kGlass, sharp);
+      box('lid.' + tr, 'glass.case', a, b, -yy, yy, z, z + 0.008, 0, kGlass, sharp);
       const fa = tr ? b - 0.03 : a;
       box('lid.frame.' + tr, fMat, fa, fa + 0.03, -yy, yy, z + 0.008, z + 0.02, 0.002, kF);
     }
@@ -240,9 +240,9 @@
     const yR = yf + Math.min(0.4, D * 0.5), arc = [];
     const nA = N(6, 3);
     for (let k = 0; k <= nA; k++) { const t = (k / nA) * (Math.PI / 2); arc.push([yf + 0.01 + (yR - yf - 0.01) * (1 - Math.cos(t)), zTop + (H - 0.03 - zTop) * Math.sin(t)]); }
-    for (let k = 0; k < nA; k++) T.tslab('glass.' + k, 'glass', x0 + 0.012, x1 - 0.012, [0, arc[k][0], arc[k][1]], [0, arc[k + 1][0], arc[k + 1][1]], 0.006, kGlass, { sharp: true, solid: false });
+    for (let k = 0; k < nA; k++) T.tslab('glass.' + k, 'glass.case', x0 + 0.012, x1 - 0.012, [0, arc[k][0], arc[k][1]], [0, arc[k + 1][0], arc[k + 1][1]], 0.006, kGlass, { sharp: true, solid: false });
     // (the glass ends: the arc's outline down to the body's top)
-    for (const [xa, j] of [[x0 + 0.004, 0], [x1 - 0.016, 1]]) T.prism('glass.end.' + j, 'glass', [[yf + 0.004, zTop - 0.003], ...arc.slice(1).map(([y, z]) => [y, z]), [yR, zTop - 0.003]].reverse().filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 0.004).reverse(), xa, xa + 0.012, 0, kGlass, { axis: 'x', as: { sharp: true, solid: false } });
+    for (const [xa, j] of [[x0 + 0.004, 0], [x1 - 0.016, 1]]) T.prism('glass.end.' + j, 'glass.case', [[yf + 0.004, zTop - 0.003], ...arc.slice(1).map(([y, z]) => [y, z]), [yR, zTop - 0.003]].reverse().filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 0.004).reverse(), xa, xa + 0.012, 0, kGlass, { axis: 'x', as: { sharp: true, solid: false } });
     // the top rail over the glass's back edge, on posts at the ends; the staff's rail along the back
     box('rail.top', 'stainless', x0, x1, yR - 0.03, yR + 0.05, H - 0.03, H, N(0.004, 0), kSteel);
     for (const [xa, j] of [[x0, 0], [x1 - 0.025, 1]]) box('rail.post.' + j, 'stainless', xa, xa + 0.025, yR - 0.03, yR + 0.05, zTop, H - 0.03, N(0.003, 0), kSteel);

@@ -348,7 +348,7 @@
   const BK = { fermenter: { w: [0.9, 1.3], d: [0.9, 1.3], h: [2.4, 3.2] }, row: { w: [3.0, 5.0], d: [1.2, 1.4], h: [2.6, 3.2] }, brewhouse: { w: [2.6, 3.6], d: [1.3, 1.6], h: [2.2, 2.8] } };
   F.family({
     id: 'brewing', name: 'Brewing tanks', kind: 'equipment',
-    budget: (s) => ({ l0: { fermenter: 6000, row: 22000, brewhouse: 16000 }[s.kind], l1: { fermenter: 300, row: 900, brewhouse: 600 }[s.kind] }),
+    budget: (s) => ({ l0: { fermenter: 11000, row: 44000, brewhouse: 16000 }[s.kind], l1: { fermenter: 300, row: 900, brewhouse: 600 }[s.kind] }),
     slots: { kind: Object.keys(BK) },
     dims: { w: (s) => BK[s.kind].w, d: (s) => (s.kind === 'fermenter' ? [s.w, s.w] : BK[s.kind].d), h: (s) => BK[s.kind].h },
     rules: () => [],
@@ -363,22 +363,34 @@
     const T = F.kitTools(m, hi), { box, lathe, rod } = T;
     const W = s.w, D = s.d, H = s.h, x0 = -W / 2, x1 = W / 2, yf = -D / 2, yb = D / 2;
     // what a tank's side has: bands round it, a dial, a gauge glass up its side, a plate with its number
-    const PI2 = Math.PI * 2, kDk = lin(0x26282c), fit = (id, cx, cy, r, z0, z1, zm) => {
+    const PI2 = Math.PI * 2, kDk = lin(0x26282c), fit = (id, cx, cy, r, z0, z1, zm, plain) => {
       const on = (a, d) => [cx + Math.sin(a) * (r + d), cy - Math.cos(a) * (r + d)], dir = (a) => [Math.sin(a), -Math.cos(a), 0];
       for (const f of [0.03, 0.5, 0.97]) { const z = f < 0.1 ? z0 + 0.19 : z0 + (z1 - z0) * f; if (f < 0.9 && Math.abs(z - zm) < 0.24) continue; /* (the low one clear of the legs' tops) */ lathe(id, 'stainless', [cx, cy, z - 0.014], [0, 0, 1], [[0, r + 0.001], [0.004, r + 0.0055], [0.024, r + 0.0055], [0.028, r + 0.001]], 48, kSteel); }
       { const a = 0.62, [x, y] = on(a, -0.008), z = Math.min(z1 - 0.12, zm + 0.12), p = (d) => on(a, d); lathe(id + '.dial', 'chrome', [x, y, z], dir(a), [[0, 0.013], [0.04, 0.013], [0.041, 0.05], [0.062, 0.05]], 20, kSteel); lathe(id + '.dial', 'paper', [...p(0.05), z], dir(a), [[0, 0.043], [0.0065, 0.043]], 18, lin(0xf4f2ea)); const q = p(0.0588), t = [Math.cos(a), Math.sin(a)]; rod(id + '.dial', 'powder', [q[0] - t[0] * 0.006, q[1] - t[1] * 0.006, z - 0.006], [q[0] + t[0] * 0.024, q[1] + t[1] * 0.024, z + 0.024], 0.0024, lin(0xc0281e), { n: 5 }); }
-      { const a = -0.66, za = z0 + (z1 - z0) * 0.16, zb2 = z0 + (z1 - z0) * 0.86, g = on(a, 0.045), n = on(a, -0.008); for (const z of [za, zb2]) { rod(id + '.sight', 'chrome', [...n, z], [...on(a, 0.06), z], 0.011, kSteel, { n: 8 }); lathe(id + '.sight', 'chrome', [...g, z - 0.018], [0, 0, 1], [[0, 0.016], [0.036, 0.016]], 10, kSteel); } rod(id + '.sight', 'gloss', [...g, za + 0.016], [...g, za + (zb2 - za) * 0.62], 0.0085, lin(0xb8742a), { n: 8 }); rod(id + '.sight', 'gloss', [...g, za + (zb2 - za) * 0.62], [...g, zb2 - 0.016], 0.0085, lin(0xe4ecec), { n: 8 }); }
+      if (!plain) { const a = -0.66, za = z0 + (z1 - z0) * 0.16, zb2 = z0 + (z1 - z0) * 0.86, g = on(a, 0.045), n = on(a, -0.008); for (const z of [za, zb2]) { rod(id + '.sight', 'chrome', [...n, z], [...on(a, 0.06), z], 0.011, kSteel, { n: 8 }); lathe(id + '.sight', 'chrome', [...g, z - 0.018], [0, 0, 1], [[0, 0.016], [0.036, 0.016]], 10, kSteel); } rod(id + '.sight', 'gloss', [...g, za + 0.016], [...g, za + (zb2 - za) * 0.62], 0.0085, lin(0xb8742a), { n: 8 }); rod(id + '.sight', 'gloss', [...g, za + (zb2 - za) * 0.62], [...g, zb2 - 0.016], 0.0085, lin(0xe4ecec), { n: 8 }); }
     };
     // a conical fermenter: legs, the cone, the cylinder, a domed top, a manway and a valve
     const tank = (id, cx, cy, r, zb, top, cone) => {
       const zc = zb + cone;
-      for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; const lr = hi ? r + 0.012 : r * 0.8; rod(id + '.leg.' + i, 'stainless', [cx + Math.cos(a) * lr, cy + Math.sin(a) * lr, 0], [cx + Math.cos(a) * lr, cy + Math.sin(a) * lr, hi ? zc + 0.15 : zb + 0.004], 0.03, kSteel, { n: N(12, 6) }); }
+      for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; const lr = hi ? r + 0.012 : r * 0.8; rod(id + '.leg.' + i, 'stainless', [cx + Math.cos(a) * lr, cy + Math.sin(a) * lr, hi ? 0.012 : 0], [cx + Math.cos(a) * lr, cy + Math.sin(a) * lr, hi ? zc + 0.15 : zb + 0.004], 0.03, kSteel, { n: N(12, 6) }); }
       lathe(id, 'stainless', [cx, cy, zb], [0, 0, 1], [[0, 0.05], [cone * 0.5, r * 0.52], [cone, r], [cone + 0.04, r], [top - zb - r * 0.3, r], [top - zb - r * 0.2, r * 0.97], [top - zb - r * 0.12, r * 0.88], [top - zb - r * 0.05, r * 0.6], [top - zb, 0.08]], N(48, 16), kSteel);
       lathe(id + '.manway', 'stainless', [cx, cy - r + 0.01, zc + 0.35], [0, -1, 0], hi ? [[0, 0.16], [0.05, 0.16], [0.06, 0.12]] : [[0, 0.16], [0.05, 0.16], [0.095, 0.07]], N(16, 8), kSteel);
       if (hi) {
         rod(id + '.valve', 'stainless', [cx, cy, zb + 0.004], [cx, cy, zb - 0.12], 0.03, kSteel, { n: 8 });
         lathe(id + '.valve.handle', 'plastic', [cx, cy - 0.03, zb - 0.1], [0, -1, 0], [[0, 0.02], [0.08, 0.02]], 8, lin(0xd82a2a));
-        fit(id, cx, cy, r, zc, top - r * 0.3, zc + 0.35);
+        fit(id, cx, cy, r, zc, top - r * 0.3, zc + 0.35, true);
+        // (its number and what is in it; the box that keeps it cold; the pipe its gas leaves by, down into a bucket of water)
+        const j = +(id.split('.')[1] || 0), sd = ((s.colors.seed | 0) >>> 0) + j, zp = zc + (top - r * 0.3 - zc) * 0.8, fy = cy - r - 0.02, dk = kDk, at = (a, R, z) => [cx + Math.sin(a) * R, cy - Math.cos(a) * R, z];
+        box(id + '.plate', 'powder', cx - 0.17, cx + 0.17, fy, cy - r + 0.004, zp - 0.12, zp + 0.12, 0.003, dk); F.words(m, id + '.plate', 'paper', String(j + 1), cx, zp - 0.005, 0.1, fy - 0.0042, fy + 0.0004, lin(0xf4f2ea));
+        F.words(m, id + '.plate', 'paper', ['PALE ALE', 'STOUT', 'PILSNER', 'WHEAT', 'AMBER', 'LAGER'][sd % 6], cx, zp - 0.085, 0.05, fy - 0.0042, fy + 0.0004, lin(0xf0c860), { wide: 0.3 });
+        { const x = cx + r * 0.33, yk = cy - Math.sqrt(r * r - (r * 0.33 - 0.07) ** 2) + 0.012, y = yk - 0.03, z = zc + (top - r * 0.3 - zc) * 0.5 + 0.02; box(id + '.control', 'plastic', x - 0.07, x + 0.07, y - 0.05, yk, z, z + 0.17, 0.006, lin(0xd8dadc)); box(id + '.control', 'lamp', x - 0.052, x + 0.052, y - 0.0535, y - 0.0495, z + 0.095, z + 0.15, 0, lin(0x2a0c0c), sharp); F.words(m, id + '.control', 'lamp', String(34 + (sd * 7) % 33), x, z + 0.105, 0.034, y - 0.0572, y - 0.0525, lin(0xff5a3a)); for (let i = 0; i < 3; i++) lathe(id + '.control', 'plastic', [x - 0.036 + i * 0.036, y - 0.0495, z + 0.045], [0, -1, 0], [[0, 0.012], [0.008, 0.011]], 10, lin([0x2f9a4a, 0x3a3e44, 0xc8302a][i])); }
+        { const a = -0.55, R = r + 0.036, P = [at(a, r * 0.52, top - 0.021), at(a, r * 0.72, top - 0.016), at(a, r * 0.88, top - 0.022), at(a, r + 0.012, top - 0.055), at(a, R, top - 0.13), at(a, R, zc - 0.02), at(a, R, zc - 0.2), at(-0.4, r * 0.62, 0.46), at(-0.4, r * 0.62, 0.12)]; T.m2 = 0; m.as(id + '.gas', 'stainless', () => K.sweepPath(m, P, Array.from({ length: 8 }, (_, i) => [Math.cos(i * PI2 / 8) * 0.014, Math.sin(i * PI2 / 8) * 0.014]), kSteel, [Math.cos(a), Math.sin(a), 0]), { joint: true });
+          for (const f of [0.2, 0.85]) { const z = zc + (top - r * 0.3 - zc) * f; rod(id + '.gas.clip', 'chrome', at(a, r - 0.006, z), at(a, R + 0.017, z), 0.009, kSteel, { n: 8 }); lathe(id + '.gas.clip', 'chrome', at(a, R, z - 0.012), [0, 0, 1], [[0, 0.02], [0.024, 0.02]], 12, kSteel); }
+          const [bx, by] = at(-0.4, r * 0.62, 0); lathe(id + '.bucket', 'plastic', [bx, by, 0], [0, 0, 1], [[0, 0.085], [0.006, 0.09], [0.235, 0.105], [0.24, 0.112], [0.258, 0.112], [0.258, 0.1], [0.2, 0.098]], 22, lin([0xf0f0ec, 0x3a6ab0, 0xe0b430][sd % 3]), { as: { solid: false } }); lathe(id + '.bucket.water', 'gloss', [bx, by, 0.18], [0, 0, 1], [[0, 0.099], [0.012, 0.099]], 20, lin(0x9ab4bc), { as: { solid: false } }); }
+        // (the cold line in and out, each with its tap; a small tap to taste from; feet)
+        for (const [q, z] of [[0, zc + 0.24], [1, zc + (top - r * 0.3 - zc) * 0.9]]) { rod(id + '.cold', 'rubber', at(1.0, r - 0.006, z), at(1.0, r + 0.05, z), 0.019, dk, { n: 10 }); lathe(id + '.cold.tap', 'plastic', at(1.0, r + 0.049, z), [Math.sin(1.0), -Math.cos(1.0), 0], [[0, 0.026], [0.014, 0.026]], 12, lin(q ? 0xc8382c : 0x2f6aa8)); }
+        { const z = zc + 0.62, p = at(-0.24, r - 0.006, z), q = at(-0.24, r + 0.055, z); rod(id + '.tap', 'chrome', p, q, 0.01, kSteel, { n: 10 }); rod(id + '.tap', 'chrome', [q[0], q[1] + 0.008, z + 0.002], [q[0], q[1] + 0.008, z - 0.05], 0.008, kSteel, { n: 8 }); box(id + '.tap', 'plastic', q[0] - 0.007, q[0] + 0.007, q[1] + 0.002, q[1] + 0.014, z + 0.006, z + 0.06, 0.002, lin(0x26282c)); }
+        for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; lathe(id + '.foot', 'stainless', [cx + Math.cos(a) * (r + 0.012), cy + Math.sin(a) * (r + 0.012), 0], [0, 0, 1], [[0, 0.046], [0.008, 0.046], [0.0125, 0.038]], 14, kSteel); }
         lathe(id + '.manway', 'chrome', [cx, cy - r - 0.049, zc + 0.35], [0, -1, 0], [[0, 0.018], [0.045, 0.018], [0.05, 0.012]], 10, kSteel); for (let i = 0; i < 4; i++) { const a = i * PI2 / 4 + 0.4; rod(id + '.manway', 'chrome', [cx, cy - r - 0.085, zc + 0.35], [cx + Math.cos(a) * 0.075, cy - r - 0.085, zc + 0.35 + Math.sin(a) * 0.075], 0.006, kSteel, { n: 6 }); }
       } else rod(id + '.valve', 'stainless', [cx, cy, zb + 0.004], [cx, cy, zb - 0.12], 0.03, kSteel, { n: 4 });
     };
@@ -386,6 +398,8 @@
     else if (s.kind === 'row') {
       const n = Math.max(2, Math.floor(W / 1.1)), r = Math.min(0.5, W / n / 2 - 0.05, D / 2 - 0.05);
       for (let i = 0; i < n; i++) tank(i ? 'vessel.' + i : 'vessel', x0 + W * ((i + 0.5) / n), 0, r, 0.45, H, 0.5);
+      // (the cold water goes along the back of them all, out and home again)
+      const xe = W * (0.5 - 0.5 / n) + 0.12; for (const [i, z] of [[0, 1.5], [1, 1.62]]) { rod('coldline.' + i, 'rubber', [-xe, r + N(0.024, 0.012), z], [xe, r + N(0.024, 0.012), z], 0.02, kDk, { n: N(10, 4) }); for (let j = 0; j < n; j++) { const x = x0 + W * ((j + 0.5) / n); if (hi) lathe('coldline.' + i, 'stainless', [x - 0.02, r + 0.024, z], [1, 0, 0], [[0, 0.0235], [0.04, 0.0235]], 10, kSteel); } }
     } else {
       // the brewhouse: a platform with two vessels on it and the pipe between them
       const pz = 0.4;

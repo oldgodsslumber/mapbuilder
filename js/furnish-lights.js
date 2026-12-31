@@ -118,7 +118,7 @@
     return out;
   };
 
-  const L0 = { troffer: 3000, downlight: 1200, batten: 2000, track: 5000, linear: 2000, pendant: 2600, chandelier: 9000, fan: 4500, lantern: 4000, bulkhead: 3000, festoon: 7000, sconce: 3000, picture: 2000, cove: 1600, table: 2200, banker: 2400, floor: 2200, andon: 3600, candle: 1000, undercab: 800 };
+  const L0 = { troffer: 3000, downlight: 1200, batten: 2000, track: 5000, linear: 2000, pendant: 2600, chandelier: 9000, fan: 4500, lantern: 4000, bulkhead: 3000, festoon: 7000, sconce: 3000, picture: 2000, cove: 5000, table: 2200, banker: 2400, floor: 2200, andon: 3600, candle: 1000, undercab: 800 };
   F.family({
     id: 'light', name: 'Light fixtures', kind: 'light',
     budget: (s) => ({ l0: L0[s.kind], l1: Math.round(L0[s.kind] / 4) }),
@@ -573,7 +573,9 @@
         KEEP = /^(shelf|lip|strip)$/;
         const yb = D / 2, t = 0.018;
         box('shelf', 'powder', -W / 2 + 0.002, W / 2 - 0.002, -D / 2 + 0.003, yb, 0, t, 0.003, kW, WALL);
-        box('lip', 'powder', -W / 2, W / 2, -D / 2, -D / 2 + t, t - 0.002, H, 0.003, kW);
+        const g9 = hi ? 0.009 : 0; box('lip', 'powder', -W / 2, W / 2, -D / 2 + g9, -D / 2 + t, t - 0.002, H, 0.002, kW);
+        // (molded: a bead low on it, a round one under its top; closed ends; the little lamps along the strip)
+        if (hi) { const f = -D / 2 + g9; box('lip.molding', 'powder', -W / 2 + 0.001, W / 2 - 0.001, -D / 2, f + 0.0013, H - 0.017, H - 0.0012, 0, kW); box('lip.molding', 'powder', -W / 2 + 0.0024, W / 2 - 0.0024, -D / 2 + 0.004, f + 0.0026, H - 0.027, H - 0.0165, 0, kW); box('lip.molding', 'powder', -W / 2 + 0.001, W / 2 - 0.001, -D / 2 + 0.003, f + 0.0013, 0.0215, 0.033, 0, kW); for (const e of [-1, 1]) box('lip.end', 'powder', e > 0 ? W / 2 - 0.012 : -W / 2 + 0.0025, e > 0 ? W / 2 - 0.0025 : -W / 2 + 0.012, -D / 2 + t - 0.001, yb, t - 0.001, H - 0.03, 0.002, kW, WALL); const k9 = Math.min(30, Math.floor(W / 0.08)); for (let i = 0; i < k9; i++) { const x = -W / 2 + 0.05 + ((W - 0.1) * (i + 0.5)) / k9; box('strip.lamp', 'lamp', x - 0.006, x + 0.006, -D / 2 + t + 0.014, -D / 2 + t + 0.026, t + 0.0075, t + 0.0115, 0, lin(0xffffff), SH); } }
         box('strip', 'lamp', -W / 2 + 0.02, W / 2 - 0.02, -D / 2 + t + 0.01, -D / 2 + t + 0.03, t - 0.002, t + 0.008, 0, kG, SH);
         const n = Math.max(1, Math.round(W / 1.2));
         for (let i = 0; i < n; i++) L([-W / 2 + (W * (i + 0.5)) / n, 0, H + 0.25], 0.9 * (W / n), 3.5);

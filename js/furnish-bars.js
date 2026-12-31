@@ -17,7 +17,7 @@
 
   F.family({
     id: 'bar', name: 'Bars', kind: 'bar',
-    budget: (s) => ({ l0: Math.round(3500 * runOf(s) + (s.taps === 'tower' ? 3000 : 0) + (s.well && s.well !== 'none' ? 1500 : 0) + 2000), l1: Math.round(350 * runOf(s) + 400 + (s.well && s.well !== 'none' ? 100 : 0)) }),
+    budget: (s) => ({ l0: Math.round(8500 * runOf(s) + (s.taps === 'tower' ? 3000 : 0) + (s.well && s.well !== 'none' ? 1500 : 0) + 2000), l1: Math.round(350 * runOf(s) + 400 + (s.well && s.well !== 'none' ? 100 : 0)) }),
     slots: {
       plan: ['straight', 'L', 'U', 'island'],
       front: ['panelled', 'tufted', 'tile', 'corrugated', 'log', 'boards', 'slats'], // (boards: plain wide ones, edge to edge; slats: narrow uprights over a dark ground)
@@ -103,7 +103,7 @@
     // die's end there takes the front's material), topA, topB (the top's run), backA, backB (the
     // underbar's run), hatch }
     const segs = [];
-    let station = 0;
+    let station = 0, bayNo = 0; const r9 = F.rng((s.colors.handles | 0) * 31 + Math.round(s.length * 1000)), coolLook = Math.floor(r9() * 3), topLook = Math.floor(r9() * 3); // (coolers: glass doors, steel ones, or by turns)
     const yEnd = I ? y1 - dieD : y1; // (where the side runs end: an island's back run closes them)
     // the main run along y0, customers -y
     segs.push({ o: [x0, y0, 0], u: [1, 0, 0], v: [0, 1, 0], len: A, cornerA: L, cornerB: U, topA: -(L ? ov : 0.03), topB: A + (U ? ov : 0.03), backA: L ? D : 0.02, backB: A - (U ? D : 0.02), freeA: !L, freeB: !U, name: '' });
@@ -114,7 +114,7 @@
     function segment(g) {
       const v0 = m.pos.length;
       const P = (a, b, c) => add(add(add(g.o, scl(g.u, a)), scl(g.v, b)), [0, 0, c]);
-      const W3 = [0, 0, 1];
+      const W3 = [0, 0, 1], up9 = W3;
       // a box in the frame (long ones as bars, so they make no slivers)
       const cub = (name, mat, a0, a1, b0, b1, c0, c1, r, k, opts = {}) => m.as(name, mat, () => {
         const ha = (a1 - a0) / 2, hb = (b1 - b0) / 2, hc = (c1 - c0) / 2, C = P((a0 + a1) / 2, (b0 + b1) / 2, (c0 + c1) / 2);
@@ -213,21 +213,50 @@
       if (b1 - b0 > 0.4) {
         const bays = Math.max(1, Math.round((b1 - b0) / 0.6)), bw = (b1 - b0) / bays;
         cub(nm('underbar.kick'), 'vinyl', b0 + 0.003, b1 - 0.003, vb0 + 0.02, D - 0.06, 0, kH, 0, kDark, sharp);
+        // (an end that shows: framed, a rail across it, slots, a towel on its bar)
+        if (hi) for (const [free, u, e] of [[g.freeA, b0 + 0.002, -1], [g.freeB && !g.hatch, b1 - 0.002, 1]]) if (free) {
+          const k = kSteel.map((v) => v * 0.8), S9 = (n, mt, d, p, q, c, f, kk) => cub(nm(n + (e < 0 ? '.0' : '.1')), mt, e < 0 ? u - d : u - 0.0012, e < 0 ? u + 0.0012 : u + d, p, q, c, f, 0, kk, sharp), p = vb0 + 0.02, q = D - 0.045, z0 = kH + 0.03, z1 = uz - 0.055, zm = 0.42;
+          F.rim((a, b, c, f) => S9('end.frame', 'stainless', 0.0042, a, b, c, f, k), p, q, z0, z1, 0.03); S9('end.frame', 'stainless', 0.0042, p + 0.0295, q - 0.0295, zm, zm + 0.03, k); for (let j = 0; j < 7; j++) S9('end.vent', 'rubber', 0.0034, p + 0.12, q - 0.12, z0 + 0.07 + j * 0.022, z0 + 0.08 + j * 0.022, kDark);
+          const o = u + e * 0.022, zb = z1 - 0.07, v0 = (p + q) / 2 - 0.17, v1 = (p + q) / 2 + 0.17; rod(nm('end.bar.' + e), 'chrome', P(o, v0, zb), P(o, v1, zb), 0.006, kSteel, { n: 8 }); for (const v of [v0 + 0.01, v1 - 0.01]) rod(nm('end.bar.' + e), 'chrome', P(u - e * 0.002, v, zb), P(o, v, zb), 0.005, kSteel, { n: 7 });
+          const kT = lin([0xf0ece2, 0x8a2a2a, 0x2a4a6a][topLook]); for (let j = 0; j < 5; j++) { const v = v0 + 0.05 + j * 0.036, h = 0.17 + 0.012 * Math.sin(j * 1.7), d = 0.003 * (j % 2); cub(nm('end.towel.' + e), 'cloth.knit', Math.min(o + e * (0.0068 + d), o + e * (0.0125 + d)), Math.max(o + e * (0.0068 + d), o + e * (0.0125 + d)), v, v + 0.0365, zb - h, zb + 0.006, 0, kT, sharp); cub(nm('end.towel.' + e), 'cloth.knit', Math.min(o - e * (0.0068 + d), o - e * (0.0118 + d)), Math.max(o - e * (0.0068 + d), o - e * (0.0118 + d)), v, v + 0.0365, zb - h * 0.8, zb + 0.006, 0, kT, sharp); } cub(nm('end.towel.' + e), 'cloth.knit', o - 0.0158, o + 0.0158, v0 + 0.05, v0 + 0.05 + 0.1805, zb + 0.0056, zb + 0.0106, 0, kT, sharp);
+        }
+        // (a service panel on a steel front: its folded edge, screws, slots at the foot)
+        const plate9 = (i, q0, q1, zt, f) => { const k = kSteel.map((v) => v * f), a = q0 + 0.03, b = q1 - 0.03, z0 = kH + 0.03; F.rim((u, w, c, d) => cub(nm('plate.' + i), 'stainless', u, w, D - 0.0212, D - 0.0164, c, d, 0, k, sharp), a, b, z0, zt, 0.016); for (const x of [a + 0.034, b - 0.034]) for (const z of [z0 + 0.034, zt - 0.034]) lathe(nm('plate.screw.' + i), 'chrome', P(x, D - 0.0205, z), g.v, [[0, 0.006], [0.0038, 0.0045]], 7, kSteel); { const c = (a + b) / 2, z1 = z0 + 0.175; cub(nm('plate.' + i), 'stainless', a + 0.0155, b - 0.0155, D - 0.0212, D - 0.0166, z1 - 0.014, z1, 0, k, sharp); cub(nm('plate.' + i), 'stainless', c - 0.007, c + 0.007, D - 0.0212, D - 0.0166, z1 - 0.0004, zt - 0.0155, 0, k, sharp); for (const e of [-1, 1]) cub(nm('plate.pull.' + i), 'chrome', c + e * 0.034 - 0.006, c + e * 0.034 + 0.006, D - 0.0206, D - 0.004, z1 + 0.05, z1 + 0.16, 0.002, kSteel); } for (let q = 0; q < 6; q++) cub(nm('plate.vent.' + i), 'rubber', a + 0.09, b - 0.09, D - 0.0206, D - 0.0172, z0 + 0.05 + q * 0.018, z0 + 0.058 + q * 0.018, 0, kDark, sharp); };
         for (let i = 0; i < bays; i++) {
           const q0 = b0 + i * bw + 0.002, q1 = b0 + (i + 1) * bw - 0.002, kind = s.under === 'coolers' ? 'cooler' : ['well', 'sink', 'cooler'][station++ % 3]; // (stations cycle along the whole bar)
           const ub = nm('underbar.' + i);
-          if (kind === 'cooler') {
+          if (hi && kind === 'cooler') {
+            // (what stands on its work top: glasses upside down on a ribbed mat; a board, limes and a knife; tins, a napkin caddy, straws)
+            const cx = (q0 + q1) / 2, e = Math.min(0.2, (q1 - q0) / 2 - 0.03), up = [0, 0, 1], see = { as: { sharp: true, solid: false } }, z = uz - 0.0006, what = (topLook + bayNo) % 4;
+            if (what === 0) { cub(nm('mat.' + i), 'rubber', cx - e, cx + e, 0.5, 0.82, z, uz + 0.007, 0, lin(0x1c1d1f), sharp); for (let j = 0; j < 9; j++) cub(nm('mat.' + i), 'rubber', cx - e + 0.012, cx + e - 0.012, 0.52 + j * 0.034, 0.53 + j * 0.034, uz + 0.0065, uz + 0.011, 0, lin(0x2e3033), sharp); const n = Math.floor((2 * e - 0.02) / 0.095); for (let j = 0; j < n * 2; j++) lathe(nm('pint.' + i), 'glass', P(cx - e + 0.055 + (j % n) * 0.095, j < n ? 0.59 : 0.72, uz + 0.0105), up, [[0, 0.043], [0.002, 0.044], [0.143, 0.033], [0.146, 0.03]], 14, lin(0xe4eeee), see); }
+            else if (what === 1) { cub(nm('board.' + i), 'maple', cx - e + 0.02, cx + e - 0.02, 0.54, 0.78, z, uz + 0.018, 0.004, lin(0xc89a5c), wd([1, 0, 0])); for (let j = 0; j < 5; j++) { const r = 0.024, a = cx - e + 0.065 + (j % 3) * 0.052, b = j < 3 ? 0.6 : 0.645; lathe(nm('lime.' + i), 'gloss', P(a + (j > 2 ? 0.025 : 0), b, uz + 0.0175), up, [[0, 0.008], [0.006, 0.018], [r * 0.95, r], [r * 1.7, 0.016], [r * 1.92, 0.004]], 12, lin(j === 1 ? 0xe8c83a : 0x6a9a3a)); } cub(nm('knife.' + i), 'stainless', cx + e - 0.17, cx + e - 0.05, 0.728, 0.746, uz + 0.0175, uz + 0.0212, 0, kSteel, sharp); cub(nm('knife.grip.' + i), 'plastic', cx + e - 0.26, cx + e - 0.169, 0.728, 0.744, uz + 0.0174, uz + 0.032, 0.003, kDark); }
+            else if (what === 2) { for (const [a, b, h, r] of [[-0.13, 0.6, 0.18, 0.045], [-0.03, 0.56, 0.14, 0.041]]) lathe(nm('tin.' + i), 'stainless', P(cx + a, b, z), up, [[0, r * 0.7], [0.004, r * 0.74], [h - 0.006, r], [h, r + 0.002], [h - 0.012, r - 0.006]], 18, kSteel); lathe(nm('jigger.' + i), 'stainless', P(cx - 0.05, 0.69, z), up, [[0, 0.021], [0.04, 0.007], [0.046, 0.007], [0.1, 0.024]], 14, kSteel); const a = cx + 0.05, b = Math.min(cx + 0.18, q1 - 0.02); cub(nm('caddy.' + i), 'plastic', a, b, 0.55, 0.72, z, uz + 0.05, 0.003, kDark); cub(nm('napkins.' + i), 'paper', a + 0.012, b - 0.012, 0.56, 0.65, uz + 0.0495, uz + 0.085, 0, lin(0xf2f0ea), sharp); for (let j = 0; j < 8; j++) { const c = P(a + 0.02 + (j % 4) * 0.026, 0.675 + (j > 3 ? 0.022 : 0), uz + 0.049); rod(nm('straw.' + i), 'gloss', c, add(c, [0, 0, 0.1 + (j % 3) * 0.012]), 0.0032, lin(j % 2 ? 0x1e1e20 : 0xc83a34), { n: 5 }); } }
+          }
+          if (hi && kind === 'cooler' && (coolLook === 0 || (coolLook === 2 && bayNo % 2 === 0))) {
+            // a glass-door cooler: a black case with a vented foot, a lit inside, two levels of bottles and cans behind two framed doors
+            const kB = lin(0x202226), dT = kH + 0.065, zs = 0.478, bk = D - 0.2; bayNo++;
+            cub(ub, 'powder', q0, q1, vb0, D - 0.02, kH, dT, 0, kB, sharp); cub(ub, 'stainless', q0, q1, vb0, D - 0.02, uz - 0.045, uz, 0.003, kSteel); for (const [a, b] of [[q0, q0 + 0.018], [q1 - 0.018, q1]]) cub(ub, 'powder', a, b, vb0, D - 0.0205, dT - 0.0005, uz - 0.0445, 0, kB, sharp); cub(nm('cooler.back.' + i), 'gloss', q0 + 0.0175, q1 - 0.0175, bk - 0.02, bk, dT - 0.0005, uz - 0.0445, 0, lin(0xb8bec4), sharp); cub(nm('cooler.shelf.' + i), 'galvanized', q0 + 0.0176, q1 - 0.0176, bk - 0.0005, D - 0.05, zs - 0.006, zs, 0, kSteel, sharp); cub(nm('cooler.light.' + i), 'lamp', q0 + 0.03, q1 - 0.03, D - 0.052, D - 0.036, uz - 0.056, uz - 0.0445, 0, lin(0xeaf4ff), sharp);
+            for (let j = 0; j < 3; j++) cub(nm('cooler.vent.' + i), 'powder', q0 + 0.03, q1 - 0.03, D - 0.0205, D - 0.013, kH + 0.012 + j * 0.017, kH + 0.02 + j * 0.017, 0, lin(0x5a5e64), sharp);
+            for (let j = 0; j < 2; j++) {
+              const d0 = q0 + (j * (q1 - q0)) / 2 + 0.002, d1 = q0 + ((j + 1) * (q1 - q0)) / 2 - 0.002, z0 = dT + 0.004, z1 = uz - 0.048, a0 = Math.max(d0 + 0.03, q0 + 0.03), a1 = Math.min(d1 - 0.03, q1 - 0.03), n = Math.max(2, Math.floor((a1 - a0) / 0.066)), p = (a1 - a0) / n;
+              F.rim((u, w, e, f) => cub(nm('cooler.door.' + i + '.' + j), 'powder', u, w, D - 0.0205, D - 0.003, e, f, 0, kB, sharp), d0, d1, z0, z1, 0.026); cub(nm('cooler.glass.' + i + '.' + j), 'glass', d0 + 0.0255, d1 - 0.0255, D - 0.014, D - 0.0095, z0 + 0.0255, z1 - 0.0255, 0, lin(0xd8e4e8), { as: { sharp: true, solid: false } }); const hx = j ? d0 + 0.013 : d1 - 0.013; cub(nm('cooler.handle.' + i + '.' + j), 'chrome', hx - 0.006, hx + 0.006, D - 0.0035, D + 0.014, 0.46, 0.66, 0.002, kSteel);
+              for (const z of [dT - 0.0006, zs - 0.0006]) for (let q = 0; q < n; q++) { const w9 = Math.floor(r9() * 6), a = a0 + (q + 0.5) * p, kL = lin([0xe8dcb8, 0xc83a34, 0x2a5a8a, 0x3a7a4a, 0xe8b830, 0xf0f0ec][(w9 * 5 + q) % 6]); if (w9 < 4) { lathe(nm('beer.' + i), 'glass', P(a, D - 0.095, z), up9, [[0, 0.027], [0.003, 0.0295], [0.128, 0.0295], [0.163, 0.013], [0.208, 0.012], [0.21, 0.014], [0.221, 0.013]], 9, lin([0x5a3010, 0x4a260c, 0x1e4a28, 0xc8d4cc][w9]), { as: { sharp: false, solid: false } }); lathe(nm('beer.label.' + i), 'paper', P(a, D - 0.095, z + 0.045), up9, [[0, 0.0318], [0.05, 0.0318]], 9, kL); } else for (let c = 0; c < 2; c++) lathe(nm('can.' + i), 'gloss', P(a, D - 0.095, z + c * 0.1215), up9, [[0, 0.024], [0.008, 0.031], [0.112, 0.031], [0.122, 0.025]], 10, kL); }
+            }
+          } else if (kind === 'cooler') {
+            bayNo++;
             cub(ub, 'stainless', q0, q1, vb0, D - 0.02, kH, uz, 0.003, kSteel);
             // two doors on the staff face with bar handles
             for (let j = 0; j < 2; j++) {
               const d0 = q0 + (j * (q1 - q0)) / 2 + 0.004, d1 = q0 + ((j + 1) * (q1 - q0)) / 2 - 0.004;
               cub(nm('cooler.door.' + i + '.' + j), 'stainless', d0, d1, D - 0.02, D - 0.004, kH + 0.02, uz - 0.04, 0.003, kSteel);
               cub(nm('cooler.handle.' + i + '.' + j), 'stainless', (d0 + d1) / 2 - 0.08, (d0 + d1) / 2 + 0.08, D - 0.004, D + 0.016, uz - 0.08, uz - 0.065, 0.003, kSteel);
+              if (hi) { F.rim((u, w, e, f) => cub(nm('cooler.door.' + i + '.' + j), 'stainless', u, w, D - 0.0045, D - 0.0006, e, f, 0, kSteel.map((v) => v * 0.86), sharp), d0 + 0.004, d1 - 0.004, kH + 0.024, uz - 0.044, 0.016); for (let q = 0; q < 6; q++) cub(nm('cooler.vent.' + i), 'rubber', d0 + 0.05, d1 - 0.05, D - 0.0052, D - 0.0012, kH + 0.07 + q * 0.018, kH + 0.078 + q * 0.018, 0, kDark, sharp); lathe(nm('cooler.lock'), 'chrome', P(j ? d0 + 0.035 : d1 - 0.035, D - 0.005, uz - 0.1), g.v, [[0, 0.009], [0.005, 0.0075]], 10, kSteel); if (!j) { const a = (d0 + d1) / 2; cub(nm('cooler.badge'), 'plastic', a - 0.04, a + 0.04, D - 0.005, D + 0.0005, 0.56, 0.6, 0, kDark, sharp); cub(nm('cooler.temp'), 'screen', a - 0.026, a + 0.026, D + 0.0001, D + 0.0036, 0.568, 0.592, 0, lin(0x58c8e8), sharp); } }
             }
           } else if (kind === 'well') {
             // an ice well: a stainless bin open at the top, ice in it; the speed rail on the staff face
             cub(ub, 'stainless', q0, q1, vb0, D - 0.02, kH, uz - 0.12, 0.003, kSteel);
             for (const [a, b, c, d, j] of [[q0, q1, vb0, vb0 + 0.015, 0], [q0, q1, D - 0.035, D - 0.02, 1], [q0, q0 + 0.015, vb0 + 0.015, D - 0.035, 2], [q1 - 0.015, q1, vb0 + 0.015, D - 0.035, 3]]) cub(nm('well.' + i + '.wall.' + j), 'stainless', a, b, c, d, uz - 0.12, uz, 0.002, kSteel);
+            if (hi) plate9(i, q0, q1, uz - 0.14, 0.86);
             cub(nm('well.' + i + '.ice'), 'food', q0 + 0.015, q1 - 0.015, vb0 + 0.015, D - 0.035, uz - 0.12, uz - 0.03, 0, lin(0xf0f4f6), sharp);
             // the speed rail: a shelf with a lip, bottles standing in it
             const zr = 0.52;
@@ -242,6 +271,7 @@
           } else {
             // a bar sink: a cabinet, a stainless basin top, a gooseneck tap
             cub(ub, 'stainless', q0, q1, vb0, D - 0.02, kH, uz - 0.02, 0.003, kSteel);
+            if (hi) plate9(i, q0, q1, uz - 0.05, 0.86);
             cub(nm('sink.' + i), 'stainless', q0, q1, vb0, D - 0.02, uz - 0.02, uz, 0.002, kSteel);
             if (hi) m.as(nm('sink.' + i + '.basin'), 'iron', () => rbox(m, P((q0 + q1) / 2, (vb0 + D - 0.02) / 2, uz), g.u, (q1 - q0) / 2 - 0.06, g.v, (D - 0.02 - vb0) / 2 - 0.05, W3, 0.002, 0, lin(0x6a6e72)), { joint: true, sharp: true });
             const tap = P((q0 + q1) / 2, vb0 + 0.03, uz);

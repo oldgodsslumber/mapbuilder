@@ -219,9 +219,9 @@
         // the display case (a pastry case): glass at the front, sliding glass doors at the staff side,
         // a lit deck on the carcass, a glass shelf, stainless posts at the bays, a light under the top
         const gB = frontB + 0.004, rB = back - 0.004 - 2 * glassT - 0.004, cA0 = a0 + (o.leftFinished ? 0.02 : 0), cA1 = aBody - (o.rightFinished && !o.hatch ? 0.02 : 0), mA = (cA0 + cA1) / 2, hA = (cA1 - cA0) / 2;
-        cub(o.pre + 'case.glass', 'glass', cA0 + 0.0005, cA1 - 0.0005, gB, gB + glassT, caseLow + 0.001, under - 0.001, 0, lin(0xd8e8e8), { as: { sharp: true } });
+        cub(o.pre + 'case.glass', 'glass.case', cA0 + 0.0005, cA1 - 0.0005, gB, gB + glassT, caseLow + 0.001, under - 0.001, 0, lin(0xd8e8e8), { as: { sharp: true } });
         cub(o.pre + 'case.deck', 'paper', cA0 + 0.0005, cA1 - 0.0005, gB + glassT, rB, caseLow, caseLow + 0.012, 0, lin(0xf4f0e8), { as: { sharp: true } });
-        cub(o.pre + 'case.shelf', 'glass', cA0 + 0.001, cA1 - 0.001, gB + glassT + 0.003, rB - 0.003, (caseLow + under) / 2 + 0.016, (caseLow + under) / 2 + 0.024, 0, lin(0xd8e8e8), { as: { sharp: true } });
+        cub(o.pre + 'case.shelf', 'glass.case', cA0 + 0.001, cA1 - 0.001, gB + glassT + 0.003, rB - 0.003, (caseLow + under) / 2 + 0.016, (caseLow + under) / 2 + 0.024, 0, lin(0xd8e8e8), { as: { sharp: true } });
         for (let i = 0; i <= bays; i++) {
           if (!hi && i > 0 && i < bays) continue; // (L1: the end posts)
           const a = Math.min(cA1 - 0.011, Math.max(cA0 + 0.011, a0 + i * bw));
@@ -231,11 +231,11 @@
             const q0 = hi ? Math.max(cA0 + 0.011, a0 + i * bw) : cA0 + 0.011, q1 = hi ? Math.min(cA1 - 0.011, a0 + (i + 1) * bw) : cA1 - 0.011, qm = (q0 + q1) / 2;
             for (const [p0, p1, tr] of [[q0, qm + 0.02, 0], [qm - 0.02, q1, 1]]) {
               const pb = back - 0.004 - glassT / 2 - tr * (glassT + 0.002);
-              cub(o.pre + 'case.door', 'glass', p0, p1, pb - glassT / 2, pb + glassT / 2, caseLow + 0.012, under - 0.002, 0, lin(0xd8e8e8), { as: { sharp: true } });
+              cub(o.pre + 'case.door', 'glass.case', p0, p1, pb - glassT / 2, pb + glassT / 2, caseLow + 0.012, under - 0.002, 0, lin(0xd8e8e8), { as: { sharp: true } });
             }
           }
         }
-        if (o.hatch) m.as(o.pre + 'case.side', 'glass', () => rbox(m, P(aBody - 0.006, (frontB + back) / 2, (caseLow + under) / 2), fr.u, glassT / 2, fr.v, (back - frontB) / 2 - 0.003, fr.w, (under - caseLow) / 2 - 0.001, 0, lin(0xd8e8e8)), { joint: true, sharp: true });
+        if (o.hatch) m.as(o.pre + 'case.side', 'glass.case', () => rbox(m, P(aBody - 0.006, (frontB + back) / 2, (caseLow + under) / 2), fr.u, glassT / 2, fr.v, (back - frontB) / 2 - 0.003, fr.w, (under - caseLow) / 2 - 0.001, 0, lin(0xd8e8e8)), { joint: true, sharp: true });
         if (hi) cub(o.pre + 'case.light', 'screen', cA0 + 0.012, cA1 - 0.012, frontB + 0.048, frontB + 0.072, under - 0.012, under, 0, lin(0xfff4e0), { as: { sharp: true } });
         // the goods on the deck and the glass shelf, bay by bay: pastries in rows on trays, or boxed
         // stock stood in a row (L1: one block a level)

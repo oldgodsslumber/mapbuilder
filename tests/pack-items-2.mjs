@@ -117,7 +117,7 @@ const fed = await W(() => MB.doc.list('buildings').filter((b) => b.buildingType 
 check('dc-federal: the agency buildings have bronze doors (most of them the tall pair, in a hooded surround) on a raised base', fed.length > 0 && fed.every((o) => o.bronze >= 1 && o.lift >= 1) && fed.some((o) => o.big && o.hood), fed);
 
 // ---- the grain elevator's bins and the feed store's front ----
-await lay('rural-farmland', 'industrial/medium', 'collector-road');
+await lay('rural-farmland', 'industrial/high', 'collector-road');
 await sleep(2500);
 for (let i = 0; i < 60; i++) { await sleep(300); if (await W(() => MB.view3d.ready && !MB.view3d.pending())) break; }
 const elev = await W(() => MB.doc.list('buildings').filter((b) => b.buildingType === 'rfl-grain-elevator').map((b) => { const r = b.resolved; return r.elevator ? [r.elevator.bins.length, (r.sections || []).some((s) => s.id === 'elev-head' && s.z >= 18)] : null; }));

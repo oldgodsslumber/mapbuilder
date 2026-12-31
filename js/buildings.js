@@ -226,7 +226,7 @@
     const f = B.frontFrame(lot);
     if (!f) return;
     const over = r.industry && r.industry.floors[0].rooms.find((a) => a.step === 'bins'); if (r.industry && !over) return;
-    const e = over ? { u0: over.rect[0], v0: over.rect[1], u1: over.rect[2], v1: over.rect[3] } : f.ext(fp.polygon), W = e.u1 - e.u0, D = e.v1 - e.v0, H = over ? (+type.floorHeight || 22) + (Math.abs(seed) % 5) : +r.height > 0 ? +r.height : (+r.floors || 1) * (+r.floorHeight || +type.floorHeight || 22);
+    const e = over ? { u0: over.rect[0], v0: over.rect[1], u1: over.rect[2], v1: over.rect[3] } : f.ext(fp.polygon), W = e.u1 - e.u0, D = e.v1 - e.v0, H = over ? (+type.floorHeight || 22) + (Math.abs(seed) % 5) * (+type.floorHeight < 20 ? 0.3 : 1) /* (a rice silo with its headhouse stays under the farm villages' 26 m) */ : +r.height > 0 ? +r.height : (+r.floors || 1) * (+r.floorHeight || +type.floorHeight || 22);
     const gap = 0.25, rows = over ? Math.max(1, Math.round(D / 9.5)) : 1, R = over ? Math.min(5, D / rows / 2 - 0.13, W / Math.max(1, Math.round(W / 9.5)) / 2 - 0.13) : Math.min(5, D / 2 - 0.3), n = Math.floor((W + gap + (over ? 0.02 : 0)) / (2 * R + gap));
     if (R < 2.5 || n * rows < 2) return;
     const ccwRing = (ring) => (P.area(ring) < 0 ? ring.slice().reverse() : ring);
@@ -2654,6 +2654,7 @@
     // (a lot that runs into the water, for a kind of place with a waterfront: js/shore-plan.js)
     const shore = MB.shorePlan && MB.lotRules.WATERSIDE[ch] ? MB.shorePlan.of(b, lot, type, r) : MB.campusPlan && design && MB.campusPlan.KINDS.includes(design.grounds) ? MB.campusPlan.of(b, lot, type, r, design.grounds) : design && design.grounds === 'rest' && MB.restPlan ? MB.restPlan.of(b, lot, r, design) : null; if (shore) r.shore = shore;
     if (b.homePlan && !b.homeInner && !custom && !design && MB.homePlan.takes(type)) return MB.homePlan.finish(b, lot, design, type, r); // (a home's yard laid out as areas: js/home-plan.js)
+    if (b.homePlan && !custom && !design && MB.niwa && MB.niwa.takes(type)) return MB.niwa.finish(b, lot, type, r); // (a Japanese home's: js/niwa.js)
     return r;
   };
 
@@ -2726,7 +2727,7 @@
   // ---- edits -------------------------------------------------------------------------------
 
   // what changes with a building's type: it becomes another place, its lot laid out as a new one's (js/lot-plan.js)
-  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.frontPlan && MB.frontPlan && MB.frontPlan.takes(B.type(ty)) ? { frontPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && MB.homePlan.takes(B.type(ty)) ? { homePlan: 1 } : {}, ty !== b.buildingType && !b.farmPlan && farmLot(b.lot) && MB.farmPlan.takes(B.type(ty)) ? { farmPlan: 1 } : {}, ty !== b.buildingType && !b.industryPlan && MB.industryPlan.takes(B.type(ty)) ? { industryPlan: 1 } : {});
+  B.retype = (b, ty) => Object.assign({ buildingType: ty }, ty !== b.buildingType && !b.lotPlan && MB.lotPlan.takes(B.type(ty)) ? { lotPlan: 1 } : {}, ty !== b.buildingType && !b.frontPlan && MB.frontPlan && MB.frontPlan.takes(B.type(ty)) ? { frontPlan: 1 } : {}, ty !== b.buildingType && !b.homePlan && (MB.homePlan.takes(B.type(ty)) || MB.niwa.takes(B.type(ty))) ? { homePlan: 1 } : {}, ty !== b.buildingType && !b.farmPlan && farmLot(b.lot) && MB.farmPlan.takes(B.type(ty)) ? { farmPlan: 1 } : {}, ty !== b.buildingType && !b.industryPlan && MB.industryPlan.takes(B.type(ty)) ? { industryPlan: 1 } : {});
   const farmLot = (id) => (D.get('lots', id) || {}).land === 'farm';
   B.create = function (lot, typeId, manual, designId, extra) {
     const seed = B.hash('lot:' + lot.id) % 1000000;
@@ -2737,7 +2738,7 @@
     if (!b.designId && MB.lotPlan.takes(B.type(b.buildingType))) b.lotPlan = 1; // (its lot laid out as areas, js/lot-plan.js: one made before keeps the lot it has)
     if (!b.designId && lot.land === 'farm' && MB.farmPlan.takes(B.type(b.buildingType))) b.farmPlan = 1; // (and a farm's: js/farm-plan.js)
     if (!b.designId && MB.industryPlan.takes(B.type(b.buildingType))) b.industryPlan = 1; // (a warehouse's, a trucking place's: js/industry-plan.js)
-    if (!b.designId && MB.homePlan.takes(B.type(b.buildingType))) b.homePlan = 1; // (its yard too: js/home-plan.js)
+    if (!b.designId && (MB.homePlan.takes(B.type(b.buildingType)) || MB.niwa.takes(B.type(b.buildingType)))) b.homePlan = 1; // (its yard too: js/home-plan.js)
     if (!b.designId && MB.frontPlan && MB.frontPlan.takes(B.type(b.buildingType))) b.frontPlan = 1; // (a business's front: js/front-plan.js)
     b.resolved = B.resolve(b);
     if (!manual && (!b.resolved || !b.resolved.footprint.length)) return null; // nothing fits: leave the lot empty

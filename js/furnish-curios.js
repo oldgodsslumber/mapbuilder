@@ -181,7 +181,7 @@
         box('case.base', 'walnut', -x2, x2, -y2, y2, z0, z0 + 0.03, N(0.003, 0), kW, AL);
         for (const [i, [a, b]] of [[-1, -1], [1, -1], [1, 1], [-1, 1]].entries()) box('case.post.' + i, 'brass', a > 0 ? x2 - t : -x2, a > 0 ? x2 : -x2 + t, b > 0 ? y2 - t : -y2, b > 0 ? y2 : -y2 + t, z0 + 0.0295, z1 - 0.0195, 0, kB, SH);
         box('case.top', 'brass', -x2, x2, -y2, y2, z1 - 0.02, z1, 0, kB, SH);
-        if (hi) for (const [nm, a, b, d, e] of [['front', -x2 + t, x2 - t, -y2 + 0.006, -y2 + 0.011], ['back', -x2 + t, x2 - t, y2 - 0.011, y2 - 0.006], ['left', -x2 + 0.006, -x2 + 0.011, -y2 + t, y2 - t], ['right', x2 - 0.011, x2 - 0.006, -y2 + t, y2 - t]]) box('case.glass.' + nm, 'glass', a, b, d, e, z0 + 0.0305, z1 - 0.0205, 0, kG, SH);
+        if (hi) for (const [nm, a, b, d, e] of [['front', -x2 + t, x2 - t, -y2 + 0.006, -y2 + 0.011], ['back', -x2 + t, x2 - t, y2 - 0.011, y2 - 0.006], ['left', -x2 + 0.006, -x2 + 0.011, -y2 + t, y2 - t], ['right', x2 - 0.011, x2 - 0.006, -y2 + t, y2 - t]]) box('case.glass.' + nm, 'glass.case', a, b, d, e, z0 + 0.0305, z1 - 0.0205, 0, kG, SH);
         const L = (x2 - 0.09) * 2 * 0.72, zh = z0 + 0.03, zk = zh + 0.035, hy = Math.min(0.07, y2 - 0.07), kS = lin(0xf0e6cc), kD = lin(0xb89058), kH = lin(c.trim), dk = zk + 0.1;
         for (const [i, x] of [[0, -L * 0.22], [1, L * 0.22]]) box('case.cradle.' + i, 'walnut', x - 0.01, x + 0.01, -0.045, 0.045, zh - 0.0005, zk + 0.02, N(0.002, 0), kW);
         // (her hull, a deep V drawn out fine at each end; the deck on it)
