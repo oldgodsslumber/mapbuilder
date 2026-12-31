@@ -18,7 +18,7 @@
   const stocked = (a, m, jp) => { a.m = m; const l = fit(a.rect, m, jp); if (mach(m).empty) { a.places = l; a.fit = []; } else a.fit = l; if (mach(m).round) { a.round = true; a.fit = a.fit.map((r) => { const d = Math.min(wide(r), deep(r)), x = (r[0] + r[2]) / 2, y = (r[1] + r[3]) / 2; return [x - d / 2, y - d / 2, x + d / 2, y + d / 2].map(r2); }); } return a; };
   const adder = (l) => (kind, label, r, more) => { if (wide(r) < 0.05 || deep(r) < 0.05) return null; const a = Object.assign({ kind, label, rect: r.map(r2), fit: [] }, more); l.push(a); return a; };
   // rooms shared out over a length; each between its least and its most, what is over given to the largest kinds. null: they do not fit
-  const share = (keys, T, len) => { const lo = sum(keys, (k) => T[k].room[0]), hi = sum(keys, (k) => T[k].room[1]); if (lo > len + 0.01) return null; const t = hi > lo ? clamp((len - lo) / (hi - lo), 0, 1) : 0, more = Math.max(0, len - hi); return keys.map((k) => T[k].room[0] + (T[k].room[1] - T[k].room[0]) * t + (more * T[k].room[1]) / hi); };
+  const share = (keys, T, len) => { const lo = sum(keys, (k) => T[k].room[0]), hi = sum(keys, (k) => T[k].room[1]); if (lo > len + 0.01) return null; const t = hi > lo ? clamp((len - lo) / (hi - lo), 0, 1) : 0, more = Math.max(0, len - hi), wide = (k) => (T[k].snug ? T[k].room[1] * 0.12 : T[k].room[1]) /* (a washroom, a plant room: no bigger than what stands in it) */, all = sum(keys, wide); return keys.map((k) => T[k].room[0] + (T[k].room[1] - T[k].room[0]) * t + (more * wide(k)) / all); };
 
   L.carve = (o, opt = {}) => {
     const T = Q.TYPES[o.type]; if (!T) return null; const q = Object.assign({}, o); if (T.use) { q.W = Math.min(o.W, T.use[0]); q.D = Math.min(o.D, T.use[1]); }
@@ -69,6 +69,7 @@
     // the crew's rooms down one side, the front room at the street
     let crew = T.crew.concat(last); while (sum(crew, (k) => R[k].room[0]) > d && crew.length > 3) crew.splice(crew.length - 1 - last.length, 1); const fill = d - sum(crew, (k) => R[k].room[1]); if (fill > 3.4) { const m = ['first', 'broom', 'foreman'].find((k) => !crew.includes(k)); if (m) crew.splice(crew.length - last.length, 0, m); }
     if (fill > 9 && !crew.includes('canteen') && levels < 2) crew.splice(crew.length - last.length, 0, 'canteen'); // (long ones have room for a canteen)
+    for (const k of ['foreman', 'training', 'records', 'office', 'broom', 'first']) if (d - sum(crew, (q) => R[q].room[1]) > 2 && !crew.includes(k)) crew.splice(crew.length - last.length, 0, k); // (longer yet: more rooms, not bigger ones)
     if (!strip(T.rear ? crew.slice().reverse() : crew, 0, sd, 0, d)) return null; add('aisle', 'Walk', [sd, 0, sd + walk, d], { way: true });
     // the shops: down the other side where buses drive through, else across the back
     const cars = (l) => Math.floor((l - 0.9 + V.gap) / (V.l + V.gap)), flush = !through && (d - walk - 3.2 < V.l + 0.9 || (!!T.ends && cars(d - walk - 3.2) < cars(d))); // (along the street: the shops go down the side where across the end they would cost each track a car)

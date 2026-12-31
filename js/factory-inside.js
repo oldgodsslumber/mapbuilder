@@ -94,7 +94,7 @@
     const against = (a) => {
       for (let i = keep.length - 1; i >= 0; i--) if (keep[i].of === a.id) keep.splice(i, 1);
       const r0 = inside(a); L.pieces.splice(0, L.pieces.length, ...L.pieces.filter((p) => p.main !== a.id && !(/^(along the wall|extinguisher)$/.test(p.role) && over(p.rect, r0))));
-      const r = inside(a), n = (a.fit || []).length, stood = () => new Set(L.pieces.filter((p) => p.main === a.id).map((p) => p.x + ' ' + p.y)).size; if (!n) return; if (!MACH[a.m]) { const l = (a.m === 'counters' && UI.SHOP[Q.kind]) || SETS[a.m], A = wide(r) >= deep(r); for (const w of A ? ['back', 'front'] : ['left', 'right']) { const got = run(r, w, (i) => thing(l[i % l.length]), { space: 0.35, start: 0.3, role: a.m === 'packbench' ? 'packing table' : 'machine' }); for (const p of got) p.main = a.id; } return; }
+      const r = inside(a), n = (a.fit || []).length, stood = () => new Set(L.pieces.filter((p) => p.main === a.id).map((p) => p.x + ' ' + p.y)).size; if (!n) return; if (!MACH[a.m]) { const u0 = a.m === 'packbench' ? 0.12 : 0.35, l = (a.m === 'counters' && UI.SHOP[Q.kind]) || SETS[a.m], A = wide(r) >= deep(r); for (const w of A ? ['back', 'front'] : ['left', 'right']) { const got = run(r, w, (i) => thing(l[i % l.length]), { space: u0, start: 0.3, role: a.m === 'packbench' ? 'packing table' : 'machine' }); for (const p of got) p.main = a.id; } return; }
       const f = a.fit[0], long = Math.max(wide(f), deep(f)), cross = Math.min(wide(f), deep(f)), [w0, d0] = DEEP.has(a.m) ? [cross, long] : [long, cross], ws = wide(r) >= deep(r) ? ['back', 'front', 'left', 'right'] : ['left', 'right', 'back', 'front'];
       const pass = (ws, cuts = [1, 0.8, 0.62]) => { for (const cut of cuts) for (const w of ws) { if (stood() >= n) return; const s = model(a.m, w0 * cut, d0), [sw, sd] = size(s), A = w === 'front' || w === 'back', lo = A ? r[0] : r[1], hi = A ? r[2] : r[3]; if ((A ? deep(r) : wide(r)) < sd + 1.1) continue; for (let u = lo + sw / 2 + 0.35; u < hi - sw / 2 - 0.3 && stood() < n; u += 0.2) { const way = { front: [u - sw / 2, r[1] + sd + 0.13, u + sw / 2, r[1] + sd + 0.13 + 1], back: [u - sw / 2, r[3] - sd - 0.13 - 1, u + sw / 2, r[3] - sd - 0.13], left: [r[0] + sd + 0.13, u - sw / 2, r[0] + sd + 0.13 + 1, u + sw / 2], right: [r[2] - sd - 0.13 - 1, u - sw / 2, r[2] - sd - 0.13, u + sw / 2] }[w]; if (L.pieces.some((p) => !p.flat && p.z0 < 1.9 && over(p.rect, way))) continue; const p = backTo(s, r, w, u, { gap: 0.12, role: 'machine' }); if (p) { p.main = a.id; keep.push(Object.assign([A ? [r[0], way[1], r[2], way[3]] : [way[0], r[1], way[2], r[3]], 1.95], { of: a.id })); u += sw + 0.5; } } } };
       // (from its long walls first; where that leaves most of them out, from the short ones, then small ones: what holds more stays)
@@ -123,9 +123,11 @@
     const ALL = ALONG[Q.kind] || ALONG.other, places = []; // (places: where vehicles would stand, none drawn)
     // a dock floor too narrow for lanes: pallets in twos and threes down the side away from the doors
     const waiting = (a, r) => {
-      const on = L.pieces.reduce((n, p) => n + (!p.flat && p.z0 < 1.5 && p.rect[0] < r[2] && p.rect[2] > r[0] && p.rect[1] < r[3] && p.rect[3] > r[1] ? area(p.rect) : 0), 0); if (on > area(r) * 0.08) return;
+      const on = () => L.pieces.reduce((n, p) => n + (!p.flat && p.z0 < 1.5 && p.rect[0] < r[2] && p.rect[2] > r[0] && p.rect[1] < r[3] && p.rect[3] > r[1] ? area(p.rect) : 0), 0); if (on() > area(r) * (area(r) < 40 ? 0.12 : 0.08)) return;
       const V = deep(r) > wide(r), lo = V ? r[1] : r[0], hi = V ? r[3] : r[2], near = L.pieces.find((p) => p.role === 'dock door' && p.rect[0] < r[2] + 1 && p.rect[2] > r[0] - 1 && p.rect[1] < r[3] + 1 && p.rect[3] > r[1] - 1), m = near ? mid(near.rect) : null, far = !m || (V ? m[0] < mid(r)[0] : m[1] < mid(r)[1]) ? 1 : -1, c = V ? (far > 0 ? r[2] - 0.75 : r[0] + 0.75) : far > 0 ? r[3] - 0.75 : r[1] + 0.75;
       let i = Math.floor(R() * 3); for (let u = lo + 1; u < hi - 0.8; u += i % 4 === 3 ? 2.2 : 1.35, i++) if (i % 4 !== 3 || R() < 0.3) put(thing('pallet'), V ? c : u, V ? u : c, V ? PI / 2 : 0, 0, { role: 'pallet', in: r });
+      // (no room for those by the way past the doors: cartons and crates along the edge)
+      if (on() < area(r) * 0.07) for (let u = lo + 0.6; u < hi - 0.5; u += 1.05) { const s = thing(['cartons', 'totes', 'crates'][i++ % 3]), d = size(s)[1], e = V ? (far > 0 ? r[2] - d / 2 - 0.03 : r[0] + d / 2 + 0.03) : far > 0 ? r[3] - d / 2 - 0.03 : r[1] + d / 2 + 0.03; put(s, V ? e : u, V ? u : e, V ? (far > 0 ? -PI / 2 : PI / 2) : far > 0 ? 0 : PI, 0, { role: 'goods waiting', in: r }); }
     };
 
     // ---- the other rooms -----------------------------------------------------------------------------------------------
@@ -147,7 +149,7 @@
     return {
       stands: [], places,
       hall() {
-        if (U) { for (const a of hall) if (UI.LANES.test(a.kind)) U.lane(a); for (const a of hall) if (a.kind === 'step') { if (a.m === 'counters') U.till(inside(a)); step(a); } for (const a of hall) if (!UI.LANES.test(a.kind)) skirt(a, a.kind === 'step' ? along(a) : a.kind === 'travel' ? ALL : U.walk, a.kind === 'step' ? {} : a.kind === 'travel' ? { space: 0.9, most: 40 } : { space: 1.8, most: 12 }); return; }
+        if (U) { for (const a of hall) if (UI.LANES.test(a.kind)) U.lane(a); for (const a of hall) if (a.kind === 'step') { if (a.m === 'counters') U.till(inside(a)); step(a); } for (const a of hall) if (!UI.LANES.test(a.kind)) { if (a.kind !== 'step') U.wall(a, inside(a)); skirt(a, a.kind === 'step' ? along(a) : a.kind === 'travel' ? ALL : U.walk, a.kind === 'step' ? {} : a.kind === 'travel' ? { space: 0.6, most: 40 } : { space: Q.kind === 'depot' ? 0.9 : 1.2, most: 24 }); if (a.kind === 'aisle') U.cover(inside(a), U.walkhung, { on: edge(a, { sides: true }), space: 1.6 }); } return; }
         for (const a of hall) if (a.kind === 'step') step(a); else if (/dock floor/.test(a.kind)) { HALLS.staging(a, inside(a)); waiting(a, inside(a)); }
         for (const a of hall) skirt(a, ALL, a.kind === 'step' ? {} : { space: 1.4, most: 7 });
       },
@@ -156,6 +158,6 @@
     };
   };
 
-  FI.lacking = (plan, Q) => Q.rooms.filter((a) => a.kind === 'step' && plan.pieces.reduce((n, p) => n + (p.main === a.id ? 1 : 0), 0) < (UTIL(Q) && MACH[a.m] ? Math.max(1, Math.ceil((a.fit || []).length * 0.5)) : 1));
+  FI.lacking = (plan, Q) => Q.rooms.filter((a) => a.kind === 'step' && plan.pieces.reduce((n, p) => n + (p.main === a.id ? 1 : 0), 0) < (UTIL(Q) && (MACH[a.m] || a.m === 'packbench') ? Math.max(1, Math.ceil((a.fit || []).length * 0.5)) : 1));
   FI.short = (plan, Q) => FI.lacking(plan, Q).length;
 })(typeof window !== 'undefined' ? window : globalThis);
