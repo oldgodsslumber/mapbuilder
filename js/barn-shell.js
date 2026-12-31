@@ -38,6 +38,8 @@
   S.PASS = 2.08; S.leanAt = (l, d) => l.at[0] + ((l.at[1] - l.at[0]) * d) / l.w; S.passOf = (rec, l) => { const x = l.side === 'left' ? 0 : rec.o.W, w = rec.P.walls.find((q) => q.how === 'outer' && Math.abs(q.a[0] - x) < 0.1 && q.gate); return w ? w.gate : null; };
   // a window that the way into the lean-to runs into: boarded over
   S.gone = (rec, w) => (rec.o.lean || []).some((l) => { const p = l.side === w.wall && l.at && S.passOf(rec, l); return p && w.x + w.w / 2 > p[0] - 0.2 && w.x - w.w / 2 < p[1] + 0.2; });
+  // what lies below the floor: the milkers' pit and the gutters behind the cows, [x0, y0, x1, y1, how deep]
+  S.PIT = 0.9; S.sunk = (P) => [...P.areas.filter((a) => a.kind === 'pit').map((a) => [...a.rect, S.PIT]), ...(P.gutters || []).map((r) => [...r, 0.2])];
   // the holes in the loft's floor: the stair and the hay drops
   S.holes = (P) => (P.loft ? [...(P.stair && P.stair.rect ? [P.stair.rect] : []), ...P.loft.chutes] : []);
 
@@ -61,7 +63,12 @@
     return { parts, quad, box, bar };
   }
 
+  S.kit = kit;
+  // a drain in a floor: a cast frame, its slots
+  S.drain = ({ box, quad }, cx, cy, z, s = 0.16) => { box('floor:stainless#b4b8ba', cx - s, cx + s, cy - s, cy + s, z - 0.01, z + 0.004, 'd'); for (let i = 0; i < 7; i++) { const y = cy - s + 0.045 + (i * (2 * s - 0.09)) / 6; for (const g of [-1, 1]) { const a = cx + (g < 0 ? -s + 0.03 : 0.012), b = cx + (g < 0 ? -0.012 : s - 0.03); quad('floor:iron#141414', [a, y - 0.007, z + 0.0048], [b, y - 0.007, z + 0.0048], [b, y + 0.007, z + 0.0048], [a, y + 0.007, z + 0.0048], [0, 0, 1], [0, 0], [1, 0], [1, 1], [0, 1]); } } };
+
   S.make = (rec) => {
+    if (S.WASHED && S.WASHED[rec.o.kind]) return S.room(rec); // (js/barn-rooms.js)
     const { o, P } = rec, { W, D } = o, k = kit(), { quad, box, bar } = k, r = rng((rec.seed | 0) + 991), of = LOOKS[rec.look] || LOOKS.hewn, aged = rec.frame && rec.frame !== rec.look && LOOKS[rec.frame], look = aged ? { ...of, roof: shade(aged.roof, 0.82), floor: shade(aged.floor, 0.9), trim: shade(aged.trim, 0.9) } : of, steel = o.look === 'steel', logs = rec.look === 'log', line = S.line(o), acrossX = o.ridge !== 'x';
     const tones = (hex, n = 5, e = 0.2) => Array.from({ length: n }, (_, i) => `floor:${look.wood}${shade(hex, 1 - e / 2 + (e * i) / (n - 1))}`), pick = (l) => l[Math.floor(r() * l.length)], solid = (m, hex, q = 1) => `floor:${m}${shade(hex, q)}`;
     const wallK = tones(look.wall), roofK = tones(look.roof), floorK = tones(look.floor, 5, 0.26), partK = tones(look.part), trimK = `floor:${look.wood}${look.trim}`, gapK = `floor:${look.wood}${shade(look.wall, 0.3)}`, iron = 'floor:iron#3a3734', tin = ['#b9bec0', '#b1b7ba', '#c0c4c5'].map((c) => 'floor:galvanized' + c);
@@ -135,12 +142,18 @@
     // ---- the floors
     const planks = (rects, z, along, keys, q = 0.22, under = true) => { for (const f of rects) { if (under) quad(gapK, [f[0], f[1], z - 0.006], [f[2], f[1], z - 0.006], [f[2], f[3], z - 0.006], [f[0], f[3], z - 0.006], [0, 0, 1], [0, 0], [1, 0], [1, 1], [0, 1]); const X = along === 'x', s0 = X ? f[1] : f[0], s1 = X ? f[3] : f[2], l0 = X ? f[0] : f[1], l1 = X ? f[2] : f[3], n = Math.max(1, Math.round((s1 - s0) / q)); for (let i = 0; i < n; i++) { const a = s0 + ((s1 - s0) * i) / n + 0.003, b = s0 + ((s1 - s0) * (i + 1)) / n - 0.003; let l = l0; const first = 1.4 + 2.2 * r(); for (let m = 0; l < l1 - 0.01; m++) { let e = m ? l + 3.6 : l + first; if (e > l1 - 0.6) e = l1; const v = U(), c = X ? [[l + 0.0015, a], [e - 0.0015, a], [e - 0.0015, b], [l + 0.0015, b]] : [[a, l + 0.0015], [b, l + 0.0015], [b, e - 0.0015], [a, e - 0.0015]], t = (p) => (X ? [p[0] + v, p[1]] : [p[1] + v, p[0]]); quad(pick(keys), ...c.map((p) => [p[0], p[1], z]), [0, 0, 1], ...c.map(t)); l = e; } } } };
     const flat = (key, f, z, down) => quad(key, [f[0], f[1], z], [f[2], f[1], z], [f[2], f[3], z], [f[0], f[3], z], [0, 0, down ? -1 : 1], [f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]);
-    const slab = steel || rec.look === 'white' || rec.look === 'sawn', concrete = 'floor:concrete' + (rec.look === 'white' ? '#b9b4a8' : '#aca79c'), dirt = 'floor:soil#8d7657', EARTH = new Set(['box', 'pen', 'tie', 'calves', 'calving', 'cows', 'wagon', 'gear', 'haybay']);
-    flat(slab ? concrete : dirt, [0, 0, W, D], -0.014);
+    const cows9 = o.kind === 'dairybarn', slab = steel || cows9 || rec.look === 'white' || rec.look === 'sawn', sunk = S.sunk(P), concrete = 'floor:concrete' + (rec.look === 'white' ? '#b9b4a8' : '#aca79c'), dirt = 'floor:soil#8d7657', EARTH = new Set(cows9 ? ['straw', 'calves'] : ['box', 'pen', 'tie', 'calves', 'calving', 'cows', 'wagon', 'gear', 'haybay']);
+    for (const q of less([[0, 0, W, D]], sunk)) flat(slab ? concrete : dirt, q, -0.014);
+    // (the pit: poured walls, a washed floor with its drain; the gutters: the wet dark under their grates)
+    for (const [x0, y0, x1, y1, d] of sunk) {
+      const pit = d > 0.5, key = pit ? 'floor:concrete#c2c1b8' : 'floor:concrete#5b5850', wl = (a, b, n) => quad(key, [...a, -d], [...b, -d], [...b, 0], [...a, 0], n, [a[0] + a[1], 0], [b[0] + b[1], 0], [b[0] + b[1], d], [a[0] + a[1], d]); wl([x0, y0], [x1, y0], [0, 1, 0]); wl([x0, y1], [x1, y1], [0, -1, 0]); wl([x0, y0], [x0, y1], [1, 0, 0]); wl([x1, y0], [x1, y1], [-1, 0, 0]);
+      flat(pit ? 'floor:concrete#a5a39a' : 'floor:concrete#46433c', [x0, y0, x1, y1], -d); if (!pit) continue;
+      const cx = (x0 + x1) / 2, cv = 0.06; for (const [a, b, c, e, n] of [[x0, y0, x0, y1, [1, 0]], [x1, y0, x1, y1, [-1, 0]]]) quad('floor:concrete#a5a39a', [a, b, -d + cv], [c, e, -d + cv], [c + n[0] * cv, e, -d + 0.0005], [a + n[0] * cv, b, -d + 0.0005], [n[0] * 0.7, 0, 0.7], [b, 0], [e, 0], [e, 0.09], [b, 0.09]); S.drain(k, cx, y1 - 0.7, -d); box('floor:concrete#d8b23c', x0 - 0.05, x0 + 0.004, y0, y1, -0.03, 0.0025, 'l'); box('floor:concrete#d8b23c', x1 - 0.004, x1 + 0.05, y0, y1, -0.03, 0.0025, 'r');
+    }
     for (const l of o.lean || []) flat(dirt, l.side === 'left' ? [-l.w + 0.05, l.y0 + 0.05, 0, l.y1 - 0.05] : [W, l.y0 + 0.05, W + l.w - 0.05, l.y1 - 0.05], 0);
-    const done = []; for (const a of P.areas) { const f = a.rect.slice(), rest = less([[Math.max(0, f[0]), Math.max(0, f[1]), Math.min(W, f[2]), Math.min(D, f[3])]], done); done.push(f); for (const q of rest) if (q[2] - q[0] > 0.02 && q[3] - q[1] > 0.02) {
+    const done = []; for (const a of P.areas) { const f = a.rect.slice(), rest = less([[Math.max(0, f[0]), Math.max(0, f[1]), Math.min(W, f[2]), Math.min(D, f[3])]], [...done, ...sunk]); done.push(f); for (const q of rest) if (q[2] - q[0] > 0.02 && q[3] - q[1] > 0.02) {
       if (EARTH.has(a.kind)) flat(a.kind === 'haybay' || a.kind === 'gear' || a.kind === 'wagon' ? (slab ? concrete : dirt) : 'floor:soil#a08a62', q, 0);
-      else if (a.kind === 'aisle' || a.kind === 'walk' || a.kind === 'floor' || a.kind === 'stair' || a.kind === 'wash') { if (slab || a.kind === 'wash') { flat(concrete, q, 0); if (a.kind !== 'stair') for (let y = q[1] + 3; y < q[3] - 0.5; y += 3) flat('floor:concrete#6f6b62', [q[0], y - 0.006, q[2], y + 0.006], 0.0012); } else planks([q], 0, a.kind === 'stair' ? 'y' : deep(q) > wide(q) ? 'x' : 'y', floorK, 0.27); }
+      else if ((cows9 && /cows|parlor|holding|pit/.test(a.kind)) || a.kind === 'aisle' || a.kind === 'walk' || a.kind === 'floor' || a.kind === 'stair' || a.kind === 'wash') { if (slab || a.kind === 'wash') { flat(concrete, q, 0); if (a.kind !== 'stair') for (let y = q[1] + 3; y < q[3] - 0.5; y += 3) flat('floor:concrete#6f6b62', [q[0], y - 0.006, q[2], y + 0.006], 0.0012); } else planks([q], 0, a.kind === 'stair' ? 'y' : deep(q) > wide(q) ? 'x' : 'y', floorK, 0.27); }
       else planks([q], 0, wide(q) > deep(q) ? 'x' : 'y', floorK, 0.18);
     } }
 
@@ -151,9 +164,12 @@
       for (const [a, b, z0] of runs) { if (b - a < 0.03) continue; const n = Math.max(1, Math.round((b - a) / 0.19)); B(gapK, a, b, -t + 0.012, t - 0.012, z0, top - 0.004); for (const g9 of [-1, 1]) for (let i = 0; i < n; i++) { const p = a + ((b - a) * i) / n + 0.003, q = a + ((b - a) * (i + 1)) / n - 0.003; B(pick(partK), p, q, g9 < 0 ? -t : t - 0.014, g9 < 0 ? -t + 0.014 : t, z0, top, 'd'); } }
       if (top < 2.5) B(trimK, u0, u1, -t - 0.025, t + 0.025, top, top + 0.045); B(trimK, u0, gate ? gate[0] : u1, -t - 0.016, t + 0.016, 0, 0.12); if (gate) B(trimK, gate[1], u1, -t - 0.016, t + 0.016, 0, 0.12);
       if (gate) { for (const [a, b] of [[gate[0] - 0.09, gate[0] + 0.012], [gate[1] - 0.012, gate[1] + 0.09]]) B(trimK, a, b, -t - 0.02, t + 0.02, 0, 2.17); B(trimK, gate[0] + 0.012, gate[1] - 0.012, -t - 0.02, t + 0.02, 2.07, 2.17); }
+      if (top > 2.9) for (const [a, b] of runs.filter((q) => !q[2])) for (const g9 of [-1, 1]) B(trimK, a, b, g9 < 0 ? -t - 0.028 : t - 0.002, g9 < 0 ? -t + 0.002 : t + 0.028, 2.3, 2.43);
       // (posts at its ends, where it stops at a way)
       for (const e of [u0, u1]) if (e > IN + 0.05 && e < (X ? W : D) - IN - 0.05) B(trimK, e - 0.06, e + 0.06, -0.06, 0.06, 0, top);
     }
+    // (bare boards braced: two rails and the braces between them)
+    for (const q of P.braces || []) { const f = q.c + q.s * 0.044, n = q.X ? [0, q.s, 0] : [q.s, 0, 0], at = (u, z) => (q.X ? [u, f, z] : [f, u, z]), m = Math.max(1, Math.round((q.b - q.a) / 1.7)), hi9 = 1.22; for (const z of [hi9, 2.36]) if (z < 2 || !(S.topOf(P, { a: q.X ? [q.a, q.c] : [q.c, q.a], b: q.X ? [q.b, q.c] : [q.c, q.b] }) > 2.9)) bar(trimK, at(q.a, z === hi9 ? z : 2.26), at(q.b, z === hi9 ? z : 2.26), n, 0.13, 0.028); for (let i = 0; i < m; i++) { const a = q.a + ((q.b - q.a) * i) / m, b = q.a + ((q.b - q.a) * (i + 1)) / m, up = i % 2 === 0; bar(trimK, at(a + 0.05, up ? 0.17 : 1.13), at(b - 0.05, up ? 1.13 : 0.17), n, 0.12, 0.024); } }
     // (a walled room with no loft over it has its own ceiling of boards)
     for (const a of P.areas) { const K = MB.barnRules.AREAS[a.kind]; if (!K || !K.walled || S.loftAt(P, (a.rect[0] + a.rect[2]) / 2, (a.rect[1] + a.rect[3]) / 2)) continue; const f = [Math.max(IN, a.rect[0]), Math.max(IN, a.rect[1]), Math.min(W - IN, a.rect[2]), Math.min(D - IN, a.rect[3])]; planks([f], 2.51, 'x', partK, 0.2); flat(partK[2], f, 2.45, true); for (let y = f[1] + 0.3; y < f[3]; y += 0.6) box(trimK, f[0], f[2], y - 0.025, y + 0.025, 2.33, 2.46, 'u'); }
 
@@ -206,6 +222,8 @@
   S.solids = (rec) => {
     const { o, P } = rec, out = [], q = (a, b, c, d) => out.push(...a, ...b, ...c, ...a, ...c, ...d), wall = (x0, y0, x1, y1, z0, z1) => q([x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1]), box = (r, z0, z1, top) => { wall(r[0], r[1], r[2], r[1], z0, z1); wall(r[2], r[1], r[2], r[3], z0, z1); wall(r[2], r[3], r[0], r[3], z0, z1); wall(r[0], r[3], r[0], r[1], z0, z1); if (top) flat(r, z1); }, flat = (r, z) => q([r[0], r[1], z], [r[2], r[1], z], [r[2], r[3], z], [r[0], r[3], z]);
     for (const w of S.walls(P)) { if (w.how !== 'board') continue; const X = Math.abs(w.a[0] - w.b[0]) > Math.abs(w.a[1] - w.b[1]), c = X ? w.a[1] : w.a[0], u0 = Math.min(X ? w.a[0] : w.a[1], X ? w.b[0] : w.b[1]), u1 = Math.max(X ? w.a[0] : w.a[1], X ? w.b[0] : w.b[1]), top = S.topOf(P, w); for (const [a, b] of w.gate ? [[u0, w.gate[0]], [w.gate[1], u1]] : [[u0, u1]]) if (b - a > 0.02) box(X ? [a, c - 0.05, b, c + 0.05] : [c - 0.05, a, c + 0.05, b], 0, top); }
+    // (down in the pit: its floor, its walls all round)
+    for (const [x0, y0, x1, y1, d] of S.sunk(P)) if (d > 0.5) { flat([x0, y0, x1, y1], -d); wall(x0, y0, x0, y1, -d, 0); wall(x1, y0, x1, y1, -d, 0); wall(x0, y0, x1, y0, -d, 0); wall(x0, y1, x1, y1, -d, 0); }
     if (P.loft) { const l = P.loft; for (const f of less(l.floors, P.stair && P.stair.rect ? [P.stair.rect] : [])) flat(f, l.z); if (l.stage) { const s = l.stage.rect, X = o.ridge !== 'x', back = X ? s[3] > o.D - 0.5 : s[2] > o.W - 0.5, L = l.stage.ladder; flat(s, l.stage.z); const e = X ? (back ? s[1] : s[3]) : back ? s[0] : s[2]; for (const [a, b] of X ? [[s[0], L[0]], [L[2], s[2]]] : [[s[1], L[1]], [L[3], s[3]]]) if (b > a) X ? wall(a, e, b, e, l.stage.z, l.stage.z + 1.07) : wall(e, a, e, b, l.stage.z, l.stage.z + 1.07); if (X) { wall(s[0], s[1], s[0], s[3], l.stage.z, l.stage.z + 1.07); wall(s[2], s[1], s[2], s[3], l.stage.z, l.stage.z + 1.07); } else { wall(s[0], s[1], s[2], s[1], l.stage.z, l.stage.z + 1.07); wall(s[0], s[3], s[2], s[3], l.stage.z, l.stage.z + 1.07); } } }
     return out;
   };

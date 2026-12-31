@@ -22362,13 +22362,16 @@
     mat.customProgramCacheKey = () => 'surface:' + codes.join(); // (one hook for every family: their programs kept apart)
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uSea = U3.uSea;
+      sh.uniforms.uPit = U3.uPit; // (a yard's paving laid on under a barn: not over its milkers' pit)
+      sh.uniforms.uPitN = U3.uPitN;
       surfUniforms(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 sp;\nvarying vec3 vSP;\nvarying vec3 vSW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = sp;\nvSW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vSP;
         varying vec3 vSW;
         uniform float uSea;${SURF_DECL}
-        ${EARTH}`).replace('#include <color_fragment>', `#include <color_fragment>
+        ${PIT_DECL}
+        ${EARTH}`).replace('void main() {', 'void main() {\n  if (pitHere(vSW)) discard;').replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec2 q = vSP.xy;
           float pat = floor(vSP.z + 0.02), edge = fract(vSP.z + 0.02) * 2.2, sd = length(cameraPosition - vSW); // (edge: 0 inside, 1 at the outline)

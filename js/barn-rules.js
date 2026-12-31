@@ -42,6 +42,7 @@
     // fruit and produce
     crates: T('Fruit crates', [1.2, 1.8], 0.9, 1.6, 'goodsbin: crate (one); new: harvestkit'), bins: T('Fruit bins', [1.2, 1.25], 1.2, 1.5, 'new: harvestkit'), baskets: T('Baskets', [1, 1.6], 0.5, 1.6, 'new: harvestkit'), pallets: T('Empty pallets', [1.1, 1.4], 1.1, 1.4, 'palletstack'), sorter: T('Sorting table', [2.4, 3.6], 1.1, 1.1, 'new: harvestkit'), cartons: T('Cartons, flat and made up', [1.2, 1.8], 0.7, 1.5, 'ware stacks'), packtable: T('Packing table', [1.8, 2.4], 0.85, 1, 'foldtable'), press: T('Cider press', [1.2, 1.5], 1, 1.7, 'new: harvestkit'), trays: T('Berry trays on a rack', [1.2, 1.8], 0.6, 1.8, 'new: harvestkit'), cooler: T('Cooling unit', [1.2, 1.6], 0.5, 0.6, 'depotline: cooling', { up: 2.4 }), scaletable: T('Scale on a table', [1, 1.4], 0.7, 1.3, 'market scales'), floorjack: T('Pallet jack', [0.6, 0.7], 1.5, 1.2, 'utility: palletjack'),
     // milk
+    hosew: T('Hose reel', [1.2, 1.4], 0.5, 1.6, 'hosereel'), washtable: T('Steel table', [1.2, 1.8], 0.7, 0.95, 'kitchen: worktable'),
     bulktank: T('Milk tank', [2.2, 2.9], 1.5, 1.5, 'new: dairyline'), vats: T('Wash vats', [1.4, 1.9], 0.7, 1.1, 'kitchen: sink'), hand: T('Hand sink', [0.5, 0.6], 0.45, 1.3, 'restroom: sink'), heater: T('Water heater', [0.5, 0.6], 0.6, 1.8, 'utility: heater'), chiller: T('Milk compressor', [0.9, 1.2], 0.6, 1, 'new: dairyline'), vacuum: T('Vacuum pump and pipes', [0.9, 1.3], 0.6, 1.5, 'new: dairyline'), units: T('Milking units on a rack', [1, 1.6], 0.4, 1.6, 'new: dairyline', { open: true }), cans: T('Milk cans', [1, 1.6], 0.45, 0.8, 'new: dairyline'), desk: T('Desk and records', [1, 1.3], 0.6, 1.2, 'office: desk'),
     // plants
     potbench: T('Potting bench', [1.6, 2.2], 0.6, 1.1, 'pottingbench: bench'), pots: T('Pots on shelves', [1.2, 1.8], 0.5, 1.8, 'pottingbench: shelves'), soilbin: T('Soil and bark bins', [1.6, 2.4], 1, 1.1, 'new: feedkit'), soilsacks: T('Bags of soil', [1, 1.2], 0.85, 0.85, 'sacks'), seedflats: T('Seedling flats', [1.4, 2.2], 0.75, 1.1, 'plantstand: table'), hose: T('Hose reel', [0.6, 1], 0.4, 1.2, 'hosereel'), barrow: T('Wheelbarrows', [0.8, 1.4], 0.7, 1.2, 'plantstand: barrow'), sinkw: T('Work sink', [0.9, 1.2], 0.6, 1.1, 'kitchen: sink'),
@@ -125,10 +126,10 @@
       S(['cooler', 'sorter', 'cartons'], ['bins', 'crates', 'bins', 'cartons', 'scaletable'], { isle: ['sorter', 1] }),
     ],
     milkhouse: [
-      S(['vats', 'hand', 'heater', 'units'], ['vats', 'hand', 'chiller', 'heater', 'vacuum', 'units', 'cans', 'hose', 'broom'], { isle: ['bulktank', 1] }),
-      S(['bulktank', 'vats', 'hand', 'heater'], ['bulktank', 'chiller', 'vats', 'hand', 'units', 'heater', 'vacuum', 'cans', 'hose'], {}),
-      S(['bulktank', 'vats', 'units', 'hand'], ['units', 'vats', 'hand', 'heater', 'chiller', 'vacuum', 'cans'], { isle: ['bulktank', 1], start: 'left' }),
-      S(['vats', 'hand', 'desk'], ['desk', 'fridge', 'vats', 'hand', 'cans', 'chiller', 'heater', 'units', 'vacuum', 'cans'], { isle: ['bulktank', 1] }),
+      S(['vats', 'hand', 'heater', 'units'], ['vats', 'hand', 'chiller', 'heater', 'vacuum', 'cans', 'units', 'hosew', 'cans', 'broom', 'units', 'cans'], { isle: ['bulktank', 1] }),
+      S(['bulktank', 'vats', 'hand', 'heater'], ['bulktank', 'chiller', 'vats', 'hand', 'units', 'heater', 'vacuum', 'cans', 'hosew', 'units', 'cans'], {}),
+      S(['bulktank', 'vats', 'units', 'hand'], ['units', 'vats', 'hand', 'heater', 'chiller', 'vacuum', 'cans', 'hosew', 'cans', 'broom', 'units', 'cans'], { isle: ['bulktank', 1], start: 'left' }),
+      S(['vats', 'hand', 'desk'], ['desk', 'fridge', 'vats', 'hand', 'cans', 'chiller', 'heater', 'units', 'vacuum', 'cans', 'hosew'], { isle: ['bulktank', 1] }),
     ],
     potting: [
       S(['potbench', 'soilbin', 'pots'], ['potbench', 'potbench', 'seedflats', 'soilbin', 'pots', 'soilsacks', 'pots', 'barrow', 'hose', 'sinkw'], { isle: ['seedflats', 4], start: 'front' }),

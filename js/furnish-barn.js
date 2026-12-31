@@ -118,14 +118,28 @@ const zd = Math.min(4, e - 0.6) + 0.1; if (s.way === 'left') T('timber', [-X0 + 
     return done({ wall: true });
   }
 
+  // ---- the steel door of a milk house or a workshop: a flush leaf, painted (outside as the building has it, s.paint), a steel
+  // plate at its foot both sides, lever handles, butt hinges at -x, a closer over it on the inside
+  function metal(c, s) {
+    const { x0, x1, H, B, hi, look } = c, w = x1 - x0, st = lin(0xc4c8ca), out = s.paint || lin(0xb9bec0), k = lin({ hewn: 0xd8dad4, gray: 0xb8c0c2, sawn: 0xc8ccc8, white: 0xe6e8e4, log: 0xb4bcae }[look]), L = c.Lt;
+    B('board', 'powder', x0, x1, -0.022, 0.0005, 0, H, out, 0.003); B('board', 'powder', x0, x1, 0, 0.022, 0, H, k, 0.003); if (hi) for (const [g, kk] of [[-1, out], [1, k]]) for (const [a, b] of [[0.36, H * 0.44], [H * 0.56, H - 0.24]]) { // (two panels pressed into each face of it, a finger's width of bead round them)
+      const y = g * 0.022, y9 = [Math.min(y - g * 0.001, y + g * 0.002), Math.max(y - g * 0.001, y + g * 0.002)], p = x0 + 0.15, q = x1 - 0.17; for (const x of [p, q]) B('board', 'powder', x - 0.009, x + 0.009, ...y9, a, b, dim(kk, 0.85), 0); for (const z of [a, b]) B('board', 'powder', p + 0.0085, q - 0.0085, ...y9, z - 0.009 + (z === a ? 0.009 : -0.009), z + 0.009 + (z === a ? 0.009 : -0.009), dim(kk, 0.85), 0); }
+    if (hi) for (const g of [-1, 1]) B('board', 'rubber', g * (x1 - 0.006) - 0.004, g * (x1 - 0.006) + 0.004, 0.0215, 0.0265, 0.02, H - 0.02, lin(0x2a2b2c), 0);
+    for (const g of [-1, 1]) { const y = g * 0.022; B('kick', 'stainless', x0 + 0.03, x1 - 0.03, Math.min(y - g * 0.001, y + g * 0.0022), Math.max(y - g * 0.001, y + g * 0.0022), 0.03, 0.29, st, 0); if (hi) for (let i = 0; i < 5; i++) for (const z of [0.05, 0.27]) L('kick', 'stainless', [x0 + 0.06 + ((w - 0.12) * i) / 4, g * 0.0238, z], [0, g, 0], [[-0.001, 0.006], [0.0012, 0.006], [0.0024, 0.003]], dim(st, 0.85), 7);
+      const xl = x1 - 0.07; L('latch', 'stainless', [xl, g * 0.021, 1.0], [0, g, 0], [[0, 0.027], [0.008, 0.027], [0.011, 0.022], [0.012, 0.011], [0.05, 0.0105]], st, 16); c.Sw('latch', 'stainless', [[xl, g * 0.066, 1.0], [xl - 0.02, g * 0.0715, 1.0], [xl - 0.125, g * 0.0715, 0.998]], 0.0095, st, null, 10); L('latch', 'stainless', [xl, g * 0.021, 1.09], [0, g, 0], [[0, 0.024], [0.009, 0.024], [0.012, 0.015]], dim(st, 0.92), 16); }
+    for (const z of [0.25, H * 0.52, H - 0.23]) { c.Rd('hinge', 'stainless', [x0 - 0.002, 0.028, z - 0.05], [x0 - 0.002, 0.028, z + 0.05], 0.0072, st, 10); B('hinge', 'stainless', x0 - 0.002, x0 + 0.034, 0.0212, 0.0242, z - 0.05, z + 0.05, st, 0); }
+    B('closer', 'powder', x0 + 0.1, x0 + 0.38, 0.0215, 0.07, H - 0.16, H - 0.1, lin(0x9aa0a2), 0.008); B('closer', 'powder', x0 + 0.19, x0 + 0.215, 0.034, 0.06, H - 0.101, H - 0.085, lin(0x70767a), 0.003); c.slab('closer', 'powder', 0.041, 0.05, [[x0 + 0.19, H - 0.0865], [x0 + 0.46, H - 0.0865], [x0 + 0.46, H - 0.068], [x0 + 0.19, H - 0.068]], lin(0x9aa0a2));
+    return done({ wall: true });
+  }
+
   // ---- the inner side of a big sliding leaf: boards nailed to ledges and braces, thin, for it runs between its outside and
   // the wall (js/barn-live.js hangs it behind the leaf the building itself draws)
   F.family({
-    id: 'barndoor', name: 'Sliding barn door, its inner side', kind: 'display', budget: (s) => (s.kind === 'leaf' ? { l0: 9000, l1: 900 } : { l0: 16000, l1: 1400 }),
-    slots: { kind: ['slide', 'leaf'], look: LOOKS }, dims: { w: (s) => (s.kind === 'leaf' ? [0.9, 1.1] : [1.0, 2.9]), d: (s) => (s.kind === 'leaf' ? [0.15, 0.15] : [0.03, 0.03]), h: (s) => (s.kind === 'leaf' ? [2.0, 2.15] : [2.2, 4.1]) },
-    rules: () => [], styles: { barn: { kind: ['slide', 'leaf'], look: LOOKS } }, palette: pal, details: (s) => (s.kind === 'leaf' ? ['board', 'ledge', 'hinge', 'latch'] : ['board', 'ledge', 'pull']),
+    id: 'barndoor', name: 'Sliding barn door, its inner side', kind: 'display', budget: (s) => (s.kind !== 'slide' ? { l0: 9000, l1: 900 } : { l0: 16000, l1: 1400 }),
+    slots: { kind: ['slide', 'leaf', 'metal'], look: LOOKS }, dims: { w: (s) => (s.kind === 'leaf' ? [0.9, 1.1] : s.kind === 'metal' ? [0.9, 1.2] : [1.0, 2.9]), d: (s) => (s.kind !== 'slide' ? [0.15, 0.15] : [0.03, 0.03]), h: (s) => (s.kind !== 'slide' ? [2.0, 2.15] : [2.2, 4.1]) },
+    rules: () => [], styles: { barn: { kind: ['slide', 'leaf', 'metal'], look: LOOKS } }, palette: pal, details: (s) => (s.kind === 'metal' ? ['board', 'kick', 'hinge', 'latch', 'closer'] : s.kind === 'leaf' ? ['board', 'ledge', 'hinge', 'latch'] : ['board', 'ledge', 'pull']),
     build(s, lod, m) {
-      if (s.kind === 'leaf') return leaf(barnKit(start(s, lod, m)), s);
+      if (s.kind !== 'slide') return (s.kind === 'metal' ? metal : leaf)(barnKit(start(s, lod, m)), s);
       const c = barnKit(start(s, lod, m)), { x0, x1, H, B, T, boards, C, hi, shade, look } = c, yb = 0.001, W = x1 - x0, q = look === 'log' ? 0.2 : look === 'white' ? 0.13 : 0.17, wash = dim(c.board, 0.88), lw = look === 'log' ? 0.2 : 0.16;
       boards('board', x0, x1, yb, 0.0148, 0.01, H, { w: q, vary: 0.3, k: c.board });
       const L = (n, a, b, w) => T(n, [a[0], -0.0045, a[1]], [b[0], -0.0045, b[1]], w, 0.012, dim(wash || C.a, 0.92 + 0.16 * c.rr()), { up: Y, r: 0.003 }), rivet = (x, z, y = -0.0105, k = C.base) => { if (hi) c.Lt('nail', 'iron', [x, y, z], NY, [[-0.002, 0.0085], [0.001, 0.0085], [0.0026, 0.005]], k, 8); };

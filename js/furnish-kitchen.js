@@ -261,7 +261,7 @@
         legs(pts, zt - t + 0.004);
         // the undershelf on the legs, 0.25 up
         box('shelf', 'stainless', x0 + ins - 0.019, x1 - ins + 0.019, yf + ins + 0.001, yb - ins + 0.019, 0.24, 0.26, N(0.003, 0), kSd);
-        // a cutting board on the top, sometimes (s.bare: never, whoever asked sets things on it)
+        // a cutting board on the top, sometimes (s.bare: never, whoever asked sets things on it; no signs over a sink either)
         const cut = R() < 0.6 && !s.bare; if (!hi && cut) box('top.board', 'food', x0 + 0.17, x0 + 0.33, yf + 0.2, yf + 0.38, zt, zt + 0.07, 0, lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]), SHARP);
         if (hi && cut) box('top.board', 'plastic', x0 + 0.1, x0 + 0.1 + Math.min(0.6, W - 0.2), yf + 0.1, yf + 0.5, zt, zt + 0.015, 0.003, kWhite), hi && ((bx) => { // (what is being cut, the knife beside it, the board's juice groove)
           const y = yf + 0.3, z = zt + 0.0146, dk = (n, mt, a, b, c, d, e, k, r = 0) => box(n, mt, a, b, c, d, z, z + e, r, k, r ? undefined : SHARP); F.rim((a, b, c, d) => box('board.groove', 'plastic', a, b, c, d, z, z + 0.0032, 0, lin(0xc4c2b8), SHARP), x0 + 0.118, bx - 0.018, yf + 0.118, yf + 0.482, 0.007);
@@ -315,7 +315,7 @@
             const a0 = x0 + db, zw = rim - 0.14; for (let q = 0; q < 9; q++) { const r = 0.035 + ((q * 7) % 5) * 0.009, x = a0 + 0.06 + ((q * 0.37) % 1) * (bw - 0.12), y = bd0 + 0.06 + ((q * 0.61) % 1) * (bd1 - bd0 - 0.12); lathe('bowl.0.suds', 'plastic', [x, y, zw - 0.002], [0, 0, 1], [[0, r], [0.012, r * 0.8], [0.02, r * 0.35]], 9, lin(0xf2f6f8), { as: { solid: false, joint: true } }); }
             box('bowl.2.water', 'gloss', a0 + 2 * bw + 0.0085, x1 - db - 0.0085, bd0 + 0.0085, bd1 - 0.0085, bz + 0.004, rim - 0.17, 0, lin(0x86a4b4), SHARP);
             lathe('bowl.1.drain', 'chrome', [a0 + bw * 1.5, (bd0 + bd1) / 2, bz + 0.0036], [0, 0, 1], [[0, 0.045], [0.004, 0.042], [0.0042, 0.03], [0.001, 0.028]], 14, kS);
-            ['WASH', 'RINSE', 'SANITIZE'].forEach((t, i) => { const x = a0 + bw * (i + 0.5), w = Math.min(0.2, bw - 0.21), y = yb - 0.02, e = rim + 0.075, f = Math.min(H - 0.03, e + 0.075), fr9 = { o: [x, y - 0.0044, (e + f) / 2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }; if (w < 0.07) return; box('splash.sign', 'plastic', x - w / 2, x + w / 2, y - 0.0044, y + 0.0006, e, f, 0, lin([0xc0322a, 0x1f5fa8, 0x2a7a4a][i]), SHARP); F.flatWords(m, 'splash.sign.text', 'gloss', t, fr9, 0.04, lin(0xf6f4ec), { mid: 1, wide: w * 0.84 }); });
+            ['WASH', 'RINSE', 'SANITIZE'].forEach((t, i) => { const x = a0 + bw * (i + 0.5), w = Math.min(0.2, bw - 0.21), y = yb - 0.02, e = rim + 0.075, f = Math.min(H - 0.03, e + 0.075), fr9 = { o: [x, y - 0.0044, (e + f) / 2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }; if (w < 0.07 || s.bare) return; box('splash.sign', 'plastic', x - w / 2, x + w / 2, y - 0.0044, y + 0.0006, e, f, 0, lin([0xc0322a, 0x1f5fa8, 0x2a7a4a][i]), SHARP); F.flatWords(m, 'splash.sign.text', 'gloss', t, fr9, 0.04, lin(0xf6f4ec), { mid: 1, wide: w * 0.84 }); });
           }
         }
         probes.push({ name: 'rim', x: x0 + db / 2, y: yf + 0.03, range: [0.88, 0.92] });

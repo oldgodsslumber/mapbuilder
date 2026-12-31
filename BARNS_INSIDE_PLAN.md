@@ -137,7 +137,7 @@ Farm sections are not zoned buildings and have no industry record, so they get a
 2. The barn shell inside: `barnframe`, `loftkit`, floors, stair and rails, with the hook-in for one kind (barn) behind a switch. **Done**; walked headless by `tests/barn-walk.mjs`.
 3. Doors: the big sliding leaves live, outside pictures compared before and after. **Done.** The barns by the road swing only their everyday door.
 4. `stallkit`, `haykit`, `feedkit`, `tackkit`, `barnwall`: the barn, ranch barn, lean-to and hay barns finished. **Done.** The crates, bins, baskets and press of `harvestkit` came with it, since orchard barns need them.
-5. `dairyline`: dairy barn and milk house.
+5. `dairyline`: dairy barn and milk house. **Done.** The parlor's pit is dug through the floor and walked down into; the milk house is a washable room of its own (`js/barn-rooms.js`), with no timber in it.
 6. `harvestkit`, then the one-room US buildings: sheds, workshop, cold store, potting shed, stands, shops, office, machine hall. Three changes asked for:
    - toilets get their own boarded stall with a door
    - in the one-room sheds, shops and Japanese sheds, bags, pallets, crates and field bins stand in clear rows or stacks with aisles, never singly over the floor

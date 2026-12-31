@@ -8,11 +8,11 @@
 (function (g) {
   const MB = (g.MB = g.MB || {}), N = (MB.barnInside = {}), PI = Math.PI, r3 = (v) => Math.round(v * 1000) / 1000, wide = (r) => r[2] - r[0], deep = (r) => r[3] - r[1];
   const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const LOOK = { gray: 'gray', dairy: 'white', steel: 'sawn', west: 'log' };
+  const LOOK = { gray: 'gray', dairy: 'white', steel: 'sawn', west: 'log', block: 'white' };
   N.lookOf = (o, seed) => LOOK[o.look] || (((seed >>> 0) * 7) % 5 < 3 ? 'hewn' : 'sawn');
 
   N.place = ({ o, seed, layout, loft }) => {
-    const S = MB.barnShell, I = MB.interiors, r = rng((seed | 0) ^ 0x5bd1), P = MB.barnCarve.carve(o, { seed, layout: layout != null ? layout : Math.floor(r() * 4), loft: loft != null ? loft : Math.floor(r() * 4) }), look = N.lookOf(o, seed), frame = look === 'white' ? ['white', 'gray', 'hewn'][Math.floor(rng((seed | 0) ^ 0x3a7)() * 3)] : look /* (whitewash goes on walls and stalls: the timbers stay bare) */, { W, D } = o, H = r3(o.fh + S.rise(o)), L = I.Layout({ seed }), once = new Map(), one = (k, f) => { if (!once.has(k)) once.set(k, f()); return once.get(k); };
+    const S = MB.barnShell, I = MB.interiors, r = rng((seed | 0) ^ 0x5bd1), P = MB.barnCarve.carve(o, { seed, layout: layout != null ? layout : Math.floor(r() * 4), loft: loft != null ? loft : Math.floor(r() * 4) }), look = N.lookOf(o, seed), frame = look === 'white' ? ['white', 'gray', 'hewn'][Math.floor(rng((seed | 0) ^ 0x3a7)() * 3)] : look /* (whitewash goes on walls and stalls: the timbers stay bare) */, { W, D } = o, washed = (S.WASHED || {})[o.kind] || 0, H = washed || r3(o.fh + S.rise(o)), L = I.Layout({ seed }), once = new Map(), one = (k, f) => { if (!once.has(k)) once.set(k, f()); return once.get(k); };
     const kit = (fid, k, dims, more = {}) => one(fid + k + JSON.stringify([dims, more]), () => L.roll(fid, 'barn', Object.assign({ kind: [k], look: [/^(barnframe|loftkit)$/.test(fid) ? frame : look] }, more), dims)), acrossX = o.ridge !== 'x', len = acrossX ? D : W, span = acrossX ? W : D, line = S.line(o), z = P.loft ? P.loft.z : 0;
     // across the building and along it, to the room
     const at = (s, l) => (acrossX ? [s, l] : [l, s]), turn = acrossX ? 0 : PI / 2, put = (spec, x, y, a, h, q) => { const p = L.put(spec, x, y, a, h, q); if (q && q.frame) { p.flat = true; p.role = 'frame'; } delete p.frame; return p; };
@@ -20,7 +20,7 @@
     // ---- the frame: a bay to each window, its bent between two of them
     const gap = 0.12, sides = o.windows.filter((w) => w.wall === (acrossX ? 'left' : 'front')).length, n = Math.max(1, acrossX && sides > 1 ? Math.round(sides * Math.max(1, Math.round(len / sides / 5))) : Math.round(len / 3.6)), g0 = len / n, bays = g0 < 2.02 ? Math.round(len / 3) : g0 > 5 ? Math.ceil(len / 4.6) : n, gd = len / bays, e = line(gap) - 0.03, h = line(span / 2) - 0.03;
     const inset = 0.11, way = MB.barnRules.leaf(o), cutsAt = Array.from({ length: bays + 1 }, (_, i) => inset + ((len - inset * 2) * i) / bays), bents = way && !acrossX ? besideDoor(o, way, inset) : cutsAt, nb = bents.length - 1, bd = (len - inset * 2) / nb; void gd;
-    for (let i = 0; i < nb; i++) { const mid = (bents[i] + bents[i + 1]) / 2; put(kit('barnframe', 'bay', { w: span - gap * 2, d: r3(bents[i + 1] - bents[i]), e: r3(e), h: r3(h) }, { roof: [o.roof === 'gambrel' ? 'gambrel' : 'gable'], way: [way && !acrossX && Math.abs(mid - way.x) < 0.6 ? 'left' : 'none'] }), ...at(span / 2, mid), turn, 0, { frame: true }); }
+    if (!washed) for (let i = 0; i < nb; i++) { const mid = (bents[i] + bents[i + 1]) / 2; put(kit('barnframe', 'bay', { w: span - gap * 2, d: r3(bents[i + 1] - bents[i]), e: r3(e), h: r3(h) }, { roof: [o.roof === 'gambrel' ? 'gambrel' : 'gable'], way: [way && !acrossX && Math.abs(mid - way.x) < 0.6 ? 'left' : 'none'] }), ...at(span / 2, mid), turn, 0, { frame: true }); }
 
     // ---- under the loft's edge: a post where one part of a row ends and the next begins
     if (P.loft) {
@@ -52,15 +52,17 @@
 
     // ---- the lamps: over the way through, under the loft, and one to each closed room
     const lamp = (x, y, top, drop) => { const p = put(kit('barnframe', 'lamp', { w: 0.4, h: r3(Math.max(0.7, Math.min(2.6, drop))) }), x, y, 0, top - Math.max(0.7, Math.min(2.6, drop)), { role: 'light', frame: true }); return p; };
-    const lampAt = bents.slice(1).map((v) => v - 0.19), kn = o.roof === 'gambrel' ? (span / 2 - gap) * 0.58 : (span / 2 - gap) * 0.46, collar = line(span / 2 - kn - 0.08) - 0.03 - 0.62, every = Math.max(1, Math.round(5.6 / bd)); for (let i = Math.floor(every / 2); i < nb; i += every) if (lampAt[i] < len - 1) lamp(...at(span / 2 + 0.0, lampAt[i]), collar + 0.0, 2.6);
+    const lampAt = bents.slice(1).map((v) => v - 0.19), kn = o.roof === 'gambrel' ? (span / 2 - gap) * 0.58 : (span / 2 - gap) * 0.46, collar = line(span / 2 - kn - 0.08) - 0.03 - 0.62, every = Math.max(1, Math.round(5.6 / bd)); if (!washed) for (let i = Math.floor(every / 2); i < nb; i += every) if (lampAt[i] < len - 1) lamp(...at(span / 2 + 0.0, lampAt[i]), collar + 0.0, 2.6);
     if (P.loft) for (const a of P.areas) { if (/aisle|walk/.test(a.kind)) continue; const f = a.rect, x = (f[0] + f[2]) / 2, y = (f[1] + f[3]) / 2, K = MB.barnRules.AREAS[a.kind] || {}; if (!S.loftAt(P, x, y)) { if (K.walled) lamp(x, y, 2.33, 0.7); continue; } if (a.kind === 'stair' || !K.walled && (deep(f) < 2.5 || r() < 0.35)) continue; lamp(x, Math.round((y - 0.3) / 0.6) * 0.6 + 0.0, z - 0.23, 0.7); }
 
+    // (a washed room's: tubes in sealed housings on its ceiling)
+    if (washed) { const tube = L.roll('light', 'works', { kind: ['batten'] }, { w: 1.25 }), m = MB.interiors.footprint(tube), nx = Math.max(1, Math.round(W / 3.4)), ny = Math.max(1, Math.round(D / 3)); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) put(tube, (W * (i + 0.5)) / nx, (D * (j + 0.5)) / ny, 0, washed - m.mx[2], { role: 'light', frame: true }); }
     for (const l of o.lean || []) if (l.at) { const n = Math.max(1, Math.round((l.y1 - l.y0) / 6)); for (let i = 0; i < n; i++) lamp(l.side === 'left' ? -1.2 : W + 1.2, l.y0 + ((l.y1 - l.y0) * (i + 0.5)) / n, S.leanAt(l, 1.2) - 0.17, 0.8); }
-    if (N.furnish) N.furnish({ o, P, L, S, r, put, kit, look, seed, H, line, one, z, W, D, len, acrossX, posts: bents.slice(1, -1).map((v) => v - 0.1), way }); // (what stands in it: js/barn-fit.js)
+    if (N.furnish) N.furnish({ o, P, L, S, r, put, kit, look, seed, H, line, one, z, W, D, len, acrossX, posts: washed ? [] : bents.slice(1, -1).map((v) => v - 0.1), way, washed }); // (what stands in it: js/barn-fit.js)
 
     // ---- the plan as every room's is
     const ways = o.doors.map((d) => ({ wall: d.wall, kind: 'opening', x: d.x, w: r3(d.w - (d.big ? (o.look === 'steel' ? 0.8 : 0.4) : 0)), top: r3(d.h - (d.big ? 0.06 : 0)), big: !!d.big })), areas = [{ id: 'a0', kind: 'barn', room: 0, rect: [0, 0, W, D], finish: { light: { gain: 1 } } }];
-    const plan = { room: { W, D, H, recipe: 'bigbox', venue: 'warehouse', place: 'barn', light: 'barn', seed, industry: true }, rooms: [{ rect: [0, 0, W, D], floorMat: 'soil' }], areas, walls: [], doors: ways, windows: MB.barnRules.usable(o).map((w) => ({ wall: w.wall, a: r3(w.x - w.w / 2), b: r3(w.x + w.w / 2), sill: w.z, head: r3(w.z + w.h) })), pieces: L.pieces.map((p) => { const q = Object.assign({}, p); delete q.wall; return q; }), floor: null, floorMat: 'soil', wall: S.LOOKS[look].wall, accent: null, targets: [], staff: [], leaves: [], shafts: [], cuts: [], ceilCuts: [] };
+    const plan = { room: { W, D, H, recipe: 'bigbox', venue: 'warehouse', place: 'barn', light: 'barn', seed, industry: true }, rooms: [{ rect: [0, 0, W, D], floorMat: 'soil' }], areas, walls: [], doors: ways, windows: MB.barnRules.usable(o).map((w) => ({ wall: w.wall, a: r3(w.x - w.w / 2), b: r3(w.x + w.w / 2), sill: w.z, head: r3(w.z + w.h) })), pieces: L.pieces.map((p) => { const q = Object.assign({}, p); delete q.wall; return q; }), floor: null, floorMat: 'soil', wall: S.LOOKS[look].wall, accent: null, targets: [], staff: [], leaves: [], shafts: [], cuts: P.areas.filter((a) => a.kind === 'pit').map((a) => a.rect.slice(0, 4)), ceilCuts: [] };
     return { format: 1, o, P, look, frame, seed, H, plan: MB.roomFlat.flat(plan) };
   };
   // the bents of a barn whose big doors are in its long side: a wide bay behind them, posts clear of the leaves and as far as can

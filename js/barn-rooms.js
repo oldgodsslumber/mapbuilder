@@ -1,0 +1,42 @@
+/* The farm rooms that are washed down, seen from inside: the milk house, of painted block with glazed tile to shoulder height, a
+ * floor that falls to its drain, a ceiling of white panels. Pure, as js/barn-shell.js, which hands these kinds on to it.
+ *   barnShell.room(rec)      what S.make gives, for a kind in barnShell.WASHED
+ *   barnShell.WASHED         kind -> how high its ceiling is
+ * The frame: x along the front, y into the building, meters, 0 the outer face of the walls. Loads after js/barn-shell.js.
+ */
+(function (g) {
+  const MB = g.MB, S = MB.barnShell, IN = S.IN, r3 = (v) => Math.round(v * 1000) / 1000;
+  S.WASHED = { milkhouse: 2.56 };
+  const TILE = [['#eef0ec', '#c9ccc6'], ['#dfe9df', '#b3c2b4'], ['#f0ead8', '#cbc3ac'], ['#e2ebee', '#b4c3c9']], BAND = ['#2f5f86', '#3a7a5a', '#8a2f28', '#5a6468'], PAINT = ['#f0efe8', '#ece8da', '#e9eeec'];
+  S.room = (rec) => {
+    const { o, P } = rec, { W, D } = o, k = S.kit(), { quad, box } = k, H = S.WASHED[o.kind], q9 = Math.abs(rec.seed | 0), tile = TILE[q9 % 4], band = `floor:gloss${BAND[(q9 >> 2) % 4]}`, wall = 'floor:concrete' + PAINT[(q9 >> 4) % 3], joint = 'floor:concrete#cfccc0', steel = 'floor:powder#c9cdce', glaze = 'floor:gloss' + tile[0], grout = 'floor:concrete' + tile[1];
+    const WALLS = { front: { L: W, n: [0, 1, 0], at: (u, d, z) => [u, d, z] }, back: { L: W, n: [0, -1, 0], at: (u, d, z) => [u, D - d, z] }, left: { L: D, n: [1, 0, 0], at: (u, d, z) => [d, u, z] }, right: { L: D, n: [-1, 0, 0], at: (u, d, z) => [W - d, u, z] } };
+    const less = (l, hs) => { let out = l; for (const h of hs) out = S.less(out, [[h.a, h.z0, h.b, h.z1]]); return out; }, TZ = 1.5, lights = [];
+    for (const s in WALLS) {
+      const w = WALLS[s], hs = [...o.doors.filter((d) => d.wall === s).map((d) => ({ a: d.x - d.w / 2, b: d.x + d.w / 2, z0: -1, z1: d.h, door: true })), ...MB.barnRules.usable(o).filter((q) => q.wall === s).map((q) => ({ a: q.x - q.w / 2, b: q.x + q.w / 2, z0: q.z, z1: q.z + q.h }))], a0 = IN, a1 = w.L - IN;
+      const q = (key, r, d) => { for (const [a, p, b, z] of less([r], hs)) if (b - a > 0.001 && z - p > 0.001) quad(key, w.at(a, d, p), w.at(b, d, p), w.at(b, d, z), w.at(a, d, z), w.n, [a, p], [b, p], [b, z], [a, z]); };
+      const B = (key, u0, u1, d0, d1, p, z, sk) => { const A = w.at(u0, d0, p), C = w.at(u1, d1, z); box(key, Math.min(A[0], C[0]), Math.max(A[0], C[0]), Math.min(A[1], C[1]), Math.max(A[1], C[1]), p, z, sk); };
+      // (the block over the tile: every joint, 0.4 by 0.2, struck and painted over)
+      q(wall, [a0, TZ, a1, H], IN); for (let j = 0, z = TZ + 0.1; z < H - 0.02; z += 0.2, j++) { q(joint, [a0, z - 0.0045, a1, z + 0.0045], IN + 0.0008); const top = Math.min(H, z + 0.2); for (let u = a0 + (j % 2 ? 0.2 : 0.4); u < a1 - 0.02; u += 0.4) q(joint, [u - 0.004, z + 0.0045, u + 0.004, top - 0.0045], IN + 0.0008); } for (let u = a0 + 0.4; u < a1 - 0.02; u += 0.4) q(joint, [u - 0.004, TZ + 0.03, u + 0.004, TZ + 0.0955], IN + 0.0008);
+      // (the glazed tile: grout, and every tile on it; a dark course at the foot, a colored one near the top)
+      q(grout, [a0, 0, a1, TZ], IN + 0.007); const n = Math.round((a1 - a0) / 0.152), tw = (a1 - a0) / n, rows = [[0, 0.1, band], ...Array.from({ length: 8 }, (_, i) => [0.1 + i * 0.152, 0.1 + (i + 1) * 0.152, glaze]), [1.316, 1.39, band], [1.39, TZ, glaze]]; for (const [p, z, key] of rows) for (let i = 0; i < n; i++) q(key, [a0 + tw * i + 0.0018, p + 0.0018, a0 + tw * (i + 1) - 0.0018, z - 0.0018], IN + 0.0105);
+      for (const [a, , b] of less([[a0, TZ - 0.001, a1, TZ + 0.001]], hs)) B(glaze, a, b, IN - 0.001, IN + 0.018, TZ, TZ + 0.024);
+      for (const h of hs) {
+        const p = Math.max(0, h.z0), c = 0.05;
+        if (h.door) { for (const [a, b] of [[h.a - c, h.a + 0.012], [h.b - 0.012, h.b + c]]) B(steel, a, b, -0.03, IN + 0.026, 0, h.z1 + c); B(steel, h.a + 0.012, h.b - 0.012, -0.03, IN + 0.026, h.z1 - 0.012, h.z1 + c); continue; }
+        // (a steel window in a tiled reveal, its sill sloped to shed the wash water)
+        const e0 = 0.03, e1 = 0.062, m = 0.032, white = 'floor:powder#e8eae6'; quad(glaze, w.at(h.a, e1, p + 0.02), w.at(h.b, e1, p + 0.02), w.at(h.b, IN + 0.02, p - 0.004), w.at(h.a, IN + 0.02, p - 0.004), [w.n[0] * 0.25, w.n[1] * 0.25, 0.97], [h.a, 0], [h.b, 0], [h.b, 0.1], [h.a, 0.1]); B(glaze, h.a, h.b, IN + 0.002, IN + 0.02, p - 0.03, p - 0.004, 'u'); for (const [a, b] of [[h.a - 0.001, h.a], [h.b, h.b + 0.001]]) { const u = a < h.a ? h.a : h.b, nn = a < h.a ? 1 : -1, nv = s === 'front' || s === 'back' ? [nn, 0, 0] : [0, nn, 0]; quad(wall, w.at(u, 0, p), w.at(u, IN + 0.011, p), w.at(u, IN + 0.011, h.z1), w.at(u, 0, h.z1), nv, [0, p], [0.1, p], [0.1, h.z1], [0, h.z1]); } quad(wall, w.at(h.a, 0, h.z1), w.at(h.b, 0, h.z1), w.at(h.b, IN, h.z1), w.at(h.a, IN, h.z1), [0, 0, -1], [h.a, 0], [h.b, 0], [h.b, 0.1], [h.a, 0.1]);
+        const y0 = p + 0.004, y1 = h.z1; B(white, h.a, h.a + m, e0, e1, y0, y1); B(white, h.b - m, h.b, e0, e1, y0, y1); B(white, h.a + m, h.b - m, e0, e1, y0, y0 + m); B(white, h.a + m, h.b - m, e0, e1, y1 - m, y1); const zt = y0 + (y1 - y0) * 0.62, um = (h.a + h.b) / 2; B(white, h.a + m, h.b - m, e0 + 0.004, e1 + 0.004, zt - 0.014, zt + 0.014); if (h.b - h.a > 1) B(white, um - 0.011, um + 0.011, e0 + 0.006, e1 - 0.004, y0 + m, zt - 0.014); B('floor:stainless#b4b8ba', um - 0.03, um + 0.03, e1 + 0.004, e1 + 0.026, zt + 0.018, zt + 0.03);
+        quad('glass', w.at(h.a + m, 0.046, y0 + m), w.at(h.b - m, 0.046, y0 + m), w.at(h.b - m, 0.046, y1 - m), w.at(h.a + m, 0.046, y1 - m), w.n, [0, 0], [1, 0], [1, 1], [0, 1]);
+      }
+      const ws = hs.filter((h) => !h.door); if (ws.length) { const c = (ws[0].a + ws[0].b) / 2, p = w.at(c, 0.4, 1.9); lights.push({ at: [p[0], p[2], -p[1]], panel: true, color: 0xe6eefc, power: 2, range: 5, zone: 0, spot: { dir: [w.n[0], -0.35, -w.n[1]], angle: 1.35, pen: 0.6, spill: 0.25 } }); }
+    }
+    // the ceiling: white panels, a strip over every joint, a cove round it
+    const flat = (key, f, z, down) => quad(key, [f[0], f[1], z], [f[2], f[1], z], [f[2], f[3], z], [f[0], f[3], z], [0, 0, down ? -1 : 1], [f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]), pan = 'floor:gloss#eceeea', strip = 'floor:gloss#dcdfda'; flat(pan, [IN, IN, W - IN, D - IN], H, true); const nx = Math.round((W - 2 * IN) / 1.22), ny = Math.round((D - 2 * IN) / 2.44); for (let i = 1; i < nx; i++) { const x = IN + ((W - 2 * IN) * i) / nx; box(strip, x - 0.022, x + 0.022, IN, D - IN, H - 0.006, H, 'ufb'); } for (let i = 1; i < ny; i++) { const y = IN + ((D - 2 * IN) * i) / ny; box(strip, IN, W - IN, y - 0.022, y + 0.022, H - 0.005, H, 'ulr'); } for (const [a, b, c, d, sk] of [[IN, W - IN, IN, IN + 0.03, 'uf'], [IN, W - IN, D - IN - 0.03, D - IN, 'ub'], [IN, IN + 0.03, IN, D - IN, 'ul'], [W - IN - 0.03, W - IN, IN, D - IN, 'ur']]) box(strip, a, b, c, d, H - 0.03, H, sk);
+    // the floor: poured in one, its saw cuts running to the drain, damp round it
+    const f0 = [IN, IN, W - IN, D - IN], clearOf = (x, y) => Math.min(...P.fits.filter((f) => !f.flat).map((f) => Math.hypot(Math.max(f.rect[0] - x, 0, x - f.rect[2]), Math.max(f.rect[1] - y, 0, y - f.rect[3]))), x - IN, W - IN - x, y - IN, D - IN - y, 1.2); let best = null; for (let x = 1; x < W - 0.99; x += 0.25) for (let y = 1; y < D - 0.99; y += 0.25) { const c = clearOf(x, y) - Math.hypot(x - W / 2, y - D / 2) * 0.12; if (!best || c > best.c + 1e-9) best = { c, x, y }; }
+    const { x, y } = best || { x: W / 2, y: D / 2 }; flat('floor:concrete#b9b9b1', [0, 0, W, D], 0); const cut = 'floor:concrete#83827a'; flat(cut, [f0[0], y - 0.003, x - 0.3, y + 0.003], 0.0008); flat(cut, [x + 0.3, y - 0.003, f0[2], y + 0.003], 0.0008); flat(cut, [x - 0.003, f0[1], x + 0.003, y - 0.3], 0.0008); flat(cut, [x - 0.003, y + 0.3, x + 0.003, f0[3]], 0.0008); S.drain(k, x, y, 0, 0.15);
+    { const damp = 'floor:gloss#a3a49c', N = 18, R = (i, m) => { const a = (i / N) * 2 * Math.PI; return m * (0.44 + 0.07 * Math.sin(a * 3 + q9) + 0.05 * Math.sin(a * 5 + q9 * 2)); }; for (let i = 0; i < N; i++) { const p = (j, m) => { const a = (j / N) * 2 * Math.PI, e = R(j % N, m); return [x + Math.cos(a) * e, y + Math.sin(a) * e, 0.0006]; }; quad(damp, p(i, 0.4), p(i, 1), p(i + 1, 1), p(i + 1, 0.4), [0, 0, 1], [0, 0], [0, 1], [1, 1], [1, 0]); } }
+    rec.drain9 = [r3(x), r3(y)]; return { parts: k.parts, doors: [], lights };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
