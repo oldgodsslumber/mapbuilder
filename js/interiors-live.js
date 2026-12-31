@@ -16,7 +16,8 @@
   const IL = (MB.interiorsLive = {});
   const NEAR = 40, LEAVE = 48, AUTO = 2.2, REACH = 1.8;
   // rooms built at most (and as many as SPARE more kept, just passed); how near a room is built in full, and how far it stays so (m)
-  const CELL_FAR = 20, MAX = 18, SPARE = 5, FULL_IN = 14, FULL_OUT = 20;
+  // (the last three by the Graphics menu's level, js/graphics.js)
+  const CELL_FAR = 20, SPARE = 5, G = () => MB.gfx.rooms();
   const SRC = ['furnish-materials', 'furnish', 'furnish-floors', 'room-light', 'furnish-garments', 'furnish-softgoods', 'furnish-prints', 'furnish-pictures', 'furnish-foliage', 'furnish-counters', 'furnish-shelving', 'furnish-coolers', 'furnish-equipment', 'furnish-display', 'furnish-booths', 'furnish-bars', 'furnish-alcohol', 'furnish-vending', 'furnish-dressing', 'furnish-decor', 'furnish-lounge', 'furnish-salon', 'furnish-frames', 'furnish-lockers', 'furnish-arcade', 'furnish-games', 'furnish-sets', 'furnish-sets2', 'furnish-backroom', 'furnish-restroom', 'furnish-kitchen', 'furnish-office', 'furnish-utility', 'furnish-services', 'furnish-trades', 'furnish-pharmacy', 'furnish-signs', 'furnish-screens', 'furnish-stations', 'furnish-stairs', 'furnish-fixtures', 'furnish-apparel', 'furnish-beds', 'furnish-home', 'furnish-gearwall', 'furnish-lights', 'furnish-plants', 'furnish-wallkit', 'furnish-floorkit', 'furnish-platform', 'furnish-party', 'furnish-antiques', 'furnish-books', 'furnish-agency', 'furnish-curios', 'furnish-shopfit', 'furnish-boutique', 'furnish-gallery', 'furnish-chandlery', 'furnish-jeweler', 'furnish-candy', 'furnish-florist', 'furnish-toys', 'furnish-provisions', 'furnish-barber', 'furnish-mercantile', 'furnish-townshops', 'furnish-drugstore', 'furnish-studios', 'furnish-sweets', 'furnish-ink', 'furnish-washpets', 'furnish-bikes', 'furnish-workshop', 'furnish-works', 'furnish-signworks', 'furnish-buildstone', 'furnish-machines', 'furnish-boatshop', 'furnish-boatstore', 'furnish-worksyard', 'furnish-arcadebar', 'furnish-tabletop', 'furnish-artclass', 'furnish-pottery', 'furnish-homekit', 'furnish-homebath', 'furnish-homebeds', 'furnish-homebedroom', 'furnish-homesofas', 'furnish-hometables', 'furnish-homemedia', 'furnish-homeliving', 'furnish-homecabinets', 'furnish-homeappliances', 'furnish-homecounter', 'furnish-homedining', 'furnish-homewindows', 'furnish-homeheat', 'furnish-homelamps', 'furnish-homewalls', 'furnish-homestudy', 'furnish-yardtrades', 'furnish-yardwood', 'furnish-yardgear', 'furnish-stagehall', 'furnish-cards', 'furnish-nailbar', 'furnish-artstore', 'furnish-spa', 'furnish-popcorn', 'furnish-yoga', 'furnish-clubhouse', 'furnish-golf', 'furnish-yacht', 'furnish-school', 'furnish-museum', 'furnish-whaling', 'furnish-jazz', 'furnish-photo', 'furnish-phones', 'furnish-rehab', 'furnish-blackbox', 'furnish-cinema', 'furnish-comics', 'furnish-surplus', 'furnish-magic', 'furnish-costume', 'furnish-joke', 'furnish-retro', 'furnish-sports', 'furnish-sportsgear', 'furnish-painter', 'furnish-police', 'furnish-townhall', 'furnish-squad', 'furnish-custody', 'furnish-basement', 'furnish-maker', 'furnish-firehouse', 'furnish-gas', 'furnish-rest', 'furnish-ward', 'furnish-scan', 'furnish-oldward', 'furnish-cafeteria', 'furnish-navy', 'furnish-bunker', 'furnish-sailor', 'furnish-dock', 'furnish-ware', 'furnish-tradeshops', 'furnish-barn', 'furnish-stable', 'furnish-dairy', 'furnish-farmshop', 'furnish-ricetea', 'furnish-millkit', 'furnish-foodline', 'furnish-linenline', 'furnish-tankline', 'furnish-printline', 'furnish-handline', 'furnish-assyline', 'furnish-hallgear', 'furnish-bulkline', 'furnish-cleanline', 'furnish-heatline', 'furnish-wireline', 'furnish-wasteline', 'furnish-depotline', 'stair-shape', 'furnish-shafts', 'furnish-casino', 'furnish-royal', 'furnish-feast', 'furnish-backstairs', 'furnish-revolt', 'furnish-getaway', 'furnish-bourbon', 'furnish-jptrades', 'interiors', 'venue-rules', 'venue-carve', 'venue-furnish', 'venue-check', 'flat-furnish', 'furnish-outpower', 'furnish-outwater', 'furnish-outdepot', 'flat-rooms'];
   const standing = new Map(); // building/unit -> its room
   const keyOf = (id, unit) => id + '/' + (unit == null ? '' : unit);
@@ -132,7 +133,7 @@
       // (being read or worked out: the rooms of it standing stay)
       // (seen: from a big room open to others over rails and through wide ways, those, the far ones too: the zone's sees; before any behind a closed door)
       const here = laid && !laid.wait && inside ? laid.rooms.find((r) => r.g.sees && LL.holds(r, me.x, me.y, me.z, r.fh)) : null, seen = here ? here.g.sees : [];
-      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE || seen.includes(r.g.id)) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: seen.includes(r.g.id) ? Math.min(a, c, 6) : LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(FULL_OUT + 0.5, a * 0.3)) : Math.min(a, c) }); } if (!laid.part) continue; } // (part: a farm's barn, js/barn-live.js; its other rooms are found as ever)
+      if (laid) { for (const r of laid.wait ? [...standing.values()].filter((q) => q.id === b.id && isLaid(q)).map((q) => q.at.laid) : laid.rooms) { const a = LL.far(r, me.x, me.y, me.z), c = LL.far(r, ax, ay, me.z) + 3; if (a < LEAVE || seen.includes(r.g.id)) out.push({ key: keyOf(b.id, r.unit), b, unit: r.unit, d: inside ? 0 : d, big: false, s: seen.includes(r.g.id) ? Math.min(a, c, 6) : LL.ahead(r, me.x, me.y, me.z) ? Math.min(a, c, Math.max(G().fullOut + 0.5, a * 0.3)) : Math.min(a, c) }); } if (!laid.part) continue; } // (part: a farm's barn, js/barn-live.js; its other rooms are found as ever)
       const uses = (V3.roomUses(b.id) || []).map(Math.floor);
       if (!uses.some((k) => codes.includes(k)) && !worksDoor(b)) continue;
       const sd = shopDoors(b), add = (unit, at) => out.push({ key: keyOf(b.id, unit), b, unit, d: inside ? 0 : d, big, s: Math.min(at(me.x, me.y), at(ax, ay) + 3) });
@@ -381,9 +382,9 @@
   };
   // the same hands for what stands in the yards (js/works-live.js), after whatever the rooms are waiting for: specs built at
   // lod, by their JSON, and the maps of their materials painted (paint); what could not be made is left out
-  IL.make = async (C, specs, lod, paint) => {
+  IL.make = async (C, specs, lod, paint, thin = 0) => {
     const out = new Map(), w = startWorker(C); if (!w) return out; const keys = [...new Set(specs.map((s) => JSON.stringify(s)))], ids = new Set();
-    const got = await Promise.all(keys.map((k) => w.ask('y' + lod + ':' + k, { build: k, lod, raw: 1 }, 'yard'))); keys.forEach((k, i) => { if (got[i]) { out.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
+    const got = await Promise.all(keys.map((k) => w.ask('y' + lod + '/' + thin + ':' + k, { build: k, lod, thin, raw: 1 }, 'yard'))); keys.forEach((k, i) => { if (got[i]) { out.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
     const need = paint ? [...ids].filter((id) => C.FM.lib[id] && !C.FM.has(id)) : []; if (need.length && startWorker(C)) await Promise.all(need.map((id) => startWorker(C).ask(id, { id }, 'yard')));
     return out;
   };
@@ -397,8 +398,9 @@
     const keys = [...new Set(C.I.piecesFor(plan, lod > 0 && !pt.whole).map((p) => JSON.stringify(p.spec)))];
     const w = startWorker(C), p0 = performance.now();
     pt.n = keys.length;
+    const thin = (pt.thin = lod || pt.whole ? 0 : G().thin); // (the plainer levels: js/mesh-thin.js)
     if (w) {
-      const got = await Promise.all(keys.map((k) => w.ask('b' + lod + ':' + k, { build: k, lod }, key)));
+      const got = await Promise.all(keys.map((k) => w.ask('b' + lod + '/' + thin + ':' + k, { build: k, lod, thin }, key)));
       keys.forEach((k, i) => { if (got[i]) { built.set(k, got[i]); for (const id of got[i].mats) ids.add(id); } });
     }
     // (what the worker could not build, built here)
@@ -547,7 +549,7 @@
     }
     T.push(performance.now());
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
-    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
+    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), thin: pt.thin, C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
   }
   // ---- for an export (js/unitypack.js) ----------------------------------------------------------
   // the rooms building b has: a unit each (null: the whole building; k: a row's shop; 'up': the flats;
@@ -1088,7 +1090,7 @@
     let kept = 0;
     for (const q of [...standing.values()].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))) {
       const w = list.find((e) => e.key === q.key);
-      if (!w || w.b.resolved !== q.b.resolved || (kept >= MAX + SPARE && q !== cur)) remove(q); else { kept++; q.b = w.b; }
+      if (!w || w.b.resolved !== q.b.resolved || (kept >= G().max + SPARE && q !== cur)) remove(q); else { kept++; q.b = w.b; }
     }
     const at = atRoom(list, me);
     if (at !== cur) enter(at);
@@ -1097,10 +1099,10 @@
     if (cur && !raf) { lastT = 0; raf = requestAnimationFrame(animate); }
     if (busy.size >= TOGETHER + NEAR_TOO || !list.length) return;
     // the next to build: the nearest one missing, too simple for how near it is, or changed
-    const want = (e) => (e.unit === 'up' || e.big || e.s < FULL_IN || (e.s < FULL_OUT && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
-    const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).filter((e) => e.unit !== 'up' || standing.has(e.key) || e.s < FULL_OUT).slice(0, MAX).filter((e) => !((failed.get(e.key) || 0) > now));
-    const changed = (e) => standing.get(e.key).ivKey !== madeOf(e.b, e.unit);
-    const job = near.find((e) => !busy.has(e.key) && (busy.size < TOGETHER || e.s < FULL_IN) && (!standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e)))
+    const want = (e) => (e.unit === 'up' || e.big || e.s < G().fullIn || (e.s < G().fullOut && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
+    const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).filter((e) => e.unit !== 'up' || standing.has(e.key) || e.s < G().fullOut).slice(0, G().max).filter((e) => !((failed.get(e.key) || 0) > now));
+    const changed = (e) => { const q = standing.get(e.key); return q.ivKey !== madeOf(e.b, e.unit) || (q.lod === 0 && (q.thin || 0) !== G().thin); };
+    const job = near.find((e) => !busy.has(e.key) && (busy.size < TOGETHER || e.s < G().fullIn) && (!standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e)))
       // (nothing else to do: the ones passed made simple again)
       || (busy.size ? null : near.find((e) => standing.get(e.key).lod < want(e)));
     if (!job) return;
