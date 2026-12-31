@@ -34,7 +34,7 @@ if (!(shard[0] >= 0 && shard[0] < shard[1])) { console.log('FAIL --shard counts 
 const want = args.filter((a, i) => !a.startsWith('--') && !['--rolls', '--shard'].includes(args[i - 1]));
 
 // surfaces with a pattern of their own are less blank than paint: by how much a bare stretch of one counts
-const CLEAR = new Set(['glass', 'voile']);
+const CLEAR = new Set(['glass', 'glass.case', 'voile']);
 const own = (id) => { const g = (LIB[id] || {}).group; return /^(floor|walltile|print)\./.test(id) || ['blockwork', 'gravel', 'mirror', 'screen', 'lamp', 'bulb', 'pegboard', 'slatwall', 'perforated', 'rattan', 'treadplate', 'food'].includes(id) ? 0 : g === 'wood' || ['marble', 'terrazzo', 'granite', 'stone', 'brick', 'soil', 'cork', 'tatami', 'cloth.camo', 'cloth.plaid', 'cloth.stripe', 'cloth.floral'].includes(id) ? 0.5 : /^cloth|fabric|leather|velvet|felt|carton|concrete/.test(id) ? 0.7 : 1; };
 
 // (meters of joint in a square meter of the ones laid in courses)

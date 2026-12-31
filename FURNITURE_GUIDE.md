@@ -695,6 +695,9 @@ kit, each kind its own builder.
 
 ### 6.15 Display cases
 
+**The glass of a case is `glass.case`, not `glass`.** `glass` is window glass: a case is looked at
+through three or four panes, each drawn front and back, and window glass there turns the goods gray.
+
 As built (js/furnish-display.js, id `display`), family 5 from section 14.1. It loads after
 js/furnish-equipment.js and borrows its part tools (`F.kitTools`: box, lathe, rod, knob, foot,
 corners, tslab).
