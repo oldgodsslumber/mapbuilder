@@ -2160,6 +2160,11 @@ gives it thickness, folds that shade round and a lining.
 Masonry has its own materials: `stone`, `concrete`, `brick`, `gravel`, `soil`, and `blockwork` (a painted block wall,
 its joints in the picture). Never draw stone in `felt`: it was, and it read as gray cloth.
 
+Packages, bottles and toiletries take their fronts from js/furnish-pictures.js (`pack`, `bag`, `drink`, `care`): real
+made-up names, never scribble. A new picture needs its names in `NAMES`, each with its Japanese; a piece in Japan takes
+the Japanese sheet by itself, and tests/japan-signs.mjs checks both. Food by the pan or the tray is `F.meats` (`salad`,
+`neta`): the pan is full of pieces, not a colored bed with a few on it.
+
 Goods come from the shared kits, never redrawn flat: clothes `F.garments`, books and packs the prints,
 pictures, flowers `F.blooms`, plants the foliage kit, screens the screens. Pieces that were weak when the check
 was made are in `tests/plain-known.json` with their marks: they may stay but not get worse. `--rank` lists the

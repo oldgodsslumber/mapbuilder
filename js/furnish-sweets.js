@@ -9,7 +9,7 @@
   const { SPECIES, palette, AL, UP, SJ, ctx, done, panels } = F.shopKit, JT = { joint: true }, JR = { as: { joint: true } };
   const DARK = 0x26272a, STEEL = 0xc0c4c8, WHITE = 0xf4f2ec, COPPER = 0xb8703e, BRASS = 0xc09a4a, GLASS = 0xe4f0f0;
   const WOODY = { finish: ['wood', 'painted'], species: Object.keys(SPECIES) }, dim = (k, v) => k.map((q) => Math.min(1, q * v));
-  const MEAT = [0xa84a40, 0xc87a6a, 0x8a3028, 0xd89a88, 0xb86050], RIND = [0x8a3a2a, 0xe0c8a0, 0x5a2a20, 0xd8b878], CHEESE = [0xf0d070, 0xe8a030, 0xf4ecc8, 0xe0b850], SALAD = [[0xf0e8c8, 0x6a9a4a], [0xe8d8a0, 0xc84a34], [0x6a9a4a, 0xb8d078], [0xd8c090, 0x3a5a2a], [0xc85a3a, 0xf0e0b0], [0xe8e0d0, 0xb07040]];
+  const MEAT = [0xa84a40, 0xc87a6a, 0x8a3028, 0xd89a88, 0xb86050], RIND = [0x8a3a2a, 0xe0c8a0, 0x5a2a20, 0xd8b878], CHEESE = [0xf0d070, 0xe8a030, 0xf4ecc8, 0xe0b850];
 
   F.family({
     id: 'delicase', name: 'Deli cases', kind: 'counter', budget: { l0: 60000, l1: 1800 },
@@ -38,10 +38,9 @@
       void gl; void Q;
       // ---- on the deck: pans of salad, then the meats; on the shelf, cheeses and sausages
       let x = x0 + 0.03, i = Math.floor(R() * 6); const pans = x0 + W * (0.38 + 0.14 * R()), ya = y0 + 0.06, yb = yk - 0.05;
-      const heap = (n, a, b, e, f, z, ks) => { box(n, 'felt', a, b, e, f, z, z + 0.03, 0, lin(ks[0]), SJ); const nx = Math.max(2, Math.round((b - a) / 0.05)), ny = Math.max(2, Math.round((f - e) / 0.05)); for (let p = 0; p < nx; p++) for (let q = 0; q < ny; q++) { const u = (p + 0.3 + 0.4 * R()) / nx, v = (q + 0.3 + 0.4 * R()) / ny, h = 0.02 * (1 - Math.abs(u - 0.5)); lathe(n, 'felt', [a + (b - a) * u, e + (f - e) * v, z + 0.02 + h], K.unit([R() - 0.5, R() - 0.5, 1]), [[0, 0.012], [0.009, 0.02], [0.018, 0.009]], 6, dim(lin(ks[(p + q + (R() < 0.3 ? 1 : 0)) % 2]), 0.9 + 0.2 * R())); } };
       if (!hi) { box('goods', 'felt', x0 + 0.03, x1 - 0.03, ya, yb, zd - 0.0005, zd + 0.09, 0, lin(MEAT[1]), SJ); box('goods.up', 'felt', x0 + 0.05, x1 - 0.05, ys + 0.03, yk - 0.06, zs - 0.0005, zs + 0.1, 0, lin(CHEESE[0]), SJ); }
       else {
-        while (x + 0.25 < pans) { const w = 0.23; for (const [e, f] of [[ya, (ya + yb) / 2 - 0.006], [(ya + yb) / 2 + 0.006, yb]]) { box('goods.pan', 'stainless', x, x + w, e, f, zd - 0.0005, zd + 0.05, 0, kS, SJ); heap('goods.salad', x + 0.012, x + w - 0.012, e + 0.012, f - 0.012, zd + 0.0495, SALAD[i++ % 6]); } x += w + 0.012; }
+        while (x + 0.25 < pans) { const w = 0.23; for (const [e, f] of [[ya, (ya + yb) / 2 - 0.006], [(ya + yb) / 2 + 0.006, yb]]) { const L9 = F.larder(m), id = i++ % 6, g = (q, z, r = 0.012) => { const [p0, p1, q0, q1] = [x + q, x + w - q, e + q, f - q]; return [[p1 - r, q0], [p1, q0 + r], [p1, q1 - r], [p1 - r, q1], [p0 + r, q1], [p0, q1 - r], [p0, q0 + r], [p0 + r, q0]].map(([u, v]) => [u, v, zd + z]); }; L9.skin('goods.pan', 'stainless', [g(0.006, -0.0005), g(0.004, 0.044), g(0, 0.046), g(0, 0.05), g(0.007, 0.05), g(0.009, 0.034)], (q) => (q === 5 ? dim(kS, 0.7) : kS), false, true); F.meats(m).salad('goods.salad', id, x + 0.0085, x + w - 0.0085, e + 0.0085, f - 0.0085, zd + 0.0335, i * 1.7); if (e < ya + 0.01) L9.card('goods.sign', x + w / 2, e + 0.012, zd + 0.0335, 0.085, ['POTATO SALAD', 'PASTA SALAD', 'GREEN SALAD', 'OLIVES', 'CAPRESE', 'COLESLAW'][id], F.JP ? 280 + id * 40 + '円' : '$' + (5 + (id % 3))); } x += w + 0.012; }
         while (x + 0.2 < x1 - 0.02) { const w = Math.min(0.2 + 0.08 * R(), x1 - 0.025 - x), v = i++ % 4, mx = x + w / 2, r = Math.min(0.062, w / 2 - 0.02), kk = lin(pick(MEAT, R)), kr = lin(pick(RIND, R));
           box('goods.tray', 'china', x, x + w - 0.012, ya, yb, zd - 0.0005, zd + 0.012, 0, lin(WHITE), SJ);
           const B9 = F.meats(m), sd = i * 3.7 + v, kind = i % 6, y9 = ya + 0.13, SK = [0xe6dccb, 0x8a3a2a, 0xb06a3a, 0x5a2a20, 0xe0d2bc, 0x3a2420][kind], KN = [0xb03a36, 0xe0a090, 0xe8a898, 0x9a3a34, 0xa82e30, 0xc87868][kind], SP = [22, 0, 0, 5, 26, 9][kind], r9 = [0.88, 1, 1.05, 1, 0.8, 1][kind] * r; void kk; void kr;

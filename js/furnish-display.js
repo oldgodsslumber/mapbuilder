@@ -30,7 +30,7 @@
   const RISER = [0xb82a26, 0x2a5a3a, 0xe8e2d4, 0x2a2a30];
   const GAME = [0x1a3a8a, 0x1e7a3a, 0xc81e1e, 0x1e1e24, 0xe8e8ec, 0x2a6ad0, 0x7a2a9a];
   const GLAZE = [0x2a4a7a, 0xb84a2a, 0x3a6a4a, 0xe8e0cc, 0x1e1e20, 0x8a2a3a, 0xc89a3a, 0x4a8aa0];
-  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [9000, 700], meat: [34000, 1000], conveyor: [40000, 2600] };
+  const BUDGET = { sample: [16000, 1500], jewelry: [12000, 900], tower: [14000, 1600], wall: [14000, 2200], plinth: [3000, 300], neta: [26000, 700], meat: [34000, 1000], conveyor: [40000, 2600] };
   const DETAILS = {
     sample: ['base', 'kick', 'glass', 'post', 'top', 'light', 'riser', 'goods', 'card'],
     jewelry: ['base', 'kick', 'glass', 'post', 'deck', 'light', 'goods', 'door', 'lock'],
@@ -380,14 +380,8 @@
           box('tray.' + i, neta ? 'gloss' : 'plastic', a, b, ty0, ty1, zd, zd + 0.012, 0.003, kTray);
           const zg = zd + 0.012;
           if (neta) {
-            // a leaf of shiso under a block of fish (a saku of tuna, salmon, yellowtail...), a second
-            // block or a heap of roe beside it on a wide tray
-            box(nm + '.leaf', 'food', a + 0.01, b - 0.01, ty0 + 0.012, ty1 - 0.012, zg, zg + 0.003, 0, LEAF, sharp);
-            const nb = b - a > 0.2 ? 2 : 1, bw = (b - a - 0.03) / nb;
-            for (let k = 0; k < nb; k++) {
-              const fx = a + 0.015 + (k + 0.5) * bw, hf = Math.min(0.045, zt - zg - 0.03);
-              m.as(nm + '.' + k, 'food', () => rbox(m, [fx, cyT, zg + 0.003 + hf / 2], [1, 0, 0], bw / 2 - 0.008, [0, 1, 0], Math.min(0.055, (ty1 - ty0) / 2 - 0.02), [0, 0, 1], hf / 2, hi ? 0.006 : 0, shade(pick(FISH))), { joint: true });
-            }
+            // the day's fish on its ice, each tray one kind: a side of it and what is sliced (F.meats' neta)
+            F.meats(m).neta(nm, (Math.floor(s.w * 700) + i * 4) % 9, a + 0.005, b - 0.005, ty0 + 0.005, ty1 - 0.005, zg - 0.0005, i * 2.7 + s.w * 9);
           } else {
             // one cut to a tray, laid out as a butcher does (F.meats), parsley along the front, its card
             const B9 = F.meats(m), L9 = F.larder(m), sd = i * 3.1 + Math.floor(rnd() * 60), id = (i * 3 + Math.floor(s.w * 700)) % 8, RED = [0x9c2028, 0x8a1c26, 0xa82c2c], k0 = shade(RED[i % 3]), a1 = a + 0.012, b1 = b - 0.012, c1 = ty0 + 0.062, d1 = ty1 - 0.012, g9 = nm + '.cuts', LEAN = 0.34;
