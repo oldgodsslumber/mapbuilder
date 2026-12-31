@@ -777,7 +777,9 @@
       if (!hi) { box(n, 'felt', x - r * 0.71, x + r * 0.71, y - r * 0.711, y + r * 0.711, z, z + h * 0.985, 0, k, SJ); return; }
 // cut stems standing in a loose spread, the outer ones leaning out and lower, a flower on each, leaves between
       const big = kind === 'hydrangea' || kind === 'sun', c0 = big ? 7 : kind === 'spike' ? 13 : 12, hr = Math.min(r * (kind === 'sun' ? 0.44 : kind === 'hydrangea' ? 0.47 : kind === 'spike' ? 0.22 : kind === 'tulip' ? 0.27 : 0.34), h * 0.2), tall = { spike: 1, tulip: 1, hydrangea: 1, rose: 0.9, sun: 0.66 }[kind] || 0.54,  a0 = R() * 6, dk = gk.map((v) => v * 0.62);
-      lathe(n, 'felt', [x, y, z], Z, [[0, r * 0.45], [h * 0.3, r * 0.66], [h * 0.52, r * 0.3]], 8, dk, { sit: true });
+      lathe(n, 'felt', [x, y, z], Z, [[0, r * 0.3], [h * 0.26, r * 0.42], [h * 0.5, r * 0.2]], 8, dk, { sit: true });
+      // (a ruff of leaves round the stems, over the rim)
+      for (let i = 0; i < 9; i++) { const t = a0 + i * 0.698 + 0.2 * Math.sin(i * 4.1), up = 0.35 + 0.55 * (i % 3) / 2; leaf(n, [x + Math.cos(t) * r * 0.26, y + Math.sin(t) * r * 0.26, z + h * (0.03 + 0.1 * (i % 2))], [Math.cos(t), Math.sin(t), up], Math.min(r * 0.8, h * 0.5), r * 0.36, gk.map((v) => v * (0.75 + 0.16 * (i % 4)))); }
       for (let i = 0; i < c0; i++) {
         const t = a0 + i * 2.39996, q = Math.sqrt(i / (c0 - 0.6)), e = 0.5 + 0.5 * Math.sin(i * 5.3 + a0), C = Math.cos(t), S = Math.sin(t); if (o.wall && q > 0.72 && S > 0.6) continue; // (at the wall: never seen)
         const kk = o.mix && (i + Math.floor(mix)) % 3 === 0 ? lin(pick(FLOWERS[pick(KINDS, R)], R)) : k.map((v) => Math.min(1, v * (0.84 + 0.26 * e))), ax = un([C * q * 0.75, S * q * 0.75, 1]), top = h * (1 - 0.34 * q * q - (i ? 0.1 * e : 0));

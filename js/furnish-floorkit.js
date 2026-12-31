@@ -21,6 +21,7 @@
   const D2R = Math.PI / 180;
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = K.cross, X = [1, 0, 0], Y = [0, 1, 0];
   const scl = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
   const unit = (a) => scl(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1));
   const lerp = (a, b, f) => add(a, scl(sub(b, a), f));
@@ -60,7 +61,7 @@
   const dimOf = (k) => (s) => KD[s.kind](s)[k];
   // a slot and the kinds it belongs to (any other kind holds its first value as a placeholder)
   const OWN = { side: ['shisa', 'luckycat'], lid: ['trashcan'], mat: ['mat'], rack: ['umbrella'], vase: ['vase'], kettle: ['kerosene'] };
-  const BIG = { woodstove: 9000, floorfan: 9000 };
+  const BIG = { shisa: 24000, tanuki: 22000, woodstove: 9000, floorfan: 9000 };
 
   const CLOTH = [0x2a3a5a, 0x3a3c40, 0x6a2a2a, 0x8a7a5a, 0x2e4a3a, 0x5a4a6a, 0x1e1e22, 0xb8a888];
   const CAN = [0x2e3032, 0x6a6e72, 0x4a3a2a, 0x2a4a3a, 0x8a8e92];
@@ -138,8 +139,8 @@
         crates: ['crate', 'produce'],
         icechest: ['body', 'lid', 'handle', 'latch'],
         easel: ['leg', 'tray', 'board', 'poster'],
-        tanuki: ['base', 'body', 'belly', 'head', 'hat', 'snout', 'eye', 'flask', 'ledger', 'tail'],
-        shisa: ['plinth', 'body', 'head', 'mane', 'eye', 'snout', 'leg', 'tail'].concat(s.side === 'right' ? ['jaw'] : []),
+        tanuki: ['base', 'body', 'hat', 'snout', 'eye', 'flask', 'ledger'],
+        shisa: ['plinth', 'body', 'mane', 'eye', 'fang', 'leg'],
         vase: s.vase === 'bunch' ? ['vase', 'stem', 'bloom', 'leaf'] : ['vase', 'stem', 'bloom'],
         luckycat: ['body', 'head', 'ear', 'paw', 'koban', 'collar', 'eye'],
         daruma: ['body', 'face', 'eye'],
@@ -685,49 +686,43 @@
         // a ceramic tanuki on a round base: the round body, a cream belly, the head with its snout,
         // nose and eyes, the straw hat, a sake flask hung from one hand, the ledger at the other
         // side, the tail behind, two feet
-        const u = H, Rb = Math.min(0.25 * u, W / 2 / 1.45, D / 2 / 1.32), rB = Math.min(W, D) / 2 - 0.005, z1 = 0.028, zB = z1 - 0.004, hb = 0.47 * u, sx = R() < 0.5 ? 1 : -1;
+        const u = H, Rb = Math.min(0.25 * u, W / 2 / 1.45, D / 2 / 1.32), rB = Math.min(W, D) / 2 - 0.005, z1 = 0.028, zB = z1 - 0.004, hb = 0.62 * u, sx = R() < 0.5 ? 1 : -1;
         const kT = lin(pick([0x6a4a32, 0x5a3e2a, 0x7a5a3a], R)), kCr = lin(0xe8d8b8), kHat = lin(0xc8a868);
         lathe('base', 'china', [0, 0, 0], Z, [[0, rB], [0.025, rB], [0.03, rB - 0.005]], N(24, 8), kT.map((v) => v * 0.7));
         const bp = [[0, 0.55], [0.12, 0.85], [0.38, 1], [0.65, 0.93], [0.85, 0.7], [1, 0.42]];
-        const bodyR = (z) => { const f = Math.max(0, Math.min(1, (z - zB) / hb)); for (let i = 0; i + 1 < bp.length; i++) if (f <= bp[i + 1][0]) return (bp[i][1] + ((bp[i + 1][1] - bp[i][1]) * (f - bp[i][0])) / (bp[i + 1][0] - bp[i][0])) * Rb; return bp[bp.length - 1][1] * Rb; };
-        lathe('body', 'china', [0, 0, zB], Z, bp.map(([a, b]) => [a * hb, b * Rb]), N(24, 10), kT);
-        if (hi) {
-          // the belly: a cap of a sphere a little outside the body, no deeper inside than 15 mm
-          const Rs = Rb + 0.003, th = Math.min(30 * D2R, Math.acos(1 - 0.015 / Rs)), prof = [];
-          for (let i = 0; i <= 6; i++) { const a = th * (1 - i / 6) + 0.12 * (i / 6); prof.push([Rs * Math.cos(a) - Rs * Math.cos(th), Rs * Math.sin(a)]); }
-          lathe('belly', 'china', [0, -Rs * Math.cos(th), zB + 0.38 * hb], [0, -1, 0], prof, 20, kCr);
-        }
+        if (!hi) lathe('body', 'china', [0, 0, zB], Z, bp.map(([a, b]) => [a * hb, b * Rb]), 10, kT);
         const Rh = 0.62 * Rb, zh = zB + hb + Rh * 0.88;
-        ball('head', 'china', [0, 0, zh], Rh, kT, { n: N(20, 8) });
-        const Rbr = 1.35 * Rh, zbr = zh + Rh - 0.012, hc = H - zbr;
-        lathe('hat', 'china', [0, 0, zbr], Z, [[0, Rbr], [0.012, Rbr], [Math.min(0.03, hc * 0.3), 0.6 * Rbr], [hc * 0.9, 0.25 * Rbr], [hc, 0.1 * Rbr]], N(24, 8), kHat);
+        if (!hi) ball('head', 'china', [0, 0, zh], Rh, kT, { n: 8 });
+        const Rbr = 1.35 * Rh, zbr = hi ? zh + 0.44 * Rb : zh + Rh - 0.012, hc = H - zbr;
+        lathe('hat', 'china', [0, 0, zbr], Z, hi ? [[hc * 0.62, 0.06 * Rbr], [hc * 0.45, 0.4 * Rbr], [0.004, 0.74 * Rbr], [0, Rbr * 0.985], [0.004, Rbr], [0.011, Rbr * 0.985], [Math.min(0.03, hc * 0.3), 0.66 * Rbr], [hc * 0.72, 0.34 * Rbr], [hc * 0.92, 0.17 * Rbr], [hc, 0.05 * Rbr]] : [[0, Rbr], [0.012, Rbr], [hc * 0.9, 0.25 * Rbr], [hc, 0.1 * Rbr]], N(30, 8), kHat);
         if (hi) {
-          lathe('snout', 'china', [0, -(Rh - 0.015), zh - 0.15 * Rh], [0, -1, 0], [[0, 0.3 * Rh], [0.15 * Rh, 0.28 * Rh], [0.3 * Rh, 0.18 * Rh], [0.36 * Rh, 0.06 * Rh]], 16, kCr);
-          ball('snout.nose', 'china', [0, -(Rh - 0.015) - 0.34 * Rh, zh - 0.15 * Rh], 0.07 * Rh, kBlack, { n: 10, np: 4 });
-          for (const ex of [-1, 1]) {
-            const p = [ex * 0.35 * Rh, 0, zh + 0.1 * Rh]; p[1] = -Math.sqrt(Rh * Rh - p[0] * p[0] - 0.01 * Rh * Rh);
-            ball('eye.' + (ex > 0 ? 1 : 0), 'china', p, 0.12 * Rh, kWhite, { n: 10, np: 4 });
-            ball('eye.' + (ex > 0 ? 1 : 0) + '.pupil', 'china', add(p, [0, -0.08 * Rh, 0]), 0.06 * Rh, kBlack, { n: 8, np: 4 });
-          }
+          // (carved whole, js/furnish-softgoods.js F.sculpt: the belly out over short legs, fur in points at the cheeks, a
+          // cream muzzle and chest, dark round the eyes, ears under the brim; the straw's rounds and ribs on the hat)
+          const kDk = kT.map((v) => v * 0.45), W9 = 0.12 * Rb, zS = zB + 0.72 * hb, el = (c9, r, w9 = 0.16, k) => ({ c: c9, r: Array.isArray(r) ? r.map((v) => v * Rb) : r * Rb, w: w9 * Rb, k }), li = (a, b, ra, r2, w9 = 0.12, k) => ({ a, b, ra: ra * Rb, rb: r2 * Rb, w: w9 * Rb, k }); void W9;
+          const S9 = [el([0, 0.02 * Rb, zB + 0.42 * hb], [0.86, 0.84, 0.46 * hb / Rb]), el([0, 0.05 * Rb, zB + 0.72 * hb], [0.66, 0.6, 0.34 * hb / Rb], 0.3), el([0, -0.2 * Rb, zB + 0.36 * hb], [0.76, 0.83, 0.34 * hb / Rb], 0.1, kCr), el([0, -0.16 * Rb, zB + 0.76 * hb], [0.4, 0.52, 0.2 * hb / Rb], 0.1, kCr), el([0, 0, zh - 0.02 * Rb], [0.66, 0.58, 0.56], 0.14), el([0, -0.42 * Rb, zh - 0.16 * Rb], [0.33, 0.34, 0.21], 0.1, kCr), el([0, -0.7 * Rb, zh - 0.1 * Rb], [0.13, 0.13, 0.1], 0.06, kCr)];
+          for (const e of [-1, 1]) { S9.push(li([e * 0.4 * Rb, -0.1 * Rb, zB + 0.2 * hb], [e * 0.46 * Rb, -0.34 * Rb, zB + 0.05 * hb], 0.34, 0.24), el([e * 0.48 * Rb, -0.66 * Rb, zB + 0.13 * Rb], [0.24, 0.36, 0.15], 0.1), el([e * 0.29 * Rb, -0.5 * Rb, zh + 0.08 * Rb], [0.17, 0.1, 0.15], 0.05, kDk), li([e * 0.4 * Rb, -0.12 * Rb, zh - 0.24 * Rb], [e * 0.76 * Rb, -0.08 * Rb, zh - 0.36 * Rb], 0.2, 0.03, 0.08), li([e * 0.45 * Rb, -0.1 * Rb, zh - 0.05 * Rb], [e * 0.8 * Rb, -0.04 * Rb, zh - 0.12 * Rb], 0.19, 0.03, 0.08), li([e * 0.44 * Rb, 0.02 * Rb, zh + 0.28 * Rb], [e * 0.6 * Rb, 0.02 * Rb, zh + 0.46 * Rb], 0.17, 0.1, 0.06, kDk)); for (const t of [-0.12, 0, 0.12]) S9.push(el([(e * 0.48 + t) * Rb, -0.96 * Rb, zB + 0.1 * Rb], [0.065, 0.1, 0.085], 0.03)); }
+          // (the arm that holds the book, the tail up behind)
+          S9.push(li([-sx * 0.6 * Rb, 0, zS], [-sx * 0.94 * Rb, -0.12 * Rb, zB + 0.5 * hb], 0.2, 0.15), el([-sx * 0.98 * Rb, -0.3 * Rb, zB + 0.45 * hb], [0.13, 0.17, 0.14], 0.08), li([sx * 0.6 * Rb, 0, zS], [sx * 0.95 * Rb, -0.06 * Rb, zB + 0.55 * hb], 0.2, 0.15), li([sx * 0.2 * Rb, 0.62 * Rb, zB + 0.16 * hb], [sx * 0.36 * Rb, 0.94 * Rb, zB + 0.28 * hb], 0.26, 0.28), li([sx * 0.36 * Rb, 0.94 * Rb, zB + 0.28 * hb], [sx * 0.44 * Rb, 0.98 * Rb, zB + 0.52 * hb], 0.26, 0.05, 0.1, kDk));
+          F.sculpt(m, 'body', 'china', S9, kT, { n: 40, z0: zB });
+          ball('snout.nose', 'china', [0, -0.815 * Rb, zh - 0.055 * Rb], 0.075 * Rb, kBlack, { n: 14, np: 8, sq: 0.8 }); m.as('snout.mouth', 'china', () => K.sweepPath(m, [[-0.17, -0.69, -0.21], [-0.09, -0.76, -0.235], [0, -0.79, -0.19], [0.09, -0.76, -0.235], [0.17, -0.69, -0.21]].map(([a, b, d]) => [a * Rb, b * Rb, zh + d * Rb]), K.circle(0.014 * Rb, 5), kBlack, Z, {}), { joint: true });
+          for (const e of [-1, 1]) { const q = e > 0 ? 1 : 0, p = [e * 0.27 * Rb, -0.55 * Rb, zh + 0.09 * Rb]; ball('eye.' + q, 'china', p, 0.095 * Rb, kWhite, { n: 16, np: 7, a0: 5, a1: 86, ax: [0, -1, 0] }); ball('eye.' + q + '.pupil', 'china', add(p, [-e * 0.008 * Rb, -0.055 * Rb, 0]), 0.052 * Rb, kBlack, { n: 12, np: 7, a0: -84, a1: 84 }); if (q) lathe('belly.navel', 'china', [0, -1.015 * Rb, zB + 0.35 * hb], [0, -1, 0], [[-0.03 * Rb, 0.05 * Rb], [0.02 * Rb, 0.034 * Rb]], 10, kT); m.as('hat.cord', 'china', () => K.sweepPath(m, [[0.7, -0.02, 0.45], [0.7, -0.07, 0.14], [0.67, -0.14, -0.1], [0.57, -0.23, -0.3], [0.38, -0.33, -0.43], [0.19, -0.41, -0.5], [0, -0.44, -0.52]].map(([a, b, d]) => [e * a * Rb, b * Rb, zh + d * Rb]), K.circle(0.026 * Rb, 6), lin(0xa83a2a), Z, {}), { joint: true }); }
+          for (const [f9, z9] of [[0.985, 0.0075], [0.82, 0.02 + hc * 0.03], [0.6, hc * 0.38], [0.42, hc * 0.6], [0.24, hc * 0.84]]) m.as('hat', 'china', () => K.torus(m, [0, 0, zbr + z9], Z, Rbr * f9, 0.0035, 28, 5, kHat.map((v) => v * 0.72)), { joint: true });
         }
         // the flask hangs from the hand on side sx (an arm down from the shoulder); the ledger
         // leans on the other side
         const rbt = 0.2 * Rb, hbt = 0.36 * hb, zHand = zB + 0.45 * hb, bx = sx * (Rb + rbt - 0.01), by = -0.1 * Rb, rh = 0.14 * Rb, zF = zHand - hbt + 0.06 * Rb;
         const kF = lin(0xe8e4da), kLg = lin(0xd8c890);
         if (hi) {
-          const zS = zB + 0.7 * hb, dS = unit([bx, by, 0]), rS = bodyR(zS) + 0.02 * Rb, sh = [dS[0] * rS, dS[1] * rS, zS], hand = [bx, by, zHand];
-          const end = sub(hand, scl(unit(sub(hand, sh)), 0.6 * rh));
-          rod('flask.arm', 'china', sh, end, 0.08 * Rb, kT, { n: 10 });
-          ball('flask.hand', 'china', hand, rh, kT, { n: 10, np: 4 });
+          const hand = [bx, by, zHand];
+          m.as('body', 'china', () => K.sweepPath(m, [[sx * 0.9 * Rb, -0.05 * Rb, zB + 0.57 * hb], [sx * 1.0 * Rb, -0.08 * Rb, zHand + 0.03 * Rb], hand], K.circle(0.13 * Rb, 10), kT, Y, {}), { joint: true });
+          ball('body', 'china', hand, rh, kT, { n: 10, np: 4 });
           lathe('flask', 'china', [bx, by, zF], Z, [[0, 0.65 * rbt], [0.1 * hbt, rbt], [0.45 * hbt, rbt], [0.75 * hbt, 0.45 * rbt], [0.9 * hbt, 0.3 * rbt], [hbt, 0.38 * rbt]], 16, kF);
-          const tc = unit([sx * 0.25, 0.85, 0]), zt = z1 + 0.22 * Rb - 0.006, rt = bodyR(zt) + 0.22 * Rb - 0.01;
-          ball('tail', 'china', [tc[0] * rt, tc[1] * rt, zt], 0.22 * Rb, kT, { n: 12 });
-          for (const fx of [-1, 1]) ball('base.foot.' + (fx > 0 ? 1 : 0), 'china', [fx * 0.5 * Rb, -0.86 * Rb, z1 + 0.22 * Rb * 0.6 - 0.006], 0.22 * Rb, kT, { sq: 0.6, n: 12 });
         } else {
           const a = sx * 0.95 * Rb, b = sx * (Rb + 2 * rbt - 0.01);
           box('flask', 'china', Math.min(a, b), Math.max(a, b), by - rbt, by + rbt, zF, zHand + rh, 0, kF, SHARP);
         }
-        box('ledger', 'china', sx > 0 ? -(Rb + 0.025) : Rb - 0.01, sx > 0 ? -(Rb - 0.01) : Rb + 0.025, -0.3 * Rb, 0.3 * Rb, z1 + 0.25 * hb, z1 + 0.55 * hb, N(0.004, 0), kLg);
+        box('ledger', 'china', sx > 0 ? -(1.05 * Rb + 0.035) : N(1.05, 0.9) * Rb, sx > 0 ? -N(1.05, 0.9) * Rb : 1.05 * Rb + 0.035, -0.3 * Rb, 0.3 * Rb, z1 + 0.25 * hb, z1 + 0.55 * hb, N(0.004, 0), kLg);
+        if (hi) { const e = -sx, xo = e * (1.05 * Rb + 0.035), z0 = z1 + 0.25 * hb, z3 = z1 + 0.55 * hb, bx9 = (y0, y9, za, zb9, t, k9) => box('ledger', 'china', Math.min(xo - e * 0.004, xo + e * t), Math.max(xo - e * 0.004, xo + e * t), y0 * Rb, y9 * Rb, za, zb9, 0.0008, k9, { seg: 1, as: { joint: true } }); bx9(-0.3, 0.3, z0 + 0.004, z3 - 0.004, 0.0015, lin(0x3a5a78)); bx9(-0.12, 0.12, z0 + (z3 - z0) * 0.3, z3 - 0.012, 0.0028, kWhite); for (const [a, b, q, w] of [[-0.06, 0.06, 0.78, 0.022], [-0.018, 0.018, 0.6, 0.1], [-0.07, 0.07, 0.54, 0.02], [-0.045, 0.045, 0.42, 0.02]]) bx9(a, b, z0 + (z3 - z0) * q, z0 + (z3 - z0) * (q + w), 0.0042, kBlack); for (let i = 0; i < 4; i++) bx9(0.3 - 0.045, 0.3, z0 + (z3 - z0) * (0.14 + i * 0.24), z0 + (z3 - z0) * (0.16 + i * 0.24), 0.003, kWhite); lathe('flask', 'china', [bx, by, zF + hbt * 0.985], Z, [[0, 0.26 * rbt], [0.05 * hbt, 0.3 * rbt], [0.07 * hbt, 0.2 * rbt]], 12, lin(0xb08a58), { sit: true }); m.as('flask', 'china', () => K.torus(m, [bx, by, zF + 0.8 * hbt], Z, 0.41 * rbt, 0.05 * rbt, 16, 5, lin(0xa83a2a)), { joint: true }); for (const g of [-1, 1]) m.as('flask', 'china', () => K.sweepPath(m, [0, 1, 2, 3].map((i) => { const a = g * (0.08 + 0.13 * i), q = 1.005 * rbt; return [bx + Math.sin(a) * q, by - Math.cos(a) * q, zF + hbt * (0.4 - 0.075 * i)]; }), K.circle(0.045 * rbt, 5), lin(0x2a4a78), Z, {}), { joint: true }); }
         meta = { mount: 'floor', clearance: { front: 0.3, back: 0, side: 0 } };
         break;
       }
@@ -738,48 +733,26 @@
         const sx = s.side === 'right' ? 1 : -1, open = s.side === 'right', u = H, hp = 0.16 * u;
         const kL = lin(pick([0xb05a32, 0xa84a2a, 0x8a8a84, 0xc8b8a0], R)), kP = lin(pick([0x8a8a84, 0x6a6a66, 0xa8a49a], R));
         box('plinth', 'granite', x0, x1, yf, yb, 0, hp, N(0.01, 0), kP);
-        const half = Math.min(W, D) / 2, zB = hp - 0.004, Rh = Math.min(half / 1.33, (H - zB - 0.3 * u) / 2.18), hb = H - zB - 2.18 * Rh, Rb = Math.min(0.62 * half, 1.1 * Rh), by = 0.12 * Rb;
-        const bp = [[0, 1], [0.3, 1], [0.7, 0.85], [1, 0.62]];
-        const rAt = (f) => { for (let i = 0; i + 1 < bp.length; i++) if (f <= bp[i + 1][0]) { const q = (f - bp[i][0]) / (bp[i + 1][0] - bp[i][0]); return (bp[i][1] + (bp[i + 1][1] - bp[i][1]) * q) * Rb; } return 0.62 * Rb; };
-        lathe('body', 'china', [0, by, zB], Z, bp.map(([a, b]) => [a * hb, b * Rb]), N(24, 8), kL);
-        const hc = [-sx * 0.08 * Rb, by - 0.35 * Rb, zB + hb + 0.85 * Rh];
-        if (!hi) lathe('head', 'china', [hc[0], hc[1], hc[2] - Rh], Z, [[0, 1.1 * Rh], [H - hc[2] + Rh, 1.1 * Rh]], 12, kL);
+        // (carved whole, js/furnish-softgoods.js F.sculpt: haunches, a deep chest, the broad head with its brows, cheeks and
+        // muzzle; the mane in curls, each with its spiral cut in; teeth, a tongue; the tail up the back in flames)
+        const S9 = H - hp, zB = hp - 0.003, tone = R(), glazed = tone < 0.45, mt = glazed ? 'china' : 'food', kB9 = glazed ? lin(pick([0xd8c8a4, 0xb8a27a, 0x6a8a78], R)) : kL, kM = glazed ? lin(pick([0x2e6a6e, 0x2f5a8a, 0x7a4a24, 0x3f7a4a], R)) : kL.map((v) => v * 0.8), kD9 = kL.map((v) => v * 0.45), P9 = (x, y, z) => [x * S9, y * S9 * 0.92, zB + z * S9], r9 = (v) => (Array.isArray(v) ? v.map((e) => e * S9) : v * S9);
+        const el = (x, y, z, r, o9 = {}) => ({ c: P9(x, y, z), r: r9(r), ...o9, w: (o9.w == null ? 0.05 : o9.w) * S9 }), li = (a, b, ra, rb, o9 = {}) => ({ a: P9(...a), b: P9(...b), ra: ra * S9, rb: rb * S9, ...o9, w: (o9.w == null ? 0.04 : o9.w) * S9 }), both = (f) => [-1, 1].flatMap(f);
+        if (!hi) { lathe('body', mt, P9(0, 0, 0), Z, [[0, 0.3 * S9], [0.2 * S9, 0.28 * S9], [0.5 * S9, 0.2 * S9]], 8, kB9); lathe('head', mt, P9(0, -0.04, 0.49), Z, [[0, 0.2 * S9], [0.18 * S9, 0.28 * S9], [0.4 * S9, 0.25 * S9], [0.507 * S9, 0.12 * S9]], 9, kM); }
         else {
-          ball('head', 'china', hc, Rh, kL, { n: 20 });
-          // the mane: curls round the head's top and sides, a little behind the face
-          const nC = 9;
-          for (let i = 0; i < nC; i++) {
-            const a = (-25 + (230 * i) / (nC - 1)) * D2R;
-            ball('mane.' + i, 'china', [hc[0] + Math.cos(a) * 1.08 * Rh, hc[1] + 0.25 * Rh, hc[2] + Math.sin(a) * 1.08 * Rh], 0.25 * Rh, kL.map((v) => v * 0.85), { n: 10, np: 4 });
-          }
-          for (const ex of [-1, 1]) {
-            const ox = 0.38, oz = 0.2, p = [hc[0] + ex * ox * Rh, hc[1] - Math.sqrt(1 - ox * ox - oz * oz) * Rh + 0.02 * Rh, hc[2] + oz * Rh];
-            ball('eye.' + (ex > 0 ? 1 : 0), 'china', p, 0.16 * Rh, kWhite, { n: 10, np: 4 });
-            ball('eye.' + (ex > 0 ? 1 : 0) + '.pupil', 'china', add(p, [0, -0.12 * Rh, 0]), 0.07 * Rh, kBlack, { n: 8, np: 4 });
-          }
-          const sn = [hc[0], hc[1] - Rh + 0.015, hc[2] - 0.2 * Rh];
-          lathe('snout', 'china', sn, [0, -1, 0], [[0, 0.42 * Rh], [0.2 * Rh, 0.38 * Rh], [0.32 * Rh, 0.25 * Rh]], 16, kL);
-          ball('snout.nose', 'china', add(sn, [0, -0.3 * Rh, 0.12 * Rh]), 0.1 * Rh, kL.map((v) => v * 0.6), { n: 10, np: 4 });
-          if (open) {
-            // the dropped jaw below the snout, a dark mouth between, two fangs
-            const jw = add(sn, [0, -0.002, -0.36 * Rh]);
-            lathe('jaw', 'china', jw, [0, -1, 0], [[0, 0.3 * Rh], [0.2 * Rh, 0.26 * Rh], [0.26 * Rh, 0.15 * Rh]], 14, kL);
-            box('jaw.mouth', 'china', sn[0] - 0.22 * Rh, sn[0] + 0.22 * Rh, sn[1] - 0.24 * Rh, sn[1] - 0.05 * Rh, jw[2] + 0.1 * Rh, sn[2] - 0.15 * Rh, 0.002, lin(0x5a1a14));
-            const fw = Math.min(0.012, 0.06 * Rh);
-            for (const fx of [-1, 1]) box('jaw.fang.' + (fx > 0 ? 1 : 0), 'china', sn[0] + fx * 0.14 * Rh - fw, sn[0] + fx * 0.14 * Rh + fw, sn[1] - 0.27 * Rh, sn[1] - 0.2 * Rh, jw[2] + 0.12 * Rh, jw[2] + 0.22 * Rh, 0.002, kWhite);
-          } else box('snout.mouth', 'china', sn[0] - 0.24 * Rh, sn[0] + 0.24 * Rh, sn[1] - 0.2 * Rh, sn[1] - 0.04 * Rh, sn[2] - 0.32 * Rh, Math.max(sn[2] - 0.26 * Rh, sn[2] - 0.32 * Rh + 0.004), 0.0015, lin(0x5a1a14));
-          // forelegs: from the plinth up to the body's front, the outer paw on a ball
-          const rl = 0.1 * Rb, fz = 0.3;
-          for (const lx of [-1, 1]) {
-            const outer = lx === sx, d = unit([lx * 0.42, -0.9, 0]), foot = [d[0] * 1.1 * Rb, by + d[1] * 1.1 * Rb, outer ? hp + 0.55 * Rb : hp + 0.08 * Rb];
-            const rr = rAt(fz) - 0.004, topP = [d[0] * rr, by + d[1] * rr, zB + fz * hb];
-            if (outer) ball('leg.ball', 'china', [foot[0], foot[1], hp + 0.27 * Rb - 0.005], 0.27 * Rb, kL.map((v) => Math.min(1, v * 1.1)), { n: 14 });
-            rod('leg.' + (lx > 0 ? 1 : 0), 'china', foot, topP, rl, kL, { n: 10 });
-            ball('leg.' + (lx > 0 ? 1 : 0) + '.paw', 'china', [foot[0], foot[1] - 0.04 * Rb, foot[2] + 0.03 * Rb], 0.17 * Rb, kL, { sq: 0.7, n: 10, np: 4 });
-          }
-          // the tail: a flame up the back on the outer side
-          const ft = 0.35, dt = unit([sx * 0.35, 0.94, 0]), rT = rAt(ft) + 0.15 * Rb, tb = [dt[0] * rT, by + dt[1] * rT, zB + ft * hb];
-          lathe('tail', 'china', tb, [sx * 0.15, 0.3, 1], [[0, 0.2 * Rb], [0.25 * hb, 0.18 * Rb], [0.5 * hb, 0.08 * Rb], [0.55 * hb, 0.03 * Rb]], 12, kL.map((v) => v * 0.85));
+          const up = (e) => (e === sx ? 0.115 : 0), L9 = [el(0, 0.07, 0.27, [0.165, 0.15, 0.25]), el(0, -0.06, 0.37, [0.15, 0.125, 0.18]), el(0, 0.13, 0.13, [0.19, 0.15, 0.135]), ...both((e) => [el(e * 0.15, 0.09, 0.135, [0.1, 0.165, 0.135], { w: 0.03 }), el(e * 0.19, -0.07, 0.04, [0.058, 0.1, 0.042], { w: 0.03 }), li([e * 0.105, -0.09, 0.36], [e * 0.125, -0.185, 0.07 + up(e)], 0.066, 0.046, { w: 0.03 }), el(e * 0.127, -0.225, 0.045 + up(e), [0.062, 0.075, 0.044], { w: 0.03 })]), ...both((e) => [-1, 0, 1].map((t) => el(e * 0.127 + t * 0.036, -0.288, 0.034 + up(e), [0.02, 0.028, 0.026], { w: 0.012 }))),
+            el(0, -0.06, 0.7, [0.2, 0.185, 0.165], { w: 0.06 }), el(0, -0.2, 0.66, [0.125, 0.1, 0.06], { w: 0.04 }), ...both((e) => [el(e * 0.125, -0.155, 0.625, [0.066, 0.08, 0.066], { w: 0.03 }), li([e * 0.035, -0.232, 0.772], [e * 0.15, -0.185, 0.822], 0.03, 0.036, { w: 0.018, k: kM }), el(e * 0.062, -0.262, 0.65, [0.06, 0.05, 0.043], { w: 0.018 }), el(e * 0.205, -0.03, 0.8, [0.03, 0.045, 0.06], { w: 0.02 })]), el(0, -0.298, 0.7, [0.056, 0.036, 0.036], { w: 0.014 }), ...both((e) => [el(e * 0.04, -0.302, 0.693, [0.028, 0.026, 0.024], { w: 0.01 })]),
+            ...(open ? [el(0, -0.185, 0.54, [0.105, 0.105, 0.04], { w: 0.03 }), el(0, -0.255, 0.595, [0.088, 0.13, 0.037], { sub: true, w: 0.012, k: lin(0x5a1a14) })] : [el(0, -0.185, 0.578, [0.108, 0.1, 0.042], { w: 0.02 }), li([-0.1, -0.29, 0.606], [0.1, -0.29, 0.606], 0.009, 0.009, { sub: true, w: 0.006, k: lin(0x4a1a14) })]),
+            li([0, 0.19, 0.16], [sx * 0.02, 0.255, 0.4], 0.07, 0.066, { w: 0.03, k: kM }), li([sx * 0.02, 0.255, 0.4], [0, 0.23, 0.64], 0.062, 0.018, { w: 0.02, k: kM }), ...both((e) => [li([e * 0.04, 0.25, 0.32], [e * 0.125, 0.235, 0.52], 0.048, 0.014, { w: 0.02, k: kM }), li([e * 0.05, 0.24, 0.24], [e * 0.15, 0.22, 0.36], 0.04, 0.014, { w: 0.02, k: kM })])];
+          // (the mane: rows of curls round the face and down the neck behind it)
+          const curl = []; for (const [q, ra, y, r0, a0, a1] of [[11, 0.222, -0.045, 0.05, -52, 232], [9, 0.212, 0.055, 0.056, -50, 230], [6, 0.135, 0.125, 0.06, -20, 200], [1, 0, 0.125, 0.07, 0, 0]]) for (let i = 0; i < q; i++) { const a = (q > 1 ? a0 + ((a1 - a0) * i) / (q - 1) : 0) * D2R; curl.push([Math.cos(a) * ra, y, 0.7 + Math.sin(a) * ra * 0.98, r0, Math.cos(a) * (q > 1 ? 1 : 0), y < 0 ? -0.35 : y < 0.1 ? 0.35 : 1.3, Math.sin(a) * (q > 1 ? 1 : 0)]); } for (let i = 0; i < 5; i++) { const a = (-158 + 34 * i) * D2R; curl.push([Math.cos(a) * 0.13, -0.135 - 0.03 * Math.abs(Math.sin(a)), 0.475 + Math.sin(a) * 0.055, 0.04, Math.cos(a) * 0.4, -1, -0.2]); }
+          F.sculpt(m, 'body', mt, L9.concat(curl.map(([x, y, z, r]) => el(x, y, z, r, { w: 0.012, k: kM }))), kB9, { n: 41 });
+          for (const [x, y, z, r, dx, dy, dz] of curl) { const ax = unit([dx, dy, dz]), u9 = unit(cross(ax, Math.abs(ax[2]) > 0.9 ? X : Z)), v9 = cross(ax, u9), c9 = P9(x, y, z), rr = r * S9, pts = Array.from({ length: 11 }, (_, i) => { const t = i / 10, a = t * 8.4, q = rr * (0.12 + 0.62 * t), h = Math.sqrt(Math.max(0, rr * rr - q * q)) * 1.005; return c9.map((v, d) => v + ax[d] * h + u9[d] * Math.cos(a) * q + v9[d] * Math.sin(a) * q); }); m.as('mane', mt, () => K.sweepPath(m, pts, K.circle(rr * 0.1, 5), kM.map((v) => v * 0.62), ax, {}), { joint: true }); }
+          for (const e of [-1, 1]) { const q = e > 0 ? 1 : 0, p = P9(e * 0.083, -0.222, 0.735); ball('body', 'china', p, 0.034 * S9, glazed || tone < 0.7 ? kWhite : kB9.map((v) => Math.min(1, v * 1.25)), { n: 16, np: 7, a0: 18, a1: 86, ax: [0, -1, 0] }); ball('eye.' + q + '.pupil', 'china', add(p, [e * 0.003 * S9, -0.0235 * S9, 0]), 0.0155 * S9, kBlack, { n: 12, np: 7, a0: -84, a1: 84 }); m.as('eye.' + q, mt, () => K.torus(m, add(p, [0, -0.008 * S9, 0]), unit([e * 0.18, 1, -0.05]), 0.0335 * S9, 0.0075 * S9, 16, 6, kM), { joint: true }); lathe('eye.nostril', mt, P9(e * 0.026, -0.326, 0.7), [e * 0.25, -1, 0.1], [[-0.006 * S9, 0.0105 * S9], [0.0022 * S9, 0.009 * S9]], 9, kD9, { sit: true }); }
+          const fang = (x, y, z, l, r) => lathe('fang', 'china', P9(x, y, z), [0, -0.06, l > 0 ? 1 : -1], [[0, r * S9], [Math.abs(l) * 0.55 * S9, r * 0.8 * S9], [Math.abs(l) * S9, r * 0.15 * S9]], 9, lin(0xf4ecd8));
+          if (open) { for (const e of [-1, 1]) { fang(e * 0.07, -0.268, 0.632, -0.044, 0.0125); fang(e * 0.062, -0.255, 0.553, 0.034, 0.011); for (const t of [0.022, 0.047]) fang(e * t, -0.285 + t * 0.1, 0.628, -0.018, 0.0105); } F.sculpt(m, 'fang.tongue', mt === 'food' ? 'food' : 'china', [el(0, -0.21, 0.573, [0.045, 0.09, 0.016]), el(0, -0.285, 0.568, [0.034, 0.03, 0.013], { w: 0.02 })], lin(0xb8483c), { n: 14 }); }
+          else for (const e of [-1, 1]) fang(e * 0.075, -0.281, 0.603, 0.034, 0.011);
+          // (the outer paw rests on a ball, a net of cords on it)
+          { const p = P9(sx * 0.127, -0.215, 0.066), rb = 0.068 * S9; ball('leg.ball', mt, p, rb, kM, { n: 20, np: 11, a0: -84, a1: 84 }); for (const a of [0, 60, 120]) m.as('leg.ball', mt, () => K.torus(m, p, [Math.cos(a * D2R), Math.sin(a * D2R), 0], rb * 1.0, rb * 0.055, 22, 5, kB9), { joint: true }); }
         }
         meta = { mount: 'floor', clearance: { front: 0.3, back: 0, side: 0 } };
         break;
