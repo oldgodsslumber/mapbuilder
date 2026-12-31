@@ -38,7 +38,8 @@
   // (2 round, 5 a soft box), about (x, y); a first or last outline of 0 shuts the end.
   F.tub = (m, name, mat, x, y, rows, n, k, o = {}) => {
     const e = o.e || 5, sq = (a) => { const c = Math.cos(a), q = Math.sin(a), r = 1 / Math.pow(Math.pow(Math.abs(c), e) + Math.pow(Math.abs(q), e), 1 / e); return [c * r, q * r]; }, L = rows.length - 1;
-    F.skin(m, name, mat, L, n, (u, v) => { const t = Math.min(L - 1e-9, u * L), i = Math.floor(t), f = t - i, A = rows[i], B = rows[i + 1], [a, b] = sq((v + 0.5 / n) * 2 * PI); return [x + (A[3] || 0) + ((B[3] || 0) - (A[3] || 0)) * f + a * (A[1] + (B[1] - A[1]) * f), y + (A[4] || 0) + ((B[4] || 0) - (A[4] || 0)) * f + b * (A[2] + (B[2] - A[2]) * f), A[0] + (B[0] - A[0]) * f]; }, k, Object.assign({ wrap: true, flip: true }, o));
+    const turned = (g) => { const i = Math.floor(g + 1e-9), at = (j) => o.turn[((j % n) + n) % n] + Math.floor(j / n) * 2 * PI; return at(i) + (at(i + 1) - at(i)) * (g - i); }; // (o.turn: n angles of its own, more where it bends)
+    F.skin(m, name, mat, L, n, (u, v) => { const t = Math.min(L - 1e-9, u * L), i = Math.floor(t), f = t - i, A = rows[i], B = rows[i + 1], [a, b] = sq(o.turn ? turned(v * n) : (v + 0.5 / n) * 2 * PI); return [x + (A[3] || 0) + ((B[3] || 0) - (A[3] || 0)) * f + a * (A[1] + (B[1] - A[1]) * f), y + (A[4] || 0) + ((B[4] || 0) - (A[4] || 0)) * f + b * (A[2] + (B[2] - A[2]) * f), A[0] + (B[0] - A[0]) * f]; }, k, Object.assign({ wrap: true, flip: true }, o));
   };
 
   // cut: length, half width at the hem, sleeve (s short, l long, n none), thickness, folds, neck, and its extras

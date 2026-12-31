@@ -14,24 +14,31 @@
 
   // ---- makeup -----------------------------------------------------------------------------------------------------
   F.family({
-    id: 'makeupwall', name: 'Makeup displays', kind: 'shelving', budget: { l0: 42000, l1: 1600 },
+    id: 'makeupwall', name: 'Makeup displays', kind: 'shelving', budget: { l0: 105000, l1: 1600 },
     slots: Object.assign({ look: ['arch', 'tower', 'strip', 'mirror'] }, WOODY),
     dims: { w: () => [0.9, 2.4], d: () => [0.38, 0.46], h: () => [1.95, 2.25] },
     rules: () => [], styles: { chain: { look: ['arch', 'tower', 'strip', 'mirror'], finish: ['painted'] }, any: { look: ['arch', 'tower', 'strip', 'mirror'] } }, palette,
     details: (s) => ['base', 'drawer', 'tray', 'tester', 'back', 'light', 'goods'].concat(s.look === 'mirror' || s.look === 'arch' ? ['mirror'] : [], s.look === 'strip' ? ['picture'] : [], s.look === 'tower' ? ['post'] : []),
     build(s, lod, m) {
-      const c = ctx(s, lod, m), { hi, N, R, Q, box, lathe, x0, x1, y0, y1, W, H, bm, kB, al, up } = c, kD = lin(DARK), kL = lin(LIT), kW = lin(WHITE), nb = Math.max(1, Math.round(W / 0.92)), bw = W / nb, dark = s.look === 'tower', kC = dark ? kD : kB, mc = dark ? 'gloss' : bm, zb = 0.7, zc = 0.98, yb = y1 - 0.03;
+      const c = ctx(s, lod, m), { hi, N, R, Q, box, lathe, rod, x0, x1, y0, y1, W, H, bm, kB, al, up } = c, kD = lin(DARK), kL = lin(LIT), kW = lin(WHITE), nb = Math.max(1, Math.round(W / 0.92)), bw = W / nb, dark = s.look === 'tower', kC = dark ? kD : kB, mc = dark ? 'gloss' : bm, zb = 0.7, zc = 0.98, yb = y1 - 0.03;
       box('base', mc, x0 + 0.004, x1 - 0.004, y0 + 0.05, y1 - 0.001, 0.0795, zb, 0, kC, dark ? SJ : al); box('base.kick', 'powder', x0 + 0.02, x1 - 0.02, y0 + 0.09, y1 - 0.01, 0, 0.08, 0, kD, SJ);
       box('back', mc, x0 + 0.004, x1 - 0.004, yb, y1 - 0.0005, zb - 0.0005, H - 0.0005, 0, kC, Object.assign({}, dark ? {} : up, { as: { sharp: true, joint: true, wall: true } }));
       // (the trays of testers lean to whoever stands at them)
       const slope = (y) => zb + 0.06 + ((y - y0) / 0.24) * (zc - zb - 0.06);
+      // (a drawer's face: reeded from end to end on the dark towers, a raised frame on the others; a bar on two posts)
+      const front = (nm, np, a, b, z0, z1, mid) => {
+        const yf = y0 + 0.0365, kf = dark ? kC.map((v) => v * 1.5) : kC, brass = s.look !== 'strip', kp = lin(brass ? 0xc8a25a : STEEL), mp = brass ? 'brass' : 'chrome';
+        if (dark) { const n = Math.round((b - a - 0.02) / 0.024), g = (b - a - 0.02) / n; for (const [p, q] of [[z0 + 0.0005, z0 + 0.012], [z1 - 0.012, z1 - 0.0005]]) box(nm, mc, a + 0.0005, b - 0.0005, yf - 0.007, yf + 0.0005, p, q, 0.002, kf, SJ); F.skin(m, nm, mc, n * 4, 1, (u, v) => { const t = u * n * PI; return [a + 0.01 + u * n * g, yf + 0.0002 - 0.0068 * Math.pow(Math.abs(Math.sin(t)), 0.6), z0 + 0.0115 + v * (z1 - z0 - 0.023)]; }, kf, { as: { solid: false } }); }
+        else { const e = 0.032; for (const [p, q, u, v] of [[a + 0.0005, b - 0.0005, z0 + 0.0005, z0 + e], [a + 0.0005, b - 0.0005, z1 - e, z1 - 0.0005], [a + 0.0005, a + e, z0 + e - 0.0005, z1 - e + 0.0005], [b - e, b - 0.0005, z0 + e - 0.0005, z1 - e + 0.0005]]) box(nm, mc, p, q, yf - 0.007, yf + 0.0005, u, v, 0.002, kf, SJ); }
+        const zp = dark ? z1 - 0.045 : (z0 + z1) / 2, w = Math.min(0.17, (b - a) * 0.22), yp = yf - (dark ? 0.0205 : 0.0185); for (const t of [-1, 1]) { rod(np, mp, [mid + t * (w - 0.022), yf + (dark ? 0 : 0.002), zp], [mid + t * (w - 0.022), yp, zp], 0.0042, kp, { n: 10 }); lathe(np, mp, [mid + t * w, yp, zp], [t, 0, 0], [[-0.002, 0.0052], [0, 0.0066], [0.004, 0.0066], [0.006, 0.004]], 12, kp); } rod(np, mp, [mid - w, yp, zp], [mid + w, yp, zp], 0.0052, kp, { n: 12 });
+      };
       for (let i = 0; i < nb; i++) {
         const a = x0 + i * bw + 0.006, b = a + bw - 0.012, mid = (a + b) / 2;
-        for (let j = 0; j < N(3, 1); j++) { const h = hi ? 0.19 : 0.59, z = 0.095 + j * 0.2; box(`drawer.${i}.${j}`, mc, a + 0.004, b - 0.004, y0 + 0.036, y0 + 0.0505, z, z + h, 0, dark ? kC.map((v) => v * 1.5) : kC, SJ); if (hi) box(`drawer.pull.${i}.${j}`, 'chrome', mid - 0.09, mid + 0.09, y0 + 0.028, y0 + 0.0365, z + h - 0.03, z + h - 0.018, 0, lin(STEEL), SJ); }
+        for (let j = 0; j < N(3, 1); j++) { const h = hi ? 0.19 : 0.59, z = 0.095 + j * 0.2; box(`drawer.${i}.${j}`, mc, a + 0.004, b - 0.004, y0 + 0.036, y0 + 0.0505, z, z + h, 0, dark ? kC.map((v) => v * 1.5) : kC, SJ); if (hi) front(`drawer.${i}.${j}`, `drawer.pull.${i}.${j}`, a + 0.004, b - 0.004, z, z + h, mid); }
         m.as('tray.' + i, 'gloss', () => F.slab(m, { o: [0, 0, 0], u: Y, v: Z, w: X }, [[y0, zb - 0.0004], [yb + 0.0005, zb - 0.0004], [yb + 0.0005, zc], [y0 + 0.24, zc], [y0, zb + 0.06]], a, b, 0, kW, { nE: 1, nT: 1 }), { joint: true, sharp: true });
         if (hi) {
-          const nt = Math.floor((b - a - 0.05) / 0.034), k1 = Math.floor(R() * 6);
-          for (let r = 0; r < 5; r++) { const y = y0 + 0.028 + r * 0.046, z = slope(y); for (let q = 0; q < nt; q++) { const x = a + 0.025 + (q + 0.5) * ((b - a - 0.05) / nt), kk = lin((r % 2 ? SKIN : BLUSH)[(Math.floor(q / 3) + r + k1) % (r % 2 ? 5 : 6)]); if (r % 2) lathe('tester', 'gloss', [x, y, z - 0.008], Z, [[0, 0.0135], [0.016, 0.0135]], 8, kk); else { lathe('tester', 'gloss', [x, y, z - 0.01], Z, [[0, 0.0095], [0.034, 0.0095]], 6, kD); lathe('tester', 'gloss', [x, y, z + 0.0235], Z, [[0, 0.007], [0.018, 0.0055]], 6, kk); } } }
+          const nt = Math.floor((b - a - 0.05) / 0.038), k1 = Math.floor(R() * 6);
+          for (let r = 0; r < 5; r++) { const y = y0 + 0.028 + r * 0.046, z = slope(y); for (let q = 0; q < nt; q++) { const x = a + 0.025 + (q + 0.5) * ((b - a - 0.05) / nt), kk = lin((r % 2 ? SKIN : BLUSH)[(Math.floor(q / 3) + r + k1) % (r % 2 ? 5 : 6)]); if (r % 2) { lathe('tester', 'gloss', [x, y, z - 0.008], Z, [[0, 0.0155], [0.0135, 0.0165], [0.0158, 0.0158]], 16, kD); lathe('tester', 'velvet', [x, y, z + 0.0055], Z, [[0, 0.0128], [0.0034, 0.0128], [0.0046, 0.0112]], 16, kk); } else { lathe('tester', 'gloss', [x, y, z - 0.01], Z, [[0, 0.0095], [0.0275, 0.0095], [0.0285, 0.0088]], 12, kD); lathe('tester', 'brass', [x, y, z + 0.018], Z, [[0, 0.0076], [0.0095, 0.0076], [0.0102, 0.007]], 12, lin(0xc8a25a)); F.skin(m, 'tester', 'gloss', 4, 10, (u, v) => { const t = v * 2 * PI, q = u < 0.45 ? 0.0062 : u < 0.7 ? 0.0061 : u < 0.95 ? 0.0044 : 0.0001; return [x + Math.cos(t) * q, y + Math.sin(t) * q, z + 0.0275 + (u < 0.45 ? 0 : (u < 0.7 ? 0.0135 : u < 0.95 ? 0.0165 : 0.0168) - Math.sin(t) * q * 0.75)]; }, kk, { wrap: true, as: { solid: false } }); } } }
         } else m.as('tester.' + i, 'carton', () => F.slab(m, { o: [0, 0, 0], u: Y, v: Z, w: X }, [[y0 + 0.03, slope(y0 + 0.03) - 0.006], [y0 + 0.21, slope(y0 + 0.21) - 0.006], [y0 + 0.21, slope(y0 + 0.21) + 0.03], [y0 + 0.03, slope(y0 + 0.03) + 0.03]], a + 0.04, b - 0.04, 0, lin(BLUSH[i % 3]), { nE: 1, nT: 1 }), { joint: true, sharp: true });
         const shelf = (z, top, p = a, q = b, d = 0.17) => { box('shelf', 'gloss', p + 0.002, q - 0.002, yb - d, yb + 0.0005, z - 0.012, z, 0, kW, SJ); Q.lay('goods.' + i, 'beauty', p + 0.02, q - 0.02, yb - d + 0.012, yb - 0.01, z, top); };
         const glow = (p, q, z0, z1) => box('light.' + i, 'screen', p, q, yb - 0.0045, yb + 0.0006, z0, z1, 0, kL, SJ);

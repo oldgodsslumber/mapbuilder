@@ -2228,6 +2228,11 @@ to `F.pleats`. Look at the picture after adding a line: patches laid on cloth ca
 Any other draped cloth (a cape, a dust sheet, a flag) is `F.sheet`: one function gives the cloth's shape, the tool
 gives it thickness, folds that shade round and a lining.
 
+Anything carved, molded or stuffed into a living shape (a stone lion, a mascot, a toy bear) is `F.sculpt`: list its
+lumps and limbs, and they come out as one smooth skin. Never stack balls for a figure. A model town or harbor takes its
+houses, shops, homes and trees from `F.modelTown`. Bedding in a ward is `plump`, `spread` and `folded` in
+js/furnish-ward.js: a pillow is never a rounded box, a blanket never a slab.
+
 Masonry has its own materials: `stone`, `concrete`, `brick`, `gravel`, `soil`, and `blockwork` (a painted block wall,
 its joints in the picture). Never draw stone in `felt`: it was, and it read as gray cloth.
 

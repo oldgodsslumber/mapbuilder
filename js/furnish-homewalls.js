@@ -19,6 +19,8 @@
       a, hi: e.hi, rnd: e.rnd,
       // a rectangle, k its foot's color and k2 its top's
       rect: (u0, u1, v0, v1, k, k2) => lay((l) => { const q = [at(u0, v0, l), at(u1, v0, l), at(u1, v1, l), at(u0, v1, l)], t = k2 || k; tri(q[0], q[1], q[2], k, k, t); tri(q[0], q[2], q[3], k, t, t); }),
+      // the whole of it off a printed sheet: material, and where on it (x, y down, w, h: parts of one)
+      print: (mat2, X, Y, W2, H2) => { const l = L++, q = [at(0, 0, l), at(1, 0, l), at(1, 1, l), at(0, 1, l)], U = [[X, 1 - Y - H2], [X + W2, 1 - Y - H2], [X + W2, 1 - Y], [X, 1 - Y]]; m.as(`${nm}.${l}`, mat2, () => { m.triUV(q[0], q[1], q[2], n, [1, 1, 1], null, null, null, U[0], U[1], U[2]); m.triUV(q[0], q[2], q[3], n, [1, 1, 1], null, null, null, U[0], U[2], U[3]); }, { solid: false, sharp: true, joint: true, wall: true }); },
       // several in one sheet
       rects: (list, k) => lay((l) => { for (const [u0, u1, v0, v1] of list) { const q = [at(u0, v0, l), at(u1, v0, l), at(u1, v1, l), at(u0, v1, l)]; tri(q[0], q[1], q[2], k); tri(q[0], q[2], q[3], k); } }),
       // the ground under a line f(u), down to v0

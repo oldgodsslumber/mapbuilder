@@ -375,23 +375,25 @@
   }
   // An upright cylinder (a stack, a tank) on map point (x, y) from height za to zb, capped on top.
   // A boulder: a lumpy, flattened ball (rings of points, each pushed in or out by its own amount),
-  // its lower fifth under the ground at z0; r its radius across, seed its shape. Faceted, lit per face.
+  // its lower fifth under the ground at z0; r its radius across, seed its shape.
+  // (broken off along a few planes and worn round since: how far out it goes in a direction is the nearest of the planes,
+  // blended where two meet, with a little roughness; shaded smooth, so it reads as stone at arm's length)
   function boulder(geo, x, y, z0, r, k, seed, ang = 0) {
-    const rng = U.mulberry32((seed >>> 0) + 7919), NS = 9, NR = 4, sq = 0.62 + rng() * 0.18, ax = 1 + (rng() - 0.5) * 0.2;
-    const zc = z0 + r * sq * 0.6, ring = [];
-    for (let i = 0; i <= NR; i++) {
-      const ph = -0.45 + (i / NR) * (Math.PI / 2 + 0.45), row = [];
-      for (let j = 0; j < NS; j++) {
-        const th = (j / NS) * Math.PI * 2 + ang, f = i === NR ? 1 : 0.82 + rng() * 0.3;
-        const rc = Math.cos(ph) * r * f * 0.84, zz = Math.sin(ph) * r * sq * (i === NR ? 1 : f); // (0.84: the lumps stay inside r, the room the yard left it)
-        row.push(w3(x + Math.cos(th) * rc * ax, y + Math.sin(th) * rc / ax, zc + zz));
-      }
-      ring.push(row);
-    }
-    for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) {
-      const a = ring[i][j], b = ring[i][(j + 1) % NS], c = ring[i + 1][(j + 1) % NS], d = ring[i + 1][j], kk = shadeRgb(k, 0.9 + ((i * 3 + j * 5) % 4) * 0.05);
-      if (i === NR - 1) geo.tri(a, b, c, kk); else geo.quad(a, b, c, d, kk);
-    }
+    const rng = U.mulberry32((seed >>> 0) + 7919), big = r > 0.22, NS = big ? 16 : 10, NR = big ? 7 : 4, sq = 0.62 + rng() * 0.18, ax = 1 + (rng() - 0.5) * 0.24, zc = z0 + r * sq * 0.6;
+    const cuts = Array.from({ length: 9 }, (_, i) => { const a = i * 2.4 + rng() * 1.1, z = i < 2 ? 0.75 + rng() * 0.25 : -0.15 + rng() * 0.85, c = Math.sqrt(Math.max(0, 1 - z * z)); return [Math.cos(a) * c, Math.sin(a) * c, z, 0.7 + rng() * 0.22]; }), w1 = rng() * 6, w2 = rng() * 6;
+    const at = (th, ph) => {
+      const d = [Math.cos(ph) * Math.cos(th), Math.cos(ph) * Math.sin(th), Math.sin(ph)]; let s = Math.pow(1 / 0.98, 20); for (const c of cuts) { const t = d[0] * c[0] + d[1] * c[1] + d[2] * c[2]; if (t > 0.05) s += Math.pow(t / c[3], 20); }
+      const f = Math.pow(s, -1 / 20) * (1 + 0.018 * Math.cos(ph) * Math.sin(th * 5 + w1) * Math.cos(ph * 4 + w2)); return [x + (d[0] * Math.cos(ang) - d[1] * Math.sin(ang)) * r * f * ax, y + (d[0] * Math.sin(ang) + d[1] * Math.cos(ang)) * r * f / ax, zc + d[2] * r * sq * f];
+    };
+    const norm = (th, ph) => { const e = 0.09, a = at(th + e, ph), b = at(th - e, ph), c = at(th, ph + e), d = at(th, ph - e), u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - d[0], c[1] - d[1], c[2] - d[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; return w3(n[0] / l, n[1] / l, n[2] / l); };
+    const P = [], N = []; for (let i = 0; i <= NR; i++) { const ph = i === NR ? Math.PI / 2 - 0.001 : -0.5 + (i / NR) * (Math.PI / 2 + 0.5); P.push([]); N.push([]); for (let j = 0; j < NS; j++) { const th = (j / NS) * Math.PI * 2, p = i === NR ? at(0, Math.PI / 2) : at(th, ph); P[i].push(w3(p[0], p[1], p[2])); N[i].push(i === NR ? [0, 1, 0] : norm(th, ph)); } }
+    // (darker at the foot where the damp and the dirt are, a few faces paler)
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NS; j++) { const q = (j + 1) % NS, kk = shadeRgb(k, 0.8 + 0.22 * Math.min(1, (i + 0.5) / (NR * 0.6)) + 0.03 * Math.sin(j * 1.9 + i * 1.3 + w1)); if (i === NR - 1) geo.stri(P[i][j], P[i][q], P[NR][j], kk, N[i][j], N[i][q], N[NR][j]); else geo.squad(P[i][j], P[i][q], P[i + 1][q], P[i + 1][j], kk, N[i][j], N[i][q], N[i + 1][q], N[i + 1][j]); }
+  }
+  // a river stone: worn round, longer one way (`squat` its other width), turned `a`
+  function cobble(geo, x, y, z, r, k, a, squat) {
+    const n = 8, c = Math.cos(a), s = Math.sin(a), at = (t, e, h) => { const u = Math.cos(t) * r * e, v = Math.sin(t) * r * e * squat; return w3(x + u * c - v * s, y + u * s + v * c, z + h * r); }, nr = (t, up) => { const u = Math.cos(t) * squat, v = Math.sin(t), l = Math.hypot(u, v, up); return w3((u * c - v * s) / l, (u * s + v * c) / l, up / l); }, top = w3(x, y, z + 0.66 * r), lit = shadeRgb(k, 1.12);
+    for (let i = 0; i < n; i++) { const t = (i / n) * 2 * Math.PI, q = ((i + 1) / n) * 2 * Math.PI; geo.squad(at(t, 1, -0.2), at(q, 1, -0.2), at(q, 0.78, 0.46), at(t, 0.78, 0.46), k, nr(t, 0.15), nr(q, 0.15), nr(q, 1.1), nr(t, 1.1)); geo.stri(at(t, 0.78, 0.46), at(q, 0.78, 0.46), top, lit, nr(t, 1.1), nr(q, 1.1), [0, 1, 0]); }
   }
   function cyl(geo, x, y, za, zb, r, n, k, capK) {
     const P3 = (i, z) => w3(x + r * Math.cos((i / n) * 2 * Math.PI), y - r * Math.sin((i / n) * 2 * Math.PI), z);
@@ -11456,18 +11458,34 @@
   const SHISA_K = [{ v: 0xb0583a, w: 4 }, { v: 0xc08a3a, w: 1.5 }, { v: 0x8e8b84, w: 1.5 }, { v: 0x4a5a6a, w: 0.8 }, { v: 0xe0d8c8, w: 0.6 }];
   // A shisa: a squat clay lion sitting up on a little plinth, its big head turned out (fd), a mane
   // and a curled tail; s its height in metres. Glazed terracotta most often, ochre, grey stone.
-  function shisaGeo(geo, x, y, z, fd, s, rng, k0) {
-    const k = k0 != null ? k0 : col(B.pick(rng, SHISA_K)), dk = shadeRgb(k, 0.78), ang = Math.atan2(-fd[1], fd[0]);
-    const P3 = (f, sd, zz) => [x + fd[0] * f - fd[1] * sd, y + fd[1] * f + fd[0] * sd, zz];
-    const bx = (f, sd, zz, hf, hs, hz, kk) => { const q = P3(f, sd, zz); geo.box(q[0], q[2], -q[1], hf, hz, hs, ang, kk); };
-    bx(0, 0, z + s * 0.06, s * 0.3, s * 0.26, s * 0.06, shadeRgb(k, 0.9)); // the plinth
-    bx(-s * 0.05, 0, z + s * 0.32, s * 0.22, s * 0.18, s * 0.2, k); // the body, sitting up
-    bx(s * 0.12, 0, z + s * 0.68, s * 0.2, s * 0.22, s * 0.18, k); // the head
-    bx(s * 0.08, 0, z + s * 0.7, s * 0.16, s * 0.27, s * 0.2, dk); // the mane round it
-    bx(s * 0.3, 0, z + s * 0.6, s * 0.05, s * 0.14, s * 0.05, shadeRgb(k, 0.55)); // the mouth
-    bx(-s * 0.26, 0, z + s * 0.52, s * 0.06, s * 0.08, s * 0.1, dk); // the tail curled up the back
-    for (const sd of [-1, 1]) bx(s * 0.16, sd * s * 0.12, z + s * 0.22, s * 0.07, s * 0.05, s * 0.14, k); // the forelegs
-    cityRec({ k: 'shisa', x, y, z, fd, s, col: k });
+  // Rounded all over (eggs, smooth shaded), a paw a side, jaw dropped (open) or shut; close-city.js
+  // shisa adds its eyes, teeth, toes and the curls of its mane.
+  const SHISA = [ // [out, across, up, its half sizes the same ways, tone, which: both sides / open / shut]
+    [-0.06, 0, 0.27, 0.2, 0.19, 0.17, 1], [0.05, 0, 0.38, 0.145, 0.155, 0.23, 1], // haunches, chest
+    [0, 0.155, 0.215, 0.155, 0.075, 0.115, 0.97, 2], [0.17, 0.105, 0.28, 0.056, 0.056, 0.19, 1, 2], [0.215, 0.115, 0.155, 0.085, 0.06, 0.044, 0.97, 2], // thighs, forelegs, paws
+    [0.03, 0, 0.69, 0.16, 0.25, 0.235, 0.78], [0.14, 0, 0.7, 0.175, 0.175, 0.16, 1], [0.275, 0, 0.665, 0.09, 0.115, 0.055, 1.04], // mane, head, muzzle
+    [0.24, 0, 0.6, 0.09, 0.1, 0.045, 0.32, 3], [0.235, 0, 0.545, 0.1, 0.098, 0.034, 1, 3], [0.245, 0, 0.604, 0.1, 0.108, 0.036, 0.97, 4], // the mouth and jaw
+    [0.09, 0.2, 0.86, 0.045, 0.045, 0.075, 0.9, 2], [-0.245, 0, 0.45, 0.06, 0.085, 0.17, 0.78], [-0.215, 0, 0.67, 0.036, 0.05, 0.13, 0.84], // ears, the tail up the back
+  ];
+  for (let i = 0; i < 9; i++) { const t = ((-55 + (290 * i) / 8) * Math.PI) / 180; SHISA.push([0.115, Math.cos(t) * 0.205, 0.695 + Math.sin(t) * 0.195, 0.066, 0.066, 0.066, i % 2 ? 0.74 : 0.66, 5]); } // (the mane's big curls round its face)
+  SHISA.push([0.268, 0.077, 0.752, 0.046, 0.046, 0.046, 1.5, 6], [0.25, 0.1, 0.822, 0.05, 0.055, 0.024, 0.62, 6]); // (its eyes, bulging, under heavy brows)
+  V3.SHISA = SHISA; // (close-city.js goes over it with rounder ones)
+  function shisaGeo(geo, x, y, z, fd, s, rng, k0, open0) {
+    const k = k0 != null ? k0 : col(B.pick(rng, SHISA_K)), ang = Math.atan2(-fd[1], fd[0]), open = open0 != null ? open0 : !rng || rng() < 0.5;
+    geo.box(x, z + s * 0.06, -y, s * 0.31, s * 0.06, s * 0.26, ang, shadeRgb(k, 0.86)); // the plinth
+    const at = (f, sd, zz) => w3(x + (fd[0] * f - fd[1] * sd) * s, y + (fd[1] * f + fd[0] * sd) * s, z + zz * s), nr = (f, sd, zz) => { const l = Math.hypot(f, sd, zz) || 1; return w3((fd[0] * f - fd[1] * sd) / l, (fd[1] * f + fd[0] * sd) / l, zz / l); };
+    for (const [f, sd, zz, a, c, h, tone, only] of SHISA) {
+      if ((only === 3 && !open) || (only === 4 && open)) continue;
+      const kk = shadeRgb(k, tone), n = only >= 5 ? 6 : 8, R4 = only >= 5 ? [-1, -0.45, 0.45, 1] : [-1, -0.62, 0.05, 0.68, 1], nj = R4.length - 1;
+      for (const e of only === 2 || only === 6 ? [-1, 1] : [1]) {
+        const P = (i, w) => { const t = (i / n) * 2 * Math.PI, r = Math.sqrt(Math.max(0, 1 - w * w)); return [at(f + Math.cos(t) * r * a, sd * e + Math.sin(t) * r * c, zz + w * h), nr((Math.cos(t) * r) / a, (Math.sin(t) * r) / c, w / h)]; };
+        for (let j = 0; j < nj; j++) for (let i = 0; i < n; i++) {
+          const A = P(i, R4[j]), Bq = P(i + 1, R4[j]), C = P(i + 1, R4[j + 1]), Dq = P(i, R4[j + 1]);
+          if (j === 0) geo.stri(Bq[0], C[0], Dq[0], kk, A[1], C[1], Dq[1]); else if (j === nj - 1) geo.stri(Bq[0], C[0], A[0], kk, Bq[1], C[1], A[1]); else geo.squad(Bq[0], C[0], Dq[0], A[0], kk, Bq[1], C[1], Dq[1], A[1]);
+        }
+      }
+    }
+    cityRec({ k: 'shisa', x, y, z, fd, s, col: k, open });
   }
   // A shisa up on a pitched roof (feature 'shisa' on tile): on the ridge's middle, facing the front.
   // Where a petrol station's pump canopy stands: {cx, cy, hw (along the street), hd (back from it),
@@ -14992,7 +15010,7 @@
   // Home gardens (garden.js): patios, flower beds, shrubs and patio furniture. The fences go with
   // the fences. Built per garden and kept while the garden is the same.
   let gardenCache = new WeakMap();
-  let gardenRecs = { bushes: [], flowers: [] }, gardenGen = 0; // garden plants as drawn, for the close level
+  let gardenRecs = { bushes: [], flowers: [], city: [] }, gardenGen = 0; // garden plants as drawn, for the close level
   // a house's ground floor, as addBuilding sets it: its pad, lifted onto its foundation
   function floorOf(b) {
     return padOf(b) + foundLift(B.type(b.buildingType), b.resolved);
@@ -15001,7 +15019,7 @@
     const Gd = MB.garden;
     if (!Gd) return;
     const flatParts = [], solidParts = [], plantParts = [], things = lodSink(YARD_NEAR), shrubs = lodSink(LEAF_NEAR), blossoms = lodSink(BLOOM_NEAR), YM = MB.yardModels;
-    gardenRecs = { bushes: [], flowers: [] };
+    gardenRecs = { bushes: [], flowers: [], city: [] };
     const mulch = col(0x4a3828), stem = col(0x3f6b32), pot = col(0x9c5a3c), soil = col(0x3a2c22), steel = col(0x2a2b2d), grillK = col(0x1f2022);
     for (const b of tileList('buildings')) {
       const g = Gd.of(b);
@@ -15015,7 +15033,7 @@
         plant.anc = []; // round shrubs and bed flowers give way to the close level's own (js/closeup.js)
         solid.inst = {}; // boxes and shrubs: one unit shape each, placed (TILES_AND_INSTANCING_PLAN.md)
         plant.inst = {};
-        const recs = { bushes: [], flowers: [] };
+        const recs = { bushes: [], flowers: [], city: [] };
         const lotG = D.get('lots', b.lot), nola = !!lotG && /^nola-/.test(B.biomeIdOf(b, lotG) || ''); // (New Orleans' gardens grow their own plants close up: js/closeup.js)
         let ballAs = null; // (another near shape for a ball's leaves: a cloud pad, a tuft of blades)
         let ballSage = false; // (Jackson's silver sagebrush, garden.js prop.sage, grows its own close up: closeup.js bushItem)
@@ -15204,8 +15222,10 @@
           if (p.t === 'shisa') {
             // a gatepost a little over the wall, a shisa sitting on it looking out to the street (-v)
             const c = at(p.u, p.v), f = at(p.u, p.v - 1), gb = meshGroundAt(c[0], c[1]) - 0.03;
-            put(solid, p.u, p.v, 0.2, 0.2, -0.05, p.h + 0.14, col(hex(p.post)), null, gb);
-            shisaGeo(solid, c[0], c[1], gb + p.h + 0.14, [f[0] - c[0], f[1] - c[1]], 0.36, null, col(hex(p.color)));
+            // (its foot, its shaft, a cap that throws the rain off)
+            const pk = col(hex(p.post)), zc = p.h + 0.14; put(solid, p.u, p.v, 0.2, 0.2, -0.05, 0.16, shadeRgb(pk, 0.92), null, gb); put(solid, p.u, p.v, 0.172, 0.172, 0.155, zc - 0.075, pk, null, gb); put(solid, p.u, p.v, 0.2, 0.2, zc - 0.08, zc - 0.03, shadeRgb(pk, 1.05), null, gb); put(solid, p.u, p.v, 0.168, 0.168, zc - 0.031, zc, shadeRgb(pk, 1.05), null, gb);
+            shisaGeo(solid, c[0], c[1], gb + p.h + 0.14, [f[0] - c[0], f[1] - c[1]], 0.36, null, col(hex(p.color)), !!p.open);
+            recs.city.push({ k: 'shisa', x: c[0], y: c[1], z: gb + p.h + 0.14, fd: [f[0] - c[0], f[1] - c[1]], s: 0.36, col: col(hex(p.color)), open: !!p.open, post: { g: gb, h: zc, k: pk } });
             continue;
           }
           if (p.t === 'table') {
@@ -15530,9 +15550,7 @@
               for (let k = 0, n = Math.round(L * p.w * 24); k < n; k++) {
                 const t = rr(), o = (rr() - 0.5) * p.w * 0.92, su = a0 + (b0 - a0) * t + nu * o, sv = a1 + (b1 - a1) * t + nv * o;
                 const r0 = 0.04 + rr() * 0.06, z0 = gz(su, sv) + 0.045, c = at(su, sv), kk = col(RK[Math.floor(rr() * RK.length)]);
-                // a rounded cobble: a low drum with a smaller crown
-                cyl(solid, c[0], c[1], z0 - 0.02, z0 + r0 * 0.4, r0, 6, kk, null);
-                cyl(solid, c[0], c[1], z0 + r0 * 0.4, z0 + r0 * 0.62, r0 * 0.7, 6, shadeRgb(kk, 1.08), shadeRgb(kk, 1.16));
+                cobble(solid, c[0], c[1], z0, r0, kk, rr() * 6.28, 0.68 + rr() * 0.32);
               }
             }
           } else if (p.t === 'agave') {
@@ -15593,6 +15611,11 @@
             for (let j = 0; j < PROF.length - 1; j++) for (let i = 0; i < ribs * 2; i++) plant.quad(V(j, i), V(j, i + 1), V(j + 1, i + 1), V(j + 1, i), i % 2 ? shadeRgb(k, 0.8) : shadeRgb(k, 1.02 + j * 0.03));
             const topC = w3(c[0], c[1], z0 + p.h + 0.01);
             for (let i = 0; i < ribs * 2; i++) plant.tri(V(PROF.length - 1, i), V(PROF.length - 1, i + 1), topC, col(0xb9a25a)); // (the woolly crown)
+            // (a star of yellow spines every few centimeters up each rib)
+            for (let i = 0; i < ribs; i++) for (let j = 0, n = Math.max(4, Math.round(p.h / 0.055)); j < n; j++) {
+              const h = 0.1 + (0.84 * (j + 0.5 * (i % 2))) / n, q = PROF.findIndex((e) => e[0] >= h), f = (h - PROF[q - 1][0]) / (PROF[q][0] - PROF[q - 1][0]), rr = p.r * (PROF[q - 1][1] + (PROF[q][1] - PROF[q - 1][1]) * f) + 0.002, a = (i / ribs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), S = (o, t, z) => w3(c[0] + ca * (rr + o) - sa * t, c[1] + sa * (rr + o) + ca * t, z0 + p.h * h + z), sk = col(0xd8c07a);
+              for (const [t, z] of [[-0.03, 0.012], [0.03, 0.012], [0, -0.034]]) { plant.tri(S(0, z * 0.12, -t * 0.12), S(0, -z * 0.12, t * 0.12), S(0.018, t, z), sk); plant.tri(S(0, -z * 0.12, t * 0.12), S(0, z * 0.12, -t * 0.12), S(0.018, t, z), sk); }
+            }
             if (p.bloom) for (let i = 0; i < 7; i++) {
               const a = (i / 7) * Math.PI * 2, rr = p.r * 0.32, q = at(p.u + Math.cos(a) * rr, p.v + Math.sin(a) * rr);
               cyl(plant, q[0], q[1], z0 + p.h * 0.95, z0 + p.h * 0.95 + 0.05, 0.035, 5, col(0xe8a02e), col(0xf2c64a));
@@ -15604,48 +15627,59 @@
             for (const q of p.pads) {
               const nx = Math.cos(q.a), ny = Math.sin(q.a), tx = -ny, ty = nx, hw = q.r * 0.78, cx = c[0] + q.du, cy = c[1] + q.dv, cz = z0 + q.z, ct = Math.cos(q.tau || 0), st = Math.sin(q.tau || 0);
               const E = (t) => { const s0 = Math.sin(t) * hw, z0b = Math.cos(t) * q.r; return [s0 * ct + z0b * st, z0b * ct - s0 * st]; };
-              const O = (i, side) => { const [s2, z] = E((i / 12) * Math.PI * 2); return w3(cx + tx * s2 + nx * side, cy + ty * s2 + ny * side, cz + z); };
+              const NP = 16;
+              // (thick in the middle, thinning to a round edge: a ring half way out, shaded smooth)
+              const R = (i, e, side) => { const [s2, z] = E((i / NP) * Math.PI * 2); return w3(cx + tx * s2 * e + nx * side, cy + ty * s2 * e + ny * side, cz + z * e); }, NR = (i, m, sd) => { const [s2, z] = E((i / NP) * Math.PI * 2), l = Math.hypot(s2, z) || 1, v = [nx * sd + (tx * s2 / l) * m, ny * sd + (ty * s2 / l) * m, (z / l) * m], w = Math.hypot(...v); return w3(v[0] / w, v[1] / w, v[2] / w); };
               const kk = shadeRgb(k, 0.9 + ((q.du * 31 + q.dv * 17) % 1 + 1) % 1 * 0.2);
               const fc = w3(cx + nx * th, cy + ny * th, cz), bc = w3(cx - nx * th, cy - ny * th, cz);
-              for (let i = 0; i < 12; i++) {
-                plant.tri(O(i, th * 0.4), O(i + 1, th * 0.4), fc, kk);
-                plant.tri(O(i + 1, -th * 0.4), O(i, -th * 0.4), bc, shadeRgb(kk, 0.88));
-                plant.quad(O(i, th * 0.4), O(i, -th * 0.4), O(i + 1, -th * 0.4), O(i + 1, th * 0.4), shadeRgb(kk, 0.8));
+              for (const [sd, ce, kf] of [[1, fc, kk], [-1, bc, shadeRgb(kk, 0.94)]]) for (let i = 0; i < NP; i++) {
+                const [a, b] = sd > 0 ? [i + 1, i] : [i, i + 1];
+                plant.stri(R(a, 0.6, th * 0.86 * sd), R(b, 0.6, th * 0.86 * sd), ce, kf, NR(a, 0.25, sd), NR(b, 0.25, sd), NR(a, 0, sd));
+                plant.squad(R(a, 1, 0), R(b, 1, 0), R(b, 0.6, th * 0.86 * sd), R(a, 0.6, th * 0.86 * sd), kf, NR(a, 1.6, sd), NR(b, 1.6, sd), NR(b, 0.25, sd), NR(a, 0.25, sd));
               }
+              // (tufts of pale spines in rows over both faces)
+              for (const sd of [-1, 1]) for (let i = 0; i < 13; i++) { const t = i * 2.4, e = i ? 0.24 + 0.17 * Math.sqrt(i) : 0, sx = Math.sin(t) * hw * e, sz = Math.cos(t) * q.r * e, u = sx * ct + sz * st, z = sz * ct - sx * st, o = th * (e < 0.6 ? 1 - e * 0.23 : 0.86 * (1 - (e - 0.6) / 0.4)) * sd, S = (du, dz, d2) => w3(cx + tx * (u + du) + nx * (o + d2 * sd), cy + ty * (u + du) + ny * (o + d2 * sd), cz + z + dz); for (const w of [0, 2.1, 4.2]) { const x = Math.cos(t + w) * 0.018, y = Math.sin(t + w) * 0.018, A = S(-y * 0.12, x * 0.12, -0.002), B = S(y * 0.12, -x * 0.12, -0.002), C = S(x, y, 0.014); plant.tri(A, B, C, col(0xe6dcb0)); plant.tri(B, A, C, col(0xe6dcb0)); } }
               if (q.fruit) for (const t of [-0.5, 0, 0.5]) {
                 const [s2, z] = E(t), fx = cx + tx * s2, fy = cy + ty * s2, fz = cz + z;
-                cyl(plant, fx, fy, fz - 0.012, fz + 0.04, 0.022, 6, fruitK, shadeRgb(fruitK, 1.15));
+                const FP = [[-0.012, 0.011], [0.008, 0.019], [0.03, 0.022], [0.045, 0.017], [0.047, 0.008]], F9 = (i, l) => { const a = (i / 8) * Math.PI * 2; return w3(fx + Math.cos(a) * FP[l][1], fy + Math.sin(a) * FP[l][1], fz + FP[l][0]); }, FN = (i, l) => { const a = (i / 8) * Math.PI * 2, up = [-0.5, -0.2, 0.2, 0.9, 1.4][l], w = Math.hypot(1, up); return w3(Math.cos(a) / w, Math.sin(a) / w, up / w); };
+                for (let i = 0; i < 8; i++) { for (let l = 0; l < 4; l++) plant.squad(F9(i, l), F9(i + 1, l), F9(i + 1, l + 1), F9(i, l + 1), shadeRgb(fruitK, 0.85 + l * 0.09), FN(i, l), FN(i + 1, l), FN(i + 1, l + 1), FN(i, l + 1)); plant.tri(F9(i, 4), F9(i + 1, 4), w3(fx, fy, fz + 0.041), shadeRgb(fruitK, 0.7)); }
               }
             }
           } else if (p.t === 'yucca') {
-            // a yucca: a short trunk in a skirt of dead leaves, a ball of stiff sword leaves on top
-            const c = at(p.u, p.v), z0 = lowAt(p.u, p.v, 0.2) - 0.03, k = col(0x5f7a45), dead = col(0x9c8a68), zt = z0 + p.trunk;
+            // a yucca: a trunk thatched with its own dead leaves hanging down it, on top a ball of stiff sword leaves, each
+            // folded along its middle, paler at its edges, a dark point at its tip
+            const c = at(p.u, p.v), z0 = lowAt(p.u, p.v, 0.2) - 0.03, k = col(0x5f7a45), dead = col(0xa08c64), zt = z0 + p.trunk, wob = (i, q) => { const x = Math.sin(i * 12.9898 + q * 78.233 + p.u * 3.1) * 43758.5453; return x - Math.floor(x); };
             if (p.trunk > 0.2) {
-              cyl(plant, c[0], c[1], z0, zt, 0.09, 10, col(0x6e5a40), null);
-              // (the skirt: a cone of dead leaves hanging round the trunk's top)
-              const n = 8, A = (i, z, rr) => w3(c[0] + Math.cos((i / n) * Math.PI * 2) * rr, c[1] + Math.sin((i / n) * Math.PI * 2) * rr, z);
-              for (let i = 0; i < n; i++) plant.quad(A(i, zt - Math.min(0.5, p.trunk * 0.7), 0.2), A(i + 1, zt - Math.min(0.5, p.trunk * 0.7), 0.2), A(i + 1, zt + 0.05, 0.1), A(i, zt + 0.05, 0.1), shadeRgb(dead, i % 2 ? 0.9 : 1));
+              cyl(plant, c[0], c[1], z0, zt + 0.06, 0.085, 10, col(0x6e5a40), null);
+              for (let z = zt + 0.04, r9 = 0; z > z0 + 0.1; z -= 0.085, r9++) for (let i = 0; i < 11; i++) {
+                const a = ((i + (r9 % 2) * 0.5 + 0.5 * (wob(i, r9) - 0.5)) / 11) * Math.PI * 2, L = Math.min(z - z0 + 0.02, 0.2 + 0.12 * wob(i, r9 + 9)), o = 0.05 + 0.07 * wob(i, r9 + 4), ca = Math.cos(a), sa = Math.sin(a), S = (d, t, dz) => w3(c[0] + ca * d - sa * t, c[1] + sa * d + ca * t, z + dz), kk = shadeRgb(dead, 0.72 + 0.4 * wob(i, r9 + 2));
+                const A = S(0.08, -0.02, 0), B = S(0.08, 0.02, 0), C = S(0.1 + o * 0.9, 0.017, -L * 0.45), E = S(0.1 + o * 0.9, -0.017, -L * 0.45), T = S(0.09 + o * 0.6, (wob(i, r9 + 6) - 0.5) * 0.05, -L); plant.quad(E, C, B, A, kk); plant.tri(T, C, E, shadeRgb(kk, 0.85));
+              }
             }
-            for (let i = 0; i < p.n; i++) {
+            for (let i = 0, n = Math.round(p.n * 1.7); i < n; i++) {
               // the leaves spread over a ball, more up than down (a golden-angle spiral)
-              const f = (i + 0.5) / p.n, el = -0.35 + f * 1.85, a = i * 2.39996, L = p.r * (0.85 + 0.15 * Math.sin(i * 1.7));
-              const dx = Math.cos(a) * Math.cos(el), dy = Math.sin(a) * Math.cos(el), dz = Math.sin(el), px = -Math.sin(a) * 0.035, py = Math.cos(a) * 0.035;
-              const b0 = w3(c[0] - px, c[1] - py, zt + 0.08), b1 = w3(c[0] + px, c[1] + py, zt + 0.08), tip = w3(c[0] + dx * L, c[1] + dy * L, zt + 0.08 + dz * L);
-              plant.tri(b0, b1, tip, shadeRgb(k, 0.85 + f * 0.3));
+              const f = (i + 0.5) / n, el = -0.4 + f * 1.9, a = i * 2.39996, L = p.r * (0.84 + 0.16 * wob(i, 3)), ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(el), se = Math.sin(el), sag = 0.05 * (1 - f) * p.r, w9 = 0.021;
+              const S = (t, side, up) => { const d = L * t, z = se * d + ce * up - sag * t * t * 4, o = ce * d - se * up; return w3(c[0] + ca * (o + 0.02) - sa * side, c[1] + sa * (o + 0.02) + ca * side, zt + 0.07 + z); }, kk = shadeRgb(k, 0.78 + f * 0.34), kd = shadeRgb(kk, 0.8);
+              const m0 = S(0.02, 0, -0.008), m1 = S(0.55, 0, -0.008), tip = S(0.96, 0, 0), a0 = S(0.02, -w9 * 0.8, 0.004), b0 = S(0.02, w9 * 0.8, 0.004), a1 = S(0.55, -w9, 0.004), b1 = S(0.55, w9, 0.004);
+              plant.quad(a0, m0, m1, a1, kk); plant.quad(m0, b0, b1, m1, kd); plant.tri(a1, m1, tip, kk); plant.tri(m1, b1, tip, kd); plant.quad(b0, m0, m1, b1, kd); plant.quad(m0, a0, a1, m1, kd); plant.tri(m1, a1, tip, kd); plant.tri(b1, m1, tip, kd);
+              plant.tri(S(0.93, -0.004, 0.001), S(0.93, 0.004, 0.001), S(1.02, 0, 0.001), col(0x4a3526)); plant.tri(S(0.93, 0.004, 0), S(0.93, -0.004, 0), S(1.02, 0, 0), col(0x4a3526));
             }
           } else if (p.t === 'ocotillo') {
-            // an ocotillo: a fan of tall, thin grey-green canes from one root, red flower tips in spring
-            const c = at(p.u, p.v), z0 = lowAt(p.u, p.v, 0.25) - 0.03, k = col(0x7a7a58), red = col(0xc8402a);
+            // an ocotillo: a vase of long canes from one short stump, arching out, grey-green and furrowed, small leaves and
+            // spines the whole way up, in spring a flame of red flowers at each tip
+            const c = at(p.u, p.v), z0 = lowAt(p.u, p.v, 0.25) - 0.03, k = col(0x77765a), red = col(0xd2401e), leaf = col(0x6f8f3e), spine = col(0xb8ac8c), NS = 6, NQ = 6;
+            cyl(plant, c[0], c[1], z0, z0 + 0.12, 0.13, 10, shadeRgb(k, 0.75), shadeRgb(k, 0.8));
             for (const q of p.canes) {
-              const dx = Math.cos(q.a), dy = Math.sin(q.a), pts = [0, 0.5, 1].map((t) => [c[0] + dx * (0.08 + Math.sin(q.lean) * q.h * t * (0.6 + 0.4 * t)), c[1] + dy * (0.08 + Math.sin(q.lean) * q.h * t * (0.6 + 0.4 * t)), z0 + q.h * t]);
-              for (let j = 0; j < 2; j++) {
-                const [ax, ay, az] = pts[j], [bx, by, bz] = pts[j + 1], ra = 0.03 - j * 0.01, rb = 0.02 - j * 0.01 + 0.004;
-                for (let i = 0; i < 4; i++) {
-                  const t0 = (i / 4) * Math.PI * 2, t1 = ((i + 1) / 4) * Math.PI * 2;
-                  plant.quad(w3(ax + Math.cos(t0) * ra, ay + Math.sin(t0) * ra, az), w3(ax + Math.cos(t1) * ra, ay + Math.sin(t1) * ra, az), w3(bx + Math.cos(t1) * rb, by + Math.sin(t1) * rb, bz), w3(bx + Math.cos(t0) * rb, by + Math.sin(t0) * rb, bz), shadeRgb(k, i % 2 ? 0.85 : 1));
-                }
+              const dx = Math.cos(q.a), dy = Math.sin(q.a), P = (t) => { const o = 0.07 + Math.sin(q.lean) * q.h * t * (0.5 + 0.5 * t); return [c[0] + dx * o - dy * 0.06 * Math.sin(t * 5 + q.a * 3) * t, c[1] + dy * o + dx * 0.06 * Math.sin(t * 5 + q.a * 3) * t, z0 + 0.04 + q.h * t]; }, rad = (t) => 0.024 - 0.013 * t;
+              const R = (j, i) => { const t = j / NS, b = P(t), a = (i / NQ) * Math.PI * 2 + q.a, r = rad(t); return w3(b[0] + Math.cos(a) * r, b[1] + Math.sin(a) * r, b[2]); }, N = (i) => { const a = (i / NQ) * Math.PI * 2 + q.a; return w3(Math.cos(a), Math.sin(a), 0); };
+              for (let j = 0; j < NS; j++) for (let i = 0; i < NQ; i++) plant.squad(R(j, i), R(j, i + 1), R(j + 1, i + 1), R(j + 1, i), shadeRgb(k, i % 2 ? 0.78 : 1.02), N(i), N(i + 1), N(i + 1), N(i));
+              for (let i = 0, n = Math.round(q.h / 0.075); i < n; i++) { // (a leaf and a spine by turns, spiraling up)
+                const t = 0.06 + (0.9 * i) / n, b = P(t), a = i * 2.4, ca = Math.cos(a), sa = Math.sin(a), r = rad(t), S = (o, s, z) => w3(b[0] + ca * (r + o) - sa * s, b[1] + sa * (r + o) + ca * s, b[2] + z);
+                if (i % 3) { const kk = shadeRgb(leaf, 0.85 + 0.12 * (i % 4)), A = S(-0.002, 0, 0), B = S(0.02, 0.009, 0.014), C = S(0.042, 0, 0.026), E = S(0.02, -0.009, 0.014); plant.quad(A, B, C, E, kk); plant.quad(E, C, B, A, shadeRgb(kk, 0.8)); } else { const A = S(-0.002, 0.0025, 0), B = S(-0.002, -0.0025, 0), C = S(0.03, 0, 0.006); plant.tri(A, B, C, spine); plant.tri(B, A, C, spine); }
               }
-              if (p.bloom) { const [ex, ey, ez] = pts[2]; cyl(plant, ex, ey, ez - 0.02, ez + 0.22, 0.03, 4, red, shadeRgb(red, 1.2)); }
+              if (p.bloom) { // (a spray of narrow tubes, longest at the foot, each a different red)
+                const e = P(1), len = 0.2; for (let i = 0; i < 16; i++) { const h = (i / 16) * len, a = i * 2.4, ca = Math.cos(a), sa = Math.sin(a), l = 0.055 * (1 - i / 22), S = (o, s, z) => w3(e[0] + ca * o - sa * s, e[1] + sa * o + ca * s, e[2] - 0.03 + h + z), kk = shadeRgb(red, 0.8 + 0.12 * (i % 4)), A = S(0.002, 0, 0), B = S(l * 0.55, 0.007, l * 0.55), C = S(l * 0.8, 0, l * 1.15), E = S(l * 0.55, -0.007, l * 0.55), F9 = S(l * 0.35, 0, l * 0.75); plant.tri(A, B, F9, kk); plant.tri(B, C, F9, kk); plant.tri(C, E, F9, shadeRgb(kk, 1.15)); plant.tri(E, A, F9, shadeRgb(kk, 1.15)); plant.quad(E, C, B, A, shadeRgb(kk, 0.75)); }
+              }
             }
           } else if (p.t === 'saguaro') {
             // a saguaro: a ribbed column with a rounded top, its arms out from the trunk on an elbow
@@ -15711,7 +15745,7 @@
           }
         }
         // (kept as plain numbers of four bytes: a town's yards kept as lists took gigabytes)
-        const f4 = (l) => l && Float32Array.from(l), kept = (q) => { const inst = {}; for (const k in q.inst) { const L = q.inst[k]; inst[k] = { m: f4(L.m), k: f4(L.k), anc: f4(L.anc) }; } return { pos: f4(q.pos), col: f4(q.col), anc: f4(q.anc), inst }; };
+        const f4 = (l) => l && Float32Array.from(l), kept = (q) => { const inst = {}; for (const k in q.inst) { const L = q.inst[k]; inst[k] = { m: f4(L.m), k: f4(L.k), anc: f4(L.anc) }; } return { pos: f4(q.pos), col: f4(q.col), anc: f4(q.anc), sn: f4(q.sn), inst }; };
         for (const t of near) t.far = kept(t.far);
         had = { gs, flat: kept(flat), solid: kept(solid), plant: kept(plant), near, leafy, blooms, recs };
         gardenCache.set(g, had);
@@ -15728,6 +15762,7 @@
       }
       gardenRecs.bushes.push(...had.recs.bushes);
       gardenRecs.flowers.push(...had.recs.flowers);
+      gardenRecs.city.push(...had.recs.city);
     }
     gardenGen++;
     lodMeshes(things, mats.flat, groups.furniture, 'paving');
@@ -15740,7 +15775,7 @@
         im.castShadow = !flat;
         groups.furniture.add(im);
       }
-      const total = parts.reduce((s, p) => s + p.pos.length, 0);
+      const total = parts.reduce((s, p) => s + p.pos.length, 0), round = []; // (what is shaded round: its own normals, laid over the flat ones)
       if (!total) continue;
       const pos = new Float32Array(total), colr = new Float32Array(total), anc = kind === 'plants' ? new Float32Array((total / 3) * 2) : null;
       let o = 0, oa = 0;
@@ -15748,6 +15783,7 @@
         pos.set(p.pos, o);
         colr.set(p.col, o);
         o += p.pos.length;
+        if (p.sn) round.push([o - p.pos.length, p.sn]);
         if (anc) { anc.set(p.anc, oa); oa += p.anc.length; }
       }
       const g = new THREE.BufferGeometry();
@@ -15755,6 +15791,7 @@
       g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
       if (anc) g.setAttribute('anchor', new THREE.BufferAttribute(anc, 2));
       g.computeVertexNormals();
+      for (const [at, sn] of round) layNormals(g.getAttribute('normal').array.subarray(at), sn);
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, mat);
       mesh.userData.kind = kind;
@@ -23715,6 +23752,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
         if (!ch.city || !ch.mesh || !ch.mesh.visible || Math.hypot(ch.cx - x, ch.cy - y) > r + CHUNK) continue;
         for (const o of ch.city) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o); // (a run is placed by its middle)
       }
+      for (const o of tileRecs('furniture').flatMap((t) => t.city || [])) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
       for (const o of [railCity, ...viaCity.values()].flat()) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
       for (const [id, bays] of shedCity) {
         const rail = id.startsWith('rail:'), seg = rail ? D.get(Rail.SEGS, id.slice(5)) : D.get(R.SEGS, id);
