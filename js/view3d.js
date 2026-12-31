@@ -11434,18 +11434,34 @@
   const SHISA_K = [{ v: 0xb0583a, w: 4 }, { v: 0xc08a3a, w: 1.5 }, { v: 0x8e8b84, w: 1.5 }, { v: 0x4a5a6a, w: 0.8 }, { v: 0xe0d8c8, w: 0.6 }];
   // A shisa: a squat clay lion sitting up on a little plinth, its big head turned out (fd), a mane
   // and a curled tail; s its height in metres. Glazed terracotta most often, ochre, grey stone.
-  function shisaGeo(geo, x, y, z, fd, s, rng, k0) {
-    const k = k0 != null ? k0 : col(B.pick(rng, SHISA_K)), dk = shadeRgb(k, 0.78), ang = Math.atan2(-fd[1], fd[0]);
-    const P3 = (f, sd, zz) => [x + fd[0] * f - fd[1] * sd, y + fd[1] * f + fd[0] * sd, zz];
-    const bx = (f, sd, zz, hf, hs, hz, kk) => { const q = P3(f, sd, zz); geo.box(q[0], q[2], -q[1], hf, hz, hs, ang, kk); };
-    bx(0, 0, z + s * 0.06, s * 0.3, s * 0.26, s * 0.06, shadeRgb(k, 0.9)); // the plinth
-    bx(-s * 0.05, 0, z + s * 0.32, s * 0.22, s * 0.18, s * 0.2, k); // the body, sitting up
-    bx(s * 0.12, 0, z + s * 0.68, s * 0.2, s * 0.22, s * 0.18, k); // the head
-    bx(s * 0.08, 0, z + s * 0.7, s * 0.16, s * 0.27, s * 0.2, dk); // the mane round it
-    bx(s * 0.3, 0, z + s * 0.6, s * 0.05, s * 0.14, s * 0.05, shadeRgb(k, 0.55)); // the mouth
-    bx(-s * 0.26, 0, z + s * 0.52, s * 0.06, s * 0.08, s * 0.1, dk); // the tail curled up the back
-    for (const sd of [-1, 1]) bx(s * 0.16, sd * s * 0.12, z + s * 0.22, s * 0.07, s * 0.05, s * 0.14, k); // the forelegs
-    cityRec({ k: 'shisa', x, y, z, fd, s, col: k });
+  // Rounded all over (eggs, smooth shaded), a paw a side, jaw dropped (open) or shut; close-city.js
+  // shisa adds its eyes, teeth, toes and the curls of its mane.
+  const SHISA = [ // [out, across, up, its half sizes the same ways, tone, which: both sides / open / shut]
+    [-0.06, 0, 0.27, 0.2, 0.19, 0.17, 1], [0.05, 0, 0.38, 0.145, 0.155, 0.23, 1], // haunches, chest
+    [0, 0.155, 0.215, 0.155, 0.075, 0.115, 0.97, 2], [0.17, 0.105, 0.28, 0.056, 0.056, 0.19, 1, 2], [0.215, 0.115, 0.155, 0.085, 0.06, 0.044, 0.97, 2], // thighs, forelegs, paws
+    [0.03, 0, 0.69, 0.16, 0.25, 0.235, 0.78], [0.14, 0, 0.7, 0.175, 0.175, 0.16, 1], [0.275, 0, 0.665, 0.09, 0.115, 0.055, 1.04], // mane, head, muzzle
+    [0.24, 0, 0.6, 0.09, 0.1, 0.045, 0.32, 3], [0.235, 0, 0.545, 0.1, 0.098, 0.034, 1, 3], [0.245, 0, 0.604, 0.1, 0.108, 0.036, 0.97, 4], // the mouth and jaw
+    [0.09, 0.2, 0.86, 0.045, 0.045, 0.075, 0.9, 2], [-0.245, 0, 0.45, 0.06, 0.085, 0.17, 0.78], [-0.215, 0, 0.67, 0.036, 0.05, 0.13, 0.84], // ears, the tail up the back
+  ];
+  for (let i = 0; i < 9; i++) { const t = ((-55 + (290 * i) / 8) * Math.PI) / 180; SHISA.push([0.115, Math.cos(t) * 0.205, 0.695 + Math.sin(t) * 0.195, 0.066, 0.066, 0.066, i % 2 ? 0.74 : 0.66, 5]); } // (the mane's big curls round its face)
+  SHISA.push([0.268, 0.077, 0.752, 0.046, 0.046, 0.046, 1.5, 6], [0.25, 0.1, 0.822, 0.05, 0.055, 0.024, 0.62, 6]); // (its eyes, bulging, under heavy brows)
+  V3.SHISA = SHISA; // (close-city.js goes over it with rounder ones)
+  function shisaGeo(geo, x, y, z, fd, s, rng, k0, open0) {
+    const k = k0 != null ? k0 : col(B.pick(rng, SHISA_K)), ang = Math.atan2(-fd[1], fd[0]), open = open0 != null ? open0 : !rng || rng() < 0.5;
+    geo.box(x, z + s * 0.06, -y, s * 0.31, s * 0.06, s * 0.26, ang, shadeRgb(k, 0.86)); // the plinth
+    const at = (f, sd, zz) => w3(x + (fd[0] * f - fd[1] * sd) * s, y + (fd[1] * f + fd[0] * sd) * s, z + zz * s), nr = (f, sd, zz) => { const l = Math.hypot(f, sd, zz) || 1; return w3((fd[0] * f - fd[1] * sd) / l, (fd[1] * f + fd[0] * sd) / l, zz / l); };
+    for (const [f, sd, zz, a, c, h, tone, only] of SHISA) {
+      if ((only === 3 && !open) || (only === 4 && open)) continue;
+      const kk = shadeRgb(k, tone), n = only >= 5 ? 6 : 8, R4 = only >= 5 ? [-1, -0.45, 0.45, 1] : [-1, -0.62, 0.05, 0.68, 1], nj = R4.length - 1;
+      for (const e of only === 2 || only === 6 ? [-1, 1] : [1]) {
+        const P = (i, w) => { const t = (i / n) * 2 * Math.PI, r = Math.sqrt(Math.max(0, 1 - w * w)); return [at(f + Math.cos(t) * r * a, sd * e + Math.sin(t) * r * c, zz + w * h), nr((Math.cos(t) * r) / a, (Math.sin(t) * r) / c, w / h)]; };
+        for (let j = 0; j < nj; j++) for (let i = 0; i < n; i++) {
+          const A = P(i, R4[j]), Bq = P(i + 1, R4[j]), C = P(i + 1, R4[j + 1]), Dq = P(i, R4[j + 1]);
+          if (j === 0) geo.stri(Bq[0], C[0], Dq[0], kk, A[1], C[1], Dq[1]); else if (j === nj - 1) geo.stri(Bq[0], C[0], A[0], kk, Bq[1], C[1], A[1]); else geo.squad(Bq[0], C[0], Dq[0], A[0], kk, Bq[1], C[1], Dq[1], A[1]);
+        }
+      }
+    }
+    cityRec({ k: 'shisa', x, y, z, fd, s, col: k, open });
   }
   // A shisa up on a pitched roof (feature 'shisa' on tile): on the ridge's middle, facing the front.
   // Where a petrol station's pump canopy stands: {cx, cy, hw (along the street), hd (back from it),
@@ -14935,7 +14951,7 @@
   // Home gardens (garden.js): patios, flower beds, shrubs and patio furniture. The fences go with
   // the fences. Built per garden and kept while the garden is the same.
   let gardenCache = new WeakMap();
-  let gardenRecs = { bushes: [], flowers: [] }, gardenGen = 0; // garden plants as drawn, for the close level
+  let gardenRecs = { bushes: [], flowers: [], city: [] }, gardenGen = 0; // garden plants as drawn, for the close level
   // a house's ground floor, as addBuilding sets it: its pad, lifted onto its foundation
   function floorOf(b) {
     return padOf(b) + foundLift(B.type(b.buildingType), b.resolved);
@@ -14944,7 +14960,7 @@
     const Gd = MB.garden;
     if (!Gd) return;
     const flatParts = [], solidParts = [], plantParts = [], things = lodSink(YARD_NEAR), shrubs = lodSink(LEAF_NEAR), blossoms = lodSink(BLOOM_NEAR), YM = MB.yardModels;
-    gardenRecs = { bushes: [], flowers: [] };
+    gardenRecs = { bushes: [], flowers: [], city: [] };
     const mulch = col(0x4a3828), stem = col(0x3f6b32), pot = col(0x9c5a3c), soil = col(0x3a2c22), steel = col(0x2a2b2d), grillK = col(0x1f2022);
     for (const b of tileList('buildings')) {
       const g = Gd.of(b);
@@ -14958,7 +14974,7 @@
         plant.anc = []; // round shrubs and bed flowers give way to the close level's own (js/closeup.js)
         solid.inst = {}; // boxes and shrubs: one unit shape each, placed (TILES_AND_INSTANCING_PLAN.md)
         plant.inst = {};
-        const recs = { bushes: [], flowers: [] };
+        const recs = { bushes: [], flowers: [], city: [] };
         const lotG = D.get('lots', b.lot), nola = !!lotG && /^nola-/.test(B.biomeIdOf(b, lotG) || ''); // (New Orleans' gardens grow their own plants close up: js/closeup.js)
         let ballAs = null; // (another near shape for a ball's leaves: a cloud pad, a tuft of blades)
         let ballSage = false; // (Jackson's silver sagebrush, garden.js prop.sage, grows its own close up: closeup.js bushItem)
@@ -15148,7 +15164,8 @@
             // a gatepost a little over the wall, a shisa sitting on it looking out to the street (-v)
             const c = at(p.u, p.v), f = at(p.u, p.v - 1), gb = meshGroundAt(c[0], c[1]) - 0.03;
             put(solid, p.u, p.v, 0.2, 0.2, -0.05, p.h + 0.14, col(hex(p.post)), null, gb);
-            shisaGeo(solid, c[0], c[1], gb + p.h + 0.14, [f[0] - c[0], f[1] - c[1]], 0.36, null, col(hex(p.color)));
+            shisaGeo(solid, c[0], c[1], gb + p.h + 0.14, [f[0] - c[0], f[1] - c[1]], 0.36, null, col(hex(p.color)), !!p.open);
+            recs.city.push({ k: 'shisa', x: c[0], y: c[1], z: gb + p.h + 0.14, fd: [f[0] - c[0], f[1] - c[1]], s: 0.36, col: col(hex(p.color)), open: !!p.open });
             continue;
           }
           if (p.t === 'table') {
@@ -15683,6 +15700,7 @@
       }
       gardenRecs.bushes.push(...had.recs.bushes);
       gardenRecs.flowers.push(...had.recs.flowers);
+      gardenRecs.city.push(...had.recs.city);
     }
     gardenGen++;
     lodMeshes(things, mats.flat, groups.furniture, 'paving');
@@ -23628,6 +23646,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
         if (!ch.city || !ch.mesh || !ch.mesh.visible || Math.hypot(ch.cx - x, ch.cy - y) > r + CHUNK) continue;
         for (const o of ch.city) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o); // (a run is placed by its middle)
       }
+      for (const o of tileRecs('furniture').flatMap((t) => t.city || [])) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
       for (const o of [railCity, ...viaCity.values()].flat()) if (Math.hypot(o.x - x, o.y - y) < r + 15) out.push(o);
       for (const [id, bays] of shedCity) {
         const rail = id.startsWith('rail:'), seg = rail ? D.get(Rail.SEGS, id.slice(5)) : D.get(R.SEGS, id);

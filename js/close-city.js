@@ -937,23 +937,36 @@
   // a shisa (view3d shisaGeo: o at its plinth, fd the way it faces, s its height): eyes, brows,
   // nose and teeth, curls round the mane, a curled flame of a tail, a ball under one forepaw
   function shisa(m, o) {
-    const s = o.s, k = o.col, dk = shade(k, 0.72), f = [o.fd[0], o.fd[1], 0], sd = [-o.fd[1], o.fd[0], 0], white = lin(0xf2eee4), blk = lin(0x1e1c1a);
-    const P = (a, b, z) => [o.x + f[0] * a + sd[0] * b, o.y + f[1] * a + sd[1] * b, o.z + z];
-    const bl = (a, b, z, r, kk) => { const q = P(a, b, z); ball(m, q[0], q[1], q[2], r, kk); };
+    const s = o.s, k = o.col, dk = shade(k, 0.72), white = lin(0xf2eee4), blk = lin(0x1e1c1a), F3 = [o.fd[0], o.fd[1], 0], S3 = [-o.fd[1], o.fd[0], 0], open = o.open !== false;
+    const P = (a, b, z) => [o.x + (F3[0] * a + S3[0] * b) * s, o.y + (F3[1] * a + S3[1] * b) * s, o.z + z * s], D = (a, b, z) => { const l = Math.hypot(a, b, z) || 1; return [(F3[0] * a + S3[0] * b) / l, (F3[1] * a + S3[1] * b) / l, z / l]; };
+    // (smooth shaded: a normal of its own at each corner)
+    const tri = (p, q, r, kk) => { const [a, b, c] = [p[0], q[0], r[0]], u = [0, 1, 2].map((i) => b[i] - a[i]), v = [0, 1, 2].map((i) => c[i] - a[i]), n = p[1]; if ((u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2] < 0) [q, r] = [r, q]; for (const e of [p, q, r]) { m.pos.push(e[0][0], e[0][2], -e[0][1]); m.nrm.push(e[1][0], e[1][2], -e[1][1]); m.col.push(kk[0], kk[1], kk[2]); } };
+    const egg = (a, b, z, ra, rb, rz, kk, n = 10, h = 6) => { const Q = (i, j) => { const t = (i / n) * Math.PI * 2, w = (j / h) * Math.PI - Math.PI / 2, x = Math.cos(t) * Math.cos(w), y = Math.sin(t) * Math.cos(w), q = Math.sin(w); return [P(a + x * ra, b + y * rb, z + q * rz), D(x / ra, y / rb, q / rz)]; }; for (let j = 0; j < h; j++) for (let i = 0; i < n; i++) { if (j) tri(Q(i, j), Q(i + 1, j), Q(i + 1, j + 1), kk); if (j < h - 1) tri(Q(i, j), Q(i + 1, j + 1), Q(i, j + 1), kk); } };
+    const fang = (a, b, z, l, r) => { const n = 8, L = Math.abs(l), up = Math.sign(l); for (let i = 0; i < n; i++) { const c = (t) => [P(a + Math.cos(t) * r, b + Math.sin(t) * r, z), D(Math.cos(t) * L, Math.sin(t) * L, up * r)], t0 = (i / n) * Math.PI * 2, t1 = ((i + 1) / n) * Math.PI * 2; tri(c(t0), c(t1), [P(a, b, z + l), D(Math.cos(t0) + Math.cos(t1), Math.sin(t0) + Math.sin(t1), up * 0.3)], white); } };
+    // (the whole lion again over the middle level's, rounder)
+    for (const [a, b, z, ra, rb, rz, tone, only] of (MB.view3d && MB.view3d.SHISA) || []) { if (only >= 5 || (only === 3 && !open) || (only === 4 && open)) continue; for (const e of only === 2 ? [-1, 1] : [1]) egg(a, b * e, z, ra * 1.012, rb * 1.012, rz * 1.012, shade(k, tone), 16, 9); }
     for (const e of [-1, 1]) {
-      bl(s * 0.325, e * s * 0.09, s * 0.75, s * 0.05, white); // an eye, bulging
-      bl(s * 0.36, e * s * 0.09, s * 0.75, s * 0.025, blk); // its pupil
-      obox(m, P(s * 0.33, e * s * 0.09, s * 0.81), f, s * 0.03, sd, s * 0.06, UP, s * 0.018, dk); // its brow
-      obox(m, P(s * 0.345, e * s * 0.06, s * 0.6), f, s * 0.012, sd, s * 0.018, UP, s * 0.03, white); // a fang
+      egg(0.268, e * 0.077, 0.752, 0.048, 0.048, 0.048, white, 14, 9); // an eye, bulging
+      egg(0.304, e * 0.082, 0.752, 0.016, 0.023, 0.025, blk); // its pupil
+      for (let i = 0; i < 5; i++) egg(0.292 - i * 0.012, e * (0.034 + i * 0.027), 0.79 + i * 0.012, 0.034 + i * 0.004, 0.026, 0.019 + i * 0.0035, shade(k, 0.62), 10, 6); // its brow, drawn down to the nose
+      egg(0.3, e * 0.062, 0.655, 0.066, 0.056, 0.042, shade(k, 1.06)); // a cheek, whiskered
+      egg(0.385, e * 0.022, 0.692, 0.01, 0.011, 0.009, blk, 8, 5); // a nostril
+      if (open) { fang(0.318, e * 0.064, 0.636, -0.055, 0.015); fang(0.3, e * 0.055, 0.566, 0.042, 0.013); for (const b of [0.014, 0.038]) fang(0.342 - b * 0.2, e * b, 0.632, -0.022, 0.011); } else fang(0.33, e * 0.072, 0.61, 0.038, 0.013);
+      if (e > 0) for (const t of [-1, 0, 1]) egg(0.288 - Math.abs(t) * 0.008, 0.115 + t * 0.037, 0.147, 0.03, 0.02, 0.028, k, 8, 5); // its toes
     }
-    bl(s * 0.34, 0, s * 0.67, s * 0.045, dk); // the nose
-    // curls round the mane: a ring of knobs in the mane's colour
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2, b = Math.cos(a) * s * 0.26, z = s * 0.7 + Math.sin(a) * s * 0.21;
-      bl(s * 0.2, b, z, s * 0.05, shade(dk, 0.9 + (i % 2) * 0.1));
-    }
-    for (let i = 0; i < 4; i++) bl(-s * (0.28 + i * 0.02), 0, s * (0.48 + i * 0.09), s * (0.07 - i * 0.012), dk); // the tail, curling up like a flame
-    bl(s * 0.27, -s * 0.13, s * 0.18, s * 0.07, shade(k, 1.08)); // the ball under the forepaw
+    egg(0.355, 0, 0.7, 0.035, 0.05, 0.034, dk); // the nose
+    if (open) egg(0.27, 0, 0.583, 0.082, 0.05, 0.014, lin(0xb8483c)); // the tongue
+    // the curls of the mane, in rows from the face back, a spiral cut in each
+    const curl = (a, b, z, r, d, kk) => {
+      egg(a, b, z, r, r, r, kk, 9, 6); const l = Math.hypot(...d), ax = d.map((v) => v / l), h = Math.abs(ax[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], x = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], u0 = x(ax, h), ul = Math.hypot(...u0), u = u0.map((v) => v / ul), v = x(ax, u), N = 13;
+      const Q = (i, w) => { const t = i / N, g = t * 8.2, q = 0.12 + 0.72 * t + w, c = Math.sqrt(Math.max(0, 1 - q * q)), e = [0, 1, 2].map((j) => ax[j] * c + (u[j] * Math.cos(g) + v[j] * Math.sin(g)) * q); return [P(a + e[0] * r * 1.04, b + e[1] * r * 1.04, z + e[2] * r * 1.04), D(...e)]; };
+      for (let i = 0; i < N; i++) { tri(Q(i, -0.06), Q(i + 1, -0.06), Q(i + 1, 0.06), shade(k, 0.42)); tri(Q(i, -0.06), Q(i + 1, 0.06), Q(i, 0.06), shade(k, 0.42)); }
+    };
+    for (const [n, a, rb, rz, r, a0, a1, fw] of [[9, 0.115, 0.205, 0.195, 0.07, -55, 235, 0.7], [11, 0.03, 0.235, 0.215, 0.054, -55, 235, 0], [7, -0.085, 0.16, 0.15, 0.06, -30, 210, -1]]) for (let i = 0; i < n; i++) { const t = ((a0 + ((a1 - a0) * i) / (n - 1)) * Math.PI) / 180; curl(a, Math.cos(t) * rb, 0.695 + Math.sin(t) * rz, r, [fw, Math.cos(t), Math.sin(t)], shade(dk, 0.94 + (i % 2) * 0.1)); }
+    curl(-0.13, 0, 0.7, 0.07, [-1, 0, 0.1], dk);
+    for (let i = 0; i < 5; i++) { const t = (i - 2) * 0.045; curl(0.18 - Math.abs(t) * 0.5, t, 0.47 + Math.abs(t) * 0.5, 0.034, [1, t * 4, -0.2], shade(dk, 0.94 + (i % 2) * 0.1)); } // (its beard, down the chest)
+    for (const e of [-1, 1]) { egg(-0.245, e * 0.075, 0.5, 0.034, 0.036, 0.1, shade(dk, 1.08), 8, 6); egg(-0.235, e * 0.05, 0.62, 0.028, 0.026, 0.09, dk, 8, 6); } // the tail, in flames
+    egg(0.29, -0.115, 0.155, 0.062, 0.062, 0.062, shade(k, 1.12), 14, 8); // the ball its other forepaw rests on
   }
   // breeze blocks (view3d hanaPanel: a, b along the screen at the webs' plane, z0..z1, n out): each
   // 0.2 m cell gets the block's own pattern, a diamond of webs round a hole
