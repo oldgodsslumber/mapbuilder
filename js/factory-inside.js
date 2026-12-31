@@ -153,8 +153,8 @@
         for (const a of hall) if (a.kind === 'step') step(a); else if (/dock floor/.test(a.kind)) { HALLS.staging(a, inside(a)); waiting(a, inside(a)); }
         for (const a of hall) skirt(a, ALL, a.kind === 'step' ? {} : { space: 1.4, most: 7 });
       },
-      room(r, a) { if (a.kind === 'step') { if (U && a.m === 'counters') U.till(inside(a)); step(a); if (!a.cold) skirt(a, along(a)); return true; } const f = OTHER[a.kind] || (U && OTHER.after[a.kind] && ROOMS[a.kind]); if (!f) return false; f(r, a); if (U && OTHER.after && OTHER.after[a.kind]) OTHER.after[a.kind](r); hung(r, board(), 1.05, { role: 'board' }); return true; },
-      mend(l) { for (const a of l) { L.zone = k.zoneOf(a); if (U && a.fit && a.fit.length && (MACH[a.m] || SETS[a.m])) { against(a); if (!a.cold) skirt(a, along(a)); } else step(a); } L.zone = 0; },
+      room(r, a) { if (a.kind === 'step') { if (U && a.m === 'counters') U.till(inside(a)); step(a); if (!a.cold) skirt(a, along(a)); else if (U) U.cold(inside(a)); return true; } const f = OTHER[a.kind] || (U && OTHER.after[a.kind] && ROOMS[a.kind]); if (!f) return false; f(r, a); if (U && OTHER.after && OTHER.after[a.kind]) OTHER.after[a.kind](r); hung(r, board(), 1.05, { role: 'board' }); return true; },
+      mend(l) { for (const a of l) { L.zone = k.zoneOf(a); if (U && a.fit && a.fit.length && (MACH[a.m] || SETS[a.m])) { against(a); if (!a.cold) skirt(a, along(a)); else U.cold(inside(a)); } else step(a); } L.zone = 0; },
     };
   };
 

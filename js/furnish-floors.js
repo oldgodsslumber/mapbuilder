@@ -205,6 +205,8 @@
   // travertine. Woods: teak-deck (narrow boards, black seams), wood-herringbone. Walls, u along and v up:
   // wall-bead (beadboard), wall-lap (shiplap), wall-grass (grasscloth), wall-chart (a sea chart's lines),
   // wall-cmu (painted concrete block), wall-brick (old brick: red, whitewashed, brown).
+  // wall-panel, wall-panel-slim (a cold store's insulated panels).
+  const plugAt = (P, q, y) => { const m = P.px / 2.3; let g = 99; for (const z of [0.4, 1.25, 2.0]) g = Math.min(g, Math.hypot(q.d - 0.06 * m, y - z * m)); return g; };
   // (veins: long streaks across the stone, one way for each piece, bent by noise, thick here and gone there)
   const stoneAt = (P, k, vein, key, x, y, fine = 1) => {
     const o = hash(key, 2) * P.px, T = (Math.PI * 2) / P.px, g = hash(key, 5) < 0.5 ? 1 : -1, w = P.fbm(x + o, y + o * 0.6, 3, 3, 5) - 0.5, w2 = P.fbm(x + o * 0.4, y + o, 6, 6, 4) - 0.5, m = P.fbm(x + o * 0.7, y, 3, 3, 3);
@@ -261,6 +263,11 @@
       paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px); return clamp((q.d < 3 ? 0.76 : 0.9) * (0.975 + hash(q.key, 4) * 0.035 + (P.noise(x, y, 120, 120) - 0.5) * 0.06)); }), relief: (P, c) => each(P, (x, y) => { const q = c(x, y, P.px); return q.d < 5 ? 0.25 + q.d * 0.05 : 0.55 + (P.noise(x, y, 340, 340) - 0.5) * 0.05; }) },
     'wall-brick': { size: 1.2, px: 1024, cell: courses(16, 6), ways: [[0x8c4a38, 0xa2988a, 0x5c3630], [0xd8d2c4, 0xc4bcac, 0xa87a66], [0x74463a, 0x8e867a, 0x4a342e]], finish: { rough: 0.85, env: 0.05, normal: 1 },
       paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px), n = P.noise(x, y, 90, 90), e = q.d + (n - 0.5) * 3; if (e < 3.4) return w[1].map((v) => v * (0.8 + n * 0.3)); const h = hash(q.key, 4); return mixK(w[0], w[2], h > 0.82 ? 0.75 : h * 0.35).map((v) => clamp(v * (0.8 + hash(q.key, 6) * 0.25 + (P.fbm(x, y, 24, 24, 3) - 0.5) * 0.4))); }), relief: (P, c) => each(P, (x, y) => { const q = c(x, y, P.px), n = P.noise(x, y, 90, 90); return q.d < 3.5 ? 0.2 + n * 0.06 : 0.55 + (P.noise(x, y, 256, 256) - 0.5) * 0.05 + (n - 0.5) * 0.05; }) },
+    // (a cold store's: tall white panels, a groove where two meet, the round plugs of their locks beside it; the slim ones ribbed)
+    'wall-panel': { size: 2.3, px: 1024, cell: boardsUp(2), tint: true, finish: { rough: 0.38, env: 0.22, normal: 0.8 },
+      paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px), g = plugAt(P, q, y); return clamp((q.d < 2.2 ? 0.5 : q.d < 5 ? 0.8 : g < 6.5 ? 0.62 : g < 8 ? 0.8 : 0.93) * (0.985 + hash(q.key, 4) * 0.02 + (P.noise(x, y, 40, 14) - 0.5) * 0.02)); }), relief: (P, c) => each(P, (x, y) => { const q = c(x, y, P.px), g = plugAt(P, q, y); return q.d < 5 ? 0.1 + q.d * 0.09 : g < 7 ? 0.75 : 0.56 + (P.noise(x, y, 200, 200) - 0.5) * 0.04; }) },
+    'wall-panel-slim': { size: 1.8, px: 1024, cell: boardsUp(2), tint: true, finish: { rough: 0.38, env: 0.22, normal: 0.8 },
+      paint: (P, w, c) => each(P, (x, y) => { const q = c(x, y, P.px), t = Math.abs(((q.u * 6) % 1) - 0.5); return clamp((q.d < 2.6 ? 0.5 : q.d < 6 ? 0.8 : t > 0.47 ? 0.85 : 0.93) * (0.985 + hash(q.key, 4) * 0.02 + (P.noise(x, y, 40, 14) - 0.5) * 0.02)); }), relief: (P, c) => each(P, (x, y) => { const q = c(x, y, P.px), t = Math.abs(((q.u * 6) % 1) - 0.5); return q.d < 6 ? 0.1 + q.d * 0.07 : t > 0.45 ? 0.38 : 0.56; }) },
     'wall-grass': { size: 0.9, px: 1024, cell: boardsUp(1), tint: true, finish: { rough: 0.9, env: 0.05, normal: 0.6 },
       paint: (P, w, c) => each(P, (x, y) => { const f = P.noise(x, y, 14, 300), g = P.noise(x, y, 5, 130), t = P.noise(x, y, 190, 24); return clamp(0.82 + (f - 0.5) * 0.3 + (g - 0.5) * 0.2 + (t > 0.78 ? -0.06 : 0)); }), relief: (P, c) => each(P, (x, y) => 0.5 + (P.noise(x, y, 14, 300) - 0.5) * 0.7) },
     // (land, the shallows and the soundings' curves about it, bearings ruled across)

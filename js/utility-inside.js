@@ -72,6 +72,15 @@
     // the long walls of a depot: posts with a colored plate every few steps, what they hold differs; tool boards and boards between them
     const pitch = 3.6 + 0.4 * pickH([0, 1, 2, 3, 4]), between = pickH([['toolboard', 'route'], ['route', 'toolboard', 'toolboard'], ['toolboard', 'chains'], ['route', 'weather', 'toolboard']]);
     const along = (a, r) => { if (Q.kind !== 'depot') return; const sides = edge(a, { sides: true }); for (const w of sides) { const A = w === 'front' || w === 'back', lo = A ? r[0] : r[1], hi = A ? r[2] : r[3]; if (hi - lo < 6) continue; for (let u = lo + pitch * 0.5, i = Math.floor(R() * 4); u < hi - 0.8; u += pitch / 2, i++) for (const e of [0, 0.5, -0.5]) if (backTo(thing(i % 2 ? between[(i >> 1) % between.length] : 'bay'), r, w, u + e, { role: i % 2 ? 'on the wall' : 'bay post', walled: true, z: i % 2 ? hangs(between[(i >> 1) % between.length]) : 0 })) break; } };
+    // a cold store: a cooling unit high on its longest free wall with its pipes beside it, a rail round the walls that keeps the carts off
+    const cold = (r, top = 4.3) => {
+      if (L.pieces.some((p) => p.role === 'cold room fans' && over(p.rect, r))) return; const len = (w) => (w === 'front' || w === 'back' ? wide(r) : deep(r)), at = (w) => (w === 'front' || w === 'back' ? r[0] : r[1]), big = (n, kd, o) => one(n, () => L.roll('depotline', 'factory', { kind: [kd], look: [railLook] }, o));
+      const fan = (w) => one('fan' + w, () => L.roll('warefix', 'ware', { kind: ['evaporator'], look: [fanLook] }, { w })); let units = 0; const most = Math.max(1, Math.min(3, Math.round(area(r) / 45)));
+      for (const w of shuffled(WS).sort((p, q) => len(q) - len(p))) { const l = len(w), s = fan(l > 4.4 ? 2.6 : 1.7), [sw] = size(s), z = Math.min(H, top) - 0.86 - 0.1 * pick3, side = { front: -1, back: 1, left: 1, right: -1 }[w]; if (units >= most || l < sw + 0.3) continue; const n = Math.min(most - units, Math.max(1, Math.floor(l / 8)));
+        for (let i = 0; i < n; i++) for (const e of [-0.8 * side, 0, -1.6 * side, 0.8 * side, 1.6 * side]) { const u = at(w) + ((i + 0.5) * l) / n + e; if (u - sw / 2 < at(w) + 0.05 || u + sw / 2 > at(w) + l - 0.05 || !backTo(s, r, w, u, { z, role: 'cold room fans' })) continue; units++; { const room = side > 0 ? at(w) + l - (u + sw / 2) : u - sw / 2 - at(w), pw = Math.min(n > 1 ? (l / n - sw) * 0.9 : 4, 4, Math.floor((room - 0.08) * 5) / 5); if (pw >= 1.2) backTo(big('pipes' + r3(pw), 'coldpipes', { w: r3(pw), d: 0.34, h: 0.52 }), r, w, u + side * (sw / 2 + pw / 2 + 0.01), { z: z + 0.08, role: 'cold room pipes' }); } break; } }
+      for (const w of WS) for (let u = at(w) + 0.06; u < at(w) + len(w) - 1.25; ) { let ok = 0; for (const rw of [3, 2.4, 1.8, 1.2]) if (u + rw < at(w) + len(w) - 0.04 && backTo(big('bump' + rw, 'bumprail', { w: rw, d: 0.1, h: 0.52 + 0.06 * pick3 }), r, w, u + rw / 2, { z: 0.24, role: 'bumper rail', walled: true })) { ok = rw; break; } u += ok ? ok + 0.02 : 0.2; }
+    };
+    const pick3 = pickH([0, 1, 2, 3]), railLook = pickH(['facsteel', 'facgreen', 'facblue', 'facwhite']), fanLook = pickH(['depotblue', 'safetyorange', 'millgreen', 'bargered']);
     const hangs = (n) => { const f = L.fp(thing(n)); return f.mount === 'wall' ? Math.max(0, 1.1 - f.mn[2]) : 0; };
     // a washroom: stalls on every wall that has the room for them, a bench down the middle, lockers, dryers
     const washroom = (r) => {
@@ -119,12 +128,12 @@
       stores: (r, a) => ROOMS.supplies(r, a),
       tickets: (r) => { const w = wide(r) >= deep(r) ? ['front', 'back'] : ['left', 'right']; const got = run(r, w[0], () => thing('ticketdesk'), { space: 0.5, start: 0.4, role: 'ticket desk', most: 3 }); if (!got.length) got.push(first(r, WS, desk(), { role: 'ticket desk' })); got.forEach(sit); line(r, ['safe', 'filer']); more(r, ['brochures', 'filer', 'shelf', 'clothes'], 4, 0.3); hung(r, board(), 1.1, { role: 'board' }); },
       bags: (r) => { more(r, ['bagrack', 'shelf', 'bagrack', 'coinlockers', 'cartons', 'bagrack'], 7, 0.12); if (area(r) > 9) sit(first(r, WS, desk(), { role: 'desk' })); },
-      ice: (r) => { line(r, ['icemaker', 'icemaker', 'ices']); more(r, ['icemaker', 'crates', 'totes', 'bin', 'hose'], 4, 0.25); },
+      ice: (r) => { line(r, ['icemaker', 'icemaker', 'ices']); more(r, ['icemaker', 'crates', 'totes', 'bin', 'hose'], 4, 0.25); cold(r, 2.9); },
       scales: (r) => { sit(first(r, shuffled(WS), desk(), { role: 'desk' })); first(r, shuffled(WS), one('fscale', () => L.roll('depotline', 'factory', { kind: ['sorttable'], look: [A.look] }, { w: 2.2, d: 1.2 })), { role: 'scale' }); more(r, ['filer', 'crates', 'boots', 'shelf', 'crates'], 4, 0.3); hung(r, board(), 1.1, { role: 'board' }); },
     };
     // (the front of a shop: its counter with a stool behind it, near the way in)
     const till = (r) => { const p = first(r, shuffled(WS), one('shopdesk', () => thing('shopdesk')), { role: 'shop counter', gap: 0.95 }); return p; };
     const theme = pickH([0, 1, 2, 3, 4]);
-    return { lane, OTHER, till, cover, wall: along, walk: T.walks[theme], walkhung: T.walkhung[theme], along: (a) => (a.m && a.m === 'counters' ? (Q.kind === 'ferry' ? T.snack : T.bait) : (Q.kind === 'depot' && T[a.m]) || T[Q.kind]) };
+    return { lane, OTHER, till, cover, cold, wall: along, walk: T.walks[theme], walkhung: T.walkhung[theme], along: (a) => (a.m && a.m === 'counters' ? (Q.kind === 'ferry' ? T.snack : T.bait) : (Q.kind === 'depot' && T[a.m]) || T[Q.kind]) };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
