@@ -116,6 +116,12 @@
       const X = long ? tr * 1.2 + 0.4 : tr + 0.42, V = tr * (round ? 1 : 0.9) + 0.42, S = long ? [[-0.5, -V], [0.5, -V], [-0.5, V], [0.5, V], [-X, 0], [X, 0]] : [0, 1, 2, 3].map((i) => { const t = (i / 4) * PI * 2 + (round ? PI / 4 : 0); return [Math.cos(t) * X, Math.sin(t) * V]; }), bad = (u, v) => S.filter((s) => onStep(u + s[0], v + s[1], 0.25)).length + (onStep(u, v, tr) ? 4 : 0);
       if (!bad(tu, tv)) return [tu, tv]; let best = [tu, tv], val = bad(tu, tv) * 100; for (let u = r[0] + X + 0.2; u <= r[2] - X - 0.2 + 1e-6; u += 0.15) for (let v = r[1] + V + 0.2; v <= r[3] - V - 0.2 + 1e-6; v += 0.15) { const q = bad(u, v) * 100 + Math.hypot(u - tu, v - tv); if (q < val) { val = q; best = [u, v]; } } return val >= 400 ? null : best;
     }
+    // (a fenced plot stops short of a flight of steps: pulled in from the side that gives up the least ground)
+    function offFlights(r) {
+      const bad = (q) => { for (let x = q[0]; x <= q[2] + 0.12; x += 0.25) for (let y = q[1]; y <= q[3] + 0.12; y += 0.25) if (onStep(Math.min(x, q[2]), Math.min(y, q[3]), 0.15)) return true; return false; }; if (!bad(r)) return r;
+      let best = null, area = 0; for (const i of [0, 1, 2, 3]) for (let e = 0.2; e < (r[(i + 2) % 4] - r[i]) * (i < 2 ? 1 : -1) - 1.6; e += 0.2) { const q = r.slice(); q[i] += i < 2 ? e : -e; if (bad(q)) continue; const s = (q[2] - q[0]) * (q[3] - q[1]); if (s > area) { area = s; best = q; } break; }
+      return best;
+    }
     function dining(a, r, w, d, u, v) {
       floor(r, stone); if (a.terraced && r[3] - r[1] > 3) home('seatwall', r, { mat: stone, ways: P.paths.flatMap((p) => p.pts.filter((q) => Math.abs(q[1] - r[3]) < 0.6 && q[0] > r[0] - 0.5 && q[0] < r[2] + 0.5).map((q) => q[0])) });
       const long = w >= 5.4 && d >= 4, round = !long && rng() < 0.6, tr = long ? 0.75 : round ? 0.55 : 0.5, D = P.back || [u, r[1]]; let tu = D[0] > u ? Math.max(r[0] + tr * 1.2 + 1, u - w * 0.17) : Math.min(r[2] - tr * 1.2 - 1, u + w * 0.17), tv = Math.min(r[3] - 1.35, Math.max(v + 0.1, r[1] + 1.5));
@@ -133,8 +139,8 @@
       home('playset', box(1, X / 2 - 1.1, L - 1.3, X / 2 + 1.1), { along, r: 1, wood: rng() < 0.7, canvas: pick(['#2f7a4b', '#27406b', '#c8332b', '#e3b62f']), slide: pick(['#2f7a4b', '#e3b62f', '#c8332b', '#2f5f8a']) }); if (X > 6 && rng() < 0.6) home('sandbox', box(L - 1.75, 0.25, L - 0.25, 1.75), {});
     }
     function vegetables(r, w, d) {
-      const rows = est || b.buildingType === 'cne-farmhouse' ? rng() < 0.6 : rng() < 0.2, crops = ['tomato', 'lettuce', 'bean', 'corn', 'squash', 'carrot', 'kale', 'herb'], q = inset(r, 0.35), W = q[2] - q[0], Dp = q[3] - q[1]; floor(r, rows ? 'earth' : pathMat === 'gravel' ? 'gravel' : 'bark');
-      if (rows) { const n = Math.max(2, Math.floor(W / 0.95)), hw = Math.min(0.3, W / n / 2 - 0.03); for (let i = 0; i < n; i++) { const x = q[0] + ((i + 0.5) * W) / n; home('row', [x - hw, q[1], x + hw, q[3]], { crop: crops[Math.floor(rng() * crops.length)], r: 0.3 }); } home('lowfence', r, { color: '#e9e6dc' }); return; }
+      const rows = est || b.buildingType === 'cne-farmhouse' ? rng() < 0.6 : rng() < 0.2, crops = ['tomato', 'lettuce', 'bean', 'corn', 'squash', 'carrot', 'kale', 'herb']; const free = rows && offFlights(r); if (free) r = free; const q = inset(r, 0.35), W = q[2] - q[0], Dp = q[3] - q[1]; floor(r, rows ? 'earth' : pathMat === 'gravel' ? 'gravel' : 'bark');
+      if (rows) { const n = Math.max(2, Math.floor(W / 0.95)), hw = Math.min(0.3, W / n / 2 - 0.03); for (let i = 0; i < n; i++) { const x = q[0] + ((i + 0.5) * W) / n; home('row', [x - hw, q[1], x + hw, q[3]], { crop: crops[Math.floor(rng() * crops.length)], r: 0.3 }); } if (free) home('lowfence', r, { color: '#e9e6dc' }); return; }
       const nu = Math.max(1, Math.floor((W + 0.6) / 1.8)), nv = Math.max(1, Math.round((Dp + 0.6) / 3)), bw = Math.min(1.2, (W - (nu - 1) * 0.6) / nu), bd = (Dp - (nv - 1) * 0.6) / nv, gu = nu > 1 ? (W - nu * bw) / (nu - 1) : 0, wood = pick(['#9c8468', '#7d6a54', '#a89f90']); let last = '';
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { let crop = last; while (crop === last) crop = crops[Math.floor(rng() * crops.length)]; last = crop; const x = nu > 1 ? q[0] + i * (bw + gu) : (q[0] + q[2] - bw) / 2, y = q[1] + j * (bd + 0.6); home('raised', [x, y, x + bw, y + bd], { crop, color: wood, h: 0.38 }); }
     }
@@ -208,6 +214,7 @@
     }
     // (the top of the shore: beach roses in clumps, beach grass between them)
     const put2 = []; for (const [u0, v0] of P.shoreline || []) { const u = u0 + 0.25 + (rng() - 0.5) * 0.4, v = v0 + 0.25 + (rng() - 0.5) * 0.4, n = Math.sin(u * 0.55 + b.seed) + Math.sin(v * 0.6 + b.seed * 0.7), rose = n > 0.35; if (put2.some((q) => Math.hypot(q[0] - u, q[1] - v) < (rose ? 0.85 : 0.75))) continue; put2.push([u, v]); if (rose) put('azalea', u, v, { r: r2(0.45 + rng() * 0.2), h: r2(0.6 + rng() * 0.35), color: '#4f7a3c', bloom: '#d8487a' }); else home('tuft', [u - 0.35, v - 0.35, u + 0.35, v + 0.35], { h: r2(0.55 + rng() * 0.3), color: '#a3a668' }); }
-    return { props: apart(props, P.trees || []), fences, fenceStyles };
+    const STANDS = /^(urn|birdbath|sundial|fountain)$/; // (nothing to look at stands on a flight of steps)
+    return { props: apart(props.filter((p) => !(p.t === 'home' && STANDS.test(p.k) && onStep(p.u, p.v, p.r * 0.5))), P.trees || []), fences, fenceStyles };
   };
 })();

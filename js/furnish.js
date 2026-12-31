@@ -130,7 +130,16 @@
     for (const f of face.values()) if (f.a / Math.max(1e-6, Math.hypot(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1], f.hi[2] - f.lo[2])) > PLY_EDGE) for (const t of f.t) m.mats[t] = 'maple';
   };
   // (measure: only its meta and corners are wanted, not a mesh to draw)
+  // (a piece that comes out over its family's triangle budget (the longest runs, the fullest shelves) is built
+  // again with the goods on it a step plainer, F.lean 1 to 4: first the same things with fewer corners, then only the row to the front)
+  F.lean = 0;
   F.build = (spec, lod = 0, measure = false) => {
+    if (lod || measure || F.lean) return build1(spec, lod, measure);
+    let b = build1(spec, 0, false); const g = F.families[spec.family].budget, top = g && (typeof g === 'function' ? g(spec) : g).l0;
+    try { while (top && b.mesh.count > top && F.lean < 4) { F.lean++; b = build1(spec, 0, false); } } finally { F.lean = 0; }
+    return b;
+  };
+  const build1 = (spec, lod = 0, measure = false) => {
     const def = F.families[spec.family];
     const m = new Mesh({ full: true, measure });
     F.JP = !!spec.jp; F.sized = null; // (its signs in Japanese: js/furnish-prints.js)
