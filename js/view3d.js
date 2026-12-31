@@ -5762,7 +5762,6 @@
   // Set while building the plain far-off copy of a chunk: same shapes, heights and colours, but no
   // trim, overhangs, foundation ledges or steps; nobody can see them from that far.
   let lowDetail = false;
-  const BUILD_NEAR = 450; // metres from the camera to a chunk's middle within which buildings are drawn in full
   // Where a placed thing stands: on a dock or quay deck if one covers the spot, else the ground.
   function standAt(x, y) {
     return MB.surfaces && MB.surfaces.standAt ? MB.surfaces.standAt(x, y) : Tn.groundAt(x, y);
@@ -14117,7 +14116,6 @@
   let treeGeos = null;
   const treeChunks = new Map(); // key -> {sig, meshes: [], near, far, shade, cx, cy, cz}
   let treeGen = 0; // bumped whenever a chunk of trees is rebuilt (the close level follows it)
-  const TREE_NEAR = 450; // metres from the camera to a chunk's middle within which its trees are drawn in full
   function dropTreeChunk(key) {
     const ch = treeChunks.get(key);
     if (!ch) return;
@@ -14727,7 +14725,7 @@
     }
   }
   function propDetail(full) {
-    const cp = camera.position, turned = new Set();
+    const cp = camera.position, turned = new Set(), k = MB.gfx.far().near;
     for (const c of propCells) {
       let r = c.near[0];
       while (r.parent) r = r.parent;
@@ -14735,7 +14733,7 @@
         propCells.delete(c); // (its tile was rebuilt or dropped)
         continue;
       }
-      const close = !!full || Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z) < c.range;
+      const close = !!full || Math.hypot(c.x - cp.x, c.y - cp.y, c.z - cp.z) < c.range * k;
       if (c.close === close) continue;
       c.close = close;
       for (const m of c.near) m.visible = close;
@@ -19701,6 +19699,7 @@
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (V3.mode === 'off' || document.hidden) return;
+    if (MB.gfx.s.cap && now - lastT < 1000 / MB.gfx.s.cap - 1.5) return; // (a limit on the frame rate)
     const dt = Math.min(0.1, (now - lastT) / 1000 || 0.016);
     lastT = now;
     // the host's size is read only after it changed (ResizeObserver), not every frame: reading
@@ -19724,7 +19723,7 @@
       V3.resized = false;
       sizeSeen.aw = w;
       sizeSeen.ah = hh;
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      renderer.setPixelRatio(MB.gfx.ratio());
       renderer.setSize(w, hh, true);
       camera.aspect = w / hh;
     }
@@ -19742,6 +19741,7 @@
     buildingLod();
     propDetail();
     for (const f of V3.frameHooks) f(dt);
+    MB.gfx.tick(dt);
     camera.updateMatrixWorld();
     if (warming(now, built)) return;
     if (cameraMoved(w, hh) || built || (MB.walk && MB.walk.state !== 'off')) V3.wake();
@@ -19767,7 +19767,8 @@
   // page, and the picture waits, a card over it saying what is happening and how far along it is.
   const warm = { on: false, step: 0, seen: new WeakMap(), quality: null, t0: 0, all: 0, list: null, el: null };
   V3.warm = warm; // (for tests)
-  const kindOf = (o, m) => [look.quality, m.transparent && m.side === 2 && !m.forceSinglePass ? '' : m.version, o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0, o.receiveShadow, ...Object.keys(o.geometry ? o.geometry.attributes : {})].join();
+  const effects = () => look.quality + (MB.gfx.shadows() ? '+' : '-'); // (what every material's shader hangs on)
+  const kindOf = (o, m) => [effects(), m.transparent && m.side === 2 && !m.forceSinglePass ? '' : m.version, o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0, o.receiveShadow, ...Object.keys(o.geometry ? o.geometry.attributes : {})].join();
   const newKinds = () => {
     const out = [], add = (o, m) => {
       let ks = warm.seen.get(m);
@@ -19826,8 +19827,8 @@
   function warming(now, built) {
     if (window.MB_NO_WARM) return false; // (tests/harness.mjs: a fresh browser each time, and nobody to read the card)
     // (what is built while it waits is handed over too)
-    if (built || warm.quality !== look.quality) {
-      warm.quality = look.quality;
+    if (built || warm.quality !== effects()) {
+      warm.quality = effects();
       const l = newKinds();
       // (a few new kinds once the first lot is ready: drawn straight away, the picture never stops for them)
       if (l.length && !warm.on && warm.done && l.length <= 8) { hand(l); handFamilies(); }
@@ -19923,7 +19924,7 @@
       if (!el.isConnected) return; // not on screen right now; the owner calls dispose() when done
       const w = Math.max(1, el.clientWidth), hh = Math.max(1, el.clientHeight);
       if (rn.domElement.width !== Math.round(w * rn.getPixelRatio()) || rn.domElement.height !== Math.round(hh * rn.getPixelRatio())) {
-        rn.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        rn.setPixelRatio(MB.gfx.ratio());
         rn.setSize(w, hh, true);
         cm.aspect = w / hh;
         cm.updateProjectionMatrix();
@@ -20128,11 +20129,11 @@
   try {
     const saved = JSON.parse(localStorage.getItem('mb.v3.look') || '{}');
     if (typeof saved.hour === 'number' && saved.hour >= 0 && saved.hour <= 24) look.hour = saved.hour;
-    if (saved.quality === 'low' || saved.quality === 'high') look.quality = saved.quality;
     if (typeof saved.run === 'boolean' && !(typeof navigator !== 'undefined' && navigator.webdriver)) look.run = saved.run;
     // (a game minute every 3 real seconds by default: the old 24 min default saved is not a choice)
     if (typeof saved.dayMin === 'number' && saved.dayMin > 0 && saved.dayMin !== 24) look.dayMin = saved.dayMin;
   } catch (e) { /* first visit */ }
+  look.quality = MB.gfx.corners() ? 'high' : 'low'; // (js/graphics.js: high draws the corner shading)
   const saveLook = () => localStorage.setItem('mb.v3.look', JSON.stringify(look));
   V3.look = look;
   let sun = null, hemi = null, skyMesh = null, post = null, heightTex = null;
@@ -20303,7 +20304,6 @@
     return m;
   }
   const waterMats = new Map();
-  const SHADOW_MAP = 4096;
 
   const SKY_VS = `varying vec3 vDir;
     void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -22749,7 +22749,7 @@
     hemi = new THREE.HemisphereLight(0xdfeeff, 0x6b6253, 1.5);
     scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff2dd, 2.2);
-    sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+    sun.shadow.mapSize.setScalar(shadowSize());
     sun.shadow.bias = -0.0004;
     scene.add(sun);
     scene.add(sun.target);
@@ -23077,12 +23077,46 @@
     if (el && !fromSlider && document.activeElement !== el) el.value = String(look.hour);
     if (t) t.textContent = hhmm(look.hour);
   }
-  V3.setQuality = function (q) {
-    look.quality = q === 'low' ? 'low' : 'high';
+  // shadows and corner shading on or off (the Graphics menu has the finer steps)
+  V3.setQuality = (q) => MB.gfx.set('shadows', q === 'low' ? 'off' : 'full');
+  const shadowSize = () => Math.min(MB.gfx.shadowMap(), renderer.capabilities ? renderer.capabilities.maxTextureSize : 4096);
+  // the settings changed (js/graphics.js)
+  V3.gfxChanged = function () {
+    look.quality = MB.gfx.corners() ? 'high' : 'low';
     shadowDirty = true;
     saveLook();
-    refreshHud();
+    if (sun && sun.shadow.mapSize.x !== shadowSize()) {
+      sun.shadow.mapSize.setScalar(shadowSize());
+      if (sun.shadow.map) sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+    V3.resized = true;
+    V3.wake();
   };
+  // For picking a level: whether pictures are drawn by the processor, with no graphics card; done once
+  // nothing is left to build (or after ms); and the middle time of n pictures, each finished by the card.
+  V3.softwareCard = function () {
+    const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info');
+    return !!x && /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)));
+  };
+  V3.settled = async function (ms) {
+    const t0 = performance.now();
+    for (let calm = 0; calm < 6 && performance.now() - t0 < ms; ) {
+      await new Promise((r) => setTimeout(r, 80));
+      calm = V3.pending() ? 0 : calm + 1;
+    }
+  };
+  V3.timeDraw = function (n) {
+    const gl = renderer.getContext(), px = new Uint8Array(4), out = [];
+    for (let i = 0; i < n + 3; i++) {
+      const t = performance.now();
+      drawScene();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      if (i > 2) out.push(performance.now() - t);
+    }
+    return out.sort((a, b) => a - b)[out.length >> 1];
+  };
+  V3.busy = () => performance.now() < awakeUntil; // (drawing every frame, not resting)
   // Which groups cast and take shadows. The flags are set on their meshes only when marked dirty:
   // a rebuild in sync(), a quality change, or anything added anywhere under them (the close-up
   // level and others add meshes of their own), caught by a 'childadded' listener on every node.
@@ -23103,7 +23137,7 @@
   // The shadow picture covers the part of the map the camera is looking at, and moves in whole
   // steps of its own grid so shadows stay still while the camera glides.
   function updateShadow() {
-    const on = look.quality === 'high';
+    const on = MB.gfx.shadows();
     U3.uShadows.value = on ? 1 : 0;
     if (renderer.shadowMap.enabled !== on) {
       renderer.shadowMap.enabled = on;
@@ -23139,7 +23173,7 @@
     let reach = cam.dist;
     if (V3.flying || reach < 1) reach = d[1] < -0.05 ? Math.min(900, (cp.y - Tn.groundAt(cp.x, -cp.z)) / -d[1]) : 300;
     const raw = U.clamp(reach * 1.3, 70, 2600), S = 70 * Math.pow(1.3, Math.ceil(Math.log(raw / 70) / Math.log(1.3)));
-    const texel = (2 * S) / SHADOW_MAP;
+    const texel = (2 * S) / sun.shadow.mapSize.x;
     const fx = cp.x + d[0] * reach, fy = cp.y + d[1] * reach, fz = cp.z + d[2] * reach;
     // the light's own sideways and upward directions
     let rx = L.z, rz = -L.x;
@@ -23294,7 +23328,7 @@
   function buildingLod(full) {
     const cp = camera.position;
     for (const ch of buildingChunks.values()) {
-      const close = full || Math.hypot(ch.cx - cp.x, ch.cy + cp.z) < BUILD_NEAR + Math.max(0, cp.y);
+      const close = full || Math.hypot(ch.cx - cp.x, ch.cy + cp.z) < MB.gfx.far().build + Math.max(0, cp.y);
       if (ch.close === close) continue;
       ch.close = close;
       ch.mesh.visible = close;
@@ -23305,7 +23339,7 @@
   function treeDetail() {
     const cp = camera.position;
     for (const ch of treeChunks.values()) {
-      const close = Math.hypot(ch.cx - cp.x, ch.cy - cp.y, ch.cz - cp.z) < TREE_NEAR;
+      const close = Math.hypot(ch.cx - cp.x, ch.cy - cp.y, ch.cz - cp.z) < MB.gfx.far().tree;
       if (ch.close === close) continue;
       ch.close = close;
       for (const m of ch.near) m.visible = close;
@@ -23420,6 +23454,7 @@
 
   // ---- layout and controls -------------------------------------------------------------------
 
+  V3.refreshHud = () => refreshHud();
   function refreshHud() {
     if (!hud) return;
     if (MB.walk && MB.walk.state !== 'off') return hud.replaceChildren(...MB.walk.hud().filter(Boolean));
@@ -23427,8 +23462,6 @@
       h('div', { class: 'v3-bar' },
         ui.chip('Orbit', !V3.flying, 'Drag to turn around a point · wheel zooms · Shift-drag or middle-drag pans · WASD moves', () => setFly(false)),
         ui.chip('Fly', V3.flying, 'Drag to look · WASD to fly · Q / E down / up · Shift is faster (F)', () => setFly(true)),
-        MB.closeup ? ui.chip('Better GFX', MB.closeup.on, 'Better graphics near the camera: real trees, bushes and grass', () => MB.closeup.toggle()) : null,
-        MB.closeup && MB.closeup.on ? ui.select(String(MB.closeup.radius), [['50', '50 m'], ['80', '80 m'], ['120', '120 m'], ['200', '200 m']], (v) => MB.closeup.setRadius(+v), { title: 'How far from the camera close-up detail reaches' }) : null,
         h('button', { class: 'chip', title: 'Move the 3D camera to what the 2D map is showing', onclick: () => { setFly(false); V3.lookAt(V.cam.x, V.cam.y); } }, 'Go to 2D view'),
         MB.walk ? h('button', { class: 'chip', id: 'v3-walk', title: 'Walk the map with a person from Person Builder: pick where to land, then W A S D and the mouse, like a game', onclick: () => MB.walk.start() }, 'Walk around') : null,
 h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows (the clock carries on from where you set it)' }, 'Sun',
@@ -23436,7 +23469,7 @@ h('label', { class: 'v3-sun', title: 'Time of day: moves the sun and its shadows
           h('span', { id: 'v3-clock', class: 'v3-clock' }, hhmm(look.hour))),
         ui.chip(look.run ? 'Pause' : 'Play', look.run, 'The day and night go round by themselves: pause or run the clock', () => V3.setClock({ run: !look.run })),
         ui.select(String(look.dayMin), [['6', 'Day: 6 min'], ['24', 'Day: 24 min'], ['72', 'Day: 72 min'], ['60', 'Day: 1 h'], ['1440', 'Day: real time']], (v) => V3.setClock({ dayMin: +v }), { title: 'How long a whole day and night takes, in real time' }),
-        ui.chip('Shadows', look.quality === 'high', 'Shadows and soft shading in corners. Turn off if the 3D view feels slow.', () => V3.setQuality(look.quality === 'high' ? 'low' : 'high')),
+        MB.gfx.chip(),
         h('button', { class: 'chip', id: 'v3-snapshot', title: 'Take a picture from this camera to mark up and export', onclick: () => MB.snapshots.create3d() }, 'Snapshot'),
         MB.liveLink ? MB.liveLink.chip() : null),
       h('div', { class: 'v3-stats' }, ''),

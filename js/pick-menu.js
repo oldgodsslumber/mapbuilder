@@ -1,7 +1,8 @@
 /* A menu of pictures that opens over the tool bars and is picked from by click. The tool's button opens it and another press
  * closes it; a click elsewhere or Esc closes it too. Nothing opens by pointing.
  *
- *   MB.pickMenu(id, fill, cls)  -> { open(), close(), toggle(), refill(), isOpen() }; fill() gives the menu's contents
+ *   MB.pickMenu(id, fill, cls, stand)  -> { open(), close(), toggle(), refill(), isOpen() }; fill() gives the menu's contents,
+ *                               stand(el) puts it in its place (over the bars unless given)
  *   MB.pickMenu.place(el)       stands el over the bars, in the middle of them
  */
 (function () {
@@ -14,8 +15,8 @@
   };
   // (a press on the bars' own buttons is theirs to answer: it does not close the menu first)
   const theirs = (e) => !!(e.target.closest && e.target.closest('#toolbar, #tabstrip, .menu-chip'));
-  MB.pickMenu = function (id, fill, cls) {
-    let menu = null; const M = {}, settle = () => { if (M.isOpen()) place(menu); };
+  MB.pickMenu = function (id, fill, cls, stand) {
+    let menu = null; const M = {}, settle = () => { if (M.isOpen()) (stand || place)(menu); };
     M.isOpen = () => !!menu && !menu.hidden;
     M.refill = () => { if (M.isOpen()) { menu.replaceChildren(...fill().filter(Boolean)); settle(); requestAnimationFrame(settle); } }; // (again once the bars have been drawn afresh)
     M.open = () => {
