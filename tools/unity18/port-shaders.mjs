@@ -47,6 +47,8 @@ export function port(src) {
   const parts = (n, first) => { const t = fn(n), h = cut(t, first, COLOR, true) + '}', c = t.slice(t.indexOf(BLOCK, t.indexOf(COLOR) + COLOR.length) < 0 ? t.lastIndexOf(BLOCK) + BLOCK.length : t.indexOf(BLOCK, t.indexOf(COLOR) + COLOR.length) + BLOCK.length); return [h, c]; };
   const to = (c, end) => { const i = c.indexOf(end); if (i < 0) throw new Error('view3d.js has moved on: the end of a shader was not found'); return c.slice(0, i); };
   const NORMALS = "`).replace('#include <normal_fragment_maps>'";
+  // (the hole left over a basement or a milkers' pit is the editor's own: not taken along, as for the bare ground)
+  src = src.replace(".replace('void main() {', 'void main() {\\n  if (pitHere(vSW)) discard;')", '');
   src = src.replace(/\$\{EARTH\}/g, () => earth.trim());
   const [gh, gc] = parts('groundDetail', 'float sh1('), [ph, pc] = parts('pavedDetail', 'float phash('), [sh, sc] = parts('surfaceDetail', 'float sh1('), [th, tc] = parts('treeShade', 'float thash('), [wh, wc] = parts('windowDetail', 'float wh(float x)');
   // (pavedDetail picks its words by "worn")
