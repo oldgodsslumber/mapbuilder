@@ -88,9 +88,11 @@ const sig = await W(() => {
   const fh = by('okc-foreign-house'), bars = by('okc-asign-bar'), villas = by('okc-resort-villa'), lots = by('okc-car-lot'), depots = by('okc-tank-farm');
   const flat = fh.filter((b) => b.resolved.floors === 1 && ['flat', 'parapet'].includes(b.resolved.roof)).length;
   const neon = bars.filter((b) => b.resolved.features.includes('neon')).length;
-  const pools = villas.filter((b) => { const g = MB.garden.of(b); return g && g.props.some((p) => p.t === 'pool'); }).length;
+  // (a villa's yard is laid out as areas, js/home-plan.js: its pool is drawn with a deck round it, both held to the lot)
+  const poolOf = (g) => { const q = g && g.props.find((p) => p.t === 'pool' || (p.t === 'home' && p.k === 'pool')); if (!q) return null; const e = q.deck || q.rect || [q.u0, q.v0, q.u1, q.v1]; return { u0: e[0], v0: e[1], u1: e[2], v1: e[3] }; };
+  const pools = villas.filter((b) => poolOf(MB.garden.of(b))).length;
   // a pool inside its lot, clear of the house
-  const poolBad = villas.filter((b) => { const g = MB.garden.of(b), p = g && g.props.find((q) => q.t === 'pool'), l = D.get('lots', b.lot); if (!p) return false; return [[p.u0, p.v0], [p.u1, p.v0], [p.u1, p.v1], [p.u0, p.v1]].some(([u, v]) => { const q = g.world(u, v); return !MB.geom.pointInPoly(l.polygon, q[0], q[1]) || MB.geom.pointInPoly(b.resolved.footprint, q[0], q[1]); }); }).length;
+  const poolBad = villas.filter((b) => { const g = MB.garden.of(b), p = poolOf(g), l = D.get('lots', b.lot); if (!p) return false; return [[p.u0, p.v0], [p.u1, p.v0], [p.u1, p.v1], [p.u0, p.v1]].some(([u, v]) => { const q = g.world(u, v); return !MB.geom.pointInPoly(l.polygon, q[0], q[1]) || MB.geom.pointInPoly(b.resolved.footprint, q[0], q[1]); }); }).length;
   const carFill = lots.map((b) => { const p = MB.furniture.pad(b); return p ? [p.stalls.length, p.props.filter((o) => o.t === 'car').length] : null; });
   const tanks = depots.map((b) => { const S = MB.view3d.storageTanks(b), l = D.get('lots', b.lot); return S ? { n: S.tanks.length, out: S.bund.some((q) => !MB.geom.pointInPoly(l.polygon, q[0], q[1])), onHouse: S.tanks.some((tk) => MB.geom.nearestOnPoly([...b.resolved.footprint, b.resolved.footprint[0]], tk.x, tk.y).d < tk.r + 2) } : null; });
   // Japanese trucks: none of the US trailers at any dock

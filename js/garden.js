@@ -217,6 +217,15 @@
       const hy = MB.homeYard.make(b, { world, rng, pick, weighted });
       props.push(...hy.props); fences.push(...hy.fences); fenceStyles.push(...hy.fenceStyles);
       porchSets();
+      // Okinawa: the pair of shisa on the gateposts of a walled front (biome.gateShisa, as below), either
+      // side of the way in on foot, a gate hung in it or only the gap
+      const sw = packB && packB.gateShisa ? (r.home.edges || []).filter((e) => e.kind === 'stone wall').flatMap((e) => [e.a, e.b]) : [], fw = sw.length ? r.home.areas.find((a) => a.kind === 'front walk' && a.to === 'street') : null;
+      const nearW = (list, m) => list.reduce((p, q) => (!p || Math.abs(q[0] - m) < Math.abs(p[0] - m) ? q : p), null), sg = fw ? { a: nearW(sw.filter((q) => q[0] <= fw.rect[0] + 0.1), fw.rect[0]), b: nearW(sw.filter((q) => q[0] >= fw.rect[2] - 0.1), fw.rect[2]) } : null;
+      if (sg && sg.a && sg.b && sg.b[0] - sg.a[0] < 3.5 && MB.buildings.rng(b.seed, 'gate-shisa')() < packB.gateShisa) {
+        const ft = (MB.fences ? MB.fences.TYPES : []).find((x) => x.id === (((MB.homeRules.YARDS[(MB.homeRules.HOUSES[type.id] || {}).yard] || {}).styles || {})['stone wall'] || 'stone-wall')) || { height: 1, color: '#c9c4b8' }, sr = MB.buildings.rng(b.seed, 'gate-shisa-look'), color = ['#b0583a', '#b0583a', '#c08a3a', '#8e8b84', '#4a5a6a'][Math.floor(sr() * 5)];
+        const l = Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]) || 1, t = [(sg.b[0] - sg.a[0]) / l, (sg.b[1] - sg.a[1]) / l];
+        for (const [q, s] of [[sg.a, -0.25], [sg.b, 0.25]]) { const u = q[0] + t[0] * s, v = q[1] + t[1] * s; if (inLot(u, v) && !(drive && u > drive.u0 - 0.35 && u < drive.u1 + 0.35)) props.push({ t: 'shisa', u: U.r2(u), v: U.r2(v), h: ft.height, post: ft.cap || ft.color, color, open: sr() < 0.5 }); }
+      }
       // a ranch on a valley lot (biome.ranchGate): the log gate over its driveway, a buck-and-rail fence
       // along the front running up to its posts. A front its plan has already fenced keeps that fence.
       const gr = packB && packB.ranchGate && drive && !party && front >= 7 && le.u1 - le.u0 >= 20 ? MB.buildings.rng(b.seed, 'ranch-gate') : null;
