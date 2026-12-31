@@ -22,6 +22,16 @@
     const hi = lod === 0, T = F.homeTools(m, hi), kW = lin(s.colors.wood), wm = s.finish === 'painted' ? 'gloss' : 'oak';
     return Object.assign({}, T, { hi, T, kW, wm, W: s.w, D: s.d, H: s.h, x0: -s.w / 2, x1: s.w / 2, yf: -s.d / 2, yb: s.d / 2, rnd: F.rng(s.colors.seed | 0), C: T.caseTools({ mat: wm, k: kW, face: s.face, pull: s.pull, kP: lin(s.colors.pull) }) });
   };
+  // what fills a sliding door between its bars: 0 flutes all the way up; 1 woven cane in the middle, flutes above and below; 2 a
+  // raised panel in the middle, slats tilted like a shutter above and below
+  const slideField = (m, e, n, sk, no, a, b, c, d, y) => {
+    const { wm, kW, T } = e, W = b - a, H = d - c, Up = { joint: true, solid: false };
+    if (sk === 2 && no === 1) { const g = 0.045, q = 0.03, lay = (u, h, k, sh) => m.as(n, wm, () => K.wood(m, [0, 0, 1], () => F.slab(m, { o: [(a + b) / 2, y, (c + d) / 2], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, [[-W / 2 + u, -H / 2 + u], [W / 2 - u, -H / 2 + u], [W / 2 - u, H / 2 - u], [-W / 2 + u, H / 2 - u]], -0.001, h, sh, k, { nE: 1, nT: 1 })), { joint: true }); lay(g, 0.004, kW.map((v) => v * 0.55), 0); lay(g + q, 0.0095, kW, 0.005); return; }
+    if (sk === 2) { const c9 = Math.max(4, Math.round(H / 0.046)), h = H / c9; T.box(n, wm, a + 0.0008, b - 0.0008, y - 0.0022, y + 0.001, c + 0.0008, d - 0.0008, 0, kW.map((v) => v * 0.34), SHARP); for (let i = 0; i < c9; i++) { const z = c + i * h; T.tslab(n, wm, a + 0.0012, b - 0.0012, [0, y - 0.0105, z + 0.0065], [0, y - 0.003, z + h - 0.0035], 0.0062, kW.map((v) => v * (1 + 0.07 * (i % 2)))); } return; }
+    if (sk === 1 && no === 1) { // (cane: each strand over one and under the next)
+      const cx = Math.max(6, Math.round(W / 0.034)), cz = Math.max(6, Math.round(H / 0.034)), k = lin(0xd8b67c); F.skin(m, n, 'fabric', cz * 2, cx * 2, (u, v) => { const X9 = u * cz, Y9 = v * cx; return [a + W * v, y - 0.0024 + 0.0022 * Math.sin(X9 * Math.PI) * Math.sin(Y9 * Math.PI), c + H * u]; }, (u, v) => { const i = Math.floor(u * cz), j = Math.floor(v * cx), o = (i + j) % 2, t = o ? (u * cz) % 1 : (v * cx) % 1, g = (o ? 1 : 0.84) * (t < 0.5 ? 1.04 : 0.9); return k.map((q) => q * g); }, { flip: true, as: Up }); return; }
+    const nf = Math.max(8, Math.round(W / 0.03)), S = [0, 0.1, 0.32, 0.5, 0.68, 0.9], L = nf * S.length, nu = Math.max(2, Math.ceil(H / 0.26)); F.skin(m, n, wm, nu, L, (u, v) => { const g = v * L, i = Math.min(L - 1, Math.floor(g + 1e-9)), at = (j) => Math.floor(j / S.length) + S[j % S.length], t = at(i) + (at(i + 1) - at(i)) * (g - i), f = t - Math.floor(t + 1e-9); return [a + (W * t) / nf, y - 0.0006 - 0.0062 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, f))))), c + H * u]; }, (u, v) => { const f = (v * nf) % 1; return kW.map((q) => q * (f < 0.17 || f > 0.83 ? 0.74 : 1)); }, { flip: true, as: Up });
+  };
   // a case x a..b, z c..d: closed, its fronts to be laid on y yc; its top over it (ov proud)
   const carcass = (e, a, b, c, d, yc, o = {}) => {
     const t = o.top == null ? 0.022 : o.top, ov = o.ov == null ? 0.012 : o.ov;
@@ -202,7 +212,7 @@
   };
   F.family({
     id: 'homewardrobe', name: 'Home wardrobes', kind: 'storage',
-    budget: { l0: 9000, l1: 900 },
+    budget: (s) => ({ l0: s.kind === 'sliding' ? 20000 : 9000, l1: 900 }),
     slots: { kind: Object.keys(WR), finish: ['wood', 'painted'], face: ['flat', 'shaker', 'lip', 'plank'], pull: ['knob', 'bar', 'wood', 'none'] },
     dims: { w: (s) => WR[s.kind].w, d: (s) => WR[s.kind].d, h: (s) => WR[s.kind].h },
     rules(s) {
@@ -262,10 +272,11 @@
         box('door.1', glass ? 'mirror' : wm, -0.03, b - 0.004, yc - 0.0285, yc - 0.0145, za + 0.0125, zz - 0.0205, 0, glass ? lin(0xe8ecee) : kW, { ...UP, as: { sharp: true } });
         if (hi) {
           // (each door in its own metal frame, crossed by two bars; wheels in the low track, brush strips, screw caps on the ends)
-          const kA = lin(s.finish === 'painted' ? 0xb8bcc0 : 0x3a3a3c), kP = kW.map((v) => v * 0.9), za2 = za + 0.0157, zb2 = zz - 0.0237, hh = zb2 - za2; for (const [i, p, q, yy] of [[0, a + 0.0072, 0.0268, yc - 0.013], [1, -0.0268, b - 0.0072, yc - 0.0285]]) { const f = (u, v, e, g2, d = 0.0032, k = kA, mt = 'aluminum', n = 'door.frame.') => box(n + i, mt, u, v, yy - d, yy + 0.002, e, g2, 0, k, SHARP); f(p, p + 0.022, za2, zb2); f(q - 0.022, q, za2, zb2); f(p + 0.0215, q - 0.0215, za2, za2 + 0.03); f(p + 0.0215, q - 0.0215, zb2 - 0.022, zb2); for (const t of [0.3, 0.72]) f(p + 0.0215, q - 0.0215, za2 + hh * t - 0.007, za2 + hh * t + 0.007, 0.0028); if (!(i && glass)) for (const [t0, t1] of [[0.03 / hh, 0.3 - 0.007 / hh], [0.72 + 0.007 / hh, 1 - 0.022 / hh]]) for (let j = 1; j < 7; j++) { const x = p + 0.022 + ((q - p - 0.044) * j) / 7; box('door.reed.' + i, wm, x - 0.0045, x + 0.0045, yy - 0.0024, yy + 0.002, za2 + hh * t0 + 0.0002, za2 + hh * t1 - 0.0002, 0, kP, { ...UP, as: { sharp: true, joint: true } }); } for (const x of [p + 0.08, q - 0.08]) T.lathe('door.wheel.' + i, 'rubber', [x, yy + 0.008, za - 0.0015 + 0.012], [0, 1, 0], [[0, 0.0125], [0.004, 0.0125]], 10, lin(0x2a2a2c)); }
+          const sk = ((s.colors.seed | 0) >>> 3) % 3, kA = lin(s.finish === 'painted' ? 0xb8bcc0 : 0x3a3a3c), kP = kW.map((v) => v * 0.9), za2 = za + 0.0157, zb2 = zz - 0.0237, hh = zb2 - za2; for (const [i, p, q, yy] of [[0, a + 0.0072, 0.0268, yc - 0.013], [1, -0.0268, b - 0.0072, yc - 0.0285]]) { const f = (u, v, e, g2, d = 0.0032, k = kA, mt = 'aluminum', n = 'door.frame.') => box(n + i, mt, u, v, yy - d, yy + 0.002, e, g2, 0, k, SHARP); f(p, p + 0.022, za2, zb2); f(q - 0.022, q, za2, zb2); f(p + 0.0215, q - 0.0215, za2, za2 + 0.03); f(p + 0.0215, q - 0.0215, zb2 - 0.022, zb2); for (const t of [0.3, 0.72]) f(p + 0.0215, q - 0.0215, za2 + hh * t - 0.007, za2 + hh * t + 0.007, 0.0028); if (!(i && glass)) for (const [no, t0, t1] of [[0, 0.03 / hh, 0.3 - 0.007 / hh], [1, 0.3 + 0.007 / hh, 0.72 - 0.007 / hh], [2, 0.72 + 0.007 / hh, 1 - 0.022 / hh]]) slideField(m, e, 'door.field.' + i, sk, no, p + 0.0215, q - 0.0215, za2 + hh * t0, za2 + hh * t1, yy); for (const x of [p + 0.08, q - 0.08]) T.lathe('door.wheel.' + i, 'rubber', [x, yy + 0.008, za - 0.0015 + 0.012], [0, 1, 0], [[0, 0.0125], [0.004, 0.0125]], 10, lin(0x2a2a2c)); }
           for (const x of [a, b]) { const e = x < 0 ? -1 : 1; for (const z of [z0 + 0.12, (z0 + zt) / 2, zt - 0.12]) { box('case.line', wm, e < 0 ? x - 0.003 : x - 0.002, e < 0 ? x + 0.002 : x + 0.003, yc + 0.004, yb - 0.006, z - 0.011, z + 0.011, 0, kP, { ...AL, as: { sharp: true, joint: true } }); } for (const y of [yc + 0.07, yb - 0.07]) for (const z of [z0 + 0.12, (z0 + zt) / 2, zt - 0.12]) T.lathe('case.cap', 'gloss', [x + e * 0.0025, y, z], [e, 0, 0], [[0, 0.0065], [0.0032, 0.0055]], 8, kP); }
         }
-        if (hi) for (const [i, x] of [[0, a + 0.05], [1, b - 0.05]]) box('door.grip.' + i, 'powder', x - 0.012, x + 0.012, (i ? yc - 0.0285 : yc - 0.013) - 0.0045, (i ? yc - 0.0285 : yc - 0.013) + 0.001, 0.88, 1.2, 0, lin(0x6a6e72), SHARP);
+        // (a pull let into the edge stile: a metal lip round a dark well)
+        if (hi) for (const [i, x] of [[0, a + 0.046], [1, b - 0.046]]) { const y = i ? yc - 0.0285 : yc - 0.013, fr = { o: [x, y, 1.04], u: [1, 0, 0], v: [0, 0, 1], w: [0, -1, 0] }, rr = (w, h) => K.rrect(w, h, w * 0.98, 5); m.as('door.grip.' + i, 'aluminum', () => F.slab(m, fr, rr(0.021, 0.125), -0.001, 0.0092, 0.0016, lin(0x9a9ea2), { nE: 1, nT: 1 }), { joint: true }); m.as('door.grip.' + i, 'powder', () => F.slab(m, fr, rr(0.0145, 0.117), 0.0082, 0.0098, 0, lin(0x1c1d1f), { nE: 1, nT: 1 }), { joint: true, sharp: true }); m.as('door.grip.' + i, 'aluminum', () => F.slab(m, fr, [[(i ? 1 : -1) * 0.006, -0.1], [(i ? 1 : -1) * 0.0115, -0.1], [(i ? 1 : -1) * 0.0115, 0.1], [(i ? 1 : -1) * 0.006, 0.1]].slice(), 0.0092, 0.0112, 0, lin(0xc4c8cc), { nE: 1, nT: 1 }), { joint: true, sharp: true }); }
       }
       return m1;
     },
