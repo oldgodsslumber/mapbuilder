@@ -21,7 +21,7 @@
   // hang: how far the hem swings, in meters. by: each part on its own (two towels), else all of it as one
   const HANG = {
     bathgoods: { a: 0.02, only: /^towel/, by: true, kinds: ['towelbar', 'towelring', 'towelrack'] }, quiltrack: { a: 0.034, l: 0.12, k: 8, only: /^quilt/, key: 'look', kinds: ['hung', 'ladder', 'chest', 'tiers'] },
-    casegoods: { a: 0.018, only: /^quilt/, by: /^quilt\.\d+/, kinds: ['quiltrack'] }, bedgoods: { a: 0.018, only: /^(blanket|quilt|throw)/, by: true, kinds: ['blanketrack'] }, 
+    bedgoods: { a: 0.018, only: /^(blanket|quilt|throw)/, by: true, kinds: ['blanketrack'] }, 
     sailfix: { a: 0.07, l: 0.24, k: 11, only: /sail|cloth/, kinds: ['drying'] }, oldward: { a: 0.02, l: 0.17, k: 16, only: /cloth|panel|curtain/, by: true, kinds: ['screen'] },
   };
   F.softLists = { PLUMP, HANG };
