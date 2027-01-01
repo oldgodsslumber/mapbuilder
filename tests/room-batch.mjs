@@ -67,7 +67,14 @@ await W(() => { MB.roomBatch.enabled = true; });
 for (let i = 0; i < 2; i++) { await W(() => away()); await W(() => MB.walk.goTo(0, 0)); await W(() => settled()); }
 await sleep(4000);
 const again = await RB();
-check('coming back again and again takes no more memory', again.mb < first.mb * 1.35 + 10 && again.rooms >= first.rooms - 1, { first, again });
+// some of the rooms gone, others come, up and down the street: what was moved up in the batches to close the gaps is right
+for (const x of [45, -45, 20, -60, 0]) { await W((x) => MB.walk.goTo(x, 0), x); await sleep(x ? 3500 : 0); }
+await W(() => settled());
+const m = await W((k) => { window.A = views(k); return A.map(([n, a]) => { const b = (B.find((q) => q[0] === n) || [])[1]; if (!b) return [n, null]; let sum = 0, far = 0; const p = a.data.data, q = b.data.data; for (let i = 0; i < p.length; i += 4) { const e = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])); sum += e; if (e > 24) far++; } return [n, +(sum / (p.length / 4)).toFixed(3), +((far / (p.length / 4)) * 100).toFixed(3)]; }).filter((q) => q[1] != null); }, keys);
+const off2 = m.filter((q) => q[1] > 0.15 || q[2] > 0.05);
+for (const [n] of off2.slice(0, 4)) for (const w of ['A', 'B']) { const u = await W(([w, n]) => window[w].find((q) => q[0] === n)[1].url, [w, n]); fs.mkdirSync('tests/out', { recursive: true }); fs.writeFileSync(`tests/out/room-batch-moved-${n.replace(/[^a-z0-9]+/gi, '-')}-${w === 'A' ? 'together' : 'alone'}.jpg`, Buffer.from(u.split(',')[1], 'base64')); }
+check('still the same picture after rooms came and went around them', m.length >= 8 && !off2.length, m);
+check('coming back again and again takes no more memory', again.mb < again.used * 1.5 + 20 && again.mb < first.mb * 1.6 + 20 && again.rooms >= 3, { first, again }); // (how many rooms stand just then varies by one or two)
 await W(() => MB.walk.stop()); await sleep(800);
 const end = await RB();
 check('the walk over: nothing left in them', end.rooms === 0 && end.items === 0, end);

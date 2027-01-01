@@ -85,7 +85,7 @@
   function close(p) {
     if (!p.free) return;
     p.mesh.optimize(); if (!p.mesh.instanceCount) p.mesh._nextVertexStart = 0;
-    for (const a of Object.values(p.mesh.geometry.attributes)) { a.clearUpdateRanges(); a.needsUpdate = true; }
+    for (const a of Object.values(p.mesh.geometry.attributes)) a.needsUpdate = true; // (what moved is in its update ranges, and stays there: cleared, only the next shape laid in would be sent)
     p.free = 0;
   }
   function resize(p, size) { close(p); RB.stats.mb += ((size - p.size) * 36) / 1e6; p.mesh.setGeometrySize(size, 0); p.size = size; }
