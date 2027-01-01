@@ -15,7 +15,7 @@
   const MB = window.MB, RB = (MB.roomBatch = {});
   const ROWS = 64, VOL = [256, 8], FLOOR = [512, 256, 4]; // (a place in each picture: F.tableShader's sizes)
   const LEAST = 1500, GROWS = 150000, MOST = 400000; // corners: the smallest batch; a batch grows where it is up to GROWS (it is sent again whole); past that another is opened
-  const BUDGET = 6;
+  const BUDGET = 6, SEND = 2e6; // (ms of work a frame; bytes of new batches a frame)
   RB.enabled = true;
   RB.stats = { rooms: 0, batches: 0, items: 0, mb: 0 };
   const rooms = new Map(), rows = new Array(ROWS).fill(null), kinds = new Map(); // grp -> its record; kind -> {mat, pages}
@@ -84,41 +84,56 @@
   // what rooms gone left, closed up (three.js leaves the end where it was when nothing is left at all)
   function close(p) {
     if (!p.free) return;
-    p.mesh.optimize(); if (!p.mesh.instanceCount) p.mesh._nextVertexStart = 0;
-    for (const a of Object.values(p.mesh.geometry.attributes)) a.needsUpdate = true; // (what moved is in its update ranges, and stays there: cleared, only the next shape laid in would be sent)
-    p.free = 0;
+    p.mesh.optimize(); if (!p.mesh.instanceCount) p.mesh._nextVertexStart = p.mesh._nextIndexStart = 0;
+    for (const a of [...Object.values(p.mesh.geometry.attributes), p.mesh.geometry.index]) if (a) a.needsUpdate = true; // (what moved is in its update ranges, and stays there: cleared, only the next shape laid in would be sent)
+    p.free = p.freeI = 0;
   }
-  function resize(p, size) { close(p); RB.stats.mb += ((size - p.size) * 36) / 1e6; p.mesh.setGeometrySize(size, 0); p.size = size; }
-  const usedOf = (p) => p.size - p.mesh.unusedVertexCount - p.free;
+  // (corners, and the index that makes triangles of them: js/room-pack.js)
+  const bytes = (n, ni) => n * 36 + ni * 4, room = (p, n, ni) => p.mesh.unusedVertexCount >= n && p.mesh.unusedIndexCount >= ni && p.mesh.instanceCount < p.most - 1;
+  const usedOf = (p) => p.size - p.mesh.unusedVertexCount - p.free, usedI = (p) => p.sizeI - p.mesh.unusedIndexCount - p.freeI;
+  function resize(p, size, sizeI) { close(p); RB.stats.mb += (bytes(size, sizeI) - bytes(p.size, p.sizeI)) / 1e6; p.mesh.setGeometrySize(size, sizeI); p.size = size; p.sizeI = sizeI; }
   // a batch more than half empty, well after the last room came or went: made smaller, one a frame
   const all = () => [...kinds.values()].flatMap((k) => [...k.pages.values()].flat());
   let quiet = 0, busy = 0;
   function trim() {
     if (busy || !quiet || performance.now() - quiet < 1500) return;
     const p = all().find((q) => q.size > 20000 && usedOf(q) < q.size * 0.5);
-    if (p) resize(p, Math.max(LEAST, Math.ceil(usedOf(p) * 1.15))); else quiet = 0;
+    if (p) resize(p, Math.max(LEAST, Math.ceil(usedOf(p) * 1.15)), Math.max(LEAST * 3, Math.ceil(usedI(p) * 1.15))); else quiet = 0;
   }
-  // a batch of kind k with room for n corners (recv: it takes the sun's shadows)
-  function pageFor(k, recv, n) {
+  // a batch of kind k with room for n corners and an index of ni (recv: it takes the sun's shadows)
+  function pageFor(k, recv, n, ni) {
     if (!k.pages.has(recv)) k.pages.set(recv, []);
     const L = k.pages.get(recv);
-    for (const p of L) if (p.mesh.unusedVertexCount >= n && p.mesh.instanceCount < p.most - 1) return p;
-    for (const p of L) if (p.free >= n && p.mesh.instanceCount < p.most - 1) { close(p); if (p.mesh.unusedVertexCount >= n) return p; }
+    for (const p of L) if (room(p, n, ni)) return p;
+    for (const p of L) if (p.free && p.free + p.mesh.unusedVertexCount >= n && p.freeI + p.mesh.unusedIndexCount >= ni) { close(p); if (room(p, n, ni)) return p; }
     for (const p of L) {
       const size = Math.ceil((usedOf(p) + n) * 1.35);
       if (size > GROWS || p.mesh.instanceCount >= p.most - 1) continue;
-      resize(p, size);
+      resize(p, size, Math.ceil((usedI(p) + ni) * 1.35));
       return p;
     }
-    const size = Math.max(Math.ceil(n * 1.1), LEAST, Math.min(MOST, Math.ceil(L.reduce((a, q) => a + q.size, 0) * 0.6))), most = 512, mesh = new T.BatchedMesh(most, size, 0, k.mat);
+    const size = Math.max(Math.ceil(n * 1.1), LEAST, Math.min(MOST, Math.ceil(L.reduce((a, q) => a + q.size, 0) * 0.6))), sizeI = Math.ceil(size * Math.max(1, ni / n) * 1.1), most = 512, mesh = new T.BatchedMesh(most, size, sizeI, k.mat);
     mesh.name = 'rooms:' + k.key; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = recv; mesh.sortObjects = !!k.mat.transparent; mesh.matrixAutoUpdate = false;
     mesh.userData.interior = true; mesh.raycast = () => {};
-    const p = { mesh, size, most, free: 0, ready: false };
+    const p = { mesh, size, sizeI, most, free: 0, freeI: 0 };
     L.push(p);
-    RB.stats.batches++; RB.stats.mb += (size * 36) / 1e6;
+    RB.stats.batches++; RB.stats.mb += bytes(size, sizeI) / 1e6;
     return p;
   }
-  // the meshes' triangles of one kind as one shape in the frame of `to`'s room: list [{g, start, count, M: [matrices], copy}]
+  // (each corner once: js/room-pack.js, off the main thread)
+  let packer = null, asked = 0; const packing = new Map();
+  function pack(A) {
+    if (packer === null) {
+      try {
+        packer = new Worker('js/room-pack.js?v=545');
+        packer.onmessage = (e) => { const q = packing.get(e.data.id); packing.delete(e.data.id); if (q) q.res(e.data); };
+        packer.onerror = () => { packer = false; for (const q of packing.values()) q.rej(new Error('js/room-pack.js')); packing.clear(); };
+      } catch (e) { packer = false; }
+    }
+    if (!packer) return Promise.resolve(MB.roomPack(A));
+    return new Promise((res, rej) => { const id = ++asked; packing.set(id, { res, rej }); packer.postMessage({ id, ...A }, [A.pos.buffer, A.nrm.buffer, A.col.buffer, A.uv.buffer]); });
+  }
+  // the meshes' triangles of one kind as one shape (a promise of it) in the frame of `to`'s room: list [{g, start, count, M: [matrices], copy}]
   function shapeOf(list) {
     let n = 0;
     for (const q of list) n += q.count * q.M.length;
@@ -140,10 +155,13 @@
         }
       }
     }
-    const G = new T.BufferGeometry();
-    G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('normal', new T.BufferAttribute(nrm, 4, true)); G.setAttribute('color', new T.BufferAttribute(col, 4, true)); G.setAttribute('uv', new T.BufferAttribute(uv, 2));
-    G.boundingBox = new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1)); G.boundingSphere = G.boundingBox.getBoundingSphere(new T.Sphere());
-    return G;
+    const box = new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1));
+    return pack({ pos, nrm, col, uv }).then((q) => {
+      const G = new T.BufferGeometry();
+      G.setAttribute('position', new T.BufferAttribute(q.pos, 3)); G.setAttribute('normal', new T.BufferAttribute(q.nrm, 4, true)); G.setAttribute('color', new T.BufferAttribute(q.col, 4, true)); G.setAttribute('uv', new T.BufferAttribute(q.uv, 2)); G.setIndex(new T.BufferAttribute(q.idx, 1));
+      G.boundingBox = box; G.boundingSphere = box.getBoundingSphere(new T.Sphere());
+      return G;
+    });
   }
 
   // (every object under o; not those of a three.js LOD, which picks among its own: js/interiors-live.js `twice`)
@@ -180,20 +198,37 @@
       }
       gone.push(o);
     });
-    const fresh = []; let t0 = performance.now();
+    const fresh = (r.fresh = []), on = new Set(); let t0 = performance.now();
     for (const q of lots.values()) {
-      const G = shapeOf(q.list), n = G.attributes.position.count;
-      if (!n) continue;
-      const p = pageFor(q.k, q.recv, n), gi = p.mesh.addGeometry(G), ii = p.mesh.addInstance(gi);
+      if (!q.list.some((l) => l.count)) continue;
+      q.G = shapeOf(q.list); q.G.catch(() => {});
+      if (performance.now() - t0 > BUDGET) { await nextFrame(); if (!alive()) { RB.free(grp); return false; } t0 = performance.now(); }
+    }
+    for (const q of lots.values()) {
+      if (!q.G) continue;
+      const G = await q.G; if (!alive()) { RB.free(grp); return false; }
+      const n = G.attributes.position.count, ni = G.index.count, p = pageFor(q.k, q.recv, n, ni), gi = p.mesh.addGeometry(G), ii = p.mesh.addInstance(gi);
       p.mesh.setMatrixAt(ii, q.base.matrixWorld); p.mesh.setColorAt(ii, new T.Vector4(q.color.r, q.color.g, q.color.b, row)); p.mesh.setVisibleAt(ii, false);
-      r.items.push({ p, gi, ii, n }); RB.stats.items++;
+      r.items.push({ p, gi, ii, n, ni }); RB.stats.items++;
       if (q.base !== grp) r.moving.push({ p, ii, o: q.base, was: q.base.matrixWorld.elements.slice() });
-      if (!p.ready) { p.ready = true; fresh.push(p.mesh); }
+      if (!p.up) { p.up = new Promise((q) => { p.isUp = q; }); fresh.push(p); }
+      on.add(p);
       if (performance.now() - t0 > BUDGET) { await nextFrame(); if (!alive()) { RB.free(grp); return false; } t0 = performance.now(); }
     }
     for (const o of gone) { o.visible = false; if (!leaves.has(o)) o.parent.remove(o); o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }
-    // (new batches: their shaders ready before they are in the picture)
-    if (fresh.length) { const g = new T.Group(); for (const m of fresh) g.add(m); await host.makeReady(g); for (const m of fresh) host.scene.add(m); }
+    // new batches: their shaders ready, then into the scene with nothing of theirs shown yet, a few a frame: each sends its
+    // shapes and its material's maps to the graphics card the first time it is drawn, and all of a room's at once held
+    // the picture up for half a second
+    if (fresh.length) {
+      try {
+        const g = new T.Group(); for (const p of fresh) g.add(p.mesh);
+        await host.makeReady(g);
+        let sent = 0;
+        for (const p of fresh) { host.scene.add(p.mesh); p.isUp(); sent += p.size * 36; if (sent > SEND || p.mesh.material.map) { sent = 0; await nextFrame(); } }
+      } finally { for (const p of fresh) { if (p.mesh.parent !== host.scene) host.scene.add(p.mesh); p.isUp(); } }
+    }
+    r.fresh = null;
+    await Promise.all([...on].map((p) => p.up)); // (another room's batches, still on their way)
     if (!alive()) { RB.free(grp); return false; }
     return true;
   }
@@ -207,10 +242,11 @@
   RB.free = function (grp) {
     const r = rooms.get(grp);
     if (!r) return;
-    for (const q of r.items) { q.p.mesh.deleteGeometry(q.gi); q.p.free += q.n; RB.stats.items--; }
+    for (const p of r.fresh || []) { if (!p.mesh.parent) host.scene.add(p.mesh); p.isUp(); } // (left half made: its new batches are for the next room)
+    for (const q of r.items) { q.p.mesh.deleteGeometry(q.gi); q.p.free += q.n; q.p.freeI += q.ni; RB.stats.items--; }
     rooms.delete(grp); rows[r.row] = null; quiet = performance.now(); RB.stats.rooms = rooms.size;
     // (an empty batch past a kind's first: let go)
-    for (const k of kinds.values()) for (const [recv, L] of k.pages) if (L.length > 1) k.pages.set(recv, L.filter((p, i) => { if (i === 0 || p.mesh.instanceCount || !p.mesh.parent) return true; p.mesh.parent.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.dispose(); RB.stats.batches--; RB.stats.mb -= (p.size * 36) / 1e6; return false; }));
+    for (const k of kinds.values()) for (const [recv, L] of k.pages) if (L.length > 1) k.pages.set(recv, L.filter((p, i) => { if (i === 0 || p.mesh.instanceCount || !p.mesh.parent) return true; p.mesh.parent.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.dispose(); RB.stats.batches--; RB.stats.mb -= bytes(p.size, p.sizeI) / 1e6; return false; }));
   };
   RB.sync = function () {
     trim();
@@ -225,8 +261,8 @@
     }
   };
   // (how much of the batches' room is in use, MB)
-  RB.use = () => { const mb = (f) => Math.round((all().reduce((a, p) => a + f(p), 0) * 36) / 1e6); return { mb: mb((p) => p.size), used: mb(usedOf), batches: RB.stats.batches, kinds: kinds.size }; };
+  RB.use = () => { const mb = (f) => Math.round(all().reduce((a, p) => a + f(p), 0) / 1e6); return { mb: mb((p) => bytes(p.size, p.sizeI)), used: mb((p) => bytes(usedOf(p), usedI(p))), batches: RB.stats.batches, kinds: kinds.size }; };
   // (for tests and measuring: triangles in the batches, of the rooms shown)
-  RB.tris = () => [...rooms.values()].reduce((s, r) => s + (r.on ? r.items.reduce((a, q) => a + q.n / 3, 0) : 0), 0);
+  RB.tris = () => [...rooms.values()].reduce((s, r) => s + (r.on ? r.items.reduce((a, q) => a + q.ni / 3, 0) : 0), 0);
   RB.meshes = () => all().map((p) => p.mesh);
 })();
