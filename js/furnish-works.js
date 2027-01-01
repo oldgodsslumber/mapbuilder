@@ -20,7 +20,7 @@
   // every one: (part name, x, y its middle, z what it stands on)
   F.worksKit = (c, m) => {
     const { hi, N, R, box, lathe, rod, Q } = c, kS = lin(STEEL), kD = lin(DARK), T = {};
-    const S = (T.S = (n, mat, a, b, y0, y1, z0, z1, k) => (hi && Math.min(b - a, y1 - y0, z1 - z0) > 0.0195 && !/glass|mirror|screen|lamp/.test(mat) ? box(n, mat, a, b, y0, y1, z0, z1, 0.002, k, JR) : box(n, mat, a, b, y0, y1, z0, z1, 0, k, SJ))), cyl = (T.cyl = (n, mat, o, ax, r, l, k, q = 14) => lathe(n, mat, o, ax, [[0, r], [l, r]], N(q, 6), k));
+    const S = (T.S = (n, mat, a, b, y0, y1, z0, z1, k) => (hi && Math.min(b - a, y1 - y0, z1 - z0) > 0.0195 && Math.max(b - a, y1 - y0, z1 - z0) < 0.7 && !/glass|mirror|screen|lamp|^stone$/.test(mat) ? box(n, mat, a, b, y0, y1, z0, z1, 0.002, k, JR) : box(n, mat, a, b, y0, y1, z0, z1, 0, k, SJ))), cyl = (T.cyl = (n, mat, o, ax, r, l, k, q = 14) => lathe(n, mat, o, ax, [[0, r], [l, r]], N(q, 6), k));
     // a wheel on the floor from x to x + w, its middle at y
     T.wheel = (n, x, y, r, w, k) => { if (!hi) return S(n, 'rubber', x, x + w, y - r * 0.8, y + r * 0.8, 0, r * 2, k); cyl(n, 'rubber', [x, y, r], X, r, w, k); S(n, 'rubber', x + 0.0004, x + w - 0.0004, y - r * 0.24, y + r * 0.24, 0, r * 0.4, k); };
     T.ring = (n, mat, o, ax, r, t, k) => { if (hi) m.as(n, mat, () => torus(m, o, ax, r, t, 20, 6, k), JT); else lathe(n, mat, o.map((v, i) => v - ax[i] * t), ax, [[0, r + t], [2 * t, r + t]], 8, k); };

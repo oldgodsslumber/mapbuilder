@@ -16,7 +16,7 @@
   const alongY = (c, m) => (name, mat, pts, ya, yb, r, k, o) => { if (!o || o.axis !== 'y') return c.prism(name, mat, pts, ya, yb, r, k, o); let ar = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; ar += p[0] * q[1] - q[0] * p[1]; }); m.as(name, mat, () => F.slab(m, { o: [0, 0, 0], u: X, v: Z, w: [0, -1, 0] }, ar < 0 ? pts.slice().reverse() : pts, -yb, -ya, 0, k, { nE: 1, nT: 1 }), { joint: true }); };
   // ---- pallet racking --------------------------------------------------------------------------------------------------
   F.family({
-    id: 'palletrack', name: 'Pallet racking', kind: 'storage', budget: { l0: 16000, l1: 900 },
+    id: 'palletrack', name: 'Pallet racking', kind: 'storage', budget: { l0: 30000, l1: 900 },
     slots: { look: ['teardrop', 'mesh', 'timber', 'bolted'], goods: ['build', 'stone', 'oil'] }, dims: { w: () => [1.35, 2.9], d: () => [0.92, 1.15], h: () => [2.1, 3.0] },
     rules: () => [], styles: styles(['teardrop', 'mesh', 'timber', 'bolted']), palette, details: () => ['upright', 'beam', 'pallet', 'load'],
     build(s, lod, m) {

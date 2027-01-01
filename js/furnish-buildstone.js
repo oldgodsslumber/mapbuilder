@@ -195,7 +195,7 @@
 
   // ---- what a mason works with ----------------------------------------------------------------------------------------------
   F.family({
-    id: 'masonboard', name: "Masons' tools", kind: 'display', budget: { l0: 26000, l1: 900 },
+    id: 'masonboard', name: "Masons' tools", kind: 'display', budget: { l0: 32000, l1: 900 },
     slots: Object.assign({ look: ['pegs', 'timber', 'slat', 'steel'] }, WOODY), dims: { w: () => [1.3, 2.8], d: () => [0.42, 0.52], h: () => [2.0, 2.2] },
     rules: () => [], styles: styles(['pegs', 'timber', 'slat', 'steel']), palette, details: () => ['back', 'shelf', 'trowel', 'bucket'],
     build(s, lod, m) {
