@@ -536,8 +536,8 @@
     const hung = laid ? LL.join({ at, plan, grp }, host.THREE, C, set) : null;
     lightRoom(C, grp, set, lod);
     const light = lod || plan.up ? null : shadeRoom(C, plan, grp.userData.roomLights, keyOf(b.id, unit));
-    // (into the batches all the rooms share, hidden there until `show`; not a drawn building's, a stair's or an export's)
-    if (RB && !still && !laid && !up) { await RB.take({ grp, set, C, plan }, () => !gone()); if (gone()) { drop(grp); giveSet(C, set); return null; } }
+    // (into the batches all the rooms share, hidden there until `show`; not a stair's or an export's)
+    if (RB && !still && !up) { await RB.take({ grp, set, C, plan, hung }, () => !gone()); if (gone()) { drop(grp); giveSet(C, set); return null; } }
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
     if (!still) {

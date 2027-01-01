@@ -135,6 +135,9 @@ try {
     for (let i = 0, last = null, k = 0; i < 120 && k < 12; i++) { await new Promise((r) => setTimeout(r, 250)); const c = MB.interiorsLive.current(), n = c && c.id + '/' + c.unit; k = n && n === last ? k + 1 : 0; last = n; }
     const id = MB.interiorsLive.current().id, unit = MB.interiorsLive.current().unit;
     const tall = () => { let n = 0, sum = 0; const grp = MB.view3d.walkHost().scene.getObjectByName('interior:' + id); if (!grp) return ['no room', id, MB.interiorsLive.current(), MB.view3d.walkHost().scene.children.map((q) => q.name).filter(Boolean)]; grp.traverse((o) => { if (o.isMesh && o.userData.spec) { o.geometry.computeBoundingBox(); sum += o.geometry.boundingBox.max.y; n++; } }); return [n, +sum.toFixed(3)]; };
+    MB.roomBatch.enabled = false; // (its pieces as meshes of their own, to measure: js/room-batch.js)
+    MB.interiorsLive.enabled = false; await MB.interiorsLive.check(); MB.interiorsLive.enabled = true;
+    for (let i = 0; i < 120; i++) { await new Promise((r) => setTimeout(r, 250)); const c = MB.interiorsLive.current(); if (c && c.id === id && c.unit === unit) break; }
     const now = tall(), old0 = MB.interiorsLive.enabled;
     MB.catalogVersions.old[77] = files;
     MB.roomBake.entry(MB.doc.get('buildings', id), unit).cv = 77;

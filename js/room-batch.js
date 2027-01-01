@@ -13,8 +13,8 @@
 // drawn as it was. Nothing of this is saved: how it is drawn, never what is there.
 (function () {
   const MB = window.MB, RB = (MB.roomBatch = {});
-  const ROWS = 32, VOL = [256, 8], FLOOR = [512, 256, 4]; // (a place in each picture: F.tableShader's sizes)
-  const LEAST = 1500, MOST = 260000; // corners a batch has room for at least; each more of a kind has half again what the kind has, up to MOST
+  const ROWS = 64, VOL = [256, 8], FLOOR = [512, 256, 4]; // (a place in each picture: F.tableShader's sizes)
+  const LEAST = 1500, GROWS = 150000, MOST = 400000; // corners: the smallest batch; a batch grows where it is up to GROWS (it is sent again whole); past that another is opened
   const BUDGET = 6;
   RB.enabled = true;
   RB.stats = { rooms: 0, batches: 0, items: 0, mb: 0 };
@@ -67,29 +67,50 @@
   RB.lit = (set) => { for (const r of rooms.values()) if (r.set === set) put(r); };
 
   // ---- the batches -------------------------------------------------------------------------------
+  // (an older catalog's material of the same name may be another: js/catalogs.js)
+  const catalogs = [], catalog = (F) => { let i = catalogs.indexOf(F); if (i < 0) i = catalogs.push(F) - 1; return i ? 'c' + i + ':' : ''; };
   // the one material of a kind, made from a room's own copy
   function materialOf(C, m) {
-    const sh = m.share, key = sh.id ? 'f:' + sh.id : sh.like + [m.side, m.roughness, m.metalness, m.opacity, m.transparent, m.depthWrite, m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity, m.envMapIntensity].join();
+    const sh = m.share, key = catalog(C.F) + (sh.id ? 'f:' + sh.id : sh.like + [m.side, m.roughness, m.metalness, m.opacity, m.transparent, m.depthWrite, m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity, m.envMapIntensity].join());
     let k = kinds.get(key);
     if (k) return k;
     const mat = m.clone(), hook = sh.id ? m.hookOf : sh.hook;
     if (mat.color) mat.color.setRGB(1, 1, 1);
     mat.vertexColors = true;
-    if (hook) { mat.onBeforeCompile = (s) => hook(s, table); const name = 'rooms:' + (sh.id ? String(m.onBeforeCompile) : 'shell'); mat.customProgramCacheKey = () => name; } else mat.customProgramCacheKey = () => 'rooms:plain';
+    if (hook) { mat.onBeforeCompile = (s) => hook(s, table); const name = 'rooms:' + catalog(C.F) + (sh.id ? String(m.onBeforeCompile) : 'shell'); mat.customProgramCacheKey = () => name; } else mat.customProgramCacheKey = () => 'rooms:plain';
     kinds.set(key, (k = { key, mat, pages: new Map() }));
     return k;
+  }
+  // what rooms gone left, closed up (three.js leaves the end where it was when nothing is left at all)
+  function close(p) {
+    if (!p.free) return;
+    p.mesh.optimize(); if (!p.mesh.instanceCount) p.mesh._nextVertexStart = 0;
+    for (const a of Object.values(p.mesh.geometry.attributes)) { a.clearUpdateRanges(); a.needsUpdate = true; }
+    p.free = 0;
+  }
+  function resize(p, size) { close(p); RB.stats.mb += ((size - p.size) * 36) / 1e6; p.mesh.setGeometrySize(size, 0); p.size = size; }
+  const usedOf = (p) => p.size - p.mesh.unusedVertexCount - p.free;
+  // a batch more than half empty, well after the last room came or went: made smaller, one a frame
+  const all = () => [...kinds.values()].flatMap((k) => [...k.pages.values()].flat());
+  let quiet = 0, busy = 0;
+  function trim() {
+    if (busy || !quiet || performance.now() - quiet < 1500) return;
+    const p = all().find((q) => q.size > 20000 && usedOf(q) < q.size * 0.5);
+    if (p) resize(p, Math.max(LEAST, Math.ceil(usedOf(p) * 1.15))); else quiet = 0;
   }
   // a batch of kind k with room for n corners (recv: it takes the sun's shadows)
   function pageFor(k, recv, n) {
     if (!k.pages.has(recv)) k.pages.set(recv, []);
     const L = k.pages.get(recv);
     for (const p of L) if (p.mesh.unusedVertexCount >= n && p.mesh.instanceCount < p.most - 1) return p;
-    for (const p of L) if (p.free >= n && p.mesh.instanceCount < p.most - 1) { // (what rooms gone left, drawn together)
-      p.mesh.optimize(); for (const a of Object.values(p.mesh.geometry.attributes)) a.needsUpdate = true;
-      p.free = 0;
-      if (p.mesh.unusedVertexCount >= n) return p;
+    for (const p of L) if (p.free >= n && p.mesh.instanceCount < p.most - 1) { close(p); if (p.mesh.unusedVertexCount >= n) return p; }
+    for (const p of L) {
+      const size = Math.ceil((usedOf(p) + n) * 1.35);
+      if (size > GROWS || p.mesh.instanceCount >= p.most - 1) continue;
+      resize(p, size);
+      return p;
     }
-    const size = Math.max(Math.ceil(n * 1.1), LEAST, Math.min(MOST, Math.ceil(L.reduce((a, q) => a + q.size, 0) * 0.5))), most = 128, mesh = new T.BatchedMesh(most, size, 0, k.mat);
+    const size = Math.max(Math.ceil(n * 1.1), LEAST, Math.min(MOST, Math.ceil(L.reduce((a, q) => a + q.size, 0) * 0.6))), most = 512, mesh = new T.BatchedMesh(most, size, 0, k.mat);
     mesh.name = 'rooms:' + k.key; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = recv; mesh.sortObjects = !!k.mat.transparent; mesh.matrixAutoUpdate = false;
     mesh.userData.interior = true; mesh.raycast = () => {};
     const p = { mesh, size, most, free: 0, ready: false };
@@ -125,22 +146,28 @@
     return G;
   }
 
+  // (every object under o; not those of a three.js LOD, which picks among its own: js/interiors-live.js `twice`)
+  const walk = (o, not, f) => { if (not.has(o)) return; f(o); if (!o.isLOD) for (const c of o.children) walk(c, not, f); };
+
   // ---- a room ------------------------------------------------------------------------------------
-  RB.take = async function (room, alive = () => true) {
+  RB.take = async (room, alive) => { busy++; try { return await take(room, alive); } catch (e) { console.warn('rooms drawn together', e); RB.free(room.grp); return false; } finally { busy--; quiet = performance.now(); } };
+  async function take(room, alive = () => true) {
     const { grp, set, C, plan } = room, F = C.F;
     if (!RB.enabled || !F.tableShader || !set) return false;
-    const LG = (RB.log = RB.log || []); let tt = performance.now(); const lap = (n) => { const q = performance.now(); LG.push([n, Math.round(q - tt)]); tt = q; };
-    if (!T) start(F); lap('start');
+    if (!T) start(F);
+    if (F.ROOM_ROW.WIDE !== wide) return false;
     const row = rows.indexOf(null);
     if (row < 0 || !fits(plan.room)) return false;
     const r = { grp, set, row, grid: plan.grid || [0, 0], got: null, items: [], moving: [], on: false };
     rows[row] = r; rooms.set(grp, r); RB.stats.rooms = rooms.size;
-    put(r); lap('put');
+    put(r);
     grp.updateMatrixWorld(true);
     // what goes together: a kind, a color, and what it moves with (the room, or a door's leaf on its pivot)
+    // (what moves by itself stays out: an elevator's doors, js/elevators.js; a drawn building's and a barn's, js/inside-live.js, js/barn-live.js)
+    const stays = new Set([...(grp.userData.lifts || []).flatMap((l) => l.leaves), ...(room.hung || []).flatMap((d) => [d.p, ...(d.secs || []), ...(d.leaves || []).map((l) => l.p || l)])]);
     const lots = new Map(), gone = [], inv = new T.Matrix4(), leaves = new Set((grp.userData.doors || []).filter((d) => !d.fixed).flatMap((d) => d.leaves.map((l) => l.obj))), ids = new Map(), idOf = (o) => { if (!ids.has(o)) ids.set(o, ids.size); return ids.get(o); };
-    grp.traverse((o) => {
-      if (!o.isMesh || o.isBatchedMesh || o.morphTargetInfluences || o.isSkinnedMesh) return;
+        walk(grp, stays, (o) => {
+      if (!o.isMesh  || o.isBatchedMesh || o.morphTargetInfluences || o.isSkinnedMesh) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       if (!mats.every((m) => m && m.share) || !o.geometry.attributes.normal || o.userData.keep) return;
       let base = grp; for (let p = o; p && p !== grp; p = p.parent) if (leaves.has(p)) { base = p; break; }
@@ -153,7 +180,7 @@
       }
       gone.push(o);
     });
-    lap('gather'); const fresh = []; let t0 = performance.now();
+    const fresh = []; let t0 = performance.now();
     for (const q of lots.values()) {
       const G = shapeOf(q.list), n = G.attributes.position.count;
       if (!n) continue;
@@ -166,10 +193,10 @@
     }
     for (const o of gone) { o.visible = false; if (!leaves.has(o)) o.parent.remove(o); o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }
     // (new batches: their shaders ready before they are in the picture)
-    if (fresh.length) { const g = new T.Group(); for (const m of fresh) g.add(m); tt = performance.now(); const pr = host.makeReady(g); lap('compile call ' + fresh.length); await pr; lap('compile wait'); for (const m of fresh) host.scene.add(m); }
+    if (fresh.length) { const g = new T.Group(); for (const m of fresh) g.add(m); await host.makeReady(g); for (const m of fresh) host.scene.add(m); }
     if (!alive()) { RB.free(grp); return false; }
     return true;
-  };
+  }
   RB.has = (grp) => rooms.has(grp);
   RB.show = function (grp, on = true) {
     const r = rooms.get(grp);
@@ -181,11 +208,12 @@
     const r = rooms.get(grp);
     if (!r) return;
     for (const q of r.items) { q.p.mesh.deleteGeometry(q.gi); q.p.free += q.n; RB.stats.items--; }
-    rooms.delete(grp); rows[r.row] = null; RB.stats.rooms = rooms.size;
+    rooms.delete(grp); rows[r.row] = null; quiet = performance.now(); RB.stats.rooms = rooms.size;
     // (an empty batch past a kind's first: let go)
     for (const k of kinds.values()) for (const [recv, L] of k.pages) if (L.length > 1) k.pages.set(recv, L.filter((p, i) => { if (i === 0 || p.mesh.instanceCount || !p.mesh.parent) return true; p.mesh.parent.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.dispose(); RB.stats.batches--; RB.stats.mb -= (p.size * 36) / 1e6; return false; }));
   };
   RB.sync = function () {
+    trim();
     for (const r of rooms.values()) {
       if (r.env !== r.set.env.value) { r.env = r.set.env.value; tabTex.image.data[(r.row * wide + 3) * 4 + 3] = r.env; tabTex.needsUpdate = true; }
       for (const q of r.moving) {
@@ -197,8 +225,8 @@
     }
   };
   // (how much of the batches' room is in use, MB)
-  RB.use = () => { let used = 0, all = 0; for (const k of kinds.values()) for (const L of k.pages.values()) for (const p of L) { all += p.size; used += p.size - p.mesh.unusedVertexCount - p.free; } return { mb: Math.round((all * 36) / 1e6), used: Math.round((used * 36) / 1e6), batches: RB.stats.batches, kinds: kinds.size }; };
+  RB.use = () => { const mb = (f) => Math.round((all().reduce((a, p) => a + f(p), 0) * 36) / 1e6); return { mb: mb((p) => p.size), used: mb(usedOf), batches: RB.stats.batches, kinds: kinds.size }; };
   // (for tests and measuring: triangles in the batches, of the rooms shown)
   RB.tris = () => [...rooms.values()].reduce((s, r) => s + (r.on ? r.items.reduce((a, q) => a + q.n / 3, 0) : 0), 0);
-  RB.meshes = () => [...kinds.values()].flatMap((k) => [...k.pages.values()].flat().map((p) => p.mesh));
+  RB.meshes = () => all().map((p) => p.mesh);
 })();
