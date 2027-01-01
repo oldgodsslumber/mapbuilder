@@ -294,6 +294,8 @@
       floor.add(r.value);
     }
     floor.position.copy(room.grp.position); floor.rotation.copy(room.grp.rotation);
+    if (RB) await RB.take({ grp: floor, set: room.set, C, plan: room.plan }, () => alive(room)); // (drawn with all the rooms: js/room-batch.js)
+    if (!alive(room)) { drop(floor); return; }
     await MB.view3d.walkHost().makeReady(floor);
     if (!alive(room)) { drop(floor); return; }
     floor.position.set(0, 0, 0); floor.rotation.set(0, 0, 0);
@@ -301,9 +303,9 @@
     const parts = floor.children.flatMap((g) => g.children);
     parts.forEach((m) => { m.visible = false; });
     room.grp.add(floor);
-    for (let i = 0; i < parts.length; i++) { parts[i].visible = true; parts[i].frustumCulled = false; if (i % 6 === 5) { await nextFrame(); if (!alive(room)) return; } }
+    for (let i = 0; i < parts.length; i++) { parts[i].visible = true; parts[i].frustumCulled = false; if (i % 6 === 5) { await nextFrame(); if (!alive(room)) { if (RB) RB.free(floor); return; } } }
     await nextFrame(); await nextFrame();
-    if (!alive(room)) return;
+    if (!alive(room)) { if (RB) RB.free(floor); return; }
     parts.forEach((m) => { m.frustumCulled = true; });
     room.fitted.set(k, floor);
     IL.fitMs = Math.round(performance.now() - t0);
@@ -311,7 +313,7 @@
   }
   function showFloors(room) {
     const z = (MB.walk.where().z - room.at.frame.z) / room.at.room.fh;
-    for (const [k, g] of room.fitted) g.visible = Math.abs(z - k) < 0.95;
+    for (const [k, g] of room.fitted) { g.visible = Math.abs(z - k) < 0.95; if (RB) RB.show(g, g.visible); }
   }
   // the floors you are near built, one at a time; those far off let go
   function fitFloors(room) {
@@ -536,8 +538,8 @@
     const hung = laid ? LL.join({ at, plan, grp }, host.THREE, C, set) : null;
     lightRoom(C, grp, set, lod);
     const light = lod || plan.up ? null : shadeRoom(C, plan, grp.userData.roomLights, keyOf(b.id, unit));
-    // (into the batches all the rooms share, hidden there until `show`; not a stair's or an export's)
-    if (RB && !still && !up) { await RB.take({ grp, set, C, plan, hung }, () => !gone()); if (gone()) { drop(grp); giveSet(C, set); return null; } }
+    // (into the batches all the rooms share, hidden there until `show`; not an export's)
+    if (RB && !still) { await RB.take({ grp, set, C, plan, hung }, () => !gone()); if (gone()) { drop(grp); giveSet(C, set); return null; } }
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
     if (!still) {
@@ -602,7 +604,7 @@
     return { grp, cuts, pits: at.pits || [], wins, tris: trisOf(room), recipe: plan.room.recipe, done: () => { drop(grp); giveSet(C, room.set); } };
   };
   // (geometry only: the materials are the set's, used again)
-  const drop = (grp) => { if (RB) RB.free(grp); if (grp.parent) grp.parent.remove(grp); grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); };
+  const drop = (grp) => { if (RB) grp.traverse((o) => { if (RB.has(o)) RB.free(o); }); if (grp.parent) grp.parent.remove(grp); grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); };
   // the walls cut, the cellars dug and the painted windows hidden for every room standing, nearest first
   let order = [];
   function openings() {
