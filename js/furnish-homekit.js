@@ -242,7 +242,7 @@
         }
         if (pull === 'cup' && drawer) { if (hi) loft('pull.' + name, 'brass', [0, 0.35, 0.7, 1].map((f) => { const r = 0.036 * Math.sqrt(1 - f * f * 0.98); return Array.from({ length: 14 }, (_, i) => { const a = Math.PI + (i / 13) * Math.PI; return [x + Math.cos(a) * r, y + 0.001 + Math.sin(a) * r * 0.62, z - 0.012 + f * 0.028]; }); }), kP); else box('pull.' + name, 'brass', x - 0.036, x + 0.036, y - 0.022, y + 0.001, z - 0.012, z + 0.016, 0, kP); return; }
         const wood = pull === 'wood', c = pull === 'mixed' ? K.lin(MIX[(nth * 5 + (nth >> 1)) % MIX.length]) : kP;
-        lathe('pull.' + name, wood ? mat : pull === 'mixed' ? 'china' : 'brass', P3([x, y + 0.001, z]), P3([0, -1, 0]), [[0, 0.007], [0.009, 0.0065], [0.015, wood ? 0.017 : 0.014], [0.022, wood ? 0.015 : 0.011]], N(14, 4), c);
+        lathe('pull.' + name, wood ? mat : pull === 'mixed' ? 'china' : 'brass', P3([x, y + 0.001, z]), P3([0, -1, 0]), !hi ? [[0, 0.007], [0.015, 0.014], [0.022, 0.011]] : wood ? [[0, 0.0085], [0.006, 0.0068], [0.0105, 0.0095], [0.0135, 0.0158], [0.0165, 0.0172], [0.0195, 0.0158], [0.022, 0.0095]] : [[0, 0.0125], [0.0018, 0.0122], [0.003, 0.0076], [0.0085, 0.0056], [0.0115, 0.0085], [0.0145, 0.0135], [0.0178, 0.0138], [0.0205, 0.0112], [0.022, 0.006]], N(20, 4), c);
       };
       const front = (name, a, b, c, d, y, o = {}) => {
         const t = 0.019, dr = !!o.drawer, w = b - a, h = d - c, f = Math.min(0.055, w * 0.22, h * 0.28), framed = hi && ((face === 'shaker' && w > 0.16 && h > 0.12) || (face === 'lip' && w > 0.1 && h > 0.08));
