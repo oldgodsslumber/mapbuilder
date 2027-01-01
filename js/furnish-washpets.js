@@ -85,7 +85,7 @@
   // something thrown in a drum or a basket: one crumpled skin, its folds running round it
   F.wad = (m, n, x, y, z, a, b, h, k, sd, o = {}) => {
     const f = (i) => (Math.sin(sd * 12.9898 + i * 78.233) * 43758.5453) % 1, p = [1, 2, 3, 4, 5].map((i) => f(i) * 6.28), cr = (t) => 1 - Math.pow(Math.abs(Math.sin(t)), 0.6);
-    F.skin(m, n, o.mat || 'fabric', 11, 24, (u, v) => { const t = PI * u, s = v * 2 * PI, q = Math.sin(t), lf = 0.16 * cr(s * 1.5 + 3 * u + p[0]) + 0.13 * cr(s * 2.5 - 4.2 * u + p[1]) + 0.1 * cr(u * 8 + Math.sin(s + p[2]) * 1.6 + p[3]), w = 0.78 + 0.1 * Math.sin(2 * s + p[4]) + lf; return [x + Math.cos(s) * q * a * w, y + Math.sin(s) * q * b * w, z - Math.cos(t) * h * (0.8 + lf * 1.1 * Math.min(1, q * 2.5))]; }, o.band ? (u, v) => (Math.floor(u * 9 + Math.sin(v * 2 * PI + p[2]) * 0.6) % 2 ? k : o.band) : k, { wrap: true, flip: true, as: { solid: false } });
+    F.skin(m, n, o.mat || 'fabric', o.nu || 11, o.nv || 24, (u, v) => { const t = PI * u, s = v * 2 * PI, q = Math.sin(t), lf = 0.16 * cr(s * 1.5 + 3 * u + p[0]) + 0.13 * cr(s * 2.5 - 4.2 * u + p[1]) + 0.1 * cr(u * 8 + Math.sin(s + p[2]) * 1.6 + p[3]), w = 0.78 + 0.1 * Math.sin(2 * s + p[4]) + lf; return [x + Math.cos(s) * q * a * w, y + Math.sin(s) * q * b * w, z - Math.cos(t) * h * (0.8 + lf * 1.1 * Math.min(1, q * 2.5))]; }, o.band ? (u, v) => (Math.floor(u * 9 + Math.sin(v * 2 * PI + p[2]) * 0.6) % 2 ? k : o.band) : k, { wrap: true, flip: true, as: { solid: false } });
   };
   // a laundry basket about (x, y) on z: walls that lean out, slots all round them, a rolled rim with two grips; load: colors heaped in it
   F.hamper = (m, n, x, y, z, w, d, h, k, load, sd = 1) => {

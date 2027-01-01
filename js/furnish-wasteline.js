@@ -12,7 +12,7 @@
   // one thing lying on a heap at p: what: bags, card, cans, wood
   const bit = (c, P, n, what, p, i) => {
     const r = P.rand(i, 5), t = P.rand(i, 6) * 2 * PI, pk = Math.floor(P.rand(i, 11) * 97), u = [Math.cos(t), Math.sin(t), P.flat ? 0 : 0.5 * (P.rand(i, 7) - 0.5)], a = K.unit(u), w = K.unit(K.cross(Z, a));
-    if (what === 'bags') { const s = 0.24 + 0.12 * r; c.ball(n, 'plastic', p[0], p[1], p[2] + s * (P.flat ? 0.7 : 0.25), s, at(pk, BAGS), 8, { s: [1.25, 0.95, 0.72] }); if (c.hi && i % 2) c.Lt(n, 'plastic', [p[0], p[1], p[2] + s * 0.85], Z, [[0, 0.05], [0.05, 0.03], [0.09, 0.06]], at(pk, BAGS), 6); }
+    if (what === 'bags') { const s = 0.24 + 0.12 * r; if (c.hi) F.wad(c.m, n, p[0], p[1], p[2] + s * (P.flat ? 0.7 : 0.25), s * 1.3, s, s * 0.82, at(pk, BAGS), i * 1.37 + pk, { mat: 'plastic', nu: 7, nv: 12 }); else c.ball(n, 'plastic', p[0], p[1], p[2] + s * (P.flat ? 0.7 : 0.25), s, at(pk, BAGS), 8, { s: [1.25, 0.95, 0.72] }); if (c.hi && i % 2) c.Lt(n, 'plastic', [p[0], p[1], p[2] + s * 0.85], Z, [[0, 0.05], [0.05, 0.03], [0.09, 0.06]], at(pk, BAGS), 6); }
     else if (what === 'card') { const s = 0.3 + 0.35 * r; if (i % 3) c.Q.poly(n, 'carton', [p[0], p[1], p[2] + 0.06], a, w, [[-s, -s * 0.7], [s, -s * 0.7], [s, s * 0.7], [-s, s * 0.7]], 0.03, at(pk, T.kraft)); else { const h = s * 0.7; c.Q.poly(n, 'carton', [p[0], p[1], p[2] + h * (P.flat ? 0.5 : 0.4)], a, w, [[-s * 0.7, -s * 0.5], [s * 0.7, -s * 0.5], [s * 0.7, s * 0.5], [-s * 0.7, s * 0.5]], h, at(pk, T.kraft)); } }
     else if (what === 'cans') { const s = 0.05 + 0.03 * r; if (i % 4 === 0) c.ball(n, 'plastic', p[0], p[1], p[2] + 0.03, 0.16 + 0.08 * r, at(pk, [lin(0xd8e4e8), lin(0x9ab8c8), lin(0xd8d8d2)]), 7, { s: [1.3, 1, 0.6] }); else c.Lt(n, i % 3 ? 'chrome' : 'plastic', [p[0], p[1], p[2] + 0.03], a, [[-s * 2, s * 0.8], [-s * 1.7, s], [s * 1.6, s], [s * 2.2, s * 0.45]], at(pk, CANS), 7); }
     else if (i % 3) { const s = 0.5 + 0.6 * r; c.Q.poly(n, 'pine', [p[0], p[1], p[2] + 0.07], a, w, [[-s, -0.06], [s, -0.06], [s, 0.06], [-s, 0.06]], 0.045, dim(at(pk, [T.pine, lin(0x8a6a48), lin(0xa8997e)]), 0.8 + 0.3 * r)); } else { const s = 0.13 + 0.12 * r; c.Q.poly(n, i % 2 ? 'brick' : 'concrete', [p[0], p[1], p[2] + s * 0.3], a, w, [[-s, -s * 0.7], [s * 0.8, -s], [s, s * 0.6], [-s * 0.7, s * 0.9]], s * 1.1, i % 2 ? BRICK : CONC); }
@@ -21,7 +21,7 @@
   const GROUND = { bags: lin(0x4a4a48), card: lin(0xa07a50), cans: lin(0x8a9498), wood: lin(0x8a7a66) };
 
   millFam('wasteline', 'Waste and recycling', {
-    bunker: kind([7, 40], [5, 12], [5, 9], 60000, 4200), heapwall: kind([4, 9], [3.4, 7], [1.5, 3.5], 26000, 1700), furnace: kind([6, 13], [5, 10], [5.2, 10], 44000, 3600), gasclean: kind([3, 5.5], [3, 5.5], [5, 9], 28000, 2200),
+    bunker: kind([7, 40], [5, 12], [5, 9], 90000, 4200), heapwall: kind([4, 9], [3.4, 7], [1.5, 3.5], 40000, 1700), furnace: kind([6, 13], [5, 10], [5.2, 10], 44000, 3600), gasclean: kind([3, 5.5], [3, 5.5], [5, 9], 28000, 2200),
     sortbelt: kind([7, 24], [2.4, 4], [2.8, 3.6], 60000, 4600), baler: kind([4.5, 8], [2, 3.2], [2.2, 3], 22000, 1600), chute: kind([5, 13], [2.8, 3.8], [3.4, 3.6], 26000, 1900),
   }, { bunker: ['wall'], heapwall: ['wall'], furnace: ['furnace'], gasclean: ['filter'], sortbelt: ['platform'], baler: ['baler'], chute: ['chute'] }, {
     bunker: plant((c, P) => {
