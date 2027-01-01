@@ -717,8 +717,7 @@
   function tellerKit(T, nm, cx, y0, z, kP, seed, i) {
     const { box } = T, kD = lin(0x24262a), kG = lin(0x8f959b), kPa = lin(0xf4f2ea), kB = lin(0x8fa88a), kBand = [lin(0xc9a14a), lin(0x3a6a9a), lin(0xa8443a)], z0 = z - 0.0005, SQ = { as: { sharp: true } }, r2 = F.rng(((seed >>> 0) * 7 + i * 131 + 17) >>> 0);
     const b = (n, mat, a, c, d, e, f, g, r, k, o) => box(nm + '.' + n, mat, cx + a, cx + c, y0 + d, y0 + e, z0 + f, z0 + g, r, k, o);
-    b('keys', 'plastic', -0.2, 0.2, 0.34, 0.46, 0, 0.018, 0.004, kD); for (let q = 0; q < 4; q++) b('keys.row', 'plastic', -0.188, 0.188, 0.351 + q * 0.026, 0.372 + q * 0.026, 0.0175, 0.0225, 0, kG, SQ);
-    b('mouse', 'plastic', 0.235, 0.29, 0.355, 0.445, 0, 0.026, 0.01, kD);
+    const DK = F.deskKit(T.m); DK.keys(nm + '.keys', cx, y0 + 0.4, z, -1, 0.38, kD); DK.mouse(nm + '.mouse', cx + 0.262, y0 + 0.4, z, -1, kD);
     // (the printer: its body, the lid over the roll, the slot, the slip standing out of it, its light)
     b('printer', 'plastic', 0.32, 0.48, 0.09, 0.29, 0, 0.1, 0.008, kP); b('printer.lid', 'plastic', 0.33, 0.47, 0.1, 0.225, 0.0995, 0.118, 0.006, kP.map((v) => v * 0.82)); b('printer.slot', 'plastic', 0.35, 0.45, 0.232, 0.246, 0.0995, 0.1035, 0, kD, SQ);
     b('printer.slip', 'paper', 0.36, 0.44, 0.237, 0.2405, 0.103, 0.172, 0, kPa, SQ); for (let q = 0; q < 4; q++) b('printer.print', 'paper', 0.368, q === 3 ? 0.4 : 0.43, 0.24, 0.2435, 0.118 + q * 0.013, 0.122 + q * 0.013, 0, kD, SQ); b('printer.light', 'plastic', 0.455, 0.464, 0.2895, 0.2935, 0.07, 0.079, 0, lin(0x3fae5a), SQ);
@@ -780,17 +779,18 @@
         // the cash drawer under the desk (its front toward the teller), and the monitor on the desk
         box('drawer.' + i, 'powder', cx - 0.22, cx + 0.22, yDesk + 0.06, yb - 0.08, zd - 0.17, zd - 0.035, N(0.004, 0), lin(0x3a3c40));
         box('drawer.' + i + '.pull', 'chrome', cx - 0.06, cx + 0.06, yb - 0.08, yb - 0.065, zd - 0.11, zd - 0.095, 0, lin(F.CHROME), SHARP);
+        if (hi) F.deskKit(m).monitor('monitor.' + i, cx, yDesk + 0.19, zd, -1, 0.54, 0.32, 0.1, kDark, 0); else {
         box('monitor.' + i + '.foot', 'plastic', cx - 0.11, cx + 0.11, yDesk + 0.12, yDesk + 0.3, zd, zd + 0.012, N(0.003, 0), kDark);
         box('monitor.' + i + '.neck', 'plastic', cx - 0.025, cx + 0.025, yDesk + 0.2, yDesk + 0.23, zd + 0.012, zd + 0.17, N(0.004, 0), kDark);
         box('monitor.' + i, 'plastic', cx - 0.27, cx + 0.27, yDesk + 0.17, yDesk + 0.2, zd + 0.1, zd + 0.42, N(0.004, 0), kDark);
-        box('monitor.' + i + '.screen', 'screen', cx - 0.25, cx + 0.25, yDesk + 0.2, yDesk + 0.203, zd + 0.12, zd + 0.4, 0, lin(0x2a4a6a), { as: { sharp: true, solid: false } });
+        box('monitor.' + i + '.screen', 'screen', cx - 0.25, cx + 0.25, yDesk + 0.2, yDesk + 0.203, zd + 0.12, zd + 0.4, 0, lin(0x2a4a6a), { as: { sharp: true, solid: false } }); }
         // the deal tray: a brass dish let into the top at the window
         box('tray.' + i, 'brass', cx - 0.15, cx + 0.15, yf + 0.13, yf + 0.27, zs, zs + 0.008, N(0.002, 0), lin(0xc9a14a));
         // each station's own few things (its teller's: colors.stock, else the line's seed): a
         // receipt printer, a nameplate at the window, a pen cup, now and then a "next window" tent
         if (hi) {
           const rr = F.rng((((s.colors.stock ?? s.colors.seed) | 0) + i * 7919) >>> 0);
-          tellerKit(T, 'item.' + i, cx, yDesk, zd, lin(pick([0x2a2a2c, 0xd8d8d4], rr)), (s.colors.stock ?? s.colors.seed) | 0, i);
+          tellerKit(Object.assign({ m }, T), 'item.' + i, cx, yDesk, zd, lin(pick([0x2a2a2c, 0xd8d8d4], rr)), (s.colors.stock ?? s.colors.seed) | 0, i);
           if (rr() < 0.7) box('item.' + i + '.name', 'brass', cx - 0.4, cx - 0.22, yf + 0.04, yf + 0.06, zs, zs + 0.05, 0.002, lin(pick([0xc9a14a, 0x2a2420, 0xd8d8d4], rr)));
           if (rr() < 0.5) lathe('item.' + i + '.cup', 'plastic', [cx + 0.62, yDesk + 0.16, zd], [0, 0, 1], [[0, 0.035], [0.1, 0.035]], N(8, 6), lin(pick([0x2a2a2c, 0x2a4a8a, 0xc83a32], rr)));
           if (rr() < 0.2) { box('item.' + i + '.tent', 'paper', cx + 0.17, cx + 0.37, yf + 0.06, yf + 0.1, zs, zs + 0.11, 0, lin(0xf2f0ea), SHARP); box('item.' + i + '.tent.band', 'paper', cx + 0.17, cx + 0.37, yf + 0.057, yf + 0.06, zs + 0.06, zs + 0.09, 0, lin(0xc83a32), SHARP); }
@@ -918,14 +918,14 @@
     rod('monitor.arm.post', 'aluminum', [mx, yP, TOP + 0.01], [mx, yP, zA + 0.03], 0.016, lin(0xb8bcc0), { n: N(12, 6) });
     rod('monitor.arm', 'aluminum', [mx, yP, zA], [mx, yc - 0.024, zA], 0.012, lin(0xb8bcc0), { n: N(10, 4) });
     box('monitor.arm.plate', 'plastic', mx - 0.05, mx + 0.05, yc - 0.03, yc - 0.015, zA - 0.05, zA + 0.05, N(0.003, 0), kDark);
-    box('monitor', 'plastic', mx - 0.26, mx + 0.26, yc - 0.015, yc + 0.015, TOP + 0.1, TOP + 0.42, N(0.004, 0), kDark);
-    if (hi) box('monitor.screen', 'screen', mx - 0.245, mx + 0.245, yc + 0.015, yc + 0.018, TOP + 0.115, TOP + 0.405, 0, lin(0x2a4a6a), { as: { sharp: true, solid: false } });
+    if (hi) F.deskKit(m).monitor('monitor', mx, yc + 0.005, TOP, -1, 0.52, 0.32, 0.1, kDark, 0, { shell: true }); else box('monitor', 'plastic', mx - 0.26, mx + 0.26, yc - 0.015, yc + 0.015, TOP + 0.1, TOP + 0.42, N(0.004, 0), kDark);
+
     // the customer's tablet on a stand, leaning back, its screen toward the customer
     const tx = hx0 + Math.max(0.15, hW * 0.24), ty = yF(tx) + 0.17, A = [tx, ty - 0.03, TOP + 0.13], B = [tx, ty + 0.03, TOP + 0.3];
     // (what the banker works with: the keyboard before the screen, on the low top a receipt printer and a tray of slips)
     if (hi) {
       const r2 = F.rng((((s.colors.stock ?? s.colors.seed) | 0) + 77) >>> 0), kP = lin(pick([0x2a2a2c, 0xd8d8d4], r2)), kPa = lin(0xf4f2ea), kG = lin(0x8f959b), px = (xL + x1) / 2, py = yb - 0.2, z = zl - 0.0005, zt = TOP - 0.0005;
-      const kw = Math.min(0.17, hW * 0.3), ky = yb - 0.135; box('keys', 'plastic', mx - kw, mx + kw, ky, ky + 0.115, zt, zt + 0.018, 0.004, kDark); for (let q = 0; q < 4; q++) box('keys.row', 'plastic', mx - kw + 0.012, mx + kw - 0.012, ky + 0.01 + q * 0.025, ky + 0.031 + q * 0.025, zt + 0.0175, zt + 0.0225, 0, kG, SHARP);
+      const kw = Math.min(0.17, hW * 0.3), ky = yb - 0.135; F.deskKit(m).keys('keys', mx, ky + 0.0625, zt + 0.0005, -1, kw * 2, kDark);
       box('printer', 'plastic', px - 0.08, px + 0.08, py - 0.1, py + 0.1, z, z + 0.1, 0.008, kP); box('printer.lid', 'plastic', px - 0.07, px + 0.07, py - 0.09, py + 0.03, z + 0.0995, z + 0.118, 0.006, kP.map((v) => v * 0.82)); box('printer.slot', 'plastic', px - 0.05, px + 0.05, py + 0.042, py + 0.056, z + 0.0995, z + 0.1035, 0, kDark, SHARP); box('printer.slip', 'paper', px - 0.04, px + 0.04, py + 0.047, py + 0.0505, z + 0.103, z + 0.165, 0, kPa, SHARP);
       for (const [q, k] of [[0, kPa], [1, lin(pick([0x9fb8d0, 0xd8b8a0, 0xa8c8a8], r2))]]) box('slips', 'paper', px - 0.09, px + 0.09, py - 0.27 - q * 0.004, py - 0.17 - q * 0.004, z + q * 0.0135, z + 0.014 + q * 0.012, 0, k, SHARP);
     }

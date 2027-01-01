@@ -234,12 +234,11 @@
             else if (job === 2) { on(-0.95, 0.95, 0.05, 0.96, 0xf4f4f0); on(-0.9, 0.9, 0.86, 0.92, bar, 0.0055); on(-0.88, 0.1, 0.14, 0.155, 0x6a7078, 0.0055); for (let i = 0; i < 6; i++) on(-0.84 + i * 0.155, -0.74 + i * 0.155, 0.155, 0.3 + 0.45 * ((((id9 >> i) & 3) + i) / 9), i % 2 ? bar : 0xe0a040, 0.0055); for (let i = 0; i < 6; i++) on(0.24, 0.6 + 0.08 * ((i * 2) % 4), 0.2 + i * 0.1, 0.23 + i * 0.1, 0x8a929a, 0.0055); }
             else { on(-0.95, -0.36, 0.05, 0.95, 0x2c3440); on(-0.32, 0.95, 0.05, 0.95, 0xf0f2f4); for (let i = 0; i < 6; i++) { on(-0.88, -0.52 + 0.05 * (i % 3), 0.16 + i * 0.125, 0.19 + i * 0.125, i === 4 ? 0xf0f2f4 : 0x7a8898, 0.0055); on(-0.26, 0.3 + 0.12 * ((i * 2 + id9) % 4 & 3), 0.16 + i * 0.125, 0.19 + i * 0.125, 0x5a6470, 0.0055); on(0.74, 0.88, 0.16 + i * 0.125, 0.19 + i * 0.125, i % 3 ? 0xb0b8c0 : bar, 0.0055); } }
           };
-          const screen = (cx, hw, z1, job) => {
+          const DK = hi ? F.deskKit(m) : null, screen = (cx, hw, z1, job) => {
+            if (hi) { const z = H + 0.138, y = my - 0.0335; DK.monitor('monitor', cx, my - 0.0203, H, 1, hw * 2, z1 - 0.12, 0.12, pale ? kM : kDark, 0.1, { bare: true }); box('monitor.screen', 'screen', cx - hw + 0.0075, cx + hw - 0.0075, y, my - 0.0295, z + 0.0005, H + z1 - 0.0075, 0, lin([0x3a5a7a, 0x3a6a66, 0x5a4a72, 0x2c3a52][job]), SHARP); view(cx, y, z, H + z1 - 0.013, hw - 0.013, job); return; }
             box('monitor.base', 'plastic', cx - 0.11, cx + 0.11, my - 0.09, my + 0.09, H, H + 0.015, N(0.006, 0), kM);
             box('monitor.neck', 'plastic', cx - 0.03, cx + 0.03, my + 0.02, my + 0.05, H + 0.015, H + 0.22, N(0.006, 0), kM);
             box('monitor', 'plastic', cx - hw, cx + hw, my - 0.03, my + 0.02, H + 0.12, H + z1, N(0.006, 0), kDark);
-            if (!hi) return; const z = H + 0.138, y = my - 0.0335; box('monitor.screen', 'screen', cx - hw + 0.013, cx + hw - 0.013, y, my - 0.0295, z, H + z1 - 0.013, 0, lin([0x3a5a7a, 0x3a6a66, 0x5a4a72, 0x2c3a52][job]), SHARP); view(cx, y, z, H + z1 - 0.013, hw - 0.013, job);
-            box('monitor.lamp', 'lamp', cx + hw - 0.035, cx + hw - 0.027, my - 0.033, my - 0.0295, H + 0.127, H + 0.131, 0, lin(0x6ae08a), SHARP); for (const [q, w] of [[0.2, 0.1], [0.26, 0.13], [0.32, 0.1]]) box('monitor.vent', 'plastic', cx - w, cx + w, my + 0.0195, my + 0.0235, H + q, H + q + 0.006, 0, lin(0x3a3a3c), SHARP);
           };
           const job = Math.floor(RG() * 4);
           if (rig === 'laptop') {
@@ -251,14 +250,15 @@
               for (let r = 0; r < 4; r++) for (let i = 0; i < 11; i++) box('keyboard.keys', 'plastic', mx - 0.148 + i * 0.027, mx - 0.125 + i * 0.027, yh - 0.036 - r * 0.027 - 0.022, yh - 0.036 - r * 0.027, H + 0.0165, H + 0.0195, 0, lin(0x2a2c30), SHARP); box('keyboard.pad', 'plastic', mx - 0.045, mx + 0.045, yf + 0.14, yf + 0.198, H + 0.0145, H + 0.0182, 0, kL.map((q) => q * 0.8), SHARP); }
           } else {
             const two = rig === 'two', wide = rig === 'wide'; screen(two ? mx + 0.02 : mx, two ? 0.23 : wide ? 0.355 : 0.27, two ? 0.43 : wide ? 0.47 : 0.46, job); if (two) screen(mx - 0.45, 0.23, 0.43, (job + 1 + (id9 & 1)) % 4);
-            box('keyboard', 'plastic', mx - 0.22, mx + 0.22, yf + 0.12, yf + 0.27, H, H + 0.025, N(0.006, 0), kM);
-            if (hi) for (let r = 0; r < 4; r++) { const q = r ? 12 : 5, w = 0.4 / q; for (let i = 0; i < q; i++) box('keyboard.keys', 'plastic', mx - 0.2 + i * w + 0.0025, mx - 0.2 + (i + 1) * w - 0.0025, yf + 0.133 + r * 0.032, yf + 0.16 + r * 0.032, H + 0.0245, H + 0.0295, 0, r === 3 && i === 11 ? lin(0x8a3a32) : kK, SHARP); }
+            if (hi) DK.keys('keyboard', mx, yf + 0.195, H, 1, 0.4, kM, kK);
+            else box('keyboard', 'plastic', mx - 0.22, mx + 0.22, yf + 0.12, yf + 0.27, H, H + 0.025, N(0.006, 0), kM);
+
             // (its tower on the floor by the end panel, a lamp and a slot in its front)
             const tx = ka + 0.03; if (kb - ka > 0.62) { box('tower', 'powder', tx, tx + 0.17, yb - 0.5, yb - 0.1, 0, 0.38, N(0.005, 0), kDark); if (hi) { const f = yb - 0.5; box('tower.face', 'gloss', tx + 0.015, tx + 0.155, f - 0.003, f + 0.0005, 0.24, 0.365, 0, lin(0x3a3d44), SHARP); box('tower.lamp', 'lamp', tx + 0.13, tx + 0.142, f - 0.0055, f - 0.0025, 0.335, 0.347, 0, lin(0x5ab0ff), SHARP); box('tower.face', 'gloss', tx + 0.025, tx + 0.115, f - 0.0055, f - 0.0025, 0.3, 0.306, 0, lin(0x8a8e94), SHARP); for (let i = 0; i < 6; i++) box('tower.vent', 'iron', tx + 0.025, tx + 0.145, f - 0.003, f + 0.0005, 0.05 + i * 0.025, 0.06 + i * 0.025, 0, lin(0x4a4e55), SHARP); } }
           }
-          box('mouse', 'plastic', mx + 0.3, mx + 0.36, yf + 0.16, yf + 0.26, H, H + 0.032, N(0.012, 0), kM); if (hi) box('mouse.wheel', 'plastic', mx + 0.327, mx + 0.333, yf + 0.215, yf + 0.235, H + 0.0315, H + 0.0345, 0, lin(0x6a6a6e), SHARP);
+          if (hi) DK.mouse('mouse', mx + 0.33, yf + 0.21, H, 1, kM); else box('mouse', 'plastic', mx + 0.3, mx + 0.36, yf + 0.16, yf + 0.26, H, H + 0.032, 0, kM);
           // (a phone at the near left, its handset on it; or a pad with a pen)
-          const px = x0 + 0.1, py = yf + 0.06; if (hi && W >= 1.35 && s.colors.stock != null) { if (RG() < 0.6) { box('phone', 'plastic', px, px + 0.19, py, py + 0.17, H, H + 0.03, 0.006, kDark); box('phone.handset', 'plastic', px + 0.008, px + 0.054, py - 0.004, py + 0.174, H + 0.0295, H + 0.058, 0.01, lin(0x3a3a3e)); box('phone.screen', 'screen', px + 0.075, px + 0.175, py + 0.12, py + 0.155, H + 0.0275, H + 0.0317, 0, lin(0x9ab8a8), SHARP); for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) box('phone.keys', 'plastic', px + 0.075 + q * 0.035, px + 0.1 + q * 0.035, py + 0.018 + r * 0.025, py + 0.034 + r * 0.025, H + 0.0295, H + 0.033, 0, kGy, SHARP); }
+          const px = x0 + 0.1, py = yf + 0.06; if (hi && W >= 1.35 && s.colors.stock != null) { if (RG() < 0.6) { const DK9 = F.deskKit(m); DK9.phone('phone', px + 0.095, py + 0.085, H, 1, pale ? kM : kDark); }
             else { box('pad', 'paper', px, px + 0.15, py, py + 0.21, H, H + 0.012, 0.001, lin(0xf2e6a0)); lines('pad.text', px, px + 0.15, py + 0.04, py + 0.21, H + 0.012, 6); rod('pad.pen', 'plastic', [px + 0.03, py + 0.02, H + 0.0158], [px + 0.13, py + 0.03, H + 0.0158], 0.0042, lin(0x24408a), { n: 8 }); } }
         } else if (s.gear === 'papers') {
           // stacks of paper and a binder or two

@@ -460,13 +460,14 @@
   };
 
   // ---- what stands on a counter or a desk, drawn up close: a screen on its foot, a keyboard, a mouse, a card
-  // terminal, a slip printer, a pump bottle, a tray. Each stands at (x, y, z); f is 1 where its user sits toward -y, -1 toward +y.
+  // terminal, a slip printer, a pump bottle, a tray. Each stands at (x, y, z); f is 1 where its user sits toward -y, -1 toward +y
+  // (or [c, s], any turn).
   // Up close only: far away the piece draws its own plain boxes
   F.deskKit = (m) => {
     const K = MB.meshkit, t = F.kitTools(m, true), PI = Math.PI, lin = K.lin, dm = (k, v) => k.map((q) => Math.min(1, q * v)), kD = lin(0x1b1d20), kG = lin(0x3a3e44), kS = lin(0xb8bcc0), JT = { joint: true }, SJ = { as: { joint: true, sharp: true } };
     const at = (x, y, z, f = 1) => {
-      const P = (p) => [x + f * p[0], y + f * p[1], z + p[2]], V = (v) => [f * v[0], f * v[1], v[2]], o = { P, V };
-      o.b = (n, mt, a, b, c, d, e, g, k, r = 0.0015) => { const q = Math.min(b - a, d - c, g - e), xa = x + f * a, xb = x + f * b, ya = y + f * c, yb = y + f * d; r = Math.max(r, Math.max(b - a, d - c, g - e) / 105); const sh = q < 0.0055 || r > 0.34 * q; t.box(n, mt, Math.min(xa, xb), Math.max(xa, xb), Math.min(ya, yb), Math.max(ya, yb), z + e, z + g, sh ? 0 : r, k, sh ? SJ : { as: JT }); };
+      const [c0, s0] = Array.isArray(f) ? f : [f, 0], P = (p) => [x + c0 * p[0] - s0 * p[1], y + s0 * p[0] + c0 * p[1], z + p[2]], V = (v) => [c0 * v[0] - s0 * v[1], s0 * v[0] + c0 * v[1], v[2]], o = { P, V };
+      o.b = (n, mt, a, b, c, d, e, g, k, r = 0.0015) => { const q = Math.min(b - a, d - c, g - e), [xa, ya] = P([a, c, 0]), [xb, yb] = P([b, d, 0]); r = Math.max(r, Math.max(b - a, d - c, g - e) / 105); const sh = q < 0.0055 || r > 0.34 * q; if (Math.abs(c0 * s0) > 1e-6) { m.as(n, mt, () => K.rbox(m, P([(a + b) / 2, (c + d) / 2, (e + g) / 2]), V([1, 0, 0]), (b - a) / 2, V([0, 1, 0]), (d - c) / 2, [0, 0, 1], (g - e) / 2, sh ? 0 : r, k), sh ? { joint: true, sharp: true } : { joint: true }); return; } t.box(n, mt, Math.min(xa, xb), Math.max(xa, xb), Math.min(ya, yb), Math.max(ya, yb), z + e, z + g, sh ? 0 : r, k, sh ? SJ : { as: JT }); };
       o.l = (n, mt, p, ax, prof, sd, k) => t.lathe(n, mt, P(p), V(ax), prof, sd, k);
       o.r = (n, mt, a, b, r, k, sd = 8) => t.rod(n, mt, P(a), P(b), r, k, { n: sd });
       o.g = (n, mt, p, u, v, w, pts, w0, w1, r, k, q = {}) => m.as(n, mt, () => F.slab(m, { o: P(p), u: V(u), v: V(v), w: V(w) }, F.densify(pts, r ? Math.min(0.2, 130 * r) : 0.2), w0, w1, r, k, Object.assign({ nE: 1, nT: 1 }, q)), { joint: true, sharp: !r });
@@ -476,13 +477,14 @@
     const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], IN = [0, -1, 0], rr = (a, b, r, q = 3) => K.rrect(a, b, r, q);
     const D = { at, rr };
     // a screen w wide and h high on its foot, its lower edge zb up: the thin frame, the shell behind with its slots,
-    // the plate the arm is screwed to, the lead down the back
-    D.monitor = (n, x, y, z, f, w = 0.42, h = 0.26, zb = 0.1, k = kD, lead = 0.1) => {
+    // the plate the arm is screwed to, the lead down the back. opt.bare: no picture (the piece lays its own at y - 0.0132),
+    // opt.shell: no foot (it hangs on an arm)
+    D.monitor = (n, x, y, z, f, w = 0.42, h = 0.26, zb = 0.1, k = kD, lead = 0.1, opt = {}) => {
       const o = at(x, y, z, f), zm = zb + h / 2, kk = dm(k, 1.5), foot = Math.min(0.1, w * 0.3);
-      o.g(n + '.foot', 'plastic', [0, 0.03, 0], X, Y, Z, rr(foot, 0.062, 0.022), -0.0005, 0.0085, 0.0028, k); o.l(n + '.foot', 'plastic', [0, 0.046, 0.008], Z, [[0, 0.036], [0.003, 0.034], [0.005, 0.028]], 20, kk);
-      o.g(n + '.stem', 'plastic', [0, 0, 0], Y, Z, X, [[0.03, 0.01], [0.062, 0.01], [0.054, zm - 0.03], [0.05, zm + 0.025], [0.026, zm + 0.025], [0.026, zm - 0.03], [0.034, zm - 0.055]], -0.024, 0.024, 0.0035, k); o.l(n + '.stem', 'plastic', [0, 0.056, zb * 0.62], Y, [[0, 0.014], [0.004, 0.0135], [0.0045, 0.0095], [0.002, 0.009]], 16, kk);
-      o.g(n, 'plastic', [0, 0, zm], X, Z, IN, rr(w / 2, h / 2, 0.007), -0.006, 0.012, 0.0022, k); o.g(n, 'plastic', [0, 0, zm - h * 0.04], X, Z, IN, rr(w * 0.4, h * 0.35, 0.02), -0.0265, -0.005, 0.009, dm(k, 1.25), { nE: 3 });
-      o.b(n + '.screen', 'screen', -w / 2 + 0.0075, w / 2 - 0.0075, -0.0132, -0.0098, zb + 0.019, zb + h - 0.0075, lin(0x1e2a34)); o.b(n, 'lamp', w / 2 - 0.03, w / 2 - 0.024, -0.0131, -0.0115, zb + 0.008, zb + 0.0105, lin(0x8adcff)); o.b(n, 'plastic', -0.016, 0.016, -0.0127, -0.0115, zb + 0.0085, zb + 0.0105, lin(0x9a9ea4));
+      if (!opt.shell) { o.g(n + '.foot', 'plastic', [0, 0.03, 0], X, Y, Z, rr(foot, 0.062, 0.022), -0.0005, 0.0085, 0.0028, k); o.l(n + '.foot', 'plastic', [0, 0.046, 0.008], Z, [[0, 0.036], [0.003, 0.034], [0.005, 0.028]], 20, kk);
+      o.g(n + '.stem', 'plastic', [0, 0, 0], Y, Z, X, [[0.03, 0.01], [0.062, 0.01], [0.054, zm - 0.03], [0.05, zm + 0.025], [0.026, zm + 0.025], [0.026, zm - 0.03], [0.034, zm - 0.055]], -0.024, 0.024, 0.0035, k); o.l(n + '.stem', 'plastic', [0, 0.056, zb * 0.62], Y, [[0, 0.014], [0.004, 0.0135], [0.0045, 0.0095], [0.002, 0.009]], 16, kk); }
+      o.g(n, 'plastic', [0, 0, zm], X, Z, IN, rr(w / 2, h / 2, 0.009, 2), -0.006, 0.012, 0.0022, k); o.g(n, 'plastic', [0, 0, zm - h * 0.04], X, Z, IN, rr(w * 0.4, h * 0.35, 0.02), -0.0265, -0.005, 0.009, dm(k, 1.25), { nE: 3 });
+      if (!opt.bare) o.b(n + '.screen', 'screen', -w / 2 + 0.0075, w / 2 - 0.0075, -0.0132, -0.0098, zb + 0.019, zb + h - 0.0075, lin(0x1e2a34)); o.b(n, 'lamp', w / 2 - 0.03, w / 2 - 0.024, -0.0131, -0.0115, zb + 0.008, zb + 0.0105, lin(0x8adcff)); o.b(n, 'plastic', -0.016, 0.016, -0.0127, -0.0115, zb + 0.0085, zb + 0.0105, lin(0x9a9ea4));
       for (let i = 0; i < 4; i++) o.b(n, 'plastic', w / 2 - 0.075 + i * 0.011, w / 2 - 0.068 + i * 0.011, -0.008, 0.002, zb - 0.0012, zb + 0.001, kG);
       const zs = zm - h * 0.04 + h * 0.35 - 0.02; for (const g of [-1, 1]) for (let i = 0; i < 9; i++) { const a = g * (0.034 + i * ((w * 0.4 - 0.062) / 9)); o.b(n, 'plastic', a - 0.0014, a + 0.0014, 0.0258, 0.0272, zs - h * 0.13, zs, lin(0x050506)); }
       o.b(n, 'paper', w * 0.16, w * 0.3, 0.0258, 0.0271, zm - h * 0.28, zm - h * 0.14, lin(0xc8ccd0)); for (let i = 0; i < 4; i++) o.b(n, 'paper', w * 0.17, w * (0.28 - 0.02 * (i % 3)), 0.0268, 0.0276, zm - h * (0.165 + i * 0.03), zm - h * (0.155 + i * 0.03), kG);
@@ -510,6 +512,19 @@
     D.slips = (n, x, y, z, f, k = kD) => {
       const o = at(x, y, z, f); o.g(n, 'plastic', [0, 0, 0], Y, Z, X, [[-0.085, -0.0005], [0.085, -0.0005], [0.085, 0.1], [0.06, 0.118], [-0.03, 0.118], [-0.085, 0.075]], -0.068, 0.068, 0.007, k, { nE: 2 }); o.b(n, 'plastic', -0.0686, 0.0686, -0.083, 0.083, 0.064, 0.0655, lin(0x050506)); o.b(n, 'plastic', -0.045, 0.045, -0.006, 0.002, 0.1172, 0.1186, lin(0x050506));
       m.as(n + '.slip', 'paper', () => K.sweepPath(m, [[0, -0.002, 0.112], [0, -0.002, 0.13], [0, -0.006, 0.148], [0, -0.016, 0.163], [0, -0.031, 0.172], [0, -0.048, 0.173]].map(o.P), [[-0.038, -0.0005], [0.038, -0.0005], [0.038, 0.0005], [-0.038, 0.0005]], lin(0xf4f2ea), o.V(X), {}), { joint: true, sharp: true }); for (let i = 0; i < 3; i++) o.b(n, i ? 'plastic' : 'lamp', 0.05, 0.058, 0.012 + i * 0.014, 0.02 + i * 0.014, 0.1172, 0.1192, i ? kG : lin(0x6ae08a)); o.b(n, 'paper', -0.05, -0.012, -0.0862, -0.084, 0.03, 0.05, lin(0xc8ccd0)); o.s(n, 'rubber', [[-0.04, 0.083, 0.014], [-0.045, 0.1, 0.008], [-0.04, 0.12, 0.003], [-0.02, 0.135, 0.003]], 0.0026, kD, 5, Z);
+    };
+    // a desk telephone: the handset in its cradle at the left, its curled cord, the little window, the keys and the lines
+    D.phone = (n, x, y, z, f, k = kD, kh = dm(k, 1.35)) => {
+      const o = at(x, y, z, f), w = 0.094, A = [-0.088, 0.02], B9 = [0.088, 0.062], l = Math.hypot(B9[0] - A[0], B9[1] - A[1]), v = [0, (B9[0] - A[0]) / l, (B9[1] - A[1]) / l], nn = [0, -v[2], v[1]], R = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]], on = (nm, mt, pts, d, kk, r = 0, d0 = -0.0006) => o.g(nm, mt, [0, A[0], A[1]], X, v, nn, pts, d0, d, r, kk), P3 = (a, b, c) => [a, A[0] + v[1] * b + nn[1] * c, A[1] + v[2] * b + nn[2] * c];
+      o.g(n, 'plastic', [0, 0, 0], Y, Z, X, [[-0.09, 0.0015], [0.09, 0.0015], [0.092, 0.058], B9, A, [-0.092, 0.014]], -w, w, 0.004, k, { nE: 2 }); for (const a of [-0.075, 0.075]) for (const b of [-0.07, 0.07]) o.b(n, 'rubber', a - 0.01, a + 0.01, b - 0.008, b + 0.008, -0.0005, 0.003, kG);
+      on(n, 'plastic', rr(0.029, 0.084, 0.01).map(([a, b]) => [a - 0.058, b + l / 2]), 0.003, dm(k, 0.7)); // (the cradle's well)
+      // (the handset: a bar arching over between its two ends)
+      const H9 = [], Sc = [], q = 16; for (let i = 0; i <= q; i++) { const t = i / q, e = Math.abs(2 * t - 1); H9.push(o.P(P3(-0.058, 0.006 + t * (l - 0.012), 0.019 + 0.012 * (1 - e * e)))); Sc.push(0.72 + 0.28 * Math.min(1, Math.max(0, (e - 0.5) / 0.25)) - (e > 0.96 ? 0.1 : 0)); } m.as(n + '.handset', 'plastic', () => K.sweepPath(m, H9, rr(0.024, 0.0115, 0.008, 3), kh, o.V(X), { scale: Sc }), JT);
+      for (const b of [0.026, l - 0.026]) o.l(n + '.handset', 'plastic', P3(-0.058, b, 0.002), nn, [[0, 0.017], [0.003, 0.0195], [0.012, 0.0195], [0.016, 0.017]], 16, dm(kh, 0.85));
+      on(n, 'plastic', R(-0.02, 0.082, l - 0.056, l - 0.01), 0.0022, dm(k, 0.6)); on(n + '.window', 'screen', R(-0.014, 0.076, l - 0.051, l - 0.016), 0.0036, lin(0xa8c4b4), 0, 0.0012); const kk = lin(0xd8dadc), dark = Math.max(...k) > 0.3;
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) on(n + '.key', 'plastic', R(-0.018 + i * 0.0195, -0.0025 + i * 0.0195, 0.02 + j * 0.0215, 0.0345 + j * 0.0215), 0.0042, dark ? kG : kk, 0); for (let j = 0; j < 5; j++) { on(n + '.key', 'plastic', R(0.05, 0.068, 0.02 + j * 0.0172, 0.0315 + j * 0.0172), 0.0036, j ? kk : lin(0xc8402a), 0); on(n + '.key', 'lamp', R(0.0725, 0.0765, 0.0238 + j * 0.0172, 0.0278 + j * 0.0172), 0.0028, j === 2 ? lin(0x7ae08a) : kG, 0); }
+      // (the cord: short coils hanging at the left side, out of the handset's foot and back into the phone)
+      const C = [], tn = 17, kp = 8; for (let i = 0; i <= tn * kp; i++) { const t = i / (tn * kp), a = (i / kp) * 2 * PI, u = PI * t; C.push(o.P([-0.1 - 0.022 * Math.sin(u) + Math.cos(a) * 0.0048 * Math.min(1, 9 * Math.sin(u) + 0.2), -0.078 + t * 0.1, 0.0068 + Math.sin(a) * 0.0048 * Math.min(1, 9 * Math.sin(u) + 0.2)])); } m.as(n, 'rubber', () => K.sweepPath(m, C, K.circle(0.0016, 4), dm(kh, 0.8), Z, { smooth: true }), JT);
     };
     // a pump bottle: its label, the collar, the spout turned to the customer
     D.pump = (n, x, y, z, f, h = 0.17, k = lin(0xd4ecf0), kl = lin(0x2f8a9a)) => {
