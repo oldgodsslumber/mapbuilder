@@ -388,8 +388,8 @@
   // own lamps light it then: js/interiors-live.js, furniture.html's dim)
   F.envDiffuse = { value: 1 };
   const envDiffuseShader = (THREE, sh, set) => {
-    sh.uniforms.uEnvDiffuse = set ? set.env : F.envDiffuse;
-    sh.fragmentShader = 'uniform float uEnvDiffuse;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += uEnvDiffuse * getIBLIrradiance( geometryNormal );'));
+    if (!set || !set.table) sh.uniforms.uEnvDiffuse = set ? set.env : F.envDiffuse; // (a shared one's: F.tableShader's)
+    sh.fragmentShader = (set && set.table ? '' : 'uniform float uEnvDiffuse;\n') + sh.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += uEnvDiffuse * getIBLIrradiance( geometryNormal );'));
   };
   // The room's own lamps, every one of them (up to F.ROOM_LIGHTS), lit in the shader as real lights
   // (three's own direct lighting: diffuse and specular): inverse-square to a smooth cutoff at each
@@ -552,6 +552,44 @@
       '}',
       '#endif',
     ].join('\n')).replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= rsOpen;');
+    if (o.set && o.set.table) F.tableShader(sh, o.set);
+  };
+  // The same shader for materials all the rooms share (js/room-batch.js): what was a uniform of one room's is read from a
+  // table, a row a room (F.ROOM_ROW), by the row number each batched item carries; the light worked out for the rooms
+  // from two pictures with a place for each. After roomLightShader, before wearShader (which reads uRLInv and uGrid).
+  F.ROOM_ROW = { HEAD: 10, WIDE: 10 + F.ROOM_LIGHTS * 4 }; // (texels: the head, then each lamp's place, color, direction and box)
+  F.tableShader = (sh, set) => {
+    Object.assign(sh.uniforms, set.table);
+    for (const k of ['uRLCount', 'uRLPos', 'uRLCol', 'uRLDir', 'uRLBox', 'uRLRoom', 'uRLInv', 'uRLBounce', 'uRLWall', 'uRSOn', 'uRSVol', 'uRSFloor', 'uRSSize']) delete sh.uniforms[k];
+    sh.vertexShader = 'flat varying float vRow;\n' + sh.vertexShader.replace('  rlw = batchingMatrix * rlw;', '  rlw = batchingMatrix * rlw;\n  { int rn = int( getIndirectIndex( gl_DrawID ) ), rw = textureSize( batchingColorTexture, 0 ).x; vRow = texelFetch( batchingColorTexture, ivec2( rn % rw, rn / rw ), 0 ).a; }');
+    sh.fragmentShader = sh.fragmentShader
+      .replace(/uniform int uRLCount;\nuniform vec4 uRLPos.*\nuniform mat4 uRLRoom;.*\nuniform float uRSOn;.*\n/, [
+        'flat varying float vRow;',
+        'uniform highp sampler2D uRoomTable; uniform highp sampler2D uRoomVol; uniform highp sampler2D uRoomFloor;',
+        'int uRLCount; mat4 uRLRoom; mat4 uRLInv; float uRLBounce; float uRLWall; float uRSOn; float uEnvDiffuse; vec3 uRSSize; vec2 uRoomGrid; vec4 rtV; vec4 rtF;',
+        'uniform float uRLWallOn; uniform float uRSShell;',
+        'vec4 rtAt( const in int k ) { return texelFetch( uRoomTable, ivec2( k, int( vRow + 0.5 ) ), 0 ); }',
+        'void rtLoad() {',
+        '  vec4 a = rtAt( 0 ), b = rtAt( 1 ), c = rtAt( 2 ), h = rtAt( 3 ), s = rtAt( 4 );',
+        '  uRLInv = transpose( mat4( a, b, c, vec4( 0.0, 0.0, 0.0, 1.0 ) ) ); uRLRoom = mat4( transpose( mat3( uRLInv ) ) );', // (turned and moved only)
+        '  uRLCount = int( h.x + 0.5 ); uRLBounce = h.y; uRLWall = h.z; uEnvDiffuse = h.w; uRSOn = s.x; uRSSize = s.yzw;',
+        '  rtV = rtAt( 5 ); rtF = rtAt( 6 ); uRoomGrid = rtAt( 7 ).xy;',
+        '}',
+        // (rtV: cells across, up, in, and slices a line; the pictures in cells of 256 x 256 (light) and 512 x 256 (floor), eight and four to a line)
+        'vec4 rtVol( vec3 q ) {',
+        '  float z = clamp( q.z * rtV.z - 0.5, 0.0, rtV.z - 1.0 ), k = floor( z ), k2 = min( k + 1.0, rtV.z - 1.0 ), row = floor( vRow + 0.5 );',
+        '  vec2 o = vec2( mod( row, 8.0 ), floor( row / 8.0 ) ) * 256.0 + clamp( q.xy * rtV.xy, vec2( 0.5 ), rtV.xy - 0.5 ), n = 1.0 / vec2( textureSize( uRoomVol, 0 ) );',
+        '  return mix( textureLod( uRoomVol, ( o + vec2( mod( k, rtV.w ), floor( k / rtV.w ) ) * rtV.xy ) * n, 0.0 ), textureLod( uRoomVol, ( o + vec2( mod( k2, rtV.w ), floor( k2 / rtV.w ) ) * rtV.xy ) * n, 0.0 ), z - k );',
+        '}',
+        'vec4 rtFloor( vec2 q ) {',
+        '  float row = floor( vRow + 0.5 ); if ( rtF.z > 0.5 ) q = q.yx;',
+        '  return textureLod( uRoomFloor, ( vec2( mod( row, 4.0 ) * 512.0, floor( row / 4.0 ) * 256.0 ) + clamp( q * rtF.xy, vec2( 0.5 ), rtF.xy - 0.5 ) ) / vec2( textureSize( uRoomFloor, 0 ) ), 0.0 );',
+        '}',
+        '',
+      ].join('\n'))
+      .replace(/uRL(Pos|Col|Dir|Box)\[ i \]/g, (m, k) => `rtAt( ${F.ROOM_ROW.HEAD} + i * 4 + ${['Pos', 'Col', 'Dir', 'Box'].indexOf(k)} )`)
+      .replace('texture( uRSVol,', 'rtVol(').replace('texture2D( uRSFloor,', 'rtFloor(')
+      .replace('void main() {', 'void main() {\n  rtLoad();');
   };
   // ---- what use does to a surface: uneven shine, edges rubbed pale, scuffs near the floor, and no two copies of a
   // thing quite one tone; paint's faint stipple on walls and ceilings. All in the shader, from one small texture laid
@@ -579,10 +617,11 @@
   F.wearShader = (THREE, sh, o = {}) => {
     sh.uniforms.uGrain = { value: grain(THREE) }; sh.uniforms.uWearOn = F.wearOn;
     sh.uniforms.uWear = { value: new THREE.Vector4(o.wear || 0, o.smudge || 0, o.scuff || 0, o.copy || 0) }; sh.uniforms.uPaint = { value: o.paint || 0 }; sh.uniforms.uGrid = o.grid || { value: new THREE.Vector3() };
+    const shared = !!sh.uniforms.uRoomTable;
     sh.vertexShader = 'varying float vCopy;\n' + sh.vertexShader.replace('#include <begin_vertex>', [
       '#include <begin_vertex>',
       'vCopy = 0.0;',
-      '#ifdef USE_BATCHING',
+      shared ? '#if 0' : '#ifdef USE_BATCHING',
       '  vCopy = fract( sin( dot( batchingMatrix[ 3 ].xz, vec2( 12.99, 78.23 ) ) ) * 437.5453 ) - 0.5;',
       '#endif',
       '#ifdef USE_INSTANCING',
@@ -613,7 +652,7 @@
         // pitted and a shade apart; uGrid: where the bars start, room x and y, and 1 for on)
         'if ( uGrid.z > 0.5 ) {',
         '  vec3 cgP = ( uRLInv * vec4( vRLWorld, 1.0 ) ).xyz;',
-        '  vec2 cgT = ( vec2( cgP.x, - cgP.z ) - uGrid.xy ) / 0.6, cgF = abs( fract( cgT - 0.5 ) - 0.5 ) * 0.6, cgW = max( fwidth( cgT ) * 0.6, vec2( 0.0004 ) ), cgI = floor( cgT );',
+        '  vec2 cgT = ( vec2( cgP.x, - cgP.z ) - ' + (shared ? 'uRoomGrid' : 'uGrid.xy') + ' ) / 0.6, cgF = abs( fract( cgT - 0.5 ) - 0.5 ) * 0.6, cgW = max( fwidth( cgT ) * 0.6, vec2( 0.0004 ) ), cgI = floor( cgT );',
         '  vec2 cgB = clamp( ( 0.012 + 0.5 * cgW - cgF ) / cgW, 0.0, 1.0 ) * min( vec2( 1.0 ), 0.024 / cgW ), cgE = clamp( ( 0.0175 + 0.5 * cgW - cgF ) / cgW, 0.0, 1.0 ) * min( vec2( 1.0 ), 0.035 / cgW );',
         '  float cgBar = max( cgB.x, cgB.y ), cgEdge = max( cgE.x, cgE.y ), cgFar = 1.0 - smoothstep( 3.0, 9.0, length( vViewPosition ) );',
         '  float cgPit = smoothstep( 0.6, 0.74, texture2D( uGrain, cgP.xz * 2.7 ).g ) * cgFar, cgOwn = fract( sin( dot( cgI, vec2( 12.99, 78.23 ) ) ) * 437.5453 ) - 0.5;',
@@ -639,7 +678,7 @@
   // (set: a room's own copy of it, lit by that room's lamps)
   F.material = (THREE, id, renderer, set) => {
     if (set) {
-      if (!set.mats.has(id)) { const src = F.material(THREE, id, renderer), m = src.clone(); lit(THREE, m, MB.furnishMaterials.lib[id].finish, set, id); set.mats.set(id, m); }
+      if (!set.mats.has(id)) { const src = F.material(THREE, id, renderer), m = src.clone(); lit(THREE, m, MB.furnishMaterials.lib[id].finish, set, id); m.hookOf = (sh, on) => { const q = {}; lit(THREE, q, MB.furnishMaterials.lib[id].finish, on, id); q.onBeforeCompile(sh); }; m.share = { id, copy: F.wearOf(id, MB.furnishMaterials.lib[id].finish).copy || 0 }; set.mats.set(id, m); } // (share: js/room-batch.js)
       return set.mats.get(id);
     }
     if (matCache.has(id)) return matCache.get(id);

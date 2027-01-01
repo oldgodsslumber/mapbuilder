@@ -1,0 +1,204 @@
+// Rooms drawn together. A room (js/interiors-live.js) is some sixty small draws, each with the room's own copy of its
+// material; eighteen rooms made the processor spend five times longer on a picture than the whole street outside. Here
+// every room shares one material a kind, and what is made of a kind is drawn in one go, whichever room it stands in:
+//
+//   RB.take(room)   the finished group's meshes moved into the shared batches, not shown yet. A promise: true once its
+//                   shaders are ready; false: nothing was moved (no row free, a room too large, an older catalog's)
+//   RB.show(grp, on), RB.free(grp), RB.sync()   (sync: doors that swung, the light of the room you are in)
+//
+// A room's lamps, its level and the light worked out for it (js/room-light.js) were its materials' uniforms. They are a
+// row of a table now, read in the shader (js/furnish.js F.tableShader) by the row number each item of a batch carries.
+// The room's set of uniforms (F.roomSet) is still what the lamps are written to; `put` copies it to its row.
+// A material takes part when it carries `share` (F.material, I.threeSteps); any other mesh stays in the group and is
+// drawn as it was. Nothing of this is saved: how it is drawn, never what is there.
+(function () {
+  const MB = window.MB, RB = (MB.roomBatch = {});
+  const ROWS = 32, VOL = [256, 8], FLOOR = [512, 256, 4]; // (a place in each picture: F.tableShader's sizes)
+  const LEAST = 1500, MOST = 260000; // corners a batch has room for at least; each more of a kind has half again what the kind has, up to MOST
+  const BUDGET = 6;
+  RB.enabled = true;
+  RB.stats = { rooms: 0, batches: 0, items: 0, mb: 0 };
+  const rooms = new Map(), rows = new Array(ROWS).fill(null), kinds = new Map(); // grp -> its record; kind -> {mat, pages}
+  let T = null, host = null, table = null, tabTex = null, volTex = null, floorTex = null, wide = 0;
+  const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+  function start(F) {
+    host = MB.view3d.walkHost(); T = host.THREE; wide = F.ROOM_ROW.WIDE;
+    const pic = (w, h, type, data) => { const t = new T.DataTexture(data, w, h, T.RGBAFormat, type); t.generateMipmaps = false; t.needsUpdate = true; return t; };
+    tabTex = pic(wide, ROWS, T.FloatType, new Float32Array(wide * ROWS * 4));
+    volTex = pic(VOL[0] * VOL[1], (VOL[0] * ROWS) / VOL[1], T.UnsignedByteType, new Uint8Array(VOL[0] * VOL[0] * ROWS * 4));
+    floorTex = pic(FLOOR[0] * FLOOR[2], (FLOOR[1] * ROWS) / FLOOR[2], T.UnsignedByteType, new Uint8Array(FLOOR[0] * FLOOR[1] * ROWS * 4));
+    for (const t of [volTex, floorTex]) t.minFilter = t.magFilter = T.LinearFilter;
+    table = { table: { uRoomTable: { value: tabTex }, uRoomVol: { value: volTex }, uRoomFloor: { value: floorTex } } };
+  }
+
+  // ---- a room's row ------------------------------------------------------------------------------
+  const volFits = (g) => { const a = Math.floor(VOL[0] / g.vx); return a > 0 && Math.ceil(g.vz / a) * g.vy <= VOL[0]; };
+  const floorFits = (g) => Math.max(g.fw, g.fh) <= FLOOR[0] && Math.min(g.fw, g.fh) <= FLOOR[1];
+  // (asked before it is worked out: js/room-light.js RL.solve's own sizes)
+  const fits = ({ W, D, H }) => { const t = Math.max(0.055, Math.sqrt((W * D) / 30000)), v = Math.max(0.24, Math.cbrt((W * D * H) / 26000)), n = (a, b) => Math.max(2, Math.ceil(a / b)); return floorFits({ fw: n(W, t), fh: n(D, t) }) && volFits({ vx: n(W, v), vy: n(H, v), vz: n(D, v) }); };
+  // (the light worked out, got: laid slice by slice into the room's place in the picture)
+  function light(r, got) {
+    if (r.got === got) return;
+    r.got = got;
+    if (!got) return;
+    const send = (data, w, h, to, x, y) => { const t = new T.DataTexture(data, w, h, T.RGBAFormat, T.UnsignedByteType); t.needsUpdate = true; host.renderer.copyTextureToTexture(t, to, null, new T.Vector2(x, y)); t.dispose(); };
+    const a = Math.floor(VOL[0] / got.vx), n = Math.min(a, got.vz), w = n * got.vx, h = Math.ceil(got.vz / a) * got.vy, out = new Uint8Array(w * h * 4);
+    for (let k = 0; k < got.vz; k++) for (let j = 0; j < got.vy; j++) { const at = (Math.floor(k / a) * got.vy + j) * w + (k % a) * got.vx, from = (k * got.vy + j) * got.vx * 4; out.set(got.vol.subarray(from, from + got.vx * 4), at * 4); }
+    send(out, w, h, volTex, (r.row % VOL[1]) * VOL[0], Math.floor(r.row / VOL[1]) * VOL[0]);
+    const turned = got.fh > FLOOR[1]; let f = got.floor;
+    if (turned) { f = new Uint8Array(got.floor.length); for (let j = 0; j < got.fh; j++) for (let i = 0; i < got.fw; i++) for (let q = 0; q < 4; q++) f[(i * got.fh + j) * 4 + q] = got.floor[(j * got.fw + i) * 4 + q]; }
+    send(f, turned ? got.fh : got.fw, turned ? got.fw : got.fh, floorTex, (r.row % FLOOR[2]) * FLOOR[0], Math.floor(r.row / FLOOR[2]) * FLOOR[1]);
+  }
+  function put(r) {
+    const L = r.set.lamps, d = tabTex.image.data, o = r.row * wide * 4, e = L.uRLInv.value.elements, got = r.set.got || null;
+    light(r, got);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) d[o + i * 4 + j] = e[j * 4 + i];
+    const n = L.uRLCount.value, to = (k, ...v) => d.set(v, o + k * 4);
+    to(3, n, L.uRLBounce.value, L.uRLWall.value, r.set.env.value);
+    to(4, got ? 1 : 0, ...(got ? [got.W, got.H, got.D] : [1, 1, 1]));
+    if (got) { const t = got.fh > FLOOR[1]; to(5, got.vx, got.vy, got.vz, Math.floor(VOL[0] / got.vx)); to(6, t ? got.fh : got.fw, t ? got.fw : got.fh, t ? 1 : 0, 0); }
+    to(7, r.grid[0], r.grid[1], 0, 0);
+    for (let i = 0; i < n; i++) ['uRLPos', 'uRLCol', 'uRLDir', 'uRLBox'].forEach((k, q) => { const v = L[k].value[i]; to(10 + i * 4 + q, v.x, v.y, v.z, v.w); });
+    r.env = r.set.env.value;
+    tabTex.needsUpdate = true;
+  }
+  // (its lamps or its worked-out light changed: js/interiors-live.js)
+  RB.lit = (set) => { for (const r of rooms.values()) if (r.set === set) put(r); };
+
+  // ---- the batches -------------------------------------------------------------------------------
+  // the one material of a kind, made from a room's own copy
+  function materialOf(C, m) {
+    const sh = m.share, key = sh.id ? 'f:' + sh.id : sh.like + [m.side, m.roughness, m.metalness, m.opacity, m.transparent, m.depthWrite, m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity, m.envMapIntensity].join();
+    let k = kinds.get(key);
+    if (k) return k;
+    const mat = m.clone(), hook = sh.id ? m.hookOf : sh.hook;
+    if (mat.color) mat.color.setRGB(1, 1, 1);
+    mat.vertexColors = true;
+    if (hook) { mat.onBeforeCompile = (s) => hook(s, table); const name = 'rooms:' + (sh.id ? String(m.onBeforeCompile) : 'shell'); mat.customProgramCacheKey = () => name; } else mat.customProgramCacheKey = () => 'rooms:plain';
+    kinds.set(key, (k = { key, mat, pages: new Map() }));
+    return k;
+  }
+  // a batch of kind k with room for n corners (recv: it takes the sun's shadows)
+  function pageFor(k, recv, n) {
+    if (!k.pages.has(recv)) k.pages.set(recv, []);
+    const L = k.pages.get(recv);
+    for (const p of L) if (p.mesh.unusedVertexCount >= n && p.mesh.instanceCount < p.most - 1) return p;
+    for (const p of L) if (p.free >= n && p.mesh.instanceCount < p.most - 1) { // (what rooms gone left, drawn together)
+      p.mesh.optimize(); for (const a of Object.values(p.mesh.geometry.attributes)) a.needsUpdate = true;
+      p.free = 0;
+      if (p.mesh.unusedVertexCount >= n) return p;
+    }
+    const size = Math.max(Math.ceil(n * 1.1), LEAST, Math.min(MOST, Math.ceil(L.reduce((a, q) => a + q.size, 0) * 0.5))), most = 128, mesh = new T.BatchedMesh(most, size, 0, k.mat);
+    mesh.name = 'rooms:' + k.key; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = recv; mesh.sortObjects = !!k.mat.transparent; mesh.matrixAutoUpdate = false;
+    mesh.userData.interior = true; mesh.raycast = () => {};
+    const p = { mesh, size, most, free: 0, ready: false };
+    L.push(p);
+    RB.stats.batches++; RB.stats.mb += (size * 36) / 1e6;
+    return p;
+  }
+  // the meshes' triangles of one kind as one shape in the frame of `to`'s room: list [{g, start, count, M: [matrices], copy}]
+  function shapeOf(list) {
+    let n = 0;
+    for (const q of list) n += q.count * q.M.length;
+    const pos = new Float32Array(n * 3), nrm = new Int16Array(n * 4), col = new Uint16Array(n * 4).fill(65535), uv = new Float32Array(n * 2);
+    let o = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const { g, start, count, M, copy } of list) {
+      const A = g.attributes, P = A.position.array, N = A.normal.array, K = A.color && A.color.array, U = A.uv && A.uv.array, I = g.index && g.index.array, ks = A.color ? A.color.itemSize : 0;
+      const kn = N instanceof Float32Array ? 32767 : 1, kk = K ? (K instanceof Float32Array ? 65535 : K instanceof Uint8Array ? 257 : 1) : 0;
+      for (const m of M) {
+        const e = m.elements, s = copy && M.length > 1 ? Math.sin(Math.fround(e[12] * 12.99 + e[14] * 78.23)) * 437.5453 : 0, tone = copy && M.length > 1 ? 1 + (s - Math.floor(s) - 0.5) * copy : 1;
+        for (let v = start; v < start + count; v++, o++) {
+          const i = I ? I[v] : v, a = i * 3, x = P[a], y = P[a + 1], z = P[a + 2], u = N[a] * kn, w = N[a + 1] * kn, t = N[a + 2] * kn, b = o * 3, c = o * 4;
+          const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14];
+          pos[b] = X; pos[b + 1] = Y; pos[b + 2] = Z;
+          if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
+          nrm[c] = e[0] * u + e[4] * w + e[8] * t; nrm[c + 1] = e[1] * u + e[5] * w + e[9] * t; nrm[c + 2] = e[2] * u + e[6] * w + e[10] * t;
+          if (K) { const q = i * ks; for (let j = 0; j < 3; j++) col[c + j] = Math.min(65535, K[q + j] * kk * tone + 0.5); }
+          if (U) { uv[o * 2] = U[i * 2]; uv[o * 2 + 1] = U[i * 2 + 1]; }
+        }
+      }
+    }
+    const G = new T.BufferGeometry();
+    G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('normal', new T.BufferAttribute(nrm, 4, true)); G.setAttribute('color', new T.BufferAttribute(col, 4, true)); G.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    G.boundingBox = new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1)); G.boundingSphere = G.boundingBox.getBoundingSphere(new T.Sphere());
+    return G;
+  }
+
+  // ---- a room ------------------------------------------------------------------------------------
+  RB.take = async function (room, alive = () => true) {
+    const { grp, set, C, plan } = room, F = C.F;
+    if (!RB.enabled || !F.tableShader || !set) return false;
+    const LG = (RB.log = RB.log || []); let tt = performance.now(); const lap = (n) => { const q = performance.now(); LG.push([n, Math.round(q - tt)]); tt = q; };
+    if (!T) start(F); lap('start');
+    const row = rows.indexOf(null);
+    if (row < 0 || !fits(plan.room)) return false;
+    const r = { grp, set, row, grid: plan.grid || [0, 0], got: null, items: [], moving: [], on: false };
+    rows[row] = r; rooms.set(grp, r); RB.stats.rooms = rooms.size;
+    put(r); lap('put');
+    grp.updateMatrixWorld(true);
+    // what goes together: a kind, a color, and what it moves with (the room, or a door's leaf on its pivot)
+    const lots = new Map(), gone = [], inv = new T.Matrix4(), leaves = new Set((grp.userData.doors || []).filter((d) => !d.fixed).flatMap((d) => d.leaves.map((l) => l.obj))), ids = new Map(), idOf = (o) => { if (!ids.has(o)) ids.set(o, ids.size); return ids.get(o); };
+    grp.traverse((o) => {
+      if (!o.isMesh || o.isBatchedMesh || o.morphTargetInfluences || o.isSkinnedMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      if (!mats.every((m) => m && m.share) || !o.geometry.attributes.normal || o.userData.keep) return;
+      let base = grp; for (let p = o; p && p !== grp; p = p.parent) if (leaves.has(p)) { base = p; break; }
+      const rel = new T.Matrix4().multiplyMatrices(inv.copy(base.matrixWorld).invert(), o.matrixWorld), g = o.geometry, all = g.index ? g.index.count : g.attributes.position.count, M = [];
+      if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { const m = new T.Matrix4(); o.getMatrixAt(i, m); M.push(m.premultiply(rel)); } else M.push(rel);
+      for (const q of Array.isArray(o.material) && g.groups.length ? g.groups : [{ start: 0, count: all, materialIndex: 0 }]) {
+        const m = mats[q.materialIndex], k = materialOf(C, m), c = m.color || { r: 1, g: 1, b: 1 }, id = [k.key, o.receiveShadow ? 1 : 0, c.r.toFixed(4), c.g.toFixed(4), c.b.toFixed(4), base === grp ? '' : idOf(base)].join('|');
+        if (!lots.has(id)) lots.set(id, { k, recv: o.receiveShadow, color: c.clone ? c.clone() : c, base, list: [] });
+        lots.get(id).list.push({ g, start: q.start, count: Math.min(q.count, all - q.start), M, copy: m.share.copy || 0 });
+      }
+      gone.push(o);
+    });
+    lap('gather'); const fresh = []; let t0 = performance.now();
+    for (const q of lots.values()) {
+      const G = shapeOf(q.list), n = G.attributes.position.count;
+      if (!n) continue;
+      const p = pageFor(q.k, q.recv, n), gi = p.mesh.addGeometry(G), ii = p.mesh.addInstance(gi);
+      p.mesh.setMatrixAt(ii, q.base.matrixWorld); p.mesh.setColorAt(ii, new T.Vector4(q.color.r, q.color.g, q.color.b, row)); p.mesh.setVisibleAt(ii, false);
+      r.items.push({ p, gi, ii, n }); RB.stats.items++;
+      if (q.base !== grp) r.moving.push({ p, ii, o: q.base, was: q.base.matrixWorld.elements.slice() });
+      if (!p.ready) { p.ready = true; fresh.push(p.mesh); }
+      if (performance.now() - t0 > BUDGET) { await nextFrame(); if (!alive()) { RB.free(grp); return false; } t0 = performance.now(); }
+    }
+    for (const o of gone) { o.visible = false; if (!leaves.has(o)) o.parent.remove(o); o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }
+    // (new batches: their shaders ready before they are in the picture)
+    if (fresh.length) { const g = new T.Group(); for (const m of fresh) g.add(m); tt = performance.now(); const pr = host.makeReady(g); lap('compile call ' + fresh.length); await pr; lap('compile wait'); for (const m of fresh) host.scene.add(m); }
+    if (!alive()) { RB.free(grp); return false; }
+    return true;
+  };
+  RB.has = (grp) => rooms.has(grp);
+  RB.show = function (grp, on = true) {
+    const r = rooms.get(grp);
+    if (!r || r.on === on) return;
+    r.on = on;
+    for (const q of r.items) q.p.mesh.setVisibleAt(q.ii, on);
+  };
+  RB.free = function (grp) {
+    const r = rooms.get(grp);
+    if (!r) return;
+    for (const q of r.items) { q.p.mesh.deleteGeometry(q.gi); q.p.free += q.n; RB.stats.items--; }
+    rooms.delete(grp); rows[r.row] = null; RB.stats.rooms = rooms.size;
+    // (an empty batch past a kind's first: let go)
+    for (const k of kinds.values()) for (const [recv, L] of k.pages) if (L.length > 1) k.pages.set(recv, L.filter((p, i) => { if (i === 0 || p.mesh.instanceCount || !p.mesh.parent) return true; p.mesh.parent.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.dispose(); RB.stats.batches--; RB.stats.mb -= (p.size * 36) / 1e6; return false; }));
+  };
+  RB.sync = function () {
+    for (const r of rooms.values()) {
+      if (r.env !== r.set.env.value) { r.env = r.set.env.value; tabTex.image.data[(r.row * wide + 3) * 4 + 3] = r.env; tabTex.needsUpdate = true; }
+      for (const q of r.moving) {
+        q.o.updateWorldMatrix(true, false);
+        const e = q.o.matrixWorld.elements; let same = true;
+        for (let i = 0; i < 16 && same; i++) same = Math.abs(e[i] - q.was[i]) < 1e-6;
+        if (!same) { q.was = e.slice(); q.p.mesh.setMatrixAt(q.ii, q.o.matrixWorld); }
+      }
+    }
+  };
+  // (how much of the batches' room is in use, MB)
+  RB.use = () => { let used = 0, all = 0; for (const k of kinds.values()) for (const L of k.pages.values()) for (const p of L) { all += p.size; used += p.size - p.mesh.unusedVertexCount - p.free; } return { mb: Math.round((all * 36) / 1e6), used: Math.round((used * 36) / 1e6), batches: RB.stats.batches, kinds: kinds.size }; };
+  // (for tests and measuring: triangles in the batches, of the rooms shown)
+  RB.tris = () => [...rooms.values()].reduce((s, r) => s + (r.on ? r.items.reduce((a, q) => a + q.n / 3, 0) : 0), 0);
+  RB.meshes = () => [...kinds.values()].flatMap((k) => [...k.pages.values()].flat().map((p) => p.mesh));
+})();

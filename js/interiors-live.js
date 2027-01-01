@@ -179,6 +179,7 @@
   // used again room after room. (No three.js lights: the six-light pool this replaced was kept in the
   // scene at zero, and adding it with the first room changed the scene's light count, so every material
   // in the city was compiled again: a stall of ten seconds and more the first time you walked near a shop.)
+  const RB = MB.roomBatch || null; // (the rooms drawn together: js/room-batch.js)
   const takeSet = (C) => { C.sets = C.sets || []; const set = C.sets.pop() || C.F.roomSet(MB.view3d.walkHost().THREE); set.env.value = 1; return set; };
   const giveSet = (C, set) => { if (set) { set.of = null; shadeWith(C, set, null); C.sets.push(set); } };
   // The light worked out for a room past its furniture (js/room-light.js), by a worker, as two textures of its own. The
@@ -187,9 +188,10 @@
   const shadeWith = (C, set, got) => {
     if (!C.F.setRoomShade) return;
     const THREE = MB.view3d.walkHost().THREE, was = set.shade;
-    set.shade = got ? C.F.roomShade(THREE, got) : null;
+    set.shade = got ? C.F.roomShade(THREE, got) : null; set.got = got || null;
     C.F.setRoomShade(THREE, set.shade, set);
     if (was) was.dispose();
+    if (RB) RB.lit(set);
   };
   async function shadeRoom(C, plan, lamps, key) {
     const w = startWorker(C);
@@ -222,6 +224,7 @@
     grp.updateMatrixWorld(true);
     const L = grp.userData.roomLights || [];
     C.F.setRoomLights(MB.view3d.walkHost().THREE, lod ? fewLamps(L) : L, grp.matrixWorld, grp.userData.roomLevel, set);
+    if (RB) RB.lit(set);
   }
   // (over the shops: the stair's lamps, and those of the floor you are on)
   function upLamps(room) {
@@ -533,6 +536,8 @@
     const hung = laid ? LL.join({ at, plan, grp }, host.THREE, C, set) : null;
     lightRoom(C, grp, set, lod);
     const light = lod || plan.up ? null : shadeRoom(C, plan, grp.userData.roomLights, keyOf(b.id, unit));
+    // (into the batches all the rooms share, hidden there until `show`; not a drawn building's, a stair's or an export's)
+    if (RB && !still && !laid && !up) { await RB.take({ grp, set, C, plan }, () => !gone()); if (gone()) { drop(grp); giveSet(C, set); return null; } }
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
     if (!still) {
@@ -597,7 +602,7 @@
     return { grp, cuts, pits: at.pits || [], wins, tris: trisOf(room), recipe: plan.room.recipe, done: () => { drop(grp); giveSet(C, room.set); } };
   };
   // (geometry only: the materials are the set's, used again)
-  const drop = (grp) => { if (grp.parent) grp.parent.remove(grp); grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); };
+  const drop = (grp) => { if (RB) RB.free(grp); if (grp.parent) grp.parent.remove(grp); grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); };
   // the walls cut, the cellars dug and the painted windows hidden for every room standing, nearest first
   let order = [];
   function openings() {
@@ -611,6 +616,7 @@
   function show(room) {
     const old = standing.get(room.key);
     MB.view3d.walkHost().scene.add(room.grp);
+    if (RB) RB.show(room.grp);
     standing.set(room.key, room);
     if (old) {
       room.named = old.named; room.indoor = old.indoor;
@@ -625,7 +631,7 @@
   function enter(room) {
     if (cur === room) return;
     if (cur) { for (const q of standing.values()) if (!room || q.id !== room.id || !isLaid(q)) q.set.env.value = 1; if (!standing.has(cur.key)) cur.set.env.value = 1; designOff(); }
-    const was = cur;
+    const was = cur; if (RB) Promise.resolve().then(RB.sync);
     if (isLaid(was) && isLaid(room) && was.id === room.id) { room.indoor = was.indoor; room.named = was.named ? 0 : 0; }
     cur = room;
     if ((was && was.floor) || (room && room.plan.up)) { if (was) was.floor = 0; if (room && room.plan.up) { room.floor = MB.upstairs.floorAt(room.at, MB.walk.where().z); upLamps(room); fitFloors(room); } openings(); }
@@ -827,6 +833,7 @@
       MB.furnish.envDiffuse.value = 1 - INDOOR_ENV * cur.indoor;
       for (const q of isLaid(cur) ? standing.values() : [cur]) if (q === cur || (isLaid(q) && q.id === cur.id)) q.set.env.value = 1 - INDOOR_ENV * cur.indoor;
     }
+    if (RB) RB.sync();
     raf = requestAnimationFrame(animate);
   }
 

@@ -10325,11 +10325,12 @@
       // (a set's shell materials are used again by its next room, in that one's colors)
       const kept = o.set && o.set.shell, name = own ? 'own:' + key : paint ? paint[1] + ':' + Object.keys(mats).filter((k) => k.startsWith(paint[1] + ':')).length : ownFrame ? key + (plan.room.slim ? ':slim' : ':own') : m === I.SHELL_MATS.deck ? 'deck' : key === 'ceiling' && plan.grid ? 'ceiling:grid' : key;
       const made = (sm) => { if (kept) { if (kept.has(name)) { const q = kept.get(name); q.color.copy(sm.color); if (q.userData.grid && sm.userData.grid) q.userData.grid.value.copy(sm.userData.grid.value); sm = q; } else kept.set(name, sm); } return (mats[key] = sm); };
-      if (m.unlit) return made(new THREE.MeshBasicMaterial({ color: m.color, side }));
+      if (m.unlit) { const um = new THREE.MeshBasicMaterial({ color: m.color, side }); um.share = { like: 'unlit' }; return made(um); }
       if (ownFrame) {
         const fc = new THREE.Color().setRGB(ownFrame[0], ownFrame[1], ownFrame[2]), sm = new THREE.MeshStandardMaterial({ color: fc, roughness: key === 'leaf' ? 0.6 : 0.4, metalness: key === 'leaf' ? 0 : 0.25 });
         if (plan.room.slim) { sm.emissive = fc.clone(); sm.emissiveIntensity = 0.45; } // (the room's own lamps never reach the side toward the hall)
         sm.onBeforeCompile = (s2) => F.roomLightShader(THREE, s2, { wall: false, set: o.set });
+        sm.share = { like: 'frame', hook: (s2, set) => F.roomLightShader(THREE, s2, { wall: false, set }) };
         return made(sm);
       }
       // (a deep paint turned twice came out black, a hole for a wall: the darker it is, the nearer to its color as named)
@@ -10344,7 +10345,10 @@
       // (paint's stipple and scuffs on what is painted: js/furnish.js F.wearShader)
       const worn = key === 'tile' ? { smudge: 0.2, scuff: 0.1 } : isWall || /^cellar/.test(key) ? { paint: 1, scuff: 0.3, smudge: 0.12 } : key === 'ceiling' || (paint && paint[1] === 'ceil') ? { paint: 1 } : {};
       if (key === 'ceiling' && plan.grid && m !== I.SHELL_MATS.deck) { sm.userData.grid = { value: new THREE.Vector3(plan.grid[0], plan.grid[1], 1) }; worn.grid = sm.userData.grid; }
-      sm.onBeforeCompile = (s2) => { F.roomLightShader(THREE, s2, { wall: isWall, shell: isWall || key === 'ceiling' || (paint && paint[1] === 'ceil'), set: o.set }); F.wearShader(THREE, s2, worn); };
+      const shell = isWall || key === 'ceiling' || (paint && paint[1] === 'ceil');
+      sm.onBeforeCompile = (s2) => { F.roomLightShader(THREE, s2, { wall: isWall, shell, set: o.set }); F.wearShader(THREE, s2, worn); };
+      // (one for all the rooms, in white: js/room-batch.js. What tells two apart, and the same shader for a shared set)
+      sm.share = { like: 'shell' + JSON.stringify([isWall ? 1 : 0, shell ? 1 : 0, worn.smudge || 0, worn.scuff || 0, worn.paint || 0, worn.grid ? 1 : 0]), hook: (s2, set) => { F.roomLightShader(THREE, s2, { wall: isWall, shell, set }); F.wearShader(THREE, s2, worn.grid ? Object.assign({}, worn, { grid: { value: new THREE.Vector3(0, 0, 1) } }) : worn); } };
       return made(sm);
     };
     const meshes = (parts, parent) => {
