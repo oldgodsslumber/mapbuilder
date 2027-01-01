@@ -140,6 +140,11 @@
     },
   });
 
+  // a dish towel over a bar at y yh, z zh, from x xa on: down the front, shorter behind
+  const towelOn = (e, R, xa, yh, zh) => {
+    const m = e.mesh; const w = 0.17, r = 0.0096, t = 0.0026, l1 = 0.27 + 0.05 * R(), l2 = 0.15, path = []; for (let i = 0; i <= 9; i++) path.push([yh - r, zh - l1 + (l1 * i) / 9]); for (let i = 1; i < 6; i++) { const q = Math.PI - (i * Math.PI) / 6; path.push([yh + Math.cos(q) * r, zh + Math.sin(q) * r]); } for (let i = 0; i <= 4; i++) path.push([yh + r, zh - (l2 * i) / 4]); const nP = path.length, loop = []; path.forEach(([p, z], i) => loop.push([p, z, i])); for (let i = nP - 1; i >= 0; i--) { const [p, z] = path[i], o = path[Math.max(0, i - 1)], q = path[Math.min(nP - 1, i + 1)], d = Math.hypot(q[0] - o[0], q[1] - o[1]); loop.push([p - ((q[1] - o[1]) / d) * t, z + ((q[0] - o[0]) / d) * t, i]); }
+        const nl = loop.length, kt = lin(pick([0xf0ece0, 0xe4e8ea, 0xf0ece0], R)), ks = lin(pick([0xb83a34, 0x2f5a8a, 0x4a7a5a, 0x3a3c40, 0xd0a040], R)), ph = R() * 6; F.skin(m, 'towel', 'fabric', 14, nl, (v, u) => { const q = Math.min(nl - 1e-9, u * nl), i = Math.floor(q), h = q - i, A = loop[i % nl], B = loop[(i + 1) % nl], p = A[0] + (B[0] - A[0]) * h, z = A[1] + (B[1] - A[1]) * h, dn = Math.max(0, (zh - z) / l1), fr = A[2] < 12, x = xa + w * (0.5 + (v - 0.5) * (1 - 0.1 * dn)); return [x, p + (fr ? -1 : 0.25) * (0.004 + 0.011 * Math.sin(v * 13 + ph) ** 2) * Math.min(1, dn * 2.2), z + (fr ? 0.006 * Math.sin(v * 3 + ph) * dn : 0)]; }, (v, u) => { const q = (u * nl) % nl, i = q < nP ? q : 2 * nP - 1 - q; return (i > 0.9 && i < 2.1) || (i > 2.9 && i < 3.1) ? ks : kt; }, { wrap: true, flip: true, as: { solid: false } }); 
+  };
   // a dishwasher's front x a..b, its door's back at y, up to zt: an older one with a dial, a framed panel and a louvered
   // plate below; a newer one with a dark strip of lights, a bowed door; vents at the toe; a towel over the bar
   const dishFront = (e, s, a, b, y, zt) => {
@@ -165,9 +170,18 @@
     }
     // (the toe plate's vents and screws, set back; the two front feet under it)
     const yk = y + 0.05; for (let i = 0; i < 16; i++) { const x = mid - 0.16 + i * 0.0205; box('kick.vent', 'plastic', x, x + 0.011, yk - 0.0012, yk + 0.004, 0.03, 0.074, 0, lin(0x3a3d42), S); } for (const x of [a + 0.03, b - 0.03]) disc('kick.screw', 'chrome', x, 0.052, [[0, 0.005], [0.0014, 0.0048], [0.0024, 0.003]], kC, 12, yk);
-    // (a dish towel over the bar: down the front, shorter behind)
-    if (tw) { const w = 0.17, yh = f - 0.026, zh = zt - 0.12, r = 0.0096, t = 0.0026, l1 = 0.27 + 0.05 * R(), l2 = 0.15, path = []; for (let i = 0; i <= 9; i++) path.push([yh - r, zh - l1 + (l1 * i) / 9]); for (let i = 1; i < 6; i++) { const q = Math.PI - (i * Math.PI) / 6; path.push([yh + Math.cos(q) * r, zh + Math.sin(q) * r]); } for (let i = 0; i <= 4; i++) path.push([yh + r, zh - (l2 * i) / 4]); const nP = path.length, loop = []; path.forEach(([p, z], i) => loop.push([p, z, i])); for (let i = nP - 1; i >= 0; i--) { const [p, z] = path[i], o = path[Math.max(0, i - 1)], q = path[Math.min(nP - 1, i + 1)], d = Math.hypot(q[0] - o[0], q[1] - o[1]); loop.push([p - ((q[1] - o[1]) / d) * t, z + ((q[0] - o[0]) / d) * t, i]); }
-      const nl = loop.length, kt = lin(pick([0xf0ece0, 0xe4e8ea, 0xf0ece0], R)), ks = lin(pick([0xb83a34, 0x2f5a8a, 0x4a7a5a, 0x3a3c40, 0xd0a040], R)), ph = R() * 6; F.skin(m, 'towel', 'fabric', 14, nl, (v, u) => { const q = Math.min(nl - 1e-9, u * nl), i = Math.floor(q), h = q - i, A = loop[i % nl], B = loop[(i + 1) % nl], p = A[0] + (B[0] - A[0]) * h, z = A[1] + (B[1] - A[1]) * h, dn = Math.max(0, (zh - z) / l1), fr = A[2] < 12, x = xa + w * (0.5 + (v - 0.5) * (1 - 0.1 * dn)); return [x, p + (fr ? -1 : 0.25) * (0.004 + 0.011 * Math.sin(v * 13 + ph) ** 2) * Math.min(1, dn * 2.2), z + (fr ? 0.006 * Math.sin(v * 3 + ph) * dn : 0)]; }, (v, u) => { const q = (u * nl) % nl, i = q < nP ? q : 2 * nP - 1 - q; return (i > 0.9 && i < 2.1) || (i > 2.9 && i < 3.1) ? ks : kt; }, { wrap: true, flip: true, as: { solid: false } }); }
+    if (tw) towelOn(e, R, xa, f - 0.026, zt - 0.12);
+  };
+
+  // one behind a cabinet's front: a drawer's face over a door's, as the cabinets beside it have; its lights on the door's top
+  // edge in the gap under the counter; the toe board of the same wood with a grille let in; a towel over the bar
+  const panelFront = (e, s, a, b, y, zt) => {
+    const { hi, box, lathe, T, wm, kW, kB, kC } = e, R = F.rng((s.colors.seed ^ 0xbeb) + 7), C = T.caseTools({ mat: wm, k: kW, face: s.face, pull: 'none', kP: kC }), tw = R() < 0.65, xa = R() < 0.5 ? a + 0.1 : b - 0.27, zd = zt - 0.15, mid = (a + b) / 2, yk = y + 0.05;
+    if (!hi) { C.front('door', a, b, 0.105, zt - 0.006, y, {}); if (tw) box('towel', 'fabric', xa, xa + 0.17, y - 0.071, y - 0.052, zt - 0.35, zt - 0.036, 0, lin(0xe8e4d8)); return; }
+    C.front('door.top', a, b, zd + 0.0015, zt - 0.012, y, { drawer: true }); C.front('door', a, b, 0.105, zd - 0.0015, y, {});
+    box('door.lip', 'plastic', a + 0.004, b - 0.004, y - 0.014, y + 0.004, zt - 0.013, zt - 0.0065, 0, lin(0x202226), S); const on = Math.floor(R() * 4); for (let i = 0; i < 6; i++) box('door.light', 'bulb', b - 0.2 + i * 0.026, b - 0.19 + i * 0.026, y - 0.0155, y - 0.01, zt - 0.0115, zt - 0.008, 0, i === on ? lin(0x60e088) : i === 5 ? lin(0xe8a040) : lin(0x8a949c), S);
+    box('kick.board', wm, a - 0.001, b + 0.001, yk - 0.016, yk + 0.002, 0.004, 0.097, 0.002, kW.map((v) => v * 0.82), AL); const gw = 0.16; box('kick.grille', 'powder', mid - gw, mid + gw, yk - 0.0195, yk - 0.012, 0.026, 0.078, 0.0015, lin(0x3a3c40)); for (let i = 0; i < 5; i++) { const z = 0.0325 + i * 0.0086; box('kick.vent', 'plastic', mid - gw + 0.012, mid + gw - 0.012, yk - 0.0205, yk - 0.0165, z, z + 0.0036, 0, lin(0x0c0d0f), S); } for (const q of [-1, 1]) lathe('kick.screw', 'chrome', [mid + q * (gw - 0.006), yk - 0.017, 0.052], [0, -1, 0], [[0, 0.0036], [0.0036, 0.0035], [0.0044, 0.002]], 10, kC);
+    if (tw) towelOn(e, R, xa, y - 0.048, zt - 0.05);
   };
 
   // ---- the dishwasher, under its run of counter -------------------------------------------------------------------------------
@@ -183,7 +197,7 @@
     details: () => ['body', 'door', 'top', 'kick', 'handle'],
     build(s, lod, m) {
       const e = set(s, lod, m), { hi, T, kW, wm, H, x0, x1, yf, yb, N, box, am, kA, kB, kC } = e, yc = yf + 0.045, zt = 0.872, a = x0 + 0.003, b = x1 - 0.003; box('body', 'powder', x0 + 0.001, x1 - 0.001, yc, yb - 0.002, 0.1, zt + 0.001, N(0.002, 0), kB, S.as && !hi ? S : {}); box('kick', 'powder', x0 + 0.002, x1 - 0.002, yc + 0.05, yb - 0.004, 0, 0.103, 0, kB, S); F.counterTop(e, s.top, lin(s.colors.top), x0, x1, yf, yb);
-      if (s.kind === 'panel') T.caseTools({ mat: wm, k: kW, face: s.face, pull: 'none', kP: kC }).front('door', a, b, 0.105, zt - 0.006, yc, {}); else dishFront(e, s, a, b, yc, zt);
+      if (s.kind === 'panel') panelFront(e, s, a, b, yc, zt); else dishFront(e, s, a, b, yc, zt);
       handle(e, 'handle', a + 0.06, b - 0.06, yc - 0.022 - 0.026, zt - (s.kind === 'panel' ? 0.05 : 0.12)); return { surfaces: [{ z: H, rect: [x0 + 0.04, yf + 0.08, x1 - 0.04, yb - 0.05] }], probes: [{ name: 'height', size: 'h', value: H, range: [0.86, 0.94] }], mount: 'floor', clearance: { front: 0.9, back: 0, side: 0 } };
     },
   });
