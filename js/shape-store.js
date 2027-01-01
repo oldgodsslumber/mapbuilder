@@ -35,31 +35,55 @@
   // (a long key, a whole room's lamps and furniture: its print)
   const short = async (k) => (k.length < 300 ? k : k[0] + '#' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)))].map((b) => b.toString(16).padStart(2, '0')).join(''));
   const SS = (MB.shapeStore = {});
+  // Making never waits for the disk: what is kept is known by its keys, read once (a thing not among them is not looked
+  // for), and what was made is written a moment after the last of the work, or once FULL bytes are waiting. The other
+  // workers hear of it then.
+  const QUIET = 1200, FULL = 48e6;
   SS.open = function (urls) {
-    let dead = false, puts = 0;
-    const ready = (async () => { const [db, print] = await Promise.all([opened(), printOf(urls)]); return { db, print }; })().catch(() => { dead = true; return null; });
-    const S = { hits: 0, misses: 0 };
+    let dead = false, wait = [], size = 0, timer = 0, busy = false;
+    const have = new Set(), line = typeof BroadcastChannel === 'function' ? new BroadcastChannel(DB) : null;
+    if (line) line.onmessage = (e) => { for (const k of e.data) have.add(k); };
+    const ready = (async () => {
+      const [db, print] = await Promise.all([opened(), printOf(urls)]);
+      for (const k of await done(db.transaction('used').objectStore('used').getAllKeys(IDBKeyRange.bound(print, print + '\uffff')))) have.add(k);
+      setTimeout(() => tidy(db).catch(() => {}), 30000);
+      return { db, print };
+    })().catch(() => { dead = true; return null; });
+    async function write(r) {
+      if (busy || dead || !wait.length) return;
+      const l = wait; wait = []; size = 0; busy = true;
+      try {
+        const t = r.db.transaction(['made', 'used'], 'readwrite', { durability: 'relaxed' }), at = Date.now();
+        for (const [k, v, n] of l) { t.objectStore('made').put(v, k); t.objectStore('used').put({ n, at }, k); }
+        await new Promise((res, rej) => { t.oncomplete = res; t.onabort = () => rej(t.error); });
+        for (const q of l) have.add(q[0]);
+        if (line) line.postMessage(l.map((q) => q[0]));
+      } catch (e) { dead = true; } // (no room left: nothing more is kept)
+      busy = false;
+      if (wait.length) later(r);
+    }
+    const later = (r) => { clearTimeout(timer); timer = setTimeout(() => write(r), size > FULL ? 0 : QUIET); };
+    const S = {};
     S.get = async (key) => {
       const r = dead ? null : await ready;
       if (!r) return null;
+      if (wait.length) later(r); // (still at work)
       try {
-        const k = r.print + (await short(key)), t = r.db.transaction(['made', 'used']), [v, u] = await Promise.all([done(t.objectStore('made').get(k)), done(t.objectStore('used').get(k))]);
-        if (!v || !u) { S.misses++; return null; }
-        S.hits++;
+        const k = r.print + (await short(key)), own = wait.find((q) => q[0] === k);
+        if (own) return structuredClone(own[1]);
+        if (!have.has(k)) return null;
+        const t = r.db.transaction(['made', 'used']), [v, u] = await Promise.all([done(t.objectStore('made').get(k)), done(t.objectStore('used').get(k))]);
+        if (!v || !u) { have.delete(k); return null; }
         if (Date.now() - u.at > DAY) r.db.transaction('used', 'readwrite').objectStore('used').put({ n: u.n, at: Date.now() }, k);
         return v;
       } catch (e) { dead = true; return null; }
     };
-    // (await it: then it is copied, and what was given may be handed on. The writing itself goes on by itself)
+    // (await it: then it is copied, and what was given may be handed on)
     S.put = async (key, value, bytes) => {
-      const r = dead ? null : await ready; // (ready by now: `get` was asked first)
+      const r = dead ? null : await ready;
       if (!r) return;
-      try {
-        const k = r.print + (await short(key)), t = r.db.transaction(['made', 'used'], 'readwrite', { durability: 'relaxed' });
-        t.onabort = () => { dead = true; }; // (no room left: nothing more is kept)
-        t.objectStore('made').put(value, k); t.objectStore('used').put({ n: bytes, at: Date.now() }, k);
-        if (++puts % 400 === 1) setTimeout(() => tidy(r.db).catch(() => {}), 5000);
-      } catch (e) { dead = true; }
+      wait.push([r.print + (await short(key)), structuredClone(value), bytes]); size += bytes;
+      later(r);
     };
     return S;
   };

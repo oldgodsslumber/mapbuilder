@@ -23,7 +23,7 @@ const street = async () => {
   const bx = await W(() => { const c = MB.view3d.walkHost().renderer.domElement.getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height * 0.8]; });
   await page.mouse.move(bx[0], bx[1]); await sleep(400); await page.mouse.click(bx[0], bx[1]); await sleep(1200);
   return W(async () => {
-    const t0 = performance.now(), made = (window.MADE = []); MB.interiorsLive.onMade = (d) => { if (made.length < 2000) made.push(d.build ? 'shape ' + d.build.slice(0, 40) : d.light ? 'light' : d.px ? 'paint ' + d.id : 'other ' + String(d.id).slice(0, 30)); }; MB.walk.goTo(0, 0); await MB.interiorsLive.load();
+    const t0 = performance.now(), made = (window.MADE = []); MB.interiorsLive.onMade = (d) => { if (made.length < 5000) made.push(d.build ? 'shape ' + d.build + ' ' + d.tris : d.light ? 'light' : d.px ? 'paint ' + d.id : 'other ' + String(d.id).slice(0, 30)); }; MB.walk.goTo(0, 0); await MB.interiorsLive.load();
     const IL = MB.interiorsLive, h = MB.view3d.walkHost(), frame = () => new Promise((r) => requestAnimationFrame(r));
     window.full = () => [...IL.inner.standing.values()].filter((q) => !q.lod && !q.plan.up && !q.at.laid).sort((a, b) => (a.key < b.key ? -1 : 1));
     // (all there, and the light of each one worked out; ms: how long it took)
@@ -49,18 +49,18 @@ const line = (r) => JSON.stringify({ ms: r.ms, rooms: r.keys.length, worker: r.w
 const one = await street(); console.log('first time', line(one));
 check('the first time everything is made', one.worker.made > 50 && one.worker.read < one.worker.made, one.worker);
 await W(async () => { const IL = MB.interiorsLive, n = () => IL.worker.made + IL.worker.painted; for (let i = 0, last = -1, k = 0; i < 300 && k < 20; i++) { await new Promise((r) => setTimeout(r, 200)); k = n() === last ? k + 1 : 0; last = n(); } }); console.log('all of it', JSON.stringify(await W(() => MB.interiorsLive.worker)));
-await page.reload(); await page.waitForFunction(() => window.MB && MB.doc && MB.assets, { timeout: 30000 });
+await sleep(4000); const before = new Set(await W(() => MADE)); await page.reload(); await page.waitForFunction(() => window.MB && MB.doc && MB.assets, { timeout: 30000 });
 const two = await street(); console.log('second time', line(two));
-{ const l = await W(() => MADE), n = {}; for (const q of l) { const k = q.split(' ')[0]; n[k] = (n[k] || 0) + 1; } console.log('made the second time', JSON.stringify(n), JSON.stringify(l.filter((q) => !/^other/.test(q)).slice(0, 25))); }
-check('opened again: read back, next to nothing made', two.worker.read > 50 && two.worker.made < two.worker.read * 0.15, two.worker);
+const twice = (await W(() => MADE)).filter((q) => before.has(q) && !/^(paint print|other)/.test(q) && q !== 'light').map((q) => q.slice(0, 90));
+check('opened again: read back, nothing made that was made before', two.worker.read > 200 && !twice.length, { worker: two.worker, twice: twice.length, some: twice.slice(0, 6) });
 const off = one.px.length === two.px.length ? one.px.reduce((a, v, i) => a + Math.abs(v - two.px[i]), 0) / one.px.length : 99;
 check('the same picture', one.first === two.first && off < 0.15, { off, first: [one.first, two.first] });
 const other = await W(async () => {
   const S = MB.shapeStore || (await new Promise((r) => { const s = document.createElement('script'); s.src = 'js/shape-store.js'; s.onload = () => r(MB.shapeStore); document.head.append(s); }));
   const blob = (t) => URL.createObjectURL(new Blob([t])), a = S.open([blob('one')]), b = S.open([blob('two')]), again = S.open([blob('one')]), long = 'x'.repeat(5000);
-  await a.get('k'); await a.put('k', { v: new Float32Array([1, 2]) }, 8); await a.put(long, { v: 5 }, 8); await new Promise((r) => setTimeout(r, 300));
+  await a.get('k'); await a.put('k', { v: new Float32Array([1, 2]) }, 8); await a.put(long, { v: 5 }, 8); const soon = await a.get('k'); await new Promise((r) => setTimeout(r, 2500)); const later = S.open([blob('one')]);
   const gone = S.open(['http://']);
-  return { same: ((await again.get('k')) || { v: [] }).v[1], long: ((await again.get(long)) || {}).v, changed: await b.get('k'), none: await gone.get('k') };
+  return { soon: soon.v[1], heard: ((await again.get('k')) || { v: [] }).v[1], same: ((await later.get('k')) || { v: [] }).v[1], long: ((await later.get(long)) || {}).v, changed: await b.get('k'), none: await gone.get('k') };
 });
-check('good only for the very files it was made by; a file that cannot be read: nothing kept', other.same === 2 && other.long === 5 && other.changed === null && other.none === null, other);
+check('good only for the very files it was made by; a file that cannot be read: nothing kept', other.soon === 2 && other.heard === 2 && other.same === 2 && other.long === 5 && other.changed === null && other.none === null, other);
 await t.done();
