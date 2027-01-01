@@ -344,6 +344,7 @@
   // pieces of the next few: a room missing shows more than its light coming on a moment late)
   const HANDS = Math.max(1, Math.min(4, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >> 1));
   const rank = (key) => { const i = order.indexOf(key); return i < 0 ? 999 : i; };
+  IL.worker = { read: 0, made: 0, painted: 0, other: 0 }; // (answers of the workers: read back from this computer, js/shape-store.js; shapes and lights made; materials painted; layouts)
   const startWorker = (C) => {
     if (workers.has(C.cv)) return workers.get(C.cv);
     const jobs = new Map(), hands = []; // jobs: key -> {msg, room (whose), done: [resolve]}, taken by a hand or waiting for one
@@ -373,7 +374,7 @@
         const h = { job: null, worker: new Worker('js/furnish-worker.js?v=544' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
-          h.job = null;
+          h.job = null; IL.worker[d.kept ? 'read' : d.build != null || d.light ? 'made' : d.px ? 'painted' : 'other']++; if (IL.onMade && !d.kept) IL.onMade(d);
           if (d.build == null && !d.error && !d.light) C.FM.prime(d.id, d);
           if (j) end(j, d.error ? null : d);
           give();

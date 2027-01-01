@@ -22,16 +22,33 @@ const CATALOG = ['furnish-garments', 'furnish-softgoods', 'furnish-prints', 'fur
 let catalog = OLD.length > 0, rooms = false;
 const whole = () => { if (!catalog) { importScripts(...CATALOG.map((n) => n + '.js?v=544')); catalog = true; } };
 const layouts = () => { if (!rooms) { importScripts('venue-defs.js?v=544', 'catalog-edits.js?v=544', 'interior-kinds.js?v=544', 'interiors.js?v=544', 'venue-rules.js?v=544', 'venue-carve.js?v=544', 'venue-furnish.js?v=544', 'venue-check.js?v=544', 'room-flat.js?v=544'); rooms = true; } };
-self.onmessage = (e) => {
-  const q = e.data;
+// Shapes, maps and lights are kept on this computer and read back the next time (js/shape-store.js): {..., kept: true}.
+// (a printed sheet is not: drawn with the fonts there are)
+importScripts('shape-store.js?v=544');
+const KEEP = self.MB.shapeStore.open([...(OLD.length ? OLD.map((f) => 'catalog/files/' + f) : ['meshkit', 'furnish-materials', 'furnish', 'furnish-floors', 'room-light', ...CATALOG].map((n) => n + '.js?v=544')), 'mesh-thin.js?v=544']);
+const keyOf = (q) => (q.build != null ? 'b' + (q.lod || 0) + '/' + (q.thin || 0) + '/' + (q.raw ? 1 : 0) + ':' + q.build : q.light ? 'l' + JSON.stringify(q.light) : q.id != null && Object.keys(q).length === 1 && !(self.MB.furnishMaterials.lib[q.id] || { draw: 1 }).draw ? 'm' + q.id : null);
+const buffers = (d) => (d.build != null ? [d.pos, d.nrm, d.col, d.uv] : d.light ? [d.light.vol, d.light.floor] : [d.color, d.normal]).map((a) => a.buffer);
+self.onmessage = async (e) => {
+  const q = e.data, key = keyOf(q);
+  if (key == null) { work(q, (d, t) => self.postMessage(d, t || [])); return; }
+  const had = await KEEP.get(key);
+  if (had) { had.kept = true; self.postMessage(had, buffers(had)); return; }
+  let out = null; work(q, (d) => { out = d; });
+  if (out.error) { self.postMessage(out); return; }
+  const b = buffers(out);
+  await KEEP.put(key, out, b.reduce((a, x) => a + x.byteLength, 0) + key.length);
+  self.postMessage(out, b);
+};
+// one thing asked for, made: post(the answer, what of it is handed over)
+function work(q, post) {
   if (q.flats) {
     try {
       whole(); layouts();
       if (!self.MB.flatFurnish) importScripts('flats.js?v=544', 'flat-furnish.js?v=544', 'flat-rooms.js?v=544');
       const { sh, have } = q.flats, M = self.MB;
-      self.postMessage({ id: q.id, json: M.roomFlat.json(M.flatFurnish.floors(have || M.flats.plan(sh), sh)) });
+      post({ id: q.id, json: M.roomFlat.json(M.flatFurnish.floors(have || M.flats.plan(sh), sh)) });
     } catch (err) {
-      self.postMessage({ id: q.id, error: String(err) });
+      post({ id: q.id, error: String(err) });
     }
     return;
   }
@@ -39,9 +56,9 @@ self.onmessage = (e) => {
     try {
       whole();
       const F = self.MB.furnish, r = self.MB.roomLight.solve(Object.assign(q.light, { shape: (s) => F.grouped(s, 1) }));
-      self.postMessage({ id: q.id, light: r }, [r.vol.buffer, r.floor.buffer]);
+      post({ id: q.id, light: r }, [r.vol.buffer, r.floor.buffer]);
     } catch (err) {
-      self.postMessage({ id: q.id, error: String((err && err.stack) || err) });
+      post({ id: q.id, error: String((err && err.stack) || err) });
     }
     return;
   }
@@ -49,9 +66,9 @@ self.onmessage = (e) => {
     try {
       whole(); layouts();
       if (!self.MB.insidePlan) importScripts('venue-colors.js?v=544', 'inside-plan.js?v=544', 'louis-fit.js?v=544', 'jazz-fit.js?v=544');
-      self.postMessage({ id: q.id, plan: self.MB.insidePlan.run(q.inside) });
+      post({ id: q.id, plan: self.MB.insidePlan.run(q.inside) });
     } catch (err) {
-      self.postMessage({ id: q.id, error: String((err && err.stack) || err) });
+      post({ id: q.id, error: String((err && err.stack) || err) });
     }
     return;
   }
@@ -59,9 +76,9 @@ self.onmessage = (e) => {
     try {
       whole(); layouts();
       if (!self.MB.industryInside) importScripts('factory-rules.js?v=544', 'utility-rules.js?v=544', 'trades-inside.js?v=544', 'utility-inside.js?v=544', 'factory-inside.js?v=544', 'industry-inside.js?v=544');
-      self.postMessage({ id: q.id, json: JSON.stringify(self.MB.industryInside.place(q.industry.ind, q.industry)) });
+      post({ id: q.id, json: JSON.stringify(self.MB.industryInside.place(q.industry.ind, q.industry)) });
     } catch (err) {
-      self.postMessage({ id: q.id, error: String((err && err.stack) || err) });
+      post({ id: q.id, error: String((err && err.stack) || err) });
     }
     return;
   }
@@ -69,18 +86,18 @@ self.onmessage = (e) => {
     try {
       whole(); layouts();
       if (!self.MB.barnInside) importScripts('farm-rules.js?v=544', 'barn-rules.js?v=544', 'barn-carve.js?v=544', 'barn-shell.js?v=544', 'barn-rooms.js?v=544', 'barn-inside.js?v=544', 'barn-fit.js?v=544');
-      self.postMessage({ id: q.id, json: JSON.stringify(self.MB.barnInside.place(q.barn)) });
+      post({ id: q.id, json: JSON.stringify(self.MB.barnInside.place(q.barn)) });
     } catch (err) {
-      self.postMessage({ id: q.id, error: String((err && err.stack) || err) });
+      post({ id: q.id, error: String((err && err.stack) || err) });
     }
     return;
   }
   if (q.plan) {
     try {
       whole(); layouts();
-      self.postMessage({ id: q.id, json: self.MB.roomFlat.json(self.MB.interiors.plan(q.plan)) });
+      post({ id: q.id, json: self.MB.roomFlat.json(self.MB.interiors.plan(q.plan)) });
     } catch (err) {
-      self.postMessage({ id: q.id, error: String(err) });
+      post({ id: q.id, error: String(err) });
     }
     return;
   }
@@ -92,17 +109,17 @@ self.onmessage = (e) => {
       if (q.thin) { if (!self.MB.thin) importScripts('mesh-thin.js?v=544'); G = self.MB.thin(F.grouped(JSON.parse(q.build), q.lod || 0), q.thin); if (!q.raw && F.shaded && self.MB.roomLight) G = self.MB.roomLight.shadePiece(G); }
       else G = ((!q.raw && F.shaded) || F.grouped)(JSON.parse(q.build), q.lod || 0);
       const mats = G.groups.map((g) => g[2]);
-      self.postMessage({ build: q.build, pos: G.pos, nrm: G.nrm, col: G.col, uv: G.uv, groups: G.groups, meta: JSON.parse(JSON.stringify(G.meta)), tris: G.tris, mats }, [G.pos.buffer, G.nrm.buffer, G.col.buffer, G.uv.buffer]);
+      post({ build: q.build, pos: G.pos, nrm: G.nrm, col: G.col, uv: G.uv, groups: G.groups, meta: JSON.parse(JSON.stringify(G.meta)), tris: G.tris, mats }, [G.pos.buffer, G.nrm.buffer, G.col.buffer, G.uv.buffer]);
     } catch (err) {
-      self.postMessage({ build: q.build, error: String(err) });
+      post({ build: q.build, error: String(err) });
     }
     return;
   }
   const id = q.id;
   try {
     const p = self.MB.furnishMaterials.pixels(id);
-    self.postMessage({ id, px: p.px, npx: p.npx, color: p.color, normal: p.normal }, [p.color.buffer, p.normal.buffer]);
+    post({ id, px: p.px, npx: p.npx, color: p.color, normal: p.normal }, [p.color.buffer, p.normal.buffer]);
   } catch (err) {
-    self.postMessage({ id, error: String(err) });
+    post({ id, error: String(err) });
   }
-};
+}
