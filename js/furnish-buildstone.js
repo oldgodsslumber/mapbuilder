@@ -86,7 +86,7 @@
 
   // ---- the crib's counter: they stand behind it (+y), whoever wants a tool at the front ------------------------------------
   F.family({
-    id: 'cribcounter', name: 'Tool crib counters', kind: 'table', budget: { l0: 52000, l1: 1300 },
+    id: 'cribcounter', name: 'Tool crib counters', kind: 'table', budget: { l0: 60000, l1: 1300 },
     slots: Object.assign({ look: ['mesh', 'cabinet', 'timber', 'steel'] }, WOODY), dims: { w: () => [1.4, 3.0], d: () => [0.62, 0.76], h: (s) => (s.look === 'mesh' ? [2.1, 2.3] : [1.2, 1.35]) },
     rules: () => [], styles: styles(['mesh', 'cabinet', 'timber', 'steel']), palette, details: () => ['top', 'body', 'tool'],
     build(s, lod, m) {

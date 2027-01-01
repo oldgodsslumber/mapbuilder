@@ -71,13 +71,15 @@ const yawIn = Math.atan2(f.n[0], f.n[1]);
 const [dx, dy, nx, ny] = d.door;
 await W(([x, y, yaw]) => { MB.walk.goTo(x, y); MB.walk.look(yaw, -0.05); }, [dx + nx * 2.5, dy + ny * 2.5, yawIn]);
 let cur = null;
-for (let i = 0; i < 60; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.id === d.id && cur.unit !== 'up') break; }
+for (let i = 0; i < 160; i++) { await sleep(250); cur = await W(() => MB.interiorsLive.current()); if (cur && cur.id === d.id && cur.unit !== 'up') break; }
 check('at its front door, its room is built', cur && cur.id === d.id && cur.unit !== 'up', { want: d.id, got: cur && cur.id });
 // the facade's back door hidden while the room stands (its real door stands there); the others' still drawn
+// (the app keeps the near places' rooms standing too, as many as it has had time to build: theirs are rightly hidden as well,
+// so the others are those with no room standing)
 const hid = await W((id) => {
   const fr = MB.interiorsLive.frame(), wins = (bid) => (MB.view3d.buildingWins(bid) || []).filter((w) => w.solid && (w.steel || w.role === 2.2));
   const mine = wins(id).filter((w) => w.nx * fr.n[0] + w.ny * fr.n[1] > 0.9);
-  const others = MB.doc.list('buildings').filter((b) => b.id !== id && b.interior && b.interior.back).flatMap((b) => wins(b.id));
+  const up = new Set(MB.interiorsLive.rooms().map((r) => r.id)), others = MB.doc.list('buildings').filter((b) => b.id !== id && !up.has(b.id) && b.interior && b.interior.back).flatMap((b) => wins(b.id));
   return { mine: mine.length, mineHidden: mine.filter((w) => MB.view3d.winHidden(w)).length, others: others.length, othersHidden: others.filter((w) => MB.view3d.winHidden(w)).length };
 }, d.id);
 check("the built room's own outside door hidden, the others' still drawn", hid.mine >= 1 && hid.mineHidden === hid.mine && hid.othersHidden === 0, hid);

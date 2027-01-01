@@ -151,6 +151,20 @@
         if (L === 'color') for (const [p, q] of dry ? [[x0 + 0.02, -W * 0.3], [W * 0.3, x1 - 0.02]] : [[x0 + 0.02, x1 - 0.02]]) box('body.band.' + i, 'gloss', p, q, yf - 0.003, yf + 0.0005, za + 0.016, za + 0.034, 0, lin(WHITE), SJ);
       };
       if (dry) { const h = (H - 0.06) / 2; one(0.06, 0.06 + h, Math.min(W * 0.38, 0.29), 0, 0.05); one(0.06 + h, H, Math.min(W * 0.38, 0.29), 1, 0.0605 + h); } else one(0.06, H, s.kind === 'big' ? Math.min(0.36, W * 0.38) : 0.255, 0, 0.05);
+      // (its sides, seen at the end of a row: pressed panels, the screws that hold them, slots low down for air)
+      if (hi) for (const g of [-1, 1]) {
+        const e = (p, q) => (g < 0 ? [x0 - q, x0 - p] : [x1 + p, x1 + q]), ya = yf + 0.05, yb = y1 - 0.06, kp = dim(kB, 0.9), kq = dim(kB, 1.04);
+        for (const [za, zb] of dry ? [[0.1, H / 2 - 0.02], [H / 2 + 0.05, H - 0.07]] : [[0.1, H * 0.34], [H * 0.34 + 0.05, H - 0.07]]) {
+          F.rim((p, q, r, t) => box('body.panel', mb, ...e(-0.001, 0.0022), p, q, r, t, 0, kp, SJ), ya, yb, za, zb, 0.012); box('body.panel', mb, ...e(-0.001, 0.0016), ya + 0.03, yb - 0.03, za + 0.03, zb - 0.03, 0, kq, SJ);
+          for (const y of [ya + 0.021, yb - 0.021]) for (const z of [za + 0.021, zb - 0.021]) lathe('body.screw', 'chrome', [g * (W / 2 - 0.0005), y, z], [g, 0, 0], [[0, 0.0052], [0.0016, 0.0046], [0.0025, 0.002]], 10, kS);
+        }
+        const ym = (ya + yb) / 2; for (let j = 0; j < 7; j++) box('body.slot', 'powder', ...e(0.0008, 0.0026), ym - 0.09, ym + 0.09, 0.16 + j * 0.017, 0.167 + j * 0.017, 0, kD, SJ);
+      }
+      // (the lid, seen from above: a service cover in front and one behind, each screwed down, air slots at the back)
+      if (hi && !dry) { const a = x0 + 0.03, b = x1 - 0.03, ya = yf + 0.03, yb = y1 - 0.05, ym = ya + (yb - ya) * 0.56, kp = dim(kB, 0.9), kq = dim(kB, 1.04);
+        for (const [p, q] of [[ya, ym - 0.012], [ym + 0.012, yb]]) { F.rim((u, v, r, t) => box('body.lid', mb, u, v, r, t, H - 0.001, H + 0.0022, 0, kp, SJ), a, b, p, q, 0.012); box('body.lid', mb, a + 0.03, b - 0.03, p + 0.03, q - 0.03, H - 0.001, H + 0.0016, 0, kq, SJ); for (const x of [a + 0.021, 0, b - 0.021]) for (const y of [p + 0.021, q - 0.021]) lathe('body.screw', 'chrome', [x, y, H - 0.0005], [0, 0, 1], [[0, 0.0052], [0.0016, 0.0046], [0.0025, 0.002]], 10, kS); }
+        for (let j = 0; j < 9; j++) box('body.slot', 'powder', -0.09, 0.09, yb - 0.19 + j * 0.015, yb - 0.183 + j * 0.015, H + 0.0008, H + 0.0026, 0, kD, SJ);
+      }
       // (its duct, its hoses: seen past the end of a row)
       if (hi) { if (dry) lathe('duct', 'galvanized', [0, y1 - 0.0205, H - 0.3], Y, [[0, 0.08], [0.02, 0.08]], 14, lin(0xa8acb0)); else for (const [x, k] of [[-0.12, 0xb03028], [0.12, 0x2f6db3]]) lathe('duct', 'rubber', [x, y1 - 0.0205, H - 0.16], Y, [[0, 0.016], [0.0195, 0.016]], 8, lin(k)); }
       return done(dry ? WALL : { topH: H, clearance: { front: 0.9, back: 0, side: 0 } });

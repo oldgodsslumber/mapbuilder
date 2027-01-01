@@ -1140,12 +1140,12 @@
           x += n * (w + 0.016) + 0.02;
         } else {
           // a stack of plates or of bowls
-          const plates = R() < 0.6, r = Math.min(plates ? 0.13 : 0.09, dAv / 2 - 0.004), h = Math.min(hMax, plates ? 0.06 + R() * 0.12 : 0.1 + R() * 0.08);
-          if (x + 2 * r > xb || h < 0.05) continue;
+          const plates = R() < 0.6, r = Math.min(plates ? 0.13 : 0.09, dAv / 2 - 0.004), h0 = Math.min(hMax, plates ? 0.06 + R() * 0.12 : 0.1 + R() * 0.08), g = plates ? 0.009 : 0.021, n9 = Math.max(2, Math.floor((h0 - (plates ? 0.02 : 0.055)) / g)), h = (plates ? 0.014 : 0.05) + (n9 - 1) * g + 0.003; // (as tall as the whole plates or bowls in it, near and far)
+          if (x + 2 * r > xb || h0 < 0.05) continue;
           const c = [x + r, yB - r, z];
           const prof = plates ? [[0, r * 0.6], [0.008, r * 0.66], [0.012, r * 0.97]] : [[0, r * 0.5], [0.03, r * 0.82], [0.05, r * 0.97]];
           if (hi) { // (each plate's rim over the last, each bowl sitting in the one under it; the top one open)
-            const g = plates ? 0.009 : 0.021, n9 = Math.max(2, Math.floor((h - (plates ? 0.02 : 0.055)) / g)), q = plates ? [[0, r * 0.56], [0.003, r * 0.58], [0.005, r * 0.6]] : [[0, r * 0.44], [0.005, r * 0.46], [0.006, r * 0.5], [0.022, r * 0.78], [0.042, r * 0.93]]; const up = plates ? 0.014 : 0.05; for (let i = 0; i < n9; i++) { const u = up + i * g; if (i || plates) q.push([u - g * 0.45, r * 0.9]); q.push([u, r * 0.99], [u + 0.0016, r], [u + 0.003, r * 0.985]); } const u = up + (n9 - 1) * g + 0.003; if (plates) q.push([u - 0.007, r * 0.7], [u - 0.0095, r * 0.6], [u - 0.0095, 0.004]); else q.push([u - 0.008, r * 0.9], [u - 0.028, r * 0.72], [u - 0.041, r * 0.42], [u - 0.044, 0.004]);
+            const q = plates ? [[0, r * 0.56], [0.003, r * 0.58], [0.005, r * 0.6]] : [[0, r * 0.44], [0.005, r * 0.46], [0.006, r * 0.5], [0.022, r * 0.78], [0.042, r * 0.93]]; const up = plates ? 0.014 : 0.05; for (let i = 0; i < n9; i++) { const u = up + i * g; if (i || plates) q.push([u - g * 0.45, r * 0.9]); q.push([u, r * 0.99], [u + 0.0016, r], [u + 0.003, r * 0.985]); } const u = up + (n9 - 1) * g + 0.003; if (plates) q.push([u - 0.007, r * 0.7], [u - 0.0095, r * 0.6], [u - 0.0095, 0.004]); else q.push([u - 0.008, r * 0.9], [u - 0.028, r * 0.72], [u - 0.041, r * 0.42], [u - 0.044, 0.004]);
             lathe(nm, 'china', c, [0, 0, 1], q, 32, kWhite); x += 2 * r + 0.03; if (x > xb - 0.15) break; continue;
           }
           if (plates) for (let zz = 0.02; zz < h - 0.004; zz += 0.02) prof.push([zz - 0.004, r], [zz, r * 0.97]);
