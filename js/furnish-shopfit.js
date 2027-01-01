@@ -948,7 +948,7 @@
   // what every shop fixture starts from
   F.shopKit = { SPECIES, stain, BODY, half, palette, IRON, BRASS, rngOf, SWEET, TOY, AL, UP, SJ, SW };
   // what a fixture's build starts from: its outline, its wood or paint, the drawing tools
-  F.shopKit.ctx = (s, lod, m) => { const hi = lod === 0, R = rngOf(s), Q = F.shopGoods(m, hi, R), x1 = half(s.w), pt = s.finish === 'painted', bm = pt ? 'gloss' : s.species; return Object.assign({ hi, N: (a, b) => (hi ? a : b), R, Q, x0: -x1, x1, y0: -s.d / 2, y1: s.d / 2, W: 2 * x1, D: s.d, H: s.h, pt, bm, kB: lin(pt ? s.colors.body : s.colors.wood), kW: lin(s.colors.wood), g: (o) => (pt ? {} : o), up: Object.assign({}, SJ, pt ? {} : UP), al: Object.assign({}, SJ, pt ? {} : AL) }, Q.T); };
+  F.shopKit.ctx = (s, lod, m) => { const hi = lod === 0, R = rngOf(s), Q = F.shopGoods(m, hi, R), x1 = half(s.w), pt = s.finish === 'painted', bm = pt ? 'gloss' : s.species; return Object.assign({ hi, m, N: (a, b) => (hi ? a : b), R, Q, x0: -x1, x1, y0: -s.d / 2, y1: s.d / 2, W: 2 * x1, D: s.d, H: s.h, pt, bm, kB: lin(pt ? s.colors.body : s.colors.wood), kW: lin(s.colors.wood), g: (o) => (pt ? {} : o), up: Object.assign({}, SJ, pt ? {} : UP), al: Object.assign({}, SJ, pt ? {} : AL) }, Q.T); };
 
   // ---- shelves along a wall ---------------------------------------------------------------------------------
   const WALLS = ['hutch', 'plank', 'crates', 'cubby', 'pipe', 'ladder', 'peg'];
