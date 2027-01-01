@@ -46,7 +46,7 @@
   F.family({
     id: 'kitchen', name: 'Kitchen kit', kind: 'equipment',
     budget: (s) => ({
-      l0: { worktable: 6000, sink3: 9000, handsink: 4000, range: 16000, reachin: 12000, prepfridge: 9000, dishmachine: 7000, walkin: 12000, icemaker: 6000, mixer: 11000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 4500, charbroiler: 9000, pass: 4000, dishtable: 9000, overshelf: 8000, rackdolly: 9000 }[s.kind],
+      l0: { worktable: 15000, sink3: 9000, handsink: 4000, range: 16000, reachin: 12000, prepfridge: 9000, dishmachine: 7000, walkin: 12000, icemaker: 6000, mixer: 11000, stockpot: 8000, convection: 12000, panrack: 24000, wok: 12000, bins: 4500, charbroiler: 9000, pass: 4000, dishtable: 9000, overshelf: 26000, rackdolly: 9000 }[s.kind],
       l1: { worktable: 500, sink3: 800, handsink: 400, range: 1200, reachin: 800, prepfridge: 700, dishmachine: 400, walkin: 300, icemaker: 400, mixer: 600, stockpot: 600, convection: 900, panrack: 900, wok: 900, bins: 300, charbroiler: 800, pass: 600, dishtable: 900, overshelf: 900, rackdolly: 400 }[s.kind],
     }),
     slots: { kind: Object.keys(KK), splash: ['splash', 'none'], doors: ['full', 'half'], lid: ['closed', 'open'], base: ['stand', 'chef-base', 'floor'], side: ['soiled', 'clean'], flow: ['ltr', 'rtl'], shelves: ['single', 'double'] },
@@ -266,7 +266,9 @@
         if (hi && cut) box('top.board', 'plastic', x0 + 0.1, x0 + 0.1 + Math.min(0.6, W - 0.2), yf + 0.1, yf + 0.5, zt, zt + 0.015, 0.003, kWhite), hi && ((bx) => { // (what is being cut, the knife beside it, the board's juice groove)
           const y = yf + 0.3, z = zt + 0.0146, dk = (n, mt, a, b, c, d, e, k, r = 0) => box(n, mt, a, b, c, d, z, z + e, r, k, r ? undefined : SHARP); F.rim((a, b, c, d) => box('board.groove', 'plastic', a, b, c, d, z, z + 0.0032, 0, lin(0xc4c2b8), SHARP), x0 + 0.118, bx - 0.018, yf + 0.118, yf + 0.482, 0.007);
           const kV = lin([0xc83a2a, 0x7ab04a, 0xe8862a][Math.round(W * 100) % 3]); for (let i = 0; i < 7; i++) lathe('board.food', 'food', [x0 + 0.19 + i * 0.021, y + 0.06 + (i % 2) * 0.004, z + 0.026], [1, 0.12, 0], [[0, 0.024], [0.0045, 0.0262], [0.009, 0.024]], 14, kV); lathe('board.food', 'food', [x0 + 0.2, y - 0.07, z], [0, 0, 1], [[0, 0.012], [0.012, 0.03], [0.034, 0.033], [0.054, 0.02], [0.058, 0.005]], 16, kV);
-          const kx = Math.min(bx - 0.1, x0 + 0.44); box('board.knife', 'stainless', kx - 0.022, kx + 0.022, y - 0.1, y + 0.1, z + 0.0011, z + 0.0046, 0, kS, SHARP); box('board.knife.grip', 'plastic', kx - 0.013, kx + 0.013, y - 0.175, y - 0.098, z + 0.0014, z + 0.019, 0.006, kDark);
+          const kx = Math.min(bx - 0.1, x0 + 0.44); m.as('board.knife', 'stainless', () => F.slab(m, { o: [kx, y - 0.1, z], u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1] }, [[-0.02, 0], [0.018, 0], [0.018, 0.15], [0.013, 0.185], [0.002, 0.213], [-0.013, 0.23], [-0.02, 0.232]], 0.0011, 0.0046, 0, kS), { sharp: true }); m.as('board.knife.grip', 'plastic', () => F.slab(m, { o: [kx - 0.004, y - 0.098, z], u: [1, 0, 0], v: [0, -1, 0], w: [0, 0, 1] }, [[-0.015, 0], [0.014, 0], [0.0115, 0.04], [0.017, 0.085], [0.015, 0.112], [-0.011, 0.112]].reverse(), 0.0014, 0.018, 0.0035, kDark)); for (const q of [0.022, 0.05, 0.078]) lathe('board.knife.grip', 'chrome', [kx - 0.004, y - 0.098 - q, z + 0.0176], [0, 0, 1], [[0, 0.0034], [0.0009, 0.003]], 10, kS);
+          // (an onion's halves and a heap of greens, chopped)
+          const gx = kx + 0.07; if (bx - gx > 0.1) { const SD = F.foods(m); lathe('board.food', 'food', [gx + 0.02, y + 0.09, z], [0, 0, 1], [[0, 0.033], [0.008, 0.036], [0.022, 0.029], [0.032, 0.014], [0.036, 0.004]], 20, lin(0xe8dcc8)); void SD; for (let i = 0; i < 16; i++) { const t = i * 2.4, q = 0.006 + 0.0085 * Math.sqrt(i) , gxx = gx + 0.03 + Math.cos(t) * q, gy = y - 0.05 + Math.sin(t) * q; T.rod('board.food', 'food', [gxx - 0.006 * Math.cos(t * 3), gy - 0.006 * Math.sin(t * 3), z + 0.003 + (i % 4) * 0.002], [gxx + 0.006 * Math.cos(t * 3), gy + 0.006 * Math.sin(t * 3), z + 0.004 + (i % 3) * 0.002], 0.0032, lin([0x4a8a2a, 0x6aa83a, 0x8ac050][i % 3]), { n: 6 }); } }
         })(x0 + 0.1 + Math.min(0.6, W - 0.2));
         // (the undershelf: pans, tubs and bowls)
         if (hi && W >= 0.75) buildLine(s, lod, m, { T, R, legs, legPts, kS, kSd, kDark, kWhite, N, hi, stock: ['under', x0 + ins + 0.03, x1 - ins - 0.03, yf + ins + 0.05, yb - ins - 0.03, 0.26, 0.34] });
@@ -1114,7 +1116,7 @@
           const big = dAv >= 0.335, w = big ? 0.46 : 0.33, d = big ? 0.33 : 0.23, n = 3 + Math.floor(R() * 5), ph = 0.022;
           if (x + w > xb || n * ph > hMax) continue;
           const y0 = yB - d;
-          if (hi) for (let i = 0; i < n; i++) { const e = i % 2 ? 0.002 : 0; box(nm, 'aluminum', x + e, x + w - e, y0 + e, yB - e, z + i * ph, z + (i + 1) * ph, 0.003, kAl); }
+          if (hi) { const a = w / 2, b = d / 2, rows = [[z, 0, 0], [z, a - 0.014, b - 0.014]]; for (let i = 0; i < n; i++) { const q = z + i * ph, e = i % 2 ? 0.0015 : 0; rows.push([q + 0.012, a - 0.007 - e, b - 0.007 - e], [q + 0.0165, a - 0.001 - e, b - 0.001 - e], [q + 0.0195, a - e, b - e], [q + 0.0218, a - 0.003 - e, b - 0.003 - e]); if (i + 1 < n) rows.push([q + 0.0222, a - 0.0095, b - 0.0095]); } const t = z + n * ph; rows.push([t - 0.003, a - 0.007, b - 0.007], [t - 0.019, a - 0.015, b - 0.015], [t - 0.0205, 0, 0]); MB.furnish.tub(m, nm, 'aluminum', x + a, yB - b, rows, 40, kAl, { e: 9 }); }
           else box(nm, 'aluminum', x, x + w, y0, yB, z, z + n * ph, 0, kAl);
           x += w + 0.03;
         } else if (q < 0.52) {
@@ -1122,6 +1124,7 @@
           const w = 0.27, d = Math.min(0.32, dAv), k = 2 + Math.floor(R() * 4), sh = 0.018 * (k - 1), ph = 0.065;
           if (x + w > xb || sh + ph > hMax) continue;
           const y0 = yB - d;
+          if (hi) { const a = w / 2, b = (yB - y0) / 2, rows = [[z, 0, 0], [z, a - 0.03, b - 0.03], [z + 0.004, a - 0.024, b - 0.024], [z + ph - 0.006, a - 0.016, b - 0.016]]; for (let i = 0; i < k; i++) { const q = z + ph - 0.005 + i * 0.018; rows.push([q, a - 0.002, b - 0.002], [q + 0.0012, a, b], [q + 0.004, a, b], [q + 0.005, a - 0.002, b - 0.002]); if (i + 1 < k) rows.push([q + 0.0055, a - 0.014, b - 0.014], [q + 0.0174, a - 0.0135, b - 0.0135]); } const t = z + sh + ph; rows.push([t, a - 0.016, b - 0.016], [t - 0.003, a - 0.0185, b - 0.0185], [t - ph + 0.008, a - 0.026, b - 0.026], [t - ph + 0.003, a - 0.032, b - 0.032], [t - ph + 0.003, 0, 0]); MB.furnish.tub(m, nm, 'stainless', x + a, yB - b, rows, 44, kS, { e: 7 }); x += w + 0.03; if (x > xb - 0.15) break; continue; }
           if (sh > 0) box(nm + '.stack', 'stainless', x + 0.008, x + w - 0.008, y0 + 0.008, yB - 0.008, z, z + sh, N(0.006, 0), kS);
           T.openBox(nm, 'stainless', x, x + w, y0, yB, z + sh, z + sh + ph, kS, { t: 0.004 });
           x += w + 0.03;
@@ -1141,6 +1144,10 @@
           if (x + 2 * r > xb || h < 0.05) continue;
           const c = [x + r, yB - r, z];
           const prof = plates ? [[0, r * 0.6], [0.008, r * 0.66], [0.012, r * 0.97]] : [[0, r * 0.5], [0.03, r * 0.82], [0.05, r * 0.97]];
+          if (hi) { // (each plate's rim over the last, each bowl sitting in the one under it; the top one open)
+            const g = plates ? 0.009 : 0.021, n9 = Math.max(2, Math.floor((h - (plates ? 0.02 : 0.055)) / g)), q = plates ? [[0, r * 0.56], [0.003, r * 0.58], [0.005, r * 0.6]] : [[0, r * 0.44], [0.005, r * 0.46], [0.006, r * 0.5], [0.022, r * 0.78], [0.042, r * 0.93]]; const up = plates ? 0.014 : 0.05; for (let i = 0; i < n9; i++) { const u = up + i * g; if (i || plates) q.push([u - g * 0.45, r * 0.9]); q.push([u, r * 0.99], [u + 0.0016, r], [u + 0.003, r * 0.985]); } const u = up + (n9 - 1) * g + 0.003; if (plates) q.push([u - 0.007, r * 0.7], [u - 0.0095, r * 0.6], [u - 0.0095, 0.004]); else q.push([u - 0.008, r * 0.9], [u - 0.028, r * 0.72], [u - 0.041, r * 0.42], [u - 0.044, 0.004]);
+            lathe(nm, 'china', c, [0, 0, 1], q, 32, kWhite); x += 2 * r + 0.03; if (x > xb - 0.15) break; continue;
+          }
           if (plates) for (let zz = 0.02; zz < h - 0.004; zz += 0.02) prof.push([zz - 0.004, r], [zz, r * 0.97]);
           prof.push([h - 0.004, r], [h, r * 0.9]);
           lathe(nm, 'china', c, [0, 0, 1], prof, N(24, 12), kWhite);
