@@ -25,6 +25,11 @@
     id: 'navy-base', name: 'Navy base', type: NB, design: 'd-navy-base', icon: '<circle cx="12" cy="4.500" r="2"/><path d="M12 6.500V21M8 10h8M4 14c0 4 4 7 8 7s8-3 8-7M4 14l-1.500 2.500M4 14l2.500 1.500M20 14l1.500 2.500M20 14l-2.500 1.500"/>',
     sizes: [s('Harbor base', 170, 130, { stalls: 58, court: 1, base: 1 }), s('Harbor base, wide lot', 190, 145, { stalls: 58, court: 1, base: 1 })],
   };
+  // (one long level strip: the runway lies along the street, behind the buildings)
+  const airport = {
+    id: 'airport', name: 'Rural airport', type: 'civic-airport', design: 'd-rural-airport', icon: '<path d="M12 2.500c1 0 1.500 1.200 1.500 2.500v4.500l8 4.500v2l-8-2.500v4.500l2.500 2v1.500l-4-1-4 1V20l2.500-2v-4.500l-8 2.500v-2l8-4.500V5c0-1.300.5-2.500 1.500-2.500z"/>',
+    sizes: [s('Country airfield', 560, 188, { stalls: 60, runway: 520 })],
+  };
   const HALL = '<path d="M4 21V11h16v10zM9 11V6h6v5M12 6V2.500M12 21v-5M8 15v2M16 15v2"/>', SCHOOL = '<path d="M2 9l10-5 10 5-10 5zM6 11.500V17c3 2.500 9 2.500 12 0v-5.500M22 9v6"/>';
   C.LIST = [
     // ---- the United States
@@ -43,6 +48,7 @@
     },
     Object.assign({}, hospital, { not: JP }),
     Object.assign({}, navy, { not: JP }),
+    Object.assign({}, airport, { not: JP }),
     { id: 'town-hall', name: 'Town hall', not: JP, type: 'civic-town-hall', icon: HALL, sizes: [s('Small', 34, 36, {}, { design: 'd-town-hall-small' }), s('Medium', 46, 46, { stalls: 13 }, { design: 'd-town-hall-medium' }), s('Large', 60, 60, { stalls: 14 }, { design: 'd-town-hall-large' })] },
     { id: 'town-hall-tower', name: 'Old brick town hall', when: OLD, type: 'landmark', design: 'd-nec-town-hall', pic: 'town-hall-old', icon: HALL, sizes: [s('Tight lot', 34, 38, {}), s('With a lawn', 46, 46, {}), s('On a green', 60, 60, {})] },
     { id: 'church', name: 'Church', when: OLD, type: 'civic-church', design: 'd-nec-meeting-house', pic: 'church-old', icon: '<path d="M12 2v5M10 4h4M8 21V11l4-4 4 4v10M8 14H4v7h16v-7h-4M12 21v-4"/>', sizes: [s('Tight lot', 24, 38, {}), s('With a lawn', 36, 48, {}), s('On a green', 50, 60, {})] },
@@ -79,6 +85,7 @@
     if (q.bay) out.push('Covered ambulance bay');
     if (q.heli) out.push('Helipad');
     if (q.garden) out.push('Garden');
+    if (q.runway) out.push(`Runway ${Math.round(q.runway * 3.2808 / 100) * 100} ft long, hangars, and tie-downs for 20 planes`, 'Needs a long stretch of open, fairly level land');
     if (q.field) out.push('Playing field and stands');
     if (q.court) out.push('Basketball court');
     if (q.base) out.push('Put its back edge on the water: it gets a quay, a pier and a dock');

@@ -1,0 +1,74 @@
+{
+  "id": "pilots-lounge",
+  "label": "Pilots’ lounge",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PILOTS"
+  ],
+  "research": [
+    {
+      "fact": "A university airport's pilots' lounge has leather chairs that lie right back, things to read, and a weather and flight planning station.",
+      "source": "https://aviationcenter.psu.edu/lounge"
+    },
+    {
+      "fact": "Some airfields keep private snooze rooms beside the pilots' lounge.",
+      "source": "https://skyvector.com/fbo/phx/jackson-jet-center"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      94
+    ]
+  },
+  "must": [
+    "recliner",
+    "coffee and drinks counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "snack machine": 0.5,
+    "wooden propeller": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airquiet",
+  "areas": [
+    {
+      "type": "pilots' lounge floor",
+      "must": true
+    }
+  ]
+}

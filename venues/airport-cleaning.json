@@ -1,0 +1,75 @@
+{
+  "id": "airport-cleaning",
+  "label": "Cleaning store",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CLEANING"
+  ],
+  "research": [
+    {
+      "fact": "A public building keeps one cleaning room on each floor, with room in it for the carts and the floor machines.",
+      "source": "https://fama.uark.edu/_resources/documents/ae-guide/part2_planning/criteria-for-custodial-closets.pdf"
+    },
+    {
+      "fact": "It has a mop sink, nothing fixed over its faucets, and floor left for the cleaning cart.",
+      "source": "https://docs.gato.txst.edu/141271/3-05_Building-Custodial-Design-Standards.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      12.5,
+      54
+    ]
+  },
+  "must": [
+    "mop sink",
+    "linen cart",
+    "ward supply rack"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "laundry cart": 0.4,
+    "stored boxes": 0.4
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airstore",
+  "areas": [
+    {
+      "type": "barracks supply shelves",
+      "must": true
+    }
+  ]
+}

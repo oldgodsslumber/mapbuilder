@@ -170,6 +170,21 @@
     PIER: { at: 85, w: 20, l: 88, deep: 3 }, BOOM: 100, DOCK: { at: [128, 146], w: 3.4, gang: 9, l: 34, fingers: [13, 22, 31], f: 1.8 },
     LIFT: { at: [150, 158.4], w: 2.2, l: 16, gantry: 7, deep: 5 }, FUEL: { at: [115, 126], d: 7 }, TOWER: 3.6, FENCE: { in: 0.8, out: 3.2 },
   };
+  // ---- a country airport's grounds (js/airport-carve.js), in meters from its lot's front left corner ---------
+  Q.AIRPORT = {
+    WIDE: 560, DEEP: 188, MAIN: [242, 42], LEVEL: 7.5, WAY: [306, 314], ROAD: [222, 26, 420, 33], // (the terminal's near corner; the drive levels off by here; the way in; the road along the buildings' fronts)
+    PARKING: [{ at: [222, 8, 300, 26], gaps: [[262, 268], [247.3, 249.7]], accessible: 2 }, { at: [322, 8, 352, 26], gaps: [[334, 340]], crew: true }],
+    FRONT: [242, 39.2, 282, 41.98], WALKS: [[228, 39.2, 242, 41.98], [247.3, 20.55, 249.7, 26], [247.3, 33, 249.7, 39.2], [302.8, 33, 305.2, 39.98], [221, 54, 227.98, 56.4], [221, 39.2, 228, 41.6], [218.6, 39.2, 221, 42], [247.2, 60.02, 249.8, 76], [228, 60.02, 247.2, 62.2], [249.8, 60.02, 282, 62.2]], CROSS: [[247.3, 26, 249.7, 33], [302.8, 26, 305.2, 33]],
+    AREAS: [
+      { kind: 'runway', at: [[20, 148, 540, 166]] }, { kind: 'taxiway', at: [[20, 116, 540, 124], [20, 124, 30, 148], [275, 124, 285, 148], [530, 124, 540, 148]] },
+      { kind: 'ramp', at: [[190, 76, 400, 116]], more: { ties: true } },
+      { kind: 'ramp', at: [[40, 62, 190, 84], [40, 84, 60, 116], [176, 84, 190, 116], [302, 72, 334, 76], [373, 66, 395, 76], [400, 80, 440, 88], [440, 80, 500, 116], [448, 76, 484, 80], [510, 84, 522, 92], [510, 112, 522, 116], [344, 69.6, 364, 76], [395, 72, 400, 76]] },
+      { kind: 'loading pad', at: [[506, 92, 530, 112]] }, { kind: 'aisle', at: [[412, 33, 420, 80]] },
+      { kind: 'picnic', at: [[190, 42, 221, 71]] }, { kind: 'wind circle', at: [[214, 128, 232, 144]] }, { kind: 'helicopter spot', at: [[372, 98, 390, 114]] }, { kind: 'fuel point', at: [[346, 62, 362, 69.5]] }, { kind: 'beacon', at: [[170, 42, 176, 48]] }, { kind: 'weather station', at: [[446, 128, 458, 138]] },
+      { kind: 'flagpole', at: [[277, 34.5, 279, 36.5]] }, { kind: 'dumpsters', at: [[353, 34, 357, 38]], more: { face: [0, -1] } }, { kind: 'sign', at: [[316.5, 2.6, 320.5, 3.6]] }, { kind: 'propeller', at: [[286, 34.5, 292, 39]] },
+    ],
+    FENCE: [[[420, 46], [446, 46]], [[486, 46], [558, 46], [558, 186], [2, 186], [2, 36], [187, 36], [187, 73], [224, 73], [224, 58], [228, 58]], [[282, 58], [292, 58], [292, 46], [300, 46]], [[336, 46], [412, 46]]], GATE: [412, 46, 420],
+  };
   // what each kind of place on the water has out there: must, or odds
   Q.WATERSIDE = {
     yachtclub: { pier: 1, ramp: 1, yard: 1, hoist: 1, racks: 1, mast: 1, hut: 1, terrace: 1, stalls: [8, 24] },

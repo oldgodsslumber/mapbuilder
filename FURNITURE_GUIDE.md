@@ -2078,6 +2078,56 @@ its parts. Sizes come from `MACHINES` in `js/factory-rules.js`. Work runs from l
 
 - A long machine needs at least two real layouts among its four looks (another feed end, hood, number of modules, way of working), not four colors of one shape. Look at it with `node furniture-sheet.mjs <family> look --long --fix '{"kind":["oven"]}' --tag oven`: the whole machine in a wide frame, then its near end.
 
+### 6.49 Airport kit
+
+As built (js/furnish-airport.js), family `airfix`: what a small airport has indoors. Front toward -y, back at +y.
+Looks: `tailblue`, `tailgray`, `tailgreen`, `tailred`.
+
+| Kind | w × d × h (m) | Most triangles, near / far | What it is |
+|---|---|---|---|
+| `ticket` | 2.3–3.6 × 0.84–0.92 × 1.1–1.16 | 70000 / 1600 | The ticket counter, with a bag scale at its end. |
+| `rental` | 1.5–2.6 × 0.84–0.92 × 1.1–1.16 | 60000 / 1300 | The car rental's counter. |
+| `flightboard` | 1.5–2.6 × 0.1–0.12 × 0.95–1.2 | 26000 / 500 | What leaves and when. |
+| `bagcart` | 1.7–2.1 × 0.86–0.95 × 1.25–1.35 | 30000 / 1300 | The cart that takes bags out to the airplane. |
+| `bagshelf` | 1.1–2.4 × 0.52–0.6 × 1.95–2.05 | 60000 / 1300 | Bags on steel shelves. |
+| `plantable` | 1.5–2.2 × 0.9–1 × 1.3–1.4 | 14000 / 900 | A table to plan a flight on: chart, ruler, flight computer. |
+| `airchart` | 1.2–2.2 × 0.04–0.05 × 1–1.4 | 7000 / 300 | An air chart on the wall. |
+| `weather` | 1.5–2.3 × 0.56–0.64 × 1.85–1.95 | 42000 / 900 | Radar and reports over a desk. |
+| `simulator` | 2–2.2 × 2–2.2 × 1.78–1.86 | 70000 / 2600 | A trainer: seat, yoke, panel, three screens. |
+| `cockpit` | 1.2–1.8 × 0.035–0.045 × 0.8–1 | 12000 / 300 | A big print of an instrument panel. |
+| `headsets` | 0.9–1.6 × 0.2–0.24 × 0.95–1.1 | 46000 / 1200 | Headsets on pegs, checklists under them. |
+| `regulator` | 0.72–3 × 0.66–0.74 × 2.2–2.4 | 32000 / 1300 | The cabinets that feed the runway's lights. |
+| `lampshelf` | 1.1–2.4 × 0.5–0.58 × 1.95–2.05 | 60000 / 2900 | Spare field lights, cable, boxes. |
+| `signrack` | 1.5–2.3 × 0.6–0.7 × 1.4–1.5 | 16000 / 900 | Spare field signs and cones. |
+| `bombsight` | 0.7–0.78 × 0.7–0.78 × 1.42–1.5 | 22000 / 1400 | A wartime sight on its stand. |
+| `radial` | 1.24–1.32 × 1.15–1.25 × 1.72–1.8 | 70000 / 4200 | A nine-cylinder engine on a stand. |
+| `woodprop` | 2–2.5 × 0.16–0.2 × 0.26–0.32 | 7000 / 700 | A wooden propeller on the wall. |
+
+### 6.50 Hangar kit
+
+As built (js/furnish-hangar.js), family `hangfix`: what a hangar's floor and its shops have. Looks: `hangyellow`,
+`hangblue`, `hanggreen`, `hangred`. There are no airplanes here: those come from a pack, and a bay stands empty until then.
+Bays and trusses are placed by `bays8` and `trusses8` in js/venue-furnish.js, which face them to the building's own
+outside doors wider than 3.4 m.
+
+| Kind | w × d × h (m) | Most triangles, near / far | What it is |
+|---|---|---|---|
+| `planejack` | 0.95–1.05 × 0.95–1.05 × 1.05–1.25 | 14000 / 700 | A jack on three legs, its pump beside it. |
+| `workstand` | 1–1.15 × 2.5–2.8 × 2.35–2.5 | 26000 / 1100 | Steps up to a deck with rails, on wheels. |
+| `towbars` | 1.7–2.3 × 0.5–0.58 × 1.3–1.45 | 26000 / 900 | Tow bars on a rack, wheel chocks under them. |
+| `powercart` | 0.72–0.8 × 1.2–1.35 × 0.98–1.06 | 30000 / 1100 | A starting cart: gauges, its cable coiled on top. |
+| `wingframe` | 3.6–4.8 × 1.35–1.5 × 1.1–1.2 | 42000 / 1600 | A wing on two trestles, half of it still bare ribs. |
+| `chutetable` | 3.6–6 × 1–1.1 × 0.98–1.04 | 42000 / 1100 | The long table a parachute is folded on. |
+| `chuterack` | 1.2–2.4 × 0.46–0.52 × 1.9–2 | 52000 / 1700 | Packed parachutes on shelves. |
+| `chutemast` | 1.5–1.7 × 1.5–1.7 × 2.75–3.4 | 24000 / 1200 | A parachute hung up to dry; its height follows the ceiling. |
+| `metalfolder` | 1.5–2.4 × 0.8–0.9 × 1.25–1.35 | 20000 / 900 | Bends sheet metal. |
+| `sheetrack` | 1.5–2.2 × 0.72–0.8 × 1.45–1.6 | 14000 / 700 | Sheets on edge, tubes under them. |
+| `instbench` | 1.6–2.4 × 0.74–0.82 × 1.55–1.65 | 52000 / 1300 | A bench to test gauges and radios on. |
+| `planebay` | 8–14 × 8–13 × 0.12 | 9000 / 500 | Where an airplane stands: floor lines, chocks, a drip pan. Counts as used floor. |
+| `rooftruss` | 8–34 × 0.16–0.2 × 0.6–1.5 | 16000 / 1200 | Steel, wall to wall under the roof. |
+| `timbertruss` | 8–34 × 0.16–0.2 × 0.6–1.5 | 16000 / 1200 | The same in timbers bolted together. |
+| `warradio` | 1.6–2.2 × 0.7–0.78 × 1.6–1.7 | 40000 / 1300 | A wartime radio table: receiver, transmitter, speaker, key, headphones, log. |
+
 ## 7. Real dimensions
 
 Every dimension comes from real furniture. The checker measures these from the geometry, not from the

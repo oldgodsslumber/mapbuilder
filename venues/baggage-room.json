@@ -1,0 +1,74 @@
+{
+  "id": "baggage-room",
+  "label": "Baggage room",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BAGGAGE"
+  ],
+  "research": [
+    {
+      "fact": "Airports keep unclaimed bags for up to 90 days while they look for the owner.",
+      "source": "https://robinage.com/what-happens-to-things-left-behind-at-an-airport/"
+    },
+    {
+      "fact": "One airport looks for the owner of a lost thing for 90 days, then gives most of them to charity.",
+      "source": "https://www.cbsnews.com/minnesota/news/where-does-lost-luggage-at-msp-end-up"
+    }
+  ],
+  "size": {
+    "us": [
+      27,
+      72
+    ]
+  },
+  "must": [
+    "bag cart",
+    "suitcase shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "stored boxes": 0.5,
+    "detective's desk": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airstore",
+  "areas": [
+    {
+      "type": "baggage floor",
+      "must": true
+    }
+  ]
+}

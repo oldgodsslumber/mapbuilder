@@ -572,6 +572,7 @@
       hospital(),
       yachtClub(),
       navyBase(),
+      MB.airport.design(base),
       smallSchool(),
       museum(),
     ];

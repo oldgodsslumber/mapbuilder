@@ -1,0 +1,74 @@
+{
+  "id": "pilots-bunks",
+  "label": "Pilots’ nap room",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "NAP ROOM"
+  ],
+  "research": [
+    {
+      "fact": "A small airport's building has a room or two for crews to sleep in between flights, beside the pilots' lounge.",
+      "source": "https://www.westair.com/fbo/fbo-services-amenities/"
+    },
+    {
+      "fact": "The snooze room stands next to the flight planning room, kept quiet.",
+      "source": "https://robinsonaviation.com/facility-info/customer-amenities.html"
+    }
+  ],
+  "size": {
+    "us": [
+      27,
+      62
+    ]
+  },
+  "must": [
+    "crew bunk",
+    "duty lockers"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "recliner": 0.6,
+    "library shelves": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airquiet",
+  "areas": [
+    {
+      "type": "night watch bunks",
+      "must": true
+    }
+  ]
+}

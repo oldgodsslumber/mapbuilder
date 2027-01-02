@@ -1,0 +1,74 @@
+{
+  "id": "airport-manager",
+  "label": "Airport manager",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "MANAGER"
+  ],
+  "research": [
+    {
+      "fact": "The FAA's planning guide for terminals at small airports covers the lobby and where people wait.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_150_5360-9.pdf"
+    },
+    {
+      "fact": "The FAA's guide to the upkeep of airfield lights has a chapter on the lighting vault and its regulators.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/150_5340_26b.doc"
+    }
+  ],
+  "size": {
+    "us": [
+      36,
+      86
+    ]
+  },
+  "must": [
+    "chief's desk",
+    "air chart"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "weather desk": 0.6,
+    "wooden propeller": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airquiet",
+  "areas": [
+    {
+      "type": "airport manager desk",
+      "must": true
+    }
+  ]
+}

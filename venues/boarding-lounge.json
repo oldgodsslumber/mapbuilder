@@ -1,0 +1,73 @@
+{
+  "id": "boarding-lounge",
+  "label": "Boarding lounge",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BOARDING"
+  ],
+  "research": [
+    {
+      "fact": "The FAA's planning guide for terminals at small airports covers the lobby and where people wait.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_150_5360-9.pdf"
+    },
+    {
+      "fact": "Airports keep unclaimed bags for up to 90 days while they look for the owner.",
+      "source": "https://robinage.com/what-happens-to-things-left-behind-at-an-airport/"
+    }
+  ],
+  "size": {
+    "us": [
+      58,
+      150
+    ]
+  },
+  "must": [
+    "flight board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "carpet-tile"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "crew TV": 0.7,
+    "wooden propeller": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airfront",
+  "areas": [
+    {
+      "type": "boarding lounge floor",
+      "must": true
+    }
+  ]
+}

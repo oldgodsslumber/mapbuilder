@@ -1,0 +1,73 @@
+{
+  "id": "car-rental",
+  "label": "Car rental",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "CAR RENTAL"
+  ],
+  "research": [
+    {
+      "fact": "Small airfields keep cars for visiting crews and a shuttle to town.",
+      "source": "https://skyvector.com/fbo/phx/jackson-jet-center"
+    },
+    {
+      "fact": "The FAA's planning guide for terminals at small airports covers the lobby and where people wait.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_150_5360-9.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      32,
+      76
+    ]
+  },
+  "must": [
+    "car rental counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "carpet-tile"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "key and tag board": 0.6,
+    "air chart": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airfront",
+  "areas": [
+    {
+      "type": "car rental floor",
+      "must": true
+    }
+  ]
+}

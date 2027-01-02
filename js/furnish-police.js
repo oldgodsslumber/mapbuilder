@@ -24,6 +24,12 @@
     if (c.seed >= 1000 && c.seed < 2000 && F.navyKit) { c.flat(n, 'paper', y, c.disc(cx, cz, e * 0.5), k2, o); c.flat(n, 'paper', y, c.disc(cx, cz, e * 0.45), k, o + 1); return F.navyKit.anchor(c, n, y, cx, cz, e * 0.8, k2, o + 2); } // (in a Navy building, js/venue-furnish.js another: its anchor; a desk's seed runs into the millions)
     if (c.seed >= 2000 && c.seed < 3000 && F.townSeal) return F.townSeal(c, n, y, cx, cz, e * 0.48, o); // (in a town hall: the town's seal)
     if (c.seed >= 3000 && c.seed < 4000) { const w = 0.1 * e, l = 0.3 * e; c.flat(n, 'paper', y, c.disc(cx, cz, e * 0.5), k2, o); c.flat(n, 'paper', y, c.disc(cx, cz, e * 0.45), k, o + 1); c.flat(n, 'paper', y, [[-w, -l], [w, -l], [w, -w], [l, -w], [l, w], [w, w], [w, l], [-w, l], [-w, w], [-l, w], [-l, -w], [-w, -w]].map(([u, v]) => [cx + u, cz + v]), k2, o + 2); return; } // (in a hospital, js/inside-plan.js finish: a plain cross)
+    if (c.seed >= 4000 && c.seed < 5000) { // (at an airport: a propeller on a disc, a wing each side)
+      const q = (l, k3, o3) => c.flat(n, 'paper', y, l.map(([u, v]) => [cx + u * e, cz + v * e]), k3, o3), R = (r, m) => Array.from({ length: m }, (_, i) => [Math.cos((2 * PI * i) / m) * r, Math.sin((2 * PI * i) / m) * r]);
+      q(R(0.5, c.hi ? 36 : 16), k2, o); q(R(0.455, c.hi ? 36 : 16), k, o + 1);
+      for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const l = [[0.1, 0.075 - i * 0.05], [0.4 - i * 0.06, 0.13 - i * 0.065], [0.37 - i * 0.06, 0.09 - i * 0.065], [0.1, 0.035 - i * 0.05]].map(([u, v]) => [u * s, v]); q(s > 0 ? l.reverse() : l, k2, o + 2); }
+      for (const s of [1, -1]) { const l = [[-0.022, 0], [-0.045, 0.2], [0, 0.34], [0.045, 0.2], [0.022, 0]].map(([u, v]) => [u * s, v * s]); q(l.reverse(), k2, o + 3); } q(R(0.075, c.hi ? 20 : 10), k2, o + 3); q(R(0.035, c.hi ? 14 : 8), k, o + 4); return;
+    }
     const S = [[-0.3, 0.42], [0, 0.5], [0.3, 0.42], [0.4, 0.2], [0.36, -0.12], [0.22, -0.34], [0, -0.5], [-0.22, -0.34], [-0.36, -0.12], [-0.4, 0.2]], f = (l, s, kk, q) => c.flat(n, 'paper', y, l.map(([u, v]) => [cx + u * e * s, cz + v * e * s]), kk, q);
     f(S, 1, k2, o); f(S, 0.9, k, o + 1); f(Array.from({ length: 10 }, (_, i) => { const t = PI / 2 + (i * PI) / 5, r = i % 2 ? 0.1 : 0.25; return [Math.cos(t) * r, 0.02 + Math.sin(t) * r]; }), 1, k2, o + 2);
     if (c.hi) { f(c.disc(0, 0.02, 0.07).map((p) => p), 1, k, o + 3); }

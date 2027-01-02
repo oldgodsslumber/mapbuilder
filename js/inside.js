@@ -36,13 +36,14 @@
   N.STYLES['truck-stop'] = N.STYLES['service-plaza'] = [['gasred', 'Red and yellow'], ['gasblue', 'Blue and red'], ['gasgreen', 'Green and gold'], ['gasorange', 'Orange and navy']];
   N.STYLES['civic-hospital'] = [['lagoon', 'White and teal'], ['maplewood', 'Maple and green'], ['sunup', 'Cream and orange'], ['regent', 'Oak and navy']];
   N.STYLES['civic-navy-base'] = [['bluegold', 'Navy and gold'], ['steel', 'Ship gray'], ['ranger', 'Sea green and brass'], ['burgundy', 'Signal red']];
+  N.STYLES['civic-airport'] = [['bluegold', 'Navy and yellow'], ['steel', 'Gray and amber'], ['ranger', 'Wood and green'], ['burgundy', 'White and red']];
   N.STYLES['landmark-old-casino'] = [['mahogany', 'Mahogany and brass']];
   // the kind of building a design is laid out as: its own, or that of the buildings on the map made with it (a house's
   // design standing there as a golf club)
   N.kindOf = (d) => { if (!d) return ''; if (N.LINEUPS[d.buildingType] || !MB.doc || !MB.doc.world) return d.buildingType; const b = MB.doc.list('buildings').find((q) => q.designId === d.id && N.LINEUPS[q.buildingType]); return b ? b.buildingType : d.buildingType; };
   N.styleOf = (d) => { const l = d && N.STYLES[N.kindOf(d)]; if (!l) return null; if (l.some(([k]) => k === d.insideStyle)) return d.insideStyle; let n = 0; for (const c of String(d.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return l[n % l.length][0]; };
   // (whose halls are not a club's: js/venue-furnish.js V.hall)
-  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-town-hall': 'town', 'civic-fire-station': 'fire', 'rest-area': 'rest', 'service-plaza': 'rest', 'truck-stop': 'showers', 'civic-hospital': 'hospital', 'civic-navy-base': 'navy' };
+  const HALLS = { 'civic-school': 'school', 'civic-museum': 'museum', 'civic-police-station': 'police', 'civic-town-hall': 'town', 'civic-fire-station': 'fire', 'rest-area': 'rest', 'service-plaza': 'rest', 'truck-stop': 'showers', 'civic-hospital': 'hospital', 'civic-navy-base': 'navy', 'civic-airport': 'airport' };
   // what a building's look adds to each thing the builder is asked; and the look its stairs and elevators are made in
   N.house = (d) => { const m = N.styleOf(d); return m ? { mood: m, ...(HALLS[N.kindOf(d)] ? { of: HALLS[N.kindOf(d)] } : {}) } : {}; };
   N.shaftLook = (style) => (/^(maple|forest|scarlet|granite|brick|slate|olive|bluegold|steel|ranger|burgundy|lagoon|maplewood|sunup|regent)$/.test(style || '') ? 'federal' : style || 'federal');
@@ -573,6 +574,21 @@
       { name: 'Night bunks', place: 'night-bunks', up: true, rear: true, m2: 40, min: 5 },
       { name: 'Legal office', place: 'navy-legal', up: true, m2: 54, min: 6.5 },
       { name: 'Records', place: 'navy-records', up: true, rear: true, m2: 40, min: 5 },
+    ],
+    'civic-airport': [
+      { name: 'Lobby and tickets', place: 'airport-lobby', lead: true },
+      { name: 'Car rental', place: 'car-rental', m2: 42, min: 5 },
+      { name: 'Airport manager', place: 'airport-manager', m2: 48, min: 5.5 },
+      { name: 'Boarding lounge', place: 'boarding-lounge', rear: true, m2: 100, min: 7 },
+      { name: 'Baggage room', place: 'baggage-room', rear: true, m2: 34, min: 4 },
+      { name: 'Flight planning', place: 'flight-planning', rear: true, m2: 40, min: 5 },
+      { name: 'Pilots’ lounge', place: 'pilots-lounge', rear: true, m2: 50, min: 5.5 },
+      { name: 'Flight simulators', place: 'flight-simulators', up: true, m2: 54, min: 6.5 },
+      { name: 'Classroom', place: 'flight-classroom', up: true, m2: 84, min: 7 },
+      { name: 'Flight school office', place: 'flight-school-office', up: true, m2: 48, min: 5.5 },
+      { name: 'Airport history', place: 'airport-history', up: true, m2: 100, min: 7 },
+      { name: 'Airfield radio room', place: 'airport-radio', up: true, rear: true, m2: 70, min: 6.5 },
+      { name: 'Flight briefing', place: 'flight-briefing', up: true, rear: true, m2: 48, min: 5.5 },
     ],
     'civic-hospital': [
       { name: 'Main lobby', place: 'hospital-lobby', lead: true },

@@ -15,7 +15,7 @@
   // (glass in its door, but for the rooms nobody should see into)
   const PRIVATE = /^(restroom|utility|hall|locker bays|shower room|locker lounge|massage room|facial room|sauna|spa changing room|storage|women’s toilets|men’s toilets|family toilet|cleaning room|goods stock|towel store|private shower|truck bays)$/;
   // (and a steel door on what a base keeps locked; sea green on the old battery's)
-  const STEEL = /^(armory issue|brig floor|intelligence desks|base security desks|radio benches|command floor|backup power floor|pump floor|emergency store floor|secure file rows|base stores floor|tunnel landing|weapons magazine floor|gate guard floor|dive locker floor|galley floor)$/, OLD = /^(old (bunk|galley|wash|shell|powder|engine|plotting|exchange) floor|old guard post|(battery officer|gun battery) floor)$/;
+  const STEEL = /^(armory issue|brig floor|intelligence desks|base security desks|radio benches|command floor|backup power floor|pump floor|emergency store floor|secure file rows|base stores floor|tunnel landing|weapons magazine floor|gate guard floor|airfield radio desks|airport stores floor|lamp and sign racks|runway light floor|lost luggage floor|bombsight vault floor|hangar repair floor|airplane engine floor|instrument shop floor|sheet metal floor|club hangar floor|club workshop floor|dive locker floor|galley floor)$/, OLD = /^(old (bunk|galley|wash|shell|powder|engine|plotting|exchange|hangar|ready|radio|store) floor|parachute loft floor|old guard post|(battery officer|gun battery) floor)$/;
   const whole = (out) => {
     const kinds = out.areas.filter((a) => !a.inset && a.kind !== 'entry').map((a) => a.kind), quiet = kinds.some((k) => /^(locker bays|massage room|facial room|sauna)$/.test(k)) || kinds.every((k) => PRIVATE.test(k));
     Object.assign(out.doors[0], { leaves: out.doors[0].w >= 1.5 ? 2 : 1, open: 'swing', glass: !quiet, top: 2.2 }); if (quiet) out.room.leaf = [0.17, 0.078, 0.036]; const old = kinds.some((k) => OLD.test(k)); if (old || kinds.some((k) => STEEL.test(k))) { out.doors[0].glass = false; out.room.leaf = old ? [0.09, 0.15, 0.12] : [0.24, 0.27, 0.3]; } if (kinds.every((k) => /^(restroom|utility|hall)$/.test(k))) { out.room.light = 'restroom'; out.pieces = out.pieces.filter((p) => p.role !== 'exit sign'); } out.transom = out.transom || null; out.accent = null; out.scheme = null; MB.interiors.layIn(out); MB.interiors.pieceKeys(out.pieces); try { return MB.roomFlat.json(out); } catch (e) { return null; }
@@ -58,7 +58,7 @@
       let best = null;
       for (const w of t.at != null ? [t.w] : [2.4, 1.6, 1.1]) for (let x = t.at != null ? t.at : t.lo + w / 2 + 0.3; x <= (t.at != null ? t.at : t.hi - w / 2 - 0.3) + 1e-6; x += 0.2) {
         const clear = at(t, [x - w / 2 - 0.08, x + w / 2 + 0.08], 0, 1.1); if (!open.some((a) => a.rect[0] < clear[0] + 0.12 && a.rect[1] < clear[1] + 0.12 && a.rect[2] > clear[2] - 0.12 && a.rect[3] > clear[3] - 0.12) || out.walls.some((k) => meets([k.x0, k.y0, k.x1, k.y1], clear))) continue;
-        const hit = out.pieces.filter((p) => p.rect && p.role !== 'light' && !(p.z0 > (t.top || 2.2)) && !(p.z1 < 0.05) && meets(p.rect, clear, 0.004)), v = hit.reduce((n, p) => n + ((R.OBJECTS[p.role] || {}).main ? 12 : p.hung ? 0.03 : 1), 0) + Math.abs(x - (t.lo + t.hi) / 2) * 0.12 + (2.4 - w) * 3; if (!best || v < best.v) best = { v, x, w, hit };
+        const hit = out.pieces.filter((p) => p.rect && !/^(light|airplane bay|roof truss|timber truss)$/.test(p.role) && !(p.z0 > (t.top || 2.2)) && !(p.z1 < 0.05) && meets(p.rect, clear, 0.004)), v = hit.reduce((n, p) => n + ((R.OBJECTS[p.role] || {}).main ? 12 : p.hung ? 0.03 : 1), 0) + Math.abs(x - (t.lo + t.hi) / 2) * 0.12 + (2.4 - w) * 3; if (!best || v < best.v) best = { v, x, w, hit };
       }
       if (!best && t.to === 'outside') (out.shut = out.shut || []).push(t.wall);
       if (best) { made.push({ to: t.to, wall: t.wall, x: +best.x.toFixed(2), w: best.w, ...(t.top ? { top: Math.min(t.top, out.room.H - 0.1) } : {}) }); for (const p of best.hit) gone.add(p.key); }
@@ -92,7 +92,7 @@
     }
     if (ready(def)) {
       // (fewer goes at it than a place on the map gets, and the best of them kept: what is wrong with it is said, not refused)
-      const was = V.TRIES; let out = null; V.TRIES = 5; try { out = V.build(def, space, { seed: q.seed || 1, look: q.look, mood: moodOf(def, q), H, near: [], of: q.of }); } finally { V.TRIES = was; }
+      const was = V.TRIES; let out = null; V.TRIES = 5; /* (the building's big doors into it, so a hangar's bays lie before them) */ V.OUTS = (q.thru || []).filter((t) => t.to === 'outside' && t.w > 3.4).map((t) => ({ wall: t.wall, x: t.at, w: t.w })); try { out = V.build(def, space, { seed: q.seed || 1, look: q.look, mood: moodOf(def, q), H, near: [], of: q.of }); } finally { V.TRIES = was; V.OUTS = null; }
       if (out) { const said = [], e = finish(out, q, said); return thin(e.out, Object.assign(say, { notes: [...new Set(out.wrong.map((w) => w.what)), ...said], sig: out.sig, json: e.json }, e.more)); }
     }
     for (let s = 0; s < 8; s++) { const p = C.carve(def, space, { seed: (q.seed || 1) + s * 101 }); if (p && p.areas) return thin(p, Object.assign(say, { notes: [], bare: true, unbuilt: !ready(def) })); }

@@ -1,0 +1,74 @@
+{
+  "id": "flight-simulators",
+  "label": "Flight simulators",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SIMULATORS"
+  ],
+  "research": [
+    {
+      "fact": "A college's private pilot course has its students practice in a flight simulator lab on campus.",
+      "source": "https://cfcc.edu/job-training/private-pilot-ground-school/"
+    },
+    {
+      "fact": "Ground school is mostly a lecture in a classroom; reading air charts is part of it.",
+      "source": "https://epicflightacademy.com/private-pilot-ground-school/"
+    }
+  ],
+  "size": {
+    "us": [
+      43,
+      104
+    ]
+  },
+  "must": [
+    "flight simulator",
+    "cockpit poster"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "headset board": 0.7,
+    "station seats": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airdim",
+  "areas": [
+    {
+      "type": "simulator floor",
+      "must": true
+    }
+  ]
+}

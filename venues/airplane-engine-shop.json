@@ -1,0 +1,75 @@
+{
+  "id": "airplane-engine-shop",
+  "label": "Airplane engine shop",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "ENGINES"
+  ],
+  "research": [
+    {
+      "fact": "A Navy airplane repair shop is split into airframe, engine and avionics shops.",
+      "source": "https://www.wbdg.org/NAVFAC/INTCRIT/fy03_01.pdf"
+    },
+    {
+      "fact": "One old military hangar had a maintenance shop, a boiler room, a washroom and an office in a lean-to along its side, and a tower for drying parachutes.",
+      "source": "https://wisconsinhistory.org/Records/Property/HI142151"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      114
+    ]
+  },
+  "must": [
+    "radial engine",
+    "workbench",
+    "parts washer"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "shop crane": 0.7,
+    "tool cabinet": 0.8
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarshop",
+  "areas": [
+    {
+      "type": "airplane engine floor",
+      "must": true
+    }
+  ]
+}

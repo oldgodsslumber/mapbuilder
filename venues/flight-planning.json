@@ -1,0 +1,74 @@
+{
+  "id": "flight-planning",
+  "label": "Flight planning",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PLANNING"
+  ],
+  "research": [
+    {
+      "fact": "Many airfields have a flight planning room with computers and weather reports, and a lounge where pilots rest.",
+      "source": "https://pilotinstitute.com/what-is-an-fbo/"
+    },
+    {
+      "fact": "Ground school is mostly a lecture in a classroom; reading air charts is part of it.",
+      "source": "https://epicflightacademy.com/private-pilot-ground-school/"
+    }
+  ],
+  "size": {
+    "us": [
+      32,
+      76
+    ]
+  },
+  "must": [
+    "flight planning table",
+    "weather desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "carpet"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "chart drawers": 0.6,
+    "headset board": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airquiet",
+  "areas": [
+    {
+      "type": "flight planning floor",
+      "must": true
+    }
+  ]
+}

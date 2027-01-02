@@ -1,0 +1,74 @@
+{
+  "id": "airport-radio",
+  "label": "Airfield radio room",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "AIRFIELD RADIO"
+  ],
+  "research": [
+    {
+      "fact": "Many airfields have a flight planning room with computers and weather reports, and a lounge where pilots rest.",
+      "source": "https://pilotinstitute.com/what-is-an-fbo/"
+    },
+    {
+      "fact": "Ground school is mostly a lecture in a classroom; reading air charts is part of it.",
+      "source": "https://epicflightacademy.com/private-pilot-ground-school/"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      104
+    ]
+  },
+  "must": [
+    "radio bench",
+    "weather desk"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "carpet-tile",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "radar cabinets": 0.5,
+    "recliner": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airdim",
+  "areas": [
+    {
+      "type": "airfield radio desks",
+      "must": true
+    }
+  ]
+}
