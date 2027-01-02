@@ -1,0 +1,75 @@
+{
+  "id": "old-hangar-store",
+  "label": "Locked store",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "KEEP OUT"
+  ],
+  "research": [
+    {
+      "fact": "Lewistown, Montana, trained bomber crews in the war; its hangar and the store for its bombsights still stand, and the town uses the field as its airport.",
+      "source": "https://www.nps.gov/articles/lewistown-satellite-airfield-historic-district.htm"
+    },
+    {
+      "fact": "One old military hangar had a maintenance shop, a boiler room, a washroom and an office in a lean-to along its side, and a tower for drying parachutes.",
+      "source": "https://wisconsinhistory.org/Records/Property/HI142151"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      124
+    ]
+  },
+  "must": [
+    "steel cage",
+    "ammunition crates",
+    "old trunks"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "wood-strip"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "old safe": 0.6,
+    "folded cots": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarold",
+  "areas": [
+    {
+      "type": "old store floor",
+      "must": true
+    }
+  ]
+}

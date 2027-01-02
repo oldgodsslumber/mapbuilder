@@ -4,7 +4,7 @@
 (function () {
   const MB = window.MB;
   const U = MB.util;
-  const VERSION = 131;
+  const VERSION = 132;
   const KEPT_FROM = 119; // (js/doc.js D.migrate: maps from this file version on open exactly as they were saved)
   // landmark designs (landmark-designs.js) every map has, as the civic ones
   const everyMapLandmarks = () => (MB.defaults.landmarkDesigns ? MB.defaults.landmarkDesigns().filter((d) => (MB.defaults.everyMapLandmarks || []).includes(d.id)) : []);
@@ -331,6 +331,16 @@
     126(w) {
       w.designs = w.designs || [];
       for (const m of MB.defaults.civicDesigns ? MB.defaults.civicDesigns() : []) if (/^d-town-hall-/.test(m.id) && !w.designs.some((x) => x.id === m.id)) w.designs.push(m);
+    },
+    // 131 -> 132: a rural airport type and a design of one (placed by hand, never by zoning)
+    131(w) {
+      const m = MB.defaults.civicDesigns && MB.defaults.civicDesigns().find((x) => x.id === 'd-rural-airport');
+      w.designs = w.designs || [];
+      if (m && !w.designs.some((x) => x.id === m.id)) w.designs.push(m);
+      const lib = w.styleLibrary;
+      if (!lib || !Array.isArray(lib.buildingTypes)) return;
+      const e = MB.defaults.styleLibrary().buildingTypes.find((x) => x.id === 'civic-airport');
+      if (e && !lib.buildingTypes.some((x) => x.id === e.id)) lib.buildingTypes.push(e);
     },
     // 125 -> 126: a Navy base type and a design of one (placed by hand, never by zoning)
     125(w) {

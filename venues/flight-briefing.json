@@ -1,0 +1,73 @@
+{
+  "id": "flight-briefing",
+  "label": "Flight briefing",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "BRIEFING"
+  ],
+  "research": [
+    {
+      "fact": "Ground school is mostly a lecture in a classroom; reading air charts is part of it.",
+      "source": "https://epicflightacademy.com/private-pilot-ground-school/"
+    },
+    {
+      "fact": "Many airfields have a flight planning room with computers and weather reports, and a lounge where pilots rest.",
+      "source": "https://pilotinstitute.com/what-is-an-fbo/"
+    }
+  ],
+  "size": {
+    "us": [
+      38,
+      86
+    ]
+  },
+  "must": [
+    "air chart"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "weather desk": 0.6,
+    "camera wall": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airwork",
+  "areas": [
+    {
+      "type": "flight briefing seats",
+      "must": true
+    }
+  ]
+}

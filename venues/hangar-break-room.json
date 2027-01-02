@@ -1,0 +1,73 @@
+{
+  "id": "hangar-break-room",
+  "label": "Break room",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "STAFF"
+  ],
+  "research": [
+    {
+      "fact": "A wooden hangar of 1942 has two bays for airplanes, with rows of offices and workrooms down both sides.",
+      "source": "https://www.nps.gov/articles/hangar-no-1-united-states-naval-air-station-wildwood.htm"
+    },
+    {
+      "fact": "One flying club's hangar has a pilots' lounge with restrooms and a small kitchen.",
+      "source": "https://chapters.eaa.org/EAA517/About-Us/KMSO-Hangar"
+    }
+  ],
+  "size": {
+    "us": [
+      18,
+      84
+    ]
+  },
+  "must": [
+    "kitchenette"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "air chart": 0.5,
+    "station seats": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarwork",
+  "areas": [
+    {
+      "type": "station break room",
+      "must": true
+    }
+  ]
+}

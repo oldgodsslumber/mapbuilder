@@ -1,0 +1,75 @@
+{
+  "id": "parachute-loft",
+  "label": "Parachute loft",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PARACHUTES"
+  ],
+  "research": [
+    {
+      "fact": "A parachute rigger must have a smooth table at least 3 feet wide and 40 feet long, and a place to dry and air parachutes.",
+      "source": "https://www.law.cornell.edu/cfr/text/14/65.127"
+    },
+    {
+      "fact": "One old military hangar had a maintenance shop, a boiler room, a washroom and an office in a lean-to along its side, and a tower for drying parachutes.",
+      "source": "https://wisconsinhistory.org/Records/Property/HI142151"
+    }
+  ],
+  "size": {
+    "us": [
+      50,
+      124
+    ]
+  },
+  "must": [
+    "parachute table",
+    "packed parachute shelves",
+    "parachute drying mast"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "wood-strip"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "helmet rack": 0.6,
+    "field desk": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarold",
+  "areas": [
+    {
+      "type": "parachute loft floor",
+      "must": true
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "airport-history",
+  "label": "Airport history",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "OUR AIRPORT"
+  ],
+  "research": [
+    {
+      "fact": "Lewistown, Montana, one of four training fields for bomber crews, had a store of its own for the bombsights.",
+      "source": "https://www.nps.gov/articles/lewistown-satellite-airfield-historic-district.htm"
+    },
+    {
+      "fact": "The bombsights were kept behind bank vault doors and carried to the airplane and back under armed guard.",
+      "source": "https://www.hmdb.org/m.asp?m=143576"
+    }
+  ],
+  "size": {
+    "us": [
+      58,
+      142
+    ]
+  },
+  "must": [
+    "radial engine",
+    "exhibit case"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "carpet-tile"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "old trunks": 0.6,
+    "founders' portraits": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airfront",
+  "areas": [
+    {
+      "type": "airport history floor",
+      "must": true
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "airport-lobby",
+  "label": "Lobby and tickets",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "AIRPORT"
+  ],
+  "research": [
+    {
+      "fact": "The FAA's planning guide for terminals at small airports covers the lobby and where people wait.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_150_5360-9.pdf"
+    },
+    {
+      "fact": "Airports keep unclaimed bags for up to 90 days while they look for the owner.",
+      "source": "https://robinage.com/what-happens-to-things-left-behind-at-an-airport/"
+    }
+  ],
+  "size": {
+    "us": [
+      65,
+      150
+    ]
+  },
+  "must": [
+    "ticket counter",
+    "flight board"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "terrazzo",
+      "carpet-tile"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "snack machine": 0.6,
+    "exhibit case": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airfront",
+  "areas": [
+    {
+      "type": "airport lobby floor",
+      "must": true
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "id": "flight-classroom",
+  "label": "Flight classroom",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "GROUND SCHOOL"
+  ],
+  "research": [
+    {
+      "fact": "Ground school is mostly a lecture in a classroom; reading air charts is part of it.",
+      "source": "https://epicflightacademy.com/private-pilot-ground-school/"
+    },
+    {
+      "fact": "A college's private pilot course has its students practice in a flight simulator lab on campus.",
+      "source": "https://cfcc.edu/job-training/private-pilot-ground-school/"
+    }
+  ],
+  "size": {
+    "us": [
+      58,
+      124
+    ]
+  },
+  "must": [
+    "air chart"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "cockpit poster": 0.7,
+    "headset board": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "airwork",
+  "areas": [
+    {
+      "type": "flight class seats",
+      "must": true
+    }
+  ]
+}

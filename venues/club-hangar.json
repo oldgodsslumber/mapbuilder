@@ -1,0 +1,75 @@
+{
+  "id": "club-hangar",
+  "label": "Club hangar",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "HANGAR"
+  ],
+  "research": [
+    {
+      "fact": "One flying club's hangar holds the members' shared builder tools and machines, and room to build an airplane.",
+      "source": "https://chapters.eaa.org/EAA35/About-Us/Chapter-Hangar"
+    },
+    {
+      "fact": "One flying club's hangar has a pilots' lounge with restrooms and a small kitchen.",
+      "source": "https://chapters.eaa.org/EAA517/About-Us/KMSO-Hangar"
+    }
+  ],
+  "size": {
+    "us": [
+      330,
+      420
+    ]
+  },
+  "must": [
+    "airplane bay",
+    "tow bar rack",
+    "tool cabinet"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "starting cart": 0.7,
+    "workbench": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarshop",
+  "areas": [
+    {
+      "type": "club hangar floor",
+      "must": true
+    }
+  ]
+}

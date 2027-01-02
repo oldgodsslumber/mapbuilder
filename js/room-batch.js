@@ -125,7 +125,7 @@
   function pack(A) {
     if (packer === null) {
       try {
-        packer = new Worker('js/room-pack.js?v=545');
+        packer = new Worker('js/room-pack.js?v=546');
         packer.onmessage = (e) => { const q = packing.get(e.data.id); packing.delete(e.data.id); if (q) q.res(e.data); };
         packer.onerror = () => { packer = false; for (const q of packing.values()) q.rej(new Error('js/room-pack.js')); packing.clear(); };
       } catch (e) { packer = false; }

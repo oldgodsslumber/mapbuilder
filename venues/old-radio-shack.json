@@ -1,0 +1,75 @@
+{
+  "id": "old-radio-shack",
+  "label": "Old radio shack",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RADIO"
+  ],
+  "research": [
+    {
+      "fact": "Lewistown, Montana, trained bomber crews in the war; its hangar and the store for its bombsights still stand, and the town uses the field as its airport.",
+      "source": "https://www.nps.gov/articles/lewistown-satellite-airfield-historic-district.htm"
+    },
+    {
+      "fact": "A wooden hangar of 1942 has two bays for airplanes, with rows of offices and workrooms down both sides.",
+      "source": "https://www.nps.gov/articles/hangar-no-1-united-states-naval-air-station-wildwood.htm"
+    }
+  ],
+  "size": {
+    "us": [
+      34,
+      95
+    ]
+  },
+  "must": [
+    "wartime radio",
+    "field desk",
+    "old switchboard"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "wood-strip"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "speaking tubes": 0.6,
+    "chalk tally board": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarold",
+  "areas": [
+    {
+      "type": "old radio floor",
+      "must": true
+    }
+  ]
+}

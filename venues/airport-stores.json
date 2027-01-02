@@ -1,0 +1,74 @@
+{
+  "id": "airport-stores",
+  "label": "Airport stores",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "STORES"
+  ],
+  "research": [
+    {
+      "fact": "The FAA's guide to the upkeep of airfield lights has a chapter on the lighting vault and its regulators.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/150_5340_26b.doc"
+    },
+    {
+      "fact": "The lights along a runway are on series circuits, fed by constant current regulators.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/150_5345-10H.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      47,
+      114
+    ]
+  },
+  "must": [
+    "pallet rack",
+    "field light shelves"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "field sign rack": 0.6,
+    "stored boxes": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underair",
+  "areas": [
+    {
+      "type": "airport stores floor",
+      "must": true
+    }
+  ]
+}

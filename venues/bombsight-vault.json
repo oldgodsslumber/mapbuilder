@@ -1,0 +1,74 @@
+{
+  "id": "bombsight-vault",
+  "label": "Bombsight vault",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RESTRICTED"
+  ],
+  "research": [
+    {
+      "fact": "The bombsights were kept behind bank vault doors and carried to the airplane and back under armed guard.",
+      "source": "https://www.hmdb.org/m.asp?m=143576"
+    },
+    {
+      "fact": "Lewistown, Montana, one of four training fields for bomber crews, had a store of its own for the bombsights.",
+      "source": "https://www.nps.gov/articles/lewistown-satellite-airfield-historic-district.htm"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      96
+    ]
+  },
+  "must": [
+    "bombsight",
+    "strongroom door"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "radial engine": 0.5,
+    "old safe": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "undervault",
+  "areas": [
+    {
+      "type": "bombsight vault floor",
+      "must": true
+    }
+  ]
+}

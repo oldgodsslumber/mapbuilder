@@ -1,0 +1,75 @@
+{
+  "id": "hangar-desk",
+  "label": "Hangar front desk",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "PARTS"
+  ],
+  "research": [
+    {
+      "fact": "A wooden hangar of 1942 has two bays for airplanes, with rows of offices and workrooms down both sides.",
+      "source": "https://www.nps.gov/articles/hangar-no-1-united-states-naval-air-station-wildwood.htm"
+    },
+    {
+      "fact": "A Navy airplane repair shop is split into airframe, engine and avionics shops.",
+      "source": "https://www.wbdg.org/NAVFAC/INTCRIT/fy03_01.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      41,
+      104
+    ]
+  },
+  "must": [
+    "visitor desk",
+    "parts shelves",
+    "station seats"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "air chart": 0.6,
+    "snack machine": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarwork",
+  "areas": [
+    {
+      "type": "hangar desk floor",
+      "must": true
+    }
+  ]
+}

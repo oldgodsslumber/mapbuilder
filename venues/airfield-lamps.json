@@ -1,0 +1,74 @@
+{
+  "id": "airfield-lamps",
+  "label": "Spare lights and signs",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SPARES"
+  ],
+  "research": [
+    {
+      "fact": "The lights along a runway are on series circuits, fed by constant current regulators.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/150_5345-10H.pdf"
+    },
+    {
+      "fact": "The FAA's guide to the upkeep of airfield lights has a chapter on the lighting vault and its regulators.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/150_5340_26b.doc"
+    }
+  ],
+  "size": {
+    "us": [
+      25,
+      58
+    ]
+  },
+  "must": [
+    "field light shelves",
+    "field sign rack"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "caretaker's bench": 0.4,
+    "stored boxes": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "underair",
+  "areas": [
+    {
+      "type": "lamp and sign racks",
+      "must": true
+    }
+  ]
+}

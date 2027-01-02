@@ -1742,7 +1742,7 @@
       if (p === 'buildings') {
         const now = op.t === 'upd' ? D.get(p, op.id) : op.obj;
         let box = null;
-        for (const r of [now && now.resolved, op.t === 'upd' && op.before && op.before.resolved, op.t === 'upd' && op.after && op.after.resolved]) if (r && r.footprint && r.footprint.length) box = join(box, G.bbox(r.footprint, 14));
+        for (const r of [now && now.resolved, op.t === 'upd' && op.before && op.before.resolved, op.t === 'upd' && op.after && op.after.resolved]) if (r && r.footprint && r.footprint.length) box = join(box, r.shore || r.home ? padBox(r, 14) : G.bbox(r.footprint, 14)); // (and all the ground made level with it: an airfield's runs far past its walls)
         return box || 'none';
       }
       const graph = p.startsWith('roads.') ? R : p.startsWith('rail.') ? Rail : null;

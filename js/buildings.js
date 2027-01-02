@@ -1477,6 +1477,7 @@
     'garage-wood': { name: 'Garage door, wood', w: 2.7, h: 2.2, role: 2.6, color: '#7a5234', car: true },
     rollup: { name: 'Roll-up shutter (metal)', w: 3.6, h: 3.6, role: 2.8, color: '#9aa0a6', car: true },
     engine: { name: 'Engine bay door (fire station)', w: 3.8, h: 4.2, role: 2.6, color: '#a8302a', car: true },
+    hangar: { name: 'Hangar door (sliding)', w: 14, h: 5, role: 2.8, color: '#b4babb', car: true },
     'truck-bay': { name: 'Truck bay door', w: 4, h: 4.3, role: 2.6, color: '#c9ccc8', car: true },
   };
   B.DOOR_LIST = Object.keys(B.DOORS).map((id) => [id, B.DOORS[id].name]);

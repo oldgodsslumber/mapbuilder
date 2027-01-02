@@ -1,0 +1,75 @@
+{
+  "id": "sheet-metal-shop",
+  "label": "Sheet metal and fabric shop",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "AIRFRAMES"
+  ],
+  "research": [
+    {
+      "fact": "A Navy airplane repair shop is split into airframe, engine and avionics shops.",
+      "source": "https://www.wbdg.org/NAVFAC/INTCRIT/fy03_01.pdf"
+    },
+    {
+      "fact": "One flying club's hangar holds the members' shared builder tools and machines, and room to build an airplane.",
+      "source": "https://chapters.eaa.org/EAA35/About-Us/Chapter-Hangar"
+    }
+  ],
+  "size": {
+    "us": [
+      40,
+      114
+    ]
+  },
+  "must": [
+    "sheet metal folder",
+    "sheet metal rack",
+    "workbench"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "wing on trestles": 0.7,
+    "drill press": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarshop",
+  "areas": [
+    {
+      "type": "sheet metal floor",
+      "must": true
+    }
+  ]
+}

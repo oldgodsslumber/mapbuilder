@@ -9757,7 +9757,7 @@
   // box with a band of leaves from afar; the close level plants it (close-props.js winbox).
   const WINBOX_RE = /^(bos-brick|coastal-new-england)/, WINBOX_PAINT = [0x2a3a2c, 0x1e2022, 0xe8e4da, 0x6a3a2a, 0x3a4a5a];
   function windowBoxes(geo, b, r, fp, wins, from, z0, fh) {
-    if (!WINBOX_RE.test(r.biome || '') || !(r.floors >= 2) || /^(police|school|hospital|firehouse|museum|navybase)$/.test(MB.buildings.character(MB.buildings.type(b.buildingType)))) return; // (a town's own buildings have none)
+    if (!WINBOX_RE.test(r.biome || '') || !(r.floors >= 2) || /^(police|school|hospital|firehouse|museum|navybase|airport)$/.test(MB.buildings.character(MB.buildings.type(b.buildingType)))) return; // (a town's own buildings have none)
     const fi = frontWallOf(fp, r.frontDir);
     if (fi < 0) return;
     const F = wallFrame(null, fp, fi), paint = col(WINBOX_PAINT[(b.seed >>> 0) % WINBOX_PAINT.length]), leaf = col(0x3d6a35);

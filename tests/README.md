@@ -238,6 +238,9 @@ harness.
 | jazz-walk | Inside Jazz Age (js/jazz-rooms.js): each floor at its own height; every room, stair and elevator reached from the street, the staff's rooms without crossing a public one, the count room by its two doors alone; no wall ending on a window; the hotel floors all one; on foot from the casino by the secret way to The Laundry and the tunnel, and up all its stairs. PART=plan for the plans alone |
 | jazz-place | Jazz Age put down on a map (js/jazz-design.js, js/jazz-3d.js): an older map gets it, it is listed with the Las Vegas landmarks and found by search elsewhere, no zone builds it; flat, sloped and tight lots; no street tree before its marquee, no cars; four looks of each piece; saved and opened again the same |
 | civic-drives | No street tree, lamp or pole in the drive of a hospital, station, town hall, school or the Navy base; no tree clear of one gone |
+| airport-grounds | The country airport's grounds on lots of several sizes: all on the lot, nothing on top of anything, cars with a way out, the fence closed but for its gate |
+| airport | The rural airport put down on hilly land: lot made level, old maps get the design, a person can walk from the street to the runway |
+| airport-inside | Every room of the airport is the place asked for, no way through is blocked, and a person can walk it. `PART=ground`, `up`, `cafe`, `repair`, `old` or `club` runs one walk; `ROOMS=1` takes pictures |
 
 ## Known gaps (scooter tests)
 

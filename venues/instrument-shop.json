@@ -1,0 +1,74 @@
+{
+  "id": "instrument-shop",
+  "label": "Radio and instrument shop",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "RADIOS"
+  ],
+  "research": [
+    {
+      "fact": "A Navy airplane repair shop is split into airframe, engine and avionics shops.",
+      "source": "https://www.wbdg.org/NAVFAC/INTCRIT/fy03_01.pdf"
+    },
+    {
+      "fact": "A wooden hangar of 1942 has two bays for airplanes, with rows of offices and workrooms down both sides.",
+      "source": "https://www.nps.gov/articles/hangar-no-1-united-states-naval-air-station-wildwood.htm"
+    }
+  ],
+  "size": {
+    "us": [
+      35,
+      84
+    ]
+  },
+  "must": [
+    "instrument bench",
+    "radio racks"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "vct",
+      "sheet-vinyl"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "headset board": 0.6,
+    "radar cabinets": 0.5
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarwork",
+  "areas": [
+    {
+      "type": "instrument shop floor",
+      "must": true
+    }
+  ]
+}
