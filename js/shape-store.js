@@ -1,7 +1,7 @@
 // What the furniture workers made, kept on this computer (js/furnish-worker.js): a piece's shape, a material's maps, a
 // room's worked-out light, so that a place seen before, today or last week, is read back in place of made again.
 //
-//   const S = MB.shapeStore.open(urls)     urls: every file the making depends on
+//   const S = MB.shapeStore.open(urls)     urls: every file the making depends on, or their print (js/furnish-kit.js; null: nothing kept)
 //   await S.get(key) -> what was kept, or null     S.put(key, value, bytes)     (awaited before its buffers are handed on)
 //
 // A kept thing is good for exactly the files it was made by: its key starts with a print of their text, never with the
@@ -44,7 +44,8 @@
     const have = new Set(), line = typeof BroadcastChannel === 'function' ? new BroadcastChannel(DB) : null;
     if (line) line.onmessage = (e) => { for (const k of e.data) have.add(k); };
     const ready = (async () => {
-      const [db, print] = await Promise.all([opened(), printOf(urls)]);
+      if (!urls) throw new Error('no print');
+      const [db, print] = await Promise.all([opened(), typeof urls === 'string' ? urls : printOf(urls)]);
       for (const k of await done(db.transaction('used').objectStore('used').getAllKeys(IDBKeyRange.bound(print, print + '\uffff')))) have.add(k);
       setTimeout(() => tidy(db).catch(() => {}), 30000);
       return { db, print };

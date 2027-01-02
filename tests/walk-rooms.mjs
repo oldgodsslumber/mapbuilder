@@ -37,7 +37,7 @@ await W(async () => {
   out.shops = doors.length;
 });
 const walk = (x0, x1, speed) => W(async ([a, b, v]) => {
-  let prev = performance.now(), gone = 0, before = new Map(); rec.ft = []; rec.want = [];
+  let prev = performance.now(), gone = 0, before = new Map(); rec.ft = []; rec.want = []; rec.door = [];
   // (a step no longer than a frame at 25 a second: on a busy machine the walk is slower, not in leaps)
   for (;;) {
     await new Promise((r) => requestAnimationFrame(r));
@@ -51,12 +51,13 @@ const walk = (x0, x1, speed) => W(async ([a, b, v]) => {
       if (lod != null && rec.seen[d.key] == null) rec.seen[d.key] = +dist.toFixed(1);
       if (before.has(d.key) && lod == null && dist < 25) rec.went.push([d.key, +dist.toFixed(1)]);
       if (gone > 15000 && dist < 11) rec.want.push(lod === 0 ? 2 : lod === 1 ? 1 : 0);
+      if (gone > 15000 && dist < 5) rec.door.push(lod === 0 ? 2 : lod === 1 ? 1 : 0);
     }
     before = has;
     rec.most = Math.max(rec.most, has.size); rec.tris = Math.max(rec.tris, MB.view3d.walkHost().renderer.info.render.triangles);
   }
-  const f = rec.ft.slice(5).sort((p, q) => p - q), s = Object.values(rec.seen).sort((p, q) => p - q), n = (k) => rec.want.filter((q) => q === k).length / Math.max(1, rec.want.length);
-  return { shops: rec.shops, seen: s.length, appearedAt: { nearest: s[0], median: s[s.length >> 1], farthest: s[s.length - 1] }, within11m: { full: +n(2).toFixed(3), simple: +n(1).toFixed(3), painted: +n(0).toFixed(3) }, lostNear: rec.went.length, most: rec.most, frame: { median: +f[f.length >> 1].toFixed(1), p95: +f[Math.floor(f.length * 0.95)].toFixed(1), worst: +f[f.length - 1].toFixed(1), over50: f.filter((q) => q > 50).length, n: f.length }, tris: rec.tris };
+  const f = rec.ft.slice(5).sort((p, q) => p - q), s = Object.values(rec.seen).sort((p, q) => p - q), part = (l) => { const n = (k) => +(l.filter((q) => q === k).length / Math.max(1, l.length)).toFixed(3); return { full: n(2), simple: n(1), painted: n(0), n: l.length }; };
+  return { shops: rec.shops, seen: s.length, appearedAt: { nearest: s[0], median: s[s.length >> 1], farthest: s[s.length - 1] }, within11m: part(rec.want), within5m: part(rec.door), lostNear: rec.went.length, most: rec.most, frame: { median: +f[f.length >> 1].toFixed(1), p95: +f[Math.floor(f.length * 0.95)].toFixed(1), worst: +f[f.length - 1].toFixed(1), over50: f.filter((q) => q > 50).length, n: f.length }, tris: rec.tris };
 }, [x0, x1, speed]);
 await sleep(+(process.env.MB_SETTLE || 12000));
 const a = await walk(-105, 60, 1.4);
@@ -64,7 +65,9 @@ console.log('walking', JSON.stringify(a));
 await shot('walk-rooms-street.png');
 check('several rooms stand at once', a.most >= 4, a.most);
 check('no shop within 25 m goes back to its painted room', a.lostNear === 0, a.lostNear);
-check('a shop within 11 m always has its real room, nearly always the full one', a.within11m.painted < 0.02 && a.within11m.full > 0.8, a.within11m);
+// (the rule, 2027-01-02: what you are at the door of is always there; farther off a busy computer may still be at a simple one, or a painted one)
+check('a shop you are at the door of (5 m) always has its real room, nearly always the full one', a.within5m.painted < 0.02 && a.within5m.full > 0.9, a.within5m);
+check('one within 11 m nearly always has a room, simple or full', a.within11m.painted < 0.1, a.within11m);
 // from one shop to the next: only which room you are at changes
 const c = await W(async () => {
   const IL = MB.interiorsLive, x = 60;

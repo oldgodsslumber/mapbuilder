@@ -3,7 +3,10 @@
 // standing, up to MAX of them: the furniture catalog's pieces, as laid out when the building was placed
 // (js/room-bake.js), behind the building's own front door and windows. A room down the street is a
 // simple one (few triangles, a few lamps for all of its own, no back rooms); the one you come up to is
-// built in full before you are at its door, and swapped in once it is ready. `cur` is the room you are
+// built in full before you are at its door, and swapped in once it is ready. A room in full is a busy
+// computer's work of ten seconds, a simple one's of one: a missing room is a simple one first, unless
+// you are at its door (AT_DOOR), and those in full never take every place. Its back rooms (three tenths of
+// that work) are furnished once you come to go in (GO_IN). `cur` is the room you are
 // at: the walker collides with it, its doors and the designer are its own. The window shader stops painting those windows and the
 // building's walls are cut there (view3d.js V3.setCuts, V3.hideWins), so you look through clear
 // glass into the modelled room; the walker collides with the room (walk.js W.setRoom) and passes
@@ -296,7 +299,7 @@
     floor.position.copy(room.grp.position); floor.rotation.copy(room.grp.rotation);
     if (RB) await RB.take({ grp: floor, set: room.set, C, plan: room.plan }, () => alive(room)); // (drawn with all the rooms: js/room-batch.js)
     if (!alive(room)) { drop(floor); return; }
-    await MB.view3d.walkHost().makeReady(floor);
+    await ready(MB.view3d.walkHost(), floor);
     if (!alive(room)) { drop(floor); return; }
     floor.position.set(0, 0, 0); floor.rotation.set(0, 0, 0);
     // (sent to the graphics card a few meshes a frame, before you are up there: a floor all at once is a jolt)
@@ -343,6 +346,8 @@
   // (several of them, sharing one list of jobs: the room nearest you is always served first; a room's light after the
   // pieces of the next few: a room missing shows more than its light coming on a moment late)
   const HANDS = Math.max(1, Math.min(4, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >> 1));
+  // (a room's light takes seconds to work out. Half the hands at most: a room's pieces never wait for them all)
+  const long = (j) => !!j.msg.light, LONG = Math.max(1, HANDS >> 1);
   const rank = (key) => { const i = order.indexOf(key); return i < 0 ? 999 : i; };
   IL.worker = { read: 0, made: 0, painted: 0, other: 0 }; // (answers of the workers: read back from this computer, js/shape-store.js; shapes and lights made; materials painted; layouts)
   const startWorker = (C) => {
@@ -352,8 +357,9 @@
     const give = () => {
       for (const h of hands) {
         if (h.job) continue;
-        let best = null, br = Infinity;
-        for (const j of jobs.values()) if (!j.taken) { const r = Math.min(...[...j.rooms].map(rank)) + (j.msg.light ? 4 : 0); if (r < br) { br = r; best = j; } }
+        let best = null, br = Infinity; const full = hands.filter((q) => q.job && long(q.job)).length >= LONG;
+        for (const j of jobs.values()) if (!j.taken && !(full && long(j))) { let r = Math.min(...[...j.rooms].map(rank)) + (j.msg.light ? 4 : 0); if (j.key.startsWith('b1/')) r = Math.min(r, 1.5); // (a simple room's few small shapes: before all but the two rooms nearest you)
+          if (r < br) { br = r; best = j; } }
         if (!best) return;
         best.taken = true; h.job = best;
         h.worker.postMessage(best.msg);
@@ -371,7 +377,7 @@
     };
     try {
       for (let i = 0; i < HANDS; i++) {
-        const h = { job: null, worker: new Worker('js/furnish-worker.js?v=546' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) };
+        const h = { job: null, worker: C.files || !MB.furnishHand ? new Worker('js/furnish-worker.js?v=546' + (C.files ? '#' + C.files.map((f) => f.split('/').pop()).join(',') : '')) : MB.furnishHand() };
         h.worker.onmessage = (e) => {
           const d = e.data, j = h.job;
           h.job = null; IL.worker[d.kept ? 'read' : d.build != null || d.light ? 'made' : d.px ? 'painted' : 'other']++; if (IL.onMade && !d.kept) IL.onMade(d);
@@ -401,7 +407,7 @@
     if (plan.floorMat) ids.add(plan.floorMat);
     for (const rm of plan.rooms || []) if (rm.floorMat) ids.add(rm.floorMat);
     for (const a of plan.areas || []) if (a.finish && a.finish.floorMat) ids.add(a.finish.floorMat);
-    const keys = [...new Set(C.I.piecesFor(plan, lod > 0 && !pt.whole).map((p) => JSON.stringify(p.spec)))];
+    const keys = [...new Set(C.I.piecesFor(plan, (lod > 0 || pt.part) && !pt.whole).map((p) => JSON.stringify(p.spec)))];
     const w = startWorker(C), p0 = performance.now();
     pt.n = keys.length;
     const thin = (pt.thin = lod || pt.whole ? 0 : G().thin); // (the plainer levels: js/mesh-thin.js)
@@ -424,12 +430,20 @@
     pt.mats = need.length; pt.paint = Math.round(performance.now() - p0) - pt.shapes;
     return built;
   }
+  // a room's shaders ready. Not waited for: the glow round its lamps, which comes on a moment later if it must (a busy
+  // computer made its few lines last of all, and finished rooms stood hidden for them twenty seconds)
+  let glowing = null;
+  const ready = (host, grp) => {
+    const glows = []; grp.traverse((o) => { if (o.isPoints && o.visible) glows.push(o); });
+    if (glows.length) { for (const o of glows) o.visible = false; glowing = glowing || host.makeReady(glows[0]); glowing.then(() => { for (const o of glows) o.visible = true; }); }
+    return host.makeReady({ name: grp.name, children: grp.children, traverse: (f) => grp.traverse((o) => { if (!o.isPoints) f(o); }), traverseVisible: (f) => grp.traverseVisible(f) });
+  };
   // (a frame's share of the building, ms)
   const BUDGET = 8;
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
   // (lod 0: in full; 1: the simple room of a shop down the street. Nothing is shown yet: `show`.)
   let bench = Promise.resolve();
-  async function build(b, unit = null, lod = 0, still = false) { // (still: for an export, nobody walking)
+  async function build(b, unit = null, lod = 0, still = false, short = false) { // (still: for an export, nobody walking; short: its back rooms not furnished yet)
     const mine = gen, gone = () => !still && (gen !== mine || MB.walk.state !== 'walking');
     const V3 = MB.view3d, host = V3.walkHost(), I = MB.interiors, B = MB.buildings;
     const wins = V3.buildingWins(b.id);
@@ -438,7 +452,7 @@
     const fh = b.resolved.floorHeight || type.floorHeight || 3.6;
     const up = unit === 'up', laid = LL && LL.is(unit), at = laid ? LL.at(b, unit, wins) : up ? MB.upstairs.at(b, wins, fh) : I.fromBuilding(b, wins, fh, unit);
     if (!at) return null;
-    const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0, whole: still }), front = lod > 0 && !still;
+    const T = [performance.now()], pt = (IL.prep = { plan: 0, shapes: 0, n: 0, paint: 0, mats: 0, whole: still });
     // (the layout saved when the building was placed, js/room-bake.js)
     const plan = laid ? Object.assign(at.plan, { cv: laidOf(b).cv }) : up ? MB.upstairs.plan(b, at, MB.roomBake ? await MB.roomBake.flats(b, at) : MB.flats.plan(MB.upstairs.shell(b, at))) : MB.roomBake ? await MB.roomBake.plan(b, unit, at) : I.plan(at.room);
     if (up && plan.pieces) plan.pieces = MB.interiorKinds.saidIn(plan.pieces, MB.interiorKinds.inJapan(b));
@@ -446,6 +460,7 @@
     const C = await MB.catalogs.get(plan.cv);
     if (!C) return null;
     pt.plan = Math.round(performance.now() - T[0]);
+    const part = (pt.part = short && !still && !lod && !laid && !up && C.I.piecesFor(plan, true).length < C.I.piecesFor(plan, false).length), front = (lod > 0 && !still) || part;
     // a back door to the outside: the building's own (drawn on its back wall, js/yard.js storeDoor; the
     // room's back exit put there, room.backAt, I.fromBuilding), that wall cut and carved at the door
     // (you see out through it, and walk out); any other back door (no door outside there: a row's
@@ -544,7 +559,7 @@
     // (its shaders ready before it is shown, the back rooms' too, which else popped in late as a door
     // swung; in the scene's lights and environment)
     if (!still) {
-      await host.makeReady(grp); // (its painted room stays up meanwhile: a room shown before its shaders are ready freezes the picture)
+      await ready(host, grp); // (its painted room stays up meanwhile: a room shown before its shaders are ready freezes the picture)
       if (gone()) { drop(grp); giveSet(C, set); return null; }
     }
     // (its light waited for a moment only: a busy machine's comes on when it is worked out, the room there already)
@@ -557,7 +572,7 @@
     }
     T.push(performance.now());
     IL.timing = T.slice(1).map((t, i) => Math.round(t - T[i]));
-    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), thin: pt.thin, C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
+    return { key: keyOf(b.id, unit), id: b.id, unit, b, lod, set, big: !laid && isBig(b), hung, ivKey: madeOf(b, unit), thin: pt.thin, part, C, at, plan, grp, open: plan.doors.map(() => false), hold: plan.doors.map(() => null) };
   }
   // ---- for an export (js/unitypack.js) ----------------------------------------------------------
   // the rooms building b has: a unit each (null: the whole building; k: a row's shop; 'up': the flats;
@@ -1078,7 +1093,7 @@
   const failed = new Map(); // room key -> when to try again (a building not drawn yet, or with no room)
   // the rooms being got ready, up to TOGETHER at once, and NEAR_TOO more for one close by (a far room's
   // floors still being painted never hold up the shop you are walking into)
-  const TOGETHER = 3, NEAR_TOO = 2, busy = new Set();
+  const TOGETHER = 3, NEAR_TOO = 2, IN_FULL = 2, AT_DOOR = 5, GO_IN = 2.5, busy = new Map(); // (key -> built how; IN_FULL: how many at most of those not at your door)
   // while you are still choosing where to land: the catalog loaded, the workers started and theirs too
   let warmed = false;
   async function warm() {
@@ -1111,12 +1126,18 @@
     // the next to build: the nearest one missing, too simple for how near it is, or changed
     const want = (e) => (e.unit === 'up' || e.big || e.s < G().fullIn || (e.s < G().fullOut && standing.has(e.key) && standing.get(e.key).lod === 0) || (cur && cur.key === e.key && inRoom(cur, me.x, me.y)) ? 0 : 1);
     const near = list.filter((e) => standing.has(e.key) || e.d <= (e.big ? BIG_NEAR : NEAR)).filter((e) => e.unit !== 'up' || standing.has(e.key) || e.s < G().fullOut).slice(0, G().max).filter((e) => !((failed.get(e.key) || 0) > now));
-    const changed = (e) => { const q = standing.get(e.key); return q.ivKey !== madeOf(e.b, e.unit) || (q.lod === 0 && (q.thin || 0) !== G().thin); };
-    const job = near.find((e) => !busy.has(e.key) && (busy.size < TOGETHER || e.s < G().fullIn) && (!standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e)))
+    const goingIn = (e) => e.big || e.s < GO_IN || !!(cur && cur.key === e.key && inRoom(cur, me.x, me.y));
+    const changed = (e) => { const q = standing.get(e.key); return (q.part && goingIn(e)) || q.ivKey !== madeOf(e.b, e.unit) || (q.lod === 0 && (q.thin || 0) !== G().thin); };
+    const need = near.filter((e) => !busy.has(e.key) && (!standing.has(e.key) || standing.get(e.key).lod > want(e) || changed(e)));
+    const atDoor = (e) => e.s < AT_DOOR || e.big || (cur && cur.key === e.key), first = (e) => !standing.has(e.key) && !atDoor(e) && e.unit !== 'up'; // (simple first)
+    const places = busy.size < TOGETHER, inFull = [...busy.values()].filter((l) => !l).length;
+    const job = need.find(atDoor) || (places && (need.find((e) => first(e) && e.s < G().fullIn) || (inFull < IN_FULL && need.find((e) => !first(e) && !want(e))) || need.find((e) => first(e) || want(e))))
       // (nothing else to do: the ones passed made simple again)
       || (busy.size ? null : near.find((e) => standing.get(e.key).lod < want(e)));
     if (!job) return;
-    busy.add(job.key);
+    const lod = first(job) ? 1 : want(job);
+    const short = !goingIn(job);
+    busy.set(job.key, lod);
     if (busy.size < TOGETHER + NEAR_TOO) setTimeout(check, 0); // (another alongside)
     const mine = gen;
     try {
@@ -1125,7 +1146,7 @@
       const t0 = performance.now(), b = MB.doc.get('buildings', job.b.id);
       // (the shops of a row are known only once the catalog is loaded)
       if (!b || (job.unit == null && (shopDoors(b).length || laidOf(b)))) return;
-      const lod = want(job), room = await build(b, job.unit, lod);
+      const room = await build(b, job.unit, lod, false, short);
       if (!room) { failed.set(job.key, performance.now() + 3000); const q = standing.get(job.key); if (q && gen === mine && q.ivKey !== madeOf(b, job.unit)) remove(q); return; }
       // (changed or left while it was being built: not shown)
       const now2 = MB.doc.get('buildings', b.id);

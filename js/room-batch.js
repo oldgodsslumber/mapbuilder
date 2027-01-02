@@ -19,7 +19,7 @@
   RB.enabled = true;
   RB.stats = { rooms: 0, batches: 0, items: 0, mb: 0 };
   const rooms = new Map(), rows = new Array(ROWS).fill(null), kinds = new Map(); // grp -> its record; kind -> {mat, pages}
-  let T = null, host = null, table = null, tabTex = null, volTex = null, floorTex = null, wide = 0;
+  let T = null, host = null, table = null, tabTex = null, volTex = null, floorTex = null, wide = 0, none = null;
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
   function start(F) {
@@ -215,7 +215,9 @@
       on.add(p);
       if (performance.now() - t0 > BUDGET) { await nextFrame(); if (!alive()) { RB.free(grp); return false; } t0 = performance.now(); }
     }
-    for (const o of gone) { o.visible = false; if (!leaves.has(o)) o.parent.remove(o); o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }
+    // (a door's leaf stays for its place only, never drawn: with its old material the room waited for a whole room's shader made for nothing, twenty seconds on a busy computer)
+    none = none || new T.MeshBasicMaterial();
+    for (const o of gone) { o.visible = false; if (!leaves.has(o)) o.parent.remove(o); else o.material = none; o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }
     // new batches: their shaders ready, then into the scene with nothing of theirs shown yet, a few a frame: each sends its
     // shapes and its material's maps to the graphics card the first time it is drawn, and all of a room's at once held
     // the picture up for half a second
