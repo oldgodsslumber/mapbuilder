@@ -21,6 +21,15 @@ import { load as loadCatalog } from './catalog-version.mjs';
 import { LOTS, worksRoom } from '../tests/venue-types.mjs';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// An object's or an area's name given twice in js/venue-rules.js: the later one silently takes the older one's place in
+// every room that had it (an airport's "ticket counter" stood in the theaters). One line each there, so read by line.
+// (the four that were there before this was looked for, each the same piece both times or settled long ago)
+const KNOWN = new Set(['drink machine', 'film projector', 'treadmill', 'hose rack']);
+export function twice(src = fs.readFileSync(path.join(APP, 'js/venue-rules.js'), 'utf8')) {
+  const seen = new Map(), out = [];
+  src.split(/\r?\n/).forEach((l, i) => { const m = /^    "([^"]+)": \{ ?"?label"?:/.exec(l); if (!m) return; const k = (/"?anchor"?:/.test(l) ? 'object' : 'area') + ' "' + m[1] + '"'; if (seen.has(k) && !KNOWN.has(m[1])) out.push(`the ${k} is there twice (lines ${seen.get(k)} and ${i + 1}): the second needs a name of its own`); seen.set(k, i + 1); });
+  return out;
+}
 const DIR = process.env.VENUES || path.join(APP, 'venues'), DEFS = process.env.VENUE_DEFS || path.join(APP, 'js/venue-defs.js');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
 
@@ -201,6 +210,7 @@ async function main(argv) {
   if (cmd === 'check') {
     if (id) must();
     let n = 0;
+    for (const e of twice()) { n++; console.log('FAIL  js/venue-rules.js: ' + e); }
     for (const [k, e] of Object.entries(broken)) if (!id || k === id) { n++; console.log(`FAIL  ${k}: can't be read: ${e}`); }
     for (const k of id ? [id] : Object.keys(all)) { const e = R.check(all[k], all); n += e.length; console.log(`${e.length ? 'FAIL' : 'PASS'}  ${k}`); for (const x of e) console.log('  ' + x.msg); }
     return n ? 1 : 0;
