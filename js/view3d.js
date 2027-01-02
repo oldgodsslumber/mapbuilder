@@ -19839,6 +19839,7 @@
     camera.updateMatrixWorld();
     const made = nearMade;
     nearMade = false;
+    if ((built || made) && MB.sunShadow) MB.sunShadow.changed();
     if (warming(now, built || made)) return;
     if (cameraMoved(w, hh) || built || (MB.walk && MB.walk.state !== 'off')) V3.wake();
     const idle = now > awakeUntil;
@@ -22852,6 +22853,7 @@
     sun.shadow.bias = -0.0004;
     scene.add(sun);
     scene.add(sun.target);
+    if (MB.sunShadow) MB.sunShadow.attach(renderer, sun, THREE); // (drawn again only when there is a reason)
     mats.lamp = new THREE.MeshBasicMaterial({ color: 0xd4d6d8, side: THREE.DoubleSide });
     mats.treeShade = treeShadeMat();
     U3.uClose = { value: new THREE.Vector3(0, 0, 0) };
@@ -23256,6 +23258,7 @@
     }
     if (shadowDirty) {
       shadowDirty = false;
+      if (MB.sunShadow) MB.sunShadow.changed();
       for (const [k, cast, recv] of SHADOW_GROUPS) {
         const g = groups[k];
         if (!g) continue;
@@ -23282,6 +23285,7 @@
     const a = Math.round((fx * rx + fz * rz) / texel) * texel, b = Math.round((fx * ux + fy * uy + fz * uz) / texel) * texel, c = fx * L.x + fy * L.y + fz * L.z;
     const tx = rx * a + ux * b + L.x * c, ty = uy * b + L.y * c, tz = rz * a + uz * b + L.z * c;
     const back = S * 2 + 400;
+    if (MB.sunShadow && !MB.sunShadow.place(tx, ty, tz, S, L)) return;
     sun.target.position.set(tx, ty, tz);
     sun.position.set(tx + L.x * back, ty + L.y * back, tz + L.z * back);
     const sc = sun.shadow.camera;

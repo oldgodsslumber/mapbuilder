@@ -106,6 +106,7 @@
       meshes.set(pt.name, m);
     }
     ctx.host.scene.add(grp);
+    if (MB.sunShadow) MB.sunShadow.movers.add(grp);
     ctx.host.hideObject(s.id, true);
     s.live = { grp, meshes };
     place(s);
@@ -115,6 +116,7 @@
   function drop(s) {
     if (!s.live) return;
     s.live.grp.parent && s.live.grp.parent.remove(s.live.grp);
+    if (MB.sunShadow) MB.sunShadow.movers.delete(s.live.grp);
     for (const m of s.live.meshes.values()) m.geometry.dispose();
     s.live = null;
   }

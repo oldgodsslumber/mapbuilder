@@ -27,7 +27,7 @@
   IL.CODES = MB.buildings.WALKIN; // (js/buildings.js: the same list draws a shop's back door)
   // (meshkit.js is already loaded by the app for the close level)
   function load() {
-    if (MB.interiors && MB.interiors.three) return Promise.resolve(true);
+    if (!loading && MB.interiors && MB.interiors.three) return Promise.resolve(true); // (while loading: all of them, not only js/interiors.js)
     if (!loading) {
       loading = SRC.reduce((p, n) => p.then(() => new Promise((res, rej) => {
         const s = document.createElement('script');

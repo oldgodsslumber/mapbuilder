@@ -603,6 +603,7 @@
       group.add(reticle);
     }
     if (!group.parent) host.scene.add(group);
+    if (MB.sunShadow) MB.sunShadow.movers.add(group);
     saved = Object.assign(v3.camera(), { fly: !!v3.flying }); // before leaving fly mode: stop puts it back
     host.setFly(false);
     docDirty = true;
