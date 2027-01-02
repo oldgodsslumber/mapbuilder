@@ -1,0 +1,76 @@
+{
+  "id": "spray-shed",
+  "label": "Spray shed",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "SPRAY SHED"
+  ],
+  "research": [
+    {
+      "fact": "Spray chemicals should be mixed and loaded on a floor built to hold a spill.",
+      "source": "https://Ag.umass.edu/sites/ag.umass.edu/files/pdf-doc-ppt/bmp_pesticide_mixing_and_loading_2000.pdf"
+    },
+    {
+      "fact": "One Oregon airport has rinse water from the loading pad put back in a tank and used in the next mix.",
+      "source": "https://codepublishing.com/OR/JeffersonCounty/html/JeffersonCounty08/JeffersonCounty0812.html"
+    }
+  ],
+  "size": {
+    "us": [
+      190,
+      250
+    ]
+  },
+  "must": [
+    "airplane bay",
+    "spray mixing station",
+    "spray chemical tank",
+    "station eyewash"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "sprayer boom": 0.9,
+    "workbench": 0.6
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarshop",
+  "areas": [
+    {
+      "type": "spray shed floor",
+      "must": true
+    }
+  ]
+}

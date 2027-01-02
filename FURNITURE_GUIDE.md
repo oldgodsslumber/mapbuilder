@@ -2123,10 +2123,26 @@ outside doors wider than 3.4 m.
 | `metalfolder` | 1.5–2.4 × 0.8–0.9 × 1.25–1.35 | 20000 / 900 | Bends sheet metal. |
 | `sheetrack` | 1.5–2.2 × 0.72–0.8 × 1.45–1.6 | 14000 / 700 | Sheets on edge, tubes under them. |
 | `instbench` | 1.6–2.4 × 0.74–0.82 × 1.55–1.65 | 52000 / 1300 | A bench to test gauges and radios on. |
-| `planebay` | 8–14 × 8–13 × 0.12 | 9000 / 500 | Where an airplane stands: floor lines, chocks, a drip pan. Counts as used floor. |
+| `planebay` | 6.5–14 × 6.5–13 × 0.12 | 9000 / 500 | Where an airplane stands: floor lines, chocks, a drip pan. Counts as used floor. |
 | `rooftruss` | 8–34 × 0.16–0.2 × 0.6–1.5 | 16000 / 1200 | Steel, wall to wall under the roof. |
 | `timbertruss` | 8–34 × 0.16–0.2 × 0.6–1.5 | 16000 / 1200 | The same in timbers bolted together. |
 | `warradio` | 1.6–2.2 × 0.7–0.78 × 1.6–1.7 | 40000 / 1300 | A wartime radio table: receiver, transmitter, speaker, key, headphones, log. |
+
+### 6.51 Airport shed kit
+
+As built (js/furnish-airshed.js), family `shedfix`: what stands in an airport's truck building and in its crop sprayers' shed.
+Looks are the hangar kit's (`hangyellow`, `hangblue`, `hanggreen`, `hangred`). No trucks and no airplanes: those come from a
+pack. The trucks' lanes, the exhaust hoses over them and the yellow posts are the fire station's, placed by `lanes8` in
+js/venue-furnish.js, one behind each outside door wider than 3.4 m.
+
+| Kind | w × d × h (m) | Most triangles, near / far | What it is |
+|---|---|---|---|
+| `plowblade` | 2.6–3.4 × 1.05–1.15 × 1.2–1.32 | 36000 / 1300 | A snow plow's curved blade off its truck: ribs, springs, hitch. |
+| `brushrack` | 2–2.6 × 0.86–0.94 × 1.5–1.62 | 46000 / 1500 | Four round runway brushes on a rack. |
+| `foamtote` | 1–1.05 × 1.18–1.24 × 1.18–1.24 | 32000 / 1100 | Fire foam in a caged tank on a pallet. |
+| `chemtank` | 1.25–1.5 × 1.25–1.5 × 2.1–2.45 | 30000 / 1100 | A tall tank with a cone under it, on a steel stand. |
+| `mixstation` | 1.75–2.1 × 0.86–0.95 × 1.62–1.72 | 46000 / 1500 | A hopper, pump, valves and meter where a load is mixed. |
+| `sprayboom` | 3.6–4.8 × 0.82–0.9 × 1.06–1.14 | 46000 / 1700 | A sprayer's boom with its nozzles, on two trestles. |
 
 ## 7. Real dimensions
 

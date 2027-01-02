@@ -41,6 +41,9 @@
       ...[['Restoration floor', 'old-hangar', [0, 0, 29, 34], 'e', { tall: 1.7 }], ['Old ready room', 'old-ready-room', [31, 0, 40, 9], 's', { at: 0.5 }], ['Parachute loft', 'parachute-loft', [31, 9, 40, 18], 'w'], ['Old radio shack', 'old-radio-shack', [31, 18, 40, 25], 'w'], ['Locked store', 'old-hangar-store', [31, 25, 40, 34], 'w']].map(([n, t, q, face, more], i) => Z(80 + i, 0, n, t, by(OLD, q), face, more)), hall(85, 0, 'Old hall', by(OLD, [29, 0, 31, 34])),
       // (the flying club)
       ...[['Club hangar', 'club-hangar', [0, 0, 18, 20], 'e', { tall: 1.45 }], ['Club room', 'flying-club-room', [20, 0, 28, 9], 's', { at: 0.175 }], ['Workshop', 'club-workshop', [20, 9, 28, 16], 'w']].map(([n, t, q, face, more], i) => Z(90 + i, 0, n, t, by(CLUB, q), face, more)), restAt(93, 'Restroom', by(CLUB, [20, 16, 28, 20]), 'w'), hall(94, 0, 'Club hall', by(CLUB, [18, 0, 20, 20])),
+      // (the two rows let by the month: a door of its own for each, its big door across from it)
+      ...[['ROWA', 's', 0.2], ['ROWB', 'n', 0.8]].flatMap(([k, face, at], j) => [0, 1, 2, 3, 4, 5].map((i) => Z(100 + j * 10 + i, 0, 'Hangar ' + 'AB'[j] + (i + 1), ['rented-hangar', 'hangout-hangar', 'project-hangar'][[0, 1, 0, 2, 0, 1, 0, 2, 1, 0, 2, 0][j * 6 + i]], by([P[k][0] - P.CAFE[0], P[k][1] - P.CAFE[1]], [12 * i, 0, 12 * i + 12, 12]), face, { at, tall: 1.13, dock: true }))),
+      Z(120, 0, 'Fire and snow trucks', 'airport-trucks', by([P.TRUCKS[0] - P.CAFE[0], P.TRUCKS[1] - P.CAFE[1]], [0, 0, 24, 16]), 's', { at: 0.125, tall: 1.37, dock: true }), Z(121, 0, 'Spray shed', 'spray-shed', by([P.SPRAY[0] - P.CAFE[0], P.SPRAY[1] - P.CAFE[1]], [0, 0, 16, 14]), 's', { at: 0.1875, tall: 1.17, dock: true }),
       shaft(1, 'stairwell', 'Stairs', [51, 11.8, 53.8, 17.6]), shaft(2, 'lift', 'Elevator', [48.15, 10, 51, 12.1]),
     ];
     return Object.assign({}, base, {

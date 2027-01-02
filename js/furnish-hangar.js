@@ -39,7 +39,7 @@
   famIn('hangar', 'hangfix', 'Hangar', LOOKS, {
     planejack: kind([0.95, 1.05], [0.95, 1.05], [1.05, 1.25], 14000, 700), workstand: kind([1.0, 1.15], [2.5, 2.8], [2.35, 2.5], 26000, 1100), towbars: kind([1.7, 2.3], [0.5, 0.58], [1.3, 1.45], 26000, 900), powercart: kind([0.72, 0.8], [1.2, 1.35], [0.98, 1.06], 30000, 1100),
     wingframe: kind([3.6, 4.8], [1.35, 1.5], [1.1, 1.2], 42000, 1600), chutetable: kind([3.6, 6.0], [1.0, 1.1], [0.98, 1.04], 42000, 1100), chuterack: kind([1.2, 2.4], [0.46, 0.52], [1.9, 2.0], 52000, 1700), chutemast: kind([1.5, 1.7], [1.5, 1.7], [2.75, 3.4], 24000, 1200),
-    metalfolder: kind([1.5, 2.4], [0.8, 0.9], [1.25, 1.35], 20000, 900), sheetrack: kind([1.5, 2.2], [0.72, 0.8], [1.45, 1.6], 14000, 700), instbench: kind([1.6, 2.4], [0.74, 0.82], [1.55, 1.65], 52000, 1300), planebay: kind([8.0, 14.0], [8.0, 13.0], [0.12, 0.121], 9000, 500),
+    metalfolder: kind([1.5, 2.4], [0.8, 0.9], [1.25, 1.35], 20000, 900), sheetrack: kind([1.5, 2.2], [0.72, 0.8], [1.45, 1.6], 14000, 700), instbench: kind([1.6, 2.4], [0.74, 0.82], [1.55, 1.65], 52000, 1300), planebay: kind([6.5, 14.0], [6.5, 13.0], [0.12, 0.121], 9000, 500),
     rooftruss: kind([8.0, 34.0], [0.16, 0.2], [0.6, 1.5], 16000, 1200), timbertruss: kind([8.0, 34.0], [0.16, 0.2], [0.6, 1.5], 16000, 1200), warradio: kind([1.6, 2.2], [0.7, 0.78], [1.6, 1.7], 40000, 1300),
   }, {
     planejack: ['leg', 'ram', 'pump'], workstand: ['deck', 'step', 'rail', 'wheel'], towbars: ['rack', 'bar', 'chock'], powercart: ['case', 'wheel', 'cable', 'meter'], wingframe: ['trestle', 'rib', 'spar', 'cover'], chutetable: ['table', 'chute', 'line', 'pack'], chuterack: ['shelf', 'pack'], chutemast: ['mast', 'canopy', 'line'],
@@ -92,7 +92,7 @@
       void r9; void C; return done({ topH: H, clearance: { front: 0.7, back: 0.5, side: 0.5 } });
     },
     chutetable(c) {
-      const { x0, x1, y0, y1, H, C, B, hi, m } = c, zt = 0.84, L = x1 - x0, n = Math.max(2, Math.round(L / 1.9)); B('table', 'pine', x0, x1, y0, y1, zt - 0.045, zt - 0.006, pine, 0.005); B('table.top', 'gloss', x0 + 0.012, x1 - 0.012, y0 + 0.012, y1 - 0.012, zt - 0.0064, zt, lin(0x4d6a58)); for (let i = 0; i <= n; i++) { const x = x0 + 0.1 + (i * (L - 0.2)) / n; for (const y of [y0 + 0.09, y1 - 0.09]) B('table.leg', 'pine', x - 0.035, x + 0.035, y - 0.035, y + 0.035, 0, zt - 0.0445, dim(pine, 0.92), 0.004); B('table.leg', 'pine', x - 0.02, x + 0.02, y0 + 0.1245, y1 - 0.1245, 0.2, 0.27, dim(pine, 0.86)); } B('table.shelf', 'pine', x0 + 0.1355, x1 - 0.1355, -0.16, 0.16, 0.2695, 0.29, dim(pine, 0.96));
+      const { x0, x1, y0, y1, H, C, B, hi, m } = c, zt = 0.84, L = x1 - x0, n = Math.max(2, Math.round(L / 1.9)); B('table', 'pine', x0, x1, y0, y1, zt - 0.045, zt - 0.012, pine, 0.005); B('table.top', 'gloss', x0 + 0.012, x1 - 0.012, y0 + 0.012, y1 - 0.012, zt - 0.0124, zt, lin(0x4d6a58)); for (let i = 0; i <= n; i++) { const x = x0 + 0.1 + (i * (L - 0.2)) / n; for (const y of [y0 + 0.09, y1 - 0.09]) B('table.leg', 'pine', x - 0.035, x + 0.035, y - 0.035, y + 0.035, 0, zt - 0.0445, dim(pine, 0.92), 0.004); B('table.leg', 'pine', x - 0.02, x + 0.02, y0 + 0.1245, y1 - 0.1245, 0.2, 0.27, dim(pine, 0.86)); } B('table.shelf', 'pine', x0 + 0.1355, x1 - 0.1355, -0.16, 0.16, 0.2695, 0.29, dim(pine, 0.96));
       // (the canopy, long folded to a point, its lines drawn down to the pack at the other end; bags of shot hold the folds)
       const a = x0 + 0.1, b = x0 + L * 0.6, e = x1 - 0.62, kS = c.seed % 3 === 1 ? lin(0xc8ccb0) : silk; F.skin(m, 'chute', 'fabric', hi ? 30 : 4, hi ? 44 : 6, (u, v) => { const t = v * 2 * PI, g0 = u <= 0 || u >= 1 ? 0 : 1, w = g0 * (0.1 + 0.3 * Math.pow(Math.min(1, u * 1.25 + 0.06), 0.8)) * (u > 0.88 ? 1 - (u - 0.88) * 3.2 : 1), h = g0 * (0.045 + 0.05 * u) * Math.min(1, u * 14 + 0.06) * Math.min(1, (1 - u) * 12 + 0.06), cs = Math.cos(t), sn = Math.sin(t), pl = sn > 0 ? 0.011 * Math.sin(cs * 21 + Math.sin(u * 5) * 0.7) * Math.min(1, u * 5) * Math.min(1, (1 - u) * 9) * Math.sqrt(sn) : 0; return [a + (b - a) * u, Math.sign(cs) * Math.pow(Math.abs(cs), 0.8) * w, zt + 0.0005 + (1 - g0) * 0.004 + g0 * (sn > 0 ? Math.pow(sn, 0.55) * h + pl : 0.001 * (1 + sn))]; }, kS, { wrap: true, flip: true, as: { joint: true, solid: false } });
       const nl = 9; if (!hi) B('line', 'fabric', b - 0.05, e + 0.004, -0.14, 0.14, zt - 0.0004, zt + 0.02, lin(0xe2dcc8)); else for (let i = 0; i < nl; i++) { const s = (i - (nl - 1) / 2) / Math.max(1, (nl - 1) / 2); c.Rd('line', 'fabric', [b - 0.05, s * 0.2, zt + 0.012], [e + 0.01, s * 0.07, zt + 0.02], 0.0038, lin(0xe2dcc8), hi ? 6 : 3); } if (hi) c.Rd('line.comb', 'aluminum', [(b + e) / 2, -0.24, zt + 0.0078], [(b + e) / 2, 0.24, zt + 0.0078], 0.008, steel, 10);
@@ -169,5 +169,5 @@
       return done({ floor: true, clearance: { front: 0, back: 0, side: 0 } });
     },
   });
-  F.hangKit = { chocks, towbar, wheel };
+  F.hangKit = { chocks, towbar, wheel, caster, LOOKS };
 })();

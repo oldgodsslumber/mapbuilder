@@ -9275,7 +9275,7 @@
     const { H, recipe } = plan.room, G = 0.6, up = plan.pieces.filter((p) => p.rect && !p.on && p.z1 > H - 0.35);
     const lay = up.filter((p) => p.z1 > H - 0.02 && ((p.family === 'light' && p.spec.kind === 'troffer') || (p.family !== 'light' && /^(diffuser|return)$/.test(p.spec.kind || '') && [p.rect[2] - p.rect[0], p.rect[3] - p.rect[1]].every((s) => Math.abs(s / G - Math.round(s / G)) < 0.08))));
     const first = lay.find((p) => p.family === 'light');
-    if (!first || H > 4.3 || recipe === 'bigbox' || recipe === 'home') return;
+    if (!first || H > 4.3 || recipe === 'bigbox' || recipe === 'home' || plan.pieces.some((p) => p.role === 'airplane bay')) return; // (a hangar, however low, is a shed)
     // (a troffer comes in two sizes, one tile or two: each made the nearer one, one where two won't go)
     const near = (q, r) => { const m = lay.includes(q) ? 0.45 : -0.001; return q.rect[0] < r[2] + m && q.rect[2] > r[0] - m && q.rect[1] < r[3] + m && q.rect[3] > r[1] - m; }; // (a tile between any two of them)
     const sized = new Map(), size = (p, w) => {

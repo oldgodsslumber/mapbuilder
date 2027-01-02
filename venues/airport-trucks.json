@@ -1,0 +1,76 @@
+{
+  "id": "airport-trucks",
+  "label": "Fire and snow trucks",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "TRUCKS"
+  ],
+  "research": [
+    {
+      "fact": "The FAA has its own guide to the buildings that store and maintain an airport's snow and ice control equipment, with room for materials and for the crew.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_150_5220-18A.pdf"
+    },
+    {
+      "fact": "A second FAA guide covers what an airport buys to clear snow and ice.",
+      "source": "https://www.faa.gov/documentLibrary/media/Advisory_Circular/150-5220-20A.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      340,
+      420
+    ]
+  },
+  "must": [
+    "engine lane",
+    "snow plow blade",
+    "runway brush rack",
+    "turnout racks"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "fire foam tank": 0.9,
+    "air packs": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarshop",
+  "areas": [
+    {
+      "type": "airport truck floor",
+      "must": true
+    }
+  ]
+}

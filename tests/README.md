@@ -240,7 +240,7 @@ harness.
 | civic-drives | No street tree, lamp or pole in the drive of a hospital, station, town hall, school or the Navy base; no tree clear of one gone |
 | airport-grounds | The country airport's grounds on lots of several sizes: all on the lot, nothing on top of anything, cars with a way out, the fence closed but for its gate |
 | airport | The rural airport put down on hilly land: lot made level, old maps get the design, a person can walk from the street to the runway |
-| airport-inside | Every room of the airport is the place asked for, no way through is blocked, and a person can walk it. `PART=ground`, `up`, `cafe`, `repair`, `old` or `club` runs one walk; `ROOMS=1` takes pictures |
+| airport-inside | Every room of the airport is the place asked for, no way through is blocked, and a person can walk it. `PART=ground`, `up`, `cafe`, `repair`, `old`, `club` or `sheds` runs one walk; `ROOMS=1` takes pictures |
 
 ## Known gaps (scooter tests)
 

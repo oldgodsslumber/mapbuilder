@@ -1,0 +1,76 @@
+{
+  "id": "hangout-hangar",
+  "label": "Hangar with a sitting corner",
+  "within": [
+    "civic-airport"
+  ],
+  "inner": true,
+  "replaces": "shop",
+  "signs": [
+    "HANGAR"
+  ],
+  "research": [
+    {
+      "fact": "Tow bars, workbenches, and tools and materials used to service, repair or outfit airplanes may be kept in an airport hangar; fuel and dangerous materials may not.",
+      "source": "https://www.faa.gov/airports/airport_compliance/hangar_use"
+    },
+    {
+      "fact": "An airplane in a rented hangar must fit with the hangar's door fully closed.",
+      "source": "https://www.skyharbor.com/media/sygmz5mt/gahandbook.pdf"
+    }
+  ],
+  "size": {
+    "us": [
+      125,
+      160
+    ]
+  },
+  "must": [
+    "airplane bay",
+    "workbench",
+    "club sofa",
+    "coffee and drinks counter"
+  ],
+  "style": {
+    "light": "bright",
+    "floor": [
+      "sealed-concrete",
+      "polished-concrete"
+    ],
+    "wood": [
+      "honey",
+      "natural",
+      "walnut"
+    ]
+  },
+  "extras": {
+    "dartboard": 0.5,
+    "recliner": 0.7
+  },
+  "where": {
+    "colonial": 0,
+    "nautical": 0,
+    "urban": 0,
+    "vintage": 0,
+    "suburban": 0,
+    "farm": 0,
+    "gulf": 0,
+    "lodge": 0,
+    "southwest": 0,
+    "vegas": 0,
+    "socal": 0,
+    "tropical": 0,
+    "jp-urban": 0,
+    "jp-old": 0,
+    "okinawa": 0,
+    "jp-snow": 0,
+    "onsen": 0
+  },
+  "moods": "hangarshop",
+  "areas": [
+    {
+      "type": "hangout hangar floor",
+      "must": true
+    }
+  ]
+}
